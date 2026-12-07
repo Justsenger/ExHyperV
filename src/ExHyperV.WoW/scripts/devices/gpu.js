@@ -178,10 +178,19 @@ function resolveDeviceMemoryDisplay(g) {
   return { title: t('显存'), value: val, copy: val !== '--' ? val : '' };
 }
 
+function normalizeWowGpuKey(raw) {
+  let s = String(raw || '').trim().toUpperCase();
+  if (s.startsWith('\\\\?\\')) s = s.slice(4);
+  const brace = s.indexOf('#{') >= 0 ? s.indexOf('#{') : s.indexOf('{');
+  if (brace >= 0) s = s.slice(0, brace);
+  return s.replace(/#/g, '\\').replace(/^\\+|\\+$/g, '');
+}
+
 function resolveGpuDriverDisplay(g, hostGpus, gpuDriverMismatch, isLive = false) {
-  const matchedHost = (hostGpus || []).find(
-    (h) => h.instanceId && g.instanceId && h.instanceId.toLowerCase() === g.instanceId.toLowerCase()
-  );
+  const targetKey = normalizeWowGpuKey(g.instanceId);
+  const matchedHost = targetKey
+    ? (hostGpus || []).find((h) => h.instanceId && normalizeWowGpuKey(h.instanceId) === targetKey)
+    : null;
   const rawGuest = typeof g.guestDriverVersion === 'string'
     ? g.guestDriverVersion.trim()
     : (typeof g.driverVersion === 'string' ? g.driverVersion.trim() : '');
@@ -211,9 +220,10 @@ function resolveGpuDriverDisplay(g, hostGpus, gpuDriverMismatch, isLive = false)
 
 function markVmGpuDriversDeployed(assigns, hostGpus) {
   (assigns || []).forEach((item) => {
-    const matchedHost = (hostGpus || []).find(
-      (h) => h.instanceId && item.instanceId && h.instanceId.toLowerCase() === item.instanceId.toLowerCase()
-    );
+    const targetKey = normalizeWowGpuKey(item.instanceId);
+    const matchedHost = targetKey
+      ? (hostGpus || []).find((h) => h.instanceId && normalizeWowGpuKey(h.instanceId) === targetKey)
+      : null;
     if (matchedHost?.driverVersion) {
       item.driverVersion = matchedHost.driverVersion;
       item.guestDriverVersion = matchedHost.driverVersion;
@@ -364,7 +374,7 @@ async function inspectLocalLinuxPvBundle(file, expectedArch) {
     } catch {
       return { ok: false, error: t('manifest.json 解析失败，文件可能已损坏') };
     }
-    if (meta?.schemaVersion !== 1) {
+    if (meta?.schemaVersion !== 1 && meta?.schemaVersion !== 2) {
       return { ok: false, error: tf('不支持的部署包格式版本 ({0})', meta?.schemaVersion ?? t('未知')) };
     }
     if (meta.arch !== 'x86_64' && meta.arch !== 'aarch64') {
@@ -1935,10 +1945,12 @@ export function renderGpuWorkbench(host, ctx) {
       if (isLiveMode) {
         const idx = Number(btn.getAttribute('data-gpu-update'));
         const item = assigns[idx];
-        const hostGpu =
-          kindHostGpus.find((hg) => hg.instanceId && item?.instanceId && hg.instanceId.toLowerCase() === item.instanceId.toLowerCase()) ||
-          HOST_GPUS.find((hg) => hg.instanceId && item?.instanceId && hg.instanceId.toLowerCase() === item.instanceId.toLowerCase()) ||
-          null;
+        const targetKey = normalizeWowGpuKey(item?.instanceId);
+        const hostGpu = targetKey
+          ? (kindHostGpus.find((hg) => hg.instanceId && normalizeWowGpuKey(hg.instanceId) === targetKey) ||
+             HOST_GPUS.find((hg) => hg.instanceId && normalizeWowGpuKey(hg.instanceId) === targetKey) ||
+             null)
+          : null;
         if (!hostGpu) {
           showNotice?.(
             t(isNpuTab ? '找不到对应的宿主机 NPU，无法确认可同步的驱动版本' : '找不到对应的宿主机 GPU，无法确认可同步的驱动版本'),

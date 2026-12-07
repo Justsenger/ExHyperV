@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 61d1930847751906132a8b9285514598aca0f516570c0e89c34db5bc18455092 -->
+<!-- source-sha256: 5c557ede5109a180bc60cac5b058227ac00fc9661a3b2ec3d24903573b95ed9e -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -4396,9 +4396,9 @@ public string TargetReference { get; init; }
 | 成员 | 说明 |
 | --- | --- |
 | [` public ExHyperV.Tools.ApiFailure? Failure { get; init; } `](#api-d9c185085c4c6673) | 最近恢复或核实失败的详情。 |
-| [` public string Kind { get; init; } `](#api-18c0f950c753160e) | 资源种类：DiskState、ImageMount、PhysicalAttachment、DriveLetter。 |
+| [` public string Kind { get; init; } `](#api-18c0f950c753160e) | 资源种类：DiskState、ImageMount、PhysicalAttachment、DriveLetter、OfflineRegistryHive。 |
 | [` public IReadOnlyDictionary<string, string> OriginalValues { get; init; } `](#api-fef809f4a6456c00) | 原状态与恢复目标。 |
-| [` public string Resource { get; init; } `](#api-3bdb3941c9b22c1d) | 原磁盘、映像、挂接或分区的身份说明。 |
+| [` public string Resource { get; init; } `](#api-3bdb3941c9b22c1d) | 原磁盘、映像、挂接、分区或离线注册表挂载键的身份说明。 |
 | [` public bool Restored { get; init; } `](#api-c424be263a29ae59) | 最近核实是否已经恢复。 |
 
 #### 详细说明
@@ -4410,9 +4410,9 @@ public sealed record GpuRecoveryResource(string Kind, string Resource,
 
 | 参数 | 说明 |
 | --- | --- |
-| `Kind` | 资源种类：DiskState、ImageMount、PhysicalAttachment、DriveLetter。 |
-| `Resource` | 原磁盘、映像、挂接或分区的身份说明。 |
-| `OriginalValues` | 原状态与恢复目标。DiskState 含 DiskNumber/IsOffline/IsReadOnly；ImageMount 含 ImagePath/OriginallyMounted；PhysicalAttachment 含 VmId/ControllerId/ControllerType/ControllerNumber/Location；DriveLetter 含 AccessPath/OriginallyPresent。布尔值使用 True/False。 |
+| `Kind` | 资源种类：DiskState、ImageMount、PhysicalAttachment、DriveLetter、OfflineRegistryHive。 |
+| `Resource` | 原磁盘、映像、挂接、分区或离线注册表挂载键的身份说明。 |
+| `OriginalValues` | 原状态与恢复目标。DiskState 含 DiskNumber/IsOffline/IsReadOnly；ImageMount 含 ImagePath/OriginallyMounted；PhysicalAttachment 含 VmId/ControllerId/ControllerType/ControllerNumber/Location；DriveLetter 含 AccessPath/OriginallyPresent；OfflineRegistryHive 含 MountKey/HivePath。布尔值使用 True/False。 |
 | `Restored` | 最近核实是否已经恢复。 |
 | `Failure` | 最近恢复或核实失败的详情。 |
 
@@ -4428,9 +4428,9 @@ public GpuRecoveryResource(string Kind, string Resource, IReadOnlyDictionary<str
 
 | 参数 | 说明 |
 | --- | --- |
-| `Kind` | 资源种类：DiskState、ImageMount、PhysicalAttachment、DriveLetter。 |
-| `Resource` | 原磁盘、映像、挂接或分区的身份说明。 |
-| `OriginalValues` | 原状态与恢复目标。DiskState 含 DiskNumber/IsOffline/IsReadOnly；ImageMount 含 ImagePath/OriginallyMounted；PhysicalAttachment 含 VmId/ControllerId/ControllerType/ControllerNumber/Location；DriveLetter 含 AccessPath/OriginallyPresent。布尔值使用 True/False。 |
+| `Kind` | 资源种类：DiskState、ImageMount、PhysicalAttachment、DriveLetter、OfflineRegistryHive。 |
+| `Resource` | 原磁盘、映像、挂接、分区或离线注册表挂载键的身份说明。 |
+| `OriginalValues` | 原状态与恢复目标。DiskState 含 DiskNumber/IsOffline/IsReadOnly；ImageMount 含 ImagePath/OriginallyMounted；PhysicalAttachment 含 VmId/ControllerId/ControllerType/ControllerNumber/Location；DriveLetter 含 AccessPath/OriginallyPresent；OfflineRegistryHive 含 MountKey/HivePath。布尔值使用 True/False。 |
 | `Restored` | 最近核实是否已经恢复。 |
 | `Failure` | 最近恢复或核实失败的详情。 |
 
@@ -4454,7 +4454,7 @@ public ExHyperV.Tools.ApiFailure? Failure { get; init; }
 public string Kind { get; init; }
 ```
 
-资源种类：DiskState、ImageMount、PhysicalAttachment、DriveLetter。
+资源种类：DiskState、ImageMount、PhysicalAttachment、DriveLetter、OfflineRegistryHive。
 
 <a id="api-fef809f4a6456c00"></a>
 
@@ -4464,7 +4464,7 @@ public string Kind { get; init; }
 public IReadOnlyDictionary<string, string> OriginalValues { get; init; }
 ```
 
-原状态与恢复目标。DiskState 含 DiskNumber/IsOffline/IsReadOnly；ImageMount 含 ImagePath/OriginallyMounted；PhysicalAttachment 含 VmId/ControllerId/ControllerType/ControllerNumber/Location；DriveLetter 含 AccessPath/OriginallyPresent。布尔值使用 True/False。
+原状态与恢复目标。DiskState 含 DiskNumber/IsOffline/IsReadOnly；ImageMount 含 ImagePath/OriginallyMounted；PhysicalAttachment 含 VmId/ControllerId/ControllerType/ControllerNumber/Location；DriveLetter 含 AccessPath/OriginallyPresent；OfflineRegistryHive 含 MountKey/HivePath。布尔值使用 True/False。
 
 <a id="api-3bdb3941c9b22c1d"></a>
 
@@ -4474,7 +4474,7 @@ public IReadOnlyDictionary<string, string> OriginalValues { get; init; }
 public string Resource { get; init; }
 ```
 
-原磁盘、映像、挂接或分区的身份说明。
+原磁盘、映像、挂接、分区或离线注册表挂载键的身份说明。
 
 <a id="api-c424be263a29ae59"></a>
 
@@ -20148,11 +20148,11 @@ public async Task<GpuDeploymentSnapshot> SubmitDecisionAsync(GpuDeploymentDecisi
 
 返回：执行至下一次等待或结束后的状态。
 
-调用约定：选择非加密 Windows 分区后会直接执行离线驱动写入，确认 PowerOff 会直接 TurnOff，提交 SkipDriver 会跳过驱动安装。
+调用约定：选择非加密 Windows 分区后会直接执行离线驱动写入，选择 Linux 分区后会进入运行库包选择并合成挂载 UDF ISO，确认 PowerOff 会直接 TurnOff，提交 SkipDriver 会跳过驱动安装。
 
 - 异常 `ArgumentNullException`：decision 为 null。
 - 异常 `InvalidOperationException`：没有待确认事项，或请求 ID、输入种类与当前事项不匹配。
-- 异常 `ArgumentException`：分区不在当前列表、分区不受支持（如 Linux）或已开启 BitLocker。
+- 异常 `ArgumentException`：分区不在当前列表、分区不受支持（非 Windows/Linux 系统分区）或已开启 BitLocker，或 Linux 本地包路径无效。
 
 <a id="api-cf4bd5ffb7a2e5ec"></a>
 
@@ -32794,7 +32794,7 @@ public StaleGpuPartition SelectCandidate(string candidateId);
 | 命名空间 | ` ExHyperV.Services ` |
 | 程序集 | `ExHyperV.Core.dll` |
 | 功能归属 | 管理层面 / 虚拟机 / GPU，管理层面 / 工具 / 磁盘分区解析 |
-| 源文件 | ` Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs ` |
+| 源文件 | ` Management/VirtualMachines/Gpu/Assignment/VmGpuService.MetadataOnce.cs ` |
 
 #### 成员概览
 
@@ -32820,12 +32820,12 @@ public StaleGpuPartition SelectCandidate(string candidateId);
 | [` public async Task<ApiResponse> OptimizeVmForGpuAsync(Guid vmId) `](#api-dd4d875bda997af8) | 配置 GPU 所需的来宾缓存控制和 MMIO 空间。 |
 | [` public Task<ApiResponse> RemoveGpuPartitionAsync(Guid vmId, VmGpuAssignment assignment) `](#api-497cbbfa6e9b9a6b) | 移除所查询的 GPU 分配，执行前重新核对其属于目标虚拟机。 |
 | [` public async Task<VmPartitionScanResult> ScanVmPartitionsAsync(Guid vmId, CancellationToken cancellationToken = default) `](#api-afdd19aa765db4a2) | 在目标虚拟机关闭时扫描磁盘分区，并恢复扫描前的宿主磁盘状态。 |
-| [` public Task<ApiResponse> SyncWindowsDriversAsync(Guid vmId, string gpuInstancePath, string gpuManu, DiskPartitionInfo selectedPartition, Action<string> progressCallback = null) `](#api-bf4324136f4573c6) | 向指定离线 Windows 系统分区同步宿主 GPU 驱动包及相关文件。 |
+| [` public async Task<ApiResponse> SyncWindowsDriversAsync(Guid vmId, string gpuInstancePath, string gpuManu, DiskPartitionInfo selectedPartition, Action<string>? progressCallback = null) `](#api-bf4324136f4573c6) | 向指定离线 Windows 系统分区同步宿主 GPU 驱动包及相关文件。 |
 
 #### 详细说明
 
 ```csharp
-public class VmGpuService
+public partial class VmGpuService
 ```
 
 #### 构造函数说明
@@ -32844,7 +32844,7 @@ public VmGpuService(VmQueryService queryService);
 
 | 参数 | 说明 |
 | --- | --- |
-| `queryService` | 用于虚拟机身份和来宾网络等查询的服务。 |
+| `queryService` | 用于虚拟机身份和来宾网络等查询的服务（保留公开构造签名兼容）。 |
 
 #### 静态方法说明
 
@@ -32926,7 +32926,7 @@ public async Task<ApiResponse<IReadOnlyList<VmGpuAssignment>>> GetVmGpuAssignmen
 
 返回：分配记录或查询错误，缺少宿主显示信息时仍保留设备身份。
 
-调用约定：旧宿主缺少 HostResource 时，会用第一张可分区 GPU 补充候选信息。精确关联使用 VmGpuFields 查询，并检查字段状态。
+调用约定：旧宿主缺少 HostResource 时，会用第一张可分区 GPU（优先 \GPUPARAV）补充候选信息。精确关联使用 VmGpuFields 查询，并检查字段状态。
 
 <a id="api-dd4d875bda997af8"></a>
 
@@ -32993,7 +32993,7 @@ public async Task<VmPartitionScanResult> ScanVmPartitionsAsync(Guid vmId, Cancel
 ##### 部署 Windows GPU 驱动（方法）
 
 ```csharp
-public Task<ApiResponse> SyncWindowsDriversAsync(Guid vmId, string gpuInstancePath, string gpuManu, DiskPartitionInfo selectedPartition, Action<string> progressCallback = null);
+public async Task<ApiResponse> SyncWindowsDriversAsync(Guid vmId, string gpuInstancePath, string gpuManu, DiskPartitionInfo selectedPartition, Action<string>? progressCallback = null);
 ```
 
 功能归属：管理层面 / 虚拟机 / GPU。

@@ -338,4 +338,29 @@ public sealed class HostDeviceTelemetryTests
         Assert.AreEqual("Qualcomm Hexagon NPU", assignments[0].Name);
         Assert.AreEqual(@"ACPI\QCOM0D0A\2&DABA3FF&0", assignments[0].HostDeviceInstanceId);
     }
+
+    [TestMethod]
+    public void ReadVmGpuMemorySnapshotsAggregatesSharedWhenDedicatedCounterIsAbsent()
+    {
+        var vmId = Guid.NewGuid();
+        var pids = new Dictionary<Guid, int[]> { [vmId] = [1234] };
+        const string instance = "pid_1234_luid_0x00000000_0x00010ABC_phys_0";
+        var raw = new Dictionary<string, IReadOnlyDictionary<string, long>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Shared Usage"] = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase) { [instance] = 4096 },
+            ["Local Usage"] = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase) { [instance] = 2048 },
+            ["Total Committed"] = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase) { [instance] = 8192 }
+        };
+
+        var snapshots = GpuPerformanceCounterParser.ReadVmGpuMemorySnapshots(
+            pids,
+            category => category == "GPU Process Memory",
+            () => raw);
+        Assert.IsTrue(snapshots.ContainsKey(vmId));
+        Assert.AreEqual(0UL, snapshots[vmId].DedicatedBytes);
+        Assert.AreEqual(4096UL, snapshots[vmId].SharedBytes);
+        Assert.AreEqual(2048UL, snapshots[vmId].LocalBytes);
+        Assert.AreEqual(8192UL, snapshots[vmId].CommittedBytes);
+        Assert.AreEqual(1, snapshots[vmId].HandleCount);
+    }
 }

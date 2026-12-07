@@ -83,12 +83,18 @@ internal static partial class SR
     internal static string Boot_VmGuidAndOrderRequired => Get(nameof(Boot_VmGuidAndOrderRequired));
     /// <summary>快照已应用并重新启动，但重新挂载 GPU 分区失败：</summary>
     internal static string Checkpoint_AppliedGpuRemountFailed => Get(nameof(Checkpoint_AppliedGpuRemountFailed));
+    /// <summary>快照已应用，但重新挂载 GPU 分区失败：</summary>
+    internal static string Checkpoint_AppliedRemountGpuFailed => Get(nameof(Checkpoint_AppliedRemountGpuFailed));
     /// <summary>快照已应用，但重新启动失败：</summary>
     internal static string Checkpoint_AppliedRestartFailed => Get(nameof(Checkpoint_AppliedRestartFailed));
     /// <summary>快照已应用，但无法读取重新启动所需的状态：</summary>
     internal static string Checkpoint_AppliedRestartStateReadFailed => Get(nameof(Checkpoint_AppliedRestartStateReadFailed));
     /// <summary>快照已应用，但虚拟机未进入可重新启动的状态。</summary>
     internal static string Checkpoint_AppliedVmNotRestartable => Get(nameof(Checkpoint_AppliedVmNotRestartable));
+    /// <summary>创建快照失败（{0}），且重新挂载 GPU 分区失败：{1}</summary>
+    internal static string Checkpoint_CreateAndRemountGpuFailed(object? arg0, object? arg1) => Format(nameof(Checkpoint_CreateAndRemountGpuFailed), arg0, arg1);
+    /// <summary>快照已创建，但重新挂载 GPU 分区失败：</summary>
+    internal static string Checkpoint_CreatedRemountGpuFailed => Get(nameof(Checkpoint_CreatedRemountGpuFailed));
     /// <summary>此虚拟机已禁用快照。</summary>
     internal static string Checkpoint_DisabledForVm => Get(nameof(Checkpoint_DisabledForVm));
     /// <summary>磁盘操作仍需核对，已保留临时磁盘及父盘，未删除或恢复文件名。临时磁盘：{0}，父盘：{1}</summary>
@@ -433,6 +439,8 @@ internal static partial class SR
     internal static string Gpu_OperationUnconfirmedCleanupSkipped => Get(nameof(Gpu_OperationUnconfirmedCleanupSkipped));
     /// <summary>{0}: 底层操作尚未确认结束，未执行磁盘恢复。{1}</summary>
     internal static string Gpu_OperationUnconfirmedRecoverySkipped(object? arg0, object? arg1) => Format(nameof(Gpu_OperationUnconfirmedRecoverySkipped), arg0, arg1);
+    /// <summary>[GPU Optional] 未能更新驱动版本元数据：{0}</summary>
+    internal static string Gpu_OptionalMetadataUpdateFailed(object? arg0) => Format(nameof(Gpu_OptionalMetadataUpdateFailed), arg0);
     /// <summary>原槽位或控制器已变化，未替换现有设备。</summary>
     internal static string Gpu_OriginalControllerOrSlotChanged => Get(nameof(Gpu_OriginalControllerOrSlotChanged));
     /// <summary>原磁盘身份已变化，未恢复替代设备。</summary>
@@ -1219,6 +1227,8 @@ internal static partial class SR
     internal static string Power_GpuRepairSelectionPrompt(object? arg0, object? arg1) => Format(nameof(Power_GpuRepairSelectionPrompt), arg0, arg1);
     /// <summary>本次不是 GPU 修复，不能提交显卡选择。</summary>
     internal static string Power_GpuSelectionNotApplicable => Get(nameof(Power_GpuSelectionNotApplicable));
+    /// <summary>（原启动错误：{0}）</summary>
+    internal static string Power_OriginalStartErrorSuffix(object? arg0) => Format(nameof(Power_OriginalStartErrorSuffix), arg0);
     /// <summary>未能在限定时间内确认虚拟机已完全关机。</summary>
     internal static string Power_ShutdownConfirmationTimedOut => Get(nameof(Power_ShutdownConfirmationTimedOut));
     /// <summary>已发送关机请求，但虚拟机未响应。</summary>

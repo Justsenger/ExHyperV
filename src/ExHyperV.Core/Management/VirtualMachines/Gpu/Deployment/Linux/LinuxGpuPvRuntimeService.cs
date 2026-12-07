@@ -49,7 +49,7 @@ internal static class LinuxGpuPvRuntimeService
     internal sealed record GpuLinuxRuntime(
         string PrimaryPackageName,
         IReadOnlyDictionary<string, string> Packages,
-        IReadOnlyList<Elf64ExportMapping> LinuxExports);
+        IReadOnlyDictionary<string, string>? ScopeByPackage = null);
 
     internal sealed record LinuxAdapterDriverInput(
         string AdapterName,
@@ -126,6 +126,7 @@ internal static class LinuxGpuPvRuntimeService
             AddPackageDir(Path.Combine(storeRoot, pkgName));
 
         // 1. 宿主设备类注册表（Display 或 ComputeAccelerator）中声明的 WSL / Compute / OpenCL Linux 运行库
+        var observedSubdirsByPackage = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         string normalizedInstanceId = GpuDriverPackageResolver.NormalizeGpuInstanceId(card.InstanceId);
         using RegistryKey baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using RegistryKey? adapterKey = baseKey.OpenSubKey($@"SYSTEM\CurrentControlSet\Control\Class\{plan.ResolvedDeviceClassGuid}\{plan.DisplayClassSubKeyName}");
@@ -148,8 +149,18 @@ internal static class LinuxGpuPvRuntimeService
                     if (!actual.StartsWith(storeRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException(string.Format(R.Error_Gpu_LinuxOutsideStore, actual));
                     string relative = actual[(storeRoot.Length + 1)..];
-                    string pkgName = relative.Split(Path.DirectorySeparatorChar)[0];
+                    string[] parts = relative.Split(Path.DirectorySeparatorChar);
+                    string pkgName = parts[0];
                     AddPackageDir(Path.Combine(storeRoot, pkgName));
+                    if (parts.Length >= 3 && !string.IsNullOrWhiteSpace(parts[1]))
+                    {
+                        if (!observedSubdirsByPackage.TryGetValue(pkgName, out var subdirs))
+                        {
+                            subdirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                            observedSubdirsByPackage[pkgName] = subdirs;
+                        }
+                        subdirs.Add(parts[1]);
+                    }
                 }
             }
         }
@@ -220,7 +231,17 @@ internal static class LinuxGpuPvRuntimeService
         if (linuxExports.Count == 0)
             throw new InvalidOperationException(string.Format(R.Error_Gpu_LinuxNoHostUmd, card.Name));
 
-        return new GpuLinuxRuntime(plan.PrimaryPackageName, packages, linuxExports);
+        Dictionary<string, string>? scopeByPackage = null;
+        foreach (var (pkgName, subdirs) in observedSubdirsByPackage)
+        {
+            if (subdirs.Count == 1)
+            {
+                scopeByPackage ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                scopeByPackage[pkgName] = subdirs.First();
+            }
+        }
+
+        return new GpuLinuxRuntime(plan.PrimaryPackageName, packages, scopeByPackage);
     }
 
     internal static IReadOnlyDictionary<string, string> ReadWslFileMap(FileInfo infFile, string arch)
@@ -621,7 +642,7 @@ internal static class LinuxGpuPvRuntimeService
                         string.Format(R.Msg_Gpu_SynthesizingIsoPct, 45 + gpuIdx * 10 / Math.Max(1, selectedGpus.Count)));
 
                     GpuLinuxRuntime runtime = ResolveHostGpuRuntime(card, arch);
-                    adapterInputs.Add(new LinuxAdapterDriverInput(card.Name, runtime.Packages));
+                    adapterInputs.Add(new LinuxAdapterDriverInput(card.Name, runtime.Packages, runtime.ScopeByPackage));
                     adapterManifests.Add(new LinuxIsoAdapterEntry
                     {
                         Name = card.Name,
@@ -726,10 +747,12 @@ internal static class LinuxGpuPvRuntimeService
             .Where(item => item.DriveType == "DvdDrive" && item.DiskType == "Virtual")
             .ToList();
 
-        // 1. 若已有搭载 GPUPV ISO 的虚拟光驱，直接替换或确认路径。
+        // 1. 若已有搭载 GPUPV ISO（含当前每 VM 命名或旧版共享 exhyperv-gpupv.iso）的虚拟光驱，直接替换或确认路径。
+        string targetFileName = Path.GetFileName(fullIsoPath);
         var existingGpupvDvd = virtualDvds.FirstOrDefault(d =>
             !string.IsNullOrWhiteSpace(d.PathOrDiskNumber)
-            && string.Equals(Path.GetFileName(d.PathOrDiskNumber), Path.GetFileName(fullIsoPath), StringComparison.OrdinalIgnoreCase));
+            && (string.Equals(Path.GetFileName(d.PathOrDiskNumber), targetFileName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Path.GetFileName(d.PathOrDiskNumber), "exhyperv-gpupv.iso", StringComparison.OrdinalIgnoreCase)));
         if (existingGpupvDvd != null)
         {
             if (string.Equals(Path.GetFullPath(existingGpupvDvd.PathOrDiskNumber), fullIsoPath, StringComparison.OrdinalIgnoreCase))
@@ -787,20 +810,24 @@ internal static class LinuxGpuPvRuntimeService
         throw new InvalidOperationException(string.IsNullOrWhiteSpace(slotPlan.Error) ? R.Error_Storage_NoSlots : slotPlan.Error);
     }
 
+    internal static string BuildIsoDestinationPath(Guid vmId, string? configurationDataRoot, string fallbackCommonFolder)
+    {
+        if (!string.IsNullOrWhiteSpace(configurationDataRoot) && Directory.Exists(configurationDataRoot))
+            return Path.Combine(configurationDataRoot, $"exhyperv-gpupv-{vmId:D}.iso");
+        return Path.Combine(fallbackCommonFolder, $"{vmId:D}.iso");
+    }
+
     private static async Task<string> ResolveIsoDestinationPathAsync(Guid vmId)
     {
         var configRoot = await WmiApi.QueryFirstAsync(
             $"SELECT ConfigurationDataRoot FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
             obj => obj["ConfigurationDataRoot"]?.ToString() ?? string.Empty).ConfigureAwait(false);
 
-        if (configRoot.HasData && !string.IsNullOrWhiteSpace(configRoot.Data) && Directory.Exists(configRoot.Data))
-            return Path.Combine(configRoot.Data, "exhyperv-gpupv.iso");
-
         string commonFolder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             "ExHyperV",
             "gpupv-iso");
-        return Path.Combine(commonFolder, $"{vmId:D}.iso");
+        return BuildIsoDestinationPath(vmId, configRoot.HasData ? configRoot.Data : null, commonFolder);
     }
 
     private static void EnsureHyperVReadAccess(string filePath)

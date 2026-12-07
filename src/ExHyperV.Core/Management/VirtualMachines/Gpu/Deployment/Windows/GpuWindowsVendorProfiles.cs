@@ -354,7 +354,7 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
         }
 
         string pkgDir = Path.Combine(packagePlan.HostFileRepository, packagePlan.PrimaryPackageName);
-        if (!Directory.Exists(pkgDir))
+        if (!Directory.Exists(pkgDir) || (File.GetAttributes(pkgDir) & FileAttributes.ReparsePoint) != 0)
             return false;
 
         try
@@ -370,13 +370,12 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
                 return false;
 
             bool referencesDll = false;
-            foreach (string inf in infFiles)
+            foreach (string infPath in infFiles)
             {
-                string content = File.ReadAllText(inf);
-                if (content.Contains("nvoptix.bin", StringComparison.OrdinalIgnoreCase))
+                if ((File.GetAttributes(infPath) & FileAttributes.ReparsePoint) != 0)
+                    continue;
+                if (!TryScanInfForOptixTokens(infPath, ref referencesDll))
                     return false;
-                if (content.Contains("nvoptix.dll", StringComparison.OrdinalIgnoreCase))
-                    referencesDll = true;
             }
             return referencesDll;
         }
@@ -385,6 +384,52 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
             return false;
         }
     }
+
+    private static bool TryScanInfForOptixTokens(string infPath, ref bool referencesDll)
+    {
+        try
+        {
+            using var doc = new Tools.DriverInfFile(new FileInfo(infPath));
+            foreach (string section in doc.ReadSectionNames())
+            {
+                foreach (var (key, fields) in doc.ReadKeyValueSection(section))
+                {
+                    if (ContainsInfFileToken(key, "nvoptix.bin") || fields.Any(f => ContainsInfFileToken(f, "nvoptix.bin")))
+                        return false;
+                    if (ContainsInfFileToken(key, "nvoptix.dll") || fields.Any(f => ContainsInfFileToken(f, "nvoptix.dll")))
+                        referencesDll = true;
+                }
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException { InnerException: System.ComponentModel.Win32Exception } or System.ComponentModel.Win32Exception or IOException)
+        {
+            // 兼容无 [Version] 头的精简/遗留 INF 片段：按行剥离引号外 ';' 注释后再做词元匹配。
+            foreach (string rawLine in File.ReadLines(infPath))
+            {
+                string line = StripInfComment(rawLine);
+                if (line.Length == 0 || line[0] == '[') continue;
+                if (ContainsInfFileToken(line, "nvoptix.bin")) return false;
+                if (ContainsInfFileToken(line, "nvoptix.dll")) referencesDll = true;
+            }
+            return true;
+        }
+    }
+
+    private static string StripInfComment(string line)
+    {
+        bool inQuotes = false;
+        for (int i = 0; i < line.Length; i++)
+        {
+            char c = line[i];
+            if (c == '"') inQuotes = !inQuotes;
+            else if (c == ';' && !inQuotes) return line[..i].Trim();
+        }
+        return line.Trim();
+    }
+
+    private static bool ContainsInfFileToken(string value, string fileName) =>
+        !string.IsNullOrWhiteSpace(value) && value.Contains(fileName, StringComparison.OrdinalIgnoreCase);
 }
 
 internal sealed class IntelWindowsGpuProfile : IGpuWindowsVendorProfile
@@ -396,25 +441,52 @@ internal sealed class IntelWindowsGpuProfile : IGpuWindowsVendorProfile
     {
         var vendorRules = new List<GpuFilePromotionRule>(GpuDriverPromotionBuilder.GetVendorPromotions(packagePlan));
 
-        // Intel's iigd_dch.inf installs mfx_loader_dll_hw64.dll -> System32\libmfxhw64.dll (946 KB loader shim)
-        // on bare metal, while also shipping a 28 MB internal implementation DLL named libmfxhw64.dll inside
-        // DriverStore AND erroneously listing "libmfxhw64.dll" in CopyToVMOverwrite (MSDKLib64/32).
-        // When the package contains the mfx_loader_dll_hw* shim, suppress the colliding CopyToVm* direct-implementation
-        // rule and bind the verified package-relative shim; when absent on legacy shimless packages, omit the shim rule
-        // completely so CopyToVmOverwrite's direct libmfxhw*.dll remains authoritative.
-        bool hasLoader64 = GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+        // Real Hyper-V GPU-PV silicon verification (Intel Iris Xe 32.0.101.6876) proved that Intel's bare-metal
+        // mfx_loader_dll_hw64/32.dll loader shim (~946 KB / ~709 KB) scans PnP IDs for VEN_8086 and returns
+        // MFX_ERR_UNSUPPORTED (-3) inside GPU-PV guests (where the vGPU PnP ID is PCI\VEN_1414&DEV_008E), even
+        // when DriverStorePathForMediaSDK/VPL are present on the vGPU class subkey. By contrast, the monolithic
+        // libmfxhw64/32.dll (~28 MB) listed by Intel in CopyToVMOverwrite initializes cleanly (ver 1.35, x64 & x86).
+        // Therefore, prefer direct libmfxhw64/32.dll whenever present in the package (preserving CopyToVM* physical
+        // copy semantics), and fall back to mfx_loader_dll_hw* only on packages that omit direct libmfxhw*.dll.
+        bool hasDirect64 = GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+                packagePlan.PrimaryPackageName,
+                "libmfxhw64.dll",
+                packagePlan,
+                requirePeBinary: true,
+                out VerifiedPackageFile direct64) &&
+            direct64.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X;
+
+        VerifiedPackageFile loader64 = default;
+        bool hasLoader64 = !hasDirect64 &&
+            GpuWindowsHostCollector.TryResolvePackageRelativeFile(
                 packagePlan.PrimaryPackageName,
                 "mfx_loader_dll_hw64.dll",
                 packagePlan,
                 requirePeBinary: true,
-                out VerifiedPackageFile loader64) &&
-        loader64.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X;
+                out loader64) &&
+            loader64.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X;
 
         bool hasCopyToVmMfx64 = hostSnapshot.RegistryFileRules.Any(rule =>
             rule.TargetSubDir.Equals("System32", StringComparison.OrdinalIgnoreCase) &&
             rule.TargetName.Equals("libmfxhw64.dll", StringComparison.OrdinalIgnoreCase));
 
-        if (hasLoader64)
+        bool hasDirectCopyToVm64 = hostSnapshot.RegistryFileRules.Any(rule =>
+            rule.TargetSubDir.Equals("System32", StringComparison.OrdinalIgnoreCase) &&
+            rule.TargetName.Equals("libmfxhw64.dll", StringComparison.OrdinalIgnoreCase) &&
+            Path.GetFileName(rule.SourceName).Equals("libmfxhw64.dll", StringComparison.OrdinalIgnoreCase));
+
+        if (hasDirect64 && !hasDirectCopyToVm64)
+        {
+            vendorRules.Add(new GpuFilePromotionRule(
+                direct64.PackageRelativePath,
+                "libmfxhw64.dll",
+                "System32",
+                GpuFilePromotionMode.Overwrite,
+                packagePlan.PrimaryPackageNames,
+                RequirePreferredPackage: true,
+                UsePhysicalCopy: hasCopyToVmMfx64));
+        }
+        else if (hasLoader64 && !hasCopyToVmMfx64)
         {
             vendorRules.Add(new GpuFilePromotionRule(
                 loader64.PackageRelativePath,
@@ -423,22 +495,48 @@ internal sealed class IntelWindowsGpuProfile : IGpuWindowsVendorProfile
                 GpuFilePromotionMode.Overwrite,
                 packagePlan.PrimaryPackageNames,
                 RequirePreferredPackage: true,
-                UsePhysicalCopy: hasCopyToVmMfx64));
+                UsePhysicalCopy: false));
         }
 
-        bool hasLoader32 = GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+        bool hasDirect32 = GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+                packagePlan.PrimaryPackageName,
+                "libmfxhw32.dll",
+                packagePlan,
+                requirePeBinary: true,
+                out VerifiedPackageFile direct32) &&
+            PeArchitectureInspector.IsX86Compatible(direct32.Architecture);
+
+        VerifiedPackageFile loader32 = default;
+        bool hasLoader32 = !hasDirect32 &&
+            GpuWindowsHostCollector.TryResolvePackageRelativeFile(
                 packagePlan.PrimaryPackageName,
                 "mfx_loader_dll_hw32.dll",
                 packagePlan,
                 requirePeBinary: true,
-                out VerifiedPackageFile loader32) &&
+                out loader32) &&
             PeArchitectureInspector.IsX86Compatible(loader32.Architecture);
 
         bool hasCopyToVmMfx32 = hostSnapshot.RegistryFileRules.Any(rule =>
             rule.TargetSubDir.Equals("SysWOW64", StringComparison.OrdinalIgnoreCase) &&
             rule.TargetName.Equals("libmfxhw32.dll", StringComparison.OrdinalIgnoreCase));
 
-        if (hasLoader32)
+        bool hasDirectCopyToVm32 = hostSnapshot.RegistryFileRules.Any(rule =>
+            rule.TargetSubDir.Equals("SysWOW64", StringComparison.OrdinalIgnoreCase) &&
+            rule.TargetName.Equals("libmfxhw32.dll", StringComparison.OrdinalIgnoreCase) &&
+            Path.GetFileName(rule.SourceName).Equals("libmfxhw32.dll", StringComparison.OrdinalIgnoreCase));
+
+        if (hasDirect32 && !hasDirectCopyToVm32)
+        {
+            vendorRules.Add(new GpuFilePromotionRule(
+                direct32.PackageRelativePath,
+                "libmfxhw32.dll",
+                "SysWOW64",
+                GpuFilePromotionMode.Overwrite,
+                packagePlan.PrimaryPackageNames,
+                RequirePreferredPackage: true,
+                UsePhysicalCopy: hasCopyToVmMfx32));
+        }
+        else if (hasLoader32 && !hasCopyToVmMfx32)
         {
             vendorRules.Add(new GpuFilePromotionRule(
                 loader32.PackageRelativePath,
@@ -447,24 +545,24 @@ internal sealed class IntelWindowsGpuProfile : IGpuWindowsVendorProfile
                 GpuFilePromotionMode.Overwrite,
                 packagePlan.PrimaryPackageNames,
                 RequirePreferredPackage: true,
-                UsePhysicalCopy: hasCopyToVmMfx32));
+                UsePhysicalCopy: false));
         }
 
         IReadOnlyList<GpuFilePromotionRule> filteredRegRules = hostSnapshot.RegistryFileRules
             .Where(rule =>
             {
-                if (hasLoader64 &&
+                if (hasDirect64 &&
                     rule.TargetSubDir.Equals("System32", StringComparison.OrdinalIgnoreCase) &&
                     rule.TargetName.Equals("libmfxhw64.dll", StringComparison.OrdinalIgnoreCase) &&
-                    Path.GetFileName(rule.SourceName).Equals("libmfxhw64.dll", StringComparison.OrdinalIgnoreCase))
+                    Path.GetFileName(rule.SourceName).Equals("mfx_loader_dll_hw64.dll", StringComparison.OrdinalIgnoreCase))
                 {
                     return false;
                 }
 
-                if (hasLoader32 &&
+                if (hasDirect32 &&
                     rule.TargetSubDir.Equals("SysWOW64", StringComparison.OrdinalIgnoreCase) &&
                     rule.TargetName.Equals("libmfxhw32.dll", StringComparison.OrdinalIgnoreCase) &&
-                    Path.GetFileName(rule.SourceName).Equals("libmfxhw32.dll", StringComparison.OrdinalIgnoreCase))
+                    Path.GetFileName(rule.SourceName).Equals("mfx_loader_dll_hw32.dll", StringComparison.OrdinalIgnoreCase))
                 {
                     return false;
                 }

@@ -16,8 +16,8 @@ internal enum GpuDriverVendor
 
 /// <summary>
 /// 精确描述当前所选 GPU 的主包和映射依赖。
-/// 部署会镜像完整 FileRepository；这个计划只负责限定注册表与文件链接来源，
-/// 防止同名文件错误地链接到另一版本或另一块显卡的驱动包。
+/// 部署优先按 GpuDriverClosureResolver 复制最小 FileRepository 闭包（条件不满足时回退全量镜像）；
+/// 这个计划负责限定注册表与文件链接来源，防止同名文件错误地链接到另一版本或另一块显卡的驱动包。
 /// </summary>
 internal sealed class GpuDriverPackagePlan
 {
@@ -54,9 +54,6 @@ internal sealed class GpuDriverPackagePlan
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
-
-    internal IReadOnlyList<string> ResolveActiveInfSections(IReadOnlyCollection<string> localSections) =>
-        GpuDriverPackageResolver.ResolveActiveInfSections(localSections, PrimaryInfSection, PrimaryInfSectionExt, PrimaryPackageName);
 }
 
 internal static class GpuDriverPackageResolver
@@ -172,7 +169,7 @@ internal static class GpuDriverPackageResolver
                 if (companionInf == null) continue;
                 try
                 {
-                    DriverPackage companion = SelectCompanionPackage(fileRepository, packages[0], companionInf);
+                    DriverPackage companion = SelectExactCompanionPackage(fileRepository, packages[0], companionInf);
                     if (packages.All(p => !p.Directory.Name.Equals(companion.Directory.Name, StringComparison.OrdinalIgnoreCase)))
                         packages.Add(companion);
                 }
@@ -206,17 +203,14 @@ internal static class GpuDriverPackageResolver
     }
 
     internal static string NormalizeGpuInstanceId(string? gpuInstancePath)
-    {
-        if (string.IsNullOrWhiteSpace(gpuInstancePath))
-            return string.Empty;
+        => GpuDeviceId.NormalizeInstancePath(gpuInstancePath);
 
-        string normalized = gpuInstancePath.Trim();
-        if (normalized.StartsWith(@"\\?\", StringComparison.Ordinal))
-            normalized = normalized[4..];
-        int suffixIndex = normalized.IndexOf('{');
-        if (suffixIndex >= 0)
-            normalized = normalized[..suffixIndex];
-        return normalized.Replace('#', '\\').TrimEnd('\\');
+    internal static bool MatchesInfArch(string sectionName, string? expectedArch)
+    {
+        if (string.IsNullOrEmpty(expectedArch))
+            return true;
+        Match m = InfNtArchRegex.Match(sectionName);
+        return !m.Success || m.Groups[1].Value.Equals(expectedArch, StringComparison.OrdinalIgnoreCase);
     }
 
     internal static IReadOnlyList<string> ResolveActiveInfSections(
@@ -226,16 +220,8 @@ internal static class GpuDriverPackageResolver
         string? packageName = null)
     {
         string? expectedArch = InferInfArchToken(packageName, infSectionExt);
-        bool MatchesArch(string sectionName)
-        {
-            if (string.IsNullOrEmpty(expectedArch))
-                return true;
-            Match m = InfNtArchRegex.Match(sectionName);
-            return !m.Success || m.Groups[1].Value.Equals(expectedArch, StringComparison.OrdinalIgnoreCase);
-        }
-
         if (string.IsNullOrWhiteSpace(infSection))
-            return localSections.Where(MatchesArch).ToArray();
+            return localSections.Where(s => MatchesInfArch(s, expectedArch)).ToArray();
 
         string baseSec = infSection.Trim();
         string ext = infSectionExt?.Trim() ?? string.Empty;
@@ -248,7 +234,7 @@ internal static class GpuDriverPackageResolver
             string[] decoratedMatches = localSections
                 .Where(s => s.Equals(decorated, StringComparison.OrdinalIgnoreCase) ||
                             s.StartsWith(decorated + ".", StringComparison.OrdinalIgnoreCase))
-                .Where(MatchesArch)
+                .Where(s => MatchesInfArch(s, expectedArch))
                 .ToArray();
             if (decoratedMatches.Length > 0)
                 return decoratedMatches;
@@ -257,7 +243,7 @@ internal static class GpuDriverPackageResolver
         return localSections
             .Where(s => s.Equals(baseSec, StringComparison.OrdinalIgnoreCase) ||
                         s.StartsWith(baseSec + ".", StringComparison.OrdinalIgnoreCase))
-            .Where(MatchesArch)
+            .Where(s => MatchesInfArch(s, expectedArch))
             .ToArray();
     }
 
@@ -269,13 +255,6 @@ internal static class GpuDriverPackageResolver
     {
         var allSections = inf.ReadSectionNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
         string? expectedArch = InferInfArchToken(packageName, infSectionExt);
-        bool MatchesArch(string sectionName)
-        {
-            if (string.IsNullOrEmpty(expectedArch))
-                return true;
-            Match m = InfNtArchRegex.Match(sectionName);
-            return !m.Success || m.Groups[1].Value.Equals(expectedArch, StringComparison.OrdinalIgnoreCase);
-        }
 
         var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var queue = new Queue<string>();
@@ -284,7 +263,7 @@ internal static class GpuDriverPackageResolver
         {
             foreach (string candidate in allSections)
             {
-                if (!MatchesArch(candidate)) continue;
+                if (!MatchesInfArch(candidate, expectedArch)) continue;
                 if ((candidate.Equals(target, StringComparison.OrdinalIgnoreCase) ||
                      candidate.StartsWith(target + ".", StringComparison.OrdinalIgnoreCase)) &&
                     visited.Add(candidate))
@@ -296,7 +275,7 @@ internal static class GpuDriverPackageResolver
 
         foreach (string sec in rootSections)
         {
-            if (MatchesArch(sec) && visited.Add(sec))
+            if (MatchesInfArch(sec, expectedArch) && visited.Add(sec))
                 queue.Enqueue(sec);
         }
 
@@ -319,7 +298,7 @@ internal static class GpuDriverPackageResolver
         return visited.ToArray();
     }
 
-    private static string? InferInfArchToken(string? packageName, string? infSectionExt)
+    internal static string? InferInfArchToken(string? packageName, string? infSectionExt)
     {
         if (!string.IsNullOrWhiteSpace(infSectionExt))
         {
@@ -384,34 +363,6 @@ internal static class GpuDriverPackageResolver
         };
     }
 
-    private static DriverPackage SelectCompanionPackage(
-        DirectoryInfo fileRepository,
-        DriverPackage primaryPackage,
-        string dependencyInfName)
-    {
-        if (dependencyInfName.Equals("amdvlk.inf", StringComparison.OrdinalIgnoreCase) ||
-            dependencyInfName.Equals("amdogl.inf", StringComparison.OrdinalIgnoreCase))
-            return SelectExactCompanionPackage(fileRepository, primaryPackage, dependencyInfName);
-
-        string? primaryVersion = ReadDriverVersion(primaryPackage.Inf);
-        var candidates = new List<DriverPackage>();
-        foreach (DirectoryInfo directory in fileRepository.EnumerateDirectories())
-        {
-            if (!directory.Name.StartsWith($"{dependencyInfName}_", StringComparison.OrdinalIgnoreCase)) continue;
-            FileInfo[] infs;
-            try { infs = directory.GetFiles(dependencyInfName, SearchOption.AllDirectories); }
-            catch (UnauthorizedAccessException) { continue; }
-            if (infs.Length == 1) candidates.Add(new DriverPackage(directory, infs[0]));
-        }
-
-        var exact = candidates.Where(c => primaryVersion != null &&
-            string.Equals(ReadDriverVersion(c.Inf), primaryVersion, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (exact.Length == 1) return exact[0];
-        if (exact.Length > 1) throw new InvalidOperationException($"Multiple exact candidates were found for {dependencyInfName}.");
-        return candidates.Count == 1 ? candidates[0] :
-            throw new InvalidOperationException($"No unique candidate was found for {dependencyInfName}.");
-    }
-
     private static IReadOnlyList<string> ReadCopyInfNames(FileInfo inf)
     {
         using var document = new DriverInfFile(inf);
@@ -433,12 +384,17 @@ internal static class GpuDriverPackageResolver
         return names.ToArray();
     }
 
-    private static string? ReadDriverVersion(FileInfo inf)
+    internal static string? ReadNormalizedDriverVersion(DriverInfFile document)
     {
-        using var document = new DriverInfFile(inf);
         // 匹配伴随包使用 INF 的包级版本，不读取其他安装节中的同名字段。
         string[]? fields = document.ReadFields("Version", "DriverVer");
         return fields == null ? null : Regex.Replace(string.Join(',', fields), @"\s+", string.Empty);
+    }
+
+    private static string? ReadDriverVersion(FileInfo inf)
+    {
+        using var document = new DriverInfFile(inf);
+        return ReadNormalizedDriverVersion(document);
     }
 
     private static DirectoryInfo GetPackageDirectory(string infPath)
@@ -454,13 +410,13 @@ internal static class GpuDriverPackageResolver
                 infPath));
     }
 
-    private static GpuDriverVendor ResolveVendor(
-        string gpuInstancePath,
-        string gpuManufacturer,
+    internal static GpuDriverVendor ResolveVendor(
+        string? gpuInstancePath,
+        string? gpuManufacturer,
         string? matchingDeviceId,
         string? providerName)
     {
-        string identity = string.Join('|', gpuInstancePath, gpuManufacturer, matchingDeviceId, providerName);
+        string identity = string.Join('|', gpuInstancePath ?? string.Empty, gpuManufacturer ?? string.Empty, matchingDeviceId ?? string.Empty, providerName ?? string.Empty);
         if (identity.Contains("VEN_10DE", StringComparison.OrdinalIgnoreCase) ||
             identity.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase))
             return GpuDriverVendor.Nvidia;
@@ -480,13 +436,7 @@ internal static class GpuDriverPackageResolver
 
     private static (string ClassGuid, string SubKeyName) GetSelectedClassKey(RegistryKey baseKey, string gpuInstancePath)
     {
-        if (string.IsNullOrWhiteSpace(gpuInstancePath)) return (DisplayClassGuid, string.Empty);
-
-        string normalized = gpuInstancePath.Trim();
-        if (normalized.StartsWith(@"\\?\", StringComparison.Ordinal)) normalized = normalized[4..];
-        int suffixIndex = normalized.IndexOf('{');
-        if (suffixIndex >= 0) normalized = normalized[..suffixIndex];
-        string deviceId = normalized.Replace('#', '\\').TrimEnd('\\');
+        string deviceId = NormalizeGpuInstanceId(gpuInstancePath);
         if (string.IsNullOrWhiteSpace(deviceId)) return (DisplayClassGuid, string.Empty);
 
         using RegistryKey? deviceKey = baseKey.OpenSubKey($@"SYSTEM\CurrentControlSet\Enum\{deviceId}");

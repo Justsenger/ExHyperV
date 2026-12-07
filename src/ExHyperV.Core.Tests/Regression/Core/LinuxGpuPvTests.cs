@@ -569,6 +569,64 @@ public sealed class LinuxGpuPvTests
         }
     }
 
+    [TestMethod]
+    public void BuildIsoDestinationPath_ScopesFilenameByVmIdUnderConfigurationRoot()
+    {
+        var vmA = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        var vmB = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        string sharedRoot = Path.Combine(Path.GetTempPath(), "ExHyperV-IsoRoot-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(sharedRoot);
+        try
+        {
+            string pathA = LinuxGpuPvRuntimeService.BuildIsoDestinationPath(vmA, sharedRoot, @"C:\Fallback");
+            string pathB = LinuxGpuPvRuntimeService.BuildIsoDestinationPath(vmB, sharedRoot, @"C:\Fallback");
+            Assert.AreNotEqual(pathA, pathB);
+            Assert.AreEqual(Path.Combine(sharedRoot, "exhyperv-gpupv-11111111-2222-3333-4444-555555555555.iso"), pathA);
+            string fallback = LinuxGpuPvRuntimeService.BuildIsoDestinationPath(vmA, null, @"C:\Fallback");
+            Assert.AreEqual(@"C:\Fallback\11111111-2222-3333-4444-555555555555.iso", fallback);
+        }
+        finally
+        {
+            Directory.Delete(sharedRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Elf64Inspector_EmitsUnversionedLibNvidiaMlAlias()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "ExHyperV-NvmlAlias-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(tempDir, "libnvidia-ml.so.1"), MakeDynamicElf64(3, 62, "libnvidia-ml.so.1", "libc.so.6"));
+            var exports = Elf64Inspector.DiscoverPackageExports([tempDir], Elf64Inspector.EmX86_64)
+                .ToDictionary(e => e.TargetFileName, e => e, StringComparer.Ordinal);
+            Assert.IsTrue(exports.ContainsKey("libnvidia-ml.so.1"));
+            Assert.IsTrue(exports.ContainsKey("libnvidia-ml.so"));
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public async Task BundleValidator_RejectsNestedLicenseSubdirectoryEntry()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "ExHyperV-NestedLicense-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string zipPath = Path.Combine(tempDir, "nested-license.zip");
+            BuildBundleZip(zipPath, extraForbiddenEntry: "LICENSE/evil.txt");
+            await Assert.ThrowsExactlyAsync<LinuxBundleException>(() => LinuxGpuPvBundleService.InspectAsync(zipPath, "x86_64"));
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
     private sealed class StubHttpHandler(Func<string, (HttpStatusCode Status, byte[] Body)> responder) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

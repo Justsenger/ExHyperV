@@ -460,6 +460,7 @@ export function createServerClient(hooks = {}) {
     let reply = await requestJson('/api/v1/core/call', 'POST', body, {}, null, opts.signal);
     const replySuccess = pickField(reply, 'success', 'Success');
     if (reply && reply.operationId && replySuccess === undefined && opts.waitBackground !== false) {
+      try { opts.onOperationStart?.(reply.operationId); } catch {}
       reply = await waitOperation(reply.operationId, opts.onProgress, opts);
     } else if (reply?.operationId && replySuccess !== undefined && !opts.retainResult) {
       // Clean up completed synchronous operation entries asynchronously when possible
@@ -487,12 +488,22 @@ export function createServerClient(hooks = {}) {
     return handle;
   }
 
-  async function releaseObject(objectId) {
-    if (!objectId || !baseUrl) return;
-    retainedHandles.delete(objectId);
+  async function releaseObject(objectId, opts = {}) {
+    if (!objectId || !baseUrl) return true;
     try {
       await requestJson(`/api/v1/objects/${encodeURIComponent(objectId)}`, 'DELETE');
-    } catch {}
+      retainedHandles.delete(objectId);
+      return true;
+    } catch (err) {
+      const status = Number(err?.status ?? err?.statusCode ?? 0);
+      const msg = String(err?.message || '');
+      if (status === 404 || msg.includes('已失效') || msg.includes('不存在')) {
+        retainedHandles.delete(objectId);
+        return true;
+      }
+      if (opts?.throwOnError) throw err;
+      return false;
+    }
   }
 
   async function getProp(apiId, targetObjectId = null, args = {}) {

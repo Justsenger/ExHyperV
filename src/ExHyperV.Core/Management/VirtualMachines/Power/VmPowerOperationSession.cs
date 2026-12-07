@@ -242,13 +242,14 @@ public sealed class VmPowerOperationSession
         var gpuQuery = await _backend.FindGpuAsync(VmId);
         if (!gpuQuery.HasData)
         {
-            Fail(ApiResponse.Fail(SR.Power_GpuRepairCheckFailed + gpuQuery.Error, gpuQuery.Code,
+            string startErr = string.IsNullOrWhiteSpace(Error) ? string.Empty : SR.Power_OriginalStartErrorSuffix(Error);
+            Fail(ApiResponse.Fail(SR.Power_GpuRepairCheckFailed + gpuQuery.Error + startErr, gpuQuery.Code,
                 gpuQuery.ErrorSource, gpuQuery.Exception, gpuQuery.ErrorKind));
             return;
         }
         var stale = gpuQuery.Data;
         var implicated = stale.Where(s => Error.IndexOf(s.Instance, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-        if (stale.Count > 0 && (Error.IndexOf("GPU Partition", StringComparison.OrdinalIgnoreCase) >= 0 || implicated.Count > 0))
+        if (stale.Count > 0 && (IsGpuPartitionError(Error) || implicated.Count > 0))
         {
             _gpuTargets = implicated.Count > 0 ? implicated : stale.ToList();
             bool allRebind = _gpuTargets.All(s => s.CanRebind);
@@ -269,13 +270,13 @@ public sealed class VmPowerOperationSession
         var diskQuery = await _backend.FindDisksAsync(VmId);
         if (!diskQuery.HasData)
         {
-            Fail(ApiResponse.Fail(SR.Power_DiskRepairCheckFailed + diskQuery.Error, diskQuery.Code,
+            string startErr = string.IsNullOrWhiteSpace(Error) ? string.Empty : SR.Power_OriginalStartErrorSuffix(Error);
+            Fail(ApiResponse.Fail(SR.Power_DiskRepairCheckFailed + diskQuery.Error + startErr, diskQuery.Code,
                 diskQuery.ErrorSource, diskQuery.Exception, diskQuery.ErrorKind));
             return;
         }
         _diskTargets = diskQuery.Data;
-        if (_diskTargets.Count > 0 && (Error.IndexOf("0x80070103", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            Error.IndexOf("failed to open", StringComparison.OrdinalIgnoreCase) >= 0))
+        if (_diskTargets.Count > 0 && IsStaleDiskError(Error))
         {
             string names = string.Join(", ", _diskTargets.Select(d => !string.IsNullOrEmpty(d.DiskModel) ? d.DiskModel
                 : d.DiskNumber >= 0 ? string.Format(Properties.Resources.Storage_PhysicalDiskNumbered, d.DiskNumber)
@@ -299,6 +300,18 @@ public sealed class VmPowerOperationSession
         }
         finally { _gate.Release(); }
     }
+
+    private static bool IsGpuPartitionError(string error) =>
+        error.Contains("GPU Partition", StringComparison.OrdinalIgnoreCase) ||
+        error.Contains("GPU 分区", StringComparison.OrdinalIgnoreCase) ||
+        error.Contains("GPU 磁碟分割", StringComparison.OrdinalIgnoreCase) ||
+        error.Contains("GPUPARAV", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsStaleDiskError(string error) =>
+        error.Contains("0x80070103", StringComparison.OrdinalIgnoreCase) ||
+        error.Contains("failed to open", StringComparison.OrdinalIgnoreCase) ||
+        error.Contains("无法打开", StringComparison.OrdinalIgnoreCase) ||
+        error.Contains("無法開啟", StringComparison.OrdinalIgnoreCase);
 
     private void Fail(string error, bool repairFailed = false)
         => Fail(ApiResponse.Fail(error, kind: ApiErrorKind.OperationFailed), repairFailed);

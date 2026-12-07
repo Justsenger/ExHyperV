@@ -69,7 +69,7 @@ internal sealed class CoreTelemetrySampler : ITelemetrySampler
             "memory" => [VmMemoryFields.AssignedMiB, VmMemoryFields.DemandMiB, VmMemoryFields.GuestAvailableMiB, VmMemoryFields.PressurePercent, VmMemoryFields.SmartPagingMiB],
             "disk" => [VmStorageFields.ReadBytesPerSecond, VmStorageFields.WriteBytesPerSecond, VmStorageFields.FileSizeBytes],
             "network" => [VmNetworkFields.DeviceId, VmNetworkFields.MacAddress, VmNetworkFields.SendBytesPerSecond, VmNetworkFields.ReceiveBytesPerSecond],
-            "gpu" => [VmGpuPerformanceFields.Gpu3d, VmGpuPerformanceFields.GpuCopy, VmGpuPerformanceFields.GpuEncode, VmGpuPerformanceFields.GpuDecode, VmGpuPerformanceFields.GpuCompute],
+            "gpu" => [VmGpuFields.HostDeviceInstanceId, .. VmGpuPerformanceFields.Items],
             _ => throw new ArgumentException(L.Get("Telemetry_UnknownVmMetric"))
         };
         if (!queries.TryGetValue(metric, out var query)) queries[metric] = query = new();

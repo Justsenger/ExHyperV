@@ -129,6 +129,7 @@ internal static class GpuDiskRecovery
         if (original.HasData && original.Data.Attached) return _ => { };
         HostDiskMountResult? mounted = null;
         WmiOperationReceipt? attach = null;
+        int opStartIndex = journal.OperationCount;
         async Task<ApiResponse<bool>> Inspect()
         {
             if (HostDiskResource.Image(path) != identity) return Fail(Conflict(SR.Gpu_ImageFileIdentityChanged));
@@ -149,7 +150,7 @@ internal static class GpuDiskRecovery
                 if (!now.HasData || now.Data.Number is not int number) return Conflict(SR.Gpu_MountedDiskIdentityMissing);
                 return await HostDiskService.DismountVhdxCoreAsync(path, number);
             });
-        return result => { mounted = result; attach = journal.LastOperation("AttachVirtualHardDisk"); };
+        return result => { mounted = result; attach = journal.LastOperationSince("AttachVirtualHardDisk", opStartIndex); };
     }
 
     internal static GpuRecoveryWork? OfflineHive(

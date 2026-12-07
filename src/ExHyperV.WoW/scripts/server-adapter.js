@@ -2781,24 +2781,29 @@ export function createServerAdapter(hooks = {}) {
           card.memoryUsedText = effectiveUsed != null ? formatBytesCompact(effectiveUsed) : '';
         };
         const gpuVals = vmMetrics.gpu?.values || {};
-        const findVal = (vals, needle) => Object.entries(vals).find(([k]) => k.toLowerCase().includes(needle))?.[1];
-        const g3dEntry = findVal(gpuVals, 'gpu3d') || findVal(gpuVals, '3d');
-        const gCopyEntry = findVal(gpuVals, 'gpucopy') || findVal(gpuVals, 'copy');
-        const gEncEntry = findVal(gpuVals, 'gpuencode') || findVal(gpuVals, 'encode');
-        const gDecEntry = findVal(gpuVals, 'gpudecode') || findVal(gpuVals, 'decode');
-        const gCompEntry = findVal(gpuVals, 'gpucompute') || findVal(gpuVals, 'compute');
+        const findVal = (vals, needle) =>
+          Object.entries(vals).find(([k]) => k.toLowerCase() === `gpuperformance.${needle}`)?.[1] ||
+          Object.entries(vals).find(([k]) => k.toLowerCase().endsWith(`.${needle}`))?.[1] ||
+          Object.entries(vals).find(([k]) => k.toLowerCase().endsWith(needle))?.[1] ||
+          Object.entries(vals).find(([k]) => k.toLowerCase().includes(needle))?.[1];
+        const g3dEntry = findVal(gpuVals, 'gpu3d');
+        const gCopyEntry = findVal(gpuVals, 'gpucopy');
+        const gEncEntry = findVal(gpuVals, 'gpuencode');
+        const gDecEntry = findVal(gpuVals, 'gpudecode');
+        const gCompEntry = findVal(gpuVals, 'gpucompute');
         const gBoundEntry = findVal(gpuVals, 'hasgpuengineinstance');
         const gDedEntry = findVal(gpuVals, 'dedicatedmemoryusedbytes');
         const gSharedEntry = findVal(gpuVals, 'sharedmemoryusedbytes');
         const gLocalEntry = findVal(gpuVals, 'localmemoryusedbytes');
         const gCommittedEntry = findVal(gpuVals, 'committedmemorybytes');
+        const gDedMemEntry = gDedEntry;
+        const gSharedMemEntry = gSharedEntry;
 
         if (isValidBoolSample(gBoundEntry)) vm.telemetry.gpuHasEngineInstance = gBoundEntry.value;
         if (isValidSample(gDedEntry)) vm.telemetry.gpuDedicatedMemoryUsedBytes = Math.max(0, Number(gDedEntry.value));
         if (isValidSample(gSharedEntry)) vm.telemetry.gpuSharedMemoryUsedBytes = Math.max(0, Number(gSharedEntry.value));
         if (isValidSample(gLocalEntry)) vm.telemetry.gpuLocalMemoryUsedBytes = Math.max(0, Number(gLocalEntry.value));
         if (isValidSample(gCommittedEntry)) vm.telemetry.gpuCommittedMemoryBytes = Math.max(0, Number(gCommittedEntry.value));
-
         if (isValidSample(g3dEntry) || isValidSample(gCopyEntry) || isValidSample(gEncEntry) || isValidSample(gDecEntry) || isValidSample(gCompEntry)) {
           const readPct = (entry) => (isValidSample(entry) ? Number(Math.max(0, Math.min(100, entry.value)).toFixed(1)) : null);
           const g3d = readPct(g3dEntry);
@@ -2913,6 +2918,49 @@ export function createServerAdapter(hooks = {}) {
               vm.telemetry.gpuCommittedMemoryBytes
             );
           }
+        }
+        if (isValidSample(gDedMemEntry)) {
+          vm.telemetry.gpuDedicatedUsedGb = Number((Math.max(0, Number(gDedMemEntry.value)) / 1073741824).toFixed(2));
+        }
+        if (isValidSample(gSharedMemEntry)) {
+          vm.telemetry.gpuSharedUsedGb = Number((Math.max(0, Number(gSharedMemEntry.value)) / 1073741824).toFixed(2));
+        }
+        const gpuAdapterRows =
+          vmMetrics.gpu?.collections?.GpuAssignments?.rows ||
+          vmMetrics.gpu?.collections?.gpuAssignments?.rows ||
+          null;
+        if (Array.isArray(gpuAdapterRows)) {
+          const byDevice = {};
+          const normKey = (raw) => {
+            let s = String(raw || '').trim().toUpperCase();
+            if (s.startsWith('\\\\?\\')) s = s.slice(4);
+            const brace = s.indexOf('#{') >= 0 ? s.indexOf('#{') : s.indexOf('{');
+            if (brace >= 0) s = s.slice(0, brace);
+            return s.replace(/#/g, '\\').replace(/^\\+|\\+$/g, '');
+          };
+          for (const row of gpuAdapterRows) {
+            const rv = row?.values || {};
+            const hostDevEntry = rv['Gpu.HostDeviceInstanceId'] || Object.entries(rv).find(([k]) => k.toLowerCase().endsWith('hostdeviceinstanceid'))?.[1];
+            const devKey = normKey(hostDevEntry?.value);
+            if (!devKey) continue;
+            const r3d = rv['GpuPerformance.AdapterGpu3d'];
+            const rCopy = rv['GpuPerformance.AdapterGpuCopy'];
+            const rEnc = rv['GpuPerformance.AdapterGpuEncode'];
+            const rDec = rv['GpuPerformance.AdapterGpuDecode'];
+            const rComp = rv['GpuPerformance.AdapterGpuCompute'];
+            const rDed = rv['GpuPerformance.AdapterDedicatedMemoryUsedBytes'];
+            const rShared = rv['GpuPerformance.AdapterSharedMemoryUsedBytes'];
+            const prev = byDevice[devKey] || { d3: 0, copy: 0, enc: 0, dec: 0, compute: 0, dedicatedGb: null, sharedGb: null };
+            if (isValidSample(r3d)) prev.d3 = Math.min(100, prev.d3 + Math.round(Math.max(0, Number(r3d.value))));
+            if (isValidSample(rCopy)) prev.copy = Math.min(100, prev.copy + Math.round(Math.max(0, Number(rCopy.value))));
+            if (isValidSample(rEnc)) prev.enc = Math.min(100, prev.enc + Math.round(Math.max(0, Number(rEnc.value))));
+            if (isValidSample(rDec)) prev.dec = Math.min(100, prev.dec + Math.round(Math.max(0, Number(rDec.value))));
+            if (isValidSample(rComp)) prev.compute = Math.min(100, prev.compute + Math.round(Math.max(0, Number(rComp.value))));
+            if (isValidSample(rDed)) prev.dedicatedGb = Number(((prev.dedicatedGb || 0) + Math.max(0, Number(rDed.value)) / 1073741824).toFixed(2));
+            if (isValidSample(rShared)) prev.sharedGb = Number(((prev.sharedGb || 0) + Math.max(0, Number(rShared.value)) / 1073741824).toFixed(2));
+            byDevice[devKey] = prev;
+          }
+          vm.telemetry.gpuByDevice = byDevice;
         }
       }
       if (changed) hooks.onVmTelemetryTick?.(adapterState.liveVms);
@@ -4994,11 +5042,30 @@ export function createServerAdapter(hooks = {}) {
     const refreshAfter = async () => {
       await Promise.all([refreshVmList(), vmId ? loadVmDetails(vmId, true) : Promise.resolve(), refreshHostSnapshot()]);
     };
+    const handleProgressEvents = (events) => {
+      for (const ev of events || []) {
+        const arg = ev?.arguments?.[0];
+        if (arg && typeof arg === 'object') notifySnap(arg);
+      }
+    };
+    let activeOperationId = null;
+    const runTrackedSessionCall = async (apiId, args) => {
+      try {
+        return await client.call(apiId, args, {
+          targetObjectId: sessionHandle,
+          background: true,
+          timeoutMs: 600000,
+          onOperationStart: (opId) => { activeOperationId = opId; },
+          onProgress: handleProgressEvents
+        });
+      } finally {
+        activeOperationId = null;
+      }
+    };
     const submitDecision = async (requestId, kind, payload) => {
-      const snap = await client.call(
+      const snap = await runTrackedSessionCall(
         'M:ExHyperV.Services.GpuDeploymentSession.SubmitDecisionAsync(ExHyperV.Models.GpuDeploymentDecision)',
-        { decision: buildDecisionModel(requestId, kind, payload) },
-        { targetObjectId: sessionHandle, background: true, timeoutMs: 600000 }
+        { decision: buildDecisionModel(requestId, kind, payload) }
       );
       const normalized = notifySnap(snap);
       await refreshAfter();
@@ -5007,20 +5074,9 @@ export function createServerAdapter(hooks = {}) {
     return {
       sessionHandle,
       start: async () => {
-        const snap = await client.call(
+        const snap = await runTrackedSessionCall(
           'M:ExHyperV.Services.GpuDeploymentSession.StartAsync(System.Action{ExHyperV.Models.GpuDeploymentSnapshot})',
-          { progress: { $callback: true } },
-          {
-            targetObjectId: sessionHandle,
-            background: true,
-            timeoutMs: 600000,
-            onProgress: (events) => {
-              for (const ev of events || []) {
-                const arg = ev?.arguments?.[0];
-                if (arg && typeof arg === 'object') notifySnap(arg);
-              }
-            }
-          }
+          { progress: { $callback: true } }
         );
         const normalized = notifySnap(snap);
         await refreshAfter();
@@ -5029,20 +5085,26 @@ export function createServerAdapter(hooks = {}) {
       submitDecision,
       backToPartitions: async (requestId = null) => submitDecision(requestId || lastPendingRequestId, 'backToPartitions'),
       cancel: async () => {
-        await client.call('M:ExHyperV.Services.GpuDeploymentSession.RequestCancellation', {}, { targetObjectId: sessionHandle }).catch(() => {});
-        const snap = await client.call('M:ExHyperV.Services.GpuDeploymentSession.CancelAsync', {}, { targetObjectId: sessionHandle });
+        const runningOp = activeOperationId;
+        if (runningOp && typeof client.cancelOperation === 'function') {
+          // 通过操作取消端点直接触发 CancellationToken -> RequestCancellation，绕开实例 callGate 串行锁阻塞。
+          await client.cancelOperation(runningOp).catch(() => {});
+        } else {
+          await client.call('M:ExHyperV.Services.GpuDeploymentSession.RequestCancellation', {}, { targetObjectId: sessionHandle }).catch(() => {});
+        }
+        const snap = await runTrackedSessionCall('M:ExHyperV.Services.GpuDeploymentSession.CancelAsync', {});
         const normalized = notifySnap(snap);
         await refreshAfter();
         return normalized;
       },
       retryCleanup: async () => {
-        const snap = await client.call('M:ExHyperV.Services.GpuDeploymentSession.RetryCleanupAsync', {}, { targetObjectId: sessionHandle });
+        const snap = await runTrackedSessionCall('M:ExHyperV.Services.GpuDeploymentSession.RetryCleanupAsync', {});
         const normalized = notifySnap(snap);
         await refreshAfter();
         return normalized;
       },
       reconcile: async () => {
-        const snap = await client.call('M:ExHyperV.Services.GpuDeploymentSession.ReconcileAsync', {}, { targetObjectId: sessionHandle });
+        const snap = await runTrackedSessionCall('M:ExHyperV.Services.GpuDeploymentSession.ReconcileAsync', {});
         const normalized = notifySnap(snap);
         await refreshAfter();
         return normalized;
@@ -5050,7 +5112,7 @@ export function createServerAdapter(hooks = {}) {
       getStatus: async () => normalizeGpuSnapshot(
         await client.call('M:ExHyperV.Services.GpuDeploymentSession.GetStatus', {}, { targetObjectId: sessionHandle })
       ),
-      release: async () => client.releaseObject(sessionHandle)
+      release: async (opts) => client.releaseObject(sessionHandle, opts)
     };
   }
 

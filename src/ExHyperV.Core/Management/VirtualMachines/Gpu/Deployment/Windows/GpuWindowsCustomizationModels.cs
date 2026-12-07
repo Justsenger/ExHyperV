@@ -27,12 +27,6 @@ internal enum PeBinaryArchitecture : ushort
     Chpe = 0x014D
 }
 
-internal enum GpuFilePresencePolicy
-{
-    Optional,
-    RequiredInSelectedPackage
-}
-
 internal sealed record GuestWindowsCapabilities(
     GuestWindowsArchitecture NativeArchitecture,
     bool HasSysWow64,

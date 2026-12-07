@@ -182,12 +182,12 @@ internal static class GpuPerformanceCounterParser
         var sharedMap = FindCounterInstances(raw, "Shared Usage");
         var localMap = FindCounterInstances(raw, "Local Usage");
         var committedMap = FindCounterInstances(raw, "Total Committed");
-        var allInstances = dedMap?.Keys
+        var allInstances = (dedMap?.Keys ?? [])
             .Concat(sharedMap?.Keys ?? [])
             .Concat(localMap?.Keys ?? [])
             .Concat(committedMap?.Keys ?? [])
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray() ?? [];
+            .ToArray();
 
         var sums = new Dictionary<Guid, (ulong Ded, ulong Shared, ulong Local, ulong Committed, int Handles)>();
         var luidSums = new Dictionary<(Guid VmId, (uint High, uint Low) Luid), (ulong Ded, ulong Shared, ulong Local, ulong Committed, int Handles)>();

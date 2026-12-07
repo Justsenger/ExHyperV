@@ -7,10 +7,6 @@ using Microsoft.Win32;
 
 namespace ExHyperV.Services;
 
-internal sealed record GpuWindowsOfflineExecutionResult(
-    string PrimaryStatusMessage,
-    IReadOnlyList<GpuRegistryApplyOutcome> StuckHives);
-
 /// <summary>
 /// 在写入前合并多卡计划、校验单实例冲突并按来宾能力确定性地执行文件与双离线 Hive 定制。
 /// </summary>
@@ -404,8 +400,16 @@ internal static class GpuWindowsPlanMergerAndExecutor
             {
                 if (string.IsNullOrWhiteSpace(pkg) || Path.GetFileName(pkg) != pkg) continue;
                 string pkgRoot = Path.Combine(item.PackagePlan.HostFileRepository, pkg);
+                if (!Directory.Exists(pkgRoot) || (File.GetAttributes(pkgRoot) & FileAttributes.ReparsePoint) != 0)
+                    continue;
                 string searchDir = Path.Combine(pkgRoot, relDir);
-                if (!Directory.Exists(searchDir)) continue;
+                if (!Directory.Exists(searchDir) || (File.GetAttributes(searchDir) & FileAttributes.ReparsePoint) != 0)
+                    continue;
+                string fullPkgRoot = Path.GetFullPath(pkgRoot).TrimEnd(Path.DirectorySeparatorChar);
+                string fullSearchDir = Path.GetFullPath(searchDir);
+                if (!fullSearchDir.Equals(fullPkgRoot, StringComparison.OrdinalIgnoreCase) &&
+                    !fullSearchDir.StartsWith(fullPkgRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    continue;
                 foreach (FileInfo f in new DirectoryInfo(searchDir).GetFiles(
                     pattern,
                     new EnumerationOptions
@@ -807,8 +811,8 @@ internal static class GpuWindowsPlanMergerAndExecutor
                 Match serialMatch = VpciSerialRegex.Match(locInfo);
                 if (serialMatch.Success && uint.TryParse(serialMatch.Groups["serial"].Value, out uint parsedSerial) && parsedSerial != expectedSerial)
                 {
-                    onWarning?.Invoke(SR.Gpu_VpciSlotChannelMismatchWarning(parsedSerial,bracedGuid,expectedSerial,candPath));
-                    return false;
+                    onWarning?.Invoke(SR.Gpu_VpciSlotChannelMismatchWarning(parsedSerial, bracedGuid, expectedSerial, candPath));
+                    continue;
                 }
 
                 matchedPciPaths.Add(candPath);
@@ -1289,7 +1293,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
         return controlSets.ToArray();
     }
 
-    private static string GetOfflineCurrentControlSetName(RegistryKey mountedSystemRoot, string mountKeyName)
+    internal static string GetOfflineCurrentControlSetName(RegistryKey mountedSystemRoot, string mountKeyName)
     {
         using var selectKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, "Select", writable: false);
         return selectKey?.GetValue("Current") is int num && num > 0

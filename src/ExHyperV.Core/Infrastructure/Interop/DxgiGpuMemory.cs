@@ -8,14 +8,6 @@ internal sealed record DxgiAdapterMemoryInfo(ulong? DedicatedVideoMemory, ulong?
 /// <summary>读取 DXGI DedicatedVideoMemory 与 SharedSystemMemory；D3DKMT 仅用于把适配器 LUID 精确关联到 PnP 实例。</summary>
 internal static class DxgiGpuMemory
 {
-    internal static IReadOnlyDictionary<string, ulong?> ReadAll()
-    {
-        var result = new Dictionary<string, ulong?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var pair in ReadAdapterMemoryInfo())
-            result[pair.Key] = pair.Value.DedicatedVideoMemory;
-        return result;
-    }
-
     internal static unsafe IReadOnlyDictionary<string, DxgiAdapterMemoryInfo> ReadAdapterMemoryInfo()
     {
         var readings = new List<(string InstanceId, ulong Dedicated, ulong Shared)>();
@@ -78,20 +70,6 @@ internal static class DxgiGpuMemory
             {
                 result[id] = new(dedicated, shared);
             }
-        }
-        return result;
-    }
-
-    internal static IReadOnlyDictionary<string, ulong?> MergeReadings(IEnumerable<(string InstanceId, ulong Bytes)> readings)
-    {
-        var result = new Dictionary<string, ulong?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (id, bytes) in readings)
-        {
-            if (string.IsNullOrWhiteSpace(id)) continue;
-            // 同一 PnP 实例可以有多个 DXGI LUID；一致值归并，冲突保持未知，不能相加或选首项。
-            if (result.TryGetValue(id, out ulong? previous))
-                result[id] = previous == bytes ? previous : null;
-            else result.Add(id, bytes);
         }
         return result;
     }

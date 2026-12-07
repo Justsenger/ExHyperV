@@ -126,6 +126,9 @@
   <data name="Checkpoint_AppliedGpuRemountFailed" xml:space="preserve">
     <value>快照已应用并重新启动，但重新挂载 GPU 分区失败：</value>
   </data>
+  <data name="Checkpoint_AppliedRemountGpuFailed" xml:space="preserve">
+    <value>快照已应用，但重新挂载 GPU 分区失败：</value>
+  </data>
   <data name="Checkpoint_AppliedRestartFailed" xml:space="preserve">
     <value>快照已应用，但重新启动失败：</value>
   </data>
@@ -134,6 +137,12 @@
   </data>
   <data name="Checkpoint_AppliedVmNotRestartable" xml:space="preserve">
     <value>快照已应用，但虚拟机未进入可重新启动的状态。</value>
+  </data>
+  <data name="Checkpoint_CreateAndRemountGpuFailed" xml:space="preserve">
+    <value>创建快照失败（{0}），且重新挂载 GPU 分区失败：{1}</value>
+  </data>
+  <data name="Checkpoint_CreatedRemountGpuFailed" xml:space="preserve">
+    <value>快照已创建，但重新挂载 GPU 分区失败：</value>
   </data>
   <data name="Checkpoint_DisabledForVm" xml:space="preserve">
     <value>此虚拟机已禁用快照。</value>
@@ -650,6 +659,9 @@
   </data>
   <data name="Gpu_OperationUnconfirmedRecoverySkipped" xml:space="preserve">
     <value>{0}: 底层操作尚未确认结束，未执行磁盘恢复。{1}</value>
+  </data>
+  <data name="Gpu_OptionalMetadataUpdateFailed" xml:space="preserve">
+    <value>[GPU Optional] 未能更新驱动版本元数据：{0}</value>
   </data>
   <data name="Gpu_OriginalControllerOrSlotChanged" xml:space="preserve">
     <value>原槽位或控制器已变化，未替换现有设备。</value>
@@ -1831,6 +1843,9 @@
   </data>
   <data name="Power_GpuSelectionNotApplicable" xml:space="preserve">
     <value>本次不是 GPU 修复，不能提交显卡选择。</value>
+  </data>
+  <data name="Power_OriginalStartErrorSuffix" xml:space="preserve">
+    <value>（原启动错误：{0}）</value>
   </data>
   <data name="Power_ShutdownConfirmationTimedOut" xml:space="preserve">
     <value>未能在限定时间内确认虚拟机已完全关机。</value>

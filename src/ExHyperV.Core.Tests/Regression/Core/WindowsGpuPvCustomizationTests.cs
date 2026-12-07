@@ -1153,12 +1153,13 @@ public sealed class WindowsGpuPvCustomizationTests
                 Assert.AreEqual(2, collectedHkrMfts.Count);
                 Assert.IsTrue(collectedHkrMfts.All(m => m.IsEncoder && m.GuestDllPath.StartsWith(@"C:\Windows\System32\HostDriverStore\FileRepository\", StringComparison.Ordinal)));
 
-                // 3. Build Intel & NVIDIA plans, verifying CopyToVmOverwrite libmfxhw64/32 collision is suppressed in favor of mfx_loader_dll_hw64/32.
+                // 3. Build Intel & NVIDIA plans, verifying silicon-verified direct libmfxhw64/32 from CopyToVmOverwrite is preserved
+                //    (the bare-metal mfx_loader_dll_hw* shim scans PnP for VEN_8086 and returns MFX_ERR_UNSUPPORTED on GPU-PV VEN_1414).
                 var intelSnapshot = new GpuWindowsHostSnapshot(
                     new[]
                     {
-                        new GpuFilePromotionRule("libmfxhw64.dll", "libmfxhw64.dll", "System32", GpuFilePromotionMode.Overwrite, new[] { intelPkgName }),
-                        new GpuFilePromotionRule("libmfxhw32.dll", "libmfxhw32.dll", "SysWOW64", GpuFilePromotionMode.Overwrite, new[] { intelPkgName }),
+                        new GpuFilePromotionRule("libmfxhw64.dll", "libmfxhw64.dll", "System32", GpuFilePromotionMode.Overwrite, new[] { intelPkgName }, UsePhysicalCopy: true),
+                        new GpuFilePromotionRule("libmfxhw32.dll", "libmfxhw32.dll", "SysWOW64", GpuFilePromotionMode.Overwrite, new[] { intelPkgName }, UsePhysicalCopy: true),
                         new GpuFilePromotionRule("vcruntime140.dll", "vcruntime140.dll", "System32", GpuFilePromotionMode.Overwrite, new[] { intelPkgName }),
                         new GpuFilePromotionRule("vulkan-1-64.dll", "vulkan-1.dll", "System32", GpuFilePromotionMode.WhenNewer, new[] { intelPkgName }),
                         new GpuFilePromotionRule("Intel_OpenCL_ICD64.dll", "OpenCL.dll", "System32", GpuFilePromotionMode.WhenNewer, new[] { intelPkgName })
@@ -1185,8 +1186,10 @@ public sealed class WindowsGpuPvCustomizationTests
                 Assert.AreEqual(GpuVendorVerificationTier.SiliconAuditedPendingOfflineDeployment, new QualcommWindowsGpuProfile().VerificationTier);
 
                 GpuWindowsVendorPlan intelPlan = intelProfile.BuildVendorPlan(intelPkgPlan, intelSnapshot);
-                Assert.IsFalse(intelPlan.RegistryFileRules.Any(r => r.SourceName.Equals("libmfxhw64.dll", StringComparison.OrdinalIgnoreCase)));
-                Assert.IsFalse(intelPlan.RegistryFileRules.Any(r => r.SourceName.Equals("libmfxhw32.dll", StringComparison.OrdinalIgnoreCase)));
+                Assert.IsTrue(intelPlan.RegistryFileRules.Any(r => r.SourceName.Equals("libmfxhw64.dll", StringComparison.OrdinalIgnoreCase)));
+                Assert.IsTrue(intelPlan.RegistryFileRules.Any(r => r.SourceName.Equals("libmfxhw32.dll", StringComparison.OrdinalIgnoreCase)));
+                Assert.IsFalse(intelPlan.VendorFileRules.Any(r => r.SourceName.Equals("mfx_loader_dll_hw64.dll", StringComparison.OrdinalIgnoreCase)));
+                Assert.IsFalse(intelPlan.VendorFileRules.Any(r => r.SourceName.Equals("mfx_loader_dll_hw32.dll", StringComparison.OrdinalIgnoreCase)));
                 Assert.AreEqual(2, intelPlan.VulkanSpecs.Count, "Package fallback must discover both igvk64.json and igvk32.json.");
                 Assert.AreEqual(2, intelPlan.OpenClSpecs.Count, "Package fallback must discover both igdrcl64.dll and igdrcl32.dll.");
 
@@ -1208,11 +1211,11 @@ public sealed class WindowsGpuPvCustomizationTests
                 GpuWindowsMergedPlan mergedNI = GpuWindowsPlanMergerAndExecutor.MergePlans(guestCaps, new[] { nvPlan, intelPlan });
 
                 var mfxRule = mergedIN.FilePromotions.Single(p => p.Rule.TargetSubDir == "System32" && p.Rule.TargetName == "libmfxhw64.dll");
-                Assert.AreEqual("mfx_loader_dll_hw64.dll", mfxRule.Rule.SourceName);
-                Assert.IsTrue(mfxRule.Rule.UsePhysicalCopy, "Suppressed CopyToVmOverwrite libmfxhw64.dll replacement must stay a read-only physical copy.");
+                Assert.AreEqual("libmfxhw64.dll", mfxRule.Rule.SourceName);
+                Assert.IsTrue(mfxRule.Rule.UsePhysicalCopy, "CopyToVmOverwrite direct libmfxhw64.dll must stay a read-only physical copy.");
                 var mfx32Rule = mergedIN.FilePromotions.Single(p => p.Rule.TargetSubDir == "SysWOW64" && p.Rule.TargetName == "libmfxhw32.dll");
-                Assert.AreEqual("mfx_loader_dll_hw32.dll", mfx32Rule.Rule.SourceName);
-                Assert.IsTrue(mfx32Rule.Rule.UsePhysicalCopy, "Suppressed CopyToVmOverwriteWow64 libmfxhw32.dll replacement must stay a read-only physical copy.");
+                Assert.AreEqual("libmfxhw32.dll", mfx32Rule.Rule.SourceName);
+                Assert.IsTrue(mfx32Rule.Rule.UsePhysicalCopy, "CopyToVmOverwriteWow64 direct libmfxhw32.dll must stay a read-only physical copy.");
                 var vplGen64Rule = mergedIN.FilePromotions.Single(p => p.Rule.TargetSubDir == "System32" && p.Rule.TargetName == "libmfx64-gen.dll");
                 Assert.AreEqual(GpuFilePromotionMode.WhenNewer, vplGen64Rule.Rule.Mode);
                 Assert.IsFalse(vplGen64Rule.Rule.UsePhysicalCopy, "Non-CopyToVm vendor rules should stay symbolic links.");

@@ -37,6 +37,29 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
         return ToolReply.From(await gpu.GetVmGpuAssignmentsAsync(valid));
     });
 
+    [McpServerTool(Name = "vm_gpu_remove", Title = "Remove VM GPU Partition", Destructive = true, OpenWorld = false)]
+    [Description("Remove a GPU-P partition assignment from the target VM by adapterId.")]
+    public Task<CallToolResult> Remove(Guid vmId,
+        [Description("AdapterId from vm_gpu_assignments to remove.")] string adapterId,
+        CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
+    {
+        Guid valid = ToolReply.VmId(vmId);
+        await scopeGuard.DemandVmIdAsync(valid, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        string requested = adapterId?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(requested))
+            return ToolReply.Error(L.Get("Gpu_AdapterNotFound"), ApiErrorKind.InvalidArgument);
+        var current = await gpu.GetVmGpuAssignmentsAsync(valid);
+        if (!current.HasData) return ToolReply.From(current);
+        var matches = current.Data.Where(a => string.Equals(a.AdapterId, requested, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (matches.Length == 0)
+            return ToolReply.Error(L.Get("Gpu_AdapterNotFound"), ApiErrorKind.NotFound);
+        if (matches.Length > 1)
+            return ToolReply.Error(L.Get("Gpu_AdapterNotFound"), ApiErrorKind.AmbiguousTarget);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ToolReply.From(await gpu.RemoveGpuPartitionAsync(valid, matches[0]));
+    });
+
     [McpServerTool(Name = "gpu_deployment_create", Title = "Create GPU Deployment Session", Destructive = false, OpenWorld = false)]
     [Description("Create an in-process GPU-PV deployment session for a VM and one or more host GPUs from host_gpus. Call gpu_deployment_start to begin.")]
     public Task<CallToolResult> Create(Guid vmId,
@@ -131,6 +154,11 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
     [Description("Retry cleanup when AllowedActions includes RetryCleanup.")]
     public Task<CallToolResult> RetryCleanup(Guid sessionId, CancellationToken cancellationToken = default) =>
         Change(sessionId, session => session.RetryCleanupAsync(), cancellationToken);
+
+    [McpServerTool(Name = "gpu_deployment_reconcile", Title = "Reconcile GPU Deployment State", Destructive = false, OpenWorld = false)]
+    [Description("Verify live VM GPU state against the deployment journal when AllowedActions includes Reconcile.")]
+    public Task<CallToolResult> Reconcile(Guid sessionId, CancellationToken cancellationToken = default) =>
+        Change(sessionId, session => session.ReconcileAsync(), cancellationToken);
 
     [McpServerTool(Name = "gpu_deployment_release", Title = "Release GPU Deployment Session", Destructive = false, OpenWorld = false)]
     [Description("Release a finished GPU deployment session handle once cleanup state is resolved.")]

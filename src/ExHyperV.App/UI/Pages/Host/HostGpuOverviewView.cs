@@ -119,12 +119,6 @@ internal sealed partial class HostGpuOverviewView : UserControl
     };
     private readonly StackPanel legendVmStack = new() { Spacing = 8 };
     private readonly Grid legendGrid = new() { ColumnSpacing = 6, RowSpacing = 6, VerticalAlignment = VerticalAlignment.Top };
-    private readonly TextBlock emptyVmNote = new()
-    {
-        FontSize = 11.5,
-        TextWrapping = TextWrapping.Wrap,
-        Visibility = Visibility.Collapsed
-    };
     private readonly List<LegendChipHandle> legendChips = [];
     private readonly List<GpuCardVisual> cardVisuals = [];
 
@@ -155,7 +149,6 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
         hostPinBox.Child = hostPinStack;
         legendVmStack.Children.Add(legendGrid);
-        legendVmStack.Children.Add(emptyVmNote);
         legendScroll.Content = legendVmStack;
         legendScroll.AttachScrollbarClearance(legendVmStack, bottomSpacing: 0);
 
@@ -652,11 +645,9 @@ internal sealed partial class HostGpuOverviewView : UserControl
     {
         double savedOffset = legendScroll.VerticalOffset;
         Brush divider = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewStageStrokeBrush");
-        Brush secondary = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewSecondaryBrush");
 
         legendBox.BorderBrush = divider;
         hostPinBox.BorderBrush = divider;
-        emptyVmNote.Foreground = secondary;
 
         hostPinStack.Children.Clear();
         legendGrid.Children.Clear();
@@ -680,7 +671,6 @@ internal sealed partial class HostGpuOverviewView : UserControl
         bool hasVmChips = legendChips.Any(c => !c.IsPinned);
         hostPinBox.BorderThickness = hasVmChips ? new Thickness(0, 0, 0, 1) : new Thickness(0);
         legendGrid.Visibility = hasVmChips ? Visibility.Visible : Visibility.Collapsed;
-        emptyVmNote.Visibility = Visibility.Collapsed;
 
         lastLegendColumns = -1;
         ArrangeLegendColumns();

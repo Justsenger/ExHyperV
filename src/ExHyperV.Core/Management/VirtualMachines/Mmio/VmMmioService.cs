@@ -34,7 +34,7 @@ namespace ExHyperV.Services
                     HighBaseMiB = obj.TryGet<ulong>("HighMmioGapBase")
                 });
 
-            return response.IsEmpty ? ApiResponse<VmMmioSettings>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound) : response;
+            return response.IsEmpty ? ApiResponse<VmMmioSettings>.Fail(string.Format(Properties.Resources.Error_Vm_NotFound, vmId), kind: ApiErrorKind.NotFound) : response;
         }
 
         /// <summary>核对虚拟机未运行后，只写入指定的一个 MMIO 属性。</summary>
@@ -48,63 +48,44 @@ namespace ExHyperV.Services
                 return ApiResponse.Fail(SR.Mmio_VmGuidAndConfigRequired, kind: ApiErrorKind.InvalidArgument);
             if (propertyName is not (nameof(VmMmioSettings.LowSizeMiB) or nameof(VmMmioSettings.HighSizeMiB) or nameof(VmMmioSettings.HighBaseMiB)))
                 return ApiResponse.Fail(SR.Mmio_PropertyUnsupported, kind: ApiErrorKind.InvalidArgument);
-            var state = await VmConfigurationState.ReadAsync(vmId);
-            if (!state.HasData)
-                return state.Success
-                    ? ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
-                    : ApiResponse.FromFailure(state);
-            var condition = GetModificationCondition(state.Data!.State);
-            if (!condition.CanModify) return condition.ToResponse();
-            return await WmiApi.WithObjectAsync(
-                wql: RealizedSettingsWql(vmId),
-                modifier: obj =>
-                {
-                    switch (propertyName)
+            return await VmSettingsWriteLock.RunAsync(vmId, async () =>
+            {
+                var state = await VmConfigurationState.ReadAsync(vmId);
+                if (!state.HasData)
+                    return state.Success
+                        ? ApiResponse.Fail(string.Format(Properties.Resources.Error_Vm_NotFound, vmId), kind: ApiErrorKind.NotFound)
+                        : ApiResponse.FromFailure(state);
+                var condition = GetModificationCondition(state.Data!.State);
+                if (!condition.CanModify) return condition.ToResponse();
+                return await WmiApi.WithObjectAsync(
+                    wql: RealizedSettingsWql(vmId),
+                    modifier: obj =>
                     {
-                        case nameof(VmMmioSettings.LowSizeMiB):
-                            obj.TrySet("LowMmioGapSize", settings.LowSizeMiB);
-                            break;
-                        case nameof(VmMmioSettings.HighSizeMiB):
-                            obj.TrySet("HighMmioGapSize", settings.HighSizeMiB);
-                            break;
-                        case nameof(VmMmioSettings.HighBaseMiB):
-                            obj.TrySet("HighMmioGapBase", settings.HighBaseMiB);
-                            break;
-                        default:
-                            throw new ArgumentOutOfRangeException(nameof(propertyName), propertyName, "Unsupported MMIO setting");
-                    }
-                });
-        }
-
-        internal static async Task<VmMmioSettings?> GetSettingsAsync(string vmName)
-        {
-            var identity = await VmIdentity.ResolveAsync(vmName);
-            if (!identity.HasData) return null;
-            var response = await GetSettingsAsync(identity.Data);
-            return response.HasData ? response.Data : null;
-        }
-
-        internal static async Task<ApiResponse> SetSettingAsync(string vmName, VmMmioSettings settings, string propertyName)
-        {
-            var identity = await VmIdentity.ResolveAsync(vmName);
-            if (!identity.HasData) return ApiResponse.Fail(identity.Error, identity.Code, identity.ErrorSource, identity.Exception, identity.ErrorKind);
-            return await SetSettingAsync(identity.Data, settings, propertyName);
-        }
-
-        internal static async Task<bool> ConfigureMmioAsync(string vmName)
-        {
-            var identity = await VmIdentity.ResolveAsync(vmName);
-            if (!identity.HasData) return false;
-            return (await ConfigureMmioAsync(identity.Data)).Success;
+                        switch (propertyName)
+                        {
+                            case nameof(VmMmioSettings.LowSizeMiB):
+                                obj.TrySet("LowMmioGapSize", settings.LowSizeMiB);
+                                break;
+                            case nameof(VmMmioSettings.HighSizeMiB):
+                                obj.TrySet("HighMmioGapSize", settings.HighSizeMiB);
+                                break;
+                            case nameof(VmMmioSettings.HighBaseMiB):
+                                obj.TrySet("HighMmioGapBase", settings.HighBaseMiB);
+                                break;
+                            default:
+                                throw new ArgumentOutOfRangeException(nameof(propertyName), propertyName, "Unsupported MMIO setting");
+                        }
+                    });
+            });
         }
 
         private const ulong ProbeSizeMb = 1024UL;
 
-        // 沿用旧版逐档启停探测顺序，覆盖 50、48、47、46、44、42、40、39、38、37、36 位。
+        // 逐档启停探测顺序（与 vmwp 48-bit GPA 硬上限对齐）：覆盖 48、47、46、44、42、40、39、38、37、36 位，
         // 最后一项 34816MB 是旧平台的安全下限。
         private static readonly ulong[] ProbeCeilingCandidatesMb =
         {
-            1073741824UL, 268435456UL, 134217728UL, 67108864UL,
+            268435456UL, 134217728UL, 67108864UL,
             16777216UL, 4194304UL, 1048576UL, 524288UL,
             262144UL, 131072UL, 65536UL, 34816UL
         };
@@ -154,49 +135,85 @@ namespace ExHyperV.Services
         {
             if (vmId == Guid.Empty)
                 return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
-            try
+            return await VmSettingsWriteLock.RunAsync(vmId, async () =>
             {
-                ulong hostCeilingMb = await EnsureCeilingAsync(vmId);
-                uint? vmPhysicalAddressWidth = await TryReadVmPhysicalAddressWidthAsync(vmId);
+                var state = await VmConfigurationState.ReadAsync(vmId);
+                if (!state.HasData)
+                    return state.Success
+                        ? ApiResponse.Fail(string.Format(Properties.Resources.Error_Vm_NotFound, vmId), kind: ApiErrorKind.NotFound)
+                        : ApiResponse.FromFailure(state);
+                var condition = GetModificationCondition(state.Data!.State);
+                if (!condition.CanModify) return condition.ToResponse();
+                try
+                {
+                    ulong hostCeilingMb = await EnsureCeilingAsync(vmId);
+                    uint? vmPhysicalAddressWidth = await TryReadVmPhysicalAddressWidthAsync(vmId);
 
-                var resp = await WmiApi.WithObjectAsync(
-                    wql: RealizedSettingsWql(vmId),
-                    modifier: obj =>
-                    {
-                        string subType = obj["VirtualSystemSubType"]?.ToString() ?? string.Empty;
-                        int generation = subType == "Microsoft:Hyper-V:SubType:1" ? 1 : 2;
-                        Version? configVersion = Version.TryParse(obj["Version"]?.ToString(), out var parsed) ? parsed : null;
-                        bool isIsolated = (obj.TryGet<bool>("GuestStateIsolationEnabled") ?? false)
-                            || (obj.TryGet<ushort>("GuestStateIsolationType") is > 0);
+                    var resp = await WmiApi.WithObjectAsync(
+                        wql: RealizedSettingsWql(vmId),
+                        modifier: obj =>
+                        {
+                            ulong effectiveCeilingMb = ClampCeilingFromSettings(obj, hostCeilingMb, vmPhysicalAddressWidth);
+                            var p = ComputeMmioPlan(effectiveCeilingMb);
 
-                        ulong effectiveCeilingMb = ClampCeilingForVm(
-                            hostCeilingMb,
-                            generation,
-                            configVersion,
-                            vmPhysicalAddressWidth,
-                            isIsolated);
-                        var p = ComputeMmioPlan(effectiveCeilingMb);
+                            CoreDiagnostics.Report("MmioCalculated", TraceEventType.Verbose);
+                            CoreDiagnostics.Report("HighMmioBase", TraceEventType.Verbose, details: $"mib={p.BaseMiB}");
+                            CoreDiagnostics.Report("HighMmioSize", TraceEventType.Verbose, details: $"mib={p.HighSizeMiB}");
+                            CoreDiagnostics.Report("LowMmioSize", TraceEventType.Verbose, details: $"mib={p.LowSizeMiB}");
 
-                        CoreDiagnostics.Report("MmioCalculated", TraceEventType.Verbose);
-                        CoreDiagnostics.Report("HighMmioBase", TraceEventType.Verbose, details: $"mib={p.BaseMiB}");
-                        CoreDiagnostics.Report("HighMmioSize", TraceEventType.Verbose, details: $"mib={p.HighSizeMiB}");
-                        CoreDiagnostics.Report("LowMmioSize", TraceEventType.Verbose, details: $"mib={p.LowSizeMiB}");
+                            obj["HighMmioGapBase"] = p.BaseMiB;
+                            obj["HighMmioGapSize"] = p.HighSizeMiB;
+                            obj["LowMmioGapSize"] = p.LowSizeMiB;
+                            obj["GuestControlledCacheTypes"] = true;
+                        });
 
-                        obj["HighMmioGapBase"] = p.BaseMiB;
-                        obj["HighMmioGapSize"] = p.HighSizeMiB;
-                        obj["LowMmioGapSize"] = p.LowSizeMiB;
-                        obj["GuestControlledCacheTypes"] = true;
-                    });
+                    if (resp.Success) CoreDiagnostics.Report("MmioApplied", TraceEventType.Information);
+                    return resp;
+                }
+                catch (OperationOutcomeUnknownException ex) { return ex.Result; }
+                catch (Exception ex)
+                {
+                    CoreDiagnostics.Report("MmioApplyFailed", error: ex);
+                    return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed);
+                }
+            });
+        }
 
-                if (resp.Success) CoreDiagnostics.Report("MmioApplied", TraceEventType.Information);
-                return resp;
-            }
-            catch (OperationOutcomeUnknownException ex) { return ex.Result; }
-            catch (Exception ex)
+        private static ulong ClampCeilingFromSettings(System.Management.ManagementBaseObject obj, ulong hostCeilingMb, uint? vmPhysicalAddressWidth)
+        {
+            string subType = obj["VirtualSystemSubType"]?.ToString() ?? string.Empty;
+            int generation = subType == "Microsoft:Hyper-V:SubType:1" ? 1 : 2;
+            Version? configVersion = Version.TryParse(obj["Version"]?.ToString(), out var parsed) ? parsed : null;
+            static object? ReadProp(System.Management.ManagementBaseObject source, string name)
             {
-                CoreDiagnostics.Report("MmioApplyFailed", error: ex);
-                return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed);
+                try { return source[name]; }
+                catch (System.Management.ManagementException) { return null; }
             }
+            bool isIsolated = ReadProp(obj, "GuestStateIsolationEnabled") is true
+                || (ReadProp(obj, "GuestStateIsolationType") is IConvertible conv && Convert.ToUInt16(conv) > 0);
+            return ClampCeilingForVm(hostCeilingMb, generation, configVersion, vmPhysicalAddressWidth, isIsolated);
+        }
+
+        /// <summary>无副作用读取已知宿主 MMIO 上限：优先进程内缓存，其次持久化配置，最后直接查询 Hypervisor 物理地址位宽。</summary>
+        internal static ulong? ReadKnownHostCeilingMb()
+        {
+            if (_cachedCeilingMb is ulong cached && cached > 0) return cached;
+            if (MmioSettingsStore.GetMmioCeilingMb() is ulong saved && saved > 0) return saved;
+            if (HypervisorAddressWidthInfo.ReadPhysicalAddressWidth() is uint hostPaw &&
+                HypervisorAddressWidthInfo.ToHostMmioCeilingMiB(hostPaw) is ulong direct &&
+                direct > 0)
+                return direct;
+            return null;
+        }
+
+        /// <summary>结合宿主已知上限与目标虚拟机的代数、配置版本、单机 PAW 与隔离状态计算生效 MMIO 方案（不触发启停探测）。</summary>
+        internal static async Task<MmioPlan?> ResolveEffectiveMmioPlanAsync(
+            Guid vmId, int generation, Version? configVersion, bool isIsolated)
+        {
+            ulong? hostCeilingMb = ReadKnownHostCeilingMb();
+            if (hostCeilingMb is not ulong ceiling || ceiling == 0) return null;
+            uint? vmPaw = await TryReadVmPhysicalAddressWidthAsync(vmId).ConfigureAwait(false);
+            return ComputeMmioPlan(ClampCeilingForVm(ceiling, generation, configVersion, vmPaw, isIsolated));
         }
 
         /// <summary>MMIO 间隙方案（单位 MiB）：高位基址、高位大小、低位大小。</summary>

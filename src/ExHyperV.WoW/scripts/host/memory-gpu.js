@@ -760,18 +760,44 @@ export function buildHostGpuBreakdown(deviceKind = 'gpu') {
       let vmDecSum = 0;
       let vmVramSum = 0;
 
+      const normHostGpuKey = (raw) => {
+        let s = String(raw || '').trim().toUpperCase();
+        if (s.startsWith('\\\\?\\')) s = s.slice(4);
+        const brace = s.indexOf('#{') >= 0 ? s.indexOf('#{') : s.indexOf('{');
+        if (brace >= 0) s = s.slice(0, brace);
+        return s.replace(/#/g, '\\').replace(/^\\+|\\+$/g, '');
+      };
+      const thisGpuKey = normHostGpuKey(gpu.instanceId || gpu.id);
+
       assignedList.forEach((vmName, idx) => {
         const v = runningVms.find((x) => x.name === vmName);
         if (!v) return;
         const slotIdx = vmSlotByName.has(vmName) ? vmSlotByName.get(vmName) : idx;
         const tel = v.telemetry || {};
-        const d3 = Math.max(0, readNullableFloat(isNpu ? tel.gpuComputePct : tel.gpu3dPct) ?? 0);
-        const copy = isNpu ? 0 : Math.max(0, readNullableFloat(tel.gpuCopyPct) ?? 0);
-        const enc = isNpu ? 0 : Math.max(0, readNullableFloat(tel.gpuEncPct) ?? 0);
-        const dec = isNpu ? 0 : Math.max(0, readNullableFloat(tel.gpuDecPct) ?? 0);
-        const rawVmVram = isUmaGpu
-          ? readNullableFloat(gpu.vmVramByName?.[vmName] ?? tel.gpuSharedUsedGb ?? v.gpuSharedUsedGb ?? tel.gpuVramUsedGb)
-          : readNullableFloat(gpu.vmVramByName?.[vmName] ?? tel.gpuVramUsedGb ?? tel.gpuDedicatedUsedGb ?? v.gpuVramUsedGb);
+        const perAdapter = thisGpuKey && tel.gpuByDevice ? tel.gpuByDevice[thisGpuKey] : null;
+        const vmAssignedGpuCount = Array.isArray(v.gpuAssignments)
+          ? v.gpuAssignments.length
+          : (tel.gpuByDevice ? Object.keys(tel.gpuByDevice).length : 1);
+        const allowAggregateFallback = !tel.gpuByDevice && vmAssignedGpuCount <= 1;
+        const d3 = perAdapter
+          ? Math.max(0, readNullableFloat(isNpu ? perAdapter.compute : perAdapter.d3) ?? 0)
+          : (allowAggregateFallback ? Math.max(0, readNullableFloat(isNpu ? tel.gpuComputePct : tel.gpu3dPct) ?? 0) : 0);
+        const copy = isNpu ? 0 : (perAdapter
+          ? Math.max(0, readNullableFloat(perAdapter.copy) ?? 0)
+          : (allowAggregateFallback ? Math.max(0, readNullableFloat(tel.gpuCopyPct) ?? 0) : 0));
+        const enc = isNpu ? 0 : (perAdapter
+          ? Math.max(0, readNullableFloat(perAdapter.enc) ?? 0)
+          : (allowAggregateFallback ? Math.max(0, readNullableFloat(tel.gpuEncPct) ?? 0) : 0));
+        const dec = isNpu ? 0 : (perAdapter
+          ? Math.max(0, readNullableFloat(perAdapter.dec) ?? 0)
+          : (allowAggregateFallback ? Math.max(0, readNullableFloat(tel.gpuDecPct) ?? 0) : 0));
+        const rawVmVram = perAdapter
+          ? readNullableFloat(gpu.vmVramByName?.[vmName] ?? (isUmaGpu ? perAdapter.sharedGb : perAdapter.dedicatedGb))
+          : (allowAggregateFallback
+              ? (isUmaGpu
+                  ? readNullableFloat(gpu.vmVramByName?.[vmName] ?? tel.gpuSharedUsedGb ?? v.gpuSharedUsedGb ?? tel.gpuVramUsedGb)
+                  : readNullableFloat(gpu.vmVramByName?.[vmName] ?? tel.gpuVramUsedGb ?? tel.gpuDedicatedUsedGb ?? v.gpuVramUsedGb))
+              : readNullableFloat(gpu.vmVramByName?.[vmName]));
         const vmVramGb = Math.max(0, rawVmVram ?? 0);
         vmD3Sum += d3;
         vmCopySum += copy;

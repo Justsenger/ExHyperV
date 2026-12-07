@@ -24,7 +24,6 @@ public sealed partial class VmGpuSettingsView
     private GpuDeploymentSnapshot? snapshot;
     private bool cancellationRequested;
     private bool returnToListOnCleanCancel;
-    private string? renderedStepsSignature;
 
     private ProgressBar? activeStepProgressBar;
     private TextBlock? activeStepProgressText;
@@ -72,7 +71,6 @@ public sealed partial class VmGpuSettingsView
         workflow = session;
         snapshot = null;
         cancellationRequested = false;
-        renderedStepsSignature = null;
         renderedStructureSignature = null;
         activeStepProgressBar = null;
         activeStepProgressText = null;
@@ -137,7 +135,8 @@ public sealed partial class VmGpuSettingsView
         else if (result.State is GpuDeploymentState.Cancelled or GpuDeploymentState.Failed or GpuDeploymentState.CleanupRequired)
         {
             try { await RefreshAssignmentsAsync(); }
-            catch (InvalidOperationException error)
+            catch (OperationCanceledException) when (closing || IsStopped) { return; }
+            catch (Exception error)
             {
                 Notice(L10n.Format("Gpu_RefreshFailed", CoreMessageResolver.ResolveException(error)), InfoBarSeverity.Warning);
             }
@@ -205,7 +204,6 @@ public sealed partial class VmGpuSettingsView
         }
 
         renderedStructureSignature = structureSignature;
-        renderedStepsSignature = structureSignature;
         activeStepProgressBar = null;
         activeStepProgressText = null;
 
@@ -419,6 +417,7 @@ public sealed partial class VmGpuSettingsView
             copyIcon.Glyph = "\uE73E";
             ToolTipService.SetToolTip(copyBtn, L10n.Get("Dev_Copied"));
             await Task.Delay(1600);
+            if (closing || IsStopped) return;
             copyIcon.Glyph = "\uE8C8";
             ToolTipService.SetToolTip(copyBtn, copyTip);
         });
@@ -506,7 +505,7 @@ public sealed partial class VmGpuSettingsView
 
     private void EnsureNoUnfinishedDeployment()
     {
-        if (unconfirmedRemovals.TryGetValue(VmId, out var removal)) throw new InvalidOperationException(removal);
+        if (unconfirmedRemovals.TryGetValue(VmId, out var removal)) throw new InvalidOperationException(removal.Detail);
         if (!CanReleaseWorkflow()) throw new InvalidOperationException(L10n.Get("Gpu_UnfinishedDeployment"));
     }
 
@@ -545,7 +544,8 @@ public sealed partial class VmGpuSettingsView
 
     public override async Task StopAsync()
     {
-        await stopGate.WaitAsync();
+        try { await stopGate.WaitAsync(); }
+        catch (ObjectDisposedException) { return; }
         if (IsStopped) { stopGate.Release(); return; }
         gpuStopFailures.Clear();
         closing = true;
@@ -609,7 +609,9 @@ public sealed partial class VmGpuSettingsView
                 closing = false;
                 RefreshActions();
             }
+            bool disposeGate = IsStopped;
             stopGate.Release();
+            if (disposeGate) stopGate.Dispose();
         }
     }
 
@@ -621,7 +623,6 @@ public sealed partial class VmGpuSettingsView
             await Task.Delay(50);
 
         workflow = null;
-        renderedStepsSignature = null;
         renderedStructureSignature = null;
         activeStepProgressBar = null;
         activeStepProgressText = null;

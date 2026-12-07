@@ -126,6 +126,9 @@
   <data name="Checkpoint_AppliedGpuRemountFailed" xml:space="preserve">
     <value>Snapshot applied and VM restarted, but failed to remount GPU partitioning: </value>
   </data>
+  <data name="Checkpoint_AppliedRemountGpuFailed" xml:space="preserve">
+    <value>Snapshot applied, but remounting the GPU partition failed: </value>
+  </data>
   <data name="Checkpoint_AppliedRestartFailed" xml:space="preserve">
     <value>Snapshot applied, but restart failed: </value>
   </data>
@@ -134,6 +137,12 @@
   </data>
   <data name="Checkpoint_AppliedVmNotRestartable" xml:space="preserve">
     <value>Snapshot applied, but the VM did not enter a restartable state.</value>
+  </data>
+  <data name="Checkpoint_CreateAndRemountGpuFailed" xml:space="preserve">
+    <value>Failed to create snapshot ({0}), and remounting the GPU partition failed: {1}</value>
+  </data>
+  <data name="Checkpoint_CreatedRemountGpuFailed" xml:space="preserve">
+    <value>Snapshot created, but remounting the GPU partition failed: </value>
   </data>
   <data name="Checkpoint_DisabledForVm" xml:space="preserve">
     <value>Snapshots are disabled for this VM.</value>
@@ -650,6 +659,9 @@
   </data>
   <data name="Gpu_OperationUnconfirmedRecoverySkipped" xml:space="preserve">
     <value>{0}: The underlying operation has not been confirmed complete. Disk recovery was not performed. {1}</value>
+  </data>
+  <data name="Gpu_OptionalMetadataUpdateFailed" xml:space="preserve">
+    <value>[GPU Optional] Failed to update driver version metadata: {0}</value>
   </data>
   <data name="Gpu_OriginalControllerOrSlotChanged" xml:space="preserve">
     <value>The original slot or controller has changed. The existing device was not replaced.</value>
@@ -1831,6 +1843,9 @@ Device restore failed: {1}</value>
   </data>
   <data name="Power_GpuSelectionNotApplicable" xml:space="preserve">
     <value>This operation is not a GPU repair, so a GPU selection cannot be submitted.</value>
+  </data>
+  <data name="Power_OriginalStartErrorSuffix" xml:space="preserve">
+    <value> (original start error: {0})</value>
   </data>
   <data name="Power_ShutdownConfirmationTimedOut" xml:space="preserve">
     <value>Could not confirm that the VM was completely shut down within the time limit.</value>

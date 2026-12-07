@@ -60,9 +60,7 @@ namespace ExHyperV.Services
             internal RebindCandidate(string id)
             {
                 Id = id;
-                string path = id.StartsWith(@"\\?\", StringComparison.Ordinal) ? id[4..] : id;
-                int end = path.IndexOf("#{", StringComparison.Ordinal);
-                DeviceInstanceId = end >= 0 ? path[..end].Replace('#', '\\') : id;
+                DeviceInstanceId = GpuDeviceId.ExtractRebindDeviceInstanceId(id);
             }
         }
 
@@ -181,22 +179,28 @@ namespace ExHyperV.Services
             try
             {
                 var devices = await Task.Run(() => VmcxSchema.GpuPvDevices(VmcxDocument.Read(location.Data.Path).ToLegacyNodes()));
-                var result = devices.Where(p => !p.IsStructurallyComplete)
-                    .Select(p => new StaleGpuPartition(vmId, p.VdevNumber, p.Instance, p.HostResource, null, true)).ToList();
-                var pinned = devices.Where(p => p.IsStructurallyComplete && !string.IsNullOrEmpty(p.HostResource)).ToList();
-                if (pinned.Count == 0) return ApiResponse<IReadOnlyList<StaleGpuPartition>>.Ok(result.AsReadOnly());
-                var pool = await GetPartitionableGpuPoolAsync();
-                if (!pool.HasData) return ApiResponse<IReadOnlyList<StaleGpuPartition>>.Fail(pool.Error, pool.Code, pool.ErrorSource, pool.Exception, pool.ErrorKind);
-                var exact = new HashSet<string>(pool.Data, StringComparer.OrdinalIgnoreCase);
-                foreach (var device in pinned)
-                {
-                    if (exact.Contains(device.HostResource)) continue;
-                    result.Add(new(vmId, device.VdevNumber, device.Instance, device.HostResource,
-                        FindRebindCandidates(device.HostResource, pool.Data), false, null));
-                }
-                return ApiResponse<IReadOnlyList<StaleGpuPartition>>.Ok(result.AsReadOnly());
+                return await FindStaleGpuPartitionsFromDevicesAsync(vmId, devices);
             }
             catch (Exception error) { return ApiResponse<IReadOnlyList<StaleGpuPartition>>.Fail(error.Message, exception: error, kind: ApiErrorKind.OperationFailed); }
+        }
+
+        private static async Task<ApiResponse<IReadOnlyList<StaleGpuPartition>>> FindStaleGpuPartitionsFromDevicesAsync(
+            Guid vmId, IReadOnlyList<VmcxSchema.VmcxGpuPv> devices)
+        {
+            var result = devices.Where(p => !p.IsStructurallyComplete)
+                .Select(p => new StaleGpuPartition(vmId, p.VdevNumber, p.Instance, p.HostResource, null, true)).ToList();
+            var pinned = devices.Where(p => p.IsStructurallyComplete && !string.IsNullOrEmpty(p.HostResource)).ToList();
+            if (pinned.Count == 0) return ApiResponse<IReadOnlyList<StaleGpuPartition>>.Ok(result.AsReadOnly());
+            var pool = await GetPartitionableGpuPoolAsync();
+            if (!pool.HasData) return ApiResponse<IReadOnlyList<StaleGpuPartition>>.Fail(pool.Error, pool.Code, pool.ErrorSource, pool.Exception, pool.ErrorKind);
+            var exact = new HashSet<string>(pool.Data, StringComparer.OrdinalIgnoreCase);
+            foreach (var device in pinned)
+            {
+                if (exact.Contains(device.HostResource)) continue;
+                result.Add(new(vmId, device.VdevNumber, device.Instance, device.HostResource,
+                    FindRebindCandidates(device.HostResource, pool.Data), false, null));
+            }
+            return ApiResponse<IReadOnlyList<StaleGpuPartition>>.Ok(result.AsReadOnly());
         }
 
         internal static ApiResponse ValidateRepairTargets(Guid vmId, IReadOnlyList<StaleGpuPartition> targets)
@@ -227,63 +231,77 @@ namespace ExHyperV.Services
             if (list.Any(target => target.RequiresSelection))
                 return ApiResponse<RepairResult>.Fail(SR.Gpu_RepairMultipleCandidatesRequireSelection, kind: ApiErrorKind.AmbiguousTarget);
             if (list.Length == 0) return ApiResponse<RepairResult>.Ok(new(0, 0));
-            var location = await ResolveVmcxAsync(vmId);
-            if (!location.HasData) return ApiResponse<RepairResult>.Fail(location.Error, location.Code, location.ErrorSource, location.Exception, location.ErrorKind);
-            if (location.Data.State != State_Off) return ApiResponse<RepairResult>.Fail(SR.Gpu_RepairRequiresVmPoweredOff, kind: ApiErrorKind.InvalidState);
-            var scan = await FindStaleGpuPartitionsAsync(vmId);
-            if (!scan.HasData) return ApiResponse<RepairResult>.Fail(scan.Error, scan.Code, scan.ErrorSource, scan.Exception, scan.ErrorKind);
-            var refreshed = ValidateRepairSnapshot(list, scan.Data);
-            if (!refreshed.Success) return ApiResponse<RepairResult>.Fail(refreshed.Error, kind: refreshed.ErrorKind);
-            try
+            return await VmSettingsWriteLock.RunAsync(vmId, async () =>
             {
-                int rebound = 0, removed = 0;
-                var document = await Task.Run(() => VmcxDocument.Read(location.Data.Path));
-                var edit = document.BeginEdit();
-                var currentDevices = VmcxSchema.GpuPvDevices(document.ToLegacyNodes());
-                foreach (var target in list)
+                var location = await ResolveVmcxAsync(vmId);
+                if (!location.HasData) return ApiResponse<RepairResult>.Fail(location.Error, location.Code, location.ErrorSource, location.Exception, location.ErrorKind);
+                if (location.Data.State != State_Off) return ApiResponse<RepairResult>.Fail(SR.Gpu_RepairRequiresVmPoweredOff, kind: ApiErrorKind.InvalidState);
+                try
                 {
-                    Guid instance = Guid.Parse(target.Instance.Trim('{', '}', '_', ' '));
-                    var current = currentDevices.SingleOrDefault(p => Guid.TryParse(p.Instance.Trim('{', '}', '_', ' '), out var id) && id == instance);
-                    if (current == null || current.HostResource != target.HostResource)
-                        return ApiResponse<RepairResult>.Fail(SR.Gpu_ConfigChangedRescanRequired, kind: ApiErrorKind.Conflict);
-                    if (!string.IsNullOrEmpty(target.RebindPath))
+                    var document = await Task.Run(() => VmcxDocument.Read(location.Data.Path));
+                    var currentDevices = VmcxSchema.GpuPvDevices(document.ToLegacyNodes());
+                    var scan = await FindStaleGpuPartitionsFromDevicesAsync(vmId, currentDevices);
+                    if (!scan.HasData) return ApiResponse<RepairResult>.Fail(scan.Error, scan.Code, scan.ErrorSource, scan.Exception, scan.ErrorKind);
+                    var refreshed = ValidateRepairSnapshot(list, scan.Data);
+                    if (!refreshed.Success) return ApiResponse<RepairResult>.Fail(refreshed.Error, kind: refreshed.ErrorKind);
+
+                    int rebound = 0, removed = 0;
+                    var reboundPairs = new List<(string OldResource, string NewResource)>();
+                    var removedResources = new List<string>();
+                    var targetInstances = new HashSet<Guid>();
+                    var edit = document.BeginEdit();
+                    foreach (var target in list)
                     {
-                        var key = document.Find("/configuration/_" + instance.ToString("D") + "_/HostResource").Single();
-                        edit.SetValue(key, VmcxValue.String(target.RebindPath));
-                        rebound++;
+                        Guid instance = Guid.Parse(target.Instance.Trim('{', '}', '_', ' '));
+                        targetInstances.Add(instance);
+                        var current = currentDevices.SingleOrDefault(p => Guid.TryParse(p.Instance.Trim('{', '}', '_', ' '), out var id) && id == instance);
+                        if (current == null || current.HostResource != target.HostResource)
+                            return ApiResponse<RepairResult>.Fail(SR.Gpu_ConfigChangedRescanRequired, kind: ApiErrorKind.Conflict);
+                        if (!string.IsNullOrEmpty(target.RebindPath))
+                        {
+                            var key = document.Find("/configuration/_" + instance.ToString("D") + "_/HostResource").Single();
+                            edit.SetValue(key, VmcxValue.String(target.RebindPath));
+                            reboundPairs.Add((target.HostResource, target.RebindPath));
+                            rebound++;
+                        }
+                        else
+                        {
+                            edit.RemoveDevice(instance);
+                            if (!string.IsNullOrEmpty(target.HostResource))
+                                removedResources.Add(target.HostResource);
+                            removed++;
+                        }
                     }
-                    else { edit.RemoveDevice(instance); removed++; }
+                    var confirm = await ResolveVmcxAsync(vmId);
+                    if (!confirm.HasData) return ApiResponse<RepairResult>.Fail(confirm.Error, confirm.Code, confirm.ErrorSource, confirm.Exception, confirm.ErrorKind);
+                    if (confirm.Data.State != State_Off || !string.Equals(confirm.Data.Path, location.Data.Path, StringComparison.OrdinalIgnoreCase))
+                        return ApiResponse<RepairResult>.Fail(SR.Gpu_RepairVmStateChangedRescan, kind: ApiErrorKind.Conflict);
+                    await Task.Run(() => edit.Commit());
+
+                    var remainingResources = new List<string>();
+                    foreach (var dev in currentDevices)
+                    {
+                        if (Guid.TryParse(dev.Instance.Trim('{', '}', '_', ' '), out var devId) && targetInstances.Contains(devId))
+                            continue;
+                        if (!string.IsNullOrEmpty(dev.HostResource))
+                            remainingResources.Add(dev.HostResource);
+                    }
+                    foreach (var (_, newRes) in reboundPairs)
+                        remainingResources.Add(newRes);
+
+                    var metaSync = await VmMetadataService.SyncRepairedGpuDriversUnderLockAsync(vmId, reboundPairs, removedResources, remainingResources);
+                    if (!metaSync.Success)
+                        CoreDiagnostics.Report("GpuRepairMetadataSyncFailed", details: $"vm={vmId:D}, error={metaSync.Error}");
+                    return ApiResponse<RepairResult>.Ok(new(rebound, removed));
                 }
-                var confirm = await ResolveVmcxAsync(vmId);
-                if (!confirm.HasData) return ApiResponse<RepairResult>.Fail(confirm.Error, confirm.Code, confirm.ErrorSource, confirm.Exception, confirm.ErrorKind);
-                if (confirm.Data.State != State_Off || !string.Equals(confirm.Data.Path, location.Data.Path, StringComparison.OrdinalIgnoreCase))
-                    return ApiResponse<RepairResult>.Fail(SR.Gpu_RepairVmStateChangedRescan, kind: ApiErrorKind.Conflict);
-                await Task.Run(() => edit.Commit());
-                return ApiResponse<RepairResult>.Ok(new(rebound, removed));
-            }
-            catch (Exception error)
-            {
-                string detail = error.Message;
-                if (error is VmcxEditException { BackupPath: { } backup }) detail += SR.Gpu_BackupLabel + backup;
-                return ApiResponse<RepairResult>.Fail(Properties.Resources.GpuRepair_RepairFailed + detail, exception: error,
-                    kind: error is VmcxEditException ? ApiErrorKind.CleanupRequired : ApiErrorKind.OperationFailed);
-            }
-        }
-
-        internal static async Task<List<StaleGpuPartition>> FindStaleGpuPartitionsAsync(string vmName)
-        {
-            var identity = await VmIdentity.ResolveAsync(vmName);
-            if (!identity.HasData) return [];
-            var result = await FindStaleGpuPartitionsAsync(identity.Data);
-            return result.Data?.ToList() ?? [];
-        }
-
-        internal static async Task<(bool Success, string Message, int Rebound, int Removed)> RepairAsync(string vmName, IEnumerable<StaleGpuPartition> targets)
-        {
-            var identity = await VmIdentity.ResolveAsync(vmName);
-            if (!identity.HasData) return (false, identity.Error, 0, 0);
-            var result = await RepairAsync(identity.Data, targets);
-            return result.HasData ? (true, string.Empty, result.Data.Rebound, result.Data.Removed) : (false, result.Error, 0, 0);
+                catch (Exception error)
+                {
+                    string detail = error.Message;
+                    if (error is VmcxEditException { BackupPath: { } backup }) detail += SR.Gpu_BackupLabel + backup;
+                    return ApiResponse<RepairResult>.Fail(Properties.Resources.GpuRepair_RepairFailed + detail, exception: error,
+                        kind: error is VmcxEditException ? ApiErrorKind.CleanupRequired : ApiErrorKind.OperationFailed);
+                }
+            });
         }
     }
 }

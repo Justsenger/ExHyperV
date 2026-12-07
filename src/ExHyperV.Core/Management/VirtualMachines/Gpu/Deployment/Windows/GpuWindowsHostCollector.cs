@@ -39,7 +39,7 @@ internal static class GpuWindowsHostCollector
         {
             try
             {
-                nvidiaService = GpuDriverPromotionBuilder.ReadNvidiaServiceSpec(packagePlan);
+                nvidiaService = ReadNvidiaServiceSpec(packagePlan);
             }
             catch (Exception ex)
             {
@@ -52,7 +52,7 @@ internal static class GpuWindowsHostCollector
         {
             try
             {
-                intelRuntime = GpuDriverPromotionBuilder.ReadIntelRuntimeSpec(packagePlan);
+                intelRuntime = ReadIntelRuntimeSpec(packagePlan);
             }
             catch (Exception ex)
             {
@@ -615,13 +615,6 @@ internal static class GpuWindowsHostCollector
         }
     }
 
-    internal static (IReadOnlyList<GpuVulkanManifestSpec> Vulkan, IReadOnlyList<GpuOpenClIcdSpec> OpenCl) CollectHostKhronosSpecs(
-        GpuDriverPackagePlan packagePlan)
-    {
-        var (vulkan, openCl, _) = CollectHostKhronosSpecsWithDisabled(packagePlan);
-        return (vulkan, openCl);
-    }
-
     internal static (IReadOnlyList<GpuVulkanManifestSpec> Vulkan, IReadOnlyList<GpuOpenClIcdSpec> OpenCl, IReadOnlySet<string> DisabledKeys) CollectHostKhronosSpecsWithDisabled(
         GpuDriverPackagePlan packagePlan)
     {
@@ -629,27 +622,25 @@ internal static class GpuWindowsHostCollector
         var openClMap = new Dictionary<string, GpuOpenClIcdSpec>(StringComparer.OrdinalIgnoreCase);
         var disabledKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        using (var machine64 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
-        {
-            CollectKhronosFromSoftwareKey(machine64, @"SOFTWARE\Khronos", GpuRegistryView.Native64, packagePlan, vulkanMap, openClMap, disabledKeys);
+        using var machine64 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        using var machine32 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
 
-            // Also inspect the selected adapter's DisplayClass registry key where modern DCH drivers
-            // register per-adapter VulkanDriverName[Wow], VulkanImplicitLayers[Wow], and OpenCLDriverName[Wow].
-            if (!string.IsNullOrWhiteSpace(packagePlan.DisplayClassSubKeyName))
+        // 先同时扫描 64 位与 32 位 SOFTWARE\Khronos 以收集完整 disabledKeys，再扫描 DisplayClass，
+        // 避免 Wow64X86 的禁用项在 DisplayClass 阶段漏过滤。
+        CollectKhronosFromSoftwareKey(machine64, @"SOFTWARE\Khronos", GpuRegistryView.Native64, packagePlan, vulkanMap, openClMap, disabledKeys);
+        CollectKhronosFromSoftwareKey(machine32, @"SOFTWARE\Khronos", GpuRegistryView.Wow64X86, packagePlan, vulkanMap, openClMap, disabledKeys);
+
+        // Also inspect the selected adapter's DisplayClass registry key where modern DCH drivers
+        // register per-adapter VulkanDriverName[Wow], VulkanImplicitLayers[Wow], and OpenCLDriverName[Wow].
+        if (!string.IsNullOrWhiteSpace(packagePlan.DisplayClassSubKeyName))
+        {
+            using var adapterKey = machine64.OpenSubKey(
+                $@"SYSTEM\CurrentControlSet\Control\Class\{packagePlan.ResolvedDeviceClassGuid}\{packagePlan.DisplayClassSubKeyName}",
+                writable: false);
+            if (adapterKey != null)
             {
-                using var adapterKey = machine64.OpenSubKey(
-                    $@"SYSTEM\CurrentControlSet\Control\Class\{packagePlan.ResolvedDeviceClassGuid}\{packagePlan.DisplayClassSubKeyName}",
-                    writable: false);
-                if (adapterKey != null)
-                {
-                    CollectKhronosFromDisplayClassKey(adapterKey, packagePlan, vulkanMap, openClMap, disabledKeys);
-                }
+                CollectKhronosFromDisplayClassKey(adapterKey, packagePlan, vulkanMap, openClMap, disabledKeys);
             }
-        }
-
-        using (var machine32 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32))
-        {
-            CollectKhronosFromSoftwareKey(machine32, @"SOFTWARE\Khronos", GpuRegistryView.Wow64X86, packagePlan, vulkanMap, openClMap, disabledKeys);
         }
 
         return (vulkanMap.Values.ToArray(), openClMap.Values.ToArray(), disabledKeys);
@@ -974,4 +965,286 @@ internal static class GpuWindowsHostCollector
     }
 
     private static bool IsCanonicalGuidString(string candidate) => NormalizeBraceClsid(candidate) != null;
+
+    private static readonly string[] IntelGpuRuntimeRegistryValueNames =
+    {
+        "UserModeDriverName",
+        "UserModeDriverNameWow",
+        "UserModeDriverCompiler",
+        "UserModeDriverCompilerWow",
+        "OpenCLDriverName",
+        "OpenCLDriverNameWow",
+        "LevelZeroDriverPath",
+        "IntelGfxDrvInstallPath",
+        "DriverStorePathForComputeRuntime",
+        "DriverStorePathForMediaSDK",
+        "DriverStorePathForVPL",
+        "DriverStorePathForMDF",
+        "VulkanDriverName",
+        "VulkanDriverNameWow",
+        "OpenGLDriverName",
+        "OpenGLDriverNameWow",
+        "OpenGLFlags",
+        "OpenGLFlagsWow",
+        "OpenGLInstalled",
+        "OpenGLVersion",
+        "OpenGLVersionWow",
+        "ContentProtectionDriverName",
+        "ControlApiPath",
+        "ControlApiPath32"
+    };
+
+    internal static GpuNvidiaServiceSpec? ReadNvidiaServiceSpec(GpuDriverPackagePlan packagePlan)
+    {
+        using RegistryKey hostBaseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        using RegistryKey? hostServiceKey = hostBaseKey.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\nvlddmkm");
+        if (hostServiceKey == null) return null;
+
+        string packageDirectory = Path.Combine(packagePlan.HostFileRepository, packagePlan.PrimaryPackageName);
+        string[] driverFiles = new DirectoryInfo(packageDirectory)
+            .GetFiles("nvlddmkm.sys", new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                MatchCasing = MatchCasing.CaseInsensitive,
+                IgnoreInaccessible = true
+            })
+            .Select(f => f.FullName)
+            .ToArray();
+        if (driverFiles.Length != 1)
+            throw new InvalidOperationException(
+                $"The selected NVIDIA package must contain exactly one nvlddmkm.sys. Found {driverFiles.Length}: {packageDirectory}");
+
+        string relativeDriverPath = Path.GetRelativePath(packagePlan.HostFileRepository, driverFiles[0]);
+        if (relativeDriverPath.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relativeDriverPath))
+            throw new InvalidOperationException($"The selected NVIDIA kernel driver is outside FileRepository: {driverFiles[0]}");
+
+        var values = new List<GpuRegistryValueSpec>();
+        foreach (string valueName in new[] { "Type", "Start", "ErrorControl", "Group" })
+        {
+            object? value = hostServiceKey.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (value == null)
+                throw new InvalidOperationException($"The host nvlddmkm service is missing the required value {valueName}.");
+            values.Add(GpuDriverPromotionBuilder.ToRegistryValueSpec(valueName, value, hostServiceKey.GetValueKind(valueName)));
+        }
+
+        string guestImagePath = $@"\SystemRoot\System32\HostDriverStore\FileRepository\{relativeDriverPath}";
+        values.Add(new GpuRegistryValueSpec("ImagePath", nameof(RegistryValueKind.ExpandString), StringValue: guestImagePath));
+        var subkeys = new List<GpuNvidiaServiceSubkeySpec>();
+        foreach (string relativePath in new[] { "NGXCore", @"Global\DRS", @"Parameters\Global\DRS", @"Parameters\NGXCore" })
+        {
+            using RegistryKey? source = hostServiceKey.OpenSubKey(relativePath, writable: false);
+            if (source == null) continue;
+            var subkeyValues = new List<GpuRegistryValueSpec>();
+            foreach (string name in source.GetValueNames())
+            {
+                object? raw = source.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+                if (raw == null) continue;
+                RegistryValueKind kind;
+                try { kind = source.GetValueKind(name); } catch { continue; }
+                if (raw is string text && IsNvidiaPathValue(name, text))
+                {
+                    if (!TryRebaseNvidiaServicePath(text, packagePlan, out string guestPath))
+                    {
+                        Tools.CoreDiagnostics.Report("NvidiaServicePathSkipped", details: $"{relativePath}:{name}");
+                        continue;
+                    }
+                    raw = guestPath;
+                    kind = RegistryValueKind.String;
+                }
+                subkeyValues.Add(GpuDriverPromotionBuilder.ToRegistryValueSpec(name, raw, kind));
+            }
+            if (subkeyValues.Count > 0) subkeys.Add(new GpuNvidiaServiceSubkeySpec(relativePath, subkeyValues));
+        }
+        return new GpuNvidiaServiceSpec(values, subkeys);
+    }
+
+    private static bool IsNvidiaPathValue(string name, string value) =>
+        name.EndsWith("Path", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("InstalledDisplayServers", StringComparison.OrdinalIgnoreCase) ||
+        value.Contains(@"\DriverStore\FileRepository\", StringComparison.OrdinalIgnoreCase) ||
+        Regex.IsMatch(value, @"[A-Za-z]:\\|\\SystemRoot\\|%SystemRoot%|%13%", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    internal static bool TryRebaseNvidiaServicePath(string raw, GpuDriverPackagePlan plan, out string guestPath)
+    {
+        guestPath = string.Empty;
+        string normalized = raw.Trim().Trim('"').Replace('/', '\\');
+        int marker = normalized.IndexOf("FileRepository\\", StringComparison.OrdinalIgnoreCase);
+        if (marker >= 0)
+        {
+            string tail = normalized[(marker + "FileRepository\\".Length)..].TrimEnd('\\');
+            if (string.IsNullOrWhiteSpace(tail))
+                return false;
+            string synth = $@"C:\Windows\System32\DriverStore\FileRepository\{tail}";
+            if (TryResolveVerifiedPackageDirectory(synth, plan, out guestPath))
+                return true;
+            if (TryResolveVerifiedPackageFile(synth, plan, requirePeBinary: false, out VerifiedPackageFile file))
+            {
+                guestPath = file.GuestRuntimePath;
+                return true;
+            }
+            return false;
+        }
+
+        int dirId13 = normalized.IndexOf("%13%", StringComparison.OrdinalIgnoreCase);
+        if (dirId13 >= 0)
+        {
+            string suffix = normalized[(dirId13 + 4)..].Trim('\\');
+            string synthDir = string.IsNullOrEmpty(suffix)
+                ? $@"C:\Windows\System32\DriverStore\FileRepository\{plan.PrimaryPackageName}"
+                : $@"C:\Windows\System32\DriverStore\FileRepository\{plan.PrimaryPackageName}\{suffix}";
+            if (TryResolveVerifiedPackageDirectory(synthDir, plan, out guestPath))
+                return true;
+            if (!string.IsNullOrEmpty(suffix) &&
+                TryResolvePackageRelativeFile(plan.PrimaryPackageName, suffix, plan, requirePeBinary: false, out VerifiedPackageFile relFile))
+            {
+                guestPath = relFile.GuestRuntimePath;
+                return true;
+            }
+            return false;
+        }
+
+        return false;
+    }
+
+    internal static GpuIntelRuntimeSpec? ReadIntelRuntimeSpec(GpuDriverPackagePlan packagePlan)
+    {
+        if (string.IsNullOrWhiteSpace(packagePlan.DisplayClassSubKeyName))
+            throw new InvalidOperationException("Unable to map the selected Intel GPU-PV instance to its display-class registry key.");
+
+        using RegistryKey hostBaseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        using RegistryKey? hostAdapterKey = hostBaseKey.OpenSubKey(
+            $@"SYSTEM\CurrentControlSet\Control\Class\{GpuDriverPackageResolver.DisplayClassGuid}\{packagePlan.DisplayClassSubKeyName}");
+        if (hostAdapterKey == null)
+            throw new InvalidOperationException("The selected Intel display-class registry key does not exist.");
+
+        var runtimeValues = new List<GpuRegistryValueSpec>();
+        foreach (string valueName in IntelGpuRuntimeRegistryValueNames)
+        {
+            object? value = hostAdapterKey.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (value == null) continue;
+
+            RegistryValueKind valueKind;
+            try { valueKind = hostAdapterKey.GetValueKind(valueName); }
+            catch { continue; }
+
+            if (TryVerifyIntelRuntimeValue(valueName, value, valueKind, packagePlan, out GpuRegistryValueSpec? verifiedSpec) &&
+                verifiedSpec != null)
+            {
+                runtimeValues.Add(verifiedSpec);
+            }
+        }
+
+        if (runtimeValues.Count == 0)
+            throw new InvalidOperationException("The selected Intel driver does not expose GPU runtime registry values.");
+
+        string? levelZero = runtimeValues
+            .FirstOrDefault(item => item.Name.Equals("LevelZeroDriverPath", StringComparison.OrdinalIgnoreCase))
+            ?.StringValue;
+        return new GpuIntelRuntimeSpec(packagePlan.DisplayClassSubKeyName, runtimeValues, levelZero);
+    }
+
+    private static bool TryVerifyIntelRuntimeValue(
+        string valueName,
+        object rawValue,
+        RegistryValueKind valueKind,
+        GpuDriverPackagePlan packagePlan,
+        out GpuRegistryValueSpec? verifiedSpec)
+    {
+        verifiedSpec = null;
+
+        if (valueName is "OpenGLFlags" or "OpenGLFlagsWow" or "OpenGLInstalled" or "OpenGLVersion" or "OpenGLVersionWow")
+        {
+            if (valueKind == RegistryValueKind.DWord && rawValue is int dwordVal)
+            {
+                verifiedSpec = new GpuRegistryValueSpec(valueName, nameof(RegistryValueKind.DWord), DwordValue: dwordVal);
+                return true;
+            }
+            return false;
+        }
+
+        if (valueName is "IntelGfxDrvInstallPath" or "DriverStorePathForComputeRuntime" or
+            "DriverStorePathForMediaSDK" or "DriverStorePathForVPL" or "DriverStorePathForMDF")
+        {
+            if (rawValue is string dirText &&
+                TryResolveVerifiedPackageDirectory(dirText, packagePlan, out string guestDir))
+            {
+                verifiedSpec = new GpuRegistryValueSpec(valueName, nameof(RegistryValueKind.String), StringValue: guestDir);
+                return true;
+            }
+            return false;
+        }
+
+        bool isWow = valueName.EndsWith("Wow", StringComparison.OrdinalIgnoreCase) ||
+                     valueName.EndsWith("32", StringComparison.OrdinalIgnoreCase);
+        bool isVulkanJson = valueName.StartsWith("VulkanDriverName", StringComparison.OrdinalIgnoreCase);
+
+        bool TryVerifySingleFileEntry(string entry, out string guestFilePath)
+        {
+            guestFilePath = string.Empty;
+            string trimmedEntry = entry.Trim().Trim('"');
+            if (trimmedEntry.Length == 0)
+                return false;
+
+            bool isBareFileName = !trimmedEntry.Contains('\\') && !trimmedEntry.Contains('/') && !trimmedEntry.Contains(':');
+            if (isVulkanJson)
+            {
+                bool foundJson = TryResolveVerifiedPackageFile(trimmedEntry, packagePlan, requirePeBinary: false, out VerifiedPackageFile jsonFile) ||
+                    (isBareFileName && (TryResolvePackageRelativeFile(packagePlan.PrimaryPackageName, trimmedEntry, packagePlan, requirePeBinary: false, out jsonFile) ||
+                                        TryFindPackageFile(packagePlan.PrimaryPackageName, trimmedEntry, packagePlan, requirePeBinary: false, out jsonFile)));
+                if (!foundJson ||
+                    !TryInspectVulkanJsonManifest(jsonFile, packagePlan, out bool isIcd, out _, out PeBinaryArchitecture vkArch) ||
+                    !isIcd)
+                {
+                    return false;
+                }
+                if (isWow && !PeArchitectureInspector.IsX86Compatible(vkArch)) return false;
+                if (!isWow && PeArchitectureInspector.IsX86Compatible(vkArch)) return false;
+                guestFilePath = jsonFile.GuestRuntimePath;
+                return true;
+            }
+
+            bool foundPe = TryResolveVerifiedPackageFile(trimmedEntry, packagePlan, requirePeBinary: true, out VerifiedPackageFile peFile) ||
+                (isBareFileName && (TryResolvePackageRelativeFile(packagePlan.PrimaryPackageName, trimmedEntry, packagePlan, requirePeBinary: true, out peFile) ||
+                                    TryFindPackageFile(packagePlan.PrimaryPackageName, trimmedEntry, packagePlan, requirePeBinary: true, out peFile)));
+            if (!foundPe)
+                return false;
+            if (isWow && !PeArchitectureInspector.IsX86Compatible(peFile.Architecture)) return false;
+            if (!isWow && PeArchitectureInspector.IsX86Compatible(peFile.Architecture)) return false;
+            guestFilePath = peFile.GuestRuntimePath;
+            return true;
+        }
+
+        if (rawValue is string singlePath)
+        {
+            if (!TryVerifySingleFileEntry(singlePath, out string verifiedPath))
+                return false;
+            verifiedSpec = new GpuRegistryValueSpec(valueName, nameof(RegistryValueKind.String), StringValue: verifiedPath);
+            return true;
+        }
+
+        if (rawValue is string[] multiPaths && multiPaths.Length > 0)
+        {
+            var verifiedList = new List<string>(multiPaths.Length);
+            bool hasVerifiedRealEntry = false;
+            foreach (string item in multiPaths)
+            {
+                if (string.IsNullOrWhiteSpace(item) || item.Trim() is "<>" or "< >")
+                {
+                    verifiedList.Add(item);
+                    continue;
+                }
+                if (!TryVerifySingleFileEntry(item, out string verifiedPath))
+                    return false;
+                verifiedList.Add(verifiedPath);
+                hasVerifiedRealEntry = true;
+            }
+            if (!hasVerifiedRealEntry)
+                return false;
+            verifiedSpec = new GpuRegistryValueSpec(valueName, nameof(RegistryValueKind.MultiString), MultiStringValue: verifiedList.ToArray());
+            return true;
+        }
+
+        return false;
+    }
 }

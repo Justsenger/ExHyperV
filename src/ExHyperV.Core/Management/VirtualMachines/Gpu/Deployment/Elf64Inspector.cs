@@ -286,7 +286,6 @@ internal static class Elf64Inspector
         }
 
         var mappings = new Dictionary<string, Elf64ExportMapping>(StringComparer.Ordinal);
-        var sonameWinners = new Dictionary<string, (string FullPath, string FileName, bool IsLoader)>(StringComparer.Ordinal);
 
         // 1. Resolve DT_SONAME groups, preferring *_loader.so* shims over raw bare-metal implementations (e.g. libcuda_loader.so -> libcuda.so.1).
         foreach (var group in candidates
@@ -301,7 +300,6 @@ internal static class Elf64Inspector
 
             var winner = ordered[0];
             bool isLoader = IsLoaderFileName(winner.FileName);
-            sonameWinners[group.Key] = (winner.FullPath, winner.FileName, isLoader);
             mappings[group.Key] = new Elf64ExportMapping(group.Key, winner.FullPath, IsExecutableTool: false);
 
             if (isLoader)
@@ -338,8 +336,8 @@ internal static class Elf64Inspector
             mappings[candidate.FileName] = new Elf64ExportMapping(candidate.FileName, candidate.FullPath, isTool);
         }
 
-        // 4. For libcuda / libnvcuvid / libnvidia-encode / libnvidia-opticalflow, ensure unversioned .so link points to the SONAME/loader winner if present.
-        foreach (string stem in new[] { "libcuda.so", "libnvcuvid.so", "libnvidia-encode.so", "libnvidia-opticalflow.so" })
+        // 4. For libcuda / libnvidia-ml / libnvcuvid / libnvidia-encode / libnvidia-opticalflow, ensure unversioned .so link points to the SONAME/loader winner if present.
+        foreach (string stem in new[] { "libcuda.so", "libnvidia-ml.so", "libnvcuvid.so", "libnvidia-encode.so", "libnvidia-opticalflow.so" })
         {
             if (mappings.ContainsKey(stem)) continue;
             string? versionedKey = mappings.Keys

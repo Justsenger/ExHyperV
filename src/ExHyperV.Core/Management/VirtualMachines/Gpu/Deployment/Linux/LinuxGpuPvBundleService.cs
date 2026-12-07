@@ -99,7 +99,7 @@ internal static class LinuxGpuPvBundleService
         {
             string arch = expectedArch ?? GetTargetArchitecture();
             var info = ValidateAndInspectCore(zipPath, arch, pct => progressPercent?.Invoke(pct / 2), cancellationToken);
-            ExtractSafeCore(zipPath, destinationDirectory, info, arch, pct => progressPercent?.Invoke(50 + pct / 2), cancellationToken);
+            ExtractSafeCore(zipPath, destinationDirectory, arch, pct => progressPercent?.Invoke(50 + pct / 2), cancellationToken);
             return info;
         }, cancellationToken);
 
@@ -158,7 +158,6 @@ internal static class LinuxGpuPvBundleService
             assetName,
             downloadUrl,
             expectedZipHash,
-            knownSizeBytes: 0,
             cacheDirectory,
             expectedArch,
             progress,
@@ -170,7 +169,6 @@ internal static class LinuxGpuPvBundleService
         string assetName,
         string downloadUrl,
         string expectedZipHash,
-        long knownSizeBytes,
         string cacheDirectory,
         string expectedArch,
         Action<int, string>? progress,
@@ -182,10 +180,10 @@ internal static class LinuxGpuPvBundleService
         {
             try
             {
-                string existingHash = ComputeFileSha256(cachedPath);
+                string existingHash = await ComputeFileSha256Async(cachedPath, cancellationToken).ConfigureAwait(false);
                 if (string.Equals(existingHash, expectedZipHash, StringComparison.OrdinalIgnoreCase))
                 {
-                    ValidateAndInspectCore(cachedPath, expectedArch, null, cancellationToken);
+                    await Task.Run(() => ValidateAndInspectCore(cachedPath, expectedArch, null, cancellationToken), cancellationToken).ConfigureAwait(false);
                     progress?.Invoke(100, string.Format(R.Msg_Gpu_DownloadingBundlePct, 100));
                     return cachedPath;
                 }
@@ -204,7 +202,7 @@ internal static class LinuxGpuPvBundleService
             using var resp = await httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             EnsureHttpSuccess(resp);
 
-            long totalBytes = resp.Content.Headers.ContentLength ?? knownSizeBytes;
+            long totalBytes = resp.Content.Headers.ContentLength ?? 0;
             if (totalBytes > MaxDownloadArchiveBytes)
                 throw new InvalidDataException("Bundle archive exceeds 4 GiB limit.");
             long receivedBytes = 0;
@@ -233,11 +231,11 @@ internal static class LinuxGpuPvBundleService
                 await fileStream.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            string actualHash = ComputeFileSha256(partPath);
+            string actualHash = await ComputeFileSha256Async(partPath, cancellationToken).ConfigureAwait(false);
             if (!string.Equals(actualHash, expectedZipHash, StringComparison.OrdinalIgnoreCase))
                 throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleChecksumMismatch, assetName));
 
-            ValidateAndInspectCore(partPath, expectedArch, null, requireZipExtension: false, cancellationToken);
+            await Task.Run(() => ValidateAndInspectCore(partPath, expectedArch, null, requireZipExtension: false, cancellationToken), cancellationToken).ConfigureAwait(false);
             File.Move(partPath, cachedPath, overwrite: true);
             progress?.Invoke(100, string.Format(R.Msg_Gpu_DownloadingBundlePct, 100));
             return cachedPath;
@@ -403,7 +401,6 @@ internal static class LinuxGpuPvBundleService
     private static void ExtractSafeCore(
         string zipPath,
         string destinationDirectory,
-        LinuxGpuPvBundleInfo inspected,
         string expectedArch,
         Action<int>? progressPercent,
         CancellationToken cancellationToken)
@@ -471,7 +468,14 @@ internal static class LinuxGpuPvBundleService
         {
             Span<byte> xzHead = stackalloc byte[6];
             using var xzStream = File.OpenRead(solidModulesOnDisk);
-            if (xzStream.Read(xzHead) < 6 || !xzHead.SequenceEqual(XzMagicBytes))
+            int totalRead = 0;
+            while (totalRead < xzHead.Length)
+            {
+                int chunk = xzStream.Read(xzHead[totalRead..]);
+                if (chunk == 0) break;
+                totalRead += chunk;
+            }
+            if (totalRead < xzHead.Length || !xzHead.SequenceEqual(XzMagicBytes))
                 throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleInvalidZip, SolidModulesArchivePath));
         }
     }
@@ -652,11 +656,12 @@ internal static class LinuxGpuPvBundleService
                 || fullName.StartsWith("lib/", StringComparison.Ordinal)
                 || fullName.StartsWith("prebuilt/", StringComparison.Ordinal);
         }
+        bool isRootEntry = !fullName.Contains('/');
         return fullName is "manifest.json" or "setup"
-            || fullName.StartsWith("LICENSE", StringComparison.OrdinalIgnoreCase)
-            || fullName.StartsWith("NOTICE", StringComparison.OrdinalIgnoreCase)
-            || fullName.StartsWith("THIRD", StringComparison.OrdinalIgnoreCase)
-            || fullName.StartsWith("README", StringComparison.OrdinalIgnoreCase)
+            || (isRootEntry && (fullName.StartsWith("LICENSE", StringComparison.OrdinalIgnoreCase)
+                || fullName.StartsWith("NOTICE", StringComparison.OrdinalIgnoreCase)
+                || fullName.StartsWith("THIRD", StringComparison.OrdinalIgnoreCase)
+                || fullName.StartsWith("README", StringComparison.OrdinalIgnoreCase)))
             || fullName.StartsWith("guest/", StringComparison.Ordinal)
             || fullName.StartsWith("kernel/", StringComparison.Ordinal)
             || fullName.StartsWith("lib/", StringComparison.Ordinal)
@@ -695,22 +700,6 @@ internal static class LinuxGpuPvBundleService
         return null;
     }
 
-    internal static string? ParseSha256Sums(string text, string fileName)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return null;
-        foreach (string rawLine in text.Split('\n'))
-        {
-            string line = rawLine.Trim();
-            if (line.Length == 0) continue;
-            var match = Sha256LineRegex.Match(line);
-            if (!match.Success) continue;
-            string listedName = match.Groups[2].Value.Trim();
-            if (string.Equals(listedName, fileName, StringComparison.Ordinal))
-                return match.Groups[1].Value.ToLowerInvariant();
-        }
-        return null;
-    }
-
     private static void EnsureHttpSuccess(HttpResponseMessage response)
     {
         if (!response.IsSuccessStatusCode)
@@ -722,10 +711,11 @@ internal static class LinuxGpuPvBundleService
         }
     }
 
-    private static string ComputeFileSha256(string path)
+    private static async Task<string> ComputeFileSha256Async(string path, CancellationToken cancellationToken)
     {
-        using var stream = File.OpenRead(path);
-        return Convert.ToHexStringLower(SHA256.HashData(stream));
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+        byte[] hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
+        return Convert.ToHexStringLower(hash);
     }
 
     private static string GetDefaultCacheDirectory() => Path.Combine(

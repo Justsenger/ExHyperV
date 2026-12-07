@@ -417,6 +417,16 @@ internal sealed class GuestVolumeFiles : IDisposable
         string trimmed = raw.Trim();
         if (trimmed.StartsWith(@"\??\", StringComparison.Ordinal))
             trimmed = trimmed[4..];
+        trimmed = trimmed.Replace('/', '\\');
+        if (trimmed.Length >= 3 && char.IsAsciiLetter(trimmed[0]) && trimmed[1] == ':' && trimmed[2] == '\\')
+        {
+            try { trimmed = Path.GetFullPath(trimmed); }
+            catch { return string.Empty; }
+        }
+        else if (trimmed.Contains("..", StringComparison.Ordinal))
+        {
+            return string.Empty;
+        }
         return trimmed.TrimEnd('\\');
     }
 
@@ -449,7 +459,6 @@ internal sealed class GuestVolumeFiles : IDisposable
             var objAttr = new ObjectAttributes
             {
                 Length = Marshal.SizeOf<ObjectAttributes>(),
-                RootDirectory = parentHandle.DangerousGetHandle(),
                 ObjectName = (nint)(&unicodeName),
                 Attributes = objCaseInsensitive
             };
@@ -459,6 +468,7 @@ internal sealed class GuestVolumeFiles : IDisposable
             try
             {
                 parentHandle.DangerousAddRef(ref addedRef);
+                objAttr.RootDirectory = parentHandle.DangerousGetHandle();
                 int status = NtCreateFile(
                     out rawHandle,
                     desiredAccess,

@@ -9,6 +9,7 @@ namespace ExHyperV.Services
         internal sealed record CapturedGpuPartition(
             string WmiPath,
             string[] HostResource,
+            string[] VirtualSystemIdentifiers,
             ulong? MinPartitionVRAM,
             ulong? MaxPartitionVRAM,
             ulong? OptimalPartitionVRAM,
@@ -68,12 +69,13 @@ namespace ExHyperV.Services
                     return ApiResponse.Ok();
             }
 
-            var buildResult = await Task.Run(() => BuildResourceSettingsXml(vmId, partitions)).ConfigureAwait(false);
+            bool hasChannelIds = partitions.Any(p => p.VirtualSystemIdentifiers.Length > 0);
+            var buildResult = await Task.Run(() => BuildResourceSettingsXml(vmId, partitions, preserveChannelIds: hasChannelIds)).ConfigureAwait(false);
             if (!buildResult.Success || !buildResult.HasData)
                 return ApiResponse.Fail(buildResult.Error, buildResult.Code, buildResult.ErrorSource, buildResult.Exception, buildResult.ErrorKind);
 
             var (vmSettingPath, xmls) = buildResult.Data!;
-            return await WmiApi.InvokeAsync(
+            var addResult = await WmiApi.InvokeAsync(
                 "SELECT * FROM Msvm_VirtualSystemManagementService",
                 "AddResourceSettings",
                 p =>
@@ -81,6 +83,54 @@ namespace ExHyperV.Services
                     p["AffectedConfiguration"] = vmSettingPath;
                     p["ResourceSettings"] = xmls;
                 }).ConfigureAwait(false);
+            if (addResult.Success || !hasChannelIds || addResult.ErrorKind == ApiErrorKind.OutcomeUnknown)
+                return addResult;
+
+            // 部分 Hyper-V 版本在热挂回时拒绝复用旧的 VirtualSystemIdentifiers，回退为由宿主重新分配通道 GUID。
+            var fallbackBuild = await Task.Run(() => BuildResourceSettingsXml(vmId, partitions, preserveChannelIds: false)).ConfigureAwait(false);
+            if (!fallbackBuild.Success || !fallbackBuild.HasData)
+                return addResult;
+            var (fallbackPath, fallbackXmls) = fallbackBuild.Data!;
+            return await WmiApi.InvokeAsync(
+                "SELECT * FROM Msvm_VirtualSystemManagementService",
+                "AddResourceSettings",
+                p =>
+                {
+                    p["AffectedConfiguration"] = fallbackPath;
+                    p["ResourceSettings"] = fallbackXmls;
+                }).ConfigureAwait(false);
+        }
+
+        internal static ManagementObject? FirstOrDefaultDisposingRest(ManagementObjectCollection collection, Func<ManagementObject, bool>? predicate = null)
+        {
+            ManagementObject? match = null;
+            foreach (ManagementBaseObject item in collection)
+            {
+                if (item is ManagementObject mo && match == null && (predicate == null || predicate(mo)))
+                {
+                    match = mo;
+                    continue;
+                }
+                item.Dispose();
+            }
+            return match;
+        }
+
+        internal static ManagementObject? FindDefaultPartitionTemplate(ManagementScope scope)
+        {
+            using var poolSearcher = new ManagementObjectSearcher(scope,
+                new ObjectQuery("SELECT * FROM Msvm_ResourcePool WHERE ResourceType = 32770 AND ResourceSubType = 'Microsoft:Hyper-V:GPU Partition' AND Primordial = TRUE"));
+            using var poolCollection = poolSearcher.Get();
+            using var pool = FirstOrDefaultDisposingRest(poolCollection);
+            if (pool == null) return null;
+
+            using var capsCollection = pool.GetRelated("Msvm_AllocationCapabilities");
+            using var caps = FirstOrDefaultDisposingRest(capsCollection);
+            if (caps == null) return null;
+
+            using var templateCollection = caps.GetRelated("Msvm_GpuPartitionSettingData");
+            return FirstOrDefaultDisposingRest(templateCollection,
+                t => t["InstanceID"]?.ToString()?.EndsWith("\\Default", StringComparison.OrdinalIgnoreCase) == true);
         }
 
         private static ApiResponse<IReadOnlyList<CapturedGpuPartition>> CapturePartitions(Guid vmId)
@@ -91,7 +141,7 @@ namespace ExHyperV.Services
                 using var searcher = new ManagementObjectSearcher(ms,
                     new ObjectQuery($"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}"));
                 using var settings = searcher.Get();
-                using var vmSetting = settings.Cast<ManagementObject>().FirstOrDefault();
+                using var vmSetting = FirstOrDefaultDisposingRest(settings);
                 if (vmSetting == null)
                     return ApiResponse<IReadOnlyList<CapturedGpuPartition>>.Ok(Array.Empty<CapturedGpuPartition>());
 
@@ -104,9 +154,11 @@ namespace ExHyperV.Services
                         string path = gpu.Path?.Path ?? "";
                         if (string.IsNullOrWhiteSpace(path)) continue;
                         string[] hostResource = gpu["HostResource"] as string[] ?? [];
+                        string[] channelIds = gpu["VirtualSystemIdentifiers"] as string[] ?? [];
                         list.Add(new CapturedGpuPartition(
                             path,
                             hostResource,
+                            channelIds,
                             ReadNullableUInt64(gpu, "MinPartitionVRAM"),
                             ReadNullableUInt64(gpu, "MaxPartitionVRAM"),
                             ReadNullableUInt64(gpu, "OptimalPartitionVRAM"),
@@ -131,7 +183,8 @@ namespace ExHyperV.Services
 
         private static ApiResponse<(string VmSettingPath, string[] ResourceXmls)> BuildResourceSettingsXml(
             Guid vmId,
-            IReadOnlyList<CapturedGpuPartition> partitions)
+            IReadOnlyList<CapturedGpuPartition> partitions,
+            bool preserveChannelIds)
         {
             try
             {
@@ -139,26 +192,12 @@ namespace ExHyperV.Services
                 using var vmSearcher = new ManagementObjectSearcher(ms,
                     new ObjectQuery($"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}"));
                 using var vmSettings = vmSearcher.Get();
-                using var vmSetting = vmSettings.Cast<ManagementObject>().FirstOrDefault();
+                using var vmSetting = FirstOrDefaultDisposingRest(vmSettings);
                 if (vmSetting == null)
                     return ApiResponse<(string, string[])>.Fail(Properties.Resources.Error_Vm_GetSettings, kind: ApiErrorKind.NotFound);
                 string vmSettingPath = vmSetting.Path.Path;
 
-                using var poolSearcher = new ManagementObjectSearcher(ms,
-                    new ObjectQuery("SELECT * FROM Msvm_ResourcePool WHERE ResourceType = 32770 AND ResourceSubType = 'Microsoft:Hyper-V:GPU Partition' AND Primordial = TRUE"));
-                using var poolCollection = poolSearcher.Get();
-                using var pool = poolCollection.Cast<ManagementObject>().FirstOrDefault();
-                if (pool == null)
-                    return ApiResponse<(string, string[])>.Fail(Properties.Resources.Error_Gpu_NoPartition, kind: ApiErrorKind.NotFound);
-
-                using var capsCollection = pool.GetRelated("Msvm_AllocationCapabilities");
-                using var caps = capsCollection.Cast<ManagementObject>().FirstOrDefault();
-                if (caps == null)
-                    return ApiResponse<(string, string[])>.Fail(Properties.Resources.Error_Gpu_NoPartition, kind: ApiErrorKind.NotFound);
-
-                using var templateCollection = caps.GetRelated("Msvm_GpuPartitionSettingData");
-                using var baseTemplate = templateCollection.Cast<ManagementObject>()
-                    .FirstOrDefault(t => t["InstanceID"]?.ToString()?.EndsWith("\\Default", StringComparison.OrdinalIgnoreCase) == true);
+                using var baseTemplate = FindDefaultPartitionTemplate(ms);
                 if (baseTemplate == null)
                     return ApiResponse<(string, string[])>.Fail(Properties.Resources.Error_Gpu_NoPartition, kind: ApiErrorKind.NotFound);
 
@@ -170,6 +209,11 @@ namespace ExHyperV.Services
                     instance["InstanceID"] = null;
                     if (item.HostResource.Length > 0)
                         instance["HostResource"] = item.HostResource;
+                    if (preserveChannelIds && item.VirtualSystemIdentifiers.Length > 0)
+                    {
+                        try { instance["VirtualSystemIdentifiers"] = item.VirtualSystemIdentifiers; }
+                        catch (ManagementException) { }
+                    }
 
                     ulong?[] values =
                     [

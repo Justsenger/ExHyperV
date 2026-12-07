@@ -416,6 +416,72 @@ internal static class GpuWorkflowChecks
         var upToDateAssignments = VmGpuService.BuildGpuAssignments([("a1", @"PCI\VEN_10DE&DEV_2684\4&123")], [hostGpu], matchingMap);
         check(upToDateAssignments[0].GuestDriverVersion == "32.0.15.7200" && !upToDateAssignments[0].HasDriverUpdate,
             "BuildGpuAssignments clears HasDriverUpdate when guest and host driver versions match");
+
+        // P0 #1 & #2: ReconcileAsync clears unidentifiedAssignment when confirmed failed with 0 adapters
+        var reconZero = new Backend
+        {
+            UnidentifiedAssignment = true,
+            CustomReconcile = () => new GpuAssignmentAttempt(ApiResponse.Fail("no adapter created", kind: ApiErrorKind.OperationFailed))
+        };
+        var reconZeroSession = new GpuDeploymentSession(reconZero);
+        var reconZeroStart = await reconZeroSession.StartAsync();
+        check(reconZeroStart.State == GpuDeploymentState.CleanupRequired
+            && reconZeroStart.AllowedActions.Contains(GpuDeploymentAction.Reconcile)
+            && !reconZeroStart.AllowedActions.Contains(GpuDeploymentAction.RetryCleanup),
+            "Unidentified assignment exposes Reconcile and blocks blind RetryCleanup");
+        var reconZeroAfter = await reconZeroSession.ReconcileAsync();
+        check(reconZeroAfter.State == GpuDeploymentState.Failed
+            && !reconZeroAfter.OutcomeUnknown
+            && !reconZeroAfter.AllowedActions.Contains(GpuDeploymentAction.Reconcile),
+            "ReconcileAsync confirmed failure with 0 adapters clears CleanupRequired on single-GPU deployment");
+
+        // Multi-GPU batch: GPU #2 unidentified -> ReconcileAsync confirms 0 created -> RetryCleanup removes GPU #1
+        var reconMulti = new Backend
+        {
+            GpuCount = 2,
+            UnidentifiedAssignmentAtIndex = 1,
+            CustomReconcile = () => new GpuAssignmentAttempt(ApiResponse.Fail("second adapter not created", kind: ApiErrorKind.OperationFailed))
+        };
+        var reconMultiSession = new GpuDeploymentSession(reconMulti);
+        var reconMultiStart = await reconMultiSession.StartAsync();
+        check(reconMultiStart.State == GpuDeploymentState.CleanupRequired
+            && reconMultiStart.AllowedActions.Contains(GpuDeploymentAction.Reconcile)
+            && !reconMultiStart.AllowedActions.Contains(GpuDeploymentAction.RetryCleanup),
+            "Multi-GPU unidentified assignment requires Reconcile before RetryCleanup");
+        var reconMultiAfter = await reconMultiSession.ReconcileAsync();
+        check(reconMultiAfter.State == GpuDeploymentState.CleanupRequired
+            && reconMultiAfter.AllowedActions.Contains(GpuDeploymentAction.RetryCleanup)
+            && !reconMultiAfter.AllowedActions.Contains(GpuDeploymentAction.Reconcile),
+            "Multi-GPU ReconcileAsync confirmed 0 created unlocks RetryCleanup for earlier GPU");
+        var reconMultiCleaned = await reconMultiSession.RetryCleanupAsync();
+        check(reconMultiCleaned.State == GpuDeploymentState.Failed
+            && reconMulti.Removed.SequenceEqual(["new-adapter-1"]),
+            "RetryCleanup removes confirmed earlier GPU after second GPU reconciles empty");
+
+        // P0 #9: AttachTransientObserver delivers snapshots during SubmitDecisionAsync and stops after Dispose
+        var obsBackend = new Backend { Off = false };
+        var obsSession = new GpuDeploymentSession(obsBackend);
+        var obsPending = await obsSession.StartAsync();
+        var observed = new List<GpuDeploymentSnapshot>();
+        using (var sub = obsSession.AttachTransientObserver(s => observed.Add(s)))
+        {
+            await obsSession.SubmitDecisionAsync(new GpuConfirmation(obsPending.PendingDecision!.Id, true));
+        }
+        int countAfterDispose = observed.Count;
+        await obsSession.CancelAsync();
+        check(countAfterDispose > 0 && observed.Last().State == GpuDeploymentState.Completed
+            && observed.Count == countAfterDispose,
+            "AttachTransientObserver streams snapshots during SubmitDecisionAsync and detaches on Dispose");
+
+        // Linux RecordGuestDriverVersionsAsync failure fails MountIso step instead of reporting Success
+        var linuxMetaFail = new Backend { Os = OperatingSystemType.Linux, FailRecordMetadata = true };
+        var linuxMetaSession = new GpuDeploymentSession(linuxMetaFail);
+        var linuxMetaPending = await linuxMetaSession.StartAsync();
+        var linuxMetaResult = await linuxMetaSession.SubmitDecisionAsync(
+            new GpuLinuxBundleSelection(linuxMetaPending.PendingDecision!.Id, GpuLinuxBundleSource.Online));
+        var mountStep = linuxMetaResult.Steps.Single(s => s.Type == GpuDeploymentStepKind.MountIso);
+        check(linuxMetaResult.State == GpuDeploymentState.Failed && mountStep.Status == GpuDeploymentStepStatus.Failed,
+            "Linux metadata write failure marks MountIso step Failed rather than Success");
     }
 
     internal sealed class Backend : IGpuDeploymentBackend
@@ -424,8 +490,9 @@ internal static class GpuWorkflowChecks
         public List<string> Removed { get; } = new();
         public int GpuCount { get; set; } = 1;
         public int FailAssignAtIndex { get; set; } = -1;
+        public int UnidentifiedAssignmentAtIndex { get; set; } = -1;
         public int MetadataRecordedCount { get; private set; }
-        public bool FailDrivers, MultiplePartitions, IncludeEfiPartition, UnidentifiedAssignment, TargetChanged, FailRemoval, BitLocker, BitLockerAtSync, InvalidSystemPartAtSync;
+        public bool FailDrivers, FailRecordMetadata, MultiplePartitions, IncludeEfiPartition, UnidentifiedAssignment, TargetChanged, FailRemoval, BitLocker, BitLockerAtSync, InvalidSystemPartAtSync;
         public bool FailNextBundleOnce;
         public bool ExtraWindowsPartition { get; set; } = true;
         public bool ConcurrentAssignment, FailAssignmentBeforeCreation, FailAssignmentAfterCreation, ThrowAssignment;
@@ -438,10 +505,14 @@ internal static class GpuWorkflowChecks
         private readonly HashSet<string> assignedIds = new(StringComparer.OrdinalIgnoreCase);
         private bool unrelatedAssigned;
         internal bool ReconciliationComplete;
+        internal Func<GpuAssignmentAttempt>? CustomReconcile;
 
-        public Task<GpuAssignmentAttempt> ReconcileAssignmentAsync() => Task.FromResult(ReconciliationComplete
-            ? new GpuAssignmentAttempt(ApiResponse.Ok(), "new-adapter")
-            : new GpuAssignmentAttempt(ApiResponse.Fail("controlled-pending", kind: ApiErrorKind.OutcomeUnknown), OwnershipUncertain: true));
+        public Task<GpuAssignmentAttempt> ReconcileAssignmentAsync() => Task.FromResult(
+            CustomReconcile != null
+                ? CustomReconcile()
+                : ReconciliationComplete
+                    ? new GpuAssignmentAttempt(ApiResponse.Ok(), "new-adapter")
+                    : new GpuAssignmentAttempt(ApiResponse.Fail("controlled-pending", kind: ApiErrorKind.OutcomeUnknown), OwnershipUncertain: true));
         public Task VerifyTargetAsync() => TargetChanged ? Task.FromException(new InvalidOperationException("changed")) : Task.CompletedTask;
         public Task PrepareHostAsync() { Calls.Add("Prepare"); return Task.CompletedTask; }
         public Task<bool> CheckConfigurationAsync() => Task.FromResult(false);
@@ -467,7 +538,8 @@ internal static class GpuWorkflowChecks
             if (AssignPause != null) await AssignPause();
             if (ThrowAssignment) throw new InvalidOperationException("assignment receipt lost");
             if (failThis) return new(ApiResponse.Fail("assignment rejected"));
-            if (UnidentifiedAssignment) return new(ApiResponse.Fail("assignment identity unknown"), OwnershipUncertain: true);
+            if (UnidentifiedAssignment || (UnidentifiedAssignmentAtIndex >= 0 && index == UnidentifiedAssignmentAtIndex))
+                return new(ApiResponse.Fail("assignment identity unknown"), OwnershipUncertain: true);
             if (OutcomeUnknown) return new(ApiResponse.Fail("job status unknown"), createdId, true);
             return new(FailAssignmentAfterCreation ? ApiResponse.Fail("post-create verification failed") : ApiResponse.Ok(),
                 OmitCreatedIdentity ? null : createdId);
@@ -498,6 +570,8 @@ internal static class GpuWorkflowChecks
         }
         public Task RecordGuestDriverVersionsAsync()
         {
+            if (FailRecordMetadata)
+                return Task.FromException(new InvalidOperationException("metadata write failed"));
             MetadataRecordedCount++;
             return Task.CompletedTask;
         }
