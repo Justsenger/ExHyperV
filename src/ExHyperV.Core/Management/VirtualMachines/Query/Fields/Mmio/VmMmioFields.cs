@@ -14,7 +14,7 @@ public static class VmMmioFields
     /// <modification kind="supported" input="settings.LowSizeMiB、propertyName" submission="指定属性提交">虚拟机未运行时可修改。<see cref="M:ExHyperV.Services.VmMmioService.SetSettingAsync(System.Guid,ExHyperV.Models.VmMmioSettings,System.String)"/></modification>
     /// <values kind="format">单位为 MiB；1 MiB = 1,048,576 字节。例如 <c>1024</c> 表示 1 GiB。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> LowSizeMiB = new("Mmio.LowSizeMiB", "低位 MMIO 空间", "MMIO", VmQueryCollection.VirtualMachine, "Settings", "LowMmioGapSize");
+    public static readonly VmQueryField<ulong> LowSizeMiB = new("Mmio.LowSizeMiB", nameof(SR.Query_Mmio_LowSizeMiB), "MMIO", VmQueryCollection.VirtualMachine, "Settings", "LowMmioGapSize");
 
     /// <summary>高位 MMIO 空间：为设备预留的高位 MMIO 地址空间大小，单位为 MiB。</summary>
     /// <fielddoc>
@@ -24,7 +24,7 @@ public static class VmMmioFields
     /// <modification kind="supported" input="settings.HighSizeMiB、propertyName" submission="指定属性提交">虚拟机未运行时可修改。<see cref="M:ExHyperV.Services.VmMmioService.SetSettingAsync(System.Guid,ExHyperV.Models.VmMmioSettings,System.String)"/></modification>
     /// <values kind="format">单位为 MiB；1 MiB = 1,048,576 字节。例如 <c>1024</c> 表示 1 GiB。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> HighSizeMiB = new("Mmio.HighSizeMiB", "高位 MMIO 空间", "MMIO", VmQueryCollection.VirtualMachine, "Settings", "HighMmioGapSize");
+    public static readonly VmQueryField<ulong> HighSizeMiB = new("Mmio.HighSizeMiB", nameof(SR.Query_Mmio_HighSizeMiB), "MMIO", VmQueryCollection.VirtualMachine, "Settings", "HighMmioGapSize");
 
     /// <summary>高位 MMIO 基址：高位 MMIO 地址空间的起始地址，以 MiB 表示。</summary>
     /// <fielddoc>
@@ -34,7 +34,7 @@ public static class VmMmioFields
     /// <modification kind="supported" input="settings.HighBaseMiB、propertyName" submission="指定属性提交">虚拟机未运行时可修改。<see cref="M:ExHyperV.Services.VmMmioService.SetSettingAsync(System.Guid,ExHyperV.Models.VmMmioSettings,System.String)"/></modification>
     /// <values kind="format">单位为 MiB；1 MiB = 1,048,576 字节。例如 <c>1024</c> 表示 1 GiB。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> HighBaseMiB = new("Mmio.HighBaseMiB", "高位 MMIO 基址", "MMIO", VmQueryCollection.VirtualMachine, "Settings", "HighMmioGapBase");
+    public static readonly VmQueryField<ulong> HighBaseMiB = new("Mmio.HighBaseMiB", nameof(SR.Query_Mmio_HighBaseMiB), "MMIO", VmQueryCollection.VirtualMachine, "Settings", "HighMmioGapBase");
 
     internal static readonly VmQueryField[] Items = [LowSizeMiB, HighSizeMiB, HighBaseMiB];
 }

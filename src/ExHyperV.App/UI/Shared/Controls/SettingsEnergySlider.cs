@@ -1,4 +1,3 @@
-using System.Globalization;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using Microsoft.UI;
@@ -372,7 +371,7 @@ internal sealed partial class SettingsEnergySlider : UserControl
             (hittingConstraint ||
              (coupledMin is { } cMin && cMin > min && currentValue <= EffectiveMin) ||
              (coupledMax is { } cMax && cMax < max && currentValue >= EffectiveMax));
-        string sep = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? "，" : ", ";
+        string sep = L10n.Get("Common_CommaSeparator");
         return showConstraint ? $"{baseHint}{sep}{coupledReason}" : baseHint;
     }
 

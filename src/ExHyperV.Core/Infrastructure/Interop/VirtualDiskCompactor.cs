@@ -38,13 +38,13 @@ internal static class VirtualDiskCompactor
     internal static ApiResponse Compact(string vhdPath)
     {
         if (string.IsNullOrWhiteSpace(vhdPath))
-            return ApiResponse.Fail("请提供虚拟磁盘文件路径。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Common_VhdPathRequired, kind: ApiErrorKind.InvalidArgument);
 
         string fullPath;
         try { fullPath = Path.GetFullPath(vhdPath); }
         catch (Exception ex)
         {
-            return ApiResponse.Fail("虚拟磁盘路径无效：" + ex.Message, exception: ex, kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Common_VhdPathInvalidPrefix + ex.Message, exception: ex, kind: ApiErrorKind.InvalidArgument);
         }
 
         return ExecuteCompactionFlow(
@@ -58,13 +58,13 @@ internal static class VirtualDiskCompactor
     {
         var stage1 = runFileSystemAwarePass();
         if (stage1.ErrorCode == ErrorIoPending)
-            return WmiJobWaiter.Unknown("压缩阶段仍在进行。", (int)ErrorIoPending, ApiErrorSource.Win32);
+            return WmiJobWaiter.Unknown(SR.Vhd_CompactStageInProgress, (int)ErrorIoPending, ApiErrorSource.Win32);
         if (stage1.StageName is "Probe" or "Detach")
-            return ApiResponse.Fail($"虚拟磁盘 {stage1.StageName} 未确认完成（{stage1.ErrorCode}）。",
+            return ApiResponse.Fail(SR.Vhd_OperationCompletionUnconfirmed(stage1.StageName,stage1.ErrorCode),
                 unchecked((int)stage1.ErrorCode), ApiErrorSource.Win32,
                 kind: stage1.StageName == "Detach" ? ApiErrorKind.CleanupRequired : ApiErrorKind.OperationFailed);
         if (IsFatalOpenLockOrMissing(stage1.ErrorCode) && string.Equals(stage1.StageName, "Open", StringComparison.Ordinal))
-            return NativeFailure(stage1.ErrorCode, "打开虚拟磁盘失败");
+            return NativeFailure(stage1.ErrorCode, SR.Vhd_OpenFailed);
 
         // 若宿主此前已自行挂载，Stage 1 直接在已挂载状态下完成了感知压缩，
         // 避免脱机 Stage 2 与宿主现有挂载产生共享冲突。
@@ -72,19 +72,19 @@ internal static class VirtualDiskCompactor
         {
             return stage1.Completed
                 ? ApiResponse.Ok()
-                : NativeFailure(stage1.ErrorCode, "压缩已挂载虚拟磁盘失败");
+                : NativeFailure(stage1.ErrorCode, SR.Vhd_CompactMountedFailed);
         }
 
         // Stage 1（只读静默挂载 + FS 感知）在加密卷、Linux 分区或无 NTFS 卷上可能无法挂载/感知，
         // 只要磁盘未锁定，一律平滑降级由 Stage 2 脱机全零块扫描继续压缩。
         var stage2 = runOfflinePass(stage1.Completed || stage1.StageName == "Compact");
         if (stage2.ErrorCode == ErrorIoPending)
-            return WmiJobWaiter.Unknown("脱机压缩尚未结束。", (int)ErrorIoPending, ApiErrorSource.Win32);
+            return WmiJobWaiter.Unknown(SR.Vhd_OfflineCompactIncomplete, (int)ErrorIoPending, ApiErrorSource.Win32);
         if (stage2.Completed)
             return ApiResponse.Ok();
 
         // 若 Stage 2 返回成功则已放行；两者均失败时优先报告更具体的阶段错误。
-        return NativeFailure(stage2.ErrorCode, "压缩虚拟磁盘失败");
+        return NativeFailure(stage2.ErrorCode, SR.Vhd_CompactFailed);
     }
 
     internal static bool IsFatalOpenLockOrMissing(uint code)
@@ -212,7 +212,7 @@ internal static class VirtualDiskCompactor
             _ => ApiErrorKind.OperationFailed
         };
         return ApiResponse.Fail(
-            $"{operation}（0x{code:X8}）：{new Win32Exception(signed).Message}",
+            SR.Vhd_OperationErrorFormat(operation,code,new Win32Exception(signed).Message),
             signed,
             ApiErrorSource.Win32,
             kind: kind);

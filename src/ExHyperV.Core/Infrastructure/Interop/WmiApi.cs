@@ -401,7 +401,7 @@ internal static partial class WmiApi
                 submitted = true;
                 using var outParams = target.InvokeMethod(methodName, inParams, null);
                 if (outParams is null)
-                    return CopyFailure<string[]>(WmiJobWaiter.Unknown($"方法 {methodName} 未返回结果，无法确认最终状态。"));
+                    return CopyFailure<string[]>(WmiJobWaiter.Unknown(SR.Wmi_MethodResultMissing(methodName)));
 
                 int returnValue = ReadReturnCode(outParams);
 
@@ -475,7 +475,7 @@ internal static partial class WmiApi
                 submitted = true;
                 using var outParams = target.InvokeMethod(methodName, inParams, null);
                 if (outParams is null)
-                    return WmiJobWaiter.Unknown($"方法 {methodName} 未返回结果，无法确认最终状态。");
+                    return WmiJobWaiter.Unknown(SR.Wmi_MethodResultMissing(methodName));
 
                 int returnValue = ReadReturnCode(outParams);
                 if (receipt != null && returnValue == 4096) receipt.Job = outParams["Job"] as string;
@@ -531,7 +531,7 @@ internal static partial class WmiApi
                 var outParams = cls.InvokeMethod(methodName, inParams, null);
                 if (outParams is null)
                     return CopyFailure<ManagementBaseObject>(WmiJobWaiter.Unknown(
-                        $"方法 {methodName} 未返回结果，无法确认最终状态。"));
+                        SR.Wmi_MethodResultMissing(methodName)));
 
                 // 成功时 outParams 的所有权转给调用方；失败/异常路径在此释放
                 try
@@ -949,7 +949,7 @@ internal static partial class WmiApi
             {
                 match.Dispose();
                 item.Dispose();
-                throw new InvalidOperationException("存在多个同名虚拟机，请使用 GUID 指定目标。");
+                throw new InvalidOperationException(SR.Common_DuplicateVmNameUseGuid);
             }
             match = item;
         }
@@ -1065,7 +1065,7 @@ internal static partial class WmiApi
         TimeSpan? timeout = null)
     {
         if (string.IsNullOrWhiteSpace(jobPath))
-            return WmiJobWaiter.Unknown("WMI 方法已提交异步任务，但没有返回作业身份；无法确认最终结果。");
+            return WmiJobWaiter.Unknown(SR.Wmi_AsyncTaskJobIdMissing);
         try
         {
             var ms = WmiConnectionCache.GetManagementScope(scope, ctx);
@@ -1096,12 +1096,12 @@ internal static partial class WmiApi
     private static void FillMethodParameters(string methodName, ManagementBaseObject? parameters, Action<ManagementBaseObject>? configure)
     {
         if (configure is null) return;
-        if (parameters is null) throw new InvalidOperationException($"WMI 方法 {methodName} 没有可填写的入参对象。");
+        if (parameters is null) throw new InvalidOperationException(SR.Wmi_MethodInputParametersMissing(methodName));
         configure(parameters);
     }
 
     private static int ReadReturnCode(ManagementBaseObject output) =>
-        Convert.ToInt32(output["ReturnValue"] ?? throw new InvalidOperationException("WMI 方法缺少 ReturnValue。"));
+        Convert.ToInt32(output["ReturnValue"] ?? throw new InvalidOperationException(SR.Wmi_MethodReturnValueMissing));
 
     private static ApiResponse<T> CopyFailure<T>(ApiResponse response)
     {

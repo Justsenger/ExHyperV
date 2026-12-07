@@ -64,7 +64,7 @@ namespace ExHyperV.Services
         public HyperVCpuMonitorService() : this(new Backend(
             category => PerformanceCounterCategory.Exists(category)
                 ? new PerformanceCounterCategory(category).GetInstanceNames()
-                : throw new NotSupportedException($"性能计数器类别不可用：{category}"),
+                : throw new NotSupportedException(SR.HostCpu_CounterCategoryUnavailable(category)),
             (category, instance) =>
             {
                 var native = new PerformanceCounter(category, "% Total Run Time", instance);
@@ -172,7 +172,7 @@ namespace ExHyperV.Services
                     }
                     if (!detected.Add(key) || duplicateCounterInstance)
                     {
-                        _counterFailures[key] = new(PerformanceSampleState.Ambiguous, now, "同一核心存在多个同名计数器，无法唯一确定采样来源。");
+                        _counterFailures[key] = new(PerformanceSampleState.Ambiguous, now, SR.HostCpu_DuplicateCoreCounterName);
                         RemoveCounter(key);
                         continue;
                     }
@@ -245,10 +245,10 @@ namespace ExHyperV.Services
                 token.ThrowIfCancellationRequested();
                 var virtualMachines = await _backend.ReadVirtualMachines(token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
-                if (virtualMachines == null) throw new InvalidOperationException("虚拟机身份与处理器配置查询失败。");
+                if (virtualMachines == null) throw new InvalidOperationException(SR.HostCpu_VmIdentityConfigQueryFailed);
                 var snapshot = virtualMachines.ToArray();
                 if (snapshot.Any(vm => vm.Id == Guid.Empty) || snapshot.Select(vm => vm.Id).Distinct().Count() != snapshot.Length)
-                    throw new InvalidDataException("虚拟机身份缺失或重复，不能归属 CPU 样本。");
+                    throw new InvalidDataException(SR.HostCpu_VmIdentityMissingOrDuplicate);
                 lock (_counterGate)
                 {
                     if (Volatile.Read(ref _stopping) != 0) return;
@@ -339,7 +339,7 @@ namespace ExHyperV.Services
                 try
                 {
                     float value = pair.Value.NextValue();
-                    if (!float.IsFinite(value) || value < 0) throw new InvalidDataException("CPU 计数器没有返回有效使用率。");
+                    if (!float.IsFinite(value) || value < 0) throw new InvalidDataException(SR.HostCpu_InvalidCpuCounterUtilization);
                     counterValues[pair.Key] = (value, new(PerformanceSampleState.Valid, now));
                 }
                 catch (Exception ex)
@@ -368,11 +368,11 @@ namespace ExHyperV.Services
                 string counterName = PerfCounterInstanceName.Normalize(vm.Name);
                 PerformanceSampleInfo? issue = !_vmSnapshotValid
                     ? new(PerformanceSampleState.Failed, now, _vmSnapshotError)
-                    : vm.IsRunning == null ? new(PerformanceSampleState.Unavailable, now, "尚未取得虚拟机运行状态。")
+                    : vm.IsRunning == null ? new(PerformanceSampleState.Unavailable, now, SR.HostCpu_VmRunningStatePending)
                     : vm.IsRunning == false ? new(PerformanceSampleState.NotApplicable, now)
                     : vm.CoreCount <= 0 || string.IsNullOrEmpty(counterName)
-                        ? new(PerformanceSampleState.Unavailable, now, "虚拟机的名称或处理器数量尚未取得。")
-                    : names[counterName] != 1 ? new(PerformanceSampleState.Ambiguous, now, "存在同名虚拟机，无法将名称计数器唯一映射到 GUID。")
+                        ? new(PerformanceSampleState.Unavailable, now, SR.HostCpu_VmNameOrCoreCountPending)
+                    : names[counterName] != 1 ? new(PerformanceSampleState.Ambiguous, now, SR.HostCpu_DuplicateVmNameCounterMapping)
                     : _vmCounterIssue;
                 int count = Math.Max(1, vm.CoreCount);
                 for (int core = 0; core < count; core++)
@@ -393,7 +393,7 @@ namespace ExHyperV.Services
             if (categoryIssue != null) return (0, categoryIssue with { ObservedAtUtc = now });
             if (values.TryGetValue(key, out var value)) return value;
             if (_counterFailures.TryGetValue(key, out var failure)) return (0, failure with { ObservedAtUtc = now });
-            return (0, new(PerformanceSampleState.Unavailable, now, "没有取得对应核心的有效计数器。"));
+            return (0, new(PerformanceSampleState.Unavailable, now, SR.HostCpu_CoreCounterUnavailable));
         }
     }
 }

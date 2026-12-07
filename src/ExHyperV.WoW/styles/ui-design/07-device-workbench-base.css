@@ -1,0 +1,846 @@
+/* ============================================================================
+   Unified Device Workbench & GPU-PV Candidate Layouts (Restrained WinUI 3)
+   ============================================================================ */
+.dev-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 20px;
+}
+
+.dev-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dev-toolbar.is-split {
+  justify-content: space-between;
+}
+
+.dev-toolbar-left {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dev-toolbar-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.dev-toolbar-sub {
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.dev-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dev-empty-line {
+  padding: 28px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.dev-empty-row {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 8px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dev-status-muted {
+  font-size: 12.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+}
+
+.dev-status-caution {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--SystemFillColorCautionBrush);
+  white-space: nowrap;
+}
+
+.dev-env-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Candidate A: Classic WinUI Expander */
+.dev-a-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dev-a-kv-row {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr) auto;
+  column-gap: 16px;
+  align-items: center;
+  min-height: 22px;
+  font-size: 13px;
+}
+
+.dev-a-kv-lbl {
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.dev-a-kv-val {
+  color: var(--TextFillColorPrimaryBrush);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Candidate B: Overview-aligned 2-col KV tiles */
+.dev-b-card {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.usb-picker-card.is-selected {
+  border-color: rgba(var(--VmAccentRgb), 0.45);
+}
+
+.usb-picker-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.usb-picker-choice > input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--VmAccentBrush);
+}
+
+.usb-picker-choice .tc-head-icon-box {
+  width: 38px;
+  height: 38px;
+  font-size: 17px;
+}
+
+.dev-b-card.is-disabled > .dev-b-head {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.dev-b-card.is-disabled .setting-info-btn,
+.dev-b-card.is-disabled .round-icon-btn {
+  cursor: pointer;
+}
+
+.dev-b-head {
+  min-height: 62px;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.dev-b-head.is-static {
+  cursor: default;
+}
+
+.dev-b-head:not(.is-static):hover {
+  background: var(--SubtleFillColorTertiaryBrush);
+}
+
+.dev-b-card.is-expanded > .dev-b-head {
+  border-bottom: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+
+.dev-b-identity {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dev-b-title {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--TextFillColorPrimaryBrush);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dev-b-sub {
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dev-b-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dev-b-chevron {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 12px;
+}
+
+.dev-b-body {
+  padding: 12px 16px 14px 16px;
+}
+
+/* Candidate C: Compact Multi-Device Icon Actions + Split Bar */
+.dev-c-card {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.dev-c-head {
+  min-height: 50px;
+  padding: 8px 14px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.dev-c-head:hover {
+  background: var(--SubtleFillColorTertiaryBrush);
+}
+
+.dev-c-card.is-expanded > .dev-c-head {
+  border-bottom: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+
+.dev-c-title-inline {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dev-c-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dev-c-spec {
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+}
+
+.dev-c-kv-4col {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 14px;
+  padding: 11px 14px 8px 14px;
+}
+
+.dev-c-kv-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dev-c-kv-lbl {
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.dev-c-kv-val {
+  font-size: 13px;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dev-c-path-row {
+  margin: 0 14px 10px 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.dev-c-env-bar {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  align-items: center;
+}
+
+.dev-c-env-cell {
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dev-c-env-sep {
+  width: 1px;
+  height: 26px;
+  background: var(--DividerStrokeColorDefaultBrush);
+}
+
+/* Candidate D: Open-canvas Airy Card + Collapsed Strategy Expander */
+.dev-d-card {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.dev-d-head {
+  padding: 14px 18px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+}
+
+.dev-d-body {
+  padding: 0 18px 15px 18px;
+}
+
+.dev-d-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  padding-top: 12px;
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+
+.dev-d-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dev-d-field.is-wide {
+  grid-column: 1 / -1;
+}
+
+.dev-d-lbl {
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dev-d-val {
+  font-size: 13.5px;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Clean InfoBar for Stale Repair */
+.dev-infobar {
+  background: var(--SystemFillColorCautionBackgroundBrush);
+  border: 1px solid rgba(252, 225, 0, 0.28);
+  border-radius: 6px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.winui-window[data-theme="light"] .dev-infobar {
+  border-color: rgba(157, 93, 0, 0.30);
+}
+
+.dev-infobar-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dev-infobar-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dev-infobar-icon {
+  font-size: 15px;
+  margin-top: 2px;
+  color: var(--SystemFillColorCautionBrush);
+  flex-shrink: 0;
+}
+
+.dev-infobar-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.dev-infobar-desc {
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+/* Clean Picker & Deployment Flow (Restrained WinUI 3) */
+.dev-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dev-subhead-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dev-back-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.dev-back-btn:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.dev-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dev-picker-row {
+  position: relative;
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 6px;
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dev-picker-row.is-no-icon {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.dev-picker-row:hover:not(.is-disabled) {
+  background: var(--SubtleFillColorTertiaryBrush);
+}
+
+.dev-picker-row.is-selected {
+  border-color: rgba(var(--VmAccentRgb), 0.35);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.dev-picker-row.is-selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--VmAccentBrush);
+}
+
+.dev-picker-row.is-disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.dev-picker-row.is-disabled .setting-info-btn {
+  cursor: pointer;
+}
+
+.dev-picker-meta-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dev-picker-tag-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dev-picker-tag {
+  font-size: 11px;
+  line-height: 1.2;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dev-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.dev-breadcrumb-link {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  margin-left: -4px;
+  border-radius: 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--TextFillColorSecondaryBrush);
+  cursor: pointer;
+}
+
+.dev-breadcrumb-link:hover {
+  color: var(--TextFillColorPrimaryBrush);
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.dev-breadcrumb-sep {
+  font-size: 11px;
+  color: var(--TextFillColorTertiaryBrush);
+}
+
+.dev-breadcrumb-current {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.dev-checkbox {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1.5px solid var(--TextFillColorTertiaryBrush);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: transparent;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.is-selected > .dev-checkbox {
+  border-color: var(--VmAccentBrush);
+  background: var(--VmAccentBrush);
+  color: var(--VmHeaderForegroundBrush);
+}
+
+.dev-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dev-task-row {
+  position: relative;
+  overflow: hidden;
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 6px;
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  column-gap: 14px;
+  align-items: center;
+}
+
+.dev-task-pct {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+}
+
+.dev-task-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
+
+.dev-task-progress-fill {
+  height: 100%;
+  background: var(--VmAccentBrush);
+  transition: width 0.14s linear;
+}
+
+.dev-task-row.is-active {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(var(--VmAccentRgb), 0.35);
+}
+
+.dev-task-row.is-pending {
+  opacity: 0.62;
+}
+
+.dev-task-row.is-error {
+  background: rgba(255, 76, 76, 0.08);
+  border-color: rgba(255, 99, 99, 0.45);
+}
+
+.dev-task-icon {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dev-inline-decision {
+  margin: 2px 0 4px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--SubtleFillColorTertiaryBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dev-spinner {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--VmAccentRgb), 0.25);
+  border-top-color: var(--VmAccentBrush);
+  animation: devSpin 0.8s linear infinite;
+}
+
+@keyframes devSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dev-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  margin: 4px 0 0;
+}
+
+.dev-radio {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--TextFillColorTertiaryBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.is-selected > .dev-radio {
+  border-color: var(--VmAccentBrush);
+}
+
+.is-selected > .dev-radio::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--VmAccentBrush);
+}
+
+.dev-step-box {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 6px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dev-step-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.dev-step-cell {
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--SubtleFillColorTertiaryBrush);
+  border: 1px solid transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dev-step-cell.is-active {
+  border-color: var(--VmAccentBrush);
+}
+
+.dev-step-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dev-step-sub {
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.dev-decision-box {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 6px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dev-field-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dev-field-col.span-2 {
+  grid-column: 1 / -1;
+}
+
+.dev-field-lbl {
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.dev-action-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dev-cmd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dev-cmd-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 8px 6px 12px;
+  border-radius: 6px;
+  background: var(--LayerOnMicaBaseAltFillColorDefaultBrush, rgba(0, 0, 0, 0.22));
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+}
+
+.dev-cmd-code {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.dev-inline-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.dev-bundle-picker-sub {
+  margin-top: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+

@@ -33,7 +33,7 @@ public static class VmMemoryService
     public static async Task<ApiResponse<VmSettingsSnapshot<VmMemorySettings>>> GetVmMemorySettingsAsync(Guid vmId)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse<VmSettingsSnapshot<VmMemorySettings>>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<VmSettingsSnapshot<VmMemorySettings>>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         try
         {
             string vmWql = $"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}";
@@ -209,7 +209,7 @@ public static class VmMemoryService
         string? changedProperty = null, VmProcessorService.HostCapabilities? host = null)
     {
         if (changedProperty != null && !SupportsSingleMemorySetting(changedProperty))
-            return ApiResponse.Fail($"不支持单独修改内存字段 {changedProperty}。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Memory_FieldModifyUnsupported(changedProperty), kind: ApiErrorKind.InvalidArgument);
         bool? isIntel = host?.IsIntel;
         bool nonIntelHost = isIntel.HasValue ? !isIntel.Value : HostProcessorPlatformService.GetArchitecture() == Architecture.Arm64;
         foreach (var property in typeof(VmMemorySettings).GetProperties())
@@ -235,42 +235,42 @@ public static class VmMemoryService
     private static ApiResponse ValidateMemoryValues(VmMemorySettings current, VmMemorySettings requested)
     {
         if (requested.Startup <= 0)
-            return ApiResponse.Fail("启动内存必须大于 0 MiB。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Memory_StartupMustBePositive, kind: ApiErrorKind.InvalidArgument);
         if (requested.Weight > 10000)
-            return ApiResponse.Fail("内存权重必须在 0 到 10000 之间。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Memory_WeightOutOfRange, kind: ApiErrorKind.InvalidArgument);
         if (requested.DynamicMemoryEnabled)
         {
             if (requested.Minimum <= 0 || requested.Maximum <= 0)
-                return ApiResponse.Fail("动态内存最小值与最大值必须大于 0 MiB。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Memory_DynamicBoundsMustBePositive, kind: ApiErrorKind.InvalidArgument);
             if (requested.Minimum > requested.Maximum)
-                return ApiResponse.Fail("动态内存最小值不能大于最大值。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Memory_DynamicMinimumExceedsMaximum, kind: ApiErrorKind.InvalidArgument);
             if (requested.Startup < requested.Minimum || requested.Startup > requested.Maximum)
-                return ApiResponse.Fail("启动内存必须在最小内存与最大内存之间。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Memory_StartupOutOfDynamicBounds, kind: ApiErrorKind.InvalidArgument);
             if (requested.Buffer is < 5 or > 2000)
-                return ApiResponse.Fail("内存缓冲比例必须在 5% 到 2000% 之间。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Memory_BufferPercentageOutOfRange, kind: ApiErrorKind.InvalidArgument);
         }
         if (requested.BackingPageSize is > 2)
-            return ApiResponse.Fail("不支持的后备页大小编码。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Memory_BackingPageSizeCodeUnsupported, kind: ApiErrorKind.InvalidArgument);
         if (requested.BackingType != current.BackingType)
         {
             if (requested.BackingType == 2)
-                return ApiResponse.Fail("暂不支持全局写入混合（按节点配置）模式，请选择物理后备或虚拟后备。", kind: ApiErrorKind.Unsupported);
+                return ApiResponse.Fail(SR.Memory_HybridBackingModeUnsupported, kind: ApiErrorKind.Unsupported);
             if (requested.BackingType > 2)
-                return ApiResponse.Fail("不支持的内存后备方式编码。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Memory_BackingModeCodeUnsupported, kind: ApiErrorKind.InvalidArgument);
         }
         if (requested.MemoryAccessTrackingState != current.MemoryAccessTrackingState)
         {
             if (requested.MemoryAccessTrackingState == 2)
-                return ApiResponse.Fail("暂不支持按 NUMA 节点配置内存访问跟踪。", kind: ApiErrorKind.Unsupported);
+                return ApiResponse.Fail(SR.Memory_PerNumaAccessTrackingUnsupported, kind: ApiErrorKind.Unsupported);
             if (requested.MemoryAccessTrackingState > 2)
-                return ApiResponse.Fail("不支持的内存访问跟踪状态编码。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Memory_AccessTrackingStateUnsupported, kind: ApiErrorKind.InvalidArgument);
         }
         if (requested.MemoryAccessTrackingPolicy is > 3)
-            return ApiResponse.Fail("不支持的内存访问跟踪粒度编码。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Memory_AccessTrackingGranularityUnsupported, kind: ApiErrorKind.InvalidArgument);
         if (requested.MemoryEncryptionPolicy is > 2)
-            return ApiResponse.Fail("不支持的内存加密策略编码。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Memory_EncryptionPolicyCodeUnsupported, kind: ApiErrorKind.InvalidArgument);
         if (requested.SgxLaunchControlMode is > 2)
-            return ApiResponse.Fail("不支持的 SGX 启动控制模式编码。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Memory_SgxLaunchControlCodeUnsupported, kind: ApiErrorKind.InvalidArgument);
         return ApiResponse.Ok();
     }
 
@@ -355,7 +355,7 @@ public static class VmMemoryService
         Guid vmId, VmMemorySettings newSettings, IReadOnlyCollection<string> changedProperties)
     {
         if (vmId == Guid.Empty || newSettings == null)
-            return ApiResponse.Fail("虚拟机 GUID 和内存配置不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Memory_VmGuidAndConfigurationRequired, kind: ApiErrorKind.InvalidArgument);
         SettingsSelection<VmMemorySettings> selection;
         try { selection = SettingsSelection<VmMemorySettings>.Capture(newSettings, changedProperties); }
         catch (ArgumentException ex) { return ApiResponse.Fail(ex.Message, kind: ApiErrorKind.InvalidArgument); }
@@ -413,7 +413,7 @@ public static class VmMemoryService
                     obj => obj.TryGet<bool>("VirtualNumaEnabled"));
                 if (!numa.Success) return ApiResponse.FromFailure(numa);
                 if (!numa.HasData || numa.Data == null)
-                    return ApiResponse.Fail("无法核实虚拟 NUMA 配置。", kind: ApiErrorKind.Unsupported);
+                    return ApiResponse.Fail(SR.Memory_VirtualNumaVerifyFailed, kind: ApiErrorKind.Unsupported);
                 if (numa.Data == true)
                 {
                     var disabled = await SetVirtualNumaEnabledAsync(vmId, false);
@@ -478,12 +478,12 @@ public static class VmMemoryService
         if (!recovery.Attempted) return null;
 
         steps.Add(OperationStepResult.From("RecoverVmms",
-            recovery.Recovered ? ApiResponse.Ok() : ApiResponse.Fail(recovery.Error ?? "拉起 vmms 服务失败。")));
+            recovery.Recovered ? ApiResponse.Ok() : ApiResponse.Fail(recovery.Error ?? SR.Common_VmmsStartFailed)));
 
         if (!recovery.Recovered)
         {
             return MemoryWriteFailure(ApiResponse.Fail(
-                $"Hyper-V 服务已停止且自动重启失败：{recovery.Error}",
+                SR.Memory_ServiceStoppedRestartFailed(recovery.Error),
                 failure.Code, failure.ErrorSource, failure.Exception, failure.ErrorKind)
                 .WithDiagnostic(CoreErrorCode.VmmsRecoveryFailed, recovery.Error ?? ""),
                 numaDisabled).WithSteps(steps);
@@ -514,11 +514,11 @@ public static class VmMemoryService
                 }
 
                 string msg = isCxl
-                    ? "开启 CXL 失败，Hyper-V 服务已自动恢复且配置未发生变更。"
-                    : "应用内存配置失败，Hyper-V 服务已自动恢复且配置未发生变更。";
+                    ? SR.Memory_EnableCxlFailedServiceRecovered
+                    : SR.Memory_ApplyFailedServiceRecovered;
                 if (numaDisabled && !vnumaRestored)
                 {
-                    return ApiResponse.Fail(msg + "（虚拟 NUMA 未能恢复）",
+                    return ApiResponse.Fail(msg + SR.Memory_VirtualNumaRestoreFailedNote,
                         failure.Code, failure.ErrorSource, failure.Exception, ApiErrorKind.OutcomeUnknown)
                         .WithDiagnostic(CoreErrorCode.VmmsCrashedVnumaUnrestored)
                         .WithSteps(steps);
@@ -542,7 +542,7 @@ public static class VmMemoryService
         }
 
         return MemoryWriteFailure(ApiResponse.Fail(
-            "应用期间 Hyper-V 服务发生重启，最终配置状态尚未确认。",
+            SR.Memory_ServiceRestartedStateUnconfirmed,
             failure.Code, failure.ErrorSource, failure.Exception, ApiErrorKind.OutcomeUnknown)
             .WithDiagnostic(CoreErrorCode.VmmsRecoveredOutcomeUnknown),
             numaDisabled).WithSteps(steps);
@@ -577,11 +577,11 @@ public static class VmMemoryService
                 && raw.ContainsKey("HugePagesEnabled"))
             {
                 if (selection[field] is not (byte)1 and not (byte)2)
-                    return ApiResponse.Fail("宿主仅提供 HugePagesEnabled，只能选择 2 MiB 大页或 1 GiB 巨页，不能表达本次后备页请求。未修改任何配置。", kind: ApiErrorKind.Unsupported);
+                    return ApiResponse.Fail(SR.Memory_HugePagesOnlyBackingUnsupported, kind: ApiErrorKind.Unsupported);
                 continue;
             }
             if (!raw.ContainsKey(property))
-                return ApiResponse.Fail($"宿主不提供内存属性 {property}，无法提交 {field}。未修改任何配置。", kind: ApiErrorKind.Unsupported);
+                return ApiResponse.Fail(SR.Memory_HostPropertyUnavailable(property,field), kind: ApiErrorKind.Unsupported);
         }
         return null;
     }
@@ -605,7 +605,7 @@ public static class VmMemoryService
     internal static ApiResponse MemoryWriteFailure(ApiResponse failure, bool numaDisabled)
     {
         if (!numaDisabled || failure.ErrorKind == ApiErrorKind.OutcomeUnknown) return failure;
-        return ApiResponse.Fail("虚拟 NUMA 已关闭，后续内存操作失败。" + failure.Error,
+        return ApiResponse.Fail(SR.Memory_OperationFailedAfterNumaDisabled + failure.Error,
             failure.Code, failure.ErrorSource, failure.Exception, failure.ErrorKind)
             .WithDiagnostic(failure.DiagnosticCode == CoreErrorCode.None ? CoreErrorCode.PartialVnumaDisableFailed : failure.DiagnosticCode,
                 failure.DiagnosticCode == CoreErrorCode.None ? [failure.Error] : failure.DiagnosticArgs.ToArray());

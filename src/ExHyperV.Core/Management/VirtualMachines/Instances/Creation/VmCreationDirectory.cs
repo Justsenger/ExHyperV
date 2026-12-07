@@ -30,7 +30,7 @@ internal static class VmCreationDirectory
         if (error is 80 or 183) // ERROR_FILE_EXISTS / ERROR_ALREADY_EXISTS
             return false;
 
-        throw new IOException($"无法创建虚拟机目录“{fullPath}”。", new Win32Exception(error));
+        throw new IOException(SR.Vm_CreateDirectoryFailed(fullPath), new Win32Exception(error));
     }
 
     [DllImport("kernel32.dll", EntryPoint = "CreateDirectoryW", CharSet = CharSet.Unicode, SetLastError = true)]

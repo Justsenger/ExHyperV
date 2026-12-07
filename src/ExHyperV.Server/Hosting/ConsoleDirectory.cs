@@ -1,3 +1,4 @@
+using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 
 namespace ExHyperV.Server.Hosting;
@@ -28,7 +29,7 @@ internal sealed class ConsoleDirectory(IConsoleSessionFactory builtin, IEnumerab
             if (provider.BackendId is "RdpBasic" or "RdpEnhanced" || provider.BackendId.Length is < 1 or > 64
                 || !provider.BackendId.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')
                 || !result.TryAdd(provider.BackendId, provider))
-                throw new ArgumentException("扩展后端标识无效或重复。");
+                throw new ArgumentException(L.Get("Console_InvalidExtensionBackend"));
         }
         return result;
     }
@@ -54,7 +55,7 @@ internal sealed class ConsoleDirectory(IConsoleSessionFactory builtin, IEnumerab
         var unknown = new ConsoleExtensionStage((int)ConsoleExtensionStateCode.Unverified);
         return new(new(1, new((int)code), unknown, unknown, unknown, ConsoleTransportKind.Unknown, 0,
             ConsoleCapabilities.None, ConsoleCapabilities.None, new(false, false, 0), [],
-            code == ConsoleExtensionStateCode.AccessDenied ? "访问被拒绝" : "宿主扩展不可达",
+            code == ConsoleExtensionStateCode.AccessDenied ? L.Get("Console_ExtAccessDenied") : L.Get("Console_ExtUnreachable"),
             code == ConsoleExtensionStateCode.AccessDenied ? "EXT-403" : "EXT-001"), [], null, null, default);
     }
 
@@ -70,9 +71,9 @@ internal sealed class ConsoleDirectory(IConsoleSessionFactory builtin, IEnumerab
             var safe = new ConsoleExtensionSnapshot(s.Version, s.Host, s.Authorization, s.Guest, s.Transport, s.TransportKind,
                 s.SurfaceEpoch, s.Supported, s.Granted, s.Control, [], s.Host.Code switch
                 {
-                    ConsoleExtensionStateCode.Missing => "宿主扩展未安装",
-                    ConsoleExtensionStateCode.Unreachable => "宿主扩展不可达",
-                    _ when s.Authorization.Code == ConsoleExtensionStateCode.AccessDenied => "扩展未获授权",
+                    ConsoleExtensionStateCode.Missing => L.Get("Console_ExtMissing"),
+                    ConsoleExtensionStateCode.Unreachable => L.Get("Console_ExtUnreachable"),
+                    _ when s.Authorization.Code == ConsoleExtensionStateCode.AccessDenied => L.Get("Console_ExtNotAuthorized"),
                     _ => null
                 }, diagnostic);
             return access with { Snapshot = safe, Modes = SafeModes(access.Modes) };
@@ -83,7 +84,7 @@ internal sealed class ConsoleDirectory(IConsoleSessionFactory builtin, IEnumerab
 
     internal static ConsoleDisplayMode[] SafeModes(IReadOnlyList<ConsoleDisplayMode> modes)
     {
-        if (modes.Count > 256) throw new ArgumentException("显示模式数量超出范围。");
+        if (modes.Count > 256) throw new ArgumentException(L.Get("Console_TooManyDisplayModes"));
         var ids = new HashSet<string>(StringComparer.Ordinal);
         return modes.Where(m => m.Id.Length is >= 1 and <= 64 && m.Id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
             && m.Width <= 8192 && m.Height <= 8192 && ids.Add(m.Id)).ToArray();
@@ -115,7 +116,7 @@ internal sealed class ConsoleDirectory(IConsoleSessionFactory builtin, IEnumerab
         ConsoleRights allowed = options.ReadOnly ? ConsoleRights.Watch | ConsoleRights.AudioOutput : ConsoleRights.All;
         if (id == "RdpBasic") return allowed & target.Basic & (ConsoleRights.Watch | ConsoleRights.Control);
         if (id == "RdpEnhanced") return allowed & target.Enhanced;
-        if (!ExtensionIds.Contains(id)) throw new ArgumentException("未知的控制台后端。");
+        if (!ExtensionIds.Contains(id)) throw new ArgumentException(L.Get("Console_UnknownBackend"));
         if (!target.ExtensionAllowed) { access = Offline(ConsoleExtensionStateCode.AccessDenied); return ConsoleRights.None; }
         access = Inspect(id, vm, viewer);
         if (!access.Snapshot.Control.CanView || access.Revoked.IsCancellationRequested

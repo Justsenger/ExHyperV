@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> &nbsp;|&nbsp; <a href=".github/README_zh.md">简体中文</a> &nbsp;|&nbsp; <a href=".github/README_zh-TW.md">繁體中文</a>
+  <strong>English</strong> &nbsp;|&nbsp; <a href=".github/README_zh.md">简体中文</a>
 </p>
 
 ## About

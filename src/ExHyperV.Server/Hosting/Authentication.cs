@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using ExHyperV.Server.Localization;
 
 namespace ExHyperV.Server.Hosting;
 
@@ -42,12 +43,12 @@ internal sealed class Authentication
         store = new(options.StateDirectory);
         if (!string.IsNullOrEmpty(rootToken))
         {
-            if (!ValidToken(rootToken)) throw new ArgumentException("EXHYPERV_SERVER_TOKEN 使用 32 至 512 位字母、数字或 -._~+/= 字符。");
+            if (!ValidToken(rootToken)) throw new ArgumentException(L.Get("Auth_InvalidTokenFormat"));
             root = Digest(rootToken);
         }
         password = store.Load();
         if (!options.LoopbackOnly && !Required)
-            throw new ArgumentException("非回环监听需要凭证，请先设置 EXHYPERV_SERVER_TOKEN 或使用 --set-password 保存访问口令。");
+            throw new ArgumentException(L.Get("Auth_NonLoopbackRequiresCredential"));
     }
 
     internal string Mode { get { lock (gate) return (root != null, password != null) switch
@@ -161,7 +162,7 @@ internal sealed class Authentication
     internal LoginReply Login(LoginRequest request, string remote)
     {
         if ((request.Password == null) == (request.Token == null) || request.ClientName is { Length: > 128 })
-            throw new ArgumentException("请提供口令或根令牌中的一项，客户端名称最长 128 个字符。");
+            throw new ArgumentException(L.Get("Auth_LoginInputInvalid"));
         string clientKey = NormalizeClientKey(remote);
         if (!loginSlots.Wait(0)) throw new LoginLimitedException();
         try
@@ -171,7 +172,7 @@ internal sealed class Authentication
             {
                 var now = clock.GetUtcNow();
                 FinishAttempt(clientKey, valid && snapshot == password);
-                if (sessions.Count >= 256) throw new InvalidOperationException("会话已达上限，请先吊销已使用完的会话。");
+                if (sessions.Count >= 256) throw new InvalidOperationException(L.Get("Auth_MaxSessions"));
                 string token = Secret();
                 var info = new SessionInfo(Guid.NewGuid(), now.AddHours(24), request.ClientName?.Trim() ?? "");
                 sessions.Add(info.SessionId, new(Digest(token), info));
@@ -226,7 +227,7 @@ internal sealed class Authentication
     internal async Task ChangePasswordAsync(SocketAuthorization caller, PasswordRequest request, string remote)
     {
         if (caller.Subject == "loopback")
-            throw new UnauthorizedAccessException("匿名回环连接禁止设置持久化口令，请使用 --set-password 命令行或根令牌。");
+            throw new UnauthorizedAccessException(L.Get("Auth_LoopbackPasswordChangeDenied"));
         string clientKey = NormalizeClientKey(remote);
         if (!await loginSlots.WaitAsync(0)) throw new LoginLimitedException();
         ActiveSocket[] sockets;
@@ -263,7 +264,7 @@ internal sealed class Authentication
         {
             Prune();
             Validate(grant);
-            if (tickets.Count >= 1024) throw new InvalidOperationException("有效票据已达上限，请稍后重试。");
+            if (tickets.Count >= 1024) throw new InvalidOperationException(L.Get("Auth_MaxTickets"));
             string ticket = Secret();
             DateTimeOffset expires = clock.GetUtcNow().AddSeconds(30);
             tickets.Add(Convert.ToHexString(Digest(ticket)), new(grant, expires));

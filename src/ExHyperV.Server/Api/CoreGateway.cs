@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text.Json;
 using ExHyperV.Infrastructure.Interop;
 using ExHyperV.Models;
+using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 using Microsoft.AspNetCore.Http;
 
@@ -16,7 +18,8 @@ internal sealed record ReplyRequest(Guid RequestId, JsonElement Value);
 internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjects objects, ApiCodec codec, ApiExecution execution)
 {
     private sealed record Entry(string Group, string Kind, bool Auxiliary, bool ReadOnly, string Search, JsonElement Summary);
-    private readonly Lazy<Entry[]> entries = new(() => catalog.Members.Values.Where(policy.Visible).Select(member =>
+    private readonly ConcurrentDictionary<string, Entry[]> entriesByLang = new(StringComparer.Ordinal);
+    private Entry[] GetEntries() => entriesByLang.GetOrAdd(L.CurrentLanguageCode, _ => catalog.Members.Values.Where(policy.Visible).Select(member =>
     {
         var summary = JsonSerializer.SerializeToElement(catalog.Describe(member, detail: false));
         string text = string.Join("\n", new[] { "apiId", "category", "description" }.Select(key => summary.GetProperty(key).GetString()));
@@ -26,11 +29,11 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
 
     internal object Catalog(string? search, string? group, string? kind, bool includeAuxiliary, bool readOnlyOnly, int offset, int limit)
     {
-        if (offset < 0 || limit is < 1 or > 100) throw new ArgumentException("offset 从 0 开始，limit 为 1 至 100。");
-        if (group != null && !Hosting.LaunchOptions.Groups.Contains(group)) throw new ArgumentException("工具组名称无效。");
+        if (offset < 0 || limit is < 1 or > 100) throw new ArgumentException(L.Get("Gateway_CatalogPaging"));
+        if (group != null && !Hosting.LaunchOptions.Groups.Contains(group)) throw new ArgumentException(L.Get("Gateway_InvalidToolset"));
         string[] kinds = ["All", "Type", "Constructor", "Method", "Field", "Property", "Event"];
-        if (kind != null && !kinds.Contains(kind, StringComparer.OrdinalIgnoreCase)) throw new ArgumentException("成员种类无效。");
-        var matches = entries.Value.Where(e => (group == null || e.Group == group) && (includeAuxiliary || !e.Auxiliary)
+        if (kind != null && !kinds.Contains(kind, StringComparer.OrdinalIgnoreCase)) throw new ArgumentException(L.Get("Api_InvalidMemberKind"));
+        var matches = GetEntries().Where(e => (group == null || e.Group == group) && (includeAuxiliary || !e.Auxiliary)
             && (kind == null || kind.Equals("All", StringComparison.OrdinalIgnoreCase) || kind.Equals(e.Kind, StringComparison.OrdinalIgnoreCase))
             && (!readOnlyOnly || catalog.ContractReviewed && e.ReadOnly)
             && (string.IsNullOrWhiteSpace(search) || e.Search.Contains(search, StringComparison.OrdinalIgnoreCase))).ToArray();
@@ -40,7 +43,7 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
     internal object Describe(string apiId)
     {
         var member = catalog.Find(apiId);
-        if (!policy.Visible(member)) throw new UnauthorizedAccessException("当前配置未启用此工具组。");
+        if (!policy.Visible(member)) throw new UnauthorizedAccessException(L.Get("Gateway_ToolsetDisabled"));
         return catalog.Describe(member);
     }
 
@@ -48,9 +51,9 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
     {
         var member = catalog.Find(request.ApiId);
         policy.Demand(member);
-        if (member is not MethodBase) throw new ArgumentException("调用需要方法或构造函数标识。");
+        if (member is not MethodBase) throw new ArgumentException(L.Get("Gateway_CallableRequired"));
         if (request.Arguments.ValueKind is not (JsonValueKind.Object or JsonValueKind.Undefined or JsonValueKind.Null))
-            throw new ArgumentException("arguments 需要按参数名填写 JSON 对象。");
+            throw new ArgumentException(L.Get("Gateway_ArgumentsMustBeObject"));
         var operation = execution.Start(current => execution.InvokeAsync(request.ApiId, request.Arguments, request.TargetObjectId,
             request.TypeArguments, request.MethodArguments, current), request.RetainResult || member is ConstructorInfo, request.ApiId);
         if (request.Background) return Results.Accepted($"/api/v1/operations/{operation.Id}", new { operationId = operation.Id });
@@ -76,15 +79,15 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
         {
             object?[] Indices(PropertyInfo property) => property.GetIndexParameters().Select(p =>
                 request.Arguments.ValueKind == JsonValueKind.Object && request.Arguments.TryGetProperty(p.Name!, out var input)
-                    ? codec.Decode(input, p.ParameterType, held) : throw new ArgumentException($"缺少索引参数 {p.Name}。")).ToArray();
+                    ? codec.Decode(input, p.ParameterType, held) : throw new ArgumentException(L.Format("Gateway_MissingIndexerArg", p.Name))).ToArray();
             if (write)
             {
-                if (request.Value.ValueKind == JsonValueKind.Undefined) throw new ArgumentException("请提供 value。");
+                if (request.Value.ValueKind == JsonValueKind.Undefined) throw new ArgumentException(L.Get("Gateway_ValueRequired"));
                 switch (member)
                 {
                     case PropertyInfo p when ApiCatalog.Writable(p): p.SetValue(target, codec.Decode(request.Value, p.PropertyType, held), Indices(p)); break;
                     case FieldInfo { IsInitOnly: false, IsLiteral: false } f: f.SetValue(target, codec.Decode(request.Value, f.FieldType, held)); break;
-                    default: throw new ArgumentException("此成员没有公开写入入口。");
+                    default: throw new ArgumentException(L.Get("Gateway_MemberNotWritable"));
                 }
                 return new { success = true };
             }
@@ -94,7 +97,7 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
                 PropertyInfo { DeclaringType: var type, Name: nameof(ConsoleAudioPacket.Samples) } when type == typeof(ConsoleAudioPacket) && target is ConsoleAudioPacket p => p.CopySamples(),
                 PropertyInfo { GetMethod.IsPublic: true } p => ApiCodec.IsSecretMemberName(p.Name) ? ApiCodec.Redacted : p.GetValue(target, Indices(p)),
                 FieldInfo f => ApiCodec.IsSecretMemberName(f.Name) ? ApiCodec.Redacted : f.GetValue(target),
-                _ => throw new ArgumentException("请使用可读取的属性或字段标识。")
+                _ => throw new ArgumentException(L.Get("Gateway_MemberNotReadable"))
             };
             return new { value = codec.Pack(value, owned: false, parent: request.TargetObjectId) };
         }
@@ -103,7 +106,7 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
 
     internal object Subscribe(SubscribeRequest request)
     {
-        if (catalog.Find(request.ApiId) is not EventInfo evt) throw new ArgumentException("请提供事件标识。");
+        if (catalog.Find(request.ApiId) is not EventInfo evt) throw new ArgumentException(L.Get("Gateway_EventRequired"));
         policy.Demand(evt);
         return new { subscriptionId = execution.Subscribe(evt, request.TargetObjectId) };
     }
@@ -133,7 +136,7 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
                 ConsoleFrame frame => (WindowsImageCodec.PngFromBgra32(frame.CopyPixels(), frame.Width, frame.Height, frame.Stride), "image/png"),
                 VmScreenshotImage screenshot => (screenshot.EncodeJpeg(), "image/jpeg"),
                 byte[] data => (data, "application/octet-stream"),
-                _ => throw new ArgumentException("请提供二进制缓冲、可定位的流、画面或截图的编号。")
+                _ => throw new ArgumentException(L.Get("Gateway_InvalidBinaryHandle"))
             };
             context.Response.ContentType = mediaType;
             context.Response.ContentLength = bytes.LongLength;

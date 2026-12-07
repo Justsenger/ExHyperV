@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ExHyperV.Server.Localization;
 
 namespace ExHyperV.Server.Hosting;
 
@@ -20,7 +21,7 @@ internal sealed class ServerConfigStore(string directory) : StateFiles(directory
         try
         {
             using var stream = OpenVerifiedRead(FilePath);
-            if (stream.Length > 65536) throw new InvalidDataException("server.json 超过 64 KiB。");
+            if (stream.Length > 65536) throw new InvalidDataException(L.Get("Config_TooLarge"));
             var settings = JsonSerializer.Deserialize<Settings>(stream, Json) ?? throw new JsonException();
             return new(LaunchOptions.ParseUrl(settings.Url), LaunchOptions.ParseOrigins(settings.CorsOrigins ?? []),
                 settings.ReadOnly, LaunchOptions.ParseGroups(settings.Toolsets ?? LaunchOptions.Groups));
@@ -28,7 +29,7 @@ internal sealed class ServerConfigStore(string directory) : StateFiles(directory
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
         catch (Exception error) when (error is JsonException or ArgumentException)
-        { throw new InvalidDataException("server.json 格式或配置值无效，请修复配置文件。", error); }
+        { throw new InvalidDataException(L.Get("Config_InvalidFormat"), error); }
     }
 
     internal void Save(LaunchOptions options)
@@ -37,7 +38,7 @@ internal sealed class ServerConfigStore(string directory) : StateFiles(directory
         var data = new Settings(options.Url.GetLeftPart(UriPartial.Authority), options.Origins.Order().ToArray(),
             options.ReadOnly, options.Toolsets.Order().ToArray());
         var bytes = JsonSerializer.SerializeToUtf8Bytes(data, Json);
-        if (bytes.Length > 65536) throw new ArgumentException("server.json 超过 64 KiB。");
+        if (bytes.Length > 65536) throw new ArgumentException(L.Get("Config_TooLarge"));
         Write(FilePath, stream => stream.Write(bytes));
     }
 }

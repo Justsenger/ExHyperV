@@ -33,7 +33,7 @@ internal static class ConsoleDeviceClient
             !fromFile && media != null) throw new ArgumentException("Invalid camera file");
         bool recover = operation == IpcMessage.UsbRecover;
         if (vm == Guid.Empty || !recover && !fromFile && operation is (< IpcMessage.CameraSources or > IpcMessage.DisplayRefresh) ||
-            (!query && !fromFile && !ValidId(selection)) || (query && selection != null)) throw new ArgumentException("设备请求无效。");
+            (!query && !fromFile && !ValidId(selection)) || (query && selection != null)) throw new ArgumentException(SR.Console_InvalidDeviceRequest);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(3));
         try
@@ -45,7 +45,7 @@ internal static class ConsoleDeviceClient
                 }).ConfigureAwait(false);
             if ((pipe.Features & 4) == 0 || recover && (pipe.Features & 192) != 192 ||
                 fromFile && (pipe.Features & 16) == 0 || operation is >= IpcMessage.TransportModes and <= IpcMessage.DisplayRefresh && (pipe.Features & 8) == 0)
-                throw new InvalidOperationException("宿主组件尚未支持设备操作。");
+                throw new InvalidOperationException(SR.Console_DeviceOperationsUnsupported);
 
             SafeFileHandle? transferredMedia = fromFile ? DuplicateReadOnlyFileHandle(media!.SafeFileHandle) : null;
             using var result = await pipe.Call(operation, 0, w =>
@@ -77,9 +77,9 @@ internal static class ConsoleDeviceClient
             }
             return new(editable, items, (pipe.Features & 16) != 0);
         }
-        catch (IpcFailure e) when (e.Code == IpcFailure.Denied) { throw new UnauthorizedAccessException("此虚拟机的设备操作未获授权。"); }
-        catch (IpcFailure e) when (e.Code == IpcFailure.Incompatible) { throw new InvalidOperationException("宿主组件尚未支持设备操作。"); }
-        catch (IOException) { throw new InvalidOperationException("设备状态未确认，请刷新后查看。"); }
+        catch (IpcFailure e) when (e.Code == IpcFailure.Denied) { throw new UnauthorizedAccessException(SR.Console_DeviceOperationsUnauthorized); }
+        catch (IpcFailure e) when (e.Code == IpcFailure.Incompatible) { throw new InvalidOperationException(SR.Console_DeviceOperationsUnsupported); }
+        catch (IOException) { throw new InvalidOperationException(SR.Console_DeviceStateUnconfirmed); }
     }
 
     internal static bool ValidId(string? id) => id is { Length: 64 } && id.All(char.IsAsciiHexDigit);

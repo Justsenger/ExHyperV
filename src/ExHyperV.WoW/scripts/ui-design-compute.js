@@ -1,44 +1,46 @@
+import { isEnglish, t, tf, tk } from './i18n.js';
+
 let HOST_THREADS = 12;
 
 const FIELD_META = {
   Count: {
-    zh: '核心数 (vCPU)',
+    zh: tk('核心数 (vCPU)'),
     en: 'Processors (vCPU)',
     min: 1,
     max: HOST_THREADS,
     unit: '',
     runtime: false,
-    descZh: '分配给虚拟机的逻辑 CPU 数量，关机后可修改',
-    descEn: 'Logical processors visible to the VM. Shut down the VM before changing this count.'
+    descZh: tk('分给虚拟机的逻辑 CPU 数量'),
+    descEn: 'Logical processors visible to the VM.'
   },
   Reservation: {
-    zh: '预留 (%)',
+    zh: tk('预留 (%)'),
     en: 'Reserve (%)',
     min: 0,
     max: 100,
     unit: '%',
     runtime: true,
-    descZh: '为该虚拟机保留的最低总 CPU 资源百分比（不能高于限制）',
+    descZh: tk('宿主机繁忙时也尽量保底留给这台虚拟机的 CPU 算力比例'),
     descEn: 'Minimum processor capacity reserved for the VM.'
   },
   Limit: {
-    zh: '限制 (%)',
+    zh: tk('限制 (%)'),
     en: 'Limit (%)',
     min: 0,
     max: 100,
     unit: '%',
     runtime: true,
-    descZh: '允许该虚拟机使用的最高总 CPU 资源百分比（不能低于预留）',
+    descZh: tk('限制虚拟机最多能占用的宿主机 CPU 比例，避免把整台电脑拖卡'),
     descEn: 'Maximum processor capacity set for the VM.'
   },
   RelativeWeight: {
-    zh: '权重',
+    zh: tk('权重'),
     en: 'Relative weight',
     min: 1,
     max: 10000,
     unit: '',
     runtime: true,
-    descZh: '多台虚拟机争抢 CPU 时的调度优先级，数值越高优先级越高',
+    descZh: tk('多台虚拟机争抢 CPU 时的分配优先级，数值越大分得越多'),
     descEn: 'Scheduling priority when VMs contend for CPU. Higher values receive more cycles (default 100).'
   }
 };
@@ -100,7 +102,7 @@ function ratioToValue(key, ratio) {
   if (v <= 100) return Math.round(v / 5) * 5;
   if (v <= 500) return Math.round(v / 10) * 10;
   if (v <= 2000) return Math.round(v / 50) * 50;
-  return Math.min(10000, Math.round(v / 100) * 100);
+  return Math.min(10000, Math.round(v / 200) * 200);
 }
 
 function escapeComputeHtml(text = '') {
@@ -114,8 +116,8 @@ function escapeComputeHtml(text = '') {
 
 function renderLabelHtml(key, isEn) {
   const m = FIELD_META[key];
-  const title = escapeComputeHtml(isEn ? m.en : m.zh);
-  const desc = escapeComputeHtml(isEn ? m.descEn : m.descZh);
+  const title = escapeComputeHtml(t(m.zh));
+  const desc = escapeComputeHtml(t(m.descZh));
   return `
     <div class="setting-label-grid">
       <span class="setting-label-title">${title}</span>
@@ -136,32 +138,59 @@ function formatWeightMult(val) {
   return mult.toFixed(1).replace(/\.0$/, '');
 }
 
-function formatComputeHint(key, draft, isEn) {
+function getCoupledConstraint(key, draft) {
+  if (key === 'Reservation' && draft.Limit < FIELD_META.Reservation.max) {
+    return {
+      markerVal: draft.Limit,
+      ratio: valueToRatio('Reservation', draft.Limit),
+      atBound: draft.Reservation >= draft.Limit,
+      reason: tf('不能高于限制 {0}%', draft.Limit)
+    };
+  }
+  if (key === 'Limit' && draft.Reservation > FIELD_META.Limit.min) {
+    return {
+      markerVal: draft.Reservation,
+      ratio: valueToRatio('Limit', draft.Reservation),
+      atBound: draft.Limit <= draft.Reservation,
+      reason: tf('不能低于预留 {0}%', draft.Reservation)
+    };
+  }
+  return null;
+}
+
+function formatComputeHint(key, draft, isEn, isTooltip = false, hittingConstraint = false) {
   const count = draft.Count || 1;
   const val = draft[key];
+  let baseHint;
   if (key === 'Count') {
     const pct = Math.round((val / HOST_THREADS) * 100);
-    return isEn ? `${pct}% of ${HOST_THREADS} threads` : `占宿主机 ${pct}%`;
-  }
-  if (key === 'Reservation') {
+    baseHint = tf('占宿主机 {0}%', pct);
+  } else if (key === 'Reservation') {
     const eff = formatCores((count * val) / 100);
-    return isEn ? `Floor ~${eff} cores` : `保底约 ${eff} 核心`;
-  }
-  if (key === 'Limit') {
+    baseHint = tf('保底约 {0} 核心', eff);
+  } else if (key === 'Limit') {
     const eff = formatCores((count * val) / 100);
-    return isEn ? `Cap ~${eff} cores` : `封顶约 ${eff} 核心`;
+    baseHint = tf('封顶约 {0} 核心', eff);
+  } else {
+    const mult = formatWeightMult(val);
+    if (val === 100) baseHint = t('繁忙时均分 CPU（标准）');
+    else if (val < 100) baseHint = tf('繁忙时少分 CPU（{0}x）', mult);
+    else baseHint = tf('繁忙时多抢 CPU（{0}x）', mult);
   }
-  const mult = formatWeightMult(val);
-  if (val === 100) return isEn ? 'Equal share when busy (1x)' : '繁忙时均分 CPU（标准）';
-  if (val < 100) return isEn ? `Lower share when busy (${mult}x)` : `繁忙时少分 CPU（${mult}x）`;
-  return isEn ? `Higher share when busy (${mult}x)` : `繁忙时多抢 CPU（${mult}x）`;
+  if (isTooltip) {
+    const constraint = getCoupledConstraint(key, draft);
+    if (constraint && (hittingConstraint || constraint.atBound)) {
+      return `${baseHint}${t('，')}${constraint.reason}`;
+    }
+  }
+  return baseHint;
 }
 
 const WEIGHT_TIERS = [
-  { value: 50, zh: '低', en: 'Low' },
-  { value: 100, zh: '标准', en: 'Normal' },
-  { value: 200, zh: '高', en: 'High' },
-  { value: 500, zh: '极高', en: 'Max' }
+  { value: 50, zh: tk('低'), en: 'Low' },
+  { value: 100, zh: tk('标准'), en: 'Normal' },
+  { value: 200, zh: tk('高'), en: 'High' },
+  { value: 500, zh: tk('极高'), en: 'Max' }
 ];
 
 // Custom WinUI3-style Energy Bar + Grippable Rectangular Thumb (Grid + Track Border + Fill Border + Thumb Border)
@@ -171,7 +200,7 @@ function renderCustomEnergyBarHtml(key, draft, disabled, variant, flags, thumbSt
   if (key === 'RelativeWeight' && flags.weightPresetMode) {
     const buttons = WEIGHT_TIERS.map((tier) => {
       const active = val === tier.value;
-      return `<button class="weight-tier-btn ${active ? 'active' : ''}" data-weight-tier="${tier.value}" type="button">${isEn ? tier.en : tier.zh}</button>`;
+      return `<button class="weight-tier-btn ${active ? 'active' : ''}" data-weight-tier="${tier.value}" type="button">${t(tier.zh)}</button>`;
     }).join('');
     return `<div class="weight-tier-bar ${sizeCls}" data-weight-tier-bar>${buttons}</div>`;
   }
@@ -184,8 +213,17 @@ function renderCustomEnergyBarHtml(key, draft, disabled, variant, flags, thumbSt
         : 'mode-grip';
   const thumbCls = `thumb-${thumbStyle || 'slim-bar'}`;
   const tooltipHtml = flags.dragTooltip
-    ? `<div class="winui-energy-tooltip" data-compute-tooltip="${key}">${formatComputeHint(key, draft, isEn)}</div>`
+    ? `<div class="winui-energy-tooltip" data-compute-tooltip="${key}">${escapeComputeHtml(formatComputeHint(key, draft, isEn, true))}</div>`
     : '';
+  const constraint = getCoupledConstraint(key, draft);
+  const constraintHtml =
+    key === 'Reservation' || key === 'Limit'
+      ? `<div class="winui-energy-constraint" data-compute-constraint="${key}" style="position:absolute;top:0;bottom:0;width:2px;pointer-events:none;background:color-mix(in srgb, var(--TextFillColorPrimaryBrush) 45%, transparent);${
+          constraint
+            ? `display:block;left:calc(var(--thumb-w, 12px) / 2 + ${constraint.ratio.toFixed(4)} * (100% - var(--thumb-w, 12px)) - 1px);`
+            : 'display:none;'
+        }"></div>`
+      : '';
   return `
     <div
       class="winui-energy-slider ${modeCls} ${sizeCls} ${thumbCls} ${disabled ? 'is-disabled' : ''}"
@@ -208,6 +246,7 @@ function renderCustomEnergyBarHtml(key, draft, disabled, variant, flags, thumbSt
           <span class="energy-bubble"></span>
           <span class="energy-bubble"></span>
         </div>
+        ${constraintHtml}
         <div class="winui-energy-cells-overlay"></div>
       </div>
       <div class="winui-energy-thumb">
@@ -223,10 +262,10 @@ function renderActionCircles(dirty, isEn, actionMode = 'winui-rect') {
       <div class="compute-rect-actions">
         <span class="compute-inline-status" id="computeInlineNotice" aria-live="polite"></span>
         <button class="winui-btn-secondary" id="computeRevertBtn" ${dirty ? '' : 'disabled'} type="button">
-          ${isEn ? 'Revert' : '撤销'}
+          ${t('撤销')}
         </button>
         <button class="winui-btn-accent" id="computeApplyBtn" ${dirty ? '' : 'disabled'} type="button">
-          ${isEn ? 'Apply' : '应用'}
+          ${t('应用')}
         </button>
       </div>
     `;
@@ -234,13 +273,13 @@ function renderActionCircles(dirty, isEn, actionMode = 'winui-rect') {
   if (actionMode === 'dirty-bar') {
     return `
       <div class="compute-dirty-bar ${dirty ? 'is-dirty' : ''}" id="computeDirtyBar">
-        <span class="compute-dirty-text">${isEn ? 'Unsaved changes' : '有未保存的更改'}</span>
+        <span class="compute-dirty-text">${t('有未保存的更改')}</span>
         <div class="compute-dirty-btns">
           <button class="winui-btn-secondary" id="computeRevertBtn" ${dirty ? '' : 'disabled'} type="button">
-            ${isEn ? 'Revert' : '撤销'}
+            ${t('撤销')}
           </button>
           <button class="winui-btn-accent" id="computeApplyBtn" ${dirty ? '' : 'disabled'} type="button">
-            ${isEn ? 'Apply' : '应用'}
+            ${t('应用')}
           </button>
         </div>
       </div>
@@ -248,10 +287,10 @@ function renderActionCircles(dirty, isEn, actionMode = 'winui-rect') {
   }
   return `
     <div class="settings-round-actions">
-      <button class="settings-action-circle" id="computeRevertBtn" ${dirty ? '' : 'disabled'} title="${isEn ? 'Revert' : '撤销本页修改'}" type="button">
+      <button class="settings-action-circle" id="computeRevertBtn" ${dirty ? '' : 'disabled'} title="${t('撤销本页修改')}" type="button">
         <span class="fi" style="font-size:20px;">&#xE7A7;</span>
       </button>
-      <button class="settings-action-circle primary" id="computeApplyBtn" ${dirty ? '' : 'disabled'} title="${isEn ? 'Apply' : '应用本页修改'}" type="button">
+      <button class="settings-action-circle primary" id="computeApplyBtn" ${dirty ? '' : 'disabled'} title="${t('应用本页修改')}" type="button">
         <span class="fi" style="font-size:24px;">&#xE73E;</span>
       </button>
     </div>
@@ -363,7 +402,7 @@ function renderEnergyGridVariant(store, flags, vmRunning, isEn, variant, thumbSt
   `;
 }
 
-function patchLiveIndicators(host, store, isEn) {
+function patchLiveIndicators(host, store, isEn, hittingKey = null) {
   const dirty = KEYS.some((k) => store.draft[k] !== store.saved[k]);
   const revertBtn = document.getElementById('computeRevertBtn') || host.querySelector('#computeRevertBtn');
   const applyBtn = document.getElementById('computeApplyBtn') || host.querySelector('#computeApplyBtn');
@@ -378,19 +417,22 @@ function patchLiveIndicators(host, store, isEn) {
     const equivEl = host.querySelector(`[data-compute-equiv="${key}"]`);
     if (equivEl) equivEl.textContent = formatComputeHint(key, store.draft, isEn, false);
     const tipEl = host.querySelector(`[data-compute-tooltip="${key}"]`);
-    if (tipEl) tipEl.textContent = formatComputeHint(key, store.draft, isEn, true);
+    if (tipEl) tipEl.textContent = formatComputeHint(key, store.draft, isEn, true, hittingKey === key);
+    const markerEl = host.querySelector(`[data-compute-constraint="${key}"]`);
+    if (markerEl) {
+      const constraint = getCoupledConstraint(key, store.draft);
+      if (constraint) {
+        markerEl.style.display = 'block';
+        markerEl.style.left = `calc(var(--thumb-w, 12px) / 2 + ${constraint.ratio.toFixed(4)} * (100% - var(--thumb-w, 12px)) - 1px)`;
+      } else {
+        markerEl.style.display = 'none';
+      }
+    }
   }
 
-  const subnavBtn = document.querySelector('#vmSettingsSubnav [data-subnav-id="0"]');
-  if (subnavBtn) {
-    let dot = subnavBtn.querySelector('.subnav-dirty-dot');
-    if (dirty && !dot) {
-      dot = document.createElement('span');
-      dot.className = 'subnav-dirty-dot';
-      subnavBtn.appendChild(dot);
-    } else if (!dirty && dot) {
-      dot.remove();
-    }
+  // [M3-06] WinUI 3 subnav items never render an unsaved blue dot.
+  if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+    document.querySelector('#vmSettingsSubnav [data-subnav-id="0"] .subnav-dirty-dot')?.remove();
   }
 }
 
@@ -407,7 +449,7 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
     dragTooltip: true,
     weightPresetMode: false
   };
-  const isEn = state.uiLang === 'en';
+  const isEn = isEnglish();
   const vmRunning = Boolean(vm.running);
 
   const thumbStyle = state.computeThumbStyle || 'slim-bar';
@@ -422,7 +464,7 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
 
   if (typeof setPageTabsTrailingAction === 'function') {
     setPageTabsTrailingAction(
-      `<button class="winui-btn" id="computeRevertBtn" ${dirty ? '' : 'disabled'} type="button">${isEn ? 'Revert' : '撤销'}</button><button class="winui-btn accent" id="computeApplyBtn" ${dirty ? '' : 'disabled'} type="button">${isEn ? 'Apply' : '应用'}</button>`,
+      `<button class="winui-btn" id="computeRevertBtn" ${dirty ? '' : 'disabled'} type="button">${t('撤销')}</button><button class="winui-btn accent" id="computeApplyBtn" ${dirty ? '' : 'disabled'} type="button">${t('应用')}</button>`,
       null
     );
   }
@@ -444,9 +486,17 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
       const usableW = Math.max(1, rect.width - thumbW);
       const x = clientX - rect.left - grabOffsetPx;
       const rawRatio = Math.max(0, Math.min(1, x / usableW));
-      let nextVal = ratioToValue(key, rawRatio);
-      if (key === 'Reservation' && nextVal > store.draft.Limit) nextVal = store.draft.Limit;
-      if (key === 'Limit' && nextVal < store.draft.Reservation) nextVal = store.draft.Reservation;
+      const rawVal = ratioToValue(key, rawRatio);
+      let nextVal = rawVal;
+      let hitting = false;
+      if (key === 'Reservation' && nextVal > store.draft.Limit) {
+        nextVal = store.draft.Limit;
+        hitting = true;
+      }
+      if (key === 'Limit' && nextVal < store.draft.Reservation) {
+        nextVal = store.draft.Reservation;
+        hitting = true;
+      }
       const snappedRatio = valueToRatio(key, nextVal);
 
       store.draft[key] = nextVal;
@@ -460,7 +510,7 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
           inp.style.width = `${Math.max(1.5, String(nextVal).length + 0.4)}ch`;
         }
       }
-      patchLiveIndicators(host, store, isEn);
+      patchLiveIndicators(host, store, isEn, hitting ? key : null);
     };
 
     sliderEl.addEventListener('pointerdown', (e) => {
@@ -490,6 +540,7 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
       try {
         sliderEl.releasePointerCapture(e.pointerId);
       } catch {}
+      patchLiveIndicators(host, store, isEn);
     };
     sliderEl.addEventListener('pointerup', endDrag);
     sliderEl.addEventListener('pointercancel', endDrag);
@@ -555,11 +606,11 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
 
   (document.getElementById('computeApplyBtn') || host.querySelector('#computeApplyBtn'))?.addEventListener('click', () => {
     if (store.draft.Count !== store.saved.Count && vmRunning) {
-      showNotice(isEn ? 'Shut down VM before applying processor count changes.' : '请先关闭虚拟机再应用核心数更改', 'error');
+      showNotice(t('请先关闭虚拟机再应用核心数更改'), 'error');
       return;
     }
     if (store.draft.Reservation > store.draft.Limit) {
-      showNotice(isEn ? 'Reservation cannot exceed Limit.' : `预留比例（${store.draft.Reservation}%）不能高于限制比例（${store.draft.Limit}%）`, 'error');
+      showNotice(tf('CPU 预留比例（{0}%）不能高于限制比例（{1}%）', store.draft.Reservation, store.draft.Limit), 'error');
       return;
     }
     const changedKeys = KEYS.filter((k) => store.draft[k] !== store.saved[k]);
@@ -573,7 +624,7 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
     renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction });
     const res = onApplied ? onApplied(store.saved, vm, changedKeys) : null;
     if (!res || typeof res.then !== 'function') {
-      showNotice(isEn ? 'Applied' : '已应用');
+      showNotice(t('已应用'));
     }
   });
 

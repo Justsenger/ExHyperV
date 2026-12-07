@@ -118,10 +118,10 @@ internal static partial class HyperVBootEventProbe
     internal static string FormatFailureReason(BootFailureEvent evt, bool afterInstallBoot)
     {
         if (evt.IsSecureBootViolation)
-            return "安全启动拦截了安装介质的引导程序（EFI_SECURITY_VIOLATION），请检查镜像签名或安全启动设置。";
+            return SR.Install_SecureBootBlockedMedia;
         if (afterInstallBoot)
-            return "虚拟机重启后未能从系统盘引导（Hyper-V 固件事件 18603），自动安装未能完成。";
-        return "虚拟机未能从安装光盘引导（Hyper-V 固件事件 18603），请检查安装镜像架构、完整性或安全启动设置。";
+            return SR.Install_SystemDiskBootFailed;
+        return SR.Install_MediaBootFailed;
     }
 
     private static string? RenderEventXml(IntPtr eventHandle)

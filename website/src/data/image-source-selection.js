@@ -158,31 +158,6 @@ function compareSources(a, b, language) {
     || priority(b) - priority(a);
 }
 
-const zhTwLabels = {
-  ubuntu: 'Ubuntu 官方',
-  ubuntukylin: '優麒麟官方',
-  openkylin: '開放麒麟官方',
-  kylinos: '銀河麒麟官方',
-  fnos: '飛牛官方',
-  aliyun: '阿里雲',
-  tuna: '清華大學',
-  bfsu: '北京外國語大學',
-  ustc: '中科大',
-  nju: '南京大學',
-  sjtu: '上海交大',
-  zju: '浙江大學',
-  hust: '華中科大',
-  iscas: '中科院軟體所',
-  huawei: '華為雲',
-  tencent: '騰訊雲',
-  netease: '網易鏡像',
-  lzu: '蘭州大學',
-  pku: '北京大學',
-  princeton: '普林斯頓大學',
-  umu: '於默奧大學',
-  nchc: 'NCHC 國網中心',
-};
-
 const enLabels = {
   ubuntu: 'Ubuntu official',
   debian: 'Debian official',
@@ -237,7 +212,6 @@ const enLabels = {
 function resolveVariantLabel(variantLabel, ui) {
   if (!variantLabel) return '';
   if (typeof variantLabel === 'string') return variantLabel;
-  if (ui === 'zh-TW') return variantLabel['zh-TW'] || variantLabel['zh-CN'] || variantLabel.en || '';
   if (ui === 'en') return variantLabel.en || variantLabel['zh-CN'] || '';
   return variantLabel['zh-CN'] || variantLabel.en || '';
 }
@@ -247,7 +221,6 @@ function localizedProviderLabel(provider, language) {
   const ui = interfaceLanguage(language);
   let baseLabel = provider.label;
   if (baseId === 'microsoft') baseLabel = 'Microsoft';
-  else if (ui === 'zh-TW') baseLabel = zhTwLabels[baseId] || provider.label;
   else if (ui === 'en') baseLabel = enLabels[baseId] || provider.label;
   const suffix = resolveVariantLabel(provider.variantLabel, ui);
   return suffix ? `${baseLabel} (${suffix})` : baseLabel;

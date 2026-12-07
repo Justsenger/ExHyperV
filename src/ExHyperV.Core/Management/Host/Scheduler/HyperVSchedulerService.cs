@@ -148,5 +148,5 @@ public static class HyperVSchedulerService
                 HyperVSchedulerType.Core => 1,
                 _ => 2ul,
             })
-            : Task.FromResult(ApiResponse.Fail("未指定可写入的 Hyper-V 调度器模式。", kind: ApiErrorKind.InvalidArgument));
+            : Task.FromResult(ApiResponse.Fail(SR.Scheduler_WritableModeRequired, kind: ApiErrorKind.InvalidArgument));
 }

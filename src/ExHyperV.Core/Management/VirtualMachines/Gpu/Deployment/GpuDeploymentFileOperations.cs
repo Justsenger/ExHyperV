@@ -118,7 +118,7 @@ internal sealed class GpuDeploymentFileOperations(GuestVolumeFiles volume, Actio
         string fullSource = Path.GetFullPath(sourcePath);
         string fullDestination = Path.GetFullPath(destinationPath);
         if (string.Equals(fullSource, fullDestination, StringComparison.OrdinalIgnoreCase))
-            throw new GuestVolumeBoundaryException($"拒绝用源文件覆盖自身：{destinationPath}");
+            throw new GuestVolumeBoundaryException(SR.Gpu_SourceFileSelfOverwriteRefused(destinationPath));
 
         using var parents = volume.PinDirectory(Path.GetDirectoryName(fullDestination)!);
         string? backupPath = null;

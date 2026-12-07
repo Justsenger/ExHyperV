@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Globalization;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
@@ -221,7 +220,7 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
             choices.Clear();
             processors.Children.Clear();
             arrangedColumns = 0;
-            string sep = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? "，" : ", ";
+            string sep = L10n.Get("Common_CommaSeparator");
             foreach (var item in available)
             {
                 var choice = new CpuAffinityTile(item.Index, item.CoreType) { Selected = selected.Contains(item.Index) };

@@ -39,9 +39,9 @@ public static partial class VmStorageService
                 IsLocked(ex) ? VmDiskMetadataState.Locked : VmDiskMetadataState.Unavailable;
             drive.MetadataMessage = drive.MetadataState switch
             {
-                VmDiskMetadataState.Missing => "介质文件不存在，请重新定位。",
-                VmDiskMetadataState.Locked => "介质文件正被占用，请稍后重新检测。",
-                _ => "无法完整读取介质元数据。" + ex.Message
+                VmDiskMetadataState.Missing => SR.Storage_MediaFileNotFound,
+                VmDiskMetadataState.Locked => SR.Storage_MediaFileInUse,
+                _ => SR.Storage_MediaMetadataIncomplete + ex.Message
             };
         }
     }
@@ -53,10 +53,10 @@ public static partial class VmStorageService
     private static string Extension(string path) => Path.GetExtension(path).ToLowerInvariant();
     private static string ContainerExtension(string path) => Extension(path) switch { ".avhd" => ".vhd", ".avhdx" => ".vhdx", var ext => ext };
     private static string FullPath(string path) => Path.IsPathFullyQualified(path)
-        ? Path.GetFullPath(path) : throw new ArgumentException("请选择完整的文件路径。");
+        ? Path.GetFullPath(path) : throw new ArgumentException(SR.Storage_FullFilePathRequired);
 
     private static T Require<T>(ApiResponse<T> result) => result.HasData ? result.Data
-        : throw new CoreOperationException(result.Success ? ApiResponse.Fail("未找到所请求的资源。", kind: ApiErrorKind.NotFound)
+        : throw new CoreOperationException(result.Success ? ApiResponse.Fail(SR.Storage_RequestedResourceNotFound, kind: ApiErrorKind.NotFound)
             : ApiResponse.FromFailure(result));
 
     private static ApiResponse Failure(Exception ex) => ex switch
@@ -79,7 +79,7 @@ public static partial class VmStorageService
     private static async Task<VmStorageAttachment> CurrentDrive(Guid vmId, string? token)
     {
         if (vmId == Guid.Empty || string.IsNullOrWhiteSpace(token))
-            throw new ArgumentException("请提供虚拟机及查询返回的存储挂接。");
+            throw new ArgumentException(SR.Storage_VmAndAttachmentRequired);
         return Require(VmStorageRemoval.Select(vmId, token, await GetVmStorageItemsAsync(vmId)));
     }
 
@@ -120,14 +120,14 @@ public static partial class VmStorageService
                 string[] paths = row["HostResource"] switch
                 {
                     string[] values => values, string value => [value], null => [],
-                    _ => throw new InvalidDataException("无法解析已登记的存储引用。")
+                    _ => throw new InvalidDataException(SR.Storage_RegisteredReferenceUnresolved)
                 };
                 foreach (string value in paths.Where(p => !string.IsNullOrWhiteSpace(p)))
                 {
                     string path = value.Trim('"');
                     if (slot && !Path.IsPathFullyQualified(path)) continue;
                     if (!disk && (!Path.IsPathFullyQualified(path) || Extension(path) != ".iso")) continue;
-                    string id = row["InstanceID"] as string ?? throw new InvalidDataException("存储引用缺少设备身份。");
+                    string id = row["InstanceID"] as string ?? throw new InvalidDataException(SR.Storage_ReferenceMissingDeviceIdentity);
                     result.Add(new(id, path, disk));
                 }
             }
@@ -167,18 +167,18 @@ public static partial class VmStorageService
                         break;
                     }
                     if (ids.Contains(id))
-                        return depth == 0 ? (VmDiskAccessKind.LockedExternal, "另一个虚拟机挂接或快照引用此文件，请先解除引用。")
-                            : (VmDiskAccessKind.ParentInUse, $"磁盘 {reference.Path} 的父链正在引用此文件。");
+                        return depth == 0 ? (VmDiskAccessKind.LockedExternal, SR.Storage_FileReferencedByOtherVm)
+                            : (VmDiskAccessKind.ParentInUse, SR.Storage_FileReferencedByDiskChain(reference.Path));
                     if (!reference.IsDisk || complete.Contains(id)) break;
-                    if (depth >= 256 || !visited.Add(id)) throw new InvalidDataException("磁盘父链循环或超过检查上限。");
+                    if (depth >= 256 || !visited.Add(id)) throw new InvalidDataException(SR.Storage_ParentChainCycleOrLimitExceeded);
                     string? parent = parentOf(path);
-                    if (identify(path) != id) throw new IOException("读取父链期间磁盘身份已变化。");
+                    if (identify(path) != id) throw new IOException(SR.Storage_DiskIdentityChangedDuringScan);
                     if (parent == null) break;
                     path = parent;
                 }
                 complete.UnionWith(visited);
             }
-            catch (Exception ex) { uncertain ??= $"无法排除 {reference.Path} 的依赖。{ex.Message}"; }
+            catch (Exception ex) { uncertain ??= SR.Storage_DependencyCheckFailed(reference.Path,ex.Message); }
         }
         return uncertain == null ? (VmDiskAccessKind.Normal, "") : (VmDiskAccessKind.Unavailable, uncertain);
     }
@@ -244,13 +244,13 @@ public static partial class VmStorageService
         bool online = kind == VmDiskAccessKind.VmRunning && running && d.ControllerType == "SCSI" && d.VhdFormat == ".vhdx";
         string message = !string.IsNullOrEmpty(detail) ? detail : kind switch
         {
-            VmDiskAccessKind.Missing => "介质文件不存在，请重新定位。",
-            VmDiskAccessKind.LockedExternal => "介质正被其他虚拟机或进程占用，请解除占用后重新检测。",
-            VmDiskAccessKind.HostMounted => "介质已挂载到宿主机，可卸载后重新检测。",
-            VmDiskAccessKind.VmRunning => dvd ? "运行中可以更换或弹出 ISO。" : "运行中仅支持扩展 SCSI 上的独立 VHDX。",
-            VmDiskAccessKind.VmSavedOrPaused => "虚拟机已保存或暂停，请彻底关机后再编辑。",
-            VmDiskAccessKind.ParentInUse => "另一块磁盘的父链正在引用此文件。",
-            VmDiskAccessKind.Unavailable => "无法确认存储维护条件，请重新检测。",
+            VmDiskAccessKind.Missing => SR.Storage_MediaFileNotFound,
+            VmDiskAccessKind.LockedExternal => SR.Storage_MediaInUseByAnotherProcess,
+            VmDiskAccessKind.HostMounted => SR.Storage_MediaMountedOnHost,
+            VmDiskAccessKind.VmRunning => dvd ? SR.Storage_IsoHotSwapSupported : SR.Storage_OnlineExpandScsiVhdxOnly,
+            VmDiskAccessKind.VmSavedOrPaused => SR.Storage_EditRequiresVmShutDown,
+            VmDiskAccessKind.ParentInUse => SR.Storage_FileReferencedByOtherChain,
+            VmDiskAccessKind.Unavailable => SR.Storage_MaintenanceConditionsUnconfirmed,
             _ => ""
         };
         return new(kind, message, state)
@@ -308,32 +308,32 @@ public static partial class VmStorageService
             try
             {
                 var facts = await read(path, depth == 0 && replacement != null);
-                if (facts.Status != VmDiskChainStatus.Complete) return End(facts.Status, $"链中的磁盘正在使用：{path}");
+                if (facts.Status != VmDiskChainStatus.Complete) return End(facts.Status, SR.Storage_ChainDiskInUse(path));
                 bool mismatch = expected.HasValue && expected != facts.Linkage;
                 bool ignored = mismatch && depth == 1 && ignoreMismatch;
                 nodes[^1] = new(depth, path, facts.Format, facts.Type, facts.Linkage, facts.Expected, ignored);
-                if (!ids.Add(facts.Identity)) return End(VmDiskChainStatus.Cycle, "父链包含重复的磁盘文件。");
+                if (!ids.Add(facts.Identity)) return End(VmDiskChainStatus.Cycle, SR.Storage_ParentChainDuplicateFiles);
                 string formatByName = ContainerExtension(path);
-                if (formatByName != facts.Format) return End(VmDiskChainStatus.FormatMismatch, "磁盘扩展名与容器格式不一致。");
-                if (format != null && facts.Format != format) return End(VmDiskChainStatus.FormatMismatch, "父盘与子盘的容器格式不一致。");
+                if (formatByName != facts.Format) return End(VmDiskChainStatus.FormatMismatch, SR.Storage_DiskExtensionFormatMismatch);
+                if (format != null && facts.Format != format) return End(VmDiskChainStatus.FormatMismatch, SR.Storage_ParentChildFormatMismatch);
                 if (facts.Linkage == Guid.Empty || facts.Type == "Differencing" && (facts.Expected == null || facts.Expected == Guid.Empty))
-                    return End(VmDiskChainStatus.Unavailable, "缺少磁盘链身份，无法验证连接。");
-                if (mismatch && !ignored) return End(VmDiskChainStatus.IdMismatch, $"父盘身份不匹配：{path}");
+                    return End(VmDiskChainStatus.Unavailable, SR.Storage_DiskChainIdentityMissing);
+                if (mismatch && !ignored) return End(VmDiskChainStatus.IdMismatch, SR.Storage_ParentDiskIdentityMismatch(path));
                 if (facts.Type != "Differencing")
                 {
-                    if (depth == 0 && replacement != null) return End(VmDiskChainStatus.Unavailable, "独立磁盘无法重连父盘。");
-                    return End(VmDiskChainStatus.Complete, nodes.Any(n => n.IdMismatchIgnored) ? "已明确允许忽略直接父盘的身份差异。" : "已验证磁盘链。");
+                    if (depth == 0 && replacement != null) return End(VmDiskChainStatus.Unavailable, SR.Storage_StandaloneDiskCannotReconnect);
+                    return End(VmDiskChainStatus.Complete, nodes.Any(n => n.IdMismatchIgnored) ? SR.Storage_ParentIdentityMismatchAllowed : SR.Storage_DiskChainVerified);
                 }
                 format = facts.Format;
                 expected = facts.Expected;
-                path = depth == 0 && replacement != null ? replacement : facts.Parent ?? throw new InvalidDataException("无法解析父盘位置。");
+                path = depth == 0 && replacement != null ? replacement : facts.Parent ?? throw new InvalidDataException(SR.Storage_ParentDiskLocationUnresolved);
             }
             catch (Exception ex)
             {
                 return End(IsMissing(ex) ? VmDiskChainStatus.Missing : IsLocked(ex) ? VmDiskChainStatus.Locked : VmDiskChainStatus.Unavailable,
-                    $"无法读取磁盘链中的文件 {path}。{ex.Message}");
+                    SR.Storage_ChainFileReadFailed(path,ex.Message));
             }
         }
-        return End(VmDiskChainStatus.Unavailable, "磁盘父链超过检查上限。");
+        return End(VmDiskChainStatus.Unavailable, SR.Storage_ParentChainLimitExceeded);
     }
 }

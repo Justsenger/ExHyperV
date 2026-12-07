@@ -36,9 +36,10 @@ export const EXHYPERV_HOST_CONFIG = {
       pinnedToTaskbar: false,
       window: {
         defaultWidth: 1140,
-        defaultHeight: 900,
+        defaultHeight: 800,
         minWidth: 640,
         minHeight: 480,
+        fullscreen: false,
         seamlessTitlebar: true,
       },
       iframe: {
@@ -64,10 +65,11 @@ export const EXHYPERV_HOST_CONFIG = {
       pinnedToStart: false,
       pinnedToTaskbar: false,
       window: {
-        defaultWidth: 1024,
+        defaultWidth: 1040,
         defaultHeight: 680,
-        minWidth: 680,
+        minWidth: 760,
         minHeight: 440,
+        fullscreen: false,
         seamlessTitlebar: true,
       },
       iframe: {
@@ -84,3 +86,27 @@ export const EXHYPERV_HOST_CONFIG = {
     },
   ],
 };
+
+export function getExHyperVHostConfig(lang: string = 'zh-CN') {
+  const isEn = String(lang).toLowerCase().startsWith('en');
+  if (!isEn) return EXHYPERV_HOST_CONFIG;
+  return {
+    ...EXHYPERV_HOST_CONFIG,
+    desktopShortcuts: EXHYPERV_HOST_CONFIG.desktopShortcuts.map((s) => ({
+      ...s,
+      type: 'Shortcut',
+    })),
+    startupItems: EXHYPERV_HOST_CONFIG.startupItems.map((item) => ({
+      ...item,
+      status: 'Enabled',
+      impact: 'Low',
+    })),
+    apps: EXHYPERV_HOST_CONFIG.apps.map((app) =>
+      app.id === 'exhyperv'
+        ? { ...app, description: 'A modern desktop experience for Hyper-V on Windows' }
+        : app.id === 'exhyperv-console'
+          ? { ...app, name: 'VM Console', description: 'Standalone Hyper-V VM console window' }
+          : app
+    ),
+  };
+}

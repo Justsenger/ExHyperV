@@ -146,10 +146,10 @@ internal sealed partial class VmQueryEngine(VmQueryService owner, VmQueryRequest
             token.ThrowIfCancellationRequested();
             _summary = await _reads["Summary"].ConfigureAwait(false);
             if (_summary.State != VmQueryValueState.Available)
-                return ApiResponse<VmQueryResult>.Fail(_summary.Error ?? "虚拟机身份枚举失败。", _summary.Failure?.Code ?? -1, _summary.Failure?.Source ?? ApiErrorSource.None, kind: _summary.Failure?.Kind ?? ApiErrorKind.OperationFailed);
+                return ApiResponse<VmQueryResult>.Fail(_summary.Error ?? SR.Query_EnumerateVmIdentitiesFailed, _summary.Failure?.Code ?? -1, _summary.Failure?.Source ?? ApiErrorSource.None, kind: _summary.Failure?.Kind ?? ApiErrorKind.OperationFailed);
             var ids = _summary.Rows.Select(r => Guid.TryParse(r.Key, out var id) ? id : Guid.Empty).ToArray();
             if (ids.Contains(Guid.Empty) || ids.Distinct().Count() != ids.Length)
-                return ApiResponse<VmQueryResult>.Fail("虚拟机摘要含无效或重复 GUID。", kind: ApiErrorKind.AmbiguousTarget);
+                return ApiResponse<VmQueryResult>.Fail(SR.Query_VmSummaryInvalidOrDuplicateGuid, kind: ApiErrorKind.AmbiguousTarget);
             _ids = ids.Where(id => request.VmIds == null || request.VmIds.Contains(id)).OrderBy(id => id).ToArray();
             await ReadFixedMemorySamplesAsync().ConfigureAwait(false);
             var rows = await Task.WhenAll(_ids.Select(ProjectVmAsync)).ConfigureAwait(false);
@@ -251,17 +251,17 @@ internal sealed partial class VmQueryEngine(VmQueryService owner, VmQueryRequest
         if (source.State != VmQueryValueState.Available) return Failure(field, source);
         if (row == null && field == VmNetworkFields.VlanMode)
             return field.Make(VmQueryValueState.Available, VlanOperationMode.Off, source.Time);
-        if (row == null) return field.Make(VmQueryValueState.Unavailable, null, source.Time, "未找到当前对象记录。");
+        if (row == null) return field.Make(VmQueryValueState.Unavailable, null, source.Time, SR.Query_ObjectRecordNotFound);
         if (row[field.Property] is VmQueryValue cell) return cell;
-        if (!row.Values.TryGetValue(field.Property, out var raw)) return field.Make(VmQueryValueState.Unsupported, null, source.Time, "当前提供者没有该属性。");
-        if (raw == null) return field.Make(VmQueryValueState.Unavailable, null, source.Time, "提供者返回空值。");
+        if (!row.Values.TryGetValue(field.Property, out var raw)) return field.Make(VmQueryValueState.Unsupported, null, source.Time, SR.Query_ProviderPropertyMissing);
+        if (raw == null) return field.Make(VmQueryValueState.Unavailable, null, source.Time, SR.Query_ProviderReturnedEmpty);
         try
         {
             if (field == VmNetworkFields.VlanMode)
             {
                 var mode = Convert.ToUInt32(raw);
                 if (mode == 1 && row["AccessVlanId"] == null)
-                    return field.Make(VmQueryValueState.Unavailable, null, source.Time, "未取得接入 VLAN ID。");
+                    return field.Make(VmQueryValueState.Unavailable, null, source.Time, SR.Query_AccessVlanIdUnavailable);
                 return field.Make(VmQueryValueState.Available, VmNetworkService.ReadVlanMode(mode, Convert.ToInt32(row["AccessVlanId"])), source.Time);
             }
             object? value = field.ConvertValue != null ? field.ConvertValue(raw)
@@ -271,10 +271,10 @@ internal sealed partial class VmQueryEngine(VmQueryService owner, VmQueryRequest
             if (field.Source == "Processor" && value is uint u && u == uint.MaxValue && field.Property is
                 "PerfCpuFreqCapMhz" or "PerfCpuFreqMinMhz" or "PerfCpuFreqDesiredMhz" or "PerfCpuEnergyPerformancePreference"
                 or "PerfCpuAutonomousActivityWindow" or "MaxHwIsolatedGuests" or "MaxClusterCountPerSocket" or "MaxProcessorCountPerL3" or "PhysicalAddressWidth")
-                return field.Make(VmQueryValueState.Unavailable, null, source.Time, "提供者以最大无符号整数表示未设置。");
+                return field.Make(VmQueryValueState.Unavailable, null, source.Time, SR.Query_ProviderMaxUnsignedIntUnset);
             return field.Make(VmQueryValueState.Available, value, source.Time);
         }
-        catch (Exception error) { return field.Make(VmQueryValueState.Failed, null, source.Time, "字段转换失败：" + error.Message); }
+        catch (Exception error) { return field.Make(VmQueryValueState.Failed, null, source.Time, SR.Query_FieldConversionFailed + error.Message); }
     }
 
     private async Task<VmQueryRow> ProjectVmAsync(Guid id)
@@ -330,7 +330,7 @@ internal sealed partial class VmQueryEngine(VmQueryService owner, VmQueryRequest
         {
             var battery = Read("Battery");
             if (battery.State != VmQueryValueState.Available) return Failure(field, battery);
-            if (!battery.Rows.Any(r => r.Key.Contains("Default", StringComparison.OrdinalIgnoreCase))) return field.Make(VmQueryValueState.Unsupported, null, battery.Time, "没有虚拟电池默认模板。");
+            if (!battery.Rows.Any(r => r.Key.Contains("Default", StringComparison.OrdinalIgnoreCase))) return field.Make(VmQueryValueState.Unsupported, null, battery.Time, SR.Query_BatteryDefaultTemplateMissing);
             return field.Make(VmQueryValueState.Available, battery.Rows.Any(r => Owned(r, id)), battery.Time);
         }
         if (sourceName is "Affinity" or "GpuPerformance" or "ProcessorPerformance" or "ConsoleFeatures")
@@ -340,7 +340,7 @@ internal sealed partial class VmQueryEngine(VmQueryService owner, VmQueryRequest
         }
         var source = Read(sourceName);
         var matched = source.Rows.Where(r => Owned(r, id)).ToArray();
-        if (matched.Length > 1) return field.Make(VmQueryValueState.Ambiguous, null, source.Time, "当前配置包含多个同类记录，不能唯一选择。");
+        if (matched.Length > 1) return field.Make(VmQueryValueState.Ambiguous, null, source.Time, SR.Query_AmbiguousConfigRecords);
         if (field == VmMemoryFields.BackingPageSize && matched.Length == 1 && !matched[0].Values.ContainsKey("BackingPageSize") && matched[0]["HugePagesEnabled"] is bool huge)
             return field.Make(VmQueryValueState.Available, huge ? (byte)2 : (byte)1, source.Time);
         return Cell(field, matched.FirstOrDefault(), source);

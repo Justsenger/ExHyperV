@@ -458,7 +458,7 @@ namespace ExHyperV.Services
             {
                 string componentId = config.InstanceId + "\\" + VmMetadataService.ComponentId;
                 if (!metadataRows.TryGetValue(componentId, out var items))
-                    throw new InvalidOperationException("未读取到虚拟机当前配置的 KVP 组件，请刷新后重试。");
+                    throw new InvalidOperationException(SR.Query_KvpComponentReadFailed);
                 var metadata = VmMetadataService.ParseItems(items);
                 if (metadata.TryGetValue(VmMetadataService.OsTypeKey, out string? osType)
                     && !string.IsNullOrEmpty(osType))
@@ -506,7 +506,7 @@ namespace ExHyperV.Services
                 if (!string.IsNullOrEmpty(gpuName)) gpuMap[guid] = gpuName;
             }
             if (gpuPvTask.Result.Success && !gpuPresenceReliable)
-                issues.Add(new("GpuAssignments", "GPU 分配清单含无效虚拟机身份，不能确认未列出虚拟机的分配状态。",
+                issues.Add(new("GpuAssignments", SR.Query_GpuAssignmentInvalidVmIdentity,
                     ApiErrorKind.OperationFailed, ApiErrorSource.Wmi, -1));
 
             var switchNames = UpdateSwitchNameCache(allSwitchesTask.Result.Success,
@@ -572,9 +572,9 @@ namespace ExHyperV.Services
             {
                 string vmGuidKey = s.Id.Trim('{', '}').ToUpper();
                 if (!Guid.TryParse(s.Id, out var vmGuid) || vmGuid == Guid.Empty)
-                    throw new InvalidOperationException("虚拟机摘要返回了无效 GUID，不能归属查询结果。");
+                    throw new InvalidOperationException(SR.Query_VmSummaryInvalidGuid);
                 if (!seenVmIds.Add(vmGuid))
-                    throw new InvalidOperationException("虚拟机摘要返回了重复 GUID，请重新查询。");
+                    throw new InvalidOperationException(SR.Query_VmSummaryDuplicateGuid);
                 var vmInfo = new VmInstance(vmGuid, s.Name);
 
                 if (vmAdaptersMap.TryGetValue(vmGuidKey, out var adapters))
@@ -667,7 +667,7 @@ namespace ExHyperV.Services
                 var memoryConfigurations = memList.Where(m => TryGetMemoryVmId(m.FullId, out var memoryId) && memoryId == vmGuid).ToArray();
                 if (memoryConfigurations.Length != 1 || !double.IsFinite(memoryConfigurations[0].StartupRam)
                     || memoryConfigurations[0].StartupRam <= 0)
-                    throw new InvalidOperationException("不能唯一确认虚拟机的有效内存配置，请重新查询。");
+                    throw new InvalidOperationException(SR.Query_EffectiveMemoryConfigAmbiguous);
                 double startupRam = memoryConfigurations[0].StartupRam;
 
                 if (configMap.TryGetValue(vmGuidKey, out var config))
@@ -677,7 +677,7 @@ namespace ExHyperV.Services
                 }
 
                 if (!configMap.ContainsKey(vmGuidKey))
-                    throw new InvalidOperationException("虚拟机当前配置在查询期间发生变化，请刷新后重试。");
+                    throw new InvalidOperationException(SR.Query_VmConfigChangedDuringQuery);
                 vmInfo.OsType = osTypes.TryGetValue(vmGuidKey, out var osType) ? osType : "Windows";
                 vmInfo.CpuCount = s.Cpu;
                 vmInfo.MemoryGiB = startupRam / 1024.0;
@@ -702,15 +702,15 @@ namespace ExHyperV.Services
         internal static void RequireInventoryRead<T>(ApiResponse<T> response, string component)
         {
             if (response.HasData) return;
-            throw new InventoryReadException(ApiResponse.Fail(component + " 读取失败：" +
-                (response.Success ? "未取得有效查询结果。" : response.Error), response.Code,
+            throw new InventoryReadException(ApiResponse.Fail(component + SR.Query_ReadFailedSuffix +
+                (response.Success ? SR.Query_NoValidResult : response.Error), response.Code,
                 response.ErrorSource, response.Exception, response.Success ? ApiErrorKind.OperationFailed : InventoryErrorKind(response, false)));
         }
 
         internal static void AddInventoryIssue<T>(List<VmQueryIssue> issues, ApiResponse<T> response, string component, bool optionalClass = false)
         {
             if (response.HasData) return;
-            issues.Add(new(component, response.Success ? "未取得有效查询结果。" : response.Error,
+            issues.Add(new(component, response.Success ? SR.Query_NoValidResult : response.Error,
                 InventoryErrorKind(response, optionalClass), response.ErrorSource, response.Code));
         }
 
@@ -916,17 +916,17 @@ namespace ExHyperV.Services
                     }
                     if (ambiguous)
                     {
-                        disk.SetPerformanceState(new(PerformanceSampleState.Ambiguous, observedAt, "存储计数器身份不能唯一对应到当前磁盘。"));
+                        disk.SetPerformanceState(new(PerformanceSampleState.Ambiguous, observedAt, SR.Query_StorageCounterDiskAmbiguous));
                         continue;
                     }
                     if (matches.Length == 0)
                     {
-                        disk.SetPerformanceState(new(PerformanceSampleState.Unavailable, observedAt, "未找到完整磁盘身份对应的计数器。"));
+                        disk.SetPerformanceState(new(PerformanceSampleState.Unavailable, observedAt, SR.Query_DiskIdentityCounterNotFound));
                         continue;
                     }
                     var sample = matches[0];
                     var valid = new PerformanceSampleInfo(PerformanceSampleState.Valid, observedAt);
-                    var missing = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observedAt, "计数器缺失或超出有效范围。");
+                    var missing = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observedAt, SR.Query_CounterMissingOrOutOfRange);
                     PerformanceSampleInfo Apply(ulong? value, Action<long> set)
                     {
                         if (value is not ulong number || number > long.MaxValue) return missing;
@@ -1131,7 +1131,7 @@ namespace ExHyperV.Services
                 bool hasMemoryCategory = includeMemory && _counterCategoryExists("GPU Process Memory");
                 if (!hasEngineCategory && !hasMemoryCategory)
                 {
-                    SetGpuSampleFailure(results, gpuVms, observedAt, PerformanceSampleState.Unsupported, "系统未提供 GPU Engine 计数器。");
+                    SetGpuSampleFailure(results, gpuVms, observedAt, PerformanceSampleState.Unsupported, SR.Query_GpuEngineCountersUnavailable);
                     return results;
                 }
                 if (await QueryGpuOwnersAsync(gpuVms, results, observedAt).ConfigureAwait(false) is not { } owners) return results;
@@ -1144,7 +1144,7 @@ namespace ExHyperV.Services
                     var data = results[vmId];
                     if (!hasEngineCategory)
                     {
-                        var unsupportedEngine = new PerformanceSampleInfo(PerformanceSampleState.Unsupported, observedAt, "系统未提供 GPU Engine 计数器。");
+                        var unsupportedEngine = new PerformanceSampleInfo(PerformanceSampleState.Unsupported, observedAt, SR.Query_GpuEngineCountersUnavailable);
                         data.Sample = unsupportedEngine;
                         data.EnginePresenceSample = unsupportedEngine;
                     }
@@ -1172,9 +1172,9 @@ namespace ExHyperV.Services
                         var measured = matching.Where(name => TryGpuInstance(name, out _, out var category)
                             && category != GpuEngineCategory.Unknown).ToArray();
                         if (measured.Distinct(StringComparer.OrdinalIgnoreCase).Count() != measured.Length)
-                            data.Sample = new(PerformanceSampleState.Ambiguous, observedAt, "GPU 计数器实例身份重复。");
+                            data.Sample = new(PerformanceSampleState.Ambiguous, observedAt, SR.Query_DuplicateGpuCounterInstance);
                         else if (measured.Length == 0)
-                            data.Sample = new(PerformanceSampleState.Unavailable, observedAt, "当前未提供可采样的 GPU 引擎实例。");
+                            data.Sample = new(PerformanceSampleState.Unavailable, observedAt, SR.Query_NoSampleableGpuInstances);
                         else
                         {
                             bool identitiesKnown = true;
@@ -1190,7 +1190,7 @@ namespace ExHyperV.Services
                                 expectedOwners[name] = $"{vmId:D}|{pid}|{identity.CreationDate}";
                             }
                             if (identitiesKnown) expected[vmId] = measured;
-                            else data.Sample = new(PerformanceSampleState.Unavailable, observedAt, "GPU 工作进程的创建身份不完整，不能沿用计数器基线。");
+                            else data.Sample = new(PerformanceSampleState.Unavailable, observedAt, SR.Query_GpuWorkerIdentityIncomplete);
                         }
                     }
                     results[vmId] = data;
@@ -1229,7 +1229,7 @@ namespace ExHyperV.Services
                                 continue;
                             }
                             float value = counter.NextValue();
-                            if (!float.IsFinite(value) || value < 0) throw new InvalidDataException("GPU 计数器返回无效值。");
+                            if (!float.IsFinite(value) || value < 0) throw new InvalidDataException(SR.Query_GpuCounterInvalidValue);
                             GpuPerformanceCounterParser.TryParseEngineInstance(name, out _, out var luid, out _, out _, out var category);
                             switch (category)
                             {
@@ -1304,7 +1304,7 @@ namespace ExHyperV.Services
             PublishGpuProcessSnapshot(gpuVms.Select(vm => vm.Id), true, processes, DateTime.UtcNow);
             if (Volatile.Read(ref _closingCounters))
             {
-                SetGpuSampleFailure(results, gpuVms, observedAt, PerformanceSampleState.Unavailable, "采样器正在释放。");
+                SetGpuSampleFailure(results, gpuVms, observedAt, PerformanceSampleState.Unavailable, SR.Query_SamplerDisposing);
                 return null;
             }
             var identities = processes.GroupBy(process => process.Pid).ToDictionary(group => group.Key,
@@ -1317,13 +1317,13 @@ namespace ExHyperV.Services
                 {
                     bool ambiguous = processes.Count(process => IsVmWorker(process, vm.Id)) > 1;
                     var invalid = new PerformanceSampleInfo(ambiguous ? PerformanceSampleState.Ambiguous
-                        : PerformanceSampleState.Unavailable, observedAt, "未取得唯一的虚拟机工作进程身份。");
+                        : PerformanceSampleState.Unavailable, observedAt, SR.Query_UniqueVmWorkerNotFound);
                     results[vm.Id] = new GpuUsageData { Sample = invalid, EnginePresenceSample = invalid, MemorySample = invalid };
                     continue;
                 }
                 if (pids.Any(pid => !uniquePids.ContainsKey(pid)))
                 {
-                    var invalid = new PerformanceSampleInfo(PerformanceSampleState.Ambiguous, observedAt, "GPU 进程身份对应多台虚拟机。");
+                    var invalid = new PerformanceSampleInfo(PerformanceSampleState.Ambiguous, observedAt, SR.Query_GpuProcessMultipleVms);
                     results[vm.Id] = new GpuUsageData { Sample = invalid, EnginePresenceSample = invalid, MemorySample = invalid };
                     continue;
                 }
@@ -1339,7 +1339,7 @@ namespace ExHyperV.Services
             PrepareGpuBatch(includeMemory, out bool engine, out bool memory, out uint? memoryFailure);
             if (!engine && !memory && memoryFailure == null)
             {
-                SetGpuSampleFailure(results, gpuVms, observedAt, PerformanceSampleState.Unsupported, "系统未提供 GPU Engine 计数器。");
+                SetGpuSampleFailure(results, gpuVms, observedAt, PerformanceSampleState.Unsupported, SR.Query_GpuEngineCountersUnavailable);
                 return results;
             }
             if (await QueryGpuOwnersAsync(gpuVms, results, observedAt).ConfigureAwait(false) is not { } owners
@@ -1352,7 +1352,7 @@ namespace ExHyperV.Services
             if (!_gpuPdhBatch!.Collect(out uint status))
             {
                 ResetGpuBatch();
-                SetGpuSampleFailure(results, gpuVms, observedAt, PerformanceSampleState.Failed, $"GPU 性能计数器采集失败 (0x{status:X8})。");
+                SetGpuSampleFailure(results, gpuVms, observedAt, PerformanceSampleState.Failed, SR.Query_GpuCounterCollectFailed(status));
                 return results;
             }
             var validPids = GpuPerformanceCounterParser.BuildUniquePidMap(owners.ByVm);
@@ -1363,7 +1363,7 @@ namespace ExHyperV.Services
                 foreach (var vm in owners.ByVm.Keys)
                 {
                     var data = results[vm];
-                    data.EnginePresenceSample = data.Sample = new(PerformanceSampleState.Unsupported, observedAt, "系统未提供 GPU Engine 计数器。");
+                    data.EnginePresenceSample = data.Sample = new(PerformanceSampleState.Unsupported, observedAt, SR.Query_GpuEngineCountersUnavailable);
                     results[vm] = data;
                 }
             }
@@ -1380,8 +1380,8 @@ namespace ExHyperV.Services
             if (!hasMemoryCategory)
             {
                 var unsupportedMem = memoryFailure is uint failure
-                    ? new PerformanceSampleInfo(PerformanceSampleState.Failed, observedAt, $"GPU Process Memory 计数器添加失败 (0x{failure:X8})。")
-                    : new PerformanceSampleInfo(PerformanceSampleState.Unsupported, observedAt, "系统未提供 GPU Process Memory 计数器。");
+                    ? new PerformanceSampleInfo(PerformanceSampleState.Failed, observedAt, SR.Common_GpuProcessMemoryCounterAddFailed(failure))
+                    : new PerformanceSampleInfo(PerformanceSampleState.Unsupported, observedAt, SR.Query_GpuMemoryCountersUnavailable);
                 foreach (var vmId in validMemoryPids.Keys)
                 {
                     var d = results[vmId];
@@ -1454,7 +1454,7 @@ namespace ExHyperV.Services
                 {
                     uint status = _gpuEngineSlot.Status;
                     ResetGpuBatch();
-                    throw new InvalidOperationException($"GPU Engine 计数器添加失败 (0x{status:X8})。");
+                    throw new InvalidOperationException(SR.Query_GpuEngineCounterAddFailed(status));
                 }
             }
             engine = _gpuEngineSlot.IsAdded;
@@ -1512,7 +1512,7 @@ namespace ExHyperV.Services
                 {
                     var data = results[vm];
                     data.EnginePresenceSample = data.Sample = new(PerformanceSampleState.Failed, observedAt,
-                        $"GPU Engine 计数器读取失败 (0x{status:X8})。");
+                        SR.Query_GpuEngineCounterReadFailed(status));
                     results[vm] = data;
                 }
                 return;
@@ -1533,9 +1533,9 @@ namespace ExHyperV.Services
                 data.EnginePresenceSample = new(PerformanceSampleState.Valid, observedAt);
                 data.Sample = state switch
                 {
-                    { HasDuplicate: true } => new(PerformanceSampleState.Ambiguous, observedAt, "GPU 计数器实例身份重复。"),
-                    { MeasuredCount: 0 } => new(PerformanceSampleState.Unavailable, observedAt, "当前未提供可采样的 GPU 引擎实例。"),
-                    { IdentityIncomplete: true } => new(PerformanceSampleState.Unavailable, observedAt, "GPU 工作进程的创建身份不完整，不能沿用计数器基线。"),
+                    { HasDuplicate: true } => new(PerformanceSampleState.Ambiguous, observedAt, SR.Query_DuplicateGpuCounterInstance),
+                    { MeasuredCount: 0 } => new(PerformanceSampleState.Unavailable, observedAt, SR.Query_NoSampleableGpuInstances),
+                    { IdentityIncomplete: true } => new(PerformanceSampleState.Unavailable, observedAt, SR.Query_GpuWorkerIdentityIncomplete),
                     { ValidReads: > 0 } => new(PerformanceSampleState.Valid, observedAt),
                     { Error: not null } => new(PerformanceSampleState.Failed, observedAt, state.Error),
                     { Warming: true } => new(PerformanceSampleState.WarmingUp, observedAt),
@@ -1591,7 +1591,7 @@ namespace ExHyperV.Services
                 if (identity.Count != 1 || string.IsNullOrWhiteSpace(identity.CreationDate))
                     state.IdentityIncomplete = true;
                 else if (!raw.IsValid)
-                    state.Error ??= $"GPU 计数器返回无效状态 (0x{raw.CStatus:X8})。";
+                    state.Error ??= SR.Query_GpuCounterInvalidStatus(raw.CStatus);
                 else if (!found || entry.VmId != vm || entry.Pid != pid || entry.CreationDate != identity.CreationDate)
                 {
                     lookup[key] = new(raw, vm, pid, identity.CreationDate, tick);
@@ -1612,7 +1612,7 @@ namespace ExHyperV.Services
                     state.ValidReads++;
                     return;
                 }
-                else state.Error ??= $"GPU 计数器返回无效值 (0x{error:X8})。";
+                else state.Error ??= SR.Query_GpuCounterInvalidValueWithCode(error);
                 lookup[key] = new(default, Guid.Empty, pid, null, tick);
             }
         }
@@ -1686,7 +1686,7 @@ namespace ExHyperV.Services
                 if (!_counterCategoryExists(NetworkPerfCategory))
                 {
                     foreach (var adapter in adapters)
-                        adapter.PerformanceSample = new(PerformanceSampleState.Unsupported, observedAt, "系统未提供虚拟网卡性能计数器。");
+                        adapter.PerformanceSample = new(PerformanceSampleState.Unsupported, observedAt, SR.Query_AdapterCountersUnavailable);
                     return;
                 }
                 var instances = _getCounterInstances(NetworkPerfCategory);
@@ -1718,7 +1718,7 @@ namespace ExHyperV.Services
                         float received = counter.Received.NextValue();
                         if (!float.IsFinite(sent) || !float.IsFinite(received) || sent < 0 || received < 0
                             || (double)sent >= ulong.MaxValue || (double)received >= ulong.MaxValue)
-                            throw new InvalidDataException("虚拟网卡速率样本无效。");
+                            throw new InvalidDataException(SR.Query_AdapterThroughputSampleInvalid);
                         adapter.SendBytesPerSecond = (ulong)sent;
                         adapter.ReceiveBytesPerSecond = (ulong)received;
                         adapter.HasNetworkSpeedSample = true;
@@ -1755,7 +1755,7 @@ namespace ExHyperV.Services
                 if (matches.Length != 1)
                 {
                     adapter.PerformanceSample = new(matches.Length > 1 ? PerformanceSampleState.Ambiguous
-                        : PerformanceSampleState.Unavailable, observedAt, "未找到唯一的虚拟网卡计数器身份。");
+                        : PerformanceSampleState.Unavailable, observedAt, SR.Query_UniqueAdapterCounterNotFound);
                     continue;
                 }
                 bindings.Add((adapter, matches[0]));
@@ -1765,7 +1765,7 @@ namespace ExHyperV.Services
             var repeatedNames = bindings.GroupBy(binding => binding.Name, StringComparer.OrdinalIgnoreCase)
                 .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var repeated in bindings.Where(binding => repeatedIds.Contains(binding.Adapter.Id) || repeatedNames.Contains(binding.Name)))
-                repeated.Adapter.PerformanceSample = new(PerformanceSampleState.Ambiguous, observedAt, "多个目标对应同一个虚拟网卡计数器。");
+                repeated.Adapter.PerformanceSample = new(PerformanceSampleState.Ambiguous, observedAt, SR.Query_AdapterCounterMultipleTargets);
             bindings.RemoveAll(binding => repeatedIds.Contains(binding.Adapter.Id) || repeatedNames.Contains(binding.Name));
             return bindings;
         }
@@ -1793,19 +1793,19 @@ namespace ExHyperV.Services
                 {
                     uint error = _networkSentSlot.State == PdhAddCounterState.Failed ? _networkSentSlot.Status : _networkReceivedSlot.Status;
                     ResetNetworkBatch();
-                    throw new InvalidOperationException($"虚拟网卡计数器添加失败 (0x{error:X8})。");
+                    throw new InvalidOperationException(SR.Query_AdapterCounterAddFailed(error));
                 }
             }
             if (!_networkSentSlot.IsAdded && !_networkReceivedSlot.IsAdded)
             {
                 foreach (var adapter in adapters)
-                    adapter.PerformanceSample = new(PerformanceSampleState.Unsupported, observedAt, "系统未提供虚拟网卡性能计数器。");
+                    adapter.PerformanceSample = new(PerformanceSampleState.Unsupported, observedAt, SR.Query_AdapterCountersUnavailable);
                 return;
             }
             if (!_networkPdhBatch.Collect(out uint status))
             {
                 ResetNetworkBatch();
-                throw new InvalidOperationException($"虚拟网卡计数器采集失败 (0x{status:X8})。");
+                throw new InvalidOperationException(SR.Query_AdapterCounterCollectFailed(status));
             }
             var sent = ReadNetworkItems(_networkSentSlot);
             var received = ReadNetworkItems(_networkReceivedSlot);
@@ -1818,12 +1818,12 @@ namespace ExHyperV.Services
                 bool hasReceived = received.TryGetValue(name, out var rx);
                 if (tx.Duplicate || rx.Duplicate)
                 {
-                    adapter.PerformanceSample = new(PerformanceSampleState.Ambiguous, observedAt, "虚拟网卡计数器实例身份重复。");
+                    adapter.PerformanceSample = new(PerformanceSampleState.Ambiguous, observedAt, SR.Query_DuplicateAdapterCounterInstance);
                     continue;
                 }
                 if (!hasSent || !hasReceived || !tx.Raw.IsValid || !rx.Raw.IsValid)
                 {
-                    adapter.PerformanceSample = new(PerformanceSampleState.Failed, observedAt, "虚拟网卡速率样本无效。");
+                    adapter.PerformanceSample = new(PerformanceSampleState.Failed, observedAt, SR.Query_AdapterThroughputSampleInvalid);
                     continue;
                 }
                 if (baselines.TryGetValue(name, out var previous) && previous.HasSent && previous.HasReceived
@@ -1833,7 +1833,7 @@ namespace ExHyperV.Services
                         || !_networkPdhBatch.TryCalculateDouble(_networkReceivedSlot.Handle, rx.Raw, previous.Received, false, out double receive, out _)
                         || send >= ulong.MaxValue || receive >= ulong.MaxValue)
                     {
-                        adapter.PerformanceSample = new(PerformanceSampleState.Failed, observedAt, "虚拟网卡速率样本无效。");
+                        adapter.PerformanceSample = new(PerformanceSampleState.Failed, observedAt, SR.Query_AdapterThroughputSampleInvalid);
                         continue;
                     }
                     adapter.SendBytesPerSecond = (ulong)send;
@@ -1857,7 +1857,7 @@ namespace ExHyperV.Services
             if (slot.IsAdded && !_networkPdhBatch!.TryForEachRawItem(slot.Handle, ref items, Visit, out uint status))
             {
                 ResetNetworkBatch();
-                throw new InvalidOperationException($"虚拟网卡计数器读取失败 (0x{status:X8})。");
+                throw new InvalidOperationException(SR.Query_AdapterCounterReadFailed(status));
             }
             return items;
 
@@ -1964,7 +1964,7 @@ namespace ExHyperV.Services
         public async Task<ApiResponse<VmState>> GetVmStateAsync(Guid vmId)
         {
             if (vmId == Guid.Empty)
-                return ApiResponse<VmState>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse<VmState>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var result = await WmiApi.QueryFirstAsync(
                 $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
                 obj => VmMapper.MapState(Convert.ToUInt16(obj["EnabledState"])));
@@ -1988,7 +1988,7 @@ namespace ExHyperV.Services
         internal async Task<ApiResponse<string>> GetVmConfigRootAsync(Guid vmId)
         {
             if (vmId == Guid.Empty)
-                return ApiResponse<string>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse<string>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var result = await WmiApi.QueryFirstAsync(
                 $"SELECT ConfigurationDataRoot FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
                 obj => obj["ConfigurationDataRoot"]?.ToString(), WmiScope.HyperV);
@@ -2042,7 +2042,7 @@ namespace ExHyperV.Services
             Action<PerformanceSampleInfo, PerformanceSampleInfo>? reportSamples = null)
         {
             var observed = DateTimeOffset.UtcNow;
-            var unavailable = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observed, "未取得磁盘文件信息。");
+            var unavailable = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observed, SR.Query_DiskFileInfoUnavailable);
             if (string.IsNullOrEmpty(path))
             {
                 reportSamples?.Invoke(unavailable, unavailable);
@@ -2073,7 +2073,7 @@ namespace ExHyperV.Services
             reportSamples?.Invoke(after.HasValue ? new(PerformanceSampleState.Valid, observed) : unavailable,
                 capacityValid ? new(PerformanceSampleState.Valid, observed)
                     : new(PerformanceSampleState.Unavailable, observed, metadataError
-                        ?? (replaced ? "读取期间磁盘文件发生变化。" : "未取得虚拟磁盘容量。")));
+                        ?? (replaced ? SR.Query_DiskFileChangedWhileReading : SR.Query_DiskCapacityUnavailable)));
             // Do not persist fallback/error results, or publish a query against a file
             // that changed while metadata was read. Concurrent readers publish complete entries.
             if (metadata.Max > 0 && before is DiskFileStamp unchanged && after == before)
@@ -2087,11 +2087,11 @@ namespace ExHyperV.Services
             Func<string, string, (string? ParentPath, int? DiffDepth, string? BasePath)> readChain)
         {
             if (string.IsNullOrEmpty(path))
-                return (null, null, null, "未取得磁盘文件路径。");
+                return (null, null, null, SR.Query_DiskFilePathUnavailable);
             if (string.Equals(diskType, "Unknown", StringComparison.OrdinalIgnoreCase))
             {
                 _diskChainCache.TryRemove(path, out _);
-                return (null, null, null, "未取得虚拟磁盘分配类型。");
+                return (null, null, null, SR.Query_DiskAllocationTypeUnavailable);
             }
             if (!string.Equals(diskType, "Differencing", StringComparison.OrdinalIgnoreCase))
             {
@@ -2102,7 +2102,7 @@ namespace ExHyperV.Services
             if (missing)
             {
                 _diskChainCache.TryRemove(path, out _);
-                return (null, null, null, "磁盘文件不存在。");
+                return (null, null, null, SR.Query_DiskFileNotFound);
             }
             if (before is DiskFileStamp stamp && _diskChainCache.TryGetValue(path, out var cached) && cached.Stamp == stamp)
                 return (cached.ParentPath, cached.DiffDepth, cached.BasePath, cached.Error);
@@ -2115,7 +2115,7 @@ namespace ExHyperV.Services
             var after = ReadDiskFileStamp(path, out _);
             bool replaced = before.HasValue && (!after.HasValue || after.Value.CreationTicks != before.Value.CreationTicks);
             if (replaced)
-                return (null, null, null, "读取期间磁盘文件发生变化。");
+                return (null, null, null, SR.Query_DiskFileChangedWhileReading);
             if (!string.IsNullOrWhiteSpace(chain.ParentPath) && !string.IsNullOrWhiteSpace(chain.BasePath)
                 && before is DiskFileStamp unchanged && after == before)
             {

@@ -23,7 +23,7 @@ internal static class HostCpuGroupMemberReader
             var binding = await VmCpuGroupBindingStore.ReadAsync(vm.Id).ConfigureAwait(false);
             if (!binding.HasData)
             {
-                errors.Add($"无法确认虚拟机 {vm.Id:D} 的当前 CPU 组绑定：{binding.Error}");
+                errors.Add(SR.CpuGroup_VmBindingConfirmFailed(vm.Id,binding.Error));
                 continue;
             }
             bindings.Add(new(binding.Data, new(vm.Id, vm.Name, vm.State)));
@@ -32,8 +32,8 @@ internal static class HostCpuGroupMemberReader
         var after = await ReadInventoryAsync().ConfigureAwait(false);
         if (!after.HasData) errors.Add(after.Error);
         else if (!before.Data.Select(vm => vm.Id).SequenceEqual(after.Data.Select(vm => vm.Id)))
-            errors.Add("读取 CPU 组成员期间虚拟机清单发生变化。");
-        return new(bindings.AsReadOnly(), errors.Count == 0, errors.Count == 0 ? null : string.Join("；", errors));
+            errors.Add(SR.CpuGroup_VmInventoryChangedDuringRead);
+        return new(bindings.AsReadOnly(), errors.Count == 0, errors.Count == 0 ? null : string.Join(SR.Common_CommaSeparator, errors));
     }
 
     private static async Task<ApiResponse<List<VmRow>>> ReadInventoryAsync()
@@ -47,13 +47,13 @@ internal static class HostCpuGroupMemberReader
                 try
                 {
                     if (!Guid.TryParse(row["Name"]?.ToString(), out Guid id) || id == Guid.Empty)
-                        return ApiResponse<VmRow>.Fail("虚拟机清单包含无效 GUID。", kind: ApiErrorKind.InvalidState);
+                        return ApiResponse<VmRow>.Fail(SR.CpuGroup_VmInventoryInvalidGuid, kind: ApiErrorKind.InvalidState);
                     var state = row["EnabledState"] is ushort value ? VmMapper.MapState(value) : VmState.Unknown;
                     return ApiResponse<VmRow>.Ok(new(id, row["ElementName"]?.ToString(), state));
                 }
                 catch (Exception error)
                 {
-                    return ApiResponse<VmRow>.Fail("读取虚拟机身份失败：" + error.Message,
+                    return ApiResponse<VmRow>.Fail(SR.CpuGroup_VmIdentityReadFailedPrefix + error.Message,
                         exception: error, kind: ApiErrorKind.OperationFailed);
                 }
             }).ConfigureAwait(false);
@@ -64,7 +64,7 @@ internal static class HostCpuGroupMemberReader
         foreach (var row in response.Data)
         {
             if (!row.HasData) return ApiResponse<List<VmRow>>.Fail(row.Error, row.Code, row.ErrorSource, row.Exception, row.ErrorKind);
-            if (!ids.Add(row.Data.Id)) return ApiResponse<List<VmRow>>.Fail("虚拟机清单包含重复 GUID。", kind: ApiErrorKind.AmbiguousTarget);
+            if (!ids.Add(row.Data.Id)) return ApiResponse<List<VmRow>>.Fail(SR.CpuGroup_VmInventoryDuplicateGuid, kind: ApiErrorKind.AmbiguousTarget);
             rows.Add(row.Data);
         }
         return ApiResponse<List<VmRow>>.Ok(rows.OrderBy(vm => vm.Id).ToList());

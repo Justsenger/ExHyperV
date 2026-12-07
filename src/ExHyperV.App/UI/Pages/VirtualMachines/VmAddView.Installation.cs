@@ -205,7 +205,7 @@ public sealed partial class VmAddView
         bodies[3].Content = Preview(step4Preview, heading, "", state, installPercent);
         if (state == StepState.Error)
         {
-            string fullError = details.Count > 0 ? $"{statusTitle}：{string.Join(" ", details)}" : statusTitle;
+            string fullError = details.Count > 0 ? L10n.Format("Common_LabeledValue", statusTitle, string.Join(" ", details)) : statusTitle;
             notice.Show(fullError, InfoBarSeverity.Error);
         }
         else

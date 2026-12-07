@@ -56,7 +56,7 @@ When listening on a non-loopback HTTP address without `--allowed-iso-paths`, ISO
 
 ### Language
 
-Tool descriptions, prompts, and error messages follow `--lang auto|en|zh-CN|zh-TW` (or `EXHYPERV_MCP_LANG`).
+Tool descriptions, prompts, and error messages follow `--lang auto|en|zh-CN` (or `EXHYPERV_MCP_LANG`).
 
 ## Usage (stdio)
 

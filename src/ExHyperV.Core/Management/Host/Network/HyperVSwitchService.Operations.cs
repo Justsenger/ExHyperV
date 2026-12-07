@@ -24,7 +24,7 @@ public static partial class HyperVSwitchService
         catch (CoreOperationException) { throw; }
         catch (AbandonedMutexException error)
         {
-            throw new CoreOperationException(ApiResponse.Fail("前一次网络配置操作异常结束，请核对交换机与 ICS 实际状态后再修改。",
+            throw new CoreOperationException(ApiResponse.Fail(SR.Switch_PreviousNetworkOperationAbnormal,
                 exception: error, kind: ApiErrorKind.Conflict));
         }
         catch (Exception error) { throw ConfigurationFailure(error); }
@@ -36,7 +36,7 @@ public static partial class HyperVSwitchService
 
     private static async Task<Guid> ResolveSwitchIdAsync(string name)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("交换机名称不能为空。", nameof(name));
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException(SR.Switch_NameRequired, nameof(name));
         var response = await WmiApi.QueryAsync(
             $"SELECT Name FROM Msvm_VirtualEthernetSwitch WHERE ElementName = '{WmiApi.Escape(name)}'",
             p => Guid.Parse(p["Name"].ToString()!), WmiScope.HyperV);
@@ -45,14 +45,14 @@ public static partial class HyperVSwitchService
     }
 
     internal static Guid SelectSwitchId(IReadOnlyList<Guid> matches) => matches.Count == 1 ? matches[0]
-        : throw new CoreOperationException(ApiResponse.Fail(matches.Count == 0 ? "没有找到指定交换机。" : "存在同名交换机，请使用 GUID 指定目标。",
+        : throw new CoreOperationException(ApiResponse.Fail(matches.Count == 0 ? SR.Switch_NotFound : SR.Switch_DuplicateNameUseGuid,
             kind: matches.Count == 0 ? ApiErrorKind.NotFound : ApiErrorKind.AmbiguousTarget));
 
     internal static Guid SwitchIdFromPath(string path)
     {
         var match = Regex.Match(path, "(?:^|[.,])Name=\"(?<id>\\{?[0-9A-Fa-f-]{36}\\}?)\"", RegexOptions.IgnoreCase);
         return match.Success ? Guid.Parse(match.Groups["id"].Value)
-            : throw new InvalidOperationException("新交换机路径没有提供可识别的 GUID。");
+            : throw new InvalidOperationException(SR.Switch_NewPathMissingGuid);
     }
 
     private static IReadOnlyList<OperationStepResult> CreatedSwitchSteps(string? path)
@@ -98,7 +98,7 @@ public static partial class HyperVSwitchService
                 ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired;
         }
         return new CoreOperationException(ApiResponse.Fail(recovery == null ? failure.Message
-            : failure.Message + "\n恢复失败：" + recovery.Message, failure.Code, failure.Source,
+            : failure.Message + SR.Switch_RestoreFailedPrefix + recovery.Message, failure.Code, failure.Source,
             recovery == null ? error : new AggregateException(error, recovery), kind).WithSteps(recorded));
     }
 

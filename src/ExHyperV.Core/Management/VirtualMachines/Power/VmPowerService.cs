@@ -64,7 +64,7 @@ namespace ExHyperV.Services
         {
             if (!Enum.IsDefined(action)) return InvalidAction();
             if (vmId == Guid.Empty)
-                return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             string predicate = VmIdentity.ComputerSystemPredicate(vmId);
             string wql = $"SELECT * FROM Msvm_ComputerSystem WHERE {predicate}";
             Task<ApiResponse> RequestAsync(ushort state) => WmiApi.InvokeAsync(
@@ -91,7 +91,7 @@ namespace ExHyperV.Services
         {
             if (!Enum.IsDefined(action)) return InvalidAction();
             if (vmId == Guid.Empty)
-                return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
 
             // ForceTurnOff must bypass per-VM gates so a stuck Start/Stop call never blocks emergency worker termination.
             if (action == VmPowerAction.TurnOff)
@@ -175,7 +175,7 @@ namespace ExHyperV.Services
                 && string.Equals(Enum.GetName(parsed), action, StringComparison.Ordinal);
 
         private static ApiResponse InvalidAction() => ApiResponse.Fail(
-            "不支持指定的虚拟机电源动作。", kind: ApiErrorKind.InvalidArgument);
+            SR.Power_ActionUnsupported, kind: ApiErrorKind.InvalidArgument);
 
         internal sealed record PowerActionBackend(
             Func<ushort, Task<ApiResponse>> RequestStateChange,
@@ -268,7 +268,7 @@ namespace ExHyperV.Services
             if (processId <= 0)
             {
                 return requestResult.Success
-                    ? WmiJobWaiter.Unknown("已发送关机请求，但虚拟机未响应。")
+                    ? WmiJobWaiter.Unknown(SR.Power_ShutdownNoResponse)
                     : requestResult;
             }
 
@@ -311,12 +311,12 @@ namespace ExHyperV.Services
                         return ApiResponse.Fail(identity.Error, identity.Code, identity.ErrorSource,
                             identity.Exception, identity.Success ? ApiErrorKind.Conflict : identity.ErrorKind);
                     if (!MatchesWorkerIdentity(vmId, processId, creationTime, identity.Data!))
-                        return ApiResponse.Fail("虚拟机工作进程的归属或创建时间已变化，未终止进程。", kind: ApiErrorKind.Conflict);
+                        return ApiResponse.Fail(SR.Power_WorkerProcessIdentityChanged, kind: ApiErrorKind.Conflict);
 
                     var current = await GetRuntimeStateAsync(predicate, TimeSpan.FromSeconds(2)).ConfigureAwait(false);
                     if (current?.EnabledState == 3) return ApiResponse.Ok();
                     if ((requireWmiStateMatch && current is null) || (current is not null && current.ProcessId != processId))
-                        return ApiResponse.Fail("无法确认该进程仍属于目标虚拟机，未终止进程。", kind: ApiErrorKind.Conflict);
+                        return ApiResponse.Fail(SR.Power_WorkerProcessOwnershipUnconfirmed, kind: ApiErrorKind.Conflict);
 
                     process.Kill(entireProcessTree: false);
                     await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);

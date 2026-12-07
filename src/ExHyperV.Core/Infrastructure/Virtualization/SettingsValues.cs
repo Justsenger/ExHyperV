@@ -11,7 +11,7 @@ internal sealed class SettingsValues(IReadOnlyDictionary<string, object?> curren
         get => values[name];
         set
         {
-            if (!HasProperty(name)) throw new InvalidOperationException($"宿主不提供属性 {name}。");
+            if (!HasProperty(name)) throw new InvalidOperationException(SR.Infra_HostPropertyUnavailable(name));
             values[name] = value;
             if (Equals(current[name], value)) Writes.Remove(name);
             else Writes[name] = value;

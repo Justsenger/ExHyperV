@@ -12,13 +12,13 @@ public static partial class VmMmioService
         /// <queryentry label="MMIO 空间检查" category="MMIO"/>
         public static async Task<ApiResponse<MmioCheckResultType>> CheckMmioSpaceAsync(Guid vmId)
         {
-            if (vmId == Guid.Empty) return ApiResponse<MmioCheckResultType>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (vmId == Guid.Empty) return ApiResponse<MmioCheckResultType>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var response = await WmiApi.QueryFirstAsync(
                 $"SELECT HighMmioGapSize FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
                 obj => Convert.ToUInt64(obj["HighMmioGapSize"]));
             if (!response.Success) return ApiResponse<MmioCheckResultType>.Fail(response.Error, response.Code,
                 response.ErrorSource, response.Exception, response.ErrorKind);
-            if (!response.HasData) return ApiResponse<MmioCheckResultType>.Fail("找不到指定虚拟机的 MMIO 配置。", kind: ApiErrorKind.NotFound);
+            if (!response.HasData) return ApiResponse<MmioCheckResultType>.Fail(SR.Mmio_ConfigNotFound, kind: ApiErrorKind.NotFound);
             ulong requiredMiB = VmMmioService.ComputeMmioPlan()?.HighSizeMiB ?? VmMmioService.DefaultHighSizeMiB;
             return ApiResponse<MmioCheckResultType>.Ok(response.Data < requiredMiB
                 ? MmioCheckResultType.NeedsExpansion : MmioCheckResultType.Ok);

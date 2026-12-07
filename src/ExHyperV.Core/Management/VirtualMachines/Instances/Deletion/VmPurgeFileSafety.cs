@@ -23,7 +23,7 @@ internal static class VmPurgeFileSafety
         {
             file = Path.GetFullPath(file);
             if (!ConfigExtensions.Contains(Path.GetExtension(file)))
-            { retained[file] = "文件不是已确认的虚拟机配置或状态格式，已保留。"; return; }
+            { retained[file] = SR.Vm_PurgeUnrecognizedFileRetained; return; }
             try
             {
                 EnsureNoReparse(file);
@@ -82,7 +82,7 @@ internal static class VmPurgeFileSafety
         for (string? part = full; part != null; part = Path.GetDirectoryName(part))
         {
             if ((File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException($"路径包含重解析点，未执行配置清理：{part}");
+                throw new IOException(SR.Vm_ConfigCleanupReparsePointSkipped(part));
         }
     }
 
@@ -96,7 +96,7 @@ internal static class VmPurgeFileSafety
                 var current = VmPurgeDiskProtection.IdentifyFile(expected.Path);
                 if (current.Success && !current.HasData) return ApiResponse.Ok();
                 if (!current.HasData || current.Data != expected.Identity)
-                    return ApiResponse.Fail("文件身份已变化或无法确认，已保留。", kind: ApiErrorKind.Conflict);
+                    return ApiResponse.Fail(SR.Vm_PurgeFileIdentityChangedRetained, kind: ApiErrorKind.Conflict);
                 File.Delete(expected.Path);
                 return ApiResponse.Ok();
             }
@@ -108,7 +108,7 @@ internal static class VmPurgeFileSafety
                 await Task.Delay(250).ConfigureAwait(false);
             }
         }
-        return ApiResponse.Fail("未能删除文件。", kind: ApiErrorKind.CleanupRequired);
+        return ApiResponse.Fail(SR.Vm_FileDeleteFailed, kind: ApiErrorKind.CleanupRequired);
     }
 
     internal static ApiResponse<IReadOnlyList<string>> DeleteEmptyDirectoryTree(string path)

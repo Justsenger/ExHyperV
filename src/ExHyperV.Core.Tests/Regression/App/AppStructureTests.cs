@@ -96,10 +96,24 @@ public sealed class AppStructureTests
         var neutral = ReadTable(Path.Combine(directory, "Strings.resx"));
         var chinese = ReadTable(Path.Combine(directory, "Strings.zh-CN.resx"));
         CollectionAssert.AreEquivalent(neutral.Keys.ToArray(), chinese.Keys.ToArray());
+        static int[] PlaceholderIndices(string text)
+        {
+            string unescaped = text.Replace("{{", "", StringComparison.Ordinal).Replace("}}", "", StringComparison.Ordinal);
+            return Regex.Matches(unescaped, @"\{(\d+)(?:,[^:}]+)?(?::[^}]+)?\}")
+                .Select(match => int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))
+                .Distinct()
+                .OrderBy(index => index)
+                .ToArray();
+        }
+
         foreach (var (key, entry) in neutral)
         {
-            if (entry.Element("comment")?.Value == "TODO: en")
-                Assert.AreEqual(chinese[key].Element("value")!.Value, entry.Element("value")!.Value, key);
+            Assert.AreNotEqual("TODO: en", entry.Element("comment")?.Value?.Trim(), $"Untranslated entry in Strings.resx: {key}");
+            string enValue = entry.Element("value")!.Value;
+            string zhValue = chinese[key].Element("value")!.Value;
+            if (key != "Settings_Language_ZhCn")
+                Assert.IsFalse(enValue.Any(ch => ch is >= '\u3400' and <= '\u9fff'), $"CJK text in Strings.resx {key}: {enValue}");
+            CollectionAssert.AreEqual(PlaceholderIndices(zhValue), PlaceholderIndices(enValue), $"Placeholder mismatch for {key}");
         }
 
         foreach (string file in Directory.EnumerateFiles(directory, "Strings.*.resx")
@@ -129,14 +143,19 @@ public sealed class AppStructureTests
     public void ChineseUiCopyComesFromResources()
     {
         string root = FindAppDirectory();
+        char[] fullwidthPunctuation = ['，', '。', '、', '：', '！', '？', '（', '）', '「', '」', '【', '】'];
         static bool ContainsChinese(string text) => text.Any(ch => ch is >= '\u3400' and <= '\u9fff');
         foreach (string file in SourceFiles(Path.Combine(root, "UI"), "*.cs")
-            .Append(Path.Combine(root, "Localization", "ApiFieldHelp.cs")))
+            .Concat(SourceFiles(Path.Combine(root, "Localization"), "*.cs")))
         {
+            // Default CSharpParseOptions omits DEBUG so #if DEBUG snapshot sample strings are excluded.
             var syntax = CSharpSyntaxTree.ParseText(File.ReadAllText(file)).GetCompilationUnitRoot();
             foreach (var token in syntax.DescendantTokens().Where(token =>
                 token.Parent is LiteralExpressionSyntax or InterpolatedStringTextSyntax))
+            {
                 Assert.IsFalse(ContainsChinese(token.ValueText), $"{file}: {token.Text}");
+                Assert.IsTrue(token.ValueText.IndexOfAny(fullwidthPunctuation) < 0, $"{file}: {token.Text}");
+            }
         }
         foreach (string file in SourceFiles(Path.Combine(root, "UI"), "*.xaml"))
         {

@@ -41,7 +41,7 @@ public sealed partial class VmAdvancedSettingsView
                         new(ConsoleSessionMode.RdpEnhanced, L10n.Get("Settings_Enhanced"))
                     ];
                 defaultSessionPill.SetOptions(modes);
-                defaultSessionPill.Width = includeExternal ? 288 : 220;
+                defaultSessionPill.MinWidth = includeExternal ? 288 : 220;
             }
             bool nextAuto = prefs.GetAutoOpenConsole(VmId);
             if (autoConsole.IsOn != nextAuto) autoConsole.IsOn = nextAuto;

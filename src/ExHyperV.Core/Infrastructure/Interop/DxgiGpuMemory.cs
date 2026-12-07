@@ -24,7 +24,7 @@ internal static class DxgiGpuMemory
         {
             var iid = new Guid("770aae78-f26f-4dba-a829-253c83d1b387"); // IDXGIFactory1
             Marshal.ThrowExceptionForHR(Native.CreateDXGIFactory1(ref iid, out factory));
-            if (factory == 0) throw new InvalidDataException("DXGI 未返回有效工厂对象。");
+            if (factory == 0) throw new InvalidDataException(SR.Infra_DxgiFactoryInvalid);
             var enumerate = (delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)(*(nint**)factory)[12];
             for (uint index = 0; index < 256; index++)
             {
@@ -34,7 +34,7 @@ internal static class DxgiGpuMemory
                     int result = enumerate(factory, index, &adapter);
                     if (result == unchecked((int)0x887A0002)) return MergeAdapterReadings(readings); // DXGI_ERROR_NOT_FOUND
                     Marshal.ThrowExceptionForHR(result);
-                    if (adapter == 0) throw new InvalidDataException("DXGI 未返回有效适配器。");
+                    if (adapter == 0) throw new InvalidDataException(SR.Infra_DxgiAdapterInvalid);
                     var getDescription = (delegate* unmanaged[Stdcall]<nint, AdapterDescription*, int>)(*(nint**)adapter)[10];
                     AdapterDescription description = default;
                     int descriptionResult = getDescription(adapter, &description);
@@ -50,7 +50,7 @@ internal static class DxgiGpuMemory
                 }
                 finally { Release(adapter); }
             }
-            throw new InvalidDataException("DXGI 适配器枚举超过合理上限。");
+            throw new InvalidDataException(SR.Infra_DxgiAdapterLimitExceeded);
         }
         catch (Exception error)
         {

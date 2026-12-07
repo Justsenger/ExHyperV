@@ -15,7 +15,7 @@ public static class VmPcieFields
     /// <modification kind="supported" input="enableEmulation、topology" submission="只支持开启">此配置支持开启模拟；false 保持现有模拟状态，不关闭已经开启的模拟。拓扑配置会同时更新。<see cref="M:ExHyperV.Services.VmPcieService.SetSystemSettingsAsync(System.Guid,System.Boolean,System.UInt16)"/>、<see cref="VmPcieChangeSession.ApplyAsync"/></modification>
     /// <values kind="options"><c>true</c>：启用 PCIe 仿真；<c>false</c>：关闭。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> EmulationEnabled = new("Pcie.EmulationEnabled", "PCIe 模拟开关", "PCIe", VmQueryCollection.VirtualMachine, "PcieSystem", "EmulationMode", o => Convert.ToUInt16(o) == 1);
+    public static readonly VmQueryField<bool> EmulationEnabled = new("Pcie.EmulationEnabled", nameof(SR.Query_Pcie_EmulationEnabled), "PCIe", VmQueryCollection.VirtualMachine, "PcieSystem", "EmulationMode", o => Convert.ToUInt16(o) == 1);
 
     /// <summary>PCIe 拓扑：虚拟机使用的 PCIe 拓扑编码。相关机制暂不明确。</summary>
     /// <fielddoc>
@@ -25,7 +25,7 @@ public static class VmPcieFields
     /// <references><see cref="VmPcieService"/>。</references>
     /// <modification kind="supported" input="topology、enableEmulation" submission="拓扑与模拟请求一起提交">拓扑与模拟开关共同配置；模拟请求为 false 时保留当前模拟状态，为 true 时开启模拟。<see cref="M:ExHyperV.Services.VmPcieService.SetSystemSettingsAsync(System.Guid,System.Boolean,System.UInt16)"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<ushort> Topology = new("Pcie.Topology", "PCIe 拓扑", "PCIe", VmQueryCollection.VirtualMachine, "PcieSystem", "Topology");
+    public static readonly VmQueryField<ushort> Topology = new("Pcie.Topology", nameof(SR.Query_Pcie_Topology), "PCIe", VmQueryCollection.VirtualMachine, "PcieSystem", "Topology");
 
     /// <summary>PCIe 启动支持：是否启用通过 PCI Express 设备启动的支持。</summary>
     /// <fielddoc>
@@ -37,7 +37,7 @@ public static class VmPcieFields
     /// <modification kind="supported" input="enabled" submission="单项提交">此启动开关独立于 PCIe 仿真、拓扑和设备模式。<see cref="M:ExHyperV.Services.VmPcieService.SetBootPciExpressAsync(System.Guid,System.Boolean)"/></modification>
     /// <values kind="options"><c>true</c>：启用 PCIe 启动；<c>false</c>：关闭。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> BootPciExpress = new("Pcie.BootPciExpress", "PCIe 启动支持", "PCIe", VmQueryCollection.VirtualMachine, "Settings", "BootPciExpress");
+    public static readonly VmQueryField<bool> BootPciExpress = new("Pcie.BootPciExpress", nameof(SR.Query_Pcie_BootPciExpress), "PCIe", VmQueryCollection.VirtualMachine, "Settings", "BootPciExpress");
 
     internal static readonly VmQueryField[] Items = [EmulationEnabled, Topology, BootPciExpress];
 }

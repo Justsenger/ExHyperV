@@ -66,11 +66,11 @@ namespace ExHyperV.Services
             if (!SameDisks(beforeLock, originals) || (expected != null && !SameDisks(expected, originals)))
                 return Changed();
             if (leavingHost && originals.Any(IsCritical))
-                return ApiResponse.Fail("控制器关联了系统或启动磁盘，未执行设备转移。", kind: ApiErrorKind.InvalidState);
+                return ApiResponse.Fail(SR.Pcie_ControllerHasSystemOrBootDisk, kind: ApiErrorKind.InvalidState);
             // 审批只覆盖预览时列出的联机盘，不能把后来恢复联机的盘悄悄加入。
             if (expected != null && originals.Any(d => !d.IsOffline &&
                     (!offlineApproved || !expected.Any(e => e.Number == d.Number && !e.IsOffline))))
-                return ApiResponse.Fail("待脱机磁盘已变化，请重新确认后分配。", kind: ApiErrorKind.Conflict);
+                return ApiResponse.Fail(SR.Pcie_OfflineDisksChanged, kind: ApiErrorKind.Conflict);
 
             if (validateAssignment != null)
             {
@@ -128,9 +128,9 @@ namespace ExHyperV.Services
                     if (restored.ErrorKind == ApiErrorKind.OutcomeUnknown)
                         return ApiResponse.Fail(outcome.Error + "\n" + restored.Error, restored.Code,
                             restored.ErrorSource, restored.Exception, ApiErrorKind.OutcomeUnknown);
-                    if (!restored.Success) errors.Add($"磁盘 #{original.Number} 恢复失败：{restored.Error}");
+                    if (!restored.Success) errors.Add(SR.Pcie_DiskRestoreFailed(original.Number,restored.Error));
                 }
-                catch (Exception error) { errors.Add($"磁盘 #{original.Number} 恢复失败：{error.Message}"); }
+                catch (Exception error) { errors.Add(SR.Pcie_DiskRestoreFailed(original.Number,error.Message)); }
             }
             return errors.Count == 0 ? outcome : ApiResponse.Fail(outcome.Error + "\n" + string.Join("\n", errors),
                 exception: outcome.Exception, kind: ApiErrorKind.CleanupRequired);
@@ -163,9 +163,9 @@ namespace ExHyperV.Services
                 e.Snapshot != null && actual.Any(a => a.Number == e.Number && a.Snapshot != null && e.Snapshot.SameDevice(a.Snapshot)));
 
         private static ApiResponse Changed() => ApiResponse.Fail(
-            "控制器关联磁盘或设备身份已变化，请重新查询后操作；未对替代设备执行修改。", kind: ApiErrorKind.Conflict);
+            SR.Pcie_ControllerDisksOrIdentityChanged, kind: ApiErrorKind.Conflict);
         private static ApiResponse ReadFailure(ApiResponse<List<ControllerDisk>> response) => ApiResponse.Fail(
-            string.IsNullOrEmpty(response.Error) ? "无法确认控制器关联磁盘。" : response.Error,
+            string.IsNullOrEmpty(response.Error) ? SR.Pcie_ControllerDisksUnconfirmed : response.Error,
             response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
     }
 
@@ -193,7 +193,7 @@ namespace ExHyperV.Services
         {
             ArgumentNullException.ThrowIfNull(target);
             if (target.Kind == PcieAssignmentKind.Unassigned)
-                throw new ArgumentException("PCIe 分配目标必须是宿主或虚拟机；未分配只能表示当前状态。", nameof(target));
+                throw new ArgumentException(SR.Pcie_AssignmentTargetCannotBeUnassigned, nameof(target));
             return target.ToInternalStatus();
         }
 
@@ -211,9 +211,7 @@ namespace ExHyperV.Services
             value == prefix + Properties.Resources.ResourceManager.GetString(resourceName,
                 System.Globalization.CultureInfo.GetCultureInfo("en-US")) ||
             value == prefix + Properties.Resources.ResourceManager.GetString(resourceName,
-                System.Globalization.CultureInfo.GetCultureInfo("zh-CN")) ||
-            value == prefix + Properties.Resources.ResourceManager.GetString(resourceName,
-                System.Globalization.CultureInfo.GetCultureInfo("zh-TW"));
+                System.Globalization.CultureInfo.GetCultureInfo("zh-CN"));
 
         private static string GetPureId(string? instanceId)
         {
@@ -244,7 +242,7 @@ namespace ExHyperV.Services
         public static async Task<ApiResponse<List<ControllerDisk>>> GetControllerDisksAsync(string controllerInstanceId)
         {
             if (string.IsNullOrEmpty(controllerInstanceId))
-                return ApiResponse<List<ControllerDisk>>.Fail("控制器 PnP 身份不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse<List<ControllerDisk>>.Fail(SR.Pcie_ControllerPnpIdRequired, kind: ApiErrorKind.InvalidArgument);
             var result = await ReadControllerDisksAsync([controllerInstanceId]);
             return result[controllerInstanceId];
         }
@@ -303,7 +301,7 @@ namespace ExHyperV.Services
                 }
                 var disks = (mdResp.Data ?? []).Where(d => attached.Contains(d.Number)).ToList();
                 result[id] = disks.Count == attached.Count ? ApiResponse<List<ControllerDisk>>.Ok(disks)
-                    : ApiResponse<List<ControllerDisk>>.Fail("控制器关联磁盘尚未完成枚举，请重新查询后分配。", kind: ApiErrorKind.Conflict);
+                    : ApiResponse<List<ControllerDisk>>.Fail(SR.Pcie_ControllerDisksEnumerationPending, kind: ApiErrorKind.Conflict);
             }
             return result;
         }
@@ -322,9 +320,9 @@ namespace ExHyperV.Services
                 WmiScope.HyperV);
             if (!settingResp.Success) return ApiResponse<List<string>>.Fail(settingResp.Error, settingResp.Code, settingResp.ErrorSource, settingResp.Exception, settingResp.ErrorKind);
             if (!settingResp.HasData || settingResp.Data.Count == 0)
-                return ApiResponse<List<string>>.Fail("查询期间虚拟机配置已变化，请重新读取 PCIe 归属。", kind: ApiErrorKind.Conflict);
+                return ApiResponse<List<string>>.Fail(SR.Pcie_VmConfigChangedDuringQuery, kind: ApiErrorKind.Conflict);
             if (requireCompleteAssignments && settingResp.Data.Any(string.IsNullOrWhiteSpace))
-                return ApiResponse<List<string>>.Fail("无法确认虚拟机配置身份，未执行 PCIe 分配。", kind: ApiErrorKind.InvalidState);
+                return ApiResponse<List<string>>.Fail(SR.Pcie_VmConfigIdentityUnconfirmed, kind: ApiErrorKind.InvalidState);
 
             foreach (var settingId in (settingResp.Data ?? []).Where(s => !string.IsNullOrEmpty(s)))
             {
@@ -337,7 +335,7 @@ namespace ExHyperV.Services
 
                 if (!pciResp.Success) return ApiResponse<List<string>>.Fail(pciResp.Error, pciResp.Code, pciResp.ErrorSource, pciResp.Exception, pciResp.ErrorKind);
                 if (requireCompleteAssignments && (pciResp.Data ?? []).Any(string.IsNullOrWhiteSpace))
-                    return ApiResponse<List<string>>.Fail("PCIe 设备资源引用缺失，无法确认当前归属。", kind: ApiErrorKind.InvalidState);
+                    return ApiResponse<List<string>>.Fail(SR.Pcie_DeviceResourceReferenceMissing, kind: ApiErrorKind.InvalidState);
                 foreach (var hostResource in (pciResp.Data ?? []).Where(r => r != null))
                 {
                     var match = System.Text.RegularExpressions.Regex.Match(
@@ -345,14 +343,14 @@ namespace ExHyperV.Services
                     if (!match.Success)
                     {
                         if (requireCompleteAssignments)
-                            return ApiResponse<List<string>>.Fail("无法解析 PCIe 设备资源引用，未执行分配。", kind: ApiErrorKind.InvalidState);
+                            return ApiResponse<List<string>>.Fail(SR.Pcie_DeviceResourceResolveFailed, kind: ApiErrorKind.InvalidState);
                         continue;
                     }
                     string rawId = match.Groups[1].Value.Replace("\\\\", "\\");
                     string pureId = GetPureId(rawId);
                     if (!string.IsNullOrEmpty(pureId)) ids.Add(pureId);
                     else if (requireCompleteAssignments)
-                        return ApiResponse<List<string>>.Fail("PCIe 设备资源身份无效，未执行分配。", kind: ApiErrorKind.InvalidState);
+                        return ApiResponse<List<string>>.Fail(SR.Pcie_DeviceResourceIdentityInvalid, kind: ApiErrorKind.InvalidState);
                 }
             }
             return ApiResponse<List<string>>.Ok(ids);
@@ -400,7 +398,7 @@ namespace ExHyperV.Services
                         {
                             if (requireCompleteAssignments && vmDeviceAssignments.TryGetValue(id, out var owner)
                                 && !owner.Equals(target, StringComparison.OrdinalIgnoreCase))
-                                return ApiResponse<PcieHostInfo>.Fail("同一 PCIe 设备出现多个虚拟机归属，未执行分配。", kind: ApiErrorKind.AmbiguousTarget);
+                                return ApiResponse<PcieHostInfo>.Fail(SR.Pcie_DeviceOwnedByMultipleVms, kind: ApiErrorKind.AmbiguousTarget);
                             vmDeviceAssignments[id] = target;
                         }
                     }
@@ -858,9 +856,9 @@ namespace ExHyperV.Services
         {
             static bool IsVm(string key) => Guid.TryParse(key, out var id) && id != Guid.Empty;
             if (targetKey != HostKey && !IsVm(targetKey))
-                return ApiResponse.Fail("PCIe 目标必须是宿主或虚拟机 GUID，不能使用旧显示名称。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Pcie_TargetMustBeHostOrVmGuid, kind: ApiErrorKind.InvalidArgument);
             if (currentKey != HostKey && currentKey != DismountedKey && !IsVm(currentKey))
-                return ApiResponse.Fail("PCIe 当前虚拟机归属缺少有效 GUID，请重新查询。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Pcie_OwnerVmGuidInvalid, kind: ApiErrorKind.InvalidArgument);
             return ApiResponse.Ok();
         }
 
@@ -881,7 +879,7 @@ namespace ExHyperV.Services
             var valid = ValidateAssignmentKeys(targetKey, currentKey);
             if (!valid.Success) return valid;
             if (string.IsNullOrWhiteSpace(instanceId) || string.IsNullOrWhiteSpace(path))
-                return ApiResponse.Fail("设备 PnP 身份和位置路径不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Pcie_DevicePnpIdAndLocationRequired, kind: ApiErrorKind.InvalidArgument);
             return await PcieControllerDiskOperation.ExecuteAsync(instanceId, expectedDisks, offlineApproved,
                 currentKey == HostKey && targetKey != HostKey,
                 () => ExecutePCIeOperationCoreAsync(targetKey, currentKey, instanceId, path, progress),
@@ -905,13 +903,13 @@ namespace ExHyperV.Services
             var matches = entries.Where(device =>
                 string.Equals(device.InstanceId, instanceId, StringComparison.OrdinalIgnoreCase)).ToArray();
             if (matches.Length != 1)
-                return ApiResponse.Fail("PCIe 设备不存在或身份不唯一，请重新查询。",
+                return ApiResponse.Fail(SR.Pcie_DeviceMissingOrNotUnique,
                     kind: matches.Length == 0 ? ApiErrorKind.NotFound : ApiErrorKind.AmbiguousTarget);
             var match = matches[0];
             if (!string.Equals(match.Path, path, StringComparison.OrdinalIgnoreCase)
                 || !string.Equals(match.Status, currentKey, StringComparison.OrdinalIgnoreCase)
                 || entries.Count(device => string.Equals(device.Path, path, StringComparison.OrdinalIgnoreCase)) != 1)
-                return ApiResponse.Fail("PCIe 设备的位置或当前归属已变化，未执行转移。", kind: ApiErrorKind.Conflict);
+                return ApiResponse.Fail(SR.Pcie_DeviceLocationOrOwnerChanged, kind: ApiErrorKind.Conflict);
             return ApiResponse.Ok();
         }
 
@@ -930,7 +928,7 @@ namespace ExHyperV.Services
             var valid = ValidateAssignmentKeys(targetKey, currentKey);
             if (!valid.Success) return valid;
             if (string.IsNullOrWhiteSpace(instanceId) || string.IsNullOrWhiteSpace(path))
-                return ApiResponse.Fail("设备 PnP 身份和位置路径不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Pcie_DevicePnpIdAndLocationRequired, kind: ApiErrorKind.InvalidArgument);
             bool deviceOperationStarted = false;
             try
             {
@@ -942,7 +940,7 @@ namespace ExHyperV.Services
                     var vm = await WmiApi.QueryFirstAsync(
                         $"SELECT Name FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}", obj => obj["Name"]?.ToString());
                     if (!vm.Success) return ApiResponse.Fail(vm.Error, vm.Code, vm.ErrorSource, vm.Exception, vm.ErrorKind);
-                    if (!vm.HasData) return ApiResponse.Fail("PCIe 分配涉及的虚拟机已不存在，请重新查询。", kind: ApiErrorKind.NotFound);
+                    if (!vm.HasData) return ApiResponse.Fail(SR.Pcie_AssignmentVmNotFound, kind: ApiErrorKind.NotFound);
                 }
                 if (string.Equals(targetKey, currentKey, StringComparison.OrdinalIgnoreCase)) return ApiResponse.Ok();
                 var operations = PCIeCommands(targetKey, instanceId, path, currentKey);
@@ -961,7 +959,7 @@ namespace ExHyperV.Services
                     {
                         if (outcome.ErrorKind == ApiErrorKind.OutcomeUnknown) return outcome;
                         var restored = await RollbackToHostIfNeededAsync(targetKey, currentKey, instanceId, path);
-                        return restored.Success ? outcome : ApiResponse.Fail(outcome.Error + "\n设备恢复失败：" + restored.Error,
+                        return restored.Success ? outcome : ApiResponse.Fail(outcome.Error + SR.Pcie_DeviceRestoreFailedPrefix + restored.Error,
                             restored.Code, restored.ErrorSource, restored.Exception,
                             restored.ErrorKind == ApiErrorKind.OutcomeUnknown ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired);
                     }
@@ -980,13 +978,13 @@ namespace ExHyperV.Services
                     {
                         var restored = await RollbackToHostIfNeededAsync(targetKey, currentKey, instanceId, path);
                         if (!restored.Success)
-                            return ApiResponse.Fail($"{ex.Message}\n设备恢复失败：{restored.Error}", restored.Code,
+                            return ApiResponse.Fail(SR.Pcie_ErrorWithDeviceRestoreFailed(ex.Message,restored.Error), restored.Code,
                                 restored.ErrorSource, ex,
                                 restored.ErrorKind == ApiErrorKind.OutcomeUnknown ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired);
                     }
                     catch (Exception cleanup)
                     {
-                        return ApiResponse.Fail($"{ex.Message}\n设备恢复失败：{cleanup.Message}",
+                        return ApiResponse.Fail(SR.Pcie_ErrorWithDeviceRestoreFailed(ex.Message,cleanup.Message),
                             exception: new AggregateException(ex, cleanup), kind: ApiErrorKind.CleanupRequired);
                     }
                 }
@@ -1032,7 +1030,7 @@ namespace ExHyperV.Services
                     if (result.ErrorKind == ApiErrorKind.OutcomeUnknown) return result;
                     await Task.Delay(1000);
                     return ApiResponse.Ok();
-                default: return ApiResponse.Fail("未知 PCIe 操作类型。", kind: ApiErrorKind.InvalidArgument);
+                default: return ApiResponse.Fail(SR.Pcie_OperationTypeUnknown, kind: ApiErrorKind.InvalidArgument);
             }
         }
 
@@ -1199,7 +1197,7 @@ namespace ExHyperV.Services
                     obj => obj["GuestControlledCacheTypes"] is bool b && b,
                     WmiScope.HyperV).GetAwaiter().GetResult();
                 if (!cacheResp.Success) throw new InvalidOperationException(cacheResp.Error);
-                if (cacheResp.Data is not { Count: > 0 }) throw new InvalidOperationException("目标虚拟机配置已不存在。");
+                if (cacheResp.Data is not { Count: > 0 }) throw new InvalidOperationException(SR.Pcie_TargetVmConfigNotFound);
                 guestCacheAlreadySet = cacheResp.Data.Any(x => x);
             }
 

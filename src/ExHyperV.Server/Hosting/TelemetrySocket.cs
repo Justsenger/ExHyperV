@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ExHyperV.Server.Api;
+using ExHyperV.Server.Localization;
 
 namespace ExHyperV.Server.Hosting;
 
@@ -15,12 +16,12 @@ internal sealed record TelemetryRequest(bool Host, Guid[] VmIds, string[] Metric
     internal TelemetryRequest Validate(LaunchOptions options)
     {
         if (VmIds == null || VmIds.Length > 256 || VmIds.Contains(Guid.Empty) || !Host && VmIds.Length == 0)
-            throw new ArgumentException("请选择宿主机或最多 256 个有效虚拟机编号。");
+            throw new ArgumentException(L.Get("Telemetry_InvalidTargets"));
         if (Metrics is not { Length: > 0 } || Metrics.Except(Supported).Any()
             || !Host && Metrics.Contains("hostThreads"))
-            throw new ArgumentException("遥测指标无效，hostThreads 需要订阅宿主机。");
-        if (Host && !options.Toolsets.Contains("host")) throw new UnauthorizedAccessException("宿主遥测需要 host 工具组。");
-        if (VmIds.Length > 0 && !options.Toolsets.Contains("vm")) throw new UnauthorizedAccessException("虚拟机遥测需要 vm 工具组。");
+            throw new ArgumentException(L.Get("Telemetry_InvalidMetrics"));
+        if (Host && !options.Toolsets.Contains("host")) throw new UnauthorizedAccessException(L.Get("Telemetry_HostToolsetRequired"));
+        if (VmIds.Length > 0 && !options.Toolsets.Contains("vm")) throw new UnauthorizedAccessException(L.Get("Telemetry_VmToolsetRequired"));
         return this with { IntervalMs = Math.Clamp(IntervalMs, 500, 10000), VmIds = VmIds.Distinct().ToArray(), Metrics = Metrics.Distinct().ToArray() };
     }
 }
@@ -36,7 +37,7 @@ internal static class TelemetrySocket
             {
                 var type = body.GetProperty("type").GetString();
                 if (type == "ping") { await peer.Send(new { type = "pong" }); return; }
-                if (type is not ("subscribe" or "unsubscribe")) throw new ArgumentException("未知的遥测指令。");
+                if (type is not ("subscribe" or "unsubscribe")) throw new ArgumentException(L.Get("Telemetry_UnknownCommand"));
                 var request = type == "subscribe" ? body.Deserialize<TelemetryRequest>(SocketPeer.Json)!.Validate(options) : null;
                 if (worker != null) { await worker.DisposeAsync(); worker = null; }
                 if (request == null) { await peer.Send(new { type = "unsubscribed" }); return; }
@@ -67,7 +68,7 @@ internal static class TelemetrySocket
             token.ThrowIfCancellationRequested();
             if (host != null)
             {
-                try { host[metric] = Reading(await sampler.HostAsync(metric, token), "本次没有有效样本。"); }
+                try { host[metric] = Reading(await sampler.HostAsync(metric, token), L.Get("Telemetry_NoValidSample")); }
                 catch (Exception error) when (!token.IsCancellationRequested) { host[metric] = Issue(error.Message); }
             }
             if (vms.Count == 0 || metric == "hostThreads") continue;
@@ -75,7 +76,7 @@ internal static class TelemetrySocket
             try
             {
                 var readings = await sampler.VirtualMachinesAsync(metric, request.VmIds, token);
-                foreach (var (id, values) in vms) values[metric] = Reading(readings.GetValueOrDefault(id), "未取得该虚拟机的样本。");
+                foreach (var (id, values) in vms) values[metric] = Reading(readings.GetValueOrDefault(id), L.Get("Telemetry_VmSampleMissing"));
             }
             catch (Exception error) when (!token.IsCancellationRequested)
             { foreach (var values in vms.Values) values[metric] = Issue(error.Message); }
@@ -89,7 +90,7 @@ internal static class TelemetrySocket
         // Finish each metric's serialization here so a bad counter cannot end the subscription.
         try { return JsonSerializer.SerializeToElement(value, SocketPeer.Json); }
         catch (Exception error) when (error is JsonException or ArgumentException or NotSupportedException)
-        { return Issue("此指标无法编码为 JSON。"); }
+        { return Issue(L.Get("Telemetry_MetricJsonError")); }
     }
 
     internal static object Issue(string message) => new { state = "Unavailable", issue = DisplayText.Clean(message) };

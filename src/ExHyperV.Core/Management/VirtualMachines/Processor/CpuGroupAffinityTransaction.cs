@@ -29,12 +29,12 @@ internal static class CpuGroupAffinityTransaction
         ArgumentNullException.ThrowIfNull(operations);
         if (vmId == Guid.Empty || indices is null)
             return Task.FromResult(new CpuGroupAffinityResult(
-                Failure("虚拟机身份或处理器列表无效。", ApiErrorKind.InvalidArgument), null, null, null));
+                Failure(SR.Processor_VmIdentityOrCpuListInvalid, ApiErrorKind.InvalidArgument), null, null, null));
 
         int[] selection = indices.ToArray();
         if (selection.Any(index => index < 0))
             return Task.FromResult(new CpuGroupAffinityResult(
-                Failure("逻辑处理器索引不能为负数。", ApiErrorKind.InvalidArgument), null, null, null));
+                Failure(SR.Processor_LogicalCpuIndexNegative, ApiErrorKind.InvalidArgument), null, null, null));
 
         uint[] processors = selection.Select(index => (uint)index).Distinct().Order().ToArray();
         return new Transaction(vmId, processors, operations).RunAsync();
@@ -73,7 +73,7 @@ internal static class CpuGroupAffinityTransaction
         private async Task<CpuGroupAffinityResult> RunCoreAsync()
         {
             var binding = await ReadCurrentAsync().ConfigureAwait(false);
-            if (!binding.HasData) return Result(CopyFailure(binding, "无法读取当前 CPU 组绑定。"));
+            if (!binding.HasData) return Result(CopyFailure(binding, SR.Processor_CpuGroupBindingReadFailed));
             original = binding.Data;
             if (processors.Length == 0 && original.GroupId == Guid.Empty)
                 return Success(Guid.Empty);
@@ -81,22 +81,22 @@ internal static class CpuGroupAffinityTransaction
             if (processors.Length > 0)
             {
                 var topology = await ReadAsync(operations.ReadTopology).ConfigureAwait(false);
-                if (!topology.HasData) return Result(CopyFailure(topology, "HCS 未返回处理器拓扑。"));
+                if (!topology.HasData) return Result(CopyFailure(topology, SR.Processor_HcsTopologyMissing));
                 var ids = new HashSet<uint>();
                 if (topology.Data.Any(processor => processor is null || !ids.Add(processor.LpIndex)))
-                    return Result(Failure("HCS 处理器拓扑身份缺失或重复。", ApiErrorKind.InvalidState));
+                    return Result(Failure(SR.Processor_HcsTopologyIdentityInvalid, ApiErrorKind.InvalidState));
                 if (processors.Any(index => !ids.Contains(index)))
-                    return Result(Failure("所选处理器不在当前 HCS 宿主拓扑中。", ApiErrorKind.InvalidArgument));
+                    return Result(Failure(SR.Processor_SelectedCpusNotInHcsTopology, ApiErrorKind.InvalidArgument));
             }
 
             var groups = await ReadGroupsAsync().ConfigureAwait(false);
-            if (!groups.HasData) return Result(CopyFailure(groups, "无法读取宿主 CPU 分组。"));
+            if (!groups.HasData) return Result(CopyFailure(groups, SR.Processor_HostCpuGroupsReadFailed));
             HcsCpuGroupDetail? existing = null;
             if (original.GroupId != Guid.Empty)
             {
                 existing = groups.Data.SingleOrDefault(group => group.GroupId == original.GroupId);
                 if (existing is null && processors.Length > 0)
-                    return Result(Failure("当前虚拟机绑定的 CPU 组不存在。", ApiErrorKind.Conflict));
+                    return Result(Failure(SR.Processor_BoundCpuGroupNotFound, ApiErrorKind.Conflict));
                 // 明确解除允许清除已失效的组引用；缺失的原组不能作为恢复目标。
                 originalGroup = existing is null ? null : Snapshot(existing);
             }
@@ -104,19 +104,19 @@ internal static class CpuGroupAffinityTransaction
             if (processors.Length > 0)
             {
                 var members = await ReadMembersAsync().ConfigureAwait(false);
-                if (!members.HasData) return Result(CopyFailure(members, "无法确认 CPU 组成员。"));
+                if (!members.HasData) return Result(CopyFailure(members, SR.Processor_CpuGroupMembersConfirmFailed));
                 var member = members.Data.SingleOrDefault(item => item.VmId == vmId);
                 if (member is null || !SameConfiguration(member, original) || member.GroupId != original.GroupId)
-                    return Result(Failure("虚拟机配置或 CPU 组绑定在读取期间已改变。", ApiErrorKind.Conflict));
+                    return Result(Failure(SR.Processor_VmConfigOrBindingChangedOnRead, ApiErrorKind.Conflict));
                 // 只保留当前 VM 已独享的组，绝不按处理器集合复用别的组。
                 if (existing is not null && SameProcessors(existing, processors)
                     && members.Data.Count(item => item.GroupId == existing.GroupId) == 1)
                 {
                     var current = await ReadCurrentAsync().ConfigureAwait(false);
                     if (!current.HasData)
-                        return Result(CopyFailure(current, "无法确认当前 CPU 组绑定。"));
+                        return Result(CopyFailure(current, SR.Processor_CpuGroupBindingConfirmFailed));
                     if (current.Data.GroupId != original.GroupId)
-                        return Result(Failure("CPU 组绑定已被其他操作改变。", ApiErrorKind.Conflict));
+                        return Result(Failure(SR.Processor_CpuGroupBindingChanged, ApiErrorKind.Conflict));
                     var unchangedGroup = await CheckGroupsAsync(originalGroup).ConfigureAwait(false);
                     if (!unchangedGroup.Success) return Result(unchangedGroup);
                     var exclusive = await CheckMembersAsync(existing.GroupId, current.Data).ConfigureAwait(false);
@@ -138,10 +138,10 @@ internal static class CpuGroupAffinityTransaction
                 creationConfirmed = true;
                 var confirmed = await ReadGroupsAsync().ConfigureAwait(false);
                 if (!confirmed.HasData)
-                    return Result(CopyFailure(confirmed, "新 CPU 组已创建，但无法核对其实际属性。"));
+                    return Result(CopyFailure(confirmed, SR.Processor_NewCpuGroupPropertiesUnverified));
                 var created = confirmed.Data.SingleOrDefault(group => group.GroupId == targetId);
                 if (created is null || !SameProcessors(created, processors) || !IsPlainFullCapacity(created))
-                    return Result(Failure("新 CPU 组的身份或属性无法确认；已保留该组供检查。", ApiErrorKind.Conflict));
+                    return Result(Failure(SR.Processor_NewCpuGroupUnconfirmedRetained, ApiErrorKind.Conflict));
                 targetGroup = Snapshot(created);
                 if (existing is not null)
                 {
@@ -183,7 +183,7 @@ internal static class CpuGroupAffinityTransaction
             var desired = source.GroupProperties!.OrderBy(item => item.PropertyCode).ToArray();
             if (!desired.Select(item => item.PropertyCode).SequenceEqual(
                 created.GroupProperties!.Select(item => item.PropertyCode).Order()))
-                return Failure("新旧 CPU 组的属性集合不同，不能保证保留原策略。", ApiErrorKind.Unsupported);
+                return Failure(SR.Processor_CpuGroupPropertySetMismatch, ApiErrorKind.Unsupported);
             var current = created;
             foreach (var policy in desired)
             {
@@ -200,7 +200,7 @@ internal static class CpuGroupAffinityTransaction
                 if (!write.Success)
                 {
                     if (observed is null || Snapshot(observed) != targetGroup) outcomeUnknown = true;
-                    return outcomeUnknown ? ApiResponse.Fail(write.Error + "；新组策略提交结果不确定，已保留供核对。",
+                    return outcomeUnknown ? ApiResponse.Fail(write.Error + SR.Processor_NewCpuGroupPolicyCommitUncertain,
                         write.Code, write.ErrorSource, write.Exception, ApiErrorKind.OutcomeUnknown) : write;
                 }
                 var expected = new HcsCpuGroupDetail
@@ -215,7 +215,7 @@ internal static class CpuGroupAffinityTransaction
                 if (observed is null || Snapshot(observed) != Snapshot(expected))
                 {
                     outcomeUnknown = true;
-                    return ApiResponse.Fail("新组策略已提交，但实际属性未能精确回读；未继续绑定或清理。" + readback.Error,
+                    return ApiResponse.Fail(SR.Processor_NewCpuGroupPolicyReadBackFailed + readback.Error,
                         readback.Code, readback.ErrorSource, readback.Exception, ApiErrorKind.OutcomeUnknown);
                 }
                 current = observed;
@@ -230,12 +230,12 @@ internal static class CpuGroupAffinityTransaction
             {
                 var result = await operations.ReadBindings().ConfigureAwait(false);
                 if (result is null || !result.Complete)
-                    return ApiResponse<List<VmCpuGroupBinding>>.Fail("无法完整读取 WMI 虚拟机的当前 CPU 组绑定：" + result?.Error,
+                    return ApiResponse<List<VmCpuGroupBinding>>.Fail(SR.Processor_WmiVmBindingReadIncompletePrefix + result?.Error,
                         kind: ApiErrorKind.InvalidState);
                 var items = result.Items.Select(item => item.Binding).ToList();
                 if (items.Any(item => item.VmId == Guid.Empty || string.IsNullOrWhiteSpace(item.ConfigurationId)
                         || string.IsNullOrWhiteSpace(item.ProcessorInstanceId)) || items.Select(item => item.VmId).Distinct().Count() != items.Count)
-                    return ApiResponse<List<VmCpuGroupBinding>>.Fail("CPU 组成员身份缺失或重复。", kind: ApiErrorKind.InvalidState);
+                    return ApiResponse<List<VmCpuGroupBinding>>.Fail(SR.Processor_CpuGroupMemberIdentityInvalid, kind: ApiErrorKind.InvalidState);
                 return ApiResponse<List<VmCpuGroupBinding>>.Ok(items);
             }
             catch (Exception error)
@@ -247,11 +247,11 @@ internal static class CpuGroupAffinityTransaction
         private async Task<ApiResponse> CheckMembersAsync(Guid groupId, VmCpuGroupBinding? expected)
         {
             var read = await ReadMembersAsync().ConfigureAwait(false);
-            if (!read.HasData) return CopyFailure(read, "无法核对 CPU 组成员。");
+            if (!read.HasData) return CopyFailure(read, SR.Processor_CpuGroupMembersVerifyFailed);
             var members = read.Data.Where(item => item.GroupId == groupId).ToArray();
             bool matches = expected is null ? members.Length == 0 : members.Length == 1
                 && members[0].VmId == expected.VmId && SameConfiguration(members[0], expected);
-            return matches ? ApiResponse.Ok() : Failure("CPU 组已被其他虚拟机使用或成员配置改变，未继续操作。", ApiErrorKind.Conflict);
+            return matches ? ApiResponse.Ok() : Failure(SR.Processor_CpuGroupInUseOrModified, ApiErrorKind.Conflict);
         }
 
         private async Task<CpuGroupAffinityResult> RecoverAsync(ApiResponse operation)
@@ -261,14 +261,14 @@ internal static class CpuGroupAffinityTransaction
 
             var observed = await ReadCurrentAsync().ConfigureAwait(false);
             if (!observed.HasData)
-                return Result(operation, CopyFailure(observed, "无法确认失败后的 CPU 组状态，未执行恢复。"));
+                return Result(operation, CopyFailure(observed, SR.Processor_PostFailureGroupStateUnconfirmed));
             var current = observed.Data;
             if (current.GroupId == original.GroupId)
                 return await CleanupCreatedAsync(operation, null).ConfigureAwait(false);
             if (current.GroupId != Guid.Empty && current.GroupId != targetId)
-                return Result(operation, Failure("CPU 组绑定已被外部操作改为其他组，未覆盖该状态。", ApiErrorKind.Conflict));
+                return Result(operation, Failure(SR.Processor_CpuGroupBindingChangedExternally, ApiErrorKind.Conflict));
             if (original.GroupId != Guid.Empty && originalGroup is null)
-                return Result(operation, Failure("原 CPU 组已不存在，不能恢复失效的组绑定；当前绑定已保留。",
+                return Result(operation, Failure(SR.Processor_OriginalCpuGroupMissingNoRestore,
                     ApiErrorKind.Conflict));
 
             var unchanged = await CheckGroupsAsync(originalGroup,
@@ -301,7 +301,7 @@ internal static class CpuGroupAffinityTransaction
             if (observed.HasData && observed.Data.GroupId == original!.GroupId)
                 return await CleanupCreatedAsync(operation, recovery).ConfigureAwait(false);
             if (!observed.HasData)
-                recovery = Combine(recovery, CopyFailure(observed, "恢复失败后无法确认当前绑定。"));
+                recovery = Combine(recovery, CopyFailure(observed, SR.Processor_PostRestoreBindingUnconfirmed));
             return Result(operation, recovery);
         }
 
@@ -314,13 +314,13 @@ internal static class CpuGroupAffinityTransaction
 
             var groups = await ReadGroupsAsync().ConfigureAwait(false);
             if (!groups.HasData)
-                return Result(operation, Combine(recovery, CopyFailure(groups, "无法确认本次新组，未执行清理。")));
+                return Result(operation, Combine(recovery, CopyFailure(groups, SR.Processor_NewCpuGroupConfirmFailed)));
             if (originalGroup is not null)
             {
                 var prior = groups.Data.SingleOrDefault(item => item.GroupId == originalGroup.Id);
                 if (prior is null || Snapshot(prior) != originalGroup)
                     return Result(operation, Combine(recovery,
-                        Failure("原 CPU 组的身份或策略已改变，未确认恢复原状态；本次新组已保留。",
+                        Failure(SR.Processor_OriginalCpuGroupChangedNewRetained,
                             ApiErrorKind.Conflict)));
             }
             var group = groups.Data.SingleOrDefault(item => item.GroupId == createdId.Value);
@@ -332,7 +332,7 @@ internal static class CpuGroupAffinityTransaction
             }
             if (Snapshot(group) != targetGroup)
                 return Result(operation, Combine(recovery,
-                    Failure("本次新 CPU 组的身份或策略已改变，未删除该组。", ApiErrorKind.Conflict)));
+                    Failure(SR.Processor_NewCpuGroupChangedNotDeleted, ApiErrorKind.Conflict)));
 
             var vacant = await CheckMembersAsync(createdId.Value, null).ConfigureAwait(false);
             if (!vacant.Success) return Result(operation, Combine(recovery, vacant));
@@ -358,13 +358,13 @@ internal static class CpuGroupAffinityTransaction
             if (!observed.HasData)
             {
                 if (configurationChanged)
-                    return (CopyFailure(observed, "虚拟机配置已改变。"), null);
+                    return (CopyFailure(observed, SR.Processor_VmConfigChanged), null);
                 outcomeUnknown = true;
-                return (ApiResponse.Fail("CPU 组写入已返回成功，但无法确认实际绑定。" + observed.Error,
+                return (ApiResponse.Fail(SR.Processor_CpuGroupWriteUnconfirmed + observed.Error,
                     observed.Code, observed.ErrorSource, observed.Exception, ApiErrorKind.OutcomeUnknown), null);
             }
             if (observed.Data.GroupId != groupId)
-                return (Failure("CPU 组写入后的实际绑定与目标不一致。", ApiErrorKind.Conflict), observed.Data);
+                return (Failure(SR.Processor_CpuGroupBindingMismatch, ApiErrorKind.Conflict), observed.Data);
             return (ApiResponse.Ok(), observed.Data);
         }
 
@@ -375,7 +375,7 @@ internal static class CpuGroupAffinityTransaction
             {
                 currentId = null;
                 return response.Success
-                    ? ApiResponse<VmCpuGroupBinding>.Fail("未返回当前 CPU 组绑定。", kind: ApiErrorKind.NotFound)
+                    ? ApiResponse<VmCpuGroupBinding>.Fail(SR.Processor_CpuGroupBindingMissing, kind: ApiErrorKind.NotFound)
                     : response;
             }
             var binding = response.Data;
@@ -385,7 +385,7 @@ internal static class CpuGroupAffinityTransaction
             {
                 configurationChanged = true;
                 currentId = null;
-                return ApiResponse<VmCpuGroupBinding>.Fail("虚拟机当前配置或处理器身份已改变，未继续修改。",
+                return ApiResponse<VmCpuGroupBinding>.Fail(SR.Processor_VmConfigOrCpuIdentityChanged,
                     kind: ApiErrorKind.Conflict);
             }
             currentId = binding.GroupId;
@@ -398,7 +398,7 @@ internal static class CpuGroupAffinityTransaction
             if (!response.HasData) return response;
             var ids = new HashSet<Guid>();
             if (response.Data.Any(group => group is null || group.GroupId == Guid.Empty || !ids.Add(group.GroupId)))
-                return ApiResponse<List<HcsCpuGroupDetail>>.Fail("HCS CPU 分组身份缺失或重复。",
+                return ApiResponse<List<HcsCpuGroupDetail>>.Fail(SR.Common_HcsCpuGroupIdentityInvalid,
                     kind: ApiErrorKind.InvalidState);
             return response;
         }
@@ -408,12 +408,12 @@ internal static class CpuGroupAffinityTransaction
             var required = snapshots.Where(snapshot => snapshot is not null).Cast<GroupSnapshot>().Distinct().ToArray();
             if (required.Length == 0) return ApiResponse.Ok();
             var groups = await ReadGroupsAsync().ConfigureAwait(false);
-            if (!groups.HasData) return CopyFailure(groups, "无法重新核对 CPU 分组。");
+            if (!groups.HasData) return CopyFailure(groups, SR.Processor_CpuGroupsReverifyFailed);
             foreach (var expected in required)
             {
                 var actual = groups.Data.SingleOrDefault(group => group.GroupId == expected.Id);
                 if (actual is null || Snapshot(actual) != expected)
-                    return Failure("CPU 分组的身份或策略已被其他操作改变。", ApiErrorKind.Conflict);
+                    return Failure(SR.Processor_CpuGroupIdentityOrPolicyChanged, ApiErrorKind.Conflict);
             }
             return ApiResponse.Ok();
         }
@@ -425,7 +425,7 @@ internal static class CpuGroupAffinityTransaction
             try
             {
                 response = await write().ConfigureAwait(false)
-                    ?? Failure("写入没有返回结果，无法确认是否已经提交。", ApiErrorKind.OutcomeUnknown);
+                    ?? Failure(SR.Processor_WriteResultMissing, ApiErrorKind.OutcomeUnknown);
             }
             catch (Exception error)
             {
@@ -476,12 +476,12 @@ internal static class CpuGroupAffinityTransaction
     private static ApiResponse ValidatePolicies(HcsCpuGroupDetail group, int processorCount)
     {
         if (group.GroupProperties is not { Length: > 0 } policies)
-            return Failure("原 CPU 组未报告策略，无法保证拆分后保留设置。", ApiErrorKind.Unsupported);
+            return Failure(SR.Processor_OriginalCpuGroupPolicyMissing, ApiErrorKind.Unsupported);
         var codes = new HashSet<uint>();
         foreach (var policy in policies)
         {
             if (policy is null || !codes.Add(policy.PropertyCode))
-                return Failure("原 CPU 组属性无效或重复。", ApiErrorKind.InvalidState);
+                return Failure(SR.Processor_OriginalCpuGroupPropertiesInvalid, ApiErrorKind.InvalidState);
             bool supported = policy.PropertyCode switch
             {
                 0x10000 => policy.PropertyValue <= 65536,
@@ -490,12 +490,12 @@ internal static class CpuGroupAffinityTransaction
                 0x40000 => policy.PropertyValue is >= 1 and <= 65535,
                 _ => false
             };
-            if (!supported) return Failure("原 CPU 组包含无法复制的属性或取值，未修改绑定。", ApiErrorKind.Unsupported);
+            if (!supported) return Failure(SR.Processor_OriginalCpuGroupPropertiesUncopyable, ApiErrorKind.Unsupported);
             if (policy.PropertyCode == 0x30000 && policy.PropertyValue > (ulong)processorCount)
-                return Failure("新处理器数量小于原空闲处理器保留数；请先明确调整保留数。", ApiErrorKind.InvalidArgument);
+                return Failure(SR.Processor_CpuCountBelowReservedIdle, ApiErrorKind.InvalidArgument);
         }
         return codes.Contains(0x10000) ? ApiResponse.Ok()
-            : Failure("原 CPU 组未报告配额，无法保证保留原策略。", ApiErrorKind.Unsupported);
+            : Failure(SR.Processor_OriginalCpuGroupQuotaMissing, ApiErrorKind.Unsupported);
     }
 
     private static GroupSnapshot Snapshot(HcsCpuGroupDetail group)
@@ -514,7 +514,7 @@ internal static class CpuGroupAffinityTransaction
         try
         {
             return await read().ConfigureAwait(false)
-                ?? ApiResponse<T>.Fail("查询没有返回结果。", kind: ApiErrorKind.OperationFailed);
+                ?? ApiResponse<T>.Fail(SR.Processor_QueryReturnedNoResults, kind: ApiErrorKind.OperationFailed);
         }
         catch (Exception error)
         {
@@ -536,7 +536,7 @@ internal static class CpuGroupAffinityTransaction
         if (prior is null || prior.Success) return next;
         if (next.Success) return prior;
         return ApiResponse.Fail(
-            $"{prior.Error} [{prior.ErrorSource}:{prior.Code}]；{next.Error} [{next.ErrorSource}:{next.Code}]",
+            SR.Processor_PairedStatusFormat(prior.Error,prior.ErrorSource,prior.Code,next.Error,next.ErrorSource,next.Code),
             prior.Code, prior.ErrorSource,
             new AggregateException(prior.Exception ?? new InvalidOperationException(prior.Error),
                 next.Exception ?? new InvalidOperationException(next.Error)),

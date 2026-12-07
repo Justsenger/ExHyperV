@@ -96,8 +96,8 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
                 else
                 {
                     _etwFallbackReason = win32Err == 5
-                        ? "当前进程缺少内核 ETW 会话权限（错误码 5），Root 调度器已降级为性能计数器模式，以管理员身份运行可启用单线程精确虚拟机拆分。"
-                        : $"内核 ETW 会话启动失败（{errMsg ?? $"错误码 {win32Err}"}），已降级为性能计数器模式。";
+                        ? SR.HostCpu_KernelEtwPermissionDeniedFallback
+                        : SR.HostCpu_KernelEtwStartFailedFallback(errMsg ?? SR.HostCpu_ErrorCode(win32Err));
                 }
             }
             else if (_schedulerType is HyperVSchedulerType.Classic or HyperVSchedulerType.Core)
@@ -106,7 +106,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
             }
             else
             {
-                _etwFallbackReason = "未能确定当前 Hyper-V 调度器模式，正在使用性能计数器读取宿主逻辑处理器占用。";
+                _etwFallbackReason = SR.HostCpu_SchedulerModeUnknownFallback;
             }
 
             var token = _cts.Token;
@@ -133,7 +133,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
         ReadVirtualMachinesWithAffinityAsync,
         category => PerformanceCounterCategory.Exists(category)
             ? new PerformanceCounterCategory(category).GetInstanceNames()
-            : throw new NotSupportedException($"性能计数器类别不可用：{category}"),
+            : throw new NotSupportedException(SR.HostCpu_CounterCategoryUnavailable(category)),
         (category, counterName, instance) =>
         {
             var native = new PerformanceCounter(category, counterName, instance, readOnly: true);
@@ -153,7 +153,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         if (duration <= TimeSpan.Zero || duration > TimeSpan.FromMinutes(1))
-            throw new ArgumentOutOfRangeException(nameof(duration), "采样窗口时长必须大于零且不超过 1 分钟。");
+            throw new ArgumentOutOfRangeException(nameof(duration), SR.HostCpu_InvalidSamplingWindowDuration);
 
         await using var monitor = new HostCpuThreadMonitorService();
         await monitor.WaitForInitialSnapshotAsync(cancellationToken).ConfigureAwait(false);
@@ -208,7 +208,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
                 _topology,
                 now,
                 TimeSpan.Zero,
-                new PerformanceSampleInfo(PerformanceSampleState.WarmingUp, now, "正在等待首批内核上下文切换或虚拟机身份映射。"),
+                new PerformanceSampleInfo(PerformanceSampleState.WarmingUp, now, SR.HostCpu_WaitingInitialKernelEvents),
                 attributionNote: null);
         }
 
@@ -220,7 +220,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
                 _topology,
                 now,
                 TimeSpan.FromSeconds((double)ticks / Math.Max(1L, window.QpcFrequency)),
-                new PerformanceSampleInfo(PerformanceSampleState.Failed, now, _vmSnapshotError ?? "无法查询运行中的虚拟机列表。"),
+                new PerformanceSampleInfo(PerformanceSampleState.Failed, now, _vmSnapshotError ?? SR.HostCpu_RunningVmsQueryFailed),
                 attributionNote: null);
         }
 
@@ -275,7 +275,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
                 _topology,
                 now,
                 duration,
-                new PerformanceSampleInfo(PerformanceSampleState.WarmingUp, now, "正在建立性能计数器与虚拟机清单基线。"),
+                new PerformanceSampleInfo(PerformanceSampleState.WarmingUp, now, SR.HostCpu_BuildingMonitorBaseline),
                 _etwFallbackReason);
         }
 
@@ -287,7 +287,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
             {
                 var failure = _lpCounterFailures.TryGetValue(lp, out var recorded)
                     ? recorded with { ObservedAtUtc = now }
-                    : new PerformanceSampleInfo(PerformanceSampleState.Unavailable, now, $"未找到 Hv LP {lp} 性能计数器实例。");
+                    : new PerformanceSampleInfo(PerformanceSampleState.Unavailable, now, SR.HostCpu_HvLpCounterInstanceNotFound(lp));
                 lpSamples.Add(new LogicalProcessorCounterSample(lp, 0f, null, failure));
                 continue;
             }
@@ -304,7 +304,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
             {
                 float total = lpCounter.NextValue();
                 if (!float.IsFinite(total) || total < 0f)
-                    throw new InvalidDataException($"Hv LP {lp} 返回无效的占用百分比。");
+                    throw new InvalidDataException(SR.HostCpu_HvLpInvalidUtilization(lp));
 
                 float? rootVp = TrySampleRootVpLocked(lp, out bool rootWarming);
                 if (rootWarming && _virtualMachines.Any(vm => vm.IsRunning))
@@ -333,7 +333,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
                 _topology,
                 now,
                 duration,
-                new PerformanceSampleInfo(PerformanceSampleState.Failed, now, _vmSnapshotError ?? "无法读取虚拟机配置。"),
+                new PerformanceSampleInfo(PerformanceSampleState.Failed, now, _vmSnapshotError ?? SR.HostCpu_VmConfigReadFailed),
                 _etwFallbackReason);
         }
 
@@ -454,7 +454,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
             token.ThrowIfCancellationRequested();
             var list = await _backend.ReadVirtualMachines(token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
-            if (list == null) throw new InvalidOperationException("虚拟机清单查询返回空。");
+            if (list == null) throw new InvalidOperationException(SR.HostCpu_VmInventoryEmpty);
             var snapshot = list.ToArray();
             if (_trace != null)
             {

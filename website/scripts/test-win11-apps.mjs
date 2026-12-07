@@ -1320,7 +1320,7 @@ test('Live VM adapter details accept scalar and array addresses and expose only 
   devices.renderNetworkWorkbench(host, { isLive: true, vm, state, renderTitleFirstKvItemHtml: v => v.stateText });
   assert.match(host.innerHTML, /192\.0\.2\.1/);
   assert.match(host.innerHTML, /2001:db8::1，2001:db8::2/);
-  assert.match(host.innerHTML, /只读/);
+  assert.doesNotMatch(host.innerHTML, /只读/);
   assert.doesNotMatch(host.innerHTML, /data-nic-(apply|remove|open-policy)/);
 });
 
@@ -2487,7 +2487,6 @@ test('console controller defaults auto HiDPI, preserves H264 across idle deflate
 
     const audioBtn = elById('consoleAudioBtn');
     const micBtn = elById('consoleMicBtn');
-    const qualityBtn = elById('consoleQualityBtn');
 
     // Host audio output and microphone toggles remain usable even when guest audio channels are not currently open.
     assert.equal(audioBtn.disabled, false);
@@ -2500,7 +2499,7 @@ test('console controller defaults auto HiDPI, preserves H264 across idle deflate
     // 300ms idle lossless deflate compensation must not overwrite active H.264 indicator.
     ws.emitDeflateFrame(2, 2, 1);
     await new Promise((r) => setTimeout(r, 10));
-    assert.match(qualityBtn.title, /H\.264/);
+    assert.equal(controller.getActiveEncoding(), 'h264');
   } finally {
     controller?.close();
     globalThis.document = prevDocument;

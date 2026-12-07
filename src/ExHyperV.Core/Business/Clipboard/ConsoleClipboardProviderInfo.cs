@@ -33,8 +33,8 @@ public sealed record ConsoleClipboardProviderInfo(string ProviderId,
     public string GuestSessionId { get; init => field = RequireId(value, nameof(GuestSessionId)); } = RequireId(GuestSessionId, nameof(GuestSessionId));
 
     private static string RequireId(string value, string name) =>
-        !string.IsNullOrWhiteSpace(value) ? value : throw new ArgumentException("需要非空标识。", name);
+        !string.IsNullOrWhiteSpace(value) ? value : throw new ArgumentException(SR.Console_NonEmptyIdRequired, name);
 
     private static Guid RequireVm(Guid value) =>
-        value != Guid.Empty ? value : throw new ArgumentException("需要虚拟机标识。", nameof(VmId));
+        value != Guid.Empty ? value : throw new ArgumentException(SR.Console_VmIdRequired, nameof(VmId));
 }

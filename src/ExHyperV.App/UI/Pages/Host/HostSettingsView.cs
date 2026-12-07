@@ -363,7 +363,7 @@ internal sealed partial class HostSettingsView : UserControl
                     BorderBrush = new SolidColorBrush(headerBg),
                     Child = new TextBlock
                     {
-                        Text = "Auto",
+                        Text = L10n.Get("Common_Auto"),
                         FontSize = 13,
                         FontWeight = FontWeights.SemiBold,
                         Foreground = new SolidColorBrush(headerFg)

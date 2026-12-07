@@ -55,7 +55,7 @@ internal static class HyperVEnvironmentInspector
                 false => new(HyperVCheckStage.Hypervisor, HyperVCheckState.NotReady, HyperVDiagnosticKind.NotRunning,
                     Properties.Resources.HostPageViewModel_HypervisorInactive),
                 null => new(HyperVCheckStage.Hypervisor, HyperVCheckState.Unknown, HyperVDiagnosticKind.InvalidData,
-                    "无法确认本系统监控程序状态。")
+                    SR.HyperV_HypervisorStateUnconfirmed)
             };
         }
         catch (Exception error) { return ClassifyFailure(error, HyperVCheckStage.Hypervisor); }
@@ -72,24 +72,24 @@ internal static class HyperVEnvironmentInspector
                     Properties.Resources.HostPageViewModel_VmmsMissing), null);
             if (string.IsNullOrWhiteSpace(service.State))
                 return (new(HyperVCheckStage.Vmms, HyperVCheckState.Unknown, HyperVDiagnosticKind.InvalidData,
-                    "已找到 VMMS 服务，但未返回有效运行状态。"), service);
+                    SR.HyperV_VmmsStateInvalid), service);
             if (service.State.Equals("Running", StringComparison.OrdinalIgnoreCase))
                 return (Passed(HyperVCheckStage.Vmms), service);
 
             var kind = HyperVDiagnosticKind.NotRunning;
-            string message = $"VMMS 服务未运行，当前状态：{service.State}。";
+            string message = SR.HyperV_VmmsNotRunningWithState(service.State);
             if (service.StartMode?.Equals("Disabled", StringComparison.OrdinalIgnoreCase) == true)
             {
                 kind = HyperVDiagnosticKind.ServiceDisabled;
-                message += "服务启动类型已禁用。";
+                message += SR.HyperV_ServiceStartupDisabled;
             }
             if (service.Image.State == VmmsImageState.Missing)
             {
                 kind = HyperVDiagnosticKind.ExecutableMissing;
-                message += $"已确认服务程序文件不存在：{service.Image.ResolvedPath}。";
+                message += SR.HyperV_ServiceExecutableNotFound(service.Image.ResolvedPath);
             }
-            if (service.ExitCode is > 0) message += $"退出码：{service.ExitCode}。";
-            if (service.ServiceSpecificExitCode is > 0) message += $"服务退出码：{service.ServiceSpecificExitCode}。";
+            if (service.ExitCode is > 0) message += SR.HyperV_ExitCode(service.ExitCode);
+            if (service.ServiceSpecificExitCode is > 0) message += SR.HyperV_ServiceExitCode(service.ServiceSpecificExitCode);
             return (new(HyperVCheckStage.Vmms, HyperVCheckState.NotReady, kind, message), service);
         }
         catch (Exception error) { return (ClassifyFailure(error, HyperVCheckStage.Vmms), null); }
@@ -103,7 +103,7 @@ internal static class HyperVEnvironmentInspector
             bool present = await backend.ReadWmiAsync().WaitAsync(timeout).ConfigureAwait(false);
             return present ? Passed(HyperVCheckStage.Wmi)
                 : new(HyperVCheckStage.Wmi, HyperVCheckState.NotReady, HyperVDiagnosticKind.NotFound,
-                    "Hyper-V WMI 查询成功，但未找到管理服务实例。");
+                    SR.HyperV_WmiManagementServiceNotFound);
         }
         catch (Exception error) { return ClassifyFailure(error, HyperVCheckStage.Wmi); }
     }
@@ -130,13 +130,13 @@ internal static class HyperVEnvironmentInspector
             : error is Win32Exception or UnauthorizedAccessException ? ApiErrorSource.Win32 : ApiErrorSource.None;
         string subject = stage switch
         {
-            HyperVCheckStage.Hypervisor => "本系统监控程序",
-            HyperVCheckStage.Vmms => "VMMS 服务",
+            HyperVCheckStage.Hypervisor => SR.HyperV_SystemHypervisorName,
+            HyperVCheckStage.Vmms => SR.HyperV_VmmsServiceName,
             _ => "Hyper-V WMI"
         };
         string message = kind == HyperVDiagnosticKind.Timeout
-            ? $"查询{subject}超时，无法确认当前状态；底层读取可能仍在执行。"
-            : $"无法查询{subject}：{error.Message}";
+            ? SR.HyperV_QueryTimedOut(subject)
+            : SR.HyperV_QueryFailed(subject,error.Message);
         var failure = new ApiFailure(kind == HyperVDiagnosticKind.AccessDenied ? ApiErrorKind.AccessDenied : ApiErrorKind.OperationFailed,
             code, source, error.Message);
         return new(stage, HyperVCheckState.Unknown, kind, message, failure);

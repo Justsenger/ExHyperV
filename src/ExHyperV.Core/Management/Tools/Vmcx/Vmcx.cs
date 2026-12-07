@@ -65,7 +65,7 @@ namespace ExHyperV.Vmcx
             FilePath = path; SourceSha256 = hash; SourceLength = length;
             Entries = source.ReadEntries(Identity).AsReadOnly();
             if (!Entries.Any(n => n.Path == "/configuration" && n.IsContainer))
-                throw new InvalidDataException("文件中没有 configuration 容器。");
+                throw new InvalidDataException(SR.Vmcx_ConfigurationContainerMissing);
         }
 
         /// <summary>由本机 VmDataStore 读取已有 VMCX 的副本，并验证源文件读取前后哈希一致。</summary>
@@ -79,13 +79,13 @@ namespace ExHyperV.Vmcx
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
             string full = System.IO.Path.GetFullPath(path);
             if (!System.IO.Path.GetExtension(full).Equals(".vmcx", StringComparison.OrdinalIgnoreCase))
-                throw new NotSupportedException("此入口只读取现有 .vmcx 配置文件。");
+                throw new NotSupportedException(SR.Vmcx_ExistingVmcxFileOnly);
             return ReadVerified(full);
         }
         internal static VmcxDocument ReadVerified(string path)
         {
             long length = new FileInfo(path).Length;
-            if (length > MaximumLength) throw new NotSupportedException("VMCX 文件超过 256 MiB。");
+            if (length > MaximumLength) throw new NotSupportedException(SR.Vmcx_FileExceeds256Mib);
             string hash = VmcxFileIO.HashFile(path);
             string copy = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".vmcx");
             try
@@ -94,12 +94,12 @@ namespace ExHyperV.Vmcx
                 // File.Copy 会继承只读属性；只调整副本，保证 DLL 可恢复副本且结束后能清理。
                 File.SetAttributes(copy, File.GetAttributes(copy) & ~FileAttributes.ReadOnly);
                 if (VmcxFileIO.HashFile(copy) != hash || VmcxFileIO.HashFile(path) != hash)
-                    throw new IOException("读取期间 VMCX 已变化，请重新读取。");
+                    throw new IOException(SR.Vmcx_FileChangedDuringRead);
                 using var apartment = new VmcxStore.Apartment();
                 using var native = VmcxStore.Open(copy);
                 using var locked = native.BeginWrite();
                 var result = new VmcxDocument(path, hash, length, native);
-                if (VmcxFileIO.HashFile(path) != hash) throw new IOException("读取期间 VMCX 已变化，请重新读取。");
+                if (VmcxFileIO.HashFile(path) != hash) throw new IOException(SR.Vmcx_FileChangedDuringRead);
                 return result;
             }
             finally { if (File.Exists(copy)) File.Delete(copy); }
@@ -132,7 +132,7 @@ namespace ExHyperV.Vmcx
         internal void RequireEntry(VmcxEntry entry)
         {
             ArgumentNullException.ThrowIfNull(entry);
-            if (entry.Owner != Identity) throw new ArgumentException("节点来自其他文档。", nameof(entry));
+            if (entry.Owner != Identity) throw new ArgumentException(SR.Vmcx_NodeFromAnotherDocument, nameof(entry));
         }
     }
 
@@ -194,7 +194,7 @@ namespace ExHyperV.Vmcx
         {
             ArgumentNullException.ThrowIfNull(value);
             Node node = RequireNode(entry);
-            if (node.Value is null || node.Value.Type != value.Type) throw new ArgumentException("修改值必须保持原节点类型。", nameof(value));
+            if (node.Value is null || node.Value.Type != value.Type) throw new ArgumentException(SR.Vmcx_ModifiedValueTypeMismatch, nameof(value));
             node.Value = value;
         }
         /// <summary>新增容器。允许同父同名容器，返回的节点身份用于后续精确编辑。</summary>
@@ -212,9 +212,9 @@ namespace ExHyperV.Vmcx
         {
             ArgumentNullException.ThrowIfNull(value);
             if (isSelector && (value.Type != VmcxValueType.String || string.IsNullOrEmpty(key) || !char.IsAsciiLetterOrDigit(key[0])))
-                throw new NotSupportedException("VmDataStore 支持名称以 ASCII 字母或数字开头的字符串选择键。");
+                throw new NotSupportedException(SR.Vmcx_SelectorRequiresAsciiAlphanumeric);
             if (isSelector && GetChildren(parent).Any(e => e.IsSelector))
-                throw new NotSupportedException("一个容器只能创建一个选择键。");
+                throw new NotSupportedException(SR.Vmcx_SingleSelectorKeyPerContainer);
             return Add(parent, key, value, isSelector);
         }
         /// <summary>删除节点及其整个子树；不能删除合成根节点。</summary>
@@ -222,7 +222,7 @@ namespace ExHyperV.Vmcx
         public void RemoveSubtree(VmcxEntry entry)
         {
             Node node = RequireNode(entry);
-            if (node.ParentId is null) throw new ArgumentException("不能删除根节点。", nameof(entry));
+            if (node.ParentId is null) throw new ArgumentException(SR.Vmcx_RootNodeCannotBeDeleted, nameof(entry));
             var remove = new HashSet<int> { node.Id };
             bool added;
             do { added = false; foreach (Node n in nodes.Values) if (n.ParentId is int p && remove.Contains(p)) added |= remove.Add(n.Id); } while (added);
@@ -234,7 +234,7 @@ namespace ExHyperV.Vmcx
         public void Rename(VmcxEntry entry, string key)
         {
             Node node = RequireNode(entry);
-            if (node.ParentId is null) throw new ArgumentException("不能重命名根节点。", nameof(entry));
+            if (node.ParentId is null) throw new ArgumentException(SR.Vmcx_RootNodeCannotBeRenamed, nameof(entry));
             ValidateKey(key);
             CheckSiblingKey(node.ParentId.Value, key, node.Value is null, node.Id);
             node.Key = key;
@@ -254,9 +254,9 @@ namespace ExHyperV.Vmcx
             RequireActive();
             var issues = Validate();
             ended = true;
-            if (issues.Count != 0) throw new InvalidDataException("VMCX 校验未通过：" + string.Join("；", issues));
+            if (issues.Count != 0) throw new InvalidDataException(SR.Vmcx_ValidationFailedPrefix + string.Join(SR.Common_CommaSeparator, issues));
             if (!string.Equals(VmcxFileIO.HashFile(document.FilePath), document.SourceSha256, StringComparison.Ordinal))
-                throw new IOException("源文件已变化，请重新读取并检查修改。");
+                throw new IOException(SR.Vmcx_SourceChangedReviewRequired);
             bool changed = nodes.Count != document.Entries.Count || nodes.Values.Any(n => n.Original is null
                 || n.Key != n.Original.Key || n.Selector != n.Original.IsSelector || n.Value?.Text != n.Original.Value?.Text);
             if (!changed) return new(document.FilePath, false, null, document.SourceSha256, document.SourceSha256);
@@ -265,7 +265,7 @@ namespace ExHyperV.Vmcx
         private VmcxEntry Add(VmcxEntry parent, string key, VmcxValue? value, bool selector)
         {
             Node p = RequireNode(parent);
-            if (p.Value is not null) throw new ArgumentException("父节点必须是容器。", nameof(parent));
+            if (p.Value is not null) throw new ArgumentException(SR.Vmcx_ParentNodeMustBeContainer, nameof(parent));
             ValidateKey(key);
             CheckSiblingKey(p.Id, key, value is null, null);
             uint ordinal = checked(nodes.Values.Where(n => n.ParentId == p.Id).Select(n => n.Ordinal).DefaultIfEmpty(0u).Max() + 1);
@@ -276,22 +276,22 @@ namespace ExHyperV.Vmcx
         private void CheckSiblingKey(int parent, string key, bool container, int? except)
         {
             if (nodes.Values.Any(n => n.ParentId == parent && n.Id != except && n.Key.Equals(key, StringComparison.OrdinalIgnoreCase)
-                    && (!container || n.Value is not null))) throw new ArgumentException("同一容器中已存在此名称的值或冲突节点。", nameof(key));
+                    && (!container || n.Value is not null))) throw new ArgumentException(SR.Vmcx_NodeNameConflictInContainer, nameof(key));
         }
         private static void ValidateKey(string key)
         {
             ArgumentException.ThrowIfNullOrEmpty(key);
             if (key.IndexOfAny(['/', '[', ']', '=', '"', '\0']) >= 0 || new UTF8Encoding(false, true).GetByteCount(key) > 254)
-                throw new ArgumentException("键名须为 UTF-8 最长 254 字节的单段名称，不能包含路径运算符或空字符。", nameof(key));
+                throw new ArgumentException(SR.Vmcx_KeyNameFormatInvalid, nameof(key));
         }
         private Node RequireNode(VmcxEntry entry)
         {
             RequireActive(); ArgumentNullException.ThrowIfNull(entry);
             if ((entry.Owner != document.Identity && entry.Owner != identity) || !nodes.TryGetValue(entry.Id, out Node? node))
-                throw new ArgumentException("节点来自其他文档、批次，或已删除。", nameof(entry));
+                throw new ArgumentException(SR.Vmcx_NodeForeignBatchOrDeleted, nameof(entry));
             return node;
         }
-        private void RequireActive() { if (ended) throw new InvalidOperationException("此编辑批次已结束，请重新读取文件。"); }
+        private void RequireActive() { if (ended) throw new InvalidOperationException(SR.Vmcx_EditBatchEnded); }
         private IReadOnlyList<VmcxEntry> Snapshot()
         {
             var paths = new Dictionary<int, string>();
@@ -329,11 +329,11 @@ namespace ExHyperV.Vmcx
                 _ => throw new ArgumentOutOfRangeException(nameof(kind))
             };
             if (kind == VmcxDeviceKind.PcieDevice && string.IsNullOrWhiteSpace(hostResource))
-                throw new ArgumentException("DDA 定义需要宿主设备路径。", nameof(hostResource));
+                throw new ArgumentException(SR.Vmcx_DdaHostDevicePathRequired, nameof(hostResource));
             if (kind is VmcxDeviceKind.NetworkAdapter or VmcxDeviceKind.ScsiController && hostResource is not null)
-                throw new ArgumentException("此设备种类不接受宿主资源路径。", nameof(hostResource));
+                throw new ArgumentException(SR.Vmcx_DeviceKindRejectsHostPath, nameof(hostResource));
             var issues = Validate();
-            if (issues.Count != 0) throw new InvalidDataException("新增设备前请先修复配置：" + string.Join("；", issues));
+            if (issues.Count != 0) throw new InvalidDataException(SR.Vmcx_FixConfigBeforeAddDevicePrefix + string.Join(SR.Common_CommaSeparator, issues));
             var template = VmcxDeviceTemplates.DeviceTemplates[type];
             VmcxEntry config = Unique("/configuration");
             VmcxEntry manifest = Unique("/configuration/manifest");
@@ -381,12 +381,12 @@ namespace ExHyperV.Vmcx
         {
             var devices = GetDevices();
             VmcxDevice target = devices.SingleOrDefault(d => Guid.TryParse(d.Instance, out Guid id) && id == instance)
-                ?? throw new ArgumentException("找不到设备实例。", nameof(instance));
+                ?? throw new ArgumentException(SR.Vmcx_DeviceInstanceNotFound, nameof(instance));
             VmcxEntry manifest = Unique("/configuration/manifest");
             VmcxEntry vdev = Child(manifest, "vdev" + target.Number.ToString("D3", CultureInfo.InvariantCulture));
             RemoveSubtree(vdev);
             var roots = Find("/configuration/_" + instance.ToString("D") + "_");
-            if (roots.Count > 1) throw new InvalidDataException("设备数据根重复。");
+            if (roots.Count > 1) throw new InvalidDataException(SR.Vmcx_DuplicateDeviceDataRoot);
             if (roots.Count == 1) RemoveSubtree(roots[0]);
             int number = 0;
             foreach (var device in devices.Where(d => d.Number != target.Number).OrderBy(d => d.Number))
@@ -409,9 +409,9 @@ namespace ExHyperV.Vmcx
         {
             if (controller < 0) throw new ArgumentOutOfRangeException(nameof(controller));
             ArgumentNullException.ThrowIfNull(mediaPath);
-            if (!optical && string.IsNullOrWhiteSpace(mediaPath)) throw new ArgumentException("磁盘路径不能为空。", nameof(mediaPath));
+            if (!optical && string.IsNullOrWhiteSpace(mediaPath)) throw new ArgumentException(SR.Vmcx_DiskPathRequired, nameof(mediaPath));
             if (!GetDevices().Any(d => d.DeviceType.Equals("d422512d-2bf2-4752-809d-7b82b5fcb1b4", StringComparison.OrdinalIgnoreCase)
-                && Guid.TryParse(d.Instance, out Guid id) && id == scsiInstance)) throw new ArgumentException("指定实例不是 SCSI 控制器。", nameof(scsiInstance));
+                && Guid.TryParse(d.Instance, out Guid id) && id == scsiInstance)) throw new ArgumentException(SR.Vmcx_InstanceNotScsiController, nameof(scsiInstance));
             VmcxEntry root = Unique("/configuration/_" + scsiInstance.ToString("D") + "_");
             string controllerKey = "controller" + controller.ToString(CultureInfo.InvariantCulture);
             var containers = GetChildren(root).Where(e => e.Key.Equals(controllerKey, StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -431,7 +431,7 @@ namespace ExHyperV.Vmcx
             }
             return node;
         });
-        private VmcxEntry Unique(string path) => Find(path).Count == 1 ? Find(path)[0] : throw new InvalidDataException("路径未唯一命中：" + path);
+        private VmcxEntry Unique(string path) => Find(path).Count == 1 ? Find(path)[0] : throw new InvalidDataException(SR.Vmcx_PathMatchAmbiguousPrefix + path);
         private VmcxEntry Child(VmcxEntry parent, string key) => GetChildren(parent).Single(e => e.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
         private T Atomic<T>(Func<T> action)
         {
@@ -557,7 +557,7 @@ namespace ExHyperV.Vmcx
         public bool GetBoolean() { Require(VmcxValueType.Boolean); return bool.Parse(Text); }
         private void Require(VmcxValueType type)
         {
-            if (Type != type) throw new InvalidOperationException($"值类型为 {Type}，不是 {type}。");
+            if (Type != type) throw new InvalidOperationException(SR.Vmcx_ValueTypeMismatchFormat(Type,type));
         }
     }
 
@@ -637,7 +637,7 @@ namespace ExHyperV.Vmcx
         /// <summary>保留的恢复材料路径。调用方应核对目标和备份后再决定是否恢复。</summary>
         public IReadOnlyList<string> RecoveryPaths { get; }
         internal VmcxEditException(Exception cause, string? backup, bool intact, string? stateError)
-            : base("VMCX 原生提交失败：" + cause.Message + (intact ? "；原文件哈希未变。" : "；请核对目标文件与保留的备份。"), cause)
+            : base(SR.Vmcx_NativeCommitFailedPrefix + cause.Message + (intact ? SR.Vmcx_OriginalFileHashUnchangedSuffix : SR.Vmcx_VerifyTargetAndBackupSuffix), cause)
         { BackupPath = backup; TargetWasModified = !intact; OriginalIntact = intact; RestoreError = stateError;
           RecoveryPaths = Array.AsReadOnly(backup is null ? Array.Empty<string>() : new[] { backup }); }
     }
@@ -835,7 +835,7 @@ namespace ExHyperV.Vmcx
         /// <remarks>须在写入器之外调用；提交时保留文件备份。</remarks>
         public int RemoveDevice(string instanceGuid) {
             ThrowIfDisposed();
-            if (_locked) throw new InvalidOperationException("请先释放写入器。");
+            if (_locked) throw new InvalidOperationException(SR.Vmcx_ReleaseWriterFirst);
             var doc = VmcxDocument.Read(_path);
             Guid id = Guid.Parse(instanceGuid.Trim('{', '}', '_', ' '));
             int number = doc.GetDevices().Single(d => Guid.TryParse(d.Instance, out Guid found) && found == id).Number;
@@ -857,7 +857,7 @@ namespace ExHyperV.Vmcx
         /// <returns>调用方必须 Dispose 的写入器；保存修改须显式 Commit。</returns>
         public VmcxWriter BeginWrite() {
             ThrowIfDisposed();
-            if (_locked) throw new InvalidOperationException("不能嵌套写入器。");
+            if (_locked) throw new InvalidOperationException(SR.Vmcx_NestedWritersNotAllowed);
             Hr(D<DLock>(Slot(_ikv, 25))(_ikv, 1), "Lock");
             _locked = true;
             return new VmcxWriter(this);
@@ -893,7 +893,7 @@ namespace ExHyperV.Vmcx
         static IntPtr MakeHStr(string s){ IntPtr h; Hr(WindowsCreateString(s ?? "", (uint)(s ?? "").Length, out h), "WindowsCreateString"); return h; }
         static string FromHStr(IntPtr h){ if(h==IntPtr.Zero) return ""; uint l; IntPtr b=WindowsGetStringRawBuffer(h, out l); return b==IntPtr.Zero?"":Marshal.PtrToStringUni(b,(int)l); }
         static void Hr(int hr, string what){ if(hr<0) throw new VmcxException(string.Format(Properties.Resources.Vmcx_OpFailHr, what, hr.ToString("X8")), hr); }
-        void ThrowIfDisposed(){ if(_disposed) throw new ObjectDisposedException("VmcxStore"); if(_thread != Environment.CurrentManagedThreadId) throw new InvalidOperationException("VMCX 原生存储须在创建它的线程使用和释放。"); }
+        void ThrowIfDisposed(){ if(_disposed) throw new ObjectDisposedException("VmcxStore"); if(_thread != Environment.CurrentManagedThreadId) throw new InvalidOperationException(SR.Vmcx_NativeStorageThreadAffinity); }
     #nullable restore
         // 使用 IKeyValueStore 的前 33 个接口槽位；后续扩展接口的位置随 DLL 版本变化。
         // 文件头部及数据版本由原生存储维护。
@@ -962,7 +962,7 @@ namespace ExHyperV.Vmcx
                     using (var buffer = new NativeBuffer(value.GetRaw()))
                         Hr(WithKey(path, k => D<DSetS>(Slot(_ikv, 16))(_ikv, k, buffer.Pointer)), "SetRaw");
                     break;
-                default: throw new NotSupportedException("未知的 VMCX 值类型。");
+                default: throw new NotSupportedException(SR.Vmcx_UnknownValueType);
             }
         }
 
@@ -1007,7 +1007,7 @@ namespace ExHyperV.Vmcx
                 int visited = 0;
                 while (has != 0)
                 {
-                    if (++visited > 1_000_000) throw new InvalidDataException("VMCX 节点过多。");
+                    if (++visited > 1_000_000) throw new InvalidDataException(SR.Vmcx_TooManyNodes);
                     nint node = 0;
                     try
                     {
@@ -1016,7 +1016,7 @@ namespace ExHyperV.Vmcx
                         Hr(D<DUIntOut>(Slot(node, 17))(node, out uint depth), "GetTreeDepth");
                         if (closed == 0)
                         {
-                            if (depth > 256 || depth > ancestors.Count) throw new InvalidDataException("VMCX 节点层级无效或超过 256 层。");
+                            if (depth > 256 || depth > ancestors.Count) throw new InvalidDataException(SR.Vmcx_NodeDepthInvalidOrTooDeep);
                             while (ancestors.Count > depth) ancestors.RemoveAt(ancestors.Count - 1);
                             Hr(D<DByte>(Slot(node, 7))(node, out byte isValue), "IsValue");
                             byte selector = 0;
@@ -1047,10 +1047,10 @@ namespace ExHyperV.Vmcx
         {
             Hr(D<DUIntOut>(Slot(node, 13))(node, out uint type), "GetDataType");
             Hr(D<DUIntOut>(Slot(node, 14))(node, out uint length), "GetDataLength");
-            if (length > VmcxDocument.MaximumLength) throw new InvalidDataException("VMCX 值过大。");
+            if (length > VmcxDocument.MaximumLength) throw new InvalidDataException(SR.Vmcx_ValueTooLarge);
             using var buffer = new NativeBuffer(checked((int)length));
             Hr(D<DData>(Slot(node, 15))(node, buffer.Pointer, out uint used), "GetDataValue");
-            if (used > length) throw new InvalidDataException("VmDataStore 返回了不一致的数据长度。");
+            if (used > length) throw new InvalidDataException(SR.Vmcx_DataStoreLengthInconsistent);
             byte[] data = buffer.Read(checked((int)used));
             return (VmcxValueType)type switch
             {
@@ -1060,7 +1060,7 @@ namespace ExHyperV.Vmcx
                 VmcxValueType.Boolean when data.Length == 4 => VmcxValue.Boolean(BinaryPrimitives.ReadUInt32LittleEndian(data) != 0),
                 VmcxValueType.String when data.Length % 2 == 0 => new(VmcxValueType.String, new UnicodeEncoding(false, false, true).GetString(data)),
                 VmcxValueType.Raw => VmcxValue.Raw(data),
-                _ => throw new NotSupportedException($"VmDataStore 返回了未支持的值类型或长度：{type}/{data.Length}。")
+                _ => throw new NotSupportedException(SR.Vmcx_DataStoreValueTypeUnsupported(type,data.Length))
             };
         }
         private sealed class NativeBuffer : IDisposable
@@ -1265,7 +1265,7 @@ namespace ExHyperV.Vmcx
                     if (insideItem)
                     {
                         if (key is null || value is null || !items.TryAdd(key, value))
-                            throw new InvalidDataException("VMCX HostOnlyItems 包含不完整或重名的条目。");
+                            throw new InvalidDataException(SR.Vmcx_HostOnlyEntriesInvalid);
                     }
                     insideItem = !insideItem;
                     key = value = null;
@@ -1276,19 +1276,19 @@ namespace ExHyperV.Vmcx
                 bool isValue = string.Equals(node.Path, HostOnlyItemPath + "/value", StringComparison.OrdinalIgnoreCase);
                 if (!isKey && !isValue) continue;
                 if (!insideItem || !node.IsValue || !string.Equals(node.Type, "String", StringComparison.Ordinal))
-                    throw new InvalidDataException("VMCX HostOnlyItems 的条目边界或值类型无效。");
+                    throw new InvalidDataException(SR.Vmcx_HostOnlyBoundaryOrTypeInvalid);
                 if (isKey)
                 {
-                    if (key is not null) throw new InvalidDataException("VMCX HostOnlyItems 条目包含多个 key。");
+                    if (key is not null) throw new InvalidDataException(SR.Vmcx_HostOnlyEntryMultipleKeys);
                     key = node.Value ?? string.Empty;
                 }
                 else
                 {
-                    if (value is not null) throw new InvalidDataException("VMCX HostOnlyItems 条目包含多个 value。");
+                    if (value is not null) throw new InvalidDataException(SR.Vmcx_HostOnlyEntryMultipleValues);
                     value = node.Value ?? string.Empty;
                 }
             }
-            if (insideItem) throw new InvalidDataException("VMCX HostOnlyItems 条目未完整结束。");
+            if (insideItem) throw new InvalidDataException(SR.Vmcx_HostOnlyEntryUnterminated);
             return items;
         }
     }
@@ -1317,11 +1317,11 @@ namespace ExHyperV.Vmcx.Internal
             {
                 // 防止路径在原生句柄打开之前被替换；写入互斥由 DLL 的文件锁负责。
                 using var guard = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                if (VmcxFileIO.HashFile(path) != document.SourceSha256) throw new IOException("源文件已变化，请重新读取。");
+                if (VmcxFileIO.HashFile(path) != document.SourceSha256) throw new IOException(SR.Vmcx_SourceChangedReloadRequired);
                 backup = path + "." + Guid.NewGuid().ToString("N") + ".bak";
                 File.Copy(path, backup);
                 if (VmcxFileIO.HashFile(backup) != document.SourceSha256 || VmcxFileIO.HashFile(path) != document.SourceSha256)
-                    throw new IOException("备份期间源文件已变化，未提交。");
+                    throw new IOException(SR.Vmcx_SourceChangedDuringBackup);
                 using (var target = VmcxStore.Open(path))
                 using (var targetLock = target.BeginWrite())
                 {
@@ -1362,7 +1362,7 @@ namespace ExHyperV.Vmcx.Internal
                 store.DoRemove("/" + root.Key);
             }
             if (store.ReadEntries(Guid.NewGuid()).Count != 1)
-                throw new InvalidDataException("原生存储未完整删除待替换的内容，已停止提交。");
+                throw new InvalidDataException(SR.Vmcx_NativeStorageDeleteIncomplete);
         }
 
         private static void Build(VmcxStore store, IReadOnlyList<VmcxEntry> entries)
@@ -1371,14 +1371,14 @@ namespace ExHyperV.Vmcx.Internal
             var keys = entries.Select(e => e.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in entries.Where(e => e.ParentId is not null))
                 if (entry.Key.IndexOfAny(['/', '[', ']', '=', '"', '\0']) >= 0)
-                    throw new NotSupportedException("节点名称包含 VmDataStore 路径运算符，不能无歧义地编辑：" + entry.Key);
+                    throw new NotSupportedException(SR.Vmcx_NodeNameHasPathOperatorsPrefix + entry.Key);
             string marker, anchor;
             do { marker = "edit" + Guid.NewGuid().ToString("N"); } while (keys.Contains(marker));
             do { anchor = "edit" + Guid.NewGuid().ToString("N"); } while (keys.Contains(anchor));
             void Write(VmcxEntry node, string parent)
             {
                 if (node.Key.IndexOfAny(['/', '[', ']', '=', '"', '\0']) >= 0)
-                    throw new NotSupportedException("节点名称包含 VmDataStore 路径运算符，不能无歧义地编辑：" + node.Key);
+                    throw new NotSupportedException(SR.Vmcx_NodeNameHasPathOperatorsPrefix + node.Key);
                 var content = children[node.Id].ToArray();
                 if (content.Length == 0)
                 {
@@ -1390,10 +1390,10 @@ namespace ExHyperV.Vmcx.Internal
                     return;
                 }
                 var selectors = content.Where(e => e.IsSelector).ToArray();
-                if (selectors.Length > 1) throw new NotSupportedException("VmDataStore 路径接口不支持同一容器的多个 selector。");
+                if (selectors.Length > 1) throw new NotSupportedException(SR.Vmcx_MultipleSelectorsUnsupported);
                 var selector = selectors.SingleOrDefault();
                 if (selector is not null && (selector.Value?.Type != VmcxValueType.String || !char.IsAsciiLetterOrDigit(selector.Key[0])))
-                    throw new NotSupportedException("VmDataStore 的 selector 创建接口仅支持名称以字母或数字开头的单个字符串选择键。");
+                    throw new NotSupportedException(SR.Vmcx_SelectorCreateRequiresAlphanumeric);
                 string selectorKey = selector?.Key ?? marker;
                 string token = Guid.NewGuid().ToString("N");
                 string path = parent + "/" + node.Key + "[" + selectorKey + "=\"" + token + "\"]";
@@ -1405,13 +1405,13 @@ namespace ExHyperV.Vmcx.Internal
                 if (selector is null)
                 {
                     try { store.DoRemove(path + "/" + marker); }
-                    catch (Exception ex) { throw new InvalidOperationException("清理临时选择键失败：" + path, ex); }
+                    catch (Exception ex) { throw new InvalidOperationException(SR.Vmcx_TemporarySelectorCleanupFailedPrefix + path, ex); }
                 }
                 else store.SetValue(path + "/" + selector.Key, selector.Value!);
             }
             foreach (var child in children[entries.Single(e => e.ParentId is null).Id])
             {
-                if (!child.IsContainer) throw new NotSupportedException("VMCX 顶层值不在编辑范围内。");
+                if (!child.IsContainer) throw new NotSupportedException(SR.Vmcx_TopLevelValuesNotEditable);
                 Write(child, "");
             }
         }
@@ -1419,7 +1419,7 @@ namespace ExHyperV.Vmcx.Internal
         internal static void Verify(IReadOnlyList<VmcxEntry> expected, IReadOnlyList<VmcxEntry> actual)
         {
             if (Fingerprint(expected) != Fingerprint(actual))
-                throw new InvalidDataException("VmDataStore 读回的节点、类型、selector 或值与待提交内容不一致。");
+                throw new InvalidDataException(SR.Vmcx_CommitReadBackMismatch);
         }
         private static string Fingerprint(IReadOnlyList<VmcxEntry> entries)
         {
@@ -1603,12 +1603,12 @@ namespace ExHyperV.Vmcx.Internal
         internal static IReadOnlyList<string> Check(List<VmcxNode> nodes) {
             var issues = ValidateManifest(nodes);
             foreach (var gpu in VmcxSchema.GpuPvDevices(nodes))
-                if (!gpu.IsStructurallyComplete) issues.Add($"GPU 分区 vdev{gpu.VdevNumber:D3} 缺少 InstanceGuid 或 VDEVVersion。");
+                if (!gpu.IsStructurallyComplete) issues.Add(SR.Vmcx_GpuPartitionMissingFields(gpu.VdevNumber));
             var trueKeys = nodes.Where(n => n.IsValue && n.Type == "Bool" && n.Value == "True")
                 .Select(n => n.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (trueKeys.Contains("/configuration/settings/memory/bank/dynamic_memory_enabled")) {
-                if (trueKeys.Contains("/configuration/settings/vnuma/enabled")) issues.Add("动态内存与虚拟 NUMA 不能同时启用。");
-                if (trueKeys.Contains("/configuration/settings/processors/nested_virtualization/enabled")) issues.Add("动态内存与嵌套虚拟化不能同时启用。");
+                if (trueKeys.Contains("/configuration/settings/vnuma/enabled")) issues.Add(SR.Vmcx_DynamicMemoryVirtualNumaConflict);
+                if (trueKeys.Contains("/configuration/settings/processors/nested_virtualization/enabled")) issues.Add(SR.Vmcx_DynamicMemoryNestedVirtualizationConflict);
             }
             return issues.AsReadOnly();
         }
@@ -1623,7 +1623,7 @@ namespace ExHyperV.Vmcx.Internal
             if (sizeNodes.Length != 1
                     || !string.Equals(sizeNodes[0].Type, "Int", StringComparison.OrdinalIgnoreCase)
                     || !long.TryParse(sizeNodes[0].Value, out size) || size < 0)
-                issues.Add("manifest/size 读取失败");
+                issues.Add(SR.Vmcx_ManifestSizeReadFailed);
 
             var vdev = new SortedDictionary<int, string>();
             var vdevType = new SortedDictionary<int, string>();
@@ -1652,7 +1652,7 @@ namespace ExHyperV.Vmcx.Internal
                         manifestFields[fieldNumber] = fields =
                             new Dictionary<string, VmcxNode>(StringComparer.OrdinalIgnoreCase);
                     if (!fields.TryAdd(fieldMatch.Groups[2].Value, node))
-                        issues.Add("manifest vdev" + fieldNumber.ToString("D3") + " 字段重复: "
+                        issues.Add("manifest vdev" + fieldNumber.ToString("D3") + SR.Vmcx_DuplicateFieldPrefix
                             + fieldMatch.Groups[2].Value);
                 }
                 Match dataMatch = Regex.Match(node.Path,
@@ -1667,44 +1667,41 @@ namespace ExHyperV.Vmcx.Internal
                 }
             }
             if (size >= 0 && size != manifestFields.Count)
-                issues.Add(string.Format("size={0} 与实际 vdev 数 {1} 不符", size,
+                issues.Add(string.Format(SR.Vmcx_ManifestSizeCountMismatch, size,
                     manifestFields.Count));
             int[] numbers = vdev.Keys.ToArray();
             if (numbers.Length != 0) {
-                if (numbers[0] != 1) issues.Add("manifest 编号必须从 vdev001 开始");
+                if (numbers[0] != 1) issues.Add(SR.Vmcx_ManifestMustStartAtVdev001);
                 for (int index = 1; index < numbers.Length; index++)
                     if ((long)numbers[index] != (long)numbers[index - 1] + 1)
-                        issues.Add("manifest 编号不连续: vdev" + numbers[index - 1].ToString("D3")
-                            + " 之后为 vdev" + numbers[index].ToString("D3"));
+                        issues.Add(SR.Vmcx_ManifestNumberingNotContiguous(numbers[index - 1],numbers[index]));
             }
             foreach ((int number, Dictionary<string, VmcxNode> fields) in manifestFields)
                 foreach ((string field, string type) in new[] {
                         ("device", "String"), ("flags", "Int"),
                         ("instance", "String"), ("name", "String") }) {
                     if (!fields.TryGetValue(field, out VmcxNode value))
-                        issues.Add("manifest vdev" + number.ToString("D3") + " 缺少 " + field);
+                        issues.Add(SR.Vmcx_ManifestFieldMissing(number,field));
                     else if (!string.Equals(value.Type, type, StringComparison.OrdinalIgnoreCase))
-                        issues.Add("manifest vdev" + number.ToString("D3") + " 的 " + field
-                            + " 类型应为 " + type + "，实际为 " + value.Type);
+                        issues.Add(SR.Vmcx_ManifestFieldTypeMismatch(number,field,type,value.Type));
                 }
             foreach ((int number, string value) in vdevType)
                 if (!Guid.TryParse(value, out _))
-                    issues.Add("manifest vdev" + number.ToString("D3") + " 的 device 不是有效 GUID");
+                    issues.Add(SR.Vmcx_ManifestDeviceGuidInvalid(number));
             foreach ((int number, string value) in vdev)
                 if (!Guid.TryParse(value, out _))
-                    issues.Add("manifest vdev" + number.ToString("D3") + " 的 instance 不是有效 GUID");
+                    issues.Add(SR.Vmcx_ManifestInstanceGuidInvalid(number));
             foreach (IGrouping<string, KeyValuePair<int, string>> duplicate in vdev
                     .GroupBy(pair => pair.Value, StringComparer.OrdinalIgnoreCase)
                     .Where(group => group.Count() > 1))
-                issues.Add("manifest 设备实例重复: " + duplicate.Key);
+                issues.Add(SR.Vmcx_DuplicateManifestDeviceInstance(duplicate.Key));
 
             var manifestInstances = new HashSet<string>(vdev.Values, StringComparer.OrdinalIgnoreCase);
             foreach ((string instance, List<string> values) in devVals) {
                 if (manifestInstances.Contains(instance)) continue;
                 bool benign = values.Count == 0 || (values.Count == 1
                     && values[0].Equals("VDEVVersion", StringComparison.OrdinalIgnoreCase));
-                if (!benign) issues.Add("孤儿数据节点: /_" + instance
-                    + "_ 有残留数据但无 manifest 条目(真孤儿,应清除)");
+                if (!benign) issues.Add(SR.Vmcx_OrphanedDataNode(instance));
             }
             var typesWithData = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach ((int number, string instance) in vdev) {
@@ -1715,9 +1712,8 @@ namespace ExHyperV.Vmcx.Internal
                 int count = devVals.TryGetValue(instance, out List<string> values) ? values.Count : -1;
                 string type = vdevType.TryGetValue(number, out string foundType) ? foundType : string.Empty;
                 if (count <= 0 && (typesWithData.Contains(type) || FunctionalDeviceTypes.Contains(type)))
-                    issues.Add(string.Format("幽灵设备: manifest vdev{0:D3}(instance={1})数据节点{2}"
-                        + "(应为功能设备却无数据)→ VM 将无法启动(应删此条目)", number, instance,
-                        count < 0 ? "缺失" : "为空"));
+                    issues.Add(string.Format(SR.Vmcx_GhostDeviceMissingData, number, instance,
+                        count < 0 ? SR.Vmcx_NodeStateMissing : SR.Vmcx_NodeStateEmpty));
             }
             const string DdaType = "2fcc454e-a36a-4c77-bb5e-a2d75a51f02c";
             foreach ((int number, string instance) in vdev) {
@@ -1727,8 +1723,7 @@ namespace ExHyperV.Vmcx.Internal
                     ? found : new List<string>();
                 if (!values.Exists(value => value.Equals("HostResources/HostResource/Instance",
                         StringComparison.OrdinalIgnoreCase)))
-                    issues.Add(string.Format("残缺 DDA 设备: vdev{0:D3}(instance={1})缺 "
-                        + "HostResources/HostResource/Instance → VM 将无法启动", number, instance));
+                    issues.Add(string.Format(SR.Vmcx_IncompleteDdaDevice, number, instance));
             }
             return issues;
         }

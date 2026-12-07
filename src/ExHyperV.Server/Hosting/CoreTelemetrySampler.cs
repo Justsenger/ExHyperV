@@ -1,4 +1,5 @@
 using System.Net.NetworkInformation;
+using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 
 namespace ExHyperV.Server.Hosting;
@@ -33,7 +34,7 @@ internal sealed class CoreTelemetrySampler : ITelemetrySampler
                 var numbers = disks.Data.Select(d => d.Number).Distinct().ToArray();
                 var activity = (disk ??= new()).Read(numbers).Disks;
                 return numbers.ToDictionary(number => number, number => (object?)activity.GetValueOrDefault(number)
-                    ?? TelemetrySocket.Issue("磁盘正在预热或本次缺测。"));
+                    ?? TelemetrySocket.Issue(L.Get("Telemetry_DiskWarmingOrMissing")));
             case "gpu":
                 var readings = (gpu ??= new()).Read([]).Gpus;
                 return readings.Count > 0 ? readings : null;
@@ -56,7 +57,7 @@ internal sealed class CoreTelemetrySampler : ITelemetrySampler
                     });
                 }
                 return packet;
-            default: throw new ArgumentException("未知的宿主遥测指标。");
+            default: throw new ArgumentException(L.Get("Telemetry_UnknownHostMetric"));
         }
     }
 
@@ -69,7 +70,7 @@ internal sealed class CoreTelemetrySampler : ITelemetrySampler
             "disk" => [VmStorageFields.ReadBytesPerSecond, VmStorageFields.WriteBytesPerSecond, VmStorageFields.FileSizeBytes],
             "network" => [VmNetworkFields.DeviceId, VmNetworkFields.MacAddress, VmNetworkFields.SendBytesPerSecond, VmNetworkFields.ReceiveBytesPerSecond],
             "gpu" => [VmGpuPerformanceFields.Gpu3d, VmGpuPerformanceFields.GpuCopy, VmGpuPerformanceFields.GpuEncode, VmGpuPerformanceFields.GpuDecode, VmGpuPerformanceFields.GpuCompute],
-            _ => throw new ArgumentException("未知的虚拟机遥测指标。")
+            _ => throw new ArgumentException(L.Get("Telemetry_UnknownVmMetric"))
         };
         if (!queries.TryGetValue(metric, out var query)) queries[metric] = query = new();
         if (metric == "network" && arp == null) { arp = new(); arp.Start(); }

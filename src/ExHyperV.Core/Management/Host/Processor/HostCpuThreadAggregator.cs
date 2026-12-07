@@ -41,13 +41,13 @@ internal static class HostCpuThreadAggregator
                 topology,
                 observedAtUtc,
                 windowDuration,
-                new PerformanceSampleInfo(PerformanceSampleState.WarmingUp, observedAtUtc, "等待内核上下文切换窗口累计时间。"),
+                new PerformanceSampleInfo(PerformanceSampleState.WarmingUp, observedAtUtc, SR.HostCpu_WaitingContextSwitchWindow),
                 attributionNote: null);
         }
 
         if (window.EventsLost > 0 || window.RealTimeBuffersLost > 0)
         {
-            string issue = $"内核事件丢失（事件 {window.EventsLost}，缓冲区 {window.RealTimeBuffersLost}）。";
+            string issue = SR.HostCpu_KernelEventsLost(window.EventsLost,window.RealTimeBuffersLost);
             return BuildStatusReport(schedulerType, HostCpuAttributionSource.KernelContextSwitch, topology,
                 observedAtUtc, windowDuration, new(PerformanceSampleState.Unavailable, observedAtUtc, issue), issue);
         }
@@ -195,7 +195,7 @@ internal static class HostCpuThreadAggregator
             var topo = topology[i];
             if (!sampleByLp.TryGetValue(topo.LogicalProcessorIndex, out var lpSample) || !lpSample.Sample.IsValid)
             {
-                var lpStatus = lpSample?.Sample ?? new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observedAtUtc, "未取得该逻辑处理器的性能计数器样本。");
+                var lpStatus = lpSample?.Sample ?? new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observedAtUtc, SR.HostCpu_LogicalProcessorSampleMissing);
                 firstInvalidSample ??= lpStatus;
                 snapshots[i] = new HostCpuThreadSnapshot
                 {
@@ -343,21 +343,21 @@ internal static class HostCpuThreadAggregator
         string? finalNote = attributionNote;
         if (anyMissingRootVpWithActiveVms)
         {
-            const string missingRootNote = "宿主缺少 Root Virtual Processor 性能计数器，存在运行中虚拟机时无法分离宿主机与来宾占用，已计入未归属占比。";
+            string missingRootNote = SR.HostCpu_RootVirtualProcessorCountersMissing;
             finalNote = string.IsNullOrWhiteSpace(finalNote) ? missingRootNote : $"{finalNote} {missingRootNote}";
         }
         else if (anySharedAmbiguousGuest)
         {
             string sharedNote = schedulerType is HyperVSchedulerType.Classic or HyperVSchedulerType.Core
-                ? "Classic/Core 调度器下多台虚拟机共享相同逻辑处理器，性能计数器不包含单核级 vCPU 归属拆分，共享来宾时间保留在未细分来宾占比。"
-                : "性能计数器回退模式下多台虚拟机并发运行，无法按逻辑处理器拆分各虚拟机占比，共享来宾时间保留在未细分来宾占比。";
+                ? SR.HostCpu_ClassicCoreUnsplitGuestShare
+                : SR.HostCpu_FallbackUnsplitGuestShare;
             finalNote = string.IsNullOrWhiteSpace(finalNote) ? sharedNote : $"{finalNote} {sharedNote}";
         }
 
         var reportSample = anyValid
             ? (overallStatus.IsValid ? overallStatus : new PerformanceSampleInfo(PerformanceSampleState.Valid, observedAtUtc))
             : (firstInvalidSample ?? (overallStatus.IsValid
-                ? new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observedAtUtc, "未取得有效的逻辑处理器性能计数器样本。")
+                ? new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observedAtUtc, SR.HostCpu_NoValidLogicalProcessorSample)
                 : overallStatus));
 
         var source = anyValid || reportSample.State == PerformanceSampleState.WarmingUp

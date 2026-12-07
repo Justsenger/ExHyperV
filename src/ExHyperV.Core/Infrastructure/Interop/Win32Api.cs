@@ -494,7 +494,7 @@ internal static class Win32Api
             if (setRet != 0) return ApiResponse.Fail($"RegSetValueEx failed: {valueName}", setRet, ApiErrorSource.Win32);
             int flushRet = NativeMethods.RegFlushKey(hKey);
             return flushRet == 0 ? ApiResponse.Ok()
-                : ApiResponse.Fail($"RegSetValueEx 已写入 {valueName}，但 RegFlushKey 失败。", flushRet,
+                : ApiResponse.Fail(SR.Infra_RegistryFlushFailed(valueName), flushRet,
                     ApiErrorSource.Win32, kind: ApiErrorKind.OperationFailed);
         }
         finally { NativeMethods.RegCloseKey(hKey); }
@@ -515,7 +515,7 @@ internal static class Win32Api
             if (queryRet != 0)
                 return ApiResponse<int>.Fail($"RegQueryValueEx failed: {valueName}", queryRet, ApiErrorSource.Win32);
             if (type != 4 || size != sizeof(int)) // REG_DWORD
-                return ApiResponse<int>.Fail($"注册表值 {valueName} 不是有效的 DWORD。", kind: ApiErrorKind.InvalidState);
+                return ApiResponse<int>.Fail(SR.Infra_RegistryValueNotDword(valueName), kind: ApiErrorKind.InvalidState);
             return ApiResponse<int>.Ok(data);
         }
         finally { NativeMethods.RegCloseKey(hKey); }

@@ -174,7 +174,7 @@ public sealed partial class VmGpuSettingsView
                 _ => InfoBarSeverity.Informational
             };
             var errors = new[] { value.Error, value.CleanupError }.Where(text => !string.IsNullOrWhiteSpace(text)).Distinct().ToArray();
-            Notice(errors.Length > 0 ? $"{title}：{string.Join(" ", errors)}" : title, severity);
+            Notice(errors.Length > 0 ? L10n.Format("Common_LabeledValue", title, string.Join(" ", errors)) : title, severity);
         }
 
         RenderTaskSteps(value);
@@ -640,11 +640,24 @@ public sealed partial class VmGpuSettingsView
 
         var sessionId = Guid.NewGuid();
         var reqId = Guid.NewGuid();
+        string disk0 = L10n.Sample("磁盘 0", "Disk 0");
+        string disk1 = L10n.Sample("磁盘 1", "Disk 1");
+        string stepPowerOff = L10n.Sample("关闭虚拟机", "Shut down VM");
+        string stepWaiting = L10n.Sample("等待确认", "Waiting for confirmation");
+        string stepOptimize = L10n.Sample("参数调整", "Adjust parameters");
+        string stepAssign = L10n.Get("Gpu_Add");
+        string stepPartition = L10n.Sample("选择分区", "Select partition");
+        string stepBundle = L10n.Sample("选择部署包", "Select bundle");
+        string stepDownload = L10n.Sample("下载驱动", "Download drivers");
+        string stepSynthesize = L10n.Sample("合成驱动", "Build drivers");
+        string stepMountIso = L10n.Sample("挂载光盘", "Mount ISO");
+        string stepInstallDrivers = L10n.Sample("安装驱动", "Install drivers");
+
         var samplePartitions = Array.AsReadOnly(new[]
         {
-            new GpuDeploymentPartition("p1", 1, (ulong)(119.2 * 1024 * 1024 * 1024), OperatingSystemType.Windows, "Windows 11 Pro (C:)", @"C:\Hyper-V\test\Virtual Hard Disks\test.vhdx", "磁盘 0", false, false),
-            new GpuDeploymentPartition("p2", 2, (ulong)(96.0 * 1024 * 1024 * 1024), OperatingSystemType.Linux, "Ubuntu 24.04.1 LTS (/)", @"C:\Hyper-V\test\Virtual Hard Disks\test.vhdx", "磁盘 0", false, false),
-            new GpuDeploymentPartition("p3", 1, (ulong)(240.0 * 1024 * 1024 * 1024), OperatingSystemType.Windows, "Windows", @"C:\Hyper-V\NewVM (3)\Virtual Hard Disks\NewVM (3).vhdx", "磁盘 1", false, true)
+            new GpuDeploymentPartition("p1", 1, (ulong)(119.2 * 1024 * 1024 * 1024), OperatingSystemType.Windows, "Windows 11 Pro (C:)", @"C:\Hyper-V\test\Virtual Hard Disks\test.vhdx", disk0, false, false),
+            new GpuDeploymentPartition("p2", 2, (ulong)(96.0 * 1024 * 1024 * 1024), OperatingSystemType.Linux, "Ubuntu 24.04.1 LTS (/)", @"C:\Hyper-V\test\Virtual Hard Disks\test.vhdx", disk0, false, false),
+            new GpuDeploymentPartition("p3", 1, (ulong)(240.0 * 1024 * 1024 * 1024), OperatingSystemType.Windows, "Windows", @"C:\Hyper-V\NewVM (3)\Virtual Hard Disks\NewVM (3).vhdx", disk1, false, true)
         });
         var bitLockerOnly = Array.AsReadOnly(new[]
         {
@@ -657,12 +670,12 @@ public sealed partial class VmGpuSettingsView
                 sessionId, 1, GpuDeploymentState.WaitingForDecision,
                 Array.AsReadOnly(new[]
                 {
-                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, "关闭虚拟机", "等待确认", GpuDeploymentStepStatus.Running),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, "参数调整", "", GpuDeploymentStepStatus.Pending),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, "添加显卡", "", GpuDeploymentStepStatus.Pending),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, "选择分区", "", GpuDeploymentStepStatus.Pending)
+                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, stepPowerOff, stepWaiting, GpuDeploymentStepStatus.Running),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, stepOptimize, "", GpuDeploymentStepStatus.Pending),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, stepAssign, "", GpuDeploymentStepStatus.Pending),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, stepPartition, "", GpuDeploymentStepStatus.Pending)
                 }),
-                new GpuDecisionRequest(reqId, GpuDecisionKind.PowerOff, "关闭虚拟机", "请先关闭虚拟机以继续。", Array.Empty<GpuDeploymentPartition>()),
+                new GpuDecisionRequest(reqId, GpuDecisionKind.PowerOff, stepPowerOff, L10n.Sample("请先关闭虚拟机以继续。", "Shut down the VM to continue."), Array.Empty<GpuDeploymentPartition>()),
                 Array.AsReadOnly(new[] { GpuDeploymentAction.SubmitDecision, GpuDeploymentAction.Cancel }),
                 false, false),
 
@@ -670,12 +683,12 @@ public sealed partial class VmGpuSettingsView
                 sessionId, 1, GpuDeploymentState.WaitingForDecision,
                 Array.AsReadOnly(new[]
                 {
-                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, "关闭虚拟机", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, "参数调整", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, "添加显卡", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, "选择分区", "", GpuDeploymentStepStatus.Running)
+                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, stepPowerOff, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, stepOptimize, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, stepAssign, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, stepPartition, "", GpuDeploymentStepStatus.Running)
                 }),
-                new GpuDecisionRequest(reqId, GpuDecisionKind.SelectPartition, "选择分区", "检测到目标分区已开启 BitLocker 保护，请先解除 BitLocker 后再继续，或选择跳过驱动。", bitLockerOnly),
+                new GpuDecisionRequest(reqId, GpuDecisionKind.SelectPartition, stepPartition, L10n.Sample("检测到目标分区已开启 BitLocker 保护，请先解除 BitLocker 后再继续，或选择跳过驱动。", "BitLocker is enabled on the target partition. Disable BitLocker before continuing, or skip driver installation."), bitLockerOnly),
                 Array.AsReadOnly(new[] { GpuDeploymentAction.SubmitDecision, GpuDeploymentAction.Cancel }),
                 true, true),
 
@@ -683,16 +696,16 @@ public sealed partial class VmGpuSettingsView
                 sessionId, 1, GpuDeploymentState.WaitingForDecision,
                 Array.AsReadOnly(new[]
                 {
-                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, "关闭虚拟机", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, "参数调整", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, "添加显卡", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, "选择分区", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.SelectBundle, "选择部署包", "", GpuDeploymentStepStatus.Running),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.DownloadBundle, "下载驱动", "", GpuDeploymentStepStatus.Pending),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.SynthesizeBundle, "合成驱动", "", GpuDeploymentStepStatus.Pending),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.MountIso, "挂载光盘", "", GpuDeploymentStepStatus.Pending)
+                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, stepPowerOff, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, stepOptimize, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, stepAssign, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, stepPartition, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.SelectBundle, stepBundle, "", GpuDeploymentStepStatus.Running),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.DownloadBundle, stepDownload, "", GpuDeploymentStepStatus.Pending),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.SynthesizeBundle, stepSynthesize, "", GpuDeploymentStepStatus.Pending),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.MountIso, stepMountIso, "", GpuDeploymentStepStatus.Pending)
                 }),
-                new GpuDecisionRequest(reqId, GpuDecisionKind.SelectLinuxBundle, "选择部署包", "请选择 Linux 部署包来源。", samplePartitions, CanGoBack: true),
+                new GpuDecisionRequest(reqId, GpuDecisionKind.SelectLinuxBundle, stepBundle, L10n.Sample("请选择 Linux 部署包来源。", "Choose a Linux deployment bundle source."), samplePartitions, CanGoBack: true),
                 Array.AsReadOnly(new[] { GpuDeploymentAction.SubmitDecision, GpuDeploymentAction.BackToPartitions, GpuDeploymentAction.Cancel }),
                 true, true),
 
@@ -700,14 +713,14 @@ public sealed partial class VmGpuSettingsView
                 sessionId, 1, GpuDeploymentState.Completed,
                 Array.AsReadOnly(new[]
                 {
-                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, "关闭虚拟机", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, "参数调整", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, "添加显卡", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, "选择分区", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.SelectBundle, "选择部署包", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.DownloadBundle, "下载驱动", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.SynthesizeBundle, "合成驱动", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.MountIso, "挂载光盘", "", GpuDeploymentStepStatus.Success)
+                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, stepPowerOff, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, stepOptimize, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, stepAssign, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, stepPartition, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.SelectBundle, stepBundle, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.DownloadBundle, stepDownload, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.SynthesizeBundle, stepSynthesize, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.MountIso, stepMountIso, "", GpuDeploymentStepStatus.Success)
                 }),
                 null,
                 Array.Empty<GpuDeploymentAction>(),
@@ -720,10 +733,10 @@ public sealed partial class VmGpuSettingsView
                 sessionId, 1, GpuDeploymentState.Failed,
                 Array.AsReadOnly(new[]
                 {
-                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, "关闭虚拟机", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, "参数调整", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, "添加显卡", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, "安装驱动", "", GpuDeploymentStepStatus.Failed)
+                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, stepPowerOff, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, stepOptimize, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, stepAssign, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, stepInstallDrivers, "", GpuDeploymentStepStatus.Failed)
                 }),
                 null,
                 Array.Empty<GpuDeploymentAction>(),
@@ -734,12 +747,12 @@ public sealed partial class VmGpuSettingsView
                 sessionId, 1, GpuDeploymentState.WaitingForDecision,
                 Array.AsReadOnly(new[]
                 {
-                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, "关闭虚拟机", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, "参数调整", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, "添加显卡", "", GpuDeploymentStepStatus.Success),
-                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, "选择分区", "", GpuDeploymentStepStatus.Running)
+                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, stepPowerOff, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, stepOptimize, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, stepAssign, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, stepPartition, "", GpuDeploymentStepStatus.Running)
                 }),
-                new GpuDecisionRequest(reqId, GpuDecisionKind.SelectPartition, "选择分区", "请选择系统分区。", samplePartitions),
+                new GpuDecisionRequest(reqId, GpuDecisionKind.SelectPartition, stepPartition, L10n.Sample("请选择系统分区。", "Select a system partition."), samplePartitions),
                 Array.AsReadOnly(new[] { GpuDeploymentAction.SubmitDecision, GpuDeploymentAction.Cancel }),
                 true, true)
         };
@@ -752,7 +765,7 @@ public sealed partial class VmGpuSettingsView
                 .Distinct()
                 .ToArray();
             string title = L10n.Get("Gpu_DeploymentFailed");
-            Notice(errors.Length > 0 ? $"{title}：{string.Join(" ", errors)}" : title, InfoBarSeverity.Error);
+            Notice(errors.Length > 0 ? L10n.Format("Common_LabeledValue", title, string.Join(" ", errors)) : title, InfoBarSeverity.Error);
         }
         RenderTaskSteps(previewSnapshot);
         RefreshActions();

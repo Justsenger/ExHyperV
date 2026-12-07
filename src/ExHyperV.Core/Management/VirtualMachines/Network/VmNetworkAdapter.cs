@@ -133,8 +133,7 @@ namespace ExHyperV.Models
 
         private static bool IsLegacySwitchLabel(string value, string resourceName) =>
             value == Properties.Resources.ResourceManager.GetString(resourceName, CultureInfo.GetCultureInfo("en-US")) ||
-            value == Properties.Resources.ResourceManager.GetString(resourceName, CultureInfo.GetCultureInfo("zh-CN")) ||
-            value == Properties.Resources.ResourceManager.GetString(resourceName, CultureInfo.GetCultureInfo("zh-TW"));
+            value == Properties.Resources.ResourceManager.GetString(resourceName, CultureInfo.GetCultureInfo("zh-CN"));
 
         /// <summary>虚拟网卡 MAC 地址。</summary>
         public string MacAddress { get => _macAddress; set => _macAddress = value; }

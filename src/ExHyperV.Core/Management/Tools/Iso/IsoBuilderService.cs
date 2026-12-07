@@ -57,7 +57,7 @@ namespace ExHyperV.Services
             Action<string, string>? onTemporaryCreated = null, bool allowStaging = true)
         {
             if (sources == null || sources.Count == 0)
-                throw new ArgumentException("至少需要一个 ISO 源目录。", nameof(sources));
+                throw new ArgumentException(SR.Iso_SourceDirectoryRequired, nameof(sources));
 
             string? fallbackStaging = null;
 
@@ -74,7 +74,7 @@ namespace ExHyperV.Services
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     if (string.IsNullOrWhiteSpace(source.SourceDirectory) || !Directory.Exists(source.SourceDirectory))
-                        throw new DirectoryNotFoundException($"找不到 ISO 源目录：{source.SourceDirectory}");
+                        throw new DirectoryNotFoundException(SR.Iso_SourceDirectoryNotFound(source.SourceDirectory));
 
                     var target = root;
                     try
@@ -163,7 +163,7 @@ namespace ExHyperV.Services
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (string.IsNullOrWhiteSpace(source.SourceDirectory) || !Directory.Exists(source.SourceDirectory))
-                    throw new DirectoryNotFoundException($"找不到 ISO 源目录：{source.SourceDirectory}");
+                    throw new DirectoryNotFoundException(SR.Iso_SourceDirectoryNotFound(source.SourceDirectory));
 
                 var stack = new Stack<DirectoryInfo>();
                 VmPurgeFileSafety.EnsureNoReparse(source.SourceDirectory);
@@ -255,8 +255,8 @@ namespace ExHyperV.Services
                         cancellationToken.ThrowIfCancellationRequested();
                         int requested = (int)Math.Min(buffer.Length, remaining);
                         int bytesRead = read(buffer, requested);
-                        if (bytesRead == 0) throw new EndOfStreamException($"光盘映像数据流提前结束，尚缺 {remaining} 字节。");
-                        if (bytesRead < 0 || bytesRead > requested) throw new InvalidDataException("光盘映像数据流返回了无效的读取长度。");
+                        if (bytesRead == 0) throw new EndOfStreamException(SR.Iso_ImageStreamUnexpectedEnd(remaining));
+                        if (bytesRead < 0 || bytesRead > requested) throw new InvalidDataException(SR.Iso_ImageStreamInvalidReadLength);
                         fs.Write(buffer, 0, bytesRead);
                         remaining -= bytesRead;
                         written += bytesRead;

@@ -15,7 +15,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<double> Gpu3d = new("GpuPerformance.Gpu3d", "GPU 三维引擎使用率", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "Gpu3d");
+    public static readonly VmQueryField<double> Gpu3d = new("GpuPerformance.Gpu3d", nameof(SR.Query_GpuPerformance_Gpu3d), "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "Gpu3d");
 
     /// <summary>GPU 复制引擎使用率：虚拟机 GPU 复制引擎的合计使用率，单位为 %。</summary>
     /// <fielddoc>
@@ -26,7 +26,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<double> GpuCopy = new("GpuPerformance.GpuCopy", "GPU 复制引擎使用率", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "GpuCopy");
+    public static readonly VmQueryField<double> GpuCopy = new("GpuPerformance.GpuCopy", nameof(SR.Query_GpuPerformance_GpuCopy), "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "GpuCopy");
 
     /// <summary>GPU 编码引擎使用率：虚拟机 GPU 视频编码引擎的合计使用率，单位为 %。</summary>
     /// <fielddoc>
@@ -37,7 +37,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<double> GpuEncode = new("GpuPerformance.GpuEncode", "GPU 编码引擎使用率", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "GpuEncode");
+    public static readonly VmQueryField<double> GpuEncode = new("GpuPerformance.GpuEncode", nameof(SR.Query_GpuPerformance_GpuEncode), "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "GpuEncode");
 
     /// <summary>GPU 解码引擎使用率：虚拟机 GPU 视频解码引擎的合计使用率，单位为 %。</summary>
     /// <fielddoc>
@@ -48,7 +48,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<double> GpuDecode = new("GpuPerformance.GpuDecode", "GPU 解码引擎使用率", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "GpuDecode");
+    public static readonly VmQueryField<double> GpuDecode = new("GpuPerformance.GpuDecode", nameof(SR.Query_GpuPerformance_GpuDecode), "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "GpuDecode");
 
     /// <summary>GPU / NPU 计算引擎使用率：虚拟机 GPU 或 NPU 计算引擎的合计使用率，单位为 %。</summary>
     /// <fielddoc>
@@ -59,7 +59,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<double> GpuCompute = new("GpuPerformance.GpuCompute", "计算引擎使用率", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "GpuCompute");
+    public static readonly VmQueryField<double> GpuCompute = new("GpuPerformance.GpuCompute", nameof(SR.Query_GpuPerformance_GpuCompute), "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "GpuCompute");
 
     /// <summary>本次是否枚举到归属于虚拟机进程的 GPU 引擎计数器实例。</summary>
     /// <fielddoc>
@@ -69,7 +69,7 @@ public static class VmGpuPerformanceFields
     /// <modification kind="readonly" />
     /// <values kind="options"><c>true</c> 表示找到匹配的 GPU 引擎实例，<c>false</c> 表示未找到。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> HasGpuEngineInstance = new("GpuPerformance.HasGpuEngineInstance", "GPU 引擎实例可见", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "HasGpuEngineInstance");
+    public static readonly VmQueryField<bool> HasGpuEngineInstance = new("GpuPerformance.HasGpuEngineInstance", nameof(SR.Query_GpuPerformance_HasGpuEngineInstance), "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "HasGpuEngineInstance");
 
     /// <summary>GPU 专用显存占用：虚拟机进程在宿主上的 GPU 专用显存占用，单位为字节。</summary>
     /// <fielddoc>
@@ -80,7 +80,7 @@ public static class VmGpuPerformanceFields
     /// <modification kind="readonly" />
     /// <values kind="format">单位为字节，例如 <c>1073741824</c> 表示 1 GiB，<c>0</c> 表示当前无对应显存占用。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> DedicatedMemoryUsedBytes = new("GpuPerformance.DedicatedMemoryUsedBytes", "GPU 专用显存占用", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "DedicatedMemoryUsedBytes");
+    public static readonly VmQueryField<ulong> DedicatedMemoryUsedBytes = new("GpuPerformance.DedicatedMemoryUsedBytes", nameof(SR.Query_GpuPerformance_DedicatedMemoryUsedBytes), "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "DedicatedMemoryUsedBytes");
 
     /// <summary>GPU 共享显存占用：虚拟机进程在宿主上的 GPU 共享系统显存占用，单位为字节。</summary>
     /// <fielddoc>
@@ -91,7 +91,7 @@ public static class VmGpuPerformanceFields
     /// <modification kind="readonly" />
     /// <values kind="format">单位为字节，例如 <c>1073741824</c> 表示 1 GiB，<c>0</c> 表示当前无对应显存占用。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> SharedMemoryUsedBytes = new("GpuPerformance.SharedMemoryUsedBytes", "GPU 共享显存占用", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "SharedMemoryUsedBytes");
+    public static readonly VmQueryField<ulong> SharedMemoryUsedBytes = new("GpuPerformance.SharedMemoryUsedBytes", nameof(SR.Query_GpuPerformance_SharedMemoryUsedBytes), "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "SharedMemoryUsedBytes");
 
     /// <summary>GPU 本地显存占用：虚拟机进程在宿主上的本地显存占用，单位为字节。</summary>
     /// <fielddoc>
@@ -102,7 +102,7 @@ public static class VmGpuPerformanceFields
     /// <modification kind="readonly" />
     /// <values kind="format">单位为字节，例如 <c>1073741824</c> 表示 1 GiB，<c>0</c> 表示当前无对应显存占用。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> LocalMemoryUsedBytes = new("GpuPerformance.LocalMemoryUsedBytes", "GPU 本地显存占用", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "LocalMemoryUsedBytes");
+    public static readonly VmQueryField<ulong> LocalMemoryUsedBytes = new("GpuPerformance.LocalMemoryUsedBytes", nameof(SR.Query_GpuPerformance_LocalMemoryUsedBytes), "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "LocalMemoryUsedBytes");
 
     /// <summary>GPU 总提交显存：虚拟机进程在宿主上的 GPU 总提交显存，单位为字节。</summary>
     /// <fielddoc>
@@ -113,7 +113,7 @@ public static class VmGpuPerformanceFields
     /// <modification kind="readonly" />
     /// <values kind="format">单位为字节，例如 <c>1073741824</c> 表示 1 GiB，<c>0</c> 表示当前无已提交显存。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> CommittedMemoryBytes = new("GpuPerformance.CommittedMemoryBytes", "GPU 总提交显存", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "CommittedMemoryBytes");
+    public static readonly VmQueryField<ulong> CommittedMemoryBytes = new("GpuPerformance.CommittedMemoryBytes", nameof(SR.Query_GpuPerformance_CommittedMemoryBytes), "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "CommittedMemoryBytes");
 
     /// <summary>单卡 GPU 三维引擎使用率：该已分配 GPU 适配器上 3D 引擎的合计使用率，单位为 %。</summary>
     /// <fielddoc>
@@ -123,7 +123,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<double> AdapterGpu3d = new("GpuPerformance.AdapterGpu3d", "单卡 GPU 三维引擎使用率", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpu3d");
+    public static readonly VmQueryField<double> AdapterGpu3d = new("GpuPerformance.AdapterGpu3d", nameof(SR.Query_GpuPerformance_AdapterGpu3d), "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpu3d");
 
     /// <summary>单卡 GPU 复制引擎使用率：该已分配 GPU 适配器上复制引擎的合计使用率，单位为 %。</summary>
     /// <fielddoc>
@@ -133,7 +133,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<double> AdapterGpuCopy = new("GpuPerformance.AdapterGpuCopy", "单卡 GPU 复制引擎使用率", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpuCopy");
+    public static readonly VmQueryField<double> AdapterGpuCopy = new("GpuPerformance.AdapterGpuCopy", nameof(SR.Query_GpuPerformance_AdapterGpuCopy), "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpuCopy");
 
     /// <summary>单卡 GPU 编码引擎使用率：该已分配 GPU 适配器上视频编码引擎的合计使用率，单位为 %。</summary>
     /// <fielddoc>
@@ -143,7 +143,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<double> AdapterGpuEncode = new("GpuPerformance.AdapterGpuEncode", "单卡 GPU 编码引擎使用率", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpuEncode");
+    public static readonly VmQueryField<double> AdapterGpuEncode = new("GpuPerformance.AdapterGpuEncode", nameof(SR.Query_GpuPerformance_AdapterGpuEncode), "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpuEncode");
 
     /// <summary>单卡 GPU 解码引擎使用率：该已分配 GPU 适配器上视频解码引擎的合计使用率，单位为 %。</summary>
     /// <fielddoc>
@@ -153,7 +153,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<double> AdapterGpuDecode = new("GpuPerformance.AdapterGpuDecode", "单卡 GPU 解码引擎使用率", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpuDecode");
+    public static readonly VmQueryField<double> AdapterGpuDecode = new("GpuPerformance.AdapterGpuDecode", nameof(SR.Query_GpuPerformance_AdapterGpuDecode), "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpuDecode");
 
     /// <summary>单卡计算引擎使用率：该已分配 GPU 或 NPU 适配器上计算引擎的合计使用率，单位为 %。</summary>
     /// <fielddoc>
@@ -163,7 +163,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<double> AdapterGpuCompute = new("GpuPerformance.AdapterGpuCompute", "单卡计算引擎使用率", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpuCompute");
+    public static readonly VmQueryField<double> AdapterGpuCompute = new("GpuPerformance.AdapterGpuCompute", nameof(SR.Query_GpuPerformance_AdapterGpuCompute), "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpuCompute");
 
     /// <summary>单卡引擎实例可见：本次是否枚举到归属于该已分配 GPU 或 NPU 的引擎计数器实例。</summary>
     /// <fielddoc>
@@ -173,7 +173,7 @@ public static class VmGpuPerformanceFields
     /// <modification kind="readonly" />
     /// <values kind="options"><c>true</c> 表示存在该卡的引擎实例，<c>false</c> 表示未检测到。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> AdapterHasEngineInstance = new("GpuPerformance.AdapterHasEngineInstance", "单卡引擎实例可见", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterHasEngineInstance");
+    public static readonly VmQueryField<bool> AdapterHasEngineInstance = new("GpuPerformance.AdapterHasEngineInstance", nameof(SR.Query_GpuPerformance_AdapterHasEngineInstance), "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterHasEngineInstance");
 
     /// <summary>单卡 GPU 专用显存占用：虚拟机进程在该已分配 GPU 上的专用显存占用，单位为字节。</summary>
     /// <fielddoc>
@@ -183,7 +183,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> AdapterDedicatedMemoryUsedBytes = new("GpuPerformance.AdapterDedicatedMemoryUsedBytes", "单卡 GPU 专用显存占用", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterDedicatedMemoryUsedBytes");
+    public static readonly VmQueryField<ulong> AdapterDedicatedMemoryUsedBytes = new("GpuPerformance.AdapterDedicatedMemoryUsedBytes", nameof(SR.Query_GpuPerformance_AdapterDedicatedMemoryUsedBytes), "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterDedicatedMemoryUsedBytes");
 
     /// <summary>单卡 GPU 共享显存占用：虚拟机进程在该已分配 GPU 上的共享显存占用，单位为字节。</summary>
     /// <fielddoc>
@@ -193,7 +193,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> AdapterSharedMemoryUsedBytes = new("GpuPerformance.AdapterSharedMemoryUsedBytes", "单卡 GPU 共享显存占用", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterSharedMemoryUsedBytes");
+    public static readonly VmQueryField<ulong> AdapterSharedMemoryUsedBytes = new("GpuPerformance.AdapterSharedMemoryUsedBytes", nameof(SR.Query_GpuPerformance_AdapterSharedMemoryUsedBytes), "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterSharedMemoryUsedBytes");
 
     /// <summary>单卡 GPU 本地显存占用：虚拟机进程在该已分配 GPU 上的本地显存占用，单位为字节。</summary>
     /// <fielddoc>
@@ -203,7 +203,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> AdapterLocalMemoryUsedBytes = new("GpuPerformance.AdapterLocalMemoryUsedBytes", "单卡 GPU 本地显存占用", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterLocalMemoryUsedBytes");
+    public static readonly VmQueryField<ulong> AdapterLocalMemoryUsedBytes = new("GpuPerformance.AdapterLocalMemoryUsedBytes", nameof(SR.Query_GpuPerformance_AdapterLocalMemoryUsedBytes), "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterLocalMemoryUsedBytes");
 
     /// <summary>单卡 GPU 总提交显存：虚拟机进程在该已分配 GPU 上的总提交显存，单位为字节。</summary>
     /// <fielddoc>
@@ -213,7 +213,7 @@ public static class VmGpuPerformanceFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> AdapterCommittedMemoryBytes = new("GpuPerformance.AdapterCommittedMemoryBytes", "单卡 GPU 总提交显存", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterCommittedMemoryBytes");
+    public static readonly VmQueryField<ulong> AdapterCommittedMemoryBytes = new("GpuPerformance.AdapterCommittedMemoryBytes", nameof(SR.Query_GpuPerformance_AdapterCommittedMemoryBytes), "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterCommittedMemoryBytes");
 
     internal static readonly VmQueryField[] Items =
     [

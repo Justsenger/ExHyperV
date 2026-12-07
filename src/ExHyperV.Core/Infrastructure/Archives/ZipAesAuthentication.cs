@@ -16,7 +16,7 @@ internal static class ZipAesAuthentication
         long dataLength = compressedLength - saltBytes - 2 - 10;
         if (keyBits is not (128 or 256) || dataLength < 0 || payloadStart < saltBytes + 2
             || payloadStart > source.Length - 10 || dataLength > source.Length - payloadStart - 10)
-            throw new CryptographicException("ZIP AES 数据范围无效。");
+            throw new CryptographicException(SR.Infra_ZipAesDataRangeInvalid);
         token.ThrowIfCancellationRequested();
         source.Position = payloadStart - saltBytes - 2;
         Span<byte> header = stackalloc byte[saltBytes + 2];
@@ -27,7 +27,7 @@ internal static class ZipAesAuthentication
         {
             Rfc2898DeriveBytes.Pbkdf2(password, header[..saltBytes], keys, 1000, HashAlgorithmName.SHA1);
             if (!CryptographicOperations.FixedTimeEquals(keys[(keyBytes * 2)..], header[saltBytes..]))
-                throw new CryptographicException("ZIP AES 密码验证失败。");
+                throw new CryptographicException(SR.Infra_ZipAesPasswordVerificationFailed);
             using var hash = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA1, keys.Slice(keyBytes, keyBytes));
             long remaining = dataLength;
             while (remaining > 0)
@@ -43,7 +43,7 @@ internal static class ZipAesAuthentication
             source.ReadExactly(expected);
             hash.GetHashAndReset(actual);
             if (!CryptographicOperations.FixedTimeEquals(actual[..10], expected))
-                throw new CryptographicException("ZIP AES 完整认证失败。");
+                throw new CryptographicException(SR.Infra_ZipAesIntegrityFailed);
         }
         finally
         {

@@ -142,7 +142,7 @@ public static class VmCheckpointService
     /// <returns>完整节点列表，失败时返回原因。</returns>
     public static async Task<ApiResponse<List<CheckpointNode>>> GetCheckpointNodesAsync(Guid vmId)
     {
-        if (vmId == Guid.Empty) return ApiResponse<List<CheckpointNode>>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse<List<CheckpointNode>>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         try { return ApiResponse<List<CheckpointNode>>.Ok(await GetCheckpointNodesCoreAsync(vmId)); }
         catch (CheckpointReadException ex) { return ApiResponse<List<CheckpointNode>>.Fail(ex.Result.Error, ex.Result.Code, ex.Result.ErrorSource, ex.Result.Exception, ex.Result.ErrorKind); }
         catch (Exception ex) { return ApiResponse<List<CheckpointNode>>.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed); }
@@ -188,7 +188,7 @@ public static class VmCheckpointService
 
     private static async Task<ApiResponse> RunCheckpointResponseAsync(Guid vmId, Func<Task<ApiResponse>> operation)
     {
-        if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         try { return await operation(); }
         catch (CheckpointReadException ex) { return ex.Result; }
         catch (ArgumentException ex) { return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.InvalidArgument); }
@@ -221,7 +221,7 @@ public static class VmCheckpointService
 
     internal static async Task<ApiResponse> RunCheckpointOperationAsync(Guid vmId, Func<Task<(bool Success, string Message)>> operation)
     {
-        if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         try
         {
             var result = await operation();
@@ -238,7 +238,7 @@ public static class VmCheckpointService
     private static T RequireData<T>(ApiResponse<T> result)
     {
         if (result.HasData) return result.Data;
-        throw new CheckpointReadException(ApiResponse.Fail(result.Success ? "无法读取目标虚拟机或相关配置。" : result.Error,
+        throw new CheckpointReadException(ApiResponse.Fail(result.Success ? SR.Checkpoint_TargetVmConfigReadFailed : result.Error,
             result.Code, result.ErrorSource, result.Exception, result.Success ? ApiErrorKind.NotFound : result.ErrorKind));
     }
 
@@ -265,7 +265,7 @@ public static class VmCheckpointService
                 obj => new { Guid = obj["Name"]?.ToString(), Path = obj.Path.ToString() });
 
             var vm = RequireData(vmResponse);
-            if (string.IsNullOrEmpty(vm.Guid)) throw new InvalidOperationException("虚拟机查询未返回有效身份。");
+            if (string.IsNullOrEmpty(vm.Guid)) throw new InvalidOperationException(SR.Checkpoint_VmIdentityInvalid);
 
             var allRawNodes = await WmiApi.QueryAsync(
                 $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemIdentifier = '{vm.Guid}'",
@@ -411,7 +411,7 @@ public static class VmCheckpointService
                 (string.Equals(n.VhdPath, originalAvhdxPath, StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(n.VhdPath, renamedParentPath, StringComparison.OrdinalIgnoreCase)));
 
-            if (targetNode == null) throw new InvalidOperationException("已挂接历史磁盘，但无法匹配其快照，不能继续修改快照。");
+            if (targetNode == null) throw new InvalidOperationException(SR.Checkpoint_HistoricalDiskSnapshotUnmatched);
 
             var slotInfo = await GetDiskSlotInfoAsync(vmGuid, mountedDiskPath);
             var slot = RequireData(slotInfo);
@@ -516,7 +516,7 @@ public static class VmCheckpointService
     {
         foreach (string path in new[] { temporaryDisk, renamedParent })
             if (Path.Exists(path))
-                return ApiResponse.Fail($"历史磁盘挂接的输出路径已存在，未修改或删除该路径：{path}",
+                return ApiResponse.Fail(SR.Checkpoint_HistoricalDiskOutputPathExists(path),
                     kind: ApiErrorKind.Conflict);
         return ApiResponse.Ok();
     }
@@ -757,7 +757,7 @@ public static class VmCheckpointService
                 if (!ready)
                 {
                     await TryRestoreDetachedGpusAsync(skipIfAlreadyAttached: false, resumeIfSaved: false);
-                    return Finish(ApiResponse.Fail("虚拟机未进入可应用快照的状态，未执行快照应用。", kind: ApiErrorKind.InvalidState), stage);
+                    return Finish(ApiResponse.Fail(SR.Checkpoint_VmStateNotEligibleForApply, kind: ApiErrorKind.InvalidState), stage);
                 }
             }
             stage = "Apply";
@@ -786,7 +786,7 @@ public static class VmCheckpointService
                 if (!current.HasData)
                 {
                     var failure = SnapshotStateFailure(current);
-                    return Finish(ApiResponse.Fail("快照已应用，但无法读取重新启动所需的状态：" + failure.Error,
+                    return Finish(ApiResponse.Fail(SR.Checkpoint_AppliedRestartStateReadFailed + failure.Error,
                         failure.Code, failure.ErrorSource, failure.Exception, failure.ErrorKind), stage);
                 }
                 if (current.Data is 3 or 6)
@@ -796,7 +796,7 @@ public static class VmCheckpointService
                     steps.Add(OperationStepResult.From(stage, started));
                     if (!started.Success)
                     {
-                        return ApiResponse.Fail("快照已应用，但重新启动失败：" + started.Error,
+                        return ApiResponse.Fail(SR.Checkpoint_AppliedRestartFailed + started.Error,
                             started.Code, started.ErrorSource, started.Exception, started.ErrorKind).WithSteps(steps);
                     }
                     if (detachedGpuCount > 0 && backend.ReattachGpuPartitions != null)
@@ -806,7 +806,7 @@ public static class VmCheckpointService
                         steps.Add(OperationStepResult.From(stage, reattached));
                         if (!reattached.Success)
                         {
-                            return ApiResponse.Fail("快照已应用并重新启动，但重新挂载 GPU 分区失败：" + reattached.Error,
+                            return ApiResponse.Fail(SR.Checkpoint_AppliedGpuRemountFailed + reattached.Error,
                                 reattached.Code, reattached.ErrorSource, reattached.Exception, reattached.ErrorKind).WithSteps(steps);
                         }
                     }
@@ -814,7 +814,7 @@ public static class VmCheckpointService
                 }
                 await backend.Delay(1000);
             }
-            return Finish(ApiResponse.Fail("快照已应用，但虚拟机未进入可重新启动的状态。", kind: ApiErrorKind.InvalidState), stage);
+            return Finish(ApiResponse.Fail(SR.Checkpoint_AppliedVmNotRestartable, kind: ApiErrorKind.InvalidState), stage);
         }
         catch (Exception ex)
         {
@@ -900,15 +900,15 @@ public static class VmCheckpointService
     internal static ApiResponse ConfirmSnapshotReceipt(WmiCreationResult receipt)
     {
         if (receipt.OutcomeUnknown || receipt.Response.Success && receipt.CreatedPaths.Length != 1)
-            return WmiJobWaiter.Unknown("未取得唯一且已结束的快照创建回执。 " + receipt.Response.Error,
+            return WmiJobWaiter.Unknown(SR.Checkpoint_UniqueCompletedReceiptMissing + receipt.Response.Error,
                 receipt.Response.Code, receipt.Response.ErrorSource, receipt.Response.Exception);
         return receipt.Response;
     }
 
     internal static async Task<ApiResponse> CreateWithPolicyAsync(ushort policy, Func<Task<ApiResponse>> create)
     {
-        if (policy == 2) return ApiResponse.Fail("此虚拟机已禁用快照。", kind: ApiErrorKind.InvalidState);
-        if (policy is not (3 or 4 or 5)) return ApiResponse.Fail("无法识别当前快照策略。", kind: ApiErrorKind.Unsupported);
+        if (policy == 2) return ApiResponse.Fail(SR.Checkpoint_DisabledForVm, kind: ApiErrorKind.InvalidState);
+        if (policy is not (3 or 4 or 5)) return ApiResponse.Fail(SR.Checkpoint_PolicyUnrecognized, kind: ApiErrorKind.Unsupported);
         try { return await create(); }
         catch (Exception error) { return WmiJobWaiter.FromException(error, submitted: true); }
     }
@@ -1005,12 +1005,12 @@ public static class VmCheckpointService
     /// <returns>成功时返回实际设置，配置缺失或查询失败返回错误，不推断为启用。</returns>
     public static async Task<ApiResponse<bool>> GetCheckpointsEnabledAsync(Guid vmId)
     {
-        if (vmId == Guid.Empty) return ApiResponse<bool>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse<bool>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         var result = await WmiApi.QueryFirstAsync(
             $"SELECT UserSnapshotType FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
             obj => obj["UserSnapshotType"] == null ? (bool?)null : Convert.ToByte(obj["UserSnapshotType"]) != 2);
         return result.HasData ? ApiResponse<bool>.Ok(result.Data.Value)
-            : ApiResponse<bool>.Fail(result.Success ? "快照设置不存在或未提供有效值。" : result.Error,
+            : ApiResponse<bool>.Fail(result.Success ? SR.Checkpoint_SettingMissingOrInvalid : result.Error,
                 result.Code, result.ErrorSource, result.Exception, result.Success ? ApiErrorKind.NotFound : result.ErrorKind);
     }
 
@@ -1020,7 +1020,7 @@ public static class VmCheckpointService
     /// <returns>设置结果，错误包含实际查询或提交原因。</returns>
     public static Task<ApiResponse> SetCheckpointsEnabledAsync(Guid vmId, bool enabled)
     {
-        if (vmId == Guid.Empty) return Task.FromResult(ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument));
+        if (vmId == Guid.Empty) return Task.FromResult(ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument));
         return VmSettingsWriteLock.RunAsync(vmId, () => WmiApi.WithObjectAsync(
             $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
             obj => obj["UserSnapshotType"] = enabled ? (byte)3 : (byte)2));
@@ -1067,7 +1067,7 @@ public static class VmCheckpointService
             if (sasdResponse.Data?.Any(item => string.Equals(
                 ExtractInstanceId(item.Parent)?.Replace("\\\\", "\\"), knownDriveInstanceId,
                 StringComparison.OrdinalIgnoreCase)) == true)
-                return ApiResponse<HistoricalDiskSlot>.Fail("历史磁盘的驱动器已被其他介质占用，未执行移除。");
+                return ApiResponse<HistoricalDiskSlot>.Fail(SR.Checkpoint_HistoricalDriveOccupiedByOtherMedia);
             driveInstanceId = knownDriveInstanceId;
         }
         else
@@ -1076,7 +1076,7 @@ public static class VmCheckpointService
         }
 
         if (!driveInstanceId.StartsWith($"Microsoft:{vmGuid}\\", StringComparison.OrdinalIgnoreCase))
-            return ApiResponse<HistoricalDiskSlot>.Fail("无法确认历史磁盘的驱动器属于当前虚拟机。");
+            return ApiResponse<HistoricalDiskSlot>.Fail(SR.Checkpoint_HistoricalDriveOwnershipUnconfirmed);
 
         string escapedParentId = driveInstanceId.Replace("\\", "\\\\").Replace("'", "\\'");
 
@@ -1094,11 +1094,11 @@ public static class VmCheckpointService
         if (!rasdResponse.Success) return ApiResponse<HistoricalDiskSlot>.Fail(rasdResponse.Error);
         if (!rasdResponse.HasData)
             return sasd == null ? ApiResponse<HistoricalDiskSlot>.Empty()
-                : ApiResponse<HistoricalDiskSlot>.Fail("无法确认历史磁盘挂接的驱动器。");
+                : ApiResponse<HistoricalDiskSlot>.Fail(SR.Checkpoint_HistoricalDiskDriveUnconfirmed);
         if (rasdResponse.Data.ResourceType != 17)
-            return ApiResponse<HistoricalDiskSlot>.Fail("历史磁盘的挂接目标不是硬盘驱动器。");
+            return ApiResponse<HistoricalDiskSlot>.Fail(SR.Checkpoint_HistoricalDiskTargetNotHardDrive);
         if (!string.IsNullOrWhiteSpace(rasdResponse.Data.HostResource))
-            return ApiResponse<HistoricalDiskSlot>.Fail("历史磁盘的驱动器已直接引用其他介质，未执行移除。");
+            return ApiResponse<HistoricalDiskSlot>.Fail(SR.Checkpoint_HistoricalDriveReferencesOtherMedia);
 
         var ctrlListResp = await WmiApi.QueryAsync(
             $"SELECT InstanceID FROM Msvm_ResourceAllocationSettingData WHERE ResourceType = 6 AND InstanceID LIKE 'Microsoft:{vmGuid}%'",
@@ -1108,7 +1108,7 @@ public static class VmCheckpointService
         var slot = ResolveHistoricalDiskSlot(rasdResponse.Data.Parent, rasdResponse.Data.Location,
             ctrlListResp.Data ?? []);
         if (slot == null)
-            return ApiResponse<HistoricalDiskSlot>.Fail("无法确认历史磁盘的控制器及槽位，未执行移除。");
+            return ApiResponse<HistoricalDiskSlot>.Fail(SR.Checkpoint_HistoricalDiskControllerSlotUnconfirmed);
         return ApiResponse<HistoricalDiskSlot>.Ok(new("SCSI", slot.Value.Controller, slot.Value.Location,
             sasd?.Path, rasdResponse.Data.Path, driveInstanceId));
     }
@@ -1211,7 +1211,7 @@ public static class VmCheckpointService
             while (!string.IsNullOrEmpty(current))
             {
                 if (!visited.Add(current) || visited.Count > 256)
-                    throw new InvalidOperationException("虚拟磁盘父链无效，不能确认历史磁盘是否仍在使用。");
+                    throw new InvalidOperationException(SR.Checkpoint_VirtualDiskParentChainInvalid);
                 string normalized = current.Replace("_renamed.vhdx", ".avhdx", StringComparison.OrdinalIgnoreCase);
                 if (string.Equals(normalized, targetVhdPath, StringComparison.OrdinalIgnoreCase)) return true;
                 current = await GetVhdParentPathAsync(current);
@@ -1263,7 +1263,7 @@ public static class VmCheckpointService
     {
         if (response.ErrorKind is not (ApiErrorKind.OutcomeUnknown or ApiErrorKind.CleanupRequired)) return;
         RequireSuccess(ApiResponse.Fail(response.Error + Environment.NewLine +
-            $"磁盘操作仍需核对，已保留临时磁盘及父盘，未删除或恢复文件名。临时磁盘：{diskPath}，父盘：{parentPath}",
+            SR.Checkpoint_DiskOperationPendingVerification(diskPath,parentPath),
             response.Code, response.ErrorSource, response.Exception, response.ErrorKind));
     }
 

@@ -37,3 +37,8 @@ export const HOST_CANDIDATE_PANEL: CandidatePanelConfig = {
   sections: [],
   mappings: []
 };
+
+export function getHostCandidatePanel(lang: string = 'zh-CN'): CandidatePanelConfig {
+  const isEn = String(lang).toLowerCase().startsWith('en');
+  return isEn ? { ...HOST_CANDIDATE_PANEL, title: 'Host debug' } : HOST_CANDIDATE_PANEL;
+}

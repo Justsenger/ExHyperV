@@ -14,7 +14,7 @@ public static class VmMetadataFields
     /// <references><see cref="VmMetadataService"/>。</references>
     /// <modification kind="unavailable">键名不能重命名。<see cref="VmMetadataService.SetAsync"/>、<see cref="VmMetadataService.RemoveAsync"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<string> Key = new("Metadata.Key", "元数据键", "自定义数据", VmQueryCollection.Metadata, "Metadata", "Key");
+    public static readonly VmQueryField<string> Key = new("Metadata.Key", nameof(SR.Query_Metadata_Key), nameof(SR.QueryCategory_CustomData), VmQueryCollection.Metadata, "Metadata", "Key");
 
     /// <summary>元数据值：同一元数据项的字符串值，通过键名关联。</summary>
     /// <fielddoc>
@@ -24,7 +24,7 @@ public static class VmMetadataFields
     /// <references><see cref="VmMetadataService"/>。</references>
     /// <modification kind="supported" input="key、value" submission="单键提交">相同键对应一项内容；写入不存在的键会新增该项。<see cref="VmMetadataService.SetAsync"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<string> Value = new("Metadata.Value", "元数据值", "自定义数据", VmQueryCollection.Metadata, "Metadata", "Value");
+    public static readonly VmQueryField<string> Value = new("Metadata.Value", nameof(SR.Query_Metadata_Value), nameof(SR.QueryCategory_CustomData), VmQueryCollection.Metadata, "Metadata", "Value");
 
     internal static readonly VmQueryField[] Items = [Key, Value];
 }

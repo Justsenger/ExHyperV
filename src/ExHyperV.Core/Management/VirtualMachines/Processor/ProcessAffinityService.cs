@@ -42,10 +42,10 @@ internal static class ProcessAffinityService
         Guid vmId, IReadOnlyList<int> indices, RootAffinityOperations operations)
     {
         if (indices is null)
-            return Failure("处理器列表不能为空引用。", ApiErrorKind.InvalidArgument);
+            return Failure(SR.Processor_CpuListRequired, ApiErrorKind.InvalidArgument);
         int[] selection = indices.ToArray();
         if (selection.Any(index => index is < 0 or > 63))
-            return Failure("单处理器组的位号必须在 0 至 63 之间。", ApiErrorKind.InvalidArgument);
+            return Failure(SR.Processor_SingleGroupBitIndexOutOfRange, ApiErrorKind.InvalidArgument);
         return Execute(vmId, selection, operations);
     }
 
@@ -53,7 +53,7 @@ internal static class ProcessAffinityService
         Guid vmId, int[]? indices, RootAffinityOperations operations)
     {
         if (vmId == Guid.Empty || operations is null)
-            return Failure("虚拟机 GUID 或平台操作无效。", ApiErrorKind.InvalidArgument);
+            return Failure(SR.Processor_VmGuidOrPlatformOperationInvalid, ApiErrorKind.InvalidArgument);
 
         // vmmem 属于虚拟机账户。管理员令牌持有 SeDebugPrivilege，并不表示已启用。
         // 打开、身份核验（包括进程令牌）、读写及句柄释放必须在同一个临时范围内完成。
@@ -83,7 +83,7 @@ internal static class ProcessAffinityService
                 var combined = completed.Exception is { } original
                     ? new AggregateException(original, error) : error;
                 return ApiResponse<RootProcessAffinity>.Fail(
-                    $"{completed.Error} 临时特权收尾失败：{error.Message}",
+                    SR.Processor_TemporaryPrivilegeCleanupFailedFormat(completed.Error,error.Message),
                     completed.Code, completed.ErrorSource, combined, completed.ErrorKind);
             }
 
@@ -94,8 +94,8 @@ internal static class ProcessAffinityService
                 : error is Win32Exception { NativeErrorCode: 5 or 1300 } || error is UnauthorizedAccessException
                     ? ApiErrorKind.AccessDenied : ApiErrorKind.OperationFailed;
             string message = completed is not null
-                ? $"亲和性操作结果已确认，但临时特权收尾失败：{error.Message}"
-                : $"亲和性临时特权操作失败：{error.Message}";
+                ? SR.Processor_PostConfirmPrivilegeCleanupFailed(error.Message)
+                : SR.Processor_TemporaryPrivilegeOperationFailed(error.Message);
             return ApiResponse<RootProcessAffinity>.Fail(message, code, source, error, kind);
         }
     }
@@ -110,7 +110,7 @@ internal static class ProcessAffinityService
             var validTopology = ValidateTopology(topology);
             if (!validTopology.Success) return CopyFailure(validTopology);
             var opened = operations.OpenProcess(vmId, indices is not null);
-            if (!opened.HasData) return CopyFailure(opened, "未返回虚拟机的 vmmem 进程。");
+            if (!opened.HasData) return CopyFailure(opened, SR.Processor_VmmemProcessMissing);
             using var process = opened.Data;
             var before = ReadVerified(process, topology.Data!);
             if (!before.HasData) return before;
@@ -119,7 +119,7 @@ internal static class ProcessAffinityService
             if (indices is not null)
             {
                 var selection = BuildMask(indices, before.Data.AllowedMask);
-                if (!selection.HasData) return CopyFailure(selection, "处理器选择没有产生有效掩码。");
+                if (!selection.HasData) return CopyFailure(selection, SR.Processor_CpuSelectionMaskInvalid);
                 requested = selection.Data;
             }
 
@@ -128,7 +128,7 @@ internal static class ProcessAffinityService
             validTopology = ValidateTopology(currentTopology);
             if (!validTopology.Success) return CopyFailure(validTopology);
             if (!SameTopology(topology.Data!, currentTopology.Data!))
-                return Failure("读取期间宿主处理器拓扑已改变。", ApiErrorKind.Conflict);
+                return Failure(SR.Processor_HostTopologyChangedOnRead, ApiErrorKind.Conflict);
 
             if (indices is not null && requested != before.Data.Mask)
             {
@@ -142,15 +142,15 @@ internal static class ProcessAffinityService
             // 包括无操作请求在内，都读取实际结果；保存偏好不能替代运行状态确认。
             var after = ReadVerified(process, topology.Data!);
             if (!after.HasData)
-                return submitted ? Unknown(after, "亲和性写入后无法确认进程与实际掩码。") : after;
+                return submitted ? Unknown(after, SR.Processor_PostWriteMaskUnconfirmed) : after;
             var finalTopology = operations.GetTopology();
             validTopology = ValidateTopology(finalTopology);
             if (!validTopology.Success)
-                return submitted ? Unknown(validTopology, "亲和性写入后无法确认宿主拓扑。") : CopyFailure(validTopology);
+                return submitted ? Unknown(validTopology, SR.Processor_PostWriteTopologyUnconfirmed) : CopyFailure(validTopology);
             if (!SameTopology(topology.Data!, finalTopology.Data!) || after.Data.AllowedMask != before.Data.AllowedMask)
-                return Failure("操作期间宿主或进程允许的处理器集合已改变。", ApiErrorKind.Conflict);
+                return Failure(SR.Processor_AllowedCpusChangedDuringOperation, ApiErrorKind.Conflict);
             if (indices is not null && after.Data.Mask != requested)
-                return Failure("读取到的实际亲和性与请求不一致，可能被其他操作改变。", ApiErrorKind.Conflict);
+                return Failure(SR.Processor_AffinityReadBackMismatch, ApiErrorKind.Conflict);
             return after;
         }
         catch (Exception error)
@@ -167,32 +167,32 @@ internal static class ProcessAffinityService
         var identity = process.VerifyIdentity();
         if (!identity.Success) return CopyFailure(identity);
         var result = process.Read();
-        if (!result.HasData) return CopyFailure(result, "未返回进程亲和性。");
+        if (!result.HasData) return CopyFailure(result, SR.Processor_ProcessAffinityMissing);
         var actual = result.Data;
         if (actual.ProcessId <= 0 || actual.CreationTime <= 0
             || actual.ProcessId != process.ProcessId || actual.CreationTime != process.CreationTime)
-            return Failure("进程身份或创建时间发生变化。", ApiErrorKind.Conflict);
+            return Failure(SR.Processor_ProcessIdentityOrTimeChanged, ApiErrorKind.Conflict);
         if (actual.Mask == 0 || actual.AllowedMask == 0
             || (actual.AllowedMask & ~topology.ActiveMask) != 0 || (actual.Mask & ~actual.AllowedMask) != 0)
-            return Failure("系统返回的进程亲和性与当前单组拓扑不一致。", ApiErrorKind.InvalidState);
+            return Failure(SR.Processor_ProcessAffinityTopologyMismatch, ApiErrorKind.InvalidState);
         return result;
     }
 
     internal static ApiResponse<ulong> BuildMask(IReadOnlyList<int> indices, ulong allowedMask)
     {
         if (indices is null)
-            return ApiResponse<ulong>.Fail("处理器列表不能为空引用。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<ulong>.Fail(SR.Processor_CpuListRequired, kind: ApiErrorKind.InvalidArgument);
         if (allowedMask == 0)
-            return ApiResponse<ulong>.Fail("系统未提供可用的处理器掩码。", kind: ApiErrorKind.InvalidState);
+            return ApiResponse<ulong>.Fail(SR.Processor_SystemCpuMaskUnavailable, kind: ApiErrorKind.InvalidState);
         if (indices.Count == 0) return ApiResponse<ulong>.Ok(allowedMask);
         ulong mask = 0;
         foreach (int index in indices)
         {
             if (index is < 0 or > 63)
-                return ApiResponse<ulong>.Fail("单处理器组的位号必须在 0 至 63 之间。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse<ulong>.Fail(SR.Processor_SingleGroupBitIndexOutOfRange, kind: ApiErrorKind.InvalidArgument);
             ulong bit = 1UL << index;
             if ((allowedMask & bit) == 0)
-                return ApiResponse<ulong>.Fail("所选处理器不在系统允许的集合中。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse<ulong>.Fail(SR.Processor_SelectedCpusNotAllowed, kind: ApiErrorKind.InvalidArgument);
             mask |= bit;
         }
         return ApiResponse<ulong>.Ok(mask);
@@ -204,15 +204,15 @@ internal static class ProcessAffinityService
     private static ApiResponse ValidateTopology(ApiResponse<RootProcessorTopology> response)
     {
         if (!response.HasData)
-            return ApiResponse.Fail(response.Success ? "系统没有返回处理器拓扑。" : response.Error,
+            return ApiResponse.Fail(response.Success ? SR.Processor_SystemTopologyMissing : response.Error,
                 response.Code, response.ErrorSource, response.Exception,
                 response.Success ? ApiErrorKind.InvalidState : response.ErrorKind);
         var topology = response.Data;
         if (topology.Group != 0)
-            return ApiResponse.Fail("Root 亲和性目前仅支持宿主实际只有一个 Windows 处理器组。", kind: ApiErrorKind.Unsupported);
+            return ApiResponse.Fail(SR.Processor_RootAffinitySingleGroupOnly, kind: ApiErrorKind.Unsupported);
         if (topology.ActiveMask == 0 || topology.Indices is null
             || !topology.Indices.SequenceEqual(Enumerable.Range(0, 64).Where(index => (topology.ActiveMask & (1UL << index)) != 0)))
-            return ApiResponse.Fail("处理器索引与系统活动掩码不一致。", kind: ApiErrorKind.InvalidState);
+            return ApiResponse.Fail(SR.Processor_CpuIndexActiveMaskMismatch, kind: ApiErrorKind.InvalidState);
         return ApiResponse.Ok();
     }
 

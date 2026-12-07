@@ -64,19 +64,19 @@ internal static class GpuDriverClosureResolver
         var walkedInfs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string repository = Path.GetFullPath(hostFileRepository);
         if (!Directory.Exists(repository))
-            return Fallback("REPOSITORY_MISSING", $"FileRepository 不存在: {repository}", diagnostics);
+            return Fallback("REPOSITORY_MISSING", SR.Gpu_FileRepositoryNotFound(repository), diagnostics);
         if (IsReparsePoint(repository))
-            return Fallback("REPARSE_POINT", $"FileRepository 是重解析点: {repository}", diagnostics);
+            return Fallback("REPARSE_POINT", SR.Gpu_FileRepositoryIsReparsePoint(repository), diagnostics);
         if (packagePlans.Count == 0)
-            return Fallback("NO_GPU_PLAN", "没有可用于闭包计算的 GPU 驱动计划", diagnostics);
+            return Fallback("NO_GPU_PLAN", SR.Gpu_DriverPlanUnavailable, diagnostics);
 
         if (packagePlans.Any(plan => !plan.HostPnpExtensionsProbed))
-            return Fallback("HOST_EXTENSIONS_UNPROBED", "宿主 PnP 扩展和软件组件依赖尚未完成真实探测", diagnostics);
+            return Fallback("HOST_EXTENSIONS_UNPROBED", SR.Gpu_PnpDependencyDiscoveryIncomplete, diagnostics);
 
         foreach (GpuDriverPackagePlan plan in packagePlans)
         {
             if (plan.Vendor == GpuDriverVendor.Unknown)
-                return Fallback("UNKNOWN_VENDOR", "GPU 厂商未知，拒绝进行精确复制", diagnostics);
+                return Fallback("UNKNOWN_VENDOR", SR.Gpu_UnknownVendorRefusingCopy, diagnostics);
 
             string rootName = plan.PrimaryPackageName;
             if (!TryGetPackageDirectory(repository, rootName, out DirectoryInfo? root, out string failure, out _))
@@ -84,7 +84,7 @@ internal static class GpuDriverClosureResolver
 
             string primaryInf = FindPrimaryInf(root!, rootName);
             if (primaryInf.Length == 0)
-                return Fallback("PRIMARY_INF_UNPARSEABLE", $"主包 {rootName} 中没有唯一可解析的主 INF", diagnostics);
+                return Fallback("PRIMARY_INF_UNPARSEABLE", SR.Gpu_PrimaryInfNotUnique(rootName), diagnostics);
 
             var knownPackages = new HashSet<string>(
                 plan.PackageNames
@@ -114,7 +114,7 @@ internal static class GpuDriverClosureResolver
             if (!TryGetPackageDirectory(repository, packageName, out DirectoryInfo? package, out string mergedFailure, out bool missingOnly))
             {
                 if (missingOnly)
-                    return Fallback("STALE_UNVERIFIED", $"合并计划引用了不存在或升级残留的包目录: {packageName}", diagnostics);
+                    return Fallback("STALE_UNVERIFIED", SR.Gpu_MergePlanPackageDirectoryMissing(packageName), diagnostics);
                 return Fallback("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics);
             }
 
@@ -126,7 +126,7 @@ internal static class GpuDriverClosureResolver
             GpuDriverClosureMode.MinimalClosure,
             selected.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
             "CLOSURE_COMPLETE",
-            "所有选中 GPU 的驱动包闭包已闭合",
+            SR.Gpu_DriverClosureComplete,
             diagnostics);
     }
 
@@ -152,12 +152,12 @@ internal static class GpuDriverClosureResolver
         failure = string.Empty;
         if (infPath.Length == 0)
         {
-            failure = $"包 {package.Name} 的 INF 无法解析";
+            failure = SR.Gpu_PackageInfParseFailed(package.Name);
             return false;
         }
         if (IsReparsePoint(package.FullName) || !IsWithin(repository, package.FullName))
         {
-            failure = $"REPARSE: 包目录越界或为重解析点: {package.FullName}";
+            failure = SR.Gpu_ReparsePackageDirectoryInvalid(package.FullName);
             return false;
         }
 
@@ -228,7 +228,7 @@ internal static class GpuDriverClosureResolver
                                             localSections.Any(s => s.StartsWith(need + ".", StringComparison.OrdinalIgnoreCase));
                         if (!matchedLocal && !need.Contains('%'))
                         {
-                            failure = $"Needs 依赖缺少对应 Include: {package.Name}:{section}->{need}";
+                            failure = SR.Gpu_InfNeedsMissingInclude(package.Name,section,need);
                             return false;
                         }
                     }
@@ -245,7 +245,7 @@ internal static class GpuDriverClosureResolver
                 if (optionalIfInbox && !name.StartsWith("oem", StringComparison.OrdinalIgnoreCase) &&
                     (InboxOsInfs.Contains(name) || IsSystemInboxInfPresent(name)))
                 {
-                    diagnostics.Add($"跳过系统内置 Include INF: {name}");
+                    diagnostics.Add(SR.Gpu_SkippingInboxIncludeInf(name));
                     continue;
                 }
 
@@ -257,7 +257,7 @@ internal static class GpuDriverClosureResolver
                     {
                         if (IsReparsePoint(relativePath))
                         {
-                            failure = $"REPARSE: 依赖文件是重解析点: {relativePath}";
+                            failure = SR.Gpu_ReparseDependencyFile(relativePath);
                             return false;
                         }
                         candidates.Add(relativePath);
@@ -279,7 +279,7 @@ internal static class GpuDriverClosureResolver
                     candidates.Count > 0 &&
                     candidates.All(IsNonGpuHardwareClassInf))
                 {
-                    diagnostics.Add($"跳过非显卡设备类 CopyINF: {name}");
+                    diagnostics.Add(SR.Gpu_SkippingNonDisplayCopyInf(name));
                     continue;
                 }
 
@@ -305,7 +305,7 @@ internal static class GpuDriverClosureResolver
 
                 if (candidates.Count != 1)
                 {
-                    failure = $"{kind} {name} 候选数为 {candidates.Count}，无法唯一确定";
+                    failure = SR.Gpu_DriverCandidateAmbiguous(kind,name,candidates.Count);
                     if (candidates.Count > 1) failure = "AMBIGUOUS: " + failure;
                     return false;
                 }
@@ -325,7 +325,7 @@ internal static class GpuDriverClosureResolver
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            failure = $"INF 解析失败 {fullInfPath}: {ex.Message}";
+            failure = SR.Gpu_InfParseFailed(fullInfPath,ex.Message);
             return false;
         }
     }
@@ -426,7 +426,7 @@ internal static class GpuDriverClosureResolver
         string fullFile = Path.GetFullPath(filePath);
         if (!IsWithin(fullRepo, fullFile))
         {
-            failure = $"REPARSE: 依赖路径越界: {fullFile}";
+            failure = SR.Gpu_ReparseDependencyPathEscapes(fullFile);
             return false;
         }
 
@@ -434,7 +434,7 @@ internal static class GpuDriverClosureResolver
         int firstSep = relative.IndexOf(Path.DirectorySeparatorChar);
         if (firstSep <= 0)
         {
-            failure = $"依赖文件未位于 FileRepository 包子目录内: {fullFile}";
+            failure = SR.Gpu_DependencyOutsidePackageDirectory(fullFile);
             return false;
         }
 
@@ -442,7 +442,7 @@ internal static class GpuDriverClosureResolver
         string topPackagePath = Path.Combine(fullRepo, topPackageName);
         if (!Directory.Exists(topPackagePath) || IsReparsePoint(topPackagePath))
         {
-            failure = $"REPARSE: 顶层包目录不存在或为重解析点: {topPackagePath}";
+            failure = SR.Gpu_ReparseTopLevelPackageDirectoryInvalid(topPackagePath);
             return false;
         }
 
@@ -521,24 +521,24 @@ internal static class GpuDriverClosureResolver
         missingOnly = false;
         if (Path.GetFileName(name) != name || name.Contains("..", StringComparison.Ordinal))
         {
-            failure = $"非法包目录名: {name}";
+            failure = SR.Gpu_PackageDirectoryNameInvalid(name);
             return false;
         }
         string path = Path.Combine(repository, name);
         if (!IsWithin(repository, path))
         {
-            failure = $"包目录越界: {path}";
+            failure = SR.Gpu_PackageDirectoryEscapesBoundary(path);
             return false;
         }
         if (!Directory.Exists(path))
         {
             missingOnly = true;
-            failure = $"包目录不存在: {path}";
+            failure = SR.Gpu_PackageDirectoryNotFound(path);
             return false;
         }
         if (IsReparsePoint(path))
         {
-            failure = $"包目录为重解析点: {path}";
+            failure = SR.Gpu_PackageDirectoryIsReparsePoint(path);
             return false;
         }
         directory = new DirectoryInfo(path);

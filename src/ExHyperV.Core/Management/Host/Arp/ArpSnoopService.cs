@@ -45,7 +45,7 @@ public sealed unsafe class ArpSnoopService : IDisposable
         {
             if (_state != Created) return;
             Volatile.Write(ref _state, Starting);
-            string operation = "加载 Packet Monitor 公开接口";
+            string operation = SR.Arp_LoadPacketMonitorInterface;
             try
             {
                 _api = new PacketMonitorApi();
@@ -168,20 +168,20 @@ public sealed unsafe class ArpSnoopService : IDisposable
         try
         {
             if (Volatile.Read(ref _state) is not (Starting or Running)) return;
-            if (descriptorPointer == 0) throw new InvalidDataException("缺少实时流数据描述符。");
+            if (descriptorPointer == 0) throw new InvalidDataException(SR.Arp_StreamDataDescriptorMissing);
             StreamDescriptor descriptor = Marshal.PtrToStructure<StreamDescriptor>(descriptorPointer);
             if (descriptor.Data == 0 || descriptor.DataSize > 1024 * 1024
                 || descriptor.MetadataOffset > descriptor.DataSize || descriptor.DataSize - descriptor.MetadataOffset < sizeof(StreamMetadata)
                 || descriptor.PacketOffset > descriptor.DataSize || descriptor.PacketLength > descriptor.DataSize - descriptor.PacketOffset
                 || descriptor.PacketLength > 9000)
-                throw new InvalidDataException("实时流报文范围无效。");
+                throw new InvalidDataException(SR.Arp_StreamPacketRangeInvalid);
 
             StreamMetadata metadata = Marshal.PtrToStructure<StreamMetadata>(descriptor.Data + checked((int)descriptor.MetadataOffset));
             var packet = new ReadOnlySpan<byte>((void*)(descriptor.Data + checked((int)descriptor.PacketOffset)), checked((int)descriptor.PacketLength));
             if (ArpPacketParser.TryParse(packet, metadata.PacketType, out string mac, out string address))
                 RecordObservation(mac, address);
         }
-        catch (Exception error) { FailFromCallback("PacketMonitor 实时报文", error); }
+        catch (Exception error) { FailFromCallback(SR.Arp_PacketMonitorLivePacket, error); }
     }
 
     private void OnStreamEvent(nint context, nint info, uint kind)
@@ -192,9 +192,9 @@ public sealed unsafe class ArpSnoopService : IDisposable
         {
             int reason = info == 0 ? 0 : Marshal.ReadInt32(info, 4);
             int hr = reason == 0 ? unchecked((int)0x80004005) : unchecked((int)(0x80070000u | ((uint)reason & 0xffff)));
-            FailFromCallback(kind == 2 ? "PacketMonitor 流故障" : "PacketMonitor 流意外停止", new COMException("ARP 捕获流已经停止。", hr));
+            FailFromCallback(kind == 2 ? SR.Arp_PacketMonitorStreamFault : SR.Arp_PacketMonitorStreamStoppedUnexpectedly, new COMException(SR.Arp_CaptureStreamStopped, hr));
         }
-        catch (Exception error) { FailFromCallback("PacketMonitor 流事件", error); }
+        catch (Exception error) { FailFromCallback(SR.Arp_PacketMonitorStreamEvent, error); }
     }
 
     private void FailFromCallback(string operation, Exception error)
@@ -222,14 +222,14 @@ public sealed unsafe class ArpSnoopService : IDisposable
             ? ApiErrorKind.Unsupported
             : error is UnauthorizedAccessException || code == unchecked((int)0x80070005)
                 ? ApiErrorKind.AccessDenied : ApiErrorKind.OperationFailed;
-        var failure = ApiResponse.Fail($"{operation}失败：{error.Message}", code, ApiErrorSource.Win32, error, kind);
+        var failure = ApiResponse.Fail(SR.Common_OperationFailedFormat(operation,error.Message), code, ApiErrorSource.Win32, error, kind);
         Interlocked.CompareExchange(ref _lastFailure, failure, null);
     }
 
     private static void Check(int result) => Marshal.ThrowExceptionForHR(result);
     private static void RequireHandle(nint handle)
     {
-        if (handle == 0) throw new InvalidOperationException("接口成功但未返回捕获句柄。");
+        if (handle == 0) throw new InvalidOperationException(SR.Arp_CaptureHandleMissing);
     }
 
     private static string NormMac(string? value)

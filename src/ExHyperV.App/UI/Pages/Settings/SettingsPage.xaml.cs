@@ -18,7 +18,7 @@ public sealed partial class SettingsPage : Page
     private readonly ComboBox language = new() { Width = 220 };
     private readonly ComboBox theme = new() { Width = 220 };
     private readonly ToggleSwitch accent = Switch(), showExtensions = Switch(), logging = Switch(), verbose = Switch();
-    private readonly SettingsSegmentedPill startup = new() { Width = 264 }, close = new() { Width = 220 };
+    private readonly SettingsSegmentedPill startup = new() { MinWidth = 264 }, close = new() { MinWidth = 220 };
     private readonly List<(string Hex, Button Button, FontIcon Check)> colors = [];
     private readonly List<StackPanel> sections = [];
     private readonly DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromSeconds(2.6) };

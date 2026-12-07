@@ -13,7 +13,7 @@ internal static class WmiJobWaiter
 {
     internal static WmiJobObservation Read(ManagementBaseObject job)
     {
-        var state = job["JobState"] ?? throw new InvalidOperationException("WMI 作业缺少 JobState。");
+        var state = job["JobState"] ?? throw new InvalidOperationException(SR.Wmi_JobStateMissing);
         var error = job["ErrorCode"];
         var operationalStatus = job.Properties.Cast<PropertyData>()
             .FirstOrDefault(p => p.Name.Equals("OperationalStatus", StringComparison.OrdinalIgnoreCase))?.Value as ushort[];

@@ -16,23 +16,23 @@ internal static class CoreErrorMessageResolver
             ConditionReasonCode.DynamicMemoryRunningStartupLocked => R.Cond_DynRamStartup,
             ConditionReasonCode.HostSettingMissing => R.Cond_HostSettingMissing,
             ConditionReasonCode.HostOsVersionTooLow => condition.ReasonArgs.Count >= 2
-                ? $"需要 {condition.ReasonArgs[1]}（Build {condition.ReasonArgs[0]}）或更高版本"
+                ? SR.Common_OsBuildRequired(condition.ReasonArgs[1],condition.ReasonArgs[0])
                 : R.Cond_HostSettingMissing,
             ConditionReasonCode.VmConfigVersionTooLow => condition.ReasonArgs.Count >= 2
-                ? $"需要虚拟机配置版本 {condition.ReasonArgs[0]} 及以上（当前 {condition.ReasonArgs[1]}），关机后可升级"
+                ? SR.Common_VmConfigVersionRequiredWithCurrent(condition.ReasonArgs[0],condition.ReasonArgs[1])
                 : condition.ReasonArgs.Count >= 1
-                    ? $"需要虚拟机配置版本 {condition.ReasonArgs[0]} 及以上，关机后可升级"
+                    ? SR.Common_VmConfigVersionRequired(condition.ReasonArgs[0])
                     : R.Cond_UnsupportedVmVersion,
             ConditionReasonCode.UnsupportedVmVersion => R.Cond_UnsupportedVmVersion,
-            ConditionReasonCode.RequiresGeneration2 => "仅第 2 代虚拟机支持",
-            ConditionReasonCode.RequiresGeneration1 => "仅第 1 代虚拟机支持",
+            ConditionReasonCode.RequiresGeneration2 => SR.Common_Gen2VmOnly,
+            ConditionReasonCode.RequiresGeneration1 => SR.Common_Gen1VmOnly,
             ConditionReasonCode.RequiresX64 => R.Cond_RequiresX64,
             ConditionReasonCode.RequiresArm64 => R.Cond_RequiresArm64,
             ConditionReasonCode.RequiresIntel => R.Cond_RequiresIntel,
             ConditionReasonCode.RequiresHardwareIsolation => R.Cond_RequiresHardwareIsolation,
-            ConditionReasonCode.NestedVirtualizationUnsupportedOnArm64 => "ARM64 宿主机不支持嵌套虚拟化",
+            ConditionReasonCode.NestedVirtualizationUnsupportedOnArm64 => SR.Common_Arm64NestedVirtualizationUnsupported,
             ConditionReasonCode.RequiresPerfmonPmu => R.Cond_RequiresPerfmonPmu,
-            ConditionReasonCode.RequiresPerfmonPmuAndPoweredOff => $"{R.Cond_RequiresPerfmonPmu}，{R.Cond_PoweredOff}",
+            ConditionReasonCode.RequiresPerfmonPmuAndPoweredOff => SR.Common_CommaPairFormat(R.Cond_RequiresPerfmonPmu,R.Cond_PoweredOff),
             ConditionReasonCode.UnknownSetting => R.Cond_UnknownSetting,
             ConditionReasonCode.UnsupportedBackingTypeHybrid => R.Cond_UnsupportedBackingTypeHybrid,
             ConditionReasonCode.UnsupportedTrackingPerNuma => R.Cond_UnsupportedTrackingPerNuma,

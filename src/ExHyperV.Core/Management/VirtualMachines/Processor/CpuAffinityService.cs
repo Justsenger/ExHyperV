@@ -19,7 +19,7 @@ namespace ExHyperV.Services
                 0x20000 => HcsApi.SetCpuGroupPriorityAsync(id, value),
                 0x30000 => HcsApi.SetCpuGroupIdleProcessorReserveAsync(id, value),
                 0x40000 => HcsApi.SetCpuGroupRelativeWeightAsync(id, value),
-                _ => Task.FromResult(ApiResponse.Fail("不支持复制此 CPU 组策略。", kind: ApiErrorKind.Unsupported))
+                _ => Task.FromResult(ApiResponse.Fail(SR.Processor_CpuGroupPolicyCopyUnsupported, kind: ApiErrorKind.Unsupported))
             });
         private static readonly RootAffinityWorkflowOperations RootOperations = new(
             () => Task.Run(ProcessAffinityService.GetTopology), ReadVmStateAsync, ReadPreferenceAsync,
@@ -139,7 +139,7 @@ namespace ExHyperV.Services
             ArgumentNullException.ThrowIfNull(coreIndices);
             coreIndices = coreIndices.Distinct().Order().ToList();
             if (vmId == Guid.Empty || coreIndices.Any(core => core < 0))
-                return Failed(ApiResponse.Fail("虚拟机 GUID 或处理器编号无效。", kind: ApiErrorKind.InvalidArgument));
+                return Failed(ApiResponse.Fail(SR.Processor_VmGuidOrCpuIdInvalid, kind: ApiErrorKind.InvalidArgument));
             var scheduler = HyperVSchedulerService.GetSchedulerType();
             if (scheduler is HyperVSchedulerType.Classic or HyperVSchedulerType.Core)
             {
@@ -173,7 +173,7 @@ namespace ExHyperV.Services
                             Error = saved.Success ? null : saved.Error,
                             ErrorKind = saved.ErrorKind, ErrorCode = saved.Code, ErrorSource = saved.ErrorSource,
                             SavedPreferenceStatus = saved.Success ? assessment.Status : PreferenceStatus.EnvironmentUnverified,
-                            SavedPreferenceIssue = saved.Success ? assessment.Issue : "本次选择未确认保存成功。"
+                            SavedPreferenceIssue = saved.Success ? assessment.Issue : SR.Processor_SelectionSaveUnconfirmed
                         };
                     }).ConfigureAwait(false);
                 }
@@ -189,7 +189,7 @@ namespace ExHyperV.Services
                 }
             }
             if (scheduler != HyperVSchedulerType.Root)
-                return Failed(ApiResponse.Fail("无法确定当前 Hyper-V 调度器，未修改亲和性。", kind: ApiErrorKind.Unsupported));
+                return Failed(ApiResponse.Fail(SR.Processor_SchedulerUnknownUnmodified, kind: ApiErrorKind.Unsupported));
             bool rootStarted = false;
             try
             {
@@ -211,7 +211,7 @@ namespace ExHyperV.Services
             string value = JsonSerializer.Serialize(coreIndices, CoreJson.Default.ListInt32);
             bool applied = await apply();
             bool queued = scheduler == HyperVSchedulerType.Root && !isVmRunning;
-            if (!applied && !queued) return Failed(ApiResponse.Fail("无法应用虚拟机 CPU 亲和性。", kind: ApiErrorKind.OperationFailed));
+            if (!applied && !queued) return Failed(ApiResponse.Fail(SR.Processor_AffinityApplyFailed, kind: ApiErrorKind.OperationFailed));
 
             bool saved = await persistMetadata(value);
             return new(applied ? SaveStatus.Applied : SaveStatus.Queued, saved);
@@ -229,7 +229,7 @@ namespace ExHyperV.Services
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (vmId == Guid.Empty)
-                throw new CoreOperationException(ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument));
+                throw new CoreOperationException(ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument));
             var scheduler = HyperVSchedulerService.GetSchedulerType();
             if (scheduler is HyperVSchedulerType.Classic or HyperVSchedulerType.Core)
             {
@@ -242,7 +242,7 @@ namespace ExHyperV.Services
                 };
             }
             if (scheduler != HyperVSchedulerType.Root)
-                throw new CoreOperationException(ApiResponse.Fail("无法确定当前 Hyper-V 调度器。", kind: ApiErrorKind.Unsupported));
+                throw new CoreOperationException(ApiResponse.Fail(SR.Common_HyperVSchedulerUnknown, kind: ApiErrorKind.Unsupported));
             bool started = false;
             try
             {
@@ -279,14 +279,14 @@ namespace ExHyperV.Services
         public static async Task<List<int>> GetCpuAffinityAsync(Guid vmId)
         {
             if (vmId == Guid.Empty)
-                throw new CoreOperationException(ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument));
+                throw new CoreOperationException(ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument));
             try
             {
                 var scheduler = HyperVSchedulerService.GetSchedulerType();
                 if (scheduler is HyperVSchedulerType.Classic or HyperVSchedulerType.Core)
                     return await HostResourceLock.RunAsync(HcsResource, () => ReadClassicAffinityAsync(vmId)).ConfigureAwait(false);
                 if (scheduler != HyperVSchedulerType.Root)
-                    throw new CoreOperationException(ApiResponse.Fail("无法确定当前 Hyper-V 调度器。", kind: ApiErrorKind.Unsupported));
+                    throw new CoreOperationException(ApiResponse.Fail(SR.Common_HyperVSchedulerUnknown, kind: ApiErrorKind.Unsupported));
                 return await HostResourceLock.RunAsync(RootResource(vmId), async () =>
                     RootAffinityWorkflow.DecodeMask(Require(await RootOperations.ReadProcess(vmId).ConfigureAwait(false)).Mask).ToList())
                     .ConfigureAwait(false);
@@ -300,7 +300,7 @@ namespace ExHyperV.Services
         /// <returns>当前电源状态、实际处理器选择和保存的亲和性偏好；查询失败时返回原因。</returns>
         public static async Task<ApiResponse<AffinityState>> ReadStateAsync(Guid vmId)
         {
-            if (vmId == Guid.Empty) return ApiResponse<AffinityState>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (vmId == Guid.Empty) return ApiResponse<AffinityState>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             try
             {
                 var scheduler = HyperVSchedulerService.GetSchedulerType();
@@ -308,7 +308,7 @@ namespace ExHyperV.Services
                     return ApiResponse<AffinityState>.Ok(await HostResourceLock.RunAsync(RootResource(vmId),
                         () => RootAffinityWorkflow.ReadAsync(vmId, RootOperations)).ConfigureAwait(false));
                 if (scheduler is not (HyperVSchedulerType.Classic or HyperVSchedulerType.Core))
-                    return ApiResponse<AffinityState>.Fail("无法确定当前 Hyper-V 调度器。", kind: ApiErrorKind.Unsupported);
+                    return ApiResponse<AffinityState>.Fail(SR.Common_HyperVSchedulerUnknown, kind: ApiErrorKind.Unsupported);
                 return await HostResourceLock.RunAsync(HcsResource, async () =>
                 {
                     ushort state = Require(await ReadVmStateAsync(vmId).ConfigureAwait(false));
@@ -334,21 +334,21 @@ namespace ExHyperV.Services
             var groups = Require(await HcsApi.GetAllCpuGroupsAsync().ConfigureAwait(false));
             var group = groups.SingleOrDefault(g => g.GroupId == binding.GroupId);
             if (group?.Affinity?.LogicalProcessors is not { Length: > 0 } processors)
-                throw new CoreOperationException(ApiResponse.Fail("虚拟机绑定的 CPU 组不存在或缺少处理器集合。", kind: ApiErrorKind.Conflict));
+                throw new CoreOperationException(ApiResponse.Fail(SR.Processor_BoundCpuGroupMissingOrEmpty, kind: ApiErrorKind.Conflict));
             var topology = Require(await HcsApi.GetProcessorTopologyAsync().ConfigureAwait(false));
             var valid = topology.Select(p => p.LpIndex).ToHashSet();
             if (processors.Any(p => p > int.MaxValue || !valid.Contains(p)))
-                throw new CoreOperationException(ApiResponse.Fail("CPU 组引用了当前宿主拓扑中不存在的处理器。", kind: ApiErrorKind.Conflict));
+                throw new CoreOperationException(ApiResponse.Fail(SR.Processor_CpuGroupContainsUnknownCpu, kind: ApiErrorKind.Conflict));
             var confirmed = Require(await VmCpuGroupBindingStore.ReadAsync(vmId).ConfigureAwait(false));
             if (confirmed != binding)
-                throw new CoreOperationException(ApiResponse.Fail("读取期间虚拟机 CPU 组绑定已变化，请重新读取。", kind: ApiErrorKind.Conflict));
+                throw new CoreOperationException(ApiResponse.Fail(SR.Processor_CpuGroupBindingChangedOnRead, kind: ApiErrorKind.Conflict));
             return processors.Select(p => (int)p).Distinct().Order().ToList();
         }
 
         private static T Require<T>(ApiResponse<T> response)
         {
             if (response.HasData) return response.Data;
-            throw new CoreOperationException(ApiResponse.Fail(response.Success ? "未返回所需的亲和性数据。" : response.Error,
+            throw new CoreOperationException(ApiResponse.Fail(response.Success ? SR.Processor_AffinityDataMissing : response.Error,
                 response.Code, response.ErrorSource, response.Exception, response.Success ? ApiErrorKind.NotFound : response.ErrorKind));
         }
 
@@ -360,7 +360,7 @@ namespace ExHyperV.Services
                 CleanupErrorKind = recovery is { Success: false } ? recovery.ErrorKind : ApiErrorKind.None,
                 CurrentGroupId = group, RetainedGroupId = retained,
                 SavedPreferenceStatus = PreferenceStatus.EnvironmentUnverified,
-                SavedPreferenceIssue = "本次选择未确认保存成功。"
+                SavedPreferenceIssue = SR.Processor_SelectionSaveUnconfirmed
             };
 
         // 旧格式保留用于识别既有记录；公开保存入口统一写入带环境信息的版本 2。
@@ -377,7 +377,7 @@ namespace ExHyperV.Services
             if (response.IsEmpty) return (null, PreferenceStatus.None, null);
             string json = Require(response);
             if (!AffinityPreference.TryRead(json, out var preference))
-                return (null, PreferenceStatus.InvalidConfiguration, "保存的亲和性内容无效，原元数据保留。");
+                return (null, PreferenceStatus.InvalidConfiguration, SR.Processor_SavedAffinityInvalidRetained);
             var environment = preference!.CanCompareEnvironment(AffinityPreference.HcsBackend)
                 ? await AffinityPreference.ReadEnvironmentAsync(AffinityEnvironmentReader.ReadHcsAsync).ConfigureAwait(false) : null;
             var assessment = preference.Check(AffinityPreference.HcsBackend, environment);
@@ -388,7 +388,7 @@ namespace ExHyperV.Services
         {
             var metadata = await VmMetadataService.ReadAsync(vmId).ConfigureAwait(false);
             if (!metadata.HasData)
-                return ApiResponse<string>.Fail(metadata.Success ? "未返回虚拟机元数据。" : metadata.Error,
+                return ApiResponse<string>.Fail(metadata.Success ? SR.Processor_VmMetadataMissing : metadata.Error,
                     metadata.Code, metadata.ErrorSource, metadata.Exception, metadata.Success ? ApiErrorKind.InvalidState : metadata.ErrorKind);
             return metadata.Data.TryGetValue(VmMetadataService.CpuAffinityKey, out var value)
                 ? ApiResponse<string>.Ok(value) : ApiResponse<string>.Empty();
@@ -402,9 +402,9 @@ namespace ExHyperV.Services
             if (!state.Success)
                 return ApiResponse<ushort>.Fail(state.Error, state.Code, state.ErrorSource, state.Exception, state.ErrorKind);
             if (!state.HasData || state.Data.Count == 0)
-                return ApiResponse<ushort>.Fail("未找到虚拟机。", kind: ApiErrorKind.NotFound);
+                return ApiResponse<ushort>.Fail(SR.Common_VmNotLocated, kind: ApiErrorKind.NotFound);
             if (state.Data.Count != 1)
-                return ApiResponse<ushort>.Fail("无法确定唯一的虚拟机状态。", kind: ApiErrorKind.AmbiguousTarget);
+                return ApiResponse<ushort>.Fail(SR.Processor_VmStateAmbiguous, kind: ApiErrorKind.AmbiguousTarget);
             return ApiResponse<ushort>.Ok(state.Data[0]);
         }
 

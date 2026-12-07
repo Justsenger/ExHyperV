@@ -1,0 +1,344 @@
+/* ============================================================================
+   Row 3A: DashboardScroll (VmDashboardView.xaml lines 57-90)
+   Padding="24,0,24,24" Spacing="12"
+   ============================================================================ */
+.vm-overview-scroll {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 16px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Outer Card: Border Background=VmCardBrush CornerRadius="8" Padding="12", StackPanel Spacing="12" */
+.vm-overview-card {
+  background: var(--VmCardBrush);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+/* Selector Grid: Grid ColumnSpacing="8" */
+.metric-selectors-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* VmMetricCard.cs: Height=72, Padding="16,10,16,10", CornerRadius=6, ColumnSpacing=12 */
+.vm-metric-card {
+  height: 72px;
+  padding: 10px 16px;
+  border-radius: 6px;
+  border: none;
+  background: var(--VmMetricUnselectedBg);
+  color: var(--TextFillColorPrimaryBrush);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+}
+.vm-metric-card:hover:not(.selected) {
+  background: rgba(148, 148, 148, 0.18);
+}
+.vm-metric-card.selected {
+  background: var(--VmHeaderCheckedBrush);
+  color: var(--VmHeaderForegroundBrush);
+}
+
+.vm-metric-icon {
+  font-size: 26px;
+}
+
+.vm-metric-text-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vm-metric-title {
+  font-size: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vm-metric-subline {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+  align-items: center;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.vm-metric-subtitle {
+  opacity: 0.75;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vm-metric-secreading {
+  opacity: 0.85;
+}
+
+.vm-metric-reading {
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+}
+.vm-metric-reading .unit {
+  font-size: 12px;
+}
+
+/* ResourceDetails (VmDashboardView.xaml line 67 & VmDashboardView.xaml.cs line 222) */
+.resource-details-box {
+  width: 100%;
+}
+
+/* CoreCharts Grid (LayoutCoreCharts: ColumnSpacing = RowSpacing = 6, 4 columns) */
+.core-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.memory-content-box {
+  width: 100%;
+  height: 100%;
+}
+
+/* VmUsageChart.cs:
+   ProcessorHeight = 104, Gpu = 148, Transfer = 132, Memory = ResourceDetails.Height
+   CornerRadius = 4, BorderThickness = 1,
+   BorderBrush = rgba(136,136,136,0.102), Background = rgba(255,255,255,0.031),
+   10px x 10px background mesh lines (StrokeThickness=0.5, Stroke=rgba(255,255,255,0.082))
+*/
+.vm-usage-chart {
+  height: 104px;
+  border-radius: 4px;
+  border: 1px solid var(--ChartBorderBrush);
+  background-color: var(--ChartCardBg);
+  background-image:
+    linear-gradient(to right, var(--ChartGridStroke) 0.5px, transparent 0.5px),
+    linear-gradient(to bottom, var(--ChartGridStroke) 0.5px, transparent 0.5px);
+  background-size: 10px 10px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vm-usage-chart-caption {
+  position: absolute;
+  left: 5px;
+  top: 3px;
+  font-size: 10px;
+  opacity: 0.7;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.vm-usage-chart-value {
+  font-size: 18px;
+  font-weight: 400;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.vm-usage-chart-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Device Card (VmDashboardView.xaml lines 70-87 & VmDashboardView.Devices.cs) */
+.device-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+}
+
+.device-panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gpu-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gpu-charts-grid.is-npu-single {
+  grid-template-columns: 1fr;
+}
+
+.transfer-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.storage-capacity-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+}
+.storage-capacity-line .cap-label {
+  color: var(--TextFillColorSecondaryBrush);
+  margin-right: 6px;
+}
+.storage-capacity-line .cap-num {
+  font-size: 22px;
+  color: var(--TextFillColorPrimaryBrush);
+}
+.storage-capacity-meter {
+  height: 8px;
+  margin: 8px 0 2px 0;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.winui-window[data-theme="light"] .storage-capacity-meter {
+  background: rgba(0, 0, 0, 0.08);
+}
+.storage-capacity-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--VmHeaderCheckedBrush);
+}
+.storage-cap-slim {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 2px 2px 0 2px;
+}
+.storage-cap-slim-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+.storage-capacity-meter.is-slim {
+  height: 6px;
+  margin: 0;
+  border-radius: 999px;
+}
+.storage-capacity-meter.is-slim .storage-capacity-fill {
+  border-radius: 999px;
+}
+.storage-cap-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 2px 0 2px;
+}
+.storage-cap-inline .storage-capacity-meter.is-slim {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.storage-cap-pct {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tc-canvas-head.has-cap-edge {
+  --cap-edge-h: 3px;
+  position: relative;
+  padding-bottom: calc(10px + var(--cap-edge-h));
+  border-bottom: none;
+}
+.tc-canvas-head.has-cap-edge.is-edge-6 {
+  --cap-edge-h: 16px;
+}
+.tc-canvas-head.has-cap-edge.is-edge-8 {
+  --cap-edge-h: 16px;
+}
+.tc-head-cap-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--cap-edge-h, 16px);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.winui-window[data-theme="light"] .tc-head-cap-edge {
+  background: rgba(0, 0, 0, 0.08);
+}
+.tc-head-cap-fill {
+  position: relative;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--VmHeaderCheckedBrush);
+  overflow: hidden;
+}
+.tc-head-cap-edge.is-energy .energy-bubble {
+  display: block;
+  animation: energyBubbleRise var(--bt, 0.9s) ease-out var(--bd, 0s) infinite;
+}
+
+.network-addresses-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.network-addresses-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 16px;
+}
+.network-addr-group {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  column-gap: 8px;
+  align-items: center;
+  min-height: 32px;
+}
+.network-addr-title {
+  font-size: 11px;
+  opacity: 0.8;
+}
+.network-copy-btn {
+  min-height: 32px;
+  padding: 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  font-family: Consolas, monospace;
+  font-size: 13px;
+  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  justify-self: start;
+}
+.network-copy-btn:hover {
+  background: var(--VmSelectorHoverBg);
+}
+

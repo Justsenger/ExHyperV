@@ -36,7 +36,7 @@ internal static class AffinityEnvironmentReader
     internal static string HcsFingerprint(IReadOnlyList<HcsLogicalProcessor> processors)
     {
         if (processors.Count == 0 || processors.Any(p => p is null) || processors.Select(p => p.LpIndex).Distinct().Count() != processors.Count)
-            throw new InvalidOperationException("HCS 处理器拓扑为空或编号重复。");
+            throw new InvalidOperationException(SR.Processor_HcsTopologyEmptyOrDuplicate);
         return Hash("hcs-topology-v1|" + RuntimeInformation.OSArchitecture + "|" + string.Join(";", processors.OrderBy(p => p.LpIndex)
             .Select(p => FormattableString.Invariant($"{p.LpIndex}:{p.PackageId}:{p.CoreId}:{p.NodeNumber}:{p.RootVpIndex}"))));
     }
@@ -51,11 +51,11 @@ internal static class AffinityEnvironmentReader
             using (row)
             {
                 if (!Guid.TryParse(row["UUID"]?.ToString(), out var id) || id == Guid.Empty || id == Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff"))
-                    throw new InvalidOperationException("宿主没有提供有效的 SMBIOS UUID。");
+                    throw new InvalidOperationException(SR.Processor_HostSmbiosUuidInvalid);
                 identifiers.Add(id);
             }
         }
-        if (identifiers.Count != 1) throw new InvalidOperationException("无法唯一确认宿主 SMBIOS UUID。");
+        if (identifiers.Count != 1) throw new InvalidOperationException(SR.Processor_HostSmbiosUuidAmbiguous);
         return Hash("smbios-host-v1|" + identifiers[0].ToString("D"));
     }
 

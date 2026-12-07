@@ -47,7 +47,7 @@ public sealed class VmImportDiskPreview
     /// <summary>控制器槽位显示文本；无信息时显示破折号。</summary>
     internal string SlotText => string.IsNullOrWhiteSpace(Controller) ? "--" : Controller;
     /// <summary>磁盘格式与分配类型组合的显示文本。</summary>
-    internal string KindText => string.Join(" · ", new[] { Format, Type }.Where(x => !string.IsNullOrWhiteSpace(x)));
+    internal string KindText => string.Join(" / ", new[] { Format, Type }.Where(x => !string.IsNullOrWhiteSpace(x)));
     /// <summary>虚拟容量显示文本，以 1024 为换算基数。</summary>
     internal string VirtualSizeText => FormatBytes(VirtualSize);
     /// <summary>实际文件大小显示文本；负值按 0 处理，以 1024 为换算基数。</summary>

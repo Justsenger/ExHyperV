@@ -70,7 +70,6 @@
           "variant_slot": "download-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "url": "https://manjaro.org/products/download/x86",
@@ -164,7 +163,6 @@
           "variant_slot": "download-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "url": "https://manjaro.org/products/download/x86",
@@ -258,7 +256,6 @@
           "variant_slot": "download-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "url": "https://manjaro.org/products/download/x86",

@@ -13,7 +13,7 @@ public static class VmStorageFields
     /// <references><see cref="VmStorageService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> AttachmentId = new("Storage.AttachmentId", "挂接身份", "存储", VmQueryCollection.Storage, "Storage", "AttachmentId");
+    public static readonly VmQueryField<string> AttachmentId = new("Storage.AttachmentId", nameof(SR.Query_Storage_AttachmentId), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "Storage", "AttachmentId");
 
     /// <summary>驱动器类型：挂接槽位的驱动器类型：硬盘或光驱。</summary>
     /// <fielddoc>
@@ -23,7 +23,7 @@ public static class VmStorageFields
     /// <references><see cref="VmStorageService"/>。</references>
     /// <modification kind="unavailable">驱动器创建时确定。<see cref="M:ExHyperV.Services.VmStorageService.AddDriveAsync(System.Guid,ExHyperV.Services.VmStorageAddRequest)"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<string> DriveType = new("Storage.DriveType", "驱动器类型", "存储", VmQueryCollection.Storage, "Storage", "DriveType");
+    public static readonly VmQueryField<string> DriveType = new("Storage.DriveType", nameof(SR.Query_Storage_DriveType), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "Storage", "DriveType");
 
     /// <summary>挂接来源类型：槽位的介质来源类型：虚拟磁盘、物理磁盘或空槽位。</summary>
     /// <fielddoc>
@@ -33,7 +33,7 @@ public static class VmStorageFields
     /// <references><see cref="VmStorageService"/>。</references>
     /// <modification kind="unavailable">挂接时确定介质来源。<see cref="M:ExHyperV.Services.VmStorageService.AddDriveAsync(System.Guid,ExHyperV.Services.VmStorageAddRequest)"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<string> DiskType = new("Storage.DiskType", "挂接来源类型", "存储", VmQueryCollection.Storage, "Storage", "DiskType");
+    public static readonly VmQueryField<string> DiskType = new("Storage.DiskType", nameof(SR.Query_Storage_DiskType), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "Storage", "DiskType");
 
     /// <summary>挂接目标路径：槽位当前挂接的映像文件路径或宿主设备引用。</summary>
     /// <fielddoc>
@@ -43,7 +43,7 @@ public static class VmStorageFields
     /// <references><see cref="VmStorageService"/>。</references>
     /// <modification kind="supported" input="drive.DeviceToken、newPath / newIsoPath" submission="所选驱动器介质替换">更新的是驱动器引用的介质路径，不移动文件。空路径表示退出介质；物理磁盘挂接不适用。<see cref="VmStorageService.ModifyHardDrivePathAsync"/>、<see cref="VmStorageService.ModifyDvdDrivePathAsync"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<string> Path = new("Storage.Path", "挂接目标路径", "存储", VmQueryCollection.Storage, "Storage", "Path");
+    public static readonly VmQueryField<string> Path = new("Storage.Path", nameof(SR.Query_Storage_Path), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "Storage", "Path");
 
     /// <summary>控制器类型：挂接槽位所属的控制器类型，例如 IDE 或 SCSI。</summary>
     /// <fielddoc>
@@ -53,7 +53,7 @@ public static class VmStorageFields
     /// <modification kind="unavailable">挂接时确定控制器类型。<see cref="M:ExHyperV.Services.VmStorageService.AddDriveAsync(System.Guid,ExHyperV.Services.VmStorageAddRequest)"/></modification>
     /// <values kind="format"><c>IDE</c> 或 <c>SCSI</c>。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<string> ControllerType = new("Storage.ControllerType", "控制器类型", "存储", VmQueryCollection.Storage, "Storage", "ControllerType");
+    public static readonly VmQueryField<string> ControllerType = new("Storage.ControllerType", nameof(SR.Query_Storage_ControllerType), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "Storage", "ControllerType");
 
     /// <summary>控制器编号：同类存储控制器中的编号，从 0 开始。</summary>
     /// <fielddoc>
@@ -63,7 +63,7 @@ public static class VmStorageFields
     /// <modification kind="unavailable">挂接时确定控制器。<see cref="M:ExHyperV.Services.VmStorageService.AddDriveAsync(System.Guid,ExHyperV.Services.VmStorageAddRequest)"/></modification>
     /// <values kind="format">从 <c>0</c> 开始的整数编号。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<int> ControllerNumber = new("Storage.ControllerNumber", "控制器编号", "存储", VmQueryCollection.Storage, "Storage", "ControllerNumber");
+    public static readonly VmQueryField<int> ControllerNumber = new("Storage.ControllerNumber", nameof(SR.Query_Storage_ControllerNumber), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "Storage", "ControllerNumber");
 
     /// <summary>控制器槽位：设备在所属控制器上的槽位编号，从 0 开始。</summary>
     /// <fielddoc>
@@ -73,7 +73,7 @@ public static class VmStorageFields
     /// <modification kind="unavailable">挂接时确定槽位。<see cref="M:ExHyperV.Services.VmStorageService.AddDriveAsync(System.Guid,ExHyperV.Services.VmStorageAddRequest)"/></modification>
     /// <values kind="format">从 <c>0</c> 开始的整数编号。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<int> ControllerLocation = new("Storage.ControllerLocation", "控制器槽位", "存储", VmQueryCollection.Storage, "Storage", "ControllerLocation");
+    public static readonly VmQueryField<int> ControllerLocation = new("Storage.ControllerLocation", nameof(SR.Query_Storage_ControllerLocation), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "Storage", "ControllerLocation");
 
     /// <summary>宿主物理磁盘编号：物理直通盘对应的宿主磁盘编号。</summary>
     /// <fielddoc>
@@ -84,7 +84,7 @@ public static class VmStorageFields
     /// <modification kind="operation" submission="操作流程">宿主磁盘编号由系统分配。<see cref="M:ExHyperV.Services.VmStorageService.RemoveDriveAsync(System.Guid,ExHyperV.Models.VmStorageAttachment)"/>、<see cref="M:ExHyperV.Services.VmStorageService.AddDriveAsync(System.Guid,ExHyperV.Services.VmStorageAddRequest)"/></modification>
     /// <values kind="format">非负整数，例如 <c>2</c> 对应宿主的磁盘 2。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<int> DiskNumber = new("Storage.DiskNumber", "宿主物理磁盘编号", "存储", VmQueryCollection.Storage, "Storage", "DiskNumber");
+    public static readonly VmQueryField<int> DiskNumber = new("Storage.DiskNumber", nameof(SR.Query_Storage_DiskNumber), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "Storage", "DiskNumber");
 
     /// <summary>宿主磁盘型号：物理直通盘对应的宿主磁盘型号。</summary>
     /// <fielddoc>
@@ -94,7 +94,7 @@ public static class VmStorageFields
     /// <references><see cref="VmStorageService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> DiskModel = new("Storage.DiskModel", "宿主磁盘型号", "存储", VmQueryCollection.Storage, "Storage", "DiskModel");
+    public static readonly VmQueryField<string> DiskModel = new("Storage.DiskModel", nameof(SR.Query_Storage_DiskModel), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "Storage", "DiskModel");
 
     /// <summary>宿主磁盘序列号：物理直通盘对应的宿主磁盘序列号。</summary>
     /// <fielddoc>
@@ -104,7 +104,7 @@ public static class VmStorageFields
     /// <references><see cref="VmStorageService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> SerialNumber = new("Storage.SerialNumber", "宿主磁盘序列号", "存储", VmQueryCollection.Storage, "Storage", "SerialNumber");
+    public static readonly VmQueryField<string> SerialNumber = new("Storage.SerialNumber", nameof(SR.Query_Storage_SerialNumber), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "Storage", "SerialNumber");
 
     /// <summary>宿主磁盘设备身份：物理直通盘对应的宿主 PnP 设备标识。</summary>
     /// <fielddoc>
@@ -114,7 +114,7 @@ public static class VmStorageFields
     /// <references><see cref="VmStorageService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> PnpDeviceId = new("Storage.PnpDeviceId", "宿主磁盘设备身份", "存储", VmQueryCollection.Storage, "Storage", "PnpDeviceId");
+    public static readonly VmQueryField<string> PnpDeviceId = new("Storage.PnpDeviceId", nameof(SR.Query_Storage_PnpDeviceId), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "Storage", "PnpDeviceId");
 
     /// <summary>物理磁盘挂接失效：当前物理磁盘挂接目标是否已从 Hyper-V 物理磁盘清单中消失。</summary>
     /// <fielddoc>
@@ -126,7 +126,7 @@ public static class VmStorageFields
     /// <modification kind="readonly" />
     /// <values kind="options"><c>true</c>：目标磁盘已不在宿主清单中；<c>false</c>：仍在清单中。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> IsPassthroughStale = new("Storage.IsPassthroughStale", "物理磁盘挂接失效", "存储", VmQueryCollection.Storage, "Storage", "IsPassthroughStale");
+    public static readonly VmQueryField<bool> IsPassthroughStale = new("Storage.IsPassthroughStale", nameof(SR.Query_Storage_IsPassthroughStale), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "Storage", "IsPassthroughStale");
 
     /// <summary>磁盘虚拟容量：磁盘向来宾提供的容量，单位为字节；物理直通盘返回对应宿主磁盘容量。</summary>
     /// <fielddoc>
@@ -137,7 +137,7 @@ public static class VmStorageFields
     /// <modification kind="unavailable" />
     /// <values kind="format">单位为字节；例如 <c>1073741824</c> 表示 1 GiB。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<long> CapacityBytes = new("Storage.CapacityBytes", "磁盘虚拟容量", "存储", VmQueryCollection.Storage, "DiskFiles", "CapacityBytes");
+    public static readonly VmQueryField<long> CapacityBytes = new("Storage.CapacityBytes", nameof(SR.Query_Storage_CapacityBytes), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "DiskFiles", "CapacityBytes");
 
     /// <summary>虚拟磁盘分配类型：虚拟磁盘的空间分配方式：固定磁盘预先分配容量，动态磁盘随写入增长，差分磁盘保存相对父盘的变化。</summary>
     /// <fielddoc>
@@ -147,7 +147,7 @@ public static class VmStorageFields
     /// <references><see cref="VmStorageService"/>。</references>
     /// <modification kind="unavailable" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> VirtualDiskType = new("Storage.VirtualDiskType", "虚拟磁盘分配类型", "存储", VmQueryCollection.Storage, "DiskFiles", "VirtualDiskType");
+    public static readonly VmQueryField<string> VirtualDiskType = new("Storage.VirtualDiskType", nameof(SR.Query_Storage_VirtualDiskType), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "DiskFiles", "VirtualDiskType");
 
     /// <summary>磁盘文件大小：虚拟磁盘映像文件当前的长度，单位为字节。</summary>
     /// <fielddoc>
@@ -158,7 +158,7 @@ public static class VmStorageFields
     /// <modification kind="readonly" />
     /// <values kind="format">单位为字节；例如 <c>1073741824</c> 表示 1 GiB。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<long> FileSizeBytes = new("Storage.FileSizeBytes", "磁盘文件大小", "存储", VmQueryCollection.Storage, "DiskFiles", "FileSizeBytes");
+    public static readonly VmQueryField<long> FileSizeBytes = new("Storage.FileSizeBytes", nameof(SR.Query_Storage_FileSizeBytes), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "DiskFiles", "FileSizeBytes");
 
     /// <summary>父盘路径：差分虚拟磁盘记录的直接上级父盘文件完整路径。</summary>
     /// <fielddoc>
@@ -167,7 +167,7 @@ public static class VmStorageFields
     /// <absence>非差分磁盘返回 NotApplicable，磁盘缺失或无法读取元数据时返回 Unavailable。</absence>
     /// <modification kind="readonly">不可通过状态查询直接修改，请使用存储修改入口重定位父盘路径。</modification>
     /// </fielddoc>
-    public static readonly VmQueryField<string> ParentPath = new("Storage.ParentPath", "父盘路径", "存储", VmQueryCollection.Storage, "DiskFiles", "ParentPath");
+    public static readonly VmQueryField<string> ParentPath = new("Storage.ParentPath", nameof(SR.Query_Storage_ParentPath), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "DiskFiles", "ParentPath");
 
     /// <summary>差异深度：从当前差异盘向上追溯到基盘的层级数，独立磁盘为 0，首层差分盘为 1。</summary>
     /// <fielddoc>
@@ -177,7 +177,7 @@ public static class VmStorageFields
     /// <absence>光驱与物理磁盘返回 NotApplicable，磁盘缺失或元数据无法读取时返回 Unavailable。</absence>
     /// <modification kind="unavailable">只读拓扑属性，随快照或合并操作自动变化。</modification>
     /// </fielddoc>
-    public static readonly VmQueryField<int> DiffDepth = new("Storage.DiffDepth", "差异深度", "存储", VmQueryCollection.Storage, "DiskFiles", "DiffDepth");
+    public static readonly VmQueryField<int> DiffDepth = new("Storage.DiffDepth", nameof(SR.Query_Storage_DiffDepth), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "DiskFiles", "DiffDepth");
 
     /// <summary>根基盘路径：沿直接父盘逐层向上追溯得到的最底层独立磁盘路径。</summary>
     /// <fielddoc>
@@ -186,7 +186,7 @@ public static class VmStorageFields
     /// <absence>非差分磁盘返回 NotApplicable，父链断裂或存在文件不可读时返回 Unavailable。</absence>
     /// <modification kind="unavailable">只读拓扑属性，无法直接修改。</modification>
     /// </fielddoc>
-    public static readonly VmQueryField<string> BasePath = new("Storage.BasePath", "根基盘路径", "存储", VmQueryCollection.Storage, "DiskFiles", "BasePath");
+    public static readonly VmQueryField<string> BasePath = new("Storage.BasePath", nameof(SR.Query_Storage_BasePath), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "DiskFiles", "BasePath");
 
     /// <summary>磁盘读取速率：磁盘当前的读取速率，单位为字节每秒。</summary>
     /// <fielddoc>
@@ -196,7 +196,7 @@ public static class VmStorageFields
     /// <modification kind="readonly" />
     /// <values kind="format">单位为字节/秒；例如 <c>1048576</c> 表示 1 MiB/s。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<long> ReadBytesPerSecond = new("Storage.ReadBytesPerSecond", "磁盘读取速率", "存储", VmQueryCollection.Storage, "DiskPerformance", "ReadBytesPerSecond");
+    public static readonly VmQueryField<long> ReadBytesPerSecond = new("Storage.ReadBytesPerSecond", nameof(SR.Query_Storage_ReadBytesPerSecond), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "DiskPerformance", "ReadBytesPerSecond");
 
     /// <summary>磁盘写入速率：磁盘当前的写入速率，单位为字节每秒。</summary>
     /// <fielddoc>
@@ -206,7 +206,7 @@ public static class VmStorageFields
     /// <modification kind="readonly" />
     /// <values kind="format">单位为字节/秒；例如 <c>1048576</c> 表示 1 MiB/s。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<long> WriteBytesPerSecond = new("Storage.WriteBytesPerSecond", "磁盘写入速率", "存储", VmQueryCollection.Storage, "DiskPerformance", "WriteBytesPerSecond");
+    public static readonly VmQueryField<long> WriteBytesPerSecond = new("Storage.WriteBytesPerSecond", nameof(SR.Query_Storage_WriteBytesPerSecond), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "DiskPerformance", "WriteBytesPerSecond");
 
     /// <summary>磁盘读取 IOPS：磁盘当前每秒发生的读取操作次数。</summary>
     /// <fielddoc>
@@ -216,7 +216,7 @@ public static class VmStorageFields
     /// <modification kind="readonly" />
     /// <values kind="format">单位为次/秒（IOPS）。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<long> ReadOperationsPerSecond = new("Storage.ReadOperationsPerSecond", "磁盘读取 IOPS", "存储", VmQueryCollection.Storage, "DiskPerformance", "ReadOperationsPerSecond");
+    public static readonly VmQueryField<long> ReadOperationsPerSecond = new("Storage.ReadOperationsPerSecond", nameof(SR.Query_Storage_ReadOperationsPerSecond), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "DiskPerformance", "ReadOperationsPerSecond");
 
     /// <summary>磁盘写入 IOPS：磁盘当前每秒发生的写入操作次数。</summary>
     /// <fielddoc>
@@ -226,7 +226,7 @@ public static class VmStorageFields
     /// <modification kind="readonly" />
     /// <values kind="format">单位为次/秒（IOPS）。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<long> WriteOperationsPerSecond = new("Storage.WriteOperationsPerSecond", "磁盘写入 IOPS", "存储", VmQueryCollection.Storage, "DiskPerformance", "WriteOperationsPerSecond");
+    public static readonly VmQueryField<long> WriteOperationsPerSecond = new("Storage.WriteOperationsPerSecond", nameof(SR.Query_Storage_WriteOperationsPerSecond), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "DiskPerformance", "WriteOperationsPerSecond");
 
     /// <summary>磁盘队列深度：当前虚拟存储设备的平均 IO 队列长度。</summary>
     /// <fielddoc>
@@ -236,7 +236,7 @@ public static class VmStorageFields
     /// <modification kind="readonly" />
     /// <values kind="format">非负整数，值越大表示正在排队的 IO 请求越多。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<long> QueueLength = new("Storage.QueueLength", "磁盘队列深度", "存储", VmQueryCollection.Storage, "DiskPerformance", "QueueLength");
+    public static readonly VmQueryField<long> QueueLength = new("Storage.QueueLength", nameof(SR.Query_Storage_QueueLength), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "DiskPerformance", "QueueLength");
 
     /// <summary>磁盘错误计数：虚拟存储设备累计发生的 IO 错误次数。</summary>
     /// <fielddoc>
@@ -246,7 +246,7 @@ public static class VmStorageFields
     /// <modification kind="readonly" />
     /// <values kind="format">正常为 <c>0</c>；大于 0 表示出现过存储 IO 错误。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<long> ErrorCount = new("Storage.ErrorCount", "磁盘错误计数", "存储", VmQueryCollection.Storage, "DiskPerformance", "ErrorCount");
+    public static readonly VmQueryField<long> ErrorCount = new("Storage.ErrorCount", nameof(SR.Query_Storage_ErrorCount), nameof(SR.QueryCategory_Storage), VmQueryCollection.Storage, "DiskPerformance", "ErrorCount");
 
     internal static readonly VmQueryField[] Items = [AttachmentId, DriveType, DiskType, Path, ControllerType, ControllerNumber, ControllerLocation, DiskNumber, DiskModel, SerialNumber, PnpDeviceId, IsPassthroughStale, CapacityBytes, VirtualDiskType, FileSizeBytes, ParentPath, DiffDepth, BasePath, ReadBytesPerSecond, WriteBytesPerSecond, ReadOperationsPerSecond, WriteOperationsPerSecond, QueueLength, ErrorCount];
 }

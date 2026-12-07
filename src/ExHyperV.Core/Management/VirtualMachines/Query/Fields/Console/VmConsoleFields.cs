@@ -13,7 +13,7 @@ public static class VmConsoleFields
     /// <modification kind="supported" input="enable" submission="单项提交">仅支持第二代虚拟机，且要求虚拟机未运行。<see cref="VmConsoleSupportService.SetConsoleSupportAsync"/></modification>
     /// <values kind="options"><c>true</c>：配置了合成显示控制器；<c>false</c>：未配置。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> BasicEnabled = new("Console.BasicEnabled", "基本控制台开关", "控制台", VmQueryCollection.VirtualMachine, "DisplayPresence", "BasicEnabled");
+    public static readonly VmQueryField<bool> BasicEnabled = new("Console.BasicEnabled", nameof(SR.Query_Console_BasicEnabled), nameof(SR.QueryCategory_Console), VmQueryCollection.VirtualMachine, "DisplayPresence", "BasicEnabled");
 
     /// <summary>增强会话可用状态：Hyper-V 当前是否报告增强会话已可用。</summary>
     /// <fielddoc>
@@ -22,7 +22,7 @@ public static class VmConsoleFields
     /// <source>Msvm_ComputerSystem，读取或派生 EnhancedSessionModeState。</source>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<bool> EnhancedAvailable = new("Console.EnhancedAvailable", "增强会话可用状态", "控制台", VmQueryCollection.VirtualMachine, "Computer", "EnhancedSessionModeState", o => Convert.ToUInt16(o) == 2);
+    public static readonly VmQueryField<bool> EnhancedAvailable = new("Console.EnhancedAvailable", nameof(SR.Query_Console_EnhancedAvailable), nameof(SR.QueryCategory_Console), VmQueryCollection.VirtualMachine, "Computer", "EnhancedSessionModeState", o => Convert.ToUInt16(o) == 2);
 
     /// <summary>控制台断开时锁定：是否配置在控制台断开连接时锁定来宾系统。</summary>
     /// <fielddoc>
@@ -31,7 +31,7 @@ public static class VmConsoleFields
     /// <modification kind="supported" input="enabled" submission="单项提交"><see cref="VmConsoleSupportService.SetLockOnDisconnectAsync"/></modification>
     /// <values kind="options"><c>true</c>：断开时锁定；<c>false</c>：不自动锁定。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> LockOnDisconnect = new("Console.LockOnDisconnect", "控制台断开时锁定", "控制台", VmQueryCollection.VirtualMachine, "Settings", "LockOnDisconnect");
+    public static readonly VmQueryField<bool> LockOnDisconnect = new("Console.LockOnDisconnect", nameof(SR.Query_Console_LockOnDisconnect), nameof(SR.QueryCategory_Console), VmQueryCollection.VirtualMachine, "Settings", "LockOnDisconnect");
 
     /// <summary>增强会话剪贴板共享：是否允许在增强会话中同步剪贴板。</summary>
     /// <fielddoc>
@@ -40,7 +40,7 @@ public static class VmConsoleFields
     /// <modification kind="supported" input="clipboard, audioOutput, audioInput" submission="整组提交"><see cref="VmConsoleSupportService.SetEnhancedFeaturesAsync"/></modification>
     /// <values kind="options"><c>true</c>（默认）：允许共享剪贴板，<c>false</c>：禁用增强会话剪贴板通道。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> EnhancedClipboard = new("Console.EnhancedClipboard", "增强会话剪贴板共享", "控制台", VmQueryCollection.VirtualMachine, "ConsoleFeatures", "EnhancedClipboard");
+    public static readonly VmQueryField<bool> EnhancedClipboard = new("Console.EnhancedClipboard", nameof(SR.Query_Console_EnhancedClipboard), nameof(SR.QueryCategory_Console), VmQueryCollection.VirtualMachine, "ConsoleFeatures", "EnhancedClipboard");
 
     /// <summary>增强会话声音输出：是否允许在增强会话中输出虚拟机声音。</summary>
     /// <fielddoc>
@@ -49,7 +49,7 @@ public static class VmConsoleFields
     /// <modification kind="supported" input="clipboard, audioOutput, audioInput" submission="整组提交"><see cref="VmConsoleSupportService.SetEnhancedFeaturesAsync"/></modification>
     /// <values kind="options"><c>true</c>（默认）：允许接收来宾声音，<c>false</c>：禁用增强会话声音输出通道。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> EnhancedAudioOutput = new("Console.EnhancedAudioOutput", "增强会话声音输出", "控制台", VmQueryCollection.VirtualMachine, "ConsoleFeatures", "EnhancedAudioOutput");
+    public static readonly VmQueryField<bool> EnhancedAudioOutput = new("Console.EnhancedAudioOutput", nameof(SR.Query_Console_EnhancedAudioOutput), nameof(SR.QueryCategory_Console), VmQueryCollection.VirtualMachine, "ConsoleFeatures", "EnhancedAudioOutput");
 
     /// <summary>增强会话麦克风输入：是否允许在增强会话中传入本机麦克风。</summary>
     /// <fielddoc>
@@ -58,7 +58,7 @@ public static class VmConsoleFields
     /// <modification kind="supported" input="clipboard, audioOutput, audioInput" submission="整组提交"><see cref="VmConsoleSupportService.SetEnhancedFeaturesAsync"/></modification>
     /// <values kind="options"><c>true</c>（默认）：允许传入麦克风，<c>false</c>：禁用增强会话麦克风通道。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> EnhancedAudioInput = new("Console.EnhancedAudioInput", "增强会话麦克风输入", "控制台", VmQueryCollection.VirtualMachine, "ConsoleFeatures", "EnhancedAudioInput");
+    public static readonly VmQueryField<bool> EnhancedAudioInput = new("Console.EnhancedAudioInput", nameof(SR.Query_Console_EnhancedAudioInput), nameof(SR.QueryCategory_Console), VmQueryCollection.VirtualMachine, "ConsoleFeatures", "EnhancedAudioInput");
 
     internal static readonly VmQueryField[] Items = [BasicEnabled, EnhancedAvailable, LockOnDisconnect, EnhancedClipboard, EnhancedAudioOutput, EnhancedAudioInput];
 }

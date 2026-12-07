@@ -1,0 +1,1056 @@
+/* ============================================================================
+   VirtualMachinesPage.xaml (Grid Padding="12" ColumnSpacing="12", Col0=216)
+   ============================================================================ */
+.vm-page-grid {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 12px;
+  height: 100%;
+  min-height: 0;
+}
+.vm-page-grid.vm-compact-list {
+  grid-template-columns: 176px minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 10px;
+}
+.vm-page-grid.vm-compact-list .vm-summary-card[data-summary-variant^="mid-"] {
+  margin: 10px 12px 0 12px;
+  padding: 12px 14px;
+  min-height: 104px;
+}
+.vm-page-grid.vm-compact-list .vm-summary-card[data-summary-variant^="mid-"] .vm-summary-grid {
+  column-gap: 12px;
+}
+
+/* Left VM List (VirtualMachinesPage.xaml lines 15-38) */
+.vm-list-pane {
+  background: var(--VmListBrush);
+  border: 1px solid var(--VmStrokeBrush);
+  border-radius: 8px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 0;
+}
+
+.vm-search-row {
+  margin: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vm-search-grid {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.vm-add-btn {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.vm-add-btn:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+.vm-add-btn.active {
+  background: var(--SubtleFillColorSecondaryBrush);
+  border-color: var(--ControlStrokeColorDefaultBrush);
+}
+
+.vm-search-input {
+  width: 100%;
+  height: 32px;
+  min-height: 28px;
+  background: var(--ControlFillColorDefaultBrush);
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  border-bottom: 1px solid var(--TextFillColorTertiaryBrush);
+  border-radius: 4px;
+  padding: 0 32px 0 10px;
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 14px;
+  font-weight: 400;
+  outline: none;
+}
+.vm-search-input::placeholder {
+  color: var(--TextFillColorSecondaryBrush);
+}
+.vm-search-input:focus {
+  border-bottom: 2px solid var(--VmAccentBrush);
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.vm-search-icon {
+  position: absolute;
+  right: 8px;
+  font-size: 16px;
+  color: var(--TextFillColorSecondaryBrush);
+  pointer-events: none;
+}
+
+.vm-listview {
+  padding: 0 4px 4px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.vm-list-empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--TextFillColorSecondaryBrush);
+  user-select: none;
+}
+
+.vm-listitem {
+  min-height: 40px;
+  padding: 6px 10px 6px 4px;
+  margin: 0;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  position: relative;
+}
+.vm-listitem.in-group {
+  padding-left: 16px;
+}
+.vm-listitem:hover {
+  background: var(--SubtleFillColorTertiaryBrush);
+}
+.vm-listitem.selected {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+.vm-listitem.selected::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 16px;
+  border-radius: 1.5px;
+  background: var(--VmAccentBrush);
+}
+
+.vm-state-ellipse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin: 0 8px 0 6px;
+  flex-shrink: 0;
+  background: var(--TextFillColorTertiaryBrush);
+}
+.vm-state-ellipse.running {
+  background: var(--SystemFillColorSuccessBrush);
+}
+
+.vm-item-glyph {
+  font-size: 16px;
+  margin-right: 8px;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-item-name {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============================================================================
+   Right VmDashboardView.xaml
+   ============================================================================ */
+.vm-dashboard-border {
+  position: relative;
+  background: var(--VmSurfaceBrush);
+  border: 1px solid var(--VmStrokeBrush);
+  border-radius: 8px;
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  overflow: hidden;
+}
+
+/* Row 0: Summary Card (compact gutter 16px) */
+.vm-summary-card {
+  margin: 12px 16px 0 16px;
+  padding: 20px;
+  min-height: 160px;
+  background: var(--VmSummaryBrush);
+  border: 1px solid var(--VmStrokeBrush);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  overflow: visible;
+}
+
+.vm-summary-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  column-gap: 24px;
+  align-items: center;
+}
+
+.vm-artwork-box {
+  width: 120px;
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.vm-system-icon-panel {
+  width: 120px;
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vm-os-image {
+  width: 104px;
+  height: 104px;
+  object-fit: contain;
+}
+
+/* MonitorPreview (VmDashboardView.xaml lines 19-25) */
+.vm-monitor-preview {
+  width: 120px;
+  height: 112px;
+  flex-shrink: 0;
+  position: relative;
+}
+.vm-monitor-neck {
+  width: 18px;
+  height: 18px;
+  background: #777777;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 6px;
+}
+.vm-monitor-base {
+  width: 64px;
+  height: 5px;
+  background: #999999;
+  border-radius: 2px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+}
+.vm-monitor-screen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 90px;
+  background: #141414;
+  border: 2px solid #262626;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.vm-monitor-inner {
+  width: 100%;
+  height: 100%;
+  background: #141414;
+}
+
+.vm-summary-right {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto auto;
+  column-gap: 16px;
+  align-items: start;
+  min-width: 0;
+  overflow: visible;
+}
+
+/* Title & Action Stack (Start / Connect) */
+.vm-title-row {
+  display: contents;
+}
+
+.vm-name-text {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.2;
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vm-summary-actions {
+  grid-column: 2;
+  grid-row: 1 / 5;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 110px;
+}
+
+.power-split-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 36px;
+}
+
+.power-main-btn {
+  flex: 1;
+  height: 36px;
+  border: none;
+  font-size: 14px;
+  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.12s;
+  cursor: pointer;
+}
+.power-main-btn:hover { opacity: 0.92; }
+
+.vm-connect-btn {
+  width: 100%;
+  height: 36px;
+  padding: 6px 20px;
+  border-radius: 8px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 14px;
+  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.vm-connect-btn:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+.vm-connect-btn:active {
+  background: var(--ControlFillColorTertiaryBrush);
+  opacity: 0.9;
+}
+
+/* Stopped: Padding="41,6,41,6", CornerRadius="8", Background=Accent, Foreground=Black */
+.power-split-wrap.stopped .power-main-btn {
+  padding: 6px 41px;
+  border-radius: 8px;
+  background: var(--VmAccentBrush);
+  color: var(--VmHeaderForegroundBrush);
+}
+
+/* Running: Padding="24,0,24,0", CornerRadius="8,0,0,8", Background=#F44336, Foreground=White */
+.power-split-wrap.running .power-main-btn {
+  padding: 0 24px;
+  border-radius: 8px 0 0 8px;
+  background: #F44336;
+  color: #FFFFFF;
+}
+
+.power-drop-btn {
+  height: 36px;
+  padding: 0 8px;
+  border: none;
+  border-left: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 0 8px 8px 0;
+  background: #F44336;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  cursor: pointer;
+}
+.power-drop-btn:hover { background: #E53935; }
+
+.power-flyout {
+  position: absolute;
+  right: 0;
+  top: 40px;
+  min-width: 140px;
+  background: var(--SolidBackgroundFillColorQuarternaryBrush);
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  border-radius: 6px;
+  padding: 4px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  z-index: 100;
+}
+
+.power-flyout-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--DividerStrokeColorDefaultBrush);
+}
+
+.power-flyout-item {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.power-flyout-item:hover { background: var(--SubtleFillColorSecondaryBrush); }
+.power-flyout-item.danger { color: #E81123; }
+
+/* State & Uptime Row (Margin="0,0,0,12" Spacing="6") */
+.vm-state-row {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: hidden;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.vm-state-icon {
+  font-size: 16px;
+}
+
+.vm-state-label {
+  margin-right: 6px;
+}
+
+/* Badges Rows (Two horizontal StackPanels, Spacing="8", Row1 Margin="0,0,0,8") */
+.vm-badges-row {
+  grid-column: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: hidden;
+  gap: 8px;
+}
+.vm-badges-row:empty {
+  display: none;
+}
+.vm-badges-row.row-1 {
+  grid-row: 3;
+  margin-bottom: 8px;
+}
+.vm-badges-row.row-2 {
+  grid-row: 4;
+}
+
+/* BadgeStyle: Background=VmBadgeBrush, BorderBrush=VmStrokeBrush, BorderThickness=1, CornerRadius=4, Padding="10,6" */
+.vm-badge {
+  background: var(--VmBadgeBrush);
+  border: 1px solid var(--VmStrokeBrush);
+  border-radius: 4px;
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-badge-icon {
+  font-size: 14px;
+}
+
+.vm-badge-svg-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.vm-badge-text {
+  white-space: nowrap;
+}
+
+button.vm-badge {
+  cursor: pointer;
+}
+
+.vm-uptime-label {
+  margin-right: 6px;
+}
+
+.vm-gen-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.vm-gen-inline:hover {
+  opacity: 0.85;
+}
+
+.vm-version-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+}
+
+.vm-guid-text {
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.vm-badge:hover {
+  background: var(--VmSelectorHoverBg);
+}
+
+.vm-os-picker-anchor {
+  position: relative;
+  grid-column: 1;
+  grid-row: 4;
+}
+
+.vm-os-badge-img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.vm-os-badge-chevron {
+  font-size: 10px;
+  opacity: 0.72;
+  margin-left: 2px;
+}
+
+.os-picker-flyout {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  width: 440px;
+  max-width: min(440px, calc(100vw - 64px));
+  padding: 12px;
+  background: #2C2C2C;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.os-picker-flyout[hidden] {
+  display: none;
+}
+
+.os-picker-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.os-picker-search-icon {
+  position: absolute;
+  left: 10px;
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+  pointer-events: none;
+}
+
+.os-picker-search {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px 0 30px;
+  border-radius: 6px;
+  border: 1px solid var(--VmStrokeBrush);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.os-picker-search:focus {
+  border-color: var(--AccentLight2);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.os-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.os-picker-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--TextFillColorPrimaryBrush);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.os-picker-item:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.os-picker-item.selected {
+  background: rgba(96, 205, 255, 0.14);
+  border-color: rgba(96, 205, 255, 0.55);
+}
+
+.os-picker-item-img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.os-picker-item-label {
+  font-size: 11.5px;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.os-picker-empty {
+  grid-column: 1 / -1;
+  padding: 20px 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+/* ============================================================================
+   Row 1: PageTabs (VmDashboardView.xaml line 55 + VmTabs.cs)
+   Margin="24,16,24,12", Spacing="4", Button MinWidth="64" Height="36" Padding="12,0,12,3" CornerRadius="6,6,0,0"
+   ============================================================================ */
+.vm-pagetabs {
+  position: relative;
+  margin: 10px 16px 8px 16px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+}
+.vm-pagetabs::-webkit-scrollbar { height: 0; }
+
+.vm-tab-btn {
+  min-width: 64px;
+  height: 40px;
+  padding: 0 12px 3px 12px;
+  border: none;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 13px;
+  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  position: relative;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.vm-tab-btn:hover:not(.selected) {
+  background: var(--VmSelectorHoverBg);
+}
+.vm-tab-btn.selected {
+  background: var(--ControlFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+.vm-tab-btn.selected::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 32px;
+  height: 3px;
+  border-radius: 1.5px;
+  background: var(--VmAccentBrush);
+}
+
+/* Row 2: ErrorBar InfoBar */
+#dashboardNoticeWrap {
+  position: relative;
+}
+.winui-infobar {
+  margin: 0 16px 8px 16px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(108, 203, 95, 0.32);
+  background: var(--SystemFillColorSuccessBackgroundBrush);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.winui-infobar.is-settings-bar {
+  margin: 0 0 12px 0;
+  flex-shrink: 0;
+}
+.vm-settings-right {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.winui-infobar.is-toast {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 12px 8px 14px;
+  border-radius: 8px;
+  z-index: 150;
+  background: rgba(24, 58, 36, 0.95);
+  color: #FFFFFF;
+  border: 1px solid rgba(108, 203, 95, 0.38);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(12px);
+  white-space: nowrap;
+  max-width: calc(100% - 48px);
+}
+.winui-infobar-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.winui-infobar-icon {
+  color: var(--SystemFillColorSuccessBrush);
+  font-size: 16px;
+  flex-shrink: 0;
+}
+.winui-infobar.is-toast .pane-toggle-btn {
+  color: inherit;
+}
+
+/* Bottom Center Floating Feedback (FloatingSuccessToast + FloatingNoticeBanner) */
+.winui-floating-toast {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(calc(100% - 48px), 780px);
+  z-index: 160;
+  height: 28px;
+  padding: 0 12px 0 9px;
+  border-radius: 14px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: #393D1B;
+  color: var(--TextFillColorPrimaryBrush);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+.winui-floating-toast[hidden] {
+  display: none !important;
+}
+.winui-floating-toast > span:last-child {
+  min-width: 0;
+  line-height: 1.5;
+  padding-block: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.winui-floating-toast-badge {
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: #6CCB5F;
+  color: #000000;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  flex-shrink: 0;
+}
+
+.winui-floating-banner {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: fit-content;
+  max-width: min(calc(100% - 48px), 780px);
+  z-index: 160;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border-radius: 15px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: #442726;
+  color: var(--TextFillColorPrimaryBrush);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+.winui-floating-banner[hidden] {
+  display: none !important;
+}
+.winui-floating-banner-badge {
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: #FF99A4;
+  color: #000000;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  flex-shrink: 0;
+}
+.winui-floating-banner-text {
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.winui-floating-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.winui-floating-banner-action-host {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.winui-floating-banner-action-host[hidden] {
+  display: none !important;
+}
+.winui-floating-banner-details {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  border-radius: 11px;
+}
+.winui-floating-banner-details[hidden] {
+  display: none !important;
+}
+.winui-dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 900;
+  background: rgba(0, 0, 0, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.winui-dialog-backdrop[hidden] {
+  display: none !important;
+}
+.winui-dialog {
+  width: min(460px, 100%);
+  border-radius: 8px;
+  background: var(--SolidBackgroundFillColorTertiaryBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  padding: 20px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.winui-dialog-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+.winui-dialog-body-box {
+  border-radius: 6px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorSecondaryBrush);
+  padding: 12px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.winui-dialog-body-text {
+  margin: 0;
+  font-family: 'Segoe UI Variable Text', 'Microsoft YaHei UI', sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+.winui-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.winui-floating-banner-close {
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  border: none;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.winui-floating-banner-close:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.winui-floating-banner.is-warning {
+  background: #433519;
+}
+.winui-floating-banner.is-warning .winui-floating-banner-badge {
+  background: #FCE100;
+}
+.winui-floating-banner.is-warning .winui-floating-banner-badge,
+.winui-floating-banner-badge.is-warning {
+  background: #FCE100;
+  color: #000000;
+  font-size: 16px;
+}
+.winui-floating-banner.is-warning .winui-floating-banner-badge .fi,
+.winui-floating-banner-badge.is-warning .fi {
+  transform: translateY(-0.045em);
+}
+.winui-floating-banner.is-info {
+  background: #272727;
+}
+.winui-floating-banner.is-info .winui-floating-banner-badge {
+  background: #60CDFF;
+}
+.winui-floating-banner.is-success {
+  background: #393D1B;
+}
+.winui-floating-banner.is-success .winui-floating-banner-badge {
+  background: #6CCB5F;
+}
+
+.winui-window[data-theme="light"] .winui-floating-toast {
+  background: #DFF6DD;
+}
+.winui-window[data-theme="light"] .winui-floating-toast-badge {
+  background: #0F7B0F;
+  color: #FFFFFF;
+}
+.winui-window[data-theme="light"] .winui-floating-banner {
+  background: #FDE7E9;
+}
+.winui-window[data-theme="light"] .winui-floating-banner-badge {
+  background: #C42B1C;
+  color: #FFFFFF;
+}
+.winui-window[data-theme="light"] .winui-floating-banner.is-warning {
+  background: #FFF4CE;
+}
+.winui-window[data-theme="light"] .winui-floating-banner.is-warning .winui-floating-banner-badge {
+  background: #9D5D00;
+}
+.winui-window[data-theme="light"] .winui-floating-banner.is-warning .winui-floating-banner-badge,
+.winui-window[data-theme="light"] .winui-floating-banner-badge.is-warning {
+  background: #9D5D00;
+  color: #FFFFFF;
+}
+.winui-window[data-theme="light"] .winui-floating-banner.is-info {
+  background: #F4F4F4;
+}
+.winui-window[data-theme="light"] .winui-floating-banner.is-info .winui-floating-banner-badge {
+  background: #005FB8;
+}
+.winui-window[data-theme="light"] .winui-floating-banner.is-success {
+  background: #DFF6DD;
+}
+.winui-window[data-theme="light"] .winui-floating-banner.is-success .winui-floating-banner-badge {
+  background: #0F7B0F;
+}
+.compute-inline-status {
+  margin-right: 4px;
+  font-size: 12.5px;
+  color: var(--SystemFillColorSuccessBrush);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+}
+.compute-inline-status.is-visible {
+  opacity: 1;
+}
+

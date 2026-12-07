@@ -30,7 +30,7 @@ internal static class BcdStoreClient
     internal static ApiResponse<ulong> Read(BcdSetting setting, Func<ISession> open)
     {
         if (!TryGetElement(setting, out uint element, out _))
-            return ApiResponse<ulong>.Fail("未指定受支持的 BCD 配置项。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<ulong>.Fail(SR.Bcd_SupportedElementRequired, kind: ApiErrorKind.InvalidArgument);
         try
         {
             using ISession session = open();
@@ -38,38 +38,38 @@ internal static class BcdStoreClient
         }
         catch (Exception ex)
         {
-            return ReadFailure("读取当前启动项失败", ex);
+            return ReadFailure(SR.Bcd_BootEntryReadFailed, ex);
         }
     }
 
     internal static ApiResponse Set(BcdSetting setting, ulong value, Func<ISession> open)
     {
         if (!TryGetElement(setting, out uint element, out ulong maxValue) || value > maxValue)
-            return ApiResponse.Fail("BCD 配置项或取值无效。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Bcd_ElementOrValueInvalid, kind: ApiErrorKind.InvalidArgument);
         bool writeStarted = false;
         try
         {
             using ISession session = open();
             ApiResponse written;
             try { writeStarted = true; written = session.Write(element, value); }
-            catch (Exception ex) { return Failure("BCD 写入调用未能返回确定结果", ex, writeSubmitted: true); }
+            catch (Exception ex) { return Failure(SR.Bcd_WriteResultIndeterminate, ex, writeSubmitted: true); }
             if (!written.Success) return written;
 
             ApiResponse<ulong> actual;
             try { actual = session.Read(element); }
-            catch (Exception ex) { actual = ReadFailure("读回当前启动项失败", ex); }
+            catch (Exception ex) { actual = ReadFailure(SR.Bcd_BootEntryReadBackFailed, ex); }
             if (!actual.Success)
-                return ApiResponse.Fail($"BCD 写入已返回成功，但读回复核失败：{actual.Error}", actual.Code,
+                return ApiResponse.Fail(SR.Bcd_WriteReadBackFailed(actual.Error), actual.Code,
                     actual.ErrorSource, actual.Exception, ApiErrorKind.OutcomeUnknown);
             if (!actual.HasData)
-                return ApiResponse.Fail("BCD 写入已返回成功，但读回时该配置项不存在。", kind: ApiErrorKind.Conflict);
+                return ApiResponse.Fail(SR.Bcd_WriteReadBackElementMissing, kind: ApiErrorKind.Conflict);
             if (actual.Data != value)
-                return ApiResponse.Fail($"BCD 写入已返回成功，但读回值为 {actual.Data}，预期为 {value}。", kind: ApiErrorKind.Conflict);
+                return ApiResponse.Fail(SR.Bcd_WriteReadBackValueMismatch(actual.Data,value), kind: ApiErrorKind.Conflict);
             return ApiResponse.Ok();
         }
         catch (Exception ex)
         {
-            return Failure("处理当前启动项失败", ex, writeStarted);
+            return Failure(SR.Bcd_BootEntryProcessFailed, ex, writeStarted);
         }
     }
 
@@ -102,7 +102,7 @@ internal static class BcdStoreClient
         using var result = Invoke(store, "OpenObject", ("Id", CurrentBootObject));
         using var info = RequiredObject(result, "Object");
         if (!Guid.TryParse(info["Id"] as string, out Guid id) || id == Guid.Empty)
-            throw new ProviderFailureException("BCD Provider 未返回有效的当前启动项身份。");
+            throw new ProviderFailureException(SR.Bcd_BootEntryIdentityInvalid);
         // 仅用已解析 GUID 构造系统存储对象，不接受 Provider 回传的任意存储路径。
         var current = new ManagementObject(scope,
             new ManagementPath($"BcdObject.Id=\"{id:B}\",StoreFilePath=\"\""), null);
@@ -123,20 +123,20 @@ internal static class BcdStoreClient
                 // 只在 GetElement 阶段解释为缺省；打开存储或启动对象失败不得成为 Empty。
                 // 元素不存在与整个对象已消失可能使用相同原生错误，先重查当前对象。
                 try { current.Get(); return ApiResponse<ulong>.Empty(); }
-                catch (Exception identityError) { return ReadFailure("BCD 配置项缺失，且当前启动项身份无法重新核验", identityError); }
+                catch (Exception identityError) { return ReadFailure(SR.Bcd_ElementMissingIdentityUnverified, identityError); }
             }
-            catch (Exception ex) { return ReadFailure("读取 BCD 配置项失败", ex); }
+            catch (Exception ex) { return ReadFailure(SR.Bcd_ElementReadFailed, ex); }
             using (result)
             {
                 try
                 {
                     using var item = RequiredObject(result, "Element");
                     if (item["Type"] is not uint returnedType || returnedType != element || item["Integer"] is not ulong value)
-                        return ApiResponse<ulong>.Fail("BCD Provider 返回的元素类型或整数值无效。",
+                        return ApiResponse<ulong>.Fail(SR.Bcd_ElementTypeOrIntegerInvalid,
                             source: ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed);
                     return ApiResponse<ulong>.Ok(value);
                 }
-                catch (Exception ex) { return ReadFailure("BCD Provider 返回的配置项无效", ex); }
+                catch (Exception ex) { return ReadFailure(SR.Bcd_ProviderElementInvalid, ex); }
             }
         }
 
@@ -153,7 +153,7 @@ internal static class BcdStoreClient
                 RequireSuccess(output?["ReturnValue"], "SetIntegerElement");
                 return ApiResponse.Ok();
             }
-            catch (Exception ex) { return Failure("写入 BCD 配置项失败", ex, submitted); }
+            catch (Exception ex) { return Failure(SR.Bcd_ElementWriteFailed, ex, submitted); }
         }
 
         public void Dispose() => current.Dispose();
@@ -171,11 +171,11 @@ internal static class BcdStoreClient
     private static void RequireSuccess(object? returnValue, string method)
     {
         if (returnValue is not bool success)
-            throw new ProviderFailureException($"BCD Provider 的 {method} 未返回布尔结果。");
+            throw new ProviderFailureException(SR.Bcd_ProviderBooleanResultMissing(method));
         if (!success)
         {
             if (method == "OpenStore") DiagnoseSystemStoreOpenFailure();
-            throw new ProviderFailureException($"WMI 的 {method} 只返回了失败，未提供具体原因。", definitiveFailure: true);
+            throw new ProviderFailureException(SR.Bcd_WmiCallFailedUnknownReason(method), definitiveFailure: true);
         }
     }
 
@@ -204,7 +204,7 @@ internal static class BcdStoreClient
                     BcdCloseStore(store);
                 else if (openErrors.Count != 0)
                     throw new Win32Exception(RtlNtStatusToDosError(status),
-                        $"Windows BCD（0x{status:X8}）：{string.Join(Environment.NewLine, openErrors)}");
+                        SR.Bcd_ErrorCodeFormat(status,string.Join(Environment.NewLine, openErrors)));
             }
             catch (DllNotFoundException) { }
             catch (EntryPointNotFoundException) { }
@@ -233,7 +233,7 @@ internal static class BcdStoreClient
 
     private static ManagementBaseObject RequiredObject(ManagementBaseObject output, string property)
         => output[property] as ManagementBaseObject
-            ?? throw new ProviderFailureException($"BCD Provider 未返回 {property} 对象。");
+            ?? throw new ProviderFailureException(SR.Bcd_ProviderObjectMissing(property));
 
     private static bool IsMissingElement(Exception ex)
         => ex is ManagementException { ErrorCode: ManagementStatus.NotFound }
@@ -262,7 +262,7 @@ internal static class BcdStoreClient
                 ? ApiErrorKind.Unsupported
             : writeSubmitted && ex is not ProviderFailureException { DefinitiveFailure: true } ? ApiErrorKind.OutcomeUnknown
             : ApiErrorKind.OperationFailed;
-        return ApiResponse.Fail($"{message}：{(string.IsNullOrWhiteSpace(ex.Message) ? $"0x{ex.HResult:X8}" : ex.Message)}",
+        return ApiResponse.Fail(SR.Bcd_MessageWithDetailFormat(message,(string.IsNullOrWhiteSpace(ex.Message) ? $"0x{ex.HResult:X8}" : ex.Message)),
             code, source, ex, kind);
     }
 

@@ -52,7 +52,7 @@ internal static partial class WmiApi
                 submitted = true;
                 using var output = target.InvokeMethod(methodName, input, null);
                 if (output is null)
-                    return UnknownCreation($"{methodName} 未返回创建结果，不能确认资源归属。");
+                    return UnknownCreation(SR.Wmi_CreationResultMissing(methodName));
 
                 var code = ReadReturnCode(output);
                 object? raw = resultField is null ? null : output[resultField];
@@ -65,7 +65,7 @@ internal static partial class WmiApi
                     if (trace is not null) trace.JobPath = jobPath;
                     if (operation is not null) operation.Job = jobPath;
                     if (string.IsNullOrWhiteSpace(jobPath))
-                        return UnknownCreation($"{methodName} 已提交，但没有返回作业身份。");
+                        return UnknownCreation(SR.Wmi_SubmittedJobIdMissing(methodName));
 
                     var job = await WaitForCreationJobAsync(ms, jobPath, cancellationToken);
                     if (job.OutcomeUnknown) return job;
@@ -112,8 +112,8 @@ internal static partial class WmiApi
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (result.Length == 0 || result.Any(p => !IsCreationPathOfClass(p, expectedResultClass)))
             return UnknownCreation(response.Success
-                ? "创建已完成，但未获得可确认归属的资源身份。"
-                : response.Error + " 创建资源的归属尚未确认。", response.Code, response.ErrorSource);
+                ? SR.Wmi_CreatedResourceIdMissing
+                : response.Error + SR.Wmi_CreatedResourceOwnershipUnconfirmed, response.Code, response.ErrorSource);
         return new(response, result, false);
     }
 
@@ -170,14 +170,14 @@ internal static partial class WmiApi
     {
         if (trace.Result is { OutcomeUnknown: false } known) return known;
         if (string.IsNullOrWhiteSpace(trace.JobPath))
-            return UnknownCreation("本次调用未留下可查询的作业引用；请按恢复材料核对资源，不能重放创建。");
+            return UnknownCreation(SR.Wmi_CreationJobReferenceMissing);
         try
         {
             var scope = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);
             using var job = new ManagementObject(scope, new ManagementPath(trace.JobPath), null);
             job.Get();
             var observed = EvaluateCreationJob(WmiJobWaiter.Read(job));
-            if (observed is null) return UnknownCreation("本次创建作业仍在运行，未执行清理。");
+            if (observed is null) return UnknownCreation(SR.Wmi_CreationJobStillRunning);
             if (observed.OutcomeUnknown) return observed;
             string[] paths = trace.DirectPaths;
             if (paths.Length == 0 && trace.ExpectedClass is not null)

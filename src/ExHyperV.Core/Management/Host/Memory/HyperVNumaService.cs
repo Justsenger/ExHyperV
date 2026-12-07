@@ -20,7 +20,7 @@ public static class HyperVNumaService
                 obj => obj["NumaSpanningEnabled"] is bool val && val);
 
             return response.HasData ? response : ApiResponse<bool>.Fail(
-                response.Success ? "未找到宿主 NUMA 设置。" : response.Error, response.Code, response.ErrorSource,
+                response.Success ? SR.HostMemory_NumaSettingsNotFound : response.Error, response.Code, response.ErrorSource,
                 response.Exception, response.Success ? ApiErrorKind.NotFound : response.ErrorKind);
         }
         catch (Exception ex)

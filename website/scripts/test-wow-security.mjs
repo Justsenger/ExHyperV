@@ -331,27 +331,34 @@ test('ui-design-app escapes UEFI boot entries, guest network addresses, KV items
     }
     assert.ok(emittedAppEvents.length > beforeCalls, 'postMessage from window.parent should sync state');
 
-    // 2. Test XSS escaping across ui-design-app.js templates via exported escape / render verification on source.
+    // 2. Test XSS escaping across ui-design-app.js and scripts/app/*.js templates via source regression checks.
     const appSource = await readFile(path.join(exhypervWowRoot, 'scripts/ui-design-app.js'), 'utf8');
+    const appSliceDir = path.join(exhypervWowRoot, 'scripts/app');
+    const appSliceSources = await Promise.all(
+      readdirSync(appSliceDir)
+        .filter((f) => f.endsWith('.js'))
+        .map((f) => readFile(path.join(appSliceDir, f), 'utf8'))
+    );
+    const allAppSource = [appSource, ...appSliceSources].join('\n');
     assert.ok(
       appSource.includes(".replace(/'/g, '&#39;')") || appSource.includes('.replaceAll("\'", "&#39;")'),
       'escapeHtmlText in ui-design-app.js must escape single quotes'
     );
     assert.ok(
-      !appSource.includes('<span class="boot-order-name">${b.name}</span>'),
+      !allAppSource.includes('<span class="boot-order-name">${b.name}</span>'),
       'renderBootTab must escape b.name and b.description'
     );
     assert.ok(
-      !appSource.includes('data-kv-copy="${it.copyVal}"'),
+      !allAppSource.includes('data-kv-copy="${it.copyVal}"'),
       'renderKvGridHtml must escape it.copyVal and it.value'
     );
     assert.ok(
-      !appSource.includes('data-kv-copy="${copyVal}"'),
+      !allAppSource.includes('data-kv-copy="${copyVal}"'),
       'renderTitleFirstKvItemHtml must escape copyVal and title'
     );
     assert.ok(
-      !appSource.includes('value: firstIpv4, copyVal: firstIpv4 }') ||
-        !appSource.includes('<span class="dt-kv-v ${it.mono ? \'is-mono\' : \'\'}">${it.value}</span>'),
+      !allAppSource.includes('value: firstIpv4, copyVal: firstIpv4 }') ||
+        !allAppSource.includes('<span class="dt-kv-v ${it.mono ? \'is-mono\' : \'\'}">${it.value}</span>'),
       'Guest IPv4/IPv6 values in KV items must be HTML-escaped'
     );
 
@@ -594,7 +601,8 @@ test('VM overview rail and selected detail cards escape device metadata exactly 
     try {
       uiAppMod.initUiDesignWorkbench();
       const rail = overview.innerHTML.split('<div class="tc-right-card">')[0];
-      for (const name of ['disk', 'path', 'switch', 'adapter', 'gpu']) assert.ok(rail.includes(name + escaped), name);
+      for (const name of ['disk', 'path', 'switch', 'gpu']) assert.ok(rail.includes(name + escaped), name);
+      assert.doesNotMatch(rail, /<img src=x|onerror="marker"|&amp;lt;img/);
       for (const [kind, labels] of [['disk', ['disk', 'path', 'capacity']], ['net', ['switch']], ['gpu', ['gpu']]]) {
         buttons.get(kind).listeners.get('click')[0]();
         const detail = overview.innerHTML.split('<div class="tc-right-card">')[1];

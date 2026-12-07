@@ -43,11 +43,11 @@ namespace ExHyperV.Services
             // 临时特权线程不继承 AsyncLocal，先固定本次部署的警告接收者。
             var volume = _guestVolume.Value ?? throw new InvalidOperationException("Missing guest volume.");
             string configDirectory = Path.GetDirectoryName(hivePath)
-                ?? throw new GuestVolumeBoundaryException($"无效的离线注册表路径：{hivePath}");
+                ?? throw new GuestVolumeBoundaryException(SR.Gpu_OfflineRegistryPathInvalid(hivePath));
             using var parents = volume.PinDirectory(configDirectory);
             if (!File.Exists(hivePath))
             {
-                string missingMsg = $"[GPU 注册表增强警告] 未加载，临时键：HKLM\\{mountKey}，文件：{hivePath}，原因：离线 {Path.GetFileName(hivePath)} 注册表文件不存在。";
+                string missingMsg = SR.Gpu_RegistryEnhancementFileMissingWarning(mountKey,hivePath,Path.GetFileName(hivePath));
                 CoreDiagnostics.Report("RegistryEnhancementWarning", details: "stage=missing_hive");
                 _linkWarnings.Value?.Enqueue(missingMsg);
                 return new GpuRegistryApplyOutcome(GpuRegistryApplyStatus.SkippedOrPartialWarning, mountKey, hivePath);
@@ -100,11 +100,11 @@ namespace ExHyperV.Services
         /// <remarks>旧宿主缺少 HostResource 时，会用第一张可分区 GPU 补充候选信息。精确关联使用 VmGpuFields 查询，并检查字段状态。</remarks>
         public async Task<ApiResponse<IReadOnlyList<VmGpuAssignment>>> GetVmGpuAssignmentsAsync(Guid vmId)
         {
-            if (vmId == Guid.Empty) return ApiResponse<IReadOnlyList<VmGpuAssignment>>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (vmId == Guid.Empty) return ApiResponse<IReadOnlyList<VmGpuAssignment>>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             try
             {
                 var adapters = await TryGetVmGpuAdaptersAsync(vmId);
-                if (!adapters.Success) return ApiResponse<IReadOnlyList<VmGpuAssignment>>.Fail("读取虚拟 GPU 适配器失败。");
+                if (!adapters.Success) return ApiResponse<IReadOnlyList<VmGpuAssignment>>.Fail(SR.Gpu_VirtualAdaptersReadFailed);
                 if (adapters.Adapters.Count == 0)
                     return ApiResponse<IReadOnlyList<VmGpuAssignment>>.Ok(Array.Empty<VmGpuAssignment>());
                 var hostGpusTask = HostGpuService.ReadHostGpusAsync();
@@ -366,7 +366,7 @@ namespace ExHyperV.Services
                         HighMmioMb: Convert.ToUInt64(obj["HighMmioGapSize"] ?? 0),
                         Cache: Convert.ToBoolean(obj["GuestControlledCacheTypes"] ?? false)));
 
-                if (!r.HasData) return ApiResponse<bool>.Fail(r.Success ? "找不到虚拟机配置。" : r.Error, r.Code, r.ErrorSource, r.Exception, r.Success ? ApiErrorKind.NotFound : r.ErrorKind);
+                if (!r.HasData) return ApiResponse<bool>.Fail(r.Success ? SR.Gpu_VmConfigNotFound : r.Error, r.Code, r.ErrorSource, r.Exception, r.Success ? ApiErrorKind.NotFound : r.ErrorKind);
 
                 // 与 ConfigureMmio 会写入的目标比对(同一 ComputeMmioPlan、主机自适应)，同时拦截旧版 3584+261120 超出 257 GiB 总上限的历史配置触发重配修复。
                 ulong targetMb = VmMmioService.ComputeMmioPlan()?.HighSizeMiB ?? VmMmioService.DefaultHighSizeMiB;
@@ -395,10 +395,10 @@ namespace ExHyperV.Services
         public async Task<VmPartitionScanResult> ScanVmPartitionsAsync(Guid vmId, CancellationToken cancellationToken = default)
         {
             if (cancellationToken.IsCancellationRequested) return new([], [], [], true);
-            if (vmId == Guid.Empty) return new([], ["虚拟机 GUID 不能为空。"], []);
+            if (vmId == Guid.Empty) return new([], [SR.Common_VmGuidRequired], []);
             var state = await VmConfigurationState.ReadAsync(vmId);
             if (!state.HasData || !state.Data!.IsPoweredOff)
-                return new([], [state.Success ? "扫描分区前必须关闭虚拟机。" : state.Error], []);
+                return new([], [state.Success ? SR.Gpu_VmMustBeOffForPartitionScan : state.Error], []);
             var storage = await VmStorageService.GetVmStorageItemsAsync(vmId);
             if (!storage.HasData) return new([], [storage.Error], []);
             var targets = storage.Data!.Where(i => i.DriveType == "HardDisk").Select(i => new VmDiskTarget
@@ -413,7 +413,7 @@ namespace ExHyperV.Services
             foreach (var target in targets)
             {
                 if (cancellationToken.IsCancellationRequested) break;
-                string label = target.IsPhysical ? $"磁盘 {target.PhysicalDiskNumber}" : target.Path;
+                string label = target.IsPhysical ? SR.Gpu_DiskLabel(target.PhysicalDiskNumber) : target.Path;
                 async Task ReadPartitionsAsync(int number, HostDiskSnapshot? original)
                 {
                     foreach (var partition in new DiskParser().GetPartitions($@"\\.\PhysicalDrive{number}"))
@@ -447,10 +447,10 @@ namespace ExHyperV.Services
                             {
                                 await VerifyDiskTargetAsync(vmId, target);
                                 var snapshot = await HostDiskService.ReadDiskSnapshotAsync(target.PhysicalDiskNumber);
-                                if (!snapshot.HasData) throw new IOException(snapshot.Success ? "读取磁盘状态失败。" : snapshot.Error);
+                                if (!snapshot.HasData) throw new IOException(snapshot.Success ? SR.Gpu_DiskStateReadFailed : snapshot.Error);
                                 original = snapshot.Data!;
                                 if (original.IsSystem || original.IsBoot || !original.SameDevice(original))
-                                    throw new InvalidOperationException("磁盘不允许扫描或无法核对稳定身份。");
+                                    throw new InvalidOperationException(SR.Gpu_DiskNotEligibleForScan);
                                 GpuDiskRecovery.DiskState(vmId, original);
                                 changed = true;
                                 var readOnly = await HostDiskService.SetDiskReadOnlyCoreAsync(original.Number, true);
@@ -465,7 +465,7 @@ namespace ExHyperV.Services
                             catch (OperationOutcomeUnknownException error)
                             {
                                 mutationUnknown = outcomeUnknown = true;
-                                cleanup.Add($"{label}: 底层操作尚未确认结束，未执行磁盘恢复。{error.Message}");
+                                cleanup.Add(SR.Gpu_OperationUnconfirmedRecoverySkipped(label,error.Message));
                                 throw;
                             }
                             finally
@@ -550,14 +550,14 @@ namespace ExHyperV.Services
         {
             var state = await VmConfigurationState.ReadAsync(vmId);
             if (!state.HasData || !state.Data!.IsPoweredOff)
-                throw new InvalidOperationException("虚拟机已不处于关闭状态，已停止磁盘操作。");
+                throw new InvalidOperationException(SR.Gpu_VmNotOffDiskOperationStopped);
             var storage = await VmStorageService.GetVmStorageItemsAsync(vmId);
             if (!storage.HasData) throw new IOException(storage.Error);
             if (!storage.Data!.Any(item => item.DriveType == "HardDisk" &&
                 (item.DiskType == "Physical") == target.IsPhysical &&
                 (target.IsPhysical ? item.DiskNumber == target.PhysicalDiskNumber :
                     string.Equals(item.PathOrDiskNumber, target.Path, StringComparison.OrdinalIgnoreCase))))
-                throw new InvalidOperationException("磁盘已不属于目标虚拟机，请重新查询。");
+                throw new InvalidOperationException(SR.Gpu_DiskNotOwnedByTargetVm);
         }
 
         private static Task<T> WithTemporaryImageAsync<T>(Guid vmId, VmDiskTarget target, bool readOnly,
@@ -575,12 +575,12 @@ namespace ExHyperV.Services
                     cleanupAttempted = true;
                     if (actionUnknown)
                     {
-                        reportCleanup(ApiResponse.Fail("映像内操作尚未确认结束，已保留挂载，未执行卸载。", kind: ApiErrorKind.OutcomeUnknown));
+                        reportCleanup(ApiResponse.Fail(SR.Gpu_ImageOperationUnconfirmedMountHeld, kind: ApiErrorKind.OutcomeUnknown));
                         return false;
                     }
                     if (retainForStuckHive)
                     {
-                        reportCleanup(ApiResponse.Fail("离线注册表尚未卸载，已保留映像挂载以保护卷状态。", kind: ApiErrorKind.CleanupRequired));
+                        reportCleanup(ApiResponse.Fail(SR.Gpu_OfflineRegistryUnloadPendingMountHeld, kind: ApiErrorKind.CleanupRequired));
                         return false;
                     }
                     try
@@ -606,7 +606,7 @@ namespace ExHyperV.Services
                             // 盘号锁可能排队；取得后重新核对映像仍对应这一块磁盘。
                             var current = await HostDiskService.ReadImageAsync(target.Path);
                             if (!current.HasData || !current.Data!.Attached || current.Data.Number != mount.DiskNumber)
-                                throw new IOException("等待期间映像挂载身份发生变化，未访问替代磁盘。");
+                                throw new IOException(SR.Gpu_MountedImageIdentityChangedWaiting);
                             return await action(mount.DiskNumber.Value);
                         }
                         catch (OperationOutcomeUnknownException) { actionUnknown = true; throw; }
@@ -642,7 +642,7 @@ namespace ExHyperV.Services
     /// <editentry label="分配 GPU 分区" category="GPU"/>
         public async Task<ApiResponse> AssignGpuPartitionAsync(Guid vmId, HostGpuInfo gpu)
         {
-            if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             ArgumentNullException.ThrowIfNull(gpu);
             var hosts = await HostGpuService.GetHostGpusAsync();
             if (!hosts.HasData) return ApiResponse.Fail(hosts.Error, hosts.Code, hosts.ErrorSource, hosts.Exception, hosts.ErrorKind);
@@ -799,18 +799,18 @@ namespace ExHyperV.Services
         private async Task<ApiResponse> RemoveUnderLockAsync(Guid vmId, string adapterId)
         {
             HostResourceLock.AssertHeld(VmSettingsWriteLock.Resource(vmId));
-            if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var current = await TryGetVmGpuAdaptersAsync(vmId, allowDisplayFallback: false);
-            if (!current.Success) return ApiResponse.Fail("无法读取目标虚拟机的 GPU 分配。");
+            if (!current.Success) return ApiResponse.Fail(SR.Gpu_AssignmentsReadFailed);
             var matches = current.Adapters.Where(a => string.Equals(a.Id, adapterId, StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (matches.Length > 1) return ApiResponse.Fail("GPU 适配器身份不唯一。", kind: ApiErrorKind.AmbiguousTarget);
+            if (matches.Length > 1) return ApiResponse.Fail(SR.Gpu_AdapterIdentityNotUnique, kind: ApiErrorKind.AmbiguousTarget);
             var targetAdapter = matches.SingleOrDefault();
             if (string.IsNullOrEmpty(adapterId) || string.IsNullOrEmpty(targetAdapter.Id))
-                return ApiResponse.Fail("GPU 分配已不存在或不属于目标虚拟机。", kind: ApiErrorKind.Conflict);
+                return ApiResponse.Fail(SR.Gpu_AssignmentMissingOrWrongVm, kind: ApiErrorKind.Conflict);
             var adapter = await WmiApi.QueryFirstAsync(
                 $"SELECT * FROM Msvm_GpuPartitionSettingData WHERE InstanceID = '{WmiApi.Escape(adapterId)}'",
                 obj => obj.Path.Path);
-            if (!adapter.HasData) return ApiResponse.Fail(adapter.Success ? "GPU 分配已不存在。" : adapter.Error,
+            if (!adapter.HasData) return ApiResponse.Fail(adapter.Success ? SR.Gpu_AssignmentNotFound : adapter.Error,
                 adapter.Code, adapter.ErrorSource, adapter.Exception, adapter.Success ? ApiErrorKind.NotFound : adapter.ErrorKind);
             var removeResult = await WmiApi.InvokeAsync("SELECT * FROM Msvm_VirtualSystemManagementService", "RemoveResourceSettings",
                 p => p["ResourceSettings"] = new[] { adapter.Data! });
@@ -828,12 +828,12 @@ namespace ExHyperV.Services
             var removed = OperationStepResult.From("RemoveGpuAdapter", ApiResponse.Ok());
             var after = await readAfter();
             if (!after.Success)
-                return ApiResponse.Fail("无法核实移除后的 GPU 清单。", kind: ApiErrorKind.OutcomeUnknown).WithSteps([removed]);
+                return ApiResponse.Fail(SR.Gpu_PostRemovalGpuListVerifyFailed, kind: ApiErrorKind.OutcomeUnknown).WithSteps([removed]);
             if (after.Adapters.Any(a => string.Equals(a.Id, adapterId, StringComparison.OrdinalIgnoreCase)))
-                return ApiResponse.Fail("移除后仍存在该 GPU 适配器。", kind: ApiErrorKind.Conflict).WithSteps([removed]);
+                return ApiResponse.Fail(SR.Gpu_AdapterStillExistsAfterRemoval, kind: ApiErrorKind.Conflict).WithSteps([removed]);
             string key = VmMetadataService.NormalizeGpuDriverKey(previousPath);
             if (key.Length == 0 || after.Adapters.Any(a => string.IsNullOrWhiteSpace(a.InstancePath)))
-                return ApiResponse.Fail("无法核实剩余 GPU 的物理归属，已保留驱动记录。", kind: ApiErrorKind.CleanupRequired)
+                return ApiResponse.Fail(SR.Gpu_RemainingGpuOwnershipUnconfirmed, kind: ApiErrorKind.CleanupRequired)
                     .WithSteps([removed]);
             if (after.Adapters.Any(a => VmMetadataService.NormalizeGpuDriverKey(a.InstancePath) == key))
                 return ApiResponse.Ok().WithSteps([removed]);
@@ -910,14 +910,14 @@ namespace ExHyperV.Services
             DiskPartitionInfo selectedPartition,
             Action<string>? progressCallback = null)
         {
-            if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
-            if (gpus == null || gpus.Count == 0) return ApiResponse.Fail("请至少选择一张宿主显卡。", kind: ApiErrorKind.InvalidArgument);
+            if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
+            if (gpus == null || gpus.Count == 0) return ApiResponse.Fail(SR.Gpu_HostGpuSelectionRequired, kind: ApiErrorKind.InvalidArgument);
             if (selectedPartition == null) return ApiResponse.Fail(Properties.Resources.Error_Common_NoPartitionSelected, kind: ApiErrorKind.InvalidArgument);
             if (selectedPartition.ScannedVmId != vmId || selectedPartition.ScannedDiskPath != selectedPartition.DiskPath ||
                 selectedPartition.ScannedPhysical != selectedPartition.IsPhysicalDisk)
-                return ApiResponse.Fail("分区不是该虚拟机的原始扫描结果，请重新扫描。", kind: ApiErrorKind.Conflict);
+                return ApiResponse.Fail(SR.Gpu_PartitionNotFromOriginalScan, kind: ApiErrorKind.Conflict);
             var state = await VmConfigurationState.ReadAsync(vmId);
-            if (!state.HasData || !state.Data!.IsPoweredOff) return ApiResponse.Fail("虚拟机必须处于关闭状态。", kind: ApiErrorKind.InvalidState);
+            if (!state.HasData || !state.Data!.IsPoweredOff) return ApiResponse.Fail(SR.Gpu_VmMustBeOff, kind: ApiErrorKind.InvalidState);
             var storage = await VmStorageService.GetVmStorageItemsAsync(vmId);
             if (!storage.HasData) return ApiResponse.Fail(storage.Error, storage.Code, storage.ErrorSource, storage.Exception, storage.ErrorKind);
             if (!storage.Data!.Any(item => item.DriveType == "HardDisk" &&
@@ -925,7 +925,7 @@ namespace ExHyperV.Services
                 (selectedPartition.IsPhysicalDisk
                     ? int.TryParse(selectedPartition.DiskPath, out int diskNumber) && item.DiskNumber == diskNumber
                     : string.Equals(item.PathOrDiskNumber, selectedPartition.DiskPath, StringComparison.OrdinalIgnoreCase))))
-                return ApiResponse.Fail("扫描的磁盘已不属于目标虚拟机，请重新扫描。", kind: ApiErrorKind.Conflict);
+                return ApiResponse.Fail(SR.Gpu_ScannedDiskNotOwnedByTargetVm, kind: ApiErrorKind.Conflict);
 
             var diskTarget = new VmDiskTarget
             {
@@ -1011,10 +1011,10 @@ namespace ExHyperV.Services
                     hostDiskNumber = diskTarget.PhysicalDiskNumber;
                     var before = await HostDiskService.ReadDiskSnapshotAsync(hostDiskNumber);
                     if (!before.HasData || !before.Data!.SameDevice(before.Data))
-                        return Failure("无法确认物理磁盘身份，未执行驱动同步。");
+                        return Failure(SR.Gpu_PhysicalDiskIdentityUnconfirmed);
                     originalPhysicalDisk = before.Data;
                     if (partition.ScannedDiskIdentity is not { } expected || !expected.SameDevice(originalPhysicalDisk))
-                        return Failure("物理磁盘身份已改变，请重新扫描。");
+                        return Failure(SR.Gpu_PhysicalDiskIdentityChangedRescan);
                     GpuDiskRecovery.DiskState(vmId, originalPhysicalDisk);
                     var detachResult = await VmStorageService.DetachPhysicalDiskUnderLockAsync(vmId, ToDiskInfo(originalPhysicalDisk),
                         (slot, controllerId) =>
@@ -1070,7 +1070,7 @@ namespace ExHyperV.Services
                     $"SELECT AccessPaths FROM MSFT_Partition WHERE DiskNumber={hostDiskNumber} AND PartitionNumber={partition.PartitionNumber}",
                     row => row["AccessPaths"] as string[] ?? [], WmiScope.Storage);
                 if (!partitionPaths.HasData || partitionPaths.Data.Count != 1)
-                    throw new IOException("无法核实目标分区的卷路径。");
+                    throw new IOException(SR.Gpu_TargetPartitionVolumePathUnverified);
                 string guestRoot = GuestVolumeFiles.PartitionVolume(partitionPaths.Data[0], suggestedLetter);
                 using var volume = new GuestVolumeFiles(guestRoot);
                 _guestVolume.Value = volume;
@@ -1309,7 +1309,7 @@ namespace ExHyperV.Services
                 bool hasStuckHive = stuckHives.Count > 0;
                 foreach (GpuRegistryApplyOutcome stuck in stuckHives)
                 {
-                    cleanupErrors.Add($"离线注册表 HKLM\\{stuck.MountKey} 尚未卸载（{stuck.UnloadError}），已暂停释放临时磁盘以保护卷状态。");
+                    cleanupErrors.Add(SR.Gpu_OfflineRegistryUnloadPendingDiskHeld(stuck.MountKey,stuck.UnloadError));
                 }
 
                 if (!mutationUnknown && !hasStuckHive && !string.IsNullOrEmpty(assignedDriveLetter))
@@ -1327,17 +1327,17 @@ namespace ExHyperV.Services
                             var image = await HostDiskService.ReadImageAsync(diskTarget.Path);
                             sameDisk = image.HasData && image.Data!.Attached && image.Data.Number == hostDiskNumber;
                         }
-                        if (!sameDisk) cleanupErrors.Add("临时盘符所属磁盘无法确认，未修改替代设备。");
+                        if (!sameDisk) cleanupErrors.Add(SR.Gpu_TemporaryDriveDiskUnconfirmed);
                         else
                         {
                             var removed = await HostDiskService.RemovePartitionAccessPathCoreAsync(hostDiskNumber,
                                 partition.PartitionNumber, assignedDriveLetter[0]);
                             mutationUnknown |= removed.ErrorKind == ApiErrorKind.OutcomeUnknown;
-                            if (!removed.Success) cleanupErrors.Add("临时盘符移除失败：" + removed.Error);
+                            if (!removed.Success) cleanupErrors.Add(SR.Gpu_TemporaryDriveLetterRemoveFailed + removed.Error);
                             else letterRecovery?.Finish();
                         }
                     }
-                    catch (Exception ex) { cleanupErrors.Add("临时盘符移除失败：" + ex.Message); }
+                    catch (Exception ex) { cleanupErrors.Add(SR.Gpu_TemporaryDriveLetterRemoveFailed + ex.Message); }
                 }
 
                 if (!mutationUnknown && !hasStuckHive && isPhysical && hostDiskNumber != -1 && detachSuccess)
@@ -1353,9 +1353,9 @@ namespace ExHyperV.Services
                             PhysicalDisk = ToDiskInfo(originalPhysicalDisk!)
                         });
                         mutationUnknown |= remountResult.ErrorKind == ApiErrorKind.OutcomeUnknown;
-                        if (!remountResult.Success) cleanupErrors.Add("物理磁盘重新挂接失败：" + remountResult.Error);
+                        if (!remountResult.Success) cleanupErrors.Add(SR.Gpu_PhysicalDiskReattachFailed + remountResult.Error);
                     }
-                    catch (Exception ex) { cleanupErrors.Add("物理磁盘重新挂接失败：" + ex.Message); }
+                    catch (Exception ex) { cleanupErrors.Add(SR.Gpu_PhysicalDiskReattachFailed + ex.Message); }
                     // 重新挂接也可能改变宿主属性，最终恢复必须位于它之后。
                     try
                     {
@@ -1366,7 +1366,7 @@ namespace ExHyperV.Services
                             if (!restored.Success) cleanupErrors.Add(restored.Error);
                         }
                     }
-                    catch (Exception ex) { cleanupErrors.Add("物理磁盘恢复失败：" + ex.Message); }
+                    catch (Exception ex) { cleanupErrors.Add(SR.Gpu_PhysicalDiskRestoreFailed + ex.Message); }
                 }
                 if (cleanupErrors.Count > 0)
                 {
@@ -2352,13 +2352,13 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
                 if (isReparsePoint)
                 {
                     if (targetIsDirectory)
-                        throw new GuestVolumeBoundaryException($"目标是未确认的目录重解析点：{hostLinkPath}");
+                        throw new GuestVolumeBoundaryException(SR.Gpu_TargetUnverifiedDirectoryReparse(hostLinkPath));
                     string? existingLinkTarget = null;
                     try { existingLinkTarget = new FileInfo(hostLinkPath).LinkTarget; }
                     catch { existingLinkTarget = null; }
                     if (!usePhysicalCopy && string.Equals(existingLinkTarget, guestInternalTarget, StringComparison.OrdinalIgnoreCase)) return;
                     if (!IsConfirmedHostDriverLinkTarget(hostLinkPath, existingLinkTarget, assignedDriveLetter))
-                        throw new GuestVolumeBoundaryException($"目标是未确认的重解析点：{hostLinkPath}");
+                        throw new GuestVolumeBoundaryException(SR.Gpu_TargetUnverifiedReparsePoint(hostLinkPath));
                 }
 
                 if (targetPathExists)

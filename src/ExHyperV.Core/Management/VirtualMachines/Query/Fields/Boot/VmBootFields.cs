@@ -14,7 +14,7 @@ public static class VmBootFields
     /// <modification kind="supported" input="items" submission="完整顺序列表">顺序针对完整启动项列表。第二代通过稳定设备路径识别启动项；第一代虚拟机运行时不能修改启动顺序。<see cref="M:ExHyperV.Services.VmBootService.SetBootOrderAsync(System.Guid,System.Collections.Generic.List{ExHyperV.Models.BootOrderItem})"/></modification>
     /// <values kind="format">从 <c>0</c> 开始的整数序号。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<int> Order = new("Boot.Order", "启动顺序位置", "引导", VmQueryCollection.BootEntries, "Boot", "Order");
+    public static readonly VmQueryField<int> Order = new("Boot.Order", nameof(SR.Query_Boot_Order), nameof(SR.QueryCategory_Boot), VmQueryCollection.BootEntries, "Boot", "Order");
 
     /// <summary>启动项名称：固件启动项的显示名称。</summary>
     /// <fielddoc>
@@ -23,7 +23,7 @@ public static class VmBootFields
     /// <references><see cref="VmBootService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> Name = new("Boot.Name", "启动项名称", "引导", VmQueryCollection.BootEntries, "Boot", "Name");
+    public static readonly VmQueryField<string> Name = new("Boot.Name", nameof(SR.Query_Boot_Name), nameof(SR.QueryCategory_Boot), VmQueryCollection.BootEntries, "Boot", "Name");
 
     /// <summary>启动项类型：固件启动项对应的设备类型。</summary>
     /// <fielddoc>
@@ -32,7 +32,7 @@ public static class VmBootFields
     /// <references><see cref="VmBootService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<BootDeviceKind> Kind = new("Boot.Kind", "启动项类型", "引导", VmQueryCollection.BootEntries, "Boot", "Kind");
+    public static readonly VmQueryField<BootDeviceKind> Kind = new("Boot.Kind", nameof(SR.Query_Boot_Kind), nameof(SR.QueryCategory_Boot), VmQueryCollection.BootEntries, "Boot", "Kind");
 
     /// <summary>启动项描述：启动模块提供的启动项说明。</summary>
     /// <fielddoc>
@@ -41,7 +41,7 @@ public static class VmBootFields
     /// <references><see cref="VmBootService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> Description = new("Boot.Description", "启动项描述", "引导", VmQueryCollection.BootEntries, "Boot", "Description");
+    public static readonly VmQueryField<string> Description = new("Boot.Description", nameof(SR.Query_Boot_Description), nameof(SR.QueryCategory_Boot), VmQueryCollection.BootEntries, "Boot", "Description");
 
     internal static readonly VmQueryField[] Items = [Order, Name, Kind, Description];
 }

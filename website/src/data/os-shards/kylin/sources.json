@@ -880,7 +880,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -896,7 +895,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -936,7 +934,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -952,7 +949,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -994,7 +990,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -1010,7 +1005,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -1050,7 +1044,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -1066,7 +1059,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -1108,7 +1100,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -1124,7 +1115,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -1164,7 +1154,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -1180,7 +1169,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -1222,7 +1210,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -1238,7 +1225,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -1278,7 +1264,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -1294,7 +1279,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {

@@ -21,12 +21,12 @@ public static class HostProcessorService
                     .Select(i => new HostAffinityProcessor(i, null, null, null, HyperVCpuMonitorService.GetCoreType(i))).ToArray()));
             }
             if (scheduler is not (HyperVSchedulerType.Classic or HyperVSchedulerType.Core))
-                return ApiResponse<IReadOnlyList<HostAffinityProcessor>>.Fail("无法确定当前 Hyper-V 调度器。", kind: ApiErrorKind.Unsupported);
+                return ApiResponse<IReadOnlyList<HostAffinityProcessor>>.Fail(SR.Common_HyperVSchedulerUnknown, kind: ApiErrorKind.Unsupported);
             var topology = await HcsApi.GetProcessorTopologyAsync().ConfigureAwait(false);
             if (!topology.HasData)
                 return ApiResponse<IReadOnlyList<HostAffinityProcessor>>.Fail(topology.Error, topology.Code, topology.ErrorSource, topology.Exception, topology.ErrorKind);
             if (topology.Data.Count == 0 || topology.Data.Any(p => p.LpIndex > int.MaxValue))
-                return ApiResponse<IReadOnlyList<HostAffinityProcessor>>.Fail("HCS 处理器拓扑为空或编号无法表示。", kind: ApiErrorKind.InvalidState);
+                return ApiResponse<IReadOnlyList<HostAffinityProcessor>>.Fail(SR.HostCpu_HcsTopologyInvalid, kind: ApiErrorKind.InvalidState);
             var coreTypes = HostCpuEtwNative.ReadProcessorTopology()
                 .ToDictionary(item => item.LogicalProcessorIndex, item => item.CoreType);
             return ApiResponse<IReadOnlyList<HostAffinityProcessor>>.Ok(Array.AsReadOnly(topology.Data.OrderBy(p => p.LpIndex)

@@ -12,7 +12,7 @@ public sealed class ConsoleControlState(bool canView, bool hasControl, ulong gen
 
     /// <summary>观众是否持有控制权。</summary>
     /// <fielddoc><meaning>观众是否持有控制权。</meaning></fielddoc>
-    public bool HasControl { get; } = hasControl && !canView ? throw new ArgumentException("控制者需要观看权限。", nameof(hasControl)) : hasControl;
+    public bool HasControl { get; } = hasControl && !canView ? throw new ArgumentException(SR.Console_ControlRequiresViewPermission, nameof(hasControl)) : hasControl;
 
     /// <summary>控制代次，交接后旧代次失效。</summary>
     /// <fielddoc><meaning>控制代次，交接后旧代次失效。</meaning></fielddoc>

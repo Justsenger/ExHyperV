@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ExHyperV.Server.Api;
+using ExHyperV.Server.Localization;
 
 namespace ExHyperV.Server.Hosting;
 
@@ -23,9 +24,9 @@ internal static class EventSocket
                 await peer.Send(new { type = "unsubscribed", id });
                 return;
             }
-            if (type is not ("subscribeOperation" or "subscribeEvent")) throw new ArgumentException("未知的事件指令。");
+            if (type is not ("subscribeOperation" or "subscribeEvent")) throw new ArgumentException(L.Get("Event_UnknownCommand"));
             if (watches.ContainsKey(key)) return;
-            if (watches.Count >= 64) throw new ArgumentException("每条连接最多监听 64 个订阅。");
+            if (watches.Count >= 64) throw new ArgumentException(L.Get("Event_MaxWatches"));
             var feed = operation ? execution.Get(id).Feed : execution.ClaimSubscription(id);
             watches.Add(key, new(peer, async token =>
             {

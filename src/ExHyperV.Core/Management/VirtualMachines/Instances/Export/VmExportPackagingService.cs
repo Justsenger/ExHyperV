@@ -73,7 +73,7 @@ public static class VmExportPackagingService
                 CompressionLevel = mode == VmExportPackageMode.Store ? VmExportCompressionLevel.Store : VmExportCompressionLevel.SmallestSize,
                 SourceHandling = VmExportSourceHandling.DeleteAfterValidation
             }, progress, cancellationToken)
-            : Task.FromResult(ApiResponse<VmExportPackageResult>.Fail("归档模式无效。", kind: ApiErrorKind.InvalidArgument));
+            : Task.FromResult(ApiResponse<VmExportPackageResult>.Fail(SR.VmExport_InvalidArchiveMode, kind: ApiErrorKind.InvalidArgument));
 
     /// <summary>按指定压缩级别、加密方式和源目录处理方式创建 ZIP。</summary>
     /// <param name="sourceDirectory">完整导出目录；选择 DeleteAfterValidation 时必须是允许成功后删除的暂存目录。</param>
@@ -110,7 +110,7 @@ public static class VmExportPackagingService
                 string relativeDestination = Path.GetRelativePath(sourceDirectory, destinationArchivePath);
                 if (relativeDestination == "." || (!Path.IsPathRooted(relativeDestination)
                     && relativeDestination != ".." && !relativeDestination.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
-                    return ApiResponse<VmExportPackageResult>.Fail("归档必须位于源目录之外，避免归档被自身打包或随源目录删除。", kind: ApiErrorKind.InvalidArgument);
+                    return ApiResponse<VmExportPackageResult>.Fail(SR.VmExport_ArchiveMustBeOutsideSource, kind: ApiErrorKind.InvalidArgument);
                 if (!Directory.Exists(sourceDirectory))
                     return ApiResponse<VmExportPackageResult>.Fail(
                         Properties.Resources.VmExport_ExportDirectoryMissing);
@@ -122,7 +122,7 @@ public static class VmExportPackagingService
                             Path.GetFileName(destinationArchivePath)));
 
                 if (File.Exists(temporaryArchivePath) || Directory.Exists(temporaryArchivePath))
-                    return ApiResponse<VmExportPackageResult>.Fail("同名临时归档已存在，未覆盖：" + temporaryArchivePath,
+                    return ApiResponse<VmExportPackageResult>.Fail(SR.VmExport_TempArchiveAlreadyExists + temporaryArchivePath,
                         kind: ApiErrorKind.Conflict);
 
                 using var source = ExportSourceLease.Open(sourceDirectory, destinationArchivePath, cancellationToken);

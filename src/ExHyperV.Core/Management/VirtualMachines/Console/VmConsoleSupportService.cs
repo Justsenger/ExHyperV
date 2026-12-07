@@ -45,11 +45,11 @@ public static partial class VmConsoleSupportService
         Func<Task<ApiResponse<List<(Guid Id, string Name, ushort State)>>>> queryStates,
         Func<Guid, Task<ApiResponse<bool>>> queryEnhanced) => Task.Run(async () =>
     {
-        if (vmId == Guid.Empty) return ApiResponse<VmConsoleState>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse<VmConsoleState>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         var response = await queryStates().ConfigureAwait(false);
         if (!response.Success) return ApiResponse<VmConsoleState>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
         var matches = (response.Data ?? []).Where(vm => vm.Id == vmId).ToList();
-        if (matches.Count != 1) return ApiResponse<VmConsoleState>.Fail("找不到唯一的目标虚拟机。", kind: matches.Count == 0 ? ApiErrorKind.NotFound : ApiErrorKind.Conflict);
+        if (matches.Count != 1) return ApiResponse<VmConsoleState>.Fail(SR.Console_UniqueTargetVmNotFound, kind: matches.Count == 0 ? ApiErrorKind.NotFound : ApiErrorKind.Conflict);
         var vm = matches[0];
         bool running = VmMapper.IsActiveState(vm.State);
         var enhanced = running ? await queryEnhanced(vmId).ConfigureAwait(false) : ApiResponse<bool>.Ok(false);
@@ -62,9 +62,9 @@ public static partial class VmConsoleSupportService
     /// <returns>true 表示有显示控制器，false 表示未配置；不存在的虚拟机与读取失败返回错误。</returns>
     public static async Task<ApiResponse<bool>> IsConsoleSupportEnabledAsync(Guid vmId)
     {
-        if (vmId == Guid.Empty) return ApiResponse<bool>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse<bool>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         var vm = await VmConfigurationState.ReadAsync(vmId);
-        if (!vm.HasData) return ApiResponse<bool>.Fail(vm.Success ? "找不到虚拟机。" : vm.Error, vm.Code, vm.ErrorSource, vm.Exception, vm.Success ? ApiErrorKind.NotFound : vm.ErrorKind);
+        if (!vm.HasData) return ApiResponse<bool>.Fail(vm.Success ? SR.Common_VmNotFound : vm.Error, vm.Code, vm.ErrorSource, vm.Exception, vm.Success ? ApiErrorKind.NotFound : vm.ErrorKind);
         var response = await WmiApi.QueryFirstAsync(
             $"SELECT InstanceID FROM {DisplayClass} WHERE InstanceID LIKE 'Microsoft:{vmId:D}%'", obj => obj["InstanceID"]?.ToString());
         return response.Success ? ApiResponse<bool>.Ok(response.HasData) :
@@ -76,12 +76,12 @@ public static partial class VmConsoleSupportService
     /// <returns>状态 2 为 true，其余状态或空值为 false。读取失败或虚拟机不存在时返回错误。</returns>
     public static async Task<ApiResponse<bool>> IsEnhancedSessionAvailableAsync(Guid vmId)
     {
-        if (vmId == Guid.Empty) return ApiResponse<bool>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse<bool>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         var response = await WmiApi.QueryFirstAsync(
             $"SELECT EnhancedSessionModeState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
             obj => obj["EnhancedSessionModeState"] is { } value ? Convert.ToUInt16(value) : (ushort)3);
         return response.HasData ? ApiResponse<bool>.Ok(response.Data == 2) :
-            ApiResponse<bool>.Fail(response.Success ? "找不到虚拟机。" : response.Error, response.Code, response.ErrorSource,
+            ApiResponse<bool>.Fail(response.Success ? SR.Common_VmNotFound : response.Error, response.Code, response.ErrorSource,
                 response.Exception, response.Success ? ApiErrorKind.NotFound : response.ErrorKind);
     }
 
@@ -97,7 +97,7 @@ public static partial class VmConsoleSupportService
 
     internal static Task<ApiResponse> SetConsoleUnderLockAsync(Guid vmId, bool enable) => Task.Run(async () =>
     {
-        if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         try
         {
 
@@ -110,11 +110,11 @@ public static partial class VmConsoleSupportService
         {
             var security = await VmSecurityService.GetSecuritySettingsAsync(vmId);
             if (!security.HasData) return ApiResponse.FromFailure(security);
-            if (security.Data.Shielded) return ApiResponse.Fail("受防护模式已锁定控制台支持。", kind: ApiErrorKind.InvalidState);
+            if (security.Data.Shielded) return ApiResponse.Fail(SR.Console_LockedByShieldedMode, kind: ApiErrorKind.InvalidState);
         }
         var scope = vm.Scope;
         using var settings = WmiApi.GetVmSettings(vm);
-        if (settings == null) return ApiResponse.Fail("找不到虚拟机当前配置。", kind: ApiErrorKind.NotFound);
+        if (settings == null) return ApiResponse.Fail(SR.Console_VmConfigurationNotFound, kind: ApiErrorKind.NotFound);
         string affected = settings.Path.Path;
         // (设置类, 子类型)。显示无子类型(类名即专属)；鼠标/键盘为通用 RASD + 子类型区分。
         var devices = enable

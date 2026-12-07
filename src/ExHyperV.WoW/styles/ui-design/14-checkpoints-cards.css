@@ -1,0 +1,1323 @@
+/* ============================================================================
+   Top 5 Checkpoint Interaction Designs (.cp5-*)
+   ============================================================================ */
+/* 1. Hover-Reveal Tree Rows */
+.cp5-hover-tree {
+  flex: 1;
+  overflow-y: auto;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+}
+
+.cp5-hover-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 44px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--CardStrokeColorDefaultBrush);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.cp5-hover-row:last-child {
+  border-bottom: none;
+}
+
+.cp5-hover-row:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.cp5-hover-row.is-selected {
+  background: rgba(var(--VmAccentRgb), 0.1);
+}
+
+.cp5-hover-row.is-historical-disk {
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.cp5-hover-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.cp5-hover-row:hover .cp5-hover-actions,
+.cp5-hover-row.is-selected .cp5-hover-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cp5-hover-time {
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+}
+
+.cp5-hover-row:hover .cp5-hover-time,
+.cp5-hover-row.is-selected .cp5-hover-time {
+  display: none;
+}
+
+/* 2. Miller Columns Tree */
+.cp5-miller-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.cp5-miller-cols {
+  flex: 1;
+  display: flex;
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  min-height: 360px;
+}
+
+.cp5-miller-col {
+  width: 240px;
+  min-width: 220px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--CardStrokeColorDefaultBrush);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 6px;
+  gap: 4px;
+}
+
+.cp5-miller-col:last-child {
+  border-right: none;
+}
+
+.cp5-miller-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12.5px;
+  border: 1px solid transparent;
+}
+
+.cp5-miller-item:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.cp5-miller-item.is-active {
+  background: rgba(var(--VmAccentRgb), 0.14);
+  border-color: rgba(var(--VmAccentRgb), 0.4);
+  font-weight: 600;
+}
+
+.cp5-miller-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+}
+
+/* 3. Breadcrumb + Focus Subtree */
+.cp5-crumb-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  overflow-x: auto;
+}
+
+.cp5-focus-stage {
+  flex: 1;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.cp5-focus-parent-card {
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1.5px solid var(--VmAccentBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cp5-focus-children-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.cp5-focus-child-card {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+.cp5-focus-child-card:hover {
+  border-color: var(--VmAccentBrush);
+  transform: translateY(-1px);
+}
+
+/* 4. Metro Rail + In-place Current Create */
+.cp5-metro-wrap {
+  flex: 1;
+  overflow-y: auto;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cp5-metro-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cp5-metro-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cp5-metro-elbow {
+  width: 20px;
+  height: 18px;
+  border-left: 1.5px solid rgba(160, 160, 160, 0.55);
+  border-bottom: 1.5px solid rgba(160, 160, 160, 0.55);
+  margin-top: -10px;
+  flex-shrink: 0;
+}
+
+.cp5-metro-node {
+  flex: 1;
+  max-width: 560px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.cp5-metro-node.is-open {
+  border-color: var(--VmAccentBrush);
+}
+
+.cp5-metro-node.is-current-slot {
+  border-style: dashed;
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.cp5-metro-drawer {
+  max-width: 560px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--ControlFillColorTertiaryBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* 5. Orthogonal Engineering Tree + Docked Bottom Toolbar */
+.cp5-ortho-stage {
+  flex: 1;
+  position: relative;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  overflow: auto;
+  min-height: 360px;
+}
+
+.cp5-ortho-node {
+  position: absolute;
+  width: 176px;
+  height: 48px;
+  border-radius: 4px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  padding: 6px 10px;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.cp5-ortho-node.is-selected {
+  border-color: var(--VmAccentBrush);
+  box-shadow: 0 0 0 1px var(--VmAccentBrush);
+}
+
+.cp5-ortho-node.is-historical-disk {
+  border-bottom: 3px solid #f59e0b;
+}
+
+.cp5-ortho-node.is-current {
+  border-style: dashed;
+  border-color: #10b981;
+}
+
+.cp5-dock-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  min-height: 44px;
+}
+
+
+/* ============================================================================
+   Checkpoints Borderless Stage + 3 Action Placement Candidates (.cp6-*)
+   ============================================================================ */
+.cp6-stage {
+  position: relative;
+  flex: 1;
+  min-height: 440px;
+  overflow: hidden;
+  background: transparent;
+  border: none;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.cp6-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.cp6-pan-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.cp6-reset-pill {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 11.5px;
+  cursor: pointer;
+  z-index: 18;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.cp6-reset-pill.cp6-icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+
+.cp6-reset-pill:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.cp6-reset-pill:focus-visible {
+  outline: 2px solid var(--VmAccentBrush);
+  outline-offset: -2px;
+}
+
+.vm-settings-area.is-checkpoints-mode {
+  margin: 0 !important;
+}
+
+.vm-settings-area.is-checkpoints-mode .settings-host-scroll {
+  padding-right: 0 !important;
+  overflow: hidden !important;
+}
+
+.vm-settings-area.is-checkpoints-mode .cp2-root {
+  padding: 0 !important;
+  height: 100% !important;
+}
+
+.vm-settings-area.is-checkpoints-mode .cp6-stage {
+  min-height: 0;
+  height: 100%;
+}
+
+/* ============================================================================
+   4 Checkpoint Action Button Placement Candidates
+   ============================================================================ */
+
+/* Candidate 2: Hover Primary Button + More / Context Menu */
+.cp-hover-bar {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  pointer-events: none;
+}
+
+.cp-topo-node:hover .cp-hover-bar,
+.cp-hover-bar.is-always {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.cp-hover-pill {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 20, 28, 0.85);
+  color: #f3f6fa;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.cp-hover-pill.is-primary {
+  background: var(--VmAccentBrush);
+  border-color: var(--VmAccentBrush);
+  color: #09111a;
+}
+
+.cp-hover-pill.is-amber {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #140d02;
+}
+
+.cp-hover-pill:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.cp-hover-more {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 20, 28, 0.84);
+  color: #f3f6fa;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.cp-hover-more:hover,
+.cp-hover-more.is-open {
+  border-color: var(--VmAccentBrush);
+  color: var(--VmAccentBrush);
+}
+
+.cp-ctx-menu {
+  position: absolute;
+  z-index: 42;
+  min-width: 152px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--SolidBackgroundFillColorTertiaryBrush, #282828);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cp-ctx-item {
+  height: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cp-ctx-item .fi {
+  font-size: 13px;
+  width: 15px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.cp-ctx-item:hover:not(:disabled) {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.cp-ctx-item.is-amber {
+  color: #fbbf24;
+}
+
+.cp-ctx-item.is-amber .fi {
+  color: #fbbf24;
+}
+
+.cp-ctx-item.is-danger {
+  color: #f87171;
+}
+
+.cp-ctx-item.is-danger .fi {
+  color: #f87171;
+}
+
+.cp-ctx-item:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.cp-ctx-sep {
+  height: 1px;
+  margin: 3px 6px;
+  background: var(--DividerStrokeColorDefaultBrush);
+}
+
+/* Candidate 3: Floating Bottom Center Dock */
+.cp-floating-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 24;
+  max-width: calc(100% - 76px);
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(12px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cp-dock-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  max-width: 170px;
+}
+
+.cp-dock-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--TextFillColorSecondaryBrush);
+}
+
+.cp-dock-dot.is-live {
+  background: var(--VmAccentBrush);
+}
+
+.cp-dock-dot.is-amber {
+  background: #f59e0b;
+}
+
+.cp-dock-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cp-dock-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--DividerStrokeColorDefaultBrush);
+  flex-shrink: 0;
+}
+
+.cp-dock-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.cp-dock-hint {
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+/* Candidate 4: Selected Card Inline Accordion Drawer */
+.cp-topo-node.is-drawer-open {
+  z-index: 32 !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.44);
+}
+
+.cp-node-drawer {
+  padding: 7px 8px 8px 8px;
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+  background: rgba(0, 0, 0, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cp-drawer-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Full-UI Checkpoint Canvas Mode (.winui-window.is-cp-fullscreen) */
+.winui-window.is-cp-fullscreen {
+  grid-template-rows: minmax(0, 1fr) !important;
+}
+
+.winui-window.is-cp-fullscreen .winui-titlebar {
+  display: none !important;
+}
+
+.winui-window.is-cp-fullscreen .winui-navview {
+  grid-template-columns: 1fr !important;
+  border-radius: inherit !important;
+}
+
+.winui-window.is-cp-fullscreen .winui-navpane,
+.winui-window.is-cp-fullscreen .vm-list-pane,
+.winui-window.is-cp-fullscreen #vmSummaryCard,
+.winui-window.is-cp-fullscreen #vmPageTabsBar,
+.winui-window.is-cp-fullscreen #vmSettingsSubnav {
+  display: none !important;
+}
+
+.winui-window.is-cp-fullscreen .nav-content-frame {
+  margin-top: 0 !important;
+  height: 100% !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+.winui-window.is-cp-fullscreen .vm-page-grid {
+  grid-template-columns: 1fr !important;
+  padding: 0 !important;
+  column-gap: 0 !important;
+}
+
+.winui-window.is-cp-fullscreen .vm-dashboard-border {
+  grid-template-rows: minmax(0, 1fr) !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+.winui-window.is-cp-fullscreen .vm-settings-area {
+  margin: 0 !important;
+  grid-template-columns: 1fr !important;
+  column-gap: 0 !important;
+  height: 100% !important;
+}
+
+.winui-window.is-cp-fullscreen .vm-settings-right,
+.winui-window.is-cp-fullscreen .settings-host-scroll {
+  height: 100% !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.winui-window.is-cp-fullscreen .cp2-root {
+  padding: 0 !important;
+  height: 100% !important;
+}
+
+.winui-window.is-cp-fullscreen .cp6-stage {
+  height: 100% !important;
+  min-height: 100% !important;
+}
+
+.cp6-card-overlay-actions {
+  position: absolute;
+  inset: 0;
+  background: rgba(12, 16, 24, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.cp-topo-node:hover .cp6-card-overlay-actions,
+.cp-topo-node.is-selected .cp6-card-overlay-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cp6-overlay-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.cp6-bottom-dock {
+  position: sticky;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  z-index: 20;
+}
+
+
+/* ============================================================================
+   Checkpoints Art Style Candidates (.cp7-*)
+   ============================================================================ */
+@keyframes cp7Flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes cp7Pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.55), 0 8px 24px rgba(16, 185, 129, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.8), 0 10px 30px rgba(16, 185, 129, 0.32);
+  }
+}
+
+.cp7-flow-line {
+  stroke-dasharray: 6 6;
+  animation: cp7Flow 1.1s linear infinite;
+}
+
+/* 1. WinUI 3 Full-Bleed Acrylic Glow */
+.cp7-card-fluent {
+  position: absolute;
+  width: 192px;
+  height: 112px;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 8px 24px rgba(0, 0, 0, 0.32);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.cp7-card-fluent:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 14px 32px rgba(0, 0, 0, 0.42);
+}
+
+.cp7-card-fluent.is-selected {
+  border-color: var(--VmAccentBrush);
+  box-shadow: 0 0 0 2px rgba(var(--VmAccentRgb), 0.38), 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+
+.cp7-card-fluent.is-current {
+  border-color: rgba(16, 185, 129, 0.7);
+  animation: cp7Pulse 2.8s ease-in-out infinite;
+}
+
+.cp7-card-fluent.is-historical-disk {
+  border-color: rgba(245, 158, 11, 0.85);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28), 0 12px 28px rgba(0, 0, 0, 0.4);
+}
+
+.cp7-fluent-scrim {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 22px 10px 8px 10px;
+  background: linear-gradient(to top, rgba(10, 14, 22, 0.92) 0%, rgba(10, 14, 22, 0.68) 55%, transparent 100%);
+  backdrop-filter: blur(2px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cp7-fluent-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.cp7-fluent-meta {
+  font-size: 10.5px;
+  color: rgba(226, 232, 240, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cp7-micro-pill {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(12, 16, 24, 0.58);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.cp7-micro-pill.is-live {
+  background: rgba(16, 185, 129, 0.85);
+  border-color: rgba(110, 231, 183, 0.5);
+  color: #ffffff;
+}
+
+.cp7-micro-pill.is-amber {
+  background: rgba(217, 119, 6, 0.88);
+  border-color: rgba(252, 211, 77, 0.45);
+  color: #ffffff;
+}
+
+/* 2. Cinema Frame (Frameless Thumbnail + Caption Below) */
+.cp7-card-cinema-wrap {
+  position: absolute;
+  width: 184px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cp7-cinema-frame {
+  position: relative;
+  height: 102px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.cp7-card-cinema-wrap:hover .cp7-cinema-frame {
+  transform: translateY(-2px) scale(1.02);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.cp7-card-cinema-wrap.is-selected .cp7-cinema-frame {
+  border-color: var(--VmAccentBrush);
+  box-shadow: 0 0 0 2px rgba(var(--VmAccentRgb), 0.35), 0 12px 28px rgba(0, 0, 0, 0.44);
+}
+
+.cp7-card-cinema-wrap.is-current .cp7-cinema-frame {
+  border-color: #10b981;
+}
+
+.cp7-card-cinema-wrap.is-historical-disk .cp7-cinema-frame {
+  border-color: #f59e0b;
+}
+
+.cp7-cinema-caption {
+  padding: 0 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* 3. Fluid Crystal Glass */
+.cp7-card-glass {
+  position: absolute;
+  width: 192px;
+  padding: 5px;
+  box-sizing: border-box;
+  border-radius: 15px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.25),
+    0 12px 28px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s ease;
+}
+
+.cp7-card-glass:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.cp7-card-glass.is-selected {
+  border-color: var(--VmAccentBrush);
+  box-shadow: 0 0 0 2px rgba(var(--VmAccentRgb), 0.3), 0 16px 34px rgba(0, 0, 0, 0.38);
+}
+
+.cp7-card-glass.is-current {
+  border-color: rgba(16, 185, 129, 0.75);
+}
+
+.cp7-card-glass.is-historical-disk {
+  border-color: rgba(245, 158, 11, 0.85);
+}
+
+.cp7-glass-thumb {
+  position: relative;
+  height: 82px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.cp7-glass-foot {
+  padding: 2px 6px 4px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* 4. Precision Cyber Engineering */
+.cp7-card-cyber {
+  position: absolute;
+  width: 190px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(15, 19, 28, 0.92);
+  border: 1px solid rgba(100, 116, 139, 0.38);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cp7-card-cyber:hover {
+  transform: translateY(-2px);
+  border-color: rgba(var(--VmAccentRgb), 0.8);
+}
+
+.cp7-card-cyber.is-selected {
+  border-color: var(--VmAccentBrush);
+  box-shadow: 0 0 18px rgba(var(--VmAccentRgb), 0.28);
+}
+
+.cp7-card-cyber.is-current {
+  border-color: #10b981;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.28);
+}
+
+.cp7-card-cyber.is-historical-disk {
+  border-color: #f59e0b;
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.26);
+}
+
+.cp7-cyber-bar {
+  height: 3px;
+  width: 100%;
+  background: rgba(148, 163, 184, 0.25);
+}
+
+.cp7-card-cyber.is-active-chain .cp7-cyber-bar {
+  background: linear-gradient(90deg, var(--VmAccentBrush), #38bdf8);
+}
+
+.cp7-card-cyber.is-current .cp7-cyber-bar {
+  background: linear-gradient(90deg, #10b981, #34d399);
+}
+
+.cp7-card-cyber.is-historical-disk .cp7-cyber-bar {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+
+/* ============================================================================
+   Checkpoints 5 Distinct Card Craft Styles (.cp8-*)
+   ============================================================================ */
+/* 1. Horizontal Dual-Chamber Ticket Card (左图右文双舱票据卡) */
+.cp8-ticket {
+  position: absolute;
+  width: 218px;
+  height: 74px;
+  border-radius: 12px;
+  padding: 8px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(165deg, rgba(38, 43, 56, 0.88), rgba(24, 28, 38, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 8px 20px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.winui-window[data-theme="light"] .cp8-ticket {
+  background: linear-gradient(165deg, #ffffff, #f4f6fa);
+  border-color: rgba(0, 0, 0, 0.1);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+}
+
+.cp8-ticket:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.cp8-ticket.is-selected {
+  border-color: var(--VmAccentBrush);
+  box-shadow: 0 0 0 2px rgba(var(--VmAccentRgb), 0.32), 0 12px 26px rgba(0, 0, 0, 0.38);
+}
+
+.cp8-ticket.is-current {
+  border-color: rgba(16, 185, 129, 0.72);
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.25), 0 10px 24px rgba(16, 185, 129, 0.16);
+}
+
+.cp8-ticket.is-historical-disk {
+  border-color: rgba(245, 158, 11, 0.85);
+}
+
+.cp8-ticket-thumb {
+  width: 72px;
+  height: 56px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.cp8-ticket-thumb svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cp8-ticket-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.cp8-ticket-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.cp8-ticket-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.cp8-ticket-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 2. Realistic Win11 Mini Monitor Window */
+.cp8-monitor {
+  position: absolute;
+  width: 194px;
+  height: 116px;
+  border-radius: 11px;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.cp8-monitor:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 255, 255, 0.38);
+}
+
+.cp8-monitor.is-selected {
+  border-color: var(--VmAccentBrush);
+  box-shadow: 0 0 0 2px rgba(var(--VmAccentRgb), 0.35), 0 14px 32px rgba(0, 0, 0, 0.44);
+}
+
+.cp8-monitor.is-current {
+  border-color: #10b981;
+}
+
+.cp8-monitor.is-historical-disk {
+  border-color: #f59e0b;
+}
+
+.cp8-monitor-glare {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 38%, transparent 45%);
+  pointer-events: none;
+}
+
+.cp8-monitor-dock {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 7px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(14, 18, 28, 0.76);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* 3. Time Machine 3D Stacked Layers */
+.cp8-stack-wrap {
+  position: absolute;
+  width: 190px;
+  height: 114px;
+  cursor: pointer;
+}
+
+.cp8-stack-layer1,
+.cp8-stack-layer2 {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: transform 0.2s ease;
+  pointer-events: none;
+}
+
+.cp8-stack-layer1 {
+  transform: translate(6px, -6px) scale(0.95);
+  opacity: 0.65;
+}
+
+.cp8-stack-layer2 {
+  transform: translate(12px, -12px) scale(0.9);
+  opacity: 0.35;
+}
+
+.cp8-stack-wrap:hover .cp8-stack-layer1,
+.cp8-stack-wrap.is-selected .cp8-stack-layer1 {
+  transform: translate(9px, -9px) scale(0.96);
+}
+
+.cp8-stack-wrap:hover .cp8-stack-layer2,
+.cp8-stack-wrap.is-selected .cp8-stack-layer2 {
+  transform: translate(18px, -18px) scale(0.92);
+}
+
+.cp8-stack-main {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  background: #141a26;
+}
+
+.cp8-stack-wrap.is-selected .cp8-stack-main {
+  border-color: var(--VmAccentBrush);
+}
+
+.cp8-stack-wrap.is-current .cp8-stack-main {
+  border-color: #10b981;
+}
+
+/* 4. Industrial Metallic Plaque (无假截图，纯精密工业铭牌) */
+.cp8-plaque {
+  position: absolute;
+  width: 204px;
+  height: 82px;
+  border-radius: 10px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(var(--VmAccentRgb), 0.18), transparent 55%),
+    linear-gradient(160deg, rgba(32, 37, 49, 0.95), rgba(18, 22, 30, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 24px rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.cp8-plaque:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.cp8-plaque.is-selected {
+  border-color: var(--VmAccentBrush);
+  box-shadow: 0 0 0 2px rgba(var(--VmAccentRgb), 0.32), 0 12px 28px rgba(0, 0, 0, 0.4);
+}
+
+.cp8-plaque.is-current {
+  background:
+    radial-gradient(circle at 18% 22%, rgba(16, 185, 129, 0.24), transparent 58%),
+    linear-gradient(160deg, rgba(22, 42, 38, 0.95), rgba(14, 26, 24, 0.98));
+  border-color: rgba(16, 185, 129, 0.72);
+}
+
+.cp8-plaque.is-historical-disk {
+  background:
+    radial-gradient(circle at 18% 22%, rgba(245, 158, 11, 0.25), transparent 58%),
+    linear-gradient(160deg, rgba(44, 34, 20, 0.95), rgba(26, 20, 12, 0.98));
+  border-color: rgba(245, 158, 11, 0.85);
+}
+
+.cp8-plaque-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #f8fafc;
+}
+
+/* 5. Semantic Tri-Shape Nodes (起点锚座 / 快照视窗 / Live脉冲终端) */
+.cp8-sem-origin {
+  position: absolute;
+  width: 156px;
+  height: 54px;
+  border-radius: 999px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  background: linear-gradient(145deg, rgba(40, 48, 64, 0.9), rgba(24, 29, 40, 0.95));
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.cp8-sem-current {
+  position: absolute;
+  width: 204px;
+  height: 84px;
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(15, 36, 32, 0.95));
+  border: 1.5px solid #10b981;
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.24);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+}
+

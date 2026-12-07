@@ -2,244 +2,203 @@
 <div class="vm-console-window" id="vmConsoleWindow" data-theme="dark" hidden>
   <!-- Fullscreen Top-Docked Connection Bar (Only visible in fullscreen; right-click to customize items) -->
   <div class="console-fs-bar" id="consoleFsBar" hidden>
-    <button type="button" class="console-fs-pin" id="consoleFsPinBtn" title="固定或自动隐藏工具栏">
+    <button type="button" class="console-fs-pin" id="consoleFsPinBtn" title="固定或自动隐藏工具栏" data-i18n-title="固定或自动隐藏工具栏">
       <span class="fi">&#xE718;</span>
     </button>
     <button type="button" class="console-fs-switcher" id="consoleFsSwitcherBtn" title="Windows 11">
-      <img class="console-os-icon" id="consoleFsOsIcon" src="/ui-design/os/Windows.svg" alt="" draggable="false" />
       <span class="console-fs-vm-name" id="consoleFsVmName">Windows 11</span>
       <span class="fi console-switcher-caret">&#xE70D;</span>
     </button>
     <div class="console-fs-sep" id="consoleFsSep" aria-hidden="true"></div>
-    <button type="button" class="console-fs-btn" id="consoleFsPowerBtn" title="电源" hidden>
+    <button type="button" class="console-fs-btn" id="consoleFsPowerBtn" title="电源" hidden data-i18n-title="电源">
       <span class="fi fi-fluent" id="consoleFsPowerIcon">&#xF60F;</span>
     </button>
-    <button type="button" class="console-fs-btn is-labeled" id="consoleFsResBtn" title="分辨率" hidden>
+    <button type="button" class="console-fs-btn is-labeled" id="consoleFsResBtn" title="调整增强会话分辨率" hidden data-i18n-title="调整增强会话分辨率">
       <span class="fi fi-fluent">&#xEB26;</span>
-      <span id="consoleFsResLabel">自动</span>
+      <span id="consoleFsResLabel"></span>
+      <span class="fi console-btn-caret">&#xE70D;</span>
     </button>
-    <button type="button" class="console-fs-btn is-labeled" id="consoleFsZoomBtn" title="画面缩放" hidden>
+    <button type="button" class="console-fs-btn is-labeled" id="consoleFsZoomBtn" title="画面缩放" hidden data-i18n-title="画面缩放">
       <span class="fi fi-fluent">&#xF8C5;</span>
-      <span id="consoleFsZoomLabel">自动</span>
+      <span id="consoleFsZoomLabel" data-i18n="自动">自动</span>
+      <span class="fi console-btn-caret">&#xE70D;</span>
     </button>
-    <button type="button" class="console-fs-btn is-labeled" id="consoleFsModeBtn" title="切换会话模式" hidden>
-      <span id="consoleFsModeLabel">增强会话</span>
+    <button type="button" class="console-fs-btn is-labeled" id="consoleFsModeBtn" title="切换会话模式" hidden data-i18n-title="切换会话模式">
+      <span id="consoleFsModeLabel" data-i18n="基本会话">基本会话</span>
+      <span class="fi console-btn-caret">&#xE70D;</span>
     </button>
-    <button type="button" class="console-fs-btn" id="consoleFsAudioBtn" title="静音虚拟机音频" hidden>
+    <button type="button" class="console-fs-btn" id="consoleFsAudioBtn" title="静音虚拟机音频" hidden data-i18n-title="静音虚拟机音频">
       <span class="fi fi-fluent" id="consoleFsAudioIcon">&#xEB43;</span>
     </button>
-    <button type="button" class="console-fs-btn" id="consoleFsMicBtn" title="开启麦克风输入" hidden>
+    <button type="button" class="console-fs-btn" id="consoleFsMicBtn" title="开启麦克风输入" hidden data-i18n-title="开启麦克风输入">
       <span class="fi" id="consoleFsMicIcon">&#xF781;</span>
     </button>
-    <button type="button" class="console-fs-btn" id="consoleFsCadBtn" title="发送 Ctrl + Alt + Del">
+    <button type="button" class="console-fs-btn" id="consoleFsCadBtn" title="发送 Ctrl + Alt + Del" data-i18n-title="发送 Ctrl + Alt + Del">
       <span class="fi fi-fluent-filled">&#xF4C3;</span>
     </button>
-    <button type="button" class="console-fs-btn is-labeled" id="consoleFsFpsBtn" title="显示或隐藏控制台输出帧率" hidden>
+    <button type="button" class="console-fs-btn is-labeled" id="consoleFsFpsBtn" title="显示或隐藏控制台输出帧率" hidden data-i18n-title="显示或隐藏控制台输出帧率">
       <span>FPS</span>
     </button>
-    <button type="button" class="console-fs-btn" id="consoleFsShotBtn" title="截取当前画面">
+    <button type="button" class="console-fs-btn" id="consoleFsShotBtn" title="截取当前画面" data-i18n-title="截取当前画面">
       <span class="fi fi-fluent">&#xF331;</span>
     </button>
-    <button type="button" class="console-fs-btn" id="consoleFsExitBtn" title="退出全屏">
+    <button type="button" class="console-fs-btn" id="consoleFsExitBtn" title="退出全屏" data-i18n-title="退出全屏">
       <span class="fi fi-fluent">&#xE688;</span>
     </button>
   </div>
   <div class="console-flyout is-compact-menu console-fs-custom-menu" id="consoleFsCustomizeMenu" hidden></div>
 
-  <!-- Single-Row 40px Integrated Header -->
+  <!-- Single-Row 40px Integrated Header (Strictly 10 Action Slots matching ConsoleWindow.xaml:54-87) -->
   <div class="console-titlebar" id="consoleTitleBar">
-    <!-- Fixed-Width VM Switcher at Top-Left (Identity first, fixed width prevents button shift) -->
+    <!-- Fixed-Width VM Switcher at Top-Left -->
     <div class="console-anchor" id="consoleSwitcherAnchor">
-      <button type="button" class="console-switcher-btn" id="consoleSwitcherBtn" title="切换虚拟机或在新窗口打开">
+      <button type="button" class="console-switcher-btn" id="consoleSwitcherBtn" title="切换虚拟机或在新窗口打开" data-i18n-title="切换虚拟机或在新窗口打开">
         <img class="console-os-icon" id="consoleSwitcherOsIcon" src="/ui-design/os/Windows.svg" alt="" draggable="false" />
         <span class="console-switcher-name" id="consoleSwitcherName">Windows 11</span>
         <span class="fi console-switcher-caret">&#xE70D;</span>
       </button>
-      <div class="console-flyout is-switcher-menu" id="consoleSwitcherFlyout" hidden>
-        <div class="console-switcher-list" id="consoleSwitcherList"></div>
-      </div>
     </div>
 
     <div class="console-header-sep" aria-hidden="true"></div>
 
-    <!-- Left-Aligned Console Action Controls (Power, Resolution, Scale, Session, Audio, CAD, Shot, Fullscreen) -->
+    <!-- Left-Aligned Console Action Controls (10 slots: Power, Resolution, Zoom, SessionMode, Audio, Mic, SAS, FPS, Screenshot, Fullscreen) -->
     <div class="console-actions-bar is-left">
-      <!-- 1. Power SplitButton (Fixed 56px slot: Play when stopped, Shutdown/Save + Menu when running) -->
+      <!-- 1. Power SplitButton -->
       <div class="console-anchor" id="consolePowerAnchor">
         <div class="console-split-group" id="consolePowerSplit">
-          <button type="button" class="console-split-main" id="consolePowerMainBtn" title="关机">
+          <button type="button" class="console-split-main" id="consolePowerMainBtn" title="关机" data-i18n-title="关机">
             <span class="fi fi-fluent" id="consolePowerMainIcon">&#xF60F;</span>
           </button>
-          <button type="button" class="console-split-drop" id="consolePowerDropBtn" title="更多电源操作">
+          <button type="button" class="console-split-drop" id="consolePowerDropBtn" title="更多电源操作" data-i18n-title="更多电源操作">
             <span class="fi console-btn-caret">&#xE70D;</span>
-          </button>
-        </div>
-        <div class="console-flyout is-power-menu" id="consolePowerFlyout" hidden>
-          <button type="button" class="console-flyout-item" data-console-power="shutdown" hidden>
-            <span class="fi fi-fluent">&#xF60F;</span><span>关机</span>
-          </button>
-          <button type="button" class="console-flyout-item" data-console-power="save">
-            <span class="fi fi-fluent">&#xF680;</span><span>保存状态</span>
-          </button>
-          <button type="button" class="console-flyout-item" data-console-power="restart">
-            <span class="fi fi-fluent">&#xF13E;</span><span>重启</span>
-          </button>
-          <button type="button" class="console-flyout-item" data-console-power="pause">
-            <span class="fi fi-fluent-filled">&#xF5AC;</span><span>暂停</span>
-          </button>
-          <div class="console-flyout-sep"></div>
-          <button type="button" class="console-flyout-item is-danger" data-console-power="turnoff">
-            <span class="fi fi-fluent">&#xF60F;</span><span>强制关闭</span>
           </button>
         </div>
       </div>
 
-      <!-- 2. Resolution Dropdown (Enhanced Session) -->
+      <!-- 2. Resolution Dropdown -->
       <div class="console-anchor" id="consoleResAnchor">
-        <button type="button" class="console-hdr-btn" id="consoleResBtn" title="调整增强会话分辨率">
+        <button type="button" class="console-hdr-btn" id="consoleResBtn" title="调整增强会话分辨率" data-i18n-title="调整增强会话分辨率">
           <span class="fi fi-fluent console-hdr-icon">&#xEB26;</span>
-          <span id="consoleResLabel">自动</span>
+          <span id="consoleResLabel"></span>
           <span class="fi console-btn-caret">&#xE70D;</span>
         </button>
-        <div class="console-flyout" id="consoleResFlyout" hidden>
-          <button type="button" class="console-flyout-item is-selected" data-console-res="auto"><span>自动</span></button>
-          <div class="console-flyout-sep"></div>
-          <button type="button" class="console-flyout-item" data-console-res="3840x2160"><span>3840 × 2160</span></button>
-          <button type="button" class="console-flyout-item" data-console-res="2560x1440"><span>2560 × 1440</span></button>
-          <button type="button" class="console-flyout-item" data-console-res="1920x1080"><span>1920 × 1080</span></button>
-          <button type="button" class="console-flyout-item" data-console-res="1600x900"><span>1600 × 900</span></button>
-          <button type="button" class="console-flyout-item" data-console-res="1280x720"><span>1280 × 720</span></button>
-          <button type="button" class="console-flyout-item" data-console-res="1024x768"><span>1024 × 768</span></button>
-          <button type="button" class="console-flyout-item" data-console-res="800x600"><span>800 × 600</span></button>
-        </div>
       </div>
 
       <!-- 3. Zoom / Scale Dropdown -->
       <div class="console-anchor" id="consoleScaleAnchor">
-        <button type="button" class="console-hdr-btn" id="consoleScaleBtn" title="调整画面缩放比例">
+        <button type="button" class="console-hdr-btn" id="consoleScaleBtn" title="画面缩放" data-i18n-title="画面缩放">
           <span class="fi fi-fluent console-hdr-icon">&#xF8C5;</span>
-          <span id="consoleScaleLabel">自动</span>
+          <span id="consoleScaleLabel" data-i18n="自动">自动</span>
           <span class="fi console-btn-caret">&#xE70D;</span>
         </button>
-        <div class="console-flyout is-compact-menu" id="consoleScaleFlyout" hidden>
-          <button type="button" class="console-flyout-item is-selected" data-console-zoom="fit"><span>自动</span></button>
-          <button type="button" class="console-flyout-item" data-console-zoom="physical" data-console-zoom-scope="basic"><span>1:1 物理像素</span></button>
-          <div class="console-flyout-sep"></div>
-          <button type="button" class="console-flyout-item" data-console-zoom="300%" data-console-zoom-scope="enhanced" hidden><span>300%</span></button>
-          <button type="button" class="console-flyout-item" data-console-zoom="250%" data-console-zoom-scope="enhanced" hidden><span>250%</span></button>
-          <button type="button" class="console-flyout-item" data-console-zoom="200%"><span>200%</span></button>
-          <button type="button" class="console-flyout-item" data-console-zoom="175%" data-console-zoom-scope="enhanced" hidden><span>175%</span></button>
-          <button type="button" class="console-flyout-item" data-console-zoom="150%"><span>150%</span></button>
-          <button type="button" class="console-flyout-item" data-console-zoom="125%"><span>125%</span></button>
-          <button type="button" class="console-flyout-item" data-console-zoom="100%"><span>100%</span></button>
-          <button type="button" class="console-flyout-item" data-console-zoom="75%" data-console-zoom-scope="basic"><span>75%</span></button>
-          <button type="button" class="console-flyout-item" data-console-zoom="50%" data-console-zoom-scope="basic"><span>50%</span></button>
-        </div>
       </div>
 
       <!-- 4. Session Mode Dropdown -->
       <div class="console-anchor" id="consoleModeAnchor">
-        <button type="button" class="console-hdr-btn" id="consoleModeBtn" title="切换会话模式">
-          <span id="consoleModeLabel">增强会话</span>
+        <button type="button" class="console-hdr-btn" id="consoleModeBtn" title="切换会话模式" data-i18n-title="切换会话模式">
+          <span id="consoleModeLabel" data-i18n="基本会话">基本会话</span>
           <span class="fi console-btn-caret">&#xE70D;</span>
         </button>
-        <div class="console-flyout is-compact-menu" id="consoleModeFlyout" hidden>
-          <button type="button" class="console-flyout-item" data-console-session="basic"><span>基本会话</span></button>
-          <button type="button" class="console-flyout-item is-selected" data-console-session="enhanced"><span>增强会话</span></button>
-          <button type="button" class="console-flyout-item" data-console-session="external"><span>极致会话</span></button>
-          <button type="button" class="console-flyout-item" id="consoleWatchOnly">仅观看</button>
-        </div>
-      </div>
-
-      <!-- 4b. Stream Quality / Encoding Dropdown (Live sessions) -->
-      <div class="console-anchor" id="consoleQualityAnchor" hidden>
-        <button type="button" class="console-hdr-btn" id="consoleQualityBtn" title="调整控制台画面编码">
-          <span class="fi console-hdr-icon">&#xE7F4;</span>
-          <span id="consoleQualityLabel">自动</span>
-          <span class="fi console-btn-caret">&#xE70D;</span>
-        </button>
-        <div class="console-flyout is-compact-menu" id="consoleQualityFlyout" hidden>
-          <button type="button" class="console-flyout-item is-selected" data-console-quality="auto"><span>自动协商</span></button>
-          <div class="console-flyout-sep"></div>
-          <button type="button" class="console-flyout-item" data-console-quality="bgra"><span>无损原画 (BGRA)</span></button>
-          <button type="button" class="console-flyout-item" data-console-quality="h264"><span>硬件流 (H.264)</span></button>
-          <button type="button" class="console-flyout-item" data-console-quality="deflate"><span>轻量压缩 (Deflate)</span></button>
-          <button type="button" class="console-flyout-item" data-console-quality="png"><span>兼容模式 (PNG)</span></button>
-        </div>
       </div>
 
       <!-- 5. Audio / Mute -->
-      <button type="button" class="console-icon-btn" id="consoleAudioBtn" title="音频开启（点击静音）">
+      <button type="button" class="console-icon-btn" id="consoleAudioBtn" title="静音虚拟机音频" data-i18n-title="静音虚拟机音频">
         <span class="fi fi-fluent" id="consoleAudioIcon">&#xEB43;</span>
       </button>
 
-      <span id="consoleAccessStatus" aria-live="polite" hidden></span>
-      <button type="button" class="console-hdr-btn" id="consoleTakeControl" hidden>接管控制权</button>
-      <select id="consoleDisplayModes" aria-label="显示模式" hidden></select>
-      <!-- 5b. Microphone Input (Always visible, disabled when session does not support mic) -->
-      <button type="button" class="console-icon-btn" id="consoleMicBtn" title="当前会话无法使用宿主机麦克风">
+      <!-- 6. Microphone Input -->
+      <button type="button" class="console-icon-btn" id="consoleMicBtn" title="当前会话无法使用宿主机麦克风" data-i18n-title="当前会话无法使用宿主机麦克风">
         <span class="fi" id="consoleMicIcon">&#xF781;</span>
       </button>
 
-      <!-- 5c. Clipboard Text Sync (Enhanced session only) -->
-      <div class="console-anchor" id="consoleClipAnchor" hidden>
-        <button type="button" class="console-icon-btn" id="consoleClipBtn" title="剪贴板文本同步">
-          <span class="fi" id="consoleClipIcon">&#xE77F;</span>
-        </button>
-        <div class="console-flyout is-right is-wide console-clip-flyout" id="consoleClipFlyout" hidden>
-          <div class="console-flyout-head">剪贴板同步（纯文本）</div>
-          <button type="button" class="console-flyout-item" id="consoleClipSendBtn">
-            <span class="fi">&#xE77F;</span>
-            <span>发送本机剪贴板文本到虚拟机</span>
-          </button>
-          <button type="button" class="console-flyout-item" id="consoleClipCopyBtn" disabled>
-            <span class="fi">&#xE8C8;</span>
-            <span id="consoleClipCopyLabel">复制来自虚拟机的文本</span>
-          </button>
-          <div class="console-flyout-sep"></div>
-          <div class="console-clip-manual">
-            <textarea class="winui-textbox console-clip-textarea" id="consoleClipInput" rows="2" placeholder="或在此粘贴/输入文本后点击发送"></textarea>
-            <button type="button" class="winui-btn accent console-clip-send-btn" id="consoleClipManualSendBtn">发送</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 5. Ctrl + Alt + Del (Supported in both Basic and Enhanced sessions) -->
-      <button type="button" class="console-icon-btn" id="consoleCadBtn" title="发送 Ctrl + Alt + Del">
+      <!-- 7. Ctrl + Alt + Del -->
+      <button type="button" class="console-icon-btn" id="consoleCadBtn" title="发送 Ctrl + Alt + Del" data-i18n-title="发送 Ctrl + Alt + Del">
         <span class="fi fi-fluent-filled">&#xF4C3;</span>
       </button>
 
-      <!-- 5d. Output FPS Toggle -->
-      <button type="button" class="console-hdr-btn console-fps-btn" id="consoleFpsBtn" title="显示或隐藏控制台输出帧率">
+      <!-- 8. Output FPS Toggle -->
+      <button type="button" class="console-hdr-btn console-fps-btn" id="consoleFpsBtn" title="显示或隐藏控制台输出帧率" data-i18n-title="显示或隐藏控制台输出帧率">
         <span id="consoleFpsBtnLabel">FPS</span>
       </button>
 
-      <!-- 6. Screenshot -->
-      <button type="button" class="console-icon-btn" id="consoleShotBtn" title="截取当前画面">
+      <!-- 9. Screenshot -->
+      <button type="button" class="console-icon-btn" id="consoleShotBtn" title="截取当前画面" data-i18n-title="截取当前画面">
         <span class="fi fi-fluent">&#xF331;</span>
       </button>
 
-      <!-- 7. Fullscreen -->
-      <button type="button" class="console-icon-btn" id="consoleFullscreenBtn" title="全屏显示">
+      <!-- 10. Fullscreen -->
+      <button type="button" class="console-icon-btn" id="consoleFullscreenBtn" title="全屏显示" data-i18n-title="全屏显示">
         <span class="fi fi-fluent" id="consoleFullscreenIcon">&#xE685;</span>
       </button>
     </div>
 
     <!-- Flexible Right Drag Spacer -->
-    <div class="console-drag-spacer" id="consoleDragSpacer" title="拖动窗口"></div>
+    <div class="console-drag-spacer" id="consoleDragSpacer"></div>
 
     <!-- Fallback Caption Buttons (Hidden when hosted inside WinOnWeb chrome) -->
     <div class="caption-buttons">
-      <div class="caption-btn console-cap-btn" id="consoleMinimizeBtn" title="最小化">
+      <div class="caption-btn console-cap-btn" id="consoleMinimizeBtn" title="最小化" data-i18n-title="最小化">
         <span class="fi">&#xE921;</span>
       </div>
-      <div class="caption-btn console-cap-btn" id="consoleMaximizeBtn" title="最大化/还原">
+      <div class="caption-btn console-cap-btn" id="consoleMaximizeBtn" title="最大化/还原" data-i18n-title="最大化/还原">
         <span class="fi" id="consoleMaximizeIcon">&#xE922;</span>
       </div>
-      <div class="caption-btn close console-cap-btn" id="consoleCloseBtn" title="关闭控制台">
+      <div class="caption-btn close console-cap-btn" id="consoleCloseBtn" title="关闭控制台" data-i18n-title="关闭控制台">
         <span class="fi">&#xE8BB;</span>
       </div>
     </div>
+  </div>
+
+  <!-- Root-Level Flyout Menus (shared by both titlebar and fullscreen #consoleFsBar) -->
+  <div class="console-flyout is-switcher-menu" id="consoleSwitcherFlyout" hidden>
+    <div class="console-switcher-list" id="consoleSwitcherList"></div>
+  </div>
+  <div class="console-flyout is-power-menu" id="consolePowerFlyout" hidden>
+    <button type="button" class="console-flyout-item" data-console-power="shutdown" hidden>
+      <span class="fi fi-fluent">&#xF60F;</span><span data-i18n="关机">关机</span>
+    </button>
+    <button type="button" class="console-flyout-item" data-console-power="save">
+      <span class="fi fi-fluent">&#xF680;</span><span data-i18n="保存状态">保存状态</span>
+    </button>
+    <button type="button" class="console-flyout-item" data-console-power="restart">
+      <span class="fi fi-fluent">&#xF13E;</span><span data-i18n="重启">重启</span>
+    </button>
+    <button type="button" class="console-flyout-item" data-console-power="pause">
+      <span class="fi fi-fluent-filled">&#xF5AC;</span><span data-i18n="暂停">暂停</span>
+    </button>
+    <div class="console-flyout-sep"></div>
+    <button type="button" class="console-flyout-item is-danger" data-console-power="turnoff">
+      <span class="fi fi-fluent">&#xF60F;</span><span data-i18n="强制关闭">强制关闭</span>
+    </button>
+  </div>
+  <div class="console-flyout is-compact-menu" id="consoleResFlyout" hidden>
+    <button type="button" class="console-flyout-item is-selected" data-console-res="auto"><span data-i18n="自动">自动</span></button>
+    <div class="console-flyout-sep"></div>
+    <button type="button" class="console-flyout-item" data-console-res="3840x2160"><span>3840 × 2160</span></button>
+    <button type="button" class="console-flyout-item" data-console-res="2560x1440"><span>2560 × 1440</span></button>
+    <button type="button" class="console-flyout-item" data-console-res="1920x1080"><span>1920 × 1080</span></button>
+    <button type="button" class="console-flyout-item" data-console-res="1600x900"><span>1600 × 900</span></button>
+    <button type="button" class="console-flyout-item" data-console-res="1280x720"><span>1280 × 720</span></button>
+    <button type="button" class="console-flyout-item" data-console-res="1024x768"><span>1024 × 768</span></button>
+    <button type="button" class="console-flyout-item" data-console-res="800x600"><span>800 × 600</span></button>
+  </div>
+  <div class="console-flyout is-compact-menu" id="consoleScaleFlyout" hidden>
+    <button type="button" class="console-flyout-item is-selected" data-console-zoom="fit"><span data-i18n="自动">自动</span></button>
+    <div class="console-flyout-sep"></div>
+    <button type="button" class="console-flyout-item" data-console-zoom="300%" data-console-zoom-scope="enhanced" hidden><span>300%</span></button>
+    <button type="button" class="console-flyout-item" data-console-zoom="250%" data-console-zoom-scope="enhanced" hidden><span>250%</span></button>
+    <button type="button" class="console-flyout-item" data-console-zoom="200%"><span>200%</span></button>
+    <button type="button" class="console-flyout-item" data-console-zoom="175%" data-console-zoom-scope="enhanced" hidden><span>175%</span></button>
+    <button type="button" class="console-flyout-item" data-console-zoom="150%"><span>150%</span></button>
+    <button type="button" class="console-flyout-item" data-console-zoom="125%"><span>125%</span></button>
+    <button type="button" class="console-flyout-item" data-console-zoom="100%"><span>100%</span></button>
+    <button type="button" class="console-flyout-item" data-console-zoom="75%" data-console-zoom-scope="basic"><span>75%</span></button>
+    <button type="button" class="console-flyout-item" data-console-zoom="50%" data-console-zoom-scope="basic"><span>50%</span></button>
+  </div>
+  <div class="console-flyout is-compact-menu" id="consoleModeFlyout" hidden>
+    <button type="button" class="console-flyout-item is-selected" data-console-session="basic"><span data-i18n="基本会话">基本会话</span></button>
+    <button type="button" class="console-flyout-item" data-console-session="enhanced"><span data-i18n="增强会话">增强会话</span></button>
+    <button type="button" class="console-flyout-item" data-console-session="external"><span data-i18n="极致会话">极致会话</span></button>
   </div>
 
   <!-- Full-Bleed Console Viewport -->
@@ -247,10 +206,9 @@
     <!-- Top-Left FPS Overlay Badge -->
     <div class="console-fps-badge" id="consoleFpsBadge" hidden>-- FPS</div>
 
-    <!-- Toast inside console -->
-    <div class="console-toast" id="consoleToast" hidden>
-      <span class="fi console-toast-icon" id="consoleToastIcon">&#xE73E;</span>
-      <span id="consoleToastText">已执行操作</span>
+    <!-- Toast inside console (plain text, hit-test transparent, matching ConsoleWindow.xaml:130-133) -->
+    <div class="console-toast" id="consoleToast" role="status" aria-live="polite" hidden>
+      <span id="consoleToastText"></span>
     </div>
 
     <!-- Connected Live Screen Mock -->
@@ -265,22 +223,22 @@
           <div class="guest-desktop-icons">
             <div class="guest-icon-item">
               <span class="fi">&#xE770;</span>
-              <span>此电脑</span>
+              <span data-i18n="此电脑">此电脑</span>
             </div>
             <div class="guest-icon-item">
               <span class="fi">&#xE74D;</span>
-              <span>回收站</span>
+              <span data-i18n="回收站">回收站</span>
             </div>
             <div class="guest-icon-item">
               <span class="fi">&#xE756;</span>
-              <span>终端</span>
+              <span data-i18n="终端">终端</span>
             </div>
           </div>
           <div class="guest-app-window">
             <div class="guest-app-titlebar">
               <span class="fi">&#xE756;</span>
               <span id="consoleGuestWinTitle">Windows PowerShell</span>
-              <span class="guest-app-badge" id="consoleGuestSessionTag">增强会话</span>
+              <span class="guest-app-badge" id="consoleGuestSessionTag" data-i18n="增强会话">增强会话</span>
             </div>
             <div class="guest-app-body" id="consoleGuestBody">
               <div class="guest-term-line">PS C:\Users\Administrator&gt; hostname</div>
@@ -308,24 +266,23 @@
       <div class="console-empty-card">
         <div class="console-empty-spinner" id="consoleEmptySpinner" hidden></div>
         <img class="console-empty-os" id="consoleEmptyOs" src="/ui-design/os/Windows.svg" alt="" draggable="false" />
-        <div class="console-empty-title" id="consoleEmptyTitle">虚拟机已关机</div>
-        <div class="console-empty-desc" id="consoleEmptyDesc">启动虚拟机后将自动建立控制台连接</div>
+        <div class="console-empty-title" id="consoleEmptyTitle" data-i18n="虚拟机未运行">虚拟机未运行</div>
+        <div class="console-empty-desc" id="consoleEmptyDesc" hidden></div>
         <div class="console-empty-actions">
-          <button type="button" class="winui-btn" id="consoleFallbackEnhanced" hidden>切换到增强会话</button>
-          <button type="button" class="winui-btn-accent" id="consolePrimaryActionBtn">启动并连接</button>
+          <button type="button" class="winui-btn-accent" id="consolePrimaryActionBtn" data-i18n="启动并连接">启动并连接</button>
         </div>
       </div>
     </div>
-    <!-- Force Turn-Off Confirmation Dialog -->
+    <!-- Force Turn-Off / Stop Escalation Confirmation Dialog -->
     <div class="winui-dialog-backdrop" id="consoleTurnOffModal" hidden>
       <div class="cp-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="consoleTurnOffTitle">
-        <div class="cp-confirm-title" id="consoleTurnOffTitle">强制关闭</div>
-        <div class="cp-confirm-body">
-          <p id="consoleTurnOffDesc">强制关闭会立即切断虚拟机电源，未保存的数据可能丢失。确定要继续吗？</p>
+        <div class="cp-confirm-title" id="consoleTurnOffTitle" data-i18n="强制关闭">强制关闭</div>
+        <div class="cp-confirm-body" id="consoleTurnOffBody">
+          <p id="consoleTurnOffDesc" data-i18n="强制断电会丢失虚拟机系统中未保存的数据">强制断电会丢失虚拟机系统中未保存的数据</p>
         </div>
         <div class="cp-confirm-actions">
-          <button type="button" class="cp-confirm-btn is-danger" id="consoleTurnOffOkBtn">强制关闭</button>
-          <button type="button" class="cp-confirm-btn" id="consoleTurnOffCancelBtn">取消</button>
+          <button type="button" class="cp-confirm-btn is-danger" id="consoleTurnOffOkBtn" data-i18n="强制关闭">强制关闭</button>
+          <button type="button" class="cp-confirm-btn" id="consoleTurnOffCancelBtn" data-i18n="取消">取消</button>
         </div>
       </div>
     </div>

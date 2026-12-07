@@ -3,6 +3,8 @@
  * for ExHyperV.Server /ws/v1/console/{vmId}.
  */
 
+import { t } from './i18n.js';
+
 export const CONSOLE_WIRE_MAGIC_0 = 0x45; // 'E'
 export const CONSOLE_WIRE_MAGIC_1 = 0x58; // 'X'
 
@@ -325,11 +327,11 @@ export async function isH264WebCodecsSupported() {
 
 async function decodeDeflateRaw(payload, length) {
   if (typeof DecompressionStream === 'undefined') {
-    throw new Error('当前浏览器不支持 DecompressionStream 解码，请使用 PNG 帧编码');
+    throw new Error(t('当前浏览器不支持 DecompressionStream 解码，请使用 PNG 帧编码'));
   }
   const ds = new DecompressionStream('deflate-raw');
   const stream = new Blob([payload]).stream().pipeThrough(ds);
-  if (!Number.isSafeInteger(length) || length <= 0 || length > 64 * 1024 * 1024) throw new Error('画面大小无效');
+  if (!Number.isSafeInteger(length) || length <= 0 || length > 64 * 1024 * 1024) throw new Error(t('画面大小无效'));
   const result = new Uint8Array(length);
   const reader = stream.getReader();
   let offset = 0;
@@ -337,11 +339,11 @@ async function decodeDeflateRaw(payload, length) {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      if (value.length > length - offset) throw new Error('画面数据超出声明长度');
+      if (value.length > length - offset) throw new Error(t('画面数据超出声明长度'));
       result.set(value, offset);
       offset += value.length;
     }
-    if (offset !== length) throw new Error('画面数据不完整');
+    if (offset !== length) throw new Error(t('画面数据不完整'));
     return result;
   } finally { await reader.cancel(); reader.releaseLock(); }
 }
@@ -731,7 +733,7 @@ export function createConsoleRenderer(canvas, options = {}) {
 
   function enqueueH264(packet, orderId) {
     if (typeof VideoDecoder === 'undefined' || typeof EncodedVideoChunk === 'undefined') {
-      onCodecError?.('h264', new Error('当前浏览器不支持 WebCodecs VideoDecoder'));
+      onCodecError?.('h264', new Error(t('当前浏览器不支持 WebCodecs VideoDecoder')));
       return;
     }
 

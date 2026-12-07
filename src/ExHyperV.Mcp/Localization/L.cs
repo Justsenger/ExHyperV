@@ -15,7 +15,6 @@ internal static class L
         {
             "auto" => "auto",
             "zh-cn" or "zh-hans" or "zh-sg" or "cn" or "sc" or "chs" or "zh" => "zh-CN",
-            "zh-tw" or "zh-hant" or "zh-hk" or "zh-mo" or "tw" or "hk" or "cht" => "zh-TW",
             "en" or "en-us" or "en-gb" or "english" => "en",
             _ => throw new ArgumentException(Get("Err_InvalidLang"))
         };
@@ -25,22 +24,17 @@ internal static class L
     {
         string normalized = preference switch
         {
-            "zh-CN" or "zh-TW" or "en" => preference,
+            "zh-CN" or "en" => preference,
             _ => "auto"
         };
 
         if (normalized == "zh-CN") return CultureInfo.GetCultureInfo("zh-CN");
-        if (normalized == "zh-TW") return CultureInfo.GetCultureInfo("zh-TW");
         if (normalized == "en") return CultureInfo.GetCultureInfo("en-US");
 
         string tag = (ambient ?? CultureInfo.CurrentUICulture).Name.Replace('_', '-');
         if (tag.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
         {
-            bool isTraditional = tag.Contains("TW", StringComparison.OrdinalIgnoreCase)
-                || tag.Contains("HK", StringComparison.OrdinalIgnoreCase)
-                || tag.Contains("MO", StringComparison.OrdinalIgnoreCase)
-                || tag.Contains("Hant", StringComparison.OrdinalIgnoreCase);
-            return CultureInfo.GetCultureInfo(isTraditional ? "zh-TW" : "zh-CN");
+            return CultureInfo.GetCultureInfo("zh-CN");
         }
 
         return CultureInfo.GetCultureInfo("en-US");
@@ -108,6 +102,8 @@ internal static class L
             if (token.Length == 0 || token == "*") continue;
             try
             {
+                if (token.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+                    return CultureInfo.GetCultureInfo("zh-CN");
                 string pref = NormalizePreference(token);
                 if (pref != "auto") return ResolveCulture(pref);
                 var culture = CultureInfo.GetCultureInfo(token);

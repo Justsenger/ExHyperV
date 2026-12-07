@@ -2984,10 +2984,10 @@
     <value>由大到小</value>
   </data>
   <data name="CpuEnum_L3_EvenSmallToLarge" xml:space="preserve">
-    <value>均匀·由小到大</value>
+    <value>均匀，由小到大</value>
   </data>
   <data name="CpuEnum_L3_EvenLargeToSmall" xml:space="preserve">
-    <value>均匀·由大到小</value>
+    <value>均匀，由大到小</value>
   </data>
   <data name="CpuEnum_Shatter_Default" xml:space="preserve">
     <value>默认</value>
@@ -3131,7 +3131,7 @@
     <value>{0} 失败 hr=0x{1}</value>
   </data>
   <data name="HostPageViewModel_ComponentSeparator" xml:space="preserve">
-    <value>；</value>
+    <value>，</value>
   </data>
   <data name="Xaml_Quantity" xml:space="preserve">
     <value>数量</value>
@@ -3629,7 +3629,7 @@
     <value>ZIP</value>
   </data>
   <data name="VmImport_ZipHint" xml:space="preserve">
-    <value>预览会直接读取 ZIP 中的配置与虚拟硬盘元数据；开始导入后才会完整解压。</value>
+    <value>预览会直接读取 ZIP 中的配置与虚拟硬盘元数据，开始导入后才会完整解压。</value>
   </data>
   <data name="VmImport_Placement" xml:space="preserve">
     <value>导入方式</value>
@@ -3695,7 +3695,7 @@
     <value>快照</value>
   </data>
   <data name="VmImport_CountFormat" xml:space="preserve">
-    <value> · {0}</value>
+    <value> / {0}</value>
   </data>
   <data name="VmImport_Slot" xml:space="preserve">
     <value>控制器</value>
@@ -3743,7 +3743,7 @@
     <value>已导入 {0}/{1} 台虚拟机，导入已停止。</value>
   </data>
   <data name="VmImport_PartialFailure" xml:space="preserve">
-    <value>已导入 {0}/{1} 台虚拟机；导入“{2}”时失败：{3}</value>
+    <value>已导入 {0}/{1} 台虚拟机，导入“{2}”时失败：{3}</value>
   </data>
   <data name="VmImport_Completed" xml:space="preserve">
     <value>导入完成</value>
@@ -3918,11 +3918,11 @@
     <value>帧率统计</value>
   </data>
   <data name="ConsoleWindow_FrameStatisticsHint" xml:space="preserve">
-    <value>切换接收帧率与窗口位图更新帧率。最大间隔和 ≥50 ms 间隔次数统计最近 5 秒，也包含仍在持续的间隔；静止画面更新少是正常现象。这不是显示器或远程桌面链路的实际帧率。</value>
+    <value>切换接收帧率与窗口位图更新帧率。最大间隔和 ≥50 ms 间隔次数统计最近 5 秒，也包含仍在持续的间隔，静止画面更新少是正常现象。这不是显示器或远程桌面链路的实际帧率。</value>
   </data>
   <data name="ConsoleWindow_FrameStatisticsFormat" xml:space="preserve">
-    <value>更新 {0:F1} FPS · 接收 {1:F1} FPS
-5秒最大 {2:F1} ms · ≥50 ms {3} 次</value>
+    <value>更新 {0:F1} FPS / 接收 {1:F1} FPS
+5秒最大 {2:F1} ms / ≥50 ms {3} 次</value>
   </data>
   <data name="PCIePage_Msg_ConfirmMmioUpdate" xml:space="preserve">
     <value>更新 MMIO 会关闭虚拟机“{0}”。如果宿主机没有已保存的上限，还会修改 MMIO 配置并启停虚拟机进行探测。结束后虚拟机保持关机，之后拒绝其他设备确认，不会撤销这些修改。是否继续？</value>

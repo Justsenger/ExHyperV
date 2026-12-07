@@ -33,10 +33,10 @@ internal sealed class GpuRecoveryJournal
         try
         {
             var value = await action().ConfigureAwait(false);
-            if (HasUnknown) throw new OperationOutcomeUnknownException(WmiJobWaiter.Unknown("部署操作仍有未确认结束的底层任务，请先核实原任务。"));
+            if (HasUnknown) throw new OperationOutcomeUnknownException(WmiJobWaiter.Unknown(SR.Gpu_DeploymentTaskUnconfirmed));
             await InspectResourcesAsync().ConfigureAwait(false);
             inspected = true;
-            if (!restoring && NeedsCleanup) throw new GpuDeploymentCleanupException("临时资源尚未确认恢复，已停止后续部署。请核实后重试清理。");
+            if (!restoring && NeedsCleanup) throw new GpuDeploymentCleanupException(SR.Gpu_TemporaryResourcesUnrestoredDeployStopped);
             return value;
         }
         catch (OperationOutcomeUnknownException)
@@ -68,11 +68,11 @@ internal sealed class GpuRecoveryJournal
         (string Stage, WmiOperationReceipt Receipt)[] receipts;
         lock (operations) receipts = operations.ToArray();
         foreach (var (_, receipt) in receipts) await receipt.ObserveAsync().ConfigureAwait(false);
-        if (HasUnknown) return WmiJobWaiter.Unknown("原任务仍在执行或没有足够的结束证据；保留恢复记录，未执行写入。");
+        if (HasUnknown) return WmiJobWaiter.Unknown(SR.Gpu_OriginalTaskCompletionUnconfirmed);
         foreach (var inspect in observations.Values)
         {
             var result = await inspect().ConfigureAwait(false);
-            if (!result.Success) return WmiJobWaiter.Unknown("原任务已结束，但读取当前状态失败：" + result.Error, result.Code, result.ErrorSource);
+            if (!result.Success) return WmiJobWaiter.Unknown(SR.Gpu_OriginalTaskStateReadFailed + result.Error, result.Code, result.ErrorSource);
         }
         await InspectResourcesAsync().ConfigureAwait(false);
         return ApiResponse.Ok();
@@ -120,10 +120,10 @@ internal sealed class GpuRecoveryJournal
             if (!restored.Success) return restored;
             var verified = await item.InspectAsync().ConfigureAwait(false);
             if (!verified.HasData || !verified.Data)
-                return ApiResponse.Fail(verified.Success ? "恢复后未达到记录的原状态。" : verified.Error, kind: ApiErrorKind.CleanupRequired);
+                return ApiResponse.Fail(verified.Success ? SR.Gpu_RecoveryStateMismatch : verified.Error, kind: ApiErrorKind.CleanupRequired);
         }
         await InspectResourcesAsync().ConfigureAwait(false);
-        if (NeedsCleanup) return ApiResponse.Fail("部分临时资源未恢复，保留恢复记录。", kind: ApiErrorKind.CleanupRequired);
+        if (NeedsCleanup) return ApiResponse.Fail(SR.Gpu_PartialTemporaryResourcesUnrestored, kind: ApiErrorKind.CleanupRequired);
         return ApiResponse.Ok();
     }
 

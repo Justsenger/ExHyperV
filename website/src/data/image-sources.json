@@ -1148,7 +1148,6 @@
           "variant_slot": "business",
           "variant_label": {
             "zh-CN": "商业版",
-            "zh-TW": "商業版",
             "en": "Business"
           },
           "url": "https://zerofs.link/f/mbgY3Ud/",
@@ -2442,7 +2441,6 @@
           "variant_slot": "business",
           "variant_label": {
             "zh-CN": "商业版",
-            "zh-TW": "商業版",
             "en": "Business"
           },
           "url": "https://zerofs.link/f/2Jeh7Te/",
@@ -87340,7 +87338,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2026/2026071102",
@@ -87492,7 +87489,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2026/2026071102",
@@ -87613,7 +87609,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2026/2026071102",
@@ -87799,7 +87794,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2024/2024083102",
@@ -87951,7 +87945,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2024/2024083102",
@@ -88072,7 +88065,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2024/2024083102",
@@ -88227,7 +88219,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2022/20220910",
@@ -88348,7 +88339,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2022/20220910",
@@ -88469,7 +88459,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2022/20220910",
@@ -88624,7 +88613,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2020/20200718",
@@ -88745,7 +88733,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2020/20200718",
@@ -88866,7 +88853,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2020/20200718",
@@ -88989,7 +88975,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2018/20180623",
@@ -89110,7 +89095,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.debian.org/News/2018/20180623",
@@ -92964,7 +92948,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.kali.org/blog/kali-linux-2025-4-release/",
@@ -93050,7 +93033,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.kali.org/blog/kali-linux-2025-4-release/",
@@ -93112,7 +93094,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.kali.org/blog/kali-linux-2024-4-release/",
@@ -93172,7 +93153,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.kali.org/blog/kali-linux-2024-4-release/",
@@ -93235,7 +93215,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.kali.org/blog/kali-linux-2023-4-release/",
@@ -93295,7 +93274,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.kali.org/blog/kali-linux-2023-4-release/",
@@ -93355,7 +93333,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.kali.org/blog/kali-linux-2023-4-release/",
@@ -98946,7 +98923,6 @@
           "variant_slot": "download-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "url": "https://fedoraproject.org/coreos/download",
@@ -99038,7 +99014,6 @@
           "variant_slot": "download-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "url": "https://fedoraproject.org/coreos/download",
@@ -101550,7 +101525,6 @@
           "variant_slot": "customer-portal",
           "variant_label": {
             "zh-CN": "客户门户",
-            "zh-TW": "客戶門戶",
             "en": "Customer Portal"
           },
           "url": "https://access.redhat.com/downloads/content/rhel",
@@ -101578,7 +101552,6 @@
           "variant_slot": "developer",
           "variant_label": {
             "zh-CN": "开发者免费订阅",
-            "zh-TW": "開發者免費訂閱",
             "en": "Developer Subscription"
           },
           "url": "https://developers.redhat.com/products/rhel/download",
@@ -101608,7 +101581,6 @@
           "variant_slot": "customer-portal",
           "variant_label": {
             "zh-CN": "客户门户",
-            "zh-TW": "客戶門戶",
             "en": "Customer Portal"
           },
           "url": "https://access.redhat.com/downloads/content/rhel",
@@ -101636,7 +101608,6 @@
           "variant_slot": "developer",
           "variant_label": {
             "zh-CN": "开发者免费订阅",
-            "zh-TW": "開發者免費訂閱",
             "en": "Developer Subscription"
           },
           "url": "https://developers.redhat.com/products/rhel/download",
@@ -101668,7 +101639,6 @@
           "variant_slot": "customer-portal",
           "variant_label": {
             "zh-CN": "客户门户",
-            "zh-TW": "客戶門戶",
             "en": "Customer Portal"
           },
           "url": "https://access.redhat.com/downloads/content/rhel",
@@ -101696,7 +101666,6 @@
           "variant_slot": "developer",
           "variant_label": {
             "zh-CN": "开发者免费订阅",
-            "zh-TW": "開發者免費訂閱",
             "en": "Developer Subscription"
           },
           "url": "https://developers.redhat.com/products/rhel/download",
@@ -101726,7 +101695,6 @@
           "variant_slot": "customer-portal",
           "variant_label": {
             "zh-CN": "客户门户",
-            "zh-TW": "客戶門戶",
             "en": "Customer Portal"
           },
           "url": "https://access.redhat.com/downloads/content/rhel",
@@ -101754,7 +101722,6 @@
           "variant_slot": "developer",
           "variant_label": {
             "zh-CN": "开发者免费订阅",
-            "zh-TW": "開發者免費訂閱",
             "en": "Developer Subscription"
           },
           "url": "https://developers.redhat.com/products/rhel/download",
@@ -101786,7 +101753,6 @@
           "variant_slot": "customer-portal",
           "variant_label": {
             "zh-CN": "客户门户",
-            "zh-TW": "客戶門戶",
             "en": "Customer Portal"
           },
           "url": "https://access.redhat.com/downloads/content/rhel",
@@ -101814,7 +101780,6 @@
           "variant_slot": "developer",
           "variant_label": {
             "zh-CN": "开发者免费订阅",
-            "zh-TW": "開發者免費訂閱",
             "en": "Developer Subscription"
           },
           "url": "https://developers.redhat.com/products/rhel/download",
@@ -101844,7 +101809,6 @@
           "variant_slot": "customer-portal",
           "variant_label": {
             "zh-CN": "客户门户",
-            "zh-TW": "客戶門戶",
             "en": "Customer Portal"
           },
           "url": "https://access.redhat.com/downloads/content/rhel",
@@ -101872,7 +101836,6 @@
           "variant_slot": "developer",
           "variant_label": {
             "zh-CN": "开发者免费订阅",
-            "zh-TW": "開發者免費訂閱",
             "en": "Developer Subscription"
           },
           "url": "https://developers.redhat.com/products/rhel/download",
@@ -101904,7 +101867,6 @@
           "variant_slot": "customer-portal",
           "variant_label": {
             "zh-CN": "客户门户",
-            "zh-TW": "客戶門戶",
             "en": "Customer Portal"
           },
           "url": "https://access.redhat.com/downloads/content/69",
@@ -101933,7 +101895,6 @@
           "variant_slot": "developer",
           "variant_label": {
             "zh-CN": "开发者免费订阅",
-            "zh-TW": "開發者免費訂閱",
             "en": "Developer Subscription"
           },
           "url": "https://developers.redhat.com/products/rhel/download",
@@ -104839,7 +104800,6 @@
           "variant_slot": "download-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "url": "https://manjaro.org/products/download/x86",
@@ -104933,7 +104893,6 @@
           "variant_slot": "download-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "url": "https://manjaro.org/products/download/x86",
@@ -105027,7 +104986,6 @@
           "variant_slot": "download-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "url": "https://manjaro.org/products/download/x86",
@@ -124349,7 +124307,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/14.3R/",
@@ -124471,7 +124428,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/14.3R/",
@@ -124593,7 +124549,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/14.3R/",
@@ -124717,7 +124672,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/13.5R/",
@@ -124839,7 +124793,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/13.5R/",
@@ -124961,7 +124914,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/13.5R/",
@@ -125085,7 +125037,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/12.4R/",
@@ -125207,7 +125158,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/12.4R/",
@@ -125329,7 +125279,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/12.4R/",
@@ -128521,7 +128470,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -128537,7 +128485,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -128577,7 +128524,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -128593,7 +128539,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -128635,7 +128580,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -128651,7 +128595,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -128691,7 +128634,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -128707,7 +128649,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -128749,7 +128690,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -128765,7 +128705,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -128805,7 +128744,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -128821,7 +128759,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -128863,7 +128800,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -128879,7 +128815,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -128919,7 +128854,6 @@
           "variant_slot": "trial",
           "variant_label": {
             "zh-CN": "试用申请",
-            "zh-TW": "試用申請",
             "en": "Trial Portal"
           }
         },
@@ -128935,7 +128869,6 @@
           "variant_slot": "product",
           "variant_label": {
             "zh-CN": "产品详情",
-            "zh-TW": "產品詳情",
             "en": "Product Info"
           },
           "verification": {
@@ -132016,7 +131949,6 @@
           "variant_slot": "firmware-index",
           "variant_label": {
             "zh-CN": "固件目录",
-            "zh-TW": "韌體目錄",
             "en": "Firmware Index"
           },
           "url": "https://fw.koolcenter.com/iStoreOS/",
@@ -132074,7 +132006,6 @@
           "variant_slot": "firmware-index",
           "variant_label": {
             "zh-CN": "固件目录",
-            "zh-TW": "韌體目錄",
             "en": "Firmware Index"
           },
           "url": "https://fw.koolcenter.com/iStoreOS/",
@@ -132165,7 +132096,6 @@
           "variant_slot": "firmware-index",
           "variant_label": {
             "zh-CN": "固件目录",
-            "zh-TW": "韌體目錄",
             "en": "Firmware Index"
           },
           "url": "https://fw.koolcenter.com/iStoreOS/",
@@ -132223,7 +132153,6 @@
           "variant_slot": "firmware-index",
           "variant_label": {
             "zh-CN": "固件目录",
-            "zh-TW": "韌體目錄",
             "en": "Firmware Index"
           },
           "url": "https://fw.koolcenter.com/iStoreOS/",
@@ -132314,7 +132243,6 @@
           "variant_slot": "firmware-index",
           "variant_label": {
             "zh-CN": "固件目录",
-            "zh-TW": "韌體目錄",
             "en": "Firmware Index"
           },
           "url": "https://fw.koolcenter.com/iStoreOS/",
@@ -132345,7 +132273,6 @@
           "variant_slot": "download-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "url": "https://fnnas.com/download",
@@ -132372,7 +132299,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "更新日志",
-            "zh-TW": "更新日誌",
             "en": "Changelog"
           },
           "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121",
@@ -132429,7 +132355,6 @@
           "variant_slot": "download-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "url": "https://fnnas.com/download-arm",
@@ -132456,7 +132381,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275",
@@ -132544,7 +132468,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/",
@@ -132606,7 +132529,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/scale/25.04/gettingstarted/scalereleasenotes/",
@@ -132668,7 +132590,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/scale/24.10/gettingstarted/scalereleasenotes/",
@@ -132730,7 +132651,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/scale/24.04/gettingstarted/scalereleasenotes/",
@@ -132792,7 +132712,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/scale/23.10/gettingstarted/scalereleasenotes/",
@@ -132854,7 +132773,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/scale/22.12/gettingstarted/scalereleasenotes/",
@@ -132916,7 +132834,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/core/13.3/gettingstarted/corereleasenotes/",
@@ -132978,7 +132895,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/core/13.0/gettingstarted/corereleasenotes/",
@@ -133683,7 +133599,6 @@
           "variant_slot": "recovery-bin",
           "variant_label": {
             "zh-CN": "恢复镜像包",
-            "zh-TW": "恢復映像包",
             "en": "Recovery Image"
           },
           "auth_required": false,
@@ -133716,7 +133631,6 @@
           "variant_slot": "install-guide",
           "variant_label": {
             "zh-CN": "官方安装指引",
-            "zh-TW": "官方安裝指引",
             "en": "Install Guide"
           },
           "auth_required": false,
@@ -133841,7 +133755,6 @@
           "variant_slot": "release-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "auth_required": false,
@@ -133932,7 +133845,6 @@
           "variant_slot": "release-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "auth_required": false,
@@ -134024,7 +133936,6 @@
           "variant_slot": "release-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "auth_required": false,
@@ -134088,7 +133999,6 @@
           "variant_slot": "release-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "auth_required": false,

@@ -24,7 +24,7 @@ internal sealed class ExportSourceLease : IDisposable
         var lease = new ExportSourceLease(Path.GetFullPath(root));
         try
         {
-            if (Directory.GetParent(lease.root) is null) throw new ArgumentException("源目录不能是卷或共享根目录。");
+            if (Directory.GetParent(lease.root) is null) throw new ArgumentException(SR.VmExport_SourceDirectoryCannotBeRoot);
             lease.HoldAncestors(Directory.GetParent(lease.root)!.FullName);
             lease.HoldAncestors(Path.GetDirectoryName(Path.GetFullPath(destination))!);
             lease.Visit(lease.root, token);
@@ -51,7 +51,7 @@ internal sealed class ExportSourceLease : IDisposable
         {
             token.ThrowIfCancellationRequested();
             var attributes = File.GetAttributes(path);
-            if ((attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("导出目录中存在重解析点，未跟随：" + path);
+            if ((attributes & FileAttributes.ReparsePoint) != 0) throw new IOException(SR.VmExport_DirectoryContainsReparsePoint + path);
             if ((attributes & FileAttributes.Directory) != 0) Visit(path, token);
             else
             {
@@ -79,7 +79,7 @@ internal sealed class ExportSourceLease : IDisposable
         {
             var current = Inspect(owned, path, directory);
             if (original.Volume != current.Volume || original.IndexHigh != current.IndexHigh || original.IndexLow != current.IndexLow)
-                throw new IOException("追加权限后对象身份发生变化，已停止打包：" + path);
+                throw new IOException(SR.VmExport_ObjectIdentityChangedAfterAcl + path);
             return owned;
         }
         catch { owned.Dispose(); throw; }
@@ -90,9 +90,9 @@ internal sealed class ExportSourceLease : IDisposable
         var expected = directories.Select(d => d.Path).Concat(files.Select(f => f.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var directory in directories)
             foreach (string path in Directory.EnumerateFileSystemEntries(directory.Path))
-                if (!expected.Remove(path)) throw new IOException("导出暂存目录新增了未打包对象，源目录已保留：" + path);
+                if (!expected.Remove(path)) throw new IOException(SR.VmExport_StagingUnpackagedObjectsAdded + path);
         expected.Remove(root);
-        if (expected.Count != 0) throw new IOException("导出暂存目录清单发生变化，源目录已保留。");
+        if (expected.Count != 0) throw new IOException(SR.VmExport_StagingManifestChanged);
     }
 
     internal (bool Removed, string? Error, Exception? Exception) DeleteVerifiedSource()
@@ -127,7 +127,7 @@ internal sealed class ExportSourceLease : IDisposable
     {
         var handle = CreateFileW(path, access, 1 /* share read only */, 0, 3,
             0x00200000u /* OPEN_REPARSE_POINT */ | (directory ? 0x02000000u : 0u), 0);
-        if (handle.IsInvalid) { int code = Marshal.GetLastWin32Error(); handle.Dispose(); throw new Win32Exception(code, "无法取得导出对象的独占修改保护：" + path); }
+        if (handle.IsInvalid) { int code = Marshal.GetLastWin32Error(); handle.Dispose(); throw new Win32Exception(code, SR.VmExport_ExclusiveProtectionFailed + path); }
         return handle;
     }
 
@@ -135,10 +135,10 @@ internal sealed class ExportSourceLease : IDisposable
     {
         if (!GetFileInformationByHandle(handle, out var info)) throw new Win32Exception(Marshal.GetLastWin32Error());
         if ((info.Attributes & (uint)FileAttributes.ReparsePoint) != 0)
-            throw new IOException("导出路径包含重解析点，未跟随：" + path);
+            throw new IOException(SR.VmExport_PathContainsReparsePoint + path);
         if (((info.Attributes & (uint)FileAttributes.Directory) != 0) != directory)
-            throw new IOException("导出对象类型发生变化：" + path);
-        if (!directory && info.Links != 1) throw new IOException("导出源文件含多个硬链接，未追加权限或删除：" + path);
+            throw new IOException(SR.VmExport_ObjectTypeChanged + path);
+        if (!directory && info.Links != 1) throw new IOException(SR.VmExport_SourceFileMultipleHardLinks + path);
         return info;
     }
 
@@ -156,7 +156,7 @@ internal sealed class ExportSourceLease : IDisposable
         FileSystemSecurity security = directory ? new DirectorySecurity() : new FileSecurity();
         security.SetSecurityDescriptorBinaryForm(descriptor, AccessControlSections.Access);
         using var identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Query);
-        var user = identity.User ?? throw new InvalidOperationException("无法读取当前用户身份。");
+        var user = identity.User ?? throw new InvalidOperationException(SR.VmExport_CurrentUserReadFailed);
         if (security.GetAccessRules(true, true, typeof(SecurityIdentifier)).OfType<FileSystemAccessRule>()
             .Any(rule => user.Equals(rule.IdentityReference) && rule.AccessControlType == AccessControlType.Allow
                 && (rule.FileSystemRights & FileSystemRights.Modify) == FileSystemRights.Modify
@@ -166,7 +166,7 @@ internal sealed class ExportSourceLease : IDisposable
         fixed (byte* pinned = descriptor)
         {
             if (!GetSecurityDescriptorDacl((nint)pinned, out bool present, out nint dacl, out _) || !present || dacl == 0)
-                throw new IOException("无法取得完整访问控制列表，未修改权限。");
+                throw new IOException(SR.VmExport_FullAclUnavailable);
             error = SetSecurityInfo(handle, 1 /* SE_FILE_OBJECT */, 4, 0, 0, dacl, 0);
             if (error != 0) throw new Win32Exception((int)error);
         }

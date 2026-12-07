@@ -30,7 +30,7 @@ internal static class VmPurgeDiskProtection
             {
                 try
                 {
-                    if (!Path.IsPathFullyQualified(current)) throw new IOException("已登记的磁盘引用不是完整路径。");
+                    if (!Path.IsPathFullyQualified(current)) throw new IOException(SR.Vm_RegisteredDiskPathNotFull);
                     current = Path.GetFullPath(current);
                     protectedPaths.Add(current);
                     var identity = identify(current);
@@ -44,29 +44,29 @@ internal static class VmPurgeDiskProtection
                         throw new IOException(identity.Error);
                     protectedIdentities.Add(identity.Data);
                     if (completed.Contains(identity.Data)) { complete = true; break; }
-                    if (!chain.Add(identity.Data)) throw new IOException("磁盘父链出现循环。");
+                    if (!chain.Add(identity.Data)) throw new IOException(SR.Vm_DiskParentChainCycle);
                     visited.Add(identity.Data);
                     var parent = await readParent(current).ConfigureAwait(false);
                     if (!parent.Success) throw new IOException(parent.Error);
                     var afterRead = identify(current);
                     if (!afterRead.HasData || afterRead.Data != identity.Data)
-                        throw new IOException("读取父链期间磁盘文件身份发生变化。");
+                        throw new IOException(SR.Vm_DiskIdentityChangedReadingChain);
                     if (!parent.HasData) { complete = true; break; }
-                    if (string.IsNullOrWhiteSpace(parent.Data)) throw new IOException("父磁盘路径为空，无法确认依赖。");
+                    if (string.IsNullOrWhiteSpace(parent.Data)) throw new IOException(SR.Vm_ParentDiskPathEmpty);
                     // 相对父路径相对于子盘目录解析，不能使用进程工作目录。
                     current = Path.IsPathFullyQualified(parent.Data) ? parent.Data :
                         Path.GetFullPath(parent.Data, Path.GetDirectoryName(current)!);
                 }
                 catch (Exception error)
                 {
-                    issues.Add($"无法核对磁盘依赖：{current}。{error.Message}");
+                    issues.Add(SR.Vm_DiskDependenciesVerifyFailed(current,error.Message));
                     break;
                 }
             }
             if (!complete)
             {
                 unknownDependency = true;
-                if (chain.Count >= maximumDepth) issues.Add($"磁盘父链超过核对上限：{start}。");
+                if (chain.Count >= maximumDepth) issues.Add(SR.Vm_DiskParentChainLimitExceeded(start));
             }
             else foreach (string identity in visited) completed.Add(identity);
         }
@@ -79,7 +79,7 @@ internal static class VmPurgeDiskProtection
             string path = rawPath;
             try
             {
-                if (!Path.IsPathFullyQualified(path)) throw new IOException("待删除磁盘不是完整路径。");
+                if (!Path.IsPathFullyQualified(path)) throw new IOException(SR.Vm_DeleteDiskPathNotFull);
                 path = Path.GetFullPath(path);
                 if (protectedPaths.Contains(path)) { shared.Add(path); continue; }
                 var identity = identify(path);
@@ -98,7 +98,7 @@ internal static class VmPurgeDiskProtection
             catch (Exception error)
             {
                 uncertain.Add(path);
-                issues.Add($"无法确认待删除磁盘身份：{path}。{error.Message}");
+                issues.Add(SR.Vm_DeleteDiskIdentityUnconfirmed(path,error.Message));
             }
         }
         return new(deletable, shared, uncertain, issues.Distinct().ToArray());

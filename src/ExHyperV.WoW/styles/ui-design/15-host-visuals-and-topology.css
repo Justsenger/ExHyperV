@@ -1,0 +1,2122 @@
+/* ============================================================================
+   Host Memory Visual (CPU-Matched Large Donut Chart + Right Sidebar)
+   ============================================================================ */
+/* Right Sidebar Additions (reuses CPU .host-rel-summary-box + .host-led-chip) */
+.host-mem-side-chip {
+  justify-content: space-between;
+}
+
+.host-mem-side-chip .host-led-chip-name {
+  flex: 1;
+  text-align: left;
+}
+
+.host-mem-chip-gb {
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.host-led-chip.is-hovered .host-mem-chip-gb,
+.host-led-chip.is-selected .host-mem-chip-gb {
+  color: inherit;
+  opacity: 0.78;
+}
+
+/* Host NUMA Memory Pool Cards + Inline Hardware DIMM Slot Badges */
+.host-mem-node-card {
+  padding: 12px 14px;
+  gap: 10px;
+  transition: opacity 0.14s ease, border-color 0.14s ease;
+}
+
+.host-mem-node-card.is-dimmed {
+  opacity: 0.32;
+}
+
+.host-mem-node-card .host-share-icon-box {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.host-mem-node-card .host-share-title-line {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.host-mem-node-card .host-share-title {
+  margin-right: 4px;
+}
+
+.host-mem-node-card .host-share-reading-col {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.host-share-seg.is-free {
+  background: color-mix(in srgb, var(--TextFillColorPrimaryBrush) 8%, transparent);
+}
+
+.host-share-seg.is-free:hover,
+.host-share-seg.is-free.is-focused {
+  background: color-mix(in srgb, var(--TextFillColorPrimaryBrush) 16%, transparent);
+}
+
+.host-share-stage.is-mem-stage {
+  --mem-gap: 12px;
+  height: 100%;
+  box-sizing: border-box;
+  gap: var(--mem-gap);
+  align-items: stretch;
+}
+
+.host-share-stage.is-mem-stage .host-mem-node-card {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  padding: 14px 18px;
+  gap: 12px;
+}
+
+.host-share-stage.is-mem-stage.is-mem-count-1 .host-mem-node-card,
+.host-share-stage.is-mem-stage.is-mem-count-2 .host-mem-node-card {
+  height: calc((100% - 2 * var(--mem-gap)) / 3);
+  min-height: 116px;
+}
+
+.host-share-stage.is-mem-stage:not(.is-mem-count-1):not(.is-mem-count-2) .host-mem-node-card {
+  height: calc((100% - 3 * var(--mem-gap) - 1px) / 4);
+  min-height: 84px;
+  padding: 11px 16px;
+  gap: 9px;
+}
+
+.host-storage-hero-card .host-share-title-line {
+  flex-wrap: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.host-storage-hero-card:not(.is-offline-disk) .host-share-reading-col {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.host-storage-hero-card:not(.is-offline-disk) .host-share-reading-sub {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.host-storage-rate-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--SubtleFillColorSecondaryBrush);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.host-storage-rate-pill.is-active {
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.host-storage-hero-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+  font-variant-numeric: tabular-nums;
+}
+
+.host-storage-hero-rate {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.host-storage-hero-rate.is-active {
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.host-storage-hero-io {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.host-storage-hero-io-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+  font-variant-numeric: tabular-nums;
+}
+
+.host-share-stage.is-mem-stage .host-share-bar.is-hero-io {
+  height: 7px;
+  min-height: 7px;
+  padding: 1px;
+  border-radius: 4px;
+}
+
+.host-share-stage.is-mem-stage .host-mem-node-card.is-offline-disk {
+  height: auto;
+  min-height: 0;
+  padding: 13px 18px;
+  gap: 0;
+}
+
+.host-share-stage.is-mem-stage .host-share-card-head {
+  flex-shrink: 0;
+}
+
+.host-share-stage.is-mem-stage .host-share-bar.is-hero {
+  flex: 1;
+  min-height: 24px;
+  height: auto;
+  border-radius: 7px;
+  padding: 3px;
+}
+
+.host-share-stage.is-mem-stage .host-share-seg {
+  border-radius: 4px;
+}
+
+/* ============================================================================
+   Host Overview: GPU & Storage Sharing Breakdown (.host-share-*)
+   ============================================================================ */
+.host-share-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+}
+
+.host-share-card {
+  border-radius: 8px;
+  border: 1px solid var(--VmStrokeBrush);
+  background: var(--VmCardBrush);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.host-share-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.host-share-card-title-wrap {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.host-share-icon-box {
+  width: 36px;
+  height: 36px;
+  border-radius: 7px;
+  background: var(--SubtleFillColorSecondaryBrush);
+  border: 1px solid var(--DividerStrokeColorDefaultBrush);
+  color: var(--VmAccentBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.host-share-title-col {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.host-share-title-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.host-share-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  flex-shrink: 0;
+}
+
+.host-share-model {
+  font-size: 12.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-share-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.vm-badge.is-mini {
+  min-height: 20px;
+  padding: 1px 7px;
+  font-size: 11px;
+}
+
+.vm-badge.is-mini.is-warn {
+  border-color: color-mix(in srgb, #F7B94B 48%, transparent);
+  background: color-mix(in srgb, #F7B94B 14%, transparent);
+  color: #F7B94B;
+}
+
+.vm-badge.is-mini.is-crit {
+  border-color: color-mix(in srgb, #FF6B6B 52%, transparent);
+  background: color-mix(in srgb, #FF6B6B 16%, transparent);
+  color: #FF6B6B;
+}
+
+.host-share-reading-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.host-share-reading {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--TextFillColorPrimaryBrush);
+  font-variant-numeric: tabular-nums;
+}
+
+.host-share-reading-sub {
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.host-share-bar-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.host-share-bar-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  font-variant-numeric: tabular-nums;
+}
+
+.host-share-bar {
+  position: relative;
+  height: 12px;
+  border-radius: 4px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorTertiaryBrush);
+  padding: 1.5px;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.host-share-bar.is-hero {
+  height: 14px;
+}
+
+.host-share-bar.is-engine {
+  height: 8px;
+  padding: 1px;
+}
+
+.host-share-seg {
+  height: 100%;
+  min-width: 2px;
+  flex-shrink: 1;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: opacity 0.14s ease, filter 0.14s ease;
+}
+
+.host-share-seg:hover,
+.host-share-seg.is-focused {
+  filter: brightness(1.12);
+}
+
+.host-share-seg.is-dimmed {
+  opacity: 0.18;
+}
+
+.host-engine-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.host-engine-tile {
+  border-radius: 6px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.host-engine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.host-engine-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.host-engine-val {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  font-variant-numeric: tabular-nums;
+}
+
+.host-engine-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.host-engine-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+  cursor: pointer;
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+
+.host-engine-tag.is-focused {
+  color: var(--TextFillColorPrimaryBrush);
+  font-weight: 600;
+}
+
+.host-engine-tag.is-dimmed {
+  opacity: 0.28;
+}
+
+.host-engine-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.host-engine-num {
+  font-variant-numeric: tabular-nums;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.host-engine-empty {
+  font-size: 11px;
+  color: var(--TextFillColorTertiaryBrush);
+}
+
+.host-share-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.host-share-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+}
+
+.host-share-row.is-storage {
+  display: grid;
+  grid-template-columns: minmax(175px, 1.15fr) minmax(90px, 0.8fr) auto;
+  align-items: center;
+}
+
+.host-share-row:hover,
+.host-share-row.is-focused {
+  background: var(--ControlFillColorSecondaryBrush);
+  border-color: color-mix(in srgb, var(--VmAccentBrush) 45%, var(--ControlStrokeColorDefaultBrush));
+}
+
+.host-share-row.is-dimmed {
+  opacity: 0.28;
+}
+
+.host-share-row-left {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.host-share-bar-swatch {
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.host-share-row-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-share-row-metrics {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.host-io-pill {
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.host-io-pill b {
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.host-storage-card {
+  gap: 12px;
+  transition: opacity 0.14s ease, border-color 0.14s ease;
+}
+
+.host-share-card.is-dimmed {
+  opacity: 0.32;
+}
+
+.host-share-bar.is-storage-cap {
+  height: 28px;
+  border-radius: 6px;
+  padding: 2.5px;
+  gap: 1.5px;
+}
+
+.host-share-bar.is-storage-cap .host-share-seg {
+  border-radius: 3.5px;
+  min-width: 0;
+}
+
+.host-share-bar.is-storage-io {
+  height: 11px;
+  border-radius: 4px;
+  padding: 1.5px;
+  gap: 1.5px;
+}
+
+.host-share-bar.is-storage-io .host-share-seg {
+  min-width: 0;
+}
+
+.host-share-bar.is-storage-side {
+  height: 15px;
+  border-radius: 5px;
+  padding: 2px;
+  gap: 1.5px;
+}
+
+.host-share-bar.is-storage-side .host-share-seg {
+  border-radius: 3px;
+  min-width: 0;
+}
+
+.host-share-bar-section.is-io-row {
+  margin-top: 2px;
+}
+
+.host-storage-pair-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.host-storage-metric-tile {
+  padding: 12px 14px;
+  gap: 9px;
+  cursor: default;
+}
+
+.host-storage-metric-tile .host-led-lp {
+  font-size: 12px;
+}
+
+.host-storage-metric-tile .host-led-pct {
+  font-size: 15px;
+}
+
+.host-storage-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+  font-variant-numeric: tabular-nums;
+}
+
+.host-storage-offline-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px dashed var(--DividerStrokeColorDefaultBrush);
+  background: var(--ControlFillColorTertiaryBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 12px;
+}
+
+@media (max-width: 820px) {
+  .host-storage-pair-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+   Host Overview: Whole-Host Network Topology (.host-topo-*)
+   ============================================================================ */
+.vm-settings-area.is-host-topo-mode .settings-host-scroll {
+  padding-right: 0 !important;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+}
+
+.host-topo-stage {
+  position: relative;
+  flex: 1;
+  min-height: 440px;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid var(--VmStrokeBrush);
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--VmAccentBrush) 5%, transparent), transparent 72%),
+    var(--ControlFillColorTertiaryBrush);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.host-topo-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.host-topo-stage.is-chrome-borderless {
+  border-color: transparent;
+  background: transparent;
+}
+
+.winui-window.is-host-topo-fullscreen .host-topo-stage.is-chrome-borderless {
+  background: var(--WindowMicaBg);
+}
+
+.host-topo-stage.is-chrome-subtle {
+  border: 1px solid var(--VmStrokeBrush);
+  background: var(--ControlFillColorTertiaryBrush);
+}
+
+.host-rel-wrap.is-topo-legend-layout {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.winui-window.is-host-topo-fullscreen .host-rel-summary-box {
+  display: none !important;
+}
+
+.host-topo-pan-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.host-topo-col-title {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--TextFillColorSecondaryBrush);
+  letter-spacing: 0.01em;
+  pointer-events: none;
+}
+
+.host-topo-col-count {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--TextFillColorTertiaryBrush);
+  font-variant-numeric: tabular-nums;
+}
+
+.host-topo-svg {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.host-topo-path {
+  fill: none;
+  stroke-width: 1.9;
+  opacity: 0.72;
+  transition: opacity 0.14s ease, stroke-width 0.14s ease;
+}
+
+.host-topo-edge.is-host-direct .host-topo-path {
+  stroke-width: 1.5;
+  opacity: 0.56;
+}
+
+.host-topo-edge.is-host-direct .host-topo-dot {
+  opacity: 0.78;
+}
+
+.host-topo-edge.is-vm-off .host-topo-path {
+  opacity: 0.36;
+}
+
+.host-topo-stage.is-knife-cutting,
+.host-topo-stage.is-knife-cutting * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23F87171' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cline x1='20' y1='4' x2='8.12' y2='15.88'/%3E%3Cline x1='14.47' y1='14.48' x2='20' y2='20'/%3E%3Cline x1='8.12' y1='8.12' x2='12' y2='12'/%3E%3C/svg%3E") 12 12, crosshair !important;
+  user-select: none;
+}
+
+.host-topo-stage.is-wiring,
+.host-topo-stage.is-wiring * {
+  cursor: crosshair !important;
+  user-select: none;
+}
+
+.host-topo-edge.is-knife-hit .host-topo-path {
+  stroke: #f87171 !important;
+  stroke-width: 3.1 !important;
+  stroke-dasharray: 5 4 !important;
+  opacity: 1 !important;
+}
+
+.host-topo-edge.is-knife-hit .host-topo-dot {
+  fill: #f87171 !important;
+  opacity: 1 !important;
+}
+
+.host-topo-overlay-svg {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.host-topo-socket {
+  pointer-events: all;
+  cursor: crosshair;
+}
+
+.host-topo-socket-hit {
+  fill: transparent;
+}
+
+.host-topo-socket-ring {
+  fill: transparent;
+  stroke: var(--sock-color, #3898ec);
+  stroke-width: 1.5;
+  opacity: 0;
+  transition: opacity 0.14s ease, r 0.14s ease, stroke-width 0.14s ease;
+}
+
+.host-topo-socket-core {
+  fill: var(--sock-color, #3898ec);
+  stroke: rgba(18, 18, 18, 0.72);
+  stroke-width: 1.2;
+  opacity: 0.72;
+  transition: opacity 0.14s ease, r 0.14s ease, fill 0.14s ease, stroke-width 0.14s ease;
+}
+
+.winui-window[data-theme="light"] .host-topo-socket-core {
+  stroke: rgba(255, 255, 255, 0.88);
+}
+
+.host-topo-socket.is-disconnected .host-topo-socket-core {
+  fill: var(--LayerFillColorDefaultBrush);
+  stroke: var(--sock-color, #94a3b8);
+  stroke-width: 1.6;
+  opacity: 0.85;
+}
+
+.host-topo-socket:hover .host-topo-socket-ring {
+  opacity: 0.65;
+  r: 8;
+}
+
+.host-topo-socket:hover .host-topo-socket-core {
+  opacity: 1;
+  r: 4.8;
+}
+
+.host-topo-stage.is-wiring .host-topo-socket:not(.is-source):not(.is-valid-target) {
+  opacity: 0.22;
+}
+
+.host-topo-socket.is-source .host-topo-socket-ring,
+.host-topo-socket.is-valid-target .host-topo-socket-ring {
+  opacity: 0.82;
+  r: 8.5;
+}
+
+.host-topo-socket.is-source .host-topo-socket-core,
+.host-topo-socket.is-valid-target .host-topo-socket-core {
+  opacity: 1;
+  r: 4.6;
+  fill: var(--sock-color, #3898ec);
+}
+
+.host-topo-socket.is-snap-target .host-topo-socket-ring {
+  opacity: 1;
+  r: 10.5;
+  stroke-width: 2.2;
+}
+
+.host-topo-socket.is-snap-target .host-topo-socket-core {
+  r: 5.5;
+}
+
+.host-topo-edge.is-detaching .host-topo-path,
+.host-topo-edge.is-detaching .host-topo-dot {
+  opacity: 0.14 !important;
+  stroke-dasharray: 4 4 !important;
+}
+
+.host-topo-drag-wire {
+  fill: none;
+  stroke-width: 2.6;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  opacity: 0.95;
+  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.35));
+  pointer-events: none;
+}
+
+.host-topo-drag-wire.is-snapped {
+  stroke-dasharray: none;
+  stroke-width: 3.1;
+  opacity: 1;
+}
+
+@keyframes hostTopoWireMarch {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+.host-topo-pending-wire {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  opacity: 0.86;
+  animation: hostTopoWireMarch 0.9s linear infinite;
+  pointer-events: none;
+}
+
+.host-topo-particle-layer {
+  pointer-events: none;
+}
+
+.host-topo-node.is-host-drop-ready {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--topo-accent, #3898ec) 52%, transparent);
+  transition: box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.host-topo-node.is-host-drop-target {
+  box-shadow: 0 0 0 2.5px var(--topo-accent, #3898ec), 0 0 18px color-mix(in srgb, var(--topo-accent, #3898ec) 28%, transparent);
+  background: color-mix(in srgb, var(--topo-accent, #3898ec) 10%, var(--card-bg, #1f1f1f));
+}
+
+.host-topo-node.is-host-drop-target::after {
+  content: '松手接入宿主 OS';
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--topo-accent, #4cc2ff);
+  background: color-mix(in srgb, var(--card-bg, #1e293b) 92%, transparent);
+  border: 1px solid var(--topo-accent, #4cc2ff);
+  pointer-events: none;
+}
+
+:lang(en) .host-topo-node.is-host-drop-target::after,
+[data-ui-lang="en"] .host-topo-node.is-host-drop-target::after {
+  content: 'Drop to connect host OS';
+}
+
+.host-topo-drag-dot {
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.host-topo-knife-line {
+  fill: none;
+  stroke: #f87171;
+  stroke-width: 2.2;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px rgba(248, 113, 113, 0.55));
+  pointer-events: none;
+}
+
+.host-topo-edge.is-focused .host-topo-path {
+  opacity: 1;
+  stroke-width: 2.7;
+}
+
+.host-topo-edge.is-secondary-focused .host-topo-path {
+  opacity: 0.68;
+  stroke-width: 1.85;
+  stroke-dasharray: 5 4;
+}
+
+.host-topo-edge.is-secondary-focused .host-topo-dot,
+.host-topo-edge-pill.is-secondary-focused {
+  opacity: 0.72;
+}
+
+.host-topo-edge.is-host-direct.is-focused .host-topo-path {
+  opacity: 0.98;
+  stroke-width: 2.3;
+}
+
+.host-topo-edge.is-host-direct.is-focused.is-host-context .host-topo-path {
+  opacity: 0.75;
+  stroke-width: 1.75;
+}
+
+.host-topo-edge.is-host-direct.is-focused .host-topo-dot {
+  opacity: 1;
+}
+
+.host-topo-edge.is-dimmed .host-topo-path,
+.host-topo-edge.is-dimmed .host-topo-dot,
+.host-topo-edge.is-dimmed .host-topo-edge-pill,
+.host-topo-edge-pill.is-dimmed {
+  opacity: 0.15;
+}
+
+.host-topo-dot {
+  transition: opacity 0.14s ease;
+}
+
+.host-topo-edge-pill {
+  transition: opacity 0.14s ease;
+}
+
+.host-topo-edge-pill rect {
+  fill: var(--SolidBackgroundFillColorTertiaryBrush, #282828);
+  stroke: var(--ControlStrokeColorDefaultBrush);
+  stroke-width: 1;
+}
+
+.winui-window[data-theme="light"] .host-topo-edge-pill rect {
+  fill: #FFFFFF;
+}
+
+.host-topo-edge-pill text {
+  fill: var(--TextFillColorSecondaryBrush);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.host-topo-edge-pill.is-flat rect {
+  fill: var(--NavContentBg);
+  stroke: var(--DividerStrokeColorDefaultBrush);
+}
+
+.winui-window[data-theme="light"] .host-topo-edge-pill.is-flat rect {
+  fill: var(--VmSummaryBrush);
+  stroke: var(--VmStrokeBrush);
+}
+
+.host-topo-edge.is-focused .host-topo-edge-pill rect,
+.host-topo-edge-pill.is-focused rect {
+  stroke: var(--VmAccentBrush);
+}
+
+.host-topo-edge.is-focused .host-topo-edge-pill text,
+.host-topo-edge-pill.is-focused text {
+  fill: var(--TextFillColorPrimaryBrush);
+  font-weight: 600;
+}
+
+.host-topo-node {
+  position: absolute;
+  border-radius: 7px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  padding: 8px 11px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease, transform 0.14s ease;
+}
+
+.winui-window[data-theme="light"] .host-topo-node {
+  background: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.host-topo-node:hover,
+.host-topo-node.is-focused {
+  border-color: var(--topo-accent, var(--VmAccentBrush));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.host-topo-node.is-selected {
+  border-color: var(--topo-accent, var(--VmAccentBrush));
+  box-shadow: 0 0 0 1.5px var(--topo-accent, var(--VmAccentBrush)), 0 8px 20px rgba(0, 0, 0, 0.32);
+}
+
+.host-topo-node.is-dimmed {
+  opacity: 0.22;
+}
+
+.host-topo-node.is-off {
+  opacity: 0.72;
+}
+
+.host-topo-node.is-off.is-dimmed {
+  opacity: 0.18;
+}
+
+.host-topo-node-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.host-topo-node-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--VmAccentBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.host-topo-node-icon.is-switch {
+  color: var(--topo-accent, var(--VmAccentBrush));
+}
+
+.host-topo-node-swatch {
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.host-topo-node-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-topo-node-sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.host-topo-node-sub {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  padding: 1px 0 2px;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-topo-metric {
+  font-size: 10.5px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  color: var(--TextFillColorTertiaryBrush);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.host-topo-metric.is-primary {
+  color: var(--VmAccentBrush);
+  font-weight: 600;
+}
+
+.host-topo-node.is-secondary-focused,
+.host-topo-port-card.is-secondary-focused {
+  opacity: 0.74;
+}
+
+.host-topo-port-card.is-style-fluent-unified.is-secondary-focused {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmStrokeBrush)) 52%, var(--VmStrokeBrush));
+}
+
+.host-topo-node-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.host-topo-meta {
+  color: var(--TextFillColorTertiaryBrush);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-topo-meta.is-error {
+  color: var(--SystemFillColorCriticalBrush, #ff6b6b);
+  font-weight: 500;
+}
+
+.host-topo-meta-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.host-topo-mini-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--TextFillColorSecondaryBrush);
+  background: var(--SubtleFillColorSecondaryBrush);
+  border: 1px solid var(--DividerStrokeColorDefaultBrush);
+  flex-shrink: 0;
+}
+
+.host-topo-rate {
+  color: var(--TextFillColorPrimaryBrush);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.host-topo-ports {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.host-topo-port-card {
+  width: 100%;
+  height: 88px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  padding: 8px 11px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, opacity 0.14s ease, box-shadow 0.14s ease;
+}
+
+.winui-window[data-theme="light"] .host-topo-meta:not(.is-error),
+.winui-window[data-theme="light"] .host-topo-metric:not(.is-primary),
+.winui-window[data-theme="light"] .host-topo-node-sub {
+  color: #485566;
+}
+
+[data-topo-node]:focus-visible {
+  outline: 2px solid var(--VmAccentBrush);
+  outline-offset: 2px;
+}
+
+.winui-window[data-theme="light"] .host-topo-port-card {
+  background: #FFFFFF;
+}
+
+.host-topo-port-card.is-empty-port {
+  justify-content: center;
+  align-items: center;
+  border-style: dashed;
+  opacity: 0.65;
+  cursor: default;
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.host-topo-port-card.is-off {
+  opacity: 0.72;
+}
+
+.host-topo-node.is-off .host-topo-port-card.is-off,
+.host-topo-node.is-dimmed .host-topo-port-card.is-dimmed {
+  opacity: 1;
+}
+
+.host-topo-node.is-empty {
+  opacity: 0.6;
+  border-style: dashed;
+  justify-content: center;
+  cursor: default;
+}
+
+/* ============================================================================
+   Host Network Topology: Fluent Unified Material (.is-style-fluent-unified)
+   Matches sibling CPU/Mem/Gpu/Storage flat surface (--VmCardBrush, zero shadows)
+   ============================================================================ */
+.host-topo-node.is-style-fluent-unified,
+.host-topo-port-card.is-style-fluent-unified {
+  padding: 10px 13px;
+  border-radius: 8px;
+  border: 1px solid var(--VmStrokeBrush);
+  background: var(--VmCardBrush);
+  box-shadow: none;
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-style-fluent-unified,
+.winui-window[data-theme="light"] .host-topo-port-card.is-style-fluent-unified {
+  background: var(--VmCardBrush);
+  border-color: var(--VmStrokeBrush);
+  box-shadow: none;
+}
+
+.host-topo-node.is-container.is-style-fluent-unified {
+  padding: 8px 10px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--VmCardBrush) 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--topo-accent, var(--VmStrokeBrush)) 28%, var(--VmStrokeBrush));
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified {
+  background: rgba(255, 255, 255, 0.56);
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmStrokeBrush)) 30%, var(--VmStrokeBrush));
+}
+
+.host-topo-node.is-container.is-style-fluent-unified.has-active-port,
+.host-topo-node.is-container.is-style-fluent-unified:has(.host-topo-port-card[data-topo-node]:hover) {
+  background: color-mix(in srgb, var(--VmCardBrush) 44%, transparent);
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmStrokeBrush)) 48%, var(--VmStrokeBrush));
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified.has-active-port,
+.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified:has(.host-topo-port-card[data-topo-node]:hover) {
+  background: rgba(255, 255, 255, 0.62);
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmStrokeBrush)) 48%, var(--VmStrokeBrush));
+}
+
+.host-topo-node.is-style-fluent-unified:not(.is-container):hover,
+.host-topo-node.is-style-fluent-unified:not(.is-container).is-focused,
+.host-topo-port-card.is-style-fluent-unified[data-topo-node]:hover,
+.host-topo-port-card.is-style-fluent-unified.is-focused,
+.host-topo-node.is-container.is-style-fluent-unified:not(:has(.host-topo-port-card[data-topo-node]:hover)):hover,
+.host-topo-node.is-container.is-style-fluent-unified.is-focused:not(.has-active-port) {
+  background: var(--ControlFillColorSecondaryBrush);
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 62%, var(--VmStrokeBrush));
+  box-shadow: none;
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-style-fluent-unified:not(.is-container):hover,
+.winui-window[data-theme="light"] .host-topo-node.is-style-fluent-unified:not(.is-container).is-focused,
+.winui-window[data-theme="light"] .host-topo-port-card.is-style-fluent-unified[data-topo-node]:hover,
+.winui-window[data-theme="light"] .host-topo-port-card.is-style-fluent-unified.is-focused,
+.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified:not(:has(.host-topo-port-card[data-topo-node]:hover)):hover,
+.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified.is-focused:not(.has-active-port) {
+  background: var(--ControlFillColorDefaultBrush);
+  border-color: color-mix(in srgb, var(--topo-accent, var(--VmAccentBrush)) 65%, var(--VmStrokeBrush));
+  box-shadow: none;
+}
+
+.host-topo-node.is-container.is-style-fluent-unified:not(:has(.host-topo-port-card[data-topo-node]:hover)):hover,
+.host-topo-node.is-container.is-style-fluent-unified.is-focused:not(.has-active-port) {
+  background: color-mix(in srgb, var(--VmCardBrush) 52%, transparent);
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified:not(:has(.host-topo-port-card[data-topo-node]:hover)):hover,
+.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified.is-focused:not(.has-active-port) {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.host-topo-node.is-style-fluent-unified.is-selected,
+.host-topo-port-card.is-style-fluent-unified.is-selected {
+  background: var(--ControlFillColorSecondaryBrush);
+  border-color: var(--topo-accent, var(--VmAccentBrush));
+  box-shadow: 0 0 0 1px var(--topo-accent, var(--VmAccentBrush));
+}
+
+.host-topo-node.is-container.is-style-fluent-unified.is-selected {
+  background: color-mix(in srgb, var(--VmCardBrush) 56%, transparent);
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-style-fluent-unified.is-selected,
+.winui-window[data-theme="light"] .host-topo-port-card.is-style-fluent-unified.is-selected {
+  background: #FFFFFF;
+  border-color: var(--topo-accent, var(--VmAccentBrush));
+  box-shadow: 0 0 0 1px var(--topo-accent, var(--VmAccentBrush));
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-fluent-unified.is-selected {
+  background: rgba(255, 255, 255, 0.76);
+}
+
+.host-topo-port-card.is-dimmed {
+  opacity: 0.25;
+}
+
+.host-topo-node.is-container.is-style-fluent-unified.has-route-bus,
+.host-topo-node.is-container.is-style-baseline-polished.has-route-bus {
+  padding-left: 30px;
+}
+
+.host-topo-internal-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.host-topo-internal-edge.is-backup .host-topo-path,
+.host-topo-internal-edge.is-backup .host-topo-dot {
+  fill: none;
+  stroke-width: 1.4;
+  opacity: 0;
+  transition: opacity 0.14s ease, stroke-width 0.14s ease;
+}
+
+.host-topo-internal-edge.is-backup .host-topo-dot {
+  fill: #38BDF8;
+}
+
+.host-topo-internal-edge.is-primary .host-topo-path {
+  fill: none;
+  stroke-width: 1.85;
+  opacity: 0.9;
+}
+
+.host-topo-internal-edge.is-focused .host-topo-path,
+.host-topo-internal-edge.is-focused .host-topo-dot {
+  stroke-width: 2.3;
+  opacity: 1;
+}
+
+.host-topo-internal-edge.is-secondary-focused .host-topo-path,
+.host-topo-internal-edge.is-secondary-focused .host-topo-dot {
+  stroke-width: 1.5;
+  opacity: 0.68;
+}
+
+.host-topo-internal-edge.is-dimmed .host-topo-path,
+.host-topo-internal-edge.is-dimmed .host-topo-dot {
+  opacity: 0.16;
+}
+
+.host-topo-internal-edge.is-backup.is-dimmed .host-topo-path,
+.host-topo-internal-edge.is-backup.is-dimmed .host-topo-dot {
+  opacity: 0;
+}
+
+.host-topo-node.is-style-fluent-unified .host-topo-node-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--SubtleFillColorSecondaryBrush);
+  border: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+
+.host-topo-node.is-style-fluent-unified .host-topo-node-swatch {
+  width: 3px;
+  height: 14px;
+  border-radius: 1.5px;
+}
+
+.host-topo-node.is-style-fluent-unified .host-topo-node-sub {
+  line-height: 1.4;
+  padding: 0;
+}
+
+.host-topo-node.is-style-fluent-unified.is-container .host-topo-container-head {
+  height: 26px;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+
+.host-topo-controls.is-fluent {
+  background: var(--VmCardBrush);
+  border-color: var(--VmStrokeBrush);
+  box-shadow: none;
+}
+
+.winui-window[data-theme="light"] .host-topo-controls.is-fluent {
+  background: var(--VmCardBrush);
+  border-color: var(--VmStrokeBrush);
+  box-shadow: none;
+}
+
+/* ============================================================================
+   Host Network Topology: Baseline Polish (.is-style-baseline-polished)
+   ============================================================================ */
+.host-topo-node.is-style-baseline-polished,
+.host-topo-port-card.is-style-baseline-polished {
+  padding: 9px 12px;
+  border-radius: 7px;
+  border-color: rgba(255, 255, 255, 0.085);
+  background: #2B2B2D;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-style-baseline-polished,
+.winui-window[data-theme="light"] .host-topo-port-card.is-style-baseline-polished {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.09);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+}
+
+.host-topo-node.is-container.is-style-baseline-polished {
+  padding: 8px 10px 10px;
+  border-radius: 10px;
+  background: rgba(43, 43, 45, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: none;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-container.is-style-baseline-polished {
+  background: rgba(255, 255, 255, 0.56);
+  border-color: rgba(0, 0, 0, 0.09);
+  box-shadow: none;
+}
+
+.host-topo-node.is-style-baseline-polished:not(.is-container):hover,
+.host-topo-node.is-style-baseline-polished:not(.is-container).is-focused,
+.host-topo-port-card.is-style-baseline-polished[data-topo-node]:hover,
+.host-topo-port-card.is-style-baseline-polished.is-focused {
+  background: #313134;
+  border-color: var(--topo-accent, var(--VmAccentBrush));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-style-baseline-polished:not(.is-container):hover,
+.winui-window[data-theme="light"] .host-topo-node.is-style-baseline-polished:not(.is-container).is-focused,
+.winui-window[data-theme="light"] .host-topo-port-card.is-style-baseline-polished[data-topo-node]:hover,
+.winui-window[data-theme="light"] .host-topo-port-card.is-style-baseline-polished.is-focused {
+  background: #FCFCFD;
+  border-color: var(--topo-accent, var(--VmAccentBrush));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.host-topo-node.is-style-baseline-polished.is-selected,
+.host-topo-port-card.is-style-baseline-polished.is-selected {
+  background: #313134;
+  border-color: var(--topo-accent, var(--VmAccentBrush));
+  box-shadow: 0 0 0 1px var(--topo-accent, var(--VmAccentBrush)), 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-style-baseline-polished.is-selected,
+.winui-window[data-theme="light"] .host-topo-port-card.is-style-baseline-polished.is-selected {
+  background: #FFFFFF;
+  border-color: var(--topo-accent, var(--VmAccentBrush));
+  box-shadow: 0 0 0 1px var(--topo-accent, var(--VmAccentBrush)), 0 5px 14px rgba(0, 0, 0, 0.1);
+}
+
+.host-topo-node.is-style-baseline-polished .host-topo-node-icon {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+
+.winui-window[data-theme="light"] .host-topo-node.is-style-baseline-polished .host-topo-node-icon {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.host-topo-node.is-style-baseline-polished .host-topo-node-swatch {
+  width: 3px;
+  height: 14px;
+}
+
+.host-topo-node.is-style-baseline-polished .host-topo-node-sub {
+  line-height: 1.4;
+  padding: 0;
+}
+
+.host-topo-node.is-style-baseline-polished.is-container .host-topo-container-head {
+  height: 26px;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+
+.host-topo-controls {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 18;
+  height: 34px;
+  padding: 0 3px;
+  border-radius: 6px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  backdrop-filter: blur(8px);
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+
+.winui-window[data-theme="light"] .host-topo-controls {
+  background: var(--ControlFillColorDefaultBrush);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.host-topo-ctrl-btn {
+  width: 24px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  font-family: inherit;
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.host-topo-ctrl-btn .fi {
+  font-size: inherit;
+  line-height: 1;
+}
+
+.host-topo-ctrl-btn.is-readout {
+  width: auto;
+  min-width: 36px;
+  padding: 0 3px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.host-topo-ctrl-btn.is-fullscreen {
+  width: 28px;
+  font-size: 14px;
+}
+
+.host-topo-ctrl-btn:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.host-topo-ctrl-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--DividerStrokeColorDefaultBrush);
+}
+
+/* Standalone icon-only + button directly above fullscreen button */
+.host-topo-add-btn {
+  position: absolute;
+  right: 14px;
+  bottom: 56px;
+  z-index: 19;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  backdrop-filter: blur(8px);
+  color: var(--TextFillColorPrimaryBrush);
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.host-topo-add-btn:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  border-color: var(--AccentFillColorDefaultBrush);
+}
+
+.host-topo-add-btn.is-active {
+  background: var(--AccentFillColorDefaultBrush);
+  border-color: transparent;
+  color: var(--TextOnAccentFillColorPrimaryBrush);
+}
+
+.host-topo-add-btn .fi {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.winui-window[data-theme="light"] .host-topo-add-btn {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.host-topo-drawer {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 22;
+  width: 298px;
+  max-height: calc(100% - 112px);
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: rgba(36, 36, 36, 0.94);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+.winui-window[data-theme="light"] .host-topo-drawer {
+  background: rgba(250, 250, 250, 0.96);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+}
+
+.host-topo-drawer-head {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--DividerStrokeColorDefaultBrush);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.host-topo-drawer-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.host-topo-drawer-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-topo-drawer-subtag {
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-topo-drawer-close {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.host-topo-drawer-close:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.host-topo-drawer-close .fi {
+  font-size: 11px;
+}
+
+.host-topo-drawer-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  overflow: visible;
+  min-height: 0;
+}
+
+.host-topo-drawer-foot {
+  padding: 10px 12px;
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.host-topo-drawer-foot.is-split {
+  justify-content: space-between;
+}
+
+.host-topo-foot-left,
+.host-topo-foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.host-topo-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.host-topo-field.has-open-combo {
+  z-index: 60;
+}
+
+.host-topo-field-label {
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.host-topo-field-label strong {
+  color: var(--TextFillColorPrimaryBrush);
+  font-weight: 600;
+}
+
+.host-topo-input {
+  width: 100%;
+  height: 32px;
+  font-size: 12.5px;
+}
+
+.host-topo-pill-track {
+  width: 100%;
+}
+
+.host-topo-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.host-topo-drawer .host-sw-combo {
+  width: 100%;
+  min-width: 0;
+}
+
+.host-topo-drawer .host-sw-combo-trigger {
+  height: 32px;
+  font-size: 12px;
+}
+
+.host-topo-drawer .host-sw-combo-flyout {
+  left: 0;
+  right: 0;
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  z-index: 80;
+  box-sizing: border-box;
+}
+
+.host-topo-val-bar {
+  padding: 7px 9px;
+  font-size: 11.5px;
+}
+
+.host-topo-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.host-topo-note .fi {
+  font-size: 13px;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.host-topo-note.is-warn {
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
+}
+
+.winui-window[data-theme="light"] .host-topo-note.is-warn {
+  background: rgba(217, 119, 6, 0.1);
+  color: #b45309;
+}
+
+.host-topo-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.host-topo-kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+.host-topo-kv-row span {
+  color: var(--TextFillColorSecondaryBrush);
+  flex-shrink: 0;
+}
+
+.host-topo-kv-row strong {
+  color: var(--TextFillColorPrimaryBrush);
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-topo-kv-row strong.is-mono {
+  font-family: Consolas, monospace;
+}
+
+.host-topo-conn-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.host-topo-unplug-btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+.host-topo-sw-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 204px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--LayerFillColorDefaultBrush);
+}
+
+.host-topo-picker-group {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--TextFillColorTertiaryBrush);
+  padding: 4px 6px 2px;
+}
+
+.host-topo-sw-opt {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.host-topo-sw-opt:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.host-topo-sw-opt.is-active {
+  background: var(--SubtleFillColorTertiaryBrush);
+  border-color: var(--AccentFillColorDefaultBrush);
+}
+
+.host-topo-sw-opt-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3898ec;
+  flex-shrink: 0;
+}
+
+.host-topo-sw-opt-dot.is-nat {
+  background: #10b981;
+}
+
+.host-topo-sw-opt-dot.is-iso {
+  background: #8b5cf6;
+}
+
+.host-topo-sw-opt-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-topo-sw-opt-check {
+  font-size: 11px;
+  color: var(--AccentTextFillColorPrimaryBrush);
+  flex-shrink: 0;
+}
+
+.host-topo-vlan-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.host-topo-vlan-row .host-topo-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.host-topo-vlan-row .winui-btn {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.host-topo-mini-ep-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.host-topo-mini-ep {
+  width: 100%;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  border-radius: 5px;
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-family: inherit;
+  font-size: 11.5px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.host-topo-mini-ep:hover:not(:disabled) {
+  background: var(--ControlFillColorSecondaryBrush);
+  border-color: var(--AccentFillColorDefaultBrush);
+}
+
+.host-topo-mini-ep:disabled {
+  cursor: default;
+  opacity: 0.78;
+}
+
+.host-topo-mini-ep-name {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-topo-mini-ep-nic {
+  color: var(--TextFillColorSecondaryBrush);
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-topo-mini-ep-arrow {
+  font-size: 10px;
+  color: var(--TextFillColorTertiaryBrush);
+  flex-shrink: 0;
+}
+
+.host-topo-muted {
+  font-size: 11.5px;
+  color: var(--TextFillColorTertiaryBrush);
+}
+
+/* Full-UI Host Network Topology Mode (.winui-window.is-host-topo-fullscreen) */
+.winui-window.is-host-topo-fullscreen {
+  grid-template-rows: minmax(0, 1fr) !important;
+}
+
+.winui-window.is-host-topo-fullscreen .winui-titlebar {
+  display: none !important;
+}
+
+.winui-window.is-host-topo-fullscreen .winui-navview {
+  grid-template-columns: 1fr !important;
+  border-radius: inherit !important;
+}
+
+.winui-window.is-host-topo-fullscreen .winui-navpane,
+.winui-window.is-host-topo-fullscreen .host-pagetabs,
+.winui-window.is-host-topo-fullscreen #pageHost .settings-subnav {
+  display: none !important;
+}
+
+.winui-window.is-host-topo-fullscreen .nav-content-frame {
+  grid-column: 1 !important;
+  margin-top: 0 !important;
+  height: 100% !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+.winui-window.is-host-topo-fullscreen #pageHost {
+  grid-template-rows: minmax(0, 1fr) !important;
+}
+
+.winui-window.is-host-topo-fullscreen #pageHost .vm-settings-area {
+  margin: 0 !important;
+  grid-template-columns: 1fr !important;
+  column-gap: 0 !important;
+  height: 100% !important;
+}
+
+.winui-window.is-host-topo-fullscreen #pageHost .vm-settings-right,
+.winui-window.is-host-topo-fullscreen #pageHost .settings-host-scroll {
+  height: 100% !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.winui-window.is-host-topo-fullscreen .host-topo-stage {
+  height: 100% !important;
+  min-height: 100% !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+

@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: c544419f64b0e5e99cf623e5ee58202ef86140b3ea4065b43dc96a24260893b7 -->
+<!-- source-sha256: 61d1930847751906132a8b9285514598aca0f516570c0e89c34db5bc18455092 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -16200,7 +16200,7 @@ Disconnecting = 3
 | --- | --- |
 | [` public bool CanView { get; } = canView `](#api-2c8da898e6e70360) | 观众是否获准观看。 |
 | [` public ulong Generation { get; } = generation `](#api-6d2a0a556b68c631) | 控制代次，交接后旧代次失效。 |
-| [` public bool HasControl { get; } = hasControl && !canView ? throw new ArgumentException("控制者需要观看权限。", nameof(hasControl)) : hasControl `](#api-2c3dfa2c4356d1c9) | 观众是否持有控制权。 |
+| [` public bool HasControl { get; } = hasControl && !canView ? throw new ArgumentException(SR.Console_ControlRequiresViewPermission, nameof(hasControl)) : hasControl `](#api-2c3dfa2c4356d1c9) | 观众是否持有控制权。 |
 
 #### 详细说明
 
@@ -16269,7 +16269,7 @@ public ulong Generation { get; } = generation;
 ##### 观众是否持有控制权（属性）
 
 ```csharp
-public bool HasControl { get; } = hasControl && !canView ? throw new ArgumentException("控制者需要观看权限。", nameof(hasControl)) : hasControl;
+public bool HasControl { get; } = hasControl && !canView ? throw new ArgumentException(SR.Console_ControlRequiresViewPermission, nameof(hasControl)) : hasControl;
 ```
 
 观众是否持有控制权。
@@ -16772,7 +16772,7 @@ public uint ErrorCode { get; init; }
 | 成员 | 说明 |
 | --- | --- |
 | [` public int Height { get; } = height > 0 ? height : throw new ArgumentOutOfRangeException(nameof(height)) `](#api-7401696334a49547) | 桌面高度，单位为像素。 |
-| [` public string Id { get; } = !string.IsNullOrWhiteSpace(id) ? id : throw new ArgumentException("需要模式标识。", nameof(id)) `](#api-732c86e32f18148e) | 模式的稳定标识，区分大小写。 |
+| [` public string Id { get; } = !string.IsNullOrWhiteSpace(id) ? id : throw new ArgumentException(SR.Console_ModeIdRequired, nameof(id)) `](#api-732c86e32f18148e) | 模式的稳定标识，区分大小写。 |
 | [` public uint RefreshDenominator { get; } = refreshDenominator > 0 ? refreshDenominator : throw new ArgumentOutOfRangeException(nameof(refreshDenominator)) `](#api-4081e322a102eb7b) | 刷新率分母，例如 60000/1001 的分母为 1001。 |
 | [` public uint RefreshNumerator { get; } = refreshNumerator > 0 ? refreshNumerator : throw new ArgumentOutOfRangeException(nameof(refreshNumerator)) `](#api-0bb5b78d5b39d628) | 刷新率分子，单位为赫兹。 |
 | [` public int Width { get; } = width > 0 ? width : throw new ArgumentOutOfRangeException(nameof(width)) `](#api-eccd033400e551a2) | 桌面宽度，单位为像素。 |
@@ -16836,7 +16836,7 @@ public int Height { get; } = height > 0 ? height : throw new ArgumentOutOfRangeE
 ##### 模式的稳定标识（属性）
 
 ```csharp
-public string Id { get; } = !string.IsNullOrWhiteSpace(id) ? id : throw new ArgumentException("需要模式标识。", nameof(id));
+public string Id { get; } = !string.IsNullOrWhiteSpace(id) ? id : throw new ArgumentException(SR.Console_ModeIdRequired, nameof(id));
 ```
 
 模式的稳定标识，区分大小写。
@@ -17095,11 +17095,11 @@ Unknown = 0
 | 成员 | 说明 |
 | --- | --- |
 | [` public ConsoleExtensionActionId Action { get; } = Enum.IsDefined(action) && action != ConsoleExtensionActionId.Unknown ? action : throw new ArgumentOutOfRangeException(nameof(action)) `](#api-cb02fe625872b5fd) | 请求执行的固定动作。 |
-| [` public string? ComponentId { get; } = action switch  {  ConsoleExtensionActionId.DeployGuestComponent when string.IsNullOrWhiteSpace(componentId) =>  throw new ArgumentException("部署需要组件标识。", nameof(componentId)),  not ConsoleExtensionActionId.DeployGuestComponent when componentId is not null =>  throw new ArgumentException("只有部署动作接受组件标识。", nameof(componentId)),  _ => componentId  } `](#api-c32cb59933493806) | 部署时协商的组件标识，执行方按本地白名单解析。 |
-| [` public Guid RequestId { get; } = requestId != Guid.Empty ? requestId : throw new ArgumentException("需要请求标识。", nameof(requestId)) `](#api-f627258d96d6731a) | 请求去重标识。 |
+| [` public string? ComponentId { get; } = action switch  {  ConsoleExtensionActionId.DeployGuestComponent when string.IsNullOrWhiteSpace(componentId) =>  throw new ArgumentException(SR.Console_DeployComponentIdRequired, nameof(componentId)),  not ConsoleExtensionActionId.DeployGuestComponent when componentId is not null =>  throw new ArgumentException(SR.Console_ComponentIdOnlyForDeploy, nameof(componentId)),  _ => componentId  } `](#api-c32cb59933493806) | 部署时协商的组件标识，执行方按本地白名单解析。 |
+| [` public Guid RequestId { get; } = requestId != Guid.Empty ? requestId : throw new ArgumentException(SR.Console_RequestIdRequired, nameof(requestId)) `](#api-f627258d96d6731a) | 请求去重标识。 |
 | [` public ulong SnapshotVersion { get; } = snapshotVersion `](#api-efbf21a524ab9eef) | 动作所依据的快照版本。 |
 | [` public string? ViewerContextId { get; } = viewerContextId `](#api-c478735eca05f82b) | 不透明观众关联标识，仅供匹配上下文。 |
-| [` public Guid? VmId { get; } = vmId == Guid.Empty \|\| (vmId is null &&  action is ConsoleExtensionActionId.DeployGuestComponent or ConsoleExtensionActionId.RetryConnection)  ? throw new ArgumentException("需要有效的目标虚拟机标识。", nameof(vmId)) : vmId `](#api-c900e443cb9b696e) | 当前虚拟机目标，宿主级动作可为空。 |
+| [` public Guid? VmId { get; } = vmId == Guid.Empty \|\| (vmId is null &&  action is ConsoleExtensionActionId.DeployGuestComponent or ConsoleExtensionActionId.RetryConnection)  ? throw new ArgumentException(SR.Console_ValidTargetVmIdRequired, nameof(vmId)) : vmId `](#api-c900e443cb9b696e) | 当前虚拟机目标，宿主级动作可为空。 |
 
 #### 详细说明
 
@@ -17166,9 +17166,9 @@ public ConsoleExtensionActionId Action { get; } = Enum.IsDefined(action) && acti
 public string? ComponentId { get; } = action switch
     {
         ConsoleExtensionActionId.DeployGuestComponent when string.IsNullOrWhiteSpace(componentId) =>
-            throw new ArgumentException("部署需要组件标识。", nameof(componentId)),
+            throw new ArgumentException(SR.Console_DeployComponentIdRequired, nameof(componentId)),
         not ConsoleExtensionActionId.DeployGuestComponent when componentId is not null =>
-            throw new ArgumentException("只有部署动作接受组件标识。", nameof(componentId)),
+            throw new ArgumentException(SR.Console_ComponentIdOnlyForDeploy, nameof(componentId)),
         _ => componentId
     };
 ```
@@ -17186,7 +17186,7 @@ public string? ComponentId { get; } = action switch
 ##### 请求去重标识（属性）
 
 ```csharp
-public Guid RequestId { get; } = requestId != Guid.Empty ? requestId : throw new ArgumentException("需要请求标识。", nameof(requestId));
+public Guid RequestId { get; } = requestId != Guid.Empty ? requestId : throw new ArgumentException(SR.Console_RequestIdRequired, nameof(requestId));
 ```
 
 请求去重标识。
@@ -17236,7 +17236,7 @@ public string? ViewerContextId { get; } = viewerContextId;
 ```csharp
 public Guid? VmId { get; } = vmId == Guid.Empty || (vmId is null &&
         action is ConsoleExtensionActionId.DeployGuestComponent or ConsoleExtensionActionId.RetryConnection)
-        ? throw new ArgumentException("需要有效的目标虚拟机标识。", nameof(vmId)) : vmId;
+        ? throw new ArgumentException(SR.Console_ValidTargetVmIdRequired, nameof(vmId)) : vmId;
 ```
 
 当前虚拟机目标，宿主级动作可为空。
@@ -40541,10 +40541,10 @@ public VmQueryValueState State { get; init; }
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public string Category { get; } `](#api-afd5a754e36e7c01) | 字段在查询目录中的所属领域。 |
+| [` public string Category { get; } `](#api-afd5a754e36e7c01) | 字段在查询目录中的所属领域，随当前界面语言返回中文或英文。 |
 | [` public VmQueryCollection Collection { get; } `](#api-f7e84ddcebd01c3a) | 值所属的记录集合；VirtualMachine 表示虚拟机级值。 |
 | [` public string Id { get; } `](#api-960e697704551792) | 稳定字段标识，可供网页或配置文件保存查询选择。 |
-| [` public string Name { get; } `](#api-63d7d29d1f08d828) | 字段中文名称。 |
+| [` public string Name { get; } `](#api-63d7d29d1f08d828) | 字段显示名称，随当前界面语言返回中文或英文。 |
 | [` public Type ValueType { get; } `](#api-0529fc550fc19ce4) | 成功值的托管类型；失败状态没有有效值。 |
 
 #### 详细说明
@@ -40563,7 +40563,7 @@ public abstract class VmQueryField
 public string Category { get; }
 ```
 
-字段在查询目录中的所属领域。
+字段在查询目录中的所属领域，随当前界面语言返回中文或英文。
 
 <a id="api-f7e84ddcebd01c3a"></a>
 
@@ -40593,7 +40593,7 @@ public string Id { get; }
 public string Name { get; }
 ```
 
-字段中文名称。
+字段显示名称，随当前界面语言返回中文或英文。
 
 <a id="api-0529fc550fc19ce4"></a>
 

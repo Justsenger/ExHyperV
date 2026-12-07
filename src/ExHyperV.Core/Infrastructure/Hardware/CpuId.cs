@@ -32,7 +32,7 @@ internal static class CpuId
 
     private static uint[] Leaf(uint leaf, uint subleaf = 0)
     {
-        if (!Supported) throw new PlatformNotSupportedException("CPUID 只允许在 x64 进程中调用。");
+        if (!Supported) throw new PlatformNotSupportedException(SR.Infra_CpuIdRequiresX64Process);
         var value = X86Base.CpuId(unchecked((int)leaf), unchecked((int)subleaf));
         return [unchecked((uint)value.Eax), unchecked((uint)value.Ebx), unchecked((uint)value.Ecx), unchecked((uint)value.Edx)];
     }

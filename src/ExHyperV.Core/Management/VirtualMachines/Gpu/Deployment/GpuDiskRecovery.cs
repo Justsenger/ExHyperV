@@ -18,7 +18,7 @@ internal static class GpuDiskRecovery
             {
                 var read = await HostDiskService.ReadDiskSnapshotAsync(original.Number);
                 if (!read.HasData) return Fail(Failure(read));
-                if (!original.SameDevice(read.Data)) return Fail(Conflict("原磁盘身份已变化，未恢复替代设备。"));
+                if (!original.SameDevice(read.Data)) return Fail(Conflict(SR.Gpu_OriginalDiskIdentityChanged));
                 return ApiResponse<bool>.Ok(read.Data.IsOffline == original.IsOffline && read.Data.IsReadOnly == original.IsReadOnly);
             }, async () =>
             {
@@ -33,20 +33,20 @@ internal static class GpuDiskRecovery
         {
             var current = await HostDiskService.ReadDiskSnapshotAsync(disk.Number);
             if (!current.HasData) return Fail(Failure(current));
-            if (!disk.SameDevice(current.Data)) return Fail(Conflict("物理磁盘身份变化，未重新挂接。"));
+            if (!disk.SameDevice(current.Data)) return Fail(Conflict(SR.Gpu_PhysicalDiskIdentityChangedNotReattached));
             var storage = await VmStorageService.GetVmStorageItemsAsync(vmId);
             if (!storage.HasData) return Fail(Failure(storage));
             var occupying = storage.Data.Where(i => i.ControllerType == slot.ControllerType && i.ControllerNumber == slot.ControllerNumber && i.ControllerLocation == slot.Location).ToArray();
             if (occupying.Length == 0)
             {
                 if (storage.Data.Any(i => i.DiskType == "Physical" && i.DiskNumber == disk.Number))
-                    return Fail(Conflict("原物理磁盘已挂接到其他位置，未重新分配。"));
+                    return Fail(Conflict(SR.Gpu_PhysicalDiskAttachedElsewhere));
                 return ApiResponse<bool>.Ok(false);
             }
             if (occupying.Length == 1 && occupying[0].DiskType == "Physical" && occupying[0].DiskNumber == disk.Number
                 && string.Equals(occupying[0].Selection?.Controller.InstanceId, controllerId, StringComparison.OrdinalIgnoreCase))
                 return ApiResponse<bool>.Ok(true);
-            return Fail(Conflict("原槽位或控制器已变化，未替换现有设备。"));
+            return Fail(Conflict(SR.Gpu_OriginalControllerOrSlotChanged));
         }
         GpuRecoveryJournal.Current?.Register("PhysicalAttachment", disk.UniqueId + "/" + disk.SerialNumber,
             new Dictionary<string, string> { ["VmId"] = vmId.ToString("D"), ["ControllerId"] = controllerId,
@@ -82,24 +82,24 @@ internal static class GpuDiskRecovery
         {
             if (imagePath != null)
             {
-                if (HostDiskResource.Image(imagePath) != imageIdentity) return Fail(Conflict("临时盘符所属映像已被替换。"));
+                if (HostDiskResource.Image(imagePath) != imageIdentity) return Fail(Conflict(SR.Gpu_TemporaryDriveImageReplaced));
                 var image = await HostDiskService.ReadImageAsync(imagePath);
                 if (!image.Success) return Fail(Failure(image));
                 if (!image.HasData || !image.Data.Attached) return ApiResponse<bool>.Ok(true);
-                if (image.Data.Number != diskNumber) return Fail(Conflict("映像挂载身份已经变化，未修改替代分区。"));
+                if (image.Data.Number != diskNumber) return Fail(Conflict(SR.Gpu_MountedImageIdentityChanged));
             }
             var now = await HostDiskService.GetPartitionReferenceCoreAsync(disk.Data, partitionNumber);
             if (!now.HasData) return Fail(Failure(now));
-            if (!partition.Data.Matches(now.Data)) return Fail(Conflict("临时盘符原分区身份变化，未修改替代分区。"));
+            if (!partition.Data.Matches(now.Data)) return Fail(Conflict(SR.Gpu_TemporaryDrivePartitionIdentityChanged));
             var paths = await WmiApi.QueryFirstCimAsync($"SELECT ObjectId, AccessPaths FROM MSFT_Partition WHERE DiskNumber = {diskNumber} AND PartitionNumber = {partitionNumber}",
                 row => (Id: row["ObjectId"]?.ToString(), Paths: row["AccessPaths"] as string[] ?? []));
             if (!paths.HasData) return Fail(Failure(paths));
-            if (!string.Equals(paths.Data.Id, partition.Data.ObjectId, StringComparison.OrdinalIgnoreCase)) return Fail(Conflict("分区身份已变化。"));
+            if (!string.Equals(paths.Data.Id, partition.Data.ObjectId, StringComparison.OrdinalIgnoreCase)) return Fail(Conflict(SR.Gpu_PartitionIdentityChanged));
             return ApiResponse<bool>.Ok(!paths.Data.Paths.Contains(accessPath, StringComparer.OrdinalIgnoreCase));
         }
         var before = await Inspect();
         if (!before.HasData) throw new CoreOperationException(Failure(before));
-        if (!before.Data) throw new CoreOperationException(Conflict("所选临时盘符已经存在，未认领或修改该盘符。"));
+        if (!before.Data) throw new CoreOperationException(Conflict(SR.Gpu_TemporaryDriveLetterAlreadyExists));
         return journal.Register("DriveLetter", partition.Data.ObjectId, new Dictionary<string, string> { ["AccessPath"] = accessPath, ["OriginallyPresent"] = "False" }, Inspect,
             async () =>
             {
@@ -118,7 +118,7 @@ internal static class GpuDiskRecovery
         string identity = HostDiskResource.Image(path);
         journal.SetScope(action => HostDiskService.WithImageLockAsync(path, async () =>
         {
-            if (HostDiskResource.Image(path) != identity) return Conflict("原映像已被替换，未执行恢复。");
+            if (HostDiskResource.Image(path) != identity) return Conflict(SR.Gpu_OriginalImageReplaced);
             var now = await HostDiskService.ReadImageAsync(path);
             if (!now.Success) return Failure(now);
             return now.HasData && now.Data.Attached && now.Data.Number is int number
@@ -131,7 +131,7 @@ internal static class GpuDiskRecovery
         WmiOperationReceipt? attach = null;
         async Task<ApiResponse<bool>> Inspect()
         {
-            if (HostDiskResource.Image(path) != identity) return Fail(Conflict("映像文件身份已变化，未卸载替代映像。"));
+            if (HostDiskResource.Image(path) != identity) return Fail(Conflict(SR.Gpu_ImageFileIdentityChanged));
             var now = await HostDiskService.ReadImageAsync(path);
             return now.Success ? ApiResponse<bool>.Ok(!now.HasData || !now.Data.Attached) : Fail(Failure(now));
         }
@@ -144,9 +144,9 @@ internal static class GpuDiskRecovery
                 if (!check.HasData) return Failure(check);
                 if (check.Data) return ApiResponse.Ok();
                 if (mounted?.CreatedByCall != true && attach?.Result?.Success != true)
-                    return Conflict("未确认本次挂载成功，不能认领当前挂载。原状态与作业记录已保留。");
+                    return Conflict(SR.Gpu_MountUnconfirmedCannotClaim);
                 var now = await HostDiskService.ReadImageAsync(path);
-                if (!now.HasData || now.Data.Number is not int number) return Conflict("尚未取得挂载磁盘身份，未执行卸载。");
+                if (!now.HasData || now.Data.Number is not int number) return Conflict(SR.Gpu_MountedDiskIdentityMissing);
                 return await HostDiskService.DismountVhdxCoreAsync(path, number);
             });
         return result => { mounted = result; attach = journal.LastOperation("AttachVirtualHardDisk"); };
@@ -197,6 +197,6 @@ internal static class GpuDiskRecovery
     {
         var state = await VmConfigurationState.ReadAsync(vmId);
         if (!state.HasData) return Failure(state);
-        return state.Data.IsPoweredOff ? ApiResponse.Ok() : ApiResponse.Fail("恢复磁盘前需要虚拟机保持关闭；Core 未自动关机。", kind: ApiErrorKind.InvalidState);
+        return state.Data.IsPoweredOff ? ApiResponse.Ok() : ApiResponse.Fail(SR.Gpu_VmMustBeOffForDiskRestore, kind: ApiErrorKind.InvalidState);
     }
 }

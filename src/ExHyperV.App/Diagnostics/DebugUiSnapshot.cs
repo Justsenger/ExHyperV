@@ -26,7 +26,8 @@ internal sealed record DebugUiSnapshotOptions(
     bool CaptureFlyouts = false,
     string? NoticesManifestPath = null,
     string? MetaOutputPath = null,
-    bool SkipManifest = false);
+    bool SkipManifest = false,
+    string? Language = null);
 
 internal static partial class DebugUiSnapshot
 {
@@ -245,6 +246,7 @@ internal static partial class DebugUiSnapshot
         string? noticesPath = null;
         string? metaOutPath = null;
         bool skipManifest = false;
+        string? language = null;
 
         foreach (string arg in args.Skip(1))
         {
@@ -299,6 +301,10 @@ internal static partial class DebugUiSnapshot
             {
                 skipManifest = true;
             }
+            else if (arg.StartsWith("--snapshot-lang=", StringComparison.OrdinalIgnoreCase))
+            {
+                language = arg["--snapshot-lang=".Length..].Trim();
+            }
         }
 
         if (!requested)
@@ -320,7 +326,8 @@ internal static partial class DebugUiSnapshot
             captureFlyouts,
             string.IsNullOrWhiteSpace(noticesPath) ? null : Path.GetFullPath(noticesPath),
             string.IsNullOrWhiteSpace(metaOutPath) ? null : Path.GetFullPath(metaOutPath),
-            skipManifest);
+            skipManifest,
+            string.IsNullOrWhiteSpace(language) ? null : language);
         return true;
     }
 

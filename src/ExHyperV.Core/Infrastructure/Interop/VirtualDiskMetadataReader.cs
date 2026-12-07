@@ -61,10 +61,10 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
             using var disk = Open(path);
             uint used = ReadInformation(disk, 3, 14);
             if (_buffer!.Read<uint>(8) != 0) return ReadResolvedParent(used);
-            if ((used - 12) % 2 != 0) throw new InvalidDataException("父盘定位记录长度无效。");
+            if ((used - 12) % 2 != 0) throw new InvalidDataException(SR.Vhd_ParentLocatorRecordLengthInvalid);
             var chars = new char[(used - 12) / 2];
             _buffer.ReadArray(12, chars, 0, chars.Length);
-            if (chars[^1] != '\0') throw new InvalidDataException("父盘定位记录不完整。");
+            if (chars[^1] != '\0') throw new InvalidDataException(SR.Vhd_ParentLocatorRecordIncomplete);
             var candidates = new string(chars).Split('\0', StringSplitOptions.RemoveEmptyEntries)
                 .Select(candidate => Path.GetFullPath(candidate, Path.GetDirectoryName(path)!))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -75,9 +75,9 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
                 catch (DirectoryNotFoundException) { return false; }
             }).ToArray();
             if (existing.Select(Services.HostDiskResource.Image).Distinct().Skip(1).Any())
-                throw new InvalidDataException("发现多个不同的父盘候选，请明确指定父盘。");
+                throw new InvalidDataException(SR.Vhd_MultipleParentCandidatesFound);
             return existing.FirstOrDefault() ?? candidates.FirstOrDefault()
-                ?? throw new InvalidDataException("未找到父盘定位记录。");
+                ?? throw new InvalidDataException(SR.Vhd_ParentLocatorRecordNotFound);
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode is 5 or 32 or 33)
         {
@@ -181,7 +181,7 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
         if (!Path.IsPathFullyQualified(imagePath))
-            throw new ArgumentException("虚拟磁盘路径必须为完整路径。", nameof(imagePath));
+            throw new ArgumentException(SR.Vhd_FullPathRequired, nameof(imagePath));
 
         var storage = new VirtualStorageType { VendorId = MicrosoftVendor };
         var parameters = new OpenParameters { Version = 2, GetInfoOnly = 1, ReadOnly = 1 };
@@ -194,7 +194,7 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
         if (disk.IsInvalid)
         {
             disk.Dispose();
-            throw new InvalidDataException("虚拟磁盘查询未返回有效句柄。");
+            throw new InvalidDataException(SR.Vhd_QueryHandleInvalid);
         }
         return disk;
     }
@@ -204,11 +204,11 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
         ReadInformation(disk, 6 /* VIRTUAL_STORAGE_TYPE */, 28);
         format = _buffer!.Read<uint>(8);
         if (format is not (2 or 3) || _buffer.Read<Guid>(12) != MicrosoftVendor)
-            throw new NotSupportedException("仅支持查询 Microsoft VHD/VHDX 磁盘元数据。");
+            throw new NotSupportedException(SR.Vhd_OnlyMicrosoftMetadataSupported);
         ReadInformation(disk, 7 /* PROVIDER_SUBTYPE */, 12);
         uint type = _buffer.Read<uint>(8);
         if (type is not (2 or 3 or 4))
-            throw new NotSupportedException("未知虚拟磁盘类型，无法确认磁盘元数据。");
+            throw new NotSupportedException(SR.Vhd_UnknownTypeMetadataUnconfirmed);
         return type;
     }
 
@@ -231,32 +231,32 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
             }
             if (code != 0) throw NativeError("GetVirtualDiskInformation", code);
             if (used < minimumSize || used > _buffer.ByteLength)
-                throw new InvalidDataException("虚拟磁盘信息长度无效，不能确认查询结果。");
+                throw new InvalidDataException(SR.Vhd_InfoLengthInvalid);
             return used;
         }
-        throw new InvalidDataException("虚拟磁盘信息长度持续变化，无法完成查询。");
+        throw new InvalidDataException(SR.Vhd_InfoLengthUnstable);
     }
 
     private string ReadResolvedParent(uint used)
     {
         // FALSE 后面是 MULTI_SZ 搜索清单，不能取第一项当作已确认父盘，更不能视为独立盘。
         if (_buffer!.Read<uint>(8) == 0)
-            throw new InvalidDataException("无法确认差分磁盘的父盘，父盘可能缺失或身份不匹配。");
+            throw new InvalidDataException(SR.Vhd_DifferencingParentUnconfirmed);
         if ((used - 12) % sizeof(char) != 0)
-            throw new InvalidDataException("父盘路径的字符缓冲区长度无效。");
+            throw new InvalidDataException(SR.Vhd_ParentPathBufferLengthInvalid);
         var characters = new char[checked((int)(used - 12) / sizeof(char))];
         _buffer.ReadArray(12, characters, 0, characters.Length);
         int end = Array.IndexOf(characters, '\0');
         if (end <= 0 || characters.AsSpan(end + 1).ContainsAnyExcept('\0'))
-            throw new InvalidDataException("父盘查询未返回唯一且完整的路径。");
+            throw new InvalidDataException(SR.Vhd_ParentPathNotUniqueOrFull);
         string parent = new(characters, 0, end);
         if (!Path.IsPathFullyQualified(parent))
-            throw new InvalidDataException("已解析的父盘路径不是完整路径。");
+            throw new InvalidDataException(SR.Vhd_ResolvedParentPathNotFull);
         return Path.GetFullPath(parent);
     }
 
     private static Win32Exception NativeError(string operation, uint code) =>
-        new(unchecked((int)code), $"{operation} 查询虚拟磁盘失败（0x{code:X8}）：{new Win32Exception(unchecked((int)code)).Message}");
+        new(unchecked((int)code), SR.Vhd_QueryFailedFormat(operation,code,new Win32Exception(unchecked((int)code)).Message));
 
     public void Dispose()
     {

@@ -229,7 +229,7 @@ public sealed class ApiResponse
     {
         var snapshot = RestartReasons.Concat(reasons).Distinct().ToArray();
         if (snapshot.Any(reason => !Enum.IsDefined(reason)))
-            throw new ArgumentOutOfRangeException(nameof(reasons), "包含未定义的重启原因。");
+            throw new ArgumentOutOfRangeException(nameof(reasons), SR.Common_UndefinedRestartReason);
         return new()
         {
             Success = Success, Error = Error, Code = Code, ErrorSource = ErrorSource,

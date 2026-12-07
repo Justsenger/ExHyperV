@@ -138,7 +138,7 @@ namespace ExHyperV.Services
             }
             catch (Exception error)
             {
-                return ApiResponse.Fail($"Hyper-V 启停请求未确认完成：{error.Message}", error.HResult,
+                return ApiResponse.Fail(SR.HyperV_StartStopRequestUnconfirmed(error.Message), error.HResult,
                     ApiErrorSource.Win32, error, ApiErrorKind.OutcomeUnknown);
             }
         }
@@ -173,11 +173,11 @@ namespace ExHyperV.Services
                 }
                 var current = backend.ReadLaunchType();
                 var read = current.Success ? ApiResponse.Ok() : ApiResponse.Fail(
-                    $"启动配置读取失败：{current.Error}", current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
+                    SR.HyperV_BootConfigReadFailed(current.Error), current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
                 steps.Add(OperationStepResult.From("ReadLaunchType", read));
                 if (!read.Success) return Finish(read);
                 if (current.HasData && current.Data > 1)
-                    return Finish(ApiResponse.Fail($"无法识别监控程序启动配置值 {current.Data}，未修改。", kind: ApiErrorKind.InvalidState));
+                    return Finish(ApiResponse.Fail(SR.HyperV_BootConfigValueUnrecognized(current.Data), kind: ApiErrorKind.InvalidState));
                 ulong expected = enabled ? 1ul : 0ul;
                 bool changed = !current.HasData || current.Data != expected;
                 bool? active;
@@ -210,7 +210,7 @@ namespace ExHyperV.Services
                     {
                         var recovery = await backend.StartVmmsIfStoppedAsync().ConfigureAwait(false);
                         steps.Add(OperationStepResult.From("RecoverVmms",
-                            recovery.Recovered ? ApiResponse.Ok() : ApiResponse.Fail(recovery.Error ?? "拉起 vmms 服务失败。")));
+                            recovery.Recovered ? ApiResponse.Ok() : ApiResponse.Fail(recovery.Error ?? SR.Common_VmmsStartFailed)));
                         if (recovery.Recovered)
                             runtime = await backend.GetDiagnosticsAsync().ConfigureAwait(false);
                     }
@@ -230,7 +230,7 @@ namespace ExHyperV.Services
                     }
                     ApiFailure? failure = runtime.FirstIssue?.Failure;
                     var verified = satisfied ? ApiResponse.Ok() : ApiResponse.Fail(
-                        $"启动配置已确认，但当前运行状态未达到要求：{runtime.StatusText}",
+                        SR.HyperV_BootConfigRuntimeMismatch(runtime.StatusText),
                         failure?.Code ?? -1, failure?.Source ?? ApiErrorSource.None,
                         kind: failure?.Kind ?? ApiErrorKind.InvalidState);
                     steps.Add(OperationStepResult.From("VerifyRuntime", verified));
@@ -240,7 +240,7 @@ namespace ExHyperV.Services
             }
             catch (Exception error)
             {
-                return Finish(ApiResponse.Fail($"Hyper-V 启停处理未确认完成：{error.Message}", error.HResult,
+                return Finish(ApiResponse.Fail(SR.HyperV_StartStopProcessingUnconfirmed(error.Message), error.HResult,
                     ApiErrorSource.Win32, error, submitted ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.OperationFailed));
             }
         }

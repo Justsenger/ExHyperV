@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ExHyperV.Server.Localization;
 
 namespace ExHyperV.Server.Hosting;
 
@@ -18,16 +19,16 @@ internal sealed record TicketScope(Guid? VmId, string? Channel, string? BackendI
     {
         if (VmId is null || VmId == Guid.Empty || Channel != "console" || string.IsNullOrWhiteSpace(BackendId)
             || BackendId.Length > 64 || ViewerContextId is { Length: > 128 } || RequestedRights is not { Length: >= 1 and <= 6 })
-            throw new ArgumentException("需要有效的虚拟机、控制台通道、后端与观看范围。");
+            throw new ArgumentException(L.Get("Socket_InvalidTicketScope"));
         ConsoleRights rights = ConsoleRights.None;
         foreach (string name in RequestedRights)
         {
             if (!Enum.TryParse<ConsoleRights>(name, false, out var right) || !Enum.IsDefined(right) || right.ToString() != name
                 || !System.Numerics.BitOperations.IsPow2((uint)right) || (rights & right) != 0)
-                throw new ArgumentException("控制台权限名称无效或重复。");
+                throw new ArgumentException(L.Get("Socket_InvalidConsoleRight"));
             rights |= right;
         }
-        if (!rights.HasFlag(ConsoleRights.Watch)) throw new ArgumentException("控制台需要观看权限。");
+        if (!rights.HasFlag(ConsoleRights.Watch)) throw new ArgumentException(L.Get("Socket_WatchRightRequired"));
         return rights;
     }
 }

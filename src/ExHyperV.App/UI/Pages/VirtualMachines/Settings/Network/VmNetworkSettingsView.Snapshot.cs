@@ -22,7 +22,7 @@ public sealed partial class VmNetworkSettingsView
         switches = new Dictionary<Guid, string>
         {
             [swDefault] = "Default Switch",
-            [swExternal] = "外网桥接 2.5GbE"
+            [swExternal] = L10n.Sample("外网桥接 2.5GbE", "External Bridge 2.5GbE")
         };
         iovCapacities = new Dictionary<Guid, uint>
         {
@@ -35,7 +35,7 @@ public sealed partial class VmNetworkSettingsView
 
         var nic1 = new VmNetworkAdapter
         {
-            Name = "网络适配器",
+            Name = L10n.Sample("网络适配器", "Network adapter"),
             IsConnected = true,
             SwitchName = "Default Switch",
             MacAddress = "00:15:5D:01:2A:01",
@@ -50,7 +50,7 @@ public sealed partial class VmNetworkSettingsView
         };
         var nic2 = new VmNetworkAdapter
         {
-            Name = "管理网卡",
+            Name = L10n.Sample("管理网卡", "Management adapter"),
             IsConnected = false,
             SwitchName = "",
             MacAddress = "00:15:5D:01:2A:02",

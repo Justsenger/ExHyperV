@@ -1,5 +1,6 @@
 using System.Reflection;
 using ExHyperV.Models;
+using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 
 namespace ExHyperV.Server.Hosting;
@@ -10,7 +11,7 @@ internal static class LocalFilePaths
     {
         if (string.IsNullOrEmpty(path) || path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1] != ':'
             || path[2] is not ('\\' or '/') || path.IndexOf(':', 2) >= 0)
-            throw new UnauthorizedAccessException($"仅接受本机盘符完整路径且禁止备用数据流：{path}");
+            throw new UnauthorizedAccessException(L.Format("Path_LocalDriveOnly", path));
         return Path.GetFullPath(path);
     }
 

@@ -1,3 +1,4 @@
+using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 
 namespace ExHyperV.Server.Hosting;
@@ -205,7 +206,7 @@ internal sealed class ConsoleController
         lock (gate)
         {
             if (!viewers.Contains(viewer) || !viewer.Has(ConsoleRights.Control) || !viewer.BackendAcceptsInput || resetFailed || expected != generation)
-                throw new UnauthorizedAccessException("无法接管控制权。");
+                throw new UnauthorizedAccessException(L.Get("Console_CannotTakeControl"));
             if (holder != viewer) Assign(viewer);
         }
     }
@@ -218,7 +219,7 @@ internal sealed class ConsoleController
         lock (gate)
         {
             if (holder != viewer || !viewer.Has(right) || !viewer.BackendAcceptsInput || viewer.V2 && (expected != generation || sequence <= lastInput))
-                throw new UnauthorizedAccessException("当前观众没有此控制权限或输入已过期。");
+                throw new UnauthorizedAccessException(L.Get("Console_NoControlOrStaleInput"));
             if (viewer.V2) lastInput = sequence;
             submit();
         }

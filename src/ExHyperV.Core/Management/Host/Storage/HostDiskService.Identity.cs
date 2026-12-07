@@ -10,12 +10,12 @@ public static partial class HostDiskService
     /// <returns>磁盘身份；不存在或无法取得有效标识时失败。</returns>
     public static async Task<ApiResponse<HostDiskReference>> GetDiskReferenceAsync(int diskNumber)
     {
-        if (diskNumber < 0) return ApiResponse<HostDiskReference>.Fail("磁盘编号不能为负数。", kind: ApiErrorKind.InvalidArgument);
+        if (diskNumber < 0) return ApiResponse<HostDiskReference>.Fail(SR.HostStorage_DiskNumberNegative, kind: ApiErrorKind.InvalidArgument);
         var read = await WmiApi.QueryFirstCimAsync(
             $"SELECT Number, UniqueId, SerialNumber, Size FROM MSFT_Disk WHERE Number = {diskNumber}", ReadDiskReference);
         if (!read.Success) return read;
-        if (!read.HasData) return ApiResponse<HostDiskReference>.Fail("磁盘不存在。", kind: ApiErrorKind.NotFound);
-        return read.Data.IsValid ? read : ApiResponse<HostDiskReference>.Fail("磁盘未提供足够的身份信息。", kind: ApiErrorKind.Unsupported);
+        if (!read.HasData) return ApiResponse<HostDiskReference>.Fail(SR.HostStorage_DiskNotFound, kind: ApiErrorKind.NotFound);
+        return read.Data.IsValid ? read : ApiResponse<HostDiskReference>.Fail(SR.HostStorage_DiskIdentityIncomplete, kind: ApiErrorKind.Unsupported);
     }
 
     /// <summary>读取所选磁盘上的分区身份，供添加或移除盘符使用。</summary>
@@ -25,7 +25,7 @@ public static partial class HostDiskService
     public static async Task<ApiResponse<HostPartitionReference>> GetPartitionReferenceAsync(HostDiskReference disk, int partitionNumber)
     {
         if (disk is not { IsValid: true } || partitionNumber < 1)
-            return ApiResponse<HostPartitionReference>.Fail("磁盘身份或分区编号无效。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<HostPartitionReference>.Fail(SR.HostStorage_InvalidDiskOrPartitionNumber, kind: ApiErrorKind.InvalidArgument);
         try
         {
             return await WithDiskLockAsync(disk.Number, () => GetPartitionReferenceCoreAsync(disk, partitionNumber));
@@ -41,19 +41,19 @@ public static partial class HostDiskService
             $"SELECT DiskNumber, PartitionNumber, ObjectId, Guid FROM MSFT_Partition WHERE DiskNumber = {disk.Number} AND PartitionNumber = {partitionNumber}",
             obj => ReadPartitionReference(disk, obj));
         if (!part.Success) return part;
-        if (!part.HasData) return ApiResponse<HostPartitionReference>.Fail("分区不存在。", kind: ApiErrorKind.NotFound);
-        if (!part.Data.IsValid) return ApiResponse<HostPartitionReference>.Fail("分区未提供有效身份。", kind: ApiErrorKind.Unsupported);
+        if (!part.HasData) return ApiResponse<HostPartitionReference>.Fail(SR.HostStorage_PartitionNotFound, kind: ApiErrorKind.NotFound);
+        if (!part.Data.IsValid) return ApiResponse<HostPartitionReference>.Fail(SR.HostStorage_PartitionIdentityInvalid, kind: ApiErrorKind.Unsupported);
         var after = await CheckDiskReferenceAsync(disk);
         return after.Success ? part : PartitionFailure(after);
     }
 
     internal static ApiResponse ValidateDiskReference(HostDiskReference expected, HostDiskReference current)
         => expected.Matches(current) ? ApiResponse.Ok() :
-            ApiResponse.Fail("所选磁盘身份已变化，未修改同编号的替代设备。", kind: ApiErrorKind.Conflict);
+            ApiResponse.Fail(SR.HostStorage_SelectedDiskIdentityChanged, kind: ApiErrorKind.Conflict);
 
     internal static ApiResponse ValidatePartitionReference(HostPartitionReference expected, HostPartitionReference current)
         => expected.Matches(current) ? ApiResponse.Ok() :
-            ApiResponse.Fail("所选分区身份已变化，未修改替代分区。", kind: ApiErrorKind.Conflict);
+            ApiResponse.Fail(SR.HostStorage_SelectedPartitionIdentityChanged, kind: ApiErrorKind.Conflict);
 
     private static HostDiskReference ReadDiskReference(ManagementObject obj) => new(
         Convert.ToInt32(obj["Number"]), obj["UniqueId"]?.ToString() ?? "",

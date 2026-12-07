@@ -32,7 +32,7 @@ public static partial class VmImportService
                 return string.IsNullOrWhiteSpace(error) ? Properties.Resources.VmImport_Failed : error;
             }
         }
-        return any ? null : "没有可导入的虚拟机预览。";
+        return any ? null : SR.VmImport_PreviewUnavailable;
     }
 
     private const string ServiceWql = "SELECT * FROM Msvm_VirtualSystemManagementService";
@@ -98,9 +98,9 @@ public static partial class VmImportService
         {
             ArgumentNullException.ThrowIfNull(archiveOptions);
             if (string.IsNullOrWhiteSpace(sourcePath))
-                return new(ApiResponse.Fail("请选择导入来源。"), null);
+                return new(ApiResponse.Fail(SR.VmImport_SourceRequired), null);
             if (!Enum.IsDefined(placementMode))
-                return new(ApiResponse.Fail("导入放置方式无效。", kind: ApiErrorKind.InvalidArgument), null);
+                return new(ApiResponse.Fail(SR.VmImport_InvalidPlacementMode, kind: ApiErrorKind.InvalidArgument), null);
 
             VmImportSourceKind kind = File.Exists(sourcePath)
                 && string.Equals(Path.GetExtension(sourcePath), ".zip", StringComparison.OrdinalIgnoreCase)
@@ -108,7 +108,7 @@ public static partial class VmImportService
                     : VmImportSourceKind.Folder;
 
             if (kind == VmImportSourceKind.Zip && placementMode == VmImportPlacementMode.ExistingDirectory)
-                return new(ApiResponse.Fail("ZIP 来源只能导入主机目录。"), null);
+                return new(ApiResponse.Fail(SR.VmImport_ZipRequiresHostDirectory), null);
 
             cancellationToken.ThrowIfCancellationRequested();
             batch = new VmImportBatchSession
@@ -231,14 +231,14 @@ public static partial class VmImportService
     {
         RefreshRetainedImportPaths(session);
         if (session.IsRealized)
-            return GetImportResult(session, false, "此会话已成功导入虚拟机，不能重复执行。");
+            return GetImportResult(session, false, SR.VmImport_SessionAlreadySucceeded);
         if (session.OperationStateUnknown)
-            return GetImportResult(session, false, "此前原生操作状态尚未确认，不能重复执行导入。");
+            return GetImportResult(session, false, SR.VmImport_PreviousNativeOperationUnconfirmed);
         if (!string.IsNullOrWhiteSpace(session.PlannedSystemPath)
             || session.CleanupState is VmImportCleanupState.Failed or VmImportCleanupState.Deferred)
-            return GetImportResult(session, false, "此前导入仍有待清理资源，请释放该会话并完成清理后重新准备预览。");
+            return GetImportResult(session, false, SR.VmImport_PreviousCleanupPending);
         if (session.ImportStarted)
-            return GetImportResult(session, false, "此会话已经执行过导入，请释放并重新准备预览后再试。");
+            return GetImportResult(session, false, SR.VmImport_SessionAlreadyExecuted);
         if (GetPreviewError([session.Preview]) is string previewError)
             return GetImportResult(session, false, previewError);
 
@@ -269,7 +269,7 @@ public static partial class VmImportService
                 string configRoot = session.TargetConfigurationRoot;
                 string diskRoot = session.TargetDiskRoot;
                 if (string.IsNullOrWhiteSpace(configRoot) || string.IsNullOrWhiteSpace(diskRoot))
-                    throw new InvalidOperationException("虚拟机目标目录尚未准备完成。");
+                    throw new InvalidOperationException(SR.VmImport_VmTargetDirectoryNotReady);
 
                 if (session.SourceKind != VmImportSourceKind.Zip)
                 {
@@ -284,7 +284,7 @@ public static partial class VmImportService
                     }
                 }
                 else if (!Directory.Exists(configRoot) || !Directory.Exists(diskRoot))
-                    throw new DirectoryNotFoundException("ZIP 导入暂存目录未能提交到目标位置。");
+                    throw new DirectoryNotFoundException(SR.VmImport_ZipStagingCommitFailed);
 
                 await MovePlannedDataRootsAsync(session, configRoot, cancellationToken);
                 await CopyAndRelinkDisksAsync(session, diskRoot, createdPaths, progress, cancellationToken);
@@ -382,7 +382,7 @@ public static partial class VmImportService
     private static IReadOnlyList<SourceLayout> PrepareFolderLayouts(string sourcePath)
     {
         if (!Directory.Exists(sourcePath))
-            throw new DirectoryNotFoundException("所选文件夹不存在。");
+            throw new DirectoryNotFoundException(SR.VmImport_SelectedFolderNotFound);
 
         string fullRoot = Path.GetFullPath(sourcePath);
         string[] candidates = Directory.GetFiles(fullRoot, "*.vmcx", SearchOption.AllDirectories)
@@ -390,7 +390,7 @@ public static partial class VmImportService
             .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (candidates.Length == 0)
-            throw new InvalidDataException("所选文件夹中没有找到可导入的虚拟机配置文件。");
+            throw new InvalidDataException(SR.VmImport_FolderConfigFileNotFound);
 
         return candidates
             .Select(main =>
@@ -406,7 +406,7 @@ public static partial class VmImportService
         VmImportBatchSession batch,
         CancellationToken cancellationToken)
     {
-        var context = batch.ArchiveContext ?? throw new InvalidOperationException("缺少 ZIP 读取选项。");
+        var context = batch.ArchiveContext ?? throw new InvalidOperationException(SR.VmImport_ZipReadOptionsMissing);
         using var archive = ZipArchive.OpenRead(archivePath, context);
         var entries = ValidateArchiveEntries(archive);
         string temp = Path.Combine(context.TemporaryDirectory, "ExHyperV-Import-" + Guid.NewGuid().ToString("N"));
@@ -425,7 +425,7 @@ public static partial class VmImportService
             .OrderBy(e => e.FullName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (candidates.Length == 0)
-            throw new InvalidDataException("ZIP 中没有找到可导入的虚拟机配置文件。");
+            throw new InvalidDataException(SR.VmImport_ZipConfigFileNotFound);
 
         // 预览只读取 Virtual Machines 目录下的 .vmcx；Snapshots 中的配置属于快照，
         // 不应被当成另一台待导入虚拟机。VMRS/VMGS 是 Hyper-V 实体化时使用的状态文件，
@@ -589,7 +589,7 @@ public static partial class VmImportService
                 {
                     session.Preview.AddDisk(CreateMissingDiskPreview(reference));
                     session.Preview.AddIssue(
-                        $"找不到虚拟硬盘：{Path.GetFileName(reference.ConfiguredPath)}");
+                        SR.VmImport_VirtualDiskPathNotFound(Path.GetFileName(reference.ConfiguredPath)));
                     continue;
                 }
 
@@ -623,7 +623,7 @@ public static partial class VmImportService
             {
                 session.Preview.AddDisk(CreateMissingDiskPreview(reference));
                 session.Preview.AddIssue(
-                    $"找不到虚拟硬盘：{Path.GetFileName(reference.ConfiguredPath)}");
+                    SR.VmImport_VirtualDiskPathNotFound(Path.GetFileName(reference.ConfiguredPath)));
                 continue;
             }
 
@@ -697,18 +697,18 @@ public static partial class VmImportService
             input["GenerateNewSystemIdentifier"] = session.GenerateNewGuid;
         }, "ImportedSystem", "Msvm_PlannedComputerSystem", path =>
         {
-            if (string.IsNullOrWhiteSpace(path)) throw new InvalidOperationException("Hyper-V 没有返回计划虚拟机。");
+            if (string.IsNullOrWhiteSpace(path)) throw new InvalidOperationException(SR.VmImport_PlannedVmNotReturned);
             session.PlannedSystemPath = path;
             using var planned = new ManagementObject(path);
             planned.Get();
             if (!Guid.TryParse(planned["Name"]?.ToString(), out Guid id) || id == Guid.Empty)
-                throw new InvalidDataException("计划虚拟机没有返回有效 GUID。");
+                throw new InvalidDataException(SR.VmImport_PlannedVmGuidInvalid);
             session.PlannedGuid = id;
         }, cancellationToken);
         // 身份已取得且原生创建已结束；策略不符是已知失败，仍可清理本次计划系统。
         if ((!session.GenerateNewGuid && session.PlannedGuid != session.Preview.OriginalGuid)
             || (session.GenerateNewGuid && session.PlannedGuid == session.Preview.OriginalGuid))
-            throw new InvalidDataException("Hyper-V 返回的身份不符合本次 GUID 选择，未继续实现虚拟机。");
+            throw new InvalidDataException(SR.VmImport_ReturnedGuidMismatch);
     }
 
     private static async Task ImportSnapshotDefinitionsAsync(
@@ -750,7 +750,7 @@ public static partial class VmImportService
         var items = allocations.Data ?? [];
         var sourceIds = items.Select(item => Guid.TryParse(ExtractNameKey(item.Host), out Guid id) ? id : Guid.Empty).ToHashSet();
         if (session.SwitchMappings.Keys.Any(id => !sourceIds.Contains(id)))
-            throw new InvalidOperationException("计划虚拟机的网络连接与来源预览不一致，未应用交换机映射。");
+            throw new InvalidOperationException(SR.VmImport_PlannedVmNetworkMismatch);
         // 先解析全部明确指定的目标，防止发现缺失目标前已修改其他连接。
         var changes = items.Select(item => (item.Path, Target: ResolveImportNetworkTarget(
             Guid.TryParse(ExtractNameKey(item.Host), out Guid id) ? id : Guid.Empty,
@@ -778,7 +778,7 @@ public static partial class VmImportService
         using var settings = settingsCollection.Cast<ManagementObject>().FirstOrDefault(item =>
                 string.Equals(item["VirtualSystemType"]?.ToString(),
                     "Microsoft:Hyper-V:System:Planned", StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidDataException("计划虚拟机缺少主配置数据。");
+            ?? throw new InvalidDataException(SR.VmImport_PlannedVmPrimaryConfigMissing);
         settings["ElementName"] = session.TargetName;
         // Hyper-V accepts the same writable data roots here as it does during DefineSystem.
         // Suspend/guest/log roots are derived by the platform and serializing them back causes
@@ -811,7 +811,7 @@ public static partial class VmImportService
         foreach (var allocation in allocations)
         {
             string resolved = ResolveSourceDiskPath(session, allocation.HostResource);
-            if (!File.Exists(resolved)) throw new FileNotFoundException("找不到虚拟硬盘。", allocation.HostResource);
+            if (!File.Exists(resolved)) throw new FileNotFoundException(SR.VmImport_VirtualDiskNotFound, allocation.HostResource);
             await AddDiskChainAsync(session, resolved, sourcePaths, parentByChild, cancellationToken);
         }
 
@@ -833,10 +833,10 @@ public static partial class VmImportService
                 destination = Path.GetFullPath(Path.Combine(diskRoot, relative));
             }
 
-            if (!IsWithin(destination, diskRoot)) throw new InvalidDataException("虚拟硬盘目标路径越界。");
+            if (!IsWithin(destination, diskRoot)) throw new InvalidDataException(SR.VmImport_DiskTargetPathOutOfBounds);
             if (usedDestinations.TryGetValue(destination, out string? other)
                 && !string.Equals(other, source, StringComparison.OrdinalIgnoreCase))
-                throw new IOException($"多个源磁盘会写入同一目标：{destination}");
+                throw new IOException(SR.VmImport_DuplicateDiskTarget(destination));
             if (!string.Equals(source, destination, StringComparison.OrdinalIgnoreCase))
                 EnsureTargetAbsent(destination);
             usedDestinations[destination] = source;
@@ -906,7 +906,7 @@ public static partial class VmImportService
             cancellationToken.ThrowIfCancellationRequested();
             string source = ResolveSourceDiskPath(session, allocation.HostResource);
             if (!File.Exists(source))
-                throw new FileNotFoundException("所选目录中找不到虚拟硬盘。", allocation.HostResource);
+                throw new FileNotFoundException(SR.VmImport_DirectoryDiskNotFound, allocation.HostResource);
             sourceByAllocation[allocation.Path] = source;
         }
 
@@ -965,7 +965,7 @@ public static partial class VmImportService
         while (visited.Add(current))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!File.Exists(current)) throw new FileNotFoundException("差异磁盘链不完整。", current);
+            if (!File.Exists(current)) throw new FileNotFoundException(SR.VmImport_DifferencingDiskChainIncomplete, current);
             paths.Add(current);
             VhdMetadata metadata = await ReadLocalVhdMetadataAsync(current, cancellationToken);
             if (string.IsNullOrWhiteSpace(metadata.ParentPath)) return;
@@ -973,7 +973,7 @@ public static partial class VmImportService
             parents[current] = parent;
             current = parent;
         }
-        throw new InvalidDataException("检测到循环差异磁盘链。");
+        throw new InvalidDataException(SR.VmImport_CircularDifferencingDiskChain);
     }
 
     private static Task SetParentAsync(VmImportSession session, string child, string parent, CancellationToken cancellationToken)
@@ -990,7 +990,7 @@ public static partial class VmImportService
         Action<string?>? captureResult, CancellationToken cancellationToken, bool imageService = false) => Task.Run(async () =>
     {
         using var service = (imageService ? WmiApi.GetImageManagementService() : WmiApi.GetVirtualSystemManagementService())
-            ?? throw new InvalidOperationException("未找到 Hyper-V 操作服务。");
+            ?? throw new InvalidOperationException(SR.VmImport_OperationServiceNotFound);
         using var input = service.GetMethodParameters(method);
         configure(input);
         string? jobPath = null;
@@ -1003,14 +1003,14 @@ public static partial class VmImportService
         {
             receipt = WmiOperationCapture.Start(method, service.Path.Path, WmiScope.HyperV, WmiContext.Local);
             using var output = service.InvokeMethod(method, input, null)
-                ?? throw new InvalidOperationException($"{method} 没有返回提交结果。");
+                ?? throw new InvalidOperationException(SR.VmImport_OperationResultMissing(method));
             object returned = output["ReturnValue"]
-                ?? throw new InvalidOperationException($"{method} 没有返回状态码，提交结果尚未确认。");
+                ?? throw new InvalidOperationException(SR.VmImport_OperationStatusMissing(method));
             returnCode = Convert.ToUInt32(returned);
             if (resultField != null) directPath = output[resultField] as string;
             if (returnCode != 4096) return Task.FromResult<string?>(null);
             jobPath = output["Job"] as string
-                ?? throw new InvalidOperationException($"{method} 没有返回原生作业身份。");
+                ?? throw new InvalidOperationException(SR.VmImport_OperationJobIdMissing(method));
             if (receipt != null) receipt.Job = jobPath;
             return Task.FromResult<string?>(jobPath);
         }, () =>
@@ -1022,9 +1022,9 @@ public static partial class VmImportService
         }, cancellationToken, TimeSpan.FromMinutes(30), TimeSpan.FromMilliseconds(150), () =>
         {
             if (returnCode != 0 && returnCode != 4096)
-                failure = $"{method} 返回错误码 {returnCode}。";
+                failure = SR.VmImport_OperationErrorCode(method,returnCode);
             else if (jobPath != null && jobCompletion?.Success != true)
-                failure = jobCompletion?.Error ?? $"{method} 执行结果尚未确认。";
+                failure = jobCompletion?.Error ?? SR.VmImport_OperationResultUnconfirmed(method);
             if (failure != null) return Task.CompletedTask;
             if (captureResult != null)
             {
@@ -1068,13 +1068,13 @@ public static partial class VmImportService
         {
             receipt = WmiOperationCapture.Start("ValidatePlannedSystem", plannedPath, WmiScope.HyperV, WmiContext.Local);
             using var output = service.InvokeMethod("ValidatePlannedSystem", input, null)
-                ?? throw new InvalidOperationException("ValidatePlannedSystem 没有返回提交结果。");
+                ?? throw new InvalidOperationException(SR.VmImport_ValidatePlannedResultMissing);
             object returned = output["ReturnValue"]
-                ?? throw new InvalidOperationException("ValidatePlannedSystem 没有返回状态码，提交结果尚未确认。");
+                ?? throw new InvalidOperationException(SR.VmImport_ValidatePlannedStatusMissing);
             result = Convert.ToUInt32(returned);
             if (result != 4096) return Task.FromResult<string?>(null);
             jobPath = output["Job"] as string
-                ?? throw new InvalidOperationException("ValidatePlannedSystem 没有返回原生作业身份。");
+                ?? throw new InvalidOperationException(SR.VmImport_ValidatePlannedJobIdMissing);
             if (receipt != null) receipt.Job = jobPath;
             return Task.FromResult<string?>(jobPath);
         }, () =>
@@ -1111,7 +1111,7 @@ public static partial class VmImportService
     {
         string plannedPath = session.PlannedSystemPath;
         if (new ManagementPath(plannedPath).ClassName != "Msvm_PlannedComputerSystem")
-            throw new InvalidOperationException("计划系统身份类型不正确，不能清理。");
+            throw new InvalidOperationException(SR.VmImport_PlannedSystemIdTypeInvalid);
         if (!session.PlannedSystemDestructionConfirmed)
         {
             await InvokeObservedImportMethodAsync(session, "DestroySystem",
@@ -1135,7 +1135,7 @@ public static partial class VmImportService
             || string.IsNullOrWhiteSpace(session.TargetDiskRoot)
             || string.IsNullOrWhiteSpace(session.MainConfigurationEntry))
         {
-            throw new InvalidOperationException("ZIP 导入目标目录尚未准备完成。");
+            throw new InvalidOperationException(SR.VmImport_ZipTargetDirectoryNotReady);
         }
 
         string token = Guid.NewGuid().ToString("N");
@@ -1165,7 +1165,7 @@ public static partial class VmImportService
                     session.MainConfigurationEntry,
                     StringComparison.OrdinalIgnoreCase)))
             {
-                throw new InvalidDataException("ZIP 中找不到当前虚拟机的主配置文件。");
+                throw new InvalidDataException(SR.VmImport_ZipPrimaryConfigNotFound);
             }
 
             EnsureZipTargetSpace(session, entries, configStaging, diskStaging);
@@ -1235,9 +1235,9 @@ public static partial class VmImportService
         ICollection<string> createdPaths)
     {
         string configStaging = session.ConfigurationStagingRoot
-            ?? throw new InvalidOperationException("ZIP 配置暂存目录不存在。");
+            ?? throw new InvalidOperationException(SR.VmImport_ZipConfigStagingNotFound);
         string diskStaging = session.DiskStagingRoot
-            ?? throw new InvalidOperationException("ZIP 磁盘暂存目录不存在。");
+            ?? throw new InvalidOperationException(SR.VmImport_ZipDiskStagingNotFound);
 
         var moves = new[]
             {
@@ -1301,7 +1301,7 @@ public static partial class VmImportService
 
         string expectedPrefix = prefix + "/";
         if (!normalized.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"ZIP 条目不属于当前虚拟机：{entryName}");
+            throw new InvalidDataException(SR.VmImport_ZipEntryWrongVm(entryName));
         return normalized[expectedPrefix.Length..];
     }
 
@@ -1341,9 +1341,7 @@ public static partial class VmImportService
                 if (drive.IsReady && drive.AvailableFreeSpace < required)
                 {
                     throw new IOException(
-                        $"目标驱动器 {drive.Name} 空间不足，需要至少 " +
-                        $"{FormatBinaryBytes(required)}，当前可用 " +
-                        $"{FormatBinaryBytes(drive.AvailableFreeSpace)}。");
+                        SR.VmImport_InsufficientTargetDriveSpace(drive.Name,FormatBinaryBytes(required),FormatBinaryBytes(drive.AvailableFreeSpace)));
                 }
             }
             catch (ArgumentException)
@@ -1378,7 +1376,7 @@ public static partial class VmImportService
             return Path.Combine(diskTarget, Path.GetRelativePath(diskStaging, path));
         if (IsWithin(path, configStaging))
             return Path.Combine(configTarget, Path.GetRelativePath(configStaging, path));
-        throw new InvalidDataException($"解压文件不在导入暂存目录中：{path}");
+        throw new InvalidDataException(SR.VmImport_ExtractedFileOutsideStaging(path));
     }
 
     private static List<ZipArchiveEntry> ValidateArchiveEntries(ZipArchive archive)
@@ -1389,8 +1387,8 @@ public static partial class VmImportService
         {
             string name = NormalizeEntryName(entry.FullName);
             if (Path.IsPathRooted(name) || name.Split('/').Any(part => part == ".."))
-                throw new InvalidDataException($"ZIP 包含不安全路径：{entry.FullName}");
-            if (!seen.Add(name)) throw new InvalidDataException($"ZIP 包含重复路径：{entry.FullName}");
+                throw new InvalidDataException(SR.VmImport_ZipUnsafePath(entry.FullName));
+            if (!seen.Add(name)) throw new InvalidDataException(SR.VmImport_ZipDuplicatePath(entry.FullName));
             result.Add(entry);
         }
         return result;
@@ -1437,7 +1435,7 @@ public static partial class VmImportService
     }
 
     private static InvalidDataException CreateZipEntryValidationException(ZipArchiveEntry entry)
-        => new($"ZIP 条目校验失败，文件可能已损坏：{entry.FullName}");
+        => new(SR.VmImport_ZipEntryVerifyFailed(entry.FullName));
 
     private static Task<VhdMetadata> ReadLocalVhdMetadataAsync(string path, CancellationToken cancellationToken)
         => ReadVhdMetadataFromFactoryAsync(
@@ -1468,7 +1466,7 @@ public static partial class VmImportService
     {
         byte[] identifier = await ReadRangeAsync(factory, 0, 8, cancellationToken);
         if (Encoding.ASCII.GetString(identifier) != "vhdxfile")
-            throw new InvalidDataException("VHDX 文件标识无效。");
+            throw new InvalidDataException(SR.VmImport_InvalidVhdxSignature);
 
         Guid metadataRegionGuid = new("8B7CA206-4790-4B9A-B8FE-575F050F886E");
         (long Offset, int Length)? metadataRegion = null;
@@ -1489,18 +1487,18 @@ public static partial class VmImportService
             }
             if (metadataRegion.HasValue) break;
         }
-        if (!metadataRegion.HasValue) throw new InvalidDataException("VHDX 缺少元数据区域。");
+        if (!metadataRegion.HasValue) throw new InvalidDataException(SR.VmImport_VhdxMetadataRegionMissing);
 
         if (metadataRegion.Value.Length is < 32 or > 2 * 1024 * 1024
             || metadataRegion.Value.Offset < 0 || metadataRegion.Value.Offset > length - metadataRegion.Value.Length)
-            throw new InvalidDataException("VHDX 元数据区域大小无效。");
+            throw new InvalidDataException(SR.VmImport_InvalidVhdxMetadataRegionSize);
 
         byte[] metadata = await ReadRangeAsync(factory, metadataRegion.Value.Offset, metadataRegion.Value.Length, cancellationToken);
         if (Encoding.ASCII.GetString(metadata, 0, 8) != "metadata")
-            throw new InvalidDataException("VHDX 元数据表无效。");
+            throw new InvalidDataException(SR.VmImport_InvalidVhdxMetadataTable);
         ushort entryCount = BinaryPrimitives.ReadUInt16LittleEndian(metadata.AsSpan(10, 2));
         if (entryCount > 2047 || entryCount > (metadata.Length - 32) / 32)
-            throw new InvalidDataException("VHDX 元数据条目表无效。");
+            throw new InvalidDataException(SR.VmImport_InvalidVhdxMetadataEntryTable);
         Guid fileParametersGuid = new("CAA16737-FA36-4D43-B3B6-33F0AA44E76B");
         Guid sizeGuid = new("2FA54224-CD1B-4876-B211-5DBED83BF4B8");
         Guid parentLocatorGuid = new("A8D35F2D-B30B-454D-ABF7-D3D84834AB0C");
@@ -1560,10 +1558,10 @@ public static partial class VmImportService
         long length,
         CancellationToken cancellationToken)
     {
-        if (length < 512) throw new InvalidDataException("VHD 文件过小。");
+        if (length < 512) throw new InvalidDataException(SR.VmImport_VhdFileTooSmall);
         byte[] footer = await ReadRangeAsync(factory, length - 512, 512, cancellationToken);
         if (Encoding.ASCII.GetString(footer, 0, 8) != "conectix")
-            throw new InvalidDataException("VHD 文件标识无效。");
+            throw new InvalidDataException(SR.VmImport_InvalidVhdSignature);
         ulong virtualSize = BinaryPrimitives.ReadUInt64BigEndian(footer.AsSpan(48, 8));
         uint type = BinaryPrimitives.ReadUInt32BigEndian(footer.AsSpan(60, 4));
         string? parentPath = null;
@@ -1598,7 +1596,7 @@ public static partial class VmImportService
     {
         await using Stream stream = factory();
         if (offset < 0 || length < 0 || offset > stream.Length || length > stream.Length - offset)
-            throw new InvalidDataException("虚拟磁盘元数据范围超出文件大小。");
+            throw new InvalidDataException(SR.VmImport_DiskMetadataOutOfRange);
         if (stream.CanSeek) stream.Seek(offset, SeekOrigin.Begin);
         else
         {
@@ -1652,7 +1650,7 @@ public static partial class VmImportService
         foreach (var item in switches.Data ?? [])
         {
             if (!Guid.TryParse(item.Id, out Guid id) || id == Guid.Empty || string.IsNullOrWhiteSpace(item.Path) || !result.TryAdd(id, item.Path))
-                throw new InvalidDataException("交换机清单包含无效或重复身份，未执行导入。");
+                throw new InvalidDataException(SR.VmImport_SwitchListInvalidIdentities);
         }
         return result;
     }
@@ -1725,7 +1723,7 @@ public static partial class VmImportService
             .Where(path => string.Equals(Path.GetFileName(path), fileName, StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (matches.Count > 1)
-            throw new InvalidDataException($"ZIP 中存在多个同名虚拟硬盘，无法确定引用：{fileName}");
+            throw new InvalidDataException(SR.VmImport_AmbiguousZipDiskName(fileName));
         if (matches.Count == 0) return false;
         entryName = matches[0];
         return true;
@@ -1799,7 +1797,7 @@ public static partial class VmImportService
         {
             0 => null,
             1 => Path.GetFullPath(matches[0]),
-            _ => throw new InvalidDataException($"来源中存在多个同名虚拟硬盘，无法确定引用：{fileName}")
+            _ => throw new InvalidDataException(SR.VmImport_AmbiguousSourceDiskName(fileName))
         };
     }
 
@@ -1824,7 +1822,7 @@ public static partial class VmImportService
         string destination = Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
         if (!destination.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase)
             && !string.Equals(destination, fullRoot.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("ZIP 路径超出临时目录。");
+            throw new InvalidDataException(SR.VmImport_ZipPathEscapesTempDirectory);
         return destination;
     }
 
@@ -1857,7 +1855,7 @@ public static partial class VmImportService
     private static void EnsureTargetAbsent(string path)
     {
         if (TargetHasConflict(path))
-            throw new IOException($"目标已存在：{path}");
+            throw new IOException(SR.VmImport_TargetAlreadyExists(path));
     }
 
     private static bool TargetHasConflict(string path)
@@ -1916,7 +1914,7 @@ public static partial class VmImportService
             try
             {
                 if (!await DestroyPlannedSystemAsync(session))
-                    throw new InvalidOperationException("计划系统仍然存在，相关工作资源已保留。");
+                    throw new InvalidOperationException(SR.VmImport_PlannedSystemStillExists);
             }
             catch (Exception ex)
             {
@@ -1924,7 +1922,7 @@ public static partial class VmImportService
                 else
                 {
                     session.CleanupState = VmImportCleanupState.Failed;
-                    session.CleanupError = $"计划系统清理失败，可再次释放以重试：{ex.Message}";
+                    session.CleanupError = SR.VmImport_PlannedSystemCleanupFailed(ex.Message);
                     session.CleanupFailure = ApiFailure.From(ex);
                     RefreshRetainedImportPaths(session);
                 }
@@ -1946,14 +1944,14 @@ public static partial class VmImportService
         bool failed = session.OwnedCreatedPaths.Count > 0 || session.ConfigurationStagingRoot != null
             || session.DiskStagingRoot != null || (session.OwnsTemporaryRoot && session.TemporaryRoot != null);
         session.CleanupState = failed ? VmImportCleanupState.Failed : VmImportCleanupState.Completed;
-        session.CleanupError = failed ? "部分导入工作文件或目录未能删除，请检查 RetainedPaths。" : null;
+        session.CleanupError = failed ? SR.VmImport_WorkingFilesRetained : null;
         session.CleanupFailure = failed ? new(ApiErrorKind.CleanupRequired, -1, ApiErrorSource.None, session.CleanupError!) : null;
     }
 
     private static void RecordDeferredImportCleanup(VmImportSession session)
     {
         session.CleanupState = VmImportCleanupState.Deferred;
-        session.CleanupError = "原生任务结束或计划系统移除尚未确认，已保留相关工作资源。";
+        session.CleanupError = SR.VmImport_TaskOrPlannedRemovalUnconfirmed;
         session.CleanupFailure = new(ApiErrorKind.OutcomeUnknown, -1, ApiErrorSource.None, session.CleanupError);
         RefreshRetainedImportPaths(session);
     }

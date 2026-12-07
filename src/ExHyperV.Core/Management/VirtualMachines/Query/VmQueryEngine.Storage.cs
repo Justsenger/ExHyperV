@@ -36,7 +36,7 @@ internal sealed partial class VmQueryEngine
                     if (media.Length > 1)
                     {
                         foreach (var field in request.Fields.Where(f => f.Collection == VmQueryCollection.Storage && f.Property is not ("AttachmentId" or "ControllerType" or "ControllerNumber" or "ControllerLocation" or "DriveType")))
-                            row.Values[field.Property] = field.Make(VmQueryValueState.Ambiguous, null, sasd.Time, "同一槽位存在多个介质记录。");
+                            row.Values[field.Property] = field.Make(VmQueryValueState.Ambiguous, null, sasd.Time, SR.Query_MultipleSlotMediaRecords);
                         result.Add(row); continue;
                     }
                     foreach (string prop in new[] { "DiskNumber", "DiskModel", "SerialNumber", "PnpDeviceId", "IsPassthroughStale" })
@@ -64,7 +64,7 @@ internal sealed partial class VmQueryEngine
                         if (hv.State != VmQueryValueState.Available) row.Values["DiskNumber"] = Failure(VmStorageFields.DiskNumber, hv);
                     }
                     else foreach (var field in request.Fields.Where(f => f.Collection == VmQueryCollection.Storage && f.Property is "DiskNumber" or "DiskModel" or "SerialNumber" or "PnpDeviceId" or "IsPassthroughStale"))
-                        row.Values[field.Property] = field.Make(VmQueryValueState.NotApplicable, null, rasd.Time, "此挂接不是物理硬盘。");
+                        row.Values[field.Property] = field.Make(VmQueryValueState.NotApplicable, null, rasd.Time, SR.Query_NotPhysicalHardDisk);
                     result.Add(row);
                 }
             }
@@ -96,17 +96,17 @@ internal sealed partial class VmQueryEngine
                 }
                 else if (item.Text("DiskType") == "Empty")
                 {
-                    foreach (var field in request.Fields.Where(f => f.Source == "DiskFiles")) values[field.Property] = field.Make(VmQueryValueState.NotApplicable, null, storage.Time, "槽位没有介质。");
+                    foreach (var field in request.Fields.Where(f => f.Source == "DiskFiles")) values[field.Property] = field.Make(VmQueryValueState.NotApplicable, null, storage.Time, SR.Query_SlotEmpty);
                 }
                 else if (item.Text("DiskType") == "Physical")
                 {
                     values["CapacityBytes"] = item["@PhysicalSize"] is VmQueryValue sizeFailure ? sizeFailure
                         : item["@PhysicalSize"] == null ? null : Convert.ToInt64(item["@PhysicalSize"]);
-                    values["FileSizeBytes"] = VmStorageFields.FileSizeBytes.Make(VmQueryValueState.NotApplicable, null, storage.Time, "物理磁盘没有磁盘文件占用。");
-                    values["VirtualDiskType"] = VmStorageFields.VirtualDiskType.Make(VmQueryValueState.NotApplicable, null, storage.Time, "此项不是虚拟磁盘文件。");
-                    values["ParentPath"] = VmStorageFields.ParentPath.Make(VmQueryValueState.NotApplicable, null, storage.Time, "此项不是虚拟磁盘文件。");
-                    values["DiffDepth"] = VmStorageFields.DiffDepth.Make(VmQueryValueState.NotApplicable, null, storage.Time, "此项不是虚拟磁盘文件。");
-                    values["BasePath"] = VmStorageFields.BasePath.Make(VmQueryValueState.NotApplicable, null, storage.Time, "此项不是虚拟磁盘文件。");
+                    values["FileSizeBytes"] = VmStorageFields.FileSizeBytes.Make(VmQueryValueState.NotApplicable, null, storage.Time, SR.Query_PhysicalDiskNoFileUsage);
+                    values["VirtualDiskType"] = VmStorageFields.VirtualDiskType.Make(VmQueryValueState.NotApplicable, null, storage.Time, SR.Query_NotVirtualDiskFile);
+                    values["ParentPath"] = VmStorageFields.ParentPath.Make(VmQueryValueState.NotApplicable, null, storage.Time, SR.Query_NotVirtualDiskFile);
+                    values["DiffDepth"] = VmStorageFields.DiffDepth.Make(VmQueryValueState.NotApplicable, null, storage.Time, SR.Query_NotVirtualDiskFile);
+                    values["BasePath"] = VmStorageFields.BasePath.Make(VmQueryValueState.NotApplicable, null, storage.Time, SR.Query_NotVirtualDiskFile);
                 }
                 else
                 {
@@ -138,34 +138,34 @@ internal sealed partial class VmQueryEngine
                     {
                         if (entry.IsOptical)
                         {
-                            values["ParentPath"] = VmStorageFields.ParentPath.Make(VmQueryValueState.NotApplicable, null, observed, "光盘映像没有差分父盘。");
-                            values["DiffDepth"] = VmStorageFields.DiffDepth.Make(VmQueryValueState.NotApplicable, null, observed, "光盘映像没有差分链。");
-                            values["BasePath"] = VmStorageFields.BasePath.Make(VmQueryValueState.NotApplicable, null, observed, "光盘映像没有根基盘。");
+                            values["ParentPath"] = VmStorageFields.ParentPath.Make(VmQueryValueState.NotApplicable, null, observed, SR.Query_OpticalNoDifferencingParent);
+                            values["DiffDepth"] = VmStorageFields.DiffDepth.Make(VmQueryValueState.NotApplicable, null, observed, SR.Query_OpticalNoDifferencingChain);
+                            values["BasePath"] = VmStorageFields.BasePath.Make(VmQueryValueState.NotApplicable, null, observed, SR.Query_OpticalNoRootBaseDisk);
                         }
                         else if (string.Equals(entry.Type, "Unknown", StringComparison.OrdinalIgnoreCase))
                         {
-                            string err = entry.ChainError ?? entry.CapacitySample?.Error ?? "未取得虚拟磁盘类型或父链信息。";
+                            string err = entry.ChainError ?? entry.CapacitySample?.Error ?? SR.Query_DiskTypeOrChainUnavailable;
                             values["ParentPath"] = VmStorageFields.ParentPath.Make(VmQueryValueState.Unavailable, null, observed, err);
                             values["DiffDepth"] = VmStorageFields.DiffDepth.Make(VmQueryValueState.Unavailable, null, observed, err);
                             values["BasePath"] = VmStorageFields.BasePath.Make(VmQueryValueState.Unavailable, null, observed, err);
                         }
                         else if (!string.Equals(entry.Type, "Differencing", StringComparison.OrdinalIgnoreCase))
                         {
-                            values["ParentPath"] = VmStorageFields.ParentPath.Make(VmQueryValueState.NotApplicable, null, observed, "独立磁盘没有父盘路径。");
+                            values["ParentPath"] = VmStorageFields.ParentPath.Make(VmQueryValueState.NotApplicable, null, observed, SR.Query_StandaloneDiskNoParentPath);
                             values["DiffDepth"] = VmStorageFields.DiffDepth.Make(VmQueryValueState.Available, 0, observed, null);
-                            values["BasePath"] = VmStorageFields.BasePath.Make(VmQueryValueState.NotApplicable, null, observed, "独立磁盘没有根基盘路径。");
+                            values["BasePath"] = VmStorageFields.BasePath.Make(VmQueryValueState.NotApplicable, null, observed, SR.Query_StandaloneDiskNoRootBasePath);
                         }
                         else
                         {
                             values["ParentPath"] = !string.IsNullOrWhiteSpace(entry.ParentPath)
                                 ? VmStorageFields.ParentPath.Make(VmQueryValueState.Available, entry.ParentPath, observed, null)
-                                : VmStorageFields.ParentPath.Make(VmQueryValueState.Unavailable, null, observed, entry.ChainError ?? "未能读取差分盘父路径。");
+                                : VmStorageFields.ParentPath.Make(VmQueryValueState.Unavailable, null, observed, entry.ChainError ?? SR.Query_DifferencingParentPathReadFailed);
                             values["DiffDepth"] = entry.DiffDepth.HasValue
                                 ? VmStorageFields.DiffDepth.Make(VmQueryValueState.Available, entry.DiffDepth.Value, observed, null)
-                                : VmStorageFields.DiffDepth.Make(VmQueryValueState.Unavailable, null, observed, entry.ChainError ?? "未能计算差分链深度。");
+                                : VmStorageFields.DiffDepth.Make(VmQueryValueState.Unavailable, null, observed, entry.ChainError ?? SR.Query_DifferencingChainDepthUnavailable);
                             values["BasePath"] = !string.IsNullOrWhiteSpace(entry.BasePath)
                                 ? VmStorageFields.BasePath.Make(VmQueryValueState.Available, entry.BasePath, observed, null)
-                                : VmStorageFields.BasePath.Make(VmQueryValueState.Unavailable, null, observed, entry.ChainError ?? "父链不完整或存在不可读磁盘，未能追溯到根基盘。");
+                                : VmStorageFields.BasePath.Make(VmQueryValueState.Unavailable, null, observed, entry.ChainError ?? SR.Query_RootBaseDiskUnresolvable);
                         }
                     }
                 }

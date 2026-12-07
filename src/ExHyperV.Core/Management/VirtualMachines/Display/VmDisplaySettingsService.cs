@@ -34,7 +34,7 @@ public static class VmDisplaySettingsService
     /// <returns>成功时返回策略和尺寸，失败不返回默认分辨率。</returns>
     public static async Task<ApiResponse<VmDisplayResolution>> GetResolutionAsync(Guid vmId)
     {
-        if (vmId == Guid.Empty) return ApiResponse<VmDisplayResolution>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse<VmDisplayResolution>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
 
         var resp = await WmiApi.QueryFirstAsync(
             $"SELECT * FROM Msvm_SyntheticDisplayControllerSettingData WHERE InstanceID LIKE 'Microsoft:{vmId:D}%'",
@@ -63,7 +63,7 @@ public static class VmDisplaySettingsService
     /// <returns>结构化写入结果；仅固定分辨率模式写入宽高。</returns>
     public static async Task<ApiResponse> SetResolutionAsync(Guid vmId, int resolutionType, int width, int height)
     {
-        if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         if (GetResolutionError(resolutionType, width, height) is string error) return ApiResponse.Fail(error, kind: ApiErrorKind.InvalidArgument);
 
         var state = await VmConfigurationState.ReadAsync(vmId);

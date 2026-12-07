@@ -102,7 +102,7 @@ internal static class VmNetworkAdapterCreation
                 return Result(failure, string.Join(" ", cleanupErrors));
             }
             if (uncertain)
-                return CleanupFailure("创建结果或资源归属尚未确认，已保留相关资源，未执行自动撤销。");
+                return CleanupFailure(SR.Network_CreationUnconfirmedRollbackSkipped);
             foreach (var resource in owned.AsEnumerable().Reverse())
             {
                 try
@@ -111,7 +111,7 @@ internal static class VmNetworkAdapterCreation
                     if (!before.HasData)
                     {
                         uncertain = true;
-                        return CleanupFailure("无法核对自动撤销前的资源状态：" + before.Error);
+                        return CleanupFailure(SR.Network_PreRollbackStateVerifyFailed + before.Error);
                     }
                     var matches = before.Data.Where(item => SamePath(item.Path, resource.Path)).ToArray();
                     if (matches.Length == 0)
@@ -122,33 +122,33 @@ internal static class VmNetworkAdapterCreation
                     if (matches.Length != 1 || !SameConfiguration(matches[0], resource))
                     {
                         uncertain = true;
-                        return CleanupFailure("本次资源配置已变化或身份不唯一，已保留，未自动撤销。");
+                        return CleanupFailure(SR.Network_ResourceChangedRollbackSkipped);
                     }
                     if (matches[0].Children.Length != 0)
-                        return CleanupFailure("本次资源仍有未撤销的附属设置，已保留，避免连带删除其他操作的资源。");
+                        return CleanupFailure(SR.Network_DependentSettingsPreventRollback);
 
                     var removed = await remove(resource.Path);
                     if (removed.ErrorKind == ApiErrorKind.OutcomeUnknown)
                     {
                         uncertain = true;
-                        return CleanupFailure("自动撤销结果尚未确认：" + removed.Error);
+                        return CleanupFailure(SR.Network_RollbackResultUnconfirmed + removed.Error);
                     }
                     var after = await readCurrent();
                     if (!after.HasData)
                     {
                         uncertain = true;
-                        return CleanupFailure("无法确认自动撤销后的资源状态：" + after.Error);
+                        return CleanupFailure(SR.Network_PostRollbackStateUnconfirmed + after.Error);
                     }
                     if (after.Data.Any(item => SamePath(item.Path, resource.Path)))
-                        return CleanupFailure("自动撤销后资源仍存在：" + (removed.Success ? "底层未完成移除。" : removed.Error));
+                        return CleanupFailure(SR.Network_ResourceRemainsAfterRollback + (removed.Success ? SR.Network_UnderlyingRemovalIncomplete : removed.Error));
                     if (IsPortClass(resource.ClassName) && deviceId.HasValue) retained.Remove(deviceId.Value);
                     // 移除报告失败但重查已消失，仍保留清理错误，不假称完全成功。
-                    if (!removed.Success) cleanupErrors.Add("自动撤销报告失败，但已确认目标资源不再存在：" + removed.Error);
+                    if (!removed.Success) cleanupErrors.Add(SR.Network_RollbackFailedResourceGone + removed.Error);
                 }
                 catch (Exception ex)
                 {
                     uncertain = true;
-                    return CleanupFailure("自动撤销状态无法确认：" + ex.Message);
+                    return CleanupFailure(SR.Network_RollbackStatusUnconfirmed + ex.Message);
                 }
             }
             return Result(failure, cleanupErrors.Count == 0 ? null : string.Join(" ", cleanupErrors));
@@ -160,7 +160,7 @@ internal static class VmNetworkAdapterCreation
             var port = await createPort();
             nativeCallPending = false;
             if (!await RecordAsync(port, portClass))
-                return await FailAsync(port.Response.Success ? ApiResponse.Fail("无法确认本次新网卡的身份。", kind: ApiErrorKind.OutcomeUnknown) : port.Response);
+                return await FailAsync(port.Response.Success ? ApiResponse.Fail(SR.Network_NewAdapterIdentityUnconfirmed, kind: ApiErrorKind.OutcomeUnknown) : port.Response);
             if (!port.Response.Success) return await FailAsync(port.Response);
             // 创建收据只证明归属；第二步提交前还需确认该网卡仍是原配置且没有被其他操作使用。
             uncertain = true;
@@ -168,17 +168,17 @@ internal static class VmNetworkAdapterCreation
             if (!beforeInitialization.HasData)
             {
                 uncertain = true;
-                return await FailAsync(ApiResponse.Fail("无法核对初始化前的网卡状态：" + beforeInitialization.Error, kind: ApiErrorKind.OutcomeUnknown));
+                return await FailAsync(ApiResponse.Fail(SR.Network_PreInitAdapterStateVerifyFailed + beforeInitialization.Error, kind: ApiErrorKind.OutcomeUnknown));
             }
             var currentPorts = beforeInitialization.Data.Where(item => SamePath(item.Path, owned[0].Path)).ToArray();
             if (currentPorts.Length != 1 || !SameConfiguration(currentPorts[0], owned[0]))
             {
                 uncertain = true;
-                return await FailAsync(ApiResponse.Fail("初始化前网卡已不存在或配置已变化，未继续创建连接资源。", kind: ApiErrorKind.Conflict));
+                return await FailAsync(ApiResponse.Fail(SR.Network_AdapterMissingOrChangedBeforeInit, kind: ApiErrorKind.Conflict));
             }
             uncertain = false;
             if (currentPorts[0].Children.Length != 0)
-                return await FailAsync(ApiResponse.Fail("初始化前网卡已存在其他附属资源，未继续创建连接资源。", kind: ApiErrorKind.Conflict));
+                return await FailAsync(ApiResponse.Fail(SR.Network_AdapterHasDependentResources, kind: ApiErrorKind.Conflict));
             nativeCallPending = true;
             initialization = VmNetworkAdapterInitializationState.Unknown;
             var connection = await initialize(owned[0].Path);
@@ -187,7 +187,7 @@ internal static class VmNetworkAdapterCreation
                 ? VmNetworkAdapterInitializationState.Unknown : connection.Response.Success
                 ? VmNetworkAdapterInitializationState.Completed : VmNetworkAdapterInitializationState.Failed;
             if (!await RecordAsync(connection, AllocationClass, owned[0].Path))
-                return await FailAsync(connection.Response.Success ? ApiResponse.Fail("连接资源已经提交，但无法确认本次资源的身份。", kind: ApiErrorKind.OutcomeUnknown) : connection.Response);
+                return await FailAsync(connection.Response.Success ? ApiResponse.Fail(SR.Network_ConnectionIdentityUnconfirmed, kind: ApiErrorKind.OutcomeUnknown) : connection.Response);
             if (!connection.Response.Success) return await FailAsync(connection.Response);
             return Result(null, state: VmNetworkAdapterCreationState.Present);
         }

@@ -41,37 +41,37 @@ public sealed class LocalizationTests
         Assert.AreEqual("auto", L.NormalizePreference("AUTO"));
         Assert.AreEqual("zh-CN", L.NormalizePreference("zh-CN"));
         Assert.AreEqual("zh-CN", L.NormalizePreference("zh_hans"));
-        Assert.AreEqual("zh-TW", L.NormalizePreference("zh-TW"));
-        Assert.AreEqual("zh-TW", L.NormalizePreference("zh-HK"));
-        Assert.AreEqual("zh-TW", L.NormalizePreference("zh-Hant"));
+        Assert.Throws<ArgumentException>(() => L.NormalizePreference("zh-TW"));
+        Assert.Throws<ArgumentException>(() => L.NormalizePreference("zh-HK"));
+        Assert.Throws<ArgumentException>(() => L.NormalizePreference("zh-Hant"));
         Assert.AreEqual("en", L.NormalizePreference("en"));
         Assert.AreEqual("en", L.NormalizePreference("en-GB"));
         Assert.Throws<ArgumentException>(() => L.NormalizePreference("fr-FR"));
 
         Assert.AreEqual("zh-CN", L.ResolveCulture("auto", CultureInfo.GetCultureInfo("zh-CN")).Name);
-        Assert.AreEqual("zh-TW", L.ResolveCulture("auto", CultureInfo.GetCultureInfo("zh-TW")).Name);
-        Assert.AreEqual("zh-TW", L.ResolveCulture("auto", CultureInfo.GetCultureInfo("zh-HK")).Name);
+        Assert.AreEqual("zh-CN", L.ResolveCulture("auto", CultureInfo.GetCultureInfo("zh-TW")).Name);
+        Assert.AreEqual("zh-CN", L.ResolveCulture("auto", CultureInfo.GetCultureInfo("zh-HK")).Name);
         Assert.AreEqual("en-US", L.ResolveCulture("auto", CultureInfo.GetCultureInfo("ja-JP")).Name);
 
-        Assert.AreEqual("zh-TW", L.TryResolveAcceptLanguage("zh-TW,zh;q=0.9,en-US;q=0.8")?.Name);
-        Assert.AreEqual("zh-TW", L.TryResolveAcceptLanguage("zh-HK,en;q=0.8")?.Name);
+        Assert.AreEqual("zh-CN", L.TryResolveAcceptLanguage("zh-TW,zh;q=0.9,en-US;q=0.8")?.Name);
+        Assert.AreEqual("zh-CN", L.TryResolveAcceptLanguage("zh-HK,en;q=0.8")?.Name);
         Assert.AreEqual("zh-CN", L.TryResolveAcceptLanguage("zh-CN,en;q=0.7")?.Name);
         Assert.AreEqual("en-US", L.TryResolveAcceptLanguage("de-DE,en;q=0.5")?.Name);
         Assert.IsNull(L.TryResolveAcceptLanguage("*"));
 
-        var parsed = McpLaunchOptions.Parse(["--lang", "zh-TW"]);
-        Assert.AreEqual("zh-TW", parsed.Language);
+        var parsed = McpLaunchOptions.Parse(["--lang", "zh-CN"]);
+        Assert.AreEqual("zh-CN", parsed.Language);
     }
 
     [TestMethod]
-    public void AllToolsPromptsAndResourcesLocalizeCleanlyInEnZhCnAndZhTw()
+    public void AllToolsPromptsAndResourcesLocalizeCleanlyInEnAndZhCn()
     {
         var cjkRegex = new Regex(@"[\u4E00-\u9FFF]", RegexOptions.CultureInvariant);
         var titlesByLang = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         var descsByLang = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         var instructionsByLang = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        foreach (string lang in new[] { "en-US", "zh-CN", "zh-TW" })
+        foreach (string lang in new[] { "en-US", "zh-CN" })
         {
             using var _ = WithCulture(lang);
             string instructions = L.Get("Server_Instructions");
@@ -178,16 +178,14 @@ public sealed class LocalizationTests
         }
 
         Assert.AreNotEqual(instructionsByLang["en-US"], instructionsByLang["zh-CN"]);
-        Assert.AreNotEqual(instructionsByLang["zh-CN"], instructionsByLang["zh-TW"]);
         Assert.AreNotEqual(titlesByLang["en-US"]["console_connect"], titlesByLang["zh-CN"]["console_connect"]);
-        Assert.AreNotEqual(titlesByLang["zh-CN"]["console_connect"], titlesByLang["zh-TW"]["console_connect"]);
     }
 
     [TestMethod]
-    public void CoreSharedResourcesErrorResolverAndImageCodecSupportThreeLanguages()
+    public void CoreSharedResourcesErrorResolverAndImageCodecSupportTwoLanguages()
     {
-        string enErr, cnErr, twErr;
-        string enCoreRes, cnCoreRes, twCoreRes;
+        string enErr, cnErr;
+        string enCoreRes, cnCoreRes;
         using (WithCulture("en-US"))
         {
             enCoreRes = ExHyperV.Properties.Resources.Err_InvalidVmGuid;
@@ -202,18 +200,9 @@ public sealed class LocalizationTests
             var toolRes = ToolReply.Normalize(ToolReply.From(resp));
             cnErr = toolRes.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!;
         }
-        using (WithCulture("zh-TW"))
-        {
-            twCoreRes = ExHyperV.Properties.Resources.Err_InvalidVmGuid;
-            var resp = ApiResponse.Fail(string.Empty, kind: ApiErrorKind.AccessDenied);
-            var toolRes = ToolReply.Normalize(ToolReply.From(resp));
-            twErr = toolRes.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!;
-        }
 
         Assert.AreNotEqual(enCoreRes, cnCoreRes);
-        Assert.AreNotEqual(cnCoreRes, twCoreRes);
         Assert.AreNotEqual(enErr, cnErr);
-        Assert.AreNotEqual(cnErr, twErr);
 
         // Specific caller-supplied error text must not be overwritten by generic CoreErrorCode buckets.
         var specific = ToolReply.Normalize(ToolReply.From(ApiResponse.Fail("Specific context detail", kind: ApiErrorKind.InvalidState)));
@@ -252,18 +241,15 @@ public sealed class LocalizationTests
     }
 
     [TestMethod]
-    public async Task CliHelpOutputsSelectedLanguageForEnZhCnAndZhTw()
+    public async Task CliHelpOutputsSelectedLanguageForEnAndZhCn()
     {
         string enHelp = await RunHelpAsync("en");
         string cnHelp = await RunHelpAsync("zh-CN");
-        string twHelp = await RunHelpAsync("zh-TW");
 
         Assert.Contains("MCP endpoint:", enHelp);
         Assert.Contains("监听地址", cnHelp);
-        Assert.AreNotEqual(cnHelp, twHelp);
         AssertNoForbiddenPunctuation(enHelp, "CLI Help (en)");
         AssertNoForbiddenPunctuation(cnHelp, "CLI Help (zh-CN)");
-        AssertNoForbiddenPunctuation(twHelp, "CLI Help (zh-TW)");
     }
 
     private static async Task<string> RunHelpAsync(string lang)

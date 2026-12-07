@@ -39,7 +39,7 @@ public static class VmDeleteService
     public static async Task<ApiResponse<PurgePreview>> PreviewPurgeAsync(Guid vmId)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse<PurgePreview>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<PurgePreview>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         try
         {
             var identity = await WmiApi.QueryFirstAsync(
@@ -49,7 +49,7 @@ public static class VmDeleteService
                 return ApiResponse<PurgePreview>.Fail(identity.Error, identity.Code, identity.ErrorSource,
                     identity.Exception, identity.ErrorKind);
             if (!identity.HasData)
-                return ApiResponse<PurgePreview>.Fail("找不到指定虚拟机。", kind: ApiErrorKind.NotFound);
+                return ApiResponse<PurgePreview>.Fail(SR.Common_SpecifiedVmNotFound, kind: ApiErrorKind.NotFound);
             PurgeTargets targets = await CollectPurgeTargetsAsync(vmId.ToString("D"), forPurge: true);
             return ApiResponse<PurgePreview>.Ok(new(
                 targets.ConfigDirectory, targets.DeletesConfigDirectory,
@@ -99,7 +99,7 @@ public static class VmDeleteService
             exportStateUnknown = export.OperationStateUnknown;
             if (!export.Success || string.IsNullOrWhiteSpace(export.OutputPath))
                 result = new(false, state, null, export.RetainedPaths, export.Error,
-                    exportStateUnknown ? "恢复导出任务状态未确认，已保留其工作目录。" : null);
+                    exportStateUnknown ? SR.VmDelete_RecoveryExportStatusUnconfirmed : null);
             else
             {
                 recoveryPackage = export.OutputPath;
@@ -130,7 +130,7 @@ public static class VmDeleteService
         {
             result = new(false, state, destroyAttempted ? recoveryPackage : null,
                 destroyAttempted && recoveryPackage != null ? [recoveryPackage] : [],
-                state == VmRegistrationState.Unregistered ? "虚拟机已注销，但恢复配置尚未完整还原。" : ex.Message,
+                state == VmRegistrationState.Unregistered ? SR.VmDelete_UnregisteredRecoveryIncomplete : ex.Message,
                 state == VmRegistrationState.Unregistered ? ex.Message : null) { Failure = ApiFailure.From(ex), CleanupFailure = state == VmRegistrationState.Unregistered ? ApiFailure.From(ex) : null };
         }
         if ((!destroyAttempted || restored) && !exportStateUnknown)
@@ -139,7 +139,7 @@ public static class VmDeleteService
                 result = result with
                 {
                     RetainedPaths = result.RetainedPaths.Append(recoveryRoot).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
-                    CleanupError = string.Join(Environment.NewLine, new[] { result.CleanupError, "未能清理临时恢复目录：" + recoveryRoot }
+                    CleanupError = string.Join(Environment.NewLine, new[] { result.CleanupError, SR.VmDelete_RecoveryDirectoryCleanupFailed + recoveryRoot }
                         .Where(value => !string.IsNullOrEmpty(value)))
                 };
         }
@@ -210,7 +210,7 @@ public static class VmDeleteService
                         var latest = await VmPurgeDiskProtection.EvaluateAsync(new[] { candidate.Path }, foreign.Data,
                             HostVirtualDiskMetadata.ReadParentPathAsync, VmPurgeDiskProtection.IdentifyFile);
                         if (latest.Uncertain.Count != 0 || latest.Issues.Count != 0)
-                            return ApiResponse.Fail(string.Join(Environment.NewLine, latest.Issues.DefaultIfEmpty("磁盘依赖无法确认，已保留。")),
+                            return ApiResponse.Fail(string.Join(Environment.NewLine, latest.Issues.DefaultIfEmpty(SR.VmDelete_DiskDependenciesUnconfirmed)),
                                 kind: ApiErrorKind.CleanupRequired);
                         if (latest.Shared.Count != 0)
                         {
@@ -219,19 +219,19 @@ public static class VmDeleteService
                         }
                         if (latest.Deletable.Count == 0) return ApiResponse.Ok(); // 文件已不存在。
                         if (latest.Deletable[0].Identity != candidate.Identity)
-                            return ApiResponse.Fail("待删除磁盘文件已被替换，已保留。", kind: ApiErrorKind.Conflict);
+                            return ApiResponse.Fail(SR.VmDelete_DiskFileReplacedRetained, kind: ApiErrorKind.Conflict);
                         return await VmPurgeFileSafety.DeleteFileAsync(candidate);
                     });
                     if (!result.Success)
                     {
                         retained.Add(candidate.Path);
-                        cleanupErrors.Add(candidate.Path + "：" + result.Error);
+                        cleanupErrors.Add(candidate.Path + SR.Common_ColonSeparator + result.Error);
                     }
                 }
                 catch (Exception error)
                 {
                     retained.Add(candidate.Path);
-                    cleanupErrors.Add(candidate.Path + "：" + error.Message);
+                    cleanupErrors.Add(candidate.Path + SR.Common_ColonSeparator + error.Message);
                 }
             }
 
@@ -252,7 +252,7 @@ public static class VmDeleteService
                 if (!result.Success)
                 {
                     retained.Add(file.Path);
-                    cleanupErrors.Add(file.Path + "：" + result.Error);
+                    cleanupErrors.Add(file.Path + SR.Common_ColonSeparator + result.Error);
                 }
             }
             foreach (var item in safeConfig.Retained)
@@ -260,13 +260,13 @@ public static class VmDeleteService
                 if (IsPathMissing(item.Key)) continue;
                 retained.Add(item.Key);
                 // 已由磁盘规则说明的保留不再次当成配置格式错误。
-                if (!diskNames.Contains(item.Key)) cleanupErrors.Add(item.Key + "：" + item.Value);
+                if (!diskNames.Contains(item.Key)) cleanupErrors.Add(item.Key + SR.Common_ColonSeparator + item.Value);
             }
             void RecordDirectoryResult(string directory, ApiResponse<IReadOnlyList<string>> result)
             {
-                if (!result.Success) { retained.Add(directory); cleanupErrors.Add(directory + "：" + result.Error); return; }
+                if (!result.Success) { retained.Add(directory); cleanupErrors.Add(directory + SR.Common_ColonSeparator + result.Error); return; }
                 foreach (string path in result.Data ?? Array.Empty<string>())
-                    if (retained.Add(path)) cleanupErrors.Add(path + "：清理期间发现未批准删除的内容，已保留。");
+                    if (retained.Add(path)) cleanupErrors.Add(path + SR.VmDelete_UnapprovedContentRetained);
             }
             foreach (string directory in safeConfig.Directories.OrderByDescending(path => path.Length))
             {
@@ -283,7 +283,7 @@ public static class VmDeleteService
             string[] remaining = retained.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
             return cleanupErrors.Count == 0
                 ? new(true, state, null, remaining)
-                : new(false, state, null, remaining, "虚拟机已注销，但部分文件因依赖不明或清理失败而保留。",
+                : new(false, state, null, remaining, SR.VmDelete_UnregisteredWithRetainedFiles,
                     string.Join(Environment.NewLine, cleanupErrors.Distinct()));
         }
         catch (Exception ex)
@@ -433,7 +433,7 @@ public static class VmDeleteService
         // 注册记录暂时消失不证明 DestroySystem 作业已结束，不能据此开始文件删除或回迁。
         if (request.ErrorKind == ApiErrorKind.OutcomeUnknown)
             return new(false, VmRegistrationState.Unknown, null, [], request.Error,
-                "注销操作的最终结果尚未确认，未继续处理相关文件。" + (remaining.Success ? "" : remaining.Error)) { Failure = ApiFailure.From(request), CleanupFailure = ApiFailure.From(remaining) };
+                SR.VmDelete_UnregisterResultUnconfirmed + (remaining.Success ? "" : remaining.Error)) { Failure = ApiFailure.From(request), CleanupFailure = ApiFailure.From(remaining) };
         // 查询失败或原生操作未确认成功时，仍可能有后台作业；不能把当下在册推断为最终失败。
         if (!remaining.Success)
             return new(false, VmRegistrationState.Unknown, null, [], request.Success ? remaining.Error : request.Error,
@@ -441,7 +441,7 @@ public static class VmDeleteService
         if (!remaining.HasData)
             return new(request.Success, VmRegistrationState.Unregistered, null, [], request.Success ? null : request.Error) { Failure = ApiFailure.From(request) };
         return new(false, request.Success ? VmRegistrationState.Registered : VmRegistrationState.Unknown,
-            null, [], request.Success ? string.Format(Properties.Resources.VmDelete_DestroyVerifyFail, vmName) : request.Error) { Failure = request.Success ? new(ApiErrorKind.Conflict, -1, ApiErrorSource.None, "注销后仍可查询到虚拟机。") : ApiFailure.From(request) };
+            null, [], request.Success ? string.Format(Properties.Resources.VmDelete_DestroyVerifyFail, vmName) : request.Error) { Failure = request.Success ? new(ApiErrorKind.Conflict, -1, ApiErrorSource.None, SR.VmDelete_VmStillQueryableAfterUnregister) : ApiFailure.From(request) };
     }
 
     private static async Task RestoreConfigurationPackageAsync(

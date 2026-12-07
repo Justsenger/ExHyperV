@@ -1058,7 +1058,7 @@ The existing NAT switch is: '{0}'</value>
     <value>Select or enter .vhdx/.vhd path</value>
   </data>
   <data name="Placeholder_Iso" xml:space="preserve">
-    <value>Select or enter .iso path; leave blank for an empty DVD drive</value>
+    <value>Select or enter .iso path, or leave blank for an empty DVD drive</value>
   </data>
   <data name="Button_SaveTo" xml:space="preserve">
     <value>Save to...</value>
@@ -1517,7 +1517,7 @@ The existing NAT switch is: '{0}'</value>
     <value>Switch to Server Edition?</value>
   </data>
   <data name="SwitchServer_ConfirmMsg" xml:space="preserve">
-    <value>After switching to Server edition, some drivers and applications may not work correctly, and in extreme cases the system may fail to start normally; by continuing, you accept the associated risks. Continue?</value>
+    <value>After switching to Server edition, some drivers and applications may not work correctly, and in extreme cases the system may fail to start normally. By continuing, you accept the associated risks. Continue?</value>
   </data>
   <data name="SwitchServer_ConfirmBtn" xml:space="preserve">
     <value>Confirm</value>
@@ -2006,7 +2006,7 @@ The existing NAT switch is: '{0}'</value>
     <value>Disk capacity must be an integer greater than 0 (GB)</value>
   </data>
   <data name="VmPage_CreateOptionsLoadFail" xml:space="preserve">
-    <value>Failed to load creation options; some defaults may be inaccurate</value>
+    <value>Failed to load creation options, some defaults may be inaccurate</value>
   </data>
   <data name="VmPage_VmCreated" xml:space="preserve">
     <value>Virtual machine {0} has been successfully created and configured.</value>
@@ -2735,7 +2735,7 @@ The existing NAT switch is: '{0}'</value>
     <value>Creation failed and the half-created VM '{0}' could not be removed automatically — please delete it manually. (Rollback error: {1})</value>
   </data>
   <data name="Error_VmCreate_ArtifactCleanupFailed" xml:space="preserve">
-    <value>Creation rollback could not remove these files or directories; please clean them up manually: {0}</value>
+    <value>Creation rollback could not remove these files or directories. Please clean them up manually: {0}</value>
   </data>
   <data name="VmAdvanced_Title" xml:space="preserve">
     <value>Advanced</value>
@@ -2753,7 +2753,7 @@ The existing NAT switch is: '{0}'</value>
     <value>Basic Session Default Resolution</value>
   </data>
   <data name="VmAdvanced_ResolutionHint" xml:space="preserve">
-    <value>Default, preset, or manual entry; width and height must be even.</value>
+    <value>Default, preset, or manual entry. Width and height must be even.</value>
   </data>
   <data name="VmAdvanced_ResolutionAuto" xml:space="preserve">
     <value>Default (Auto)</value>
@@ -2843,7 +2843,7 @@ The existing NAT switch is: '{0}'</value>
     <value>Enable Shielding</value>
   </data>
   <data name="VmSecurity_ShieldingDesc" xml:space="preserve">
-    <value>Mark the VM as shielded; forces TPM and encryption on</value>
+    <value>Mark the VM as shielded, forces TPM and encryption on</value>
   </data>
   <data name="Log_Gpu_Syncing" xml:space="preserve">
     <value>Syncing: {0} -&gt; {1}</value>
@@ -2903,13 +2903,13 @@ The existing NAT switch is: '{0}'</value>
     <value>Expose Precise Event-Based Sampling (PEBS)</value>
   </data>
   <data name="Cpu_PerfmonPebsDesc" xml:space="preserve">
-    <value>Allows the VM to collect precise performance event samples; requires PMU</value>
+    <value>Allows the VM to collect precise performance event samples, requires PMU</value>
   </data>
   <data name="Cpu_PerfmonIpt" xml:space="preserve">
     <value>Expose Processor Trace (Intel PT)</value>
   </data>
   <data name="Cpu_PerfmonIptDesc" xml:space="preserve">
-    <value>Allows the VM to record the processor instruction execution flow; requires PMU</value>
+    <value>Allows the VM to record the processor instruction execution flow, requires PMU</value>
   </data>
   <data name="Cpu_FreqCap" xml:space="preserve">
     <value>Max Frequency (MHz)</value>
@@ -3024,13 +3024,13 @@ Clear it and retry?</value>
     <value>Failed to repair the invalid GPU partition.</value>
   </data>
   <data name="Gpu_StaleRebound" xml:space="preserve">
-    <value>Updated {0} GPU reference(s); retrying start…</value>
+    <value>Updated {0} GPU reference(s), retrying start…</value>
   </data>
   <data name="Gpu_StaleRemovedMsg" xml:space="preserve">
-    <value>Cleared {0} invalid GPU partition(s); retrying start…</value>
+    <value>Cleared {0} invalid GPU partition(s), retrying start…</value>
   </data>
   <data name="Gpu_StaleRepaired" xml:space="preserve">
-    <value>GPU configuration repaired; retrying start…</value>
+    <value>GPU configuration repaired, retrying start…</value>
   </data>
   <data name="Storage_StaleDiskTitle" xml:space="preserve">
     <value>Physical disk not found</value>
@@ -3044,7 +3044,7 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
     <value>Remove and start</value>
   </data>
   <data name="Storage_StaleDiskRemoved" xml:space="preserve">
-    <value>Removed {0} missing physical disk(s); retrying start…</value>
+    <value>Removed {0} missing physical disk(s), retrying start…</value>
   </data>
   <data name="Storage_StaleDiskRemoveFail" xml:space="preserve">
     <value>Failed to remove the missing physical disk.</value>
@@ -3110,7 +3110,7 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
     <value>Manifest numbering gap: vdev{0}</value>
   </data>
   <data name="Vmcx_OrphanNode" xml:space="preserve">
-    <value>Orphan data node: /_{0}_ has leftover data but no manifest entry (a true orphan; should be removed).</value>
+    <value>Orphan data node: /_{0}_ has leftover data but no manifest entry (a true orphan, should be removed).</value>
   </data>
   <data name="Vmcx_GhostDevice" xml:space="preserve">
     <value>Ghost device: manifest vdev{0:D3} (instance={1}) data node {2} (should be a functional device but has no data) → the VM will fail to start (remove this entry).</value>
@@ -3131,7 +3131,7 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
     <value>{0} failed hr=0x{1}</value>
   </data>
   <data name="HostPageViewModel_ComponentSeparator" xml:space="preserve">
-    <value>; </value>
+    <value>, </value>
   </data>
   <data name="Xaml_Quantity" xml:space="preserve">
     <value>Quantity</value>
@@ -3695,7 +3695,7 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
     <value>Snapshots</value>
   </data>
   <data name="VmImport_CountFormat" xml:space="preserve">
-    <value> · {0}</value>
+    <value> / {0}</value>
   </data>
   <data name="VmImport_Slot" xml:space="preserve">
     <value>Controller</value>
@@ -3740,7 +3740,7 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
     <value>Import failed</value>
   </data>
   <data name="VmImport_PartialCompleted" xml:space="preserve">
-    <value>Imported {0} of {1} virtual machines; import stopped.</value>
+    <value>Imported {0} of {1} virtual machines, import stopped.</value>
   </data>
   <data name="VmImport_PartialFailure" xml:space="preserve">
     <value>Imported {0} of {1} virtual machines. Import stopped at “{2}”: {3}</value>
@@ -3803,7 +3803,7 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
     <value>Configuration failed: {0}. The previous configuration was restored.</value>
   </data>
   <data name="Network_RestoreFailed" xml:space="preserve">
-    <value>Configuration failed: {0}. Recovery also failed: {1}. The network may be partially configured; check its current state.</value>
+    <value>Configuration failed: {0}. Recovery also failed: {1}. The network may be partially configured. Check its current state.</value>
   </data>
   <data name="VmGroup_Create" xml:space="preserve">
     <value>New group</value>
@@ -3921,8 +3921,8 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
     <value>Toggle received FPS and completed window bitmap updates. Maximum interval and intervals ≥50 ms cover the last 5 seconds, including the ongoing interval. A static desktop produces few updates. These are not monitor or remote-desktop FPS.</value>
   </data>
   <data name="ConsoleWindow_FrameStatisticsFormat" xml:space="preserve">
-    <value>UPDATE {0:F1} FPS · RECEIVE {1:F1} FPS
-5s MAX {2:F1} ms · ≥50 ms {3}</value>
+    <value>UPDATE {0:F1} FPS / RECEIVE {1:F1} FPS
+5s MAX {2:F1} ms / ≥50 ms {3}</value>
   </data>
   <data name="PCIePage_Msg_ConfirmMmioUpdate" xml:space="preserve">
     <value>Updating MMIO will turn off virtual machine “{0}”. If this host has no saved limit, the operation will also change MMIO settings and start and turn off the VM to probe the limit. The VM will remain off. Declining a later device confirmation will not undo these changes. Continue?</value>

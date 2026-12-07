@@ -1,5 +1,6 @@
 using System.Reflection;
 using ExHyperV.Server.Hosting;
+using ExHyperV.Server.Localization;
 
 namespace ExHyperV.Server.Api;
 
@@ -9,16 +10,16 @@ internal sealed class ApiPolicy(ApiCatalog catalog, LaunchOptions launch)
 
     public void Demand(MemberInfo member, bool write = false)
     {
-        if (!Visible(member)) throw new UnauthorizedAccessException($"启动配置未启用 {catalog.Group(member)} 工具组。");
+        if (!Visible(member)) throw new UnauthorizedAccessException(L.Format("Policy_ToolsetDisabled", catalog.Group(member)));
         if (launch.ReadOnly && (write || !catalog.ContractReviewed || !catalog.IsReadOnly(member)))
-            throw new UnauthorizedAccessException("当前服务器为只读模式，此入口需要修改权限或尚未确认为只读。");
+            throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyBlocked"));
     }
 
     // Decoding a model can invoke constructors. Apply the same policy before that invocation.
     public void DemandConstruction(ConstructorInfo constructor)
     {
-        if (!Visible(constructor)) throw new UnauthorizedAccessException("模型所属工具组尚未启用。");
+        if (!Visible(constructor)) throw new UnauthorizedAccessException(L.Get("Codec_ModelToolsetDisabled"));
         if (launch.ReadOnly && ApiValuePolicy.HasIdentity(constructor.DeclaringType!))
-            throw new UnauthorizedAccessException("只读模式只接受普通参数模型，持续资源通过已开放的查询工具取得。");
+            throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyModelOnly"));
     }
 }

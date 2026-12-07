@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using ExHyperV.Server.Api;
+using ExHyperV.Server.Localization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
@@ -28,7 +29,7 @@ internal static class Endpoints
         });
         api.MapPost("/auth/password", async (PasswordRequest body, HttpContext context) =>
         {
-            if (options.ReadOnly) throw new UnauthorizedAccessException("只读模式禁止修改访问口令。");
+            if (options.ReadOnly) throw new UnauthorizedAccessException(L.Get("Endpoints_ReadOnlyPasswordChange"));
             var caller = (SocketAuthorization)context.Items[HttpAccess.SessionKey]!;
             string remote = context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "local";
             await auth.ChangePasswordAsync(caller, body, remote);
@@ -38,20 +39,20 @@ internal static class Endpoints
         {
             var grant = (SocketAuthorization)context.Items[HttpAccess.SessionKey]!;
             if (scope == null || scope.Empty) return auth.IssueGrant(grant);
-            if (grant.Subject == "loopback" || !options.Toolsets.Contains("console")) throw new UnauthorizedAccessException("限域控制台需要登录及控制台工具组。");
+            if (grant.Subject == "loopback" || !options.Toolsets.Contains("console")) throw new UnauthorizedAccessException(L.Get("Endpoints_ScopedConsoleRequiresLogin"));
             var requested = scope.Validate();
             var target = await directory.InspectVm(scope.VmId!.Value, context.RequestAborted);
             var allowed = directory.Allowed(scope.BackendId!, scope.VmId!.Value, grant, options, target, HttpAccess.SecureConsole(context), out var access);
-            if ((requested & allowed) != requested) throw new UnauthorizedAccessException("请求的控制台权限未获准。");
+            if ((requested & allowed) != requested) throw new UnauthorizedAccessException(L.Get("Endpoints_ConsoleRightsDenied"));
             return auth.IssueGrant(grant with { VmId = scope.VmId, Channel = scope.Channel, BackendId = scope.BackendId,
                 Rights = requested, ViewerContextId = scope.ViewerContextId, ExtensionVersion = access?.Snapshot.Version });
         });
         api.MapGet("/vms/{vmId:guid}/console/backends", async (Guid vmId, HttpContext context, ConsoleDirectory directory) =>
         {
-            if (vmId == Guid.Empty) throw new ArgumentException("需要有效的虚拟机标识。");
-            if (!options.Toolsets.Contains("console")) throw new UnauthorizedAccessException("控制台工具组未启用。");
+            if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Endpoints_ValidVmIdRequired"));
+            if (!options.Toolsets.Contains("console")) throw new UnauthorizedAccessException(L.Get("Endpoints_ConsoleToolsetDisabled"));
             var viewer = (SocketAuthorization)context.Items[HttpAccess.SessionKey]!;
-            if (viewer.Subject == "loopback") throw new UnauthorizedAccessException("请先登录以查询虚拟机控制台。");
+            if (viewer.Subject == "loopback") throw new UnauthorizedAccessException(L.Get("Endpoints_LoginRequiredForConsole"));
             var target = await directory.InspectVm(vmId, context.RequestAborted);
             return new { vmId, backends = directory.Backends.Select(backendId =>
             {
@@ -72,7 +73,7 @@ internal static class Endpoints
                     moveRegions = true, independentCursor = true, displayModes = true },
                 supportedConsoleEncodings = h264.SupportedEncodings, h264VideoProcessorStatus = h264.VideoProcessorStatus, h264VideoProcessorAvailable = h264.VideoProcessorAvailable, h264HardwareAvailable = h264.HardwareAvailable };
         });
-        api.MapGet("/openapi.json", () => OpenApiDocument.Document);
+        api.MapGet("/openapi.json", () => OpenApiDocument.GetDocument());
         api.MapGet("/meta/field-help", () => Resource("Core.FieldHelp.json", "application/json"));
         api.MapGet("/meta/guide", () => Resource("Core.API.md", "text/markdown"));
         api.MapGet("/core/catalog", (CoreGateway core, string? search, string? group, string? kind, bool? includeAuxiliary, bool? readOnlyOnly, int? limit, int? offset)
@@ -92,7 +93,7 @@ internal static class Endpoints
         });
         api.MapPost("/operations/{operationId:guid}/reply", (Guid operationId, ReplyRequest body, ApiExecution execution) =>
         {
-            if (body.Value.ValueKind == System.Text.Json.JsonValueKind.Undefined) throw new ArgumentException("请提供回调响应 value。");
+            if (body.Value.ValueKind == System.Text.Json.JsonValueKind.Undefined) throw new ArgumentException(L.Get("Endpoints_CallbackValueRequired"));
             execution.Reply(operationId, body.RequestId, body.Value);
             return Results.NoContent();
         });

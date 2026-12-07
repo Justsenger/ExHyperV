@@ -66,6 +66,9 @@ internal static class L10n
         => string.Format(CultureInfo.CurrentCulture, Get(key), args);
 
 #if DEBUG
+    internal static string Sample(string zhCn, string en)
+        => uiCulture.TwoLetterISOLanguageName.Equals("zh", StringComparison.OrdinalIgnoreCase) ? zhCn : en;
+
     private static readonly object DebugSync = new();
     private static HashSet<string>? debugTargetKeys;
 

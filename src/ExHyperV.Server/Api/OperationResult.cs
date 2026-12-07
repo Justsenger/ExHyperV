@@ -1,13 +1,18 @@
 using System.Reflection;
 using System.Text.Json;
 using ExHyperV.Models;
+using ExHyperV.Server.Localization;
 using ExHyperV.Tools;
 
 namespace ExHyperV.Server.Api;
 
 internal static class DisplayText
 {
-    internal static string Clean(string text) => text.Replace('\u003b', '，').Replace('\uff1b', '，').Replace('\u00b7', ' ');
+    internal static string Clean(string text)
+    {
+        char comma = L.CurrentLanguageCode == "en" ? ',' : '\uff0c';
+        return text.Replace('\u003b', comma).Replace('\uff1b', comma).Replace('\u00b7', ' ');
+    }
 }
 
 internal sealed record OperationResult(bool Success, object? Result, string? ErrorKind = null, string? Error = null)
@@ -16,12 +21,12 @@ internal sealed record OperationResult(bool Success, object? Result, string? Err
     {
         if (!ApiCodec.Failed(original)) return new(true, packed);
         if (original is GpuDeploymentSnapshot { OutcomeUnknown: true })
-            return new(false, packed, "OutcomeUnknown", "请核对资源的实际状态。");
+            return new(false, packed, "OutcomeUnknown", L.Get("Common_VerifyResourceState"));
         JsonElement data = JsonSerializer.SerializeToElement(packed);
         string? Field(string key) => data.ValueKind == JsonValueKind.Object
             ? data.EnumerateObject().FirstOrDefault(p => p.Name.Equals(key, StringComparison.OrdinalIgnoreCase)).Value.ToString() : null;
         string? kind = Field("errorKind");
-        return new(false, packed, string.IsNullOrEmpty(kind) ? "OperationFailed" : kind, DisplayText.Clean(Field("error") ?? "操作失败。"));
+        return new(false, packed, string.IsNullOrEmpty(kind) ? "OperationFailed" : kind, DisplayText.Clean(Field("error") ?? L.Get("Common_OperationFailed")));
     }
 
     public static OperationResult FromException(Exception error, ApiCodec codec)

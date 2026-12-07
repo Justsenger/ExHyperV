@@ -71,11 +71,11 @@ internal static class VirtualDiskLinkage
             stream.ReadExactly(buffer);
             if (!buffer.AsSpan(0, 4).SequenceEqual("head"u8) || !ValidChecksum(buffer)) continue;
             ulong sequence = BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(8));
-            if (sequence == current?.Sequence) throw new InvalidDataException("VHDX 活动标头不唯一。");
+            if (sequence == current?.Sequence) throw new InvalidDataException(SR.Vhd_VhdxActiveHeaderNotUnique);
             if (current == null || sequence > current.Value.Sequence)
                 current = (sequence, new Guid(buffer.AsSpan(32, 16)), new Guid(buffer.AsSpan(48, 16)));
         }
-        return current ?? throw new InvalidDataException("无法验证 VHDX 活动标头。");
+        return current ?? throw new InvalidDataException(SR.Vhd_VhdxActiveHeaderVerifyFailed);
     }
 
     // Called only after VirtDisk identified a standalone dynamic VHDX. A blank

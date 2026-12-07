@@ -1,3 +1,4 @@
+import { t, tf, tk } from './i18n.js';
 export const OS_TYPES = [
   'Windows', 'Ubuntu', 'ArchLinux', 'Debian', 'CentOS', 'Kali', 'Linux', 'Android', 'ChromeOS', 'FydeOS',
   'MacOS', 'FreeBSD', 'OpenWrt', 'FnOS', 'iStoreOS', 'TrueNAS', 'Unraid', 'NixOS', 'Manjaro', 'LinuxMint',
@@ -5,12 +6,12 @@ export const OS_TYPES = [
 ];
 
 export const PAGE_TABS = [
-  { key: 'overview', title: '性能', titleEn: 'Performance', titleEnShort: 'Performance', glyph: '\uE9D9', fluent: false, rotate: 0, file: 'VmDashboardView.xaml + Monitoring.cs + Devices.cs' },
+  { key: 'overview', get title() { return t('性能'); }, titleEn: 'Performance', titleEnShort: 'Performance', glyph: '\uE9D9', fluent: false, rotate: 0, file: 'VmDashboardView.xaml + Monitoring.cs + Devices.cs' },
   { key: 'processor', title: 'CPU', titleEn: 'CPU', titleEnShort: 'CPU', glyph: '\uF58E', fluent: false, rotate: 90, file: 'Settings/VmProcessorSettingsView.cs + VmCpuAffinitySettingsView.cs' },
-  { key: 'memory', title: '内存', titleEn: 'Memory', titleEnShort: 'RAM', glyph: '\uEEA0', fluent: false, rotate: 0, file: 'Settings/VmMemorySettingsView.cs' },
-  { key: 'devices', title: '设备', titleEn: 'Devices', titleEnShort: 'Devices', glyph: '\uF0E2', fluent: false, rotate: 0, file: 'Settings/VmGpuSettingsView.cs + Storage + Network' },
-  { key: 'checkpoints', title: '快照', titleEn: 'Snapshots', titleEnShort: 'Snapshots', glyph: '\uE1DF', fluent: true, rotate: 0, file: 'Settings/VmCheckpointSettingsView.cs' },
-  { key: 'advanced', title: '高级', titleEn: 'Advanced', titleEnShort: 'Adv', glyph: '\uEC7A', fluent: false, rotate: 0, file: 'Settings/VmBootSettingsView.cs + Security + Console + Power + StoragePolicy' }
+  { key: 'memory', get title() { return t('内存'); }, titleEn: 'Memory', titleEnShort: 'RAM', glyph: '\uEEA0', fluent: false, rotate: 0, file: 'Settings/VmMemorySettingsView.cs' },
+  { key: 'devices', get title() { return t('设备'); }, titleEn: 'Devices', titleEnShort: 'Devices', glyph: '\uF0E2', fluent: false, rotate: 0, file: 'Settings/VmGpuSettingsView.cs + Storage + Network' },
+  { key: 'checkpoints', get title() { return t('快照'); }, titleEn: 'Snapshots', titleEnShort: 'Snapshots', glyph: '\uE1DF', fluent: true, rotate: 0, file: 'Settings/VmCheckpointSettingsView.cs' },
+  { key: 'advanced', get title() { return t('高级'); }, titleEn: 'Advanced', titleEnShort: 'Adv', glyph: '\uEC7A', fluent: false, rotate: 0, file: 'Settings/VmBootSettingsView.cs + Security + Console + Power + StoragePolicy' }
 ];
 
 export const NPU_ICON_SVG_PATH =
@@ -47,27 +48,27 @@ export const MERGED_SUBNAV_GROUPS = {
   devices: [
     { key: 'gpu', title: 'GPU', titleEn: 'GPU', titleEnShort: 'GPU', glyph: '\uF211', file: 'Settings/VmGpuSettingsView.cs + Workflow.cs + Decisions.cs' },
     { key: 'npu', title: 'NPU', titleEn: 'NPU', titleEnShort: 'NPU', customIcon: 'npu', file: 'Settings/VmGpuSettingsView.cs (NPU-PV)' },
-    { key: 'storage', title: '存储', titleEn: 'Storage', titleEnShort: 'Storage', glyph: '\uEDA2', file: 'Settings/VmStorageSettingsView.cs + Add.cs' },
-    { key: 'network', title: '网络', titleEn: 'Network', titleEnShort: 'Network', glyph: '\uE839', file: 'Settings/VmNetworkSettingsView.cs' },
+    { key: 'storage', get title() { return t('存储'); }, titleEn: 'Storage', titleEnShort: 'Storage', glyph: '\uEDA2', file: 'Settings/VmStorageSettingsView.cs + Add.cs' },
+    { key: 'network', get title() { return t('网络'); }, titleEn: 'Network', titleEnShort: 'Network', glyph: '\uE839', file: 'Settings/VmNetworkSettingsView.cs' },
     { key: 'pcie', title: 'PCIe', titleEn: 'PCIe', titleEnShort: 'PCIe', glyph: '\uF0F5', fluent: true, file: 'Settings/VmPcieSettingsView.cs' },
     { key: 'vtpm', title: 'vTPM', titleEn: 'vTPM', titleEnShort: 'TPM', glyph: '\uEAD1', fluent: true, file: 'Settings/VmSecuritySettingsView.cs' },
-    { key: 'serial', title: '串口', titleEn: 'Serial', titleEnShort: 'COM', glyph: '\uF6A3', fluent: true, file: 'Settings/VmSerialPortSettingsView.cs' },
+    { key: 'serial', get title() { return t('串口'); }, titleEn: 'Serial', titleEnShort: 'COM', glyph: '\uF6A3', fluent: true, file: 'Settings/VmSerialPortSettingsView.cs' },
     { key: 'usb', title: 'USB', titleEn: 'USB', glyph: '\uECF0', extension: true, dividerBefore: true, file: 'Settings/VmDeviceOperationsView.Usb.cs' },
-    { key: 'camera', title: '摄像头', titleEn: 'Camera', glyph: '\uE714', extension: true, file: 'Settings/VmDeviceOperationsView.cs' }
+    { key: 'camera', get title() { return t('摄像头'); }, titleEn: 'Camera', glyph: '\uE714', extension: true, file: 'Settings/VmDeviceOperationsView.cs' }
   ],
   advanced: [
-    { key: 'power', title: '电源', titleEn: 'Power', titleEnShort: 'Power', file: 'Settings/VmAdvancedSettingsView.cs' },
-    { key: 'security', title: '安全', titleEn: 'Security', titleEnShort: 'Security', file: 'Settings/VmSecuritySettingsView.cs' },
-    { key: 'boot', title: '引导顺序', titleEn: 'Boot Order', titleEnShort: 'Boot', file: 'Settings/VmBootSettingsView.cs' },
-    { key: 'console', title: '控制台', titleEn: 'Console', titleEnShort: 'Console', file: 'Settings/VmAdvancedSettingsView.cs' },
-    { key: 'compat', title: '其他', titleEn: 'Other', titleEnShort: 'Other', file: 'Settings/VmPcieSettingsView.cs + VmAdvancedSettingsView.cs' }
+    { key: 'power', get title() { return t('电源'); }, titleEn: 'Power', titleEnShort: 'Power', file: 'Settings/VmAdvancedSettingsView.cs' },
+    { key: 'security', get title() { return t('安全'); }, titleEn: 'Security', titleEnShort: 'Security', file: 'Settings/VmSecuritySettingsView.cs' },
+    { key: 'boot', get title() { return t('引导顺序'); }, titleEn: 'Boot Order', titleEnShort: 'Boot', file: 'Settings/VmBootSettingsView.cs' },
+    { key: 'console', get title() { return t('控制台'); }, titleEn: 'Console', titleEnShort: 'Console', file: 'Settings/VmAdvancedSettingsView.cs' },
+    { key: 'compat', get title() { return t('其他'); }, titleEn: 'Other', titleEnShort: 'Other', file: 'Settings/VmPcieSettingsView.cs + VmAdvancedSettingsView.cs' }
   ]
 };
 
 export function parseStorageSizeGb(sizeStr) {
   const raw = String(sizeStr || '').replace(/,/g, '').trim();
   if (!raw) return null;
-  const match = raw.match(/(\d+(?:\.\d+)?)\s*(TB|GB|MB)/i);
+  const match = raw.match(/(\d+(?:\.\d+)?)\s*(TiB|GiB|MiB|KiB|TB|GB|MB|KB)/i);
   if (!match) {
     const numOnly = Number.parseFloat(raw);
     return Number.isFinite(numOnly) && numOnly > 0 ? numOnly : null;
@@ -75,26 +76,27 @@ export function parseStorageSizeGb(sizeStr) {
   const num = Number.parseFloat(match[1]);
   const unit = match[2].toUpperCase();
   if (!Number.isFinite(num) || num <= 0) return null;
-  if (unit === 'TB') return num * 1024;
-  if (unit === 'MB') return num / 1024;
+  if (unit === 'TB' || unit === 'TIB') return num * 1024;
+  if (unit === 'MB' || unit === 'MIB') return num / 1024;
+  if (unit === 'KB' || unit === 'KIB') return num / (1024 * 1024);
   return num;
 }
 
 export function normalizeStorageVhdMeta(item) {
   const raw = String(item?.vhdType || item?.vhdFormat || '').trim();
   if (
-    raw === 'Differencing' ||
+    raw === 'Differencing' || raw.toLowerCase().includes('differencing') ||
     raw.includes('差异') ||
     raw.includes('差分') ||
     Boolean(item?.parentPath) ||
     /\.(avhdx|avhd)$/i.test(String(item?.path || item?.displayName || ''))
   ) {
-    return { vhdType: 'Differencing', label: '差异' };
+    return { vhdType: 'Differencing', label: t('差异') };
   }
-  if (raw === 'Fixed' || raw.includes('固定')) {
-    return { vhdType: 'Fixed', label: '固定大小' };
+  if (raw === 'Fixed' || raw.toLowerCase().includes('fixed') || raw.includes('固定')) {
+    return { vhdType: 'Fixed', label: t('固定大小') };
   }
-  return { vhdType: 'Dynamic', label: '动态扩展' };
+  return { vhdType: 'Dynamic', label: t('动态扩展') };
 }
 
 export function formatVmSummaryConfigText(vm) {
@@ -115,7 +117,7 @@ export function formatVmSummaryConfigText(vm) {
     })
     .filter(Boolean)
     .slice(0, 3);
-  const parts = [`${cores} 核`, memText];
+  const parts = [tf('{0} 核', cores), memText];
   if (diskSpecs.length > 0) parts.push(diskSpecs.join(' + '));
   return parts.join(' / ');
 }
@@ -138,8 +140,8 @@ export function storageItemsToVmDisks(items = [], prevDisks = []) {
     return {
       ...prev,
       key: item.id || prev.key || `disk-${idx}`,
-      title: item.displayName || (isDvd ? '光驱' : '虚拟磁盘.vhdx'),
-      subtitle: isDvd ? (item.hasIsoMedia ? 'ISO 映像' : '空光驱') : isPhysical ? '物理直通' : `${vhdMeta.label}磁盘`,
+      title: item.displayName ? t(item.displayName) : (isDvd ? t('光驱') : t('虚拟磁盘.vhdx')),
+      subtitle: isDvd ? (item.hasIsoMedia ? t('ISO 映像') : t('空光驱')) : isPhysical ? t('物理直通') : tf('{0}磁盘', vhdMeta.label),
       driveType: item.driveType || 'HardDisk',
       diskType: item.diskType || 'Virtual',
       vhdType: isDvd ? 'ISO' : isPhysical ? 'Physical' : vhdMeta.vhdType,
@@ -147,7 +149,7 @@ export function storageItemsToVmDisks(items = [], prevDisks = []) {
       controllerNumber: item.controllerNumber ?? 0,
       controllerLocation: item.controllerLocation ?? idx,
       controllerLoc: slotLoc,
-      vhdFormat: isDvd || isPhysical ? prev.vhdFormat || '' : `${vhdMeta.vhdType === 'Fixed' ? '固定' : vhdMeta.vhdType === 'Differencing' ? '差异' : '动态'} ${extLabel}`,
+      vhdFormat: isDvd || isPhysical ? prev.vhdFormat || '' : `${vhdMeta.vhdType === 'Fixed' ? t('固定') : vhdMeta.vhdType === 'Differencing' ? t('差异') : t('动态')} ${extLabel}`,
       glyph: isDvd ? '\uE958' : '\uEC59',
       fileSizeText: item.sizeText || prev.fileSizeText || '',
       capacityText: item.capacityText || item.sizeText || prev.capacityText || '',
@@ -197,11 +199,11 @@ export function formatNicMacColon(raw = '') {
 
 export function createNicAdapterState(raw = {}, idx = 0) {
   const macRaw = raw.macAddress || raw.mac || `00:15:5D:01:2A:${(0x0b + idx).toString(16).toUpperCase().padStart(2, '0')}`;
-  const isConnected = raw.isConnected !== undefined ? Boolean(raw.isConnected) : Boolean(raw.switchName || (raw.subtitle && raw.subtitle !== '未连接'));
+  const isConnected = raw.isConnected !== undefined ? Boolean(raw.isConnected) : Boolean(raw.switchName || (raw.subtitle && raw.subtitle !== '未连接' && raw.subtitle !== t('未连接')));
   const switchName = isConnected ? String(raw.switchName || raw.subtitle || 'Default Switch') : '';
   return {
     id: raw.id || raw.key || `nic-${idx + 1}`,
-    name: raw.name || raw.title || (idx === 0 ? '网络适配器' : `网络适配器 ${idx + 1}`),
+    name: raw.name || raw.title || (idx === 0 ? t('网络适配器') : tf('网络适配器 {0}', idx + 1)),
     isConnected,
     switchName,
     macAddress: formatNicMacColon(macRaw),
@@ -239,9 +241,9 @@ export function networkItemsToVmAdapters(list = [], prevList = []) {
     return {
       ...prev,
       key: nic.id || nic.key || `net-${i}`,
-      title: nic.name || nic.title || prev.title || '网络适配器',
+      title: nic.name || nic.title || prev.title || t('网络适配器'),
       isConnected: connected,
-      subtitle: connected ? (nic.switchName || nic.subtitle || '虚拟交换机') : '未连接',
+      subtitle: connected ? (nic.switchName || nic.subtitle || t('虚拟交换机')) : t('未连接'),
       mac: macVal || prev.mac || ''
     };
   });
@@ -250,21 +252,22 @@ export function networkItemsToVmAdapters(list = [], prevList = []) {
 export const VM_ITEMS = [
   {
     id: 'vm-test',
+    guid: '7A9C4E12-8B3F-4D21-9E6A-0F1B2C3D4E5F',
     deviceGrants: ['camera', 'usb'],
     name: 'test',
     osImage: '/ui-design/os/Windows.svg',
     running: false,
-    stateText: '已关机',
+    stateText: tk('已关机'),
     uptime: '00:00:00',
     liveUptime: '00:18:42',
     cores: 12,
     memoryGb: 2.0,
     usedMemoryGb: 1.4,
-    configText: '12 核 / 2 GB / 128 GB + 128 GB + 1,863.0 GB',
+    configText: tk('12 核 / 2 GB / 128 GB + 128 GB + 1,863.0 GB'),
     generation: 2,
     gen: 2,
     generationText: '',
-    versionText: '',
+    versionText: tk('版本 12.3'),
     osText: 'Windows',
     gpuText: 'Qualcomm(R) Adreno(TM) X1-85 GPU',
     ipWhenRunning: '172.24.118.94',
@@ -298,10 +301,10 @@ export const VM_ITEMS = [
     disks: [
       {
         key: 'disk-0',
-        title: '新建虚拟磁盘.vhdx',
-        subtitle: '动态磁盘',
+        title: tk('新建虚拟磁盘.vhdx'),
+        subtitle: tk('动态磁盘'),
         controllerLoc: 'SCSI 0:0',
-        vhdFormat: '动态 VHDX',
+        vhdFormat: tk('动态 VHDX'),
         glyph: '\uEC59',
         fileSizeText: '196 MB',
         capacityText: '128 GB',
@@ -313,7 +316,7 @@ export const VM_ITEMS = [
         readIops: 142,
         writeIops: 38,
         queueLength: 1,
-        path: 'C:\\Users\\saniye\\Downloads\\vms\\新建虚拟磁盘.vhdx',
+        path: tk('C:\\Users\\saniye\\Downloads\\vms\\新建虚拟磁盘.vhdx'),
         physicalInfo: {
           model: 'WDC SN850X 1000GB',
           diskNumber: 2,
@@ -329,9 +332,9 @@ export const VM_ITEMS = [
       {
         key: 'disk-1',
         title: 'test.vhdx',
-        subtitle: '动态磁盘',
+        subtitle: tk('动态磁盘'),
         controllerLoc: 'SCSI 0:1',
-        vhdFormat: '固定 VHDX',
+        vhdFormat: tk('固定 VHDX'),
         glyph: '\uEC59',
         fileSizeText: '52.5 GB',
         capacityText: '128 GB',
@@ -347,7 +350,7 @@ export const VM_ITEMS = [
     adapters: [
       {
         key: 'net-0',
-        title: '网络适配器',
+        title: tk('网络适配器'),
         subtitle: 'Default Switch',
         mac: '00155D012A0B'
       }
@@ -355,21 +358,22 @@ export const VM_ITEMS = [
   },
   {
     id: 'vm-win11-arm64',
+    guid: 'A4C18E09-5D72-4F8B-9124-6E30B7C54A18',
     deviceGrants: ['usb'],
     name: 'Windows11-ARM64',
     osImage: '/ui-design/os/Windows.svg',
     running: false,
-    stateText: '已关机',
+    stateText: tk('已关机'),
     uptime: '00:00:00',
     liveUptime: '02:14:38',
     cores: 8,
     memoryGb: 8.0,
     usedMemoryGb: 4.6,
-    configText: '8 核 / 8 GB / 128 GB',
+    configText: tk('8 核 / 8 GB / 128 GB'),
     generation: 2,
     gen: 2,
     generationText: '',
-    versionText: '',
+    versionText: tk('版本 12.3'),
     osText: 'Windows',
     gpuText: 'Qualcomm(R) Adreno(TM) X1-85 GPU',
     ipWhenRunning: '172.24.118.108',
@@ -404,12 +408,12 @@ export const VM_ITEMS = [
       {
         key: 'disk-arm-0',
         title: 'Windows11-ARM64.vhdx',
-        subtitle: '动态扩展磁盘',
+        subtitle: tk('动态扩展磁盘'),
         controllerType: 'SCSI',
         controllerNumber: 0,
         controllerLocation: 0,
         controllerLoc: 'SCSI 0:0',
-        vhdFormat: '动态 VHDX',
+        vhdFormat: tk('动态 VHDX'),
         glyph: '\uEDA2',
         fileSizeText: '36.8 GB',
         capacityText: '128 GB',
@@ -429,7 +433,7 @@ export const VM_ITEMS = [
         driveType: 'HardDisk',
         diskType: 'Virtual',
         vhdType: 'Dynamic',
-        vhdFormat: '动态扩展',
+        vhdFormat: tk('动态扩展'),
         displayName: 'Windows11-ARM64.vhdx',
         sizeText: '36.8 GB',
         capacityText: '128 GB',
@@ -447,7 +451,7 @@ export const VM_ITEMS = [
     adapters: [
       {
         key: 'net-arm-0',
-        title: '网络适配器',
+        title: tk('网络适配器'),
         subtitle: 'Default Switch',
         mac: '00155D2A9F0C'
       }
@@ -455,22 +459,23 @@ export const VM_ITEMS = [
   },
   {
     id: 'vm-win7-gen1',
+    guid: '6F2E91B4-8C35-4A1D-B703-2D94E18F5C62',
     name: 'Win7-Gen1',
     osImage: '/ui-design/os/Windows.svg',
     running: false,
-    stateText: '已关机',
+    stateText: tk('已关机'),
     uptime: '00:00:00',
     liveUptime: '00:42:15',
     cores: 4,
     memoryGb: 4.0,
     usedMemoryGb: 0.0,
-    configText: '4 核 / 4 GB / 64 GB',
+    configText: tk('4 核 / 4 GB / 64 GB'),
     generation: 1,
     gen: 1,
-    generationText: '第 1 代',
-    versionText: '9.0',
+    generationText: tk('第 1 代'),
+    versionText: tk('版本 9.0'),
     osText: 'Windows',
-    gpuText: 'Microsoft 基本显示适配器',
+    gpuText: tk('Microsoft 基本显示适配器'),
     ipWhenRunning: '172.24.118.132',
     ipv6WhenRunning: 'fe80::215:5dff:fe01:7101',
     gpus: [],
@@ -478,12 +483,12 @@ export const VM_ITEMS = [
       {
         key: 'disk-gen1-0',
         title: 'Win7_SP1_x64.vhd',
-        subtitle: '动态磁盘',
+        subtitle: tk('动态磁盘'),
         controllerType: 'IDE',
         controllerNumber: 0,
         controllerLocation: 0,
         controllerLoc: 'IDE 0:0',
-        vhdFormat: '动态 VHD',
+        vhdFormat: tk('动态 VHD'),
         glyph: '\uEDA2',
         fileSizeText: '18.4 GB',
         capacityText: '64 GB',
@@ -502,7 +507,7 @@ export const VM_ITEMS = [
         driveType: 'HardDisk',
         diskType: 'Virtual',
         vhdType: 'Dynamic',
-        vhdFormat: '动态扩展',
+        vhdFormat: tk('动态扩展'),
         displayName: 'Win7_SP1_x64.vhd',
         sizeText: '18.4 GB',
         capacityText: '64 GB',
@@ -518,7 +523,7 @@ export const VM_ITEMS = [
         id: 'st-gen1-dvd',
         driveType: 'DvdDrive',
         diskType: 'Empty',
-        displayName: '光驱',
+        displayName: tk('光驱'),
         sizeText: '',
         controllerType: 'IDE',
         controllerNumber: 1,
@@ -532,7 +537,7 @@ export const VM_ITEMS = [
     adapters: [
       {
         key: 'net-gen1-0',
-        title: '网络适配器',
+        title: tk('网络适配器'),
         subtitle: 'Default Switch',
         mac: '00155D017101'
       }
@@ -543,110 +548,110 @@ export const VM_ITEMS = [
 /* 1:1 VmProcessorSettingsView.cs (9 sections including VmCpuAffinitySettingsView) */
 export const PROCESSOR_SECTIONS = [
   {
-    title: '计算资源',
+    get title() { return t('计算资源'); },
     titleEn: 'Compute',
     titleEnShort: 'Compute',
     kind: 'fields',
     fields: [
-      { id: 'Count', title: '核心数 (vCPU)', kind: 'stepper', value: '12', min: 1, max: 12, desc: '分给虚拟机的逻辑 CPU 数量' },
-      { id: 'Reservation', title: '预留 (%)', kind: 'stepper', value: '0', min: 0, max: 100, desc: '为虚拟机设定的最低处理器资源比例。' },
-      { id: 'Limit', title: '限制 (%)', kind: 'stepper', value: '100', min: 0, max: 100, desc: '为虚拟机设定的最高处理器资源比例。' },
-      { id: 'RelativeWeight', title: '权重', kind: 'stepper', value: '100', min: 1, max: 10000, desc: '多台虚拟机争抢处理器资源时的分配优先级。' }
+      { id: 'Count', get title() { return t('核心数 (vCPU)'); }, kind: 'stepper', value: '12', min: 1, max: 12, get desc() { return t('分给虚拟机的逻辑 CPU 数量'); } },
+      { id: 'Reservation', get title() { return t('预留 (%)'); }, kind: 'stepper', value: '0', min: 0, max: 100, get desc() { return t('为虚拟机设定的最低处理器资源比例。'); } },
+      { id: 'Limit', get title() { return t('限制 (%)'); }, kind: 'stepper', value: '100', min: 0, max: 100, get desc() { return t('为虚拟机设定的最高处理器资源比例。'); } },
+      { id: 'RelativeWeight', get title() { return t('权重'); }, kind: 'stepper', value: '100', min: 1, max: 10000, get desc() { return t('多台虚拟机争抢处理器资源时的分配优先级。'); } }
     ]
   },
   {
-    title: '核心绑定',
+    get title() { return t('核心绑定'); },
     titleEn: 'CPU Affinity',
     titleEnShort: 'Affinity',
     kind: 'affinity',
     cpuModel: 'Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz',
-    desc: '按住左键拖动可多选物理核。全部取消即恢复由系统自由调度。'
+    get desc() { return t('按住左键拖动可多选物理核。全部取消即恢复由系统自由调度。'); }
   },
   {
-    title: '指令集能力',
+    get title() { return t('指令集能力'); },
     titleEn: 'Instruction Set',
     titleEnShort: 'Features',
     kind: 'fields',
     fields: [
-      { id: 'ExposeVirtualizationExtensions', title: '嵌套虚拟化', kind: 'toggle', value: true, desc: '允许在虚拟机内继续运行虚拟化层（如 Hyper-V、WSL 2 或安卓模拟器）。' },
-      { id: 'CompatibilityForMigrationEnabled', title: '迁移兼容性', kind: 'toggle', value: false, desc: '限制虚拟机可见的 CPU 指令集，以提高在不同宿主机间实时迁移的成功率。只在需把虚拟机热迁移到不同型号 CPU 的电脑时开启。' },
-      { id: 'CompatibilityForMigrationMode', title: '迁移功能集', kind: 'choice', value: 'MinimumFeatureSet', options: [['MinimumFeatureSet', '最小功能集'], ['CommonClusterFeatureSet', '群集共同功能集']], desc: '选择固定的最小特征集，或群集节点共同支持的特征集' },
-      { id: 'CompatibilityForOlderOperatingSystemsEnabled', title: '旧操作系统兼容', kind: 'toggle', value: false, desc: '限制向虚拟机暴露的处理器特性，用于兼容老旧操作系统（如 Windows NT 4.0）。' },
-      { id: 'CpuBrandString', title: '自定义 CPU 名称', kind: 'string', value: 'Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz', desc: '覆盖向虚拟机公开的 CPU 型号名称，留空则沿用宿主机型号。' }
+      { id: 'ExposeVirtualizationExtensions', get title() { return t('嵌套虚拟化'); }, kind: 'toggle', value: true, get desc() { return t('允许在虚拟机内继续运行虚拟化层（如 Hyper-V、WSL 2 或安卓模拟器）。'); } },
+      { id: 'CompatibilityForMigrationEnabled', get title() { return t('跨机迁移兼容'); }, kind: 'toggle', value: false, get desc() { return t('限制虚拟机可见的 CPU 指令集，以提高在不同宿主机间实时迁移的成功率。只在需把虚拟机热迁移到不同型号 CPU 的电脑时开启。'); } },
+      { id: 'CompatibilityForMigrationMode', get title() { return t('迁移功能集'); }, kind: 'choice', value: 'MinimumFeatureSet', options: [['MinimumFeatureSet', tk('最小功能集')], ['CommonClusterFeatureSet', tk('群集共同功能集')]], get desc() { return t('选择固定的最小特征集，或群集节点共同支持的特征集'); } },
+      { id: 'CompatibilityForOlderOperatingSystemsEnabled', get title() { return t('老旧系统兼容'); }, kind: 'toggle', value: false, get desc() { return t('限制向虚拟机暴露的处理器特性，用于兼容老旧操作系统（如 Windows NT 4.0）。'); } },
+      { id: 'CpuBrandString', get title() { return t('自定义 CPU 名称'); }, kind: 'string', value: '', get desc() { return t('覆盖向虚拟机公开的 CPU 型号名称，留空则沿用宿主机型号。'); } }
     ]
   },
   {
-    title: 'CPU 拓扑',
+    get title() { return t('CPU 拓扑'); },
     titleEn: 'Topology',
     titleEnShort: 'Topology',
     kind: 'fields',
     fields: [
-      { id: 'SmtMode', title: '超线程', kind: 'choice', value: 'Inherit', options: [['Inherit', '自动'], ['SingleThread', '关闭'], ['MultiThread', '开启']], desc: '自动：跟随宿主机拓扑。\n关闭：每个虚拟核心 1 个线程。\n开启：每 2 个 vCPU 组成 1 个双线程核心。' },
-      { id: 'MaxProcessorsPerNumaNode', title: '单节点最大核心数', kind: 'stepper', value: '16', min: 1, max: 240, desc: '每个虚拟 NUMA 节点最多容纳的 vCPU 数量。数值越小，拆出的 NUMA 节点越多。' },
-      { id: 'MaxNumaNodesPerSocket', title: '单插槽最大节点数', kind: 'stepper', value: '1', min: 1, max: 64, desc: '每个虚拟 CPU 插槽最多容纳的 NUMA 节点数。数值越小，拆出的 CPU 插槽越多。' },
-      { id: 'MaxProcessorCountPerL3', title: '单 L3 最大核心数', kind: 'stepper', value: '', placeholder: '自动', min: 1, max: 240, desc: '每个虚拟 L3 缓存域最多容纳的 vCPU 数量，留空为自动。' },
-      { id: 'MaxClusterCountPerSocket', title: '单插槽最大簇数', kind: 'stepper', value: '', placeholder: '自动', min: 1, max: 8, desc: '每个虚拟 CPU 插槽最多包含的处理器簇数（1～8），留空为自动。' },
-      { id: 'L3DistributionPolicy', title: 'L3 处理器分布', kind: 'choice', value: 'SmallToLarge', options: [['SmallToLarge', '由小到大'], ['LargeToSmall', '由大到小'], ['EvenSmallToLarge', '均匀小到大'], ['EvenLargeToSmall', '均匀大到小']], desc: '当 vCPU 除不尽单 L3 最大核心数时（如 22 核按每 L3 最多 6 核分为 4 组）：\n由小到大：4, 6, 6, 6\n由大到小：6, 6, 6, 4\n均匀小到大：5, 5, 6, 6\n均匀大到小：6, 6, 5, 5' },
-      { id: 'L3CacheWays', title: 'L3 缓存路数', kind: 'stepper', value: '0', min: 0, max: 1024, desc: '设置虚拟机读取到的 L3 缓存相联路数，0 表示默认（仅改变报告值，不分配物理缓存）。' }
+      { id: 'SmtMode', get title() { return t('超线程'); }, kind: 'choice', value: 'Inherit', options: [['Inherit', tk('自动')], ['SingleThread', tk('关闭')], ['MultiThread', tk('开启')]], get desc() { return t('自动：跟随宿主机拓扑。\n关闭：每个虚拟核心 1 个线程。\n开启：每 2 个 vCPU 组成 1 个双线程核心。'); } },
+      { id: 'MaxProcessorsPerNumaNode', get title() { return t('单节点最大核心数'); }, kind: 'stepper', value: '16', min: 1, max: 240, get desc() { return t('每个虚拟 NUMA 节点最多容纳的 vCPU 数量。数值越小，拆出的 NUMA 节点越多。'); } },
+      { id: 'MaxNumaNodesPerSocket', get title() { return t('单插槽最大节点数'); }, kind: 'stepper', value: '1', min: 1, max: 64, get desc() { return t('每个虚拟 CPU 插槽最多容纳的 NUMA 节点数。数值越小，拆出的 CPU 插槽越多。'); } },
+      { id: 'MaxProcessorCountPerL3', get title() { return t('单 L3 最大核心数'); }, kind: 'stepper', value: '', get placeholder() { return t('自动'); }, min: 1, max: 240, get desc() { return t('每个虚拟 L3 缓存域最多容纳的 vCPU 数量，留空为自动。'); } },
+      { id: 'MaxClusterCountPerSocket', get title() { return t('单插槽最大簇数'); }, kind: 'stepper', value: '', get placeholder() { return t('自动'); }, min: 1, max: 8, get desc() { return t('每个虚拟 CPU 插槽最多包含的处理器簇数（1～8），留空为自动。'); } },
+      { id: 'L3DistributionPolicy', get title() { return t('L3 处理器分布'); }, kind: 'choice', value: 'SmallToLarge', options: [['SmallToLarge', tk('由小到大')], ['LargeToSmall', tk('由大到小')], ['EvenSmallToLarge', tk('均匀小到大')], ['EvenLargeToSmall', tk('均匀大到小')]], get desc() { return t('当 vCPU 除不尽单 L3 最大核心数时（如 22 核按每 L3 最多 6 核分为 4 组）：\n由小到大：4, 6, 6, 6\n由大到小：6, 6, 6, 4\n均匀小到大：5, 5, 6, 6\n均匀大到小：6, 6, 5, 5'); } },
+      { id: 'L3CacheWays', get title() { return t('L3 缓存路数'); }, kind: 'stepper', value: '0', min: 0, max: 1024, get desc() { return t('设置虚拟机读取到的 L3 缓存相联路数，0 表示默认（仅改变报告值，不分配物理缓存）。'); } }
     ]
   },
   {
-    title: '中断控制',
+    get title() { return t('中断控制'); },
     titleEn: 'Interrupts',
     titleEnShort: 'Interrupts',
     kind: 'fields',
     fields: [
-      { id: 'ApicMode', title: '中断控制器模式', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['Legacy', '传统'], ['Apic', 'xAPIC'], ['X2Apic', 'x2APIC']], desc: '切换虚拟机的 APIC 中断控制器模式', disabled: true, disabledTip: '当前宿主机架构不支持' },
-      { id: 'LpiMode', title: '局部外设中断', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['Disabled', '禁用'], ['Enabled', '启用']], desc: '设置虚拟机接收局部外设中断的方式' },
-      { id: 'EnableHostResourceProtection', title: '主机资源保护', kind: 'toggle', value: false, span2: true, desc: '当虚拟机持续占用过多宿主机时间时自动节流，保护宿主机与其他虚拟机。' }
+      { id: 'ApicMode', get title() { return t('中断控制器模式'); }, kind: 'choice', value: 'Default', options: [['Default', tk('默认')], ['Legacy', tk('传统')], ['Apic', 'xAPIC'], ['X2Apic', 'x2APIC']], get desc() { return t('切换虚拟机的 APIC 中断控制器模式'); } },
+      { id: 'LpiMode', get title() { return t('局部外设中断'); }, kind: 'choice', value: 'Default', options: [['Default', tk('默认')], ['Disabled', tk('禁用')], ['Enabled', tk('启用')]], get desc() { return t('设置虚拟机接收局部外设中断的方式'); } },
+      { id: 'EnableHostResourceProtection', get title() { return t('主机资源保护'); }, kind: 'toggle', value: false, span2: true, get desc() { return t('当虚拟机持续占用过多宿主机时间时自动节流，保护宿主机与其他虚拟机。'); } }
     ]
   },
   {
-    title: '性能监控',
+    get title() { return t('性能监控'); },
     titleEn: 'Performance',
     titleEnShort: 'PerfMon',
     kind: 'fields',
     fields: [
-      { id: 'AllowAcountMcount', title: '真实频率计数器', kind: 'toggle', value: true, desc: '允许虚拟机读取实际与基准频率比值以正确显示主频' },
-      { id: 'EnablePerfmonPmu', title: '硬件性能计数器（PMU）', kind: 'toggle', value: false, desc: '允许虚拟机内的分析工具读取硬件指令数、缓存命中等指标' },
-      { id: 'EnablePerfmonLbr', title: '分支跳转记录（LBR）', kind: 'toggle', value: false, desc: '透传最近分支跳转历史栈，用于低开销采样分析' },
-      { id: 'EnablePerfmonPebs', title: '精确事件采样（PEBS）', kind: 'toggle', value: false, desc: '计数器溢出时记录精确指令地址与寄存器现场' },
-      { id: 'EnablePerfmonIpt', title: '指令流跟踪（IPT）', kind: 'toggle', value: false, desc: '硬件级连续记录指令执行流，用于深度追踪与调试' }
+      { id: 'AllowAcountMcount', get title() { return t('真实频率计数器'); }, kind: 'toggle', value: true, get desc() { return t('允许虚拟机读取实际与基准频率比值以正确显示主频'); } },
+      { id: 'EnablePerfmonPmu', get title() { return t('硬件性能计数器（PMU）'); }, kind: 'toggle', value: false, get desc() { return t('允许虚拟机内的分析工具读取硬件指令数、缓存命中等指标'); } },
+      { id: 'EnablePerfmonLbr', get title() { return t('分支跳转记录（LBR）'); }, kind: 'toggle', value: false, get desc() { return t('透传最近分支跳转历史栈，用于低开销采样分析'); } },
+      { id: 'EnablePerfmonPebs', get title() { return t('精确事件采样（PEBS）'); }, kind: 'toggle', value: false, get desc() { return t('计数器溢出时记录精确指令地址与寄存器现场'); } },
+      { id: 'EnablePerfmonIpt', get title() { return t('指令流跟踪（IPT）'); }, kind: 'toggle', value: false, get desc() { return t('硬件级连续记录指令执行流，用于深度追踪与调试'); } }
     ]
   },
   {
-    title: '频率调节',
+    get title() { return t('频率调节'); },
     titleEn: 'Frequency',
     titleEnShort: 'Freq',
     kind: 'fields',
     fields: [
-      { id: 'PerfCpuFreqMinMhz', title: '最低频率（MHz）', kind: 'stepper', value: '3000', min: 0, max: 9000, desc: '限制处理器的最低运行频率，避免空闲降频过低导致唤醒卡顿。' },
-      { id: 'PerfCpuFreqCapMhz', title: '最高频率（MHz）', kind: 'stepper', value: '5700', min: 0, max: 9000, desc: '限制处理器的最高运行频率，可用于控温或限制功耗。' },
-      { id: 'PerfCpuFreqDesiredMhz', title: '目标频率（MHz）', kind: 'stepper', value: '', placeholder: '自动', min: 0, max: 9000, desc: '固定频率模式下希望尽量维持的目标主频。' },
-      { id: 'PerfCpuEnergyPerformancePreference', title: '性能倾向', kind: 'stepper', value: '', placeholder: '自动', min: 0, max: 255, desc: '智能调频时的调度倾向（对应底层 EPP：性能优先=0，均衡=128，节能优先=255）。' },
-      { id: 'PerfCpuAutonomousActivityWindow', title: '负载采样窗口', kind: 'stepper', value: '', placeholder: '自动', min: 0, max: 10000, desc: '硬件评估负载变化的时间窗口原始值（一般保持自动即可）。' },
-      { id: 'PerfCpuIgnoreHostMaxFrequency', title: '忽略宿主机频率限制', kind: 'toggle', value: false, desc: '宿主机开启节能模式限频时，允许该虚拟机不受宿主机电源计划封顶（仍受物理极限约束）。' }
+      { id: 'PerfCpuFreqMinMhz', get title() { return t('最低频率（MHz）'); }, kind: 'stepper', value: '', get placeholder() { return t('自动'); }, min: 0, max: 9000, get desc() { return t('限制处理器的最低运行频率，避免空闲降频过低导致唤醒卡顿。'); } },
+      { id: 'PerfCpuFreqCapMhz', get title() { return t('最高频率（MHz）'); }, kind: 'stepper', value: '', get placeholder() { return t('自动'); }, min: 0, max: 9000, get desc() { return t('限制处理器的最高运行频率，可用于控温或限制功耗。'); } },
+      { id: 'PerfCpuFreqDesiredMhz', get title() { return t('目标频率（MHz）'); }, kind: 'stepper', value: '', placeholder: '3500', min: 0, max: 9000, get desc() { return t('固定频率模式下希望尽量维持的目标主频。'); } },
+      { id: 'PerfCpuEnergyPerformancePreference', get title() { return t('性能倾向'); }, kind: 'stepper', value: '', get placeholder() { return t('自动'); }, min: 0, max: 255, get desc() { return t('智能调频时的调度倾向（对应底层 EPP：性能优先=0，均衡=128，节能优先=255）。'); } },
+      { id: 'PerfCpuAutonomousActivityWindow', get title() { return t('负载采样窗口'); }, kind: 'stepper', value: '', get placeholder() { return t('自动'); }, min: 0, max: 10000, get desc() { return t('硬件评估负载变化的时间窗口原始值（一般保持自动即可）。'); } },
+      { id: 'PerfCpuIgnoreHostMaxFrequency', get title() { return t('忽略宿主机频率限制'); }, kind: 'toggle', value: false, get desc() { return t('宿主机开启节能模式限频时，允许该虚拟机不受宿主机电源计划封顶（仍受物理极限约束）。'); } }
     ]
   },
   {
-    title: '寻址与分页',
+    get title() { return t('寻址与分页'); },
     titleEn: 'Addressing',
     titleEnShort: 'Paging',
     kind: 'fields',
     fields: [
-      { id: 'PageShatterMode', title: '大页拆分缓解', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['AlwaysEnabled', '启用'], ['AlwaysDisabled', '禁用']], desc: '针对部分老款 Intel CPU 取指缺陷（CVE-2018-12207）的安全缓解，防止虚拟机异常导致宿主机崩溃。保持“默认”即可由系统按 CPU 型号自动决定。' },
-      { id: 'PhysicalAddressWidth', title: '物理地址位宽', kind: 'stepper', value: '', placeholder: '自动', min: 36, max: 52, desc: '限制虚拟机可见的物理地址总线位宽（决定内存与直通设备 MMIO 的寻址上限，如 40 位约 1 TB、48 位约 256 TB）。日常留空为自动即可。' }
+      { id: 'PageShatterMode', get title() { return t('大页拆分缓解'); }, kind: 'choice', value: 'Default', options: [['Default', tk('默认')], ['AlwaysEnabled', tk('启用')], ['AlwaysDisabled', tk('禁用')]], get desc() { return t('针对部分老款 Intel CPU 取指缺陷（CVE-2018-12207）的安全缓解，防止虚拟机异常导致宿主机崩溃。保持“默认”即可由系统按 CPU 型号自动决定。'); } },
+      { id: 'PhysicalAddressWidth', get title() { return t('物理地址位宽'); }, kind: 'stepper', value: '', get placeholder() { return t('自动'); }, min: 36, max: 52, get desc() { return t('限制虚拟机可见的物理地址总线位宽（决定内存与直通设备 MMIO 的寻址上限，如 40 位约 1 TB、48 位约 256 TB）。日常留空为自动即可。'); } }
     ]
   },
   {
-    title: '安全隔离',
+    get title() { return t('安全隔离'); },
     titleEn: 'Isolation',
     titleEnShort: 'Isolation',
     kind: 'fields',
     fields: [
-      { id: 'DisableSpeculationControls', title: '禁用推测执行控制', kind: 'toggle', value: false, desc: '向虚拟机隐藏推测执行侧信道漏洞缓解控制能力。' },
-      { id: 'HardwareIsolationExtensionsEnabled', title: '硬件隔离扩展', kind: 'toggle', value: false, desc: '允许在虚拟机内嵌套运行硬件隔离子虚拟机' },
-      { id: 'MaxHwIsolatedGuests', title: '硬件隔离虚拟机上限', kind: 'stepper', value: '0', min: 0, max: 64, desc: '允许创建的硬件隔离虚拟机最大数量。' }
+      { id: 'DisableSpeculationControls', get title() { return t('禁用推测执行控制'); }, kind: 'toggle', value: false, get desc() { return t('向虚拟机隐藏推测执行侧信道漏洞缓解控制能力。'); } },
+      { id: 'HardwareIsolationExtensionsEnabled', get title() { return t('硬件隔离扩展'); }, kind: 'toggle', value: false, get desc() { return t('允许在虚拟机内嵌套运行硬件隔离子虚拟机'); } },
+      { id: 'MaxHwIsolatedGuests', get title() { return t('硬件隔离虚拟机上限'); }, kind: 'stepper', value: '0', min: 0, max: 64, get desc() { return t('允许创建的硬件隔离虚拟机最大数量。'); } }
     ]
   }
 ];
@@ -654,71 +659,71 @@ export const PROCESSOR_SECTIONS = [
 /* 1:1 VmMemorySettingsView.cs (6 balanced sections) */
 export const MEMORY_SECTIONS = [
   {
-    title: '计算资源',
-    titleEn: 'Allocation',
+    get title() { return t('计算资源'); },
+    titleEn: 'Compute',
     titleEnShort: 'Memory',
     fields: [
-      { id: 'Startup', title: '启动内存', kind: 'text', value: '2048', unit: 'MiB', desc: '为虚拟机分配的初始运行内存大小。' },
-      { id: 'Weight', title: '内存权重', kind: 'text', value: '5000', unit: '', desc: '多台虚拟机争抢内存时的分配优先级，数值越大优先级越高。' },
-      { id: 'DynamicMemoryEnabled', title: '动态内存', kind: 'toggle', value: false, desc: '允许 Hyper-V 在虚拟机运行时按实际负载动态增减内存。' },
-      { id: 'Minimum', title: '最小内存', kind: 'text', value: '512', unit: 'MiB', desc: '动态内存缩减时允许保留的最低内存下限。' },
-      { id: 'Maximum', title: '最大内存', kind: 'text', value: '16384', unit: 'MiB', desc: '动态内存扩展时允许分配的最高内存上限。' },
-      { id: 'Buffer', title: '内存缓冲', kind: 'text', value: '20', unit: '%', span2: true, desc: '在当前内存需求之上额外预留的缓冲比例，用于应对突发负载。' }
+      { id: 'Startup', get title() { return t('启动内存'); }, kind: 'text', value: '2048', unit: 'MiB', get desc() { return t('为虚拟机分配的初始运行内存大小。'); } },
+      { id: 'Weight', get title() { return t('内存权重'); }, kind: 'text', value: '5000', unit: '', get desc() { return t('多台虚拟机争抢内存时的分配优先级，数值越大优先级越高。'); } },
+      { id: 'DynamicMemoryEnabled', get title() { return t('动态内存'); }, kind: 'toggle', value: false, get desc() { return t('允许 Hyper-V 在虚拟机运行时按实际负载动态增减内存。'); } },
+      { id: 'Minimum', get title() { return t('最小内存'); }, kind: 'text', value: '512', unit: 'MiB', get desc() { return t('动态内存缩减时允许保留的最低内存下限。'); } },
+      { id: 'Maximum', get title() { return t('最大内存'); }, kind: 'text', value: '16384', unit: 'MiB', get desc() { return t('动态内存扩展时允许分配的最高内存上限。'); } },
+      { id: 'Buffer', get title() { return t('内存缓冲'); }, kind: 'text', value: '20', unit: '%', span2: true, get desc() { return t('在当前内存需求之上额外预留的缓冲比例，用于应对突发负载。'); } }
     ]
   },
   {
-    title: 'MMIO 空间',
+    get title() { return t('MMIO 空间'); },
     titleEn: 'MMIO Space',
     titleEnShort: 'MMIO',
     fields: [
-      { id: 'LowSizeMiB', title: '32 位空间大小', kind: 'text', value: '512', unit: 'MiB', desc: '4 GB 以下低位 MMIO 空间大小（MiB），供传统 32 位 PCI 设备映射使用。一般保持默认即可，过大可能挤占低地址可用内存。' },
-      { id: 'HighSizeMiB', title: '64 位空间大小', kind: 'text', value: '32768', unit: 'MiB', desc: '4 GB 以上高位 MMIO 空间大小（MiB），供 64 位 PCIe 设备使用。GPU 直通（DDA）等大显存设备资源不足时主要调大此项。' },
-      { id: 'HighBaseMiB', title: '64 位空间起始地址', kind: 'text', value: '65536', unit: 'MiB', desc: '4 GB 以上高位 MMIO 空间的起始物理地址偏移（MiB，1024² 字节），通常无需手动修改。' }
+      { id: 'LowSizeMiB', get title() { return t('32 位空间大小'); }, kind: 'text', value: '512', unit: 'MiB', get desc() { return t('4 GB 以下低位 MMIO 空间大小（MiB），供传统 32 位 PCI 设备映射使用。一般保持默认即可，过大可能挤占低地址可用内存。'); } },
+      { id: 'HighSizeMiB', get title() { return t('64 位空间大小'); }, kind: 'text', value: '32768', unit: 'MiB', get desc() { return t('4 GB 以上高位 MMIO 空间大小（MiB），供 64 位 PCIe 设备使用。GPU 直通（DDA）等大显存设备资源不足时主要调大此项。'); } },
+      { id: 'HighBaseMiB', get title() { return t('64 位空间起始地址'); }, kind: 'text', value: '65536', unit: 'MiB', get desc() { return t('4 GB 以上高位 MMIO 空间的起始物理地址偏移（MiB，1024² 字节），通常无需手动修改。'); } }
     ]
   },
   {
-    title: '内存页管理',
+    get title() { return t('内存页管理'); },
     titleEn: 'Page Sizing',
     titleEnShort: 'Pages',
     fields: [
-      { id: 'DynMemOperationAlignment', title: '动态内存操作对齐', kind: 'choice', value: '1', options: [['0', '禁用'], ['1', '标准'], ['2', '大'], ['3', '巨大']], desc: '设置动态内存热增减时的边界对齐粒度，用于减少内存碎片，一般保持默认即可。' },
-      { id: 'MaxMemoryBlocksPerNumaNode', title: '每个 NUMA 节点的内存块上限', kind: 'text', value: '131072', unit: 'MiB', span2: true, desc: '限制单个虚拟 NUMA 节点可分配的最大内存容量（MiB），用于配合虚拟 NUMA 拓扑减少跨节点访问。' }
+      { id: 'DynMemOperationAlignment', get title() { return t('动态内存操作对齐'); }, kind: 'choice', value: '1', trackWidth: 400, options: [['0', tk('禁用')], ['1', tk('标准')], ['2', tk('大')], ['3', tk('巨大')]], get desc() { return t('设置动态内存热增减时的边界对齐粒度，用于减少内存碎片，一般保持默认即可。'); } },
+      { id: 'MaxMemoryBlocksPerNumaNode', get title() { return t('每个 NUMA 节点的内存块上限'); }, kind: 'text', value: '131072', unit: 'MiB', span2: true, get desc() { return t('限制单个虚拟 NUMA 节点可分配的最大内存容量（MiB），用于配合虚拟 NUMA 拓扑减少跨节点访问。'); } }
     ]
   },
   {
-    title: '内存映射',
+    get title() { return t('内存映射'); },
     titleEn: 'Memory Mapping',
     titleEnShort: 'Mapping',
     fields: [
-      { id: 'BackingType', title: '内存后备方式', kind: 'choice', value: '0', options: [['0', '物理后备'], ['1', '虚拟后备'], ['2', '混合（按节点配置）']], disabledOptions: ['2'], desc: '选择虚拟机内存由物理内存直接映射还是通过虚拟后备管理，会影响大页、冷热页提示及压缩存储。' },
-      { id: 'BackingPageSize', title: '后备页大小', kind: 'choice', value: '0', options: [['0', '默认 (4 KB)'], ['1', '大页 (2 MB)'], ['2', '巨大页 (1 GB)']], desc: '设置宿主机分配物理内存的页面大小。大页和巨页可降低地址转换开销，提升大内存负载性能。' },
-      { id: 'EnableColdHint', title: '冷页提示', kind: 'toggle', value: false, desc: '允许向宿主机标记长时间未访问的内存页，便于优先回收或置换。' },
-      { id: 'EnableHotHint', title: '热页提示', kind: 'toggle', value: false, desc: '允许向宿主机标记高频访问的内存页，尽量保留在高速物理内存中。' },
-      { id: 'EnableEpf', title: '扩展页错误（EPF）', kind: 'toggle', value: false, desc: '启用扩展页错误（EPF）机制，辅助虚拟化环境下的内存访问与缺页调度。' },
-      { id: 'EnablePrivateCompressionStore', title: '私有压缩存储', kind: 'toggle', value: false, desc: '为虚拟机启用独立的内存压缩存储区，降低内存紧张时的换出开销。' },
-      { id: 'EnableGpaPinning', title: 'GPA 固定', kind: 'toggle', value: false, span2: true, desc: '将虚拟机物理地址（GPA）固定映射，防止被宿主机随意迁移或换出。' }
+      { id: 'BackingType', get title() { return t('内存后备方式'); }, kind: 'choice', value: '0', trackWidth: 430, options: [['0', tk('物理后备')], ['1', tk('虚拟后备')], ['2', tk('混合（按节点配置）')]], disabledOptions: ['2'], get desc() { return t('选择虚拟机内存由物理内存直接映射还是通过虚拟后备管理，会影响大页、冷热页提示及压缩存储。'); } },
+      { id: 'BackingPageSize', get title() { return t('后备页大小'); }, kind: 'choice', value: '0', trackWidth: 390, options: [['0', tk('默认 (4 KB)')], ['1', tk('大页 (2 MB)')], ['2', tk('巨大页 (1 GB)')]], get desc() { return t('设置宿主机分配物理内存的页面大小。大页和巨页可降低地址转换开销，提升大内存负载性能。'); } },
+      { id: 'EnableColdHint', get title() { return t('冷页提示'); }, kind: 'toggle', value: false, get desc() { return t('允许向宿主机标记长时间未访问的内存页，便于优先回收或置换。'); } },
+      { id: 'EnableHotHint', get title() { return t('热页提示'); }, kind: 'toggle', value: false, get desc() { return t('允许向宿主机标记高频访问的内存页，尽量保留在高速物理内存中。'); } },
+      { id: 'EnableEpf', get title() { return t('扩展页错误（EPF）'); }, kind: 'toggle', value: false, get desc() { return t('启用扩展页错误（EPF）机制，辅助虚拟化环境下的内存访问与缺页调度。'); } },
+      { id: 'EnablePrivateCompressionStore', get title() { return t('私有压缩存储'); }, kind: 'toggle', value: false, get desc() { return t('为虚拟机启用独立的内存压缩存储区，降低内存紧张时的换出开销。'); } },
+      { id: 'EnableGpaPinning', get title() { return t('GPA 固定'); }, kind: 'toggle', value: false, span2: true, get desc() { return t('将虚拟机物理地址（GPA）固定映射，防止被宿主机随意迁移或换出。'); } }
     ]
   },
   {
-    title: '机密计算',
-    titleEn: 'Confidential Compute',
+    get title() { return t('机密计算'); },
+    titleEn: 'Confidential',
     titleEnShort: 'Security',
     fields: [
-      { id: 'MemoryEncryptionPolicy', title: '内存加密策略', kind: 'choice', value: '0', options: [['0', '禁用'], ['1', '支持时启用'], ['2', '始终启用']], desc: '用硬件加密保护虚拟机内存数据' },
-      { id: 'SgxEnabled', title: 'SGX', kind: 'toggle', value: false, span2: true, desc: '为虚拟机启用 Intel SGX 机密计算支持。' },
-      { id: 'SgxLaunchControlMode', title: 'SGX 启动控制', kind: 'choice', value: '0', options: [['0', '拒绝访问'], ['1', '只读'], ['2', '读写']], desc: '控制来宾对 SGX 启动控制寄存器的访问权限。' },
-      { id: 'SgxSize', title: 'SGX 内存大小', kind: 'text', value: '0', unit: 'MiB', span2: true, min: 2, step: 2, desc: '为 SGX 安全飞地（EPC）单独划拨的专用内存容量（最小 2 MiB，按 2 MiB 对齐）。' },
-      { id: 'SgxLaunchControlDefault', title: 'SGX 默认启动控制值', kind: 'string', value: '', span2: true, placeholder: '自动（默认配置）', desc: '设置 SGX 默认启动控制密钥的初始配置文本。' }
+      { id: 'MemoryEncryptionPolicy', get title() { return t('内存加密策略'); }, kind: 'choice', value: '0', trackWidth: 400, options: [['0', tk('禁用')], ['1', tk('支持时启用')], ['2', tk('始终启用')]], get desc() { return t('用硬件加密保护虚拟机内存数据'); } },
+      { id: 'SgxEnabled', title: 'SGX', kind: 'toggle', value: false, span2: true, get desc() { return t('为虚拟机启用 Intel SGX 机密计算支持。'); } },
+      { id: 'SgxLaunchControlMode', get title() { return t('SGX 启动控制'); }, kind: 'choice', value: '0', trackWidth: 360, options: [['0', tk('拒绝访问')], ['1', tk('只读')], ['2', tk('读写')]], get desc() { return t('控制来宾对 SGX 启动控制寄存器的访问权限。'); } },
+      { id: 'SgxSize', get title() { return t('SGX 内存大小'); }, kind: 'text', value: '0', unit: 'MiB', span2: true, min: 2, step: 2, get desc() { return t('为 SGX 安全飞地（EPC）单独划拨的专用内存容量（最小 2 MiB，按 2 MiB 对齐）。'); } },
+      { id: 'SgxLaunchControlDefault', get title() { return t('SGX 默认启动控制值'); }, kind: 'string', value: '', span2: true, get placeholder() { return t('自动（默认配置）'); }, get desc() { return t('设置 SGX 默认启动控制密钥的初始配置文本。'); } }
     ]
   },
   {
-    title: '高级扩展',
+    get title() { return t('高级扩展'); },
     titleEn: 'Extensions',
     titleEnShort: 'Extensions',
     fields: [
-      { id: 'MemoryAccessTrackingState', title: '访问跟踪', kind: 'choice', value: '0', options: [['0', '禁用'], ['1', '启用'], ['2', '按 NUMA 节点配置']], disabledOptions: ['2'], desc: '开启后可追踪虚拟机内存页的读写活跃度，用于热页识别或实时迁移优化。' },
-      { id: 'MemoryAccessTrackingPolicy', title: '跟踪粒度', kind: 'choice', value: '0', options: [['0', '自动'], ['1', '标准'], ['2', '大'], ['3', '巨大']], desc: '设置内存访问跟踪的统计粒度，粒度越粗开销越低。' },
-      { id: 'CxlEnabled', title: 'CXL 内存扩展', kind: 'toggle', value: false, span2: true, desc: '实验性设置：部分 Windows 版本保存此项可能导致虚拟机管理服务崩溃，且属性存在不代表硬件支持。' }
+      { id: 'MemoryAccessTrackingState', get title() { return t('访问跟踪'); }, kind: 'choice', value: '0', trackWidth: 430, options: [['0', tk('禁用')], ['1', tk('启用')], ['2', tk('按 NUMA 节点配置')]], disabledOptions: ['2'], get desc() { return t('开启后可追踪虚拟机内存页的读写活跃度，用于热页识别或实时迁移优化。'); } },
+      { id: 'MemoryAccessTrackingPolicy', get title() { return t('跟踪粒度'); }, kind: 'choice', value: '0', trackWidth: 400, options: [['0', tk('自动')], ['1', tk('标准')], ['2', tk('大')], ['3', tk('巨大')]], get desc() { return t('设置内存访问跟踪的统计粒度，粒度越粗开销越低。'); } },
+      { id: 'CxlEnabled', get title() { return t('CXL 内存扩展'); }, kind: 'toggle', value: false, span2: true, get desc() { return t('实验性设置：部分 Windows 版本保存此项可能导致虚拟机管理服务崩溃，且属性存在不代表硬件支持。'); } }
     ]
   }
 ];
@@ -730,8 +735,8 @@ export const INITIAL_STORAGE_ITEMS = [
     driveType: 'HardDisk',
     diskType: 'Virtual',
     vhdType: 'Dynamic',
-    vhdFormat: '动态扩展',
-    displayName: '新建虚拟磁盘.vhdx',
+    vhdFormat: tk('动态扩展'),
+    displayName: tk('新建虚拟磁盘.vhdx'),
     sizeText: '196.0 MB',
     capacityText: '128 GB',
     shrinkFloorGb: 64,
@@ -739,7 +744,7 @@ export const INITIAL_STORAGE_ITEMS = [
     controllerType: 'SCSI',
     controllerNumber: 0,
     controllerLocation: 0,
-    path: 'C:\\Users\\saniye\\Downloads\\vms\\新建虚拟磁盘.vhdx',
+    path: tk('C:\\Users\\saniye\\Downloads\\vms\\新建虚拟磁盘.vhdx'),
     hasIsoMedia: false,
     isPassthroughStale: false,
     expanded: false
@@ -749,7 +754,7 @@ export const INITIAL_STORAGE_ITEMS = [
     driveType: 'HardDisk',
     diskType: 'Virtual',
     vhdType: 'Differencing',
-    vhdFormat: '差异',
+    vhdFormat: tk('差异'),
     diffDepth: 1,
     displayName: 'win11_dev_diff.vhdx',
     sizeText: '4.2 GB',
@@ -797,7 +802,7 @@ export const INITIAL_STORAGE_ITEMS = [
     id: 'st-4',
     driveType: 'DvdDrive',
     diskType: 'Empty',
-    displayName: '光驱',
+    displayName: tk('光驱'),
     sizeText: '',
     controllerType: 'SCSI',
     controllerNumber: 0,
@@ -829,7 +834,7 @@ export const HOST_PHYSICAL_DISKS = [
     status: 'Online',
     serialNumber: 'S64GNX0T801421',
     canPassthrough: false,
-    unavailabilityReason: '包含系统引导卷，无法脱机直通'
+    unavailabilityReason: tk('包含系统引导卷，无法脱机直通')
   },
   {
     number: 1,
@@ -869,7 +874,7 @@ export const HOST_PHYSICAL_DISKS = [
     status: 'Offline',
     serialNumber: '2408E89A1C3F',
     canPassthrough: false,
-    unavailabilityReason: '已分配给虚拟机 Win11-Dev'
+    unavailabilityReason: tk('已分配给虚拟机 Win11-Dev')
   }
 ];
 
@@ -880,7 +885,7 @@ export const HOST_OPTICAL_DRIVES = [
     drive: 'E:',
     model: 'HL-DT-ST BD-RE BU40N',
     busType: 'SATA',
-    mediaStatus: '无光盘',
+    mediaStatus: tk('无光盘'),
     pnpDeviceId: 'SCSI\\CDROM&VEN_HL-DT-ST&PROD_BD-RE_BU40N\\4&28D12A3&0&000000',
     canPassthrough: true,
     unavailabilityReason: ''
@@ -891,7 +896,7 @@ export const HOST_OPTICAL_DRIVES = [
     drive: 'G:',
     model: 'ASUS SDRW-08D2S-U',
     busType: 'USB',
-    mediaStatus: '无光盘',
+    mediaStatus: tk('无光盘'),
     pnpDeviceId: 'USBSTOR\\CDROM&VEN_ASUS&PROD_SDRW-08D2S-U\\R812400192',
     canPassthrough: true,
     unavailabilityReason: ''
@@ -901,11 +906,11 @@ export const HOST_OPTICAL_DRIVES = [
     number: 2,
     drive: 'F:',
     model: 'Microsoft Virtual DVD-ROM',
-    busType: '虚拟',
-    mediaStatus: '已载入',
+    busType: tk('虚拟'),
+    mediaStatus: tk('已载入'),
     pnpDeviceId: 'SCSI\\CDROM&VEN_MSFT&PROD_VIRTUAL_DVD-ROM\\2&1F4ADFFE&0&000003',
     canPassthrough: false,
-    unavailabilityReason: 'Windows 挂载的虚拟光驱，不支持物理直通'
+    unavailabilityReason: tk('Windows 挂载的虚拟光驱，不支持物理直通')
   }
 ];
 
@@ -1013,42 +1018,42 @@ export const HOST_GPUS = [
 export const INITIAL_GPU_PARTITIONS = [
   {
     id: 'part-win11',
-    diskLabel: '磁盘 0 分区 1',
+    diskLabel: tk('磁盘 0 分区 1'),
     title: 'Windows 11 Pro (C:)',
     fs: 'NTFS',
     sizeText: '119.2 GB',
     osType: 'Windows',
     locked: false,
-    desc: '识别到 \\Windows\\System32，可直接通过宿主 DriverStore 注入驱动'
+    desc: tk('识别到 \\Windows\\System32，可直接通过宿主 DriverStore 注入驱动')
   },
   {
     id: 'part-ubuntu',
-    diskLabel: '磁盘 0 分区 2',
+    diskLabel: tk('磁盘 0 分区 2'),
     title: 'Ubuntu 24.04.1 LTS (/)',
     fs: 'ext4',
     sizeText: '96.0 GB',
     osType: 'Linux',
     locked: false,
-    desc: '识别到 Linux 根分区，将通过 linuxpv 部署包与宿主驱动合成 GPUPV 光盘'
+    desc: tk('识别到 Linux 根分区，将通过 linuxpv 部署包与宿主驱动合成 GPUPV 光盘')
   },
   {
     id: 'part-bitlocker',
-    diskLabel: '磁盘 1 分区 1',
-    title: 'BitLocker 加密分区',
+    diskLabel: tk('磁盘 1 分区 1'),
+    title: tk('BitLocker 加密分区'),
     fs: '',
     sizeText: '240.0 GB',
     osType: 'BitLocker',
     locked: true,
-    desc: '已开启 BitLocker 保护，请先解除 BitLocker'
+    desc: tk('已开启 BitLocker 保护，请先解除 BitLocker')
   }
 ];
 
 /* 1:1 VmBootSettingsView.cs */
 export const INITIAL_BOOT_ENTRIES = [
-  { id: 'boot-1', name: '固件文件', description: '\\EFI\\Microsoft\\Boot\\bootmgfw.efi', glyph: '\uE74C' },
-  { id: 'boot-2', name: '硬盘驱动器', description: '新建虚拟磁盘.vhdx', glyph: '\uEDA2' },
-  { id: 'boot-3', name: '硬盘驱动器', description: 'test.vhdx', glyph: '\uEDA2' },
-  { id: 'boot-4', name: '网络适配器', description: 'Default Switch', glyph: '\uE774' }
+  { id: 'boot-1', name: tk('固件文件'), description: '\\EFI\\Microsoft\\Boot\\bootmgfw.efi', glyph: '\uE74C' },
+  { id: 'boot-2', name: tk('硬盘驱动器'), description: tk('新建虚拟磁盘.vhdx'), glyph: '\uEDA2' },
+  { id: 'boot-3', name: tk('硬盘驱动器'), description: 'test.vhdx', glyph: '\uEDA2' },
+  { id: 'boot-4', name: tk('网络适配器'), description: 'Default Switch', glyph: '\uE774' }
 ];
 
 /* 1:1 VmSerialPortSettingsView.cs */
@@ -1072,7 +1077,7 @@ export const INITIAL_VTPM_BY_VM = {
   'vm-test': {
     kpConfigured: true,
     hasPreviousKey: true,
-    boundHost: '当前宿主机 (Saniye)',
+    boundHost: tk('当前宿主机 (Saniye)'),
     authorizedHosts: [
       {
         id: 'local',
@@ -1087,7 +1092,7 @@ export const INITIAL_VTPM_BY_VM = {
   'vm-win11-arm64': {
     kpConfigured: true,
     hasPreviousKey: true,
-    boundHost: '当前宿主机 (Saniye)',
+    boundHost: tk('当前宿主机 (Saniye)'),
     authorizedHosts: [
       {
         id: 'local',
@@ -1212,7 +1217,7 @@ export const HOST_PCIE_DEVICES = [
     ownerVmName: '',
     canPassthrough: true,
     unavailabilityReason: '',
-    passthroughError: '加载 pcip.sys 卸除设备失败（设备不支持功能级复位或依赖宿主机集成总线），已自动回滚至宿主机'
+    passthroughError: tk('加载 pcip.sys 卸除设备失败（设备不支持功能级复位或依赖宿主机集成总线），已自动回滚至宿主机')
   },
   {
     id: 'host-pcie-sys-nvme',
@@ -1226,7 +1231,7 @@ export const HOST_PCIE_DEVICES = [
     ownerVmId: '',
     ownerVmName: '',
     canPassthrough: false,
-    unavailabilityReason: '关联宿主机系统盘或启动盘，不能从宿主卸下'
+    unavailabilityReason: tk('关联宿主机系统盘或启动盘，不能从宿主卸下')
   },
   {
     id: 'host-pcie-sdx65',
@@ -1253,7 +1258,7 @@ export const CHECKPOINT_NODES = [
   {
     id: 'node-root',
     parentId: null,
-    name: '初始干净系统 (Win11 24H2)',
+    name: tk('初始干净系统 (Win11 24H2)'),
     date: '2026-11-10 14:20:05',
     type: 'Origin',
     mode: 'production',
@@ -1262,12 +1267,12 @@ export const CHECKPOINT_NODES = [
     diskName: 'Win11-Dev.vhdx',
     diskSizeGb: 42.4,
     thumbTheme: 'clean',
-    note: '刚完成系统初始化与基础驱动安装'
+    note: tk('刚完成系统初始化与基础驱动安装')
   },
   {
     id: 'node-2',
     parentId: 'node-root',
-    name: '安装 CUDA 与 GPU-P 驱动前',
+    name: tk('安装 CUDA 与 GPU-P 驱动前'),
     date: '2026-11-12 19:45:12',
     type: 'Snapshot',
     mode: 'production',
@@ -1276,12 +1281,12 @@ export const CHECKPOINT_NODES = [
     diskName: 'Win11-Dev_8A3F21.avhdx',
     diskSizeGb: 6.8,
     thumbTheme: 'desktop',
-    note: '已配置好开发环境与 WSL2，准备注入显卡驱动'
+    note: tk('已配置好开发环境与 WSL2，准备注入显卡驱动')
   },
   {
     id: 'node-3',
     parentId: 'node-root',
-    name: '测试内核调试分支',
+    name: tk('测试内核调试分支'),
     date: '2026-11-13 09:12:44',
     type: 'Snapshot',
     mode: 'standard',
@@ -1290,12 +1295,12 @@ export const CHECKPOINT_NODES = [
     diskName: 'Win11-Dev_B19C04.avhdx',
     diskSizeGb: 3.1,
     thumbTheme: 'terminal',
-    note: '开启了 bcdedit /debug 测试双机调试'
+    note: tk('开启了 bcdedit /debug 测试双机调试')
   },
   {
     id: 'node-4',
     parentId: 'node-2',
-    name: 'GPU-P 驱动验证通过',
+    name: tk('GPU-P 驱动验证通过'),
     date: '2026-11-14 11:08:33',
     type: 'Snapshot',
     mode: 'standard',
@@ -1304,12 +1309,12 @@ export const CHECKPOINT_NODES = [
     diskName: 'Win11-Dev_C74D19.avhdx',
     diskSizeGb: 9.2,
     thumbTheme: 'gpu',
-    note: 'CUDA 12.6 与 DirectML 基准测试正常'
+    note: tk('CUDA 12.6 与 DirectML 基准测试正常')
   },
   {
     id: 'node-5',
     parentId: 'node-3',
-    name: '内核崩溃转储现场',
+    name: tk('内核崩溃转储现场'),
     date: '2026-11-14 16:40:18',
     type: 'Snapshot',
     mode: 'standard',
@@ -1318,12 +1323,12 @@ export const CHECKPOINT_NODES = [
     diskName: 'Win11-Dev_E02A88.avhdx',
     diskSizeGb: 4.7,
     thumbTheme: 'alert',
-    note: '保留用于 WinDbg 分析内存状态'
+    note: tk('保留用于 WinDbg 分析内存状态')
   },
   {
     id: 'node-current',
     parentId: 'node-4',
-    name: '当前运行状态',
+    name: tk('当前运行状态'),
     date: '2026-11-22 12:00:00',
     type: 'Current',
     mode: 'standard',
@@ -1332,6 +1337,6 @@ export const CHECKPOINT_NODES = [
     diskName: 'Win11-Dev_F91E02.avhdx',
     diskSizeGb: 2.5,
     thumbTheme: 'live',
-    note: '虚拟机当前所在快照位置'
+    note: tk('虚拟机当前所在快照位置')
   }
 ];

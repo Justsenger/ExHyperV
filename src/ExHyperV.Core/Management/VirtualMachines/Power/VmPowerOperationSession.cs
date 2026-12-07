@@ -94,14 +94,14 @@ public sealed class VmPowerOperationSession
     {
         if (!Enum.IsDefined(Action))
         {
-            Fail(ApiResponse.Fail("不支持指定的虚拟机电源动作。", kind: ApiErrorKind.InvalidArgument));
+            Fail(ApiResponse.Fail(SR.Power_ActionUnsupported, kind: ApiErrorKind.InvalidArgument));
             return;
         }
         if (VmId == Guid.Empty)
         {
             if (_unresolvedName == null)
             {
-                Fail(ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument));
+                Fail(ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument));
                 return;
             }
             var identity = await _backend.ResolveIdentityAsync(_unresolvedName);
@@ -135,7 +135,7 @@ public sealed class VmPowerOperationSession
         {
             if (Confirmation is null || Confirmation.RequestId != requestId)
             {
-                Failure = ApiResponse.Fail("确认请求已变化或不属于本次会话，请重新读取确认内容。", kind: ApiErrorKind.Conflict);
+                Failure = ApiResponse.Fail(SR.Power_ConfirmationRequestStale, kind: ApiErrorKind.Conflict);
                 Error = Failure.Error;
                 return;
             }
@@ -169,7 +169,7 @@ public sealed class VmPowerOperationSession
             {
                 if (selections?.Count > 0)
                 {
-                    Failure = ApiResponse.Fail("本次不是 GPU 修复，不能提交显卡选择。", kind: ApiErrorKind.InvalidArgument);
+                    Failure = ApiResponse.Fail(SR.Power_GpuSelectionNotApplicable, kind: ApiErrorKind.InvalidArgument);
                     Error = Failure.Error;
                     return;
                 }
@@ -179,7 +179,7 @@ public sealed class VmPowerOperationSession
                     var result = await _backend.RemoveDiskAsync(VmId, disk);
                     if (!result.Success)
                     {
-                        Fail(ApiResponse.Fail($"已移除 {removed} 个失效磁盘挂接，但后续移除失败：{result.Error}",
+                        Fail(ApiResponse.Fail(SR.Power_StaleDiskPartialRemovalFailed(removed,result.Error),
                             result.Code, result.ErrorSource, result.Exception, result.ErrorKind), repairFailed: true);
                         return;
                     }
@@ -242,7 +242,7 @@ public sealed class VmPowerOperationSession
         var gpuQuery = await _backend.FindGpuAsync(VmId);
         if (!gpuQuery.HasData)
         {
-            Fail(ApiResponse.Fail("检查 GPU 修复条件失败：" + gpuQuery.Error, gpuQuery.Code,
+            Fail(ApiResponse.Fail(SR.Power_GpuRepairCheckFailed + gpuQuery.Error, gpuQuery.Code,
                 gpuQuery.ErrorSource, gpuQuery.Exception, gpuQuery.ErrorKind));
             return;
         }
@@ -256,9 +256,9 @@ public sealed class VmPowerOperationSession
             Confirmation = new(VmPowerRepairKind.Gpu,
                 allRebind ? Properties.Resources.Gpu_StalePathTitle : Properties.Resources.Gpu_StaleTitle,
                 needsSelection
-                    ? $"存在多个匹配 GPU。请为清单中需要选择的设备指定显卡；本次修复将重绑 {_gpuTargets.Count(s => s.CanRebind)} 个设备、移除 {_gpuTargets.Count(s => !s.CanRebind)} 个失效设备。"
+                    ? SR.Power_GpuRepairSelectionPrompt(_gpuTargets.Count(s => s.CanRebind),_gpuTargets.Count(s => !s.CanRebind))
                     : string.Format(allRebind ? Properties.Resources.Gpu_StalePathMessage : Properties.Resources.Gpu_StaleMessage, VmName),
-                needsSelection ? "确认修复" : allRebind ? Properties.Resources.Gpu_StaleRebindConfirm : Properties.Resources.Gpu_StaleRemoveConfirm)
+                needsSelection ? SR.Power_ConfirmRepair : allRebind ? Properties.Resources.Gpu_StaleRebindConfirm : Properties.Resources.Gpu_StaleRemoveConfirm)
             {
                 GpuTargets = Array.AsReadOnly(_gpuTargets.ToArray())
             };
@@ -269,7 +269,7 @@ public sealed class VmPowerOperationSession
         var diskQuery = await _backend.FindDisksAsync(VmId);
         if (!diskQuery.HasData)
         {
-            Fail(ApiResponse.Fail("检查磁盘修复条件失败：" + diskQuery.Error, diskQuery.Code,
+            Fail(ApiResponse.Fail(SR.Power_DiskRepairCheckFailed + diskQuery.Error, diskQuery.Code,
                 diskQuery.ErrorSource, diskQuery.Exception, diskQuery.ErrorKind));
             return;
         }

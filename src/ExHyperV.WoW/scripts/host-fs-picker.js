@@ -1,3 +1,4 @@
+import { t, tf } from './i18n.js';
 /**
  * Remote host filesystem browser modal for ExHyperV.WoW Live mode.
  * Queries GET /api/v1/host/fs via serverClient.
@@ -49,9 +50,19 @@ function joinHostPath(dir, name) {
   return base.endsWith('\\') || base.endsWith('/') ? `${base}${leaf}` : `${base}\\${leaf}`;
 }
 
+function resolveHostTheme() {
+  if (typeof document === 'undefined') return 'dark';
+  const raw =
+    document.querySelector?.('.winui-window[data-theme]')?.getAttribute?.('data-theme') ||
+    document.getElementById?.('winuiWindow')?.getAttribute?.('data-theme') ||
+    document.documentElement?.getAttribute?.('data-theme') ||
+    'dark';
+  return String(raw).toLowerCase() === 'light' ? 'light' : 'dark';
+}
+
 export function openHostFsPicker({
   client,
-  title = '选择宿主机路径',
+  title = t('选择宿主机路径'),
   mode = 'file',
   initialPath = '',
   ext = '',
@@ -67,9 +78,20 @@ export function openHostFsPicker({
     const backdrop = document.createElement('div');
     backdrop.id = 'hostFsPickerBackdrop';
     backdrop.className = 'vm-delete-backdrop';
-    const hostWin = document.getElementById('winuiWindow');
-    const hostTheme = hostWin?.getAttribute('data-theme');
-    if (hostTheme) backdrop.setAttribute('data-theme', hostTheme);
+    const syncTheme = () => {
+      backdrop.setAttribute('data-theme', resolveHostTheme());
+    };
+    syncTheme();
+
+    let themeObserver = null;
+    if (typeof MutationObserver === 'function') {
+      const hostWin = document.querySelector?.('.winui-window[data-theme]') || document.getElementById?.('winuiWindow');
+      themeObserver = new MutationObserver(syncTheme);
+      if (hostWin) themeObserver.observe(hostWin, { attributes: true, attributeFilter: ['data-theme'] });
+      if (document.documentElement && document.documentElement !== hostWin) {
+        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      }
+    }
 
     const inferred = inferStartDirectoryAndName(initialPath, mode, defaultFileName);
     let currentPath = inferred.startDir;
@@ -88,6 +110,8 @@ export function openHostFsPicker({
     const closeWith = (val) => {
       if (settled) return;
       settled = true;
+      themeObserver?.disconnect();
+      themeObserver = null;
       document.removeEventListener('keydown', onKeyDown);
       backdrop.remove();
       resolve(val);
@@ -136,7 +160,7 @@ export function openHostFsPicker({
           return;
         }
         loading = false;
-        errorMsg = err?.message || '读取宿主机目录失败';
+        errorMsg = err?.message || t('读取宿主机目录失败');
         render();
       }
     }
@@ -157,14 +181,15 @@ export function openHostFsPicker({
     }
 
     function render() {
+      syncTheme();
       const resultCandidate = computeResultPath();
       const canConfirm = !loading && Boolean(resultCandidate);
       const listHtml = loading
-        ? '<div class="host-fs-empty">正在读取宿主机目录…</div>'
+        ? `<div class="host-fs-empty">${t('正在读取宿主机目录…')}</div>`
         : errorMsg
           ? `<div class="host-fs-error">${escapeHtml(errorMsg)}</div>`
           : entries.length === 0
-            ? '<div class="host-fs-empty">当前位置没有可显示的条目</div>'
+            ? `<div class="host-fs-empty">${t('当前位置没有可显示的条目')}</div>`
             : entries
                 .map((entry, idx) => {
                   const full = String(entry.fullPath || '');
@@ -173,9 +198,9 @@ export function openHostFsPicker({
                   const active = selectedPath && selectedPath.toLowerCase() === full.toLowerCase();
                   const icon = isDrive ? '\uEDA2' : isDir ? '\uE8B7' : '\uE8A5';
                   const meta = isDrive
-                    ? `${entry.driveType || '磁盘'}${entry.freeBytes != null ? ` / 可用 ${formatEntrySize(entry.freeBytes)}` : ''}`
+                    ? `${entry.driveType || t('磁盘')}${entry.freeBytes != null ? tf(' / 可用 {0}', formatEntrySize(entry.freeBytes)) : ''}`
                     : isDir
-                      ? '文件夹'
+                      ? t('文件夹')
                       : formatEntrySize(entry.sizeBytes);
                   return `
                     <button type="button" class="host-fs-row${active ? ' is-selected' : ''}" data-fs-idx="${idx}">
@@ -192,41 +217,41 @@ export function openHostFsPicker({
           <div class="vm-delete-body" style="gap:12px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
               <div class="vm-delete-title" style="margin:0;">${escapeHtml(title)}</div>
-              ${ext ? `<span class="winui-demo-tag">筛选：${escapeHtml(ext)}</span>` : ''}
+              ${ext ? `<span class="winui-demo-tag">${tf('筛选：{0}', escapeHtml(ext))}</span>` : ''}
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
-              <button type="button" class="winui-btn host-fs-tool-btn" id="hostFsDrivesBtn" title="查看磁盘驱动器">
+              <button type="button" class="winui-btn host-fs-tool-btn" id="hostFsDrivesBtn" title="${t('查看磁盘驱动器')}">
                 <span class="fi" style="font-size:13px;">&#xE7F4;</span>
-                <span>此电脑</span>
+                <span>${t('此电脑')}</span>
               </button>
-              <button type="button" class="winui-btn host-fs-tool-btn" id="hostFsUpBtn" ${!currentPath ? 'disabled' : ''} title="返回上级目录">
+              <button type="button" class="winui-btn host-fs-tool-btn" id="hostFsUpBtn" ${!currentPath ? 'disabled' : ''} title="${t('返回上级目录')}">
                 <span class="fi" style="font-size:13px;">&#xE74A;</span>
-                <span>上级</span>
+                <span>${t('上级')}</span>
               </button>
               <input type="text" class="winui-textbox host-fs-path-input" id="hostFsPathInput"
-                value="${escapeHtml(pathInputValue)}" placeholder="输入宿主机路径或选择下方磁盘" />
-              <button type="button" class="winui-btn host-fs-tool-btn" id="hostFsGoBtn">打开</button>
+                value="${escapeHtml(pathInputValue)}" placeholder="${t('输入宿主机路径或选择下方磁盘')}" />
+              <button type="button" class="winui-btn host-fs-tool-btn" id="hostFsGoBtn">${t('打开')}</button>
             </div>
             <div class="host-fs-list">
               ${listHtml}
             </div>
-            ${truncated ? '<div class="host-fs-caption is-muted">当前目录条目较多，仅展示前 500 项，可直接输入完整子路径精准定位。</div>' : ''}
+            ${truncated ? `<div class="host-fs-caption is-muted">${t('当前目录条目较多，仅展示前 500 项，可直接输入完整子路径精准定位。')}</div>` : ''}
             ${mode === 'saveFile' ? `
               <div style="display:flex;align-items:center;gap:8px;">
-                <span class="host-fs-caption" style="min-width:56px;">文件名</span>
+                <span class="host-fs-caption" style="min-width:56px;">${t('文件名')}</span>
                 <input type="text" class="winui-textbox" id="hostFsFileNameInput" style="flex:1;height:32px;"
-                  value="${escapeHtml(fileNameDraft)}" placeholder="例如 NewDisk.vhdx" />
+                  value="${escapeHtml(fileNameDraft)}" placeholder="${t('例如 NewDisk.vhdx')}" />
               </div>
             ` : ''}
             <div class="host-fs-caption is-ellipsis">
-              当前选择：${escapeHtml(resultCandidate || (mode === 'dir' ? '请浏览到目标目录' : '请选择目标文件'))}
+              ${tf('当前选择：{0}', escapeHtml(resultCandidate || (mode === 'dir' ? t('请浏览到目标目录') : t('请选择目标文件'))))}
             </div>
           </div>
           <div class="vm-delete-footer">
             <button type="button" class="winui-btn accent" id="hostFsConfirmBtn" ${canConfirm ? '' : 'disabled'}>
-              确定选择
+              ${t('确定选择')}
             </button>
-            <button type="button" class="winui-btn" id="hostFsCancelBtn">取消</button>
+            <button type="button" class="winui-btn" id="hostFsCancelBtn">${t('取消')}</button>
           </div>
         </div>
       `;

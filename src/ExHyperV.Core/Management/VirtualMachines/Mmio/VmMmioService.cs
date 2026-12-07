@@ -24,7 +24,7 @@ namespace ExHyperV.Services
         public static async Task<ApiResponse<VmMmioSettings>> GetSettingsAsync(Guid vmId)
         {
             if (vmId == Guid.Empty)
-                return ApiResponse<VmMmioSettings>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse<VmMmioSettings>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var response = await WmiApi.QueryFirstAsync(
                 RealizedSettingsWql(vmId),
                 obj => new VmMmioSettings
@@ -45,9 +45,9 @@ namespace ExHyperV.Services
         public static async Task<ApiResponse> SetSettingAsync(Guid vmId, VmMmioSettings settings, string propertyName)
         {
             if (vmId == Guid.Empty || settings == null)
-                return ApiResponse.Fail("虚拟机 GUID 和 MMIO 配置不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Mmio_VmGuidAndConfigRequired, kind: ApiErrorKind.InvalidArgument);
             if (propertyName is not (nameof(VmMmioSettings.LowSizeMiB) or nameof(VmMmioSettings.HighSizeMiB) or nameof(VmMmioSettings.HighBaseMiB)))
-                return ApiResponse.Fail("不支持指定的 MMIO 属性。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Mmio_PropertyUnsupported, kind: ApiErrorKind.InvalidArgument);
             var state = await VmConfigurationState.ReadAsync(vmId);
             if (!state.HasData)
                 return state.Success
@@ -153,7 +153,7 @@ namespace ExHyperV.Services
         public static async Task<ApiResponse> ConfigureMmioAsync(Guid vmId)
         {
             if (vmId == Guid.Empty)
-                return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             try
             {
                 ulong hostCeilingMb = await EnsureCeilingAsync(vmId);
@@ -355,7 +355,7 @@ namespace ExHyperV.Services
                 var stop = await power(StateDisabled);
                 OperationOutcomeUnknownException.ThrowIfUnknown(stop);
                 if (!stop.Success)
-                    throw new InvalidOperationException("MMIO 探测启动成功，但无法关闭虚拟机。");
+                    throw new InvalidOperationException(SR.Mmio_ProbeShutdownFailed);
 
                 return ceilingMb;
             }

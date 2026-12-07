@@ -25,15 +25,15 @@ public static class VmPcieService
         {
             case nameof(VmPcieSettings.EmulationEnabled):
                 if (settings.EmulationEnabled)
-                    return VmModificationCondition.Unsupported("PCIe 仿真启用后不能关闭。");
+                    return VmModificationCondition.Unsupported(SR.Pcie_EmulationCannotBeDisabled);
                 available = settings.SystemSettingsAvailable;
                 break;
             case nameof(VmPcieSettings.Topology): available = settings.SystemSettingsAvailable; break;
             case nameof(VmPcieSettings.BootPciExpress): available = settings.BootPciExpressAvailable; break;
-            default: return VmModificationCondition.Denied("未知的 PCIe 设置。", ApiErrorKind.InvalidArgument);
+            default: return VmModificationCondition.Denied(SR.Pcie_SettingUnknown, ApiErrorKind.InvalidArgument);
         }
         return available ? VmModificationCondition.PoweredOff(state)
-            : VmModificationCondition.Unsupported("当前虚拟机未提供此 PCIe 设置。");
+            : VmModificationCondition.Unsupported(SR.Pcie_SettingUnavailableForVm);
     }
 
     /// <summary>评估已分配设备的来宾呈现模式能否修改。</summary>
@@ -42,13 +42,13 @@ public static class VmPcieService
     /// <returns>是否允许修改及原因。</returns>
     public static VmModificationCondition GetDeviceModeModificationCondition(VmPcieDeviceSetting device, VmState state)
         => device.GuestModeAvailable ? VmModificationCondition.PoweredOff(state)
-            : VmModificationCondition.Unsupported("此设备不支持修改来宾模式。");
+            : VmModificationCondition.Unsupported(SR.Pcie_GuestModeModifyUnsupported);
 
     private static async Task<ApiResponse> CheckPoweredOffAsync(Guid vmId)
     {
         var current = await VmConfigurationState.ReadAsync(vmId);
         if (!current.HasData) return current.Success
-            ? ApiResponse.Fail("未找到虚拟机。", kind: ApiErrorKind.NotFound)
+            ? ApiResponse.Fail(SR.Common_VmNotLocated, kind: ApiErrorKind.NotFound)
             : ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
         return VmModificationCondition.PoweredOff(current.Data.State).ToResponse();
     }
@@ -58,7 +58,7 @@ public static class VmPcieService
     /// <returns>当前配置和支持情况；读取失败通过响应返回。</returns>
     public static async Task<ApiResponse<VmPcieSettings>> GetSettingsAsync(Guid vmId)
     {
-        if (vmId == Guid.Empty) return ApiResponse<VmPcieSettings>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse<VmPcieSettings>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         var vssdResponse = await WmiApi.QueryFirstAsync(
             $"SELECT * FROM Msvm_VirtualSystemSettingData " +
             $"WHERE {VmIdentity.SettingsPredicate(vmId)}",
@@ -143,7 +143,7 @@ public static class VmPcieService
                 string key = NormalizePhysicalDeviceId(resourceDeviceId);
                 assignedDevices.TryGetValue(key, out var mainDevice);
 
-                string name = mainDevice?.FriendlyName ?? "PCIe 设备";
+                string name = mainDevice?.FriendlyName ?? SR.Pcie_DeviceLabel;
                 string classType = mainDevice?.ClassType ?? string.Empty;
 
                 devices.Add(new VmPcieDeviceSetting
@@ -184,7 +184,7 @@ public static class VmPcieService
     public static async Task<ApiResponse> SetSystemSettingsAsync(
         Guid vmId, bool enableEmulation, ushort topology)
     {
-        if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         async Task<ApiResponse> ApplyAsync()
         {
             // VMMS 的呈现配置 setter 拒绝活动 worker 和保存状态；这不是 DDA 分配的限制。
@@ -224,18 +224,18 @@ public static class VmPcieService
     public static async Task<ApiResponse> SetDeviceModeAsync(
         Guid vmId, VmPcieDeviceSetting device, VmPcieGuestMode mode)
     {
-        if (vmId == Guid.Empty || device == null || !Enum.IsDefined(mode)) return ApiResponse.Fail("虚拟机 GUID、设备或 PCIe 来宾模式无效。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty || device == null || !Enum.IsDefined(mode)) return ApiResponse.Fail(SR.Pcie_VmDeviceOrGuestModeInvalid, kind: ApiErrorKind.InvalidArgument);
         if (string.IsNullOrEmpty(device.WmiInstanceId))
-            return ApiResponse.Fail("请使用查询返回的 PCIe 设备。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Pcie_QueriedDeviceRequired, kind: ApiErrorKind.InvalidArgument);
 
         var current = await GetSettingsAsync(vmId);
         if (!current.Success) return ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
         var target = current.Data?.Devices.FirstOrDefault(item =>
             string.Equals(item.WmiInstanceId, device.WmiInstanceId, StringComparison.OrdinalIgnoreCase));
-        if (target is null) return ApiResponse.Fail("设备已不属于此虚拟机，请重新查询。", kind: ApiErrorKind.Conflict);
-        if (!target.GuestModeAvailable) return ApiResponse.Fail("此设备不支持修改来宾模式。", kind: ApiErrorKind.Unsupported);
+        if (target is null) return ApiResponse.Fail(SR.Pcie_DeviceNotOwnedByVm, kind: ApiErrorKind.Conflict);
+        if (!target.GuestModeAvailable) return ApiResponse.Fail(SR.Pcie_GuestModeModifyUnsupported, kind: ApiErrorKind.Unsupported);
         var state = await VmConfigurationState.ReadAsync(vmId);
-        if (!state.HasData) return state.Success ? ApiResponse.Fail("未找到虚拟机。", kind: ApiErrorKind.NotFound)
+        if (!state.HasData) return state.Success ? ApiResponse.Fail(SR.Common_VmNotLocated, kind: ApiErrorKind.NotFound)
             : ApiResponse.Fail(state.Error, state.Code, state.ErrorSource, state.Exception, state.ErrorKind);
         var condition = GetDeviceModeModificationCondition(target, state.Data.State);
         if (!condition.CanModify) return condition.ToResponse();
@@ -279,7 +279,7 @@ public static class VmPcieService
     /// </remarks>
     public static async Task<ApiResponse> SetBootPciExpressAsync(Guid vmId, bool enabled)
     {
-        if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         var condition = await CheckPoweredOffAsync(vmId);
         if (!condition.Success) return condition;
         return await WmiApi.WithObjectAsync(

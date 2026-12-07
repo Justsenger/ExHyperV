@@ -33,18 +33,18 @@ internal sealed class HgsGuardians : IDisposable
         using var cls = new ManagementClass(scope, new ManagementPath(type), null);
         using var input = cls.GetMethodParameters(method);
         foreach (var (name, value) in arguments) input.Properties[name].Value = value;
-        var result = cls.InvokeMethod(method, input, null) ?? throw new InvalidDataException($"HGS 的 {method} 没有返回结果。");
+        var result = cls.InvokeMethod(method, input, null) ?? throw new InvalidDataException(SR.Security_HgsNoResultsReturned(method));
         if (result["ReturnValue"] is uint code && code == 0) return result;
         var status = result["ReturnValue"] as uint?;
         result.Dispose();
-        throw new CoreOperationException(ApiResponse.Fail($"HGS 的 {method} 调用失败（{status:X8}）。",
+        throw new CoreOperationException(ApiResponse.Fail(SR.Security_HgsCallFailed(method,status),
             unchecked((int)(status ?? uint.MaxValue)), ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed));
     }
 
     private ManagementBaseObject Output(string type, string method, params (string, object)[] arguments)
     {
         using var result = Invoke(type, method, arguments);
-        return result["cmdletOutput"] as ManagementBaseObject ?? throw new InvalidDataException($"HGS 的 {method} 未返回实例。");
+        return result["cmdletOutput"] as ManagementBaseObject ?? throw new InvalidDataException(SR.Security_HgsNoInstancesReturned(method));
     }
 
     internal ManagementBaseObject Decode(byte[] bytes) => Output(ProtectorClass, "ConvertToByRawBytes", ("Bytes", bytes));
@@ -52,7 +52,7 @@ internal sealed class HgsGuardians : IDisposable
     internal static string Thumbprint(ManagementBaseObject guardian, string property = "SigningCertificate")
     {
         if (guardian[property] is not byte[] der || der.Length == 0)
-            throw new InvalidDataException("HGS 未返回宿主证书。");
+            throw new InvalidDataException(SR.Security_HgsHostCertificateMissing);
         using var certificate = X509CertificateLoader.LoadCertificate(der);
         return certificate.Thumbprint;
     }
@@ -107,7 +107,7 @@ internal sealed class HgsGuardians : IDisposable
 
     private static IEnumerable<(ManagementBaseObject Guardian, bool Owner)> Members(ManagementBaseObject key)
     {
-        if (key["Owner"] is not ManagementBaseObject owner) throw new InvalidDataException("解锁密钥缺少所有者证书。");
+        if (key["Owner"] is not ManagementBaseObject owner) throw new InvalidDataException(SR.Security_UnlockKeyOwnerCertificateMissing);
         yield return (owner, true);
         if (key["Guardians"] is ManagementBaseObject[] others)
             foreach (var guardian in others) yield return (guardian, false);
@@ -156,7 +156,7 @@ internal sealed class HgsGuardians : IDisposable
     }
 
     private static byte[] Raw(ManagementBaseObject key) => key["RawData"] is byte[] { Length: > 4 } raw
-        ? raw : throw new InvalidDataException("HGS 未返回有效的解锁密钥。");
+        ? raw : throw new InvalidDataException(SR.Security_HgsUnlockKeyInvalid);
 
     internal byte[] Grant(ManagementBaseObject key, string path, string? password, string? metadataPath)
     {
@@ -172,7 +172,7 @@ internal sealed class HgsGuardians : IDisposable
     {
         var selected = Describe(key).SingleOrDefault(g => g.SigningThumbprint == signingThumbprint && g.EncryptionThumbprint == encryptionThumbprint);
         if (selected == null || selected.IsLocal || selected.IsOwner)
-            throw new InvalidOperationException("只能移除已授权的外部宿主，密钥所有者须通过重新签发更改。");
+            throw new InvalidOperationException(SR.Security_OnlyExternalHostRemovable);
         foreach (var (guardian, _) in Members(key))
         {
             using (guardian)
@@ -182,7 +182,7 @@ internal sealed class HgsGuardians : IDisposable
                 return Raw(updated);
             }
         }
-        throw new InvalidOperationException("授权列表已变化，请重新加载。");
+        throw new InvalidOperationException(SR.Security_AuthorizationListChanged);
     }
 
     private ManagementBaseObject FromFile(string path, string? password, string? metadataPath)
@@ -195,13 +195,13 @@ internal sealed class HgsGuardians : IDisposable
         {
             ".cer" or ".crt" => new X509Certificate2Collection(X509CertificateLoader.LoadCertificateFromFile(path)),
             ".pfx" => X509CertificateLoader.LoadPkcs12CollectionFromFile(path, password, X509KeyStorageFlags.EphemeralKeySet),
-            _ => throw new ArgumentException("请选择 XML、CER、CRT 或 PFX 文件。")
+            _ => throw new ArgumentException(SR.Security_SelectXmlCerCrtPfxFile)
         };
         try
         {
             var matches = registered.Where(g => MatchesCertificate(g, certificates)).ToList();
             if (matches.Count == 1) return (ManagementBaseObject)matches[0].Clone();
-            if (metadataPath == null) throw new CoreOperationException(ApiResponse.Fail("请提供目标宿主的 Guardian XML 以核对证书对。",
+            if (metadataPath == null) throw new CoreOperationException(ApiResponse.Fail(SR.Security_GuardianXmlRequired,
                 kind: ApiErrorKind.InvalidArgument).WithDiagnostic(CoreErrorCode.GuardianMetadataRequired));
             return ImportXml(Path.GetFullPath(metadataPath), certificates);
         }
@@ -221,13 +221,13 @@ internal sealed class HgsGuardians : IDisposable
         var pair = ReadGuardianIdentity(file);
         if (certificates != null && !certificates.Any(c => c.RawDataMemory.Span.SequenceEqual(pair.Signing)
                 || c.RawDataMemory.Span.SequenceEqual(pair.Encryption)))
-            throw new InvalidDataException("所选证书与 Guardian XML 不匹配。");
+            throw new InvalidDataException(SR.Security_SelectedCertificateXmlMismatch);
         var known = registered.SingleOrDefault(g => string.Equals((string)g["Name"], name, StringComparison.OrdinalIgnoreCase));
         var guardian = known != null ? (ManagementBaseObject)known.Clone() :
             Output(GuardianClass, "Import", ("Name", name), ("Path", path), ("AllowUntrustedRoot", true));
         if (MatchesPair(pair, guardian["SigningCertificate"] as byte[], guardian["EncryptionCertificate"] as byte[])) return guardian;
         guardian.Dispose();
-        throw new CoreOperationException(ApiResponse.Fail("已登记宿主的签名或加密证书与 XML 不符。",
+        throw new CoreOperationException(ApiResponse.Fail(SR.Security_HostCertificateXmlMismatch,
             kind: known == null ? ApiErrorKind.CleanupRequired : ApiErrorKind.Conflict));
     }
 
@@ -237,7 +237,7 @@ internal sealed class HgsGuardians : IDisposable
             XmlResolver = null, MaxCharactersInDocument = 4 * 1024 * 1024 });
         var root = XDocument.Load(reader).Root;
         XNamespace ns = "http://schemas.microsoft.com/kps/2014/07";
-        if (root?.Name != ns + "Metadata") throw new InvalidDataException("无法识别 Guardian XML。");
+        if (root?.Name != ns + "Metadata") throw new InvalidDataException(SR.Security_UnrecognizedGuardianXml);
         var guardian = root.Elements(ns + "GuardianInformation").Single();
         byte[] Certificate(string field)
         {
@@ -257,7 +257,7 @@ internal sealed class HgsGuardians : IDisposable
     {
         string extension = Path.GetExtension(path).ToLowerInvariant();
         if (extension is not (".xml" or ".cer" or ".crt"))
-            throw new ArgumentException("请将宿主证书保存为 XML、CER 或 CRT 文件。");
+            throw new ArgumentException(SR.Security_SaveHostCertificateAsXmlCerCrt);
         // HGS 写入失败时保留用户已有文件，成功后在同目录替换。
         string temp = Path.Combine(Path.GetDirectoryName(path)!, $"{Guid.NewGuid():N}{extension}");
         try

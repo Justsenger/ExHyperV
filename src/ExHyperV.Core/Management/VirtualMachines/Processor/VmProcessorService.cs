@@ -133,23 +133,23 @@ public static partial class VmProcessorService
         }
 
         if (requested.Count != current.Count && requested.Count <= 0)
-            return ApiResponse.Fail("虚拟处理器数量必须大于 0。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Processor_VirtualCpuCountMustBePositive, kind: ApiErrorKind.InvalidArgument);
         if (requested.Limit != current.Limit && requested.Limit > 100000)
-            return ApiResponse.Fail("处理器限制比例必须在 0 到 100000 之间。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Processor_LimitRatioOutOfRange, kind: ApiErrorKind.InvalidArgument);
         if (requested.RelativeWeight != current.RelativeWeight && requested.RelativeWeight is < 1 or > 10000)
-            return ApiResponse.Fail("处理器权重必须在 1 到 10000 之间。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Processor_WeightOutOfRange, kind: ApiErrorKind.InvalidArgument);
         if (requested.SmtMode is { } smt && !Equals(smt, current.SmtMode) && !Enum.IsDefined(typeof(SmtMode), smt))
-            return ApiResponse.Fail("不支持的处理器超线程（SMT）模式。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Processor_SmtModeUnsupported, kind: ApiErrorKind.InvalidArgument);
         if (requested.ApicMode is { } apic && !Equals(apic, current.ApicMode) && !Enum.IsDefined(typeof(VmApicMode), apic))
-            return ApiResponse.Fail("不支持的中断控制器模式。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Processor_InterruptControllerModeUnsupported, kind: ApiErrorKind.InvalidArgument);
         if (requested.LpiMode is { } lpi && !Equals(lpi, current.LpiMode) && !Enum.IsDefined(typeof(LpiMode), lpi))
-            return ApiResponse.Fail("不支持的局部外设中断模式。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Processor_LocalPeripheralInterruptUnsupported, kind: ApiErrorKind.InvalidArgument);
         if (requested.PageShatterMode is { } shatter && !Equals(shatter, current.PageShatterMode) && !Enum.IsDefined(typeof(PageShatterMode), shatter))
-            return ApiResponse.Fail("不支持的大页拆分缓解模式。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Processor_LargePageMitigationUnsupported, kind: ApiErrorKind.InvalidArgument);
         if (requested.CompatibilityForMigrationMode is { } mig && !Equals(mig, current.CompatibilityForMigrationMode) && !Enum.IsDefined(typeof(VmMigrationCompatibilityMode), mig))
-            return ApiResponse.Fail("不支持的处理器迁移兼容模式。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Processor_MigrationCompatibilityUnsupported, kind: ApiErrorKind.InvalidArgument);
         if (requested.L3DistributionPolicy is { } l3 && !Equals(l3, current.L3DistributionPolicy) && !Enum.IsDefined(typeof(L3DistributionPolicy), l3))
-            return ApiResponse.Fail("不支持的 L3 缓存分布策略。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Processor_L3CachePolicyUnsupported, kind: ApiErrorKind.InvalidArgument);
 
         return GetPerfmonCondition(current, requested).ToResponse();
     }
@@ -278,7 +278,7 @@ public static partial class VmProcessorService
     public static async Task<ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>> GetVmProcessorAsync(Guid vmId, bool includePreviewSettings)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         return includePreviewSettings
             ? await HostAzureFeatureSetService.RunTemporarilyEnabledResponseAsync(() => GetVmProcessorCoreAsync(vmId)).ConfigureAwait(false)
             : await GetVmProcessorCoreAsync(vmId).ConfigureAwait(false);
@@ -287,7 +287,7 @@ public static partial class VmProcessorService
     private static async Task<ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>> GetVmProcessorCoreAsync(Guid vmId)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         string query = $"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}";
 
         var results = await WmiApi.QueryAsync(query, vmEntry =>
@@ -341,7 +341,7 @@ public static partial class VmProcessorService
         Guid vmId, VmProcessorSettings newSettings, IReadOnlyCollection<string> changedProperties)
     {
         if (vmId == Guid.Empty || newSettings == null)
-            return ApiResponse.Fail("虚拟机 GUID 和处理器配置不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Processor_VmGuidAndConfigRequired, kind: ApiErrorKind.InvalidArgument);
         SettingsSelection<VmProcessorSettings> selection;
         try { selection = SettingsSelection<VmProcessorSettings>.Capture(newSettings, changedProperties, ProcessorProperties.Keys); }
         catch (ArgumentException ex) { return ApiResponse.Fail(ex.Message, kind: ApiErrorKind.InvalidArgument); }
@@ -398,7 +398,7 @@ public static partial class VmProcessorService
                 {
                     if (!procData.HasProperty(name))
                     {
-                        selectionError = ApiResponse.Fail($"宿主不提供处理器属性 {name}。", kind: ApiErrorKind.Unsupported);
+                        selectionError = ApiResponse.Fail(SR.Processor_HostPropertyUnavailable(name), kind: ApiErrorKind.Unsupported);
                         return null;
                     }
                     procData[name] = value;

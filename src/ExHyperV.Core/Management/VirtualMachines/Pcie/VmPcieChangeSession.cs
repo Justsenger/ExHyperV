@@ -77,10 +77,10 @@ public sealed class VmPcieChangeSession
     private async Task<VmPcieChangeResult> ApplyCoreAsync(bool confirmed)
     {
         if (_vmId == Guid.Empty || !Enum.IsDefined(_kind) || (_kind == VmPcieChangeKind.DeviceMode && !Enum.IsDefined(_mode)))
-            return new(false, ApiResponse.Fail("无效的 PCIe 修改请求。", kind: ApiErrorKind.InvalidArgument));
-        if (RequiresConfirmation && !confirmed) return new(true, ApiResponse.Fail("用户未确认永久启用 PCIe 模拟。", kind: ApiErrorKind.Cancelled));
+            return new(false, ApiResponse.Fail(SR.Pcie_ModifyRequestInvalid, kind: ApiErrorKind.InvalidArgument));
+        if (RequiresConfirmation && !confirmed) return new(true, ApiResponse.Fail(SR.Pcie_PermanentEmulationNotConfirmed, kind: ApiErrorKind.Cancelled));
         if (_kind == VmPcieChangeKind.DeviceMode && string.IsNullOrEmpty(_device?.WmiInstanceId))
-            return new(false, ApiResponse.Fail("请使用查询返回的 PCIe 设备。", kind: ApiErrorKind.InvalidArgument));
+            return new(false, ApiResponse.Fail(SR.Pcie_QueriedDeviceRequired, kind: ApiErrorKind.InvalidArgument));
 
         var current = await _backend.ReadSettings(_vmId);
         if (!current.Success)
@@ -94,18 +94,18 @@ public sealed class VmPcieChangeSession
             target = current.Data!.Devices.FirstOrDefault(item =>
                 string.Equals(item.WmiInstanceId, _device!.WmiInstanceId, StringComparison.OrdinalIgnoreCase));
             if (target is null)
-                return new(false, ApiResponse.Fail("设备已不属于此虚拟机，请重新查询。", kind: ApiErrorKind.Conflict));
+                return new(false, ApiResponse.Fail(SR.Pcie_DeviceNotOwnedByVm, kind: ApiErrorKind.Conflict));
             if (!target.GuestModeAvailable)
-                return new(false, ApiResponse.Fail("此设备不支持修改来宾模式。", kind: ApiErrorKind.Unsupported));
+                return new(false, ApiResponse.Fail(SR.Pcie_GuestModeModifyUnsupported, kind: ApiErrorKind.Unsupported));
         }
 
         EmulationEnabled = current.Data!.EmulationEnabled;
         RequiresConfirmation = NeedsEmulationConfirmation(EmulationEnabled);
-        if (RequiresConfirmation && !confirmed) return new(true, ApiResponse.Fail("用户未确认永久启用 PCIe 模拟。", kind: ApiErrorKind.Cancelled));
+        if (RequiresConfirmation && !confirmed) return new(true, ApiResponse.Fail(SR.Pcie_PermanentEmulationNotConfirmed, kind: ApiErrorKind.Cancelled));
         if (_kind != VmPcieChangeKind.DeviceMode || RequiresConfirmation)
         {
             if (!current.Data.SystemSettingsAvailable)
-                return new(false, ApiResponse.Fail("此虚拟机不支持 PCIe 系统设置。", kind: ApiErrorKind.Unsupported));
+                return new(false, ApiResponse.Fail(SR.Pcie_SystemSettingsUnsupported, kind: ApiErrorKind.Unsupported));
             var system = await _backend.SetSystem(_vmId, EmulationEnabled || RequiresConfirmation, _topology);
             if (!system.Success) return new(false, system);
             if (RequiresConfirmation) EmulationEnabled = true;

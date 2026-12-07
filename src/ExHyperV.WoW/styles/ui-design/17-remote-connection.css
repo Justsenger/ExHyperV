@@ -1,0 +1,550 @@
+/* ==================== WoW Remote Connection Page & Live Console Canvas ==================== */
+.nav-remote-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-left: auto;
+  flex-shrink: 0;
+  background: var(--TextFillColorTertiaryBrush);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.winui-navview.compact .nav-item .nav-remote-dot {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  margin-left: 0;
+}
+.nav-remote-dot.is-live {
+  background: #6CCB5F;
+  box-shadow: 0 0 6px rgba(108, 203, 95, 0.55);
+}
+.nav-remote-dot.is-connecting {
+  background: #FCE100;
+}
+.nav-remote-dot.is-error {
+  background: #FF99A4;
+}
+
+.remote-page-body {
+  height: 100%;
+  padding: 20px 24px 32px 20px;
+}
+.remote-page-stack {
+  width: 100%;
+  gap: 10px;
+}
+
+.remote-status-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorSecondaryBrush);
+}
+.remote-status-pill.is-live {
+  color: #6CCB5F;
+  border-color: rgba(108, 203, 95, 0.4);
+  background: rgba(108, 203, 95, 0.12);
+}
+.remote-status-pill.is-connecting {
+  color: #FCE100;
+  border-color: rgba(252, 225, 0, 0.35);
+  background: rgba(252, 225, 0, 0.1);
+}
+.remote-status-pill.is-error {
+  color: #FF99A4;
+  border-color: rgba(255, 153, 164, 0.35);
+  background: rgba(255, 153, 164, 0.1);
+}
+
+.remote-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+@media (max-width: 720px) {
+  .remote-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.remote-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.remote-field-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--TextFillColorSecondaryBrush);
+}
+.remote-secret-wrap {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.remote-eye-btn {
+  height: 32px;
+  padding: 0 10px;
+  flex-shrink: 0;
+}
+
+.remote-history-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+}
+.remote-history-label {
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+  flex-shrink: 0;
+}
+.remote-history-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.remote-profile-chip {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-family: Consolas, monospace;
+}
+.remote-profile-chip.is-active {
+  border-color: var(--VmAccentBrush);
+}
+
+.remote-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+.remote-remember-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  cursor: pointer;
+}
+.remote-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.remote-inline-alert {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12.5px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+}
+.remote-inline-alert.is-error {
+  background: rgba(196, 43, 28, 0.14);
+  border-color: rgba(255, 153, 164, 0.35);
+  color: var(--TextFillColorPrimaryBrush);
+}
+.remote-inline-alert.is-success {
+  background: rgba(108, 203, 95, 0.12);
+  border-color: rgba(108, 203, 95, 0.36);
+  color: var(--TextFillColorPrimaryBrush);
+}
+.remote-inline-alert-title {
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.remote-inline-alert-desc {
+  color: var(--TextFillColorSecondaryBrush);
+  word-break: break-word;
+}
+
+.remote-info-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 0;
+  margin-top: 10px;
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+@media (max-width: 720px) {
+  .remote-info-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.remote-kv-cell {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--LayerFillColorDefaultBrush, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.remote-kv-label {
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+.remote-kv-val {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--TextFillColorPrimaryBrush);
+}
+.remote-toolsets-row,
+.remote-fingerprint-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+.remote-toolsets-wrap {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.remote-toolset-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-family: Consolas, monospace;
+  background: var(--ControlFillColorDefaultBrush);
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+.remote-fingerprint-val {
+  font-family: Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  word-break: break-all;
+}
+
+.console-live-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000000;
+  object-fit: contain;
+}
+
+.console-live-canvas.is-crisp {
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+#consoleRemotePointer { position: absolute; pointer-events: none; z-index: 2; }
+
+/* Host CPU Thread Matrix: core type badge, click-to-highlight & instant tooltip */
+.host-led-lp-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.host-led-core-badge {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.host-led-tile[data-led-lp] {
+  cursor: pointer;
+}
+
+.host-led-tile[data-led-lp]:hover {
+  border-color: color-mix(in srgb, var(--TextFillColorPrimaryBrush) 22%, var(--CardStrokeColorDefaultBrush));
+  background: var(--ControlFillColorSecondaryBrush, rgba(255, 255, 255, 0.055));
+}
+
+.host-rel-wrap[class*="is-hl-"] .host-led-tile.is-core-selected {
+  border-color: color-mix(in srgb, var(--AccentFillColorDefaultBrush, #60CDFF) 78%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--AccentFillColorDefaultBrush, #60CDFF) 42%, transparent),
+    0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme="light"] .host-rel-wrap[class*="is-hl-"] .host-led-tile.is-core-selected,
+.winui-window[data-theme="light"] .host-rel-wrap[class*="is-hl-"] .host-led-tile.is-core-selected {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--AccentFillColorDefaultBrush, #0078D4) 38%, transparent),
+    0 4px 12px rgba(0, 0, 0, 0.09);
+}
+
+.host-led-tooltip {
+  transition: none;
+  animation: none;
+}
+
+.host-led-tip-head.is-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.host-led-tip-head.is-empty {
+  margin-bottom: 4px;
+}
+
+.host-led-tip-core {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.host-led-tip-total {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.host-led-tip-empty {
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  padding: 2px 0;
+}
+
+/* Host GPU Overview (Converged Multi-Device Engine Rings) */
+.host-gpu-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 4px 10px 0;
+}
+
+.host-gpu-stage.is-multi {
+  gap: 12px;
+}
+
+.host-gpu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 8px;
+  border: 1px solid var(--VmStrokeBrush);
+  background: var(--VmCardBrush);
+  flex-shrink: 0;
+  transition: opacity 0.14s ease, border-color 0.14s ease;
+}
+
+.host-gpu-section.is-dimmed {
+  opacity: 0.32;
+}
+
+.host-gpu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.host-gpu-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.host-gpu-head-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--SubtleFillColorSecondaryBrush);
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  color: var(--VmAccentBrush, #60CDFF);
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.host-gpu-head-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.host-gpu-head-idx {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  flex-shrink: 0;
+}
+
+.host-gpu-head-idx.host-cpu-single-model {
+  flex-shrink: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-gpu-head-model {
+  font-size: 12.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Unified 1x4 GPU horizontal bar cards matching 4-col CPU grid */
+.host-gpu-bar-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+
+.host-gpu-bar-card {
+  padding: 12px 14px;
+  border-radius: 6px;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.host-gpu-bar-card.host-gpu-vram-tile,
+.host-gpu-bar-card.host-gpu-full-tile {
+  grid-column: 1 / -1;
+}
+
+.host-gpu-empty-note {
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px dashed var(--DividerStrokeColorDefaultBrush);
+  background: var(--ControlFillColorTertiaryBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.host-gpu-bar-card .host-led-lp {
+  font-size: 12.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-gpu-bar-card .host-led-pct {
+  font-size: 15px;
+  line-height: 1.1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 780px) {
+  .host-gpu-bar-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Unified interactive ring slices and tooltip active-row highlights */
+.host-ring-slice {
+  pointer-events: all;
+  transition: opacity 0.14s ease, stroke 0.12s ease;
+}
+
+.host-ring-slice.is-selectable {
+  cursor: pointer;
+  stroke: transparent;
+  stroke-width: 4px;
+}
+
+.host-ring-slice.is-selectable:hover,
+.host-ring-slice.is-focused {
+  stroke: color-mix(in srgb, var(--TextFillColorPrimaryBrush) 45%, transparent);
+  stroke-width: 1px;
+}
+
+.host-slice-clickable {
+  cursor: pointer;
+}
+
+.host-led-tip-row.is-active {
+  background: color-mix(in srgb, var(--VmAccentBrush, #60CDFF) 16%, transparent);
+  border-radius: 4px;
+  margin: 0 -4px;
+  padding: 1.5px 4px;
+}
+
+.host-led-tip-row.is-active .host-led-tip-name {
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+:root[data-theme="light"] .host-led-tip-row.is-active,
+.winui-window[data-theme="light"] .host-led-tip-row.is-active {
+  background: color-mix(in srgb, var(--VmAccentBrush, #0078D4) 12%, transparent);
+}
+
+/* VM Summary Badge Instant Fluent Tooltips */
+.vm-badge[data-vm-tip] {
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.vm-badge[data-vm-tip]:hover {
+  background: var(--VmSelectorHoverBg);
+  border-color: color-mix(in srgb, var(--TextFillColorPrimaryBrush) 18%, var(--VmStrokeBrush));
+}
+
+.vm-badge-tooltip {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  max-width: 280px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #282828;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  transition: none;
+  animation: none;
+}
+
+:root[data-theme="light"] .vm-badge-tooltip,
+.winui-window[data-theme="light"] .vm-badge-tooltip {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.1);
+  color: #1A1A1A;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+
+.vm-badge-tooltip[hidden] {
+  display: none !important;
+}
+

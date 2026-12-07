@@ -12,6 +12,13 @@ import '../../shells/win11/win11-tokens.css';
     <script is:inline>
       (function () {
         document.documentElement.classList.add('winui-hydrating');
+        try {
+          if (window.parent !== window) {
+            document.documentElement.classList.add('is-wow-embedded');
+          }
+        } catch (e) {
+          document.documentElement.classList.add('is-wow-embedded');
+        }
         var theme = new URLSearchParams(window.location.search).get('theme');
         if (theme === 'light' || theme === 'dark') {
           document.documentElement.setAttribute('data-theme', theme);
@@ -71,6 +78,25 @@ import '../../shells/win11/win11-tokens.css';
           void client.request('app.event', { channel, payload }).catch(() => {});
         },
       };
+
+      if (client.isEmbedded) {
+        document.documentElement.classList.add('is-wow-embedded');
+        const winEl = document.getElementById('winuiWindow');
+        if (winEl && typeof MutationObserver !== 'undefined') {
+          let lastImmersive = false;
+          const syncImmersive = () => {
+            const active =
+              winEl.classList.contains('is-shell-immersive') ||
+              winEl.classList.contains('is-host-topo-fullscreen');
+            if (active === lastImmersive) return;
+            lastImmersive = active;
+            void client.request('app.event', { channel: 'exhyperv:shell-immersive', payload: { active } }).catch(() => {});
+          };
+          const obs = new MutationObserver(syncImmersive);
+          obs.observe(winEl, { attributes: true, attributeFilter: ['class'] });
+          syncImmersive();
+        }
+      }
 
       window.addEventListener(
         'pointerdown',
@@ -147,7 +173,7 @@ import '../../shells/win11/win11-tokens.css';
         border-radius: 0 !important;
         box-shadow: none !important;
         transform: none !important;
-        grid-template-rows: minmax(0, 1fr) !important;
+        grid-template-rows: 48px minmax(0, 1fr) !important;
         z-index: 1 !important;
       }
 
@@ -156,7 +182,20 @@ import '../../shells/win11/win11-tokens.css';
         border-radius: 0 !important;
       }
 
-      .winui-titlebar,
+      html.is-wow-embedded .winui-window,
+      .winui-window.is-shell-immersive,
+      .winui-window.is-host-topo-fullscreen {
+        grid-template-rows: minmax(0, 1fr) !important;
+      }
+
+      html.is-wow-embedded .winui-titlebar,
+      html.is-wow-embedded .win-resize-handle,
+      .winui-window.is-shell-immersive .winui-titlebar,
+      .winui-window.is-host-topo-fullscreen .winui-titlebar {
+        display: none !important;
+      }
+
+      /* 直开独立 /apps/exhyperv/ 时也剥离 8 向拖拽边框句柄，但保留 48px 标题栏 */
       .win-resize-handle {
         display: none !important;
       }

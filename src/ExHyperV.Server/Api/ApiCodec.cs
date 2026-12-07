@@ -3,6 +3,7 @@ using System.Collections;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 
 namespace ExHyperV.Server.Api;
@@ -18,25 +19,25 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
 
     internal object? Decode(JsonElement input, Type type, HashSet<Guid>? held = null, int depth = 0)
     {
-        if (depth > MaxDecodeDepth) throw new ArgumentException("参数嵌套层级超过安全上限。");
+        if (depth > MaxDecodeDepth) throw new ArgumentException(L.Get("Codec_DepthExceeded"));
         if (type.IsByRef) type = type.GetElementType()!;
         if (input.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
         {
-            if (type.IsValueType && Nullable.GetUnderlyingType(type) == null) throw new ArgumentException($"{type.Name} 需要有效值。");
+            if (type.IsValueType && Nullable.GetUnderlyingType(type) == null) throw new ArgumentException(L.Format("Codec_ValueRequired", type.Name));
             return null;
         }
         // Only an in-process frame producer can transfer ownership of a live resource.
         if (type == typeof(IDisposable))
-            throw new ArgumentException("远程构造帧时所有者必须为空。");
+            throw new ArgumentException(L.Get("Codec_OwnerMustBeNull"));
         if (input.ValueKind == JsonValueKind.Object && input.TryGetProperty("$handle", out var handle))
         {
             if (handle.ValueKind != JsonValueKind.String || !handle.TryGetGuid(out var id))
-                throw new ArgumentException("$handle 需要有效的对象 GUID。");
+                throw new ArgumentException(L.Get("Codec_InvalidHandle"));
             if (held != null) objects.Acquire(id, held);
             object value = objects.Get(id);
             if (type == typeof(ReadOnlyMemory<byte>) && value is byte[] memory) return new ReadOnlyMemory<byte>(memory);
             if (type == typeof(Memory<byte>) && value is byte[] buffer) return new Memory<byte>(buffer);
-            if (!type.IsInstanceOfType(value)) throw new ArgumentException($"对象实际为 {value.GetType().Name}，参数要求 {type.Name}。");
+            if (!type.IsInstanceOfType(value)) throw new ArgumentException(L.Format("Codec_HandleTypeMismatch", value.GetType().Name, type.Name));
             return value;
         }
         type = Nullable.GetUnderlyingType(type) ?? type;
@@ -47,9 +48,9 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
         if (type == typeof(byte[]) && input.ValueKind == JsonValueKind.String)
         {
             string b64 = input.GetString()!;
-            if (b64.Length > (MaxBinaryBytes / 3 + 1) * 4) throw new ArgumentException("二进制参数超过大小限制。");
+            if (b64.Length > (MaxBinaryBytes / 3 + 1) * 4) throw new ArgumentException(L.Get("Codec_BinaryTooLarge"));
             byte[] decoded = input.GetBytesFromBase64();
-            if (decoded.Length > MaxBinaryBytes) throw new ArgumentException("二进制参数超过大小限制。");
+            if (decoded.Length > MaxBinaryBytes) throw new ArgumentException(L.Get("Codec_BinaryTooLarge"));
             return decoded;
         }
         if (type == typeof(object))
@@ -57,7 +58,7 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
             if (input.ValueKind == JsonValueKind.Object && input.TryGetProperty("$type", out var actual) && ResolveType(actual) is var concreteType && concreteType != typeof(object))
                 return Decode(input, concreteType, held, depth + 1);
             if (input.ValueKind == JsonValueKind.Array && input.GetArrayLength() > MaxCollectionItems)
-                throw new ArgumentException("数组元素数量超过安全上限。");
+                throw new ArgumentException(L.Get("Codec_ArrayLimitExceeded"));
             return input.ValueKind switch
             {
                 JsonValueKind.String => input.GetString(), JsonValueKind.Number when input.TryGetInt64(out long number) => number,
@@ -72,10 +73,10 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
             return input.Deserialize(type, Json);
         if (type.IsArray)
         {
-            if (input.ValueKind != JsonValueKind.Array) throw new ArgumentException($"{type.Name} 需要 JSON 数组。");
+            if (input.ValueKind != JsonValueKind.Array) throw new ArgumentException(L.Format("Codec_ArrayRequired", type.Name));
             int count = input.GetArrayLength();
             int maxLen = type == typeof(byte[]) ? MaxBinaryBytes : MaxCollectionItems;
-            if (count > maxLen) throw new ArgumentException("数组元素数量超过安全上限。");
+            if (count > maxLen) throw new ArgumentException(L.Get("Codec_ArrayLimitExceeded"));
             var array = Array.CreateInstance(type.GetElementType()!, count);
             int i = 0;
             foreach (var item in input.EnumerateArray()) array.SetValue(Decode(item, type.GetElementType()!, held, depth + 1), i++);
@@ -85,14 +86,14 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
             item.GetGenericTypeDefinition() is var generic && (generic == typeof(IDictionary<,>) || generic == typeof(IReadOnlyDictionary<,>)));
         if (dictionary != null)
         {
-            if (input.ValueKind != JsonValueKind.Object) throw new ArgumentException($"{type.Name} 需要 JSON 对象。");
+            if (input.ValueKind != JsonValueKind.Object) throw new ArgumentException(L.Format("Codec_ObjectRequired", type.Name));
             var arguments = dictionary.GetGenericArguments();
             Type concrete = type.IsInterface || type.IsAbstract ? typeof(Dictionary<,>).MakeGenericType(arguments) : type;
             var result = (IDictionary)Activator.CreateInstance(concrete)!;
             int count = 0;
             foreach (var property in input.EnumerateObject())
             {
-                if (++count > MaxCollectionItems) throw new ArgumentException("字典条目数量超过安全上限。");
+                if (++count > MaxCollectionItems) throw new ArgumentException(L.Get("Codec_DictionaryLimitExceeded"));
                 object key = arguments[0] == typeof(string) ? property.Name : arguments[0].IsEnum ? Enum.Parse(arguments[0], property.Name)
                     : arguments[0] == typeof(Guid) ? Guid.Parse(property.Name) : Convert.ChangeType(property.Name, arguments[0]);
                 result.Add(key, Decode(property.Value, arguments[1], held, depth + 1));
@@ -102,27 +103,27 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
         Type? enumerable = type.GetInterfaces().Append(type).FirstOrDefault(item => item.IsGenericType && item.GetGenericTypeDefinition() == typeof(IEnumerable<>));
         if (enumerable != null && input.ValueKind == JsonValueKind.Array)
         {
-            if (input.GetArrayLength() > MaxCollectionItems) throw new ArgumentException("集合元素数量超过安全上限。");
+            if (input.GetArrayLength() > MaxCollectionItems) throw new ArgumentException(L.Get("Codec_CollectionLimitExceeded"));
             Type element = enumerable.GetGenericArguments()[0];
             var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(element))!;
             foreach (var item in input.EnumerateArray()) list.Add(Decode(item, element, held, depth + 1));
             if (type.IsInstanceOfType(list)) return list;
             Type concrete = type.IsInterface && type.Name.Contains("Set") ? typeof(HashSet<>).MakeGenericType(element) : type;
-            return Activator.CreateInstance(concrete, [list]) ?? throw new ArgumentException($"集合 {type.Name} 创建失败。");
+            return Activator.CreateInstance(concrete, [list]) ?? throw new ArgumentException(L.Format("Codec_CollectionCreateFailed", type.Name));
         }
-        if (input.ValueKind != JsonValueKind.Object) throw new ArgumentException($"{type.Name} 使用 JSON 对象或 $handle。");
+        if (input.ValueKind != JsonValueKind.Object) throw new ArgumentException(L.Format("Codec_ObjectOrHandleRequired", type.Name));
         if (input.TryGetProperty("$type", out var declared))
         {
             Type actual = ResolveType(declared);
-            if (!type.IsAssignableFrom(actual)) throw new ArgumentException("$type 与参数类型要求冲突。");
+            if (!type.IsAssignableFrom(actual)) throw new ArgumentException(L.Get("Codec_TypeConflict"));
             type = actual;
         }
-        if (type.IsInterface || type.IsAbstract) throw new ArgumentException($"{type.Name} 请传入已有对象的 $handle，或使用 $type 指定 Core 实现类型。");
+        if (type.IsInterface || type.IsAbstract) throw new ArgumentException(L.Format("Codec_AbstractNeedsHandleOrType", type.Name));
         var values = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in input.EnumerateObject())
         {
             if (item.Name == "$type") continue;
-            if (values.Count >= MaxCollectionItems) throw new ArgumentException("对象字段数量超过安全上限。");
+            if (values.Count >= MaxCollectionItems) throw new ArgumentException(L.Get("Codec_FieldLimitExceeded"));
             values[item.Name] = item.Value;
         }
         var constructors = type.GetConstructors().Where(ctor => ctor.GetParameters().All(parameter => parameter.HasDefaultValue || values.ContainsKey(parameter.Name!)))
@@ -143,10 +144,10 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
         }
         else if (type.IsValueType)
         {
-            if (policy != null && !policy.Visible(type)) throw new UnauthorizedAccessException("模型所属工具组尚未启用。");
+            if (policy != null && !policy.Visible(type)) throw new UnauthorizedAccessException(L.Get("Codec_ModelToolsetDisabled"));
             instance = Activator.CreateInstance(type)!;
         }
-        else throw new ArgumentException($"{type.Name} 请通过公开构造函数或工厂取得 $handle。");
+        else throw new ArgumentException(L.Format("Codec_NoMatchingPublicCtor", type.Name));
         foreach (var (name, value) in values)
         {
             if (assigned.Contains(name)) continue;
@@ -156,7 +157,7 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
                 || (type == typeof(ConsoleFrameRegion) && property?.Name == nameof(ConsoleFrameRegion.IsEmpty)))
             {
                 if (!Equals(property.GetValue(instance), Decode(value, property.PropertyType, held, depth + 1)))
-                    throw new ArgumentException($"{type.Name}.{name} 与构造参数不一致。");
+                    throw new ArgumentException(L.Format("Codec_ComputedMismatch", type.Name, name));
                 continue;
             }
             if (property?.SetMethod?.IsPublic == true)
@@ -164,7 +165,7 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
                 if (policy != null)
                 {
                     if (ApiValuePolicy.HasIdentity(type)) policy.Demand(property, write: true);
-                    else if (!policy.Visible(property)) throw new UnauthorizedAccessException("成员所属工具组尚未启用。");
+                    else if (!policy.Visible(property)) throw new UnauthorizedAccessException(L.Get("Codec_MemberToolsetDisabled"));
                 }
                 property.SetValue(instance, Decode(value, property.PropertyType, held, depth + 1));
                 continue;
@@ -175,12 +176,12 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
                 if (policy != null)
                 {
                     if (ApiValuePolicy.HasIdentity(type)) policy.Demand(field, write: true);
-                    else if (!policy.Visible(field)) throw new UnauthorizedAccessException("成员所属工具组尚未启用。");
+                    else if (!policy.Visible(field)) throw new UnauthorizedAccessException(L.Get("Codec_MemberToolsetDisabled"));
                 }
                 field.SetValue(instance, Decode(value, field.FieldType, held, depth + 1));
                 continue;
             }
-            throw new ArgumentException($"{type.Name}.{name} 需要通过构造函数或公开写入入口设置。");
+            throw new ArgumentException(L.Format("Codec_NotWritableProperty", type.Name, name));
         }
         return instance;
     }
@@ -190,16 +191,16 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
         var map = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var item in input.EnumerateObject())
         {
-            if (map.Count >= MaxCollectionItems) throw new ArgumentException("对象字段数量超过安全上限。");
+            if (map.Count >= MaxCollectionItems) throw new ArgumentException(L.Get("Codec_FieldLimitExceeded"));
             map[item.Name] = Decode(item.Value, typeof(object), held, depth);
         }
         return map;
     }
 
     private Type ResolveType(JsonElement name) => name.ValueKind == JsonValueKind.String
-        ? catalog.ResolveType(name.GetString()!) : throw new ArgumentException("类型名称需要 JSON 字符串。");
+        ? catalog.ResolveType(name.GetString()!) : throw new ArgumentException(L.Get("Codec_TypeNameMustBeString"));
 
-    internal const string Redacted = "[私密值]";
+    internal static string Redacted => L.Get("Codec_RedactedSecret");
     private static readonly SearchValues<string> SecretNames = SearchValues.Create(
         ["Password", "Passphrase", "Secret", "PrivateKey", "ApiKey", "AccessToken", "AuthToken"], StringComparison.OrdinalIgnoreCase);
     internal static bool IsSecretMemberName(string name) => name.AsSpan().ContainsAny(SecretNames);

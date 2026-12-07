@@ -35,11 +35,11 @@ internal static class HyperVFeatureInstaller
             {
                 // 家庭版兼容入口只使用原已支持的本机客户端包，不转换 SKU。
                 if (!edition.Home || edition.Server)
-                    return Finish(ApiResponse.Fail("系统未识别 Hyper-V 功能，且当前系统没有受支持的本机组件登记路径。",
+                    return Finish(ApiResponse.Fail(SR.HyperV_FeatureUnrecognizedNoLocalPath,
                         kind: ApiErrorKind.Unsupported));
                 string[] packages = backend.FindPackages();
                 if (packages.Length == 0)
-                    return Finish(ApiResponse.Fail("缺少可用的 Hyper-V 安装清单：未找到本机客户端基础 MUM。",
+                    return Finish(ApiResponse.Fail(SR.HyperV_InstallManifestMumNotFound,
                         kind: ApiErrorKind.Unsupported));
                 foreach (string package in packages)
                 {
@@ -55,7 +55,7 @@ internal static class HyperVFeatureInstaller
                 query = await backend.GetFeatureStateAsync(feature).ConfigureAwait(false);
                 if (!query.Success) return Finish(QueryFailure(feature, query));
                 if (query.IsEmpty)
-                    return Finish(ApiResponse.Fail("登记后系统仍未识别 Hyper-V；已结束本次启用，不重复登记。详见组件步骤结果。",
+                    return Finish(ApiResponse.Fail(SR.HyperV_FeatureUnrecognizedAfterRegister,
                         kind: ApiErrorKind.Unsupported));
             }
 
@@ -95,7 +95,7 @@ internal static class HyperVFeatureInstaller
                 var actual = await backend.GetFeatureStateAsync(name).ConfigureAwait(false);
                 if (!actual.HasData) return Finish(QueryFailure(name, actual));
                 if (actual.Data != DismFeatureState.Installed && !(restart && actual.Data == DismFeatureState.InstallPending))
-                    return Finish(ApiResponse.Fail($"DISM 已返回，但 {name} 尚未确认启用，当前状态为 {actual.Data}。未重复提交启用。",
+                    return Finish(ApiResponse.Fail(SR.HyperV_DismFeatureEnableUnconfirmed(name,actual.Data),
                         enabled.NativeCode, ApiErrorSource.Win32, kind: ApiErrorKind.InvalidState));
             }
             // 顶层 Enabled 不替代必要子功能复核；本检查仍不等于文件完整性或运行就绪。
@@ -104,14 +104,14 @@ internal static class HyperVFeatureInstaller
                 var actual = await backend.GetFeatureStateAsync(name).ConfigureAwait(false);
                 if (!actual.HasData) return Finish(QueryFailure(name, actual));
                 if (actual.Data != DismFeatureState.Installed && !(restart && actual.Data == DismFeatureState.InstallPending))
-                    return Finish(ApiResponse.Fail($"必要功能 {name} 尚未确认启用，当前状态为 {actual.Data}。",
+                    return Finish(ApiResponse.Fail(SR.HyperV_RequiredFeatureNotConfirmedEnabled(name,actual.Data),
                         kind: ApiErrorKind.InvalidState));
             }
             return Finish(ApiResponse.Ok());
         }
         catch (Exception error)
         {
-            return Finish(ApiResponse.Fail($"Hyper-V 组件处理未确认完成：{error.Message}", error.HResult,
+            return Finish(ApiResponse.Fail(SR.HyperV_ComponentProcessingUnconfirmed(error.Message), error.HResult,
                 ApiErrorSource.Win32, error,
                 submitted ? ApiErrorKind.OutcomeUnknown : error is UnauthorizedAccessException
                     ? ApiErrorKind.AccessDenied : ApiErrorKind.OperationFailed));
@@ -124,14 +124,14 @@ internal static class HyperVFeatureInstaller
             DismFeatureState.Installed or DismFeatureState.Staged or DismFeatureState.Removed => null,
             DismFeatureState.InstallPending when allowInstallPending => null,
             DismFeatureState.InstallPending or DismFeatureState.UninstallPending => ApiResponse.Fail(
-                $"功能 {name} 仍有待完成的组件变更（{state}）；未继续启用，请在变更完成后重新查询。",
+                SR.HyperV_FeaturePendingComponentChanges(name,state),
                 kind: ApiErrorKind.InvalidState),
-            _ => ApiResponse.Fail($"功能 {name} 的状态为 {state}，未继续修改。", kind: ApiErrorKind.InvalidState)
+            _ => ApiResponse.Fail(SR.HyperV_FeatureStateBlockedModify(name,state), kind: ApiErrorKind.InvalidState)
         };
 
     private static ApiResponse QueryFailure(string name, ApiResponse<DismFeatureState> result)
-        => result.Success ? ApiResponse.Fail($"系统未识别必要的 Hyper-V 功能 {name}，未继续启用。", kind: ApiErrorKind.Unsupported)
-            : ApiResponse.Fail($"无法查询 Hyper-V 功能 {name}：{result.Error}", result.Code,
+        => result.Success ? ApiResponse.Fail(SR.HyperV_RequiredFeatureUnrecognized(name), kind: ApiErrorKind.Unsupported)
+            : ApiResponse.Fail(SR.HyperV_FeatureQueryFailed(name,result.Error), result.Code,
                 result.ErrorSource, result.Exception, result.ErrorKind);
     // CBS 包文件名包含包名、发布者、公用架构、语言和包自身版本。
     // 保留语言资源和本机并存的修订号；最终适用性与签名由 Windows 检查。
@@ -178,7 +178,7 @@ internal static class HyperVFeatureInstaller
             using var product = machine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\ProductOptions");
             string? type = product?.GetValue("ProductType") as string;
             if (type is "ServerNT" or "LanmanNT") return (true, false);
-            if (type != "WinNT") throw new InvalidOperationException("无法识别 Windows 产品类型，未提交组件修改。");
+            if (type != "WinNT") throw new InvalidOperationException(SR.HyperV_WindowsProductTypeUnknown);
             using var version = machine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
             string? edition = version?.GetValue("EditionID") as string;
             return (false, edition is "Core" or "CoreN" or "CoreSingleLanguage" or "CoreCountrySpecific" or "CoreARM");
@@ -194,7 +194,7 @@ internal static class HyperVFeatureInstaller
                 Architecture.X64 => "amd64",
                 Architecture.Arm64 => "arm64",
                 Architecture.X86 => "x86",
-                _ => throw new PlatformNotSupportedException("无法识别本机 Windows 组件架构。")
+                _ => throw new PlatformNotSupportedException(SR.HyperV_ComponentArchitectureUnknown)
             };
             return SelectLocalPackages(Directory.EnumerateFiles(directory, "Microsoft-Hyper-V-*.mum"), architecture);
         }

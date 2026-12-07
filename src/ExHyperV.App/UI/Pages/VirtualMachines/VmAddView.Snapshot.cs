@@ -99,7 +99,9 @@ public sealed partial class VmAddView
                 snapshotLiveExpanded = stage.Equals("wizard-step4-installing", StringComparison.OrdinalIgnoreCase);
                 snapshotLiveIcon = stage.Equals("wizard-step4-installing-icon", StringComparison.OrdinalIgnoreCase);
                 string? errText = failed
-                    ? "虚拟机未能从安装光盘引导（Hyper-V 固件事件 18603），请检查安装镜像架构、完整性或安全启动设置。"
+                    ? L10n.Sample(
+                        "虚拟机未能从安装光盘引导（Hyper-V 固件事件 18603），请检查安装镜像架构、完整性或安全启动设置。",
+                        "The VM failed to boot from the installation disc (Hyper-V firmware event 18603). Check the ISO image architecture, integrity, or Secure Boot settings.")
                     : null;
                 installErrorDetail = errText;
                 installStatus = new WindowsInstallStatus(vm,

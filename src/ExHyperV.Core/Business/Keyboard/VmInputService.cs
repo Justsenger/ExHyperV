@@ -25,7 +25,7 @@ public static class VmInputService
     /// <remarks>通过 Hyper-V 直接发送按键，无需 RDP 连接或窗口焦点。</remarks>
     public static async Task<ApiResponse> SendCtrlAltDelAsync(Guid vmId)
     {
-        if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         return await WmiApi.InvokeAsync(
             $"SELECT * FROM Msvm_Keyboard WHERE SystemName = '{vmId:D}'",
             "TypeCtrlAltDel",

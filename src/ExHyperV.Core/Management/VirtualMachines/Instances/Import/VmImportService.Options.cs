@@ -12,17 +12,17 @@ public static partial class VmImportService
     {
         ArgumentNullException.ThrowIfNull(options);
         if (!Enum.IsDefined(placement) || !Enum.IsDefined(options.GuidMode))
-            throw new ArgumentException("导入放置方式或 GUID 策略无效。");
+            throw new ArgumentException(SR.VmImport_InvalidPlacementOrGuidPolicy);
         if (placement == VmImportPlacementMode.ExistingDirectory &&
             (options.GuidMode != VmImportGuidMode.Preserve || options.ConfigurationDirectory != null || options.DiskDirectory != null))
-            throw new ArgumentException("使用原目录注册必须保留原 GUID，且不能指定配置或磁盘目标目录。");
+            throw new ArgumentException(SR.VmImport_RegisterInPlaceInvalidOptions);
         if (options.Name != null && string.IsNullOrWhiteSpace(options.Name))
-            throw new ArgumentException("导入名称不能只包含空白。");
+            throw new ArgumentException(SR.VmImport_NameCannotBeWhitespace);
         static string? DirectoryOption(string? path)
         {
             if (path == null) return null;
             if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
-                throw new ArgumentException("导入目录必须是完整的绝对路径。");
+                throw new ArgumentException(SR.VmImport_DirectoryMustBeAbsolute);
             return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         }
         ArgumentNullException.ThrowIfNull(options.SwitchMappings);
@@ -30,7 +30,7 @@ public static partial class VmImportService
         foreach (var (source, target) in options.SwitchMappings)
         {
             if (source == Guid.Empty || target == Guid.Empty)
-                throw new ArgumentException("交换机映射不能使用空 GUID；断开连接请使用 null。");
+                throw new ArgumentException(SR.VmImport_SwitchMappingEmptyGuid);
             mappings.Add(source, target);
         }
         return new(options.GuidMode)
@@ -51,9 +51,9 @@ public static partial class VmImportService
         foreach (var (source, target) in options.SwitchMappings)
         {
             if (!session.Preview.SourceSwitchIds.Contains(source))
-                throw new ArgumentException($"来源预览没有交换机 {source:D}，请重新核对映射。");
+                throw new ArgumentException(SR.VmImport_PreviewSwitchNotFound(source));
             if (target is Guid destination && !availableSwitches.Contains(destination))
-                throw new InvalidOperationException($"目标交换机 {destination:D} 不存在，未开始导入。");
+                throw new InvalidOperationException(SR.VmImport_TargetSwitchNotFound(destination));
         }
         string name = options.Name ?? session.Preview.Name;
         string config = session.SourceRoot, disk = session.SourceRoot;
@@ -67,9 +67,9 @@ public static partial class VmImportService
             {
                 // 失败清理不得触及来源文件；目录相同或互为祖先都不是复制目标。
                 if (IsSameOrWithin(target, session.SourceRoot) || IsSameOrWithin(session.SourceRoot, target))
-                    throw new ArgumentException("复制导入的目标目录不能与来源目录相同或互相包含。");
+                    throw new ArgumentException(SR.VmImport_CopyTargetOverlapsSourceDirectory);
                 if (session.SourceKind == VmImportSourceKind.Zip && IsWithin(session.SourcePath, target))
-                    throw new ArgumentException("目标目录不能包含源 ZIP 文件。");
+                    throw new ArgumentException(SR.VmImport_TargetDirectoryContainsSourceZip);
             }
         }
         return new(name, config, disk, options.GuidMode == VmImportGuidMode.GenerateNew, options.SwitchMappings);
@@ -78,7 +78,7 @@ public static partial class VmImportService
     private static string DefaultTarget(string root, string suffix)
     {
         if (string.IsNullOrWhiteSpace(root) || !Path.IsPathFullyQualified(root))
-            throw new InvalidOperationException("宿主未提供有效默认目录，请明确指定目标目录。");
+            throw new InvalidOperationException(SR.VmImport_HostDefaultDirectoryInvalid);
         return Path.GetFullPath(Path.Combine(root, suffix));
     }
 
@@ -89,9 +89,9 @@ public static partial class VmImportService
     internal static void ValidateImportGuid(Guid original, VmImportGuidMode mode, IReadOnlySet<Guid> used)
     {
         if (mode == VmImportGuidMode.GenerateNew) return;
-        if (original == Guid.Empty) throw new InvalidDataException("没有取得源 GUID，不能选择保留原身份。");
+        if (original == Guid.Empty) throw new InvalidDataException(SR.VmImport_SourceGuidMissingForRetain);
         if (used.Contains(original))
-            throw new InvalidOperationException($"宿主已存在 GUID 为 {original:D} 的虚拟机或导入计划；保留身份的导入未执行。");
+            throw new InvalidOperationException(SR.VmImport_RetainedGuidAlreadyExists(original));
     }
 
     private static async Task ConfigureImportOptionsAsync(VmImportSession session, VmImportOptions options,
@@ -130,7 +130,7 @@ public static partial class VmImportService
         {
             if (target == null) return string.Empty;
             if (!available.TryGetValue(target.Value, out string? path))
-                throw new InvalidOperationException($"目标交换机 {target:D} 已不存在，未改接其他交换机。");
+                throw new InvalidOperationException(SR.VmImport_TargetSwitchNoLongerExists(target));
             return path;
         }
         return source == Guid.Empty || available.ContainsKey(source) ? null : string.Empty;

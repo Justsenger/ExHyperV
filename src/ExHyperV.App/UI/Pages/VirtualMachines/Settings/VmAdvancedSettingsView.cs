@@ -38,7 +38,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         MinWidth = 42,
         IsEnabled = true
     };
-    private readonly SettingsSegmentedPill defaultSessionPill = new() { Width = 288 };
+    private readonly SettingsSegmentedPill defaultSessionPill = new() { MinWidth = 288 };
     private readonly ToggleSwitch console = Switch();
     private readonly ToggleSwitch numLock = Switch();
     private readonly ToggleSwitch lockOnDisconnect = Switch();
@@ -518,7 +518,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         ApplyCardState(meta.Label, meta.Info, target, meta.Description,
             available: value.HasValue, editable: editable, value.Error, lockedReason);
         if (!value.HasValue && value.State is VmQueryValueState.Failed or VmQueryValueState.Unavailable or VmQueryValueState.Ambiguous)
-            errors.Add(meta.Title + "：" + (value.Error ?? L10n.Get("Common_ReadFailed")));
+            errors.Add(L10n.Format("Common_LabeledValue", meta.Title, value.Error ?? L10n.Get("Common_ReadFailed")));
     }
 
     private Task SubmitResolutionAsync() =>

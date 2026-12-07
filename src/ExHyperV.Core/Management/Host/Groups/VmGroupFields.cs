@@ -14,7 +14,7 @@ public static class VmGroupFields
     /// <references><see cref="VmGroupService"/>。</references>
     /// <modification kind="supported" input="moves、targetId" submission="成员移动">分组归属变化不会改变分组自身的身份；空目标表示不属于任何分组。<see cref="VmGroupService.MoveAsync"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<Guid> Id = new("Group.Id", "分组身份", "所属分组", VmQueryCollection.Groups, "Groups", "Id");
+    public static readonly VmQueryField<Guid> Id = new("Group.Id", nameof(SR.Query_Group_Id), nameof(SR.QueryCategory_Group), VmQueryCollection.Groups, "Groups", "Id");
 
     /// <summary>分组名称：虚拟机直接所属分组的显示名称。</summary>
     /// <fielddoc>
@@ -23,7 +23,7 @@ public static class VmGroupFields
     /// <references><see cref="VmGroupService"/>。</references>
     /// <modification kind="operation" submission="操作流程">分组名称由该组全部成员共用；重命名后所有成员看到相同的新名称。<see cref="VmGroupService.RenameAsync"/>、<see cref="VmGroupService.MoveAsync"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<string> Name = new("Group.Name", "分组名称", "所属分组", VmQueryCollection.Groups, "Groups", "Name");
+    public static readonly VmQueryField<string> Name = new("Group.Name", nameof(SR.Query_Group_Name), nameof(SR.QueryCategory_Group), VmQueryCollection.Groups, "Groups", "Name");
 
     internal static readonly VmQueryField[] Items = [Id, Name];
 }

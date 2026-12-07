@@ -14,7 +14,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.Count" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format">正整数，例如 <c>4</c> 表示 4 个虚拟处理器。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<int> Count = new("Processor.Count", "处理器数量", "处理器", VmQueryCollection.VirtualMachine, "Processor", "VirtualQuantity");
+    public static readonly VmQueryField<int> Count = new("Processor.Count", nameof(SR.Query_Processor_Count), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "VirtualQuantity");
 
     /// <summary>处理器保留比例：为虚拟机保留的处理器资源比例，单位为 0.001%；100000 表示 100%。</summary>
     /// <fielddoc>
@@ -24,7 +24,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.Reservation" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format">单位为 0.001%；<c>100000</c> 表示 100%，<c>50000</c> 表示 50%。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> Reservation = new("Processor.Reservation", "处理器保留比例", "处理器", VmQueryCollection.VirtualMachine, "Processor", "Reservation", o => Convert.ToUInt64(o));
+    public static readonly VmQueryField<ulong> Reservation = new("Processor.Reservation", nameof(SR.Query_Processor_Reservation), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "Reservation", o => Convert.ToUInt64(o));
 
     /// <summary>处理器限制比例：虚拟机可使用的处理器资源上限，单位为 0.001%；100000 表示 100%。</summary>
     /// <fielddoc>
@@ -34,7 +34,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.Limit" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format">单位为 0.001%；<c>100000</c> 表示 100%，<c>50000</c> 表示 50%。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> Limit = new("Processor.Limit", "处理器限制比例", "处理器", VmQueryCollection.VirtualMachine, "Processor", "Limit", o => Convert.ToUInt64(o));
+    public static readonly VmQueryField<ulong> Limit = new("Processor.Limit", nameof(SR.Query_Processor_Limit), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "Limit", o => Convert.ToUInt64(o));
 
     /// <summary>处理器相对权重：处理器资源发生竞争时，虚拟机参与资源分配的相对权重。</summary>
     /// <fielddoc>
@@ -44,7 +44,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.RelativeWeight" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format">整数权重；数值越大，资源竞争时的相对优先级越高。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<int> RelativeWeight = new("Processor.RelativeWeight", "处理器相对权重", "处理器", VmQueryCollection.VirtualMachine, "Processor", "Weight");
+    public static readonly VmQueryField<int> RelativeWeight = new("Processor.RelativeWeight", nameof(SR.Query_Processor_RelativeWeight), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "Weight");
 
     /// <summary>嵌套虚拟化：是否向来宾公开硬件虚拟化扩展，用于运行嵌套虚拟机。</summary>
     /// <fielddoc>
@@ -54,7 +54,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.ExposeVirtualizationExtensions" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="options"><c>true</c>：公开硬件虚拟化扩展；<c>false</c>：不公开。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> ExposeVirtualizationExtensions = new("Processor.ExposeVirtualizationExtensions", "嵌套虚拟化", "处理器", VmQueryCollection.VirtualMachine, "Processor", "ExposeVirtualizationExtensions");
+    public static readonly VmQueryField<bool> ExposeVirtualizationExtensions = new("Processor.ExposeVirtualizationExtensions", nameof(SR.Query_Processor_ExposeVirtualizationExtensions), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "ExposeVirtualizationExtensions");
 
     /// <summary>当虚拟机的设备模拟等操作持续占用过多宿主处理器时间时，Hyper-V 对相关处理进行节流，减轻它对其他虚拟机和宿主任务的影响。</summary>
     /// <fielddoc>
@@ -64,7 +64,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.EnableHostResourceProtection" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="options"><c>true</c>：启用宿主资源保护；<c>false</c>：关闭。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> EnableHostResourceProtection = new("Processor.EnableHostResourceProtection", "宿主资源保护", "处理器", VmQueryCollection.VirtualMachine, "Processor", "EnableHostResourceProtection");
+    public static readonly VmQueryField<bool> EnableHostResourceProtection = new("Processor.EnableHostResourceProtection", nameof(SR.Query_Processor_EnableHostResourceProtection), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "EnableHostResourceProtection");
 
     /// <summary>启用处理器迁移兼容：开启后限制向来宾公开的处理器功能，以提高不同处理器宿主之间迁移的兼容性。</summary>
     /// <fielddoc label="启用处理器迁移兼容">
@@ -74,7 +74,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.CompatibilityForMigrationEnabled" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="options"><c>true</c>：开启；<c>false</c>：关闭。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> CompatibilityForMigrationEnabled = new("Processor.CompatibilityForMigrationEnabled", "迁移兼容", "处理器", VmQueryCollection.VirtualMachine, "Processor", "LimitProcessorFeatures");
+    public static readonly VmQueryField<bool> CompatibilityForMigrationEnabled = new("Processor.CompatibilityForMigrationEnabled", nameof(SR.Query_Processor_CompatibilityForMigrationEnabled), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "LimitProcessorFeatures");
 
     /// <summary>迁移兼容模式：迁移兼容采用的处理器功能集模式。</summary>
     /// <fielddoc>
@@ -83,7 +83,7 @@ public static class VmProcessorFields
     /// <references><see cref="VmProcessorService"/>。</references>
     /// <modification kind="supported" input="newSettings.CompatibilityForMigrationMode" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<VmMigrationCompatibilityMode> CompatibilityForMigrationMode = new("Processor.CompatibilityForMigrationMode", "迁移兼容模式", "处理器", VmQueryCollection.VirtualMachine, "Processor", "LimitProcessorFeaturesMode");
+    public static readonly VmQueryField<VmMigrationCompatibilityMode> CompatibilityForMigrationMode = new("Processor.CompatibilityForMigrationMode", nameof(SR.Query_Processor_CompatibilityForMigrationMode), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "LimitProcessorFeaturesMode");
 
     /// <summary>旧系统兼容：是否限制来宾可见的 CPUID 功能，以兼容较旧的操作系统。</summary>
     /// <fielddoc>
@@ -93,7 +93,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.CompatibilityForOlderOperatingSystemsEnabled" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="options"><c>true</c>：启用旧系统兼容限制；<c>false</c>：关闭。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> CompatibilityForOlderOperatingSystemsEnabled = new("Processor.CompatibilityForOlderOperatingSystemsEnabled", "旧系统兼容", "处理器", VmQueryCollection.VirtualMachine, "Processor", "LimitCPUID");
+    public static readonly VmQueryField<bool> CompatibilityForOlderOperatingSystemsEnabled = new("Processor.CompatibilityForOlderOperatingSystemsEnabled", nameof(SR.Query_Processor_CompatibilityForOlderOperatingSystemsEnabled), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "LimitCPUID");
 
     /// <summary>同时多线程模式：向来宾呈现的同时多线程模式。</summary>
     /// <fielddoc>
@@ -102,7 +102,7 @@ public static class VmProcessorFields
     /// <references><see cref="VmProcessorService"/>。</references>
     /// <modification kind="supported" input="newSettings.SmtMode" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<SmtMode> SmtMode = new("Processor.SmtMode", "同时多线程模式", "处理器", VmQueryCollection.VirtualMachine, "Processor", "HwThreadsPerCore", o => Convert.ToUInt64(o) switch { 0 => Models.SmtMode.Inherit, 1 => Models.SmtMode.SingleThread, _ => Models.SmtMode.MultiThread });
+    public static readonly VmQueryField<SmtMode> SmtMode = new("Processor.SmtMode", nameof(SR.Query_Processor_SmtMode), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "HwThreadsPerCore", o => Convert.ToUInt64(o) switch { 0 => Models.SmtMode.Inherit, 1 => Models.SmtMode.SingleThread, _ => Models.SmtMode.MultiThread });
 
     /// <summary>隐藏推测执行缓解控制：是否向来宾隐藏用于缓解推测执行侧信道漏洞的处理器控制能力。</summary>
     /// <fielddoc label="隐藏推测执行缓解控制">
@@ -112,7 +112,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.DisableSpeculationControls" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="options"><c>true</c>：隐藏这些控制能力；<c>false</c>：不额外隐藏。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> DisableSpeculationControls = new("Processor.DisableSpeculationControls", "禁用推测控制", "处理器", VmQueryCollection.VirtualMachine, "Processor", "DisableSpeculationControls");
+    public static readonly VmQueryField<bool> DisableSpeculationControls = new("Processor.DisableSpeculationControls", nameof(SR.Query_Processor_DisableSpeculationControls), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "DisableSpeculationControls");
 
     /// <summary>报告虚拟机的架构化性能监测配置。它与通用 PMU 配置分别记录，具体开放的计数器和事件取决于宿主处理器。</summary>
     /// <fielddoc>
@@ -122,7 +122,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.EnablePerfmonArchPmu" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="options"><c>true</c>：开放体系结构 PMU；<c>false</c>：不开放。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> EnablePerfmonArchPmu = new("Processor.EnablePerfmonArchPmu", "架构性能监测", "处理器", VmQueryCollection.VirtualMachine, "Processor", "EnablePerfmonArchPmu");
+    public static readonly VmQueryField<bool> EnablePerfmonArchPmu = new("Processor.EnablePerfmonArchPmu", nameof(SR.Query_Processor_EnablePerfmonArchPmu), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "EnablePerfmonArchPmu");
 
     /// <summary>允许来宾读取 ACNT/MCNT（APERF/MPERF）频率反馈计数器。来宾可用两者在一段时间内的增量比值估算处理器有效运行频率。</summary>
     /// <fielddoc>
@@ -132,7 +132,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.AllowAcountMcount" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="options"><c>true</c>：允许访问 ACNT/MCNT；<c>false</c>：不允许。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> AllowAcountMcount = new("Processor.AllowAcountMcount", "活动计数器", "处理器", VmQueryCollection.VirtualMachine, "Processor", "AllowAcountMcount");
+    public static readonly VmQueryField<bool> AllowAcountMcount = new("Processor.AllowAcountMcount", nameof(SR.Query_Processor_AllowAcountMcount), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "AllowAcountMcount");
 
     /// <summary>处理器品牌字符串：向来宾公开的处理器品牌名称字符串。</summary>
     /// <fielddoc>
@@ -141,7 +141,7 @@ public static class VmProcessorFields
     /// <references><see cref="VmProcessorService"/>。</references>
     /// <modification kind="supported" input="newSettings.CpuBrandString" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<string> CpuBrandString = new("Processor.CpuBrandString", "处理器品牌字符串", "处理器", VmQueryCollection.VirtualMachine, "Processor", "CpuBrandString");
+    public static readonly VmQueryField<string> CpuBrandString = new("Processor.CpuBrandString", nameof(SR.Query_Processor_CpuBrandString), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "CpuBrandString");
 
     /// <summary>中断控制器模式：向来宾呈现的 APIC 中断控制器模式。</summary>
     /// <fielddoc>
@@ -150,7 +150,7 @@ public static class VmProcessorFields
     /// <references><see cref="VmProcessorService"/>。</references>
     /// <modification kind="supported" input="newSettings.ApicMode" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<VmApicMode> ApicMode = new("Processor.ApicMode", "中断控制器模式", "处理器", VmQueryCollection.VirtualMachine, "Processor", "ApicMode");
+    public static readonly VmQueryField<VmApicMode> ApicMode = new("Processor.ApicMode", nameof(SR.Query_Processor_ApicMode), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "ApicMode");
 
     /// <summary>三级缓存路数：向来宾呈现的三级缓存相联路数；0 表示采用默认配置。</summary>
     /// <fielddoc>
@@ -160,7 +160,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.L3CacheWays" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format">整数，单位为路；<c>0</c> 表示采用默认配置。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<uint> L3CacheWays = new("Processor.L3CacheWays", "三级缓存路数", "处理器", VmQueryCollection.VirtualMachine, "Processor", "L3CacheWays");
+    public static readonly VmQueryField<uint> L3CacheWays = new("Processor.L3CacheWays", nameof(SR.Query_Processor_L3CacheWays), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "L3CacheWays");
 
     /// <summary>三级缓存处理器分布策略：虚拟处理器在虚拟三级缓存域之间的分布策略。</summary>
     /// <fielddoc>
@@ -169,7 +169,7 @@ public static class VmProcessorFields
     /// <references><see cref="VmProcessorService"/>。</references>
     /// <modification kind="supported" input="newSettings.L3DistributionPolicy" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<L3DistributionPolicy> L3DistributionPolicy = new("Processor.L3DistributionPolicy", "三级缓存处理器分布策略", "处理器", VmQueryCollection.VirtualMachine, "Processor", "L3ProcessorDistributionPolicy");
+    public static readonly VmQueryField<L3DistributionPolicy> L3DistributionPolicy = new("Processor.L3DistributionPolicy", nameof(SR.Query_Processor_L3DistributionPolicy), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "L3ProcessorDistributionPolicy");
 
     /// <summary>大页拆分策略：二级地址转换使用的大页拆分缓解策略。</summary>
     /// <fielddoc>
@@ -178,7 +178,7 @@ public static class VmProcessorFields
     /// <references><see cref="VmProcessorService"/>。</references>
     /// <modification kind="supported" input="newSettings.PageShatterMode" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<PageShatterMode> PageShatterMode = new("Processor.PageShatterMode", "大页拆分策略", "处理器", VmQueryCollection.VirtualMachine, "Processor", "EnablePageShattering");
+    public static readonly VmQueryField<PageShatterMode> PageShatterMode = new("Processor.PageShatterMode", nameof(SR.Query_Processor_PageShatterMode), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "EnablePageShattering");
 
     /// <summary>处理器频率上限：为虚拟机配置的处理器频率上限，单位为 MHz。</summary>
     /// <fielddoc>
@@ -188,7 +188,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.PerfCpuFreqCapMhz" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format">整数，单位为 MHz；例如 <c>2400</c> 表示 2.4 GHz。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<uint> PerfCpuFreqCapMhz = new("Processor.PerfCpuFreqCapMhz", "处理器频率上限", "处理器", VmQueryCollection.VirtualMachine, "Processor", "PerfCpuFreqCapMhz");
+    public static readonly VmQueryField<uint> PerfCpuFreqCapMhz = new("Processor.PerfCpuFreqCapMhz", nameof(SR.Query_Processor_PerfCpuFreqCapMhz), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "PerfCpuFreqCapMhz");
 
     /// <summary>处理器频率下限：为虚拟机配置的处理器频率下限，单位为 MHz。</summary>
     /// <fielddoc>
@@ -198,7 +198,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.PerfCpuFreqMinMhz" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format">整数，单位为 MHz；例如 <c>2400</c> 表示 2.4 GHz。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<uint> PerfCpuFreqMinMhz = new("Processor.PerfCpuFreqMinMhz", "处理器频率下限", "处理器", VmQueryCollection.VirtualMachine, "Processor", "PerfCpuFreqMinMhz");
+    public static readonly VmQueryField<uint> PerfCpuFreqMinMhz = new("Processor.PerfCpuFreqMinMhz", nameof(SR.Query_Processor_PerfCpuFreqMinMhz), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "PerfCpuFreqMinMhz");
 
     /// <summary>处理器期望频率：为虚拟机配置的期望处理器频率，单位为 MHz。</summary>
     /// <fielddoc>
@@ -208,7 +208,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.PerfCpuFreqDesiredMhz" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format"><c>0</c>：自主性能选择；正整数：目标频率，单位为 MHz，例如 <c>2400</c> 表示 2.4 GHz。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<uint> PerfCpuFreqDesiredMhz = new("Processor.PerfCpuFreqDesiredMhz", "处理器期望频率", "处理器", VmQueryCollection.VirtualMachine, "Processor", "PerfCpuFreqDesiredMhz");
+    public static readonly VmQueryField<uint> PerfCpuFreqDesiredMhz = new("Processor.PerfCpuFreqDesiredMhz", nameof(SR.Query_Processor_PerfCpuFreqDesiredMhz), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "PerfCpuFreqDesiredMhz");
 
     /// <summary>能耗性能偏好：处理器自主调频时，在性能与能效之间取舍的偏好。</summary>
     /// <fielddoc>
@@ -219,7 +219,7 @@ public static class VmProcessorFields
     /// <references><see cref="VmProcessorService"/>。</references>
     /// <modification kind="supported" input="newSettings.PerfCpuEnergyPerformancePreference" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<uint> PerfCpuEnergyPerformancePreference = new("Processor.PerfCpuEnergyPerformancePreference", "能耗性能偏好", "处理器", VmQueryCollection.VirtualMachine, "Processor", "PerfCpuEnergyPerformancePreference");
+    public static readonly VmQueryField<uint> PerfCpuEnergyPerformancePreference = new("Processor.PerfCpuEnergyPerformancePreference", nameof(SR.Query_Processor_PerfCpuEnergyPerformancePreference), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "PerfCpuEnergyPerformancePreference");
 
     /// <summary>自主活动窗口：向宿主提交的自主调频活动窗口提示。</summary>
     /// <fielddoc>
@@ -230,7 +230,7 @@ public static class VmProcessorFields
     /// <references><see cref="VmProcessorService"/>。</references>
     /// <modification kind="supported" input="newSettings.PerfCpuAutonomousActivityWindow" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<uint> PerfCpuAutonomousActivityWindow = new("Processor.PerfCpuAutonomousActivityWindow", "自主活动窗口", "处理器", VmQueryCollection.VirtualMachine, "Processor", "PerfCpuAutonomousActivityWindow");
+    public static readonly VmQueryField<uint> PerfCpuAutonomousActivityWindow = new("Processor.PerfCpuAutonomousActivityWindow", nameof(SR.Query_Processor_PerfCpuAutonomousActivityWindow), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "PerfCpuAutonomousActivityWindow");
 
     /// <summary>忽略宿主最大频率：虚拟机的处理器频率策略是否忽略宿主最大频率限制。</summary>
     /// <fielddoc>
@@ -240,7 +240,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.PerfCpuIgnoreHostMaxFrequency" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="options"><c>true</c>：忽略宿主最大频率限制；<c>false</c>：遵循限制。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> PerfCpuIgnoreHostMaxFrequency = new("Processor.PerfCpuIgnoreHostMaxFrequency", "忽略宿主最大频率", "处理器", VmQueryCollection.VirtualMachine, "Processor", "PerfCpuIgnoreHostMaxFrequency");
+    public static readonly VmQueryField<bool> PerfCpuIgnoreHostMaxFrequency = new("Processor.PerfCpuIgnoreHostMaxFrequency", nameof(SR.Query_Processor_PerfCpuIgnoreHostMaxFrequency), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "PerfCpuIgnoreHostMaxFrequency");
 
     /// <summary>向来宾开放处理器性能计数器，供来宾内的分析工具统计指令、周期和缓存事件，定位程序性能瓶颈。PEBS 和 IPT 需要同时启用 PMU。</summary>
     /// <fielddoc>
@@ -250,7 +250,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.EnablePerfmonPmu" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="options"><c>true</c>：开放 PMU；<c>false</c>：不开放。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> EnablePerfmonPmu = new("Processor.EnablePerfmonPmu", "性能监测单元", "处理器", VmQueryCollection.VirtualMachine, "Processor", "EnablePerfmonPmu");
+    public static readonly VmQueryField<bool> EnablePerfmonPmu = new("Processor.EnablePerfmonPmu", nameof(SR.Query_Processor_EnablePerfmonPmu), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "EnablePerfmonPmu");
 
     /// <summary>向来宾开放最后分支记录（LBR），保存最近执行的分支跳转，供性能分析和调试工具还原代码执行路径。</summary>
     /// <fielddoc>
@@ -260,7 +260,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.EnablePerfmonLbr" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="options"><c>true</c>：开放 LBR；<c>false</c>：不开放。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> EnablePerfmonLbr = new("Processor.EnablePerfmonLbr", "最近分支记录", "处理器", VmQueryCollection.VirtualMachine, "Processor", "EnablePerfmonLbr");
+    public static readonly VmQueryField<bool> EnablePerfmonLbr = new("Processor.EnablePerfmonLbr", nameof(SR.Query_Processor_EnablePerfmonLbr), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "EnablePerfmonLbr");
 
     /// <summary>向来宾开放精确事件采样（PEBS），使性能分析工具把计数器采样关联到具体指令位置。需要同时启用 PMU。</summary>
     /// <fielddoc>
@@ -270,7 +270,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.EnablePerfmonPebs" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="options"><c>true</c>：开放 PEBS；<c>false</c>：不开放。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> EnablePerfmonPebs = new("Processor.EnablePerfmonPebs", "精确事件采样", "处理器", VmQueryCollection.VirtualMachine, "Processor", "EnablePerfmonPebs");
+    public static readonly VmQueryField<bool> EnablePerfmonPebs = new("Processor.EnablePerfmonPebs", nameof(SR.Query_Processor_EnablePerfmonPebs), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "EnablePerfmonPebs");
 
     /// <summary>向来宾开放 Intel Processor Trace（IPT），记录程序控制流，供跟踪和调试工具重建执行过程。需要同时启用 PMU。</summary>
     /// <fielddoc>
@@ -280,7 +280,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.EnablePerfmonIpt" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="options"><c>true</c>：开放 IPT；<c>false</c>：不开放。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> EnablePerfmonIpt = new("Processor.EnablePerfmonIpt", "处理器指令跟踪", "处理器", VmQueryCollection.VirtualMachine, "Processor", "EnablePerfmonIpt");
+    public static readonly VmQueryField<bool> EnablePerfmonIpt = new("Processor.EnablePerfmonIpt", nameof(SR.Query_Processor_EnablePerfmonIpt), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "EnablePerfmonIpt");
 
     /// <summary>硬件隔离扩展：是否为虚拟机启用硬件隔离扩展。</summary>
     /// <fielddoc>
@@ -290,7 +290,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.HardwareIsolationExtensionsEnabled" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="options"><c>true</c>：启用硬件隔离扩展；<c>false</c>：关闭。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> HardwareIsolationExtensionsEnabled = new("Processor.HardwareIsolationExtensionsEnabled", "硬件隔离扩展", "处理器", VmQueryCollection.VirtualMachine, "Processor", "ExtendedVirtualizationExtensions", o => Convert.ToUInt32(o) != 0);
+    public static readonly VmQueryField<bool> HardwareIsolationExtensionsEnabled = new("Processor.HardwareIsolationExtensionsEnabled", nameof(SR.Query_Processor_HardwareIsolationExtensionsEnabled), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "ExtendedVirtualizationExtensions", o => Convert.ToUInt32(o) != 0);
 
     /// <summary>硬件隔离来宾数量上限：配置允许的硬件隔离来宾数量上限。</summary>
     /// <fielddoc>
@@ -300,7 +300,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.MaxHwIsolatedGuests" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format">整数数量，单位为个。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<uint> MaxHwIsolatedGuests = new("Processor.MaxHwIsolatedGuests", "硬件隔离来宾数量上限", "处理器", VmQueryCollection.VirtualMachine, "Processor", "MaxHwIsolatedGuests");
+    public static readonly VmQueryField<uint> MaxHwIsolatedGuests = new("Processor.MaxHwIsolatedGuests", nameof(SR.Query_Processor_MaxHwIsolatedGuests), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "MaxHwIsolatedGuests");
 
     /// <summary>每插槽处理器簇上限：每个虚拟处理器插槽可包含的处理器簇数量上限。</summary>
     /// <fielddoc>
@@ -310,7 +310,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.MaxClusterCountPerSocket" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format">整数数量，单位为个。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<uint> MaxClusterCountPerSocket = new("Processor.MaxClusterCountPerSocket", "每插槽处理器簇上限", "处理器", VmQueryCollection.VirtualMachine, "Processor", "MaxClusterCountPerSocket");
+    public static readonly VmQueryField<uint> MaxClusterCountPerSocket = new("Processor.MaxClusterCountPerSocket", nameof(SR.Query_Processor_MaxClusterCountPerSocket), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "MaxClusterCountPerSocket");
 
     /// <summary>每三级缓存域处理器上限：每个虚拟三级缓存域可包含的虚拟处理器数量上限。</summary>
     /// <fielddoc>
@@ -320,7 +320,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.MaxProcessorCountPerL3" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format">整数数量，单位为个。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<uint> MaxProcessorCountPerL3 = new("Processor.MaxProcessorCountPerL3", "每三级缓存域处理器上限", "处理器", VmQueryCollection.VirtualMachine, "Processor", "MaxProcessorCountPerL3");
+    public static readonly VmQueryField<uint> MaxProcessorCountPerL3 = new("Processor.MaxProcessorCountPerL3", nameof(SR.Query_Processor_MaxProcessorCountPerL3), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "MaxProcessorCountPerL3");
 
     /// <summary>每 NUMA 节点处理器上限：每个虚拟 NUMA 节点可包含的虚拟处理器数量上限。</summary>
     /// <fielddoc>
@@ -330,7 +330,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.MaxProcessorsPerNumaNode" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format">整数数量，单位为个。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> MaxProcessorsPerNumaNode = new("Processor.MaxProcessorsPerNumaNode", "每 NUMA 节点处理器上限", "处理器", VmQueryCollection.VirtualMachine, "Processor", "MaxProcessorsPerNumaNode");
+    public static readonly VmQueryField<ulong> MaxProcessorsPerNumaNode = new("Processor.MaxProcessorsPerNumaNode", nameof(SR.Query_Processor_MaxProcessorsPerNumaNode), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "MaxProcessorsPerNumaNode");
 
     /// <summary>每插槽 NUMA 节点上限：每个虚拟处理器插槽可包含的 NUMA 节点数量上限。</summary>
     /// <fielddoc>
@@ -340,7 +340,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.MaxNumaNodesPerSocket" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format">整数数量，单位为个。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> MaxNumaNodesPerSocket = new("Processor.MaxNumaNodesPerSocket", "每插槽 NUMA 节点上限", "处理器", VmQueryCollection.VirtualMachine, "Processor", "MaxNumaNodesPerSocket");
+    public static readonly VmQueryField<ulong> MaxNumaNodesPerSocket = new("Processor.MaxNumaNodesPerSocket", nameof(SR.Query_Processor_MaxNumaNodesPerSocket), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "MaxNumaNodesPerSocket");
 
     /// <summary>来宾可使用的物理地址位数，限制来宾物理地址空间的范围。</summary>
     /// <fielddoc>
@@ -350,7 +350,7 @@ public static class VmProcessorFields
     /// <modification kind="supported" input="newSettings.PhysicalAddressWidth" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// <values kind="format">整数，单位为位（bit）。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<uint> PhysicalAddressWidth = new("Processor.PhysicalAddressWidth", "物理地址宽度", "处理器", VmQueryCollection.VirtualMachine, "Processor", "PhysicalAddressWidth");
+    public static readonly VmQueryField<uint> PhysicalAddressWidth = new("Processor.PhysicalAddressWidth", nameof(SR.Query_Processor_PhysicalAddressWidth), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "PhysicalAddressWidth");
 
     /// <summary>本地外设中断模式：虚拟机使用的本地外设中断（LPI）模式。</summary>
     /// <fielddoc>
@@ -359,7 +359,7 @@ public static class VmProcessorFields
     /// <references><see cref="VmProcessorService"/>。</references>
     /// <modification kind="supported" input="newSettings.LpiMode" submission="明确选择字段"><see cref="M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<LpiMode> LpiMode = new("Processor.LpiMode", "本地外设中断模式", "处理器", VmQueryCollection.VirtualMachine, "Processor", "LpiMode");
+    public static readonly VmQueryField<LpiMode> LpiMode = new("Processor.LpiMode", nameof(SR.Query_Processor_LpiMode), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Processor", "LpiMode");
 
     /// <summary>处理器使用率：本次取得的各虚拟处理器使用率的算术平均值，100 表示 100%。</summary>
     /// <fielddoc>
@@ -371,7 +371,7 @@ public static class VmProcessorFields
     /// <modification kind="readonly" />
     /// <values kind="format">百分数；例如 <c>25</c> 表示 25%。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<double> UsagePercent = new("Processor.UsagePercent", "处理器使用率", "处理器", VmQueryCollection.VirtualMachine, "ProcessorPerformance", "UsagePercent");
+    public static readonly VmQueryField<double> UsagePercent = new("Processor.UsagePercent", nameof(SR.Query_Processor_UsagePercent), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "ProcessorPerformance", "UsagePercent");
 
     internal static readonly VmQueryField[] Items = [Count, Reservation, Limit, RelativeWeight, ExposeVirtualizationExtensions, EnableHostResourceProtection, CompatibilityForMigrationEnabled, CompatibilityForMigrationMode, CompatibilityForOlderOperatingSystemsEnabled, SmtMode, DisableSpeculationControls, EnablePerfmonArchPmu, AllowAcountMcount, CpuBrandString, ApicMode, L3CacheWays, L3DistributionPolicy, PageShatterMode, PerfCpuFreqCapMhz, PerfCpuFreqMinMhz, PerfCpuFreqDesiredMhz, PerfCpuEnergyPerformancePreference, PerfCpuAutonomousActivityWindow, PerfCpuIgnoreHostMaxFrequency, EnablePerfmonPmu, EnablePerfmonLbr, EnablePerfmonPebs, EnablePerfmonIpt, HardwareIsolationExtensionsEnabled, MaxHwIsolatedGuests, MaxClusterCountPerSocket, MaxProcessorCountPerL3, MaxProcessorsPerNumaNode, MaxNumaNodesPerSocket, PhysicalAddressWidth, LpiMode, UsagePercent];
 }

@@ -15,8 +15,8 @@ internal sealed class VmImportLifetime
     {
         lock (_sync)
         {
-            if (_closed) throw new ObjectDisposedException("导入会话", "导入会话已请求释放，不能再次开始导入或准备。");
-            if (_active != null) throw new InvalidOperationException("同一导入会话已有正在进行的操作。");
+            if (_closed) throw new ObjectDisposedException(SR.VmImport_Session, SR.VmImport_SessionDisposing);
+            if (_active != null) throw new InvalidOperationException(SR.VmImport_SessionOperationInProgress);
             var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stop.Token);
             _active = new(TaskCreationOptions.RunContinuationsAsynchronously);
             return new(this, linked);

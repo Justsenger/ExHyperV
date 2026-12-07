@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
+using ExHyperV.Server.Localization;
 
 namespace ExHyperV.Server.Hosting;
 
@@ -75,17 +77,17 @@ internal static class OpenApiDocument
             foreach (var segment in path.Split('/').Where(part => part.StartsWith('{')))
                 parameters.Add(new { name = segment.Trim('{', '}'), @in = "path", required = true, schema = Id });
             var responses = new Dictionary<string, object>();
-            if (result == null) responses["204"] = new { description = "请求已完成。" };
-            else responses["200"] = new { description = "请求已完成。", content = Content(media, result) };
-            if (background) responses["202"] = new { description = "操作已进入队列。", content = Content("application/json", Shape(("operationId", Id))) };
+            if (result == null) responses["204"] = new { description = L.Get("OpenApi_Resp_Completed") };
+            else responses["200"] = new { description = L.Get("OpenApi_Resp_Completed"), content = Content(media, result) };
+            if (background) responses["202"] = new { description = L.Get("OpenApi_Resp_Queued"), content = Content("application/json", Shape(("operationId", Id))) };
             if (path.StartsWith("/binaries/"))
             {
                 var file = new { schema = new { type = "string", format = "binary" } };
-                responses["200"] = new { description = "二进制内容。", content = new Dictionary<string, object>
+                responses["200"] = new { description = L.Get("OpenApi_Resp_Binary"), content = new Dictionary<string, object>
                     { ["application/octet-stream"] = file, ["image/png"] = file, ["image/jpeg"] = file } };
             }
-            if (path == "/auth/login") responses["429"] = new { description = "登录暂时受限，可按 Retry-After 重试。" };
-            responses["default"] = new { description = "请求无效、未经授权或操作失败。", content = Content("application/json", Ref("Error")) };
+            if (path == "/auth/login") responses["429"] = new { description = L.Get("OpenApi_Resp_LoginLimited") };
+            responses["default"] = new { description = L.Get("OpenApi_Resp_DefaultError"), content = Content("application/json", Ref("Error")) };
             var operation = new Dictionary<string, object> { ["summary"] = summary, ["parameters"] = parameters, ["responses"] = responses };
             if (input != null) operation["requestBody"] = new { required = path != "/auth/ws-ticket", content = Content("application/json", input) };
             if (anonymous) operation["security"] = Array.Empty<object>();
@@ -93,7 +95,7 @@ internal static class OpenApiDocument
             if (socket)
             {
                 responses.Remove("204");
-                responses["101"] = new { description = "已升级为 WebSocket。" };
+                responses["101"] = new { description = L.Get("OpenApi_Resp_WsUpgraded") };
                 parameters.Add(Query("ticket", Text));
                 operation["security"] = new object[] { new { bearer = Array.Empty<string>() }, new { wsTicket = Array.Empty<string>() } };
             }
@@ -101,70 +103,70 @@ internal static class OpenApiDocument
             if (!paths.TryGetValue(full, out var methods)) paths[full] = methods = [];
             methods.Add(verb, operation);
         }
-        Route("get", "/health", "查看服务健康状态。", Ref("Health"), anonymous: true);
-        Route("get", "/server/info", "查看权限、运行配置和 Core 契约。", Ref("ServerInfo"));
-        Route("get", "/openapi.json", "读取本服务的 OpenAPI 文档。", Map);
-        Route("get", "/meta/guide", "读取当前 Core 的原始 Markdown 指南。", Text, media: "text/markdown");
-        Route("get", "/meta/field-help", "读取当前 Core 的字段帮助文档。", Map);
-        Route("post", "/auth/login", "使用口令或根令牌建立 24 小时会话。", Ref("LoginReply"), Ref("Login"), anonymous: true);
-        Route("get", "/auth/sessions", "列出有效会话的元数据。", Shape(("sessions", ArrayOf(Ref("Session")))));
-        Route("delete", "/auth/sessions/{sessionId}", "立即吊销会话及其票据。");
-        Route("post", "/auth/logout", "结束当前会话，根令牌保持有效。");
-        Route("post", "/auth/password", "持久保存新口令并吊销现有会话和票据。", input: Shape(("password", Text), ("currentPassword?", Text), ("token?", Text)));
-        Route("post", "/auth/ws-ticket", "领取 30 秒单次票据，空对象使用 v1。", Ref("Ticket"),
+        Route("get", "/health", L.Get("OpenApi_GetHealth"), Ref("Health"), anonymous: true);
+        Route("get", "/server/info", L.Get("OpenApi_GetServerInfo"), Ref("ServerInfo"));
+        Route("get", "/openapi.json", L.Get("OpenApi_GetOpenApi"), Map);
+        Route("get", "/meta/guide", L.Get("OpenApi_GetMetaGuide"), Text, media: "text/markdown");
+        Route("get", "/meta/field-help", L.Get("OpenApi_GetMetaFieldHelp"), Map);
+        Route("post", "/auth/login", L.Get("OpenApi_PostLogin"), Ref("LoginReply"), Ref("Login"), anonymous: true);
+        Route("get", "/auth/sessions", L.Get("OpenApi_GetSessions"), Shape(("sessions", ArrayOf(Ref("Session")))));
+        Route("delete", "/auth/sessions/{sessionId}", L.Get("OpenApi_DeleteSession"));
+        Route("post", "/auth/logout", L.Get("OpenApi_PostLogout"));
+        Route("post", "/auth/password", L.Get("OpenApi_PostPassword"), input: Shape(("password", Text), ("currentPassword?", Text), ("token?", Text)));
+        Route("post", "/auth/ws-ticket", L.Get("OpenApi_PostWsTicket"), Ref("Ticket"),
             new { oneOf = new object[] { new { type = "object", maxProperties = 0 }, Ref("ScopedTicket") } });
-        Route("get", "/vms/{vmId}/console/backends", "查询当前主体可用的后端与扩展状态。", Shape(("vmId", Id),
+        Route("get", "/vms/{vmId}/console/backends", L.Get("OpenApi_GetConsoleBackends"), Shape(("vmId", Id),
             ("backends", ArrayOf(Shape(("backendId", Text), ("rights", Ref("Rights")), ("extension?", Ref("Extension")), ("modes", ArrayOf(Ref("Mode"))))))));
         const string devicePath = "/vms/{vmId}/console/devices/";
         var deviceId = new { type = "string", pattern = "^[A-Fa-f0-9]{64}$" };
         var devices = Shape(("canChange", Flag), ("items", ArrayOf(Shape(("id", deviceId), ("label", Text), ("active", Flag)))));
         var selection = Shape(("id", deviceId));
-        Route("get", devicePath + "display", "读取虚拟机支持的显示模式和当前模式。", devices);
-        Route("post", devicePath + "display/apply", "切换显示模式并返回虚拟机实际生效的值。", devices, selection);
-        Route("get", devicePath + "transport", "读取虚拟机控制台支持的传输模式与当前设置。", devices);
-        Route("post", devicePath + "transport/apply", "切换虚拟机控制台传输模式并返回生效值。", devices, selection);
-        Route("get", devicePath + "camera", "列出可用视频源或当前播放项。", devices);
-        Route("post", devicePath + "camera/start", "开始播放所选视频源。", devices, selection);
-        Route("post", devicePath + "camera/startFile", "从上传视频文件或宿主机本地视频路径开始循环播放。", devices, Shape(("path?", Text)));
-        Route("post", devicePath + "camera/stop", "停止当前视频源。", devices, selection);
-        Route("get", devicePath + "usb", "列出已发布给此虚拟机的 USB 设备。", devices);
-        Route("post", devicePath + "usb/assign", "将所选 USB 设备分配给此虚拟机。", devices, selection);
-        Route("post", devicePath + "usb/return", "将所选 USB 设备归还宿主。", devices, selection);
-        Route("post", devicePath + "usb/recover", "强制收回曾分配给此虚拟机但异常滞留的 USB 设备。", devices, selection);
-        Route("get", "/host/fs", "受控只读浏览宿主机本地盘符、目录和文件列表。",
+        Route("get", devicePath + "display", L.Get("OpenApi_GetDeviceDisplay"), devices);
+        Route("post", devicePath + "display/apply", L.Get("OpenApi_PostDeviceDisplayApply"), devices, selection);
+        Route("get", devicePath + "transport", L.Get("OpenApi_GetDeviceTransport"), devices);
+        Route("post", devicePath + "transport/apply", L.Get("OpenApi_PostDeviceTransportApply"), devices, selection);
+        Route("get", devicePath + "camera", L.Get("OpenApi_GetDeviceCamera"), devices);
+        Route("post", devicePath + "camera/start", L.Get("OpenApi_PostDeviceCameraStart"), devices, selection);
+        Route("post", devicePath + "camera/startFile", L.Get("OpenApi_PostDeviceCameraStartFile"), devices, Shape(("path?", Text)));
+        Route("post", devicePath + "camera/stop", L.Get("OpenApi_PostDeviceCameraStop"), devices, selection);
+        Route("get", devicePath + "usb", L.Get("OpenApi_GetDeviceUsb"), devices);
+        Route("post", devicePath + "usb/assign", L.Get("OpenApi_PostDeviceUsbAssign"), devices, selection);
+        Route("post", devicePath + "usb/return", L.Get("OpenApi_PostDeviceUsbReturn"), devices, selection);
+        Route("post", devicePath + "usb/recover", L.Get("OpenApi_PostDeviceUsbRecover"), devices, selection);
+        Route("get", "/host/fs", L.Get("OpenApi_GetHostFs"),
             Shape(("currentPath", Text), ("parentPath", Text), ("truncated", Flag), ("entries", ArrayOf(Shape(("name", Text), ("fullPath", Text), ("isDirectory", Flag), ("kind", Text))))),
             queries: [Query("path", Text), Query("kind", Text), Query("ext", Text)]);
-        Route("post", "/vms/{vmId}/vtpm/guardian-cert/export", "导出当前宿主机保护者证书 XML（供浏览器下载）。",
+        Route("post", "/vms/{vmId}/vtpm/guardian-cert/export", L.Get("OpenApi_PostVtpmExportCert"),
             Shape(("fileName", Text), ("xmlContent", Text)));
-        Route("post", "/vms/{vmId}/vtpm/grant-host", "从上传的 XML 证书或宿主机路径为虚拟机授权其他宿主机。",
+        Route("post", "/vms/{vmId}/vtpm/grant-host", L.Get("OpenApi_PostVtpmGrantHost"),
             Shape(("success", Flag)), Shape(("xmlContent?", Text), ("hostPath?", Text), ("password?", Text), ("metadataPath?", Text)));
-        Route("get", "/core/catalog", "按文本、工具组、种类和只读标记检索 Core 成员。", Shape(("total", Number), ("offset", Number), ("limit", Number), ("entries", ArrayOf(Ref("Summary")))),
+        Route("get", "/core/catalog", L.Get("OpenApi_GetCoreCatalog"), Shape(("total", Number), ("offset", Number), ("limit", Number), ("entries", ArrayOf(Ref("Summary")))),
             queries: [Query("search", Text), Query("group", Text), Query("kind", Text), Query("includeAuxiliary", Flag), Query("readOnlyOnly", Flag),
                 Query("limit", new { type = "integer", minimum = 1, maximum = 100, @default = 30 }), Query("offset", new { type = "integer", minimum = 0, @default = 0 })]);
-        Route("get", "/core/describe", "查看完整签名、参数与值的 JSON Schema、字段修改说明和异常。", Ref("Description"), queries: [Query("apiId", Text, true)]);
-        Route("post", "/core/call", "调用方法或构造函数，可选择后台执行。", new { allOf = new[] { Ref("Result"), Shape(("operationId", Id)) } }, Ref("Call"), background: true);
-        Route("post", "/core/get", "读取属性、索引器或字段。", Shape(("value", Any)), Ref("Get"));
-        Route("post", "/core/set", "写入属性、索引器或字段。", Shape(("success", Flag)), Ref("Set"));
-        Route("get", "/objects", "列出持有对象和借用状态。", Shape(("objects", ArrayOf(Shape(("handle", Id), ("type", Text), ("owned", Flag), ("activeCalls", Number))))));
-        Route("delete", "/objects/{objectId}", "释放对象并等待资源清理。", Shape(("handle", Id), ("success", Flag)));
-        Route("get", "/operations", "列出运行中及已结束的操作。", Shape(("operations", ArrayOf(Ref("Operation")))));
-        Route("get", "/operations/{operationId}", "读取状态、最终结果、进度和待回答事项。", new { allOf = new[] { Ref("Operation"),
+        Route("get", "/core/describe", L.Get("OpenApi_GetCoreDescribe"), Ref("Description"), queries: [Query("apiId", Text, true)]);
+        Route("post", "/core/call", L.Get("OpenApi_PostCoreCall"), new { allOf = new[] { Ref("Result"), Shape(("operationId", Id)) } }, Ref("Call"), background: true);
+        Route("post", "/core/get", L.Get("OpenApi_PostCoreGet"), Shape(("value", Any)), Ref("Get"));
+        Route("post", "/core/set", L.Get("OpenApi_PostCoreSet"), Shape(("success", Flag)), Ref("Set"));
+        Route("get", "/objects", L.Get("OpenApi_GetObjects"), Shape(("objects", ArrayOf(Shape(("handle", Id), ("type", Text), ("owned", Flag), ("activeCalls", Number))))));
+        Route("delete", "/objects/{objectId}", L.Get("OpenApi_DeleteObject"), Shape(("handle", Id), ("success", Flag)));
+        Route("get", "/operations", L.Get("OpenApi_GetOperations"), Shape(("operations", ArrayOf(Ref("Operation")))));
+        Route("get", "/operations/{operationId}", L.Get("OpenApi_GetOperation"), new { allOf = new[] { Ref("Operation"),
             Shape(("result", Any), ("events", Ref("EventBatch")), ("pendingCallbacks", ArrayOf(Shape(("requestId", Id), ("name", Text), ("arguments", ArrayOf(Any)), ("returnType", Text))))) } },
             queries: [Query("eventLimit", Number)]);
-        Route("post", "/operations/{operationId}/cancel", "请求取消，最终状态以操作结果为准。", Shape(("operationId", Id), ("cancellationRequested", Flag)));
-        Route("post", "/operations/{operationId}/reply", "向挂起的 Core 回调提交回答。", input: Shape(("requestId", Id), ("value", Any)));
-        Route("delete", "/operations/{operationId}", "清理已结束的操作记录。");
-        Route("post", "/events/subscribe", "订阅 Core 事件。", Shape(("subscriptionId", Id)), Shape(("apiId", Text), ("targetObjectId?", Id)));
-        Route("get", "/events/{subscriptionId}", "取出事件及丢弃计数，画面只保留最新帧。", Ref("EventBatch"), queries: [Query("limit", Number)]);
-        Route("delete", "/events/{subscriptionId}", "解绑事件并归还缓冲的画面租约。");
-        Route("get", "/binaries/{objectId}", "读取二进制数据、PNG 画面或 JPEG 截图。", Any);
-        Route("get", "/ws/v1/events", "订阅操作状态、待处理回调和 Core 事件。");
-        Route("get", "/ws/v1/telemetry", "按需订阅宿主机和虚拟机遥测。");
-        Route("get", "/ws/v1/console/{vmId}", "连接原生虚拟机控制台，传输视频、音频和输入。",
+        Route("post", "/operations/{operationId}/cancel", L.Get("OpenApi_PostOperationCancel"), Shape(("operationId", Id), ("cancellationRequested", Flag)));
+        Route("post", "/operations/{operationId}/reply", L.Get("OpenApi_PostOperationReply"), input: Shape(("requestId", Id), ("value", Any)));
+        Route("delete", "/operations/{operationId}", L.Get("OpenApi_DeleteOperation"));
+        Route("post", "/events/subscribe", L.Get("OpenApi_PostEventsSubscribe"), Shape(("subscriptionId", Id)), Shape(("apiId", Text), ("targetObjectId?", Id)));
+        Route("get", "/events/{subscriptionId}", L.Get("OpenApi_GetEvents"), Ref("EventBatch"), queries: [Query("limit", Number)]);
+        Route("delete", "/events/{subscriptionId}", L.Get("OpenApi_DeleteEvents"));
+        Route("get", "/binaries/{objectId}", L.Get("OpenApi_GetBinary"), Any);
+        Route("get", "/ws/v1/events", L.Get("OpenApi_WsEvents"));
+        Route("get", "/ws/v1/telemetry", L.Get("OpenApi_WsTelemetry"));
+        Route("get", "/ws/v1/console/{vmId}", L.Get("OpenApi_WsConsoleV1"),
             queries: [Query("backend", Text), Query("width", Number), Query("height", Number), Query("desktopScale", Number),
                 Query("connectTimeoutMs", Number), Query("frameEncoding", Text), Query("hostCursor", Flag),
                 Query("clipboard", Flag), Query("audioOutput", Flag), Query("audioInput", Flag)]);
-        Route("get", "/ws/v2/console/{vmId}", "使用限域票据订阅控制台。", queries: [Query("backend", Text),
+        Route("get", "/ws/v2/console/{vmId}", L.Get("OpenApi_WsConsoleV2"), queries: [Query("backend", Text),
             Query("requiredFeatures", Number), Query("frameEncoding", Text), Query("hostCursor", Flag), Query("width", Number),
             Query("height", Number), Query("desktopScale", Number), Query("connectTimeoutMs", Number), Query("audioInput", Flag),
             Query("audioOutput", Flag), Query("clipboard", Flag)]);
@@ -184,7 +186,10 @@ internal static class OpenApiDocument
         return JsonSerializer.SerializeToElement(new { openapi = "3.0.3", info = new { title = "ExHyperV.Server", version = Program.Version }, paths,
             security = new[] { new { bearer = Array.Empty<string>() } },
             components = new { schemas, securitySchemes = new { wsTicket = new { type = "apiKey", @in = "query", name = "ticket" }, bearer = new { type = "http", scheme = "bearer",
-                description = "使用根令牌或登录取得的会话令牌。仅回环且尚未配置凭证时允许本机直接访问。" } } } });
+                description = L.Get("OpenApi_BearerDescription") } } } });
     }
-    internal static readonly JsonElement Document = Build();
+
+    private static readonly ConcurrentDictionary<string, JsonElement> Cache = new(StringComparer.Ordinal);
+    internal static JsonElement GetDocument() => Cache.GetOrAdd(L.CurrentLanguageCode, _ => Build());
+    internal static JsonElement Document => GetDocument();
 }

@@ -201,7 +201,7 @@ internal static class HcsApi
     {
         if (groupId == Guid.Empty || processorIndexes is null || processorIndexes.Length == 0)
             return Task.FromResult(ApiResponse.Fail(
-                "创建 CPU 分组需要非空的分组标识和逻辑处理器列表。", kind: ApiErrorKind.InvalidArgument));
+                SR.Infra_HcsCpuGroupIdAndProcessorsRequired, kind: ApiErrorKind.InvalidArgument));
 
         // 在排入线程池前固定调用方输入，避免调用期间数组被修改。
         uint[] indexes = processorIndexes.Distinct().Order().ToArray();
@@ -250,7 +250,7 @@ internal static class HcsApi
     public static Task<ApiResponse> DeleteCpuGroupAsync(Guid groupId)
     {
         if (groupId == Guid.Empty)
-            return Task.FromResult(ApiResponse.Fail("CPU 分组标识不能为空。", kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(SR.Infra_HcsCpuGroupIdRequired, kind: ApiErrorKind.InvalidArgument));
 
         return Task.Run(() =>
         {
@@ -309,7 +309,7 @@ internal static class HcsApi
     private static Task<ApiResponse> SetCpuGroupPropertyAsync(Guid groupId, uint propertyCode, uint value, bool valid)
     {
         if (groupId == Guid.Empty || !valid)
-            return Task.FromResult(ApiResponse.Fail("CPU 分组标识或属性值无效。", kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(SR.Infra_HcsCpuGroupPropertyInvalid, kind: ApiErrorKind.InvalidArgument));
         return Task.Run(() =>
         {
             try
@@ -345,30 +345,30 @@ internal static class HcsApi
         {
             // HCS 在没有 CPU 分组时实际返回 Properties:[{}]。
             if (!property.EnumerateObject().Any()) return new();
-            throw new JsonException("HCS CPU 分组响应缺少 CpuGroups。");
+            throw new JsonException(SR.Infra_HcsCpuGroupsMissing);
         }
         if (groupsElement.ValueKind != JsonValueKind.Array)
-            throw new JsonException("HCS CpuGroups 必须是数组。");
+            throw new JsonException(SR.Infra_HcsCpuGroupsMustBeArray);
 
         var groups = groupsElement.Deserialize(ExternalJson.Default.ListHcsCpuGroupDetail)!;
         var ids = new HashSet<Guid>();
         foreach (var group in groups)
         {
             if (group is null || group.GroupId == Guid.Empty || !ids.Add(group.GroupId))
-                throw new JsonException("HCS CPU 分组身份缺失或重复。");
+                throw new JsonException(SR.Common_HcsCpuGroupIdentityInvalid);
             if (group.Affinity is { } affinity)
             {
                 if (affinity.LogicalProcessors is null
                     || affinity.LogicalProcessors.Distinct().Count() != affinity.LogicalProcessors.Length
                     || affinity.LogicalProcessorCount is uint count && count != affinity.LogicalProcessors.Length)
-                    throw new JsonException("HCS CPU 分组的处理器列表或数量无效。");
+                    throw new JsonException(SR.Infra_HcsCpuGroupProcessorsInvalid);
             }
             var codes = new HashSet<uint>();
             foreach (var policy in group.GroupProperties ?? [])
             {
                 if (policy is null || !codes.Add(policy.PropertyCode)
                     || policy.PropertyCode == 0x00010000 && policy.PropertyValue > 65536)
-                    throw new JsonException("HCS CPU 分组策略缺失、重复或超出有效范围。");
+                    throw new JsonException(SR.Infra_HcsCpuGroupPolicyInvalid);
             }
         }
         return groups;
@@ -382,16 +382,16 @@ internal static class HcsApi
             || countElement.ValueKind != JsonValueKind.Number || !countElement.TryGetUInt32(out uint count)
             || !property.TryGetProperty("LogicalProcessors", out var processorsElement)
             || processorsElement.ValueKind != JsonValueKind.Array)
-            throw new JsonException("HCS 处理器拓扑缺少有效的数量或处理器列表。");
+            throw new JsonException(SR.Infra_HcsTopologyDataMissing);
 
         var processors = processorsElement.Deserialize(ExternalJson.Default.ListHcsLogicalProcessor)!;
         var ids = new HashSet<uint>();
         if (count != processors.Count)
-            throw new JsonException("HCS 处理器拓扑数量与列表不一致。");
+            throw new JsonException(SR.Infra_HcsTopologyCountMismatch);
         foreach (var processor in processors)
         {
             if (processor is null || !ids.Add(processor.LpIndex) || processor.RootVpIndex < -1)
-                throw new JsonException("HCS 处理器身份重复、缺失或根分区索引无效。");
+                throw new JsonException(SR.Infra_HcsProcessorIdentityInvalid);
         }
         return processors;
     }
@@ -402,7 +402,7 @@ internal static class HcsApi
             || !root.TryGetProperty("Properties", out var properties)
             || properties.ValueKind != JsonValueKind.Array || properties.GetArrayLength() != 1
             || properties[0].ValueKind != JsonValueKind.Object)
-            throw new JsonException("HCS 单项属性查询必须返回一个有效的 Properties 对象。");
+            throw new JsonException(SR.Infra_HcsPropertyQueryResultInvalid);
         return properties[0];
     }
 }
@@ -444,7 +444,7 @@ internal static class HcsCore
     {
         int initialized = CoInitializeEx(nint.Zero, COINIT_MULTITHREADED);
         if (initialized < 0)
-            throw new COMException("初始化 HCS 所需的 COM 环境失败。", initialized);
+            throw new COMException(SR.Infra_HcsComInitializationFailed, initialized);
 
         nint result = nint.Zero;
         int? nativeHResult = null;
@@ -464,7 +464,7 @@ internal static class HcsCore
             try
             {
                 if (result != nint.Zero && LocalFree(result) != nint.Zero)
-                    cleanupError = new Win32Exception(Marshal.GetLastPInvokeError(), "HCS 返回的结果内存未能释放。");
+                    cleanupError = new Win32Exception(Marshal.GetLastPInvokeError(), SR.Infra_HcsResultMemoryFreeFailed);
             }
             catch (Exception error) { cleanupError = error; }
             // 结果内存清理失败也必须配对本次成功的 COM 初始化。
@@ -476,16 +476,16 @@ internal static class HcsCore
         if (nativeHResult is < 0)
         {
             string message = $"{method} failed. HRESULT: 0x{nativeHResult.Value:X8}. Detail: {text}";
-            if (operationError is not null) message += $" 读取结果诊断失败：{operationError.Message}";
-            if (cleanupError is not null) message += $" 清理失败：{cleanupError.Message}";
+            if (operationError is not null) message += SR.Infra_HcsResultDiagnosticsReadFailed(operationError.Message);
+            if (cleanupError is not null) message += SR.Infra_HcsCleanupFailed(cleanupError.Message);
             throw new HcsException(message, nativeHResult.Value, Combine(operationError, cleanupError));
         }
         if (cleanupError is not null)
         {
             string outcome = nativeHResult is >= 0
-                ? $"系统请求已返回成功（HRESULT 0x{nativeHResult.Value:X8}）"
-                : "系统请求是否完成尚未确认";
-            throw new HcsResultCleanupException($"{method}：{outcome}，但结果清理失败；不得直接重放或反向操作。{cleanupError.Message}",
+                ? SR.Infra_HcsRequestSucceeded(nativeHResult.Value)
+                : SR.Infra_HcsRequestCompletionUnconfirmed;
+            throw new HcsResultCleanupException(SR.Infra_HcsResultCleanupFailedNoReplay(method,outcome,cleanupError.Message),
                 nativeHResult, Combine(operationError, cleanupError)!);
         }
         if (operationError is not null) ExceptionDispatchInfo.Capture(operationError).Throw();

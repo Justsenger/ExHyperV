@@ -14,7 +14,7 @@ public static class VmPowerBatteryFields
     /// <modification kind="supported" input="enabled" submission="单项提交"><see cref="VmPowerService.SetTurnOffOnGuestRestartAsync"/></modification>
     /// <values kind="options"><c>true</c>：来宾重启时关闭虚拟机；<c>false</c>：执行重启。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> TurnOffOnGuestRestart = new("PowerBattery.TurnOffOnGuestRestart", "来宾重启时关机", "电源", VmQueryCollection.VirtualMachine, "Settings", "TurnOffOnGuestRestart");
+    public static readonly VmQueryField<bool> TurnOffOnGuestRestart = new("PowerBattery.TurnOffOnGuestRestart", nameof(SR.Query_PowerBattery_TurnOffOnGuestRestart), nameof(SR.QueryCategory_Power), VmQueryCollection.VirtualMachine, "Settings", "TurnOffOnGuestRestart");
 
     /// <summary>来宾休眠支持：是否为虚拟机启用来宾休眠支持。</summary>
     /// <fielddoc>
@@ -26,7 +26,7 @@ public static class VmPowerBatteryFields
     /// <modification kind="supported" input="enabled" submission="单项提交">虚拟机未运行时可修改。<see cref="VmPowerService.SetHibernationEnabledAsync"/></modification>
     /// <values kind="options"><c>true</c>：允许来宾休眠；<c>false</c>：不允许。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> EnableHibernation = new("PowerBattery.EnableHibernation", "来宾休眠支持", "电源", VmQueryCollection.VirtualMachine, "Settings", "EnableHibernation");
+    public static readonly VmQueryField<bool> EnableHibernation = new("PowerBattery.EnableHibernation", nameof(SR.Query_PowerBattery_EnableHibernation), nameof(SR.QueryCategory_Power), VmQueryCollection.VirtualMachine, "Settings", "EnableHibernation");
 
     /// <summary>虚拟电池开关：虚拟机是否配置了虚拟电池组件。</summary>
     /// <fielddoc>
@@ -37,7 +37,7 @@ public static class VmPowerBatteryFields
     /// <modification kind="supported" input="enabled" submission="单项提交"><see cref="VmPowerService.SetBatteryEnabledAsync"/></modification>
     /// <values kind="options"><c>true</c>：配置了虚拟电池；<c>false</c>：未配置。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> BatteryEnabled = new("PowerBattery.BatteryEnabled", "虚拟电池开关", "电源", VmQueryCollection.VirtualMachine, "Battery", "BatteryEnabled");
+    public static readonly VmQueryField<bool> BatteryEnabled = new("PowerBattery.BatteryEnabled", nameof(SR.Query_PowerBattery_BatteryEnabled), nameof(SR.QueryCategory_Power), VmQueryCollection.VirtualMachine, "Battery", "BatteryEnabled");
 
     internal static readonly VmQueryField[] Items = [TurnOffOnGuestRestart, EnableHibernation, BatteryEnabled];
 }

@@ -1,0 +1,139 @@
+/* ============================================================================
+   Network Adapter Workbench Redesign Candidates (A / B / C)
+   ============================================================================ */
+.nic-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nic-section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nic-head-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--TextFillColorSecondaryBrush);
+  background: var(--VmBadgeBrush);
+  border: 1px solid var(--VmKvWellBorderBrush);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.nic-mac-preview {
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  letter-spacing: 0.3px;
+}
+
+.nic-adv-drawer {
+  border-radius: 6px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--SubtleFillColorTertiaryBrush);
+  overflow: hidden;
+}
+
+.nic-adv-drawer-head {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: none;
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease;
+}
+
+.nic-adv-drawer-head:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.nic-adv-drawer.is-open .nic-adv-drawer-head {
+  border-bottom: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+
+.nic-adv-drawer-body {
+  padding: 12px 14px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nic-policy-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nic-banner-line {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 2px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.nic-banner-title {
+  color: var(--TextFillColorPrimaryBrush);
+  font-weight: 500;
+}
+
+.nic-banner-detail {
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 12px;
+}
+
+.nic-switch-mode-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(var(--VmAccentRgb), 0.14);
+  color: var(--VmAccentBrush);
+  border: 1px solid rgba(var(--VmAccentRgb), 0.28);
+}
+
+.nic-switch-mode-tag.is-muted {
+  background: var(--VmBadgeBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  border-color: var(--VmKvWellBorderBrush);
+}
+
+/* ============================================================================
+   Storage Device Settings Subpage (Gear Drawer Detail View)
+   ============================================================================ */
+.st-input-group .winui-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.winui-card > .dev-slot-grid:first-child {
+  border-top: none;
+}
+
+.winui-card > .dev-inline-danger-box {
+  padding: 12px 24px;
+}
+
+

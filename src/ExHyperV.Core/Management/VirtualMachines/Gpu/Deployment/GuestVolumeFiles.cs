@@ -41,10 +41,10 @@ internal sealed class GuestVolumeFiles : IDisposable
     {
         var paths = accessPaths.ToArray();
         if (!paths.Contains($"{assignedLetter}:\\", StringComparer.OrdinalIgnoreCase))
-            throw new GuestVolumeBoundaryException("临时盘符与目标分区不一致。");
+            throw new GuestVolumeBoundaryException(SR.Gpu_TemporaryDrivePartitionMismatch);
         var roots = paths.Where(p => p.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase)
             && p.EndsWith(@"}\", StringComparison.Ordinal) && Guid.TryParseExact(p[11..^2], "D", out _)).ToArray();
-        return roots.Length == 1 ? roots[0] : throw new GuestVolumeBoundaryException("无法唯一确定来宾分区的卷 GUID。");
+        return roots.Length == 1 ? roots[0] : throw new GuestVolumeBoundaryException(SR.Gpu_GuestPartitionVolumeGuidAmbiguous);
     }
 
     internal IDisposable PinDirectory(string directory, bool create = false)
@@ -54,12 +54,12 @@ internal sealed class GuestVolumeFiles : IDisposable
         try
         {
             if (relative == ".") return pins;
-            if (Path.IsPathRooted(relative)) throw new GuestVolumeBoundaryException("目标目录位于来宾卷之外。");
+            if (Path.IsPathRooted(relative)) throw new GuestVolumeBoundaryException(SR.Gpu_TargetDirectoryOutsideGuestVolume);
             string current = Root;
             foreach (string component in relative.Split(Path.DirectorySeparatorChar))
             {
                 if (component is "" or "." or ".." || component.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                    throw new GuestVolumeBoundaryException("无效的来宾目录路径。");
+                    throw new GuestVolumeBoundaryException(SR.Gpu_GuestDirectoryPathInvalid);
                 current = Path.Combine(current, component);
                 if (create) Directory.CreateDirectory(current);
                 var handle = Open(current, 0x80, 1, 3, directory: true);
@@ -89,7 +89,7 @@ internal sealed class GuestVolumeFiles : IDisposable
         {
             var info = CheckLeafOnGuestVolume(handle, path);
             if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
-                throw new GuestVolumeBoundaryException($"来宾系统文件是重解析点：{path}");
+                throw new GuestVolumeBoundaryException(SR.Gpu_GuestSystemFileIsReparsePoint(path));
             return handle;
         }
         catch { handle.Dispose(); throw; }
@@ -121,7 +121,7 @@ internal sealed class GuestVolumeFiles : IDisposable
         if (!GetFileInformationByHandle(sourceHandle, out var sourceInfo))
             throw new Win32Exception(Marshal.GetLastWin32Error(), source);
         if ((sourceInfo.Attributes & FileAttributes.ReparsePoint) != 0 || sourceInfo.Attributes.HasFlag(FileAttributes.Directory))
-            throw new IOException($"拒绝复制宿主机重解析点或非普通源文件：{source}");
+            throw new IOException(SR.Gpu_HostReparseSourceCopyRefused(source));
         using var input = new FileStream(sourceHandle, FileAccess.Read);
         // 刚刚解除链接后改用 CREATE_NEW，常规覆盖仍用 OPEN_ALWAYS 在核对句柄后再清空内容。
         using var target = Open(destination, 0x40000180, 0, unlinkedStale ? 1u : 4u, directory: false);
@@ -192,7 +192,7 @@ internal sealed class GuestVolumeFiles : IDisposable
         CheckLeafName(backupPath);
         string parent = Path.GetDirectoryName(sourcePath)!;
         if (!string.Equals(parent, Path.GetDirectoryName(backupPath), StringComparison.OrdinalIgnoreCase))
-            throw new GuestVolumeBoundaryException("备份路径必须与目标位于同一来宾目录。");
+            throw new GuestVolumeBoundaryException(SR.Gpu_BackupPathDirectoryMismatch);
         using var parents = PinDirectory(parent);
         using var handle = Open(sourcePath, 0x10080 /* DELETE | READ_ATTR */, 0, 3, directory: false);
         CheckLeafOnGuestVolume(handle, sourcePath);
@@ -207,12 +207,12 @@ internal sealed class GuestVolumeFiles : IDisposable
         CheckLeafName(targetPath);
         string parent = Path.GetDirectoryName(targetPath)!;
         if (!string.Equals(parent, Path.GetDirectoryName(backupPath), StringComparison.OrdinalIgnoreCase))
-            throw new GuestVolumeBoundaryException("备份路径必须与目标位于同一来宾目录。");
+            throw new GuestVolumeBoundaryException(SR.Gpu_BackupPathDirectoryMismatch);
         using var parents = PinDirectory(parent);
         using var handle = Open(backupPath, 0x10080 /* DELETE | READ_ATTR */, 0, 3, directory: false);
         CheckLeafOnGuestVolume(handle, backupPath);
         if (!string.Equals(HostDiskResource.Image(handle), expectedIdentity, StringComparison.Ordinal))
-            throw new GuestVolumeBoundaryException($"备份文件身份已变化：{backupPath}");
+            throw new GuestVolumeBoundaryException(SR.Gpu_BackupFileIdentityChanged(backupPath));
         RenameVerifiedLeaf(handle, backupPath, targetPath);
     }
 
@@ -223,7 +223,7 @@ internal sealed class GuestVolumeFiles : IDisposable
         using var handle = Open(backupPath, 0x10180 /* DELETE | READ_ATTR | WRITE_ATTR */, 0, 3, directory: false);
         var info = CheckLeafOnGuestVolume(handle, backupPath);
         if (!string.Equals(HostDiskResource.Image(handle), expectedIdentity, StringComparison.Ordinal))
-            throw new GuestVolumeBoundaryException($"备份文件身份已变化：{backupPath}");
+            throw new GuestVolumeBoundaryException(SR.Gpu_BackupFileIdentityChanged(backupPath));
         DeleteByHandle(handle, info.Attributes);
     }
 
@@ -231,22 +231,22 @@ internal sealed class GuestVolumeFiles : IDisposable
     {
         string name = Path.GetFileName(path);
         if (name is "" or "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            throw new GuestVolumeBoundaryException("无效的来宾文件路径。");
+            throw new GuestVolumeBoundaryException(SR.Gpu_GuestFilePathInvalid);
     }
 
     private FileInformation CheckLeafOnGuestVolume(SafeFileHandle handle, string path)
     {
         if (!GetFileInformationByHandle(handle, out var info)) throw new Win32Exception(Marshal.GetLastWin32Error());
-        if (info.Volume != volumeSerial) throw new GuestVolumeBoundaryException("目标属于不同的卷。");
+        if (info.Volume != volumeSerial) throw new GuestVolumeBoundaryException(SR.Gpu_TargetOnDifferentVolume);
         if (info.Attributes.HasFlag(FileAttributes.Directory))
-            throw new GuestVolumeBoundaryException($"目标是目录而非文件：{path}");
+            throw new GuestVolumeBoundaryException(SR.Gpu_TargetIsDirectoryNotFile(path));
         return info;
     }
 
     private FileInformation CheckVolume(SafeFileHandle handle, bool directory, string? path = null)
     {
         var info = Inspect(handle, directory, path);
-        if (info.Volume != volumeSerial) throw new GuestVolumeBoundaryException("目标属于不同的卷。");
+        if (info.Volume != volumeSerial) throw new GuestVolumeBoundaryException(SR.Gpu_TargetOnDifferentVolume);
         return info;
     }
 
@@ -259,11 +259,11 @@ internal sealed class GuestVolumeFiles : IDisposable
             ExHyperV.Tools.CoreDiagnostics.Report(
                 "GuestVolumeBoundaryRejected",
                 details: $"dir={directory},reparse={(info.Attributes & FileAttributes.ReparsePoint) != 0},isDir={info.Attributes.HasFlag(FileAttributes.Directory)},links={info.Links}");
-            string detail = $"属性={info.Attributes}，硬链接={info.Links}，期望目录={directory}";
+            string detail = SR.Gpu_FileObjectAttributesSummary(info.Attributes,info.Links,directory);
             throw new GuestVolumeBoundaryException(
                 string.IsNullOrWhiteSpace(path)
-                    ? $"目标具有重解析点、额外硬链接或意外的对象类型（{detail}）。"
-                    : $"目标具有重解析点、额外硬链接或意外的对象类型：{path}（{detail}）。");
+                    ? SR.Gpu_TargetObjectUnsafe(detail)
+                    : SR.Gpu_TargetPathObjectUnsafe(path,detail));
         }
         return info;
     }
@@ -349,7 +349,7 @@ internal sealed class GuestVolumeFiles : IDisposable
             packageFolderName.Contains('/') ||
             packageFolderName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
-            throw new GuestVolumeBoundaryException($"无效的驱动包目录名：{packageFolderName}");
+            throw new GuestVolumeBoundaryException(SR.Gpu_DriverPackageDirectoryNameInvalid(packageFolderName));
         }
 
         string fullParent = Path.GetFullPath(parentDirectory);
@@ -389,7 +389,7 @@ internal sealed class GuestVolumeFiles : IDisposable
             if (!GetFileInformationByHandle(leafHandle, out var info))
                 throw new Win32Exception(Marshal.GetLastWin32Error(), leafFullPath);
             if (info.Volume != volumeSerial)
-                throw new GuestVolumeBoundaryException($"目录联接目标位于来宾卷之外：{leafFullPath}");
+                throw new GuestVolumeBoundaryException(SR.Gpu_JunctionTargetOutsideGuestVolume(leafFullPath));
             if (!info.Attributes.HasFlag(FileAttributes.Directory) || (info.Attributes & FileAttributes.ReparsePoint) == 0)
                 return GuestDirectoryJunctionStatus.SkippedRealEntry;
 

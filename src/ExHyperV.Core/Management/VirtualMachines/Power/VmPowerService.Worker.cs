@@ -23,9 +23,9 @@ public static partial class VmPowerService
             {
                 using var owner = process.InvokeMethod("GetOwner", null, null);
                 if (owner is null || owner["ReturnValue"] is null || Convert.ToUInt32(owner["ReturnValue"]) != 0)
-                    throw new InvalidOperationException("无法读取虚拟机工作进程的所有者。");
+                    throw new InvalidOperationException(SR.Power_WorkerProcessOwnerReadFailed);
                 string creation = process["CreationDate"]?.ToString()
-                    ?? throw new InvalidOperationException("无法读取虚拟机工作进程的创建时间。");
+                    ?? throw new InvalidOperationException(SR.Power_WorkerProcessCreationTimeReadFailed);
                 return new WorkerIdentity(Convert.ToInt32(process["ProcessId"]),
                     ManagementDateTimeConverter.ToDateTime(creation).ToUniversalTime().ToFileTimeUtc(),
                     Guid.TryParse(owner["User"]?.ToString(), out var vmId) ? vmId : Guid.Empty,

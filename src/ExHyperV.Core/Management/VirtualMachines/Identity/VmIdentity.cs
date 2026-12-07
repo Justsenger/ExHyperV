@@ -8,7 +8,7 @@ internal static class VmIdentity
     internal static async Task<ApiResponse<Guid>> ResolveAsync(string vmName)
     {
         if (string.IsNullOrWhiteSpace(vmName))
-            return ApiResponse<Guid>.Fail("虚拟机名称不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<Guid>.Fail(SR.Identity_VmNameRequired, kind: ApiErrorKind.InvalidArgument);
 
         var response = await WmiApi.QueryAsync(
             $"SELECT Name FROM Msvm_ComputerSystem WHERE {WmiApi.VmComputerSystemNamePredicate(vmName)}",
@@ -25,14 +25,14 @@ internal static class VmIdentity
         foreach (var value in identifiers)
         {
             if (!Guid.TryParse(value, out var id) || id == Guid.Empty)
-                return ApiResponse<Guid>.Fail("虚拟机查询返回了无效身份。", kind: ApiErrorKind.OperationFailed);
+                return ApiResponse<Guid>.Fail(SR.Identity_VmQueryIdentityInvalid, kind: ApiErrorKind.OperationFailed);
             ids.Add(id);
         }
         return ids.Count switch
         {
-            0 => ApiResponse<Guid>.Fail("找不到指定虚拟机。", kind: ApiErrorKind.NotFound),
+            0 => ApiResponse<Guid>.Fail(SR.Common_SpecifiedVmNotFound, kind: ApiErrorKind.NotFound),
             1 => ApiResponse<Guid>.Ok(ids.Single()),
-            _ => ApiResponse<Guid>.Fail("存在多个同名虚拟机，请使用 GUID 指定目标。", kind: ApiErrorKind.AmbiguousTarget)
+            _ => ApiResponse<Guid>.Fail(SR.Common_DuplicateVmNameUseGuid, kind: ApiErrorKind.AmbiguousTarget)
         };
     }
 

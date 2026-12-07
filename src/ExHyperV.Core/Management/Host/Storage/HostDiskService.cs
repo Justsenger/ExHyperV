@@ -249,7 +249,7 @@ namespace ExHyperV.Services
         /// <param name="isOffline">true 脱机，false 联机。</param>
         public static async Task<ApiResponse> SetDiskOfflineStatusAsync(HostDiskReference disk, bool isOffline)
         {
-            if (disk is not { IsValid: true }) return ApiResponse.Fail("请提供查询所得的完整磁盘身份。", kind: ApiErrorKind.InvalidArgument);
+            if (disk is not { IsValid: true }) return ApiResponse.Fail(SR.HostStorage_CompleteDiskIdentityRequired, kind: ApiErrorKind.InvalidArgument);
             try
             {
                 return await WithDiskLockAsync(disk.Number, () => WmiApi.InvokeAsync(
@@ -277,7 +277,7 @@ namespace ExHyperV.Services
         /// <param name="isReadOnly">true 设置只读，false 取消只读。</param>
         public static async Task<ApiResponse> SetDiskReadOnlyAsync(HostDiskReference disk, bool isReadOnly)
         {
-            if (disk is not { IsValid: true }) return ApiResponse.Fail("请提供查询所得的完整磁盘身份。", kind: ApiErrorKind.InvalidArgument);
+            if (disk is not { IsValid: true }) return ApiResponse.Fail(SR.HostStorage_CompleteDiskIdentityRequired, kind: ApiErrorKind.InvalidArgument);
             try
             {
                 return await WithDiskLockAsync(disk.Number, () => WmiApi.InvokeAsync(
@@ -359,7 +359,7 @@ namespace ExHyperV.Services
             if (!before.Success) return new(imagePath, null, null, false, before.Error);
             if (before.HasData && before.Data!.Attached)
                 return await WithMountAccessAsync(new(imagePath, true, before.Data.Number, false,
-                    before.Data.Number.HasValue ? "" : "映像已经挂载，但无法取得宿主磁盘编号。"), before.Data.ImagePath);
+                    before.Data.Number.HasValue ? "" : SR.HostStorage_MountedDiskNumberUnavailable), before.Data.ImagePath);
             bool submitted = false;
             bool created = false;
             try
@@ -383,22 +383,22 @@ namespace ExHyperV.Services
                 }
                 created = result.Success;
                 if (!result.Success)
-                    return new(imagePath, null, null, false, result.Error + "；挂载状态需要重新查询。");
+                    return new(imagePath, null, null, false, result.Error + SR.HostStorage_MountStateRequerySuffix);
                 for (int attempt = 0; attempt < 10; attempt++)
                 {
                     var current = await ReadImageAsync(imagePath);
                     if (current.HasData && current.Data!.Attached && current.Data.Number.HasValue)
                         return await WithMountAccessAsync(new(imagePath, true, current.Data.Number, true, ""), current.Data.ImagePath);
                     if (token.IsCancellationRequested)
-                        return await WithMountAccessAsync(new(imagePath, true, null, true, "已挂载；已取消后续磁盘发现，仍需释放使用期完成清理。"));
+                        return await WithMountAccessAsync(new(imagePath, true, null, true, SR.HostStorage_MountedDiscoveryCanceled));
                     if (attempt < 9) await Task.Delay(500, token);
                 }
-                return await WithMountAccessAsync(new(imagePath, true, null, true, "挂载已完成，但未发现宿主磁盘编号。"));
+                return await WithMountAccessAsync(new(imagePath, true, null, true, SR.HostStorage_MountedDiskNumberNotFound));
             }
             catch (OperationCanceledException)
             {
                 return await WithMountAccessAsync(new(imagePath, created ? true : submitted ? null : false, null, created,
-                    "已取消磁盘发现；请按挂载状态处理剩余资源。"));
+                    SR.HostStorage_DiskDiscoveryCanceled));
             }
             catch (Exception ex)
             {
@@ -410,7 +410,7 @@ namespace ExHyperV.Services
         {
             if (mount.IsMounted != true) return mount;
             if (mount.DiskNumber is not int number)
-                return mount with { IsReadOnly = null, AccessError = "尚未取得宿主磁盘编号，无法读取实际只读状态。" };
+                return mount with { IsReadOnly = null, AccessError = SR.HostStorage_DiskNumberPendingForReadOnly };
             try
             {
                 return await WithDiskLockAsync(number, async () =>
@@ -424,7 +424,7 @@ namespace ExHyperV.Services
                         obj => obj["IsReadOnly"] is bool value ? (bool?)value : null, WmiScope.Storage);
                     var current = await ReadDiskImageAsync(attachedPath ?? mount.ImagePath);
                     if (!current.HasData || !current.Data!.Attached || current.Data.Number != number)
-                        return mount with { IsReadOnly = null, AccessError = "读取只读状态时，映像与宿主磁盘的对应关系已变化或无法确认。" };
+                        return mount with { IsReadOnly = null, AccessError = SR.HostStorage_ImageDiskMappingChanged };
                     return WithMountAccess(mount, access);
                 });
             }
@@ -435,7 +435,7 @@ namespace ExHyperV.Services
             => access.HasData
                 ? mount with { IsReadOnly = access.Data, AccessError = "" }
                 : mount with { IsReadOnly = null, AccessError = access.Success
-                    ? "未取得可识别的实际挂载访问模式。" : access.Error };
+                    ? SR.HostStorage_MountAccessModeUnknown : access.Error };
 
         internal sealed record ImageState(bool Attached, int? Number, string? ImagePath = null);
         private static ManagementObject OpenDiskImage(string imagePath)
@@ -494,19 +494,19 @@ namespace ExHyperV.Services
                 {
                     if (!candidate.Attached) continue;
                     if (string.IsNullOrWhiteSpace(candidate.ImagePath))
-                        return ApiResponse<ImageState>.Fail("存在无法核对文件身份的已挂载映像，未提交新的挂载或卸载。",
+                        return ApiResponse<ImageState>.Fail(SR.HostStorage_UnverifiedMountedImageExists,
                             kind: ApiErrorKind.Conflict);
                     if (HostDiskResource.Image(candidate.ImagePath) == resource) matches.Add(candidate);
                 }
                 if (matches.Select(item => item.Number).Distinct().Skip(1).Any())
-                    return ApiResponse<ImageState>.Fail("同一映像文件对应多个不同挂载，无法确定唯一目标。",
+                    return ApiResponse<ImageState>.Fail(SR.HostStorage_AmbiguousImageMounts,
                         kind: ApiErrorKind.Conflict);
                 return matches.Count != 0 ? ApiResponse<ImageState>.Ok(matches[0]) : direct;
             }
             catch (Exception error)
             {
                 var failure = LockFailure(error);
-                return ApiResponse<ImageState>.Fail("无法排除已有别名挂载：" + failure.Error, failure.Code,
+                return ApiResponse<ImageState>.Fail(SR.HostStorage_AliasMountUnverified + failure.Error, failure.Code,
                     failure.ErrorSource, failure.Exception, failure.ErrorKind);
             }
         }
@@ -557,7 +557,7 @@ namespace ExHyperV.Services
                 if (!before.Success) return ApiResponse.Fail(before.Error, before.Code, before.ErrorSource, before.Exception, before.ErrorKind);
                 if (!before.HasData || !before.Data!.Attached) return ApiResponse.Ok();
                 if (before.Data.Number != expectedDiskNumber)
-                    return ApiResponse.Fail("等待期间映像挂载盘号已变化或尚未确认，未卸载替代挂载。",
+                    return ApiResponse.Fail(SR.HostStorage_MountedDiskNumberChanged,
                         kind: ApiErrorKind.CleanupRequired);
                 string attachedPath = before.Data.ImagePath ?? imagePath;
                 HostResourceLock.AssertHeld(HostDiskResource.Image(attachedPath));
@@ -568,26 +568,26 @@ namespace ExHyperV.Services
                     if (!result.Success) return result;
                     var remaining = await ReadImageAsync(imagePath);
                     return remaining.Success && (!remaining.HasData || !remaining.Data!.Attached) ? ApiResponse.Ok()
-                        : ApiResponse.Fail(remaining.Success ? "卸载后仍检测到挂载。" : remaining.Error,
+                        : ApiResponse.Fail(remaining.Success ? SR.HostStorage_MountPersistsAfterUnmount : remaining.Error,
                             kind: ApiErrorKind.CleanupRequired);
                 }
                 var scope = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);
                 using var svc = WmiApi.GetImageManagementService();
-                if (svc == null) return ApiResponse.Fail("未找到虚拟磁盘管理服务。", kind: ApiErrorKind.NotFound);
+                if (svc == null) return ApiResponse.Fail(SR.HostStorage_VirtualDiskServiceNotFound, kind: ApiErrorKind.NotFound);
                 using var input = svc.GetMethodParameters("FindMountedStorageImageInstance");
                 input["CriterionType"] = (ushort)2;
                 input["SelectionCriterion"] = attachedPath;
                 using var output = svc.InvokeMethod("FindMountedStorageImageInstance", input, null);
                 if (output == null || Convert.ToUInt32(output["ReturnValue"]) != 0 ||
                     output["Image"] is not string mountedPath || string.IsNullOrEmpty(mountedPath))
-                    return ApiResponse.Fail("未能定位已挂载映像，未执行卸载。", kind: ApiErrorKind.OperationFailed);
+                    return ApiResponse.Fail(SR.HostStorage_MountedImageNotFound, kind: ApiErrorKind.OperationFailed);
                 using var mounted = new ManagementObject(scope, new ManagementPath(mountedPath), null);
                 mounted.Get();
                 var detach = await WmiApi.InvokeOnObjectAsync(mounted, "DetachVirtualHardDisk");
                 if (!detach.Success) return detach;
                 var after = await ReadImageAsync(imagePath);
                 return after.Success && (!after.HasData || !after.Data!.Attached) ? ApiResponse.Ok()
-                    : ApiResponse.Fail(after.Success ? "卸载后仍检测到挂载。" : after.Error,
+                    : ApiResponse.Fail(after.Success ? SR.HostStorage_MountPersistsAfterUnmount : after.Error,
                         kind: ApiErrorKind.CleanupRequired);
             }
             catch (Exception ex)
@@ -623,7 +623,7 @@ namespace ExHyperV.Services
         {
             var current = await read(original.Number);
             if (!current.HasData || !original.SameDevice(current.Data!))
-                return ApiResponse.Fail("磁盘身份已变化或无法确认，未对替代设备执行恢复。",
+                return ApiResponse.Fail(SR.HostStorage_DiskIdentityUnconfirmedForRestore,
                     kind: ApiErrorKind.CleanupRequired);
             var failures = new List<string>();
             try
@@ -635,7 +635,7 @@ namespace ExHyperV.Services
             catch (Exception error) { failures.Add(error.Message); }
             current = await read(original.Number);
             if (!current.HasData || !original.SameDevice(current.Data!))
-                return ApiResponse.Fail("恢复期间磁盘身份发生变化，停止后续修改。", kind: ApiErrorKind.CleanupRequired);
+                return ApiResponse.Fail(SR.HostStorage_DiskIdentityChangedDuringRestore, kind: ApiErrorKind.CleanupRequired);
             try
             {
                 var offline = await setOffline(original.Number, original.IsOffline);
@@ -648,7 +648,7 @@ namespace ExHyperV.Services
             var restored = await read(original.Number);
             if (!restored.HasData || !original.SameDevice(restored.Data!) ||
                 restored.Data!.IsOffline != original.IsOffline || restored.Data.IsReadOnly != original.IsReadOnly)
-                failures.Add("恢复后的磁盘状态未通过核对。");
+                failures.Add(SR.HostStorage_RestoredDiskVerifyFailed);
             return failures.Count == 0 ? ApiResponse.Ok() :
                 ApiResponse.Fail(string.Join(Environment.NewLine, failures), kind: ApiErrorKind.CleanupRequired);
         }
@@ -657,7 +657,7 @@ namespace ExHyperV.Services
             Func<string, Task<ApiResponse>> unmount)
             => mount.CreatedByCall ? unmount(mount.ImagePath)
                 : Task.FromResult(mount.RequiresInspection
-                    ? ApiResponse.Fail("挂载状态未知，请重新核对后清理。", kind: ApiErrorKind.OutcomeUnknown)
+                    ? ApiResponse.Fail(SR.HostStorage_MountStateUnknown, kind: ApiErrorKind.OutcomeUnknown)
                     : ApiResponse.Ok());
 
 
@@ -669,7 +669,7 @@ namespace ExHyperV.Services
             HostPartitionReference partition, char driveLetter)
         {
             if (partition is not { IsValid: true } || !char.IsAsciiLetter(driveLetter))
-                return ApiResponse<char>.Fail("分区身份或盘符无效。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse<char>.Fail(SR.HostStorage_InvalidPartitionOrDriveLetter, kind: ApiErrorKind.InvalidArgument);
             try
             {
                 return await WithDiskLockAsync(partition.Disk.Number, async () =>
@@ -706,7 +706,7 @@ namespace ExHyperV.Services
             HostPartitionReference partition, char driveLetter)
         {
             if (partition is not { IsValid: true } || !char.IsAsciiLetter(driveLetter))
-                return ApiResponse.Fail("分区身份或盘符无效。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.HostStorage_InvalidPartitionOrDriveLetter, kind: ApiErrorKind.InvalidArgument);
             try
             {
                 return await WithDiskLockAsync(partition.Disk.Number, async () =>
@@ -745,7 +745,7 @@ namespace ExHyperV.Services
             return await HostResourceLock.RunAsync(resource, async () =>
             {
                 if (!string.Equals(resource, HostDiskResource.Image(imagePath), StringComparison.Ordinal))
-                    throw new IOException("等待期间映像文件身份发生变化，未操作替代文件。");
+                    throw new IOException(SR.HostStorage_ImageIdentityChangedWhileWaiting);
                 return await action();
             }, cancellationToken).ConfigureAwait(false);
         }

@@ -1,0 +1,1103 @@
+/* ============================================================================
+   Row 3B: SettingsArea (VmDashboardView.xaml lines 91-100 & VmDashboardView.Settings.cs)
+   Margin="24,0,24,24" ColumnSpacing="16", SettingsNavigationColumn Width="144"
+   ============================================================================ */
+.vm-settings-area {
+  height: 100%;
+  min-height: 0;
+  margin: 0 0 16px 16px;
+  display: grid;
+  grid-template-columns: 144px minmax(0, 1fr);
+  column-gap: 12px;
+  overflow: hidden;
+}
+.vm-settings-area.settings-compact-subnav {
+  grid-template-columns: 112px minmax(0, 1fr);
+  column-gap: 10px;
+}
+.vm-settings-area.settings-compact-subnav .settings-subnav {
+  width: 112px;
+}
+.vm-settings-area.no-subnav {
+  grid-template-columns: 1fr;
+  column-gap: 0;
+}
+
+/* SettingsNavigation ListView (VmDashboardView.Settings.cs lines 122-134) */
+.settings-subnav {
+  width: 144px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.subnav-btn {
+  min-height: 44px;
+  padding: 6px 8px 6px 14px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.25;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: break-word;
+  flex-shrink: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.subnav-icon {
+  width: 18px;
+  font-size: 16px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+.subnav-btn.selected .subnav-icon {
+  color: var(--TextFillColorPrimaryBrush);
+}
+.subnav-divider {
+  height: 1px;
+  margin: 6px 12px;
+  background: var(--DividerStrokeColorDefaultBrush);
+  flex-shrink: 0;
+}
+.subnav-btn:disabled {
+  opacity: .45;
+  cursor: default;
+}
+.subnav-btn:hover:not(:disabled) {
+  background: var(--SubtleFillColorTertiaryBrush);
+}
+.subnav-btn.selected {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+.subnav-btn.selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 1.5px;
+  background: var(--VmAccentBrush);
+}
+
+.settings-host-scroll {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 16px;
+}
+
+/* ============================================================================
+   Tab 1: VmProcessorSettingsView.cs & VmCpuAffinitySettingsView.cs
+   ============================================================================ */
+.proc-group-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 16px;
+}
+
+/* Individual Field Card in VmProcessorSettingsView.cs (lines 191-205) */
+.proc-field-card {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 8px;
+  padding: 17px;
+}
+.proc-field-card.kind-editor {
+  min-height: 128px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  row-gap: 16px;
+  align-items: center;
+}
+.proc-field-card.kind-toggle {
+  min-height: 96px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 12px;
+  align-items: center;
+}
+
+/* UseNumericStepper (VmProcessorSettingsView.cs lines 381-405) */
+.proc-stepper-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  column-gap: 6px;
+  align-items: center;
+}
+.proc-stepper-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 28px;
+  font-weight: 400;
+  outline: none;
+}
+.proc-stepper-input::placeholder {
+  color: var(--TextFillColorSecondaryBrush);
+  opacity: 0.6;
+}
+.proc-stepper-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  cursor: pointer;
+}
+.proc-stepper-btn:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+/* SettingsActionButton (SettingsView.cs lines 113-138: 44x44 CornerRadius=22) */
+.settings-round-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+.settings-action-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.settings-action-circle:hover:not(:disabled) {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+.settings-action-circle.primary {
+  background: var(--VmAccentBrush);
+  color: var(--VmHeaderForegroundBrush);
+  border-color: transparent;
+}
+.settings-action-circle.primary:hover:not(:disabled) {
+  background: var(--VmHeaderCheckedHoverBrush);
+}
+.settings-action-circle:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* VmCpuAffinitySettingsView.cs (lines 16-295) */
+.cpu-affinity-view {
+  margin: 0;
+  height: 100%;
+  min-height: 360px;
+  padding-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.cpu-affinity-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cpu-affinity-status-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cpu-affinity-quick-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cpu-affinity-quick-btn {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.cpu-affinity-quick-btn:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+.cpu-affinity-quick-btn.active {
+  background: var(--VmHeaderCheckedBrush);
+  border-color: var(--VmHeaderCheckedBrush);
+  color: var(--VmHeaderForegroundBrush);
+}
+.cpu-affinity-model {
+  font-size: 12.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+.cpu-affinity-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(64px, 1fr));
+  grid-auto-rows: 72px;
+  align-content: start;
+  flex: 0 0 auto;
+  gap: 8px;
+  touch-action: none;
+  user-select: none;
+}
+.cpu-affinity-tile {
+  min-width: 64px;
+  height: 72px;
+  min-height: 72px;
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.cpu-affinity-tile:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+.cpu-affinity-tile.selected {
+  background: var(--VmHeaderCheckedBrush);
+  border-color: var(--VmHeaderCheckedBrush);
+}
+.cpu-affinity-tile.selected:hover {
+  background: var(--VmHeaderCheckedHoverBrush);
+  border-color: var(--VmHeaderCheckedHoverBrush);
+}
+.cpu-affinity-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-size: 13px;
+  line-height: 1;
+}
+.cpu-affinity-badge.perf { color: #FAA146; }
+.cpu-affinity-badge.eff { color: #6CCB5F; }
+.cpu-affinity-num {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+.cpu-affinity-tile.selected .cpu-affinity-num {
+  color: var(--VmHeaderForegroundBrush);
+}
+
+/* ============================================================================
+   Settings Cards & Controls (VmSettingsView.cs, SettingsFieldPanel.cs)
+   ============================================================================ */
+.settings-section-title {
+  font-size: 14px;
+  margin: 0 0 12px 0;
+}
+
+.winui-field-card {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.settings-field-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.field-editor-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.field-editor-toggle-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 12px;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* SettingLabel (VmSettingsView.cs lines 250-260: HorizontalAlignment=Left, ColumnSpacing=4) */
+.setting-label-grid {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  justify-self: start;
+}
+.setting-label-title {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.setting-info-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  border: none;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.setting-info-btn:hover { background: var(--VmSelectorHoverBg); }
+
+.winui-card {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 8px;
+  margin-bottom: 24px;
+  overflow: hidden;
+}
+
+.winui-card-row {
+  padding: 16px 24px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 24px;
+  align-items: center;
+  border-bottom: 1px solid var(--CardStrokeColorDefaultBrush);
+}
+.winui-card-row:last-child { border-bottom: none; }
+
+.winui-row-desc {
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+  margin-top: 2px;
+}
+
+.winui-textbox,
+.winui-select {
+  height: 32px;
+  background: var(--ControlFillColorDefaultBrush);
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  border-bottom: 1px solid var(--TextFillColorTertiaryBrush);
+  border-radius: 4px;
+  padding: 0 10px;
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 14px;
+  outline: none;
+  min-width: 0;
+}
+.winui-textbox:focus {
+  background: var(--ControlFillColorInputActiveBrush, var(--ControlFillColorDefaultBrush));
+  border-bottom: 2px solid var(--VmAccentBrush);
+  padding-bottom: 1px;
+}
+.winui-select option {
+  background: var(--SolidBackgroundFillColorTertiaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.console-res-field {
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  width: 190px;
+  height: 32px;
+  background: var(--ControlFillColorDefaultBrush);
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  border-bottom: 1px solid var(--TextFillColorTertiaryBrush);
+  border-radius: 4px;
+  overflow: hidden;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.console-res-field:hover:not(:focus-within) {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.console-res-field:focus-within,
+.winui-combo.is-open .console-res-field {
+  background: var(--ControlFillColorInputActiveBrush, var(--ControlFillColorDefaultBrush));
+  border-bottom-color: var(--VmAccentBrush);
+  box-shadow: inset 0 -1px 0 0 var(--VmAccentBrush);
+}
+
+.console-res-field .console-res-input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 100%;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0 4px 0 10px;
+}
+
+.console-res-field .console-res-input:focus {
+  background: transparent;
+  border: none;
+  padding: 0 4px 0 10px;
+}
+
+.console-res-field .console-res-preset-btn {
+  width: 30px;
+  min-width: 30px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.console-res-field .console-res-preset-btn:hover:not(:disabled) {
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.winui-combo-flyout.is-up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+/* Custom WinUI 3 ComboBox */
+.winui-combo {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.winui-combo-trigger {
+  height: 32px;
+  min-width: 220px;
+  padding: 0 12px;
+  background: var(--ControlFillColorDefaultBrush);
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  border-bottom: 1px solid var(--TextFillColorTertiaryBrush);
+  border-radius: 4px;
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 13.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.winui-combo-trigger:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.winui-combo-chevron {
+  font-size: 10px;
+  color: var(--TextFillColorSecondaryBrush);
+  transition: transform 0.14s ease;
+}
+
+.winui-combo.is-open .winui-combo-chevron {
+  transform: rotate(180deg);
+}
+
+.winui-combo-flyout {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 100%;
+  max-height: 260px;
+  overflow-y: auto;
+  z-index: 220;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--SolidBackgroundFillColorTertiaryBrush, #2C2C2C);
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(20px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.winui-combo-flyout[hidden] {
+  display: none !important;
+}
+
+.winui-combo-item {
+  position: relative;
+  width: 100%;
+  height: 34px;
+  padding: 0 12px 0 14px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 13.5px;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.winui-combo-item:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.winui-combo-item.is-selected {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.winui-combo-item.is-selected::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 1.5px;
+  background: var(--VmAccentBrush);
+}
+
+.winui-btn {
+  height: 32px;
+  padding: 0 12px;
+  background: var(--ControlFillColorDefaultBrush);
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  border-radius: 4px;
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.winui-btn:hover:not(:disabled) { background: var(--ControlFillColorSecondaryBrush); }
+.winui-btn:disabled { opacity: 0.45; cursor: default; }
+.winui-btn.accent {
+  background: var(--VmAccentBrush);
+  color: var(--VmHeaderForegroundBrush);
+  border-color: transparent;
+}
+.winui-btn.accent:hover:not(:disabled) {
+  background: var(--VmHeaderCheckedHoverBrush);
+}
+.winui-btn.danger {
+  background: #C42B1C;
+  color: #FFFFFF;
+  border-color: transparent;
+}
+.winui-btn.danger:hover:not(:disabled) {
+  background: #D13438;
+}
+
+.winui-split-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  height: 32px;
+  border-radius: 4px;
+}
+.winui-split-btn.is-disabled {
+  opacity: 0.45;
+}
+.winui-split-main,
+.winui-split-drop {
+  height: 32px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.winui-split-main {
+  padding: 0 12px;
+  border-radius: 4px 0 0 4px;
+  border-right: none;
+}
+.winui-split-drop {
+  width: 28px;
+  padding: 0;
+  border-radius: 0 4px 4px 0;
+  border-left: none;
+}
+.winui-split-sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--DividerStrokeColorDefaultBrush);
+  pointer-events: none;
+}
+.winui-split-btn.accent .winui-split-main,
+.winui-split-btn.accent .winui-split-drop {
+  background: var(--VmAccentBrush);
+  color: var(--VmHeaderForegroundBrush);
+  border-color: transparent;
+}
+.winui-split-btn.accent .winui-split-sep {
+  background: color-mix(in srgb, var(--VmHeaderForegroundBrush) 22%, var(--VmAccentBrush));
+}
+.winui-split-btn.accent .winui-split-main:hover:not(:disabled),
+.winui-split-btn.accent .winui-split-drop:hover:not(:disabled) {
+  background: var(--VmHeaderCheckedHoverBrush);
+}
+.winui-split-main:disabled,
+.winui-split-drop:disabled {
+  cursor: default;
+}
+.winui-split-flyout {
+  position: fixed;
+  min-width: 136px;
+  background: var(--SolidBackgroundFillColorQuarternaryBrush);
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  border-radius: 6px;
+  padding: 4px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  z-index: 400;
+}
+.winui-split-flyout[hidden] {
+  display: none;
+}
+.winui-split-flyout-item {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.winui-split-flyout-item:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+/* ToggleSwitch (Finalized Option B: Compact Inset Rectangular Rail, 4-State Contrast) */
+.winui-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.winui-switch-track {
+  width: 42px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.05);
+  box-sizing: border-box;
+  overflow: hidden;
+  position: relative;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+[data-theme="light"] .winui-switch-track {
+  border-color: rgba(0, 0, 0, 0.38);
+  background: rgba(0, 0, 0, 0.04);
+}
+.winui-switch-track::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: var(--VmHeaderCheckedBrush, var(--VmAccentBrush));
+  transition: width 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.14s ease;
+}
+.winui-switch-thumb {
+  width: 14px;
+  height: 16px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.80);
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  z-index: 1;
+  transition: left 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.14s ease;
+}
+[data-theme="light"] .winui-switch-thumb {
+  background: rgba(0, 0, 0, 0.62);
+}
+.winui-switch.on .winui-switch-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: transparent;
+}
+.winui-switch.on .winui-switch-track::before {
+  width: 100%;
+}
+.winui-switch.on .winui-switch-thumb {
+  left: 24px;
+  background: var(--VmHeaderForegroundBrush);
+}
+.winui-switch:is(.disabled, .is-locked, [aria-disabled="true"]),
+.isa-card:is(.is-disabled, .is-arch-disabled) .winui-switch {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.winui-switch:is(.disabled, .is-locked, [aria-disabled="true"]) .winui-switch-track,
+.isa-card:is(.is-disabled, .is-arch-disabled) .winui-switch .winui-switch-track {
+  border-color: rgba(160, 160, 160, 0.24);
+  background: rgba(128, 128, 128, 0.14);
+}
+.winui-switch.on:is(.disabled, .is-locked, [aria-disabled="true"]) .winui-switch-track::before,
+.isa-card:is(.is-disabled, .is-arch-disabled) .winui-switch.on .winui-switch-track::before {
+  background: rgba(155, 155, 155, 0.55);
+}
+.winui-switch:is(.disabled, .is-locked, [aria-disabled="true"]) .winui-switch-thumb,
+.isa-card:is(.is-disabled, .is-arch-disabled) .winui-switch .winui-switch-thumb {
+  background: rgba(175, 175, 175, 0.55);
+}
+.winui-switch.on:is(.disabled, .is-locked, [aria-disabled="true"]) .winui-switch-thumb,
+.isa-card:is(.is-disabled, .is-arch-disabled) .winui-switch.on .winui-switch-thumb {
+  background: rgba(35, 35, 35, 0.72);
+}
+[data-theme="light"] .winui-switch.on:is(.disabled, .is-locked, [aria-disabled="true"]) .winui-switch-thumb,
+[data-theme="light"] .isa-card:is(.is-disabled, .is-arch-disabled) .winui-switch.on .winui-switch-thumb {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+/* ============================================================================
+   WinUI 3 Expander (VmStorageSettingsView.cs, VmGpuSettingsView.cs, VmNetworkSettingsView.cs, VmPcieSettingsView.cs)
+   Exact match to Screenshot 4 (media_1794659693841_045a2033.png)
+   ============================================================================ */
+.winui-expander {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.winui-expander-header {
+  min-height: 66px;
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 12px;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.025);
+  cursor: pointer;
+}
+.winui-expander.expanded > .winui-expander-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.winui-expander-chevron {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.winui-expander-body {
+  padding: 20px 32px 24px 32px;
+}
+
+/* RoundIconButtonStyle (Styles.xaml lines 38-47 + Screenshot 4) */
+.round-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--TextFillColorPrimaryBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  position: relative;
+  cursor: pointer;
+}
+.round-icon-btn:hover:not(:disabled) {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+.round-icon-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+  pointer-events: none;
+}
+.round-icon-btn.is-active {
+  background: rgba(var(--VmAccentRgb), 0.14);
+  border-color: rgba(var(--VmAccentRgb), 0.45);
+  color: var(--VmAccentBrush);
+}
+
+/* Boot Order Cascade (Advanced -> Boot) */
+.boot-cascade-list {
+  padding: 4px 24px 24px 24px;
+  display: flex;
+  flex-direction: column;
+}
+.boot-order-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.winui-switch.is-locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.boot-cascade-row {
+  position: relative;
+}
+.boot-order-item {
+  position: relative;
+  overflow: hidden;
+  background: var(--ControlFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  border-radius: 8px;
+  padding: 15px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  will-change: transform;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 180ms ease;
+}
+.boot-order-item:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+.boot-order-item.is-primary {
+  background: var(--ControlFillColorSecondaryBrush);
+  border-color: var(--CardStrokeColorDefaultBrush);
+}
+.boot-order-item.is-primary::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 1.5px;
+  background: var(--VmAccentBrush);
+}
+.boot-order-item.is-primary:hover {
+  background: var(--ControlFillColorTertiaryBrush);
+}
+.boot-order-item.is-dragging {
+  z-index: 30;
+  cursor: grabbing;
+  background: var(--SolidBackgroundFillColorQuarternaryBrush);
+  border-color: rgba(var(--VmAccentRgb), 0.65);
+  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.42);
+}
+.boot-order-icon {
+  font-size: 18px;
+  color: var(--TextFillColorPrimaryBrush);
+  flex-shrink: 0;
+}
+.boot-order-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.boot-order-name {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--TextFillColorPrimaryBrush);
+  flex-shrink: 0;
+}
+.boot-order-item.is-primary .boot-order-name {
+  font-weight: 600;
+}
+.boot-order-desc {
+  font-size: 13.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  opacity: 0.78;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   SettingInfoButton Flyout & Window Drag / Resize
+   ============================================================================ */
+.setting-info-flyout {
+  position: absolute;
+  max-width: 340px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--SolidBackgroundFillColorQuarternaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+  z-index: 200;
+}
+.setting-info-flyout-divider {
+  height: 1px;
+  margin: 8px 0;
+  background: var(--DividerStrokeColorDefaultBrush);
+}
+.setting-info-flyout-reason {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #60CDFF;
+}
+.setting-info-flyout-reason.is-hard {
+  color: #FF99A4;
+}
+.setting-info-flyout-reason.is-idle {
+  color: var(--TextFillColorSecondaryBrush);
+}
+:root[data-theme="light"] .setting-info-flyout-reason,
+.winui-window[data-theme="light"] .setting-info-flyout-reason {
+  color: #0067C0;
+}
+:root[data-theme="light"] .setting-info-flyout-reason.is-hard,
+.winui-window[data-theme="light"] .setting-info-flyout-reason.is-hard {
+  color: #C42B1C;
+}
+:root[data-theme="light"] .setting-info-flyout-reason.is-idle,
+.winui-window[data-theme="light"] .setting-info-flyout-reason.is-idle {
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.winui-window.maximized {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  transform: none !important;
+  z-index: 9999 !important;
+}
+
+.win-resize-handle {
+  position: absolute;
+  touch-action: none;
+  z-index: 999;
+}
+.win-resize-t {
+  top: -6px;
+  left: 12px;
+  right: 12px;
+  height: 12px;
+  cursor: ns-resize;
+}
+.win-resize-b {
+  bottom: -6px;
+  left: 12px;
+  right: 12px;
+  height: 12px;
+  cursor: ns-resize;
+}
+.win-resize-l {
+  left: -6px;
+  top: 12px;
+  bottom: 12px;
+  width: 12px;
+  cursor: ew-resize;
+}
+.win-resize-r {
+  right: -6px;
+  top: 12px;
+  bottom: 12px;
+  width: 12px;
+  cursor: ew-resize;
+}
+.win-resize-tl {
+  top: -7px;
+  left: -7px;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  z-index: 1000;
+}
+.win-resize-tr {
+  top: -7px;
+  right: -7px;
+  width: 18px;
+  height: 18px;
+  cursor: nesw-resize;
+  z-index: 1000;
+}
+.win-resize-bl {
+  bottom: -7px;
+  left: -7px;
+  width: 18px;
+  height: 18px;
+  cursor: nesw-resize;
+  z-index: 1000;
+}
+.win-resize-br {
+  bottom: -7px;
+  right: -7px;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  z-index: 1000;
+}
+
+.fi-warn-circle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  flex-shrink: 0;
+  transform: translateY(-0.0625em);
+}
+.fi-warn-circle-bg,
+.fi-warn-circle-fg {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1em;
+  line-height: 1;
+}
+.fi-warn-circle-bg { color: #FCE100; }
+.fi-warn-circle-fg { color: #000000; }
+.winui-window[data-theme="dark"] .fi-warn-circle-bg { color: #FCE100; }
+.winui-window[data-theme="dark"] .fi-warn-circle-fg { color: #000000; }
+.winui-window[data-theme="light"] .fi-warn-circle-bg { color: #9D5D00; }
+.winui-window[data-theme="light"] .fi-warn-circle-fg { color: #FFFFFF; }
+

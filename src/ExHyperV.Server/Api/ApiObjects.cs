@@ -1,3 +1,4 @@
+using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 
 namespace ExHyperV.Server.Api;
@@ -37,10 +38,10 @@ internal sealed class ApiObjects
     {
         lock (gate)
         {
-            if (stopping) throw new InvalidOperationException("服务器正在退出。");
-            if (entries.Count >= 4096) throw new InvalidOperationException("已保留 4096 个对象，请先释放已使用完的资源。");
+            if (stopping) throw new InvalidOperationException(L.Get("Common_ServerStopping"));
+            if (entries.Count >= 4096) throw new InvalidOperationException(L.Get("Objects_MaxCount"));
             long bytes = entries.Values.Sum(entry => RetainedBytes(entry.Value));
-            if (bytes + additionalBytes > 128L * 1024 * 1024) throw new InvalidOperationException("二进制缓冲已达到 128 MiB，请先释放已使用完的数据。");
+            if (bytes + additionalBytes > 128L * 1024 * 1024) throw new InvalidOperationException(L.Get("Objects_MaxBinaryBuffer"));
         }
     }
 
@@ -144,7 +145,7 @@ internal sealed class ApiObjects
     {
         lock (gate)
             return entries.TryGetValue(id, out var entry) && !entry.Releasing ? entry.Value
-                : throw new ArgumentException("对象编号已失效，请重新取得 Core 对象。");
+                : throw new ArgumentException(L.Get("Objects_InvalidHandle"));
     }
 
     internal void Acquire(Guid id, HashSet<Guid> held)
@@ -204,7 +205,7 @@ internal sealed class ApiObjects
         {
             _ = Get(id);
             entry = entries[id];
-            if (entry.Uses != 0) throw new InvalidOperationException("对象仍有执行中的调用，请先等待操作结束或请求取消。");
+            if (entry.Uses != 0) throw new InvalidOperationException(L.Get("Objects_ActiveCalls"));
             entry.Releasing = true;
         }
         try
@@ -215,12 +216,12 @@ internal sealed class ApiObjects
                 {
                     var result = await gpu.CancelAsync();
                     if (result.HasPendingCleanup || result.OutcomeUnknown)
-                        throw new InvalidOperationException($"GPU 流程仍需核对清理状态：{result.CleanupError ?? result.Error}");
+                        throw new InvalidOperationException(L.Format("Objects_GpuCleanupPending", result.CleanupError ?? result.Error));
                 }
                 if (entry.Value is IAsyncDisposable asyncDisposable) await asyncDisposable.DisposeAsync();
                 else if (entry.Value is IDisposable disposable) disposable.Dispose();
                 if (entry.Value is VmImportSession import && import.CleanupState.ToString() is "Failed" or "Deferred")
-                    throw new InvalidOperationException($"导入工作资源仍需清理：{import.CleanupError}");
+                    throw new InvalidOperationException(L.Format("Objects_ImportCleanupPending", import.CleanupError));
             }
             lock (gate)
             {

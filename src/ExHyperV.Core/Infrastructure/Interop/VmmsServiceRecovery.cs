@@ -66,7 +66,7 @@ internal static class VmmsServiceRecovery
         }
         catch (Exception ex)
         {
-            return new(false, false, $"查询 vmms 服务状态失败：{ex.Message}");
+            return new(false, false, SR.Vmms_QueryStatusFailed(ex.Message));
         }
 
         if (state == VmmsServiceState.Running && !recoverWhenAlreadyRunning)
@@ -88,7 +88,7 @@ internal static class VmmsServiceRecovery
         {
             int err = backend.StartService();
             if (err != 0 && err != ErrorServiceAlreadyRunning)
-                return new(true, false, $"拉起 vmms 服务失败：{new Win32Exception(err).Message} (Win32={err})");
+                return new(true, false, SR.Vmms_StartServiceFailed(new Win32Exception(err).Message,err));
             state = VmmsServiceState.StartPending;
         }
 
@@ -101,12 +101,12 @@ internal static class VmmsServiceRecovery
                 state = backend.QueryState();
                 if (state == VmmsServiceState.Running) break;
                 if (state == VmmsServiceState.Stopped)
-                    return new(true, false, "vmms 服务启动后再次停止。");
+                    return new(true, false, SR.Vmms_StoppedAfterStarting);
             }
         }
 
         if (state != VmmsServiceState.Running)
-            return new(true, false, $"等待 vmms 恢复运行超时，当前状态：{state}。");
+            return new(true, false, SR.Vmms_ResumeTimeout(state));
 
         backend.ClearWmiCache();
 
@@ -118,7 +118,7 @@ internal static class VmmsServiceRecovery
             backend.SleepMs(200);
         }
 
-        return new(true, false, "vmms 服务已运行，但 Hyper-V WMI 提供程序暂未就绪。");
+        return new(true, false, SR.Vmms_WmiProviderNotReady);
     }
 
     private static VmmsServiceState QueryVmmsStateNative()

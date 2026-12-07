@@ -15,7 +15,7 @@ public static class VmStorageGlobalFields
     /// <modification kind="supported" input="enabled" submission="单项提交">作用于整台虚拟机。<see cref="VmStorageService.SetFullScsiCommandSetEnabledAsync"/></modification>
     /// <values kind="options"><c>true</c>：开放完整 SCSI 命令集；<c>false</c>：不开放。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> AllowFullScsiCommandSet = new("StorageGlobal.AllowFullScsiCommandSet", "完整 SCSI 命令集", "存储", VmQueryCollection.VirtualMachine, "Settings", "AllowFullSCSICommandSet");
+    public static readonly VmQueryField<bool> AllowFullScsiCommandSet = new("StorageGlobal.AllowFullScsiCommandSet", nameof(SR.Query_StorageGlobal_AllowFullScsiCommandSet), nameof(SR.QueryCategory_Storage), VmQueryCollection.VirtualMachine, "Settings", "AllowFullSCSICommandSet");
 
     internal static readonly VmQueryField[] Items = [AllowFullScsiCommandSet];
 }

@@ -16,8 +16,7 @@ public static partial class VmCreateService
 
     internal static bool IsNoSwitchSelection(string? switchName) => string.IsNullOrWhiteSpace(switchName)
         || switchName == Properties.Resources.ResourceManager.GetString("Common_None", CultureInfo.GetCultureInfo("en-US"))
-        || switchName == Properties.Resources.ResourceManager.GetString("Common_None", CultureInfo.GetCultureInfo("zh-CN"))
-        || switchName == Properties.Resources.ResourceManager.GetString("Common_None", CultureInfo.GetCultureInfo("zh-TW"));
+        || switchName == Properties.Resources.ResourceManager.GetString("Common_None", CultureInfo.GetCultureInfo("zh-CN"));
 
     /// <summary>并行读取创建所需的宿主能力；不代选配置版本、交换机或创建参数。</summary>
     /// <returns>宿主目录和可选能力；必要查询失败时返回原因。</returns>

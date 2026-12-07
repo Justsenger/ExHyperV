@@ -139,7 +139,7 @@ internal sealed partial class HostEnvironmentView : UserControl
 
     private static string SanitizeDiagnosticText(string? text) => string.IsNullOrWhiteSpace(text)
         ? L10n.Get("Host_Env_HvInfo_Unknown")
-        : text.Trim().Replace('\uFF1B', '\uFF0C').Replace(';', ',').Replace('\u00B7', ',');
+        : text.Trim().Replace(char.ToString('\uFF1B'), L10n.Get("Common_CommaSeparator")).Replace(';', ',').Replace('\u00B7', ',');
 
     private Button? BuildHyperVButton(HyperVRow hv)
     {

@@ -1,0 +1,1469 @@
+/* Step 4 Living Monitor: expanded 4:3 live viewport + predictable top-right mode toggle */
+.vm-add-create-panel.is-install-stage {
+  position: relative;
+  padding: 20px 24px;
+}
+
+.vm-install-mode-toggle {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: color-mix(in srgb, var(--VmCardBrush) 86%, transparent);
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.vm-install-mode-toggle:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  border-color: var(--VmAccentBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-install-mode-toggle .fi {
+  font-size: 13px;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-toggleable {
+  cursor: pointer;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-toggleable:not(.is-live-expanded):hover .vm-monitor-screen {
+  border-color: color-mix(in srgb, var(--VmAccentBrush) 65%, #141414);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded {
+  width: min(100%, 480px, calc((100vh - 360px) * 4 / 3));
+  min-width: 280px;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded .vm-monitor-screen {
+  width: 100%;
+  height: 100%;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: #080b12;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded:hover .vm-monitor-screen {
+  border-color: color-mix(in srgb, var(--VmAccentBrush) 78%, rgba(255, 255, 255, 0.2));
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48), 0 0 0 1px color-mix(in srgb, var(--VmAccentBrush) 25%, transparent);
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded .vm-monitor-inner {
+  border-radius: 8px;
+  border-color: rgba(255, 255, 255, 0.06);
+  background: #05070c;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded .vm-monitor-inner > img {
+  opacity: 0;
+  transform: scale(0.86);
+  pointer-events: none;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded .vm-monitor-neck,
+.vm-monitor-preview.is-vm-add.is-live-expanded .vm-monitor-base {
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vm-install-live-feed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+  user-select: none;
+  font-family: 'Segoe UI Variable', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded .vm-install-live-feed {
+  opacity: 1;
+}
+
+.vm-install-live-feed.scene-uefi {
+  background: #000000;
+  color: #e5e7eb;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 18px 20px;
+}
+
+.vm-install-live-uefi-line {
+  font-family: 'Cascadia Mono', 'Consolas', monospace;
+  font-size: 12px;
+  color: #d4d4d8;
+  letter-spacing: 0.2px;
+}
+
+.vm-install-live-feed.scene-boot {
+  background: #000000;
+  color: #ffffff;
+  gap: 24px;
+}
+
+.vm-install-live-boot-logo {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+}
+
+.vm-install-live-boot-logo span {
+  background: #00a4ef;
+  border-radius: 1px;
+}
+
+.vm-install-live-feed.scene-setup {
+  background: radial-gradient(circle at 50% 35%, #163b72 0%, #0d2244 62%, #08152b 100%);
+  color: #ffffff;
+  gap: 12px;
+  padding: 20px;
+  text-align: center;
+}
+
+.vm-install-live-feed.scene-oobe {
+  background: radial-gradient(circle at 52% 48%, #2563eb 0%, #173a82 46%, #0c1f4a 100%);
+  color: #ffffff;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+}
+
+.vm-install-live-spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.22);
+  border-top-color: #ffffff;
+  animation: vmAddSpin 0.9s linear infinite;
+}
+
+.vm-install-live-title {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: #ffffff;
+}
+
+.vm-install-live-sub {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.vm-install-live-pct {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+  font-variant-numeric: tabular-nums;
+}
+
+.vm-install-live-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(10, 14, 22, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 11px;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.vm-install-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3ccb5f;
+  box-shadow: 0 0 8px rgba(60, 203, 95, 0.85);
+}
+
+.vm-install-live-hover-cta {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(14, 18, 28, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 11px;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded:hover .vm-install-live-hover-cta {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.vm-monitor-preview.is-vm-add:not(.is-live-expanded) .vm-install-live-badge,
+.vm-monitor-preview.is-vm-add:not(.is-live-expanded) .vm-install-live-hover-cta {
+  display: none;
+}
+
+.vm-add-create-panel.is-install-stage.is-live-expanded-stage {
+  gap: 10px;
+}
+
+.vm-add-create-panel.is-install-stage.is-live-expanded-stage .vm-add-dropzone-title {
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+.vm-add-create-stack {
+  position: relative;
+  width: 96px;
+  height: 64px;
+}
+
+.vm-add-create-stack .vm-add-stack-card.front img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  opacity: var(--create-alpha, 1);
+  transition: opacity 0.2s linear;
+}
+
+.vm-add-create-stack.is-creating .vm-add-stack-card.back {
+  animation: vmAddStackNudge 1.6s ease-in-out infinite;
+}
+
+@keyframes vmAddStackNudge {
+  0%, 100% {
+    transform: rotate(-8deg) translateX(0);
+  }
+  50% {
+    transform: rotate(-5deg) translateX(4px);
+  }
+}
+
+.vm-add-target-card img {
+  opacity: var(--create-alpha, 1);
+  transition: opacity 0.2s linear;
+}
+
+.vm-add-stage-ring {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--VmAccentBrush) 25%, transparent);
+  border-top-color: var(--VmAccentBrush);
+  animation: vmAddSpin 0.85s linear infinite;
+}
+
+.vm-add-cfg-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.vm-add-dropzone-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-add-dropzone-sub {
+  font-size: 12.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.vm-add-dropzone-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.vm-add-demo-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+  width: 100%;
+}
+
+.vm-add-demo-chip {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 4px;
+  border: 1px solid var(--VmStrokeBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.vm-add-demo-chip:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-add-parsed-card {
+  background: var(--VmCardBrush);
+  border: 1px solid var(--VmStrokeBrush);
+  border-radius: 10px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vm-add-parsed-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.vm-add-parsed-icon-box {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vm-add-parsed-icon-box img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.vm-add-parsed-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vm-add-parsed-file {
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vm-add-parsed-plan {
+  font-size: 12.5px;
+  color: var(--TextFillColorPrimaryBrush);
+  background: var(--SubtleFillColorSecondaryBrush);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.vm-add-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--VmCardBrush);
+  border: 1px solid var(--VmStrokeBrush);
+  font-size: 12.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.vm-list-ctx-menu {
+  position: fixed;
+  z-index: 9999;
+  min-width: 168px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--SolidBackgroundFillColorTertiaryBrush, #2C2C2C);
+  border: 1px solid var(--SurfaceStrokeColorFlyoutBrush, rgba(255, 255, 255, 0.08));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+
+:root[data-theme="light"] .vm-list-ctx-menu,
+.winui-window[data-theme="light"] .vm-list-ctx-menu {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.vm-list-ctx-menu .cp-ctx-item {
+  height: 32px;
+  font-size: 13px;
+  padding: 0 10px;
+}
+
+.vm-list-ctx-menu[hidden] {
+  display: none !important;
+}
+
+.vm-rename-input {
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--VmAccentBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 13px;
+  outline: none;
+}
+
+.vm-delete-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(0, 0, 0, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.vm-delete-dialog {
+  width: 100%;
+  max-width: 460px;
+  border-radius: 8px;
+  background: var(--SolidBackgroundFillColorTertiaryBrush, #2C2C2C);
+  border: 1px solid var(--SurfaceStrokeColorFlyoutBrush, rgba(255, 255, 255, 0.1));
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+:root[data-theme="light"] .vm-delete-dialog,
+.winui-window[data-theme="light"] .vm-delete-dialog {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.1);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+}
+
+.vm-delete-body {
+  padding: 20px 22px 16px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vm-delete-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-delete-desc {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.vm-delete-files {
+  border-radius: 6px;
+  border: 1px solid var(--VmStrokeBrush);
+  background: var(--SubtleFillColorSecondaryBrush);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.vm-delete-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.vm-delete-file-path {
+  color: var(--TextFillColorPrimaryBrush);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vm-delete-file-size {
+  color: var(--TextFillColorSecondaryBrush);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.vm-delete-footer {
+  padding: 14px 22px;
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+  background: var(--LayerFillColorDefaultBrush, rgba(0, 0, 0, 0.12));
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.vm-delete-danger-btn {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 4px;
+  border: none;
+  background: #C42B1C;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vm-delete-danger-btn:hover {
+  background: #D93829;
+}
+
+/* VM List Groups */
+.vm-group-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  margin: 2px 0;
+  border-radius: 5px;
+  cursor: pointer;
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 12.5px;
+  user-select: none;
+  border: 1px solid transparent;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.vm-group-header:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-group-header.dragover {
+  border-color: var(--VmAccentBrush);
+  background: color-mix(in srgb, var(--VmAccentBrush) 12%, transparent);
+}
+
+.vm-group-chevron {
+  font-size: 10px;
+  width: 12px;
+  text-align: center;
+  transition: transform 0.14s ease;
+}
+
+.vm-group-icon {
+  font-size: 13px;
+}
+
+.vm-group-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.vm-group-count {
+  font-size: 11px;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+
+.vm-listitem.in-group {
+  padding-left: 22px;
+}
+
+.vm-listview.dragover-ungroup {
+  outline: 1.5px dashed color-mix(in srgb, var(--VmAccentBrush) 55%, transparent);
+  outline-offset: -4px;
+}
+
+.cp-ctx-item-wrap {
+  position: relative;
+}
+
+.cp-ctx-item-arrow {
+  margin-left: auto;
+  font-size: 10px;
+  opacity: 0.72;
+}
+
+.vm-ctx-submenu {
+  position: absolute;
+  top: -4px;
+  left: calc(100% - 2px);
+  min-width: 164px;
+  display: none;
+  z-index: 10000;
+}
+
+.vm-ctx-submenu::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  width: 10px;
+}
+
+.cp-ctx-item-wrap:hover > .vm-ctx-submenu,
+.cp-ctx-item-wrap:focus-within > .vm-ctx-submenu {
+  display: flex;
+}
+
+.vm-empty-view {
+  background: var(--VmSurfaceBrush);
+  border: 1px solid var(--VmStrokeBrush);
+  border-radius: 8px;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.vm-empty-view[hidden] {
+  display: none !important;
+}
+
+.vm-empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.vm-empty-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  background: var(--SubtleFillColorSecondaryBrush);
+  border: 1px solid var(--VmStrokeBrush);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.vm-empty-text {
+  font-size: 14px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.vm-add-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.vm-add-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.vm-add-tab:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-add-tab.active {
+  color: var(--TextFillColorPrimaryBrush);
+  font-weight: 600;
+}
+
+.vm-add-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 2px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--VmAccentBrush);
+}
+
+.vm-add-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.vm-add-close:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-add-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 16px 20px 16px;
+}
+
+.vm-add-container {
+  max-width: 820px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vm-add-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vm-add-preset {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--VmStrokeBrush);
+  background: var(--VmCardBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.vm-add-preset:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.vm-add-preset.active {
+  border-color: var(--VmAccentBrush);
+  background: color-mix(in srgb, var(--VmAccentBrush) 12%, var(--VmCardBrush));
+}
+
+.vm-add-preset-title {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.vm-add-preset-sub {
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.vm-add-card {
+  background: var(--VmCardBrush);
+  border: 1px solid var(--VmStrokeBrush);
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vm-add-card-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-add-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vm-add-label {
+  font-size: 12.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.vm-add-hint {
+  font-size: 11.5px;
+  color: var(--TextFillColorTertiaryBrush);
+}
+
+.vm-add-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vm-add-input,
+.vm-add-select {
+  width: 100%;
+  height: 32px;
+  border-radius: 4px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  padding: 0 10px;
+  font-size: 13px;
+  outline: none;
+}
+
+.vm-add-input:focus,
+.vm-add-select:focus {
+  border-color: var(--VmAccentBrush);
+}
+
+.vm-add-btn-sm {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 4px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.vm-add-btn-sm:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.vm-add-btn-sm.active {
+  border-color: var(--VmAccentBrush);
+  color: var(--VmAccentBrush);
+  font-weight: 600;
+}
+
+.vm-add-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.vm-add-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--TextFillColorPrimaryBrush);
+  cursor: pointer;
+}
+
+.vm-add-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--VmAccentBrush);
+  text-decoration: none;
+  width: fit-content;
+}
+
+.vm-add-link:hover {
+  text-decoration: underline;
+}
+
+.vm-add-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+
+.vm-add-slider-val {
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  font-variant-numeric: tabular-nums;
+}
+
+.vm-add-slider {
+  width: 100%;
+  accent-color: var(--VmAccentBrush);
+}
+
+.vm-add-expander {
+  background: var(--VmCardBrush);
+  border: 1px solid var(--VmStrokeBrush);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.vm-add-expander summary {
+  list-style: none;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--TextFillColorPrimaryBrush);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vm-add-expander summary::-webkit-details-marker {
+  display: none;
+}
+
+.vm-add-expander-body {
+  padding: 0 16px 14px 16px;
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.vm-add-inline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vm-add-inline-title {
+  font-size: 13px;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-add-inline-sub {
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.vm-add-footer {
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vm-add-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vm-add-primary {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 4px;
+  border: none;
+  background: var(--VmAccentBrush);
+  color: var(--VmHeaderForegroundBrush);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vm-add-primary:hover {
+  filter: brightness(1.06);
+}
+
+.vm-icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.vm-icon-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--VmStrokeBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  cursor: pointer;
+}
+
+.vm-icon-pick:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.vm-icon-pick.active {
+  border-color: var(--VmAccentBrush);
+  background: color-mix(in srgb, var(--VmAccentBrush) 14%, var(--ControlFillColorDefaultBrush));
+}
+
+.vm-icon-pick-glyph {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.vm-icon-pick-label {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.vm-icon-pick-code {
+  font-size: 11px;
+  color: var(--TextFillColorTertiaryBrush);
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.vm-add-adv-panel .vm-add-unattend-input {
+  width: 214px;
+  min-width: 214px;
+  height: 32px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.vm-add-unattend-pass-wrap {
+  position: relative;
+  width: 214px;
+  min-width: 214px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.vm-add-adv-panel .vm-add-unattend-pass-wrap .vm-add-unattend-input.has-toggle {
+  width: 100%;
+  min-width: 0;
+  padding-right: 32px;
+}
+
+.vm-add-pass-eye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.vm-add-pass-eye:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-add-pass-eye .fi {
+  font-size: 13px;
+}
+
+.vm-add-step-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ==================== Add VM Step 2 Candidates ==================== */
+.winui-energy-slider.is-step2-medium {
+  --track-h: 26px;
+  --thumb-w: 14px;
+  --thumb-h: 34px;
+}
+
+.winui-energy-slider.is-step2-thick {
+  --track-h: 28px;
+  --thumb-w: 14px;
+  --thumb-h: 36px;
+}
+
+.winui-energy-slider.is-step2-thick .winui-energy-track {
+  border-radius: 5px;
+}
+
+.winui-energy-slider.is-step2-inset {
+  --track-h: 30px;
+  --thumb-w: 14px;
+  --thumb-h: 30px;
+  margin-top: 2px;
+}
+
+.winui-energy-slider.is-step2-inset .winui-energy-track {
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--TextFillColorPrimaryBrush) 10%, transparent);
+}
+
+.winui-energy-slider.is-step2-inset .winui-energy-thumb {
+  border-radius: 5px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.vm-add-step-pill-bar {
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--VmAccentBrush);
+}
+
+.vm-add-step-num-badge {
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--TextFillColorTertiaryBrush);
+  background: color-mix(in srgb, var(--TextFillColorPrimaryBrush) 8%, transparent);
+}
+
+.vm-add-step-num-badge.is-active {
+  background: var(--VmAccentBrush);
+  color: var(--VmHeaderForegroundBrush);
+}
+
+.vm-add-card-glyph.is-soft {
+  width: auto;
+  height: auto;
+  border: none;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 14px;
+}
+
+.vm-add-cfg-stack .energy-card.compact-head-mode.vm-add-step2-card {
+  min-height: 96px;
+  padding: 13px 16px 14px 16px;
+  gap: 10px;
+}
+
+.vm-add-step2-card .vm-add-card-input {
+  height: 36px;
+  font-size: 13.5px;
+}
+
+.vm-add-step2-preview-num {
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--TextFillColorPrimaryBrush);
+  font-variant-numeric: tabular-nums;
+}
+
+.vm-add-rows-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vm-add-name-row-card,
+.vm-add-row-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 16px;
+  min-height: 54px;
+}
+
+.vm-add-row-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vm-add-row-slider {
+  min-width: 0;
+}
+
+.vm-add-row-slider .winui-energy-slider {
+  margin-top: 0;
+}
+
+.vm-add-row-val {
+  min-width: 72px;
+  justify-content: flex-end;
+}
+
+.vm-add-name-row-input-wrap {
+  min-width: 0;
+}
+
+.vm-add-name-row-input-wrap .vm-add-card-input {
+  height: 32px;
+}
+
+.vm-add-adv-expander {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.vm-add-adv-expander:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  border-color: color-mix(in srgb, var(--TextFillColorPrimaryBrush) 14%, var(--CardStrokeColorDefaultBrush));
+}
+
+.vm-add-adv-expander.is-open {
+  border-color: color-mix(in srgb, var(--VmAccentBrush) 42%, var(--CardStrokeColorDefaultBrush));
+}
+
+.vm-add-adv-expander-main {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.vm-add-adv-expander-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vm-add-adv-expander-sub {
+  font-size: 12px;
+  color: var(--TextFillColorTertiaryBrush);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vm-add-adv-expander-chevron {
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+  transition: transform 0.16s ease;
+}
+
+.vm-add-adv-expander.is-open .vm-add-adv-expander-chevron {
+  transform: rotate(180deg);
+}
+
+.vm-add-step2-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.vm-add-step2-footer > button,
+.vm-add-step2-footer-right > button {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+  border-radius: 5px;
+}
+
+.vm-add-step2-footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vm-add-stepper-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 6px;
+  background: var(--VmCardBrush);
+  border: 1px solid var(--VmStrokeBrush);
+  flex-wrap: wrap;
+}
+
+.vm-add-stepper-crumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vm-add-stepper-actions,
+.vm-add-stepper-actions .vm-add-step-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.vm-add-stepper-actions > button,
+.vm-add-stepper-actions .vm-add-step-actions > button {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 5px;
+}
+
+.vm-add-stepper-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vm-add-stepper-crumb.is-done {
+  cursor: pointer;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.vm-add-stepper-crumb.is-done:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-add-stepper-crumb.is-pending {
+  color: var(--TextFillColorTertiaryBrush);
+  font-weight: 500;
+}
+
+.vm-add-stepper-crumb.is-error {
+  color: #FF99A4;
+  font-weight: 600;
+}
+
+.winui-window[data-theme="light"] .vm-add-stepper-crumb.is-error {
+  color: #C42B1C;
+}
+
+.vm-add-view {
+  position: relative;
+}
+
+.vm-add-stepper-sub {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--TextFillColorTertiaryBrush);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vm-add-stepper-sep {
+  font-size: 10px;
+  color: var(--TextFillColorTertiaryBrush);
+}
+
+.vm-add-step-card.is-highlight-edge {
+  border-color: color-mix(in srgb, var(--VmAccentBrush) 45%, var(--VmStrokeBrush));
+}
+
+.vm-add-step-card.is-done.is-clickable {
+  cursor: pointer;
+}
+
+.vm-add-step-card.is-done.is-clickable:hover {
+  border-color: color-mix(in srgb, var(--TextFillColorPrimaryBrush) 16%, var(--VmStrokeBrush));
+}
+
+.vm-add-step2-compare-box {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--VmStrokeBrush);
+  background: color-mix(in srgb, var(--CardBackgroundFillColorDefaultBrush) 45%, transparent);
+}
+
+.vm-add-compare-title-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vm-add-compare-desc {
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.vm-add-wizard-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.vm-add-wizard-footer > button,
+.vm-add-wizard-footer-right > button,
+.vm-add-wizard-footer-right .vm-add-step-actions > button {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+  border-radius: 5px;
+}
+
+.vm-add-wizard-footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+

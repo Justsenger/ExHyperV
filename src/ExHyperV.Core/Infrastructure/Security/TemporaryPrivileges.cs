@@ -27,7 +27,7 @@ internal static class TemporaryPrivileges
         {
             string name = names[i];
             if (string.IsNullOrWhiteSpace(name))
-                throw new ArgumentException("特权名称不能为空。", nameof(names));
+                throw new ArgumentException(SR.Infra_PrivilegeNameRequired, nameof(names));
             privileges[i] = name;
         }
 
@@ -44,7 +44,7 @@ internal static class TemporaryPrivileges
             try
             {
                 if (!Native.SetThreadToken(nint.Zero, token))
-                    throw NativeError("无法为临时操作设置线程身份");
+                    throw NativeError(SR.Infra_ThreadIdentitySetFailed);
                 attached = true;
                 result = action();
             }
@@ -59,7 +59,7 @@ internal static class TemporaryPrivileges
                     try
                     {
                         if (!Native.RevertToSelf())
-                            throw NativeError("临时操作结束后无法撤销线程身份；该专用线程将结束");
+                            throw NativeError(SR.Infra_ThreadIdentityRevertFailed);
                     }
                     catch (Exception error)
                     {
@@ -107,7 +107,7 @@ internal static class TemporaryPrivileges
         {
             var errors = new Exception[failures.Count];
             for (int i = 0; i < errors.Length; i++) errors[i] = failures[i].SourceException;
-            throw new AggregateException("临时特权操作或收尾出现多项错误。", errors);
+            throw new AggregateException(SR.Infra_TemporaryPrivilegeMultipleErrors, errors);
         }
 
         return result;
@@ -122,12 +122,12 @@ internal static class TemporaryPrivileges
             source?.Dispose();
             // 已有模拟身份却无权打开时必须失败，不能退回权限可能更高的进程身份。
             if (error != Native.ErrorNoToken)
-                throw new Win32Exception(error, "无法读取当前线程身份。");
+                throw new Win32Exception(error, SR.Infra_ThreadIdentityReadFailed);
             if (!Native.OpenProcessToken(Native.GetCurrentProcess(), readAndDuplicate, out source))
             {
                 error = Marshal.GetLastWin32Error();
                 source?.Dispose();
-                throw new Win32Exception(error, "无法读取当前进程身份。");
+                throw new Win32Exception(error, SR.Infra_ProcessIdentityReadFailed);
             }
         }
 
@@ -139,7 +139,7 @@ internal static class TemporaryPrivileges
             {
                 int error = Marshal.GetLastWin32Error();
                 duplicate?.Dispose();
-                throw new Win32Exception(error, "无法复制当前有效身份。");
+                throw new Win32Exception(error, SR.Infra_IdentityDuplicateFailed);
             }
             return duplicate;
         }
@@ -148,7 +148,7 @@ internal static class TemporaryPrivileges
     private static void EnablePrivilege(SafeAccessTokenHandle token, string name)
     {
         if (!Native.LookupPrivilegeValue(null, name, out var luid))
-            throw NativeError($"无法查找特权 {name}");
+            throw NativeError(SR.Infra_PrivilegeLookupFailed(name));
 
         var state = new Native.TokenPrivileges
         {
@@ -160,8 +160,8 @@ internal static class TemporaryPrivileges
         int error = Marshal.GetLastWin32Error();
         if (!adjusted || error != 0)
             throw new Win32Exception(error, error == Native.ErrorNotAllAssigned
-                ? $"当前有效身份未持有特权 {name}。"
-                : $"无法在临时令牌上启用特权 {name}。");
+                ? SR.Infra_PrivilegeNotHeld(name)
+                : SR.Infra_TemporaryTokenPrivilegeFailed(name));
     }
 
     private static Win32Exception NativeError(string message)

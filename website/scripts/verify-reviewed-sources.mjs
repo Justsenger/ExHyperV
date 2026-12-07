@@ -64,7 +64,7 @@ test('keeps catalog visibility, architecture boundaries and Microsoft brand labe
   assert.equal(catalog.total, actualTotal);
   const server = catalog.categories.find(c => c.name === 'Windows').groups.find(g => g.name === 'Windows Server');
   assert.equal(server.devices.length - server.primary_ids.length, 65);
-  for (const language of ['zh-CN', 'zh-TW', 'en']) {
+  for (const language of ['zh-CN', 'en']) {
     const microsoft = selectImageSources([{ url: 'https://www.microsoft.com/download/details.aspx?id=123' }], { language });
     assert.equal(microsoft[0].displayLabel, 'Microsoft');
   }

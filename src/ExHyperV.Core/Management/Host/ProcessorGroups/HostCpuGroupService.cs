@@ -43,7 +43,7 @@ public static class HostCpuGroupService
     /// <remarks>组 GUID 可取自亲和性保存结果的 CurrentGroupId，或用 <see cref="HostCpuGroupService.GetAllAsync"/> 按 Members 中的 VmId 查找。读取后将非空 Revision 原样传给本组策略修改方法，每次成功修改返回的新视图包含新的 Revision。</remarks>
     public static async Task<ApiResponse<HostCpuGroupInfo>> GetAsync(Guid groupId, CancellationToken cancellationToken = default)
     {
-        if (groupId == Guid.Empty) return Invalid("CPU 组 GUID 不能为空。");
+        if (groupId == Guid.Empty) return Invalid(SR.CpuGroup_GuidRequired);
         try
         {
             return await HostResourceLock.RunAsync(Resource, async () =>
@@ -92,10 +92,10 @@ public static class HostCpuGroupService
 
     private static async Task<ApiResponse<HostCpuGroupInfo>> SetAsync(Guid groupId, Property property, uint value, string revision, CancellationToken token)
     {
-        if (groupId == Guid.Empty || string.IsNullOrWhiteSpace(revision)) return Invalid("CPU 组 GUID 和读取版本不能为空。");
+        if (groupId == Guid.Empty || string.IsNullOrWhiteSpace(revision)) return Invalid(SR.CpuGroup_GuidAndReadVersionRequired);
         if (property == Property.CpuCap && value > 65536 || property == Property.Priority && value > 7
             || property == Property.IdleReserve && value > 255 || property == Property.RelativeWeight && (value == 0 || value > 65535))
-            return Invalid("CPU 组属性值超出此入口支持的范围。");
+            return Invalid(SR.CpuGroup_PropertyValueOutOfRange);
         bool submitted = false;
         try
         {
@@ -103,7 +103,7 @@ public static class HostCpuGroupService
             {
                 token.ThrowIfCancellationRequested();
                 if (HyperVSchedulerService.GetSchedulerType() is not (HyperVSchedulerType.Classic or HyperVSchedulerType.Core))
-                    return ApiResponse<HostCpuGroupInfo>.Fail("当前调度器不支持修改 HCS CPU 组策略。", kind: ApiErrorKind.Unsupported);
+                    return ApiResponse<HostCpuGroupInfo>.Fail(SR.CpuGroup_SchedulerPolicyModifyUnsupported, kind: ApiErrorKind.Unsupported);
                 var current = Find(await CaptureAsync(token).ConfigureAwait(false), groupId);
                 RequireWritable(current, revision, property, value);
                 // 在准备提交时重新核对完整组属性和成员，检测不遵循 Core 锁的外部改动。
@@ -118,7 +118,7 @@ public static class HostCpuGroupService
                     Property.Priority => HcsApi.SetCpuGroupPriorityAsync(groupId, value),
                     Property.IdleReserve => HcsApi.SetCpuGroupIdleProcessorReserveAsync(groupId, value),
                     Property.RelativeWeight => HcsApi.SetCpuGroupRelativeWeightAsync(groupId, value),
-                    _ => throw new InvalidOperationException("未知 CPU 组属性。")
+                    _ => throw new InvalidOperationException(SR.CpuGroup_UnknownProperty)
                 }).ConfigureAwait(false);
                 // 成功和失败都读取提交后的状态；原生返回失败不证明配置一定没有变化。
                 // 提交后的取消不会跳过回读，也不会提前释放资源锁。
@@ -132,9 +132,9 @@ public static class HostCpuGroupService
                         && string.Equals(confirmed.Info.Revision, after.Info.Revision, StringComparison.Ordinal);
                     bool unknown = result.ErrorKind == ApiErrorKind.OutcomeUnknown || !unchanged;
                     string error = result.Error + (unknown
-                        ? "；提交后的 CPU 组状态未能确认保持原值，未自动回滚或重放。"
-                        : "；已回读确认 CPU 组属性与已知成员保持原值。");
-                    if (readbackError is not null) error += " 回读失败：" + readbackError.Message;
+                        ? SR.CpuGroup_PostCommitStateUnconfirmedSuffix
+                        : SR.CpuGroup_ReadBackUnchangedSuffix);
+                    if (readbackError is not null) error += SR.CpuGroup_ReadBackFailedPrefix + readbackError.Message;
                     Exception? cause = readbackError is null ? result.Exception : result.Exception is null
                         ? readbackError : new AggregateException(result.Exception, readbackError);
                     return ApiResponse<HostCpuGroupInfo>.Fail(error, result.Code, result.ErrorSource, cause,
@@ -143,14 +143,14 @@ public static class HostCpuGroupService
                 if (after is null)
                 {
                     var failure = FromException<HostCpuGroupInfo>(readbackError
-                        ?? new InvalidOperationException("未取得 CPU 组回读结果。"), submitted: true);
-                    return ApiResponse<HostCpuGroupInfo>.Fail("系统已接受修改，但无法回读实际 CPU 组状态；未自动回滚或重放。" + failure.Error,
+                        ?? new InvalidOperationException(SR.CpuGroup_ReadBackResultMissing), submitted: true);
+                    return ApiResponse<HostCpuGroupInfo>.Fail(SR.CpuGroup_CommitReadBackFailed + failure.Error,
                         failure.Code, failure.ErrorSource, failure.Exception, failure.ErrorKind);
                 }
                 if (!after.Info.MembersComplete || after.Info.Revision is null
                     || ReadValue(after.Raw, property) != value
                     || Fingerprint(confirmed.Raw, confirmed.Bindings, property) != Fingerprint(after.Raw, after.Bindings, property))
-                    return ApiResponse<HostCpuGroupInfo>.Fail("系统已接受修改，但回读的属性、组身份或成员与预期不一致；未自动回滚或重放。",
+                    return ApiResponse<HostCpuGroupInfo>.Fail(SR.CpuGroup_CommitReadBackMismatch,
                         kind: ApiErrorKind.OutcomeUnknown);
                 return ApiResponse<HostCpuGroupInfo>.Ok(after.Info);
             }, token).ConfigureAwait(false);
@@ -161,13 +161,13 @@ public static class HostCpuGroupService
     private static void RequireWritable(Snapshot snapshot, string revision, Property property, uint value)
     {
         if (!snapshot.Info.MembersComplete)
-            throw Failure("CPU 组成员清单不完整，未修改组策略：" + snapshot.Info.MembersError, ApiErrorKind.InvalidState);
-        if (snapshot.Info.Revision is null) throw Failure("系统未提供完整 CPU 组实例身份或属性，不能确认修改目标。", ApiErrorKind.Unsupported);
+            throw Failure(SR.CpuGroup_MemberListIncompletePrefix + snapshot.Info.MembersError, ApiErrorKind.InvalidState);
+        if (snapshot.Info.Revision is null) throw Failure(SR.CpuGroup_InstanceIdentityIncomplete, ApiErrorKind.Unsupported);
         if (!string.Equals(snapshot.Info.Revision, revision, StringComparison.Ordinal))
-            throw Failure("CPU 组属性、实例或成员已改变，请重新读取后确认。", ApiErrorKind.Conflict);
-        if (ReadValue(snapshot.Raw, property) is null) throw Failure("系统未提供待修改的 CPU 组属性。", ApiErrorKind.Unsupported);
+            throw Failure(SR.CpuGroup_StateChangedReloadRequired, ApiErrorKind.Conflict);
+        if (ReadValue(snapshot.Raw, property) is null) throw Failure(SR.CpuGroup_TargetPropertyMissing, ApiErrorKind.Unsupported);
         if (property == Property.IdleReserve && value > snapshot.Raw.Affinity!.LogicalProcessors!.Length)
-            throw Failure("保留数量不能超过该 CPU 组的逻辑处理器数量。", ApiErrorKind.InvalidArgument);
+            throw Failure(SR.CpuGroup_ReservedExceedsProcessorCount, ApiErrorKind.InvalidArgument);
     }
 
     private static async Task<List<Snapshot>> CaptureAsync(CancellationToken token)
@@ -179,7 +179,7 @@ public static class HostCpuGroupService
         var after = Require(await HcsApi.GetAllCpuGroupsAsync().ConfigureAwait(false));
         if (!before.OrderBy(group => group.GroupId).Select(group => Fingerprint(group, null))
             .SequenceEqual(after.OrderBy(group => group.GroupId).Select(group => Fingerprint(group, null))))
-            throw Failure("读取期间宿主 CPU 组清单或属性发生变化，请重新读取。", ApiErrorKind.Conflict);
+            throw Failure(SR.CpuGroup_HostListChangedDuringRead, ApiErrorKind.Conflict);
         DateTimeOffset now = DateTimeOffset.UtcNow;
         return after.OrderBy(group => group.GroupId).Select(group =>
         {
@@ -211,7 +211,7 @@ public static class HostCpuGroupService
         return value is null ? null : checked((uint)value.Value);
     }
     private static Snapshot Find(List<Snapshot> snapshots, Guid id) => snapshots.SingleOrDefault(item => item.Raw.GroupId == id)
-        ?? throw Failure("指定 CPU 组不存在。", ApiErrorKind.NotFound);
+        ?? throw Failure(SR.CpuGroup_NotFound, ApiErrorKind.NotFound);
     private static T Require<T>(ApiResponse<T> result) => result.HasData ? result.Data
         : throw new CoreOperationException(ApiResponse.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind));
     private static CoreOperationException Failure(string message, ApiErrorKind kind) => new(ApiResponse.Fail(message, kind: kind));

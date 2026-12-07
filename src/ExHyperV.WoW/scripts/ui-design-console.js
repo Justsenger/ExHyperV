@@ -1,4 +1,5 @@
 import { normalizeServerUrl } from './server-client.js';
+import { applyStaticI18n, getUiLang, onLanguageChange, t, tf, tk } from './i18n.js';
 import {
   parseConsoleBinaryPacket,
   createConsoleRenderer,
@@ -48,9 +49,19 @@ export function resetSessionStreamState(session) {
     clearTimeout(session._autoResizeTimer);
     session._autoResizeTimer = null;
   }
+  if (session._takeoverTimer) {
+    clearTimeout(session._takeoverTimer);
+    session._takeoverTimer = null;
+  }
+  session._takeoverInFlight = false;
+  session._pendingTakeoverActions = [];
+  session._pendingTakeoverButton = null;
+  session._pendingTakeoverKeys = null;
   session.liveStreamActive = false;
   session.frameWidth = 0;
   session.frameHeight = 0;
+  session.currentFps = null;
+  session.activeDisplayModeId = '';
   session.cursorStyle = 'default';
   session.cursorReceived = false;
   session._cursorAppliedKey = '';
@@ -71,13 +82,25 @@ export function createConsoleController({
   isHostedInWinOnWeb = false,
   onVmPowerChanged,
   onActiveVmChanged,
+  onFullscreenChange,
   onFocusExistingWindow,
   onOpenNewWindow,
   onDragSpacerRect,
   onRequestClose
 }) {
   const win = document.getElementById('vmConsoleWindow');
-  if (!win) return { open: () => {}, openTab: () => {}, syncTheme: () => {}, syncVmState: () => {} };
+  if (!win) {
+    return {
+      open: () => {},
+      openTab: () => {},
+      close: () => {},
+      setFullscreen: () => {},
+      getActiveEncoding: () => '',
+      syncTheme: () => {},
+      syncLanguage: () => {},
+      syncVmState: () => {}
+    };
+  }
 
   const titleBar = document.getElementById('consoleTitleBar');
   const dragSpacer = document.getElementById('consoleDragSpacer');
@@ -108,21 +131,11 @@ export function createConsoleController({
   const scaleLabel = document.getElementById('consoleScaleLabel');
   const scaleFlyout = document.getElementById('consoleScaleFlyout');
 
-  const modeNames = { basic: '基本会话', enhanced: '增强会话', external: '极致会话' };
-  const accessStatus = document.getElementById('consoleAccessStatus');
-  const takeControl = document.getElementById('consoleTakeControl');
-  const displayModes = document.getElementById('consoleDisplayModes');
-  const watchOnly = document.getElementById('consoleWatchOnly');
+  const modeNames = { get basic() { return t('基本会话'); }, get enhanced() { return t('增强会话'); }, get external() { return t('极致会话'); } };
   const remotePointer = document.getElementById('consoleRemotePointer');
-  const fallbackEnhanced = document.getElementById('consoleFallbackEnhanced');
   const modeBtn = document.getElementById('consoleModeBtn');
   const modeLabel = document.getElementById('consoleModeLabel');
   const modeFlyout = document.getElementById('consoleModeFlyout');
-
-  const qualityAnchor = document.getElementById('consoleQualityAnchor');
-  const qualityBtn = document.getElementById('consoleQualityBtn');
-  const qualityLabel = document.getElementById('consoleQualityLabel');
-  const qualityFlyout = document.getElementById('consoleQualityFlyout');
 
   const cadBtn = document.getElementById('consoleCadBtn');
   const fpsBtn = document.getElementById('consoleFpsBtn');
@@ -132,21 +145,12 @@ export function createConsoleController({
   const audioIcon = document.getElementById('consoleAudioIcon');
   const micBtn = document.getElementById('consoleMicBtn');
   const micIcon = document.getElementById('consoleMicIcon');
-  const clipAnchor = document.getElementById('consoleClipAnchor');
-  const clipBtn = document.getElementById('consoleClipBtn');
-  const clipFlyout = document.getElementById('consoleClipFlyout');
-  const clipSendBtn = document.getElementById('consoleClipSendBtn');
-  const clipCopyBtn = document.getElementById('consoleClipCopyBtn');
-  const clipCopyLabel = document.getElementById('consoleClipCopyLabel');
-  const clipInput = document.getElementById('consoleClipInput');
-  const clipManualSendBtn = document.getElementById('consoleClipManualSendBtn');
   const fullscreenBtn = document.getElementById('consoleFullscreenBtn');
   const fullscreenIcon = document.getElementById('consoleFullscreenIcon');
 
   const fsBar = document.getElementById('consoleFsBar');
   const fsPinBtn = document.getElementById('consoleFsPinBtn');
   const fsSwitcherBtn = document.getElementById('consoleFsSwitcherBtn');
-  const fsOsIcon = document.getElementById('consoleFsOsIcon');
   const fsVmName = document.getElementById('consoleFsVmName');
   const fsSep = document.getElementById('consoleFsSep');
   const fsPowerBtn = document.getElementById('consoleFsPowerBtn');
@@ -167,12 +171,14 @@ export function createConsoleController({
   const fsExitBtn = document.getElementById('consoleFsExitBtn');
   const fsCustomizeMenu = document.getElementById('consoleFsCustomizeMenu');
   const turnOffModal = document.getElementById('consoleTurnOffModal');
+  const turnOffTitle = document.getElementById('consoleTurnOffTitle');
+  const turnOffBody = document.getElementById('consoleTurnOffBody');
+  const turnOffDesc = document.getElementById('consoleTurnOffDesc');
   const turnOffOkBtn = document.getElementById('consoleTurnOffOkBtn');
   const turnOffCancelBtn = document.getElementById('consoleTurnOffCancelBtn');
 
   const viewport = document.getElementById('consoleViewport');
   const toastEl = document.getElementById('consoleToast');
-  const toastIconEl = document.getElementById('consoleToastIcon');
   const toastTextEl = document.getElementById('consoleToastText');
   const screenSurface = document.getElementById('consoleScreenSurface');
   const liveCanvas = document.getElementById('consoleLiveCanvas');
@@ -193,16 +199,16 @@ export function createConsoleController({
   const sessions = new Map();
   const serverSupportedEncodingsCache = new Map();
   const FS_BAR_ITEMS = [
-    { key: 'vmName', label: '虚拟机名称', def: true },
-    { key: 'power', label: '电源', def: false },
-    { key: 'resolution', label: '分辨率', def: false },
-    { key: 'zoom', label: '缩放', def: false },
-    { key: 'mode', label: '会话模式', def: false },
-    { key: 'audio', label: '音量', def: false },
-    { key: 'mic', label: '麦克风', def: false },
+    { key: 'vmName', get label() { return t('虚拟机名称'); }, def: true },
+    { key: 'power', get label() { return t('电源'); }, def: false },
+    { key: 'resolution', get label() { return t('分辨率'); }, def: false },
+    { key: 'zoom', get label() { return t('缩放'); }, def: false },
+    { key: 'mode', get label() { return t('会话模式'); }, def: false },
+    { key: 'audio', get label() { return t('音量'); }, def: false },
+    { key: 'mic', get label() { return t('麦克风'); }, def: false },
     { key: 'sas', label: 'Ctrl+Alt+Del', def: true },
     { key: 'fps', label: 'FPS', def: false },
-    { key: 'screenshot', label: '截屏', def: true }
+    { key: 'screenshot', get label() { return t('截屏'); }, def: true }
   ];
   const loadFsBarItems = () => {
     const base = Object.fromEntries(FS_BAR_ITEMS.map((i) => [i.key, i.def]));
@@ -212,18 +218,27 @@ export function createConsoleController({
     } catch {}
     return base;
   };
+  const PRESET_RESOLUTIONS = ['3840x2160', '2560x1440', '1920x1080', '1600x900', '1280x720', '1024x768', '800x600'];
   const consoleState = {
     isOpen: false,
+    isMinimized: false,
     isFullscreen: false,
     fsPinned: true,
+    fsBarRevealed: false,
     showFps: false,
     fsItems: loadFsBarItems(),
     activeVmId: null
   };
-  let pendingTurnOffSession = null;
+  let pendingConfirmResolve = null;
+  let activeFlyoutAnchor = null;
 
   let toastTimer = null;
   let fsHideTimer = null;
+  let fpsIntervalId = null;
+  let fpsFrameCount = 0;
+  let fpsPrevCount = 0;
+  let fpsPrevDt = 0;
+  let fpsSampleTs = 0;
   let renderer = null;
   let pendingPointerMove = null;
   let pointerMoveRafId = 0;
@@ -273,6 +288,9 @@ export function createConsoleController({
     if (!renderer && liveCanvas) {
       renderer = createConsoleRenderer(liveCanvas, {
         onDisplayed(sequence) {
+          if (fpsIntervalId !== null && consoleState.showFps) {
+            fpsFrameCount += 1;
+          }
           const session = activeSession();
           if (session?.protocol === 2 && Number.isSafeInteger(sequence)) sendSocketJson(session, { type: 'displayed', sequence });
         },
@@ -286,7 +304,7 @@ export function createConsoleController({
             if (session.encodingPref === 'h264') session.encodingPref = 'auto';
             sendSocketJson(session, { type: 'setEncoding', encoding: fallback });
             render();
-            showToast('视频硬解不可用，已自动切换至压缩流', 'warning');
+            showToast(t('视频硬解不可用，已自动切换至压缩流'), 'warning');
           }
         },
         onNeedKeyFrame: () => {
@@ -470,7 +488,7 @@ export function createConsoleController({
       !features.audioInput ||
       !canControlMicrophone(session)
     ) {
-      showToast('当前会话尚未就绪或未在宿主启用麦克风输入', 'warning');
+      showToast(t('当前会话尚未就绪或未在宿主启用麦克风输入'), 'warning');
       return;
     }
     session.micEnabled = true;
@@ -481,13 +499,12 @@ export function createConsoleController({
     const format = session.capabilities?.audioInputFormat;
     if (!session.capabilities?.audioInputAvailable || !format) {
       render();
-      showToast('宿主麦克风已开启，等待虚拟机打开录音通道');
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
       session.micEnabled = false;
       render();
-      showToast('当前浏览器环境不支持麦克风采集（需 localhost 或 HTTPS 上下文）', 'error');
+      showToast(t('当前浏览器环境不支持麦克风采集（需 localhost 或 HTTPS 上下文）'), 'error');
       return;
     }
     const ws = session.ws;
@@ -517,7 +534,7 @@ export function createConsoleController({
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) {
         stream.getTracks().forEach((t) => t.stop());
-        throw new Error('WebAudio 不可用');
+        throw new Error(t('WebAudio 不可用'));
       }
       const audioCtx = new AudioCtx();
       if (audioCtx.state === 'suspended') {
@@ -560,7 +577,7 @@ export function createConsoleController({
         if (session._micStream === stream) {
           stopSessionMicrophone(session);
           render();
-          showToast('麦克风设备已断开', 'warning');
+          showToast(t('麦克风设备已断开'), 'warning');
         }
       });
 
@@ -570,11 +587,10 @@ export function createConsoleController({
       session._micGain = silentGain;
       session.micStarting = false;
       render();
-      showToast('麦克风输入已开启');
     } catch (err) {
       stopSessionMicrophone(session);
       render();
-      showToast(err?.message ? `无法开启麦克风：${err.message}` : '无法开启麦克风', 'error');
+      showToast(err?.message ? tf('无法开启麦克风：{0}', err.message) : t('无法开启麦克风'), 'error');
     }
   }
 
@@ -626,13 +642,217 @@ export function createConsoleController({
     }
   }
 
+  function isConsoleDisabled(vm, adv) {
+    const isGen1 = vm?.generation === 1 || vm?.gen === 1;
+    return Boolean(adv?.shielding) || (!isGen1 && adv?.consoleSupport === false);
+  }
+
+  function normalizeSessionMode(mode) {
+    return mode === 'enhanced' || mode === 'external' ? mode : 'basic';
+  }
+
+  function normalizeScaleMode(scale) {
+    if (!scale || scale === 'auto' || scale === 'physical') return 'fit';
+    if (scale === 'actual') return '100%';
+    return String(scale);
+  }
+
+  function readDefaultPowerAction(session) {
+    const fromGetter = getDefaultPowerAction?.();
+    if (fromGetter) return String(fromGetter);
+    if (session?.vm?.defaultPowerAction) return String(session.vm.defaultPowerAction);
+    try {
+      const saved = localStorage.getItem('exhyperv.defaultPowerAction');
+      if (saved === 'Save' || saved === 'Shutdown') return saved;
+    } catch {}
+    return 'Shutdown';
+  }
+
+  function getDeduplicatedDisplayModes(session) {
+    const raw = Array.isArray(session?.capabilities?.modes) ? session.capabilities.modes : [];
+    const seen = new Set();
+    const out = [];
+    for (const mode of raw) {
+      const w = Number(mode?.width) || 0;
+      const h = Number(mode?.height) || 0;
+      const id = mode?.id != null ? String(mode.id) : '';
+      if (w <= 0 || h <= 0 || !id) continue;
+      const key = `${w}x${h}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ id, width: w, height: h, key });
+    }
+    return out;
+  }
+
+  function supportsDynamicExternalDisplay(session) {
+    if (!session || session.mode !== 'external') return false;
+    if (!isSessionLive(session)) return true;
+    return session.capabilities?.canDynamicDisplay === true || session.capabilities?.supportsResize === true;
+  }
+
+  function usesGuestDesktopScale(session) {
+    if (!session) return false;
+    return session.mode === 'enhanced' || supportsDynamicExternalDisplay(session);
+  }
+
+  function canTakeControl(session) {
+    return Boolean(session?.control && session.control.hasControl === false && session.control.canTake === true);
+  }
+
+  function canOperateControl(session) {
+    return Boolean(session && (session.control?.hasControl !== false || session.control?.canTake === true));
+  }
+
+  function clearTakeoverQueue(session, notifyReject = false) {
+    if (!session) return;
+    if (session._takeoverTimer) {
+      clearTimeout(session._takeoverTimer);
+      session._takeoverTimer = null;
+    }
+    const queue = Array.isArray(session._pendingTakeoverActions) ? session._pendingTakeoverActions.splice(0) : [];
+    session._takeoverInFlight = false;
+    session._pendingTakeoverButton = null;
+    session._pendingTakeoverKeys = null;
+    if (notifyReject) {
+      for (const entry of queue) {
+        try { entry.onReject?.(); } catch {}
+      }
+    }
+  }
+
+  function requestImplicitTakeover(session, replayFn, { onReject, captureInput = false } = {}) {
+    if (!session || !canTakeControl(session)) return false;
+    if (!Array.isArray(session._pendingTakeoverActions)) session._pendingTakeoverActions = [];
+    if (typeof replayFn === 'function' && session._pendingTakeoverActions.length < 24) {
+      session._pendingTakeoverActions.push({ replay: replayFn, onReject, captureInput });
+    }
+    if (!session._takeoverInFlight) {
+      session._takeoverInFlight = true;
+      const sent = sendSocketJson(session, { type: 'takeControl' });
+      if (!sent) {
+        clearTakeoverQueue(session, true);
+        return false;
+      }
+      session._takeoverTimer = setTimeout(() => {
+        if (session._takeoverInFlight && !session.control?.hasControl) {
+          clearTakeoverQueue(session, true);
+        }
+      }, 5000);
+    }
+    return true;
+  }
+
+  function flushTakeoverQueue(session) {
+    if (!session) return;
+    if (session._takeoverTimer) {
+      clearTimeout(session._takeoverTimer);
+      session._takeoverTimer = null;
+    }
+    session._takeoverInFlight = false;
+    session._pendingTakeoverButton = null;
+    session._pendingTakeoverKeys = null;
+    const queue = Array.isArray(session._pendingTakeoverActions) ? session._pendingTakeoverActions.splice(0) : [];
+    let shouldCapture = false;
+    for (const entry of queue) {
+      if (entry.captureInput) shouldCapture = true;
+      try { entry.replay?.(); } catch {}
+    }
+    if (shouldCapture && session === activeSession() && session.connState === 'connected') {
+      session.inputCaptured = true;
+      screenSurface?.focus?.({ preventScroll: true });
+    }
+  }
+
+  function canSendHostClipboard(session) {
+    if (!session || !canReceiveGuestClipboard(session)) return false;
+    if (session.connState !== 'connected' || !session.liveStreamActive) return false;
+    return session.control?.hasControl !== false;
+  }
+
+  function sendHostClipboardTextSilent(session, text) {
+    if (typeof text !== 'string' || !text || !canSendHostClipboard(session)) return;
+    if (text === session._lastSyncedHostClipboardText || text === session.lastGuestClipboardText) return;
+    const payload = encodeClipboardTextMessage(text);
+    if (sendSocketJson(session, payload)) {
+      session._lastSyncedHostClipboardText = text;
+    }
+  }
+
+  function stopFpsTracking(session = null) {
+    if (fpsIntervalId !== null) {
+      clearInterval(fpsIntervalId);
+      fpsIntervalId = null;
+    }
+    fpsFrameCount = 0;
+    fpsPrevCount = 0;
+    fpsPrevDt = 0;
+    fpsSampleTs = 0;
+    if (session) session.currentFps = null;
+  }
+
+  function updateFpsBadgeText(session, showLiveCanvas) {
+    if (!fpsBadge) return;
+    const connected = session?.connState === 'connected';
+    const waitingFirstFrame = Boolean(connected && isSessionLive(session) && !hasSessionFrame(session));
+    fpsBadge.hidden = !consoleState.showFps || !connected || waitingFirstFrame;
+    if (fpsBadge.hidden) return;
+    if (!isSessionLive(session)) {
+      fpsBadge.textContent = '60 FPS';
+      return;
+    }
+    if (showLiveCanvas && session.currentFps !== null && Number.isFinite(Number(session.currentFps))) {
+      fpsBadge.textContent = `${Math.max(0, Math.round(Number(session.currentFps)))} FPS`;
+    } else {
+      fpsBadge.textContent = '-- FPS';
+    }
+  }
+
+  function syncFpsTracking(session, showLiveCanvas) {
+    const shouldTrack = Boolean(consoleState.isOpen && consoleState.showFps && showLiveCanvas && isSessionLive(session));
+    if (shouldTrack) {
+      if (fpsIntervalId === null) {
+        fpsFrameCount = 0;
+        fpsPrevCount = 0;
+        fpsPrevDt = 0;
+        fpsSampleTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        session.currentFps = null;
+        fpsIntervalId = setInterval(() => {
+          const cur = activeSession();
+          const curLive = Boolean(cur && cur.connState === 'connected' && cur.liveStreamActive && hasSessionFrame(cur) && isSessionLive(cur));
+          if (!consoleState.isOpen || !consoleState.showFps || !curLive) {
+            stopFpsTracking(cur);
+            updateFpsBadgeText(cur, false);
+            return;
+          }
+          const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          const count = fpsFrameCount;
+          fpsFrameCount = 0;
+          const dt = (now - fpsSampleTs) / 1000;
+          fpsSampleTs = now;
+          if (dt > 0.05) {
+            const totalDt = fpsPrevDt + dt;
+            const totalFrames = fpsPrevCount + count;
+            cur.currentFps = totalDt > 0 ? Math.max(0, Math.round(totalFrames / totalDt)) : 0;
+            fpsPrevCount = count;
+            fpsPrevDt = dt;
+          }
+          updateFpsBadgeText(cur, true);
+        }, 500);
+      }
+    } else {
+      stopFpsTracking(session);
+    }
+    updateFpsBadgeText(session, showLiveCanvas);
+  }
+
   function getCurrentDpr() {
     const raw = typeof window !== 'undefined' ? Number(window.devicePixelRatio) : 1;
     return Number.isFinite(raw) && raw > 0 ? raw : 1;
   }
 
   function effectiveSessionScale(session, width) {
-    if (!session || session.mode !== 'enhanced') return 100;
+    if (!usesGuestDesktopScale(session)) return 100;
     return resolveEnhancedDesktopScale(
       session.desktopScale,
       width,
@@ -679,7 +899,7 @@ export function createConsoleController({
     }
     session.cursorReceived = true;
     const dpr = getCurrentDpr();
-    const guestScale = session.mode === 'enhanced'
+    const guestScale = usesGuestDesktopScale(session)
       ? effectiveSessionScale(session, session.frameWidth || resolveTargetResolution(session).width)
       : 100;
     session._cursorAppliedKey = `${dpr}:${guestScale}`;
@@ -710,7 +930,7 @@ export function createConsoleController({
   function scheduleAutoGuestResize(session) {
     if (!session || session !== activeSession() || !consoleState.isOpen) return;
     if (
-      session.mode !== 'enhanced' ||
+      !usesGuestDesktopScale(session) ||
       session.resolution !== 'auto' ||
       !session.liveStreamActive ||
       session.connState !== 'connected' ||
@@ -760,38 +980,25 @@ export function createConsoleController({
     return consoleState.activeVmId ? sessions.get(consoleState.activeVmId) || null : null;
   }
 
-  function showToast(text, severity = 'success') {
-    if (!toastEl || !toastTextEl) return;
-    const tone = severity === 'error' || severity === 'warning' ? severity : 'success';
+  function showToast(text) {
+    if (!toastEl || !toastTextEl || !text) return;
     toastEl.classList.remove('is-success', 'is-warning', 'is-error');
-    toastEl.classList.add(`is-${tone}`);
-    if (toastIconEl) {
-      if (tone === 'error') {
-        toastIconEl.className = 'fi console-toast-icon';
-        toastIconEl.textContent = '\uE711';
-      } else if (tone === 'warning') {
-        toastIconEl.className = 'fi fi-fluent console-toast-icon';
-        toastIconEl.textContent = '\uF13C';
-      } else {
-        toastIconEl.className = 'fi console-toast-icon';
-        toastIconEl.textContent = '\uE73E';
-      }
-    }
     toastTextEl.textContent = text;
     toastEl.hidden = false;
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
+      toastTimer = null;
       toastEl.hidden = true;
-    }, tone === 'error' ? 3200 : 2000);
+    }, 3000);
   }
 
   function formatResText(resKey) {
-    if (!resKey || resKey === 'auto') return '自动';
+    if (!resKey || resKey === 'auto') return t('自动');
     return String(resKey).replace('x', ' × ');
   }
 
   function formatHeaderResText(resKey) {
-    if (!resKey || resKey === 'auto') return '自动';
+    if (!resKey || resKey === 'auto') return t('自动');
     return String(resKey).replace(/\s*x\s*/i, '×');
   }
 
@@ -804,14 +1011,74 @@ export function createConsoleController({
       .replace(/'/g, '&#39;');
   }
 
+  function hasOpenFsOverlayMenu() {
+    return Boolean(
+      (fsCustomizeMenu && !fsCustomizeMenu.hidden) ||
+      (switcherFlyout && !switcherFlyout.hidden) ||
+      (powerFlyout && !powerFlyout.hidden) ||
+      (resFlyout && !resFlyout.hidden) ||
+      (scaleFlyout && !scaleFlyout.hidden) ||
+      (modeFlyout && !modeFlyout.hidden)
+    );
+  }
+
+  function clearFsHideTimer() {
+    if (fsHideTimer) {
+      clearTimeout(fsHideTimer);
+      fsHideTimer = null;
+    }
+  }
+
+  function scheduleFsHideTimer() {
+    clearFsHideTimer();
+    if (!consoleState.isFullscreen || consoleState.fsPinned || hasOpenFsOverlayMenu()) return;
+    fsHideTimer = setTimeout(() => {
+      fsHideTimer = null;
+      if (consoleState.isFullscreen && !consoleState.fsPinned && !hasOpenFsOverlayMenu() && fsBar) {
+        consoleState.fsBarRevealed = false;
+        fsBar.hidden = true;
+      }
+    }, 1200);
+  }
+
   function closeAllFlyouts() {
     if (powerFlyout) powerFlyout.hidden = true;
     if (switcherFlyout) switcherFlyout.hidden = true;
     if (resFlyout) resFlyout.hidden = true;
     if (scaleFlyout) scaleFlyout.hidden = true;
     if (modeFlyout) modeFlyout.hidden = true;
-    if (qualityFlyout) qualityFlyout.hidden = true;
-    if (clipFlyout) clipFlyout.hidden = true;
+    activeFlyoutAnchor = null;
+    if (consoleState.isFullscreen && !consoleState.fsPinned) {
+      scheduleFsHideTimer();
+    }
+  }
+
+  function positionFlyoutAtAnchor(flyout, anchorEl) {
+    if (!flyout) return;
+    flyout.hidden = false;
+    if (!anchorEl || typeof anchorEl.getBoundingClientRect !== 'function' || typeof win.getBoundingClientRect !== 'function') {
+      return;
+    }
+    const winRect = win.getBoundingClientRect();
+    const aRect = anchorEl.getBoundingClientRect();
+    const anchorBottom = typeof aRect.bottom === 'number' ? aRect.bottom : (aRect.top + aRect.height);
+    let left = aRect.left - winRect.left;
+    let top = anchorBottom - winRect.top + 4;
+    const fw = flyout.offsetWidth || 0;
+    const fh = flyout.offsetHeight || 0;
+    const maxW = winRect.width || window?.innerWidth || 1040;
+    const maxH = winRect.height || window?.innerHeight || 680;
+    if (fw > 0) {
+      left = Math.max(4, Math.min(left, maxW - fw - 4));
+    }
+    if (fh > 0 && top + fh > maxH - 4) {
+      top = Math.max(4, Math.min(top, maxH - fh - 4));
+    }
+    flyout.style.position = 'absolute';
+    flyout.style.left = `${Math.round(left)}px`;
+    flyout.style.top = `${Math.round(top)}px`;
+    flyout.style.right = 'auto';
+    flyout.style.bottom = 'auto';
   }
 
   function syncTheme() {
@@ -840,13 +1107,14 @@ export function createConsoleController({
     scheduleAutoGuestResize(session);
     if (session.liveStreamActive && session.remoteShape && !session.remotePosition) {
       const dpr = getCurrentDpr();
-      const guestScale = session.mode === 'enhanced'
+      const guestScale = usesGuestDesktopScale(session)
         ? effectiveSessionScale(session, session.frameWidth || resolveTargetResolution(session).width)
         : 100;
       if (session._cursorAppliedKey !== `${dpr}:${guestScale}`) {
         refreshSessionCursorStyle(session, session.remoteShape);
       }
     }
+    closeAllFlyouts();
     render();
   }
 
@@ -873,8 +1141,7 @@ export function createConsoleController({
       .then(() => token === session.connectToken ? resolveLiveConnection(session) : null)
       .then((conn) => {
         if (token !== session.connectToken || !consoleState.isOpen || !sessions.has(session.id)) return;
-        const isGen1 = session.vm.generation === 1 || session.vm.gen === 1;
-        const consoleOff = !isGen1 && (Boolean(session.adv.shielding) || session.adv.consoleSupport === false);
+        const consoleOff = isConsoleDisabled(session.vm, session.adv);
         if (!session.vm.running) {
           session.connState = 'stopped';
           render();
@@ -888,7 +1155,7 @@ export function createConsoleController({
 
         const demoDisplay = !conn && session.vm.serverMode === 'demo' && !session.liveMode;
         if (((targetMode === 'external' && !demoDisplay) || session.watchOnly) && conn?.protocol !== 2)
-          throw new Error(targetMode === 'external' ? '宿主扩展不可达（EXT-001），请在宿主桌面端查看扩展状态' : '此连接无法授权仅观看会话');
+          throw new Error(targetMode === 'external' ? t('宿主扩展不可达（EXT-001），请在宿主桌面端查看扩展状态') : t('此连接无法授权仅观看会话'));
         if (!conn || conn.mode !== 'live' || !conn.serverUrl) {
           session.liveMode = false;
           session.liveStreamActive = false;
@@ -943,6 +1210,7 @@ export function createConsoleController({
         if (conn.ticket) {
           wsUrl.searchParams.set('ticket', conn.ticket);
         }
+        wsUrl.searchParams.set('lang', getUiLang());
 
         const ws = new WebSocket(wsUrl.toString());
         ws.binaryType = 'arraybuffer';
@@ -951,7 +1219,7 @@ export function createConsoleController({
         function handleBinaryBuffer(buffer) {
           if (!buffer || token !== session.connectToken || session.ws !== ws) return;
           const packet = parseConsoleBinaryPacket(buffer, session.protocol);
-          if (!packet) { ws.close(1002, '画面协议无效'); return; }
+          if (!packet) { ws.close(1002, t('画面协议无效')); return; }
           if (packet.kind === 'video' || packet.kind === 'h264') {
             const sizeChanged = session.frameWidth !== packet.width || session.frameHeight !== packet.height;
             session.frameWidth = packet.width;
@@ -967,7 +1235,7 @@ export function createConsoleController({
               session.activeEncoding = packet.encoding;
             }
             if (sizeChanged && session.remoteShape && !session.remotePosition) {
-              const expectedCursorKey = `${getCurrentDpr()}:${session.mode === 'enhanced' ? effectiveSessionScale(session, session.frameWidth) : 100}`;
+              const expectedCursorKey = `${getCurrentDpr()}:${usesGuestDesktopScale(session) ? effectiveSessionScale(session, session.frameWidth) : 100}`;
               if (session._cursorAppliedKey !== expectedCursorKey) {
                 refreshSessionCursorStyle(session, session.remoteShape);
               }
@@ -1012,7 +1280,7 @@ export function createConsoleController({
                 session.connState = 'connecting';
                 render();
               } else if (msg.state === 'Disconnected') {
-                session.liveError = msg.error || (msg.errorCode ? `连接中断（错误码 ${msg.errorCode}）` : '');
+                session.liveError = msg.error || (msg.errorCode ? tf('连接中断（错误码 {0}）', msg.errorCode) : '');
                 stopSessionMicrophone(session);
                 closeSessionSocket(session);
                 if (session.id === consoleState.activeVmId) {
@@ -1024,7 +1292,15 @@ export function createConsoleController({
               }
             } else if (msg.type === 'control') {
               session.control = msg;
-              if (!msg.hasControl) { stopSessionMicrophone(session); session.inputCaptured = false; }
+              if (msg.hasControl) {
+                flushTakeoverQueue(session);
+              } else {
+                if (session._takeoverInFlight && !msg.canTake) {
+                  clearTakeoverQueue(session, true);
+                }
+                stopSessionMicrophone(session);
+                session.inputCaptured = false;
+              }
               render();
             } else if (msg.type === 'transport') {
               session.extension = { ...session.extension, transportKind: msg.transportKind === 'GpuShared' ? 2 : 1, surfaceEpoch: msg.surfaceEpoch };
@@ -1033,7 +1309,17 @@ export function createConsoleController({
               session.remotePosition = msg.state;
               render();
             } else if (msg.type === 'displayMode') {
-              if (msg.result?.activeMode?.id) displayModes.value = msg.result.activeMode.id;
+              if (msg.result?.accepted === false) {
+                showToast(t('虚拟机未接受分辨率调整'));
+              } else if (msg.result?.activeMode) {
+                if (msg.result.activeMode.id) session.activeDisplayModeId = String(msg.result.activeMode.id);
+                const mw = Number(msg.result.activeMode.width) || 0;
+                const mh = Number(msg.result.activeMode.height) || 0;
+                if (mw > 0 && mh > 0 && !supportsDynamicExternalDisplay(session)) {
+                  session.resolution = `${mw}x${mh}`;
+                }
+                render();
+              }
             } else if (msg.type === 'capabilities') {
               session.capabilities = msg;
               const capFeatures = resolveSessionConsoleFeatures(session);
@@ -1051,7 +1337,7 @@ export function createConsoleController({
               ) {
                 void startSessionMicrophone(session);
               }
-              if (msg.supportsResize !== false && session.resolution === 'auto' && session.mode === 'enhanced') {
+              if (msg.supportsResize !== false && session.resolution === 'auto' && usesGuestDesktopScale(session)) {
                 scheduleAutoGuestResize(session);
               }
               if (Array.isArray(msg.supportedEncodings) && session.serverUrl) {
@@ -1099,13 +1385,13 @@ export function createConsoleController({
                 render();
               }
             } else if (msg.type === 'resizeRejected') {
-              showToast(
-                msg.errorCode ? `虚拟机未接受当前分辨率变更（${msg.errorCode}）` : '当前会话暂不支持动态调整分辨率',
-                'warning'
-              );
+              showToast(t('虚拟机未接受分辨率调整'));
             } else if (msg.type === 'error') {
-              const errMsg = msg.error || '控制台会话发生错误';
-              showToast(errMsg, 'error');
+              if (session._takeoverInFlight && !session.control?.hasControl) {
+                clearTakeoverQueue(session, true);
+              }
+              const errMsg = msg.error || t('控制台会话发生错误');
+              showToast(errMsg);
               if (session.connState === 'connecting') {
                 session.liveError = errMsg;
                 closeSessionSocket(session);
@@ -1129,7 +1415,7 @@ export function createConsoleController({
         ws.onerror = () => {
           if (token !== session.connectToken || session.ws !== ws) return;
           if (!session.liveError) {
-            session.liveError = 'WebSocket 控制台通道连接失败，请检查服务端运行状态或网络可达性';
+            session.liveError = t('WebSocket 控制台通道连接失败，请检查服务端运行状态或网络可达性');
           }
         };
 
@@ -1159,7 +1445,7 @@ export function createConsoleController({
         session.liveMode = true;
         session.liveStreamActive = false;
         session.connState = session.vm.running ? 'disconnected' : 'stopped';
-        session.liveError = err?.message || '无法获取控制台连接票据';
+        session.liveError = err?.message || t('无法获取控制台连接票据');
         render();
         showToast(session.liveError, 'error');
       });
@@ -1172,7 +1458,7 @@ export function createConsoleController({
     const vm = session.vm;
     const adv = session.adv;
     const isGen1 = vm.generation === 1 || vm.gen === 1;
-    const consoleOff = !isGen1 && (Boolean(adv.shielding) || adv.consoleSupport === false);
+    const consoleOff = isConsoleDisabled(vm, adv);
     const isRunning = Boolean(vm.running);
 
     if (!isRunning && session.connState !== 'connecting') {
@@ -1187,7 +1473,7 @@ export function createConsoleController({
       session.inputCaptured = false;
     }
 
-    const vmName = vm.name || '虚拟机';
+    const vmName = vm.name || t('虚拟机');
     const osPath = vm.osIcon ? `/ui-design/os/${vm.osIcon}` : '/ui-design/os/Windows.svg';
 
     if (switcherOsIcon) switcherOsIcon.src = osPath;
@@ -1195,37 +1481,20 @@ export function createConsoleController({
     if (switcherBtn) switcherBtn.title = vmName;
 
     if (emptyOs) emptyOs.src = osPath;
-    if (fsOsIcon) fsOsIcon.src = osPath;
     if (fsVmName) fsVmName.textContent = vmName;
     if (fsSwitcherBtn) fsSwitcherBtn.title = vmName;
     if (guestHostname) guestHostname.textContent = vmName.toUpperCase().replace(/[^A-Z0-9-]/g, '-');
 
     const external = session.mode === 'external';
     const isEnhanced = session.mode !== 'basic';
-    const control = session.control;
-    const path = session.extension?.transportKind;
-    const labels = [control && !control.hasControl ? (control.canTake ? '其他连接控制中' : '仅观看') : '', path === 1 ? 'CPU 共享' : path === 2 ? 'GPU 共享' : ''].filter(Boolean);
-    if (accessStatus) { accessStatus.textContent = labels.join(' / '); accessStatus.hidden = !labels.length; }
-    if (watchOnly) {
-      watchOnly.hidden = !isSessionLive(session);
-      watchOnly.setAttribute('aria-pressed', String(Boolean(session.watchOnly)));
-    }
-    if (takeControl) takeControl.hidden = !control?.canTake || control.hasControl;
-    if (fallbackEnhanced) fallbackEnhanced.hidden = !external || !session.liveError;
-    if (displayModes) {
-      const modes = session.capabilities?.modes || [];
-      displayModes.hidden = !modes.length;
-      displayModes.disabled = !control?.hasControl;
-      if (displayModes.dataset.modes !== JSON.stringify(modes)) {
-        displayModes.dataset.modes = JSON.stringify(modes);
-        displayModes.replaceChildren(...modes.map(m => new Option(m.width + ' × ' + m.height, m.id)));
-      }
-    }
+    const guestDesktopScale = usesGuestDesktopScale(session);
+    const canOperate = canOperateControl(session);
+    const displayModesList = getDeduplicatedDisplayModes(session);
     if (remotePointer) {
       const pos = session.remotePosition, shape = session.remoteShape;
       remotePointer.hidden = !(session.liveStreamActive && pos?.visible && !pos.composited && pos.coordinateSpace === 'DesktopPixels' && shape?.png && session.frameWidth);
       if (!remotePointer.hidden) {
-        const guestScale = session.mode === 'enhanced' ? effectiveSessionScale(session, session.frameWidth) : 100;
+        const guestScale = guestDesktopScale ? effectiveSessionScale(session, session.frameWidth) : 100;
         const metrics = computeNormalizedCursorMetrics(
           shape.width,
           shape.height,
@@ -1245,23 +1514,32 @@ export function createConsoleController({
     const hasLiveFrame = hasSessionFrame(session);
     const waitingFirstFrame = Boolean(connected && isSessionLive(session) && !hasLiveFrame);
     const showLiveCanvas = Boolean(connected && session.liveStreamActive && hasLiveFrame);
-    const canChangeRes =
-      isRunning && !external && control?.hasControl !== false &&
-      isEnhanced &&
-      !isGen1 &&
-      !(showLiveCanvas && session.capabilities && session.capabilities.supportsResize === false);
+    const hasDisplayModes = displayModesList.length > 0;
+    const canChangeRes = isSessionLive(session)
+      ? Boolean(
+          isRunning &&
+          connected &&
+          canOperate &&
+          (external
+            ? (hasDisplayModes || session.capabilities?.supportsResize === true)
+            : (isEnhanced && !isGen1 && (hasDisplayModes || !session.capabilities || session.capabilities.supportsResize !== false)))
+        )
+      : Boolean(isRunning && isEnhanced && !isGen1);
     const enhancedScaleVal = session.desktopScale >= 100 ? `${session.desktopScale}%` : 'fit';
-    const zoomVal = isEnhanced
-      ? enhancedScaleVal
-      : (session.scaleMode === 'actual' ? '100%' : (session.scaleMode || 'fit'));
+    const normalizedScaleMode = normalizeScaleMode(session.scaleMode);
+    if (session.scaleMode !== normalizedScaleMode) session.scaleMode = normalizedScaleMode;
+    const zoomVal = guestDesktopScale ? enhancedScaleVal : normalizedScaleMode;
     const isMuted = Boolean(session.muted);
 
-    const primaryPowerAction = String(getDefaultPowerAction?.() || session.vm.defaultPowerAction || 'Shutdown');
+    const primaryPowerAction = readDefaultPowerAction(session);
     const isSavePrimary = primaryPowerAction.toLowerCase() === 'save';
+    const busyPower = Boolean(session.busyPower);
+    const turnOffPending = Boolean(busyPower && session.activePowerAction === 'turnoff');
 
     if (powerSplit) powerSplit.hidden = false;
     if (powerMainBtn) {
-      powerMainBtn.title = !isRunning ? '启动' : (isSavePrimary ? '保存状态' : '关机');
+      powerMainBtn.disabled = busyPower;
+      powerMainBtn.title = !isRunning ? t('启动') : (isSavePrimary ? t('保存状态') : t('关机'));
       const iconEl = powerMainIcon || powerMainBtn.querySelector('.fi');
       if (iconEl) {
         if (!isRunning) {
@@ -1274,130 +1552,127 @@ export function createConsoleController({
       }
     }
     if (fsPowerBtn) {
-      fsPowerBtn.title = !isRunning ? '启动' : '电源';
+      fsPowerBtn.disabled = isRunning ? turnOffPending : busyPower;
+      fsPowerBtn.title = !isRunning ? t('启动') : t('电源');
       if (fsPowerIcon) {
         fsPowerIcon.className = !isRunning ? 'fi fi-fluent-filled' : 'fi fi-fluent';
         fsPowerIcon.innerHTML = !isRunning ? '&#xF610;' : (isSavePrimary ? '&#xF680;' : '&#xF60F;');
       }
     }
     if (powerDropBtn) {
-      powerDropBtn.disabled = !isRunning;
-      powerDropBtn.title = isRunning ? '更多电源操作' : '虚拟机未运行时无其他电源操作';
+      powerDropBtn.disabled = !isRunning || turnOffPending;
+      powerDropBtn.title = t('更多电源操作');
     }
     if (!isRunning && powerFlyout) powerFlyout.hidden = true;
-    const powerShutdownItem = powerFlyout?.querySelector('[data-console-power="shutdown"]');
-    const powerSaveItem = powerFlyout?.querySelector('[data-console-power="save"]');
-    if (powerShutdownItem) powerShutdownItem.hidden = !isSavePrimary;
-    if (powerSaveItem) powerSaveItem.hidden = isSavePrimary;
+    powerFlyout?.querySelectorAll('[data-console-power]').forEach((item) => {
+      const act = item.getAttribute('data-console-power');
+      if (act) item.disabled = !canRunPower(session, act);
+    });
 
     if (resAnchor) resAnchor.hidden = false;
-    if (resBtn) {
-      resBtn.disabled = !canChangeRes;
-      resBtn.title = session.mode !== 'basic' || !connected ? '调整分辨率' : '当前画面分辨率（基本会话不支持调整分辨率）';
+    let displayedRes = '';
+    if (showLiveCanvas && session.frameWidth > 0 && session.frameHeight > 0) {
+      displayedRes = `${session.frameWidth}x${session.frameHeight}`;
+    } else if (isEnhanced && !isGen1) {
+      if (session.resolution && session.resolution !== 'auto') {
+        displayedRes = session.resolution;
+      } else {
+        const target = resolveTargetResolution(session);
+        displayedRes = `${target.width}x${target.height}`;
+      }
+    } else if (connected && !isSessionLive(session)) {
+      displayedRes = '1024x768';
     }
-    const displayedRes = showLiveCanvas && session.frameWidth > 0 && session.frameHeight > 0
-      ? `${session.frameWidth}x${session.frameHeight}`
-      : (isEnhanced && !isGen1 ? session.resolution : (connected ? '1024x768' : ''));
     const hasHeaderRes = Boolean(displayedRes);
     const headerResText = hasHeaderRes ? formatHeaderResText(displayedRes) : '';
+    const resTip = session.mode !== 'basic' || !hasHeaderRes
+      ? t('调整增强会话分辨率')
+      : t('当前画面分辨率（基本会话不支持调整分辨率）');
+    const readoutColor = !canChangeRes && hasHeaderRes ? 'rgba(255, 255, 255, 0.72)' : '';
+    if (resBtn) {
+      resBtn.disabled = !canChangeRes;
+      resBtn.title = resTip;
+    }
     if (resLabel) {
       resLabel.textContent = headerResText;
       resLabel.hidden = !hasHeaderRes;
+      resLabel.style.color = readoutColor;
     }
     if (fsResBtn) {
       fsResBtn.disabled = !canChangeRes;
-      fsResBtn.title = resBtn?.title || '分辨率';
+      fsResBtn.title = resTip;
     }
     if (fsResLabel) {
-      fsResLabel.textContent = headerResText || '自动';
+      fsResLabel.textContent = headerResText;
       fsResLabel.hidden = !hasHeaderRes;
+      fsResLabel.style.color = readoutColor;
     }
-    resFlyout?.querySelectorAll('[data-console-res]').forEach((item) => {
-      item.classList.toggle('is-selected', item.getAttribute('data-console-res') === session.resolution);
-    });
+    if (resFlyout && !resFlyout.hidden) {
+      populateResFlyout(session);
+    }
 
-    if (scaleBtn) scaleBtn.title = isEnhanced ? '调整增强会话桌面缩放' : '画面缩放';
-    const zoomText = zoomVal === 'physical' ? '1:1' : (zoomVal === 'fit' || zoomVal === 'auto') ? '自动' : zoomVal;
+    if (scaleBtn) scaleBtn.title = guestDesktopScale ? t('调整增强会话桌面缩放') : t('画面缩放');
+    const zoomText = (zoomVal === 'fit' || zoomVal === 'auto') ? t('自动') : zoomVal;
     if (scaleLabel) scaleLabel.textContent = zoomText;
-    if (fsZoomBtn) fsZoomBtn.title = scaleBtn?.title || '画面缩放';
+    if (fsZoomBtn) fsZoomBtn.title = scaleBtn?.title || t('画面缩放');
     if (fsZoomLabel) fsZoomLabel.textContent = zoomText;
     scaleFlyout?.querySelectorAll('[data-console-zoom]').forEach((item) => {
       const z = item.getAttribute('data-console-zoom');
       const scope = item.getAttribute('data-console-zoom-scope');
-      if (z === 'physical' && !isSessionLive(session)) item.hidden = true;
-      else if (scope === 'enhanced') item.hidden = !isEnhanced;
-      else if (scope === 'basic') item.hidden = isEnhanced;
+      if (scope === 'enhanced') item.hidden = !guestDesktopScale;
+      else if (scope === 'basic') item.hidden = guestDesktopScale;
       item.classList.toggle('is-selected', z === zoomVal || (z === 'fit' && zoomVal === 'auto'));
-    });
-
-    if (qualityAnchor) qualityAnchor.hidden = !isSessionLive(session);
-    if (qualityBtn) {
-      qualityBtn.disabled = !isRunning || consoleOff;
-      const encNames = { bgra: '无损 BGRA', h264: session.h264Hardware ? 'H.264 硬解' : 'H.264', deflate: 'Deflate 压缩', png: 'PNG 兼容' };
-      const curName = encNames[session.activeEncoding] || '自动';
-      qualityBtn.title = `画面编码：${session.encodingPref === 'auto' ? `自动协商（当前 ${curName}）` : curName}`;
-    }
-    if (qualityLabel) {
-      const shortNames = { auto: '自动', bgra: '无损', h264: 'H.264', deflate: '压缩', png: 'PNG' };
-      qualityLabel.textContent = shortNames[session.encodingPref || 'auto'] || '自动';
-    }
-    qualityFlyout?.querySelectorAll('[data-console-quality]').forEach((item) => {
-      const q = item.getAttribute('data-console-quality');
-      item.classList.toggle('is-selected', q === (session.encodingPref || 'auto'));
-      if (q === 'h264') {
-        const serverSupportsH264 = !session.capabilities || !Array.isArray(session.capabilities.supportedEncodings) || session.capabilities.supportedEncodings.includes('h264');
-        item.disabled = !webCodecsH264Supported || !serverSupportsH264;
-      }
     });
 
     if (modeBtn) {
       modeBtn.disabled = !isRunning || consoleOff;
-      modeBtn.title = `切换会话模式 / ${modeNames[session.mode]}`;
+      modeBtn.title = tf('切换会话模式 / {0}', modeNames[session.mode]);
     }
     if (modeLabel) modeLabel.textContent = modeNames[session.mode];
     const showExtEntry = showExtensionEntriesEnabled();
+    const enhancedExplicitOff =
+      session.adv?.enhancedAvailable === false ||
+      session.vm?.enhancedAvailable === false ||
+      session.capabilities?.enhancedAvailable === false;
+    const canEnhanced = isRunning && !consoleOff && !isGen1 && !enhancedExplicitOff;
     modeFlyout?.querySelectorAll('[data-console-session]').forEach((item) => {
       const m = item.getAttribute('data-console-session');
       item.classList.toggle('is-selected', m === session.mode);
-      if (m === 'enhanced') item.disabled = !isRunning || consoleOff || isGen1;
+      if (m === 'enhanced') {
+        item.disabled = !canEnhanced;
+        item.title = canEnhanced ? '' : t('增强会话当前不可用（需第二代虚拟机进入系统后可用）');
+      }
       if (m === 'external') item.hidden = !showExtEntry && !external;
     });
     if (fsModeBtn) {
       fsModeBtn.classList.toggle('is-active', isEnhanced);
       fsModeBtn.disabled = !isRunning || consoleOff;
-      fsModeBtn.title = `切换会话模式 / ${modeNames[session.mode]}`;
+      fsModeBtn.title = tf('切换会话模式 / {0}', modeNames[session.mode]);
     }
     if (fsModeLabel) fsModeLabel.textContent = modeNames[session.mode];
 
     if (cadBtn) {
       cadBtn.hidden = false;
-      cadBtn.disabled = !connected || !hasLiveFrame || control?.hasControl === false;
+      cadBtn.disabled = !connected || !hasLiveFrame || !canOperate;
     }
     if (fsCadBtn) {
-      fsCadBtn.disabled = !connected || !hasLiveFrame || control?.hasControl === false;
+      fsCadBtn.disabled = !connected || !hasLiveFrame || !canOperate;
     }
     if (fpsBtn) fpsBtn.classList.toggle('is-active', consoleState.showFps);
     if (fsFpsBtn) fsFpsBtn.classList.toggle('is-active', consoleState.showFps);
-    if (fpsBadge) {
-      fpsBadge.hidden = !consoleState.showFps || !connected || waitingFirstFrame;
-      if (!fpsBadge.hidden) {
-        const curFps = Number(session.currentFps);
-        fpsBadge.textContent = Number.isFinite(curFps) && curFps > 0 ? `${Math.round(curFps)} FPS` : (isSessionLive(session) ? '-- FPS' : '60 FPS');
-      }
-    }
+    syncFpsTracking(session, showLiveCanvas);
     if (shotBtn) shotBtn.disabled = !connected || !hasLiveFrame;
     if (fsShotBtn) fsShotBtn.disabled = !connected || !hasLiveFrame;
 
     const features = resolveSessionConsoleFeatures(session);
-    const caps = session.capabilities;
     const audioOutBlocked = !connected || !isEnhanced || !features.audioOutput;
     const audioTip = !connected || !isEnhanced || (external && !features.audioOutput)
-      ? '当前会话无法播放虚拟机声音'
+      ? t('当前会话无法播放虚拟机声音')
       : !features.audioOutput
-        ? '已在“高级 / 控制台”中关闭该虚拟机的声音输出'
+        ? t('已在“高级 / 控制台”中关闭该虚拟机的声音输出')
         : isMuted
-          ? '开启虚拟机音频'
-          : '静音虚拟机音频';
+          ? t('开启虚拟机音频')
+          : t('静音虚拟机音频');
     if (fsAudioBtn) {
       fsAudioBtn.disabled = audioOutBlocked;
       fsAudioBtn.classList.toggle('is-active', !audioOutBlocked && !isMuted);
@@ -1413,26 +1688,27 @@ export function createConsoleController({
 
     const micReady = connected && canControlMicrophone(session) && isEnhanced && features.audioInput;
     const micActive = Boolean(session.micEnabled);
+    const micLive = micReady && micActive;
     const micTip = !connected || !isEnhanced || (external && !features.audioInput)
-      ? '当前会话无法使用宿主机麦克风'
+      ? t('当前会话无法使用宿主机麦克风')
       : !features.audioInput
-        ? '已在“高级 / 控制台”中关闭该虚拟机的麦克风输入'
-        : micActive
-          ? '关闭麦克风输入'
-          : '开启麦克风输入';
+        ? t('已在“高级 / 控制台”中关闭该虚拟机的麦克风输入')
+        : micLive
+          ? t('关闭麦克风输入')
+          : t('开启麦克风输入');
     if (micBtn) {
       micBtn.hidden = false;
       micBtn.disabled = !micReady;
-      micBtn.classList.toggle('is-recording', micReady && micActive);
+      micBtn.classList.toggle('is-recording', micLive);
       micBtn.title = micTip;
     }
-    if (micIcon) micIcon.innerHTML = micActive ? '&#xE720;' : '&#xF781;';
+    if (micIcon) micIcon.innerHTML = micLive ? '&#xE720;' : '&#xF781;';
     if (fsMicBtn) {
       fsMicBtn.disabled = !micReady;
-      fsMicBtn.classList.toggle('is-active', micReady && micActive);
+      fsMicBtn.classList.toggle('is-active', micLive);
       fsMicBtn.title = micTip;
     }
-    if (fsMicIcon) fsMicIcon.innerHTML = micActive ? '&#xE720;' : '&#xF781;';
+    if (fsMicIcon) fsMicIcon.innerHTML = micLive ? '&#xE720;' : '&#xF781;';
 
     const fsItems = consoleState.fsItems;
     if (fsSwitcherBtn) fsSwitcherBtn.hidden = !fsItems.vmName;
@@ -1447,42 +1723,14 @@ export function createConsoleController({
     if (fsFpsBtn) fsFpsBtn.hidden = !fsItems.fps;
     if (fsShotBtn) fsShotBtn.hidden = !fsItems.screenshot;
 
-    const clipReady = connected && isEnhanced && features.clipboard && (!caps || caps.clipboardAvailable !== false);
-    const guestClipText = typeof session.lastGuestClipboardText === 'string' ? session.lastGuestClipboardText : '';
-    if (clipAnchor) clipAnchor.hidden = !isEnhanced || !isSessionLive(session);
-    if (clipBtn) {
-      clipBtn.disabled = !clipReady;
-      clipBtn.title = !isEnhanced
-        ? '仅增强会话支持剪贴板同步'
-        : !features.clipboard
-          ? '已在“高级 -> 控制台”关闭剪贴板共享'
-          : !clipReady
-            ? '等待连接或来宾剪贴板通道就绪'
-            : '剪贴板文本同步（点击发送或复制）';
-    }
-    if (!clipReady && clipFlyout && !clipFlyout.hidden) {
-      clipFlyout.hidden = true;
-    }
-    if (clipSendBtn) clipSendBtn.disabled = !clipReady || control?.hasControl === false;
-    if (clipManualSendBtn) clipManualSendBtn.disabled = !clipReady || control?.hasControl === false;
-    if (clipCopyBtn) clipCopyBtn.disabled = !clipReady || !guestClipText;
-    if (clipCopyLabel) {
-      if (guestClipText) {
-        const preview = guestClipText.replace(/\s+/g, ' ').trim().slice(0, 18);
-        clipCopyLabel.textContent = `复制来宾文本（${preview}${guestClipText.length > 18 ? '…' : ''}）`;
-      } else {
-        clipCopyLabel.textContent = '复制来自虚拟机的文本';
-      }
-    }
-
     if (fullscreenIcon) fullscreenIcon.innerHTML = consoleState.isFullscreen ? '&#xE688;' : '&#xE685;';
-    if (fullscreenBtn) fullscreenBtn.title = consoleState.isFullscreen ? '退出全屏' : '全屏显示';
+    if (fullscreenBtn) fullscreenBtn.title = consoleState.isFullscreen ? t('退出全屏') : t('全屏显示');
 
-    const displayRes = isEnhanced ? formatResText(session.resolution) : '1024 × 768';
+    const displayRes = hasHeaderRes ? formatResText(displayedRes) : '1024 × 768';
     if (guestResLabel) guestResLabel.textContent = displayRes;
     if (guestSessionTag) guestSessionTag.textContent = modeNames[session.mode];
 
-    const useViewportZoom = !isEnhanced && zoomVal !== 'fit';
+    const useViewportZoom = !guestDesktopScale && zoomVal !== 'fit';
     if (viewport) viewport.classList.toggle('is-actual-scale', useViewportZoom);
     if (liveCanvas) liveCanvas.hidden = !showLiveCanvas;
     if (guestDesktop) guestDesktop.hidden = showLiveCanvas;
@@ -1532,40 +1780,42 @@ export function createConsoleController({
         if (isConnecting) {
           emptySpinner.hidden = false;
           emptyOs.hidden = true;
-          emptyTitle.textContent = '正在连接…';
+          emptyTitle.textContent = t('正在连接…');
           emptyDesc.hidden = true;
           emptyDesc.textContent = '';
           primaryActionBtn.hidden = true;
         } else if (session.connState === 'disabled') {
           emptySpinner.hidden = true;
           emptyOs.hidden = false;
-          emptyTitle.textContent = '控制台已被禁用';
+          emptyTitle.textContent = t('控制台已被禁用');
           emptyDesc.hidden = false;
-          emptyDesc.textContent = '可在虚拟机高级设置中重新开启';
+          emptyDesc.textContent = t('可在虚拟机高级设置中重新开启');
           primaryActionBtn.hidden = true;
         } else if (session.connState === 'disconnected') {
           emptySpinner.hidden = true;
           emptyOs.hidden = false;
-          emptyTitle.textContent = '连接已断开';
+          emptyTitle.textContent = t('连接已断开');
           emptyDesc.hidden = !session.liveError;
           emptyDesc.textContent = session.liveError || '';
           primaryActionBtn.hidden = false;
-          primaryActionBtn.textContent = '重新连接';
+          primaryActionBtn.textContent = t('重新连接');
         } else {
           emptySpinner.hidden = true;
           emptyOs.hidden = false;
-          emptyTitle.textContent = '虚拟机未运行';
+          emptyTitle.textContent = t('虚拟机未运行');
           emptyDesc.hidden = true;
           emptyDesc.textContent = '';
           primaryActionBtn.hidden = false;
-          primaryActionBtn.textContent = '启动并连接';
+          primaryActionBtn.textContent = t('启动并连接');
+          primaryActionBtn.disabled = busyPower;
         }
+        if (session.connState === 'disconnected') primaryActionBtn.disabled = false;
         if (emptyActions) emptyActions.hidden = primaryActionBtn.hidden;
       }
     }
 
     win.classList.toggle('is-fullscreen', consoleState.isFullscreen);
-    if (fsBar) fsBar.hidden = !consoleState.isFullscreen;
+    if (fsBar) fsBar.hidden = !consoleState.isFullscreen || (!consoleState.fsPinned && !consoleState.fsBarRevealed);
     if (fsPinBtn) fsPinBtn.classList.toggle('is-pinned', consoleState.fsPinned);
 
     notifyDragSpacerRect();
@@ -1596,6 +1846,7 @@ export function createConsoleController({
   function openTab(vmPayload, advPayload) {
     syncTheme();
     consoleState.isOpen = true;
+    consoleState.isMinimized = false;
     win.hidden = false;
 
     const vmData = vmPayload || getVm?.() || { id: 'vm-1', name: 'Windows 11', running: true, osIcon: 'Windows.svg', generation: 2 };
@@ -1615,6 +1866,7 @@ export function createConsoleController({
       }
     });
     if (wasDifferentTab) {
+      stopFpsTracking();
       renderer?.reset();
     }
 
@@ -1624,6 +1876,9 @@ export function createConsoleController({
       const wasLive = Boolean(session.liveMode);
       session.vm = { ...session.vm, ...vmData };
       session.adv = { ...session.adv, ...advData };
+      if (vmData.scaleMode !== undefined) {
+        session.scaleMode = normalizeScaleMode(vmData.scaleMode);
+      }
       if (vmData.serverMode === 'demo' && wasLive) {
         session.liveMode = false;
         closeSessionSocket(session);
@@ -1631,9 +1886,8 @@ export function createConsoleController({
         session.liveMode = true;
       }
       consoleState.activeVmId = id;
-      onActiveVmChanged?.(id);
-      const isGen1Tab = session.vm.generation === 1 || session.vm.gen === 1;
-      const consoleOffTab = !isGen1Tab && (Boolean(session.adv.shielding) || session.adv.consoleSupport === false);
+      onActiveVmChanged?.(id, session.vm);
+      const consoleOffTab = isConsoleDisabled(session.vm, session.adv);
       if (wasDifferentTab && session.id === id) {
         if (session.vm.running && !consoleOffTab && !session.ws && (session.liveMode || session.connState !== 'connected')) {
           startSessionConnecting(session, session.mode);
@@ -1655,13 +1909,17 @@ export function createConsoleController({
       id,
       vm: { ...vmData },
       adv: { ...advData },
-      mode: vmData.mode || 'enhanced',
+      mode: normalizeSessionMode(vmData.mode),
       connState: 'stopped',
-      scaleMode: vmData.scaleMode || 'fit',
+      scaleMode: normalizeScaleMode(vmData.scaleMode),
       desktopScale: Number(vmData.desktopScale) >= 100 ? Math.min(500, Math.trunc(Number(vmData.desktopScale))) : 0,
       resolution: vmData.resolution || 'auto',
+      activeDisplayModeId: '',
       muted: Boolean(vmData.muted),
       inputCaptured: false,
+      busyPower: false,
+      activePowerAction: null,
+      powerGeneration: 0,
       connectTimer: null,
       connectToken: 0,
       ws: null,
@@ -1676,22 +1934,28 @@ export function createConsoleController({
       h264Hardware: false,
       frameWidth: 0,
       frameHeight: 0,
+      currentFps: null,
       cursorStyle: 'default',
       cursorReceived: false,
       cursorToken: 0,
       _cursorAppliedKey: '',
       _lastSentDesktopScale: 0,
       _autoResizeTimer: null,
+      _takeoverTimer: null,
+      _takeoverInFlight: false,
+      _pendingTakeoverActions: [],
+      _pendingTakeoverButton: null,
+      _pendingTakeoverKeys: null,
       micEnabled: false,
       micStarting: false,
-      lastGuestClipboardText: ''
+      lastGuestClipboardText: '',
+      _lastSyncedHostClipboardText: ''
     };
     sessions.set(id, session);
     consoleState.activeVmId = id;
-    onActiveVmChanged?.(id);
+    onActiveVmChanged?.(id, session.vm);
 
-    const isGen1 = session.vm.generation === 1 || session.vm.gen === 1;
-    const consoleOff = !isGen1 && (Boolean(session.adv.shielding) || session.adv.consoleSupport === false);
+    const consoleOff = isConsoleDisabled(session.vm, session.adv);
     if (!session.vm.running) {
       session.connState = 'stopped';
       render();
@@ -1708,8 +1972,60 @@ export function createConsoleController({
     openTab(targetVm, getAdvSettings?.(targetVm));
   }
 
+  function closeTurnOffConfirm(confirmed) {
+    if (turnOffModal) turnOffModal.hidden = true;
+    const resolve = pendingConfirmResolve;
+    pendingConfirmResolve = null;
+    if (typeof resolve === 'function') resolve(Boolean(confirmed));
+  }
+
+  function openTurnOffConfirm({ title, paragraphs }) {
+    if (!turnOffModal) return Promise.resolve(true);
+    closeTurnOffConfirm(false);
+    if (turnOffTitle) turnOffTitle.textContent = title;
+    const lines = (Array.isArray(paragraphs) ? paragraphs : [paragraphs]).filter((p) => typeof p === 'string' && p.trim().length > 0);
+    if (turnOffBody) {
+      turnOffBody.innerHTML = lines
+        .map((line, idx) => `<p${idx === 0 ? ' id="consoleTurnOffDesc"' : ''}>${escapeHtml(line)}</p>`)
+        .join('');
+    } else if (turnOffDesc && lines[0]) {
+      turnOffDesc.textContent = lines[0];
+    }
+    turnOffModal.hidden = false;
+    return new Promise((resolve) => {
+      pendingConfirmResolve = resolve;
+    });
+  }
+
+  function canRunPower(session, action) {
+    if (!session) return false;
+    if (!session.busyPower) return true;
+    return (
+      session.activePowerAction !== 'turnoff' &&
+      action !== session.activePowerAction &&
+      (action === 'turnoff' || action === 'restart')
+    );
+  }
+
+  function canEscalateStopError(err) {
+    if (!err || err.canEscalate === false) return false;
+    const kind = String(err.errorKind || '').toLowerCase();
+    if (kind === 'outcomeunknown' || kind === 'cancelled') return false;
+    const code = String(err.diagnosticCode || err.code || '').toLowerCase();
+    if (code === 'accessdenied' || code === 'notfound' || code === 'vmmsunavailableorshuttingdown') return false;
+    return true;
+  }
+
   function close() {
+    closeTurnOffConfirm(false);
     closeAllFlyouts();
+    if (fsCustomizeMenu) fsCustomizeMenu.hidden = true;
+    clearFsHideTimer();
+    stopFpsTracking();
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
     clearPendingPointerMove();
     sessions.forEach((s) => {
       closeSessionSocket(s);
@@ -1725,7 +2041,9 @@ export function createConsoleController({
     }
     consoleState.activeVmId = null;
     consoleState.isOpen = false;
+    consoleState.isMinimized = false;
     consoleState.isFullscreen = false;
+    consoleState.fsBarRevealed = false;
     win.classList.remove('is-maximized', 'is-fullscreen');
     if (isHostedInWinOnWeb && typeof onRequestClose === 'function') {
       onRequestClose();
@@ -1734,16 +2052,13 @@ export function createConsoleController({
     win.hidden = true;
   }
 
-  // Left-top VM Switcher menu (switch in-place or pop out a separate window)
-  switcherBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const next = switcherFlyout ? switcherFlyout.hidden : false;
+  // Left-top VM Switcher menu (shared by titlebar and fullscreen #consoleFsBar)
+  function openSwitcherFlyout(anchorEl, e) {
+    e?.stopPropagation();
+    const shouldOpen = switcherFlyout ? (switcherFlyout.hidden || activeFlyoutAnchor !== anchorEl) : false;
     closeAllFlyouts();
-    if (!switcherFlyout || !switcherList) return;
-    if (!next) {
-      switcherFlyout.hidden = true;
-      return;
-    }
+    if (fsCustomizeMenu) fsCustomizeMenu.hidden = true;
+    if (!switcherFlyout || !switcherList || !shouldOpen) return;
     const allVms = [...(getAllVms ? getAllVms() : [])].sort((a, b) =>
       String(a?.name || '').localeCompare(String(b?.name || ''), undefined, { sensitivity: 'base' })
     );
@@ -1755,10 +2070,17 @@ export function createConsoleController({
             const isOpenElsewhere = !isActive && openVmIds.has(item.id);
             const cached = sessions.get(item.id);
             const running = cached ? cached.vm.running : item.running;
+            const stateLabel = cached?.vm?.stateLabel || item.stateLabel;
             const osPath = item.osIcon ? `/ui-design/os/${escapeHtml(item.osIcon)}` : '/ui-design/os/Windows.svg';
-            const statusText = isActive ? '当前' : isOpenElsewhere ? '已打开' : running ? '运行中' : '已关机';
+            const statusText = isActive
+              ? t('当前')
+              : isOpenElsewhere
+                ? t('已打开')
+                : stateLabel
+                  ? t(String(stateLabel))
+                  : (running ? t('运行中') : t('已关机'));
             const popBtnHtml = !isActive && !isOpenElsewhere
-              ? `<button type="button" class="console-switcher-pop" data-pop-vm-id="${escapeHtml(item.id)}" title="在新窗口打开">
+              ? `<button type="button" class="console-switcher-pop" data-pop-vm-id="${escapeHtml(item.id)}" title="${escapeHtml(t('在新窗口打开'))}">
                    <span class="fi">&#xE8A7;</span>
                  </button>`
               : '';
@@ -1767,14 +2089,14 @@ export function createConsoleController({
                 <button type="button" class="console-switcher-item ${isActive ? 'is-selected' : ''}" data-switch-vm-id="${escapeHtml(item.id)}" data-open-elsewhere="${isOpenElsewhere ? 'true' : 'false'}" title="${escapeHtml(item.name)}">
                   <img class="console-os-icon" src="${osPath}" alt="" draggable="false" />
                   <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.name)}</span>
-                  <span style="font-size:11px;opacity:0.6;">${statusText}</span>
+                  <span style="font-size:11px;opacity:0.7;">${escapeHtml(statusText)}</span>
                 </button>
                 ${popBtnHtml}
               </div>
             `;
           })
           .join('')
-      : '<div style="padding:8px 10px;font-size:12px;opacity:0.65;">暂无其他可用虚拟机</div>';
+      : `<div style="padding:8px 10px;font-size:12px;opacity:0.65;">${escapeHtml(t('暂无其他可用虚拟机'))}</div>`;
 
     switcherList.querySelectorAll('[data-switch-vm-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1792,8 +2114,8 @@ export function createConsoleController({
     });
 
     switcherList.querySelectorAll('[data-pop-vm-id]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
         const vid = btn.getAttribute('data-pop-vm-id');
         const target = allVms.find((v) => v.id === vid);
         closeAllFlyouts();
@@ -1802,78 +2124,184 @@ export function createConsoleController({
           const cached = sessions.get(target.id);
           onOpenNewWindow(cached ? buildSessionPayload(cached) : { ...target, accentHex: getAccentHex?.() || '#4CC2FF' });
         } else {
-          showToast('请在 WinOnWeb 桌面模式中打开独立窗口', 'warning');
+          showToast(t('请在 WinOnWeb 桌面模式中打开独立窗口'));
         }
       });
     });
 
-    switcherFlyout.hidden = false;
-  });
+    activeFlyoutAnchor = anchorEl;
+    clearFsHideTimer();
+    positionFlyoutAtAnchor(switcherFlyout, anchorEl);
+  }
+  switcherBtn?.addEventListener('click', (e) => openSwitcherFlyout(switcherBtn, e));
 
   closeBtn?.addEventListener('click', close);
-  minBtn?.addEventListener('click', close);
+  minBtn?.addEventListener('click', () => {
+    if (isHostedInWinOnWeb) return;
+    closeAllFlyouts();
+    if (fsCustomizeMenu) fsCustomizeMenu.hidden = true;
+    clearPendingPointerMove();
+    const session = activeSession();
+    if (session?.inputCaptured) {
+      if (session.liveStreamActive && session.connState === 'connected') {
+        sendSocketJson(session, { type: 'releaseAllInputs' });
+      }
+      session.inputCaptured = false;
+    }
+    consoleState.isOpen = false;
+    consoleState.isMinimized = true;
+    stopFpsTracking();
+    win.hidden = true;
+  });
   maxBtn?.addEventListener('click', () => {
     if (consoleState.isFullscreen || isHostedInWinOnWeb) return;
     const isMax = win.classList.toggle('is-maximized');
     if (maxIcon) maxIcon.innerHTML = isMax ? '&#xE923;' : '&#xE922;';
   });
 
-  function toggleFlyoutMenu(flyout, e) {
+  function toggleFlyoutMenu(flyout, e, anchorEl = null) {
     e?.stopPropagation();
-    const open = flyout ? flyout.hidden : false;
+    const shouldOpen = flyout ? (flyout.hidden || (anchorEl && activeFlyoutAnchor !== anchorEl)) : false;
     closeAllFlyouts();
-    if (flyout) flyout.hidden = !open;
+    if (fsCustomizeMenu) fsCustomizeMenu.hidden = true;
+    if (flyout && shouldOpen) {
+      activeFlyoutAnchor = anchorEl || e?.currentTarget || null;
+      clearFsHideTimer();
+      positionFlyoutAtAnchor(flyout, activeFlyoutAnchor);
+    }
   }
 
-  resBtn?.addEventListener('click', (e) => {
-    if (resBtn.disabled) return;
-    toggleFlyoutMenu(resFlyout, e);
-  });
-  resFlyout?.querySelectorAll('[data-console-res]').forEach((item) => {
-    item.addEventListener('click', () => {
-      const nextRes = item.getAttribute('data-console-res');
-      closeAllFlyouts();
-      const session = activeSession();
-      if (!session || !nextRes) return;
+  function applyResolutionSelection(session, nextRes, modeId = '') {
+    if (!session) return;
+    const isDiscreteMode = Boolean(modeId) && session.mode === 'external' && !supportsDynamicExternalDisplay(session);
+    const sendChange = () => {
+      if (isDiscreteMode) {
+        session.activeDisplayModeId = modeId;
+        session.resolution = nextRes;
+        if (!sendSocketJson(session, { type: 'setMode', id: modeId })) {
+          showToast(t('虚拟机未接受分辨率调整'));
+        }
+        render();
+        return;
+      }
       session.resolution = nextRes;
       clearAutoGuestResizeTimer(session);
       if (session.liveStreamActive) {
         const { width, height } = resolveTargetResolution(session);
         const scale = effectiveSessionScale(session, width);
         session._lastSentDesktopScale = scale;
-        sendSocketJson(session, { type: 'resize', width, height, desktopScale: scale });
+        if (modeId && session.mode === 'external' && session.capabilities?.supportsResize !== true) {
+          session.activeDisplayModeId = modeId;
+          if (!sendSocketJson(session, { type: 'setMode', id: modeId })) {
+            showToast(t('虚拟机未接受分辨率调整'));
+          }
+        } else if (!sendSocketJson(session, { type: 'resize', width, height, desktopScale: scale })) {
+          showToast(t('虚拟机未接受分辨率调整'));
+        }
       }
       render();
-      showToast(nextRes === 'auto' ? '已开启自动分辨率（1:1 HiDPI 跟随窗口）' : `已切换分辨率为 ${formatResText(nextRes)}`);
+    };
+    if (session.liveStreamActive && canTakeControl(session)) {
+      requestImplicitTakeover(session, sendChange, {
+        onReject: () => showToast(t('虚拟机未接受分辨率调整'))
+      });
+      return;
+    }
+    sendChange();
+  }
+
+  function bindResFlyoutItems() {
+    resFlyout?.querySelectorAll('[data-console-res]').forEach((item) => {
+      item.addEventListener('click', () => {
+        const nextRes = item.getAttribute('data-console-res');
+        const modeId = item.getAttribute('data-console-mode-id') || '';
+        closeAllFlyouts();
+        const session = activeSession();
+        if (!session || !nextRes) return;
+        applyResolutionSelection(session, nextRes, modeId);
+      });
     });
+  }
+
+  function populateResFlyout(session) {
+    if (!resFlyout || !session) return;
+    const modes = getDeduplicatedDisplayModes(session);
+    const isDynamic = session.mode !== 'external' || supportsDynamicExternalDisplay(session);
+    const currentFrameKey = session.frameWidth > 0 && session.frameHeight > 0
+      ? `${session.frameWidth}x${session.frameHeight}`
+      : session.resolution;
+    const entries = modes.length > 0
+      ? modes.map((m) => ({ res: m.key, label: `${m.width} × ${m.height}`, modeId: m.id }))
+      : PRESET_RESOLUTIONS.map((res) => ({ res, label: formatResText(res), modeId: '' }));
+    const signature = `${isDynamic ? 'dyn' : 'static'}|${entries.map((e) => `${e.modeId}:${e.res}`).join(',')}`;
+    if (resFlyout.dataset && resFlyout.dataset.modeSignature !== signature) {
+      resFlyout.dataset.modeSignature = signature;
+      const parts = [];
+      if (isDynamic) {
+        parts.push(`<button type="button" class="console-flyout-item" data-console-res="auto"><span>${escapeHtml(t('自动'))}</span></button>`);
+        parts.push('<div class="console-flyout-sep"></div>');
+      }
+      for (const entry of entries) {
+        const modeAttr = entry.modeId ? ` data-console-mode-id="${escapeHtml(entry.modeId)}"` : '';
+        parts.push(`<button type="button" class="console-flyout-item" data-console-res="${escapeHtml(entry.res)}"${modeAttr}><span>${escapeHtml(entry.label)}</span></button>`);
+      }
+      resFlyout.innerHTML = parts.join('');
+      bindResFlyoutItems();
+    }
+    resFlyout.querySelectorAll('[data-console-res]').forEach((item) => {
+      const r = item.getAttribute('data-console-res');
+      const mid = item.getAttribute('data-console-mode-id') || '';
+      const selected = isDynamic
+        ? r === session.resolution
+        : (r === currentFrameKey || (mid && mid === session.activeDisplayModeId));
+      item.classList.toggle('is-selected', Boolean(selected));
+    });
+  }
+  bindResFlyoutItems();
+
+  function openResFlyout(anchorEl, e) {
+    const session = activeSession();
+    if (!session) return;
+    populateResFlyout(session);
+    toggleFlyoutMenu(resFlyout, e, anchorEl);
+  }
+  resBtn?.addEventListener('click', (e) => {
+    if (resBtn.disabled) return;
+    openResFlyout(resBtn, e);
   });
 
-  scaleBtn?.addEventListener('click', (e) => toggleFlyoutMenu(scaleFlyout, e));
+  scaleBtn?.addEventListener('click', (e) => toggleFlyoutMenu(scaleFlyout, e, scaleBtn));
   scaleFlyout?.querySelectorAll('[data-console-zoom]').forEach((item) => {
     item.addEventListener('click', () => {
       const nextZoom = item.getAttribute('data-console-zoom');
       closeAllFlyouts();
       const session = activeSession();
       if (!session || !nextZoom) return;
-      if (session.mode === 'enhanced') {
-        session.desktopScale = nextZoom === 'fit' ? 0 : (Number.parseInt(nextZoom, 10) || 100);
-        if (session.liveStreamActive) {
-          const { width, height } = session.frameWidth > 0 && session.frameHeight > 0
-            ? { width: session.frameWidth, height: session.frameHeight }
-            : resolveTargetResolution(session);
-          const scale = effectiveSessionScale(session, width);
-          session._lastSentDesktopScale = scale;
-          sendSocketJson(session, {
-            type: 'resize',
-            width,
-            height,
-            desktopScale: scale
+      if (usesGuestDesktopScale(session)) {
+        const applyScale = () => {
+          session.desktopScale = nextZoom === 'fit' ? 0 : (Number.parseInt(nextZoom, 10) || 100);
+          if (session.liveStreamActive) {
+            const { width, height } = session.frameWidth > 0 && session.frameHeight > 0
+              ? { width: session.frameWidth, height: session.frameHeight }
+              : resolveTargetResolution(session);
+            const scale = effectiveSessionScale(session, width);
+            session._lastSentDesktopScale = scale;
+            if (!sendSocketJson(session, { type: 'resize', width, height, desktopScale: scale })) {
+              showToast(t('虚拟机未接受分辨率调整'));
+            }
+          }
+          render();
+        };
+        if (session.liveStreamActive && canTakeControl(session)) {
+          requestImplicitTakeover(session, applyScale, {
+            onReject: () => showToast(t('虚拟机未接受分辨率调整'))
           });
+          return;
         }
-        render();
+        applyScale();
         return;
       }
-      session.scaleMode = nextZoom;
+      session.scaleMode = normalizeScaleMode(nextZoom);
       render();
     });
   });
@@ -1884,83 +2312,31 @@ export function createConsoleController({
     closeAllFlyouts();
     if (session.vm.running) {
       startSessionConnecting(session, nextMode);
-      showToast('正在切换到' + modeNames[nextMode]);
     } else {
       session.mode = nextMode;
       render();
     }
   }
 
-  takeControl?.addEventListener('click', () => sendSocketJson(activeSession(), { type: 'takeControl' }));
-  displayModes?.addEventListener('change', () => sendSocketJson(activeSession(), { type: 'setMode', id: displayModes.value }));
-  fallbackEnhanced?.addEventListener('click', () => {
-    const session = activeSession();
-    if (session) session.ceiling = session.rights ?? null;
-    applySessionMode('enhanced');
-  });
-  document.getElementById('consoleWatchOnly')?.addEventListener('click', () => {
-    const session = activeSession();
-    if (!session) return;
-    closeAllFlyouts();
-    session.watchOnly = !session.watchOnly;
-    startSessionConnecting(session, session.mode);
-  });
   modeBtn?.addEventListener('click', (e) => {
     if (modeBtn.disabled) return;
-    toggleFlyoutMenu(modeFlyout, e);
+    toggleFlyoutMenu(modeFlyout, e, modeBtn);
   });
   modeFlyout?.querySelectorAll('[data-console-session]').forEach((item) => {
     item.addEventListener('click', () => {
+      if (item.disabled) return;
       const targetMode = item.getAttribute('data-console-session');
       closeAllFlyouts();
-      if (targetMode) { const session = activeSession(); if (session) session.ceiling = null; applySessionMode(targetMode); }
-    });
-  });
-  fsModeBtn?.addEventListener('click', () => {
-    const session = activeSession();
-    if (!session || fsModeBtn.disabled) return;
-    const allowExternal = showExtensionEntriesEnabled() || session.mode === 'external';
-    const next = allowExternal
-      ? { basic: 'enhanced', enhanced: 'external', external: 'basic' }
-      : { basic: 'enhanced', enhanced: 'basic', external: 'basic' };
-    applySessionMode(next[session.mode]);
-  });
-
-  qualityBtn?.addEventListener('click', (e) => {
-    if (qualityBtn.disabled) return;
-    toggleFlyoutMenu(qualityFlyout, e);
-  });
-  qualityFlyout?.querySelectorAll('[data-console-quality]').forEach((item) => {
-    item.addEventListener('click', () => {
-      const pref = item.getAttribute('data-console-quality');
-      closeAllFlyouts();
-      const session = activeSession();
-      if (!session || !pref) return;
-      session.encodingPref = pref;
-      session.h264RuntimeFailed = false;
-      if (session.ws && session.ws.readyState === WebSocket.OPEN) {
-        const hasModernCaps = Array.isArray(session.capabilities?.supportedEncodings);
-        const target = selectNegotiatedConsoleEncoding({
-          serverUrl: session.serverUrl,
-          preference: pref,
-          capabilities: session.capabilities,
-          hasWebCodecs: webCodecsH264Supported,
-          hasDecompressionStream: typeof DecompressionStream !== 'undefined'
-        });
-        if (hasModernCaps) {
-          if (session.capabilities.supportedEncodings.includes(target)) {
-            if (target !== session.activeEncoding && sendSocketJson(session, { type: 'setEncoding', encoding: target })) {
-              session.activeEncoding = target;
-            }
-          } else {
-            showToast('宿主机服务端不支持所选编码，保持当前传输格式', 'warning');
-          }
-        } else if (target !== session.activeEncoding) {
-          startSessionConnecting(session, session.mode);
-        }
+      if (targetMode) {
+        const session = activeSession();
+        if (session) session.ceiling = null;
+        applySessionMode(targetMode);
       }
-      render();
     });
+  });
+  fsModeBtn?.addEventListener('click', (e) => {
+    if (fsModeBtn.disabled) return;
+    toggleFlyoutMenu(modeFlyout, e, fsModeBtn);
   });
 
   async function handlePowerAction(session, act) {
@@ -1969,77 +2345,120 @@ export function createConsoleController({
       startSessionConnecting(session, session.mode);
       return;
     }
-    if (act === 'start') {
-      if (session.vm.running) {
+    if (!canRunPower(session, act)) return;
+    const gen = (session.powerGeneration = (session.powerGeneration || 0) + 1);
+    const isCurrent = () => session.powerGeneration === gen && sessions.has(session.id);
+    session.busyPower = true;
+    session.activePowerAction = act;
+    render();
+    try {
+      if (act === 'turnoff') {
+        const confirmed = await openTurnOffConfirm({
+          title: tf('强制关闭 {0}？', session.vm.name || t('虚拟机')),
+          paragraphs: [t('强制断电会丢失虚拟机系统中未保存的数据')]
+        });
+        if (!confirmed || !isCurrent()) return;
+      }
+
+      if (act === 'start') {
+        if (session.vm.running) {
+          startSessionConnecting(session, session.mode);
+          return;
+        }
+        closeSessionSocket(session);
+        session.connState = 'connecting';
+        session.liveError = '';
+        render();
+        if (typeof executeVmPowerAction === 'function') {
+          try {
+            await executeVmPowerAction(session.vm.id, 'start');
+          } catch (err) {
+            if (!isCurrent()) return;
+            session.connState = 'stopped';
+            session.liveError = err?.message || t('启动虚拟机失败');
+            render();
+            showToast(session.liveError);
+            return;
+          }
+        }
+        if (!isCurrent()) return;
+        session.vm.running = true;
+        onVmPowerChanged?.({ ...session.vm, action: 'start' });
         startSessionConnecting(session, session.mode);
         return;
       }
-      closeSessionSocket(session);
-      session.connState = 'connecting';
-      session.liveError = '';
-      render();
-      if (typeof executeVmPowerAction === 'function') {
-        try {
-          await executeVmPowerAction(session.vm.id, 'start');
-        } catch (err) {
-          session.connState = 'stopped';
-          session.liveError = err?.message || '启动虚拟机失败';
-          render();
-          showToast(session.liveError, 'error');
-          return;
-        }
-      }
-      session.vm.running = true;
-      onVmPowerChanged?.({ ...session.vm, action: 'start' });
-      startSessionConnecting(session, session.mode);
-      return;
-    }
 
-    if (act === 'restart') {
-      closeSessionSocket(session);
-      session.connState = 'connecting';
-      session.liveError = '';
-      render();
-      showToast('正在重启虚拟机');
-      if (typeof executeVmPowerAction === 'function') {
-        try {
-          await executeVmPowerAction(session.vm.id, 'restart');
-        } catch (err) {
-          session.connState = session.vm.running ? 'disconnected' : 'stopped';
-          session.liveError = err?.message || '重启虚拟机失败';
-          render();
-          showToast(session.liveError, 'error');
-          return;
+      if (act === 'restart') {
+        closeSessionSocket(session);
+        session.connState = 'connecting';
+        session.liveError = '';
+        render();
+        if (typeof executeVmPowerAction === 'function') {
+          try {
+            await executeVmPowerAction(session.vm.id, 'restart');
+          } catch (err) {
+            if (!isCurrent()) return;
+            session.connState = session.vm.running ? 'disconnected' : 'stopped';
+            session.liveError = err?.message || t('重启虚拟机失败');
+            render();
+            showToast(session.liveError);
+            return;
+          }
         }
-      }
-      startSessionConnecting(session, session.mode);
-      return;
-    }
-
-    const toastMap = {
-      shutdown: '已发送关机指令',
-      save: '正在保存虚拟机状态',
-      pause: '已暂停虚拟机',
-      turnoff: '已关闭虚拟机电源'
-    };
-    closeSessionSocket(session);
-    showToast(toastMap[act] || '正在执行电源操作');
-    if (typeof executeVmPowerAction === 'function') {
-      try {
-        const handled = await executeVmPowerAction(session.vm.id, act);
-        if (handled !== true) {
-          session.vm.running = false;
-          onVmPowerChanged?.(session.vm);
-        }
-      } catch (err) {
-        showToast(err?.message || '电源操作失败', 'error');
+        if (!isCurrent()) return;
+        startSessionConnecting(session, session.mode);
         return;
       }
+
+      if (typeof executeVmPowerAction === 'function') {
+        try {
+          const handled = await executeVmPowerAction(session.vm.id, act);
+          if (!isCurrent()) return;
+          if (handled !== true) {
+            session.vm.running = false;
+            onVmPowerChanged?.(session.vm);
+          }
+        } catch (err) {
+          if (!isCurrent()) return;
+          if (act === 'shutdown' && session.vm.running && canEscalateStopError(err)) {
+            const reason = err?.message || t('电源操作失败');
+            const escalate = await openTurnOffConfirm({
+              title: tf('无法正常关闭 {0}', session.vm.name || t('虚拟机')),
+              paragraphs: [reason, t('是否强制关闭？这等于断电，虚拟机内未保存的数据将会丢失。')]
+            });
+            if (!escalate || !isCurrent()) return;
+            session.activePowerAction = 'turnoff';
+            render();
+            try {
+              const forcedHandled = await executeVmPowerAction(session.vm.id, 'turnoff');
+              if (!isCurrent()) return;
+              if (forcedHandled !== true) {
+                session.vm.running = false;
+                onVmPowerChanged?.(session.vm);
+              }
+            } catch (forceErr) {
+              if (!isCurrent()) return;
+              showToast(forceErr?.message || t('电源操作失败'));
+              return;
+            }
+          } else {
+            showToast(err?.message || t('电源操作失败'));
+            return;
+          }
+        }
+      }
+      closeSessionSocket(session);
+      session.vm.running = false;
+      session.connState = 'stopped';
+      session.inputCaptured = false;
+      render();
+    } finally {
+      if (session.powerGeneration === gen) {
+        session.busyPower = false;
+        session.activePowerAction = null;
+        if (sessions.has(session.id)) render();
+      }
     }
-    session.vm.running = false;
-    session.connState = 'stopped';
-    session.inputCaptured = false;
-    render();
   }
 
   function startActiveVm() {
@@ -2052,48 +2471,66 @@ export function createConsoleController({
     void handlePowerAction(session, 'start');
   }
 
+  function openPowerFlyout(anchorEl, fromCapsule, e) {
+    const session = activeSession();
+    if (!session || !powerFlyout) return;
+    const isSavePrimary = readDefaultPowerAction(session).toLowerCase() === 'save';
+    const shutdownItem = powerFlyout.querySelector('[data-console-power="shutdown"]');
+    const saveItem = powerFlyout.querySelector('[data-console-power="save"]');
+    const restartItem = powerFlyout.querySelector('[data-console-power="restart"]');
+    if (fromCapsule) {
+      if (shutdownItem) shutdownItem.hidden = false;
+      if (saveItem) saveItem.hidden = false;
+      if (typeof powerFlyout.insertBefore === 'function' && restartItem && shutdownItem && saveItem) {
+        if (isSavePrimary) {
+          powerFlyout.insertBefore(shutdownItem, restartItem);
+          powerFlyout.insertBefore(saveItem, restartItem);
+        } else {
+          powerFlyout.insertBefore(saveItem, restartItem);
+          powerFlyout.insertBefore(shutdownItem, restartItem);
+        }
+      }
+    } else {
+      if (shutdownItem) shutdownItem.hidden = !isSavePrimary;
+      if (saveItem) saveItem.hidden = isSavePrimary;
+    }
+    powerFlyout.querySelectorAll('[data-console-power]').forEach((item) => {
+      const act = item.getAttribute('data-console-power');
+      if (act) item.disabled = !canRunPower(session, act);
+    });
+    toggleFlyoutMenu(powerFlyout, e, anchorEl);
+  }
+
   powerMainBtn?.addEventListener('click', () => {
     const session = activeSession();
-    if (!session) return;
+    if (!session || powerMainBtn.disabled) return;
     closeAllFlyouts();
     if (!session.vm.running) {
       startActiveVm();
       return;
     }
-    const isSavePrimary = String(getDefaultPowerAction?.() || session?.vm?.defaultPowerAction || 'Shutdown').toLowerCase() === 'save';
+    const isSavePrimary = readDefaultPowerAction(session).toLowerCase() === 'save';
     void handlePowerAction(session, isSavePrimary ? 'save' : 'shutdown');
   });
 
   powerDropBtn?.addEventListener('click', (e) => {
     if (powerDropBtn.disabled) return;
-    toggleFlyoutMenu(powerFlyout, e);
+    openPowerFlyout(powerDropBtn, false, e);
   });
 
   powerFlyout?.querySelectorAll('[data-console-power]').forEach((item) => {
     item.addEventListener('click', () => {
+      if (item.disabled) return;
       const act = item.getAttribute('data-console-power');
       closeAllFlyouts();
       const session = activeSession();
       if (!session || !act) return;
-      if (act === 'turnoff' && turnOffModal) {
-        pendingTurnOffSession = session;
-        turnOffModal.hidden = false;
-        return;
-      }
       void handlePowerAction(session, act);
     });
   });
 
-  turnOffOkBtn?.addEventListener('click', () => {
-    const target = pendingTurnOffSession;
-    pendingTurnOffSession = null;
-    if (turnOffModal) turnOffModal.hidden = true;
-    if (target) void handlePowerAction(target, 'turnoff');
-  });
-  turnOffCancelBtn?.addEventListener('click', () => {
-    pendingTurnOffSession = null;
-    if (turnOffModal) turnOffModal.hidden = true;
-  });
+  turnOffOkBtn?.addEventListener('click', () => closeTurnOffConfirm(true));
+  turnOffCancelBtn?.addEventListener('click', () => closeTurnOffConfirm(false));
 
   const toggleFpsOverlay = () => {
     closeAllFlyouts();
@@ -2102,33 +2539,40 @@ export function createConsoleController({
   };
   fpsBtn?.addEventListener('click', toggleFpsOverlay);
   fsFpsBtn?.addEventListener('click', toggleFpsOverlay);
-  fsSwitcherBtn?.addEventListener('click', (e) => switcherBtn?.click(e));
+  fsSwitcherBtn?.addEventListener('click', (e) => openSwitcherFlyout(fsSwitcherBtn, e));
   fsPowerBtn?.addEventListener('click', (e) => {
     const session = activeSession();
-    if (!session) return;
+    if (!session || fsPowerBtn.disabled) return;
     if (!session.vm.running) {
       startActiveVm();
       return;
     }
-    toggleFlyoutMenu(powerFlyout, e);
+    openPowerFlyout(fsPowerBtn, true, e);
   });
   fsResBtn?.addEventListener('click', (e) => {
     if (fsResBtn.disabled) return;
-    toggleFlyoutMenu(resFlyout, e);
+    openResFlyout(fsResBtn, e);
   });
-  fsZoomBtn?.addEventListener('click', (e) => toggleFlyoutMenu(scaleFlyout, e));
+  fsZoomBtn?.addEventListener('click', (e) => toggleFlyoutMenu(scaleFlyout, e, fsZoomBtn));
   fsMicBtn?.addEventListener('click', () => micBtn?.click());
   fsAudioBtn?.addEventListener('click', () => audioBtn?.click());
   fsShotBtn?.addEventListener('click', takeScreenshot);
+
+  function closeFsCustomizeMenu() {
+    if (!fsCustomizeMenu || fsCustomizeMenu.hidden) return;
+    fsCustomizeMenu.hidden = true;
+    scheduleFsHideTimer();
+  }
 
   fsBar?.addEventListener('contextmenu', (e) => {
     if (!fsCustomizeMenu) return;
     e.preventDefault();
     e.stopPropagation();
     closeAllFlyouts();
+    clearFsHideTimer();
     fsCustomizeMenu.innerHTML = FS_BAR_ITEMS.map((item) => {
       const on = Boolean(consoleState.fsItems[item.key]);
-      return `<button type="button" class="console-flyout-item ${on ? 'is-selected' : ''}" data-fs-custom-key="${item.key}"><span class="fi" style="width:14px;font-size:11px;">${on ? '&#xE73E;' : ''}</span><span>${item.label}</span></button>`;
+      return `<button type="button" class="console-flyout-item" data-fs-custom-key="${item.key}"><span class="fi" style="width:14px;font-size:11px;">${on ? '&#xE73E;' : ''}</span><span>${escapeHtml(item.label)}</span></button>`;
     }).join('');
     fsCustomizeMenu.querySelectorAll('[data-fs-custom-key]').forEach((btn) => {
       btn.addEventListener('click', (ev) => {
@@ -2137,16 +2581,23 @@ export function createConsoleController({
         if (!key) return;
         consoleState.fsItems[key] = !consoleState.fsItems[key];
         try { localStorage.setItem('exhyperv.console.fsBarItems', JSON.stringify(consoleState.fsItems)); } catch {}
-        fsCustomizeMenu.hidden = true;
+        closeFsCustomizeMenu();
         render();
       });
     });
-    fsCustomizeMenu.style.left = `${Math.min(e.clientX, window.innerWidth - 180)}px`;
-    fsCustomizeMenu.style.top = `${Math.min(e.clientY + 4, window.innerHeight - 320)}px`;
     fsCustomizeMenu.hidden = false;
+    const winRect = win.getBoundingClientRect();
+    const mw = fsCustomizeMenu.offsetWidth || 164;
+    const mh = fsCustomizeMenu.offsetHeight || 310;
+    const viewW = window?.innerWidth || winRect.width || 1040;
+    const viewH = window?.innerHeight || winRect.height || 680;
+    const left = Math.max(4, Math.min(e.clientX, viewW - mw - 4));
+    const top = Math.max(4, Math.min(e.clientY + 4, viewH - mh - 4));
+    fsCustomizeMenu.style.left = `${Math.round(left)}px`;
+    fsCustomizeMenu.style.top = `${Math.round(top)}px`;
   });
   document.addEventListener('click', () => {
-    if (fsCustomizeMenu) fsCustomizeMenu.hidden = true;
+    closeFsCustomizeMenu();
   });
 
   primaryActionBtn?.addEventListener('click', startActiveVm);
@@ -2154,48 +2605,71 @@ export function createConsoleController({
   function sendCad() {
     closeAllFlyouts();
     const session = activeSession();
-    if (session?.liveStreamActive) {
-      if (!isSessionDisplayReady(session)) {
-        showToast('正在等待虚拟机显示画面就绪，请稍后再试', 'warning');
-        return;
-      }
-      sendSocketJson(session, { type: 'keys', events: CTRL_ALT_DEL_SEQUENCE });
+    if (!session || !session.liveStreamActive) return;
+    if (!isSessionDisplayReady(session)) {
+      showToast(t('尚未收到画面'));
+      return;
     }
-    showToast('已发送 Ctrl + Alt + Del');
+    if (canTakeControl(session)) {
+      requestImplicitTakeover(session, () => {
+        if (!sendSocketJson(session, { type: 'keys', events: CTRL_ALT_DEL_SEQUENCE })) {
+          showToast(t('虚拟机未接受输入'));
+        }
+      }, {
+        onReject: () => showToast(t('虚拟机未接受输入'))
+      });
+      return;
+    }
+    sendSocketJson(session, { type: 'keys', events: CTRL_ALT_DEL_SEQUENCE });
   }
   cadBtn?.addEventListener('click', sendCad);
   fsCadBtn?.addEventListener('click', sendCad);
 
+  function downloadScreenshotBlob(session, blob) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    link.href = url;
+    link.download = `${session.vm.name || session.vm.id}-${stamp}.png`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast(t('已保存控制台截图'));
+  }
+
   function takeScreenshot() {
     const session = activeSession();
     if (!session || session.connState !== 'connected') return;
-    if (isSessionLive(session) && !isSessionDisplayReady(session)) return;
     closeAllFlyouts();
-    if (isSessionDisplayReady(session) && session.liveStreamActive && liveCanvas && liveCanvas.width > 0 && liveCanvas.height > 0) {
+    if (isSessionLive(session)) {
+      if (!isSessionDisplayReady(session) || !liveCanvas || liveCanvas.width <= 0 || liveCanvas.height <= 0) {
+        showToast(t('尚未收到画面'));
+        return;
+      }
       liveCanvas.toBlob((blob) => {
-        if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-        link.href = url;
-        link.download = `${session.vm.name || session.vm.id}-${stamp}.png`;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        if (!blob) {
+          showToast(t('尚未收到画面'));
+          return;
+        }
+        if (typeof ClipboardItem !== 'undefined' && typeof navigator?.clipboard?.write === 'function') {
+          void navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+            .then(() => showToast(t('已复制到剪贴板')))
+            .catch(() => downloadScreenshotBlob(session, blob));
+          return;
+        }
+        downloadScreenshotBlob(session, blob);
       }, 'image/png');
-      showToast('已导出当前控制台截图');
       return;
     }
-    showToast('已截取当前控制台画面');
+    showToast(t('已复制到剪贴板'));
   }
   shotBtn?.addEventListener('click', takeScreenshot);
 
   audioBtn?.addEventListener('click', () => {
     const session = activeSession();
-    if (!session) return;
+    if (!session || audioBtn.disabled) return;
     closeAllFlyouts();
     session.muted = !session.muted;
     render();
-    showToast(session.muted ? '控制台音频已静音' : '控制台音频已开启');
   });
 
   micBtn?.addEventListener('click', () => {
@@ -2205,154 +2679,67 @@ export function createConsoleController({
     if (session.micEnabled || session.micStarting) {
       stopSessionMicrophone(session);
       render();
-      showToast('宿主麦克风已静音');
     } else {
       void startSessionMicrophone(session);
     }
   });
 
-  function sendTextToGuestClipboard(session, text) {
-    if (!session || session.connState !== 'connected' || session.mode !== 'enhanced') {
-      showToast('仅增强会话连接状态下可同步剪贴板', 'warning');
-      return false;
-    }
-    const payload = encodeClipboardTextMessage(text);
-    const sent = sendSocketJson(session, payload);
-    if (!sent) {
-      showToast('发送剪贴板文本失败，请确认增强会话已连接', 'error');
-      return false;
-    }
-    return true;
-  }
-
-  clipBtn?.addEventListener('click', (e) => {
-    if (clipBtn.disabled) return;
-    toggleFlyoutMenu(clipFlyout, e);
-  });
-
-  clipSendBtn?.addEventListener('click', async () => {
+  // Automatic background host -> guest clipboard text sync (matching WinUI 3 ConsoleClipboardBridge)
+  window?.addEventListener?.('focus', () => {
     const session = activeSession();
-    if (!session || clipSendBtn.disabled) return;
-    if (!navigator.clipboard?.readText) {
-      showToast('当前环境不支持直接读取本机剪贴板，请在下方输入框粘贴后发送', 'warning');
-      clipInput?.focus();
-      return;
-    }
-    try {
-      const text = await navigator.clipboard.readText();
-      if (!text) {
-        showToast('本机剪贴板暂无纯文本，可在下方输入框直接输入后发送', 'warning');
-        clipInput?.focus();
-        return;
-      }
-      if (sendTextToGuestClipboard(session, text)) {
-        closeAllFlyouts();
-        showToast('已发送本机剪贴板文本到虚拟机');
-      }
-    } catch {
-      showToast('未能自动读取本机剪贴板权限，请在下方输入框按 Ctrl + V 后发送', 'warning');
-      clipInput?.focus();
-    }
+    if (!consoleState.isOpen || !canSendHostClipboard(session) || typeof navigator?.clipboard?.readText !== 'function') return;
+    void navigator.clipboard.readText()
+      .then((text) => {
+        if (session === activeSession()) sendHostClipboardTextSilent(session, text);
+      })
+      .catch(() => {});
   });
-
-  clipCopyBtn?.addEventListener('click', async () => {
+  document.addEventListener('paste', (e) => {
+    if (!consoleState.isOpen || isEditableKeyboardTarget(e.target)) return;
     const session = activeSession();
-    const text = session?.lastGuestClipboardText || '';
-    if (!text) return;
-    if (!navigator.clipboard?.writeText) {
-      if (clipInput) {
-        clipInput.value = text;
-        clipInput.focus();
-        clipInput.select();
-      }
-      showToast('请按 Ctrl + C 复制输入框中的虚拟机文本', 'warning');
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      closeAllFlyouts();
-      showToast('已复制虚拟机剪贴板文本到本机');
-    } catch {
-      if (clipInput) {
-        clipInput.value = text;
-        clipInput.focus();
-        clipInput.select();
-      }
-      showToast('浏览器阻止了写入剪贴板，请按 Ctrl + C 复制输入框文本', 'warning');
-    }
+    if (!canSendHostClipboard(session)) return;
+    const text = e.clipboardData?.getData?.('text/plain');
+    if (text) sendHostClipboardTextSilent(session, text);
   });
 
-  clipManualSendBtn?.addEventListener('click', () => {
-    const session = activeSession();
-    if (!session || clipManualSendBtn.disabled) return;
-    const text = clipInput?.value ?? '';
-    if (!text) {
-      showToast('请输入或粘贴要发送的文本', 'warning');
-      clipInput?.focus();
-      return;
-    }
-    if (sendTextToGuestClipboard(session, text)) {
-      if (clipInput) clipInput.value = '';
-      closeAllFlyouts();
-      showToast('已发送文本到虚拟机剪贴板');
-    }
-  });
-
-  clipInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      clipManualSendBtn?.click();
-    }
-  });
-
-  function setFullscreen(flag) {
-    consoleState.isFullscreen = Boolean(flag);
+  function setFullscreen(flag, { notifyHost = true } = {}) {
+    const next = Boolean(flag);
+    const changed = next !== consoleState.isFullscreen;
+    consoleState.isFullscreen = next;
+    consoleState.fsBarRevealed = next;
     closeAllFlyouts();
+    if (fsCustomizeMenu) fsCustomizeMenu.hidden = true;
+    clearFsHideTimer();
     render();
+    if (next && !consoleState.fsPinned) {
+      scheduleFsHideTimer();
+    }
+    if (changed && notifyHost && typeof onFullscreenChange === 'function') {
+      onFullscreenChange(next);
+    }
   }
   fullscreenBtn?.addEventListener('click', () => setFullscreen(true));
   fsExitBtn?.addEventListener('click', () => setFullscreen(false));
-  fsAudioBtn?.addEventListener('click', () => audioBtn?.click());
-  fsShotBtn?.addEventListener('click', () => shotBtn?.click());
   fsPinBtn?.addEventListener('click', () => {
     consoleState.fsPinned = !consoleState.fsPinned;
+    if (consoleState.fsPinned) {
+      consoleState.fsBarRevealed = true;
+      clearFsHideTimer();
+    } else {
+      scheduleFsHideTimer();
+    }
     render();
-  });
-
-  const VALID_FS_VARIANTS = new Set(['compact-dock', 'minimal-dock', 'floating-pill', 'split-islands', 'mstsc-wide']);
-  window.addEventListener('exhyperv:console-fs-candidate', (event) => {
-    const detail = event?.detail;
-    if (!detail || typeof detail !== 'object') return;
-    if (typeof detail.consoleFsVariant === 'string' && VALID_FS_VARIANTS.has(detail.consoleFsVariant)) {
-      if (fsBar) fsBar.setAttribute('data-fs-variant', detail.consoleFsVariant);
-      consoleState.fsPinned = true;
-      setFullscreen(true);
-    }
-    if (detail.consoleFsPreview === 'enter') {
-      consoleState.fsPinned = true;
-      setFullscreen(true);
-    } else if (detail.consoleFsPreview === 'toast') {
-      if (!consoleState.isFullscreen) {
-        consoleState.fsPinned = true;
-        setFullscreen(true);
-      }
-      showToast('已应用', '&#xE73E;');
-    }
   });
 
   win.addEventListener('mousemove', (e) => {
     if (!consoleState.isFullscreen || consoleState.fsPinned || !fsBar) return;
     const rect = win.getBoundingClientRect();
     if (e.clientY - rect.top <= (fsBar.hidden ? 8 : 44)) {
+      consoleState.fsBarRevealed = true;
       fsBar.hidden = false;
-      if (fsHideTimer) clearTimeout(fsHideTimer);
-    } else if (!fsBar.hidden) {
-      if (fsHideTimer) clearTimeout(fsHideTimer);
-      fsHideTimer = setTimeout(() => {
-        if (consoleState.isFullscreen && !consoleState.fsPinned) {
-          fsBar.hidden = true;
-        }
-      }, 1200);
+      clearFsHideTimer();
+    } else if (!fsBar.hidden && !hasOpenFsOverlayMenu()) {
+      scheduleFsHideTimer();
     }
   });
 
@@ -2388,8 +2775,12 @@ export function createConsoleController({
   screenSurface?.addEventListener('click', () => {
     const session = activeSession();
     if (!session || session.connState !== 'connected') return;
-    if (session.control?.hasControl === false) return;
     if (isSessionLive(session) && !isSessionDisplayReady(session)) return;
+    if (canTakeControl(session)) {
+      requestImplicitTakeover(session, null, { captureInput: true });
+      return;
+    }
+    if (session.control?.hasControl === false) return;
     session.inputCaptured = true;
     screenSurface.focus({ preventScroll: true });
     render();
@@ -2398,10 +2789,27 @@ export function createConsoleController({
   screenSurface?.addEventListener('mousedown', (e) => {
     const session = activeSession();
     if (!session || session.connState !== 'connected') return;
-    if (session.control?.hasControl === false) return;
     if (isSessionLive(session) && !isSessionDisplayReady(session)) return;
     clearPendingPointerMove();
     const button = mapPointerButton(e.button);
+    if (canTakeControl(session)) {
+      if (e.button === 2) e.preventDefault();
+      screenSurface.focus({ preventScroll: true });
+      const coords = isSessionDisplayReady(session) ? mapPointerCoords(session, e.clientX, e.clientY) : null;
+      const pendingBtn = button !== 'None' && coords
+        ? { downX: coords.x, downY: coords.y, button, stillDown: true, upX: coords.x, upY: coords.y }
+        : null;
+      if (pendingBtn) session._pendingTakeoverButton = pendingBtn;
+      requestImplicitTakeover(session, () => {
+        if (!pendingBtn) return;
+        sendSocketJson(session, { type: 'pointer', x: pendingBtn.downX, y: pendingBtn.downY, button: pendingBtn.button, down: true, wheel: 0 });
+        if (!pendingBtn.stillDown) {
+          sendSocketJson(session, { type: 'pointer', x: pendingBtn.upX, y: pendingBtn.upY, button: pendingBtn.button, down: false, wheel: 0 });
+        }
+      }, { captureInput: true });
+      return;
+    }
+    if (session.control?.hasControl === false) return;
     session.inputCaptured = true;
     screenSurface.focus({ preventScroll: true });
     if (button === 'None') return;
@@ -2428,6 +2836,14 @@ export function createConsoleController({
     const button = mapPointerButton(e.button);
     if (button === 'None') return;
     const coords = mapPointerCoords(session, e.clientX, e.clientY);
+    if (session._takeoverInFlight && session._pendingTakeoverButton && session._pendingTakeoverButton.button === button) {
+      session._pendingTakeoverButton.stillDown = false;
+      if (coords) {
+        session._pendingTakeoverButton.upX = coords.x;
+        session._pendingTakeoverButton.upY = coords.y;
+      }
+      return;
+    }
     if (coords) {
       sendSocketJson(session, {
         type: 'pointer',
@@ -2469,6 +2885,19 @@ export function createConsoleController({
       const coords = mapPointerCoords(session, e.clientX, e.clientY);
       if (!coords) return;
       const wheelDelta = Math.max(-120, Math.min(120, Math.round((e.deltaY < 0 ? 1 : -1) * 120)));
+      if (canTakeControl(session)) {
+        requestImplicitTakeover(session, () => {
+          sendSocketJson(session, {
+            type: 'pointer',
+            x: coords.x,
+            y: coords.y,
+            button: 'None',
+            down: false,
+            wheel: wheelDelta
+          });
+        }, { captureInput: true });
+        return;
+      }
       sendSocketJson(session, {
         type: 'pointer',
         x: coords.x,
@@ -2496,6 +2925,15 @@ export function createConsoleController({
     }
     const session = activeSession();
     if (e.key === 'Escape') {
+      if (turnOffModal && !turnOffModal.hidden) {
+        closeTurnOffConfirm(false);
+        return;
+      }
+      if (hasOpenFsOverlayMenu()) {
+        closeAllFlyouts();
+        closeFsCustomizeMenu();
+        return;
+      }
       if (session && session.inputCaptured) {
         clearPendingPointerMove();
         if (session.liveStreamActive && session.connState === 'connected') {
@@ -2509,6 +2947,29 @@ export function createConsoleController({
         setFullscreen(false);
         return;
       }
+    }
+    if (session && isSessionDisplayReady(session) && canTakeControl(session) && (session.inputCaptured || session._takeoverInFlight || e.target === screenSurface || document.activeElement === screenSurface)) {
+      if (e.code === 'Pause') {
+        e.preventDefault();
+        if (!e.repeat) {
+          requestImplicitTakeover(session, () => sendSocketJson(session, { type: 'pause' }), { captureInput: true });
+        }
+        return;
+      }
+      const scan = mapKeyEventToScanCode(e);
+      if (scan) {
+        e.preventDefault();
+        const keyEntry = { scanCode: scan.scanCode, extended: scan.extended, stillDown: true };
+        if (!session._pendingTakeoverKeys) session._pendingTakeoverKeys = [];
+        session._pendingTakeoverKeys.push(keyEntry);
+        requestImplicitTakeover(session, () => {
+          sendSocketJson(session, { type: 'key', scanCode: keyEntry.scanCode, extended: keyEntry.extended, down: true });
+          if (!keyEntry.stillDown) {
+            sendSocketJson(session, { type: 'key', scanCode: keyEntry.scanCode, extended: keyEntry.extended, down: false });
+          }
+        }, { captureInput: true });
+      }
+      return;
     }
     if (session && session.inputCaptured && isSessionDisplayReady(session)) {
       if (e.code === 'Pause') {
@@ -2534,6 +2995,17 @@ export function createConsoleController({
   document.addEventListener('keyup', (e) => {
     if (!consoleState.isOpen || isEditableKeyboardTarget(e.target)) return;
     const session = activeSession();
+    if (session && session._takeoverInFlight && Array.isArray(session._pendingTakeoverKeys) && session._pendingTakeoverKeys.length) {
+      const scan = mapKeyEventToScanCode(e);
+      if (scan) {
+        for (const k of session._pendingTakeoverKeys) {
+          if (k.scanCode === scan.scanCode && k.extended === scan.extended && k.stillDown) {
+            k.stillDown = false;
+          }
+        }
+      }
+      return;
+    }
     if (session && session.inputCaptured && isSessionDisplayReady(session)) {
       if (e.code === 'Pause') {
         e.preventDefault();
@@ -2564,7 +3036,11 @@ export function createConsoleController({
   });
 
   win.addEventListener('click', (e) => {
-    if (!e.target.closest('.console-anchor')) {
+    if (
+      !e.target?.closest?.('.console-anchor') &&
+      !e.target?.closest?.('.console-flyout') &&
+      !e.target?.closest?.('#consoleFsSwitcherBtn, #consoleFsPowerBtn, #consoleFsResBtn, #consoleFsZoomBtn, #consoleFsModeBtn')
+    ) {
       closeAllFlyouts();
     }
   });
@@ -2613,11 +3089,23 @@ export function createConsoleController({
     });
   }
 
+  applyStaticI18n(win);
+  onLanguageChange(() => {
+    applyStaticI18n(win);
+    if (consoleState.isOpen) render();
+  });
+
   return {
     open,
     openTab,
     close,
+    setFullscreen,
+    getActiveEncoding: () => activeSession()?.activeEncoding || '',
     syncTheme,
+    syncLanguage: () => {
+      applyStaticI18n(win);
+      if (consoleState.isOpen) render();
+    },
     syncVmState: () => {
       if (consoleState.isOpen) render();
     }

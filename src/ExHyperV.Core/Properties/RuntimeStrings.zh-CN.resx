@@ -1,0 +1,4761 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Arp_CaptureHandleMissing" xml:space="preserve">
+    <value>接口成功但未返回捕获句柄。</value>
+  </data>
+  <data name="Arp_CaptureStreamStopped" xml:space="preserve">
+    <value>ARP 捕获流已经停止。</value>
+  </data>
+  <data name="Arp_LoadPacketMonitorInterface" xml:space="preserve">
+    <value>加载 Packet Monitor 公开接口</value>
+  </data>
+  <data name="Arp_PacketMonitorLivePacket" xml:space="preserve">
+    <value>PacketMonitor 实时报文</value>
+  </data>
+  <data name="Arp_PacketMonitorStreamEvent" xml:space="preserve">
+    <value>PacketMonitor 流事件</value>
+  </data>
+  <data name="Arp_PacketMonitorStreamFault" xml:space="preserve">
+    <value>PacketMonitor 流故障</value>
+  </data>
+  <data name="Arp_PacketMonitorStreamStoppedUnexpectedly" xml:space="preserve">
+    <value>PacketMonitor 流意外停止</value>
+  </data>
+  <data name="Arp_StreamDataDescriptorMissing" xml:space="preserve">
+    <value>缺少实时流数据描述符。</value>
+  </data>
+  <data name="Arp_StreamPacketRangeInvalid" xml:space="preserve">
+    <value>实时流报文范围无效。</value>
+  </data>
+  <data name="Bcd_BootEntryIdentityInvalid" xml:space="preserve">
+    <value>BCD Provider 未返回有效的当前启动项身份。</value>
+  </data>
+  <data name="Bcd_BootEntryProcessFailed" xml:space="preserve">
+    <value>处理当前启动项失败</value>
+  </data>
+  <data name="Bcd_BootEntryReadBackFailed" xml:space="preserve">
+    <value>读回当前启动项失败</value>
+  </data>
+  <data name="Bcd_BootEntryReadFailed" xml:space="preserve">
+    <value>读取当前启动项失败</value>
+  </data>
+  <data name="Bcd_ElementMissingIdentityUnverified" xml:space="preserve">
+    <value>BCD 配置项缺失，且当前启动项身份无法重新核验</value>
+  </data>
+  <data name="Bcd_ElementOrValueInvalid" xml:space="preserve">
+    <value>BCD 配置项或取值无效。</value>
+  </data>
+  <data name="Bcd_ElementReadFailed" xml:space="preserve">
+    <value>读取 BCD 配置项失败</value>
+  </data>
+  <data name="Bcd_ElementTypeOrIntegerInvalid" xml:space="preserve">
+    <value>BCD Provider 返回的元素类型或整数值无效。</value>
+  </data>
+  <data name="Bcd_ElementWriteFailed" xml:space="preserve">
+    <value>写入 BCD 配置项失败</value>
+  </data>
+  <data name="Bcd_ErrorCodeFormat" xml:space="preserve">
+    <value>Windows BCD（0x{0:X8}）：{1}</value>
+  </data>
+  <data name="Bcd_MessageWithDetailFormat" xml:space="preserve">
+    <value>{0}：{1}</value>
+  </data>
+  <data name="Bcd_ProviderBooleanResultMissing" xml:space="preserve">
+    <value>BCD Provider 的 {0} 未返回布尔结果。</value>
+  </data>
+  <data name="Bcd_ProviderElementInvalid" xml:space="preserve">
+    <value>BCD Provider 返回的配置项无效</value>
+  </data>
+  <data name="Bcd_ProviderObjectMissing" xml:space="preserve">
+    <value>BCD Provider 未返回 {0} 对象。</value>
+  </data>
+  <data name="Bcd_SupportedElementRequired" xml:space="preserve">
+    <value>未指定受支持的 BCD 配置项。</value>
+  </data>
+  <data name="Bcd_WmiCallFailedUnknownReason" xml:space="preserve">
+    <value>WMI 的 {0} 只返回了失败，未提供具体原因。</value>
+  </data>
+  <data name="Bcd_WriteReadBackElementMissing" xml:space="preserve">
+    <value>BCD 写入已返回成功，但读回时该配置项不存在。</value>
+  </data>
+  <data name="Bcd_WriteReadBackFailed" xml:space="preserve">
+    <value>BCD 写入已返回成功，但读回复核失败：{0}</value>
+  </data>
+  <data name="Bcd_WriteReadBackValueMismatch" xml:space="preserve">
+    <value>BCD 写入已返回成功，但读回值为 {0}，预期为 {1}。</value>
+  </data>
+  <data name="Bcd_WriteResultIndeterminate" xml:space="preserve">
+    <value>BCD 写入调用未能返回确定结果</value>
+  </data>
+  <data name="Boot_DeviceOrderUnavailable" xml:space="preserve">
+    <value>当前配置未提供启动设备顺序。</value>
+  </data>
+  <data name="Boot_DevicesChanged" xml:space="preserve">
+    <value>启动设备已变化，请重新读取启动顺序。</value>
+  </data>
+  <data name="Boot_EntryNotOwnedByVm" xml:space="preserve">
+    <value>启动项不属于目标虚拟机，请重新读取该虚拟机的启动顺序。</value>
+  </data>
+  <data name="Boot_NumLockSettingUnavailable" xml:space="preserve">
+    <value>当前配置未提供引导 Num Lock 设置。</value>
+  </data>
+  <data name="Boot_OrderContainsDuplicateDevices" xml:space="preserve">
+    <value>启动顺序包含重复设备。</value>
+  </data>
+  <data name="Boot_SourcesChanged" xml:space="preserve">
+    <value>启动源已变化，请重新读取启动顺序。</value>
+  </data>
+  <data name="Boot_VmGenerationUnrecognized" xml:space="preserve">
+    <value>未识别虚拟机代数。</value>
+  </data>
+  <data name="Boot_VmGuidAndOrderRequired" xml:space="preserve">
+    <value>虚拟机 GUID 和启动顺序不能为空。</value>
+  </data>
+  <data name="Checkpoint_AppliedGpuRemountFailed" xml:space="preserve">
+    <value>快照已应用并重新启动，但重新挂载 GPU 分区失败：</value>
+  </data>
+  <data name="Checkpoint_AppliedRestartFailed" xml:space="preserve">
+    <value>快照已应用，但重新启动失败：</value>
+  </data>
+  <data name="Checkpoint_AppliedRestartStateReadFailed" xml:space="preserve">
+    <value>快照已应用，但无法读取重新启动所需的状态：</value>
+  </data>
+  <data name="Checkpoint_AppliedVmNotRestartable" xml:space="preserve">
+    <value>快照已应用，但虚拟机未进入可重新启动的状态。</value>
+  </data>
+  <data name="Checkpoint_DisabledForVm" xml:space="preserve">
+    <value>此虚拟机已禁用快照。</value>
+  </data>
+  <data name="Checkpoint_DiskOperationPendingVerification" xml:space="preserve">
+    <value>磁盘操作仍需核对，已保留临时磁盘及父盘，未删除或恢复文件名。临时磁盘：{0}，父盘：{1}</value>
+  </data>
+  <data name="Checkpoint_HistoricalDiskControllerSlotUnconfirmed" xml:space="preserve">
+    <value>无法确认历史磁盘的控制器及槽位，未执行移除。</value>
+  </data>
+  <data name="Checkpoint_HistoricalDiskDriveUnconfirmed" xml:space="preserve">
+    <value>无法确认历史磁盘挂接的驱动器。</value>
+  </data>
+  <data name="Checkpoint_HistoricalDiskOutputPathExists" xml:space="preserve">
+    <value>历史磁盘挂接的输出路径已存在，未修改或删除该路径：{0}</value>
+  </data>
+  <data name="Checkpoint_HistoricalDiskSnapshotUnmatched" xml:space="preserve">
+    <value>已挂接历史磁盘，但无法匹配其快照，不能继续修改快照。</value>
+  </data>
+  <data name="Checkpoint_HistoricalDiskTargetNotHardDrive" xml:space="preserve">
+    <value>历史磁盘的挂接目标不是硬盘驱动器。</value>
+  </data>
+  <data name="Checkpoint_HistoricalDriveOccupiedByOtherMedia" xml:space="preserve">
+    <value>历史磁盘的驱动器已被其他介质占用，未执行移除。</value>
+  </data>
+  <data name="Checkpoint_HistoricalDriveOwnershipUnconfirmed" xml:space="preserve">
+    <value>无法确认历史磁盘的驱动器属于当前虚拟机。</value>
+  </data>
+  <data name="Checkpoint_HistoricalDriveReferencesOtherMedia" xml:space="preserve">
+    <value>历史磁盘的驱动器已直接引用其他介质，未执行移除。</value>
+  </data>
+  <data name="Checkpoint_PolicyUnrecognized" xml:space="preserve">
+    <value>无法识别当前快照策略。</value>
+  </data>
+  <data name="Checkpoint_SettingMissingOrInvalid" xml:space="preserve">
+    <value>快照设置不存在或未提供有效值。</value>
+  </data>
+  <data name="Checkpoint_TargetVmConfigReadFailed" xml:space="preserve">
+    <value>无法读取目标虚拟机或相关配置。</value>
+  </data>
+  <data name="Checkpoint_UniqueCompletedReceiptMissing" xml:space="preserve">
+    <value>未取得唯一且已结束的快照创建回执。 </value>
+  </data>
+  <data name="Checkpoint_VirtualDiskParentChainInvalid" xml:space="preserve">
+    <value>虚拟磁盘父链无效，不能确认历史磁盘是否仍在使用。</value>
+  </data>
+  <data name="Checkpoint_VmIdentityInvalid" xml:space="preserve">
+    <value>虚拟机查询未返回有效身份。</value>
+  </data>
+  <data name="Checkpoint_VmStateNotEligibleForApply" xml:space="preserve">
+    <value>虚拟机未进入可应用快照的状态，未执行快照应用。</value>
+  </data>
+  <data name="Common_Arm64NestedVirtualizationUnsupported" xml:space="preserve">
+    <value>ARM64 宿主机不支持嵌套虚拟化</value>
+  </data>
+  <data name="Common_ColonSeparator" xml:space="preserve">
+    <value>：</value>
+  </data>
+  <data name="Common_CommaPairFormat" xml:space="preserve">
+    <value>{0}，{1}</value>
+  </data>
+  <data name="Common_CommaSeparator" xml:space="preserve">
+    <value>，</value>
+  </data>
+  <data name="Common_CurrentUserIdentityReadFailed" xml:space="preserve">
+    <value>无法读取当前 Windows 用户身份。</value>
+  </data>
+  <data name="Common_DuplicateVmNameUseGuid" xml:space="preserve">
+    <value>存在多个同名虚拟机，请使用 GUID 指定目标。</value>
+  </data>
+  <data name="Common_Gen1VmOnly" xml:space="preserve">
+    <value>仅第 1 代虚拟机支持</value>
+  </data>
+  <data name="Common_Gen2VmOnly" xml:space="preserve">
+    <value>仅第 2 代虚拟机支持</value>
+  </data>
+  <data name="Common_GpuProcessMemoryCounterAddFailed" xml:space="preserve">
+    <value>GPU Process Memory 计数器添加失败 (0x{0:X8})。</value>
+  </data>
+  <data name="Common_HcsCpuGroupIdentityInvalid" xml:space="preserve">
+    <value>HCS CPU 分组身份缺失或重复。</value>
+  </data>
+  <data name="Common_HostLockOrderViolation" xml:space="preserve">
+    <value>宿主资源锁不能重复或逆序嵌套，应预先一次取得资源集合，或调用已持锁的内部实现。</value>
+  </data>
+  <data name="Common_HostMutexReleaseFailed" xml:space="preserve">
+    <value>释放宿主资源互斥量失败。</value>
+  </data>
+  <data name="Common_HostMutexSecurityDescriptorFailed" xml:space="preserve">
+    <value>创建宿主资源互斥量的权限描述失败。</value>
+  </data>
+  <data name="Common_HostOperationOrMutexReleaseFailed" xml:space="preserve">
+    <value>宿主资源操作或互斥量释放失败。</value>
+  </data>
+  <data name="Common_HostResourceKeyRequired" xml:space="preserve">
+    <value>至少需要一个宿主资源键。</value>
+  </data>
+  <data name="Common_HostResourceLockRequired" xml:space="preserve">
+    <value>此内部操作要求先取得相应宿主资源锁。</value>
+  </data>
+  <data name="Common_HostSharedLockAcquireFailed" xml:space="preserve">
+    <value>无法取得宿主共享资源锁，未退回进程内锁。</value>
+  </data>
+  <data name="Common_HyperVSchedulerUnknown" xml:space="preserve">
+    <value>无法确定当前 Hyper-V 调度器。</value>
+  </data>
+  <data name="Common_OperationFailedFormat" xml:space="preserve">
+    <value>{0}失败：{1}</value>
+  </data>
+  <data name="Common_OsBuildRequired" xml:space="preserve">
+    <value>需要 {0}（Build {1}）或更高版本</value>
+  </data>
+  <data name="Common_PreviousResourceOperationAbnormal" xml:space="preserve">
+    <value>前一资源操作异常结束，无法确认其恢复状态，请核对后再执行。</value>
+  </data>
+  <data name="Common_ProviderPathUnresolvable" xml:space="preserve">
+    <value>提供者返回的路径无法解析为完整文件路径。</value>
+  </data>
+  <data name="Common_SpecifiedVmNotFound" xml:space="preserve">
+    <value>找不到指定虚拟机。</value>
+  </data>
+  <data name="Common_UndefinedRestartReason" xml:space="preserve">
+    <value>包含未定义的重启原因。</value>
+  </data>
+  <data name="Common_VhdPathInvalidPrefix" xml:space="preserve">
+    <value>虚拟磁盘路径无效：</value>
+  </data>
+  <data name="Common_VhdPathRequired" xml:space="preserve">
+    <value>请提供虚拟磁盘文件路径。</value>
+  </data>
+  <data name="Common_VmConfigVersionRequired" xml:space="preserve">
+    <value>需要虚拟机配置版本 {0} 及以上，关机后可升级</value>
+  </data>
+  <data name="Common_VmConfigVersionRequiredWithCurrent" xml:space="preserve">
+    <value>需要虚拟机配置版本 {0} 及以上（当前 {1}），关机后可升级</value>
+  </data>
+  <data name="Common_VmGuidRequired" xml:space="preserve">
+    <value>虚拟机 GUID 不能为空。</value>
+  </data>
+  <data name="Common_VmNotFound" xml:space="preserve">
+    <value>找不到虚拟机。</value>
+  </data>
+  <data name="Common_VmNotLocated" xml:space="preserve">
+    <value>未找到虚拟机。</value>
+  </data>
+  <data name="Common_VmmsStartFailed" xml:space="preserve">
+    <value>拉起 vmms 服务失败。</value>
+  </data>
+  <data name="Console_ComponentIdOnlyForDeploy" xml:space="preserve">
+    <value>只有部署动作接受组件标识。</value>
+  </data>
+  <data name="Console_ControlRequiresViewPermission" xml:space="preserve">
+    <value>控制者需要观看权限。</value>
+  </data>
+  <data name="Console_DeployComponentIdRequired" xml:space="preserve">
+    <value>部署需要组件标识。</value>
+  </data>
+  <data name="Console_DeviceOperationsUnauthorized" xml:space="preserve">
+    <value>此虚拟机的设备操作未获授权。</value>
+  </data>
+  <data name="Console_DeviceOperationsUnsupported" xml:space="preserve">
+    <value>宿主组件尚未支持设备操作。</value>
+  </data>
+  <data name="Console_DeviceStateUnconfirmed" xml:space="preserve">
+    <value>设备状态未确认，请刷新后查看。</value>
+  </data>
+  <data name="Console_FrameByteCountOutOfRange" xml:space="preserve">
+    <value>帧字节数超出托管内存长度范围。</value>
+  </data>
+  <data name="Console_InvalidDeviceRequest" xml:space="preserve">
+    <value>设备请求无效。</value>
+  </data>
+  <data name="Console_LockedByShieldedMode" xml:space="preserve">
+    <value>受防护模式已锁定控制台支持。</value>
+  </data>
+  <data name="Console_ModeIdRequired" xml:space="preserve">
+    <value>需要模式标识。</value>
+  </data>
+  <data name="Console_NonEmptyIdRequired" xml:space="preserve">
+    <value>需要非空标识。</value>
+  </data>
+  <data name="Console_PixelBufferLengthMismatch" xml:space="preserve">
+    <value>像素内存长度必须等于行长度乘以图像高度。</value>
+  </data>
+  <data name="Console_RequestIdRequired" xml:space="preserve">
+    <value>需要请求标识。</value>
+  </data>
+  <data name="Console_RowStrideAlignmentInvalid" xml:space="preserve">
+    <value>行长度必须容纳完整 BGRA32 像素并按 4 字节对齐。</value>
+  </data>
+  <data name="Console_UniqueTargetVmNotFound" xml:space="preserve">
+    <value>找不到唯一的目标虚拟机。</value>
+  </data>
+  <data name="Console_UpdateTypeRegionMismatch" xml:space="preserve">
+    <value>更新类型与区域列表不匹配。</value>
+  </data>
+  <data name="Console_ValidTargetVmIdRequired" xml:space="preserve">
+    <value>需要有效的目标虚拟机标识。</value>
+  </data>
+  <data name="Console_VmConfigurationNotFound" xml:space="preserve">
+    <value>找不到虚拟机当前配置。</value>
+  </data>
+  <data name="Console_VmIdRequired" xml:space="preserve">
+    <value>需要虚拟机标识。</value>
+  </data>
+  <data name="CpuGroup_CommitReadBackFailed" xml:space="preserve">
+    <value>系统已接受修改，但无法回读实际 CPU 组状态，未自动回滚或重放。</value>
+  </data>
+  <data name="CpuGroup_CommitReadBackMismatch" xml:space="preserve">
+    <value>系统已接受修改，但回读的属性、组身份或成员与预期不一致，未自动回滚或重放。</value>
+  </data>
+  <data name="CpuGroup_GuidAndReadVersionRequired" xml:space="preserve">
+    <value>CPU 组 GUID 和读取版本不能为空。</value>
+  </data>
+  <data name="CpuGroup_GuidRequired" xml:space="preserve">
+    <value>CPU 组 GUID 不能为空。</value>
+  </data>
+  <data name="CpuGroup_HostListChangedDuringRead" xml:space="preserve">
+    <value>读取期间宿主 CPU 组清单或属性发生变化，请重新读取。</value>
+  </data>
+  <data name="CpuGroup_InstanceIdentityIncomplete" xml:space="preserve">
+    <value>系统未提供完整 CPU 组实例身份或属性，不能确认修改目标。</value>
+  </data>
+  <data name="CpuGroup_MemberListIncompletePrefix" xml:space="preserve">
+    <value>CPU 组成员清单不完整，未修改组策略：</value>
+  </data>
+  <data name="CpuGroup_NotFound" xml:space="preserve">
+    <value>指定 CPU 组不存在。</value>
+  </data>
+  <data name="CpuGroup_PostCommitStateUnconfirmedSuffix" xml:space="preserve">
+    <value>，提交后的 CPU 组状态未能确认保持原值，未自动回滚或重放。</value>
+  </data>
+  <data name="CpuGroup_PropertyValueOutOfRange" xml:space="preserve">
+    <value>CPU 组属性值超出此入口支持的范围。</value>
+  </data>
+  <data name="CpuGroup_ReadBackFailedPrefix" xml:space="preserve">
+    <value> 回读失败：</value>
+  </data>
+  <data name="CpuGroup_ReadBackResultMissing" xml:space="preserve">
+    <value>未取得 CPU 组回读结果。</value>
+  </data>
+  <data name="CpuGroup_ReadBackUnchangedSuffix" xml:space="preserve">
+    <value>，已回读确认 CPU 组属性与已知成员保持原值。</value>
+  </data>
+  <data name="CpuGroup_ReservedExceedsProcessorCount" xml:space="preserve">
+    <value>保留数量不能超过该 CPU 组的逻辑处理器数量。</value>
+  </data>
+  <data name="CpuGroup_SchedulerPolicyModifyUnsupported" xml:space="preserve">
+    <value>当前调度器不支持修改 HCS CPU 组策略。</value>
+  </data>
+  <data name="CpuGroup_StateChangedReloadRequired" xml:space="preserve">
+    <value>CPU 组属性、实例或成员已改变，请重新读取后确认。</value>
+  </data>
+  <data name="CpuGroup_TargetPropertyMissing" xml:space="preserve">
+    <value>系统未提供待修改的 CPU 组属性。</value>
+  </data>
+  <data name="CpuGroup_UnknownProperty" xml:space="preserve">
+    <value>未知 CPU 组属性。</value>
+  </data>
+  <data name="CpuGroup_VmBindingConfirmFailed" xml:space="preserve">
+    <value>无法确认虚拟机 {0:D} 的当前 CPU 组绑定：{1}</value>
+  </data>
+  <data name="CpuGroup_VmIdentityReadFailedPrefix" xml:space="preserve">
+    <value>读取虚拟机身份失败：</value>
+  </data>
+  <data name="CpuGroup_VmInventoryChangedDuringRead" xml:space="preserve">
+    <value>读取 CPU 组成员期间虚拟机清单发生变化。</value>
+  </data>
+  <data name="CpuGroup_VmInventoryDuplicateGuid" xml:space="preserve">
+    <value>虚拟机清单包含重复 GUID。</value>
+  </data>
+  <data name="CpuGroup_VmInventoryInvalidGuid" xml:space="preserve">
+    <value>虚拟机清单包含无效 GUID。</value>
+  </data>
+  <data name="Gpu_AdapterIdentityNotUnique" xml:space="preserve">
+    <value>GPU 适配器身份不唯一。</value>
+  </data>
+  <data name="Gpu_AdapterStillExistsAfterRemoval" xml:space="preserve">
+    <value>移除后仍存在该 GPU 适配器。</value>
+  </data>
+  <data name="Gpu_AssignmentMissingOrWrongVm" xml:space="preserve">
+    <value>GPU 分配已不存在或不属于目标虚拟机。</value>
+  </data>
+  <data name="Gpu_AssignmentNotFound" xml:space="preserve">
+    <value>GPU 分配已不存在。</value>
+  </data>
+  <data name="Gpu_AssignmentsReadFailed" xml:space="preserve">
+    <value>无法读取目标虚拟机的 GPU 分配。</value>
+  </data>
+  <data name="Gpu_BackupFileIdentityChanged" xml:space="preserve">
+    <value>备份文件身份已变化：{0}</value>
+  </data>
+  <data name="Gpu_BackupLabel" xml:space="preserve">
+    <value> 备份：</value>
+  </data>
+  <data name="Gpu_BackupPathDirectoryMismatch" xml:space="preserve">
+    <value>备份路径必须与目标位于同一来宾目录。</value>
+  </data>
+  <data name="Gpu_ConfigChangedRescanRequired" xml:space="preserve">
+    <value>GPU 配置已变化，请重新扫描。</value>
+  </data>
+  <data name="Gpu_CreationReceiptMissing" xml:space="preserve">
+    <value>未留下创建回执。</value>
+  </data>
+  <data name="Gpu_CreationReceiptNotVerifiable" xml:space="preserve">
+    <value>本次调用没有可核实的创建回执。</value>
+  </data>
+  <data name="Gpu_DependencyOutsidePackageDirectory" xml:space="preserve">
+    <value>依赖文件未位于 FileRepository 包子目录内: {0}</value>
+  </data>
+  <data name="Gpu_DeploymentTaskUnconfirmed" xml:space="preserve">
+    <value>部署操作仍有未确认结束的底层任务，请先核实原任务。</value>
+  </data>
+  <data name="Gpu_DiskLabel" xml:space="preserve">
+    <value>磁盘 {0}</value>
+  </data>
+  <data name="Gpu_DiskNotEligibleForScan" xml:space="preserve">
+    <value>磁盘不允许扫描或无法核对稳定身份。</value>
+  </data>
+  <data name="Gpu_DiskNotOwnedByTargetVm" xml:space="preserve">
+    <value>磁盘已不属于目标虚拟机，请重新查询。</value>
+  </data>
+  <data name="Gpu_DiskStateReadFailed" xml:space="preserve">
+    <value>读取磁盘状态失败。</value>
+  </data>
+  <data name="Gpu_DisplaySlotInfPathMismatchWarning" xml:space="preserve">
+    <value>[GPU 注册表增强警告] 显示类槽位 {0} 的 InfPath 不是 vrd.inf（实际为 '{1}'），已拒绝覆盖。</value>
+  </data>
+  <data name="Gpu_DriverCandidateAmbiguous" xml:space="preserve">
+    <value>{0} {1} 候选数为 {2}，无法唯一确定</value>
+  </data>
+  <data name="Gpu_DriverClosureComplete" xml:space="preserve">
+    <value>所有选中 GPU 的驱动包闭包已闭合</value>
+  </data>
+  <data name="Gpu_DriverPackageDirectoryNameInvalid" xml:space="preserve">
+    <value>无效的驱动包目录名：{0}</value>
+  </data>
+  <data name="Gpu_DriverPackageMftClsidConflict" xml:space="preserve">
+    <value>多个驱动包在同一注册表视图 {0} 下争夺同一 MFT CLSID {1}（{2} 与 {3}）。</value>
+  </data>
+  <data name="Gpu_DriverPlanUnavailable" xml:space="preserve">
+    <value>没有可用于闭包计算的 GPU 驱动计划</value>
+  </data>
+  <data name="Gpu_FileObjectAttributesSummary" xml:space="preserve">
+    <value>属性={0}，硬链接={1}，期望目录={2}</value>
+  </data>
+  <data name="Gpu_FileRepositoryIsReparsePoint" xml:space="preserve">
+    <value>FileRepository 是重解析点: {0}</value>
+  </data>
+  <data name="Gpu_FileRepositoryNotFound" xml:space="preserve">
+    <value>FileRepository 不存在: {0}</value>
+  </data>
+  <data name="Gpu_GuestDirectoryPathInvalid" xml:space="preserve">
+    <value>无效的来宾目录路径。</value>
+  </data>
+  <data name="Gpu_GuestDisplaySlotConflictWarning" xml:space="preserve">
+    <value>[GPU 注册表增强警告] 多张显卡指向同一来宾显示槽位 {0}\{1}，已拒绝写入。</value>
+  </data>
+  <data name="Gpu_GuestFilePathInvalid" xml:space="preserve">
+    <value>无效的来宾文件路径。</value>
+  </data>
+  <data name="Gpu_GuestPartitionVolumeGuidAmbiguous" xml:space="preserve">
+    <value>无法唯一确定来宾分区的卷 GUID。</value>
+  </data>
+  <data name="Gpu_GuestSystemFileIsReparsePoint" xml:space="preserve">
+    <value>来宾系统文件是重解析点：{0}</value>
+  </data>
+  <data name="Gpu_HostGpuSelectionRequired" xml:space="preserve">
+    <value>请至少选择一张宿主显卡。</value>
+  </data>
+  <data name="Gpu_HostReparseSourceCopyRefused" xml:space="preserve">
+    <value>拒绝复制宿主机重解析点或非普通源文件：{0}</value>
+  </data>
+  <data name="Gpu_ImageFileIdentityChanged" xml:space="preserve">
+    <value>映像文件身份已变化，未卸载替代映像。</value>
+  </data>
+  <data name="Gpu_ImageOperationUnconfirmedMountHeld" xml:space="preserve">
+    <value>映像内操作尚未确认结束，已保留挂载，未执行卸载。</value>
+  </data>
+  <data name="Gpu_InfNeedsMissingInclude" xml:space="preserve">
+    <value>Needs 依赖缺少对应 Include: {0}:{1}-&gt;{2}</value>
+  </data>
+  <data name="Gpu_InfParseFailed" xml:space="preserve">
+    <value>INF 解析失败 {0}: {1}</value>
+  </data>
+  <data name="Gpu_IntelDisplaySubkeyOwnedByOtherDriver" xml:space="preserve">
+    <value>来宾离线显示类子键 {0}\{1} 属于其他显示驱动，未写入 Intel 运行时注册表值。</value>
+  </data>
+  <data name="Gpu_IntelMultiGpuMdfPathConflict" xml:space="preserve">
+    <value>多张 Intel 显卡在同一注册表视图 {0} 下要求不同的 MDF 驱动库路径（{1} 与 {2}），已中止冲突写入。</value>
+  </data>
+  <data name="Gpu_IntelMultiGpuRuntimeConflict" xml:space="preserve">
+    <value>Intel 显示类子键 {0} 存在多卡运行时配置冲突。</value>
+  </data>
+  <data name="Gpu_JunctionTargetOutsideGuestVolume" xml:space="preserve">
+    <value>目录联接目标位于来宾卷之外：{0}</value>
+  </data>
+  <data name="Gpu_LoadedOfflineRegistryOpenFailed" xml:space="preserve">
+    <value>无法打开已加载的离线注册表。</value>
+  </data>
+  <data name="Gpu_MergePlanPackageDirectoryMissing" xml:space="preserve">
+    <value>合并计划引用了不存在或升级残留的包目录: {0}</value>
+  </data>
+  <data name="Gpu_MountUnconfirmedCannotClaim" xml:space="preserve">
+    <value>未确认本次挂载成功，不能认领当前挂载。原状态与作业记录已保留。</value>
+  </data>
+  <data name="Gpu_MountedDiskIdentityMissing" xml:space="preserve">
+    <value>尚未取得挂载磁盘身份，未执行卸载。</value>
+  </data>
+  <data name="Gpu_MountedImageIdentityChanged" xml:space="preserve">
+    <value>映像挂载身份已经变化，未修改替代分区。</value>
+  </data>
+  <data name="Gpu_MountedImageIdentityChangedWaiting" xml:space="preserve">
+    <value>等待期间映像挂载身份发生变化，未访问替代磁盘。</value>
+  </data>
+  <data name="Gpu_MultiGpuVmbusGuidMissingWarning" xml:space="preserve">
+    <value>[GPU 注册表增强警告] 多卡场景缺少 VMBus 通道 GUID，拒绝按线索猜测 vGPU 元数据归属：{0}</value>
+  </data>
+  <data name="Gpu_MultipleVgpuMissingVmbusGuidWarning" xml:space="preserve">
+    <value>[GPU 注册表增强警告] {0} 下存在多个 vGPU 实例但未提供 VMBus 通道 GUID，已跳过离线元数据写入。</value>
+  </data>
+  <data name="Gpu_NoDeploymentToVerify" xml:space="preserve">
+    <value>当前没有可核实的部署操作。</value>
+  </data>
+  <data name="Gpu_NvidiaMultiGpuKernelDriverConflict" xml:space="preserve">
+    <value>多张 NVIDIA 显卡要求不同的内核驱动路径（{0} 与 {1}），无法同时写入同一来宾服务键。</value>
+  </data>
+  <data name="Gpu_NvidiaMultiGpuNgxCorePathConflict" xml:space="preserve">
+    <value>多张 NVIDIA 显卡要求不同的 NGXCore 路径（{0} 与 {1}），已中止冲突写入。</value>
+  </data>
+  <data name="Gpu_NvidiaServiceKeyOccupiedByOtherDriver" xml:space="preserve">
+    <value>来宾离线服务键 {0}\Services\nvlddmkm 已被非 NVIDIA 驱动占用（{1}），已跳过覆盖。</value>
+  </data>
+  <data name="Gpu_OfflineRegistryFileNotFound" xml:space="preserve">
+    <value>离线 {0} 注册表文件不存在。</value>
+  </data>
+  <data name="Gpu_OfflineRegistryHandleEscapesBoundary" xml:space="preserve">
+    <value>离线注册表句柄越出挂载边界：{0}（解析为 {1}）。</value>
+  </data>
+  <data name="Gpu_OfflineRegistryKernelPathLengthAbnormal" xml:space="preserve">
+    <value>离线注册表内核路径长度异常：{0}</value>
+  </data>
+  <data name="Gpu_OfflineRegistryKernelPathTooLong" xml:space="preserve">
+    <value>离线注册表内核路径超出预期长度：{0}</value>
+  </data>
+  <data name="Gpu_OfflineRegistryKernelPathVerifyFailed" xml:space="preserve">
+    <value>无法核验离线注册表内核路径：{0}（NTSTATUS=0x{1:X8}）。</value>
+  </data>
+  <data name="Gpu_OfflineRegistryLoadFailed" xml:space="preserve">
+    <value>加载失败</value>
+  </data>
+  <data name="Gpu_OfflineRegistryNotLoaded" xml:space="preserve">
+    <value>未加载</value>
+  </data>
+  <data name="Gpu_OfflineRegistryOpenFailed" xml:space="preserve">
+    <value>打开失败</value>
+  </data>
+  <data name="Gpu_OfflineRegistryPathInvalid" xml:space="preserve">
+    <value>无效的离线注册表路径：{0}</value>
+  </data>
+  <data name="Gpu_OfflineRegistryPathInvalidSegments" xml:space="preserve">
+    <value>离线注册表路径包含非法段落：{0}</value>
+  </data>
+  <data name="Gpu_OfflineRegistryPathInvalidSeparators" xml:space="preserve">
+    <value>离线注册表路径包含非法分隔符：{0}</value>
+  </data>
+  <data name="Gpu_OfflineRegistryProtectedSubkeyOpenFailed" xml:space="preserve">
+    <value>无法打开受保护离线注册表子键：{0}</value>
+  </data>
+  <data name="Gpu_OfflineRegistryRootHandleDuplicateFailed" xml:space="preserve">
+    <value>无法复制离线注册表根句柄。</value>
+  </data>
+  <data name="Gpu_OfflineRegistrySubkeyCreateFailed" xml:space="preserve">
+    <value>无法创建离线注册表子键：{0}</value>
+  </data>
+  <data name="Gpu_OfflineRegistrySubkeyOpenFailed" xml:space="preserve">
+    <value>无法打开离线注册表子键：{0}</value>
+  </data>
+  <data name="Gpu_OfflineRegistrySymlinkTraversalRefused" xml:space="preserve">
+    <value>拒绝穿越来宾离线注册表符号链接或异常链接键：{0}</value>
+  </data>
+  <data name="Gpu_OfflineRegistrySymlinkVerifyFailed" xml:space="preserve">
+    <value>无法核验离线注册表子键是否为符号链接：{0}（Win32={1}）。</value>
+  </data>
+  <data name="Gpu_OfflineRegistryTargetPathEmpty" xml:space="preserve">
+    <value>离线注册表目标路径为空：{0}</value>
+  </data>
+  <data name="Gpu_OfflineRegistryUnloadLeftoverMount" xml:space="preserve">
+    <value>卸载失败且仍有残留挂载</value>
+  </data>
+  <data name="Gpu_OfflineRegistryUnloadPendingDiskHeld" xml:space="preserve">
+    <value>离线注册表 HKLM\{0} 尚未卸载（{1}），已暂停释放临时磁盘以保护卷状态。</value>
+  </data>
+  <data name="Gpu_OfflineRegistryUnloadPendingMountHeld" xml:space="preserve">
+    <value>离线注册表尚未卸载，已保留映像挂载以保护卷状态。</value>
+  </data>
+  <data name="Gpu_OfflineRegistryValueDataReadFailed" xml:space="preserve">
+    <value>读取离线注册表原始值内容失败：{0}\{1}</value>
+  </data>
+  <data name="Gpu_OfflineRegistryValueKeyOpenOrCreateFailed" xml:space="preserve">
+    <value>无法打开或创建离线注册表值键：{0}</value>
+  </data>
+  <data name="Gpu_OfflineRegistryValueReadFailed" xml:space="preserve">
+    <value>读取离线注册表原始值失败：{0}\{1}</value>
+  </data>
+  <data name="Gpu_OfflineRegistryValueWriteFailed" xml:space="preserve">
+    <value>无法写入离线注册表值：{0}\{1}</value>
+  </data>
+  <data name="Gpu_OfflineRegistryWriteFailed" xml:space="preserve">
+    <value>写入失败</value>
+  </data>
+  <data name="Gpu_OperationUnconfirmedCleanupSkipped" xml:space="preserve">
+    <value>底层操作结果尚未确认，已保留资源，未执行后续清理。</value>
+  </data>
+  <data name="Gpu_OperationUnconfirmedRecoverySkipped" xml:space="preserve">
+    <value>{0}: 底层操作尚未确认结束，未执行磁盘恢复。{1}</value>
+  </data>
+  <data name="Gpu_OriginalControllerOrSlotChanged" xml:space="preserve">
+    <value>原槽位或控制器已变化，未替换现有设备。</value>
+  </data>
+  <data name="Gpu_OriginalDiskIdentityChanged" xml:space="preserve">
+    <value>原磁盘身份已变化，未恢复替代设备。</value>
+  </data>
+  <data name="Gpu_OriginalImageReplaced" xml:space="preserve">
+    <value>原映像已被替换，未执行恢复。</value>
+  </data>
+  <data name="Gpu_OriginalTaskCompletionUnconfirmed" xml:space="preserve">
+    <value>原任务仍在执行或没有足够的结束证据，保留恢复记录，未执行写入。</value>
+  </data>
+  <data name="Gpu_OriginalTaskStateReadFailed" xml:space="preserve">
+    <value>原任务已结束，但读取当前状态失败：</value>
+  </data>
+  <data name="Gpu_PackageDirectoryEscapesBoundary" xml:space="preserve">
+    <value>包目录越界: {0}</value>
+  </data>
+  <data name="Gpu_PackageDirectoryIsReparsePoint" xml:space="preserve">
+    <value>包目录为重解析点: {0}</value>
+  </data>
+  <data name="Gpu_PackageDirectoryNameInvalid" xml:space="preserve">
+    <value>非法包目录名: {0}</value>
+  </data>
+  <data name="Gpu_PackageDirectoryNotFound" xml:space="preserve">
+    <value>包目录不存在: {0}</value>
+  </data>
+  <data name="Gpu_PackageInfParseFailed" xml:space="preserve">
+    <value>包 {0} 的 INF 无法解析</value>
+  </data>
+  <data name="Gpu_PartialTemporaryResourcesUnrestored" xml:space="preserve">
+    <value>部分临时资源未恢复，保留恢复记录。</value>
+  </data>
+  <data name="Gpu_PartitionChannelGuidMissingWarning" xml:space="preserve">
+    <value>[GPU 注册表增强警告] 缺少有效的分区通道 GUID，已跳过离线 vGPU 元数据关联：{0}</value>
+  </data>
+  <data name="Gpu_PartitionIdentityChanged" xml:space="preserve">
+    <value>分区身份已变化。</value>
+  </data>
+  <data name="Gpu_PartitionNotFromOriginalScan" xml:space="preserve">
+    <value>分区不是该虚拟机的原始扫描结果，请重新扫描。</value>
+  </data>
+  <data name="Gpu_PhysicalDiskAttachedElsewhere" xml:space="preserve">
+    <value>原物理磁盘已挂接到其他位置，未重新分配。</value>
+  </data>
+  <data name="Gpu_PhysicalDiskIdentityChangedNotReattached" xml:space="preserve">
+    <value>物理磁盘身份变化，未重新挂接。</value>
+  </data>
+  <data name="Gpu_PhysicalDiskIdentityChangedRescan" xml:space="preserve">
+    <value>物理磁盘身份已改变，请重新扫描。</value>
+  </data>
+  <data name="Gpu_PhysicalDiskIdentityUnconfirmed" xml:space="preserve">
+    <value>无法确认物理磁盘身份，未执行驱动同步。</value>
+  </data>
+  <data name="Gpu_PhysicalDiskReattachFailed" xml:space="preserve">
+    <value>物理磁盘重新挂接失败：</value>
+  </data>
+  <data name="Gpu_PhysicalDiskRestoreFailed" xml:space="preserve">
+    <value>物理磁盘恢复失败：</value>
+  </data>
+  <data name="Gpu_PnpDependencyDiscoveryIncomplete" xml:space="preserve">
+    <value>宿主 PnP 扩展和软件组件依赖尚未完成真实探测</value>
+  </data>
+  <data name="Gpu_PostRemovalGpuListVerifyFailed" xml:space="preserve">
+    <value>无法核实移除后的 GPU 清单。</value>
+  </data>
+  <data name="Gpu_PrimaryInfNotUnique" xml:space="preserve">
+    <value>主包 {0} 中没有唯一可解析的主 INF</value>
+  </data>
+  <data name="Gpu_RecoveryStateMismatch" xml:space="preserve">
+    <value>恢复后未达到记录的原状态。</value>
+  </data>
+  <data name="Gpu_RegistryEnhancementFileMissingWarning" xml:space="preserve">
+    <value>[GPU 注册表增强警告] 未加载，临时键：HKLM\{0}，文件：{1}，原因：离线 {2} 注册表文件不存在。</value>
+  </data>
+  <data name="Gpu_RegistryEnhancementWarning" xml:space="preserve">
+    <value>[GPU 注册表增强警告] {0}</value>
+  </data>
+  <data name="Gpu_RegistryEnhancementWarningDetail" xml:space="preserve">
+    <value>[GPU 注册表增强警告] {0}，临时键：HKLM\{1}，文件：{2}，原因：{3}</value>
+  </data>
+  <data name="Gpu_RegistryKeyHandleCloseFailed" xml:space="preserve">
+    <value>键句柄关闭失败</value>
+  </data>
+  <data name="Gpu_RegistryReadBackMismatch" xml:space="preserve">
+    <value>回读校验不匹配：{0}\{1}</value>
+  </data>
+  <data name="Gpu_RegistryStatusDetailFormat" xml:space="preserve">
+    <value>{0}（{1}：{2}）</value>
+  </data>
+  <data name="Gpu_RemainingGpuOwnershipUnconfirmed" xml:space="preserve">
+    <value>无法核实剩余 GPU 的物理归属，已保留驱动记录。</value>
+  </data>
+  <data name="Gpu_RepairCandidateSelectionIncomplete" xml:space="preserve">
+    <value>存在尚未选择候选的 GPU 设备。</value>
+  </data>
+  <data name="Gpu_RepairCandidatesChangedRescan" xml:space="preserve">
+    <value>GPU 修复候选已变化，请重新扫描并确认。</value>
+  </data>
+  <data name="Gpu_RepairListContainsForeignDevices" xml:space="preserve">
+    <value>修复清单包含其他虚拟机或未查询的设备。</value>
+  </data>
+  <data name="Gpu_RepairListInvalidOrDuplicateDevices" xml:space="preserve">
+    <value>修复清单包含无效或重复的设备实例。</value>
+  </data>
+  <data name="Gpu_RepairMultipleCandidatesRequireSelection" xml:space="preserve">
+    <value>多个 GPU 符合修复条件，请为每个待修复设备明确选择候选。尚未修改配置。</value>
+  </data>
+  <data name="Gpu_RepairRequiresVmPoweredOff" xml:space="preserve">
+    <value>GPU 修复要求虚拟机已关机，暂停、保存或无法确认状态时不能修改配置。</value>
+  </data>
+  <data name="Gpu_RepairScanCandidateRequired" xml:space="preserve">
+    <value>请选择本次扫描返回的 GPU 候选。</value>
+  </data>
+  <data name="Gpu_RepairSelectCandidatePerAmbiguousDevice" xml:space="preserve">
+    <value>请为每个存在多个候选的 GPU 设备选择一张显卡。尚未执行修复。</value>
+  </data>
+  <data name="Gpu_RepairSelectedCandidateStale" xml:space="preserve">
+    <value>选中的 GPU 已不在当前修复候选中，尚未改绑或删除设备。</value>
+  </data>
+  <data name="Gpu_RepairSelectionHasUnlistedDevices" xml:space="preserve">
+    <value>选卡结果包含不属于当前修复清单的设备。</value>
+  </data>
+  <data name="Gpu_RepairTargetRequired" xml:space="preserve">
+    <value>修复目标不能为空。</value>
+  </data>
+  <data name="Gpu_RepairVmStateChangedRescan" xml:space="preserve">
+    <value>虚拟机配置路径或电源状态已变化，请重新扫描。</value>
+  </data>
+  <data name="Gpu_ReparseDependencyFile" xml:space="preserve">
+    <value>REPARSE: 依赖文件是重解析点: {0}</value>
+  </data>
+  <data name="Gpu_ReparseDependencyPathEscapes" xml:space="preserve">
+    <value>REPARSE: 依赖路径越界: {0}</value>
+  </data>
+  <data name="Gpu_ReparsePackageDirectoryInvalid" xml:space="preserve">
+    <value>REPARSE: 包目录越界或为重解析点: {0}</value>
+  </data>
+  <data name="Gpu_ReparseTopLevelPackageDirectoryInvalid" xml:space="preserve">
+    <value>REPARSE: 顶层包目录不存在或为重解析点: {0}</value>
+  </data>
+  <data name="Gpu_ScannedDiskNotOwnedByTargetVm" xml:space="preserve">
+    <value>扫描的磁盘已不属于目标虚拟机，请重新扫描。</value>
+  </data>
+  <data name="Gpu_SkippingInboxIncludeInf" xml:space="preserve">
+    <value>跳过系统内置 Include INF: {0}</value>
+  </data>
+  <data name="Gpu_SkippingNonDisplayCopyInf" xml:space="preserve">
+    <value>跳过非显卡设备类 CopyINF: {0}</value>
+  </data>
+  <data name="Gpu_SourceFileSelfOverwriteRefused" xml:space="preserve">
+    <value>拒绝用源文件覆盖自身：{0}</value>
+  </data>
+  <data name="Gpu_TargetDirectoryOutsideGuestVolume" xml:space="preserve">
+    <value>目标目录位于来宾卷之外。</value>
+  </data>
+  <data name="Gpu_TargetIsDirectoryNotFile" xml:space="preserve">
+    <value>目标是目录而非文件：{0}</value>
+  </data>
+  <data name="Gpu_TargetObjectUnsafe" xml:space="preserve">
+    <value>目标具有重解析点、额外硬链接或意外的对象类型（{0}）。</value>
+  </data>
+  <data name="Gpu_TargetOnDifferentVolume" xml:space="preserve">
+    <value>目标属于不同的卷。</value>
+  </data>
+  <data name="Gpu_TargetPartitionVolumePathUnverified" xml:space="preserve">
+    <value>无法核实目标分区的卷路径。</value>
+  </data>
+  <data name="Gpu_TargetPathObjectUnsafe" xml:space="preserve">
+    <value>目标具有重解析点、额外硬链接或意外的对象类型：{0}（{1}）。</value>
+  </data>
+  <data name="Gpu_TargetUnverifiedDirectoryReparse" xml:space="preserve">
+    <value>目标是未确认的目录重解析点：{0}</value>
+  </data>
+  <data name="Gpu_TargetUnverifiedReparsePoint" xml:space="preserve">
+    <value>目标是未确认的重解析点：{0}</value>
+  </data>
+  <data name="Gpu_TargetVmNotFound" xml:space="preserve">
+    <value>目标虚拟机已不存在。</value>
+  </data>
+  <data name="Gpu_TemporaryDiskNotRestoredCallRetry" xml:space="preserve">
+    <value>临时磁盘资源尚未恢复，请调用 RetryCleanupAsync。</value>
+  </data>
+  <data name="Gpu_TemporaryDiskNotRestoredVerifyCleanup" xml:space="preserve">
+    <value>临时磁盘资源尚未恢复，请核实后重试清理。</value>
+  </data>
+  <data name="Gpu_TemporaryDriveDiskUnconfirmed" xml:space="preserve">
+    <value>临时盘符所属磁盘无法确认，未修改替代设备。</value>
+  </data>
+  <data name="Gpu_TemporaryDriveImageReplaced" xml:space="preserve">
+    <value>临时盘符所属映像已被替换。</value>
+  </data>
+  <data name="Gpu_TemporaryDriveLetterAlreadyExists" xml:space="preserve">
+    <value>所选临时盘符已经存在，未认领或修改该盘符。</value>
+  </data>
+  <data name="Gpu_TemporaryDriveLetterRemoveFailed" xml:space="preserve">
+    <value>临时盘符移除失败：</value>
+  </data>
+  <data name="Gpu_TemporaryDrivePartitionIdentityChanged" xml:space="preserve">
+    <value>临时盘符原分区身份变化，未修改替代分区。</value>
+  </data>
+  <data name="Gpu_TemporaryDrivePartitionMismatch" xml:space="preserve">
+    <value>临时盘符与目标分区不一致。</value>
+  </data>
+  <data name="Gpu_TemporaryOperationOrCleanupFailed" xml:space="preserve">
+    <value>临时操作执行或收尾失败</value>
+  </data>
+  <data name="Gpu_TemporaryResourcesUnrestoredDeployStopped" xml:space="preserve">
+    <value>临时资源尚未确认恢复，已停止后续部署。请核实后重试清理。</value>
+  </data>
+  <data name="Gpu_UnknownVendorRefusingCopy" xml:space="preserve">
+    <value>GPU 厂商未知，拒绝进行精确复制</value>
+  </data>
+  <data name="Gpu_ValidHostGpuSelectionRequired" xml:space="preserve">
+    <value>请至少选择一张有效的宿主显卡。</value>
+  </data>
+  <data name="Gpu_VgpuDisplaySlotNotFoundWarning" xml:space="preserve">
+    <value>[GPU 注册表增强警告] vGPU 显示类槽位不存在，已跳过：{0}</value>
+  </data>
+  <data name="Gpu_VgpuMetadataRollbackFailedWarning" xml:space="preserve">
+    <value>[GPU 注册表增强警告] vGPU 元数据回滚失败：{0}（{1}）</value>
+  </data>
+  <data name="Gpu_VgpuMetadataWriteRolledBackWarning" xml:space="preserve">
+    <value>[GPU 注册表增强警告] vGPU 元数据事务写入失败并已回滚，已跳过：{0}（{1}）</value>
+  </data>
+  <data name="Gpu_VgpuParentIdPrefixAmbiguousWarning" xml:space="preserve">
+    <value>[GPU 注册表增强警告] ParentIdPrefix {0} 在 {1} 下匹配到多个 vGPU PCI 实例，已跳过。</value>
+  </data>
+  <data name="Gpu_VirtualAdaptersReadFailed" xml:space="preserve">
+    <value>读取虚拟 GPU 适配器失败。</value>
+  </data>
+  <data name="Gpu_VmConfigNotFound" xml:space="preserve">
+    <value>找不到虚拟机配置。</value>
+  </data>
+  <data name="Gpu_VmMustBeOff" xml:space="preserve">
+    <value>虚拟机必须处于关闭状态。</value>
+  </data>
+  <data name="Gpu_VmMustBeOffForDiskRestore" xml:space="preserve">
+    <value>恢复磁盘前需要虚拟机保持关闭，Core 未自动关机。</value>
+  </data>
+  <data name="Gpu_VmMustBeOffForPartitionScan" xml:space="preserve">
+    <value>扫描分区前必须关闭虚拟机。</value>
+  </data>
+  <data name="Gpu_VmNotFound" xml:space="preserve">
+    <value>虚拟机已不存在。</value>
+  </data>
+  <data name="Gpu_VmNotOffDiskOperationStopped" xml:space="preserve">
+    <value>虚拟机已不处于关闭状态，已停止磁盘操作。</value>
+  </data>
+  <data name="Gpu_VmbusChannelDuplicateNodesWarning" xml:space="preserve">
+    <value>[GPU 注册表增强警告] VMBus 通道 {0} 在 {1} 下存在多个重复节点，已跳过。</value>
+  </data>
+  <data name="Gpu_VpciSlotChannelMismatchWarning" xml:space="preserve">
+    <value>[GPU 注册表增强警告] VPCI 槽位序号（{0}）与通道 {1} 首段（{2}）不符，已跳过：{3}</value>
+  </data>
+  <data name="HostCpu_BuildingMonitorBaseline" xml:space="preserve">
+    <value>正在建立性能计数器与虚拟机清单基线。</value>
+  </data>
+  <data name="HostCpu_ClassicCoreUnsplitGuestShare" xml:space="preserve">
+    <value>Classic/Core 调度器下多台虚拟机共享相同逻辑处理器，性能计数器不包含单核级 vCPU 归属拆分，共享来宾时间保留在未细分来宾占比。</value>
+  </data>
+  <data name="HostCpu_CoreCounterUnavailable" xml:space="preserve">
+    <value>没有取得对应核心的有效计数器。</value>
+  </data>
+  <data name="HostCpu_CounterCategoryUnavailable" xml:space="preserve">
+    <value>性能计数器类别不可用：{0}</value>
+  </data>
+  <data name="HostCpu_DuplicateCoreCounterName" xml:space="preserve">
+    <value>同一核心存在多个同名计数器，无法唯一确定采样来源。</value>
+  </data>
+  <data name="HostCpu_DuplicateVmNameCounterMapping" xml:space="preserve">
+    <value>存在同名虚拟机，无法将名称计数器唯一映射到 GUID。</value>
+  </data>
+  <data name="HostCpu_ErrorCode" xml:space="preserve">
+    <value>错误码 {0}</value>
+  </data>
+  <data name="HostCpu_FallbackUnsplitGuestShare" xml:space="preserve">
+    <value>性能计数器回退模式下多台虚拟机并发运行，无法按逻辑处理器拆分各虚拟机占比，共享来宾时间保留在未细分来宾占比。</value>
+  </data>
+  <data name="HostCpu_HcsTopologyInvalid" xml:space="preserve">
+    <value>HCS 处理器拓扑为空或编号无法表示。</value>
+  </data>
+  <data name="HostCpu_HvLpCounterInstanceNotFound" xml:space="preserve">
+    <value>未找到 Hv LP {0} 性能计数器实例。</value>
+  </data>
+  <data name="HostCpu_HvLpInvalidUtilization" xml:space="preserve">
+    <value>Hv LP {0} 返回无效的占用百分比。</value>
+  </data>
+  <data name="HostCpu_IncompleteVendorInfo" xml:space="preserve">
+    <value>系统未返回完整的处理器厂商信息。</value>
+  </data>
+  <data name="HostCpu_InvalidCpuCounterUtilization" xml:space="preserve">
+    <value>CPU 计数器没有返回有效使用率。</value>
+  </data>
+  <data name="HostCpu_InvalidSamplingWindowDuration" xml:space="preserve">
+    <value>采样窗口时长必须大于零且不超过 1 分钟。</value>
+  </data>
+  <data name="HostCpu_KernelEtwPermissionDeniedFallback" xml:space="preserve">
+    <value>当前进程缺少内核 ETW 会话权限（错误码 5），Root 调度器已降级为性能计数器模式，以管理员身份运行可启用单线程精确虚拟机拆分。</value>
+  </data>
+  <data name="HostCpu_KernelEtwStartFailedFallback" xml:space="preserve">
+    <value>内核 ETW 会话启动失败（{0}），已降级为性能计数器模式。</value>
+  </data>
+  <data name="HostCpu_KernelEventsLost" xml:space="preserve">
+    <value>内核事件丢失（事件 {0}，缓冲区 {1}）。</value>
+  </data>
+  <data name="HostCpu_LogicalProcessorSampleMissing" xml:space="preserve">
+    <value>未取得该逻辑处理器的性能计数器样本。</value>
+  </data>
+  <data name="HostCpu_NoValidLogicalProcessorSample" xml:space="preserve">
+    <value>未取得有效的逻辑处理器性能计数器样本。</value>
+  </data>
+  <data name="HostCpu_RootVirtualProcessorCountersMissing" xml:space="preserve">
+    <value>宿主缺少 Root Virtual Processor 性能计数器，存在运行中虚拟机时无法分离宿主机与来宾占用，已计入未归属占比。</value>
+  </data>
+  <data name="HostCpu_RunningVmsQueryFailed" xml:space="preserve">
+    <value>无法查询运行中的虚拟机列表。</value>
+  </data>
+  <data name="HostCpu_SchedulerModeUnknownFallback" xml:space="preserve">
+    <value>未能确定当前 Hyper-V 调度器模式，正在使用性能计数器读取宿主逻辑处理器占用。</value>
+  </data>
+  <data name="HostCpu_VmConfigReadFailed" xml:space="preserve">
+    <value>无法读取虚拟机配置。</value>
+  </data>
+  <data name="HostCpu_VmIdentityConfigQueryFailed" xml:space="preserve">
+    <value>虚拟机身份与处理器配置查询失败。</value>
+  </data>
+  <data name="HostCpu_VmIdentityMissingOrDuplicate" xml:space="preserve">
+    <value>虚拟机身份缺失或重复，不能归属 CPU 样本。</value>
+  </data>
+  <data name="HostCpu_VmInventoryEmpty" xml:space="preserve">
+    <value>虚拟机清单查询返回空。</value>
+  </data>
+  <data name="HostCpu_VmNameOrCoreCountPending" xml:space="preserve">
+    <value>虚拟机的名称或处理器数量尚未取得。</value>
+  </data>
+  <data name="HostCpu_VmRunningStatePending" xml:space="preserve">
+    <value>尚未取得虚拟机运行状态。</value>
+  </data>
+  <data name="HostCpu_WaitingContextSwitchWindow" xml:space="preserve">
+    <value>等待内核上下文切换窗口累计时间。</value>
+  </data>
+  <data name="HostCpu_WaitingInitialKernelEvents" xml:space="preserve">
+    <value>正在等待首批内核上下文切换或虚拟机身份映射。</value>
+  </data>
+  <data name="HostGpu_AssignmentPolicyKeyOpenFailed" xml:space="preserve">
+    <value>无法打开 GPU 分配的主机策略项。</value>
+  </data>
+  <data name="HostMemory_NumaSettingsNotFound" xml:space="preserve">
+    <value>未找到宿主 NUMA 设置。</value>
+  </data>
+  <data name="HostStorage_AliasMountUnverified" xml:space="preserve">
+    <value>无法排除已有别名挂载：</value>
+  </data>
+  <data name="HostStorage_AmbiguousImageMounts" xml:space="preserve">
+    <value>同一映像文件对应多个不同挂载，无法确定唯一目标。</value>
+  </data>
+  <data name="HostStorage_CompleteDiskIdentityRequired" xml:space="preserve">
+    <value>请提供查询所得的完整磁盘身份。</value>
+  </data>
+  <data name="HostStorage_DiskDiscoveryCanceled" xml:space="preserve">
+    <value>已取消磁盘发现，请按挂载状态处理剩余资源。</value>
+  </data>
+  <data name="HostStorage_DiskIdentityChangedDuringRestore" xml:space="preserve">
+    <value>恢复期间磁盘身份发生变化，停止后续修改。</value>
+  </data>
+  <data name="HostStorage_DiskIdentityIncomplete" xml:space="preserve">
+    <value>磁盘未提供足够的身份信息。</value>
+  </data>
+  <data name="HostStorage_DiskIdentityUnconfirmedForRestore" xml:space="preserve">
+    <value>磁盘身份已变化或无法确认，未对替代设备执行恢复。</value>
+  </data>
+  <data name="HostStorage_DiskNotFound" xml:space="preserve">
+    <value>磁盘不存在。</value>
+  </data>
+  <data name="HostStorage_DiskNumberNegative" xml:space="preserve">
+    <value>磁盘编号不能为负数。</value>
+  </data>
+  <data name="HostStorage_DiskNumberPendingForReadOnly" xml:space="preserve">
+    <value>尚未取得宿主磁盘编号，无法读取实际只读状态。</value>
+  </data>
+  <data name="HostStorage_ImageDiskMappingChanged" xml:space="preserve">
+    <value>读取只读状态时，映像与宿主磁盘的对应关系已变化或无法确认。</value>
+  </data>
+  <data name="HostStorage_ImageIdentityChangedWhileWaiting" xml:space="preserve">
+    <value>等待期间映像文件身份发生变化，未操作替代文件。</value>
+  </data>
+  <data name="HostStorage_ImageIdentityReadFailed" xml:space="preserve">
+    <value>无法读取映像文件身份，未执行存储操作。</value>
+  </data>
+  <data name="HostStorage_ImageIdentityUnavailable" xml:space="preserve">
+    <value>文件系统没有提供可用的映像文件身份，未执行存储操作。</value>
+  </data>
+  <data name="HostStorage_InvalidDiskOrPartitionNumber" xml:space="preserve">
+    <value>磁盘身份或分区编号无效。</value>
+  </data>
+  <data name="HostStorage_InvalidPartitionOrDriveLetter" xml:space="preserve">
+    <value>分区身份或盘符无效。</value>
+  </data>
+  <data name="HostStorage_MountAccessModeUnknown" xml:space="preserve">
+    <value>未取得可识别的实际挂载访问模式。</value>
+  </data>
+  <data name="HostStorage_MountPersistsAfterUnmount" xml:space="preserve">
+    <value>卸载后仍检测到挂载。</value>
+  </data>
+  <data name="HostStorage_MountStateRequerySuffix" xml:space="preserve">
+    <value>，挂载状态需要重新查询。</value>
+  </data>
+  <data name="HostStorage_MountStateUnknown" xml:space="preserve">
+    <value>挂载状态未知，请重新核对后清理。</value>
+  </data>
+  <data name="HostStorage_MountedDiscoveryCanceled" xml:space="preserve">
+    <value>已挂载，已取消后续磁盘发现，仍需释放使用期完成清理。</value>
+  </data>
+  <data name="HostStorage_MountedDiskNumberChanged" xml:space="preserve">
+    <value>等待期间映像挂载盘号已变化或尚未确认，未卸载替代挂载。</value>
+  </data>
+  <data name="HostStorage_MountedDiskNumberNotFound" xml:space="preserve">
+    <value>挂载已完成，但未发现宿主磁盘编号。</value>
+  </data>
+  <data name="HostStorage_MountedDiskNumberUnavailable" xml:space="preserve">
+    <value>映像已经挂载，但无法取得宿主磁盘编号。</value>
+  </data>
+  <data name="HostStorage_MountedImageNotFound" xml:space="preserve">
+    <value>未能定位已挂载映像，未执行卸载。</value>
+  </data>
+  <data name="HostStorage_NativeNvmeConfigKeyOpenFailed" xml:space="preserve">
+    <value>无法打开原生 NVMe 的主机配置项。</value>
+  </data>
+  <data name="HostStorage_NotVerifiableDirectory" xml:space="preserve">
+    <value>不是可核实的常规目录：</value>
+  </data>
+  <data name="HostStorage_PartitionIdentityInvalid" xml:space="preserve">
+    <value>分区未提供有效身份。</value>
+  </data>
+  <data name="HostStorage_PartitionNotFound" xml:space="preserve">
+    <value>分区不存在。</value>
+  </data>
+  <data name="HostStorage_RestoredDiskVerifyFailed" xml:space="preserve">
+    <value>恢复后的磁盘状态未通过核对。</value>
+  </data>
+  <data name="HostStorage_SelectedDiskIdentityChanged" xml:space="preserve">
+    <value>所选磁盘身份已变化，未修改同编号的替代设备。</value>
+  </data>
+  <data name="HostStorage_SelectedPartitionIdentityChanged" xml:space="preserve">
+    <value>所选分区身份已变化，未修改替代分区。</value>
+  </data>
+  <data name="HostStorage_UnverifiedMountedImageExists" xml:space="preserve">
+    <value>存在无法核对文件身份的已挂载映像，未提交新的挂载或卸载。</value>
+  </data>
+  <data name="HostStorage_VirtualDiskServiceNotFound" xml:space="preserve">
+    <value>未找到虚拟磁盘管理服务。</value>
+  </data>
+  <data name="HyperV_AzureFeatureSetChangedDuringRead" xml:space="preserve">
+    <value>AzureFeatureSet 在读取期间持续变化，未修改该值。</value>
+  </data>
+  <data name="HyperV_AzureFeatureSetRestoreFailed" xml:space="preserve">
+    <value>未能恢复 AzureFeatureSet 操作前的原值。</value>
+  </data>
+  <data name="HyperV_AzureFeatureSetRestoreVerifyFailed" xml:space="preserve">
+    <value>AzureFeatureSet 恢复后的原值核对失败。</value>
+  </data>
+  <data name="HyperV_BootConfigReadFailed" xml:space="preserve">
+    <value>启动配置读取失败：{0}</value>
+  </data>
+  <data name="HyperV_BootConfigRuntimeMismatch" xml:space="preserve">
+    <value>启动配置已确认，但当前运行状态未达到要求：{0}</value>
+  </data>
+  <data name="HyperV_BootConfigValueUnrecognized" xml:space="preserve">
+    <value>无法识别监控程序启动配置值 {0}，未修改。</value>
+  </data>
+  <data name="HyperV_ComponentArchitectureUnknown" xml:space="preserve">
+    <value>无法识别本机 Windows 组件架构。</value>
+  </data>
+  <data name="HyperV_ComponentProcessingUnconfirmed" xml:space="preserve">
+    <value>Hyper-V 组件处理未确认完成：{0}</value>
+  </data>
+  <data name="HyperV_DismFeatureEnableUnconfirmed" xml:space="preserve">
+    <value>DISM 已返回，但 {0} 尚未确认启用，当前状态为 {1}。未重复提交启用。</value>
+  </data>
+  <data name="HyperV_ExitCode" xml:space="preserve">
+    <value>退出码：{0}。</value>
+  </data>
+  <data name="HyperV_FeaturePendingComponentChanges" xml:space="preserve">
+    <value>功能 {0} 仍有待完成的组件变更（{1}），未继续启用，请在变更完成后重新查询。</value>
+  </data>
+  <data name="HyperV_FeatureQueryFailed" xml:space="preserve">
+    <value>无法查询 Hyper-V 功能 {0}：{1}</value>
+  </data>
+  <data name="HyperV_FeatureStateBlockedModify" xml:space="preserve">
+    <value>功能 {0} 的状态为 {1}，未继续修改。</value>
+  </data>
+  <data name="HyperV_FeatureUnrecognizedAfterRegister" xml:space="preserve">
+    <value>登记后系统仍未识别 Hyper-V，已结束本次启用，不重复登记。详见组件步骤结果。</value>
+  </data>
+  <data name="HyperV_FeatureUnrecognizedNoLocalPath" xml:space="preserve">
+    <value>系统未识别 Hyper-V 功能，且当前系统没有受支持的本机组件登记路径。</value>
+  </data>
+  <data name="HyperV_HypervisorStateUnconfirmed" xml:space="preserve">
+    <value>无法确认本系统监控程序状态。</value>
+  </data>
+  <data name="HyperV_InstallManifestMumNotFound" xml:space="preserve">
+    <value>缺少可用的 Hyper-V 安装清单：未找到本机客户端基础 MUM。</value>
+  </data>
+  <data name="HyperV_QueryFailed" xml:space="preserve">
+    <value>无法查询{0}：{1}</value>
+  </data>
+  <data name="HyperV_QueryTimedOut" xml:space="preserve">
+    <value>查询{0}超时，无法确认当前状态，底层读取可能仍在执行。</value>
+  </data>
+  <data name="HyperV_RequiredFeatureNotConfirmedEnabled" xml:space="preserve">
+    <value>必要功能 {0} 尚未确认启用，当前状态为 {1}。</value>
+  </data>
+  <data name="HyperV_RequiredFeatureUnrecognized" xml:space="preserve">
+    <value>系统未识别必要的 Hyper-V 功能 {0}，未继续启用。</value>
+  </data>
+  <data name="HyperV_ServiceExecutableNotFound" xml:space="preserve">
+    <value>已确认服务程序文件不存在：{0}。</value>
+  </data>
+  <data name="HyperV_ServiceExitCode" xml:space="preserve">
+    <value>服务退出码：{0}。</value>
+  </data>
+  <data name="HyperV_ServiceStartupDisabled" xml:space="preserve">
+    <value>服务启动类型已禁用。</value>
+  </data>
+  <data name="HyperV_StartStopProcessingUnconfirmed" xml:space="preserve">
+    <value>Hyper-V 启停处理未确认完成：{0}</value>
+  </data>
+  <data name="HyperV_StartStopRequestUnconfirmed" xml:space="preserve">
+    <value>Hyper-V 启停请求未确认完成：{0}</value>
+  </data>
+  <data name="HyperV_SystemHypervisorName" xml:space="preserve">
+    <value>本系统监控程序</value>
+  </data>
+  <data name="HyperV_VmmsNotRunningWithState" xml:space="preserve">
+    <value>VMMS 服务未运行，当前状态：{0}。</value>
+  </data>
+  <data name="HyperV_VmmsServiceName" xml:space="preserve">
+    <value>VMMS 服务</value>
+  </data>
+  <data name="HyperV_VmmsStateInvalid" xml:space="preserve">
+    <value>已找到 VMMS 服务，但未返回有效运行状态。</value>
+  </data>
+  <data name="HyperV_WindowsProductTypeUnknown" xml:space="preserve">
+    <value>无法识别 Windows 产品类型，未提交组件修改。</value>
+  </data>
+  <data name="HyperV_WmiManagementServiceNotFound" xml:space="preserve">
+    <value>Hyper-V WMI 查询成功，但未找到管理服务实例。</value>
+  </data>
+  <data name="Identity_ProviderFilePathInvalid" xml:space="preserve">
+    <value>提供者未返回有效的文件路径。</value>
+  </data>
+  <data name="Identity_VmNameRequired" xml:space="preserve">
+    <value>虚拟机名称不能为空。</value>
+  </data>
+  <data name="Identity_VmQueryIdentityInvalid" xml:space="preserve">
+    <value>虚拟机查询返回了无效身份。</value>
+  </data>
+  <data name="Infra_CpuIdRequiresX64Process" xml:space="preserve">
+    <value>CPUID 只允许在 x64 进程中调用。</value>
+  </data>
+  <data name="Infra_DismCallFailed" xml:space="preserve">
+    <value>{0} 失败：0x{1:X8}</value>
+  </data>
+  <data name="Infra_DismCallUnconfirmed" xml:space="preserve">
+    <value>{0} 未能确认完成：{1}</value>
+  </data>
+  <data name="Infra_DismCleanupFailedNoRetry" xml:space="preserve">
+    <value>{0} DISM 资源清理失败：{1} 资源未确认释放，不应据此自动重试功能操作。</value>
+  </data>
+  <data name="Infra_DismDeleteUnconfirmed" xml:space="preserve">
+    <value>DismDelete 未确认完成：{0}</value>
+  </data>
+  <data name="Infra_DismFeatureInfoMissing" xml:space="preserve">
+    <value>DismGetFeatureInfo 未返回功能信息。</value>
+  </data>
+  <data name="Infra_DismFeatureStateUnrecognized" xml:space="preserve">
+    <value>DISM 返回无法识别的功能状态：{0}。</value>
+  </data>
+  <data name="Infra_DismOperationSucceeded" xml:space="preserve">
+    <value>DISM 操作已返回成功。</value>
+  </data>
+  <data name="Infra_DismOperationUnconfirmed" xml:space="preserve">
+    <value>DISM 操作未确认完成：{0}</value>
+  </data>
+  <data name="Infra_DismSessionInvalid" xml:space="preserve">
+    <value>DismOpenSession 未返回有效会话，未提交功能操作。</value>
+  </data>
+  <data name="Infra_DriverInfErrorLine" xml:space="preserve">
+    <value> 错误行：{0}。</value>
+  </data>
+  <data name="Infra_DriverInfReadFailed" xml:space="preserve">
+    <value>无法读取驱动 INF：{0}，{1} 返回 0x{2:X8}。</value>
+  </data>
+  <data name="Infra_DxgiAdapterInvalid" xml:space="preserve">
+    <value>DXGI 未返回有效适配器。</value>
+  </data>
+  <data name="Infra_DxgiAdapterLimitExceeded" xml:space="preserve">
+    <value>DXGI 适配器枚举超过合理上限。</value>
+  </data>
+  <data name="Infra_DxgiFactoryInvalid" xml:space="preserve">
+    <value>DXGI 未返回有效工厂对象。</value>
+  </data>
+  <data name="Infra_GpuMemoryCounterCollectFailed" xml:space="preserve">
+    <value>GPU Process Memory 计数器采集失败 (0x{0:X8})。</value>
+  </data>
+  <data name="Infra_GpuMemoryCounterReadFailed" xml:space="preserve">
+    <value>GPU Process Memory 计数器读取失败 (0x{0:X8})。</value>
+  </data>
+  <data name="Infra_HcsCleanupFailed" xml:space="preserve">
+    <value> 清理失败：{0}</value>
+  </data>
+  <data name="Infra_HcsComInitializationFailed" xml:space="preserve">
+    <value>初始化 HCS 所需的 COM 环境失败。</value>
+  </data>
+  <data name="Infra_HcsCpuGroupIdAndProcessorsRequired" xml:space="preserve">
+    <value>创建 CPU 分组需要非空的分组标识和逻辑处理器列表。</value>
+  </data>
+  <data name="Infra_HcsCpuGroupIdRequired" xml:space="preserve">
+    <value>CPU 分组标识不能为空。</value>
+  </data>
+  <data name="Infra_HcsCpuGroupPolicyInvalid" xml:space="preserve">
+    <value>HCS CPU 分组策略缺失、重复或超出有效范围。</value>
+  </data>
+  <data name="Infra_HcsCpuGroupProcessorsInvalid" xml:space="preserve">
+    <value>HCS CPU 分组的处理器列表或数量无效。</value>
+  </data>
+  <data name="Infra_HcsCpuGroupPropertyInvalid" xml:space="preserve">
+    <value>CPU 分组标识或属性值无效。</value>
+  </data>
+  <data name="Infra_HcsCpuGroupsMissing" xml:space="preserve">
+    <value>HCS CPU 分组响应缺少 CpuGroups。</value>
+  </data>
+  <data name="Infra_HcsCpuGroupsMustBeArray" xml:space="preserve">
+    <value>HCS CpuGroups 必须是数组。</value>
+  </data>
+  <data name="Infra_HcsProcessorIdentityInvalid" xml:space="preserve">
+    <value>HCS 处理器身份重复、缺失或根分区索引无效。</value>
+  </data>
+  <data name="Infra_HcsPropertyQueryResultInvalid" xml:space="preserve">
+    <value>HCS 单项属性查询必须返回一个有效的 Properties 对象。</value>
+  </data>
+  <data name="Infra_HcsRequestCompletionUnconfirmed" xml:space="preserve">
+    <value>系统请求是否完成尚未确认</value>
+  </data>
+  <data name="Infra_HcsRequestSucceeded" xml:space="preserve">
+    <value>系统请求已返回成功（HRESULT 0x{0:X8}）</value>
+  </data>
+  <data name="Infra_HcsResultCleanupFailedNoReplay" xml:space="preserve">
+    <value>{0}：{1}，但结果清理失败，不得直接重放或反向操作。{2}</value>
+  </data>
+  <data name="Infra_HcsResultDiagnosticsReadFailed" xml:space="preserve">
+    <value> 读取结果诊断失败：{0}</value>
+  </data>
+  <data name="Infra_HcsResultMemoryFreeFailed" xml:space="preserve">
+    <value>HCS 返回的结果内存未能释放。</value>
+  </data>
+  <data name="Infra_HcsTopologyCountMismatch" xml:space="preserve">
+    <value>HCS 处理器拓扑数量与列表不一致。</value>
+  </data>
+  <data name="Infra_HcsTopologyDataMissing" xml:space="preserve">
+    <value>HCS 处理器拓扑缺少有效的数量或处理器列表。</value>
+  </data>
+  <data name="Infra_HostPropertyUnavailable" xml:space="preserve">
+    <value>宿主不提供属性 {0}。</value>
+  </data>
+  <data name="Infra_IdentityDuplicateFailed" xml:space="preserve">
+    <value>无法复制当前有效身份。</value>
+  </data>
+  <data name="Infra_ModifyVolumeAutoMountPolicy" xml:space="preserve">
+    <value>修改卷自动挂载策略</value>
+  </data>
+  <data name="Infra_MountManagerResponseInvalid" xml:space="preserve">
+    <value>Mount Manager 返回的自动挂载状态或数据长度无效。</value>
+  </data>
+  <data name="Infra_OpenMountManager" xml:space="preserve">
+    <value>打开 Mount Manager</value>
+  </data>
+  <data name="Infra_PrivilegeLookupFailed" xml:space="preserve">
+    <value>无法查找特权 {0}</value>
+  </data>
+  <data name="Infra_PrivilegeNameRequired" xml:space="preserve">
+    <value>特权名称不能为空。</value>
+  </data>
+  <data name="Infra_PrivilegeNotHeld" xml:space="preserve">
+    <value>当前有效身份未持有特权 {0}。</value>
+  </data>
+  <data name="Infra_ProcessIdentityReadFailed" xml:space="preserve">
+    <value>无法读取当前进程身份。</value>
+  </data>
+  <data name="Infra_ReadVolumeAutoMountPolicy" xml:space="preserve">
+    <value>读取卷自动挂载策略</value>
+  </data>
+  <data name="Infra_RegistryFlushFailed" xml:space="preserve">
+    <value>RegSetValueEx 已写入 {0}，但 RegFlushKey 失败。</value>
+  </data>
+  <data name="Infra_RegistryValueNotDword" xml:space="preserve">
+    <value>注册表值 {0} 不是有效的 DWORD。</value>
+  </data>
+  <data name="Infra_SettingsFieldModifyUnsupported" xml:space="preserve">
+    <value>不支持修改字段 {0}。</value>
+  </data>
+  <data name="Infra_SettingsFieldsRequired" xml:space="preserve">
+    <value>请明确指定本次修改的字段。</value>
+  </data>
+  <data name="Infra_TemporaryPrivilegeMultipleErrors" xml:space="preserve">
+    <value>临时特权操作或收尾出现多项错误。</value>
+  </data>
+  <data name="Infra_TemporaryTokenPrivilegeFailed" xml:space="preserve">
+    <value>无法在临时令牌上启用特权 {0}。</value>
+  </data>
+  <data name="Infra_ThreadIdentityReadFailed" xml:space="preserve">
+    <value>无法读取当前线程身份。</value>
+  </data>
+  <data name="Infra_ThreadIdentityRevertFailed" xml:space="preserve">
+    <value>临时操作结束后无法撤销线程身份，该专用线程将结束</value>
+  </data>
+  <data name="Infra_ThreadIdentitySetFailed" xml:space="preserve">
+    <value>无法为临时操作设置线程身份</value>
+  </data>
+  <data name="Infra_VmSettingsPreviousOperationAbnormal" xml:space="preserve">
+    <value>前一次虚拟机设置操作异常结束，请重新查询实际配置后再修改。</value>
+  </data>
+  <data name="Infra_Zip64CentralDirectoryOffsetInvalid" xml:space="preserve">
+    <value>ZIP64 目录位置无效。</value>
+  </data>
+  <data name="Infra_Zip64CentralDirectoryRecordInvalid" xml:space="preserve">
+    <value>ZIP64 目录记录无效。</value>
+  </data>
+  <data name="Infra_ZipAesDataRangeInvalid" xml:space="preserve">
+    <value>ZIP AES 数据范围无效。</value>
+  </data>
+  <data name="Infra_ZipAesExtraFieldCorrupted" xml:space="preserve">
+    <value>ZIP AES 扩展字段损坏。</value>
+  </data>
+  <data name="Infra_ZipAesIntegrityFailed" xml:space="preserve">
+    <value>ZIP AES 完整认证失败。</value>
+  </data>
+  <data name="Infra_ZipAesPasswordVerificationFailed" xml:space="preserve">
+    <value>ZIP AES 密码验证失败。</value>
+  </data>
+  <data name="Infra_ZipAesVersionUnsupported" xml:space="preserve">
+    <value>ZIP AES 格式版本不受支持。</value>
+  </data>
+  <data name="Infra_ZipCentralDirectoryInconsistent" xml:space="preserve">
+    <value>ZIP 目录解析结果不一致。</value>
+  </data>
+  <data name="Infra_ZipDecompressedSizeExceeded" xml:space="preserve">
+    <value>ZIP 实际解压量超过声明大小：</value>
+  </data>
+  <data name="Infra_ZipDecompressionQuotaNegative" xml:space="preserve">
+    <value>ZIP 解压额度不能为负数。</value>
+  </data>
+  <data name="Infra_ZipEntryEncryptionUnsupported" xml:space="preserve">
+    <value>ZIP 条目不是受支持的 AES-128/AES-256 加密：</value>
+  </data>
+  <data name="Infra_ZipEntryLengthOrCrcFailed" xml:space="preserve">
+    <value>ZIP 条目长度或 CRC 校验失败：</value>
+  </data>
+  <data name="Infra_ZipEntrySizeInvalid" xml:space="preserve">
+    <value>ZIP 条目没有有效大小：</value>
+  </data>
+  <data name="Infra_ZipExtraFieldCorrupted" xml:space="preserve">
+    <value>ZIP 扩展字段损坏。</value>
+  </data>
+  <data name="Infra_ZipLimitExceeded" xml:space="preserve">
+    <value>ZIP 超过 {0} 上限（{1}），本次读取已停止。</value>
+  </data>
+  <data name="Infra_ZipPasswordOrDataInvalid" xml:space="preserve">
+    <value>ZIP 密码不正确或加密数据损坏：</value>
+  </data>
+  <data name="Infra_ZipPasswordRequired" xml:space="preserve">
+    <value>读取此 ZIP 需要密码。</value>
+  </data>
+  <data name="Infra_ZipPreviewDirectoryNotAbsolute" xml:space="preserve">
+    <value>ZIP 预览工作目录必须是绝对路径。</value>
+  </data>
+  <data name="Infra_ZipPreviewDirectoryNotFound" xml:space="preserve">
+    <value>ZIP 预览工作目录不存在：</value>
+  </data>
+  <data name="Infra_ZipPreviewDirectoryReparsePoint" xml:space="preserve">
+    <value>ZIP 预览工作目录不能经过重解析点：</value>
+  </data>
+  <data name="Install_InitialSetupTimedOut" xml:space="preserve">
+    <value>等待系统完成首次配置已超过 2 小时，请连接虚拟机查看当前进度。</value>
+  </data>
+  <data name="Install_MediaBootFailed" xml:space="preserve">
+    <value>虚拟机未能从安装光盘引导（Hyper-V 固件事件 18603），请检查安装镜像架构、完整性或安全启动设置。</value>
+  </data>
+  <data name="Install_SecureBootBlockedMedia" xml:space="preserve">
+    <value>安全启动拦截了安装介质的引导程序（EFI_SECURITY_VIOLATION），请检查镜像签名或安全启动设置。</value>
+  </data>
+  <data name="Install_SystemDiskBootFailed" xml:space="preserve">
+    <value>虚拟机重启后未能从系统盘引导（Hyper-V 固件事件 18603），自动安装未能完成。</value>
+  </data>
+  <data name="Install_VmShutDownIncomplete" xml:space="preserve">
+    <value>虚拟机已关机，自动安装未能完成。</value>
+  </data>
+  <data name="Install_VmStoppedFirstBoot" xml:space="preserve">
+    <value>虚拟机在首次启动阶段已停止运行，自动安装无法继续。</value>
+  </data>
+  <data name="Iso_ImageStreamInvalidReadLength" xml:space="preserve">
+    <value>光盘映像数据流返回了无效的读取长度。</value>
+  </data>
+  <data name="Iso_ImageStreamUnexpectedEnd" xml:space="preserve">
+    <value>光盘映像数据流提前结束，尚缺 {0} 字节。</value>
+  </data>
+  <data name="Iso_SourceDirectoryNotFound" xml:space="preserve">
+    <value>找不到 ISO 源目录：{0}</value>
+  </data>
+  <data name="Iso_SourceDirectoryRequired" xml:space="preserve">
+    <value>至少需要一个 ISO 源目录。</value>
+  </data>
+  <data name="Memory_AccessTrackingGranularityUnsupported" xml:space="preserve">
+    <value>不支持的内存访问跟踪粒度编码。</value>
+  </data>
+  <data name="Memory_AccessTrackingStateUnsupported" xml:space="preserve">
+    <value>不支持的内存访问跟踪状态编码。</value>
+  </data>
+  <data name="Memory_ApplyFailedServiceRecovered" xml:space="preserve">
+    <value>应用内存配置失败，Hyper-V 服务已自动恢复且配置未发生变更。</value>
+  </data>
+  <data name="Memory_BackingModeCodeUnsupported" xml:space="preserve">
+    <value>不支持的内存后备方式编码。</value>
+  </data>
+  <data name="Memory_BackingPageSizeCodeUnsupported" xml:space="preserve">
+    <value>不支持的后备页大小编码。</value>
+  </data>
+  <data name="Memory_BufferPercentageOutOfRange" xml:space="preserve">
+    <value>内存缓冲比例必须在 5% 到 2000% 之间。</value>
+  </data>
+  <data name="Memory_DynamicBoundsMustBePositive" xml:space="preserve">
+    <value>动态内存最小值与最大值必须大于 0 MiB。</value>
+  </data>
+  <data name="Memory_DynamicMinimumExceedsMaximum" xml:space="preserve">
+    <value>动态内存最小值不能大于最大值。</value>
+  </data>
+  <data name="Memory_EnableCxlFailedServiceRecovered" xml:space="preserve">
+    <value>开启 CXL 失败，Hyper-V 服务已自动恢复且配置未发生变更。</value>
+  </data>
+  <data name="Memory_EncryptionPolicyCodeUnsupported" xml:space="preserve">
+    <value>不支持的内存加密策略编码。</value>
+  </data>
+  <data name="Memory_FieldModifyUnsupported" xml:space="preserve">
+    <value>不支持单独修改内存字段 {0}。</value>
+  </data>
+  <data name="Memory_HostPropertyUnavailable" xml:space="preserve">
+    <value>宿主不提供内存属性 {0}，无法提交 {1}。未修改任何配置。</value>
+  </data>
+  <data name="Memory_HugePagesOnlyBackingUnsupported" xml:space="preserve">
+    <value>宿主仅提供 HugePagesEnabled，只能选择 2 MiB 大页或 1 GiB 巨页，不能表达本次后备页请求。未修改任何配置。</value>
+  </data>
+  <data name="Memory_HybridBackingModeUnsupported" xml:space="preserve">
+    <value>暂不支持全局写入混合（按节点配置）模式，请选择物理后备或虚拟后备。</value>
+  </data>
+  <data name="Memory_OperationFailedAfterNumaDisabled" xml:space="preserve">
+    <value>虚拟 NUMA 已关闭，后续内存操作失败。</value>
+  </data>
+  <data name="Memory_PerNumaAccessTrackingUnsupported" xml:space="preserve">
+    <value>暂不支持按 NUMA 节点配置内存访问跟踪。</value>
+  </data>
+  <data name="Memory_ServiceRestartedStateUnconfirmed" xml:space="preserve">
+    <value>应用期间 Hyper-V 服务发生重启，最终配置状态尚未确认。</value>
+  </data>
+  <data name="Memory_ServiceStoppedRestartFailed" xml:space="preserve">
+    <value>Hyper-V 服务已停止且自动重启失败：{0}</value>
+  </data>
+  <data name="Memory_SgxLaunchControlCodeUnsupported" xml:space="preserve">
+    <value>不支持的 SGX 启动控制模式编码。</value>
+  </data>
+  <data name="Memory_StartupMustBePositive" xml:space="preserve">
+    <value>启动内存必须大于 0 MiB。</value>
+  </data>
+  <data name="Memory_StartupOutOfDynamicBounds" xml:space="preserve">
+    <value>启动内存必须在最小内存与最大内存之间。</value>
+  </data>
+  <data name="Memory_VirtualNumaRestoreFailedNote" xml:space="preserve">
+    <value>（虚拟 NUMA 未能恢复）</value>
+  </data>
+  <data name="Memory_VirtualNumaVerifyFailed" xml:space="preserve">
+    <value>无法核实虚拟 NUMA 配置。</value>
+  </data>
+  <data name="Memory_VmGuidAndConfigurationRequired" xml:space="preserve">
+    <value>虚拟机 GUID 和内存配置不能为空。</value>
+  </data>
+  <data name="Memory_WeightOutOfRange" xml:space="preserve">
+    <value>内存权重必须在 0 到 10000 之间。</value>
+  </data>
+  <data name="Metadata_CommitReadbackMismatch" xml:space="preserve">
+    <value>VMMS 提交后回读的元数据与请求不一致，请重新读取虚拟机配置。</value>
+  </data>
+  <data name="Metadata_DuplicateHostOnlyItemKey" xml:space="preserve">
+    <value>HostOnlyItems 中存在重复键。</value>
+  </data>
+  <data name="Metadata_EnhancedSessionDuplicateField" xml:space="preserve">
+    <value>控制台增强会话偏好中存在重复字段。</value>
+  </data>
+  <data name="Metadata_EnhancedSessionMustBeBoolean" xml:space="preserve">
+    <value>控制台增强会话偏好字段必须是布尔值。</value>
+  </data>
+  <data name="Metadata_InvalidHostOnlyItemEntry" xml:space="preserve">
+    <value>HostOnlyItems 的键、值或 Source 无效。</value>
+  </data>
+  <data name="Metadata_InvalidOrDuplicateGpuDriver" xml:space="preserve">
+    <value>无效或重复的 GPU 驱动版本记录。</value>
+  </data>
+  <data name="Metadata_UniqueKvpConfigNotFound" xml:space="preserve">
+    <value>未找到唯一的虚拟机 KVP 配置。</value>
+  </data>
+  <data name="Metadata_UnrecognizedHostOnlyItem" xml:space="preserve">
+    <value>HostOnlyItems 中存在无法识别的数据实例。</value>
+  </data>
+  <data name="Metadata_VmCurrentConfigNotFound" xml:space="preserve">
+    <value>找不到虚拟机的当前配置。</value>
+  </data>
+  <data name="Mmio_ConfigNotFound" xml:space="preserve">
+    <value>找不到指定虚拟机的 MMIO 配置。</value>
+  </data>
+  <data name="Mmio_ProbeShutdownFailed" xml:space="preserve">
+    <value>MMIO 探测启动成功，但无法关闭虚拟机。</value>
+  </data>
+  <data name="Mmio_PropertyUnsupported" xml:space="preserve">
+    <value>不支持指定的 MMIO 属性。</value>
+  </data>
+  <data name="Mmio_VmGuidAndConfigRequired" xml:space="preserve">
+    <value>虚拟机 GUID 和 MMIO 配置不能为空。</value>
+  </data>
+  <data name="Network_AdapterHasDependentResources" xml:space="preserve">
+    <value>初始化前网卡已存在其他附属资源，未继续创建连接资源。</value>
+  </data>
+  <data name="Network_AdapterMissingOrChangedBeforeInit" xml:space="preserve">
+    <value>初始化前网卡已不存在或配置已变化，未继续创建连接资源。</value>
+  </data>
+  <data name="Network_AdapterNotOwnedByVm" xml:space="preserve">
+    <value>网卡不属于指定虚拟机，请重新查询。</value>
+  </data>
+  <data name="Network_AdapterQueryIdentityInvalid" xml:space="preserve">
+    <value>网卡查询返回了无效身份。</value>
+  </data>
+  <data name="Network_AdapterResourceTypeMismatch" xml:space="preserve">
+    <value>网卡资源类型与查询目标不一致。</value>
+  </data>
+  <data name="Network_AdapterResourceVmMismatch" xml:space="preserve">
+    <value>网卡资源身份与当前虚拟机不一致。</value>
+  </data>
+  <data name="Network_AdapterSettingCategoryUnsupported" xml:space="preserve">
+    <value>不支持的网卡设置类别。</value>
+  </data>
+  <data name="Network_ConnectTargetSwitchGuidRequired" xml:space="preserve">
+    <value>接通网卡必须指定目标交换机 GUID。</value>
+  </data>
+  <data name="Network_ConnectionIdentityUnconfirmed" xml:space="preserve">
+    <value>连接资源已经提交，但无法确认本次资源的身份。</value>
+  </data>
+  <data name="Network_ConnectionTemplateNotFound" xml:space="preserve">
+    <value>未找到网卡连接资源模板。</value>
+  </data>
+  <data name="Network_CreationUnconfirmedRollbackSkipped" xml:space="preserve">
+    <value>创建结果或资源归属尚未确认，已保留相关资源，未执行自动撤销。</value>
+  </data>
+  <data name="Network_CreationWorkflowAborted" xml:space="preserve">
+    <value>创建工作流异常结束，无法确认相关资源状态，未继续自动撤销。</value>
+  </data>
+  <data name="Network_DependentSettingsPreventRollback" xml:space="preserve">
+    <value>本次资源仍有未撤销的附属设置，已保留，避免连带删除其他操作的资源。</value>
+  </data>
+  <data name="Network_FieldsInvalidForVlanMode" xml:space="preserve">
+    <value>所选字段不适用于当前 VLAN 模式，需要切换模式时请同时选择 VlanMode。</value>
+  </data>
+  <data name="Network_Gen1UnconfirmedForLegacyAdapter" xml:space="preserve">
+    <value>无法确认虚拟机为第 1 代，无法添加旧版网卡。</value>
+  </data>
+  <data name="Network_Gen2LegacyAdapterUnsupported" xml:space="preserve">
+    <value>第 2 代虚拟机不支持添加旧版网卡。</value>
+  </data>
+  <data name="Network_NewAdapterIdentityUnconfirmed" xml:space="preserve">
+    <value>无法确认本次新网卡的身份。</value>
+  </data>
+  <data name="Network_PostRollbackStateUnconfirmed" xml:space="preserve">
+    <value>无法确认自动撤销后的资源状态：</value>
+  </data>
+  <data name="Network_PreInitAdapterStateVerifyFailed" xml:space="preserve">
+    <value>无法核对初始化前的网卡状态：</value>
+  </data>
+  <data name="Network_PreRollbackStateVerifyFailed" xml:space="preserve">
+    <value>无法核对自动撤销前的资源状态：</value>
+  </data>
+  <data name="Network_PrivateVlanRoleInvalid" xml:space="preserve">
+    <value>专用 VLAN 角色无效。</value>
+  </data>
+  <data name="Network_PromiscuousSecondaryVlanRequired" xml:space="preserve">
+    <value>混杂模式必须指定辅助 VLAN 列表。</value>
+  </data>
+  <data name="Network_QueriedAdapterRequired" xml:space="preserve">
+    <value>请使用查询返回的虚拟机网卡。</value>
+  </data>
+  <data name="Network_ResourceChangedRollbackSkipped" xml:space="preserve">
+    <value>本次资源配置已变化或身份不唯一，已保留，未自动撤销。</value>
+  </data>
+  <data name="Network_ResourceRemainsAfterRollback" xml:space="preserve">
+    <value>自动撤销后资源仍存在：</value>
+  </data>
+  <data name="Network_RollbackFailedResourceGone" xml:space="preserve">
+    <value>自动撤销报告失败，但已确认目标资源不再存在：</value>
+  </data>
+  <data name="Network_RollbackResultUnconfirmed" xml:space="preserve">
+    <value>自动撤销结果尚未确认：</value>
+  </data>
+  <data name="Network_RollbackStatusUnconfirmed" xml:space="preserve">
+    <value>自动撤销状态无法确认：</value>
+  </data>
+  <data name="Network_SecondaryVlanIncludesPrimary" xml:space="preserve">
+    <value>混杂模式的辅助 VLAN 列表不能包含主 VLAN ID。</value>
+  </data>
+  <data name="Network_SelectedSwitchNotFound" xml:space="preserve">
+    <value>所选交换机已不存在，未按名称选择其他交换机。</value>
+  </data>
+  <data name="Network_SwitchGuidRequired" xml:space="preserve">
+    <value>虚拟交换机 GUID 不能为空。</value>
+  </data>
+  <data name="Network_SwitchQueryIdentityInvalid" xml:space="preserve">
+    <value>交换机查询返回无效或重复身份。</value>
+  </data>
+  <data name="Network_TargetVmNotFoundAfterCreate" xml:space="preserve">
+    <value>目标虚拟机已不存在，无法确认原创建资源的状态。</value>
+  </data>
+  <data name="Network_UnderlyingRemovalIncomplete" xml:space="preserve">
+    <value>底层未完成移除。</value>
+  </data>
+  <data name="Network_VlanIdOutOfRange" xml:space="preserve">
+    <value>VLAN ID 必须为 0 至 4094。</value>
+  </data>
+  <data name="Network_VlanModeInvalid" xml:space="preserve">
+    <value>VLAN 模式无效。</value>
+  </data>
+  <data name="Network_VmConfigReadFailed" xml:space="preserve">
+    <value>无法读取当前虚拟机配置。</value>
+  </data>
+  <data name="Pcie_AssignmentTargetCannotBeUnassigned" xml:space="preserve">
+    <value>PCIe 分配目标必须是宿主或虚拟机，未分配只能表示当前状态。</value>
+  </data>
+  <data name="Pcie_AssignmentTargetUnknown" xml:space="preserve">
+    <value>未知的 PCIe 分配归属。</value>
+  </data>
+  <data name="Pcie_AssignmentVmNotFound" xml:space="preserve">
+    <value>PCIe 分配涉及的虚拟机已不存在，请重新查询。</value>
+  </data>
+  <data name="Pcie_ConfirmationDecisionInvalid" xml:space="preserve">
+    <value>决定不属于当前待确认请求，可能已经过期或提交过。</value>
+  </data>
+  <data name="Pcie_ControllerDisksEnumerationPending" xml:space="preserve">
+    <value>控制器关联磁盘尚未完成枚举，请重新查询后分配。</value>
+  </data>
+  <data name="Pcie_ControllerDisksOrIdentityChanged" xml:space="preserve">
+    <value>控制器关联磁盘或设备身份已变化，请重新查询后操作，未对替代设备执行修改。</value>
+  </data>
+  <data name="Pcie_ControllerDisksUnconfirmed" xml:space="preserve">
+    <value>无法确认控制器关联磁盘。</value>
+  </data>
+  <data name="Pcie_ControllerHasSystemOrBootDisk" xml:space="preserve">
+    <value>控制器关联了系统或启动磁盘，未执行设备转移。</value>
+  </data>
+  <data name="Pcie_ControllerPnpIdRequired" xml:space="preserve">
+    <value>控制器 PnP 身份不能为空。</value>
+  </data>
+  <data name="Pcie_DeviceLabel" xml:space="preserve">
+    <value>PCIe 设备</value>
+  </data>
+  <data name="Pcie_DeviceLocationOrOwnerChanged" xml:space="preserve">
+    <value>PCIe 设备的位置或当前归属已变化，未执行转移。</value>
+  </data>
+  <data name="Pcie_DeviceMissingOrNotUnique" xml:space="preserve">
+    <value>PCIe 设备不存在或身份不唯一，请重新查询。</value>
+  </data>
+  <data name="Pcie_DeviceNotOwnedByVm" xml:space="preserve">
+    <value>设备已不属于此虚拟机，请重新查询。</value>
+  </data>
+  <data name="Pcie_DeviceOwnedByMultipleVms" xml:space="preserve">
+    <value>同一 PCIe 设备出现多个虚拟机归属，未执行分配。</value>
+  </data>
+  <data name="Pcie_DevicePnpIdAndLocationRequired" xml:space="preserve">
+    <value>设备 PnP 身份和位置路径不能为空。</value>
+  </data>
+  <data name="Pcie_DeviceResourceIdentityInvalid" xml:space="preserve">
+    <value>PCIe 设备资源身份无效，未执行分配。</value>
+  </data>
+  <data name="Pcie_DeviceResourceReferenceMissing" xml:space="preserve">
+    <value>PCIe 设备资源引用缺失，无法确认当前归属。</value>
+  </data>
+  <data name="Pcie_DeviceResourceResolveFailed" xml:space="preserve">
+    <value>无法解析 PCIe 设备资源引用，未执行分配。</value>
+  </data>
+  <data name="Pcie_DeviceRestoreFailedPrefix" xml:space="preserve">
+    <value>
+设备恢复失败：</value>
+  </data>
+  <data name="Pcie_DiskOnlineRestoreFailed" xml:space="preserve">
+    <value>磁盘 #{0} 恢复联机失败：{1}</value>
+  </data>
+  <data name="Pcie_DiskRestoreFailed" xml:space="preserve">
+    <value>磁盘 #{0} 恢复失败：{1}</value>
+  </data>
+  <data name="Pcie_EmulationCannotBeDisabled" xml:space="preserve">
+    <value>PCIe 仿真启用后不能关闭。</value>
+  </data>
+  <data name="Pcie_ErrorWithDeviceRestoreFailed" xml:space="preserve">
+    <value>{0}
+设备恢复失败：{1}</value>
+  </data>
+  <data name="Pcie_GuestModeModifyUnsupported" xml:space="preserve">
+    <value>此设备不支持修改来宾模式。</value>
+  </data>
+  <data name="Pcie_ModifyRequestInvalid" xml:space="preserve">
+    <value>无效的 PCIe 修改请求。</value>
+  </data>
+  <data name="Pcie_OfflineDisksChanged" xml:space="preserve">
+    <value>待脱机磁盘已变化，请重新确认后分配。</value>
+  </data>
+  <data name="Pcie_OperationTypeUnknown" xml:space="preserve">
+    <value>未知 PCIe 操作类型。</value>
+  </data>
+  <data name="Pcie_OwnerVmGuidInvalid" xml:space="preserve">
+    <value>PCIe 当前虚拟机归属缺少有效 GUID，请重新查询。</value>
+  </data>
+  <data name="Pcie_PermanentEmulationNotConfirmed" xml:space="preserve">
+    <value>用户未确认永久启用 PCIe 模拟。</value>
+  </data>
+  <data name="Pcie_QueriedDeviceRequired" xml:space="preserve">
+    <value>请使用查询返回的 PCIe 设备。</value>
+  </data>
+  <data name="Pcie_QueryDataMissing" xml:space="preserve">
+    <value>查询没有提供所需数据。</value>
+  </data>
+  <data name="Pcie_SettingUnavailableForVm" xml:space="preserve">
+    <value>当前虚拟机未提供此 PCIe 设置。</value>
+  </data>
+  <data name="Pcie_SettingUnknown" xml:space="preserve">
+    <value>未知的 PCIe 设置。</value>
+  </data>
+  <data name="Pcie_SystemSettingsUnsupported" xml:space="preserve">
+    <value>此虚拟机不支持 PCIe 系统设置。</value>
+  </data>
+  <data name="Pcie_TargetMustBeHostOrVmGuid" xml:space="preserve">
+    <value>PCIe 目标必须是宿主或虚拟机 GUID，不能使用旧显示名称。</value>
+  </data>
+  <data name="Pcie_TargetVmConfigNotFound" xml:space="preserve">
+    <value>目标虚拟机配置已不存在。</value>
+  </data>
+  <data name="Pcie_VmConfigChangedDuringQuery" xml:space="preserve">
+    <value>查询期间虚拟机配置已变化，请重新读取 PCIe 归属。</value>
+  </data>
+  <data name="Pcie_VmConfigIdentityUnconfirmed" xml:space="preserve">
+    <value>无法确认虚拟机配置身份，未执行 PCIe 分配。</value>
+  </data>
+  <data name="Pcie_VmDeviceOrGuestModeInvalid" xml:space="preserve">
+    <value>虚拟机 GUID、设备或 PCIe 来宾模式无效。</value>
+  </data>
+  <data name="Pcie_VmTargetMustBeGuid" xml:space="preserve">
+    <value>PCIe 虚拟机归属必须是 GUID，不能使用旧显示名称。</value>
+  </data>
+  <data name="Power_ActionUnsupported" xml:space="preserve">
+    <value>不支持指定的虚拟机电源动作。</value>
+  </data>
+  <data name="Power_ConfirmRepair" xml:space="preserve">
+    <value>确认修复</value>
+  </data>
+  <data name="Power_ConfirmationRequestStale" xml:space="preserve">
+    <value>确认请求已变化或不属于本次会话，请重新读取确认内容。</value>
+  </data>
+  <data name="Power_DiskRepairCheckFailed" xml:space="preserve">
+    <value>检查磁盘修复条件失败：</value>
+  </data>
+  <data name="Power_GpuRepairCheckFailed" xml:space="preserve">
+    <value>检查 GPU 修复条件失败：</value>
+  </data>
+  <data name="Power_GpuRepairSelectionPrompt" xml:space="preserve">
+    <value>存在多个匹配 GPU。请为清单中需要选择的设备指定显卡，本次修复将重绑 {0} 个设备、移除 {1} 个失效设备。</value>
+  </data>
+  <data name="Power_GpuSelectionNotApplicable" xml:space="preserve">
+    <value>本次不是 GPU 修复，不能提交显卡选择。</value>
+  </data>
+  <data name="Power_ShutdownConfirmationTimedOut" xml:space="preserve">
+    <value>未能在限定时间内确认虚拟机已完全关机。</value>
+  </data>
+  <data name="Power_ShutdownNoResponse" xml:space="preserve">
+    <value>已发送关机请求，但虚拟机未响应。</value>
+  </data>
+  <data name="Power_StaleDiskPartialRemovalFailed" xml:space="preserve">
+    <value>已移除 {0} 个失效磁盘挂接，但后续移除失败：{1}</value>
+  </data>
+  <data name="Power_VmUnqueryableDuringShutdown" xml:space="preserve">
+    <value>等待关机时虚拟机已不可查询。</value>
+  </data>
+  <data name="Power_WorkerProcessCreationTimeReadFailed" xml:space="preserve">
+    <value>无法读取虚拟机工作进程的创建时间。</value>
+  </data>
+  <data name="Power_WorkerProcessIdentityChanged" xml:space="preserve">
+    <value>虚拟机工作进程的归属或创建时间已变化，未终止进程。</value>
+  </data>
+  <data name="Power_WorkerProcessOwnerReadFailed" xml:space="preserve">
+    <value>无法读取虚拟机工作进程的所有者。</value>
+  </data>
+  <data name="Power_WorkerProcessOwnershipUnconfirmed" xml:space="preserve">
+    <value>无法确认该进程仍属于目标虚拟机，未终止进程。</value>
+  </data>
+  <data name="Processor_AffinityApplyFailed" xml:space="preserve">
+    <value>无法应用虚拟机 CPU 亲和性。</value>
+  </data>
+  <data name="Processor_AffinityDataMissing" xml:space="preserve">
+    <value>未返回所需的亲和性数据。</value>
+  </data>
+  <data name="Processor_AffinityEnvironmentChanged" xml:space="preserve">
+    <value>宿主、亲和性后端或处理器编号映射已改变，请重新选择并保存。</value>
+  </data>
+  <data name="Processor_AffinityEnvironmentUnverified" xml:space="preserve">
+    <value>当前亲和性环境无法核实，未自动应用保存的选择。</value>
+  </data>
+  <data name="Processor_AffinityReadBackMismatch" xml:space="preserve">
+    <value>读取到的实际亲和性与请求不一致，可能被其他操作改变。</value>
+  </data>
+  <data name="Processor_AllowedCpusChangedDuringOperation" xml:space="preserve">
+    <value>操作期间宿主或进程允许的处理器集合已改变。</value>
+  </data>
+  <data name="Processor_ApplySuccessProcessIdMissing" xml:space="preserve">
+    <value>亲和性应用返回成功，但未提供有效的进程身份。</value>
+  </data>
+  <data name="Processor_BindingIdentityMissing" xml:space="preserve">
+    <value>CPU 组绑定缺少有效的虚拟机或配置身份。</value>
+  </data>
+  <data name="Processor_BoundCpuGroupMissingOrEmpty" xml:space="preserve">
+    <value>虚拟机绑定的 CPU 组不存在或缺少处理器集合。</value>
+  </data>
+  <data name="Processor_BoundCpuGroupNotFound" xml:space="preserve">
+    <value>当前虚拟机绑定的 CPU 组不存在。</value>
+  </data>
+  <data name="Processor_ConfigIdInvalidOrWrongVm" xml:space="preserve">
+    <value>当前配置缺少有效身份或不属于指定虚拟机。</value>
+  </data>
+  <data name="Processor_ConfigMissingCpuSettings" xml:space="preserve">
+    <value>当前配置没有处理器设置。</value>
+  </data>
+  <data name="Processor_ConfigMultipleCpuSettings" xml:space="preserve">
+    <value>当前配置存在多个处理器设置，无法确定 CPU 组绑定。</value>
+  </data>
+  <data name="Processor_CpuCountActiveMaskMismatch" xml:space="preserve">
+    <value>处理器数量与活动掩码不一致。</value>
+  </data>
+  <data name="Processor_CpuCountBelowReservedIdle" xml:space="preserve">
+    <value>新处理器数量小于原空闲处理器保留数，请先明确调整保留数。</value>
+  </data>
+  <data name="Processor_CpuGroupBindingChanged" xml:space="preserve">
+    <value>CPU 组绑定已被其他操作改变。</value>
+  </data>
+  <data name="Processor_CpuGroupBindingChangedExternally" xml:space="preserve">
+    <value>CPU 组绑定已被外部操作改为其他组，未覆盖该状态。</value>
+  </data>
+  <data name="Processor_CpuGroupBindingChangedOnRead" xml:space="preserve">
+    <value>读取期间虚拟机 CPU 组绑定已变化，请重新读取。</value>
+  </data>
+  <data name="Processor_CpuGroupBindingConfirmFailed" xml:space="preserve">
+    <value>无法确认当前 CPU 组绑定。</value>
+  </data>
+  <data name="Processor_CpuGroupBindingMismatch" xml:space="preserve">
+    <value>CPU 组写入后的实际绑定与目标不一致。</value>
+  </data>
+  <data name="Processor_CpuGroupBindingMissing" xml:space="preserve">
+    <value>未返回当前 CPU 组绑定。</value>
+  </data>
+  <data name="Processor_CpuGroupBindingReadFailed" xml:space="preserve">
+    <value>无法读取当前 CPU 组绑定。</value>
+  </data>
+  <data name="Processor_CpuGroupContainsUnknownCpu" xml:space="preserve">
+    <value>CPU 组引用了当前宿主拓扑中不存在的处理器。</value>
+  </data>
+  <data name="Processor_CpuGroupIdInvalid" xml:space="preserve">
+    <value>CpuGroupId 为空或不是有效 GUID，无法确认当前绑定。</value>
+  </data>
+  <data name="Processor_CpuGroupIdUnsupported" xml:space="preserve">
+    <value>当前处理器设置不支持 CpuGroupId。</value>
+  </data>
+  <data name="Processor_CpuGroupIdentityOrPolicyChanged" xml:space="preserve">
+    <value>CPU 分组的身份或策略已被其他操作改变。</value>
+  </data>
+  <data name="Processor_CpuGroupInUseOrModified" xml:space="preserve">
+    <value>CPU 组已被其他虚拟机使用或成员配置改变，未继续操作。</value>
+  </data>
+  <data name="Processor_CpuGroupMemberIdentityInvalid" xml:space="preserve">
+    <value>CPU 组成员身份缺失或重复。</value>
+  </data>
+  <data name="Processor_CpuGroupMembersConfirmFailed" xml:space="preserve">
+    <value>无法确认 CPU 组成员。</value>
+  </data>
+  <data name="Processor_CpuGroupMembersVerifyFailed" xml:space="preserve">
+    <value>无法核对 CPU 组成员。</value>
+  </data>
+  <data name="Processor_CpuGroupPolicyCopyUnsupported" xml:space="preserve">
+    <value>不支持复制此 CPU 组策略。</value>
+  </data>
+  <data name="Processor_CpuGroupPropertySetMismatch" xml:space="preserve">
+    <value>新旧 CPU 组的属性集合不同，不能保证保留原策略。</value>
+  </data>
+  <data name="Processor_CpuGroupWriteUnconfirmed" xml:space="preserve">
+    <value>CPU 组写入已返回成功，但无法确认实际绑定。</value>
+  </data>
+  <data name="Processor_CpuGroupsReverifyFailed" xml:space="preserve">
+    <value>无法重新核对 CPU 分组。</value>
+  </data>
+  <data name="Processor_CpuIndexActiveMaskMismatch" xml:space="preserve">
+    <value>处理器索引与系统活动掩码不一致。</value>
+  </data>
+  <data name="Processor_CpuListRequired" xml:space="preserve">
+    <value>处理器列表不能为空引用。</value>
+  </data>
+  <data name="Processor_CpuSelectionMaskInvalid" xml:space="preserve">
+    <value>处理器选择没有产生有效掩码。</value>
+  </data>
+  <data name="Processor_CpuSettingsIdMissing" xml:space="preserve">
+    <value>处理器设置缺少有效身份。</value>
+  </data>
+  <data name="Processor_EnvironmentReaderUnavailable" xml:space="preserve">
+    <value>未提供环境读取能力。</value>
+  </data>
+  <data name="Processor_GroupCountTopologyMismatch" xml:space="preserve">
+    <value>处理器组数量与拓扑记录不一致。</value>
+  </data>
+  <data name="Processor_GroupTopologyHeaderInvalid" xml:space="preserve">
+    <value>处理器组拓扑头或长度无效。</value>
+  </data>
+  <data name="Processor_GroupTopologyReadFailed" xml:space="preserve">
+    <value>读取处理器组拓扑失败</value>
+  </data>
+  <data name="Processor_HcsTopologyEmptyOrDuplicate" xml:space="preserve">
+    <value>HCS 处理器拓扑为空或编号重复。</value>
+  </data>
+  <data name="Processor_HcsTopologyIdentityInvalid" xml:space="preserve">
+    <value>HCS 处理器拓扑身份缺失或重复。</value>
+  </data>
+  <data name="Processor_HcsTopologyMissing" xml:space="preserve">
+    <value>HCS 未返回处理器拓扑。</value>
+  </data>
+  <data name="Processor_HostCpuGroupsReadFailed" xml:space="preserve">
+    <value>无法读取宿主 CPU 分组。</value>
+  </data>
+  <data name="Processor_HostPropertyUnavailable" xml:space="preserve">
+    <value>宿主不提供处理器属性 {0}。</value>
+  </data>
+  <data name="Processor_HostSmbiosUuidAmbiguous" xml:space="preserve">
+    <value>无法唯一确认宿主 SMBIOS UUID。</value>
+  </data>
+  <data name="Processor_HostSmbiosUuidInvalid" xml:space="preserve">
+    <value>宿主没有提供有效的 SMBIOS UUID。</value>
+  </data>
+  <data name="Processor_HostTopologyChangedOnRead" xml:space="preserve">
+    <value>读取期间宿主处理器拓扑已改变。</value>
+  </data>
+  <data name="Processor_InterruptControllerModeUnsupported" xml:space="preserve">
+    <value>不支持的中断控制器模式。</value>
+  </data>
+  <data name="Processor_L3CachePolicyUnsupported" xml:space="preserve">
+    <value>不支持的 L3 缓存分布策略。</value>
+  </data>
+  <data name="Processor_LargePageMitigationUnsupported" xml:space="preserve">
+    <value>不支持的大页拆分缓解模式。</value>
+  </data>
+  <data name="Processor_LimitRatioOutOfRange" xml:space="preserve">
+    <value>处理器限制比例必须在 0 到 100000 之间。</value>
+  </data>
+  <data name="Processor_LocalPeripheralInterruptUnsupported" xml:space="preserve">
+    <value>不支持的局部外设中断模式。</value>
+  </data>
+  <data name="Processor_LogicalCpuIndexNegative" xml:space="preserve">
+    <value>逻辑处理器索引不能为负数。</value>
+  </data>
+  <data name="Processor_MigrationCompatibilityUnsupported" xml:space="preserve">
+    <value>不支持的处理器迁移兼容模式。</value>
+  </data>
+  <data name="Processor_MultipleVmmemProcessesMatched" xml:space="preserve">
+    <value>同一虚拟机匹配了多个 vmmem 进程。</value>
+  </data>
+  <data name="Processor_NewCpuGroupChangedNotDeleted" xml:space="preserve">
+    <value>本次新 CPU 组的身份或策略已改变，未删除该组。</value>
+  </data>
+  <data name="Processor_NewCpuGroupConfirmFailed" xml:space="preserve">
+    <value>无法确认本次新组，未执行清理。</value>
+  </data>
+  <data name="Processor_NewCpuGroupPolicyCommitUncertain" xml:space="preserve">
+    <value>，新组策略提交结果不确定，已保留供核对。</value>
+  </data>
+  <data name="Processor_NewCpuGroupPolicyReadBackFailed" xml:space="preserve">
+    <value>新组策略已提交，但实际属性未能精确回读，未继续绑定或清理。</value>
+  </data>
+  <data name="Processor_NewCpuGroupPropertiesUnverified" xml:space="preserve">
+    <value>新 CPU 组已创建，但无法核对其实际属性。</value>
+  </data>
+  <data name="Processor_NewCpuGroupUnconfirmedRetained" xml:space="preserve">
+    <value>新 CPU 组的身份或属性无法确认，已保留该组供检查。</value>
+  </data>
+  <data name="Processor_OriginalCpuGroupChangedNewRetained" xml:space="preserve">
+    <value>原 CPU 组的身份或策略已改变，未确认恢复原状态，本次新组已保留。</value>
+  </data>
+  <data name="Processor_OriginalCpuGroupMissingNoRestore" xml:space="preserve">
+    <value>原 CPU 组已不存在，不能恢复失效的组绑定，当前绑定已保留。</value>
+  </data>
+  <data name="Processor_OriginalCpuGroupPolicyMissing" xml:space="preserve">
+    <value>原 CPU 组未报告策略，无法保证拆分后保留设置。</value>
+  </data>
+  <data name="Processor_OriginalCpuGroupPropertiesInvalid" xml:space="preserve">
+    <value>原 CPU 组属性无效或重复。</value>
+  </data>
+  <data name="Processor_OriginalCpuGroupPropertiesUncopyable" xml:space="preserve">
+    <value>原 CPU 组包含无法复制的属性或取值，未修改绑定。</value>
+  </data>
+  <data name="Processor_OriginalCpuGroupQuotaMissing" xml:space="preserve">
+    <value>原 CPU 组未报告配额，无法保证保留原策略。</value>
+  </data>
+  <data name="Processor_OriginalVmProcessExitedOrAltered" xml:space="preserve">
+    <value>原虚拟机进程已退出或身份发生变化。</value>
+  </data>
+  <data name="Processor_OriginalVmProcessExitedOrChanged" xml:space="preserve">
+    <value>原虚拟机进程已退出或身份改变。</value>
+  </data>
+  <data name="Processor_OriginalVmProcessWrongVm" xml:space="preserve">
+    <value>原虚拟机进程已不再属于当前虚拟机。</value>
+  </data>
+  <data name="Processor_PairedStatusFormat" xml:space="preserve">
+    <value>{0} [{1}:{2}]，{3} [{4}:{5}]</value>
+  </data>
+  <data name="Processor_PidReusedAborted" xml:space="preserve">
+    <value>PID 已被其他进程复用，未继续操作。</value>
+  </data>
+  <data name="Processor_PostConfirmPrivilegeCleanupFailed" xml:space="preserve">
+    <value>亲和性操作结果已确认，但临时特权收尾失败：{0}</value>
+  </data>
+  <data name="Processor_PostFailureGroupStateUnconfirmed" xml:space="preserve">
+    <value>无法确认失败后的 CPU 组状态，未执行恢复。</value>
+  </data>
+  <data name="Processor_PostRestoreBindingUnconfirmed" xml:space="preserve">
+    <value>恢复失败后无法确认当前绑定。</value>
+  </data>
+  <data name="Processor_PostWriteMaskUnconfirmed" xml:space="preserve">
+    <value>亲和性写入后无法确认进程与实际掩码。</value>
+  </data>
+  <data name="Processor_PostWriteTopologyUnconfirmed" xml:space="preserve">
+    <value>亲和性写入后无法确认宿主拓扑。</value>
+  </data>
+  <data name="Processor_PreApplyVmProcessUnconfirmed" xml:space="preserve">
+    <value>无法确认本次应用前的虚拟机进程。</value>
+  </data>
+  <data name="Processor_ProcessAffinityMissing" xml:space="preserve">
+    <value>未返回进程亲和性。</value>
+  </data>
+  <data name="Processor_ProcessAffinityReadFailed" xml:space="preserve">
+    <value>读取进程亲和性失败</value>
+  </data>
+  <data name="Processor_ProcessAffinitySetFailed" xml:space="preserve">
+    <value>设置进程亲和性失败</value>
+  </data>
+  <data name="Processor_ProcessAffinityTopologyMismatch" xml:space="preserve">
+    <value>系统返回的进程亲和性与当前单组拓扑不一致。</value>
+  </data>
+  <data name="Processor_ProcessCreationTimeReadFailed" xml:space="preserve">
+    <value>读取进程创建时间失败</value>
+  </data>
+  <data name="Processor_ProcessIdentityOrTimeChanged" xml:space="preserve">
+    <value>进程身份或创建时间发生变化。</value>
+  </data>
+  <data name="Processor_ProcessIdentityReadFailed" xml:space="preserve">
+    <value>读取进程身份失败</value>
+  </data>
+  <data name="Processor_ProcessOwnerReadFailed" xml:space="preserve">
+    <value>读取进程所有者失败</value>
+  </data>
+  <data name="Processor_ProcessQueryEmpty" xml:space="preserve">
+    <value>进程查询没有返回结果。</value>
+  </data>
+  <data name="Processor_ProcessRunningStateReadFailed" xml:space="preserve">
+    <value>读取进程运行状态失败</value>
+  </data>
+  <data name="Processor_ProcessStateReadFailed" xml:space="preserve">
+    <value>读取进程状态失败</value>
+  </data>
+  <data name="Processor_ProcessTokenLengthInvalid" xml:space="preserve">
+    <value>进程令牌数据长度无效。</value>
+  </data>
+  <data name="Processor_ProcessTokenReadFailed" xml:space="preserve">
+    <value>读取进程令牌失败</value>
+  </data>
+  <data name="Processor_QueryRequiredDataMissing" xml:space="preserve">
+    <value>查询未返回所需数据。</value>
+  </data>
+  <data name="Processor_QueryReturnedNoResults" xml:space="preserve">
+    <value>查询没有返回结果。</value>
+  </data>
+  <data name="Processor_QueryVmIdentityMismatch" xml:space="preserve">
+    <value>查询返回的虚拟机身份与请求不符。</value>
+  </data>
+  <data name="Processor_RootAffinityRequires64BitMask" xml:space="preserve">
+    <value>Root 亲和性需要 64 位处理器掩码。</value>
+  </data>
+  <data name="Processor_RootAffinityRequires64BitProcess" xml:space="preserve">
+    <value>Root 亲和性需要 64 位进程，避免 WOW64 处理器掩码折叠。</value>
+  </data>
+  <data name="Processor_RootAffinitySingleGroupOnly" xml:space="preserve">
+    <value>Root 亲和性目前仅支持宿主实际只有一个 Windows 处理器组。</value>
+  </data>
+  <data name="Processor_RootAffinityTopologyRequired" xml:space="preserve">
+    <value>Root 亲和性要求有效的单 Windows 处理器组拓扑。</value>
+  </data>
+  <data name="Processor_SavedAffinityBackendMismatch" xml:space="preserve">
+    <value>保存的处理器编号属于其他亲和性后端，请重新选择并保存。</value>
+  </data>
+  <data name="Processor_SavedAffinityHostInfoMissing" xml:space="preserve">
+    <value>保存的亲和性缺少有效的宿主或拓扑信息，请重新选择并保存。</value>
+  </data>
+  <data name="Processor_SavedAffinityInvalidNotApplied" xml:space="preserve">
+    <value>保存的亲和性内容无效，未自动应用，原元数据保留。</value>
+  </data>
+  <data name="Processor_SavedAffinityInvalidRetained" xml:space="preserve">
+    <value>保存的亲和性内容无效，原元数据保留。</value>
+  </data>
+  <data name="Processor_SavedAffinityVersionUnsupported" xml:space="preserve">
+    <value>保存的亲和性格式版本尚不支持，请重新选择并保存。</value>
+  </data>
+  <data name="Processor_SchedulerUnknownUnmodified" xml:space="preserve">
+    <value>无法确定当前 Hyper-V 调度器，未修改亲和性。</value>
+  </data>
+  <data name="Processor_SelectedCpusNotAllowed" xml:space="preserve">
+    <value>所选处理器不在系统允许的集合中。</value>
+  </data>
+  <data name="Processor_SelectedCpusNotInHcsTopology" xml:space="preserve">
+    <value>所选处理器不在当前 HCS 宿主拓扑中。</value>
+  </data>
+  <data name="Processor_SelectedCpusOutOfHostRange" xml:space="preserve">
+    <value>所选处理器不在当前宿主允许的处理器范围中。</value>
+  </data>
+  <data name="Processor_SelectionSaveUnconfirmed" xml:space="preserve">
+    <value>本次选择未确认保存成功。</value>
+  </data>
+  <data name="Processor_SingleGroupBitIndexOutOfRange" xml:space="preserve">
+    <value>单处理器组的位号必须在 0 至 63 之间。</value>
+  </data>
+  <data name="Processor_SmtModeUnsupported" xml:space="preserve">
+    <value>不支持的处理器超线程（SMT）模式。</value>
+  </data>
+  <data name="Processor_StartupRestoreProcessUnconfirmed" xml:space="preserve">
+    <value>无法确认启动恢复对应的虚拟机进程。</value>
+  </data>
+  <data name="Processor_SystemCpuMaskUnavailable" xml:space="preserve">
+    <value>系统未提供可用的处理器掩码。</value>
+  </data>
+  <data name="Processor_SystemTopologyExceedsBuffer" xml:space="preserve">
+    <value>系统返回的处理器拓扑超出缓冲区。</value>
+  </data>
+  <data name="Processor_SystemTopologyLengthInvalid" xml:space="preserve">
+    <value>系统返回的处理器拓扑长度无效。</value>
+  </data>
+  <data name="Processor_SystemTopologyMissing" xml:space="preserve">
+    <value>系统没有返回处理器拓扑。</value>
+  </data>
+  <data name="Processor_TemporaryPrivilegeCleanupFailedFormat" xml:space="preserve">
+    <value>{0} 临时特权收尾失败：{1}</value>
+  </data>
+  <data name="Processor_TemporaryPrivilegeOperationFailed" xml:space="preserve">
+    <value>亲和性临时特权操作失败：{0}</value>
+  </data>
+  <data name="Processor_TopologyExceedsReadBuffer" xml:space="preserve">
+    <value>处理器拓扑超出读取缓冲区。</value>
+  </data>
+  <data name="Processor_TopologyLengthInvalid" xml:space="preserve">
+    <value>处理器拓扑长度无效。</value>
+  </data>
+  <data name="Processor_TopologyLengthQueryFailed" xml:space="preserve">
+    <value>无法查询处理器拓扑长度。</value>
+  </data>
+  <data name="Processor_TopologyReadFailed" xml:space="preserve">
+    <value>无法读取处理器拓扑。</value>
+  </data>
+  <data name="Processor_TopologyRecordsInconsistent" xml:space="preserve">
+    <value>处理器拓扑记录不完整、重复或不一致，无法核实编号映射。</value>
+  </data>
+  <data name="Processor_TopologyUnstableCannotVerify" xml:space="preserve">
+    <value>处理器拓扑持续变化，无法确认保存环境。</value>
+  </data>
+  <data name="Processor_TopologyUnstableReloadRequired" xml:space="preserve">
+    <value>处理器拓扑持续变化，请重新读取。</value>
+  </data>
+  <data name="Processor_TopologyVerifyRequires64Bit" xml:space="preserve">
+    <value>亲和性环境核实需要 64 位进程。</value>
+  </data>
+  <data name="Processor_VirtualCpuCountMustBePositive" xml:space="preserve">
+    <value>虚拟处理器数量必须大于 0。</value>
+  </data>
+  <data name="Processor_VmConfigChanged" xml:space="preserve">
+    <value>虚拟机配置已改变。</value>
+  </data>
+  <data name="Processor_VmConfigOrBindingChangedOnCommit" xml:space="preserve">
+    <value>虚拟机的当前配置或 CPU 组绑定已改变，未提交修改。</value>
+  </data>
+  <data name="Processor_VmConfigOrBindingChangedOnRead" xml:space="preserve">
+    <value>虚拟机配置或 CPU 组绑定在读取期间已改变。</value>
+  </data>
+  <data name="Processor_VmConfigOrCpuIdentityChanged" xml:space="preserve">
+    <value>虚拟机当前配置或处理器身份已改变，未继续修改。</value>
+  </data>
+  <data name="Processor_VmCpuListOrPlatformOperationInvalid" xml:space="preserve">
+    <value>虚拟机身份、处理器列表或平台操作无效。</value>
+  </data>
+  <data name="Processor_VmCurrentConfigNotFound" xml:space="preserve">
+    <value>未找到虚拟机的当前配置。</value>
+  </data>
+  <data name="Processor_VmGuidAndConfigRequired" xml:space="preserve">
+    <value>虚拟机 GUID 和处理器配置不能为空。</value>
+  </data>
+  <data name="Processor_VmGuidMatchedMultipleObjects" xml:space="preserve">
+    <value>虚拟机 GUID 匹配了多个对象，未修改 CPU 组绑定。</value>
+  </data>
+  <data name="Processor_VmGuidOrCpuIdInvalid" xml:space="preserve">
+    <value>虚拟机 GUID 或处理器编号无效。</value>
+  </data>
+  <data name="Processor_VmGuidOrPlatformOperationInvalid" xml:space="preserve">
+    <value>虚拟机 GUID 或平台操作无效。</value>
+  </data>
+  <data name="Processor_VmIdentityOrCpuListInvalid" xml:space="preserve">
+    <value>虚拟机身份或处理器列表无效。</value>
+  </data>
+  <data name="Processor_VmIdentityOrPlatformOperationInvalid" xml:space="preserve">
+    <value>虚拟机身份或平台操作无效。</value>
+  </data>
+  <data name="Processor_VmMetadataMissing" xml:space="preserve">
+    <value>未返回虚拟机元数据。</value>
+  </data>
+  <data name="Processor_VmMultipleCurrentConfigs" xml:space="preserve">
+    <value>虚拟机存在多个当前配置，无法确定 CPU 组绑定。</value>
+  </data>
+  <data name="Processor_VmNotFound" xml:space="preserve">
+    <value>未找到指定虚拟机。</value>
+  </data>
+  <data name="Processor_VmProcessIdentityChangedSkipPid" xml:space="preserve">
+    <value>虚拟机进程身份已改变，未使用该 PID。</value>
+  </data>
+  <data name="Processor_VmProcessIdentityInvalid" xml:space="preserve">
+    <value>虚拟机进程身份无效。</value>
+  </data>
+  <data name="Processor_VmProcessIdentityOrTimeInvalid" xml:space="preserve">
+    <value>虚拟机进程身份或创建时间无效。</value>
+  </data>
+  <data name="Processor_VmProcessOpenFailed" xml:space="preserve">
+    <value>打开虚拟机进程失败</value>
+  </data>
+  <data name="Processor_VmProcessOwnerSidReadFailed" xml:space="preserve">
+    <value>无法读取虚拟机进程所有者 SID</value>
+  </data>
+  <data name="Processor_VmProcessUntrustedMetadata" xml:space="preserve">
+    <value>虚拟机进程缺少可信的所有者或创建时间。</value>
+  </data>
+  <data name="Processor_VmStateAmbiguous" xml:space="preserve">
+    <value>无法确定唯一的虚拟机状态。</value>
+  </data>
+  <data name="Processor_VmStateChangedOnRead" xml:space="preserve">
+    <value>读取期间虚拟机状态发生变化，请重新读取。</value>
+  </data>
+  <data name="Processor_VmStateDisallowsRestore" xml:space="preserve">
+    <value>虚拟机当前状态不允许恢复 CPU 亲和性。</value>
+  </data>
+  <data name="Processor_VmTransitioningCannotConfirm" xml:space="preserve">
+    <value>虚拟机正在转换状态，无法确认当前 CPU 亲和性。</value>
+  </data>
+  <data name="Processor_VmTransitioningCannotSave" xml:space="preserve">
+    <value>虚拟机正在转换状态，暂不能保存 CPU 亲和性。</value>
+  </data>
+  <data name="Processor_VmmemOwnerVerifyFailed" xml:space="preserve">
+    <value>无法核对 vmmem 所有者</value>
+  </data>
+  <data name="Processor_VmmemProcessMissing" xml:space="preserve">
+    <value>未返回虚拟机的 vmmem 进程。</value>
+  </data>
+  <data name="Processor_VmmemProcessNotRunning" xml:space="preserve">
+    <value>虚拟机的 vmmem 进程尚不存在或已经退出。</value>
+  </data>
+  <data name="Processor_WeightOutOfRange" xml:space="preserve">
+    <value>处理器权重必须在 1 到 10000 之间。</value>
+  </data>
+  <data name="Processor_WmiVmBindingReadIncompletePrefix" xml:space="preserve">
+    <value>无法完整读取 WMI 虚拟机的当前 CPU 组绑定：</value>
+  </data>
+  <data name="Processor_WriteResultMissing" xml:space="preserve">
+    <value>写入没有返回结果，无法确认是否已经提交。</value>
+  </data>
+  <data name="ProductType_OfflineControlSetUnconfirmed" xml:space="preserve">
+    <value>无法确认离线 SYSTEM 的当前 ControlSet，已停止修改。</value>
+  </data>
+  <data name="ProductType_PendingRebootRecordWriteFailed" xml:space="preserve">
+    <value>无法写入待重启记录。</value>
+  </data>
+  <data name="ProductType_RecoveryDirectoryUnknown" xml:space="preserve">
+    <value>无法确定持久恢复材料目录。</value>
+  </data>
+  <data name="ProductType_RecoveryFileInUse" xml:space="preserve">
+    <value>恢复文件仍被占用，无法确认是否存在待重启替换，请先核对。</value>
+  </data>
+  <data name="ProductType_ShutdownTrackerPolicyOpenFailed" xml:space="preserve">
+    <value>无法打开关机事件跟踪策略。</value>
+  </data>
+  <data name="ProductType_SwitchInProgressByAnotherProcess" xml:space="preserve">
+    <value>另一个进程正在处理系统产品类型切换。</value>
+  </data>
+  <data name="ProductType_SystemReplacedPostStepsIncomplete" xml:space="preserve">
+    <value>SYSTEM 替换已提交，但后续步骤未完成。策略：{0} 挂起记录：{1}</value>
+  </data>
+  <data name="ProductType_TemporaryHiveUnloadFailed" xml:space="preserve">
+    <value> 临时 hive 卸载失败：</value>
+  </data>
+  <data name="ProductType_TemporaryHiveUnloadFailedNotCommitted" xml:space="preserve">
+    <value>临时 hive 卸载失败，未提交替换：</value>
+  </data>
+  <data name="ProductType_TemporaryPrivilegesCleanupFailed" xml:space="preserve">
+    <value>临时特权清理失败：</value>
+  </data>
+  <data name="QueryCategory_BasicInfo" xml:space="preserve">
+    <value>基本信息</value>
+  </data>
+  <data name="QueryCategory_Boot" xml:space="preserve">
+    <value>引导</value>
+  </data>
+  <data name="QueryCategory_Console" xml:space="preserve">
+    <value>控制台</value>
+  </data>
+  <data name="QueryCategory_CustomData" xml:space="preserve">
+    <value>自定义数据</value>
+  </data>
+  <data name="QueryCategory_Display" xml:space="preserve">
+    <value>显示</value>
+  </data>
+  <data name="QueryCategory_Group" xml:space="preserve">
+    <value>所属分组</value>
+  </data>
+  <data name="QueryCategory_Memory" xml:space="preserve">
+    <value>内存</value>
+  </data>
+  <data name="QueryCategory_Network" xml:space="preserve">
+    <value>网络</value>
+  </data>
+  <data name="QueryCategory_Power" xml:space="preserve">
+    <value>电源</value>
+  </data>
+  <data name="QueryCategory_Processor" xml:space="preserve">
+    <value>处理器</value>
+  </data>
+  <data name="QueryCategory_Security" xml:space="preserve">
+    <value>安全</value>
+  </data>
+  <data name="QueryCategory_SerialPort" xml:space="preserve">
+    <value>串口</value>
+  </data>
+  <data name="QueryCategory_Snapshot" xml:space="preserve">
+    <value>快照</value>
+  </data>
+  <data name="QueryCategory_Storage" xml:space="preserve">
+    <value>存储</value>
+  </data>
+  <data name="Query_AccessVlanIdUnavailable" xml:space="preserve">
+    <value>未取得接入 VLAN ID。</value>
+  </data>
+  <data name="Query_AdapterCounterAddFailed" xml:space="preserve">
+    <value>虚拟网卡计数器添加失败 (0x{0:X8})。</value>
+  </data>
+  <data name="Query_AdapterCounterCollectFailed" xml:space="preserve">
+    <value>虚拟网卡计数器采集失败 (0x{0:X8})。</value>
+  </data>
+  <data name="Query_AdapterCounterMultipleTargets" xml:space="preserve">
+    <value>多个目标对应同一个虚拟网卡计数器。</value>
+  </data>
+  <data name="Query_AdapterCounterReadFailed" xml:space="preserve">
+    <value>虚拟网卡计数器读取失败 (0x{0:X8})。</value>
+  </data>
+  <data name="Query_AdapterCountersUnavailable" xml:space="preserve">
+    <value>系统未提供虚拟网卡性能计数器。</value>
+  </data>
+  <data name="Query_AdapterPerformanceInstanceAmbiguous" xml:space="preserve">
+    <value>当前虚拟网卡与性能实例不能唯一关联，不使用快照中的历史网卡作为运行时拥有者。</value>
+  </data>
+  <data name="Query_AdapterThroughputSampleInvalid" xml:space="preserve">
+    <value>虚拟网卡速率样本无效。</value>
+  </data>
+  <data name="Query_Affinity_AppliedProcessors" xml:space="preserve">
+    <value>实际处理器选择</value>
+  </data>
+  <data name="Query_Affinity_SavedPreferenceIssue" xml:space="preserve">
+    <value>需要重新选择的原因</value>
+  </data>
+  <data name="Query_Affinity_SavedPreferenceStatus" xml:space="preserve">
+    <value>保存配置的适用状态</value>
+  </data>
+  <data name="Query_Affinity_SavedProcessors" xml:space="preserve">
+    <value>保存的处理器选择</value>
+  </data>
+  <data name="Query_AmbiguousConfigRecords" xml:space="preserve">
+    <value>当前配置包含多个同类记录，不能唯一选择。</value>
+  </data>
+  <data name="Query_AmdPlatformOnly" xml:space="preserve">
+    <value>仅支持 AMD 处理器平台。</value>
+  </data>
+  <data name="Query_AssignedMemoryNotPositive" xml:space="preserve">
+    <value>运行中的虚拟机未报告正数已分配内存。</value>
+  </data>
+  <data name="Query_AssignedMemoryUnavailable" xml:space="preserve">
+    <value>未取得已分配内存。</value>
+  </data>
+  <data name="Query_AvailableMemoryBufferNotReady" xml:space="preserve">
+    <value>可用内存缓冲尚未就绪。</value>
+  </data>
+  <data name="Query_BatteryDefaultTemplateMissing" xml:space="preserve">
+    <value>没有虚拟电池默认模板。</value>
+  </data>
+  <data name="Query_BootGlobal_NumLock" xml:space="preserve">
+    <value>启动数字锁定</value>
+  </data>
+  <data name="Query_Boot_Description" xml:space="preserve">
+    <value>启动项描述</value>
+  </data>
+  <data name="Query_Boot_Kind" xml:space="preserve">
+    <value>启动项类型</value>
+  </data>
+  <data name="Query_Boot_Name" xml:space="preserve">
+    <value>启动项名称</value>
+  </data>
+  <data name="Query_Boot_Order" xml:space="preserve">
+    <value>启动顺序位置</value>
+  </data>
+  <data name="Query_CheckpointGlobal_Enabled" xml:space="preserve">
+    <value>快照开关</value>
+  </data>
+  <data name="Query_Checkpoint_CreatedDate" xml:space="preserve">
+    <value>快照创建时间</value>
+  </data>
+  <data name="Query_Checkpoint_DiskPaths" xml:space="preserve">
+    <value>历史磁盘路径</value>
+  </data>
+  <data name="Query_Checkpoint_Id" xml:space="preserve">
+    <value>快照身份</value>
+  </data>
+  <data name="Query_Checkpoint_IsCurrent" xml:space="preserve">
+    <value>当前所在位置</value>
+  </data>
+  <data name="Query_Checkpoint_IsHistoricalDiskMounted" xml:space="preserve">
+    <value>历史磁盘临时挂接状态</value>
+  </data>
+  <data name="Query_Checkpoint_Name" xml:space="preserve">
+    <value>快照名称</value>
+  </data>
+  <data name="Query_Checkpoint_NodeType" xml:space="preserve">
+    <value>节点类型</value>
+  </data>
+  <data name="Query_Checkpoint_ParentId" xml:space="preserve">
+    <value>父快照身份</value>
+  </data>
+  <data name="Query_CollectionInvalidIdentities" xml:space="preserve">
+    <value>集合含空身份或重复身份。</value>
+  </data>
+  <data name="Query_CollectionVmConfigNotFound" xml:space="preserve">
+    <value>未找到虚拟机当前配置。</value>
+  </data>
+  <data name="Query_Console_BasicEnabled" xml:space="preserve">
+    <value>基本控制台开关</value>
+  </data>
+  <data name="Query_Console_EnhancedAudioInput" xml:space="preserve">
+    <value>增强会话麦克风输入</value>
+  </data>
+  <data name="Query_Console_EnhancedAudioOutput" xml:space="preserve">
+    <value>增强会话声音输出</value>
+  </data>
+  <data name="Query_Console_EnhancedAvailable" xml:space="preserve">
+    <value>增强会话可用状态</value>
+  </data>
+  <data name="Query_Console_EnhancedClipboard" xml:space="preserve">
+    <value>增强会话剪贴板共享</value>
+  </data>
+  <data name="Query_Console_LockOnDisconnect" xml:space="preserve">
+    <value>控制台断开时锁定</value>
+  </data>
+  <data name="Query_CounterMissingOrOutOfRange" xml:space="preserve">
+    <value>计数器缺失或超出有效范围。</value>
+  </data>
+  <data name="Query_DifferencingChainDepthUnavailable" xml:space="preserve">
+    <value>未能计算差分链深度。</value>
+  </data>
+  <data name="Query_DifferencingParentPathReadFailed" xml:space="preserve">
+    <value>未能读取差分盘父路径。</value>
+  </data>
+  <data name="Query_DiskAllocationTypeUnavailable" xml:space="preserve">
+    <value>未取得虚拟磁盘分配类型。</value>
+  </data>
+  <data name="Query_DiskCapacityUnavailable" xml:space="preserve">
+    <value>未取得虚拟磁盘容量。</value>
+  </data>
+  <data name="Query_DiskFileChangedWhileReading" xml:space="preserve">
+    <value>读取期间磁盘文件发生变化。</value>
+  </data>
+  <data name="Query_DiskFileInfoUnavailable" xml:space="preserve">
+    <value>未取得磁盘文件信息。</value>
+  </data>
+  <data name="Query_DiskFileNotFound" xml:space="preserve">
+    <value>磁盘文件不存在。</value>
+  </data>
+  <data name="Query_DiskFilePathUnavailable" xml:space="preserve">
+    <value>未取得磁盘文件路径。</value>
+  </data>
+  <data name="Query_DiskIdentityCounterNotFound" xml:space="preserve">
+    <value>未找到完整磁盘身份对应的计数器。</value>
+  </data>
+  <data name="Query_DiskTypeOrChainUnavailable" xml:space="preserve">
+    <value>未取得虚拟磁盘类型或父链信息。</value>
+  </data>
+  <data name="Query_Display_Height" xml:space="preserve">
+    <value>显示高度</value>
+  </data>
+  <data name="Query_Display_ResolutionType" xml:space="preserve">
+    <value>分辨率策略</value>
+  </data>
+  <data name="Query_Display_Width" xml:space="preserve">
+    <value>显示宽度</value>
+  </data>
+  <data name="Query_DuplicateAdapterCounterInstance" xml:space="preserve">
+    <value>虚拟网卡计数器实例身份重复。</value>
+  </data>
+  <data name="Query_DuplicateGpuCounterInstance" xml:space="preserve">
+    <value>GPU 计数器实例身份重复。</value>
+  </data>
+  <data name="Query_DynamicMemoryNotEnabled" xml:space="preserve">
+    <value>未启用动态内存，此字段不适用。</value>
+  </data>
+  <data name="Query_EffectiveMemoryConfigAmbiguous" xml:space="preserve">
+    <value>不能唯一确认虚拟机的有效内存配置，请重新查询。</value>
+  </data>
+  <data name="Query_EnumerateVmIdentitiesFailed" xml:space="preserve">
+    <value>虚拟机身份枚举失败。</value>
+  </data>
+  <data name="Query_FieldConversionFailed" xml:space="preserve">
+    <value>字段转换失败：</value>
+  </data>
+  <data name="Query_FieldMustBeFromCatalog" xml:space="preserve">
+    <value>查询字段必须来自内置字段目录。</value>
+  </data>
+  <data name="Query_FieldResultTypeMismatch" xml:space="preserve">
+    <value>字段结果类型与目录不一致：</value>
+  </data>
+  <data name="Query_FilesVmConfigNotFound" xml:space="preserve">
+    <value>未找到当前虚拟机配置。</value>
+  </data>
+  <data name="Query_GpuAssignmentInvalidVmIdentity" xml:space="preserve">
+    <value>GPU 分配清单含无效虚拟机身份，不能确认未列出虚拟机的分配状态。</value>
+  </data>
+  <data name="Query_GpuCounterCollectFailed" xml:space="preserve">
+    <value>GPU 性能计数器采集失败 (0x{0:X8})。</value>
+  </data>
+  <data name="Query_GpuCounterInvalidStatus" xml:space="preserve">
+    <value>GPU 计数器返回无效状态 (0x{0:X8})。</value>
+  </data>
+  <data name="Query_GpuCounterInvalidValue" xml:space="preserve">
+    <value>GPU 计数器返回无效值。</value>
+  </data>
+  <data name="Query_GpuCounterInvalidValueWithCode" xml:space="preserve">
+    <value>GPU 计数器返回无效值 (0x{0:X8})。</value>
+  </data>
+  <data name="Query_GpuEngineCounterAddFailed" xml:space="preserve">
+    <value>GPU Engine 计数器添加失败 (0x{0:X8})。</value>
+  </data>
+  <data name="Query_GpuEngineCounterReadFailed" xml:space="preserve">
+    <value>GPU Engine 计数器读取失败 (0x{0:X8})。</value>
+  </data>
+  <data name="Query_GpuEngineCountersUnavailable" xml:space="preserve">
+    <value>系统未提供 GPU Engine 计数器。</value>
+  </data>
+  <data name="Query_GpuMemoryCountersUnavailable" xml:space="preserve">
+    <value>系统未提供 GPU Process Memory 计数器。</value>
+  </data>
+  <data name="Query_GpuPerformance_AdapterCommittedMemoryBytes" xml:space="preserve">
+    <value>单卡 GPU 总提交显存</value>
+  </data>
+  <data name="Query_GpuPerformance_AdapterDedicatedMemoryUsedBytes" xml:space="preserve">
+    <value>单卡 GPU 专用显存占用</value>
+  </data>
+  <data name="Query_GpuPerformance_AdapterGpu3d" xml:space="preserve">
+    <value>单卡 GPU 三维引擎使用率</value>
+  </data>
+  <data name="Query_GpuPerformance_AdapterGpuCompute" xml:space="preserve">
+    <value>单卡计算引擎使用率</value>
+  </data>
+  <data name="Query_GpuPerformance_AdapterGpuCopy" xml:space="preserve">
+    <value>单卡 GPU 复制引擎使用率</value>
+  </data>
+  <data name="Query_GpuPerformance_AdapterGpuDecode" xml:space="preserve">
+    <value>单卡 GPU 解码引擎使用率</value>
+  </data>
+  <data name="Query_GpuPerformance_AdapterGpuEncode" xml:space="preserve">
+    <value>单卡 GPU 编码引擎使用率</value>
+  </data>
+  <data name="Query_GpuPerformance_AdapterHasEngineInstance" xml:space="preserve">
+    <value>单卡引擎实例可见</value>
+  </data>
+  <data name="Query_GpuPerformance_AdapterLocalMemoryUsedBytes" xml:space="preserve">
+    <value>单卡 GPU 本地显存占用</value>
+  </data>
+  <data name="Query_GpuPerformance_AdapterSharedMemoryUsedBytes" xml:space="preserve">
+    <value>单卡 GPU 共享显存占用</value>
+  </data>
+  <data name="Query_GpuPerformance_CommittedMemoryBytes" xml:space="preserve">
+    <value>GPU 总提交显存</value>
+  </data>
+  <data name="Query_GpuPerformance_DedicatedMemoryUsedBytes" xml:space="preserve">
+    <value>GPU 专用显存占用</value>
+  </data>
+  <data name="Query_GpuPerformance_Gpu3d" xml:space="preserve">
+    <value>GPU 三维引擎使用率</value>
+  </data>
+  <data name="Query_GpuPerformance_GpuCompute" xml:space="preserve">
+    <value>计算引擎使用率</value>
+  </data>
+  <data name="Query_GpuPerformance_GpuCopy" xml:space="preserve">
+    <value>GPU 复制引擎使用率</value>
+  </data>
+  <data name="Query_GpuPerformance_GpuDecode" xml:space="preserve">
+    <value>GPU 解码引擎使用率</value>
+  </data>
+  <data name="Query_GpuPerformance_GpuEncode" xml:space="preserve">
+    <value>GPU 编码引擎使用率</value>
+  </data>
+  <data name="Query_GpuPerformance_HasGpuEngineInstance" xml:space="preserve">
+    <value>GPU 引擎实例可见</value>
+  </data>
+  <data name="Query_GpuPerformance_LocalMemoryUsedBytes" xml:space="preserve">
+    <value>GPU 本地显存占用</value>
+  </data>
+  <data name="Query_GpuPerformance_SharedMemoryUsedBytes" xml:space="preserve">
+    <value>GPU 共享显存占用</value>
+  </data>
+  <data name="Query_GpuProcessMultipleVms" xml:space="preserve">
+    <value>GPU 进程身份对应多台虚拟机。</value>
+  </data>
+  <data name="Query_GpuWorkerIdentityIncomplete" xml:space="preserve">
+    <value>GPU 工作进程的创建身份不完整，不能沿用计数器基线。</value>
+  </data>
+  <data name="Query_Gpu_DeviceKind" xml:space="preserve">
+    <value>设备类别</value>
+  </data>
+  <data name="Query_Gpu_DriverVersion" xml:space="preserve">
+    <value>宿主驱动版本</value>
+  </data>
+  <data name="Query_Gpu_HostDeviceInstanceId" xml:space="preserve">
+    <value>宿主 GPU 身份</value>
+  </data>
+  <data name="Query_Gpu_Manu" xml:space="preserve">
+    <value>GPU 芯片商</value>
+  </data>
+  <data name="Query_Gpu_MemoryBytes" xml:space="preserve">
+    <value>宿主专用显存容量</value>
+  </data>
+  <data name="Query_Gpu_Name" xml:space="preserve">
+    <value>GPU 名称</value>
+  </data>
+  <data name="Query_Gpu_SharedSystemMemoryBytes" xml:space="preserve">
+    <value>宿主共享显存上限</value>
+  </data>
+  <data name="Query_Gpu_Vendor" xml:space="preserve">
+    <value>GPU 板卡商</value>
+  </data>
+  <data name="Query_Group_Id" xml:space="preserve">
+    <value>分组身份</value>
+  </data>
+  <data name="Query_Group_Name" xml:space="preserve">
+    <value>分组名称</value>
+  </data>
+  <data name="Query_GuestAvailableMemoryOutOfRange" xml:space="preserve">
+    <value>来宾可用内存比例超出有效范围。</value>
+  </data>
+  <data name="Query_GuestMemoryConfigUnconfirmed" xml:space="preserve">
+    <value>未确认动态内存配置或来宾可用内存。</value>
+  </data>
+  <data name="Query_GuestMemoryCounterMissing" xml:space="preserve">
+    <value>未取得来宾可用内存计数器。</value>
+  </data>
+  <data name="Query_GuestMemoryDemandNotReady" xml:space="preserve">
+    <value>来宾内存需求尚未就绪，或计数器分配量与虚拟机摘要不一致。</value>
+  </data>
+  <data name="Query_HostGpuMappingUnconfirmed" xml:space="preserve">
+    <value>未能确认宿主 GPU 对应关系或容量，不以首张卡代替。</value>
+  </data>
+  <data name="Query_HostGpuOwnershipUnconfirmed" xml:space="preserve">
+    <value>未能确认宿主 GPU 实例归属。</value>
+  </data>
+  <data name="Query_HostOnlyItemsNotFound" xml:space="preserve">
+    <value>未找到当前配置的 HostOnlyItems 组件。</value>
+  </data>
+  <data name="Query_Identity_ConfigurationFilePath" xml:space="preserve">
+    <value>配置文件路径</value>
+  </data>
+  <data name="Query_Identity_ConfigurationVersion" xml:space="preserve">
+    <value>配置版本</value>
+  </data>
+  <data name="Query_Identity_Generation" xml:space="preserve">
+    <value>虚拟机代数</value>
+  </data>
+  <data name="Query_Identity_GuestStateFilePath" xml:space="preserve">
+    <value>来宾状态文件路径</value>
+  </data>
+  <data name="Query_Identity_Id" xml:space="preserve">
+    <value>身份</value>
+  </data>
+  <data name="Query_Identity_Name" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="Query_Identity_RuntimeStateFilePath" xml:space="preserve">
+    <value>运行状态文件路径</value>
+  </data>
+  <data name="Query_Identity_State" xml:space="preserve">
+    <value>运行状态</value>
+  </data>
+  <data name="Query_Identity_Uptime" xml:space="preserve">
+    <value>运行时长</value>
+  </data>
+  <data name="Query_KvpComponentReadFailed" xml:space="preserve">
+    <value>未读取到虚拟机当前配置的 KVP 组件，请刷新后重试。</value>
+  </data>
+  <data name="Query_MemoryBalancerCounterMissing" xml:space="preserve">
+    <value>未取得动态内存平衡器计数器。</value>
+  </data>
+  <data name="Query_MemoryBalancerSummaryFailed" xml:space="preserve">
+    <value>读取内存平衡器后的虚拟机状态摘要失败。</value>
+  </data>
+  <data name="Query_MemoryBufferConfigUnconfirmed" xml:space="preserve">
+    <value>未确认动态内存配置或可用内存缓冲。</value>
+  </data>
+  <data name="Query_MemoryCounterNameAmbiguous" xml:space="preserve">
+    <value>内存计数器名称无法唯一对应虚拟机 GUID。</value>
+  </data>
+  <data name="Query_MemoryDemandUnavailable" xml:space="preserve">
+    <value>未取得内存需求。</value>
+  </data>
+  <data name="Query_MemorySummaryInvalidOrDuplicateGuid" xml:space="preserve">
+    <value>内存摘要包含无效或重复的虚拟机 GUID，不能归属样本。</value>
+  </data>
+  <data name="Query_Memory_AssignedMiB" xml:space="preserve">
+    <value>运行时已分配内存</value>
+  </data>
+  <data name="Query_Memory_AvailableBufferPercent" xml:space="preserve">
+    <value>可用内存缓冲比例</value>
+  </data>
+  <data name="Query_Memory_AvailablePercent" xml:space="preserve">
+    <value>来宾可用内存比例</value>
+  </data>
+  <data name="Query_Memory_BackingPageSize" xml:space="preserve">
+    <value>后备页大小</value>
+  </data>
+  <data name="Query_Memory_BackingType" xml:space="preserve">
+    <value>内存后备类型</value>
+  </data>
+  <data name="Query_Memory_Buffer" xml:space="preserve">
+    <value>内存缓冲比例</value>
+  </data>
+  <data name="Query_Memory_CxlEnabled" xml:space="preserve">
+    <value>CXL 开关</value>
+  </data>
+  <data name="Query_Memory_DemandMiB" xml:space="preserve">
+    <value>内存需求</value>
+  </data>
+  <data name="Query_Memory_DynMemOperationAlignment" xml:space="preserve">
+    <value>动态内存操作对齐</value>
+  </data>
+  <data name="Query_Memory_DynamicMemoryEnabled" xml:space="preserve">
+    <value>动态内存开关</value>
+  </data>
+  <data name="Query_Memory_EnableColdHint" xml:space="preserve">
+    <value>冷内存提示</value>
+  </data>
+  <data name="Query_Memory_EnableEpf" xml:space="preserve">
+    <value>EPF 开关</value>
+  </data>
+  <data name="Query_Memory_EnableGpaPinning" xml:space="preserve">
+    <value>GPA 固定开关</value>
+  </data>
+  <data name="Query_Memory_EnableHotHint" xml:space="preserve">
+    <value>热内存提示</value>
+  </data>
+  <data name="Query_Memory_EnablePrivateCompressionStore" xml:space="preserve">
+    <value>私有压缩存储开关</value>
+  </data>
+  <data name="Query_Memory_GuestAvailableMiB" xml:space="preserve">
+    <value>来宾可用内存</value>
+  </data>
+  <data name="Query_Memory_GuestVisibleMiB" xml:space="preserve">
+    <value>来宾可见内存</value>
+  </data>
+  <data name="Query_Memory_MaxMemoryBlocksPerNumaNode" xml:space="preserve">
+    <value>每 NUMA 节点内存块上限</value>
+  </data>
+  <data name="Query_Memory_Maximum" xml:space="preserve">
+    <value>最大内存</value>
+  </data>
+  <data name="Query_Memory_MemoryAccessTrackingPolicy" xml:space="preserve">
+    <value>内存访问跟踪策略</value>
+  </data>
+  <data name="Query_Memory_MemoryAccessTrackingState" xml:space="preserve">
+    <value>内存访问跟踪状态</value>
+  </data>
+  <data name="Query_Memory_MemoryEncryptionPolicy" xml:space="preserve">
+    <value>内存加密策略</value>
+  </data>
+  <data name="Query_Memory_Minimum" xml:space="preserve">
+    <value>最小内存</value>
+  </data>
+  <data name="Query_Memory_PressurePercent" xml:space="preserve">
+    <value>当前内存压力</value>
+  </data>
+  <data name="Query_Memory_SgxEnabled" xml:space="preserve">
+    <value>SGX 开关</value>
+  </data>
+  <data name="Query_Memory_SgxLaunchControlDefault" xml:space="preserve">
+    <value>SGX 默认启动控制</value>
+  </data>
+  <data name="Query_Memory_SgxLaunchControlMode" xml:space="preserve">
+    <value>SGX 启动控制模式</value>
+  </data>
+  <data name="Query_Memory_SgxSize" xml:space="preserve">
+    <value>SGX 内存大小</value>
+  </data>
+  <data name="Query_Memory_SmartPagingMiB" xml:space="preserve">
+    <value>智能分页占用</value>
+  </data>
+  <data name="Query_Memory_Startup" xml:space="preserve">
+    <value>启动内存</value>
+  </data>
+  <data name="Query_Memory_SwapFilesInUse" xml:space="preserve">
+    <value>交换文件使用状态</value>
+  </data>
+  <data name="Query_Memory_Weight" xml:space="preserve">
+    <value>内存权重</value>
+  </data>
+  <data name="Query_Metadata_Key" xml:space="preserve">
+    <value>元数据键</value>
+  </data>
+  <data name="Query_Metadata_Value" xml:space="preserve">
+    <value>元数据值</value>
+  </data>
+  <data name="Query_Mmio_HighBaseMiB" xml:space="preserve">
+    <value>高位 MMIO 基址</value>
+  </data>
+  <data name="Query_Mmio_HighSizeMiB" xml:space="preserve">
+    <value>高位 MMIO 空间</value>
+  </data>
+  <data name="Query_Mmio_LowSizeMiB" xml:space="preserve">
+    <value>低位 MMIO 空间</value>
+  </data>
+  <data name="Query_MultipleAdapterConnections" xml:space="preserve">
+    <value>同一网卡存在多个连接资源。</value>
+  </data>
+  <data name="Query_MultipleCurrentVmConfigs" xml:space="preserve">
+    <value>当前虚拟机存在多份当前配置。</value>
+  </data>
+  <data name="Query_MultipleDeviceCapabilities" xml:space="preserve">
+    <value>存在多个同类设备功能记录。</value>
+  </data>
+  <data name="Query_MultipleSlotMediaRecords" xml:space="preserve">
+    <value>同一槽位存在多个介质记录。</value>
+  </data>
+  <data name="Query_Network_AccessVlanId" xml:space="preserve">
+    <value>访问 VLAN 编号</value>
+  </data>
+  <data name="Query_Network_BandwidthLimitBitsPerSecond" xml:space="preserve">
+    <value>带宽上限</value>
+  </data>
+  <data name="Query_Network_BandwidthReservationBitsPerSecond" xml:space="preserve">
+    <value>带宽保留</value>
+  </data>
+  <data name="Query_Network_DeviceId" xml:space="preserve">
+    <value>网卡身份</value>
+  </data>
+  <data name="Query_Network_DhcpGuardEnabled" xml:space="preserve">
+    <value>DHCP 防护</value>
+  </data>
+  <data name="Query_Network_IpAddressSource" xml:space="preserve">
+    <value>IP 地址来源</value>
+  </data>
+  <data name="Query_Network_IpAddresses" xml:space="preserve">
+    <value>IP 地址</value>
+  </data>
+  <data name="Query_Network_IpsecOffloadEnabled" xml:space="preserve">
+    <value>IPsec 卸载</value>
+  </data>
+  <data name="Query_Network_IsConnected" xml:space="preserve">
+    <value>连接开关</value>
+  </data>
+  <data name="Query_Network_IsLegacy" xml:space="preserve">
+    <value>旧版网卡</value>
+  </data>
+  <data name="Query_Network_IsStaticMac" xml:space="preserve">
+    <value>静态 MAC 开关</value>
+  </data>
+  <data name="Query_Network_MacAddress" xml:space="preserve">
+    <value>MAC 地址</value>
+  </data>
+  <data name="Query_Network_MacSpoofingAllowed" xml:space="preserve">
+    <value>MAC 欺骗</value>
+  </data>
+  <data name="Query_Network_MonitorMode" xml:space="preserve">
+    <value>端口镜像模式</value>
+  </data>
+  <data name="Query_Network_Name" xml:space="preserve">
+    <value>网卡名称</value>
+  </data>
+  <data name="Query_Network_NativeVlanId" xml:space="preserve">
+    <value>本征 VLAN 编号</value>
+  </data>
+  <data name="Query_Network_PvlanMode" xml:space="preserve">
+    <value>专用 VLAN 模式</value>
+  </data>
+  <data name="Query_Network_PvlanPrimaryId" xml:space="preserve">
+    <value>专用 VLAN 主编号</value>
+  </data>
+  <data name="Query_Network_PvlanSecondaryId" xml:space="preserve">
+    <value>专用 VLAN 次编号</value>
+  </data>
+  <data name="Query_Network_ReceiveBytesPerSecond" xml:space="preserve">
+    <value>网卡接收速率</value>
+  </data>
+  <data name="Query_Network_RouterGuardEnabled" xml:space="preserve">
+    <value>路由器防护</value>
+  </data>
+  <data name="Query_Network_SendBytesPerSecond" xml:space="preserve">
+    <value>网卡发送速率</value>
+  </data>
+  <data name="Query_Network_SriovEnabled" xml:space="preserve">
+    <value>SR-IOV 开关</value>
+  </data>
+  <data name="Query_Network_StormLimit" xml:space="preserve">
+    <value>广播风暴限制</value>
+  </data>
+  <data name="Query_Network_SwitchId" xml:space="preserve">
+    <value>连接交换机身份</value>
+  </data>
+  <data name="Query_Network_SwitchName" xml:space="preserve">
+    <value>连接交换机名称</value>
+  </data>
+  <data name="Query_Network_TeamingAllowed" xml:space="preserve">
+    <value>网卡组合</value>
+  </data>
+  <data name="Query_Network_TrunkAllowedVlanIds" xml:space="preserve">
+    <value>允许的干线 VLAN 编号</value>
+  </data>
+  <data name="Query_Network_VlanMode" xml:space="preserve">
+    <value>VLAN 模式</value>
+  </data>
+  <data name="Query_Network_VmqEnabled" xml:space="preserve">
+    <value>虚拟机队列</value>
+  </data>
+  <data name="Query_NoSampleableGpuInstances" xml:space="preserve">
+    <value>当前未提供可采样的 GPU 引擎实例。</value>
+  </data>
+  <data name="Query_NoTargetSwitchConnected" xml:space="preserve">
+    <value>没有连接目标交换机。</value>
+  </data>
+  <data name="Query_NoValidResult" xml:space="preserve">
+    <value>未取得有效查询结果。</value>
+  </data>
+  <data name="Query_NotPhysicalHardDisk" xml:space="preserve">
+    <value>此挂接不是物理硬盘。</value>
+  </data>
+  <data name="Query_NotVirtualDiskFile" xml:space="preserve">
+    <value>此项不是虚拟磁盘文件。</value>
+  </data>
+  <data name="Query_ObjectRecordNotFound" xml:space="preserve">
+    <value>未找到当前对象记录。</value>
+  </data>
+  <data name="Query_OpticalNoDifferencingChain" xml:space="preserve">
+    <value>光盘映像没有差分链。</value>
+  </data>
+  <data name="Query_OpticalNoDifferencingParent" xml:space="preserve">
+    <value>光盘映像没有差分父盘。</value>
+  </data>
+  <data name="Query_OpticalNoRootBaseDisk" xml:space="preserve">
+    <value>光盘映像没有根基盘。</value>
+  </data>
+  <data name="Query_PcieDevice_ClassType" xml:space="preserve">
+    <value>PCIe 设备类别</value>
+  </data>
+  <data name="Query_PcieDevice_DeviceInstanceId" xml:space="preserve">
+    <value>PCIe 设备身份</value>
+  </data>
+  <data name="Query_PcieDevice_GuestMode" xml:space="preserve">
+    <value>PCIe 来宾模式</value>
+  </data>
+  <data name="Query_PcieDevice_Name" xml:space="preserve">
+    <value>PCIe 设备名称</value>
+  </data>
+  <data name="Query_PcieDevice_Path" xml:space="preserve">
+    <value>PCIe 设备位置</value>
+  </data>
+  <data name="Query_PcieDevice_Vendor" xml:space="preserve">
+    <value>PCIe 设备厂商</value>
+  </data>
+  <data name="Query_Pcie_BootPciExpress" xml:space="preserve">
+    <value>PCIe 启动支持</value>
+  </data>
+  <data name="Query_Pcie_EmulationEnabled" xml:space="preserve">
+    <value>PCIe 模拟开关</value>
+  </data>
+  <data name="Query_Pcie_Topology" xml:space="preserve">
+    <value>PCIe 拓扑</value>
+  </data>
+  <data name="Query_PhysicalDiskNoFileUsage" xml:space="preserve">
+    <value>物理磁盘没有磁盘文件占用。</value>
+  </data>
+  <data name="Query_PowerBattery_BatteryEnabled" xml:space="preserve">
+    <value>虚拟电池开关</value>
+  </data>
+  <data name="Query_PowerBattery_EnableHibernation" xml:space="preserve">
+    <value>来宾休眠支持</value>
+  </data>
+  <data name="Query_PowerBattery_TurnOffOnGuestRestart" xml:space="preserve">
+    <value>来宾重启时关机</value>
+  </data>
+  <data name="Query_ProcessorMetric_Index" xml:space="preserve">
+    <value>虚拟处理器编号</value>
+  </data>
+  <data name="Query_ProcessorMetric_UsagePercent" xml:space="preserve">
+    <value>逐虚拟处理器使用率</value>
+  </data>
+  <data name="Query_Processor_AllowAcountMcount" xml:space="preserve">
+    <value>活动计数器</value>
+  </data>
+  <data name="Query_Processor_ApicMode" xml:space="preserve">
+    <value>中断控制器模式</value>
+  </data>
+  <data name="Query_Processor_CompatibilityForMigrationEnabled" xml:space="preserve">
+    <value>迁移兼容</value>
+  </data>
+  <data name="Query_Processor_CompatibilityForMigrationMode" xml:space="preserve">
+    <value>迁移兼容模式</value>
+  </data>
+  <data name="Query_Processor_CompatibilityForOlderOperatingSystemsEnabled" xml:space="preserve">
+    <value>旧系统兼容</value>
+  </data>
+  <data name="Query_Processor_Count" xml:space="preserve">
+    <value>处理器数量</value>
+  </data>
+  <data name="Query_Processor_CpuBrandString" xml:space="preserve">
+    <value>处理器品牌字符串</value>
+  </data>
+  <data name="Query_Processor_DisableSpeculationControls" xml:space="preserve">
+    <value>禁用推测控制</value>
+  </data>
+  <data name="Query_Processor_EnableHostResourceProtection" xml:space="preserve">
+    <value>宿主资源保护</value>
+  </data>
+  <data name="Query_Processor_EnablePerfmonArchPmu" xml:space="preserve">
+    <value>架构性能监测</value>
+  </data>
+  <data name="Query_Processor_EnablePerfmonIpt" xml:space="preserve">
+    <value>处理器指令跟踪</value>
+  </data>
+  <data name="Query_Processor_EnablePerfmonLbr" xml:space="preserve">
+    <value>最近分支记录</value>
+  </data>
+  <data name="Query_Processor_EnablePerfmonPebs" xml:space="preserve">
+    <value>精确事件采样</value>
+  </data>
+  <data name="Query_Processor_EnablePerfmonPmu" xml:space="preserve">
+    <value>性能监测单元</value>
+  </data>
+  <data name="Query_Processor_ExposeVirtualizationExtensions" xml:space="preserve">
+    <value>嵌套虚拟化</value>
+  </data>
+  <data name="Query_Processor_HardwareIsolationExtensionsEnabled" xml:space="preserve">
+    <value>硬件隔离扩展</value>
+  </data>
+  <data name="Query_Processor_L3CacheWays" xml:space="preserve">
+    <value>三级缓存路数</value>
+  </data>
+  <data name="Query_Processor_L3DistributionPolicy" xml:space="preserve">
+    <value>三级缓存处理器分布策略</value>
+  </data>
+  <data name="Query_Processor_Limit" xml:space="preserve">
+    <value>处理器限制比例</value>
+  </data>
+  <data name="Query_Processor_LpiMode" xml:space="preserve">
+    <value>本地外设中断模式</value>
+  </data>
+  <data name="Query_Processor_MaxClusterCountPerSocket" xml:space="preserve">
+    <value>每插槽处理器簇上限</value>
+  </data>
+  <data name="Query_Processor_MaxHwIsolatedGuests" xml:space="preserve">
+    <value>硬件隔离来宾数量上限</value>
+  </data>
+  <data name="Query_Processor_MaxNumaNodesPerSocket" xml:space="preserve">
+    <value>每插槽 NUMA 节点上限</value>
+  </data>
+  <data name="Query_Processor_MaxProcessorCountPerL3" xml:space="preserve">
+    <value>每三级缓存域处理器上限</value>
+  </data>
+  <data name="Query_Processor_MaxProcessorsPerNumaNode" xml:space="preserve">
+    <value>每 NUMA 节点处理器上限</value>
+  </data>
+  <data name="Query_Processor_PageShatterMode" xml:space="preserve">
+    <value>大页拆分策略</value>
+  </data>
+  <data name="Query_Processor_PerfCpuAutonomousActivityWindow" xml:space="preserve">
+    <value>自主活动窗口</value>
+  </data>
+  <data name="Query_Processor_PerfCpuEnergyPerformancePreference" xml:space="preserve">
+    <value>能耗性能偏好</value>
+  </data>
+  <data name="Query_Processor_PerfCpuFreqCapMhz" xml:space="preserve">
+    <value>处理器频率上限</value>
+  </data>
+  <data name="Query_Processor_PerfCpuFreqDesiredMhz" xml:space="preserve">
+    <value>处理器期望频率</value>
+  </data>
+  <data name="Query_Processor_PerfCpuFreqMinMhz" xml:space="preserve">
+    <value>处理器频率下限</value>
+  </data>
+  <data name="Query_Processor_PerfCpuIgnoreHostMaxFrequency" xml:space="preserve">
+    <value>忽略宿主最大频率</value>
+  </data>
+  <data name="Query_Processor_PhysicalAddressWidth" xml:space="preserve">
+    <value>物理地址宽度</value>
+  </data>
+  <data name="Query_Processor_RelativeWeight" xml:space="preserve">
+    <value>处理器相对权重</value>
+  </data>
+  <data name="Query_Processor_Reservation" xml:space="preserve">
+    <value>处理器保留比例</value>
+  </data>
+  <data name="Query_Processor_SmtMode" xml:space="preserve">
+    <value>同时多线程模式</value>
+  </data>
+  <data name="Query_Processor_UsagePercent" xml:space="preserve">
+    <value>处理器使用率</value>
+  </data>
+  <data name="Query_ProviderBasePathMissing" xml:space="preserve">
+    <value>提供者未返回文件的基础路径。</value>
+  </data>
+  <data name="Query_ProviderFilePathMissing" xml:space="preserve">
+    <value>提供者未返回文件路径。</value>
+  </data>
+  <data name="Query_ProviderMaxUnsignedIntUnset" xml:space="preserve">
+    <value>提供者以最大无符号整数表示未设置。</value>
+  </data>
+  <data name="Query_ProviderNamedPropertyMissing" xml:space="preserve">
+    <value>当前提供者没有 {0} 属性。</value>
+  </data>
+  <data name="Query_ProviderPropertyMissing" xml:space="preserve">
+    <value>当前提供者没有该属性。</value>
+  </data>
+  <data name="Query_ProviderReturnedDirectory" xml:space="preserve">
+    <value>提供者返回了目录而非文件路径。</value>
+  </data>
+  <data name="Query_ProviderReturnedEmpty" xml:space="preserve">
+    <value>提供者返回空值。</value>
+  </data>
+  <data name="Query_ReadFailedSuffix" xml:space="preserve">
+    <value> 读取失败：</value>
+  </data>
+  <data name="Query_ReadPhaseNotImplemented" xml:space="preserve">
+    <value>读取阶段未实现：</value>
+  </data>
+  <data name="Query_RootBaseDiskUnresolvable" xml:space="preserve">
+    <value>父链不完整或存在不可读磁盘，未能追溯到根基盘。</value>
+  </data>
+  <data name="Query_SamplerDisposing" xml:space="preserve">
+    <value>采样器正在释放。</value>
+  </data>
+  <data name="Query_Security_BindToHostTpm" xml:space="preserve">
+    <value>绑定宿主物理 TPM</value>
+  </data>
+  <data name="Query_Security_EncryptEnabled" xml:space="preserve">
+    <value>保存状态及迁移流量加密</value>
+  </data>
+  <data name="Query_Security_MigratablePolicy" xml:space="preserve">
+    <value>跨宿主迁移策略</value>
+  </data>
+  <data name="Query_Security_SecureBootEnabled" xml:space="preserve">
+    <value>安全启动</value>
+  </data>
+  <data name="Query_Security_SecureBootTemplateId" xml:space="preserve">
+    <value>安全启动模板</value>
+  </data>
+  <data name="Query_Security_Shielded" xml:space="preserve">
+    <value>屏蔽虚拟机</value>
+  </data>
+  <data name="Query_Security_TpmEnabled" xml:space="preserve">
+    <value>虚拟 TPM</value>
+  </data>
+  <data name="Query_Security_VirtualizationBasedSecurityOptOut" xml:space="preserve">
+    <value>禁用 VBS</value>
+  </data>
+  <data name="Query_Serial_DebuggerMode" xml:space="preserve">
+    <value>内核调试模式</value>
+  </data>
+  <data name="Query_Serial_Name" xml:space="preserve">
+    <value>串口名称</value>
+  </data>
+  <data name="Query_Serial_PipePath" xml:space="preserve">
+    <value>命名管道路径</value>
+  </data>
+  <data name="Query_Serial_PortNumber" xml:space="preserve">
+    <value>串口编号</value>
+  </data>
+  <data name="Query_SlotEmpty" xml:space="preserve">
+    <value>槽位没有介质。</value>
+  </data>
+  <data name="Query_SmartPagingCounterMissing" xml:space="preserve">
+    <value>未取得智能分页计数器。</value>
+  </data>
+  <data name="Query_StandaloneDiskNoParentPath" xml:space="preserve">
+    <value>独立磁盘没有父盘路径。</value>
+  </data>
+  <data name="Query_StandaloneDiskNoRootBasePath" xml:space="preserve">
+    <value>独立磁盘没有根基盘路径。</value>
+  </data>
+  <data name="Query_StorageCounterDiskAmbiguous" xml:space="preserve">
+    <value>存储计数器身份不能唯一对应到当前磁盘。</value>
+  </data>
+  <data name="Query_StorageGlobal_AllowFullScsiCommandSet" xml:space="preserve">
+    <value>完整 SCSI 命令集</value>
+  </data>
+  <data name="Query_Storage_AttachmentId" xml:space="preserve">
+    <value>挂接身份</value>
+  </data>
+  <data name="Query_Storage_BasePath" xml:space="preserve">
+    <value>根基盘路径</value>
+  </data>
+  <data name="Query_Storage_CapacityBytes" xml:space="preserve">
+    <value>磁盘虚拟容量</value>
+  </data>
+  <data name="Query_Storage_ControllerLocation" xml:space="preserve">
+    <value>控制器槽位</value>
+  </data>
+  <data name="Query_Storage_ControllerNumber" xml:space="preserve">
+    <value>控制器编号</value>
+  </data>
+  <data name="Query_Storage_ControllerType" xml:space="preserve">
+    <value>控制器类型</value>
+  </data>
+  <data name="Query_Storage_DiffDepth" xml:space="preserve">
+    <value>差异深度</value>
+  </data>
+  <data name="Query_Storage_DiskModel" xml:space="preserve">
+    <value>宿主磁盘型号</value>
+  </data>
+  <data name="Query_Storage_DiskNumber" xml:space="preserve">
+    <value>宿主物理磁盘编号</value>
+  </data>
+  <data name="Query_Storage_DiskType" xml:space="preserve">
+    <value>挂接来源类型</value>
+  </data>
+  <data name="Query_Storage_DriveType" xml:space="preserve">
+    <value>驱动器类型</value>
+  </data>
+  <data name="Query_Storage_ErrorCount" xml:space="preserve">
+    <value>磁盘错误计数</value>
+  </data>
+  <data name="Query_Storage_FileSizeBytes" xml:space="preserve">
+    <value>磁盘文件大小</value>
+  </data>
+  <data name="Query_Storage_IsPassthroughStale" xml:space="preserve">
+    <value>物理磁盘挂接失效</value>
+  </data>
+  <data name="Query_Storage_ParentPath" xml:space="preserve">
+    <value>父盘路径</value>
+  </data>
+  <data name="Query_Storage_Path" xml:space="preserve">
+    <value>挂接目标路径</value>
+  </data>
+  <data name="Query_Storage_PnpDeviceId" xml:space="preserve">
+    <value>宿主磁盘设备身份</value>
+  </data>
+  <data name="Query_Storage_QueueLength" xml:space="preserve">
+    <value>磁盘队列深度</value>
+  </data>
+  <data name="Query_Storage_ReadBytesPerSecond" xml:space="preserve">
+    <value>磁盘读取速率</value>
+  </data>
+  <data name="Query_Storage_ReadOperationsPerSecond" xml:space="preserve">
+    <value>磁盘读取 IOPS</value>
+  </data>
+  <data name="Query_Storage_SerialNumber" xml:space="preserve">
+    <value>宿主磁盘序列号</value>
+  </data>
+  <data name="Query_Storage_VirtualDiskType" xml:space="preserve">
+    <value>虚拟磁盘分配类型</value>
+  </data>
+  <data name="Query_Storage_WriteBytesPerSecond" xml:space="preserve">
+    <value>磁盘写入速率</value>
+  </data>
+  <data name="Query_Storage_WriteOperationsPerSecond" xml:space="preserve">
+    <value>磁盘写入 IOPS</value>
+  </data>
+  <data name="Query_UniqueAdapterCounterNotFound" xml:space="preserve">
+    <value>未找到唯一的虚拟网卡计数器身份。</value>
+  </data>
+  <data name="Query_UniqueMemoryDemandCounterMissing" xml:space="preserve">
+    <value>未取得唯一的来宾内存需求计数器。</value>
+  </data>
+  <data name="Query_UniqueVmWorkerNotFound" xml:space="preserve">
+    <value>未取得唯一的虚拟机工作进程身份。</value>
+  </data>
+  <data name="Query_UnknownCollection" xml:space="preserve">
+    <value>未知查询集合。</value>
+  </data>
+  <data name="Query_UnrecognizedVmGeneration" xml:space="preserve">
+    <value>无法识别虚拟机代数。</value>
+  </data>
+  <data name="Query_VmChangedDuringMemorySample" xml:space="preserve">
+    <value>内存采样期间虚拟机身份、运行状态或分配量发生变化。</value>
+  </data>
+  <data name="Query_VmConfigChangedDuringQuery" xml:space="preserve">
+    <value>虚拟机当前配置在查询期间发生变化，请刷新后重试。</value>
+  </data>
+  <data name="Query_VmSummaryDuplicateGuid" xml:space="preserve">
+    <value>虚拟机摘要返回了重复 GUID，请重新查询。</value>
+  </data>
+  <data name="Query_VmSummaryInvalidGuid" xml:space="preserve">
+    <value>虚拟机摘要返回了无效 GUID，不能归属查询结果。</value>
+  </data>
+  <data name="Query_VmSummaryInvalidOrDuplicateGuid" xml:space="preserve">
+    <value>虚拟机摘要含无效或重复 GUID。</value>
+  </data>
+  <data name="Query_VmrsFileNotUsed" xml:space="preserve">
+    <value>当前配置格式未使用 VMRS 运行状态文件。</value>
+  </data>
+  <data name="Scheduler_WritableModeRequired" xml:space="preserve">
+    <value>未指定可写入的 Hyper-V 调度器模式。</value>
+  </data>
+  <data name="Security_AuthorizationListChanged" xml:space="preserve">
+    <value>授权列表已变化，请重新加载。</value>
+  </data>
+  <data name="Security_ClearDisableVbsPrerequisites" xml:space="preserve">
+    <value>关闭“禁用 VBS”前，请先关闭“启用完整 SCSI 命令集”和“嵌套虚拟化”，并移除虚拟光纤通道适配器</value>
+  </data>
+  <data name="Security_DisableShieldingFirst" xml:space="preserve">
+    <value>请先关闭屏蔽保护。</value>
+  </data>
+  <data name="Security_EnableSecureBootFirst" xml:space="preserve">
+    <value>请先开启安全启动。</value>
+  </data>
+  <data name="Security_EnableVtpmFirst" xml:space="preserve">
+    <value>请先开启 vTPM。</value>
+  </data>
+  <data name="Security_GuardianXmlRequired" xml:space="preserve">
+    <value>请提供目标宿主的 Guardian XML 以核对证书对。</value>
+  </data>
+  <data name="Security_GuestStateFilePropertyMissing" xml:space="preserve">
+    <value>当前宿主未提供 GuestStateFile 属性。</value>
+  </data>
+  <data name="Security_HgsCallFailed" xml:space="preserve">
+    <value>HGS 的 {0} 调用失败（{1:X8}）。</value>
+  </data>
+  <data name="Security_HgsHostCertificateMissing" xml:space="preserve">
+    <value>HGS 未返回宿主证书。</value>
+  </data>
+  <data name="Security_HgsNoInstancesReturned" xml:space="preserve">
+    <value>HGS 的 {0} 未返回实例。</value>
+  </data>
+  <data name="Security_HgsNoResultsReturned" xml:space="preserve">
+    <value>HGS 的 {0} 没有返回结果。</value>
+  </data>
+  <data name="Security_HgsUnlockKeyInvalid" xml:space="preserve">
+    <value>HGS 未返回有效的解锁密钥。</value>
+  </data>
+  <data name="Security_HostCertificateXmlMismatch" xml:space="preserve">
+    <value>已登记宿主的签名或加密证书与 XML 不符。</value>
+  </data>
+  <data name="Security_HostKeyInfoReadFailed" xml:space="preserve">
+    <value>无法读取当前宿主密钥信息。{0}</value>
+  </data>
+  <data name="Security_HostPolicyUnrecognized" xml:space="preserve">
+    <value>当前宿主未提供可识别的 {0} 策略。</value>
+  </data>
+  <data name="Security_HyperVConfigOrServiceNotFound" xml:space="preserve">
+    <value>未找到所需的 Hyper-V 配置或服务。</value>
+  </data>
+  <data name="Security_IssueHostKeyFirst" xml:space="preserve">
+    <value>请先签发当前宿主密钥。</value>
+  </data>
+  <data name="Security_KeyProtectorDataUnrecognized" xml:space="preserve">
+    <value>宿主未返回可识别的密钥保护器数据。</value>
+  </data>
+  <data name="Security_KeyProtectorReadbackMismatch" xml:space="preserve">
+    <value>回读的密钥保护器与提交值不符。</value>
+  </data>
+  <data name="Security_NotGeneratedVmDirectoryUnknown" xml:space="preserve">
+    <value>尚未生成，宿主未报告虚拟机目录。</value>
+  </data>
+  <data name="Security_NotGeneratedWithVmDirectory" xml:space="preserve">
+    <value>尚未生成，虚拟机目录为 {0}</value>
+  </data>
+  <data name="Security_OnlyExternalHostRemovable" xml:space="preserve">
+    <value>只能移除已授权的外部宿主，密钥所有者须通过重新签发更改。</value>
+  </data>
+  <data name="Security_PolicyLockedByShieldedMode" xml:space="preserve">
+    <value>受防护模式已锁定此策略。</value>
+  </data>
+  <data name="Security_PreviousUnlockKeyNotFound" xml:space="preserve">
+    <value>本次会话没有与当前配置匹配的上一版解锁密钥。</value>
+  </data>
+  <data name="Security_SaveHostCertificateAsXmlCerCrt" xml:space="preserve">
+    <value>请将宿主证书保存为 XML、CER 或 CRT 文件。</value>
+  </data>
+  <data name="Security_SecureBootTemplateGuidRequired" xml:space="preserve">
+    <value>安全启动模板 GUID 不能为空。</value>
+  </data>
+  <data name="Security_SecureBootTemplateIdInvalid" xml:space="preserve">
+    <value>宿主返回的安全启动模板身份无效。</value>
+  </data>
+  <data name="Security_SelectXmlCerCrtPfxFile" xml:space="preserve">
+    <value>请选择 XML、CER、CRT 或 PFX 文件。</value>
+  </data>
+  <data name="Security_SelectedCertificateXmlMismatch" xml:space="preserve">
+    <value>所选证书与 Guardian XML 不匹配。</value>
+  </data>
+  <data name="Security_SettingsRequireGen2" xml:space="preserve">
+    <value>安全设置适用于第二代虚拟机。</value>
+  </data>
+  <data name="Security_StateFileVerifyFailed" xml:space="preserve">
+    <value>无法核实状态文件。{0}</value>
+  </data>
+  <data name="Security_UnknownSetting" xml:space="preserve">
+    <value>未知的安全设置。</value>
+  </data>
+  <data name="Security_UnknownVtpmPolicy" xml:space="preserve">
+    <value>未知的 vTPM 策略。</value>
+  </data>
+  <data name="Security_UnlockKeyOwnerCertificateMissing" xml:space="preserve">
+    <value>解锁密钥缺少所有者证书。</value>
+  </data>
+  <data name="Security_UnlockKeyReadFailed" xml:space="preserve">
+    <value>读取解锁密钥失败（{0}）。</value>
+  </data>
+  <data name="Security_UnlockKeyReadStatusMissing" xml:space="preserve">
+    <value>读取解锁密钥时未返回执行状态。</value>
+  </data>
+  <data name="Security_UnrecognizedGuardianXml" xml:space="preserve">
+    <value>无法识别 Guardian XML。</value>
+  </data>
+  <data name="Security_VtpmRequiresGen2" xml:space="preserve">
+    <value>仅第 2 代虚拟机支持 vTPM。</value>
+  </data>
+  <data name="Storage_AddRequiresVmShutDown" xml:space="preserve">
+    <value>请等待虚拟机彻底关机后再添加存储设备。</value>
+  </data>
+  <data name="Storage_AssignedToCurrentVm" xml:space="preserve">
+    <value>已分配给当前虚拟机。</value>
+  </data>
+  <data name="Storage_AssignedToVm" xml:space="preserve">
+    <value>已分配给虚拟机 {0:D}。</value>
+  </data>
+  <data name="Storage_AttachmentIdentityIncomplete" xml:space="preserve">
+    <value>存储挂接身份不完整，请重新查询。</value>
+  </data>
+  <data name="Storage_AttachmentOrVmStateChanged" xml:space="preserve">
+    <value>挂接或虚拟机状态发生变化。</value>
+  </data>
+  <data name="Storage_AttachmentRemovalUnconfirmed" xml:space="preserve">
+    <value>移除请求已提交，但尚未确认原存储挂接已消失。</value>
+  </data>
+  <data name="Storage_AttachmentRemovedVerifyMedia" xml:space="preserve">
+    <value>挂接已移除，介质文件仍需核对：{0}。</value>
+  </data>
+  <data name="Storage_AvailableForPassthrough" xml:space="preserve">
+    <value>可直通。</value>
+  </data>
+  <data name="Storage_CapacityBelowSafeMinimum" xml:space="preserve">
+    <value>不能小于安全下限 {0} GiB。</value>
+  </data>
+  <data name="Storage_CapacityOutOfRange" xml:space="preserve">
+    <value>容量应在 1 至 {0} GiB 范围内。</value>
+  </data>
+  <data name="Storage_ChainDiskInUse" xml:space="preserve">
+    <value>链中的磁盘正在使用：{0}</value>
+  </data>
+  <data name="Storage_ChainFileReadFailed" xml:space="preserve">
+    <value>无法读取磁盘链中的文件 {0}。{1}</value>
+  </data>
+  <data name="Storage_CompactAttachedDiskFromVmHint" xml:space="preserve">
+    <value> 已挂接的磁盘请从对应虚拟机发起压缩。</value>
+  </data>
+  <data name="Storage_ControllerListChanged" xml:space="preserve">
+    <value>控制器清单发生变化。</value>
+  </data>
+  <data name="Storage_ControllerOrDriveTypeInvalid" xml:space="preserve">
+    <value>控制器或驱动类型无效。</value>
+  </data>
+  <data name="Storage_ControllerSlotOutOfRange" xml:space="preserve">
+    <value>控制器编号或槽位超出范围。</value>
+  </data>
+  <data name="Storage_ConvertCompletedVerifyFiles" xml:space="preserve">
+    <value>转换已完成，请核对临时文件 {0} 和目标 {1}。</value>
+  </data>
+  <data name="Storage_ConvertTargetTypeMustDiffer" xml:space="preserve">
+    <value>请选择不同于当前类型的 Fixed 或 Dynamic。</value>
+  </data>
+  <data name="Storage_CreationOwnershipUnconfirmed" xml:space="preserve">
+    <value>存储创建结果或资源归属尚未确认，已保留相关资源和磁盘文件。</value>
+  </data>
+  <data name="Storage_CurrentCapacityUnconfirmed" xml:space="preserve">
+    <value>无法确认磁盘当前容量。</value>
+  </data>
+  <data name="Storage_CurrentMediaChanged" xml:space="preserve">
+    <value>当前介质已变化。</value>
+  </data>
+  <data name="Storage_DependencyCheckFailed" xml:space="preserve">
+    <value>无法排除 {0} 的依赖。{1}</value>
+  </data>
+  <data name="Storage_DeviceMaintenanceUnsupported" xml:space="preserve">
+    <value>当前设备不支持此维护操作。</value>
+  </data>
+  <data name="Storage_DeviceShrinkUnsupported" xml:space="preserve">
+    <value>当前设备不支持收缩。</value>
+  </data>
+  <data name="Storage_DifferencingAncestorVerified" xml:space="preserve">
+    <value>已验证差异链和目标祖先。</value>
+  </data>
+  <data name="Storage_DifferencingDiskMustMergeToResize" xml:space="preserve">
+    <value>差异盘需先导出或合并才能调整容量。</value>
+  </data>
+  <data name="Storage_DifferencingDiskRequiresParent" xml:space="preserve">
+    <value>差异磁盘必须提供父磁盘，容量由父磁盘决定。</value>
+  </data>
+  <data name="Storage_DiskChainIdentityMissing" xml:space="preserve">
+    <value>缺少磁盘链身份，无法验证连接。</value>
+  </data>
+  <data name="Storage_DiskChainVerified" xml:space="preserve">
+    <value>已验证磁盘链。</value>
+  </data>
+  <data name="Storage_DiskConvertedOriginalRetained" xml:space="preserve">
+    <value>磁盘已转换，原文件已保留。</value>
+  </data>
+  <data name="Storage_DiskExtensionFormatMismatch" xml:space="preserve">
+    <value>磁盘扩展名与容器格式不一致。</value>
+  </data>
+  <data name="Storage_DiskFileReplacedWhileWaiting" xml:space="preserve">
+    <value>等待期间磁盘文件已替换，请重新检测。</value>
+  </data>
+  <data name="Storage_DiskIdentityChangedDuringScan" xml:space="preserve">
+    <value>读取父链期间磁盘身份已变化。</value>
+  </data>
+  <data name="Storage_DiskIdentityChangedStayedOffline" xml:space="preserve">
+    <value>磁盘身份已经改变，未继续联机替代设备。</value>
+  </data>
+  <data name="Storage_DiskIdentityChangedUnmodified" xml:space="preserve">
+    <value>磁盘身份已经改变，挂接已移除但未修改替代设备。</value>
+  </data>
+  <data name="Storage_DriveTypeEntryPointMismatch" xml:space="preserve">
+    <value>所选驱动器类型与修改入口不符。</value>
+  </data>
+  <data name="Storage_DynamicDiskUnallocated" xml:space="preserve">
+    <value>已确认动态磁盘尚未分配任何数据块。</value>
+  </data>
+  <data name="Storage_EditRequiresVmShutDown" xml:space="preserve">
+    <value>虚拟机已保存或暂停，请彻底关机后再编辑。</value>
+  </data>
+  <data name="Storage_ExportSourceChainVerified" xml:space="preserve">
+    <value>已验证导出源链。</value>
+  </data>
+  <data name="Storage_ExportedFileVerified" xml:space="preserve">
+    <value>已验证导出文件。</value>
+  </data>
+  <data name="Storage_ExportingStandaloneDynamicDisk" xml:space="preserve">
+    <value>正在导出独立动态磁盘。</value>
+  </data>
+  <data name="Storage_FileMediaOnlyOperation" xml:space="preserve">
+    <value>此操作仅适用于文件介质。</value>
+  </data>
+  <data name="Storage_FileMountedOnHost" xml:space="preserve">
+    <value>文件已被宿主挂载。</value>
+  </data>
+  <data name="Storage_FileReferencedByDiskChain" xml:space="preserve">
+    <value>磁盘 {0} 的父链正在引用此文件。</value>
+  </data>
+  <data name="Storage_FileReferencedByOtherChain" xml:space="preserve">
+    <value>另一块磁盘的父链正在引用此文件。</value>
+  </data>
+  <data name="Storage_FileReferencedByOtherVm" xml:space="preserve">
+    <value>另一个虚拟机挂接或快照引用此文件，请先解除引用。</value>
+  </data>
+  <data name="Storage_FileReplacedAndRetained" xml:space="preserve">
+    <value>文件已替换，已保留。</value>
+  </data>
+  <data name="Storage_FixedDiskCompactUnsupported" xml:space="preserve">
+    <value>固定大小磁盘不支持压缩。</value>
+  </data>
+  <data name="Storage_FullFilePathRequired" xml:space="preserve">
+    <value>请选择完整的文件路径。</value>
+  </data>
+  <data name="Storage_FullParentDiskPathRequired" xml:space="preserve">
+    <value>请选择完整的父盘路径。</value>
+  </data>
+  <data name="Storage_FullScsiBlockedByShieldedMode" xml:space="preserve">
+    <value>已在“高级 → 安全”开启受防护模式，需先关闭受防护模式并前往“设备 → vTPM”开启“禁用 VBS”后才能启用完整 SCSI 命令集</value>
+  </data>
+  <data name="Storage_FullScsiRequiresDisableVbs" xml:space="preserve">
+    <value>需先开启“禁用 VBS”（关机后在“设备 → vTPM”中修改）才能启用完整 SCSI 命令集</value>
+  </data>
+  <data name="Storage_HostDiskOfflinePassthrough" xml:space="preserve">
+    <value>宿主磁盘已脱机，已配置虚拟机直通。</value>
+  </data>
+  <data name="Storage_HostPassthroughResourceInvalid" xml:space="preserve">
+    <value>宿主直通资源已失效，请检查磁盘是否脱机且仍连接。</value>
+  </data>
+  <data name="Storage_ImageManagementServiceNotFound" xml:space="preserve">
+    <value>未找到 Hyper-V 映像管理服务。</value>
+  </data>
+  <data name="Storage_IsoHotSwapSupported" xml:space="preserve">
+    <value>运行中可以更换或弹出 ISO。</value>
+  </data>
+  <data name="Storage_IsoOptionsForNewIsoOnly" xml:space="preserve">
+    <value>ISO 来源目录、输出路径和卷标仅用于新建 ISO。</value>
+  </data>
+  <data name="Storage_MaintenanceConditionsUnconfirmed" xml:space="preserve">
+    <value>无法确认存储维护条件，请重新检测。</value>
+  </data>
+  <data name="Storage_ManualVerifyOriginalSlot" xml:space="preserve">
+    <value>{0} 请手动核对原槽位并定位到 {1}。</value>
+  </data>
+  <data name="Storage_MediaFileInUse" xml:space="preserve">
+    <value>介质文件正被占用，请稍后重新检测。</value>
+  </data>
+  <data name="Storage_MediaFileNotFound" xml:space="preserve">
+    <value>介质文件不存在，请重新定位。</value>
+  </data>
+  <data name="Storage_MediaFileReplaced" xml:space="preserve">
+    <value>介质文件已被替换，请重新选择。</value>
+  </data>
+  <data name="Storage_MediaFileReplacedSinceQuery" xml:space="preserve">
+    <value>介质文件自查询后已被替换，请重新选择。</value>
+  </data>
+  <data name="Storage_MediaInUseByAnotherProcess" xml:space="preserve">
+    <value>介质正被其他虚拟机或进程占用，请解除占用后重新检测。</value>
+  </data>
+  <data name="Storage_MediaListIncomplete" xml:space="preserve">
+    <value>未取得完整存储介质清单。</value>
+  </data>
+  <data name="Storage_MediaMetadataIncomplete" xml:space="preserve">
+    <value>无法完整读取介质元数据。</value>
+  </data>
+  <data name="Storage_MediaMountedOnHost" xml:space="preserve">
+    <value>介质已挂载到宿主机，可卸载后重新检测。</value>
+  </data>
+  <data name="Storage_MediaRemovedSlotCleanupIncomplete" xml:space="preserve">
+    <value>原介质已移除，但槽位清理未完成：</value>
+  </data>
+  <data name="Storage_MediaTypeModifyUnsupported" xml:space="preserve">
+    <value>当前介质类型不允许通过此入口修改。</value>
+  </data>
+  <data name="Storage_MergeResultPendingConfirmation" xml:space="preserve">
+    <value>合并结果待确认，请检查源盘与目标父盘 {0}。</value>
+  </data>
+  <data name="Storage_MergedFileCleanupConfirmed" xml:space="preserve">
+    <value>已核实合并文件清理完成。</value>
+  </data>
+  <data name="Storage_MergingIntoAncestor" xml:space="preserve">
+    <value>正在合并到所选祖先。</value>
+  </data>
+  <data name="Storage_MoveSlotRequiresVmShutDown" xml:space="preserve">
+    <value>请彻底关机后再迁移控制器槽位。</value>
+  </data>
+  <data name="Storage_NewControllerIdentityUnconfirmed" xml:space="preserve">
+    <value>新增控制器的身份尚未确认。</value>
+  </data>
+  <data name="Storage_NewControllerOwnershipPending" xml:space="preserve">
+    <value>新增控制器的归属待确认，请检查虚拟机。</value>
+  </data>
+  <data name="Storage_NewIsoPathConflict" xml:space="preserve">
+    <value>新 ISO 的介质路径与输出路径不能相互冲突。</value>
+  </data>
+  <data name="Storage_NewMediaIdentityUnconfirmed" xml:space="preserve">
+    <value>新增介质的身份尚未确认。</value>
+  </data>
+  <data name="Storage_NewVhdCapacityAndParentInvalid" xml:space="preserve">
+    <value>新虚拟磁盘必须提供正数 GiB 容量，只有差异磁盘允许父磁盘路径。</value>
+  </data>
+  <data name="Storage_NoShrinkableTrailingSpace" xml:space="preserve">
+    <value> 当前没有可按整 GiB 收缩的尾部空间。</value>
+  </data>
+  <data name="Storage_OnlineExpandScsiVhdxOnly" xml:space="preserve">
+    <value>运行中仅支持扩展 SCSI 上的独立 VHDX。</value>
+  </data>
+  <data name="Storage_OperationResultUnconfirmed" xml:space="preserve">
+    <value>Hyper-V 未能确认操作结果，请先重新检查。</value>
+  </data>
+  <data name="Storage_OpticalDriveIsoOnly" xml:space="preserve">
+    <value>虚拟光驱仅支持 ISO 文件，留空可弹出介质。</value>
+  </data>
+  <data name="Storage_OriginalAttachmentChanged" xml:space="preserve">
+    <value>原存储挂接或介质已变化，未移除替代对象。</value>
+  </data>
+  <data name="Storage_OriginalControllerIdentityChanged" xml:space="preserve">
+    <value>原控制器身份已变化，未向替代控制器重新挂接。</value>
+  </data>
+  <data name="Storage_OriginalControllerNotFound" xml:space="preserve">
+    <value>原控制器已不存在，未创建替代控制器。</value>
+  </data>
+  <data name="Storage_OriginalSlotSwitchUnconfirmed" xml:space="preserve">
+    <value>未确认原槽位已经引用目标磁盘。</value>
+  </data>
+  <data name="Storage_ParentChainChangedDuringScan" xml:space="preserve">
+    <value>检查期间父链发生变化。</value>
+  </data>
+  <data name="Storage_ParentChainCycleOrLimitExceeded" xml:space="preserve">
+    <value>磁盘父链循环或超过检查上限。</value>
+  </data>
+  <data name="Storage_ParentChainDuplicateFiles" xml:space="preserve">
+    <value>父链包含重复的磁盘文件。</value>
+  </data>
+  <data name="Storage_ParentChainLimitExceeded" xml:space="preserve">
+    <value>磁盘父链超过检查上限。</value>
+  </data>
+  <data name="Storage_ParentChildFormatMismatch" xml:space="preserve">
+    <value>父盘与子盘的容器格式不一致。</value>
+  </data>
+  <data name="Storage_ParentCommittedReverifyTarget" xml:space="preserve">
+    <value>父盘已提交变更，请重新核对目标 {0}。</value>
+  </data>
+  <data name="Storage_ParentCommittedVerifyFailed" xml:space="preserve">
+    <value>父盘已提交变更，无法核实 {0}。</value>
+  </data>
+  <data name="Storage_ParentDiskIdentityMismatch" xml:space="preserve">
+    <value>父盘身份不匹配：{0}</value>
+  </data>
+  <data name="Storage_ParentDiskLocationUnresolved" xml:space="preserve">
+    <value>无法解析父盘位置。</value>
+  </data>
+  <data name="Storage_ParentIdentityMismatchAllowed" xml:space="preserve">
+    <value>已明确允许忽略直接父盘的身份差异。</value>
+  </data>
+  <data name="Storage_PassthroughReferenceInvalid" xml:space="preserve">
+    <value>物理直通引用已失效，请重新选择设备。</value>
+  </data>
+  <data name="Storage_PhysicalDeviceCannotCreateMedia" xml:space="preserve">
+    <value>物理设备不能同时请求创建新介质。</value>
+  </data>
+  <data name="Storage_PhysicalDiskAttachmentAmbiguous" xml:space="preserve">
+    <value>未能唯一定位指定虚拟机的物理磁盘挂接，请重新查询设备状态。</value>
+  </data>
+  <data name="Storage_PhysicalDiskChangedNoRestore" xml:space="preserve">
+    <value>物理磁盘身份已变化，未对替换设备执行恢复。</value>
+  </data>
+  <data name="Storage_PhysicalDiskFullIdentityRequired" xml:space="preserve">
+    <value>物理硬盘必须提供查询所得编号、正数容量及唯一标识或序列号，不能仅按编号挂接。</value>
+  </data>
+  <data name="Storage_PhysicalDiskIdentityReadFailed" xml:space="preserve">
+    <value>读取物理磁盘挂接身份失败。</value>
+  </data>
+  <data name="Storage_PhysicalDiskIdentityUnconfirmed" xml:space="preserve">
+    <value>无法确认查询时的物理磁盘身份，未移除挂接。</value>
+  </data>
+  <data name="Storage_PhysicalDiskNumberMismatch" xml:space="preserve">
+    <value>物理硬盘编号与所选磁盘记录不一致。</value>
+  </data>
+  <data name="Storage_PhysicalDiskPartiallyRestored" xml:space="preserve">
+    <value>物理磁盘状态未完全恢复：{0} {1}</value>
+  </data>
+  <data name="Storage_PhysicalDiskRestoreFailed" xml:space="preserve">
+    <value>物理磁盘状态恢复失败：</value>
+  </data>
+  <data name="Storage_PhysicalDiskSourceConflict" xml:space="preserve">
+    <value>物理硬盘选择不能用于其他介质来源。</value>
+  </data>
+  <data name="Storage_PhysicalHardDiskNotFound" xml:space="preserve">
+    <value>所选物理硬盘已不存在，请重新查询。</value>
+  </data>
+  <data name="Storage_PhysicalOpticalDriveNotFound" xml:space="preserve">
+    <value>所选物理光驱已不存在，请重新查询。</value>
+  </data>
+  <data name="Storage_PhysicalOpticalGen1Only" xml:space="preserve">
+    <value>物理光驱仅支持第一代虚拟机。</value>
+  </data>
+  <data name="Storage_PhysicalOpticalPnpIdRequired" xml:space="preserve">
+    <value>物理光驱必须提供宿主查询所得的 PNP 标识。</value>
+  </data>
+  <data name="Storage_PhysicalPassthroughConfigured" xml:space="preserve">
+    <value>已配置物理直通。</value>
+  </data>
+  <data name="Storage_ReferenceMissingDeviceIdentity" xml:space="preserve">
+    <value>存储引用缺少设备身份。</value>
+  </data>
+  <data name="Storage_RegisteredReferenceUnresolved" xml:space="preserve">
+    <value>无法解析已登记的存储引用。</value>
+  </data>
+  <data name="Storage_RequestRequired" xml:space="preserve">
+    <value>存储请求不能为空。</value>
+  </data>
+  <data name="Storage_RequestedResourceNotFound" xml:space="preserve">
+    <value>未找到所请求的资源。</value>
+  </data>
+  <data name="Storage_ResizeCapacityMismatch" xml:space="preserve">
+    <value>调整请求已完成，但读取的容量与目标不符，请检查磁盘。</value>
+  </data>
+  <data name="Storage_ResizeCompletedVerifyFailed" xml:space="preserve">
+    <value>调整请求已完成，无法复核磁盘容量。</value>
+  </data>
+  <data name="Storage_ResourceChangedAndRetained" xml:space="preserve">
+    <value>资源配置已变化，可能已被其他操作接管，已保留。</value>
+  </data>
+  <data name="Storage_ResourceCleanupUnconfirmed" xml:space="preserve">
+    <value>无法确认存储资源已安全清理：{0}。{1}</value>
+  </data>
+  <data name="Storage_ResourceHasChildrenRetained" xml:space="preserve">
+    <value>资源仍有其他子设备，已保留。</value>
+  </data>
+  <data name="Storage_ResourceListIncomplete" xml:space="preserve">
+    <value>未取得完整存储资源清单。</value>
+  </data>
+  <data name="Storage_ResourceRemovalUnconfirmed" xml:space="preserve">
+    <value>尚未确认资源已移除。</value>
+  </data>
+  <data name="Storage_ReviewMergedDisks" xml:space="preserve">
+    <value>请复核已并入的源盘与中间盘。</value>
+  </data>
+  <data name="Storage_SafeMinimumShrinkUnconfirmed" xml:space="preserve">
+    <value>无法确认磁盘安全收缩下限，已禁止收缩。</value>
+  </data>
+  <data name="Storage_SafeMinimumSizeChanged" xml:space="preserve">
+    <value>磁盘安全下限已变化，请重新检查分区。</value>
+  </data>
+  <data name="Storage_SelectedAttachmentChanged" xml:space="preserve">
+    <value>所选存储挂接已变化或已不存在，请重新查询。</value>
+  </data>
+  <data name="Storage_SelectedDriveNotFoundOrChanged" xml:space="preserve">
+    <value>所选驱动器身份已变化或不存在，请重新查询。</value>
+  </data>
+  <data name="Storage_SlotMoveSubmittedVerify" xml:space="preserve">
+    <value>迁移已提交，请核对新槽位和介质。</value>
+  </data>
+  <data name="Storage_SlotSwitchedVerifyLeftoverFiles" xml:space="preserve">
+    <value>原槽位已切换到 {0}，请核对残留文件。</value>
+  </data>
+  <data name="Storage_SourceDiskMergedIntoParent" xml:space="preserve">
+    <value>源盘已并入目标父盘。</value>
+  </data>
+  <data name="Storage_StandaloneDiskCannotReconnect" xml:space="preserve">
+    <value>独立磁盘无法重连父盘。</value>
+  </data>
+  <data name="Storage_StateChangedDuringInspection" xml:space="preserve">
+    <value>检查期间虚拟机或磁盘状态已变化，请重新检测。</value>
+  </data>
+  <data name="Storage_SystemDiskPassthroughBlocked" xml:space="preserve">
+    <value>系统盘或启动盘不能直通给虚拟机。</value>
+  </data>
+  <data name="Storage_TargetCapacityUnchanged" xml:space="preserve">
+    <value>目标容量与当前容量相同。</value>
+  </data>
+  <data name="Storage_TargetControllerNotFound" xml:space="preserve">
+    <value>未找到目标控制器。</value>
+  </data>
+  <data name="Storage_TargetDiskPropertiesMismatch" xml:space="preserve">
+    <value>目标磁盘的格式、类型或容量与预期不符。</value>
+  </data>
+  <data name="Storage_TargetExtensionMustBeVhdOrVhdx" xml:space="preserve">
+    <value>目标文件需使用 .vhd 或 .vhdx 扩展名。</value>
+  </data>
+  <data name="Storage_TargetMustBeChainAncestor" xml:space="preserve">
+    <value>目标必须是当前完整差异链上的祖先。</value>
+  </data>
+  <data name="Storage_TargetParentAttachmentVerified" xml:space="preserve">
+    <value>已验证目标父盘挂接。</value>
+  </data>
+  <data name="Storage_TargetPathAlreadyExists" xml:space="preserve">
+    <value>目标路径已存在，请选择新文件。</value>
+  </data>
+  <data name="Storage_UpdatingOriginalControllerSlot" xml:space="preserve">
+    <value>正在更新原控制器槽位。</value>
+  </data>
+  <data name="Storage_VerifyConversionAndTemporaryFile" xml:space="preserve">
+    <value>请核对转换作业和临时文件 {0}。</value>
+  </data>
+  <data name="Storage_VhdCreateOptionsSourceMismatch" xml:space="preserve">
+    <value>虚拟磁盘创建参数不能用于当前介质来源。</value>
+  </data>
+  <data name="Storage_VirtualDiskFileRequired" xml:space="preserve">
+    <value>请选择虚拟硬盘文件。</value>
+  </data>
+  <data name="Storage_VirtualDiskFormatOptionsInvalid" xml:space="preserve">
+    <value>虚拟磁盘类型、扇区格式或块大小无效。</value>
+  </data>
+  <data name="Storage_VirtualDiskIdentityChanged" xml:space="preserve">
+    <value>虚拟磁盘身份已变化。</value>
+  </data>
+  <data name="Storage_VmAndAttachmentRequired" xml:space="preserve">
+    <value>请提供虚拟机及查询返回的存储挂接。</value>
+  </data>
+  <data name="Storage_VmAndDeviceTokenRequired" xml:space="preserve">
+    <value>请提供虚拟机及存储查询返回的 DeviceToken。</value>
+  </data>
+  <data name="Storage_VmAndSelectionTokenRequired" xml:space="preserve">
+    <value>请提供目标虚拟机及存储查询返回的 SelectionToken。</value>
+  </data>
+  <data name="Storage_VmConfigurationChanged" xml:space="preserve">
+    <value>虚拟机配置已变化。</value>
+  </data>
+  <data name="Storage_VmGenerationUnconfirmed" xml:space="preserve">
+    <value>无法确认虚拟机代数。</value>
+  </data>
+  <data name="Storage_VmGuidAndPhysicalDiskRequired" xml:space="preserve">
+    <value>虚拟机 GUID 和物理磁盘不能为空。</value>
+  </data>
+  <data name="Switch_DuplicateNameUseGuid" xml:space="preserve">
+    <value>存在同名交换机，请使用 GUID 指定目标。</value>
+  </data>
+  <data name="Switch_GuidRequired" xml:space="preserve">
+    <value>交换机 GUID 不能为空。</value>
+  </data>
+  <data name="Switch_MultipleAdaptersRequireSelection" xml:space="preserve">
+    <value>此交换机连接多个宿主网卡，需要明确选择。</value>
+  </data>
+  <data name="Switch_NameRequired" xml:space="preserve">
+    <value>交换机名称不能为空。</value>
+  </data>
+  <data name="Switch_NewIdentityMissingNoCleanup" xml:space="preserve">
+    <value>DefineSystem 未返回新交换机身份，无法确认所创建资源，未尝试按名称清理。</value>
+  </data>
+  <data name="Switch_NewPathMissingGuid" xml:space="preserve">
+    <value>新交换机路径没有提供可识别的 GUID。</value>
+  </data>
+  <data name="Switch_NotFound" xml:space="preserve">
+    <value>没有找到指定交换机。</value>
+  </data>
+  <data name="Switch_NotUniquelyIdentified" xml:space="preserve">
+    <value>无法唯一确定交换机 {0:D}。</value>
+  </data>
+  <data name="Switch_PreviousNetworkOperationAbnormal" xml:space="preserve">
+    <value>前一次网络配置操作异常结束，请核对交换机与 ICS 实际状态后再修改。</value>
+  </data>
+  <data name="Switch_RestoreFailedPrefix" xml:space="preserve">
+    <value>
+恢复失败：</value>
+  </data>
+  <data name="Vhd_BackupGptNotAtDiskEnd" xml:space="preserve">
+    <value>备份 GPT 分区表尚未位于磁盘末尾，请先在系统内完成扩容后再收缩。</value>
+  </data>
+  <data name="Vhd_CompactFailed" xml:space="preserve">
+    <value>压缩虚拟磁盘失败</value>
+  </data>
+  <data name="Vhd_CompactMountedFailed" xml:space="preserve">
+    <value>压缩已挂载虚拟磁盘失败</value>
+  </data>
+  <data name="Vhd_CompactStageInProgress" xml:space="preserve">
+    <value>压缩阶段仍在进行。</value>
+  </data>
+  <data name="Vhd_DifferencingParentUnconfirmed" xml:space="preserve">
+    <value>无法确认差分磁盘的父盘，父盘可能缺失或身份不匹配。</value>
+  </data>
+  <data name="Vhd_FullPathRequired" xml:space="preserve">
+    <value>虚拟磁盘路径必须为完整路径。</value>
+  </data>
+  <data name="Vhd_InUseOrMountStateUnconfirmed" xml:space="preserve">
+    <value>磁盘已在使用或挂载状态无法确认，请重新检测。</value>
+  </data>
+  <data name="Vhd_InfoLengthInvalid" xml:space="preserve">
+    <value>虚拟磁盘信息长度无效，不能确认查询结果。</value>
+  </data>
+  <data name="Vhd_InfoLengthUnstable" xml:space="preserve">
+    <value>虚拟磁盘信息长度持续变化，无法完成查询。</value>
+  </data>
+  <data name="Vhd_MultipleParentCandidatesFound" xml:space="preserve">
+    <value>发现多个不同的父盘候选，请明确指定父盘。</value>
+  </data>
+  <data name="Vhd_NoAllocatedPartitions" xml:space="preserve">
+    <value>磁盘没有已分配分区。</value>
+  </data>
+  <data name="Vhd_NoStandardPartitionTable" xml:space="preserve">
+    <value>未检测到标准分区表，当前仅支持扩展容量。</value>
+  </data>
+  <data name="Vhd_OfflineCompactIncomplete" xml:space="preserve">
+    <value>脱机压缩尚未结束。</value>
+  </data>
+  <data name="Vhd_OnlyMicrosoftMetadataSupported" xml:space="preserve">
+    <value>仅支持查询 Microsoft VHD/VHDX 磁盘元数据。</value>
+  </data>
+  <data name="Vhd_OpenFailed" xml:space="preserve">
+    <value>打开虚拟磁盘失败</value>
+  </data>
+  <data name="Vhd_OperationCompletionUnconfirmed" xml:space="preserve">
+    <value>虚拟磁盘 {0} 未确认完成（{1}）。</value>
+  </data>
+  <data name="Vhd_OperationErrorFormat" xml:space="preserve">
+    <value>{0}（0x{1:X8}）：{2}</value>
+  </data>
+  <data name="Vhd_OuterPartitionBoundariesOnlyHint" xml:space="preserve">
+    <value>可能包含 BitLocker、Linux 或未知文件系统，仅按完整分区外边界计算。</value>
+  </data>
+  <data name="Vhd_ParentLocatorRecordIncomplete" xml:space="preserve">
+    <value>父盘定位记录不完整。</value>
+  </data>
+  <data name="Vhd_ParentLocatorRecordLengthInvalid" xml:space="preserve">
+    <value>父盘定位记录长度无效。</value>
+  </data>
+  <data name="Vhd_ParentLocatorRecordNotFound" xml:space="preserve">
+    <value>未找到父盘定位记录。</value>
+  </data>
+  <data name="Vhd_ParentPathBufferLengthInvalid" xml:space="preserve">
+    <value>父盘路径的字符缓冲区长度无效。</value>
+  </data>
+  <data name="Vhd_ParentPathNotUniqueOrFull" xml:space="preserve">
+    <value>父盘查询未返回唯一且完整的路径。</value>
+  </data>
+  <data name="Vhd_PartitionBoundariesRead" xml:space="preserve">
+    <value>已读取完整分区边界。</value>
+  </data>
+  <data name="Vhd_PartitionTableIntegrityFailed" xml:space="preserve">
+    <value>无法验证分区表完整性，已禁止收缩。</value>
+  </data>
+  <data name="Vhd_PartitionTableTooLarge" xml:space="preserve">
+    <value>分区表过大，无法确认完整边界。</value>
+  </data>
+  <data name="Vhd_PartitionTableUninitialized" xml:space="preserve">
+    <value>磁盘尚未初始化分区表，当前仅支持扩展容量。</value>
+  </data>
+  <data name="Vhd_QueryFailedFormat" xml:space="preserve">
+    <value>{0} 查询虚拟磁盘失败（0x{1:X8}）：{2}</value>
+  </data>
+  <data name="Vhd_QueryHandleInvalid" xml:space="preserve">
+    <value>虚拟磁盘查询未返回有效句柄。</value>
+  </data>
+  <data name="Vhd_ResolvedParentPathNotFull" xml:space="preserve">
+    <value>已解析的父盘路径不是完整路径。</value>
+  </data>
+  <data name="Vhd_TemporaryReadOnlyDismountFailed" xml:space="preserve">
+    <value>临时只读挂载的显式卸载失败，请重新检查宿主挂载状态。</value>
+  </data>
+  <data name="Vhd_UnknownTypeMetadataUnconfirmed" xml:space="preserve">
+    <value>未知虚拟磁盘类型，无法确认磁盘元数据。</value>
+  </data>
+  <data name="Vhd_VhdxActiveHeaderNotUnique" xml:space="preserve">
+    <value>VHDX 活动标头不唯一。</value>
+  </data>
+  <data name="Vhd_VhdxActiveHeaderVerifyFailed" xml:space="preserve">
+    <value>无法验证 VHDX 活动标头。</value>
+  </data>
+  <data name="VmCreate_ConfigurationPendingRetained" xml:space="preserve">
+    <value>配置操作尚需核查或清理，已保留本次创建的虚拟机和相关路径，未继续回滚。</value>
+  </data>
+  <data name="VmCreate_DynamicMinimumExceedsStartup" xml:space="preserve">
+    <value>动态内存下限不能大于启动内存。</value>
+  </data>
+  <data name="VmCreate_GenerationMustBe1Or2" xml:space="preserve">
+    <value>虚拟机代数必须是 1 或 2。</value>
+  </data>
+  <data name="VmCreate_HostCapabilityNotFound" xml:space="preserve">
+    <value>未找到 Hyper-V 宿主管理能力。</value>
+  </data>
+  <data name="VmCreate_HostDefaultDirectoryNotFound" xml:space="preserve">
+    <value>未找到 Hyper-V 宿主默认目录配置。</value>
+  </data>
+  <data name="VmCreate_InvalidDiskMode" xml:space="preserve">
+    <value>磁盘模式无效，请选择新建、使用已有磁盘或暂不挂接。</value>
+  </data>
+  <data name="VmCreate_NetworkAdapterFailed" xml:space="preserve">
+    <value>网卡创建失败。</value>
+  </data>
+  <data name="VmCreate_SecureBootPropertiesUnavailable" xml:space="preserve">
+    <value>宿主未提供安全启动配置属性，无法完成请求的配置。</value>
+  </data>
+  <data name="VmCreate_SecureBootTemplateGuidAllZeros" xml:space="preserve">
+    <value>安全启动模板 GUID 不能为全零，不指定时使用 null。</value>
+  </data>
+  <data name="VmCreate_SubmissionUnconfirmedRetained" xml:space="preserve">
+    <value>创建提交结果尚未确认，已保留本次操作的文件和目录。</value>
+  </data>
+  <data name="VmCreate_SwitchGuidAllZeros" xml:space="preserve">
+    <value>交换机 GUID 不能为全零，不连接时使用 null。</value>
+  </data>
+  <data name="VmDelete_DiskDependenciesUnconfirmed" xml:space="preserve">
+    <value>磁盘依赖无法确认，已保留。</value>
+  </data>
+  <data name="VmDelete_DiskFileReplacedRetained" xml:space="preserve">
+    <value>待删除磁盘文件已被替换，已保留。</value>
+  </data>
+  <data name="VmDelete_RecoveryDirectoryCleanupFailed" xml:space="preserve">
+    <value>未能清理临时恢复目录：</value>
+  </data>
+  <data name="VmDelete_RecoveryExportStatusUnconfirmed" xml:space="preserve">
+    <value>恢复导出任务状态未确认，已保留其工作目录。</value>
+  </data>
+  <data name="VmDelete_UnapprovedContentRetained" xml:space="preserve">
+    <value>：清理期间发现未批准删除的内容，已保留。</value>
+  </data>
+  <data name="VmDelete_UnregisterResultUnconfirmed" xml:space="preserve">
+    <value>注销操作的最终结果尚未确认，未继续处理相关文件。</value>
+  </data>
+  <data name="VmDelete_UnregisteredRecoveryIncomplete" xml:space="preserve">
+    <value>虚拟机已注销，但恢复配置尚未完整还原。</value>
+  </data>
+  <data name="VmDelete_UnregisteredWithRetainedFiles" xml:space="preserve">
+    <value>虚拟机已注销，但部分文件因依赖不明或清理失败而保留。</value>
+  </data>
+  <data name="VmDelete_VmStillQueryableAfterUnregister" xml:space="preserve">
+    <value>注销后仍可查询到虚拟机。</value>
+  </data>
+  <data name="VmExport_Aes256RequiresPassword" xml:space="preserve">
+    <value>AES-256 加密需要非空密码。</value>
+  </data>
+  <data name="VmExport_ArchiveMustBeOutsideSource" xml:space="preserve">
+    <value>归档必须位于源目录之外，避免归档被自身打包或随源目录删除。</value>
+  </data>
+  <data name="VmExport_CurrentUserReadFailed" xml:space="preserve">
+    <value>无法读取当前用户身份。</value>
+  </data>
+  <data name="VmExport_DirectoryContainsReparsePoint" xml:space="preserve">
+    <value>导出目录中存在重解析点，未跟随：</value>
+  </data>
+  <data name="VmExport_ExclusiveProtectionFailed" xml:space="preserve">
+    <value>无法取得导出对象的独占修改保护：</value>
+  </data>
+  <data name="VmExport_FullAclUnavailable" xml:space="preserve">
+    <value>无法取得完整访问控制列表，未修改权限。</value>
+  </data>
+  <data name="VmExport_InvalidArchiveMode" xml:space="preserve">
+    <value>归档模式无效。</value>
+  </data>
+  <data name="VmExport_InvalidSnapshotExportMode" xml:space="preserve">
+    <value>快照导出模式无效。</value>
+  </data>
+  <data name="VmExport_InvalidZipOptionsEnum" xml:space="preserve">
+    <value>ZIP 打包选项包含无效枚举值。</value>
+  </data>
+  <data name="VmExport_ObjectIdentityChangedAfterAcl" xml:space="preserve">
+    <value>追加权限后对象身份发生变化，已停止打包：</value>
+  </data>
+  <data name="VmExport_ObjectTypeChanged" xml:space="preserve">
+    <value>导出对象类型发生变化：</value>
+  </data>
+  <data name="VmExport_PasswordRequiresAes256" xml:space="preserve">
+    <value>提供密码时必须明确选择 AES-256 加密。</value>
+  </data>
+  <data name="VmExport_PathContainsReparsePoint" xml:space="preserve">
+    <value>导出路径包含重解析点，未跟随：</value>
+  </data>
+  <data name="VmExport_SourceDirectoryCannotBeRoot" xml:space="preserve">
+    <value>源目录不能是卷或共享根目录。</value>
+  </data>
+  <data name="VmExport_SourceFileMultipleHardLinks" xml:space="preserve">
+    <value>导出源文件含多个硬链接，未追加权限或删除：</value>
+  </data>
+  <data name="VmExport_StagingManifestChanged" xml:space="preserve">
+    <value>导出暂存目录清单发生变化，源目录已保留。</value>
+  </data>
+  <data name="VmExport_StagingUnpackagedObjectsAdded" xml:space="preserve">
+    <value>导出暂存目录新增了未打包对象，源目录已保留：</value>
+  </data>
+  <data name="VmExport_TempArchiveAlreadyExists" xml:space="preserve">
+    <value>同名临时归档已存在，未覆盖：</value>
+  </data>
+  <data name="VmImport_AmbiguousSourceDiskName" xml:space="preserve">
+    <value>来源中存在多个同名虚拟硬盘，无法确定引用：{0}</value>
+  </data>
+  <data name="VmImport_AmbiguousZipDiskName" xml:space="preserve">
+    <value>ZIP 中存在多个同名虚拟硬盘，无法确定引用：{0}</value>
+  </data>
+  <data name="VmImport_CircularDifferencingDiskChain" xml:space="preserve">
+    <value>检测到循环差异磁盘链。</value>
+  </data>
+  <data name="VmImport_CleanupResultUnconfirmed" xml:space="preserve">
+    <value>原生操作或计划系统清理结果未确认，相关工作资源已保留。</value>
+  </data>
+  <data name="VmImport_CopyTargetOverlapsSourceDirectory" xml:space="preserve">
+    <value>复制导入的目标目录不能与来源目录相同或互相包含。</value>
+  </data>
+  <data name="VmImport_DifferencingDiskChainIncomplete" xml:space="preserve">
+    <value>差异磁盘链不完整。</value>
+  </data>
+  <data name="VmImport_DirectoryDiskNotFound" xml:space="preserve">
+    <value>所选目录中找不到虚拟硬盘。</value>
+  </data>
+  <data name="VmImport_DirectoryMustBeAbsolute" xml:space="preserve">
+    <value>导入目录必须是完整的绝对路径。</value>
+  </data>
+  <data name="VmImport_DiskMetadataOutOfRange" xml:space="preserve">
+    <value>虚拟磁盘元数据范围超出文件大小。</value>
+  </data>
+  <data name="VmImport_DiskTargetPathOutOfBounds" xml:space="preserve">
+    <value>虚拟硬盘目标路径越界。</value>
+  </data>
+  <data name="VmImport_DuplicateDiskTarget" xml:space="preserve">
+    <value>多个源磁盘会写入同一目标：{0}</value>
+  </data>
+  <data name="VmImport_ExtractedFileOutsideStaging" xml:space="preserve">
+    <value>解压文件不在导入暂存目录中：{0}</value>
+  </data>
+  <data name="VmImport_FolderConfigFileNotFound" xml:space="preserve">
+    <value>所选文件夹中没有找到可导入的虚拟机配置文件。</value>
+  </data>
+  <data name="VmImport_HostDefaultDirectoryInvalid" xml:space="preserve">
+    <value>宿主未提供有效默认目录，请明确指定目标目录。</value>
+  </data>
+  <data name="VmImport_InsufficientTargetDriveSpace" xml:space="preserve">
+    <value>目标驱动器 {0} 空间不足，需要至少 {1}，当前可用 {2}。</value>
+  </data>
+  <data name="VmImport_InvalidPlacementMode" xml:space="preserve">
+    <value>导入放置方式无效。</value>
+  </data>
+  <data name="VmImport_InvalidPlacementOrGuidPolicy" xml:space="preserve">
+    <value>导入放置方式或 GUID 策略无效。</value>
+  </data>
+  <data name="VmImport_InvalidVhdSignature" xml:space="preserve">
+    <value>VHD 文件标识无效。</value>
+  </data>
+  <data name="VmImport_InvalidVhdxMetadataEntryTable" xml:space="preserve">
+    <value>VHDX 元数据条目表无效。</value>
+  </data>
+  <data name="VmImport_InvalidVhdxMetadataRegionSize" xml:space="preserve">
+    <value>VHDX 元数据区域大小无效。</value>
+  </data>
+  <data name="VmImport_InvalidVhdxMetadataTable" xml:space="preserve">
+    <value>VHDX 元数据表无效。</value>
+  </data>
+  <data name="VmImport_InvalidVhdxSignature" xml:space="preserve">
+    <value>VHDX 文件标识无效。</value>
+  </data>
+  <data name="VmImport_NameCannotBeWhitespace" xml:space="preserve">
+    <value>导入名称不能只包含空白。</value>
+  </data>
+  <data name="VmImport_NativeTaskCompletionTimeout" xml:space="preserve">
+    <value>未能在限定时间内确认导入原生任务结束。</value>
+  </data>
+  <data name="VmImport_OperationErrorCode" xml:space="preserve">
+    <value>{0} 返回错误码 {1}。</value>
+  </data>
+  <data name="VmImport_OperationJobIdMissing" xml:space="preserve">
+    <value>{0} 没有返回原生作业身份。</value>
+  </data>
+  <data name="VmImport_OperationResultMissing" xml:space="preserve">
+    <value>{0} 没有返回提交结果。</value>
+  </data>
+  <data name="VmImport_OperationResultUnconfirmed" xml:space="preserve">
+    <value>{0} 执行结果尚未确认。</value>
+  </data>
+  <data name="VmImport_OperationServiceNotFound" xml:space="preserve">
+    <value>未找到 Hyper-V 操作服务。</value>
+  </data>
+  <data name="VmImport_OperationStatusMissing" xml:space="preserve">
+    <value>{0} 没有返回状态码，提交结果尚未确认。</value>
+  </data>
+  <data name="VmImport_PlannedSystemCleanupFailed" xml:space="preserve">
+    <value>计划系统清理失败，可再次释放以重试：{0}</value>
+  </data>
+  <data name="VmImport_PlannedSystemIdTypeInvalid" xml:space="preserve">
+    <value>计划系统身份类型不正确，不能清理。</value>
+  </data>
+  <data name="VmImport_PlannedSystemStillExists" xml:space="preserve">
+    <value>计划系统仍然存在，相关工作资源已保留。</value>
+  </data>
+  <data name="VmImport_PlannedVmGuidInvalid" xml:space="preserve">
+    <value>计划虚拟机没有返回有效 GUID。</value>
+  </data>
+  <data name="VmImport_PlannedVmNetworkMismatch" xml:space="preserve">
+    <value>计划虚拟机的网络连接与来源预览不一致，未应用交换机映射。</value>
+  </data>
+  <data name="VmImport_PlannedVmNotReturned" xml:space="preserve">
+    <value>Hyper-V 没有返回计划虚拟机。</value>
+  </data>
+  <data name="VmImport_PlannedVmPrimaryConfigMissing" xml:space="preserve">
+    <value>计划虚拟机缺少主配置数据。</value>
+  </data>
+  <data name="VmImport_PreviewSwitchNotFound" xml:space="preserve">
+    <value>来源预览没有交换机 {0:D}，请重新核对映射。</value>
+  </data>
+  <data name="VmImport_PreviewUnavailable" xml:space="preserve">
+    <value>没有可导入的虚拟机预览。</value>
+  </data>
+  <data name="VmImport_PreviousCleanupPending" xml:space="preserve">
+    <value>此前导入仍有待清理资源，请释放该会话并完成清理后重新准备预览。</value>
+  </data>
+  <data name="VmImport_PreviousNativeOperationUnconfirmed" xml:space="preserve">
+    <value>此前原生操作状态尚未确认，不能重复执行导入。</value>
+  </data>
+  <data name="VmImport_RegisterInPlaceInvalidOptions" xml:space="preserve">
+    <value>使用原目录注册必须保留原 GUID，且不能指定配置或磁盘目标目录。</value>
+  </data>
+  <data name="VmImport_RetainedGuidAlreadyExists" xml:space="preserve">
+    <value>宿主已存在 GUID 为 {0:D} 的虚拟机或导入计划，保留身份的导入未执行。</value>
+  </data>
+  <data name="VmImport_ReturnedGuidMismatch" xml:space="preserve">
+    <value>Hyper-V 返回的身份不符合本次 GUID 选择，未继续实现虚拟机。</value>
+  </data>
+  <data name="VmImport_SelectedFolderNotFound" xml:space="preserve">
+    <value>所选文件夹不存在。</value>
+  </data>
+  <data name="VmImport_Session" xml:space="preserve">
+    <value>导入会话</value>
+  </data>
+  <data name="VmImport_SessionAlreadyExecuted" xml:space="preserve">
+    <value>此会话已经执行过导入，请释放并重新准备预览后再试。</value>
+  </data>
+  <data name="VmImport_SessionAlreadySucceeded" xml:space="preserve">
+    <value>此会话已成功导入虚拟机，不能重复执行。</value>
+  </data>
+  <data name="VmImport_SessionDisposing" xml:space="preserve">
+    <value>导入会话已请求释放，不能再次开始导入或准备。</value>
+  </data>
+  <data name="VmImport_SessionOperationInProgress" xml:space="preserve">
+    <value>同一导入会话已有正在进行的操作。</value>
+  </data>
+  <data name="VmImport_SourceGuidMissingForRetain" xml:space="preserve">
+    <value>没有取得源 GUID，不能选择保留原身份。</value>
+  </data>
+  <data name="VmImport_SourceRequired" xml:space="preserve">
+    <value>请选择导入来源。</value>
+  </data>
+  <data name="VmImport_SwitchListInvalidIdentities" xml:space="preserve">
+    <value>交换机清单包含无效或重复身份，未执行导入。</value>
+  </data>
+  <data name="VmImport_SwitchMappingEmptyGuid" xml:space="preserve">
+    <value>交换机映射不能使用空 GUID，断开连接请使用 null。</value>
+  </data>
+  <data name="VmImport_TargetAlreadyExists" xml:space="preserve">
+    <value>目标已存在：{0}</value>
+  </data>
+  <data name="VmImport_TargetDirectoryContainsSourceZip" xml:space="preserve">
+    <value>目标目录不能包含源 ZIP 文件。</value>
+  </data>
+  <data name="VmImport_TargetSwitchNoLongerExists" xml:space="preserve">
+    <value>目标交换机 {0:D} 已不存在，未改接其他交换机。</value>
+  </data>
+  <data name="VmImport_TargetSwitchNotFound" xml:space="preserve">
+    <value>目标交换机 {0:D} 不存在，未开始导入。</value>
+  </data>
+  <data name="VmImport_TaskOrPlannedRemovalUnconfirmed" xml:space="preserve">
+    <value>原生任务结束或计划系统移除尚未确认，已保留相关工作资源。</value>
+  </data>
+  <data name="VmImport_TerminalStateUnconfirmed" xml:space="preserve">
+    <value>存在尚未确认终态的导入操作，暂不能清理或重复提交。</value>
+  </data>
+  <data name="VmImport_ValidatePlannedJobIdMissing" xml:space="preserve">
+    <value>ValidatePlannedSystem 没有返回原生作业身份。</value>
+  </data>
+  <data name="VmImport_ValidatePlannedResultMissing" xml:space="preserve">
+    <value>ValidatePlannedSystem 没有返回提交结果。</value>
+  </data>
+  <data name="VmImport_ValidatePlannedStatusMissing" xml:space="preserve">
+    <value>ValidatePlannedSystem 没有返回状态码，提交结果尚未确认。</value>
+  </data>
+  <data name="VmImport_VhdFileTooSmall" xml:space="preserve">
+    <value>VHD 文件过小。</value>
+  </data>
+  <data name="VmImport_VhdxMetadataRegionMissing" xml:space="preserve">
+    <value>VHDX 缺少元数据区域。</value>
+  </data>
+  <data name="VmImport_VirtualDiskNotFound" xml:space="preserve">
+    <value>找不到虚拟硬盘。</value>
+  </data>
+  <data name="VmImport_VirtualDiskPathNotFound" xml:space="preserve">
+    <value>找不到虚拟硬盘：{0}</value>
+  </data>
+  <data name="VmImport_VmTargetDirectoryNotReady" xml:space="preserve">
+    <value>虚拟机目标目录尚未准备完成。</value>
+  </data>
+  <data name="VmImport_WorkingFilesRetained" xml:space="preserve">
+    <value>部分导入工作文件或目录未能删除，请检查 RetainedPaths。</value>
+  </data>
+  <data name="VmImport_WorkingResourcesDeleteFailed" xml:space="preserve">
+    <value>部分导入工作资源未能删除。</value>
+  </data>
+  <data name="VmImport_ZipConfigFileNotFound" xml:space="preserve">
+    <value>ZIP 中没有找到可导入的虚拟机配置文件。</value>
+  </data>
+  <data name="VmImport_ZipConfigStagingNotFound" xml:space="preserve">
+    <value>ZIP 配置暂存目录不存在。</value>
+  </data>
+  <data name="VmImport_ZipDiskStagingNotFound" xml:space="preserve">
+    <value>ZIP 磁盘暂存目录不存在。</value>
+  </data>
+  <data name="VmImport_ZipDuplicatePath" xml:space="preserve">
+    <value>ZIP 包含重复路径：{0}</value>
+  </data>
+  <data name="VmImport_ZipEntryVerifyFailed" xml:space="preserve">
+    <value>ZIP 条目校验失败，文件可能已损坏：{0}</value>
+  </data>
+  <data name="VmImport_ZipEntryWrongVm" xml:space="preserve">
+    <value>ZIP 条目不属于当前虚拟机：{0}</value>
+  </data>
+  <data name="VmImport_ZipPathEscapesTempDirectory" xml:space="preserve">
+    <value>ZIP 路径超出临时目录。</value>
+  </data>
+  <data name="VmImport_ZipPrimaryConfigNotFound" xml:space="preserve">
+    <value>ZIP 中找不到当前虚拟机的主配置文件。</value>
+  </data>
+  <data name="VmImport_ZipReadOptionsMissing" xml:space="preserve">
+    <value>缺少 ZIP 读取选项。</value>
+  </data>
+  <data name="VmImport_ZipRequiresHostDirectory" xml:space="preserve">
+    <value>ZIP 来源只能导入主机目录。</value>
+  </data>
+  <data name="VmImport_ZipStagingCommitFailed" xml:space="preserve">
+    <value>ZIP 导入暂存目录未能提交到目标位置。</value>
+  </data>
+  <data name="VmImport_ZipTargetDirectoryNotReady" xml:space="preserve">
+    <value>ZIP 导入目标目录尚未准备完成。</value>
+  </data>
+  <data name="VmImport_ZipUnsafePath" xml:space="preserve">
+    <value>ZIP 包含不安全路径：{0}</value>
+  </data>
+  <data name="Vm_ConfigCleanupReparsePointSkipped" xml:space="preserve">
+    <value>路径包含重解析点，未执行配置清理：{0}</value>
+  </data>
+  <data name="Vm_CreateDirectoryFailed" xml:space="preserve">
+    <value>无法创建虚拟机目录“{0}”。</value>
+  </data>
+  <data name="Vm_DeleteDiskIdentityUnconfirmed" xml:space="preserve">
+    <value>无法确认待删除磁盘身份：{0}。{1}</value>
+  </data>
+  <data name="Vm_DeleteDiskPathNotFull" xml:space="preserve">
+    <value>待删除磁盘不是完整路径。</value>
+  </data>
+  <data name="Vm_DiskDependenciesVerifyFailed" xml:space="preserve">
+    <value>无法核对磁盘依赖：{0}。{1}</value>
+  </data>
+  <data name="Vm_DiskIdentityChangedReadingChain" xml:space="preserve">
+    <value>读取父链期间磁盘文件身份发生变化。</value>
+  </data>
+  <data name="Vm_DiskParentChainCycle" xml:space="preserve">
+    <value>磁盘父链出现循环。</value>
+  </data>
+  <data name="Vm_DiskParentChainLimitExceeded" xml:space="preserve">
+    <value>磁盘父链超过核对上限：{0}。</value>
+  </data>
+  <data name="Vm_FileDeleteFailed" xml:space="preserve">
+    <value>未能删除文件。</value>
+  </data>
+  <data name="Vm_NameOrPathAutoAdjusted" xml:space="preserve">
+    <value>名称或输出路径已被占用，已自动将“{0}”调整为“{1}”。</value>
+  </data>
+  <data name="Vm_ParentDiskPathEmpty" xml:space="preserve">
+    <value>父磁盘路径为空，无法确认依赖。</value>
+  </data>
+  <data name="Vm_PurgeFileIdentityChangedRetained" xml:space="preserve">
+    <value>文件身份已变化或无法确认，已保留。</value>
+  </data>
+  <data name="Vm_PurgeUnrecognizedFileRetained" xml:space="preserve">
+    <value>文件不是已确认的虚拟机配置或状态格式，已保留。</value>
+  </data>
+  <data name="Vm_RegisteredDiskPathNotFull" xml:space="preserve">
+    <value>已登记的磁盘引用不是完整路径。</value>
+  </data>
+  <data name="Vmcx_CommitReadBackMismatch" xml:space="preserve">
+    <value>VmDataStore 读回的节点、类型、selector 或值与待提交内容不一致。</value>
+  </data>
+  <data name="Vmcx_ConfigurationContainerMissing" xml:space="preserve">
+    <value>文件中没有 configuration 容器。</value>
+  </data>
+  <data name="Vmcx_DataStoreLengthInconsistent" xml:space="preserve">
+    <value>VmDataStore 返回了不一致的数据长度。</value>
+  </data>
+  <data name="Vmcx_DataStoreValueTypeUnsupported" xml:space="preserve">
+    <value>VmDataStore 返回了未支持的值类型或长度：{0}/{1}。</value>
+  </data>
+  <data name="Vmcx_DdaHostDevicePathRequired" xml:space="preserve">
+    <value>DDA 定义需要宿主设备路径。</value>
+  </data>
+  <data name="Vmcx_DeviceInstanceNotFound" xml:space="preserve">
+    <value>找不到设备实例。</value>
+  </data>
+  <data name="Vmcx_DeviceKindRejectsHostPath" xml:space="preserve">
+    <value>此设备种类不接受宿主资源路径。</value>
+  </data>
+  <data name="Vmcx_DiskPathRequired" xml:space="preserve">
+    <value>磁盘路径不能为空。</value>
+  </data>
+  <data name="Vmcx_DuplicateDeviceDataRoot" xml:space="preserve">
+    <value>设备数据根重复。</value>
+  </data>
+  <data name="Vmcx_DuplicateFieldPrefix" xml:space="preserve">
+    <value> 字段重复: </value>
+  </data>
+  <data name="Vmcx_DuplicateManifestDeviceInstance" xml:space="preserve">
+    <value>manifest 设备实例重复: {0}</value>
+  </data>
+  <data name="Vmcx_DynamicMemoryNestedVirtualizationConflict" xml:space="preserve">
+    <value>动态内存与嵌套虚拟化不能同时启用。</value>
+  </data>
+  <data name="Vmcx_DynamicMemoryVirtualNumaConflict" xml:space="preserve">
+    <value>动态内存与虚拟 NUMA 不能同时启用。</value>
+  </data>
+  <data name="Vmcx_EditBatchEnded" xml:space="preserve">
+    <value>此编辑批次已结束，请重新读取文件。</value>
+  </data>
+  <data name="Vmcx_ExistingVmcxFileOnly" xml:space="preserve">
+    <value>此入口只读取现有 .vmcx 配置文件。</value>
+  </data>
+  <data name="Vmcx_FileChangedDuringRead" xml:space="preserve">
+    <value>读取期间 VMCX 已变化，请重新读取。</value>
+  </data>
+  <data name="Vmcx_FileExceeds256Mib" xml:space="preserve">
+    <value>VMCX 文件超过 256 MiB。</value>
+  </data>
+  <data name="Vmcx_FixConfigBeforeAddDevicePrefix" xml:space="preserve">
+    <value>新增设备前请先修复配置：</value>
+  </data>
+  <data name="Vmcx_GhostDeviceMissingData" xml:space="preserve">
+    <value>幽灵设备: manifest vdev{0:D3}(instance={1})数据节点{2}(应为功能设备却无数据)→ VM 将无法启动(应删此条目)</value>
+  </data>
+  <data name="Vmcx_GpuPartitionMissingFields" xml:space="preserve">
+    <value>GPU 分区 vdev{0:D3} 缺少 InstanceGuid 或 VDEVVersion。</value>
+  </data>
+  <data name="Vmcx_HostOnlyBoundaryOrTypeInvalid" xml:space="preserve">
+    <value>VMCX HostOnlyItems 的条目边界或值类型无效。</value>
+  </data>
+  <data name="Vmcx_HostOnlyEntriesInvalid" xml:space="preserve">
+    <value>VMCX HostOnlyItems 包含不完整或重名的条目。</value>
+  </data>
+  <data name="Vmcx_HostOnlyEntryMultipleKeys" xml:space="preserve">
+    <value>VMCX HostOnlyItems 条目包含多个 key。</value>
+  </data>
+  <data name="Vmcx_HostOnlyEntryMultipleValues" xml:space="preserve">
+    <value>VMCX HostOnlyItems 条目包含多个 value。</value>
+  </data>
+  <data name="Vmcx_HostOnlyEntryUnterminated" xml:space="preserve">
+    <value>VMCX HostOnlyItems 条目未完整结束。</value>
+  </data>
+  <data name="Vmcx_IncompleteDdaDevice" xml:space="preserve">
+    <value>残缺 DDA 设备: vdev{0:D3}(instance={1})缺 HostResources/HostResource/Instance → VM 将无法启动</value>
+  </data>
+  <data name="Vmcx_InstanceNotScsiController" xml:space="preserve">
+    <value>指定实例不是 SCSI 控制器。</value>
+  </data>
+  <data name="Vmcx_KeyNameFormatInvalid" xml:space="preserve">
+    <value>键名须为 UTF-8 最长 254 字节的单段名称，不能包含路径运算符或空字符。</value>
+  </data>
+  <data name="Vmcx_ManifestDeviceGuidInvalid" xml:space="preserve">
+    <value>manifest vdev{0:D3} 的 device 不是有效 GUID</value>
+  </data>
+  <data name="Vmcx_ManifestFieldMissing" xml:space="preserve">
+    <value>manifest vdev{0:D3} 缺少 {1}</value>
+  </data>
+  <data name="Vmcx_ManifestFieldTypeMismatch" xml:space="preserve">
+    <value>manifest vdev{0:D3} 的 {1} 类型应为 {2}，实际为 {3}</value>
+  </data>
+  <data name="Vmcx_ManifestInstanceGuidInvalid" xml:space="preserve">
+    <value>manifest vdev{0:D3} 的 instance 不是有效 GUID</value>
+  </data>
+  <data name="Vmcx_ManifestMustStartAtVdev001" xml:space="preserve">
+    <value>manifest 编号必须从 vdev001 开始</value>
+  </data>
+  <data name="Vmcx_ManifestNumberingNotContiguous" xml:space="preserve">
+    <value>manifest 编号不连续: vdev{0:D3} 之后为 vdev{1:D3}</value>
+  </data>
+  <data name="Vmcx_ManifestSizeCountMismatch" xml:space="preserve">
+    <value>size={0} 与实际 vdev 数 {1} 不符</value>
+  </data>
+  <data name="Vmcx_ManifestSizeReadFailed" xml:space="preserve">
+    <value>manifest/size 读取失败</value>
+  </data>
+  <data name="Vmcx_ModifiedValueTypeMismatch" xml:space="preserve">
+    <value>修改值必须保持原节点类型。</value>
+  </data>
+  <data name="Vmcx_MultipleSelectorsUnsupported" xml:space="preserve">
+    <value>VmDataStore 路径接口不支持同一容器的多个 selector。</value>
+  </data>
+  <data name="Vmcx_NativeCommitFailedPrefix" xml:space="preserve">
+    <value>VMCX 原生提交失败：</value>
+  </data>
+  <data name="Vmcx_NativeStorageDeleteIncomplete" xml:space="preserve">
+    <value>原生存储未完整删除待替换的内容，已停止提交。</value>
+  </data>
+  <data name="Vmcx_NativeStorageThreadAffinity" xml:space="preserve">
+    <value>VMCX 原生存储须在创建它的线程使用和释放。</value>
+  </data>
+  <data name="Vmcx_NestedWritersNotAllowed" xml:space="preserve">
+    <value>不能嵌套写入器。</value>
+  </data>
+  <data name="Vmcx_NodeDepthInvalidOrTooDeep" xml:space="preserve">
+    <value>VMCX 节点层级无效或超过 256 层。</value>
+  </data>
+  <data name="Vmcx_NodeForeignBatchOrDeleted" xml:space="preserve">
+    <value>节点来自其他文档、批次，或已删除。</value>
+  </data>
+  <data name="Vmcx_NodeFromAnotherDocument" xml:space="preserve">
+    <value>节点来自其他文档。</value>
+  </data>
+  <data name="Vmcx_NodeNameConflictInContainer" xml:space="preserve">
+    <value>同一容器中已存在此名称的值或冲突节点。</value>
+  </data>
+  <data name="Vmcx_NodeNameHasPathOperatorsPrefix" xml:space="preserve">
+    <value>节点名称包含 VmDataStore 路径运算符，不能无歧义地编辑：</value>
+  </data>
+  <data name="Vmcx_NodeStateEmpty" xml:space="preserve">
+    <value>为空</value>
+  </data>
+  <data name="Vmcx_NodeStateMissing" xml:space="preserve">
+    <value>缺失</value>
+  </data>
+  <data name="Vmcx_OriginalFileHashUnchangedSuffix" xml:space="preserve">
+    <value>，原文件哈希未变。</value>
+  </data>
+  <data name="Vmcx_OrphanedDataNode" xml:space="preserve">
+    <value>孤儿数据节点: /_{0}_ 有残留数据但无 manifest 条目(真孤儿,应清除)</value>
+  </data>
+  <data name="Vmcx_ParentNodeMustBeContainer" xml:space="preserve">
+    <value>父节点必须是容器。</value>
+  </data>
+  <data name="Vmcx_PathMatchAmbiguousPrefix" xml:space="preserve">
+    <value>路径未唯一命中：</value>
+  </data>
+  <data name="Vmcx_ReleaseWriterFirst" xml:space="preserve">
+    <value>请先释放写入器。</value>
+  </data>
+  <data name="Vmcx_RootNodeCannotBeDeleted" xml:space="preserve">
+    <value>不能删除根节点。</value>
+  </data>
+  <data name="Vmcx_RootNodeCannotBeRenamed" xml:space="preserve">
+    <value>不能重命名根节点。</value>
+  </data>
+  <data name="Vmcx_SelectorCreateRequiresAlphanumeric" xml:space="preserve">
+    <value>VmDataStore 的 selector 创建接口仅支持名称以字母或数字开头的单个字符串选择键。</value>
+  </data>
+  <data name="Vmcx_SelectorRequiresAsciiAlphanumeric" xml:space="preserve">
+    <value>VmDataStore 支持名称以 ASCII 字母或数字开头的字符串选择键。</value>
+  </data>
+  <data name="Vmcx_SingleSelectorKeyPerContainer" xml:space="preserve">
+    <value>一个容器只能创建一个选择键。</value>
+  </data>
+  <data name="Vmcx_SourceChangedDuringBackup" xml:space="preserve">
+    <value>备份期间源文件已变化，未提交。</value>
+  </data>
+  <data name="Vmcx_SourceChangedReloadRequired" xml:space="preserve">
+    <value>源文件已变化，请重新读取。</value>
+  </data>
+  <data name="Vmcx_SourceChangedReviewRequired" xml:space="preserve">
+    <value>源文件已变化，请重新读取并检查修改。</value>
+  </data>
+  <data name="Vmcx_TemporarySelectorCleanupFailedPrefix" xml:space="preserve">
+    <value>清理临时选择键失败：</value>
+  </data>
+  <data name="Vmcx_TooManyNodes" xml:space="preserve">
+    <value>VMCX 节点过多。</value>
+  </data>
+  <data name="Vmcx_TopLevelValuesNotEditable" xml:space="preserve">
+    <value>VMCX 顶层值不在编辑范围内。</value>
+  </data>
+  <data name="Vmcx_UnknownValueType" xml:space="preserve">
+    <value>未知的 VMCX 值类型。</value>
+  </data>
+  <data name="Vmcx_ValidationFailedPrefix" xml:space="preserve">
+    <value>VMCX 校验未通过：</value>
+  </data>
+  <data name="Vmcx_ValueTooLarge" xml:space="preserve">
+    <value>VMCX 值过大。</value>
+  </data>
+  <data name="Vmcx_ValueTypeMismatchFormat" xml:space="preserve">
+    <value>值类型为 {0}，不是 {1}。</value>
+  </data>
+  <data name="Vmcx_VerifyTargetAndBackupSuffix" xml:space="preserve">
+    <value>，请核对目标文件与保留的备份。</value>
+  </data>
+  <data name="Vmms_QueryStatusFailed" xml:space="preserve">
+    <value>查询 vmms 服务状态失败：{0}</value>
+  </data>
+  <data name="Vmms_ResumeTimeout" xml:space="preserve">
+    <value>等待 vmms 恢复运行超时，当前状态：{0}。</value>
+  </data>
+  <data name="Vmms_StartServiceFailed" xml:space="preserve">
+    <value>拉起 vmms 服务失败：{0} (Win32={1})</value>
+  </data>
+  <data name="Vmms_StoppedAfterStarting" xml:space="preserve">
+    <value>vmms 服务启动后再次停止。</value>
+  </data>
+  <data name="Vmms_WmiProviderNotReady" xml:space="preserve">
+    <value>vmms 服务已运行，但 Hyper-V WMI 提供程序暂未就绪。</value>
+  </data>
+  <data name="Wmi_AsyncTaskJobIdMissing" xml:space="preserve">
+    <value>WMI 方法已提交异步任务，但没有返回作业身份，无法确认最终结果。</value>
+  </data>
+  <data name="Wmi_CreatedResourceIdMissing" xml:space="preserve">
+    <value>创建已完成，但未获得可确认归属的资源身份。</value>
+  </data>
+  <data name="Wmi_CreatedResourceOwnershipUnconfirmed" xml:space="preserve">
+    <value> 创建资源的归属尚未确认。</value>
+  </data>
+  <data name="Wmi_CreationJobReferenceMissing" xml:space="preserve">
+    <value>本次调用未留下可查询的作业引用，请按恢复材料核对资源，不能重放创建。</value>
+  </data>
+  <data name="Wmi_CreationJobStillRunning" xml:space="preserve">
+    <value>本次创建作业仍在运行，未执行清理。</value>
+  </data>
+  <data name="Wmi_CreationResultMissing" xml:space="preserve">
+    <value>{0} 未返回创建结果，不能确认资源归属。</value>
+  </data>
+  <data name="Wmi_JobStateMissing" xml:space="preserve">
+    <value>WMI 作业缺少 JobState。</value>
+  </data>
+  <data name="Wmi_MethodInputParametersMissing" xml:space="preserve">
+    <value>WMI 方法 {0} 没有可填写的入参对象。</value>
+  </data>
+  <data name="Wmi_MethodResultMissing" xml:space="preserve">
+    <value>方法 {0} 未返回结果，无法确认最终状态。</value>
+  </data>
+  <data name="Wmi_MethodReturnValueMissing" xml:space="preserve">
+    <value>WMI 方法缺少 ReturnValue。</value>
+  </data>
+  <data name="Wmi_OriginalCallUnfinishedNoJobReference" xml:space="preserve">
+    <value>原调用尚未结束，或没有可查询的作业引用，保留现场，未重放操作。</value>
+  </data>
+  <data name="Wmi_OriginalJobStillRunning" xml:space="preserve">
+    <value>原作业仍在执行，未开始恢复。</value>
+  </data>
+  <data name="Wmi_SubmittedJobIdMissing" xml:space="preserve">
+    <value>{0} 已提交，但没有返回作业身份。</value>
+  </data>
+</root>

@@ -43,7 +43,7 @@ internal static class DismApi
                 int hr = native.GetFeatureInfo(session, featureName, out info);
                 if (hr == UnknownFeature) return 0;
                 if (hr != 0) return hr;
-                if (info == 0) throw new InvalidOperationException("DismGetFeatureInfo 未返回功能信息。");
+                if (info == 0) throw new InvalidOperationException(SR.Infra_DismFeatureInfoMissing);
                 // 必须在 DismDelete 前复制数据，指针布局由平台默认对齐决定。
                 state = ReadFeatureState(info);
                 return 0;
@@ -59,7 +59,7 @@ internal static class DismApi
                     }
                     catch (Exception error)
                     {
-                        bufferCleanupFailure = ApiResponse.Fail($"DismDelete 未确认完成：{error.Message}",
+                        bufferCleanupFailure = ApiResponse.Fail(SR.Infra_DismDeleteUnconfirmed(error.Message),
                             error.HResult, ApiErrorSource.Win32, error, ApiErrorKind.CleanupRequired);
                     }
                 }
@@ -76,7 +76,7 @@ internal static class DismApi
     {
         var state = (DismFeatureState)Marshal.ReadInt32(featureInfo, nint.Size);
         if (!Enum.IsDefined(state))
-            throw new InvalidOperationException($"DISM 返回无法识别的功能状态：{(int)state}。");
+            throw new InvalidOperationException(SR.Infra_DismFeatureStateUnrecognized((int)state));
         // RestartRequired 是该功能安装时的重启特性，不能据此推断当前有待重启变更。
         return state;
     }
@@ -155,7 +155,7 @@ internal static class DismApi
         catch (Exception ex)
         {
             // 功能调用抛异常时不能证明请求未提交；清理不撤销已完成的功能修改。
-            result = ApiResponse.Fail($"{stage} 未能确认完成：{ex.Message}", ex.HResult,
+            result = ApiResponse.Fail(SR.Infra_DismCallUnconfirmed(stage,ex.Message), ex.HResult,
                 ApiErrorSource.Win32, ex,
                 modifying && stage == operationName ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.OperationFailed);
             steps.Add(OperationStepResult.From(stage, result));
@@ -194,7 +194,7 @@ internal static class DismApi
             }
             catch (Exception error)
             {
-                response = ApiResponse.Fail($"{name} 未能确认完成：{error.Message}", error.HResult,
+                response = ApiResponse.Fail(SR.Infra_DismCallUnconfirmed(name,error.Message), error.HResult,
                     ApiErrorSource.Win32, error, ApiErrorKind.CleanupRequired);
             }
             steps.Add(OperationStepResult.From(name, response));
@@ -211,7 +211,7 @@ internal static class DismApi
             hr = native.OpenSession(out session);
             if (hr != 0) return Record(NativeFailure(stage, hr));
             if (session == 0)
-                return Record(ApiResponse.Fail("DismOpenSession 未返回有效会话，未提交功能操作。",
+                return Record(ApiResponse.Fail(SR.Infra_DismSessionInvalid,
                     source: ApiErrorSource.Win32, kind: ApiErrorKind.InvalidState));
             sessionOpened = true;
 
@@ -235,18 +235,17 @@ internal static class DismApi
 
     private static ApiResponse CombineCleanupFailure(ApiResponse result, ApiResponse cleanupFailure)
     {
-        string operationState = result.Success ? "DISM 操作已返回成功。" : $"DISM 操作未确认完成：{result.Error}";
+        string operationState = result.Success ? SR.Infra_DismOperationSucceeded : SR.Infra_DismOperationUnconfirmed(result.Error);
         Exception? error = result.Exception is { } original && cleanupFailure.Exception is { } cleanup
             ? new AggregateException(original, cleanup) : result.Exception ?? cleanupFailure.Exception;
-        return ApiResponse.Fail($"{operationState} DISM 资源清理失败：{cleanupFailure.Error} " +
-            "资源未确认释放，不应据此自动重试功能操作。",
+        return ApiResponse.Fail(SR.Infra_DismCleanupFailedNoRetry(operationState,cleanupFailure.Error),
             result.Success ? cleanupFailure.Code : result.Code,
             result.Success ? cleanupFailure.ErrorSource : result.ErrorSource, error, ApiErrorKind.CleanupRequired)
             .WithRestartRequired(result.RequiresRestart).WithRestartReasons(result.RestartReasons).WithSteps(result.Steps);
     }
 
     private static ApiResponse NativeFailure(string stage, int hr)
-        => ApiResponse.Fail($"{stage} 失败：0x{hr:X8}", hr, ApiErrorSource.Win32,
+        => ApiResponse.Fail(SR.Infra_DismCallFailed(stage,hr), hr, ApiErrorSource.Win32,
             kind: hr is 5 or unchecked((int)0x80070005) ? ApiErrorKind.AccessDenied : ApiErrorKind.OperationFailed);
 
     internal interface INativeApi

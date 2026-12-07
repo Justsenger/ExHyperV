@@ -272,15 +272,15 @@ public sealed partial class HostPage
                 IsManagementPort = management
             };
 
-        var eth1 = Nic(1, "以太网", "Intel(R) Ethernet Controller I226-V", "", AdapterMediaKind.Wired, false, 25);
-        var eth2 = Nic(2, "以太网 2", "Intel(R) X550 10GbE Dual Port", "", AdapterMediaKind.Wired, false, 30);
+        var eth1 = Nic(1, L10n.Sample("以太网", "Ethernet"), "Intel(R) Ethernet Controller I226-V", "", AdapterMediaKind.Wired, false, 25);
+        var eth2 = Nic(2, L10n.Sample("以太网 2", "Ethernet 2"), "Intel(R) X550 10GbE Dual Port", "", AdapterMediaKind.Wired, false, 30);
         var tun = Nic(3, "Clash TUN", "Meta / Wintun Userspace Tunnel", "198.18.0.1", AdapterMediaKind.Tunnel, false, 5) with
         { HasDefaultRoute = true, DefaultRouteNextHop = "198.18.0.2", EffectiveRouteMetric = 5, IsPrimaryExit = true };
         var veExt = Nic(4, "vEthernet (External vSwitch)", "Hyper-V Virtual Ethernet Adapter", "192.168.1.100", AdapterMediaKind.Wired, true, 25) with
         { HasDefaultRoute = true, DefaultRouteNextHop = "192.168.1.1", EffectiveRouteMetric = 25 };
         var wifi = Nic(5, "WLAN", "Qualcomm FastConnect 7800 Wi-Fi 7", "192.168.1.108", AdapterMediaKind.WiFi, false, 35) with
         { HasDefaultRoute = true, DefaultRouteNextHop = "192.168.1.1", EffectiveRouteMetric = 35 };
-        var cell = Nic(6, "手机网络", "Qualcomm Snapdragon Cellular Modem", "10.168.42.19", AdapterMediaKind.Cellular, false, 280) with
+        var cell = Nic(6, L10n.Sample("手机网络", "Cellular"), "Qualcomm Snapdragon Cellular Modem", "10.168.42.19", AdapterMediaKind.Cellular, false, 280) with
         { HasDefaultRoute = true, DefaultRouteNextHop = "10.168.42.1", EffectiveRouteMetric = 280 };
         var veDef = Nic(7, "vEthernet (Default Switch)", "Hyper-V Virtual Ethernet Adapter", "172.30.240.1", AdapterMediaKind.Wired, true, 5000);
         var veWsl = Nic(8, "vEthernet (WSL (Hyper-V firewall))", "Hyper-V Virtual Ethernet Adapter", "172.24.160.1", AdapterMediaKind.Wired, true, 5010);
@@ -352,18 +352,19 @@ public sealed partial class HostPage
                 string.IsNullOrEmpty(ip) ? Array.Empty<string>() : new[] { ip }, "Guest",
                 running && connected ? 140_000UL : null, running && connected ? 620_000UL : null);
 
+        string defaultAdapter = L10n.Sample("网络适配器", "Network adapter");
         var vm1Ports = new[]
         {
-            Port(101, "网络适配器", swExt, true, "192.168.1.142", true),
-            Port(102, "隔离测试网卡", swIso, true, "10.99.0.11", true)
+            Port(101, defaultAdapter, swExt, true, "192.168.1.142", true),
+            Port(102, L10n.Sample("隔离测试网卡", "Isolated test adapter"), swIso, true, "10.99.0.11", true)
         };
-        var vm2Ports = new[] { Port(201, "网络适配器", swDef, true, "172.30.244.18", true) };
+        var vm2Ports = new[] { Port(201, defaultAdapter, swDef, true, "172.30.244.18", true) };
         var vm3Ports = new[]
         {
-            Port(301, "网络适配器", swWinNat, true, "192.168.50.12", true),
-            Port(302, "备用网卡", null, false, "", true)
+            Port(301, defaultAdapter, swWinNat, true, "192.168.50.12", true),
+            Port(302, L10n.Sample("备用网卡", "Backup adapter"), null, false, "", true)
         };
-        var vm4Ports = new[] { Port(401, "网络适配器", swHostOnly, true, "", false) };
+        var vm4Ports = new[] { Port(401, defaultAdapter, swHostOnly, true, "", false) };
 
         var vms = new VmNetworkUsageEntry[]
         {

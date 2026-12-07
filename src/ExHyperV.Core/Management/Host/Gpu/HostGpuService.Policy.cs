@@ -41,7 +41,7 @@ namespace ExHyperV.Services
                 if (relaxed)
                 {
                     using var key = Registry.LocalMachine.CreateSubKey(GpuAssignmentPolicyKey);
-                    if (key == null) throw new InvalidOperationException("无法打开 GPU 分配的主机策略项。");
+                    if (key == null) throw new InvalidOperationException(SR.HostGpu_AssignmentPolicyKeyOpenFailed);
                     key.SetValue("RequireSecureDeviceAssignment", 0, RegistryValueKind.DWord);
                     key.SetValue("RequireSupportedDeviceAssignment", 0, RegistryValueKind.DWord);
                 }

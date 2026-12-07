@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.Json;
 using ExHyperV.Server.Hosting;
+using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -39,7 +40,7 @@ internal sealed class ApiFeed(ApiCodec codec) : IDisposable
     {
         lock (gate)
         {
-            if (disposed) throw new ArgumentException("订阅已结束。");
+            if (disposed) throw new ArgumentException(L.Get("Exec_SubscriptionEnded"));
             return (changed ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
         }
     }
@@ -69,7 +70,7 @@ internal sealed class ApiFeed(ApiCodec codec) : IDisposable
 
     public object Read(int limit, FrameScope? scope = null)
     {
-        if (limit is < 1 or > 128) throw new ArgumentException("事件条数为 1 至 128。");
+        if (limit is < 1 or > 128) throw new ArgumentException(L.Get("Exec_EventLimitRange"));
         lock (gate)
         {
             List<object> result = [];
@@ -105,9 +106,9 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
     {
         lock (lifecycle)
         {
-            if (stopping) throw new InvalidOperationException("服务器正在退出。");
+            if (stopping) throw new InvalidOperationException(L.Get("Common_ServerStopping"));
             objects.RequireCapacity();
-            if (operations.Count >= 256) throw new InvalidOperationException("已保留 256 个操作，请用 DELETE /api/v1/operations/{operationId} 清理已读取的结束记录。");
+            if (operations.Count >= 256) throw new InvalidOperationException(L.Get("Exec_MaxOperations"));
             var operation = new ApiOperation { Feed = new(codec), RetainResult = retainResult, ApiId = apiId };
             operation.Task = Task.Run(() => RunAsync(operation, action));
             operations[operation.Id] = operation;
@@ -155,7 +156,7 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
         return response;
     }
 
-    public ApiOperation Get(Guid id) => operations.TryGetValue(id, out var operation) ? operation : throw new ArgumentException("操作编号已失效。");
+    public ApiOperation Get(Guid id) => operations.TryGetValue(id, out var operation) ? operation : throw new ArgumentException(L.Get("Exec_InvalidOperationId"));
 
     public async Task<object?> InvokeAsync(string apiId, JsonElement arguments, Guid? targetId, string[]? typeArguments, string[]? methodArguments, ApiOperation operation)
     {
@@ -166,8 +167,8 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
         object? target = targetId.HasValue ? Hold(targetId.Value, operation) : null;
         using var cancellation = target is GpuDeploymentSession gpu ? operation.Cancellation.Token.Register(gpu.RequestCancellation) : default;
         var member = catalog.Close(definition, typeArguments, methodArguments, target);
-        if (member is not MethodBase callable) throw new ArgumentException("此标识是属性、字段或事件，请选择相应的读取、写入或订阅工具。");
-        if (callable is MethodInfo { IsStatic: false } && target == null) throw new ArgumentException("实例方法需要 target 对象编号。");
+        if (member is not MethodBase callable) throw new ArgumentException(L.Get("Exec_NotCallableMember"));
+        if (callable is MethodInfo { IsStatic: false } && target == null) throw new ArgumentException(L.Get("Exec_InstanceRequiresTarget"));
         var callGate = targetId.HasValue ? objects.Calls(targetId.Value) : null;
         if (callGate != null) await callGate.WaitAsync(operation.Cancellation.Token);
         try
@@ -176,7 +177,7 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
                 : arguments.EnumerateObject().ToDictionary(item => item.Name, item => item.Value, StringComparer.OrdinalIgnoreCase);
             var parameters = callable.GetParameters();
             foreach (string name in inputs.Keys)
-                if (!parameters.Any(parameter => string.Equals(parameter.Name, name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException($"参数名无效：{name}。");
+                if (!parameters.Any(parameter => string.Equals(parameter.Name, name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException(L.Format("Exec_InvalidParamName", name));
             object?[] values = parameters.Select(parameter => Argument(parameter, inputs, operation)).ToArray();
             object? result = InvokeMember(callable, target, values);
             result = await AwaitResult(result);
@@ -226,10 +227,10 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
             {
                 if (callback.ValueKind == JsonValueKind.Null) return null;
                 if (callback.ValueKind != JsonValueKind.Object || callback.GetPropertyCount() != 1)
-                    throw new ArgumentException($"回调 {parameter.Name} 需要 null、$handle 或显式的 $callback 标记。");
+                    throw new ArgumentException(L.Format("Exec_CallbackFormat", parameter.Name));
                 if (callback.TryGetProperty("$handle", out _)) { lock (operation) return codec.Decode(callback, type, operation.Held); }
                 if (!callback.TryGetProperty("$callback", out var enabled) || enabled.ValueKind != JsonValueKind.True)
-                    throw new ArgumentException($"回调 {parameter.Name} 的 $callback 必须为 true。");
+                    throw new ArgumentException(L.Format("Exec_CallbackMustBeTrue", parameter.Name));
             }
             else if (parameter.HasDefaultValue && typeof(Delegate).IsAssignableFrom(type)
                 && type.GetMethod("Invoke")!.ReturnType != typeof(void)) return parameter.DefaultValue;
@@ -244,7 +245,7 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
             return LocalFilePaths.NormalizeArgument(parameter, decoded);
         }
         if (parameter.HasDefaultValue) return parameter.DefaultValue;
-        throw new ArgumentException($"缺少参数：{parameter.Name}。");
+        throw new ArgumentException(L.Format("Exec_MissingParam", parameter.Name));
     }
 
     private sealed class ProgressSink<T>(ApiFeed feed, string name) : IProgress<T>
@@ -268,7 +269,7 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
         var decision = new ApiCallback(resultType, new(TaskCreationOptions.RunContinuationsAsynchronously), name, arguments.Select(value => codec.Snapshot(value)).ToArray());
         lock (operation)
         {
-            if (operation.Decisions.Count >= 64) throw new InvalidOperationException("待回答事项已达到 64 项，请先处理当前事项。");
+            if (operation.Decisions.Count >= 64) throw new InvalidOperationException(L.Get("Exec_MaxCallbacks"));
             operation.Decisions[id] = decision;
             try { operation.Feed.Publish(name, arguments, id); }
             catch { operation.Decisions.TryRemove(id, out _); throw; }
@@ -296,8 +297,8 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
         lock (operation)
         {
             if (operation.Task.IsCompleted || operation.Cancellation.IsCancellationRequested || !operation.Decisions.TryGetValue(requestId, out var decision))
-                throw new ArgumentException("确认编号已过期，请读取当前操作状态。");
-            if (decision.Completion.Task.IsCompleted) throw new InvalidOperationException("此确认已经提交。");
+                throw new ArgumentException(L.Get("Exec_CallbackExpired"));
+            if (decision.Completion.Task.IsCompleted) throw new InvalidOperationException(L.Get("Exec_CallbackAlreadySubmitted"));
             var previous = operation.Held.ToHashSet();
             try
             {
@@ -361,7 +362,7 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
     public void Forget(Guid id)
     {
         var operation = Get(id);
-        if (!operation.Task.IsCompleted) throw new InvalidOperationException("请先等待操作结束。");
+        if (!operation.Task.IsCompleted) throw new InvalidOperationException(L.Get("Exec_WaitOperationComplete"));
         lock (lifecycle)
         {
             if (operations.TryRemove(id, out _)) { operation.Feed.Dispose(); operation.Cancellation.Dispose(); }
@@ -372,8 +373,8 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
     {
         lock (lifecycle)
         {
-            if (stopping) throw new InvalidOperationException("服务器正在退出。");
-            if (subscriptions.Count >= 64) throw new InvalidOperationException("已建立 64 个事件订阅，请先结束已使用完的订阅。");
+            if (stopping) throw new InvalidOperationException(L.Get("Common_ServerStopping"));
+            if (subscriptions.Count >= 64) throw new InvalidOperationException(L.Get("Exec_MaxSubscriptions"));
             ApiObjects.Lease? lease = target.HasValue ? objects.Use(target.Value) : null;
             var feed = new ApiFeed(codec);
             Delegate handler;
@@ -386,14 +387,14 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
             Guid id = Guid.NewGuid(); subscriptions[id] = new(evt, lease, handler, feed); return id;
         }
     }
-    public object Events(Guid id, int limit) => subscriptions.TryGetValue(id, out var subscription) ? subscription.Feed.Read(limit) : throw new ArgumentException("事件订阅编号已失效。");
+    public object Events(Guid id, int limit) => subscriptions.TryGetValue(id, out var subscription) ? subscription.Feed.Read(limit) : throw new ArgumentException(L.Get("Exec_InvalidSubscriptionId"));
     private readonly HashSet<Guid> streaming = [];
     internal ApiFeed ClaimSubscription(Guid id)
     {
         lock (lifecycle)
         {
-            if (!subscriptions.TryGetValue(id, out var sub)) throw new ArgumentException("事件订阅编号已失效。");
-            if (!streaming.Add(id)) throw new InvalidOperationException("此事件订阅已连接。");
+            if (!subscriptions.TryGetValue(id, out var sub)) throw new ArgumentException(L.Get("Exec_InvalidSubscriptionId"));
+            if (!streaming.Add(id)) throw new InvalidOperationException(L.Get("Exec_SubscriptionAlreadyConnected"));
             return sub.Feed;
         }
     }
@@ -407,7 +408,7 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
     {
         lock (lifecycle)
         {
-            if (!subscriptions.TryGetValue(id, out var subscription)) throw new ArgumentException("事件订阅编号已失效。");
+            if (!subscriptions.TryGetValue(id, out var subscription)) throw new ArgumentException(L.Get("Exec_InvalidSubscriptionId"));
             subscription.Event.RemoveEventHandler(subscription.Lease?.Value, subscription.Handler);
             streaming.Remove(id);
             subscriptions.TryRemove(id, out _); subscription.Feed.Dispose(); subscription.Lease?.Dispose();
@@ -424,7 +425,7 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
         }
         objects.RequestStop();
         foreach (Guid id in operations.Keys)
-            try { CancelIfRunning(id); } catch (Exception error) { logger.LogError(error, "操作 {OperationId} 取消回调失败", id); }
+            try { CancelIfRunning(id); } catch (Exception error) { logger.LogError(error, "{Message}", L.Format("Exec_LogCancelCallbackFailed", id)); }
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
@@ -438,21 +439,21 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
             try { await Task.WhenAll(operations.Values.Select(item => item.Task)).WaitAsync(cancellationToken); }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                logger.LogWarning("退出等待已到期，仍在执行的操作及其资源保留到进程结束：{Operations}",
-                    operations.Values.Where(item => !item.Task.IsCompleted).Select(item => item.Id).ToArray());
+                string running = string.Join(", ", operations.Values.Where(item => !item.Task.IsCompleted).Select(item => item.Id));
+                logger.LogWarning("{Message}", L.Format("Exec_LogStopTimeoutOperations", running));
                 return;
             }
-            foreach (Guid id in subscriptions.Keys) try { Unsubscribe(id); } catch (Exception error) { logger.LogError(error, "事件订阅清理失败"); }
+            foreach (Guid id in subscriptions.Keys) try { Unsubscribe(id); } catch (Exception error) { logger.LogError(error, "{Message}", L.Get("Exec_LogSubscriptionCleanupFailed")); }
             try { await objects.WaitForIdleAsync(cancellationToken); }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            { logger.LogWarning("退出等待已到期，仍在使用的 Core 资源保持有效，等待实际结果核对"); return; }
+            { logger.LogWarning("{Message}", L.Get("Exec_LogStopTimeoutResources")); return; }
             bool timedOut = false;
             foreach (Guid id in objects.ReverseOrder())
             {
                 if (cancellationToken.IsCancellationRequested) { timedOut = true; break; }
                 try { await Task.Run(() => objects.ReleaseAsync(id)).WaitAsync(cancellationToken); }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { logger.LogWarning("资源 {Handle} 的退出清理仍在执行，结果需要核对", id); timedOut = true; break; }
-                catch (Exception error) { logger.LogError(error, "Core 对象 {Handle} 释放失败", id); }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { logger.LogWarning("{Message}", L.Format("Exec_LogResourceCleanupPending", id)); timedOut = true; break; }
+                catch (Exception error) { logger.LogError(error, "{Message}", L.Format("Exec_LogObjectReleaseFailed", id)); }
             }
             if (timedOut) return;
             foreach (var operation in operations.Values) { operation.Feed.Dispose(); operation.Cancellation.Dispose(); }

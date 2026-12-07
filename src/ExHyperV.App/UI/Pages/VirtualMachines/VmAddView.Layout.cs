@@ -431,12 +431,14 @@ public sealed partial class VmAddView
         var grid = new Grid { ColumnSpacing = 8 };
         var star = new GridLength(1, GridUnitType.Star);
         grid.ColumnDefinitions.Add(new() { Width = path ? GridLength.Auto : star });
-        grid.ColumnDefinitions.Add(new() { Width = input is ToggleSwitch ? GridLength.Auto : star,
-            MaxWidth = path ? double.PositiveInfinity : 214 });
+        bool autoPill = input is SettingsSegmentedPill;
+        grid.ColumnDefinitions.Add(new() { Width = input is ToggleSwitch || autoPill ? GridLength.Auto : star,
+            MinWidth = autoPill ? 176 : 0,
+            MaxWidth = path ? double.PositiveInfinity : (autoPill ? 360 : 214) });
         grid.Children.Add(caption);
         Grid.SetColumn(input, 1);
         input.VerticalAlignment = VerticalAlignment.Center;
-        input.HorizontalAlignment = input is ToggleSwitch ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
+        input.HorizontalAlignment = input is ToggleSwitch || autoPill ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
         AutomationProperties.SetName(input, title.Text);
         grid.Children.Add(input);
         var field = Card(grid, 0);

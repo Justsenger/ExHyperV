@@ -19,7 +19,6 @@
           "variant_slot": "recovery-bin",
           "variant_label": {
             "zh-CN": "恢复镜像包",
-            "zh-TW": "恢復映像包",
             "en": "Recovery Image"
           },
           "auth_required": false,
@@ -52,7 +51,6 @@
           "variant_slot": "install-guide",
           "variant_label": {
             "zh-CN": "官方安装指引",
-            "zh-TW": "官方安裝指引",
             "en": "Install Guide"
           },
           "auth_required": false,

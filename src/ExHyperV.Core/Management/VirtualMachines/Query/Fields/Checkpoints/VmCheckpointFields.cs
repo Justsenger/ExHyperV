@@ -13,7 +13,7 @@ public static class VmCheckpointFields
     /// <references><see cref="VmCheckpointService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> Id = new("Checkpoint.Id", "快照身份", "快照", VmQueryCollection.Checkpoints, "Checkpoints", "Id");
+    public static readonly VmQueryField<string> Id = new("Checkpoint.Id", nameof(SR.Query_Checkpoint_Id), nameof(SR.QueryCategory_Snapshot), VmQueryCollection.Checkpoints, "Checkpoints", "Id");
 
     /// <summary>快照名称：快照或当前配置节点的显示名称。</summary>
     /// <fielddoc>
@@ -22,7 +22,7 @@ public static class VmCheckpointFields
     /// <references><see cref="VmCheckpointService"/>。</references>
     /// <modification kind="supported" input="node、newName" submission="单快照提交">适用于历史快照，当前实时节点不属于可重命名的快照。<see cref="VmCheckpointService.RenameSnapshotAsync"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<string> Name = new("Checkpoint.Name", "快照名称", "快照", VmQueryCollection.Checkpoints, "Checkpoints", "Name");
+    public static readonly VmQueryField<string> Name = new("Checkpoint.Name", nameof(SR.Query_Checkpoint_Name), nameof(SR.QueryCategory_Snapshot), VmQueryCollection.Checkpoints, "Checkpoints", "Name");
 
     /// <summary>快照创建时间：快照或当前配置节点的创建时间。</summary>
     /// <fielddoc>
@@ -33,7 +33,7 @@ public static class VmCheckpointFields
     /// <references><see cref="VmCheckpointService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<DateTime> CreatedDate = new("Checkpoint.CreatedDate", "快照创建时间", "快照", VmQueryCollection.Checkpoints, "Checkpoints", "CreatedDate");
+    public static readonly VmQueryField<DateTime> CreatedDate = new("Checkpoint.CreatedDate", nameof(SR.Query_Checkpoint_CreatedDate), nameof(SR.QueryCategory_Snapshot), VmQueryCollection.Checkpoints, "Checkpoints", "CreatedDate");
 
     /// <summary>父快照身份：在本次节点集合中解析出的父配置标识，未解析到时为空字符串。</summary>
     /// <fielddoc>
@@ -42,7 +42,7 @@ public static class VmCheckpointFields
     /// <references><see cref="VmCheckpointService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> ParentId = new("Checkpoint.ParentId", "父快照身份", "快照", VmQueryCollection.Checkpoints, "Checkpoints", "ParentId");
+    public static readonly VmQueryField<string> ParentId = new("Checkpoint.ParentId", nameof(SR.Query_Checkpoint_ParentId), nameof(SR.QueryCategory_Snapshot), VmQueryCollection.Checkpoints, "Checkpoints", "ParentId");
 
     /// <summary>节点类型：节点的类型，用于区分当前配置和已保存的快照。</summary>
     /// <fielddoc>
@@ -51,7 +51,7 @@ public static class VmCheckpointFields
     /// <references><see cref="VmCheckpointService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<CheckpointNodeType> NodeType = new("Checkpoint.NodeType", "节点类型", "快照", VmQueryCollection.Checkpoints, "Checkpoints", "NodeType");
+    public static readonly VmQueryField<CheckpointNodeType> NodeType = new("Checkpoint.NodeType", nameof(SR.Query_Checkpoint_NodeType), nameof(SR.QueryCategory_Snapshot), VmQueryCollection.Checkpoints, "Checkpoints", "NodeType");
 
     /// <summary>当前所在位置：节点是否为当前配置或其直接父快照，用于标记当前分支位置。</summary>
     /// <fielddoc>
@@ -61,7 +61,7 @@ public static class VmCheckpointFields
     /// <references><see cref="VmCheckpointService"/>。</references>
     /// <modification kind="operation" submission="操作流程">随快照应用而变化。<see cref="VmCheckpointService.ApplySnapshotAsync"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> IsCurrent = new("Checkpoint.IsCurrent", "当前所在位置", "快照", VmQueryCollection.Checkpoints, "Checkpoints", "IsCurrent");
+    public static readonly VmQueryField<bool> IsCurrent = new("Checkpoint.IsCurrent", nameof(SR.Query_Checkpoint_IsCurrent), nameof(SR.QueryCategory_Snapshot), VmQueryCollection.Checkpoints, "Checkpoints", "IsCurrent");
 
     /// <summary>历史磁盘路径：当前节点关联的存储介质路径列表。</summary>
     /// <fielddoc>
@@ -71,7 +71,7 @@ public static class VmCheckpointFields
     /// <references><see cref="VmCheckpointService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<IReadOnlyList<string>> DiskPaths = new("Checkpoint.DiskPaths", "历史磁盘路径", "快照", VmQueryCollection.Checkpoints, "CheckpointDisks", "DiskPaths");
+    public static readonly VmQueryField<IReadOnlyList<string>> DiskPaths = new("Checkpoint.DiskPaths", nameof(SR.Query_Checkpoint_DiskPaths), nameof(SR.QueryCategory_Snapshot), VmQueryCollection.Checkpoints, "CheckpointDisks", "DiskPaths");
 
     /// <summary>历史磁盘临时挂接状态：是否检测到该节点历史磁盘的临时挂接。</summary>
     /// <fielddoc>
@@ -81,7 +81,7 @@ public static class VmCheckpointFields
     /// <modification kind="operation" submission="操作流程">随历史磁盘临时挂接的打开或关闭而变化。<see cref="VmCheckpointService.MountHistoricalDiskAsync"/>、<see cref="VmCheckpointService.DismountHistoricalDiskAsync"/></modification>
     /// <values kind="options"><c>true</c>：检测到历史磁盘的临时挂接；<c>false</c>：未检测到。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> IsHistoricalDiskMounted = new("Checkpoint.IsHistoricalDiskMounted", "历史磁盘临时挂接状态", "快照", VmQueryCollection.Checkpoints, "CheckpointDisks", "IsHistoricalDiskMounted");
+    public static readonly VmQueryField<bool> IsHistoricalDiskMounted = new("Checkpoint.IsHistoricalDiskMounted", nameof(SR.Query_Checkpoint_IsHistoricalDiskMounted), nameof(SR.QueryCategory_Snapshot), VmQueryCollection.Checkpoints, "CheckpointDisks", "IsHistoricalDiskMounted");
 
     internal static readonly VmQueryField[] Items = [Id, Name, CreatedDate, ParentId, NodeType, IsCurrent, DiskPaths, IsHistoricalDiskMounted];
 }

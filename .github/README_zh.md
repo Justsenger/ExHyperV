@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <a href="../README.md">English</a> &nbsp;|&nbsp; <strong>简体中文</strong> &nbsp;|&nbsp; <a href="README_zh-TW.md">繁體中文</a>
+  <a href="../README.md">English</a> &nbsp;|&nbsp; <strong>简体中文</strong>
 </p>
 
 ## 介绍

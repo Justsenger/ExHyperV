@@ -49,7 +49,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
             else if (!string.Equals(mergedNvidiaImagePath, imagePath, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException(
-                    $"多张 NVIDIA 显卡要求不同的内核驱动路径（{mergedNvidiaImagePath} 与 {imagePath}），无法同时写入同一来宾服务键。");
+                    SR.Gpu_NvidiaMultiGpuKernelDriverConflict(mergedNvidiaImagePath,imagePath));
             }
         }
 
@@ -65,7 +65,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
             else if (!string.Equals(mergedNgx.GuestPackagePath, plan.NvidiaNgxSpec.GuestPackagePath, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException(
-                    $"多张 NVIDIA 显卡要求不同的 NGXCore 路径（{mergedNgx.GuestPackagePath} 与 {plan.NvidiaNgxSpec.GuestPackagePath}），已中止冲突写入。");
+                    SR.Gpu_NvidiaMultiGpuNgxCorePathConflict(mergedNgx.GuestPackagePath,plan.NvidiaNgxSpec.GuestPackagePath));
             }
         }
 
@@ -92,7 +92,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
                         if (!string.Equals(existingMdf.GuestPackagePath, mdf.GuestPackagePath, StringComparison.OrdinalIgnoreCase))
                         {
                             throw new InvalidOperationException(
-                                $"多张 Intel 显卡在同一注册表视图 {mdf.View} 下要求不同的 MDF 驱动库路径（{existingMdf.GuestPackagePath} 与 {mdf.GuestPackagePath}），已中止冲突写入。");
+                                SR.Gpu_IntelMultiGpuMdfPathConflict(mdf.View,existingMdf.GuestPackagePath,mdf.GuestPackagePath));
                         }
                     }
                     else
@@ -110,7 +110,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
                 string nextSummary = string.Join("|", spec.RuntimeValues.OrderBy(v => v.Name, StringComparer.OrdinalIgnoreCase).Select(FormatRegistryValuePayload));
                 if (!string.Equals(prevSummary, nextSummary, StringComparison.OrdinalIgnoreCase) ||
                     !string.Equals(prevIntel.LevelZeroDriverPath, spec.LevelZeroDriverPath, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException($"Intel 显示类子键 {spec.DisplayClassSubKeyName} 存在多卡运行时配置冲突。");
+                    throw new InvalidOperationException(SR.Gpu_IntelMultiGpuRuntimeConflict(spec.DisplayClassSubKeyName));
             }
             else
             {
@@ -134,7 +134,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
                     if (!string.Equals(existingMft.GuestDllPath, mft.GuestDllPath, StringComparison.OrdinalIgnoreCase))
                     {
                         throw new InvalidOperationException(
-                            $"多个驱动包在同一注册表视图 {mft.View} 下争夺同一 MFT CLSID {mft.Clsid}（{existingMft.GuestDllPath} 与 {mft.GuestDllPath}）。");
+                            SR.Gpu_DriverPackageMftClsidConflict(mft.View,mft.Clsid,existingMft.GuestDllPath,mft.GuestDllPath));
                     }
                 }
                 else
@@ -481,7 +481,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
         {
             if (onWarning != null)
             {
-                onWarning($"[GPU 注册表增强警告] {message}");
+                onWarning(SR.Gpu_RegistryEnhancementWarning(message));
             }
             else
             {
@@ -507,7 +507,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
                         !existingImage.EndsWith("nvlddmkm.sys", StringComparison.OrdinalIgnoreCase))
                     {
                         nvidiaCanApply = false;
-                        HandleVendorSystemWarning($"来宾离线服务键 {cs}\\Services\\nvlddmkm 已被非 NVIDIA 驱动占用（{existingImage}），已跳过覆盖。");
+                        HandleVendorSystemWarning(SR.Gpu_NvidiaServiceKeyOccupiedByOtherDriver(cs,existingImage));
                         break;
                     }
                 }
@@ -586,11 +586,11 @@ internal static class GpuWindowsPlanMergerAndExecutor
                     {
                         if (!IsCompatibleIntelRuntimeTarget(existingRuntimeKey))
                         {
-                            string conflictMsg = $"来宾离线显示类子键 {cs}\\{intelSpec.DisplayClassSubKeyName} 属于其他显示驱动，未写入 Intel 运行时注册表值。";
+                            string conflictMsg = SR.Gpu_IntelDisplaySubkeyOwnedByOtherDriver(cs,intelSpec.DisplayClassSubKeyName);
                             if (isCurrentCs)
                                 HandleVendorSystemWarning(conflictMsg);
                             else
-                                onWarning?.Invoke($"[GPU 注册表增强警告] {conflictMsg}");
+                                onWarning?.Invoke(SR.Gpu_RegistryEnhancementWarning(conflictMsg));
                             continue;
                         }
 
@@ -668,7 +668,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
                     if (string.IsNullOrWhiteSpace(spec.PartitionChannelGuid) ||
                         !Guid.TryParse(spec.PartitionChannelGuid.Trim(), out Guid channelGuid))
                     {
-                        onWarning?.Invoke($"[GPU 注册表增强警告] 缺少有效的分区通道 GUID，已跳过离线 vGPU 元数据关联：{spec.PrimaryPackageName}");
+                        onWarning?.Invoke(SR.Gpu_PartitionChannelGuidMissingWarning(spec.PrimaryPackageName));
                         continue;
                     }
 
@@ -688,7 +688,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
 
                     if (!claimedInstances.Add(instancePath) || !claimedSlots.Add(slot))
                     {
-                        onWarning?.Invoke($"[GPU 注册表增强警告] 多张显卡指向同一来宾显示槽位 {cs}\\{slot}，已拒绝写入。");
+                        onWarning?.Invoke(SR.Gpu_GuestDisplaySlotConflictWarning(cs,slot));
                         resolvedTargets.RemoveAll(t => t.Slot.Equals(slot, StringComparison.OrdinalIgnoreCase));
                         continue;
                     }
@@ -714,7 +714,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
             }
             else
             {
-                onWarning?.Invoke($"[GPU 注册表增强警告] 多卡场景缺少 VMBus 通道 GUID，拒绝按线索猜测 vGPU 元数据归属：{cs}");
+                onWarning?.Invoke(SR.Gpu_MultiGpuVmbusGuidMissingWarning(cs));
                 continue;
             }
 
@@ -770,7 +770,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
             return false; // Pending enumeration for this channel.
         if (matchingVmbusNodes.Length > 1)
         {
-            onWarning?.Invoke($"[GPU 注册表增强警告] VMBus 通道 {bracedGuid} 在 {cs} 下存在多个重复节点，已跳过。");
+            onWarning?.Invoke(SR.Gpu_VmbusChannelDuplicateNodesWarning(bracedGuid,cs));
             return false;
         }
 
@@ -807,7 +807,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
                 Match serialMatch = VpciSerialRegex.Match(locInfo);
                 if (serialMatch.Success && uint.TryParse(serialMatch.Groups["serial"].Value, out uint parsedSerial) && parsedSerial != expectedSerial)
                 {
-                    onWarning?.Invoke($"[GPU 注册表增强警告] VPCI 槽位序号（{parsedSerial}）与通道 {bracedGuid} 首段（{expectedSerial}）不符，已跳过：{candPath}");
+                    onWarning?.Invoke(SR.Gpu_VpciSlotChannelMismatchWarning(parsedSerial,bracedGuid,expectedSerial,candPath));
                     return false;
                 }
 
@@ -819,7 +819,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
             return false;
         if (matchedPciPaths.Count > 1)
         {
-            onWarning?.Invoke($"[GPU 注册表增强警告] ParentIdPrefix {parentIdPrefix} 在 {cs} 下匹配到多个 vGPU PCI 实例，已跳过。");
+            onWarning?.Invoke(SR.Gpu_VgpuParentIdPrefixAmbiguousWarning(parentIdPrefix,cs));
             return false;
         }
 
@@ -882,7 +882,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
             return false;
         if (candidates.Count > 1)
         {
-            onWarning?.Invoke($"[GPU 注册表增强警告] {cs} 下存在多个 vGPU 实例但未提供 VMBus 通道 GUID，已跳过离线元数据写入。");
+            onWarning?.Invoke(SR.Gpu_MultipleVgpuMissingVmbusGuidWarning(cs));
             return false;
         }
 
@@ -920,14 +920,14 @@ internal static class GpuWindowsPlanMergerAndExecutor
         using RegistryKey? classKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, candidateClassPath, writable: false);
         if (classKey == null)
         {
-            onWarning?.Invoke($"[GPU 注册表增强警告] vGPU 显示类槽位不存在，已跳过：{candidateClassPath}");
+            onWarning?.Invoke(SR.Gpu_VgpuDisplaySlotNotFoundWarning(candidateClassPath));
             return false;
         }
 
         string infPath = (classKey.GetValue("InfPath", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string)?.Trim() ?? string.Empty;
         if (!infPath.Equals("vrd.inf", StringComparison.OrdinalIgnoreCase))
         {
-            onWarning?.Invoke($"[GPU 注册表增强警告] 显示类槽位 {candidateClassPath} 的 InfPath 不是 vrd.inf（实际为 '{infPath}'），已拒绝覆盖。");
+            onWarning?.Invoke(SR.Gpu_DisplaySlotInfPathMismatchWarning(candidateClassPath,infPath));
             return false;
         }
 
@@ -1029,7 +1029,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
                     readType != op.ExpectedType ||
                     !readBytes.AsSpan().SequenceEqual(op.ExpectedBytes))
                 {
-                    throw new IOException($"回读校验不匹配：{fullKeyPath}\\{op.ValueName}");
+                    throw new IOException(SR.Gpu_RegistryReadBackMismatch(fullKeyPath,op.ValueName));
                 }
             }
 
@@ -1069,11 +1069,11 @@ internal static class GpuWindowsPlanMergerAndExecutor
                 }
                 catch (Exception rollbackEx)
                 {
-                    onWarning?.Invoke($"[GPU 注册表增强警告] vGPU 元数据回滚失败：{instancePath}（{rollbackEx.Message}）");
+                    onWarning?.Invoke(SR.Gpu_VgpuMetadataRollbackFailedWarning(instancePath,rollbackEx.Message));
                 }
             }
 
-            onWarning?.Invoke($"[GPU 注册表增强警告] vGPU 元数据事务写入失败并已回滚，已跳过：{instancePath}（{ex.Message}）");
+            onWarning?.Invoke(SR.Gpu_VgpuMetadataWriteRolledBackWarning(instancePath,ex.Message));
             return false;
         }
     }

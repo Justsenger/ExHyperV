@@ -225,33 +225,33 @@ public static partial class VmStorageService
     internal static ApiResponse ValidateAddRequest(VmStorageAddRequest? request)
     {
         ApiResponse Invalid(string message) => ApiResponse.Fail(message, kind: ApiErrorKind.InvalidArgument);
-        if (request is null) return Invalid("存储请求不能为空。");
+        if (request is null) return Invalid(SR.Storage_RequestRequired);
         if (request.ControllerType is not ("IDE" or "SCSI") || request.DriveType is not ("HardDisk" or "DvdDrive"))
-            return Invalid("控制器或驱动类型无效。");
+            return Invalid(SR.Storage_ControllerOrDriveTypeInvalid);
         int controllers = request.ControllerType == "IDE" ? 2 : 4;
         int slots = request.ControllerType == "IDE" ? 2 : 64;
         if (request.ControllerNumber < 0 || request.ControllerNumber >= controllers || request.Location < 0 || request.Location >= slots)
-            return Invalid("控制器编号或槽位超出范围。");
+            return Invalid(SR.Storage_ControllerSlotOutOfRange);
         bool newDisk = !request.IsPhysical && request.IsNew && request.DriveType == "HardDisk";
         bool newIso = !request.IsPhysical && request.IsNew && request.DriveType == "DvdDrive";
-        if (request.IsPhysical && request.IsNew) return Invalid("物理设备不能同时请求创建新介质。");
+        if (request.IsPhysical && request.IsNew) return Invalid(SR.Storage_PhysicalDeviceCannotCreateMedia);
         if (!newIso && (request.IsoSourcePath != null || request.IsoOutputPath != null || request.IsoVolumeLabel != null))
-            return Invalid("ISO 来源目录、输出路径和卷标仅用于新建 ISO。");
+            return Invalid(SR.Storage_IsoOptionsForNewIsoOnly);
         if (!newDisk && (request.SizeGiB != null || request.BlockSizeBytes != null || request.SectorFormat != "Default"
             || request.VhdType != "Dynamic" || !string.IsNullOrEmpty(request.ParentPath)))
-            return Invalid("虚拟磁盘创建参数不能用于当前介质来源。");
+            return Invalid(SR.Storage_VhdCreateOptionsSourceMismatch);
         if (newDisk)
         {
             if (request.VhdType is not ("Dynamic" or "Fixed" or "Differencing")
                 || request.SectorFormat is not ("Default" or "512n" or "512e" or "4kn") || request.BlockSizeBytes == 0)
-                return Invalid("虚拟磁盘类型、扇区格式或块大小无效。");
+                return Invalid(SR.Storage_VirtualDiskFormatOptionsInvalid);
             if (request.VhdType == "Differencing")
             {
                 if (request.SizeGiB != null || string.IsNullOrWhiteSpace(request.ParentPath))
-                    return Invalid("差异磁盘必须提供父磁盘，容量由父磁盘决定。");
+                    return Invalid(SR.Storage_DifferencingDiskRequiresParent);
             }
             else if (request.SizeGiB is not > 0 || !string.IsNullOrEmpty(request.ParentPath))
-                return Invalid("新虚拟磁盘必须提供正数 GiB 容量，只有差异磁盘允许父磁盘路径。");
+                return Invalid(SR.Storage_NewVhdCapacityAndParentInvalid);
         }
         bool physicalDisk = request.IsPhysical && request.DriveType == "HardDisk";
         if (physicalDisk)
@@ -259,18 +259,18 @@ public static partial class VmStorageService
             var disk = request.PhysicalDisk;
             if (disk == null || disk.Number < 0 || disk.SizeBytes <= 0
                 || string.IsNullOrWhiteSpace(disk.UniqueId) && string.IsNullOrWhiteSpace(disk.SerialNumber))
-                return Invalid("物理硬盘必须提供查询所得编号、正数容量及唯一标识或序列号，不能仅按编号挂接。");
+                return Invalid(SR.Storage_PhysicalDiskFullIdentityRequired);
             if (!string.IsNullOrWhiteSpace(request.PathOrNumber)
                 && (!int.TryParse(request.PathOrNumber, out int number) || number != disk.Number))
-                return Invalid("物理硬盘编号与所选磁盘记录不一致。");
+                return Invalid(SR.Storage_PhysicalDiskNumberMismatch);
         }
-        else if (request.PhysicalDisk != null) return Invalid("物理硬盘选择不能用于其他介质来源。");
+        else if (request.PhysicalDisk != null) return Invalid(SR.Storage_PhysicalDiskSourceConflict);
         if (request.IsPhysical && request.DriveType == "DvdDrive"
             && (string.IsNullOrWhiteSpace(request.PathOrNumber) || int.TryParse(request.PathOrNumber, out _)))
-            return Invalid("物理光驱必须提供宿主查询所得的 PNP 标识。");
+            return Invalid(SR.Storage_PhysicalOpticalPnpIdRequired);
         if (newIso && !string.IsNullOrWhiteSpace(request.PathOrNumber)
             && !string.Equals(request.PathOrNumber, request.IsoOutputPath, StringComparison.OrdinalIgnoreCase))
-            return Invalid("新 ISO 的介质路径与输出路径不能相互冲突。");
+            return Invalid(SR.Storage_NewIsoPathConflict);
         return ApiResponse.Ok();
     }
 
@@ -288,9 +288,9 @@ public static partial class VmStorageService
 
     internal static ApiResponse ValidatePhysicalDiskSelection(HostDiskInfo expected, PhysicalDiskState? actual)
     {
-        if (actual == null) return ApiResponse.Fail("所选物理硬盘已不存在，请重新查询。", kind: ApiErrorKind.NotFound);
+        if (actual == null) return ApiResponse.Fail(SR.Storage_PhysicalHardDiskNotFound, kind: ApiErrorKind.NotFound);
         if (actual.IsSystem || actual.IsBoot)
-            return ApiResponse.Fail("系统盘或启动盘不能直通给虚拟机。", kind: ApiErrorKind.InvalidState);
+            return ApiResponse.Fail(SR.Storage_SystemDiskPassthroughBlocked, kind: ApiErrorKind.InvalidState);
         return MatchesPhysicalDisk(expected, actual.UniqueId, actual.SerialNumber, actual.SizeBytes)
             ? ApiResponse.Ok() : ApiResponse.Fail(Properties.Resources.Error_Storage_DiskChanged, kind: ApiErrorKind.Conflict);
     }
@@ -305,7 +305,7 @@ public static partial class VmStorageService
             if (!current.Success) return ApiResponse.Fail(current.Error, kind: ApiErrorKind.CleanupRequired);
             var identity = ValidatePhysicalDiskSelection(expected, current.Data);
             return identity.Success ? ApiResponse.Ok()
-                : ApiResponse.Fail("物理磁盘身份已变化，未对替换设备执行恢复。" + identity.Error, kind: ApiErrorKind.CleanupRequired);
+                : ApiResponse.Fail(SR.Storage_PhysicalDiskChangedNoRestore + identity.Error, kind: ApiErrorKind.CleanupRequired);
         }
         try
         {
@@ -321,11 +321,11 @@ public static partial class VmStorageService
                     new[] { readOnlyResult.Error, offlineResult.Error }.Where(error => !string.IsNullOrEmpty(error))),
                     offlineResult.Code, offlineResult.ErrorSource, offlineResult.Exception, offlineResult.ErrorKind);
             return readOnlyResult.Success && offlineResult.Success ? ApiResponse.Ok()
-                : ApiResponse.Fail($"物理磁盘状态未完全恢复：{readOnlyResult.Error} {offlineResult.Error}", kind: ApiErrorKind.CleanupRequired);
+                : ApiResponse.Fail(SR.Storage_PhysicalDiskPartiallyRestored(readOnlyResult.Error,offlineResult.Error), kind: ApiErrorKind.CleanupRequired);
         }
         catch (Exception error)
         {
-            return ApiResponse.Fail("物理磁盘状态恢复失败：" + error.Message, exception: error, kind: ApiErrorKind.CleanupRequired);
+            return ApiResponse.Fail(SR.Storage_PhysicalDiskRestoreFailed + error.Message, exception: error, kind: ApiErrorKind.CleanupRequired);
         }
     }
 
@@ -365,7 +365,7 @@ public static partial class VmStorageService
 
     private static VmModificationCondition GetCompactionTargetCondition(VmStorageAttachment item)
         => item.DriveType != "HardDisk" || item.DiskType != "Virtual" || string.IsNullOrWhiteSpace(item.PathOrDiskNumber)
-            ? VmModificationCondition.Unsupported("请选择虚拟硬盘文件。") : VmModificationCondition.Allowed;
+            ? VmModificationCondition.Unsupported(SR.Storage_VirtualDiskFileRequired) : VmModificationCondition.Allowed;
 
     /// <summary>评估移除存储挂接的条件。</summary>
     /// <param name="item">查询返回的存储挂接。</param>

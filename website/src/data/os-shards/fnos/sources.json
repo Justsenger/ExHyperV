@@ -12,7 +12,6 @@
           "variant_slot": "download-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "url": "https://fnnas.com/download",
@@ -39,7 +38,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "更新日志",
-            "zh-TW": "更新日誌",
             "en": "Changelog"
           },
           "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121",
@@ -96,7 +94,6 @@
           "variant_slot": "download-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "url": "https://fnnas.com/download-arm",
@@ -123,7 +120,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275",

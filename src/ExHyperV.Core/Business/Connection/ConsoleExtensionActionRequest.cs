@@ -16,7 +16,7 @@ public sealed class ConsoleExtensionActionRequest(Guid requestId,
 {
     /// <summary>请求去重标识。</summary>
     /// <fielddoc><meaning>请求去重标识。</meaning></fielddoc>
-    public Guid RequestId { get; } = requestId != Guid.Empty ? requestId : throw new ArgumentException("需要请求标识。", nameof(requestId));
+    public Guid RequestId { get; } = requestId != Guid.Empty ? requestId : throw new ArgumentException(SR.Console_RequestIdRequired, nameof(requestId));
 
     /// <summary>动作所依据的快照版本。</summary>
     /// <fielddoc><meaning>动作所依据的快照版本。</meaning></fielddoc>
@@ -30,16 +30,16 @@ public sealed class ConsoleExtensionActionRequest(Guid requestId,
     /// <fielddoc><meaning>当前虚拟机目标，宿主级动作可为空。</meaning></fielddoc>
     public Guid? VmId { get; } = vmId == Guid.Empty || (vmId is null &&
         action is ConsoleExtensionActionId.DeployGuestComponent or ConsoleExtensionActionId.RetryConnection)
-        ? throw new ArgumentException("需要有效的目标虚拟机标识。", nameof(vmId)) : vmId;
+        ? throw new ArgumentException(SR.Console_ValidTargetVmIdRequired, nameof(vmId)) : vmId;
 
     /// <summary>部署时协商的组件标识，执行方按本地白名单解析。</summary>
     /// <fielddoc><meaning>部署时协商的组件标识，执行方按本地白名单解析。</meaning></fielddoc>
     public string? ComponentId { get; } = action switch
     {
         ConsoleExtensionActionId.DeployGuestComponent when string.IsNullOrWhiteSpace(componentId) =>
-            throw new ArgumentException("部署需要组件标识。", nameof(componentId)),
+            throw new ArgumentException(SR.Console_DeployComponentIdRequired, nameof(componentId)),
         not ConsoleExtensionActionId.DeployGuestComponent when componentId is not null =>
-            throw new ArgumentException("只有部署动作接受组件标识。", nameof(componentId)),
+            throw new ArgumentException(SR.Console_ComponentIdOnlyForDeploy, nameof(componentId)),
         _ => componentId
     };
 

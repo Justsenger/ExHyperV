@@ -163,7 +163,7 @@ public sealed partial class BusinessWorkflowTests
             var refs = result.GetProperty("refArguments");
             Assert.AreEqual(8, refs.GetProperty("revision").GetInt32());
             foreach (string name in new[] { "Password", "Passphrase" })
-                Assert.AreEqual("[私密值]", refs.GetProperty("credentials").GetProperty(name).GetString());
+                Assert.AreEqual(ApiCodec.Redacted, refs.GetProperty("credentials").GetProperty(name).GetString());
             Assert.IsFalse(response.GetRawText().Contains("simulation-"));
         }
         // Exercise a Core member directly as well as the simulated ref/out signature.

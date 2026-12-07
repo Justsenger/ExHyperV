@@ -1,0 +1,1551 @@
+/* ============================================================================
+   Checkpoints Prototype Candidates (A: Topo, B: Git Graph, C: Gallery, D: Timeline)
+   ============================================================================ */
+.cp-root {
+  padding: 4px 12px 12px 12px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.cp-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cp-topbar-left,
+.cp-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cp-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cp-mode-pill {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(var(--VmAccentRgb), 0.12);
+  color: var(--VmAccentBrush);
+  border: 1px solid rgba(var(--VmAccentRgb), 0.25);
+  font-weight: 600;
+}
+
+.cp-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.cp-search-box .fi {
+  position: absolute;
+  left: 9px;
+  font-size: 12px;
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.cp-search-input {
+  height: 30px;
+  width: 170px;
+  padding: 0 10px 0 28px;
+  border-radius: 6px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 12px;
+  outline: none;
+}
+
+.cp-search-input:focus {
+  border-color: var(--VmAccentBrush);
+}
+
+.cp-seg-group {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--ControlFillColorSecondaryBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  gap: 2px;
+}
+
+.cp-seg-btn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 11.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cp-seg-btn:hover {
+  color: var(--TextFillColorPrimaryBrush);
+  background: rgba(128, 128, 128, 0.1);
+}
+
+.cp-seg-btn.active {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+.cp-historical-disk-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 12px;
+}
+
+.cp-historical-disk-banner-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cp-historical-disk-banner-icon {
+  color: #f59e0b;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.cp-main-split {
+  flex: 1;
+  min-height: 410px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 12px;
+}
+
+.cp-stage {
+  position: relative;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 410px;
+}
+
+/* Candidate A: Topology Canvas */
+.cp-topo-scroll {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  background-image: radial-gradient(rgba(128, 128, 128, 0.16) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.cp-topo-canvas {
+  position: relative;
+  transform-origin: 0 0;
+  transition: transform 0.15s ease;
+}
+
+.cp-topo-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cp-topo-node {
+  position: absolute;
+  width: 176px;
+  height: 58px;
+  border-radius: 8px;
+  border: 1.5px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 10px;
+  gap: 4px;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.cp-topo-node.is-current-node {
+  border-color: rgba(16, 185, 129, 0.65);
+}
+
+.cp-node-top-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cp-node-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--TextFillColorSecondaryBrush);
+}
+
+.cp-node-dot.is-active {
+  background: var(--VmAccentBrush);
+}
+
+.cp-node-dot.is-live {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+
+.cp-node-dot.is-amber {
+  background: #f59e0b;
+}
+
+.cp-topo-node:hover {
+  border-color: rgba(var(--VmAccentRgb), 0.65);
+  transform: translateY(-1px);
+}
+
+.cp-topo-node.is-selected {
+  border-color: var(--VmAccentBrush);
+  box-shadow: 0 0 0 2px rgba(var(--VmAccentRgb), 0.25), 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+
+.cp-topo-node.is-historical-disk {
+  border-color: #f59e0b;
+}
+
+.cp-topo-node.is-historical-disk.is-selected {
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35), 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+
+.cp-topo-node.is-dimmed {
+  opacity: 0.38;
+}
+
+.cp-topo-node.is-origin {
+  width: 156px;
+}
+
+.cp-node-thumb {
+  position: relative;
+  height: 68px;
+  background: var(--ControlFillColorSecondaryBrush);
+  border-bottom: 1px solid var(--CardStrokeColorDefaultBrush);
+  overflow: hidden;
+}
+
+.cp-node-thumb svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cp-node-badges {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  right: 6px;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.cp-badge {
+  font-size: 10px;
+  line-height: 1.2;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+  background: rgba(15, 20, 28, 0.72);
+  color: #f3f6fa;
+  backdrop-filter: blur(4px);
+}
+
+.cp-badge.is-accent {
+  background: var(--VmAccentBrush);
+  color: #ffffff;
+}
+
+.cp-badge.is-amber {
+  background: #d97706;
+  color: #ffffff;
+}
+
+.cp-badge.is-live {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.cp-node-body {
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cp-node-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cp-node-meta {
+  font-size: 10.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cp-canvas-controls {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  z-index: 5;
+}
+
+.cp-ctrl-btn {
+  height: 26px;
+  min-width: 26px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 11.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.cp-ctrl-btn:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+/* Candidate B: Git Branch Graph */
+.cp-git-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cp-git-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  min-height: 46px;
+}
+
+.cp-git-row:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.cp-git-row.is-selected {
+  background: rgba(var(--VmAccentRgb), 0.11);
+  border-color: rgba(var(--VmAccentRgb), 0.45);
+}
+
+.cp-git-row.is-dimmed {
+  opacity: 0.4;
+}
+
+.cp-git-graph-cell {
+  height: 42px;
+  display: flex;
+  align-items: center;
+}
+
+.cp-git-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cp-git-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cp-git-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cp-git-sub {
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cp-git-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.cp-inline-tag {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorTertiaryBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+}
+
+.cp-inline-tag.is-active {
+  border-color: rgba(var(--VmAccentRgb), 0.4);
+  background: rgba(var(--VmAccentRgb), 0.14);
+  color: var(--VmAccentBrush);
+  font-weight: 600;
+}
+
+.cp-inline-tag.is-live {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+  font-weight: 600;
+}
+
+.cp-inline-tag.is-amber {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.14);
+  color: #f59e0b;
+  font-weight: 600;
+}
+
+/* Candidate C: Visual Gallery */
+.cp-gallery-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cp-breadcrumb-bar {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  font-size: 11.5px;
+}
+
+.cp-crumb-btn {
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cp-crumb-btn.active {
+  border-color: var(--VmAccentBrush);
+  background: rgba(var(--VmAccentRgb), 0.14);
+  color: var(--VmAccentBrush);
+  font-weight: 600;
+}
+
+.cp-gallery-grid {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 12px;
+  align-content: start;
+}
+
+.cp-gallery-card {
+  border-radius: 8px;
+  border: 1.5px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.cp-gallery-card:hover {
+  border-color: rgba(var(--VmAccentRgb), 0.65);
+  transform: translateY(-2px);
+}
+
+.cp-gallery-card.is-selected {
+  border-color: var(--VmAccentBrush);
+  box-shadow: 0 0 0 2px rgba(var(--VmAccentRgb), 0.24);
+}
+
+.cp-gallery-card.is-historical-disk {
+  border-color: #f59e0b;
+}
+
+.cp-gallery-thumb {
+  position: relative;
+  height: 102px;
+  background: var(--ControlFillColorSecondaryBrush);
+  border-bottom: 1px solid var(--CardStrokeColorDefaultBrush);
+}
+
+.cp-gallery-thumb svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cp-gallery-body {
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Candidate D: Tree List + Timeline Strip */
+.cp-timeline-strip {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cp-timeline-track {
+  position: relative;
+  height: 22px;
+  display: flex;
+  align-items: center;
+}
+
+.cp-timeline-rail {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.cp-timeline-dot {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  border: 2px solid var(--CardBackgroundFillColorDefaultBrush);
+  background: var(--TextFillColorSecondaryBrush);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.cp-timeline-dot:hover,
+.cp-timeline-dot.is-selected {
+  transform: translateX(-50%) scale(1.3);
+}
+
+.cp-timeline-dot.is-active-chain {
+  background: var(--VmAccentBrush);
+}
+
+.cp-timeline-dot.is-current {
+  background: #10b981;
+}
+
+.cp-timeline-dot.is-historical-disk {
+  background: #f59e0b;
+}
+
+.cp-tree-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cp-tree-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.cp-tree-item:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.cp-tree-item.is-selected {
+  background: rgba(var(--VmAccentRgb), 0.12);
+  border-color: rgba(var(--VmAccentRgb), 0.45);
+}
+
+.cp-tree-indent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cp-tree-guide {
+  width: 14px;
+  height: 16px;
+  border-left: 1.5px solid var(--CardStrokeColorDefaultBrush);
+  border-bottom: 1.5px solid var(--CardStrokeColorDefaultBrush);
+  border-bottom-left-radius: 4px;
+  flex-shrink: 0;
+  margin-top: -6px;
+}
+
+/* Right Inspector Panel */
+.cp-inspector {
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.cp-inspector-preview {
+  height: 112px;
+  border-radius: 6px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  overflow: hidden;
+  background: var(--ControlFillColorSecondaryBrush);
+  position: relative;
+}
+
+.cp-inspector-preview svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cp-inspector-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cp-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cp-name-text {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  word-break: break-word;
+}
+
+.cp-icon-mini-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cp-icon-mini-btn:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.cp-kv-box {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--ControlFillColorTertiaryBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+}
+
+.cp-kv-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.cp-kv-k {
+  color: var(--TextFillColorSecondaryBrush);
+  flex-shrink: 0;
+}
+
+.cp-kv-v {
+  color: var(--TextFillColorPrimaryBrush);
+  font-weight: 500;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cp-mode-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.cp-mode-card.active {
+  border-color: var(--VmAccentBrush);
+  background: rgba(var(--VmAccentRgb), 0.09);
+}
+
+.cp-mode-card-desc {
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.cp-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 12px;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.cp-input:focus {
+  border-color: var(--VmAccentBrush);
+}
+
+.cp-action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cp-action-stack .winui-btn {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.cp-action-stack .winui-btn[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cp-confirm-box {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.09);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.cp-confirm-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 980px) {
+  .cp-main-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ============================================================================
+   Checkpoints Redesign v2 (4 Distinct Architectures)
+   ============================================================================ */
+.cp2-root {
+  padding: 4px 12px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  box-sizing: border-box;
+  min-height: 0;
+}
+
+.cp2-card {
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  overflow: hidden;
+}
+
+.cp2-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--CardStrokeColorDefaultBrush);
+}
+
+.cp2-card-row:last-child {
+  border-bottom: none;
+}
+
+.cp2-row-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.cp2-row-sub {
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  margin-top: 2px;
+}
+
+.cp2-create-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cp2-historical-disk-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.36);
+  font-size: 12px;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+/* Candidate A: Inline Action List */
+.cp2-list-scroll {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.cp2-node-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--CardStrokeColorDefaultBrush);
+  transition: background 0.12s ease;
+}
+
+.cp2-node-row:last-child {
+  border-bottom: none;
+}
+
+.cp2-node-row:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.cp2-node-row.is-current {
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.cp2-node-row.is-historical-disk {
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.cp2-node-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cp2-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cp2-mini-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cp2-mini-btn:hover:not(:disabled) {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.cp2-mini-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.cp2-mini-btn.is-primary {
+  background: var(--VmAccentBrush);
+  border-color: var(--VmAccentBrush);
+  color: #ffffff;
+}
+
+.cp2-mini-btn.is-danger {
+  color: #ef4444;
+}
+
+.cp2-mini-btn.is-amber {
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #f59e0b;
+}
+
+/* Candidate B: Vertical Tree + Bottom Floating Dock */
+.cp2-vcanvas-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 410px;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  background-image: radial-gradient(rgba(128, 128, 128, 0.14) 1px, transparent 1px);
+  background-size: 18px 18px;
+  overflow: auto;
+}
+
+.cp2-vcanvas {
+  position: relative;
+  margin: 0 auto;
+}
+
+.cp2-vnode {
+  position: absolute;
+  width: 210px;
+  height: 54px;
+  border-radius: 8px;
+  border: 1.5px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  padding: 8px 12px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.cp2-vnode:hover {
+  border-color: rgba(var(--VmAccentRgb), 0.65);
+  transform: translateY(-1px);
+}
+
+.cp2-vnode.is-selected {
+  border-color: var(--VmAccentBrush);
+  box-shadow: 0 0 0 2px rgba(var(--VmAccentRgb), 0.24);
+}
+
+.cp2-vnode.is-historical-disk {
+  border-color: #f59e0b;
+}
+
+.cp2-vnode.is-current {
+  border-color: #10b981;
+}
+
+.cp2-floating-dock {
+  position: sticky;
+  bottom: 12px;
+  margin: 0 auto 12px auto;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  z-index: 6;
+}
+
+/* Candidate C: Focus Rail (Mainline + Collapsible Side Branches) */
+.cp2-rail-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.cp2-rail-step {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.cp2-rail-axis {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.cp2-rail-line {
+  width: 2px;
+  flex: 1;
+  background: var(--VmAccentBrush);
+  opacity: 0.45;
+}
+
+.cp2-rail-line.is-top-hidden {
+  background: transparent;
+}
+
+.cp2-rail-line.is-bottom-hidden {
+  background: transparent;
+}
+
+.cp2-rail-node-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--VmAccentBrush);
+  border: 2.5px solid var(--CardBackgroundFillColorDefaultBrush);
+  box-shadow: 0 0 0 1.5px var(--VmAccentBrush);
+  flex-shrink: 0;
+  margin: 2px 0;
+}
+
+.cp2-rail-node-dot.is-live {
+  background: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.3);
+}
+
+.cp2-rail-node-dot.is-amber {
+  background: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+}
+
+.cp2-rail-card {
+  margin-bottom: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cp2-branch-pill {
+  align-self: flex-start;
+  font-size: 11.5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  cursor: pointer;
+}
+
+.cp2-branch-pill:hover {
+  border-color: var(--VmAccentBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.cp2-side-branch-box {
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--ControlFillColorTertiaryBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Candidate D: Master Tree + Wide Settings Cards */
+.cp2-master-split {
+  flex: 1;
+  min-height: 410px;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.cp2-master-nav {
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  padding: 8px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cp2-master-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12.5px;
+  border: 1px solid transparent;
+}
+
+.cp2-master-item:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.cp2-master-item.is-selected {
+  background: rgba(var(--VmAccentRgb), 0.12);
+  border-color: rgba(var(--VmAccentRgb), 0.42);
+  font-weight: 600;
+}
+
+.cp2-detail-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+
+/* ============================================================================
+   Checkpoints Redesign Batch 2 (Pill Flow, Time Stack, Flyout Canvas, Branch Board)
+   ============================================================================ */
+.cp3-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 4px;
+}
+
+.cp3-header-left,
+.cp3-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+}
+
+.cp3-create-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 280px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Candidate A: Pill Flow + In-place Accordion Action Bar */
+.cp3-flow-canvas {
+  flex: 1;
+  overflow: auto;
+  border-radius: 10px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cp3-pill-tree-node {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cp3-pill-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cp3-pill-connector {
+  width: 22px;
+  height: 18px;
+  border-left: 2px solid var(--CardStrokeColorDefaultBrush);
+  border-bottom: 2px solid var(--CardStrokeColorDefaultBrush);
+  border-bottom-left-radius: 8px;
+  margin-top: -10px;
+  flex-shrink: 0;
+}
+
+.cp3-pill-connector.is-active {
+  border-color: var(--VmAccentBrush);
+}
+
+.cp3-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  max-width: 100%;
+}
+
+.cp3-pill:hover {
+  border-color: rgba(var(--VmAccentRgb), 0.7);
+  transform: translateX(2px);
+}
+
+.cp3-pill.is-selected {
+  border-color: var(--VmAccentBrush);
+  box-shadow: 0 0 0 2px rgba(var(--VmAccentRgb), 0.22);
+}
+
+.cp3-pill.is-current {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.09);
+}
+
+.cp3-pill.is-historical-disk {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.09);
+}
+
+.cp3-pill-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cp3-pill-time {
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+}
+
+.cp3-inline-drawer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  align-self: flex-start;
+}
+
+/* Candidate B: Branch Tabs + Time Stack Carousel */
+.cp3-branch-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.cp3-branch-tab {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cp3-branch-tab.active {
+  border-color: var(--VmAccentBrush);
+  background: rgba(var(--VmAccentRgb), 0.14);
+  color: var(--TextFillColorPrimaryBrush);
+  font-weight: 600;
+}
+
+.cp3-stack-stage {
+  flex: 1;
+  border-radius: 10px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px;
+  gap: 16px;
+}
+
+.cp3-stack-track {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 18px 8px;
+  flex: 1;
+}
+
+.cp3-stack-card {
+  width: 210px;
+  min-height: 128px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 1.5px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  opacity: 0.65;
+  transform: scale(0.92);
+  transition: all 0.18s ease;
+}
+
+.cp3-stack-card:hover {
+  opacity: 0.9;
+}
+
+.cp3-stack-card.is-selected {
+  opacity: 1;
+  transform: scale(1.04);
+  border-color: var(--VmAccentBrush);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+}
+
+.cp3-stack-card.is-current.is-selected {
+  border-color: #10b981;
+}
+
+.cp3-stack-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--CardStrokeColorDefaultBrush);
+}
+
+/* Candidate C: Pure Canvas + Floating Flyout Menu */
+.cp3-flyout-stage {
+  position: relative;
+  flex: 1;
+  min-height: 430px;
+  border-radius: 10px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  background-image: radial-gradient(rgba(128, 128, 128, 0.15) 1px, transparent 1px);
+  background-size: 20px 20px;
+  overflow: auto;
+}
+
+.cp3-hud-pill {
+  position: sticky;
+  top: 12px;
+  left: 12px;
+  margin: 12px;
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  z-index: 12;
+}
+
+.cp3-flyout-menu {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
+  z-index: 15;
+  white-space: nowrap;
+}
+
+/* Candidate D: Branch Columns Board (No Lines) */
+.cp3-board-scroll {
+  flex: 1;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.cp3-board-col {
+  flex: 1;
+  min-width: 260px;
+  max-width: 380px;
+  border-radius: 10px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.cp3-board-col-head {
+  padding: 10px 14px;
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border-bottom: 1px solid var(--CardStrokeColorDefaultBrush);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.cp3-board-col-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.cp3-board-card {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cp3-board-card.is-current {
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+.cp3-board-card.is-historical-disk {
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+

@@ -44,7 +44,7 @@ public sealed record PcieAssignmentTarget
     /// <exception cref="ArgumentException">GUID 为空。</exception>
     public static PcieAssignmentTarget ForVirtualMachine(Guid virtualMachineId, string? displayName = null)
     {
-        if (virtualMachineId == Guid.Empty) throw new ArgumentException("虚拟机 GUID 不能为空。", nameof(virtualMachineId));
+        if (virtualMachineId == Guid.Empty) throw new ArgumentException(SR.Common_VmGuidRequired, nameof(virtualMachineId));
         return new(PcieAssignmentKind.VirtualMachine, virtualMachineId,
             string.IsNullOrWhiteSpace(displayName) ? virtualMachineId.ToString("D") : displayName);
     }
@@ -65,7 +65,7 @@ public sealed record PcieAssignmentTarget
         if (normalized == HostPcieService.HostKey) return Host;
         if (normalized == HostPcieService.DismountedKey || string.IsNullOrWhiteSpace(normalized)) return Unassigned;
         if (!Guid.TryParse(normalized, out var id) || id == Guid.Empty)
-            throw new ArgumentException("PCIe 虚拟机归属必须是 GUID，不能使用旧显示名称。", nameof(status));
+            throw new ArgumentException(SR.Pcie_VmTargetMustBeGuid, nameof(status));
         return ForVirtualMachine(id);
     }
 
@@ -74,6 +74,6 @@ public sealed record PcieAssignmentTarget
         PcieAssignmentKind.Host => HostPcieService.HostKey,
         PcieAssignmentKind.Unassigned => HostPcieService.DismountedKey,
         PcieAssignmentKind.VirtualMachine => VirtualMachineId!.Value.ToString("D"),
-        _ => throw new InvalidOperationException("未知的 PCIe 分配归属。")
+        _ => throw new InvalidOperationException(SR.Pcie_AssignmentTargetUnknown)
     };
 }

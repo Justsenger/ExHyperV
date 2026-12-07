@@ -27,7 +27,7 @@ public sealed record VmCreationResult(bool Success, Guid? VmId, string? ActualNa
     public string? DiskPath { get; init; }
     /// <summary>成功时的非阻塞调整说明；名称和目录未发生冲突时为 null。程序判断使用 NameAdjusted。</summary>
     public string? Notice => Success && NameAdjusted
-        ? $"名称或输出路径已被占用，已自动将“{RequestedName}”调整为“{ActualName}”。" : null;
+        ? SR.Vm_NameOrPathAutoAdjusted(RequestedName,ActualName) : null;
     /// <summary>主操作失败类别；成功时为 None。</summary>
     public ApiErrorKind ErrorKind { get; init; } = Success ? ApiErrorKind.None : ApiErrorKind.OperationFailed;
     /// <summary>至少一个已提交操作的结果尚未确认，可能仍在执行；不得盲目重试创建或清理保留资源。</summary>

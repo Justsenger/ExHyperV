@@ -9,14 +9,14 @@ internal static class WindowsAffinityTopology
 {
     internal static string ReadFingerprint()
     {
-        if (IntPtr.Size != 8) throw new PlatformNotSupportedException("亲和性环境核实需要 64 位进程。");
+        if (IntPtr.Size != 8) throw new PlatformNotSupportedException(SR.Processor_TopologyVerifyRequires64Bit);
         for (int attempt = 0; attempt < 3; attempt++)
         {
             uint length = 0;
             GetLogicalProcessorInformationEx(0xffff, IntPtr.Zero, ref length);
             int error = Marshal.GetLastWin32Error();
-            if (error != 122) throw new Win32Exception(error, "无法查询处理器拓扑长度。");
-            if (length is < 8 or > 4 * 1024 * 1024) throw new InvalidOperationException("处理器拓扑长度无效。");
+            if (error != 122) throw new Win32Exception(error, SR.Processor_TopologyLengthQueryFailed);
+            if (length is < 8 or > 4 * 1024 * 1024) throw new InvalidOperationException(SR.Processor_TopologyLengthInvalid);
             uint allocated = length;
             IntPtr buffer = Marshal.AllocHGlobal(checked((int)length));
             try
@@ -25,16 +25,16 @@ internal static class WindowsAffinityTopology
                 {
                     error = Marshal.GetLastWin32Error();
                     if (error == 122) continue;
-                    throw new Win32Exception(error, "无法读取处理器拓扑。");
+                    throw new Win32Exception(error, SR.Processor_TopologyReadFailed);
                 }
-                if (length > allocated) throw new InvalidOperationException("处理器拓扑超出读取缓冲区。");
+                if (length > allocated) throw new InvalidOperationException(SR.Processor_TopologyExceedsReadBuffer);
                 byte[] bytes = new byte[length];
                 Marshal.Copy(buffer, bytes, 0, bytes.Length);
                 return Fingerprint(bytes);
             }
             finally { Marshal.FreeHGlobal(buffer); }
         }
-        throw new InvalidOperationException("处理器拓扑持续变化，无法确认保存环境。");
+        throw new InvalidOperationException(SR.Processor_TopologyUnstableCannotVerify);
     }
 
     internal static string Fingerprint(ReadOnlySpan<byte> bytes)
@@ -112,7 +112,7 @@ internal static class WindowsAffinityTopology
             for (int bit = 0; bit < 64; bit++)
                 if ((mask & (1UL << bit)) != 0 && !seen.Add((group, bit))) throw Invalid();
     }
-    private static InvalidOperationException Invalid() => new("处理器拓扑记录不完整、重复或不一致，无法核实编号映射。");
+    private static InvalidOperationException Invalid() => new(SR.Processor_TopologyRecordsInconsistent);
     private static ushort U16(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data[offset..]);
     private static uint U32(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
     private static ulong U64(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt64LittleEndian(data[offset..]);

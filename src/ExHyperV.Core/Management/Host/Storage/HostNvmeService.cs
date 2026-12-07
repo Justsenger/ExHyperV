@@ -51,7 +51,7 @@ namespace ExHyperV.Services
                 if (enabled)
                 {
                     using var key = Registry.LocalMachine.CreateSubKey(OverridesKey);
-                    if (key == null) throw new InvalidOperationException("无法打开原生 NVMe 的主机配置项。");
+                    if (key == null) throw new InvalidOperationException(SR.HostStorage_NativeNvmeConfigKeyOpenFailed);
                     key.SetValue(FeatureValue, 1, RegistryValueKind.DWord);
                 }
                 else

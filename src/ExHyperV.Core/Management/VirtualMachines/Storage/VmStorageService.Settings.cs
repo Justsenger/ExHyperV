@@ -12,7 +12,7 @@ public static partial class VmStorageService
     public static async Task<ApiResponse> SetFullScsiCommandSetEnabledAsync(Guid vmId, bool enabled)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         if (enabled)
         {
             var security = await WmiApi.QueryAsync(
@@ -26,11 +26,11 @@ public static partial class VmStorageService
                 var row = security.Data[0];
                 if (row.Shielded == true)
                     return ApiResponse.Fail(
-                        "已在“高级 → 安全”开启受防护模式，需先关闭受防护模式并前往“设备 → vTPM”开启“禁用 VBS”后才能启用完整 SCSI 命令集",
+                        SR.Storage_FullScsiBlockedByShieldedMode,
                         kind: ApiErrorKind.InvalidState);
                 if (row.VbsOptOut == false)
                     return ApiResponse.Fail(
-                        "需先开启“禁用 VBS”（关机后在“设备 → vTPM”中修改）才能启用完整 SCSI 命令集",
+                        SR.Storage_FullScsiRequiresDisableVbs,
                         kind: ApiErrorKind.InvalidState);
             }
         }
@@ -45,7 +45,7 @@ public static partial class VmStorageService
         string error = result.Error ?? string.Empty;
         if (error.Contains("VirtualizationBasedSecurityOptOut", StringComparison.OrdinalIgnoreCase))
             return ApiResponse.Fail(
-                "需先开启“禁用 VBS”（关机后在“设备 → vTPM”中修改）才能启用完整 SCSI 命令集",
+                SR.Storage_FullScsiRequiresDisableVbs,
                 result.Code, result.ErrorSource, result.Exception, ApiErrorKind.InvalidState);
         return result;
     }

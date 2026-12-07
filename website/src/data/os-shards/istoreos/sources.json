@@ -72,7 +72,6 @@
           "variant_slot": "firmware-index",
           "variant_label": {
             "zh-CN": "固件目录",
-            "zh-TW": "韌體目錄",
             "en": "Firmware Index"
           },
           "url": "https://fw.koolcenter.com/iStoreOS/",
@@ -130,7 +129,6 @@
           "variant_slot": "firmware-index",
           "variant_label": {
             "zh-CN": "固件目录",
-            "zh-TW": "韌體目錄",
             "en": "Firmware Index"
           },
           "url": "https://fw.koolcenter.com/iStoreOS/",
@@ -221,7 +219,6 @@
           "variant_slot": "firmware-index",
           "variant_label": {
             "zh-CN": "固件目录",
-            "zh-TW": "韌體目錄",
             "en": "Firmware Index"
           },
           "url": "https://fw.koolcenter.com/iStoreOS/",
@@ -279,7 +276,6 @@
           "variant_slot": "firmware-index",
           "variant_label": {
             "zh-CN": "固件目录",
-            "zh-TW": "韌體目錄",
             "en": "Firmware Index"
           },
           "url": "https://fw.koolcenter.com/iStoreOS/",
@@ -370,7 +366,6 @@
           "variant_slot": "firmware-index",
           "variant_label": {
             "zh-CN": "固件目录",
-            "zh-TW": "韌體目錄",
             "en": "Firmware Index"
           },
           "url": "https://fw.koolcenter.com/iStoreOS/",

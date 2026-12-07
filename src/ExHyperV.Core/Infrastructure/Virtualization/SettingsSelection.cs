@@ -21,13 +21,13 @@ internal sealed class SettingsSelection<[DynamicallyAccessedMembers(DynamicallyA
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(names);
-        if (names.Count == 0) throw new ArgumentException("请明确指定本次修改的字段。", nameof(names));
+        if (names.Count == 0) throw new ArgumentException(SR.Infra_SettingsFieldsRequired, nameof(names));
         var supported = new HashSet<string>(allowed ?? Writable.Keys, StringComparer.Ordinal);
         var values = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (string name in names)
         {
             if (string.IsNullOrEmpty(name) || !supported.Contains(name) || !Writable.TryGetValue(name, out var property))
-                throw new ArgumentException($"不支持修改字段 {name}。", nameof(names));
+                throw new ArgumentException(SR.Infra_SettingsFieldModifyUnsupported(name), nameof(names));
             values.TryAdd(name, CopyValue(property.GetValue(model)));
         }
         return new(values);

@@ -3,6 +3,8 @@
  * Safe to import in non-browser SSR/Node test environments.
  */
 
+import { getAcceptLanguage, getUiLang, t, tf } from './i18n.js';
+
 const SESSION_KEY_PREFIX = 'exhyperv.wow.serverSession.';
 
 const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -31,19 +33,19 @@ export function pickField(obj, ...names) {
 export function normalizeServerUrl(raw) {
   const trimmed = String(raw || '').trim();
   if (!trimmed) {
-    throw new Error('请输入 ExHyperV.Server 服务地址');
+    throw new Error(t('请输入 ExHyperV.Server 服务地址'));
   }
   let parsed;
   try {
     parsed = new URL(trimmed);
   } catch {
-    throw new Error('服务地址格式无效，请输入完整的 http:// 或 https:// 地址');
+    throw new Error(t('服务地址格式无效，请输入完整的 http:// 或 https:// 地址'));
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('仅支持 http:// 或 https:// 协议的服务地址');
+    throw new Error(t('仅支持 http:// 或 https:// 协议的服务地址'));
   }
   if (parsed.username || parsed.password || (parsed.pathname && parsed.pathname !== '/') || parsed.search || parsed.hash) {
-    throw new Error('服务地址不可包含账号口令、子路径或查询参数');
+    throw new Error(t('服务地址不可包含账号口令、子路径或查询参数'));
   }
   if (!parsed.port && parsed.protocol === 'http:') {
     return `${parsed.protocol}//${parsed.hostname}`;
@@ -61,7 +63,7 @@ export function getBrowserConnectionHint(serverUrl) {
   try {
     const target = new URL(serverUrl);
     if (window.location.protocol === 'https:' && target.protocol === 'http:' && !isLoopbackHostname(target.hostname)) {
-      return '当前页面为 HTTPS 安全上下文，浏览器会阻止直连非本机 HTTP 地址，请为 ExHyperV.Server 启用 HTTPS 证书。';
+      return t('当前页面为 HTTPS 安全上下文，浏览器会阻止直连非本机 HTTP 地址，请为 ExHyperV.Server 启用 HTTPS 证书。');
     }
   } catch {}
   return '';
@@ -76,7 +78,7 @@ export function unwrapApiResponse(rawResult) {
   if (hasSuccess) {
     const ok = Boolean(pickField(rawResult, 'Success', 'success'));
     if (!ok) {
-      throw new Error(err || '宿主机操作失败');
+      throw new Error(err || t('宿主机操作失败'));
     }
     if (data !== undefined || hasData !== undefined) return data;
     return rawResult;
@@ -91,19 +93,19 @@ export function unwrapApiResponse(rawResult) {
 function formatHttpFailure(status, body, baseUrl, actionLabel) {
   const msg = pickField(body, 'error', 'Error', 'message') || '';
   if (status === 401) {
-    return msg || '访问口令或令牌无效，或会话已过期';
+    return msg || t('访问口令或令牌无效，或会话已过期');
   }
   if (status === 403) {
     const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
-    if (msg.includes('来源') && origin) {
-      return `${msg}（请在服务端参数中添加 --cors-origins ${origin}）`;
+    if ((msg.includes('来源') || /\borigin\b/i.test(msg)) && origin) {
+      return tf('{0}（请在服务端参数中添加 --cors-origins {1}）', msg, origin);
     }
-    return msg || '宿主机拒绝了当前来源或无凭证连接请求';
+    return msg || t('宿主机拒绝了当前来源或无凭证连接请求');
   }
   if (status === 429) {
-    return msg || '登录尝试过于频繁，请等待 60 秒后重试';
+    return msg || t('登录尝试过于频繁，请等待 60 秒后重试');
   }
-  return msg || `${actionLabel}失败（HTTP ${status}）`;
+  return msg || tf('{0}失败（HTTP {1}）', actionLabel, status);
 }
 
 export function createServerClient(hooks = {}) {
@@ -179,10 +181,14 @@ export function createServerClient(hooks = {}) {
 
   function prepareRequest(url, extraHeaders = {}, overrideBaseUrl = null, overrideToken = null) {
     const root = overrideBaseUrl || baseUrl;
-    if (!root) throw new Error('尚未连接到 ExHyperV.Server');
+    if (!root) throw new Error(t('尚未连接到 ExHyperV.Server'));
     const hint = getBrowserConnectionHint(root);
     if (hint) throw new Error(hint);
     const headers = { ...extraHeaders };
+    const hasAcceptLang = Object.keys(headers).some((k) => k.toLowerCase() === 'accept-language');
+    if (!hasAcceptLang) {
+      headers['Accept-Language'] = getAcceptLanguage();
+    }
     const activeToken = overrideToken ?? (!overrideBaseUrl ? token : '');
     if (activeToken) {
       headers.Authorization = `Bearer ${activeToken}`;
@@ -197,9 +203,11 @@ export function createServerClient(hooks = {}) {
       response = await fetch(`${root}${url}`, { ...init, method, headers });
     } catch (err) {
       const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
-      const rawMsg = err && err.message ? String(err.message) : '网络不可达';
+      const rawMsg = err && err.message ? String(err.message) : t('网络不可达');
       throw new Error(
-        `无法访问 ${root}（${rawMsg}）。请确认 ExHyperV.Server 正在运行${origin ? `，且已配置 --cors-origins ${origin}` : ''}`
+        origin
+          ? tf('无法访问 {0}（{1}）。请确认 ExHyperV.Server 正在运行，且已配置 --cors-origins {2}', root, rawMsg, origin)
+          : tf('无法访问 {0}（{1}）。请确认 ExHyperV.Server 正在运行', root, rawMsg)
       );
     }
 
@@ -295,7 +303,7 @@ export function createServerClient(hooks = {}) {
 
       if (!nextToken) {
         if (!cleanPass && !cleanToken) {
-          throw new Error('该宿主机已启用鉴权，请输入访问口令或 32 位以上根令牌');
+          throw new Error(t('该宿主机已启用鉴权，请输入访问口令或 32 位以上根令牌'));
         }
         const loginBody = cleanToken
           ? { token: cleanToken, clientName: 'ExHyperV.WoW' }
@@ -306,7 +314,7 @@ export function createServerClient(hooks = {}) {
         nextExpiresAt = pickField(loginReply, 'expiresAt') || '';
         nextAuthMode = cleanToken ? 'token' : 'password';
         if (!nextToken) {
-          throw new Error('登录响应中缺少会话令牌');
+          throw new Error(t('登录响应中缺少会话令牌'));
         }
       }
     }
@@ -379,7 +387,7 @@ export function createServerClient(hooks = {}) {
     while (Date.now() < deadline) {
       if (opts.signal?.aborted) {
         await cancelOperation(operationId).catch(() => {});
-        throw new Error('操作已取消');
+        throw new Error(t('操作已取消'));
       }
       const status = await requestJson(`/api/v1/operations/${safeOpId}?eventLimit=50`, 'GET', undefined, {}, null, opts.signal);
       const eventItems = Array.isArray(status?.events)
@@ -425,17 +433,17 @@ export function createServerClient(hooks = {}) {
           return opResult;
         }
         if (status?.state === 'Cancelled') {
-          return { success: false, result: null, errorKind: 'Cancelled', error: '后台操作已取消' };
+          return { success: false, result: null, errorKind: 'Cancelled', error: t('后台操作已取消') };
         }
         if (status?.state !== 'Completed') {
-          return { success: false, result: null, errorKind: status?.state || 'Failed', error: '后台操作未完成' };
+          return { success: false, result: null, errorKind: status?.state || 'Failed', error: t('后台操作未完成') };
         }
         return { success: true, result: opResult ?? null, errorKind: null, error: null };
       }
       await new Promise((resolve) => setTimeout(resolve, 300));
     }
     await cancelOperation(operationId).catch(() => {});
-    throw new Error('宿主机后台操作等待超时');
+    throw new Error(t('宿主机后台操作等待超时'));
   }
 
   async function call(apiId, args = {}, opts = {}) {
@@ -459,7 +467,7 @@ export function createServerClient(hooks = {}) {
     }
 
     if (reply && pickField(reply, 'success', 'Success') === false) {
-      throw new Error(pickField(reply, 'error', 'Error') || `调用 ${apiId} 失败`);
+      throw new Error(pickField(reply, 'error', 'Error') || tf('调用 {0} 失败', apiId));
     }
     const rawResult = reply ? pickField(reply, 'result', 'Result') ?? null : null;
     if (opts.retainResult) {
@@ -474,7 +482,7 @@ export function createServerClient(hooks = {}) {
     const raw = await call(ctorApiId, args, { retainResult: true, raw: true });
     const handle = pickField(raw, '$handle');
     if (!handle) {
-      throw new Error(`服务实例创建未返回对象句柄（${ctorApiId}）`);
+      throw new Error(tf('服务实例创建未返回对象句柄（{0}）', ctorApiId));
     }
     return handle;
   }
@@ -501,7 +509,7 @@ export function createServerClient(hooks = {}) {
   }
 
   async function issueWsTicket(scope = {}) {
-    if (!baseUrl) throw new Error('尚未连接到 ExHyperV.Server');
+    if (!baseUrl) throw new Error(t('尚未连接到 ExHyperV.Server'));
     if (!serverInfo?.authenticationMode || serverInfo.authenticationMode === 'loopback') {
       return { ticket: null, serverUrl: baseUrl };
     }
@@ -510,13 +518,14 @@ export function createServerClient(hooks = {}) {
   }
 
   async function openWebSocket(wsPath, queryParams = {}) {
-    if (!baseUrl) throw new Error('尚未连接到 ExHyperV.Server');
+    if (!baseUrl) throw new Error(t('尚未连接到 ExHyperV.Server'));
     const url = new URL(`/ws/v1/${String(wsPath).replace(/^\/+/, '')}`, baseUrl);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     const { ticket } = await issueWsTicket();
     if (ticket) {
       url.searchParams.set('ticket', ticket);
     }
+    url.searchParams.set('lang', getUiLang());
     for (const [k, v] of Object.entries(queryParams || {})) {
       if (v !== undefined && v !== null && v !== '') {
         url.searchParams.set(k, String(v));

@@ -3,6 +3,7 @@ using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text.Json;
+using ExHyperV.Server.Localization;
 using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Server.Hosting;
@@ -13,7 +14,7 @@ internal sealed record PasswordHash(int Iterations, byte[] Salt, byte[] Hash)
     internal static PasswordHash Create(string password)
     {
         if (string.IsNullOrWhiteSpace(password) || password.Length > 1024)
-            throw new ArgumentException("口令不能为空，最多接受 1024 个字符。");
+            throw new ArgumentException(L.Get("State_InvalidPassword"));
         byte[] salt = RandomNumberGenerator.GetBytes(32);
         return new(WorkFactor, salt, Derive(password, salt, WorkFactor));
     }
@@ -35,7 +36,7 @@ internal sealed class PasswordStore(string directory) : StateFiles(directory, cr
             using var file = OpenVerifiedRead(FilePath);
             if (file.Length <= 4096 && JsonSerializer.Deserialize<PasswordHash>(file) is
                 { Iterations: >= 100_000 and <= 2_000_000, Salt.Length: 32, Hash.Length: 32 } hash) return hash;
-            throw new InvalidDataException("auth.json 的口令记录无效。");
+            throw new InvalidDataException(L.Get("State_InvalidAuthFile"));
         }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
@@ -147,7 +148,7 @@ internal class StateFiles(string directory, bool credential = false)
             Marshal.ThrowExceptionForHR(Marshal.GetHRForLastWin32Error());
         var attributes = (FileAttributes)info.FileAttributes;
         if ((attributes & FileAttributes.Directory) != 0)
-            throw new UnauthorizedAccessException("状态文件路径不能是目录。");
+            throw new UnauthorizedAccessException(L.Get("State_FileCannotBeDir"));
         VerifyTrusted(attributes, () => ReadHandleAcl(handle, isDirectory: false), credential);
     }
 
@@ -171,16 +172,16 @@ internal class StateFiles(string directory, bool credential = false)
         if (error == ErrorPathNotFound)
             throw new DirectoryNotFoundException();
         if (error == ErrorAccessDenied)
-            throw new UnauthorizedAccessException("状态路径不能是重解析点或访问权限不安全。");
+            throw new UnauthorizedAccessException(L.Get("State_ReparseOrInsecureAcl"));
         Marshal.ThrowExceptionForHR(Marshal.GetHRForLastWin32Error());
-        throw new IOException("无法打开状态路径。");
+        throw new IOException(L.Get("State_OpenFailed"));
     }
 
     private static FileSystemSecurity ReadHandleAcl(SafeFileHandle handle, bool isDirectory)
     {
         uint err = GetSecurityInfo(handle, 1, 5u, out _, out _, out _, out _, out nint sd);
         if (err != 0 || sd == 0)
-            throw new UnauthorizedAccessException("状态路径的所有者或访问权限不安全，请检查权限。");
+            throw new UnauthorizedAccessException(L.Get("State_InsecureOwnerOrAcl"));
         try
         {
             uint len = GetSecurityDescriptorLength(sd);
@@ -241,7 +242,7 @@ internal class StateFiles(string directory, bool credential = false)
     private static void RejectReparsePoint(FileAttributes attributes)
     {
         if ((attributes & FileAttributes.ReparsePoint) != 0)
-            throw new UnauthorizedAccessException("状态路径不能是重解析点。");
+            throw new UnauthorizedAccessException(L.Get("State_ReparsePointRejected"));
     }
 
     internal static void VerifyTrusted(FileAttributes attributes, Func<FileSystemSecurity> readAcl, bool credential = false)
@@ -256,7 +257,7 @@ internal class StateFiles(string directory, bool credential = false)
                 rule.AccessControlType == AccessControlType.Allow && !Trusted((SecurityIdentifier)rule.IdentityReference)
                 && (rule.FileSystemRights & (FileSystemRights.Write | FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles
                     | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership | (credential ? FileSystemRights.ReadData : 0))) != 0))
-            throw new UnauthorizedAccessException("状态路径的所有者或访问权限不安全，请检查权限。");
+            throw new UnauthorizedAccessException(L.Get("State_InsecureOwnerOrAcl"));
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]

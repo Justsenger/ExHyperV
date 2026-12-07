@@ -48,10 +48,10 @@ public sealed class VmExportPackageOptions
     internal void Validate()
     {
         if (!Enum.IsDefined(CompressionLevel) || !Enum.IsDefined(Encryption) || !Enum.IsDefined(SourceHandling))
-            throw new ArgumentException("ZIP 打包选项包含无效枚举值。");
+            throw new ArgumentException(SR.VmExport_InvalidZipOptionsEnum);
         if (Encryption == VmExportEncryption.Aes256 && string.IsNullOrEmpty(Password))
-            throw new ArgumentException("AES-256 加密需要非空密码。");
+            throw new ArgumentException(SR.VmExport_Aes256RequiresPassword);
         if (Encryption == VmExportEncryption.None && Password != null)
-            throw new ArgumentException("提供密码时必须明确选择 AES-256 加密。");
+            throw new ArgumentException(SR.VmExport_PasswordRequiresAes256);
     }
 }

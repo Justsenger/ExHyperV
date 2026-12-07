@@ -14,7 +14,7 @@ public static class VmProcessorMetricFields
     /// <modification kind="readonly" />
     /// <values kind="format">从 <c>0</c> 开始的整数编号。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<int> Index = new("ProcessorMetric.Index", "虚拟处理器编号", "处理器", VmQueryCollection.Processors, "ProcessorPerformance", "Index");
+    public static readonly VmQueryField<int> Index = new("ProcessorMetric.Index", nameof(SR.Query_ProcessorMetric_Index), nameof(SR.QueryCategory_Processor), VmQueryCollection.Processors, "ProcessorPerformance", "Index");
 
     /// <summary>单个虚拟处理器使用率：单个虚拟处理器运行时间占采样时间的百分比。</summary>
     /// <fielddoc label="单个虚拟处理器使用率">
@@ -26,7 +26,7 @@ public static class VmProcessorMetricFields
     /// <modification kind="readonly" />
     /// <values kind="format">百分数；例如 <c>25</c> 表示 25%。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<double> UsagePercent = new("ProcessorMetric.UsagePercent", "逐虚拟处理器使用率", "处理器", VmQueryCollection.Processors, "ProcessorPerformance", "UsagePercent");
+    public static readonly VmQueryField<double> UsagePercent = new("ProcessorMetric.UsagePercent", nameof(SR.Query_ProcessorMetric_UsagePercent), nameof(SR.QueryCategory_Processor), VmQueryCollection.Processors, "ProcessorPerformance", "UsagePercent");
 
     internal static readonly VmQueryField[] Items = [Index, UsagePercent];
 }

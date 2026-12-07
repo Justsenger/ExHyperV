@@ -14,7 +14,7 @@ public static class VmSerialPortFields
     /// <references><see cref="VmSerialPortService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<int> PortNumber = new("Serial.PortNumber", "串口编号", "串口", VmQueryCollection.SerialPorts, "SerialPorts", "PortNumber");
+    public static readonly VmQueryField<int> PortNumber = new("Serial.PortNumber", nameof(SR.Query_Serial_PortNumber), nameof(SR.QueryCategory_SerialPort), VmQueryCollection.SerialPorts, "SerialPorts", "PortNumber");
 
     /// <summary>串口名称：虚拟串口的显示名称（如 COM 1、COM 2）。</summary>
     /// <fielddoc>
@@ -23,7 +23,7 @@ public static class VmSerialPortFields
     /// <references><see cref="VmSerialPortService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> Name = new("Serial.Name", "串口名称", "串口", VmQueryCollection.SerialPorts, "SerialPorts", "Name");
+    public static readonly VmQueryField<string> Name = new("Serial.Name", nameof(SR.Query_Serial_Name), nameof(SR.QueryCategory_SerialPort), VmQueryCollection.SerialPorts, "SerialPorts", "Name");
 
     /// <summary>命名管道路径：虚拟串口连接的宿主机命名管道路径；为空表示未连接。</summary>
     /// <fielddoc>
@@ -34,7 +34,7 @@ public static class VmSerialPortFields
     /// <references><see cref="VmSerialPortService"/>。</references>
     /// <modification kind="supported" input="pipePath" submission="单串口提交">传入空字符串或 <c>null</c> 可断开连接。<see cref="M:ExHyperV.Services.VmSerialPortService.SetPipePathAsync(System.Guid,System.Int32,System.String)"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<string> PipePath = new("Serial.PipePath", "命名管道路径", "串口", VmQueryCollection.SerialPorts, "SerialPorts", "PipePath");
+    public static readonly VmQueryField<string> PipePath = new("Serial.PipePath", nameof(SR.Query_Serial_PipePath), nameof(SR.QueryCategory_SerialPort), VmQueryCollection.SerialPorts, "SerialPorts", "PipePath");
 
     /// <summary>内核调试模式：是否为 Windows 内核调试器（WinDbg）优化串口传输。</summary>
     /// <fielddoc>
@@ -45,7 +45,7 @@ public static class VmSerialPortFields
     /// <references><see cref="VmSerialPortService"/>。</references>
     /// <modification kind="supported" input="enabled" submission="单串口提交">需要虚拟机完全关机。<see cref="M:ExHyperV.Services.VmSerialPortService.SetDebuggerModeAsync(System.Guid,System.Int32,System.Boolean)"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> DebuggerMode = new("Serial.DebuggerMode", "内核调试模式", "串口", VmQueryCollection.SerialPorts, "SerialPorts", "DebuggerMode");
+    public static readonly VmQueryField<bool> DebuggerMode = new("Serial.DebuggerMode", nameof(SR.Query_Serial_DebuggerMode), nameof(SR.QueryCategory_SerialPort), VmQueryCollection.SerialPorts, "SerialPorts", "DebuggerMode");
 
     internal static readonly VmQueryField[] Items = [PortNumber, Name, PipePath, DebuggerMode];
 }

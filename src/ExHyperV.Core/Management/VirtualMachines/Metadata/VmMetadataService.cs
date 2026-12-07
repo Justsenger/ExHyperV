@@ -63,14 +63,14 @@ public static partial class VmMetadataService
     public static async Task<ApiResponse<IReadOnlyDictionary<string, string>>> ReadAsync(Guid vmId)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse<IReadOnlyDictionary<string, string>>.Fail("虚拟机 GUID 不能为空。");
+            return ApiResponse<IReadOnlyDictionary<string, string>>.Fail(SR.Common_VmGuidRequired);
 
         var settings = await WmiApi.QueryFirstAsync(
             $"SELECT InstanceID FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemIdentifier = '{vmId:D}' AND VirtualSystemType = 'Microsoft:Hyper-V:System:Realized'",
             row => (Id: row["InstanceID"] as string, Path: row.Path.Path)).ConfigureAwait(false);
         if (!settings.HasData || string.IsNullOrWhiteSpace(settings.Data.Id))
             return ApiResponse<IReadOnlyDictionary<string, string>>.Fail(
-                settings.Success ? "找不到虚拟机的当前配置。" : settings.Error, settings.Code, settings.ErrorSource, settings.Exception, settings.ErrorKind);
+                settings.Success ? SR.Metadata_VmCurrentConfigNotFound : settings.Error, settings.Code, settings.ErrorSource, settings.Exception, settings.ErrorKind);
 
         // Match the realized configuration just as the bulk metadata reader does. A
         // general association query makes VMMS enumerate unrelated VM resources.
@@ -87,7 +87,7 @@ public static partial class VmMetadataService
         }
         if (!components.HasData || components.Data.Count != 1)
             return ApiResponse<IReadOnlyDictionary<string, string>>.Fail(
-                components.Success ? "未找到唯一的虚拟机 KVP 配置。" : components.Error, components.Code, components.ErrorSource, components.Exception, components.ErrorKind);
+                components.Success ? SR.Metadata_UniqueKvpConfigNotFound : components.Error, components.Code, components.ErrorSource, components.Exception, components.ErrorKind);
         try
         {
             return ApiResponse<IReadOnlyDictionary<string, string>>.Ok(ParseItems(components.Data[0]));
@@ -134,7 +134,7 @@ public static partial class VmMetadataService
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in document.RootElement.EnumerateObject())
         {
-            if (!seen.Add(entry.Name)) throw new InvalidDataException("控制台增强会话偏好中存在重复字段。");
+            if (!seen.Add(entry.Name)) throw new InvalidDataException(SR.Metadata_EnhancedSessionDuplicateField);
             if (entry.Name.Equals(nameof(VmConsoleFeatures.Clipboard), StringComparison.OrdinalIgnoreCase))
                 clipboard = ReadBool(entry.Value);
             else if (entry.Name.Equals(nameof(VmConsoleFeatures.AudioOutput), StringComparison.OrdinalIgnoreCase))
@@ -148,7 +148,7 @@ public static partial class VmMetadataService
         {
             JsonValueKind.True => true,
             JsonValueKind.False => false,
-            _ => throw new InvalidDataException("控制台增强会话偏好字段必须是布尔值。")
+            _ => throw new InvalidDataException(SR.Metadata_EnhancedSessionMustBeBoolean)
         };
     }
 
@@ -163,7 +163,7 @@ public static partial class VmMetadataService
             string key = NormalizeGpuDriverKey(entry.Name);
             if (key.Length == 0 || entry.Value.ValueKind != JsonValueKind.String
                 || string.IsNullOrWhiteSpace(entry.Value.GetString()) || !map.TryAdd(key, entry.Value.GetString()!.Trim()))
-                throw new InvalidDataException("无效或重复的 GPU 驱动版本记录。");
+                throw new InvalidDataException(SR.Metadata_InvalidOrDuplicateGpuDriver);
         }
         return map;
     }
@@ -222,7 +222,7 @@ public static partial class VmMetadataService
 
     private static async Task<ApiResponse> WriteAsync(Guid vmId, string key, string value, bool remove)
     {
-        if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。");
+        if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired);
         string item;
         try { item = SerializeItem(key, value); }
         catch (Exception ex) when (ex is ArgumentException or XmlException)
@@ -238,7 +238,7 @@ public static partial class VmMetadataService
             $"SELECT * FROM Msvm_ComputerSystem WHERE Name = '{vmId:D}'",
             row => row.Path.Path).ConfigureAwait(false);
         if (!target.HasData || string.IsNullOrWhiteSpace(target.Data))
-            return ApiResponse.Fail(target.Success ? "找不到虚拟机。" : target.Error, target.Code, target.ErrorSource, target.Exception, target.ErrorKind);
+            return ApiResponse.Fail(target.Success ? SR.Common_VmNotFound : target.Error, target.Code, target.ErrorSource, target.Exception, target.ErrorKind);
 
         string method = remove ? "RemoveKvpItems" : exists ? "ModifyKvpItems" : "AddKvpItems";
         var result = await WmiApi.InvokeAsync(
@@ -255,7 +255,7 @@ public static partial class VmMetadataService
         bool remains = saved.Data.TryGetValue(key, out string? actual);
         return (remove ? !remains : remains && string.Equals(actual, value, StringComparison.Ordinal))
             ? ApiResponse.Ok()
-            : ApiResponse.Fail("VMMS 提交后回读的元数据与请求不一致，请重新读取虚拟机配置。", kind: ApiErrorKind.Conflict);
+            : ApiResponse.Fail(SR.Metadata_CommitReadbackMismatch, kind: ApiErrorKind.Conflict);
     }
 
     // 列表查询一次读取全部组件，由当前已实现配置的 InstanceID 选择对应组件，排除快照配置。
@@ -284,7 +284,7 @@ public static partial class VmMetadataService
             };
             XElement instance = XElement.Load(reader);
             if (instance.Name != "INSTANCE" || (string?)instance.Attribute("CLASSNAME") != ItemClass)
-                throw new InvalidDataException("HostOnlyItems 中存在无法识别的数据实例。");
+                throw new InvalidDataException(SR.Metadata_UnrecognizedHostOnlyItem);
             var properties = instance.Elements("PROPERTY").ToDictionary(
                 property => (string?)property.Attribute("NAME") ?? string.Empty,
                 property => property.Element("VALUE")?.Value, StringComparer.OrdinalIgnoreCase);
@@ -294,11 +294,11 @@ public static partial class VmMetadataService
             if (expectedSource == 1 && sourceValue != 1) continue;
             if (sourceValue != expectedSource || !properties.TryGetValue("Name", out string? key) || string.IsNullOrEmpty(key)
                 || !properties.TryGetValue("Data", out string? value) || value is null)
-                throw new InvalidDataException("HostOnlyItems 的键、值或 Source 无效。");
+                throw new InvalidDataException(SR.Metadata_InvalidHostOnlyItemEntry);
             XmlConvert.VerifyXmlChars(key);
             XmlConvert.VerifyXmlChars(value);
             if (!result.TryAdd(key, value))
-                throw new InvalidDataException("HostOnlyItems 中存在重复键。");
+                throw new InvalidDataException(SR.Metadata_DuplicateHostOnlyItemKey);
         }
         return new ReadOnlyDictionary<string, string>(result);
     }

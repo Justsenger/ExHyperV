@@ -40,7 +40,7 @@ internal sealed class VmStorageCreationOwnership
         Func<string, Task> deleteVhd)
     {
         if (IsUncertain)
-            return ApiResponse.Fail("存储创建结果或资源归属尚未确认，已保留相关资源和磁盘文件。", kind: ApiErrorKind.OutcomeUnknown);
+            return ApiResponse.Fail(SR.Storage_CreationOwnershipUnconfirmed, kind: ApiErrorKind.OutcomeUnknown);
 
         foreach (var owned in resources.AsEnumerable().Reverse())
         {
@@ -54,16 +54,16 @@ internal sealed class VmStorageCreationOwnership
                 // 槽位标识可能被复用；相同 ID 的配置变化不能被当作原创建对象。
                 // 这仍不是原子比较删除，无法识别外部按完全相同配置重建的 ABA。
                 if (!MatchesConfiguration(current, owned))
-                    return CleanupFailure(owned.InstanceId, "资源配置已变化，可能已被其他操作接管，已保留。");
+                    return CleanupFailure(owned.InstanceId, SR.Storage_ResourceChangedAndRetained);
                 if (snapshot.Data.Any(item => SamePath(item.Parent, current.Path)))
-                    return CleanupFailure(owned.InstanceId, "资源仍有其他子设备，已保留。");
+                    return CleanupFailure(owned.InstanceId, SR.Storage_ResourceHasChildrenRetained);
 
                 var result = await remove(current.Path);
                 if (!result.Success) return result.ErrorKind == ApiErrorKind.OutcomeUnknown
                     ? result : CleanupFailure(owned.InstanceId, result.Error);
                 var after = await readCurrent();
                 if (!after.Success || after.Data == null || after.Data.Any(item => SameIdentity(item, owned)))
-                    return CleanupFailure(owned.InstanceId, "尚未确认资源已移除。");
+                    return CleanupFailure(owned.InstanceId, SR.Storage_ResourceRemovalUnconfirmed);
             }
             catch (Exception ex) { return CleanupFailure(owned.InstanceId, ex.Message); }
         }
@@ -86,7 +86,7 @@ internal sealed class VmStorageCreationOwnership
         (current.HostResources ?? []).SequenceEqual(created.HostResources ?? [], StringComparer.OrdinalIgnoreCase);
 
     private static ApiResponse CleanupFailure(string resource, string error) =>
-        ApiResponse.Fail($"无法确认存储资源已安全清理：{resource}。{error}", kind: ApiErrorKind.CleanupRequired);
+        ApiResponse.Fail(SR.Storage_ResourceCleanupUnconfirmed(resource,error), kind: ApiErrorKind.CleanupRequired);
 
     private static bool SamePath(string left, string right)
     {

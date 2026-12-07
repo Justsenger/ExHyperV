@@ -27,7 +27,7 @@ internal static class VmCpuGroupBindingStore
             string.IsNullOrWhiteSpace(expected.ConfigurationId) ||
             string.IsNullOrWhiteSpace(expected.ProcessorInstanceId))
         {
-            return ApiResponse.Fail("CPU 组绑定缺少有效的虚拟机或配置身份。",
+            return ApiResponse.Fail(SR.Processor_BindingIdentityMissing,
                 kind: ApiErrorKind.InvalidArgument);
         }
 
@@ -55,7 +55,7 @@ internal static class VmCpuGroupBindingStore
         Guid vmId, VmCpuGroupBinding? expected = null, Guid? targetGroupId = null)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse<CurrentBinding>.Fail("虚拟机 GUID 不能为空。",
+            return ApiResponse<CurrentBinding>.Fail(SR.Common_VmGuidRequired,
                 kind: ApiErrorKind.InvalidArgument);
 
         var query = await WmiApi.QueryAsync(
@@ -66,9 +66,9 @@ internal static class VmCpuGroupBindingStore
             return ApiResponse<CurrentBinding>.Fail(query.Error, query.Code,
                 query.ErrorSource, query.Exception, query.ErrorKind);
         if (!query.HasData || query.Data.Count == 0)
-            return ApiResponse<CurrentBinding>.Fail("未找到指定虚拟机。", kind: ApiErrorKind.NotFound);
+            return ApiResponse<CurrentBinding>.Fail(SR.Processor_VmNotFound, kind: ApiErrorKind.NotFound);
         if (query.Data.Count != 1)
-            return ApiResponse<CurrentBinding>.Fail("虚拟机 GUID 匹配了多个对象，未修改 CPU 组绑定。",
+            return ApiResponse<CurrentBinding>.Fail(SR.Processor_VmGuidMatchedMultipleObjects,
                 kind: ApiErrorKind.AmbiguousTarget);
         return query.Data[0];
     }
@@ -77,7 +77,7 @@ internal static class VmCpuGroupBindingStore
         ManagementObject vm, Guid vmId, VmCpuGroupBinding? expected, Guid? targetGroupId)
     {
         if (!Guid.TryParse(vm["Name"]?.ToString(), out var actualVmId) || actualVmId != vmId)
-            return ApiResponse<CurrentBinding>.Fail("查询返回的虚拟机身份与请求不符。",
+            return ApiResponse<CurrentBinding>.Fail(SR.Processor_QueryVmIdentityMismatch,
                 kind: ApiErrorKind.Conflict);
 
         using var configurationCollection = vm.GetRelated(
@@ -95,10 +95,10 @@ internal static class VmCpuGroupBindingStore
             var candidates = realized.Count > 0 ? realized : configurations.Where(item =>
                 string.Equals(item["VirtualSystemType"]?.ToString(), Definition, StringComparison.Ordinal)).ToList();
             if (candidates.Count == 0)
-                return ApiResponse<CurrentBinding>.Fail("未找到虚拟机的当前配置。",
+                return ApiResponse<CurrentBinding>.Fail(SR.Processor_VmCurrentConfigNotFound,
                     kind: ApiErrorKind.NotFound);
             if (candidates.Count != 1)
-                return ApiResponse<CurrentBinding>.Fail("虚拟机存在多个当前配置，无法确定 CPU 组绑定。",
+                return ApiResponse<CurrentBinding>.Fail(SR.Processor_VmMultipleCurrentConfigs,
                     kind: ApiErrorKind.AmbiguousTarget);
 
             var settings = candidates[0];
@@ -107,7 +107,7 @@ internal static class VmCpuGroupBindingStore
                 !Guid.TryParse(settings["VirtualSystemIdentifier"]?.ToString(), out var configurationVmId) ||
                 configurationVmId != vmId)
             {
-                return ApiResponse<CurrentBinding>.Fail("当前配置缺少有效身份或不属于指定虚拟机。",
+                return ApiResponse<CurrentBinding>.Fail(SR.Processor_ConfigIdInvalidOrWrongVm,
                     kind: ApiErrorKind.InvalidState);
             }
 
@@ -120,28 +120,28 @@ internal static class VmCpuGroupBindingStore
                 foreach (ManagementObject processor in processorCollection)
                     processors.Add(processor);
                 if (processors.Count == 0)
-                    return ApiResponse<CurrentBinding>.Fail("当前配置没有处理器设置。",
+                    return ApiResponse<CurrentBinding>.Fail(SR.Processor_ConfigMissingCpuSettings,
                         kind: ApiErrorKind.NotFound);
                 if (processors.Count != 1)
-                    return ApiResponse<CurrentBinding>.Fail("当前配置存在多个处理器设置，无法确定 CPU 组绑定。",
+                    return ApiResponse<CurrentBinding>.Fail(SR.Processor_ConfigMultipleCpuSettings,
                         kind: ApiErrorKind.AmbiguousTarget);
 
                 var processorSettings = processors[0];
                 string? processorId = processorSettings["InstanceID"]?.ToString();
                 if (string.IsNullOrWhiteSpace(processorId))
-                    return ApiResponse<CurrentBinding>.Fail("处理器设置缺少有效身份。",
+                    return ApiResponse<CurrentBinding>.Fail(SR.Processor_CpuSettingsIdMissing,
                         kind: ApiErrorKind.InvalidState);
                 if (!processorSettings.Properties.Cast<PropertyData>().Any(property =>
                     string.Equals(property.Name, "CpuGroupId", StringComparison.OrdinalIgnoreCase)))
                 {
-                    return ApiResponse<CurrentBinding>.Fail("当前处理器设置不支持 CpuGroupId。",
+                    return ApiResponse<CurrentBinding>.Fail(SR.Processor_CpuGroupIdUnsupported,
                         kind: ApiErrorKind.Unsupported);
                 }
                 // 提供程序文档以字符串 "0" 表示未绑定；也接受完整的全零 GUID。
                 string? groupValue = processorSettings["CpuGroupId"]?.ToString();
                 Guid groupId = Guid.Empty;
                 if (groupValue != "0" && !Guid.TryParse(groupValue, out groupId))
-                    return ApiResponse<CurrentBinding>.Fail("CpuGroupId 为空或不是有效 GUID，无法确认当前绑定。",
+                    return ApiResponse<CurrentBinding>.Fail(SR.Processor_CpuGroupIdInvalid,
                         kind: ApiErrorKind.InvalidState);
 
                 var binding = new VmCpuGroupBinding(vmId, configurationId, processorId, groupId);
@@ -151,7 +151,7 @@ internal static class VmCpuGroupBindingStore
                      !string.Equals(expected.ProcessorInstanceId, binding.ProcessorInstanceId, StringComparison.OrdinalIgnoreCase) ||
                      expected.GroupId != binding.GroupId))
                 {
-                    return ApiResponse<CurrentBinding>.Fail("虚拟机的当前配置或 CPU 组绑定已改变，未提交修改。",
+                    return ApiResponse<CurrentBinding>.Fail(SR.Processor_VmConfigOrBindingChangedOnCommit,
                         kind: ApiErrorKind.Conflict);
                 }
 

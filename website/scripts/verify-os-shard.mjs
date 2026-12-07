@@ -241,7 +241,7 @@ function validateCandidate(candidate, shardDef, arch, ctx, errors, warnings, opt
       }
     } else if (candidate.variant_label && typeof candidate.variant_label === 'object') {
       for (const [langKey, val] of Object.entries(candidate.variant_label)) {
-        if (!['zh-CN', 'zh-TW', 'en'].includes(langKey) || typeof val !== 'string' || !val.trim() || FORBIDDEN_UI_PUNCT.test(val)) {
+        if (!['zh-CN', 'en'].includes(langKey) || typeof val !== 'string' || !val.trim() || FORBIDDEN_UI_PUNCT.test(val)) {
           errors.push(`${ctx}: variant_label.${langKey} 非法或含禁用标点`);
         }
       }

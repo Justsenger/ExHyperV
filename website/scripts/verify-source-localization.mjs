@@ -62,7 +62,7 @@ test('preserves distinct variant_slot media specs on the same host and distingui
   const kylinZh = selectImageSources(kylinSources, { language: 'zh-CN' });
   assert.deepEqual(kylinZh.map(s => s.displayLabel), ['优麒麟官方', '开放麒麟官方']);
   const kylinTw = selectImageSources(kylinSources, { language: 'zh-TW' });
-  assert.deepEqual(kylinTw.map(s => s.displayLabel), ['優麒麟官方', '開放麒麟官方']);
+  assert.deepEqual(kylinTw.map(s => s.displayLabel), ['优麒麟官方', '开放麒麟官方']);
 });
 
 test('blocks HelloWindows, Xunlei redirects, retired pc528 and their subdomains', () => {
@@ -108,12 +108,12 @@ test('stored Bob Pony and Massgrave alternatives point to individual media and k
   assert(selectImageSources(win11, { language: 'en' }).find(s => s.provider === 'massgrave').language.startsWith('en'));
 });
 
-test('site interface localization supports zh-CN, zh-TW and en consistently with clean punctuation', async () => {
+test('site interface localization supports zh-CN and en consistently with clean punctuation', async () => {
   assert.equal(interfaceLanguage('zh-CN'), 'zh-CN');
-  assert.equal(interfaceLanguage('zh-HK'), 'zh-TW');
-  assert.equal(interfaceLanguage('zh-TW'), 'zh-TW');
+  assert.equal(interfaceLanguage('zh-HK'), 'zh-CN');
+  assert.equal(interfaceLanguage('zh-TW'), 'zh-CN');
   assert.equal(interfaceLanguage('ja-JP'), 'en');
-  assert.equal(normalizeLanguagePreference('zh-TW'), 'zh-TW');
+  assert.equal(normalizeLanguagePreference('zh-TW'), 'auto');
   assert.equal(normalizeLanguagePreference('fr-FR'), 'auto');
 
   const source = await readFile(new URL('../src/data/interface-text.js', import.meta.url), 'utf8');
@@ -136,29 +136,27 @@ test('site interface localization supports zh-CN, zh-TW and en consistently with
     'systemParameters',
   ];
   for (const key of keys) {
-    for (const lang of ['zh-CN', 'zh-TW', 'en']) {
+    for (const lang of ['zh-CN', 'en']) {
       const value = translate(key, lang);
       assert.notEqual(value, key, `Missing ${lang} translation for ${key}`);
       assert.equal(/[；;·]/.test(value), false, `Forbidden punctuation in ${lang}.${key}: ${value}`);
     }
   }
   assert.match(source, /'zh-CN':/);
-  assert.match(source, /'zh-TW':/);
+  assert.equal(source.includes("'zh-TW':"), false);
   assert.match(source, /\ben:/);
 
   const research = JSON.parse(await readFile(new URL('../src/data/gpu-pv-driver-research.json', import.meta.url), 'utf8'));
   for (const pkg of research.packages || []) {
     if (pkg.windows_gpupv_signal) {
       const enWin = translateGpuSignal(pkg.windows_gpupv_signal, 'win', 'en');
-      const twWin = translateGpuSignal(pkg.windows_gpupv_signal, 'win', 'zh-TW');
       assert.notEqual(enWin, pkg.windows_gpupv_signal, `Untranslated English Windows GPU-PV signal: ${pkg.windows_gpupv_signal}`);
-      assert.equal(/[；;·]/.test(enWin) || /[；;·]/.test(twWin), false);
+      assert.equal(/[；;·]/.test(enWin), false);
     }
     if (pkg.linux_gpupv_signal) {
       const enLin = translateGpuSignal(pkg.linux_gpupv_signal, 'linux', 'en');
-      const twLin = translateGpuSignal(pkg.linux_gpupv_signal, 'linux', 'zh-TW');
       assert.notEqual(enLin, pkg.linux_gpupv_signal, `Untranslated English Linux GPU-PV signal: ${pkg.linux_gpupv_signal}`);
-      assert.equal(/[；;·]/.test(enLin) || /[；;·]/.test(twLin), false);
+      assert.equal(/[；;·]/.test(enLin), false);
     }
   }
 
@@ -193,7 +191,7 @@ test('site interface localization supports zh-CN, zh-TW and en consistently with
         : {};
       for (const attrMatch of tag.matchAll(/\bdata-i18n(?:-(?:aria|placeholder|title))?="([^"]+)"/g)) {
         const key = attrMatch[1];
-        for (const lang of ['zh-CN', 'zh-TW', 'en']) {
+        for (const lang of ['zh-CN', 'en']) {
           const translated = translate(key, lang, vars);
           assert.notEqual(translated, key, `Untranslated ${lang} key ${key} referenced in ${rel}`);
           assert.equal(/\{[a-zA-Z0-9_]+\}/.test(translated), false, `Unresolved placeholder in ${lang}.${key}: ${translated}`);

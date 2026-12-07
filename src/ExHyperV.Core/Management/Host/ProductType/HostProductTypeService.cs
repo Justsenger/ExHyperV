@@ -145,7 +145,7 @@ public static class HostProductTypeService
             {
                 var unload = Invoke(() => backend.UnloadHive(mounted));
                 if (unload.Success) mounted = null;
-                else failure = ApiResponse.Fail(failure.Error + " 临时 hive 卸载失败：" + unload.Error,
+                else failure = ApiResponse.Fail(failure.Error + SR.ProductType_TemporaryHiveUnloadFailed + unload.Error,
                     unload.Code, unload.ErrorSource, unload.Exception, ApiErrorKind.CleanupRequired);
             }
             if (submitted || mounted != null || failure.ErrorKind == ApiErrorKind.CleanupRequired)
@@ -163,7 +163,7 @@ public static class HostProductTypeService
             if (pending.HasData)
             {
                 if (!pending.Data.IsConfirmed)
-                    return Result(HostProductTypeSwitchState.Failed, ApiResponse.Fail("恢复文件仍被占用，无法确认是否存在待重启替换，请先核对。", kind: ApiErrorKind.Conflict), pending.Data.RecoveryPaths);
+                    return Result(HostProductTypeSwitchState.Failed, ApiResponse.Fail(SR.ProductType_RecoveryFileInUse, kind: ApiErrorKind.Conflict), pending.Data.RecoveryPaths);
                 target = pending.Data.TargetType;
                 return Result(HostProductTypeSwitchState.AlreadyPending, ApiResponse.Ok(), pending.Data.RecoveryPaths);
             }
@@ -180,13 +180,13 @@ public static class HostProductTypeService
                     mounted = work.MountKey;
                     var current = backend.ReadCurrentControlSet(work.MountKey);
                     if (!current.HasData || current.Data <= 0 || current.Data > 999)
-                        return operationResult = Fail(ApiResponse.Fail(current.Success ? "无法确认离线 SYSTEM 的当前 ControlSet，已停止修改。" : current.Error,
+                        return operationResult = Fail(ApiResponse.Fail(current.Success ? SR.ProductType_OfflineControlSetUnconfirmed : current.Error,
                             current.Code, current.ErrorSource, current.Exception, current.Success ? ApiErrorKind.InvalidState : current.ErrorKind));
                     var patched = Invoke(() => backend.WriteProductType(work.MountKey, current.Data, target));
                     if (!patched.Success) return operationResult = Fail(patched);
                     var unloaded = Invoke(() => backend.UnloadHive(work.MountKey));
                     if (!unloaded.Success)
-                        return operationResult = Result(HostProductTypeSwitchState.CleanupRequired, ApiResponse.Fail("临时 hive 卸载失败，未提交替换：" + unloaded.Error,
+                        return operationResult = Result(HostProductTypeSwitchState.CleanupRequired, ApiResponse.Fail(SR.ProductType_TemporaryHiveUnloadFailedNotCommitted + unloaded.Error,
                             unloaded.Code, unloaded.ErrorSource, unloaded.Exception, ApiErrorKind.CleanupRequired));
                     mounted = null;
                     var replaced = Invoke(() => backend.ReplaceHive(work.HivePath, work.BackupPath));
@@ -197,7 +197,7 @@ public static class HostProductTypeService
                     var policy = Invoke(() => backend.ApplyShutdownEventTracker(toServer));
                     var marker = Invoke(() => backend.MarkPending(target, work));
                     if (!policy.Success || !marker.Success)
-                        return operationResult = Fail(ApiResponse.Fail($"SYSTEM 替换已提交，但后续步骤未完成。策略：{policy.Error} 挂起记录：{marker.Error}", kind: ApiErrorKind.CleanupRequired));
+                        return operationResult = Fail(ApiResponse.Fail(SR.ProductType_SystemReplacedPostStepsIncomplete(policy.Error,marker.Error), kind: ApiErrorKind.CleanupRequired));
                     return operationResult = Result(HostProductTypeSwitchState.SubmittedAwaitingRestart, ApiResponse.Ok());
                 }
                 catch (Exception error) { return operationResult = Fail(FailureFromException(error)); }
@@ -212,7 +212,7 @@ public static class HostProductTypeService
             var original = operationResult.Response;
             Exception combined = original.Exception is { } cause ? new AggregateException(cause, error) : error;
             return Result(HostProductTypeSwitchState.CleanupRequired, ApiResponse.Fail(
-                (original.Success ? string.Empty : original.Error + " ") + "临时特权清理失败：" + cleanup.Error,
+                (original.Success ? string.Empty : original.Error + " ") + SR.ProductType_TemporaryPrivilegesCleanupFailed + cleanup.Error,
                 original.Success ? cleanup.Code : original.Code,
                 original.Success ? cleanup.ErrorSource : original.ErrorSource,
                 combined, ApiErrorKind.CleanupRequired));
@@ -258,7 +258,7 @@ internal sealed class HostProductTypeBackend : IHostProductTypeBackend
         get
         {
             string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            if (string.IsNullOrWhiteSpace(localData)) throw new IOException("无法确定持久恢复材料目录。");
+            if (string.IsNullOrWhiteSpace(localData)) throw new IOException(SR.ProductType_RecoveryDirectoryUnknown);
             return Path.Combine(localData, "ExHyperV", "Recovery", "ProductTypeSwitch");
         }
     }
@@ -270,7 +270,7 @@ internal sealed class HostProductTypeBackend : IHostProductTypeBackend
             mutex = new Mutex(false, @"Global\ExHyperV.ProductTypeSwitch");
             bool entered;
             try { entered = mutex.WaitOne(0); } catch (AbandonedMutexException) { entered = true; }
-            if (!entered) { mutex.Dispose(); return ApiResponse<IDisposable>.Fail("另一个进程正在处理系统产品类型切换。", kind: ApiErrorKind.Conflict); }
+            if (!entered) { mutex.Dispose(); return ApiResponse<IDisposable>.Fail(SR.ProductType_SwitchInProgressByAnotherProcess, kind: ApiErrorKind.Conflict); }
             return ApiResponse<IDisposable>.Ok(new MutexLease(mutex));
         }
         catch (Exception error)
@@ -340,7 +340,7 @@ internal sealed class HostProductTypeBackend : IHostProductTypeBackend
             if (toServer)
             {
                 using var key = Registry.LocalMachine.CreateSubKey(path);
-                if (key == null) return ApiResponse.Fail("无法打开关机事件跟踪策略。", kind: ApiErrorKind.AccessDenied);
+                if (key == null) return ApiResponse.Fail(SR.ProductType_ShutdownTrackerPolicyOpenFailed, kind: ApiErrorKind.AccessDenied);
                 key.SetValue("ShutdownReasonOn", 0, RegistryValueKind.DWord);
             }
             else
@@ -357,7 +357,7 @@ internal sealed class HostProductTypeBackend : IHostProductTypeBackend
         try
         {
             using var key = Registry.LocalMachine.CreateSubKey(HostProductTypeService.PendingKeyPath, true, RegistryOptions.Volatile);
-            if (key == null) return ApiResponse.Fail("无法写入待重启记录。", kind: ApiErrorKind.AccessDenied);
+            if (key == null) return ApiResponse.Fail(SR.ProductType_PendingRebootRecordWriteFailed, kind: ApiErrorKind.AccessDenied);
             key.SetValue("RecoveryPaths", work.RecoveryPaths.ToArray(), RegistryValueKind.MultiString);
             key.SetValue("Target", target);
             return ApiResponse.Ok();

@@ -146,7 +146,7 @@ internal static class HostAzureFeatureSetService
         internal ApiResponse? OperationResult { get; }
 
         internal RestoreFailureException(Exception? operationError, ApiResponse? operationResult, Exception restoreError)
-            : base("未能恢复 AzureFeatureSet 操作前的原值。", GetErrors(operationError, operationResult, restoreError))
+            : base(SR.HyperV_AzureFeatureSetRestoreFailed, GetErrors(operationError, operationResult, restoreError))
         {
             OperationResult = operationResult;
         }
@@ -217,7 +217,7 @@ internal static class HostAzureFeatureSetService
             Array.Resize(ref data, checked((int)length));
             return new(true, type, data);
         }
-        throw new IOException("AzureFeatureSet 在读取期间持续变化，未修改该值。");
+        throw new IOException(SR.HyperV_AzureFeatureSetChangedDuringRead);
     }
 
     // 恢复只写目标值，不删除或回滚注册表键及其其他值。
@@ -232,7 +232,7 @@ internal static class HostAzureFeatureSetService
         else key.DeleteValue(AzureFeatureSetValue, throwOnMissingValue: false);
         key.Flush();
         if (!original.SameValue(ReadValue(key)))
-            throw new IOException("AzureFeatureSet 恢复后的原值核对失败。");
+            throw new IOException(SR.HyperV_AzureFeatureSetRestoreVerifyFailed);
     }
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]

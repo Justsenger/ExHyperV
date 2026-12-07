@@ -70,7 +70,7 @@ public static partial class VmNetworkService
             case "Msvm_EthernetSwitchPortVlanSettingData":
                 BuildVlanWrites(raw, values, selection);
                 break;
-            default: throw new ArgumentException("不支持的网卡设置类别。", nameof(featureClass));
+            default: throw new ArgumentException(SR.Network_AdapterSettingCategoryUnsupported, nameof(featureClass));
         }
         return values.Writes;
     }
@@ -111,9 +111,9 @@ public static partial class VmNetworkService
             nameof(VmNetworkAdapter.PvlanMode) or nameof(VmNetworkAdapter.PvlanPrimaryId) or nameof(VmNetworkAdapter.PvlanSecondaryId) => target.VlanMode != VlanOperationMode.Private,
             nameof(VmNetworkAdapter.PvlanSecondaryIds) => target.VlanMode != VlanOperationMode.Private || target.PvlanMode != PvlanMode.Promiscuous,
             _ => false
-        })) throw new ArgumentException("所选字段不适用于当前 VLAN 模式，需要切换模式时请同时选择 VlanMode。");
+        })) throw new ArgumentException(SR.Network_FieldsInvalidForVlanMode);
         bool Selected(string name) => mode || selection.Contains(name);
-        ushort Id(int id) => id is >= 0 and <= 4094 ? (ushort)id : throw new ArgumentException("VLAN ID 必须为 0 至 4094。");
+        ushort Id(int id) => id is >= 0 and <= 4094 ? (ushort)id : throw new ArgumentException(SR.Network_VlanIdOutOfRange);
         if (mode) values["OperationMode"] = target.VlanMode == VlanOperationMode.Off ? 1u : (uint)target.VlanMode;
         switch (target.VlanMode)
         {
@@ -129,7 +129,7 @@ public static partial class VmNetworkService
             case VlanOperationMode.Private:
                 bool role = Selected(nameof(VmNetworkAdapter.PvlanMode));
                 uint pMode = target.PvlanMode == PvlanMode.None ? 1u : (uint)target.PvlanMode;
-                if (pMode is < 1 or > 3) throw new ArgumentException("专用 VLAN 角色无效。");
+                if (pMode is < 1 or > 3) throw new ArgumentException(SR.Network_PrivateVlanRoleInvalid);
                 if (role) values["PvlanMode"] = pMode;
                 ushort primary = Id(target.PvlanPrimaryId == 0 ? 100 : target.PvlanPrimaryId);
                 if (Selected(nameof(VmNetworkAdapter.PvlanPrimaryId))) values["PrimaryVlanId"] = primary;
@@ -144,13 +144,13 @@ public static partial class VmNetworkService
                 if (pMode == 3 && selection.Contains(nameof(VmNetworkAdapter.PvlanSecondaryIds)))
                 {
                     if (target.PvlanSecondaryIds.Count == 0)
-                        throw new ArgumentException("混杂模式必须指定辅助 VLAN 列表。");
+                        throw new ArgumentException(SR.Network_PromiscuousSecondaryVlanRequired);
                     if (target.PvlanSecondaryIds.Contains(primary))
-                        throw new ArgumentException("混杂模式的辅助 VLAN 列表不能包含主 VLAN ID。");
+                        throw new ArgumentException(SR.Network_SecondaryVlanIncludesPrimary);
                     values["SecondaryVlanIdArray"] = target.PvlanSecondaryIds.Select(Id).ToArray();
                 }
                 break;
-            default: throw new ArgumentException("VLAN 模式无效。");
+            default: throw new ArgumentException(SR.Network_VlanModeInvalid);
         }
         // 只有调用方选择切换模式时才清空不适用的模式字段。
         if (mode)

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using System.Text.Json;
+using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 
 namespace ExHyperV.Server.Api;
@@ -54,7 +55,7 @@ internal sealed class ApiCatalog
             .ToDictionary(node => (string)node.Attribute("name")!, node => node) : [];
         using var model = JsonDocument.Parse(metadata);
         if (model.RootElement.GetProperty("schemaVersion").GetInt32() != 1)
-            throw new InvalidDataException("Unsupported Core API metadata version.");
+            throw new InvalidDataException(L.Get("Api_UnsupportedMetadataVersion"));
         ReferenceFingerprint = model.RootElement.GetProperty("source").GetProperty("contentSha256").GetString();
         foreach (var type in model.RootElement.GetProperty("types").EnumerateArray())
         {
@@ -87,13 +88,13 @@ internal sealed class ApiCatalog
     private static string ReadResource(string name)
     {
         using var stream = typeof(ApiCatalog).Assembly.GetManifestResourceStream(name)
-            ?? throw new InvalidDataException($"Missing API resource: {name}");
+            ?? throw new InvalidDataException(L.Format("Api_MissingResource", name));
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
 
     public MemberInfo Find(string id) => Members.TryGetValue(id, out var member) ? member
-        : throw new ArgumentException("API 标识已变化或未找到，请重新查询 /api/v1/core/catalog。");
+        : throw new ArgumentException(L.Get("Api_IdNotFound"));
 
     public string Category(MemberInfo member) => categories.GetValueOrDefault(Id(member))
         ?? categories.GetValueOrDefault(Id(member as Type ?? member.DeclaringType!), "Core");
@@ -115,7 +116,7 @@ internal sealed class ApiCatalog
 
     public Type ResolveType(string name)
     {
-        if (string.IsNullOrEmpty(name) || name.Length > 1024) throw new ArgumentException("类型名称无效或嵌套过深。");
+        if (string.IsNullOrEmpty(name) || name.Length > 1024) throw new ArgumentException(L.Get("Api_InvalidTypeOrDepth"));
         if (Types.TryGetValue(name, out var type)) return type;
         if (name.EndsWith("[]", StringComparison.Ordinal)) return ResolveType(name[..^2]).MakeArrayType();
         int bracket = name.IndexOf('[');
@@ -147,7 +148,7 @@ internal sealed class ApiCatalog
             "System.Collections.Generic.List`1" => typeof(List<>), "System.Collections.Generic.IReadOnlyList`1" => typeof(IReadOnlyList<>),
             "System.Collections.Generic.IEnumerable`1" => typeof(IEnumerable<>), "System.Collections.Generic.HashSet`1" => typeof(HashSet<>),
             "System.Collections.Generic.Dictionary`2" => typeof(Dictionary<,>), "System.Nullable`1" => typeof(Nullable<>),
-            _ => throw new ArgumentException($"类型 {name} 请使用 Core 目录内的完整名称或基础类型名。")
+            _ => throw new ArgumentException(L.Format("Api_InvalidTypeName", name))
         };
     }
 
@@ -177,7 +178,8 @@ internal sealed class ApiCatalog
         {
             apiId = id, name = member.Name, type = TypeName(declaring), kind = member.MemberType.ToString(),
             category = Category(member), group = Group(member), readOnly = IsReadOnly(member), auxiliary = ApiValuePolicy.IsHelper(member),
-            description = Text(doc?.Element("summary")) is { Length: > 0 } summary ? summary : $"{declaring.Name} 的公开{(member is ConstructorInfo ? "构造入口" : member is MethodInfo ? "方法" : "成员")}：{member.Name}",
+            description = Text(doc?.Element("summary")) is { Length: > 0 } summary ? summary
+                : L.Format(member is ConstructorInfo ? "Api_PublicCtorFallback" : member is MethodInfo ? "Api_PublicMethodFallback" : "Api_PublicMemberFallback", declaring.Name, member.Name),
             details = detail ? Text(doc?.Element("remarks")) : null,
             returns = detail ? Text(doc?.Element("returns")) : null,
             fieldDetails = detail ? doc?.Element("fielddoc")?.Elements().ToDictionary(element => element.Name.LocalName, Text) : null,
@@ -247,7 +249,7 @@ internal sealed class ApiCatalog
     public static string Id(MemberInfo member)
     {
         if (member is Type type) return "T:" + (type.FullName ?? type.Name).Replace('+', '.');
-        string prefix = member switch { MethodBase => "M:", PropertyInfo => "P:", FieldInfo => "F:", EventInfo => "E:", _ => throw new ArgumentException("成员种类无效。") };
+        string prefix = member switch { MethodBase => "M:", PropertyInfo => "P:", FieldInfo => "F:", EventInfo => "E:", _ => throw new ArgumentException(L.Get("Api_InvalidMemberKind")) };
         string name = member is ConstructorInfo ? "#ctor" : member.Name.Replace('.', '#');
         if (member is MethodInfo { IsGenericMethodDefinition: true } method) name += "``" + method.GetGenericArguments().Length;
         string owner = (member.DeclaringType!.FullName ?? member.DeclaringType.Name).Replace('+', '.');

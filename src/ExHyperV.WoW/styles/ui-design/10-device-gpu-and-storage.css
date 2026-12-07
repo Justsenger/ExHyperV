@@ -1,0 +1,1261 @@
+/* ============================================================================
+   GPU-PV Workbench Buttons, Vector Icon Box, Notification Dot & Add Card Row
+   ============================================================================ */
+.dev-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.round-icon-btn.accent {
+  background: var(--VmAccentBrush);
+  border-color: transparent;
+  color: var(--VmHeaderForegroundBrush);
+}
+
+.round-icon-btn.accent:hover {
+  background: var(--VmHeaderCheckedHoverBrush);
+}
+
+.round-icon-btn.accent:active {
+  background: var(--VmHeaderCheckedPressedBrush);
+}
+
+.round-icon-btn.accent-glyph {
+  color: var(--VmAccentBrush);
+}
+
+.round-icon-btn.red-glyph {
+  color: var(--SystemFillColorCriticalBrush);
+}
+
+.round-icon-btn.red-glyph:hover:not(:disabled) {
+  background: rgba(255, 153, 164, 0.14);
+  border-color: rgba(255, 153, 164, 0.36);
+}
+
+.round-icon-btn.red-glyph.is-active {
+  background: rgba(255, 153, 164, 0.20);
+  border-color: var(--SystemFillColorCriticalBrush);
+}
+
+.winui-window[data-theme="light"] .round-icon-btn.red-glyph:hover:not(:disabled) {
+  background: rgba(196, 43, 28, 0.10);
+  border-color: rgba(196, 43, 28, 0.32);
+}
+
+.winui-window[data-theme="light"] .round-icon-btn.red-glyph.is-active {
+  background: rgba(196, 43, 28, 0.15);
+  border-color: var(--SystemFillColorCriticalBrush);
+}
+
+.round-icon-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #FF7364 0%, #FF3B30 58%, #D91E16 100%);
+  border: 1.5px solid #2A2A2A;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.winui-window[data-theme="light"] .round-icon-dot {
+  border-color: #F3F3F3;
+}
+
+.dev-gpu-vector-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #0d1829;
+  border: 1px solid rgba(122, 162, 212, 0.45);
+  box-sizing: border-box;
+}
+
+.dev-gpu-vector-box--nvidia {
+  background: #0a1406;
+  border-color: rgba(118, 185, 0, 0.48);
+}
+
+.dev-gpu-vector-box--amd {
+  background: #1a0709;
+  border-color: rgba(237, 28, 36, 0.82);
+}
+
+.dev-gpu-vector-box--intel {
+  background: #041022;
+  border-color: rgba(0, 145, 234, 0.78);
+}
+
+.dev-gpu-vector-box--qualcomm {
+  background: #000000;
+  border-color: rgba(231, 19, 36, 0.85);
+}
+
+.dev-gpu-vector-box--lisuan {
+  background: #1f1f1f;
+  border-color: rgba(243, 152, 0, 0.56);
+}
+
+.dev-gpu-vector-box--moore-threads {
+  background: #1a0d05;
+  border-color: rgba(255, 106, 0, 0.72);
+}
+
+.dev-gpu-vector-box--glenfly {
+  background: #071724;
+  border-color: rgba(34, 195, 230, 0.65);
+}
+
+.dev-gpu-vector-box--zhaoxin {
+  background: #0a1326;
+  border-color: rgba(92, 124, 250, 0.68);
+}
+
+.dev-gpu-vector-box--innosilicon {
+  background: #130a24;
+  border-color: rgba(167, 139, 250, 0.68);
+}
+
+.dev-gpu-vector-box--matrox {
+  background: #071a14;
+  border-color: rgba(32, 201, 151, 0.65);
+}
+
+.dev-gpu-vector-box--generic {
+  background: #0d1829;
+  border-color: rgba(122, 162, 212, 0.45);
+}
+
+.dev-gpu-vector-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.winui-btn.is-compact {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+
+.round-icon-btn.is-sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+}
+
+.round-icon-btn.is-fab {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  backdrop-filter: blur(16px);
+}
+
+.round-icon-btn.is-fab:not(.accent),
+.dev-fab-dock > .winui-btn:not(.accent) {
+  background: rgba(44, 44, 44, 0.92);
+  border-color: var(--ControlStrokeColorSecondaryBrush);
+  backdrop-filter: blur(16px);
+}
+
+.winui-window[data-theme="light"] .round-icon-btn.is-fab:not(.accent),
+.winui-window[data-theme="light"] .dev-fab-dock > .winui-btn:not(.accent) {
+  background: rgba(252, 252, 252, 0.94);
+}
+
+.vm-pagetabs-trailing {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0 0 0 12px;
+}
+
+.dev-bottom-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.dev-add-card-row {
+  width: 100%;
+  min-height: 64px;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--SubtleFillColorTertiaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  text-align: left;
+  outline: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.dev-add-card-row:hover {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border-color: var(--ControlStrokeColorDefaultBrush);
+}
+
+.dev-add-card-row:active {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.dev-add-card-row:focus-visible {
+  outline: 2px solid var(--VmAccentBrush);
+  outline-offset: 2px;
+}
+
+.dev-add-card-row.is-empty {
+  background: var(--CardBackgroundFillColorDefaultBrush);
+}
+
+.dev-add-card-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dev-add-card-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 7px;
+  background: var(--SubtleFillColorSecondaryBrush);
+  border: 1px solid var(--DividerStrokeColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 16px;
+}
+
+.dev-add-card-badge.is-circle {
+  border-radius: 19px;
+}
+
+.dev-add-card-badge.is-accent {
+  background: var(--VmAccentBrush);
+  border-color: transparent;
+  color: var(--VmHeaderForegroundBrush);
+}
+
+.dev-add-card-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.dev-add-card-sub {
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+  margin-top: 2px;
+}
+
+.dev-stack.has-floating-fab {
+  min-height: 100%;
+  box-sizing: border-box;
+  padding-bottom: 4px;
+}
+
+.dev-fab-dock {
+  margin-top: auto;
+  position: sticky;
+  bottom: 4px;
+  align-self: flex-end;
+  pointer-events: none;
+  padding-top: 10px;
+  z-index: 6;
+}
+
+.dev-fab-dock > * {
+  pointer-events: auto;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36), 0 1px 4px rgba(0, 0, 0, 0.22);
+}
+
+.winui-window[data-theme="light"] .dev-fab-dock > * {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16), 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+
+.dev-fab-dock > .winui-btn.is-fab-pill {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 19px;
+}
+
+/* ============================================================================
+   Storage Device Workbench Extensions (Mirrors GPU-PV Layout Vocabulary)
+   ============================================================================ */
+.dev-b-head .tc-head-icon-box,
+.dev-picker-row .tc-head-icon-box {
+  margin-top: 0;
+}
+
+.tc-head-icon-box.is-dimmed {
+  opacity: 0.62;
+}
+
+.dev-b-sub.is-caution {
+  color: var(--SystemFillColorCautionBrush);
+}
+
+.dev-b-sub-part + .dev-b-sub-part {
+  margin-left: 8px;
+}
+
+.dev-slot-grid {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.15fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px 14px;
+  padding: 14px 24px 16px;
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+
+.dev-slot-grid .winui-select,
+.dev-slot-grid .isa-pill-track {
+  height: 34px;
+  font-size: 13.5px;
+}
+
+.dev-slot-grid .winui-select {
+  border-radius: 5px;
+}
+
+.dev-inline-media-box {
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+  padding: 12px 16px 14px;
+  background: var(--SubtleFillColorTertiaryBrush);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dev-b-card.is-expanded > .dev-inline-media-box {
+  border-top: none;
+}
+
+.dev-inline-media-box + .dev-b-body {
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+
+.dev-inline-media-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dev-inline-media-row .winui-textbox {
+  flex: 1;
+  min-width: 0;
+}
+
+.dev-b-actions .winui-switch {
+  margin: 0 2px;
+}
+
+.winui-textbox:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dt-kv-head-copy:disabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
+}
+
+.dev-inline-danger-box {
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+  padding: 12px 16px;
+  background: rgba(196, 43, 28, 0.10);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.winui-window[data-theme="light"] .dev-inline-danger-box {
+  background: rgba(196, 43, 28, 0.06);
+}
+
+.dev-inline-danger-info {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.dev-inline-danger-icon {
+  font-size: 16px;
+  color: var(--SystemFillColorCriticalBrush);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.dev-inline-danger-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dev-inline-danger-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.dev-inline-danger-path {
+  font-family: Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dev-inline-danger-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+   Add Storage Subpage Candidates (5 Layout Architectures)
+   ============================================================================ */
+.st-add-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+
+.st-add-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.st-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.st-back-btn:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.st-back-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.st-back-link-btn:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.st-add-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  line-height: 1.25;
+}
+
+.st-add-subtitle {
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.st-slot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--SubtleFillColorSecondaryBrush);
+  border: 1px solid var(--DividerStrokeColorDefaultBrush);
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.st-slot-pill strong {
+  color: var(--TextFillColorPrimaryBrush);
+  font-weight: 600;
+  font-family: 'Cascadia Mono', Consolas, monospace;
+}
+
+.st-slot-pill.is-caution {
+  background: rgba(252, 225, 0, 0.12);
+  border-color: rgba(252, 225, 0, 0.35);
+  color: var(--SystemFillColorCautionBrush);
+}
+
+.st-slot-pill.is-clickable {
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.st-slot-pill.is-clickable:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+  border-color: var(--ControlStrokeColorDefaultBrush);
+}
+
+.isa-pill-track.cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.isa-pill-track.inline-width.cols-3,
+.st-source-track {
+  width: fit-content;
+  min-width: 348px;
+  max-width: 100%;
+  grid-template-columns: repeat(3, minmax(max-content, auto));
+}
+
+/* Full-width stacked rows inside WinUI card so long file paths aren't crushed */
+.st-field-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--CardStrokeColorDefaultBrush);
+}
+
+.st-field-stack:last-child {
+  border-bottom: none;
+}
+
+.st-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.st-field-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.st-field-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.st-field-hint {
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.st-input-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.st-input-group .winui-textbox {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  font-family: 'Segoe UI Variable Text', 'Microsoft YaHei UI', sans-serif;
+}
+
+.st-input-group .winui-textbox.is-mono {
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: 13px;
+}
+
+.st-unit-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 4px;
+  background: var(--SubtleFillColorSecondaryBrush);
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  font-size: 12.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  flex-shrink: 0;
+}
+
+.st-slider-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 24px 16px;
+  border-bottom: 1px solid var(--CardStrokeColorDefaultBrush);
+}
+
+.st-slider-block:last-child {
+  border-bottom: none;
+}
+
+.st-slider-block .energy-card-head {
+  min-height: 28px;
+}
+
+.st-adv-slider-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 20px;
+  padding: 14px 24px 18px;
+  border-bottom: 1px solid var(--CardStrokeColorDefaultBrush);
+}
+
+.st-adv-slider-grid:last-child {
+  border-bottom: none;
+}
+
+.st-adv-slider-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.st-adv-slider-col .energy-card-head {
+  min-height: 24px;
+}
+
+.st-adv-slider-col .energy-num-input.compact-num {
+  font-size: 18px;
+}
+
+.st-adv-slider-col .energy-num-input.compact-num.is-readonly {
+  width: auto;
+  max-width: none;
+  padding: 0;
+  cursor: default;
+  user-select: none;
+}
+
+.st-adv-slider-col .winui-energy-slider {
+  margin-top: 2px;
+}
+
+.st-readonly-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 4px;
+  background: var(--SubtleFillColorTertiaryBrush);
+  border: 1px solid var(--DividerStrokeColorDefaultBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* Parent disk & inline storage banner (inherits ExHyperV WinUI FloatingNoticeBanner / InfoBar) */
+.winui-floating-banner.is-inline {
+  position: static;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  width: 100%;
+  max-width: none;
+  z-index: auto;
+  margin-top: 2px;
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 6px;
+  box-shadow: none;
+  backdrop-filter: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.st-pinspect-line {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.4;
+  overflow: hidden;
+}
+
+.st-pinspect-title {
+  color: var(--TextFillColorPrimaryBrush);
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.st-pinspect-line:has(.st-pinspect-chain) {
+  white-space: nowrap;
+}
+
+.st-pinspect-line:has(.st-pinspect-chain) .st-pinspect-title {
+  flex-shrink: 0;
+}
+
+.st-pinspect-chain {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.st-pinspect-missing {
+  color: var(--SystemFillColorCriticalBrush);
+}
+
+.st-pinspect-fix-btn {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Visual Parent Chain Merge Depth Selector */
+.st-mchain-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 2px;
+}
+
+.st-mchain-node {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
+.st-mchain-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 12px;
+}
+
+.st-mchain-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--TextFillColorTertiaryBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  box-sizing: border-box;
+  flex-shrink: 0;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+}
+
+.st-mchain-dot.is-source {
+  border-color: var(--VmAccentBrush);
+  background: var(--VmAccentBrush);
+}
+
+.st-mchain-dot.is-passthrough {
+  border-color: var(--VmAccentBrush);
+  background: color-mix(in srgb, var(--VmAccentBrush) 35%, transparent);
+}
+
+.st-mchain-dot.is-target {
+  width: 14px;
+  height: 14px;
+  margin-top: -1px;
+  border-color: var(--VmAccentBrush);
+  background: var(--VmAccentBrush);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--VmAccentBrush) 22%, transparent);
+}
+
+.st-mchain-line {
+  width: 2px;
+  flex: 1 1 auto;
+  min-height: 12px;
+  margin: 2px 0 -10px;
+  background: var(--DividerStrokeColorDefaultBrush);
+  transition: background 0.14s ease;
+}
+
+.st-mchain-line.is-active {
+  background: var(--VmAccentBrush);
+}
+
+.st-mchain-line.is-dim {
+  background: transparent;
+  border-left: 2px dashed var(--DividerStrokeColorDefaultBrush);
+  width: 0;
+}
+
+.st-mchain-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 11px;
+  margin-bottom: 6px;
+  border-radius: 6px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  text-align: left;
+  font-family: inherit;
+  transition: border-color 0.14s ease, background 0.14s ease, opacity 0.14s ease;
+}
+
+button.st-mchain-card {
+  cursor: pointer;
+  width: 100%;
+}
+
+button.st-mchain-card:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.st-mchain-card.is-source {
+  background: var(--SubtleFillColorSecondaryBrush);
+  border-style: dashed;
+}
+
+.st-mchain-card.is-passthrough {
+  border-color: color-mix(in srgb, var(--VmAccentBrush) 45%, var(--CardStrokeColorDefaultBrush));
+  background: color-mix(in srgb, var(--VmAccentBrush) 8%, var(--CardBackgroundFillColorDefaultBrush));
+}
+
+.st-mchain-card.is-target {
+  border-color: var(--VmAccentBrush);
+  background: color-mix(in srgb, var(--VmAccentBrush) 14%, var(--CardBackgroundFillColorDefaultBrush));
+}
+
+.st-mchain-card.is-untouched {
+  opacity: 0.62;
+}
+
+.st-mchain-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.st-mchain-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--SubtleFillColorTertiaryBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.st-mchain-card.is-target .st-mchain-badge {
+  background: var(--VmAccentBrush);
+  color: var(--VmHeaderForegroundBrush);
+}
+
+.st-mchain-card.is-passthrough .st-mchain-badge {
+  color: var(--VmAccentBrush);
+}
+
+.st-mchain-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.st-mchain-path {
+  font-size: 11.5px;
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  color: var(--TextFillColorTertiaryBrush);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.st-mchain-status {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.st-mchain-card.is-target .st-mchain-status {
+  color: var(--VmAccentBrush);
+  font-weight: 600;
+}
+
+.st-mchain-card.is-passthrough .st-mchain-status {
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+/* Variant 2: 2x2 Intent Selection Tiles */
+.st-intent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.st-intent-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 7px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.st-intent-tile:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+}
+
+.st-intent-tile.active {
+  background: var(--SubtleFillColorSecondaryBrush);
+  border-color: rgba(var(--VmAccentRgb), 0.55);
+}
+
+.st-intent-tile.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--VmAccentBrush);
+}
+
+.st-intent-tile-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  background: var(--ControlFillColorDefaultBrush);
+  border: 1px solid var(--DividerStrokeColorDefaultBrush);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: var(--TextFillColorSecondaryBrush);
+  flex-shrink: 0;
+}
+
+.st-intent-tile.active .st-intent-tile-icon {
+  color: var(--VmAccentBrush);
+  border-color: rgba(var(--VmAccentRgb), 0.35);
+  background: rgba(var(--VmAccentRgb), 0.12);
+}
+
+.st-intent-tile-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.st-intent-tile-desc {
+  font-size: 11.5px;
+  color: var(--TextFillColorSecondaryBrush);
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+/* Variant 3 & 5: Underlined WinUI Pivot Strip */
+.st-pivot-track {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.st-pivot-track.has-actions {
+  justify-content: space-between;
+  gap: 12px;
+  overflow: visible;
+}
+
+.st-pivot-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.st-pivot-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-bottom: 0;
+}
+
+.st-pivot-actions .winui-btn {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.st-pivot-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 12px 2px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.12s ease, background-color 0.12s ease;
+}
+
+.st-pivot-btn.is-muted {
+  opacity: 0.62;
+}
+
+.st-pivot-btn:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.st-pivot-btn.active {
+  color: var(--TextFillColorPrimaryBrush);
+  font-weight: 600;
+}
+
+.st-pivot-btn.active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--VmAccentBrush);
+}
+
+/* Variant 4: Left Navigation Rail + Right Detail Form */
+.st-split-shell {
+  display: grid;
+  grid-template-columns: 186px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.st-split-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+}
+
+.st-split-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.st-split-nav-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.st-split-nav-btn:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.st-split-nav-btn.active {
+  background: var(--SubtleFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+  font-weight: 600;
+}
+
+.st-split-nav-btn.active::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--VmAccentBrush);
+}
+
+.st-split-rail-slot {
+  margin-top: 6px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  background: var(--SubtleFillColorTertiaryBrush);
+  border: 1px solid var(--DividerStrokeColorDefaultBrush);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.st-split-rail-slot-lbl {
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
+.st-split-rail-slot-val {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--TextFillColorPrimaryBrush);
+  font-family: 'Cascadia Mono', Consolas, monospace;
+}
+
+.st-split-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.st-split-main-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 2px 6px;
+  border-bottom: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+
+/* Variant 5: Compact Footer with Inline Collapsible Slot Picker */
+.st-slim-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+.st-slim-slot-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.st-slim-slot-trigger:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.st-slim-slot-trigger strong {
+  color: var(--TextFillColorPrimaryBrush);
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  font-weight: 600;
+}
+
+.st-slim-slot-drawer {
+  border-radius: 8px;
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  overflow: hidden;
+}
+
+.dev-kv-inline-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+

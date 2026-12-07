@@ -158,7 +158,7 @@ public sealed class PcieAssignmentSession
         try
         {
             if (decision != null && (!State.RequiresDecision || State.RequestId != decision.RequestId))
-                throw new InvalidOperationException("决定不属于当前待确认请求，可能已经过期或提交过。");
+                throw new InvalidOperationException(SR.Pcie_ConfirmationDecisionInvalid);
             if (State.IsFinished || (State.RequiresDecision && decision == null)) return State;
             try
             {
@@ -304,7 +304,7 @@ public sealed class PcieAssignmentSession
                     ? await online(_device.InstanceId, disk)
                     : await _backend.SetDiskOffline(disk.Number, false);
                 Record("RestoreDiskOnline", disk.Number.ToString(System.Globalization.CultureInfo.InvariantCulture), restored);
-                if (!restored.Success) errors.Add($"磁盘 #{disk.Number} 恢复联机失败：{restored.Error}");
+                if (!restored.Success) errors.Add(SR.Pcie_DiskOnlineRestoreFailed(disk.Number,restored.Error));
                 if (restored.ErrorKind == ApiErrorKind.OutcomeUnknown) break;
             }
         }
@@ -345,9 +345,9 @@ public sealed class PcieAssignmentSession
             try
             {
                 var restored = await _backend.SetDiskOffline(disk.Number, disk.IsOffline);
-                if (!restored.Success) cleanupErrors.Add($"磁盘 #{disk.Number} 恢复失败：{restored.Error}");
+                if (!restored.Success) cleanupErrors.Add(SR.Pcie_DiskRestoreFailed(disk.Number,restored.Error));
             }
-            catch (Exception error) { cleanupErrors.Add($"磁盘 #{disk.Number} 恢复失败：{error.Message}"); }
+            catch (Exception error) { cleanupErrors.Add(SR.Pcie_DiskRestoreFailed(disk.Number,error.Message)); }
         }
         return cleanupErrors.Count == 0 ? outcome : ApiResponse.Fail(
             outcome.Error + "\n" + string.Join("\n", cleanupErrors), exception: outcome.Exception, kind: ApiErrorKind.CleanupRequired);
@@ -368,7 +368,7 @@ public sealed class PcieAssignmentSession
         _steps.Add(OperationStepResult.From(name, result) with { ResourceId = resourceId });
 
     private static ApiResponse QueryResult<T>(ApiResponse<T> result) => result.HasData ? ApiResponse.Ok()
-        : ApiResponse.Fail(result.Success ? "查询没有提供所需数据。" : result.Error, result.Code,
+        : ApiResponse.Fail(result.Success ? SR.Pcie_QueryDataMissing : result.Error, result.Code,
             result.ErrorSource, result.Exception, result.Success ? ApiErrorKind.NotFound : result.ErrorKind);
 
     private PcieAssignmentState Publish(PcieAssignmentState state)

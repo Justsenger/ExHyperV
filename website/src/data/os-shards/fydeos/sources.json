@@ -223,7 +223,6 @@
           "variant_slot": "release-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "auth_required": false,
@@ -347,7 +346,6 @@
           "variant_slot": "release-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "auth_required": false,
@@ -438,7 +436,6 @@
           "variant_slot": "release-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "auth_required": false,
@@ -530,7 +527,6 @@
           "variant_slot": "release-page",
           "variant_label": {
             "zh-CN": "官方下载页",
-            "zh-TW": "官方下載頁",
             "en": "Download Page"
           },
           "auth_required": false,

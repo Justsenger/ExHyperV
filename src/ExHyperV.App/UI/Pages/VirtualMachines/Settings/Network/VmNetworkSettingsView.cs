@@ -395,7 +395,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
                     ? adapter.IpAddresses.Where(s => IPAddress.TryParse(s, out var ip) && ip.AddressFamily == family).ToArray()
                     : [];
                 string value = ips.Length == 0 ? (readingIps && adapter.IsConnected ? L10n.Get("Net_Querying") : L10n.Get("Common_NotRetrieved"))
-                    : string.Join("，", ips);
+                    : string.Join(L10n.Get("Common_CommaSeparator"), ips);
                 host.Content = KvTile(this, ipLabel, value);
             }
             updateIpTiles.Add(Update);

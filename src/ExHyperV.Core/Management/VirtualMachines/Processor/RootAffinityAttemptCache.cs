@@ -14,7 +14,7 @@ internal sealed class RootAffinityAttemptCache
         Guid vmId, IReadOnlyList<int> indices, RootAffinityWorkflowOperations operations)
     {
         if (vmId == Guid.Empty || indices is null || operations is null)
-            return ApiResponse<RootProcessAffinity>.Fail("虚拟机身份、处理器列表或平台操作无效。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<RootProcessAffinity>.Fail(SR.Processor_VmCpuListOrPlatformOperationInvalid, kind: ApiErrorKind.InvalidArgument);
 
         RootProcessAffinity before;
         int[] selection;
@@ -22,9 +22,9 @@ internal sealed class RootAffinityAttemptCache
         {
             selection = indices.ToArray();
             var read = await operations.ReadProcess(vmId).ConfigureAwait(false);
-            if (!read.HasData) return EmptyAsFailure(read, "无法确认本次应用前的虚拟机进程。");
+            if (!read.HasData) return EmptyAsFailure(read, SR.Processor_PreApplyVmProcessUnconfirmed);
             if (!ValidIdentity(read.Data))
-                return ApiResponse<RootProcessAffinity>.Fail("虚拟机进程身份或创建时间无效。", kind: ApiErrorKind.InvalidState);
+                return ApiResponse<RootProcessAffinity>.Fail(SR.Processor_VmProcessIdentityOrTimeInvalid, kind: ApiErrorKind.InvalidState);
             before = read.Data;
         }
         catch (Exception error)
@@ -40,7 +40,7 @@ internal sealed class RootAffinityAttemptCache
             // 明确保存不检查 ShouldRestore：调用方可再次应用，并覆盖本实例的旧记录。
             result = await operations.ApplyProcess(vmId, selection).ConfigureAwait(false);
             if (result.Success && (!result.HasData || !ValidIdentity(result.Data)))
-                result = ApiResponse<RootProcessAffinity>.Fail("亲和性应用返回成功，但未提供有效的进程身份。",
+                result = ApiResponse<RootProcessAffinity>.Fail(SR.Processor_ApplySuccessProcessIdMissing,
                     kind: ApiErrorKind.OutcomeUnknown);
         }
         catch (Exception error)
@@ -57,7 +57,7 @@ internal sealed class RootAffinityAttemptCache
     internal async Task<ApiResponse<bool>> ShouldRestoreAsync(Guid vmId, RootAffinityWorkflowOperations operations)
     {
         if (vmId == Guid.Empty || operations is null)
-            return ApiResponse<bool>.Fail("虚拟机身份或平台操作无效。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<bool>.Fail(SR.Processor_VmIdentityOrPlatformOperationInvalid, kind: ApiErrorKind.InvalidArgument);
         if (!attempts.TryGetValue(vmId, out var prior)) return ApiResponse<bool>.Ok(true);
         // 失败响应没有携带实际写入句柄的身份；前置读取与写入之间 VM 可能已重启。
         // 因此 OutcomeUnknown 不可仅凭看见新 PID 就自动解除，明确 Save 才能更新本进程记录。
@@ -74,14 +74,14 @@ internal sealed class RootAffinityAttemptCache
                 kind: error is UnauthorizedAccessException ? ApiErrorKind.AccessDenied : ApiErrorKind.OperationFailed);
         }
         if (current is null)
-            return ApiResponse<bool>.Fail("进程查询没有返回结果。", kind: ApiErrorKind.OperationFailed);
+            return ApiResponse<bool>.Fail(SR.Processor_ProcessQueryEmpty, kind: ApiErrorKind.OperationFailed);
         if (!current.HasData)
         {
-            var failure = EmptyAsFailure(current, "无法确认启动恢复对应的虚拟机进程。");
+            var failure = EmptyAsFailure(current, SR.Processor_StartupRestoreProcessUnconfirmed);
             return CopyFailure(failure);
         }
         if (!ValidIdentity(current.Data))
-            return ApiResponse<bool>.Fail("虚拟机进程身份或创建时间无效。", kind: ApiErrorKind.InvalidState);
+            return ApiResponse<bool>.Fail(SR.Processor_VmProcessIdentityOrTimeInvalid, kind: ApiErrorKind.InvalidState);
         if (current.Data.ProcessId != prior.ProcessId || current.Data.CreationTime != prior.CreationTime)
         {
             // 只删除刚才读取的记录；不覆盖并发的其他实例记录。

@@ -1,0 +1,837 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Cli_Help" xml:space="preserve">
+    <value>ExHyperV.Server manages Hyper-V using the permissions of the current Windows process.
+--url &lt;address&gt; defaults to http://127.0.0.1:5191, supports HTTP and HTTPS.
+--cors-origins &lt;origins&gt; specifies comma-separated trusted browser Origins.
+--lang &lt;auto|zh-CN|en&gt; selects output and default API language (or set EXHYPERV_SERVER_LANG).
+--read-only executes only contract-verified read-only APIs.
+--toolsets &lt;groups&gt; selects comma-separated groups from core,host,vm,devices,console,utilities.
+--state-dir &lt;directory&gt; sets the persistent state directory (or set EXHYPERV_SERVER_STATE_DIRECTORY).
+--set-password reads one line from standard input and saves the access password, --password &lt;password&gt; supplies it directly.
+--clear-password clears the persisted password. Restart a running service after changing it via CLI.
+EXHYPERV_SERVER_TOKEN accepts 32 to 512 ASCII letters, digits, or -._~+/= characters.
+Non-loopback listening requires a configured token or password. Use HTTPS for remote credentials.
+--service runs under the Windows Service lifecycle. In console mode press Ctrl+C, or send a single 'shutdown' line when stdin is redirected.
+--save-config saves the effective configuration to server.json in the state directory and exits. --read-write overrides read-only config.
+--install-service registers an auto-start Windows service. --uninstall-service unregisters the service.
+--service-name &lt;name&gt; specifies the SCM service name, default ExHyperV.Server.
+--contract-fingerprint prints the current Core contract fingerprint.
+--verify-contracts verifies the embedded fingerprint and exits non-zero when the contract changes.
+--api-catalog exports the full Core API catalog.
+--version prints the version. --help or -h shows this help.</value>
+  </data>
+  <data name="Cli_ContractChanged" xml:space="preserve">
+    <value>The public Core contract has changed. Review signatures and permission classifications, then update the fingerprint.</value>
+  </data>
+  <data name="Cli_ConfigSaved" xml:space="preserve">
+    <value>Runtime configuration saved.</value>
+  </data>
+  <data name="Cli_PasswordSaved" xml:space="preserve">
+    <value>Access password saved.</value>
+  </data>
+  <data name="Cli_PasswordCleared" xml:space="preserve">
+    <value>Access password cleared.</value>
+  </data>
+  <data name="Cli_StdinPasswordRequired" xml:space="preserve">
+    <value>Standard input must provide one line for the password.</value>
+  </data>
+  <data name="Cli_PasswordPrompt" xml:space="preserve">
+    <value>Enter access password: </value>
+  </data>
+  <data name="Err_InvalidLang" xml:space="preserve">
+    <value>--lang must be auto, zh-CN, or en.</value>
+  </data>
+  <data name="Err_DuplicateArg" xml:space="preserve">
+    <value>Duplicate launch argument.</value>
+  </data>
+  <data name="Err_MissingArgValue" xml:space="preserve">
+    <value>Please provide a value for {0}.</value>
+  </data>
+  <data name="Err_MultipleCommands" xml:space="preserve">
+    <value>Select only one launch command at a time.</value>
+  </data>
+  <data name="Err_UnknownArg" xml:space="preserve">
+    <value>Unknown launch argument. Run with --help to see usage.</value>
+  </data>
+  <data name="Err_InvalidStateDir" xml:space="preserve">
+    <value>Please provide a valid state directory.</value>
+  </data>
+  <data name="Err_ConflictingAccessMode" xml:space="preserve">
+    <value>Select only one access mode.</value>
+  </data>
+  <data name="Err_InvalidUrl" xml:space="preserve">
+    <value>--url must use an HTTP or HTTPS IP address or localhost, for example http://127.0.0.1:5191.</value>
+  </data>
+  <data name="Err_InvalidOrigin" xml:space="preserve">
+    <value>A standard HTTP or HTTPS Origin is required.</value>
+  </data>
+  <data name="Err_InvalidToolsets" xml:space="preserve">
+    <value>Available toolsets: {0}.</value>
+  </data>
+  <data name="Common_OperationFailed" xml:space="preserve">
+    <value>Operation failed.</value>
+  </data>
+  <data name="Common_VerifyResourceState" xml:space="preserve">
+    <value>Verify the actual state of the resource.</value>
+  </data>
+  <data name="Common_ServerStopping" xml:space="preserve">
+    <value>Server is shutting down.</value>
+  </data>
+  <data name="Common_ServiceStopping" xml:space="preserve">
+    <value>Service is stopping.</value>
+  </data>
+  <data name="Api_UnsupportedMetadataVersion" xml:space="preserve">
+    <value>Unsupported Core API metadata version.</value>
+  </data>
+  <data name="Api_MissingResource" xml:space="preserve">
+    <value>Missing API resource: {0}</value>
+  </data>
+  <data name="Api_IdNotFound" xml:space="preserve">
+    <value>API identifier changed or was not found. Query /api/v1/core/catalog again.</value>
+  </data>
+  <data name="Api_InvalidTypeOrDepth" xml:space="preserve">
+    <value>Type name is invalid or nested too deeply.</value>
+  </data>
+  <data name="Api_InvalidTypeName" xml:space="preserve">
+    <value>Type {0} must use a full name from the Core catalog or a primitive type name.</value>
+  </data>
+  <data name="Api_PublicCtorFallback" xml:space="preserve">
+    <value>Public constructor of {0}: {1}</value>
+  </data>
+  <data name="Api_PublicMethodFallback" xml:space="preserve">
+    <value>Public method of {0}: {1}</value>
+  </data>
+  <data name="Api_PublicMemberFallback" xml:space="preserve">
+    <value>Public member of {0}: {1}</value>
+  </data>
+  <data name="Api_InvalidMemberKind" xml:space="preserve">
+    <value>Invalid member kind.</value>
+  </data>
+  <data name="Codec_DepthExceeded" xml:space="preserve">
+    <value>Argument nesting depth exceeds the safety limit.</value>
+  </data>
+  <data name="Codec_ValueRequired" xml:space="preserve">
+    <value>{0} requires a valid value.</value>
+  </data>
+  <data name="Codec_OwnerMustBeNull" xml:space="preserve">
+    <value>Frame owner must be null when constructed remotely.</value>
+  </data>
+  <data name="Codec_InvalidHandle" xml:space="preserve">
+    <value>$handle requires a valid object GUID.</value>
+  </data>
+  <data name="Codec_HandleTypeMismatch" xml:space="preserve">
+    <value>Object is actually {0}, parameter requires {1}.</value>
+  </data>
+  <data name="Codec_BinaryTooLarge" xml:space="preserve">
+    <value>Binary argument exceeds the size limit.</value>
+  </data>
+  <data name="Codec_ArrayLimitExceeded" xml:space="preserve">
+    <value>Array element count exceeds the safety limit.</value>
+  </data>
+  <data name="Codec_ArrayRequired" xml:space="preserve">
+    <value>{0} requires a JSON array.</value>
+  </data>
+  <data name="Codec_ObjectRequired" xml:space="preserve">
+    <value>{0} requires a JSON object.</value>
+  </data>
+  <data name="Codec_DictionaryLimitExceeded" xml:space="preserve">
+    <value>Dictionary entry count exceeds the safety limit.</value>
+  </data>
+  <data name="Codec_CollectionLimitExceeded" xml:space="preserve">
+    <value>Collection element count exceeds the safety limit.</value>
+  </data>
+  <data name="Codec_CollectionCreateFailed" xml:space="preserve">
+    <value>Failed to create collection {0}.</value>
+  </data>
+  <data name="Codec_ObjectOrHandleRequired" xml:space="preserve">
+    <value>{0} expects a JSON object or $handle.</value>
+  </data>
+  <data name="Codec_TypeConflict" xml:space="preserve">
+    <value>$type conflicts with the required parameter type.</value>
+  </data>
+  <data name="Codec_AbstractNeedsHandleOrType" xml:space="preserve">
+    <value>Pass an existing $handle for {0}, or specify a concrete Core type using $type.</value>
+  </data>
+  <data name="Codec_FieldLimitExceeded" xml:space="preserve">
+    <value>Object field count exceeds the safety limit.</value>
+  </data>
+  <data name="Codec_ModelToolsetDisabled" xml:space="preserve">
+    <value>The toolset for this model is not enabled.</value>
+  </data>
+  <data name="Codec_NoMatchingPublicCtor" xml:space="preserve">
+    <value>Obtain a $handle for {0} via a public constructor or factory method.</value>
+  </data>
+  <data name="Codec_ComputedMismatch" xml:space="preserve">
+    <value>{0}.{1} does not match the constructor arguments.</value>
+  </data>
+  <data name="Codec_MemberToolsetDisabled" xml:space="preserve">
+    <value>The toolset for this member is not enabled.</value>
+  </data>
+  <data name="Codec_NotWritableProperty" xml:space="preserve">
+    <value>{0}.{1} must be set via a constructor or public setter.</value>
+  </data>
+  <data name="Codec_TypeNameMustBeString" xml:space="preserve">
+    <value>Type name must be a JSON string.</value>
+  </data>
+  <data name="Codec_RedactedSecret" xml:space="preserve">
+    <value>[Redacted]</value>
+  </data>
+  <data name="Exec_SubscriptionEnded" xml:space="preserve">
+    <value>Subscription has ended.</value>
+  </data>
+  <data name="Exec_EventLimitRange" xml:space="preserve">
+    <value>Event limit must be between 1 and 128.</value>
+  </data>
+  <data name="Exec_MaxOperations" xml:space="preserve">
+    <value>256 operations are already retained. Clean up finished records using DELETE /api/v1/operations/{operationId}.</value>
+  </data>
+  <data name="Exec_InvalidOperationId" xml:space="preserve">
+    <value>Operation ID is no longer valid.</value>
+  </data>
+  <data name="Exec_NotCallableMember" xml:space="preserve">
+    <value>This identifier refers to a property, field, or event. Use the corresponding read, write, or subscribe endpoint.</value>
+  </data>
+  <data name="Exec_InstanceRequiresTarget" xml:space="preserve">
+    <value>Instance methods require a target object ID.</value>
+  </data>
+  <data name="Exec_InvalidParamName" xml:space="preserve">
+    <value>Invalid parameter name: {0}.</value>
+  </data>
+  <data name="Exec_CallbackFormat" xml:space="preserve">
+    <value>Callback {0} requires null, a $handle, or an explicit $callback marker.</value>
+  </data>
+  <data name="Exec_CallbackMustBeTrue" xml:space="preserve">
+    <value>Callback {0} requires $callback to be true.</value>
+  </data>
+  <data name="Exec_MissingParam" xml:space="preserve">
+    <value>Missing required parameter: {0}.</value>
+  </data>
+  <data name="Exec_MaxCallbacks" xml:space="preserve">
+    <value>64 pending callbacks reached. Handle existing prompts first.</value>
+  </data>
+  <data name="Exec_CallbackExpired" xml:space="preserve">
+    <value>Callback request ID has expired. Read the current operation status.</value>
+  </data>
+  <data name="Exec_CallbackAlreadySubmitted" xml:space="preserve">
+    <value>This callback reply has already been submitted.</value>
+  </data>
+  <data name="Exec_WaitOperationComplete" xml:space="preserve">
+    <value>Wait for the operation to finish first.</value>
+  </data>
+  <data name="Exec_MaxSubscriptions" xml:space="preserve">
+    <value>64 event subscriptions are active. End unused subscriptions first.</value>
+  </data>
+  <data name="Exec_InvalidSubscriptionId" xml:space="preserve">
+    <value>Event subscription ID is no longer valid.</value>
+  </data>
+  <data name="Exec_SubscriptionAlreadyConnected" xml:space="preserve">
+    <value>This event subscription is already connected.</value>
+  </data>
+  <data name="Exec_LogCancelCallbackFailed" xml:space="preserve">
+    <value>Cancellation callback failed for operation {0}</value>
+  </data>
+  <data name="Exec_LogStopTimeoutOperations" xml:space="preserve">
+    <value>Shutdown wait timed out. Running operations and their resources remain until process exit: {0}</value>
+  </data>
+  <data name="Exec_LogSubscriptionCleanupFailed" xml:space="preserve">
+    <value>Failed to clean up event subscription</value>
+  </data>
+  <data name="Exec_LogStopTimeoutResources" xml:space="preserve">
+    <value>Shutdown wait timed out. In-use Core resources remain active pending state verification</value>
+  </data>
+  <data name="Exec_LogResourceCleanupPending" xml:space="preserve">
+    <value>Shutdown cleanup for resource {0} is still running and requires verification</value>
+  </data>
+  <data name="Exec_LogObjectReleaseFailed" xml:space="preserve">
+    <value>Failed to release Core object {0}</value>
+  </data>
+  <data name="Objects_MaxCount" xml:space="preserve">
+    <value>4096 objects are already retained. Release unused resources first.</value>
+  </data>
+  <data name="Objects_MaxBinaryBuffer" xml:space="preserve">
+    <value>Binary buffer usage reached 128 MiB. Release unused data first.</value>
+  </data>
+  <data name="Objects_InvalidHandle" xml:space="preserve">
+    <value>Object ID is no longer valid. Acquire the Core object again.</value>
+  </data>
+  <data name="Objects_ActiveCalls" xml:space="preserve">
+    <value>Object still has active calls. Wait for them to finish or request cancellation first.</value>
+  </data>
+  <data name="Objects_GpuCleanupPending" xml:space="preserve">
+    <value>GPU deployment cleanup still requires verification: {0}</value>
+  </data>
+  <data name="Objects_ImportCleanupPending" xml:space="preserve">
+    <value>Import working resources still require cleanup: {0}</value>
+  </data>
+  <data name="Policy_ToolsetDisabled" xml:space="preserve">
+    <value>The {0} toolset is not enabled in the launch configuration.</value>
+  </data>
+  <data name="Policy_ReadOnlyBlocked" xml:space="preserve">
+    <value>Server is in read-only mode. This endpoint requires write permission or is not verified as read-only.</value>
+  </data>
+  <data name="Policy_ReadOnlyModelOnly" xml:space="preserve">
+    <value>Read-only mode accepts plain argument models only. Obtain persistent resources from enabled query endpoints.</value>
+  </data>
+  <data name="Schema_EnumFlags" xml:space="preserve">
+    <value>Enum names: {0}. Multiple flags can be combined with commas.</value>
+  </data>
+  <data name="Schema_EnumValues" xml:space="preserve">
+    <value>Enum names: {0}. Valid values are verified by Core.</value>
+  </data>
+  <data name="Schema_TypeName" xml:space="preserve">
+    <value>Full type name from the Core catalog or a primitive type name.</value>
+  </data>
+  <data name="Schema_TimeSpan" xml:space="preserve">
+    <value>Time interval, for example 00:00:30.</value>
+  </data>
+  <data name="Schema_ConcreteAssignableType" xml:space="preserve">
+    <value>Full name of a concrete Core type assignable to {0}.</value>
+  </data>
+  <data name="Schema_ConcreteCoreType" xml:space="preserve">
+    <value>Full name of a concrete Core type.</value>
+  </data>
+  <data name="Gateway_CatalogPaging" xml:space="preserve">
+    <value>offset starts at 0 and limit must be between 1 and 100.</value>
+  </data>
+  <data name="Gateway_InvalidToolset" xml:space="preserve">
+    <value>Invalid toolset name.</value>
+  </data>
+  <data name="Gateway_ToolsetDisabled" xml:space="preserve">
+    <value>This toolset is not enabled in the current configuration.</value>
+  </data>
+  <data name="Gateway_CallableRequired" xml:space="preserve">
+    <value>Invocation requires a method or constructor identifier.</value>
+  </data>
+  <data name="Gateway_ArgumentsMustBeObject" xml:space="preserve">
+    <value>arguments must be a JSON object keyed by parameter name.</value>
+  </data>
+  <data name="Gateway_MissingIndexerArg" xml:space="preserve">
+    <value>Missing indexer argument {0}.</value>
+  </data>
+  <data name="Gateway_ValueRequired" xml:space="preserve">
+    <value>Please provide value.</value>
+  </data>
+  <data name="Gateway_MemberNotWritable" xml:space="preserve">
+    <value>This member has no public write accessor.</value>
+  </data>
+  <data name="Gateway_MemberNotReadable" xml:space="preserve">
+    <value>Specify a readable property or field identifier.</value>
+  </data>
+  <data name="Gateway_EventRequired" xml:space="preserve">
+    <value>Please provide an event identifier.</value>
+  </data>
+  <data name="Gateway_InvalidBinaryHandle" xml:space="preserve">
+    <value>Provide the ID of a binary buffer, seekable stream, console frame, or screenshot.</value>
+  </data>
+  <data name="Auth_InvalidTokenFormat" xml:space="preserve">
+    <value>EXHYPERV_SERVER_TOKEN must contain 32 to 512 ASCII letters, digits, or -._~+/= characters.</value>
+  </data>
+  <data name="Auth_NonLoopbackRequiresCredential" xml:space="preserve">
+    <value>Non-loopback listening requires credentials. Set EXHYPERV_SERVER_TOKEN or save an access password with --set-password.</value>
+  </data>
+  <data name="Auth_LoginInputInvalid" xml:space="preserve">
+    <value>Provide either a password or a root token. Client name can be at most 128 characters.</value>
+  </data>
+  <data name="Auth_MaxSessions" xml:space="preserve">
+    <value>Session limit reached. Revoke unused sessions first.</value>
+  </data>
+  <data name="Auth_LoopbackPasswordChangeDenied" xml:space="preserve">
+    <value>Anonymous loopback connections cannot set a persisted password. Use --set-password on the CLI or a root token.</value>
+  </data>
+  <data name="Auth_MaxTickets" xml:space="preserve">
+    <value>Active ticket limit reached. Try again later.</value>
+  </data>
+  <data name="Device_Unauthorized" xml:space="preserve">
+    <value>The current connection is not authorized to operate VM devices.</value>
+  </data>
+  <data name="Device_ExtensionUnavailable" xml:space="preserve">
+    <value>The extension for this VM is unavailable.</value>
+  </data>
+  <data name="Device_CameraInvalidFile" xml:space="preserve">
+    <value>Upload a valid video file up to 512 MiB.</value>
+  </data>
+  <data name="Device_CameraUnsupportedExt" xml:space="preserve">
+    <value>Only mp4, mkv, mov, avi, webm, and m4v video files are supported.</value>
+  </data>
+  <data name="Device_CameraPathRequired" xml:space="preserve">
+    <value>Provide a valid video file or local host video path.</value>
+  </data>
+  <data name="Device_CameraFileNotFound" xml:space="preserve">
+    <value>The specified host video file does not exist.</value>
+  </data>
+  <data name="Console_InvalidExtensionBackend" xml:space="preserve">
+    <value>Extension backend ID is invalid or duplicated.</value>
+  </data>
+  <data name="Console_ExtAccessDenied" xml:space="preserve">
+    <value>Access denied</value>
+  </data>
+  <data name="Console_ExtUnreachable" xml:space="preserve">
+    <value>Host extension is unreachable</value>
+  </data>
+  <data name="Console_ExtMissing" xml:space="preserve">
+    <value>Host extension is not installed</value>
+  </data>
+  <data name="Console_ExtNotAuthorized" xml:space="preserve">
+    <value>Extension is not authorized</value>
+  </data>
+  <data name="Console_TooManyDisplayModes" xml:space="preserve">
+    <value>Display mode count exceeds the allowed limit.</value>
+  </data>
+  <data name="Console_UnknownBackend" xml:space="preserve">
+    <value>Unknown console backend.</value>
+  </data>
+  <data name="Console_ExtConnectFailed" xml:space="preserve">
+    <value>Extension connection failed (EXT-002)</value>
+  </data>
+  <data name="Console_Closed" xml:space="preserve">
+    <value>Console disconnected.</value>
+  </data>
+  <data name="Console_ExtDisconnected" xml:space="preserve">
+    <value>Extension connection disconnected (EXT-002)</value>
+  </data>
+  <data name="Console_ExtRequestRejected" xml:space="preserve">
+    <value>Extension request was not accepted (EXT-003)</value>
+  </data>
+  <data name="Console_ExtAudioRejected" xml:space="preserve">
+    <value>Extension audio input was not accepted (EXT-004)</value>
+  </data>
+  <data name="Console_InvalidMicLength" xml:space="preserve">
+    <value>Invalid microphone message length.</value>
+  </data>
+  <data name="Console_FrameUnavailable" xml:space="preserve">
+    <value>Frame is unavailable.</value>
+  </data>
+  <data name="Console_UnsupportedEncoding" xml:space="preserve">
+    <value>Unsupported video encoding format.</value>
+  </data>
+  <data name="Console_CannotTakeControl" xml:space="preserve">
+    <value>Unable to take control.</value>
+  </data>
+  <data name="Console_KeysBatchRange" xml:space="preserve">
+    <value>Key batch requires 1 to 256 key events.</value>
+  </data>
+  <data name="Console_InvalidPointerButton" xml:space="preserve">
+    <value>Invalid mouse button.</value>
+  </data>
+  <data name="Console_TooManyClipboardFormats" xml:space="preserve">
+    <value>Clipboard accepts at most three formats.</value>
+  </data>
+  <data name="Console_InvalidOrFrequentMode" xml:space="preserve">
+    <value>Display mode is invalid or switched too frequently.</value>
+  </data>
+  <data name="Console_UnknownCommand" xml:space="preserve">
+    <value>Unknown console command.</value>
+  </data>
+  <data name="Console_InputRejected" xml:space="preserve">
+    <value>The current connection rejected this input or the data format is invalid.</value>
+  </data>
+  <data name="Console_NoControlOrStaleInput" xml:space="preserve">
+    <value>Current viewer lacks this control permission or the input is stale.</value>
+  </data>
+  <data name="Console_InvalidVmGuid" xml:space="preserve">
+    <value>A valid VM GUID is required.</value>
+  </data>
+  <data name="Console_DuplicateParam" xml:space="preserve">
+    <value>Duplicate parameter: {0}.</value>
+  </data>
+  <data name="Console_InvalidParam" xml:space="preserve">
+    <value>Invalid parameter: {0}.</value>
+  </data>
+  <data name="Console_ExtUsesEnumeratedModes" xml:space="preserve">
+    <value>Extensions use enumerated display modes.</value>
+  </data>
+  <data name="Console_InvalidHandshakeParams" xml:space="preserve">
+    <value>Invalid console backend, encoding, desktop size, scale, or timeout parameter.</value>
+  </data>
+  <data name="Console_UnknownFrameFormat" xml:space="preserve">
+    <value>Unknown frame format.</value>
+  </data>
+  <data name="Console_InvalidOutputAudio" xml:space="preserve">
+    <value>Invalid output audio format or size.</value>
+  </data>
+  <data name="Console_AudioInputMismatch" xml:space="preserve">
+    <value>Audio input is unavailable or PCM data does not match.</value>
+  </data>
+  <data name="Telemetry_DiskWarmingOrMissing" xml:space="preserve">
+    <value>Disk is warming up or missing a sample.</value>
+  </data>
+  <data name="Telemetry_UnknownHostMetric" xml:space="preserve">
+    <value>Unknown host telemetry metric.</value>
+  </data>
+  <data name="Telemetry_UnknownVmMetric" xml:space="preserve">
+    <value>Unknown VM telemetry metric.</value>
+  </data>
+  <data name="Endpoints_ReadOnlyPasswordChange" xml:space="preserve">
+    <value>Changing the access password is not allowed in read-only mode.</value>
+  </data>
+  <data name="Endpoints_ScopedConsoleRequiresLogin" xml:space="preserve">
+    <value>Scoped console requires authentication and the console toolset.</value>
+  </data>
+  <data name="Endpoints_ConsoleRightsDenied" xml:space="preserve">
+    <value>Requested console permissions were not granted.</value>
+  </data>
+  <data name="Endpoints_ValidVmIdRequired" xml:space="preserve">
+    <value>A valid VM ID is required.</value>
+  </data>
+  <data name="Endpoints_ConsoleToolsetDisabled" xml:space="preserve">
+    <value>The console toolset is not enabled.</value>
+  </data>
+  <data name="Endpoints_LoginRequiredForConsole" xml:space="preserve">
+    <value>Sign in first to query VM consoles.</value>
+  </data>
+  <data name="Endpoints_CallbackValueRequired" xml:space="preserve">
+    <value>Please provide callback response value.</value>
+  </data>
+  <data name="Event_UnknownCommand" xml:space="preserve">
+    <value>Unknown event command.</value>
+  </data>
+  <data name="Event_MaxWatches" xml:space="preserve">
+    <value>Each connection can monitor at most 64 subscriptions.</value>
+  </data>
+  <data name="Browse_ToolsetOrPermissionDenied" xml:space="preserve">
+    <value>The {0} toolset is not enabled in the launch configuration or the current connection lacks permission.</value>
+  </data>
+  <data name="Browse_ReadOnlyBlocked" xml:space="preserve">
+    <value>Server is in read-only mode. Modifying operations are not allowed.</value>
+  </data>
+  <data name="Browse_InvalidKind" xml:space="preserve">
+    <value>kind only supports any, dir, or file.</value>
+  </data>
+  <data name="Browse_DirNotFound" xml:space="preserve">
+    <value>Directory does not exist: {0}</value>
+  </data>
+  <data name="Browse_DirAccessDenied" xml:space="preserve">
+    <value>Access denied when reading directory: {0}</value>
+  </data>
+  <data name="Browse_ReadDirFailed" xml:space="preserve">
+    <value>Failed to read host directory.</value>
+  </data>
+  <data name="Browse_InvalidVmId" xml:space="preserve">
+    <value>Invalid VM ID.</value>
+  </data>
+  <data name="Browse_CertPayloadTooLarge" xml:space="preserve">
+    <value>Certificate data exceeds the size limit.</value>
+  </data>
+  <data name="Browse_InvalidBody" xml:space="preserve">
+    <value>Invalid request body format.</value>
+  </data>
+  <data name="Browse_CertOrPathRequired" xml:space="preserve">
+    <value>Please provide a host certificate file or path.</value>
+  </data>
+  <data name="Browse_CertContentTooLarge" xml:space="preserve">
+    <value>Certificate file content is too large.</value>
+  </data>
+  <data name="Browse_CertInvalidXml" xml:space="preserve">
+    <value>Host guardian certificate is not a valid XML file.</value>
+  </data>
+  <data name="Browse_CertOrLocalPathRequired" xml:space="preserve">
+    <value>Please provide a host certificate file or local file path.</value>
+  </data>
+  <data name="Http_HostMismatch" xml:space="preserve">
+    <value>Request host does not match the listen address.</value>
+  </data>
+  <data name="Http_LoopbackOnly" xml:space="preserve">
+    <value>Current configuration accepts local connections only.</value>
+  </data>
+  <data name="Http_OriginNotAuthorized" xml:space="preserve">
+    <value>Browser origin is not authorized.</value>
+  </data>
+  <data name="Http_CrossSiteNotAuthorized" xml:space="preserve">
+    <value>Cross-site browser request is not authorized.</value>
+  </data>
+  <data name="Http_QueryTicketOnly" xml:space="preserve">
+    <value>Only one-time tickets are accepted in the URL.</value>
+  </data>
+  <data name="Http_BearerRequired" xml:space="preserve">
+    <value>Please provide a valid Bearer access token.</value>
+  </data>
+  <data name="Http_TicketConsoleMismatch" xml:space="preserve">
+    <value>Ticket does not match the requested console.</value>
+  </data>
+  <data name="Http_WebSocketRequired" xml:space="preserve">
+    <value>Please use a WebSocket upgrade request.</value>
+  </data>
+  <data name="Http_LoginBodyTooLarge" xml:space="preserve">
+    <value>Login request body is too large.</value>
+  </data>
+  <data name="Http_LoginRateLimited" xml:space="preserve">
+    <value>Too many login attempts. Please try again later.</value>
+  </data>
+  <data name="Http_InvalidCredential" xml:space="preserve">
+    <value>Credentials are invalid or expired.</value>
+  </data>
+  <data name="Http_InternalError" xml:space="preserve">
+    <value>Server failed to process the request.</value>
+  </data>
+  <data name="Path_LocalDriveOnly" xml:space="preserve">
+    <value>Only full local drive paths without alternate data streams are allowed: {0}</value>
+  </data>
+  <data name="State_InvalidPassword" xml:space="preserve">
+    <value>Password cannot be empty and accepts at most 1024 characters.</value>
+  </data>
+  <data name="State_InvalidAuthFile" xml:space="preserve">
+    <value>Password record in auth.json is invalid.</value>
+  </data>
+  <data name="State_FileCannotBeDir" xml:space="preserve">
+    <value>State file path cannot be a directory.</value>
+  </data>
+  <data name="State_ReparseOrInsecureAcl" xml:space="preserve">
+    <value>State path cannot be a reparse point or have insecure access permissions.</value>
+  </data>
+  <data name="State_OpenFailed" xml:space="preserve">
+    <value>Unable to open state path.</value>
+  </data>
+  <data name="State_InsecureOwnerOrAcl" xml:space="preserve">
+    <value>State path owner or access permissions are insecure. Check permissions.</value>
+  </data>
+  <data name="State_ReparsePointRejected" xml:space="preserve">
+    <value>State path cannot be a reparse point.</value>
+  </data>
+  <data name="Config_TooLarge" xml:space="preserve">
+    <value>server.json exceeds 64 KiB.</value>
+  </data>
+  <data name="Config_InvalidFormat" xml:space="preserve">
+    <value>server.json format or configuration values are invalid. Fix the configuration file.</value>
+  </data>
+  <data name="Service_InvalidName" xml:space="preserve">
+    <value>Service name must be 1 to 80 ASCII letters, digits, dots, underscores, or hyphens, starting with a letter or digit.</value>
+  </data>
+  <data name="Service_CommandRequired" xml:space="preserve">
+    <value>Install or uninstall service command is required.</value>
+  </data>
+  <data name="Service_InvalidArgChars" xml:space="preserve">
+    <value>Service launch argument contains invalid characters.</value>
+  </data>
+  <data name="Socket_InvalidTicketScope" xml:space="preserve">
+    <value>Valid VM, console channel, backend, and watch scope are required.</value>
+  </data>
+  <data name="Socket_InvalidConsoleRight" xml:space="preserve">
+    <value>Console permission name is invalid or duplicated.</value>
+  </data>
+  <data name="Socket_WatchRightRequired" xml:space="preserve">
+    <value>Console requires Watch permission.</value>
+  </data>
+  <data name="Socket_ConsoleAuthRequired" xml:space="preserve">
+    <value>Console requires corresponding watch or control authorization.</value>
+  </data>
+  <data name="Socket_UnsupportedFeatures" xml:space="preserve">
+    <value>Required console feature is not supported.</value>
+  </data>
+  <data name="Socket_ConsoleAuthChanged" xml:space="preserve">
+    <value>Console authorization has changed.</value>
+  </data>
+  <data name="Socket_VmConsoleWatchDenied" xml:space="preserve">
+    <value>VM console policy does not authorize watching.</value>
+  </data>
+  <data name="Socket_MaxConsolesReached" xml:space="preserve">
+    <value>Maximum of 16 concurrent console connections reached.</value>
+  </data>
+  <data name="Socket_ConnectionClosed" xml:space="preserve">
+    <value>Connection closed.</value>
+  </data>
+  <data name="Socket_MessageTooLarge" xml:space="preserve">
+    <value>Message exceeds the size limit.</value>
+  </data>
+  <data name="Socket_JsonOnly" xml:space="preserve">
+    <value>This connection accepts JSON messages only.</value>
+  </data>
+  <data name="Telemetry_InvalidTargets" xml:space="preserve">
+    <value>Select the host or up to 256 valid VM IDs.</value>
+  </data>
+  <data name="Telemetry_InvalidMetrics" xml:space="preserve">
+    <value>Invalid telemetry metrics. hostThreads requires subscribing to the host.</value>
+  </data>
+  <data name="Telemetry_HostToolsetRequired" xml:space="preserve">
+    <value>Host telemetry requires the host toolset.</value>
+  </data>
+  <data name="Telemetry_VmToolsetRequired" xml:space="preserve">
+    <value>VM telemetry requires the vm toolset.</value>
+  </data>
+  <data name="Telemetry_UnknownCommand" xml:space="preserve">
+    <value>Unknown telemetry command.</value>
+  </data>
+  <data name="Telemetry_NoValidSample" xml:space="preserve">
+    <value>No valid sample in this interval.</value>
+  </data>
+  <data name="Telemetry_VmSampleMissing" xml:space="preserve">
+    <value>No sample retrieved for this VM.</value>
+  </data>
+  <data name="Telemetry_MetricJsonError" xml:space="preserve">
+    <value>This metric cannot be encoded as JSON.</value>
+  </data>
+  <data name="OpenApi_Resp_Completed" xml:space="preserve">
+    <value>Request completed.</value>
+  </data>
+  <data name="OpenApi_Resp_Queued" xml:space="preserve">
+    <value>Operation queued.</value>
+  </data>
+  <data name="OpenApi_Resp_Binary" xml:space="preserve">
+    <value>Binary content.</value>
+  </data>
+  <data name="OpenApi_Resp_LoginLimited" xml:space="preserve">
+    <value>Login temporarily rate-limited. Retry according to Retry-After.</value>
+  </data>
+  <data name="OpenApi_Resp_DefaultError" xml:space="preserve">
+    <value>Request is invalid, unauthorized, or the operation failed.</value>
+  </data>
+  <data name="OpenApi_Resp_WsUpgraded" xml:space="preserve">
+    <value>Upgraded to WebSocket.</value>
+  </data>
+  <data name="OpenApi_BearerDescription" xml:space="preserve">
+    <value>Use the root token or a session token obtained from login. Direct local access is allowed only on loopback when no credentials are configured.</value>
+  </data>
+  <data name="OpenApi_GetHealth" xml:space="preserve">
+    <value>Check service health status.</value>
+  </data>
+  <data name="OpenApi_GetServerInfo" xml:space="preserve">
+    <value>View permissions, runtime configuration, and Core contract.</value>
+  </data>
+  <data name="OpenApi_GetOpenApi" xml:space="preserve">
+    <value>Read the OpenAPI document for this service.</value>
+  </data>
+  <data name="OpenApi_GetMetaGuide" xml:space="preserve">
+    <value>Read the raw Markdown guide for the current Core.</value>
+  </data>
+  <data name="OpenApi_GetMetaFieldHelp" xml:space="preserve">
+    <value>Read the field help document for the current Core.</value>
+  </data>
+  <data name="OpenApi_PostLogin" xml:space="preserve">
+    <value>Create a 24-hour session using a password or root token.</value>
+  </data>
+  <data name="OpenApi_GetSessions" xml:space="preserve">
+    <value>List metadata for active sessions.</value>
+  </data>
+  <data name="OpenApi_DeleteSession" xml:space="preserve">
+    <value>Immediately revoke a session and its tickets.</value>
+  </data>
+  <data name="OpenApi_PostLogout" xml:space="preserve">
+    <value>End the current session while keeping the root token valid.</value>
+  </data>
+  <data name="OpenApi_PostPassword" xml:space="preserve">
+    <value>Persist a new password and revoke existing sessions and tickets.</value>
+  </data>
+  <data name="OpenApi_PostWsTicket" xml:space="preserve">
+    <value>Issue a 30-second one-time ticket (empty object uses v1).</value>
+  </data>
+  <data name="OpenApi_GetConsoleBackends" xml:space="preserve">
+    <value>Query available backends and extension status for the current principal.</value>
+  </data>
+  <data name="OpenApi_GetDeviceDisplay" xml:space="preserve">
+    <value>Read supported display modes and the current mode for the VM.</value>
+  </data>
+  <data name="OpenApi_PostDeviceDisplayApply" xml:space="preserve">
+    <value>Switch the display mode and return the effective value on the VM.</value>
+  </data>
+  <data name="OpenApi_GetDeviceTransport" xml:space="preserve">
+    <value>Read supported console transport modes and current setting for the VM.</value>
+  </data>
+  <data name="OpenApi_PostDeviceTransportApply" xml:space="preserve">
+    <value>Switch the console transport mode and return the effective value.</value>
+  </data>
+  <data name="OpenApi_GetDeviceCamera" xml:space="preserve">
+    <value>List available video sources or the currently playing item.</value>
+  </data>
+  <data name="OpenApi_PostDeviceCameraStart" xml:space="preserve">
+    <value>Start playing the selected video source.</value>
+  </data>
+  <data name="OpenApi_PostDeviceCameraStartFile" xml:space="preserve">
+    <value>Start looped playback from an uploaded video file or local host video path.</value>
+  </data>
+  <data name="OpenApi_PostDeviceCameraStop" xml:space="preserve">
+    <value>Stop the current video source.</value>
+  </data>
+  <data name="OpenApi_GetDeviceUsb" xml:space="preserve">
+    <value>List USB devices published to this VM.</value>
+  </data>
+  <data name="OpenApi_PostDeviceUsbAssign" xml:space="preserve">
+    <value>Assign the selected USB device to this VM.</value>
+  </data>
+  <data name="OpenApi_PostDeviceUsbReturn" xml:space="preserve">
+    <value>Return the selected USB device to the host.</value>
+  </data>
+  <data name="OpenApi_PostDeviceUsbRecover" xml:space="preserve">
+    <value>Force-recover a USB device assigned to this VM that remained stranded.</value>
+  </data>
+  <data name="OpenApi_GetHostFs" xml:space="preserve">
+    <value>Browse local host drives, directories, and files in controlled read-only mode.</value>
+  </data>
+  <data name="OpenApi_PostVtpmExportCert" xml:space="preserve">
+    <value>Export the current host guardian certificate XML for browser download.</value>
+  </data>
+  <data name="OpenApi_PostVtpmGrantHost" xml:space="preserve">
+    <value>Grant another host access to the VM from an uploaded XML certificate or host path.</value>
+  </data>
+  <data name="OpenApi_GetCoreCatalog" xml:space="preserve">
+    <value>Search Core members by text, toolset, kind, and read-only flag.</value>
+  </data>
+  <data name="OpenApi_GetCoreDescribe" xml:space="preserve">
+    <value>View full signature, JSON Schema for parameters and value, field modification notes, and exceptions.</value>
+  </data>
+  <data name="OpenApi_PostCoreCall" xml:space="preserve">
+    <value>Invoke a method or constructor, optionally in the background.</value>
+  </data>
+  <data name="OpenApi_PostCoreGet" xml:space="preserve">
+    <value>Read a property, indexer, or field.</value>
+  </data>
+  <data name="OpenApi_PostCoreSet" xml:space="preserve">
+    <value>Write a property, indexer, or field.</value>
+  </data>
+  <data name="OpenApi_GetObjects" xml:space="preserve">
+    <value>List retained objects and borrow state.</value>
+  </data>
+  <data name="OpenApi_DeleteObject" xml:space="preserve">
+    <value>Release an object and wait for resource cleanup.</value>
+  </data>
+  <data name="OpenApi_GetOperations" xml:space="preserve">
+    <value>List running and completed operations.</value>
+  </data>
+  <data name="OpenApi_GetOperation" xml:space="preserve">
+    <value>Read status, final result, progress, and pending callbacks.</value>
+  </data>
+  <data name="OpenApi_PostOperationCancel" xml:space="preserve">
+    <value>Request cancellation (final state is determined by operation result).</value>
+  </data>
+  <data name="OpenApi_PostOperationReply" xml:space="preserve">
+    <value>Submit a reply to a pending Core callback.</value>
+  </data>
+  <data name="OpenApi_DeleteOperation" xml:space="preserve">
+    <value>Remove a completed operation record.</value>
+  </data>
+  <data name="OpenApi_PostEventsSubscribe" xml:space="preserve">
+    <value>Subscribe to a Core event.</value>
+  </data>
+  <data name="OpenApi_GetEvents" xml:space="preserve">
+    <value>Drain events and dropped count (video keeps only the latest frame).</value>
+  </data>
+  <data name="OpenApi_DeleteEvents" xml:space="preserve">
+    <value>Detach an event and return buffered frame leases.</value>
+  </data>
+  <data name="OpenApi_GetBinary" xml:space="preserve">
+    <value>Read binary data, PNG console frame, or JPEG screenshot.</value>
+  </data>
+  <data name="OpenApi_WsEvents" xml:space="preserve">
+    <value>Subscribe to operation status, pending callbacks, and Core events.</value>
+  </data>
+  <data name="OpenApi_WsTelemetry" xml:space="preserve">
+    <value>Subscribe to host and VM telemetry on demand.</value>
+  </data>
+  <data name="OpenApi_WsConsoleV1" xml:space="preserve">
+    <value>Connect to a native VM console streaming video, audio, and input.</value>
+  </data>
+  <data name="OpenApi_WsConsoleV2" xml:space="preserve">
+    <value>Subscribe to a console using a scoped ticket.</value>
+  </data>
+</root>

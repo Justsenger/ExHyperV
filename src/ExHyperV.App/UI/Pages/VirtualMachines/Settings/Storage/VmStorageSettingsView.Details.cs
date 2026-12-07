@@ -313,23 +313,26 @@ public sealed partial class VmStorageSettingsView
             canDelete);
         if (!canDelete && !string.IsNullOrEmpty(disabledReason))
             ToolTipService.SetToolTip(deleteBtn, disabledReason);
-        string prefix = L10n.Get("Storage_DeletePermanently");
-        string deleteLabel = !string.IsNullOrEmpty(prefix) && !char.IsWhiteSpace(prefix[^1]) && what.Length > 0 && what[0] < 128
-            ? $"{prefix} {what}"
-            : prefix + what;
+        string deleteLabel = JoinVerbObject(L10n.Get("Storage_DeletePermanently"), what);
         var label = new TextBlock { Text = deleteLabel, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
         if (!canDelete) label.Opacity = 0.45;
         rows.Add(CardRow(Split(label, deleteBtn)));
     }
+
+    private static string JoinVerbObject(string prefix, string target) =>
+        !string.IsNullOrEmpty(prefix) && !char.IsWhiteSpace(prefix[^1]) && target.Length > 0 && target[0] < 128
+            ? $"{prefix} {target}"
+            : prefix + target;
 
     private async Task ConfirmAndDeleteMediaAsync(DetailDraft d, string what)
     {
         if (!CanWrite || editing != d) return;
         string title = L10n.Format("Storage_ConfirmDeleteFile", what);
         string body = L10n.Format("Storage_ConfirmDeleteFileBody", what);
-        if (!await ConfirmAsync(title, body, d.Item.PathOrDiskNumber, L10n.Get("Host_Switches_Delete"))) return;
+        string deleteVerb = L10n.Get("Host_Switches_Delete");
+        if (!await ConfirmAsync(title, body, d.Item.PathOrDiskNumber, deleteVerb)) return;
         if (!CanWrite || editing != d) return;
-        await RunAsync(() => RunSingleAsync(L10n.Get("Host_Switches_Delete") + what,
+        await RunAsync(() => RunSingleAsync(JoinVerbObject(deleteVerb, what),
             () => VmStorageService.DeleteAttachedMediaFileAsync(VmId, d.Item), openList: true));
     }
 

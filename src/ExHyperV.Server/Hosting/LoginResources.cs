@@ -1,4 +1,5 @@
 using ExHyperV.Server.Api;
+using ExHyperV.Server.Localization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -35,7 +36,7 @@ internal sealed class LoginResources(Authentication auth, ApiCatalog catalog, Ap
         var id = (grant.Subject, grant.Version);
         lock (gate)
         {
-            if (stopping) throw new InvalidOperationException("服务正在停止。");
+            if (stopping) throw new InvalidOperationException(L.Get("Common_ServiceStopping"));
             if (sessions.TryGetValue(id, out var resources)) return resources;
             resources = new(catalog, policy, logger);
             bool isInitial = grant.SessionId == null && grant.Version == 1;

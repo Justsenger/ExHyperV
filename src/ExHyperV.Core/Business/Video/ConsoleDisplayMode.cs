@@ -14,7 +14,7 @@ public sealed class ConsoleDisplayMode(string id,
 {
     /// <summary>模式的稳定标识，区分大小写。</summary>
     /// <fielddoc><meaning>模式的稳定标识，区分大小写。</meaning></fielddoc>
-    public string Id { get; } = !string.IsNullOrWhiteSpace(id) ? id : throw new ArgumentException("需要模式标识。", nameof(id));
+    public string Id { get; } = !string.IsNullOrWhiteSpace(id) ? id : throw new ArgumentException(SR.Console_ModeIdRequired, nameof(id));
 
     /// <summary>桌面宽度，单位为像素。</summary>
     /// <fielddoc><meaning>桌面宽度，单位为像素。</meaning></fielddoc>

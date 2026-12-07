@@ -6,6 +6,7 @@
 
 import { OS_TYPES } from './ui-design-data.js';
 import { createServerClient, pickField } from './server-client.js';
+import { getLocaleTag, t, tf, tk } from './i18n.js';
 
 const STORAGE_PROFILES_KEY = 'exhyperv.wow.remoteProfiles';
 const STORAGE_PREFS_KEY = 'exhyperv.wow.remotePrefs';
@@ -14,29 +15,29 @@ const RUNNING_STATES = new Set(['Running', 'Starting', 'WaitingToStart', 'Resumi
 
 function mapVmStateText(state) {
   const map = {
-    Running: '运行中',
-    PoweredOff: '已关机',
-    Saved: '已保存',
-    FastSaved: '已保存',
-    Hibernated: '已休眠',
-    Suspended: '已暂停',
-    Paused: '已暂停',
-    Starting: '正在启动',
-    WaitingToStart: '等待启动',
-    ShuttingDown: '正在关机',
-    Stopping: '正在停止',
-    Saving: '正在保存',
-    FastSaving: '正在保存',
-    Suspending: '正在暂停',
-    Resuming: '正在恢复',
-    MergingDisks: '正在合并磁盘',
-    ForceShuttingDown: '正在强制关机',
-    ForceRestarting: '正在重启',
-    Processing: '正在处理',
-    Unknown: '未知状态',
-    Other: '其他状态'
+    Running: t('运行中'),
+    PoweredOff: t('已关机'),
+    Saved: t('已保存'),
+    FastSaved: t('已保存'),
+    Hibernated: t('已休眠'),
+    Suspended: t('已暂停'),
+    Paused: t('已暂停'),
+    Starting: t('正在启动'),
+    WaitingToStart: t('等待启动'),
+    ShuttingDown: t('正在关机'),
+    Stopping: t('正在停止'),
+    Saving: t('正在保存'),
+    FastSaving: t('正在保存'),
+    Suspending: t('正在暂停'),
+    Resuming: t('正在恢复'),
+    MergingDisks: t('正在合并磁盘'),
+    ForceShuttingDown: t('正在强制关机'),
+    ForceRestarting: t('正在重启'),
+    Processing: t('正在处理'),
+    Unknown: t('未知状态'),
+    Other: t('其他状态')
   };
-  return map[state] || state || '已关机';
+  return map[state] || state || t('已关机');
 }
 
 export function resolveOsDisplay(osType) {
@@ -66,23 +67,46 @@ export function formatTimespanText(raw) {
   return '00:00:00';
 }
 
-export function formatBytesCompact(bytes) {
-  const val = Number(bytes || 0);
-  if (!Number.isFinite(val) || val <= 0) return '0 B';
-  if (val >= 1024 ** 4) return `${(val / 1024 ** 4).toFixed(1)} TB`;
-  if (val >= 1024 ** 3) return `${(val / 1024 ** 3).toFixed(val >= 10 * 1024 ** 3 ? 0 : 1)} GB`;
-  if (val >= 1024 ** 2) return `${(val / 1024 ** 2).toFixed(val >= 10 * 1024 ** 2 ? 0 : 1).replace(/\.0$/, '')} MB`;
-  if (val >= 1024) return `${Math.round(val / 1024)} KB`;
-  return `${Math.max(1, Math.round(val))} B`;
+const UMA_DEDICATED_THRESHOLD_BYTES = 512 * 1024 * 1024;
+const BYTES_PER_GIB = 1024 ** 3;
+
+function formatTrimmedDecimals(val, maxDecimals = 2) {
+  return Number(val.toFixed(maxDecimals)).toString();
+}
+
+export function formatBytesCompact(bytes, { binary = false, maxDecimals = 2 } = {}) {
+  const units = binary ? ['B', 'KiB', 'MiB', 'GiB', 'TiB'] : ['B', 'KB', 'MB', 'GB', 'TB'];
+  const val = Number(bytes);
+  if (!Number.isFinite(val) || val <= 0) return `0 ${units[0]}`;
+  let unit = 0;
+  let cur = val;
+  while (cur >= 1024 && unit < units.length - 1) {
+    cur /= 1024;
+    unit++;
+  }
+  if (unit === 0) return `${Math.max(1, Math.round(cur))} ${units[0]}`;
+  const clamped = Math.max(0, Math.min(2, Number(maxDecimals) || 0));
+  return `${formatTrimmedDecimals(cur, clamped)} ${units[unit]}`;
+}
+
+export function formatBytesBinary(bytes, maxDecimals = 2) {
+  return formatBytesCompact(bytes, { binary: true, maxDecimals });
 }
 
 export function formatRateBytes(bytesPerSec) {
-  const val = Number(bytesPerSec || 0);
+  const val = Number(bytesPerSec);
   if (!Number.isFinite(val) || val <= 0) return '0 B/s';
-  if (val >= 1024 ** 3) return `${(val / 1024 ** 3).toFixed(2)} GB/s`;
-  if (val >= 1024 ** 2) return `${(val / 1024 ** 2).toFixed(1)} MB/s`;
-  if (val >= 1024) return `${Math.round(val / 1024)} KB/s`;
-  return `${Math.max(1, Math.round(val))} B/s`;
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let unit = 0;
+  let cur = val;
+  while (cur >= 1024 && unit < units.length - 1) {
+    cur /= 1024;
+    unit++;
+  }
+  if (unit === 0 && cur < 1) {
+    return `${formatTrimmedDecimals(Math.max(0.01, cur), 2)} B/s`;
+  }
+  return `${formatTrimmedDecimals(cur, 2)} ${units[unit]}/s`;
 }
 
 export function formatBitRate(bytesPerSec) {
@@ -92,6 +116,465 @@ export function formatBitRate(bytesPerSec) {
   if (bits >= 1e6) return `${(bits / 1e6).toFixed(1)} Mbps`;
   if (bits >= 1e3) return `${Math.round(bits / 1e3)} Kbps`;
   return `${Math.max(1, Math.round(bits))} bps`;
+}
+
+function toNullableBool(value) {
+  return typeof value === 'boolean' ? value : null;
+}
+
+function toNullableNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function toNullablePercent(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  return Number(Math.max(0, value).toFixed(1));
+}
+
+function cleanVendorName(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+  const low = s.toLowerCase();
+  return low === 'default' || low === 'unknown' ? '' : s;
+}
+
+function normalizeGpuDeviceId(raw) {
+  let id = String(raw ?? '').trim().toUpperCase();
+  if (!id) return '';
+  if (id.startsWith('\\\\?\\')) id = id.slice(4);
+  const braceIdx = id.indexOf('{');
+  if (braceIdx !== -1) id = id.slice(0, braceIdx);
+  return id.replace(/\\/g, '#').replace(/#+$/, '');
+}
+
+function extractPcieCardKey(path) {
+  const s = String(path ?? '').trim();
+  if (!s) return '';
+  return /#PCI\([0-9a-f]{4}\)$/i.test(s) ? s.slice(0, -3).toUpperCase() : '';
+}
+
+function sanitizeDiagnosticText(text) {
+  return String(text ?? '')
+    .trim()
+    .replace(/\uFF1B/g, '\uFF0C')
+    .replace(/;/g, ',')
+    .replace(/\u00B7/g, ',');
+}
+
+export function resolveDiskNumberForPath(filePath, hostDisks = []) {
+  const raw = String(filePath ?? '').trim();
+  if (!raw) return null;
+  const physMatch = raw.match(/PhysicalDrive(\d+)/i);
+  if (physMatch) return Number(physMatch[1]);
+  if (!Array.isArray(hostDisks) || hostDisks.length === 0) return null;
+  const normalized = (raw.startsWith('\\\\?\\') ? raw.slice(4) : raw).replace(/\//g, '\\');
+  const lowPath = normalized.toLowerCase();
+  let bestDisk = null;
+  let bestLen = -1;
+  for (const disk of hostDisks) {
+    if (!disk || disk.offline === true || disk.isOffline === true) continue;
+    const roots = Array.isArray(disk.volumePaths) ? disk.volumePaths : [];
+    for (const rootRaw of roots) {
+      const cleaned = String(rootRaw ?? '').trim().replace(/\//g, '\\');
+      if (!cleaned) continue;
+      const root = cleaned.endsWith('\\') ? cleaned : `${cleaned}\\`;
+      if (lowPath.startsWith(root.toLowerCase()) && root.length > bestLen) {
+        bestLen = root.length;
+        bestDisk = Number(disk.number);
+      }
+    }
+  }
+  return Number.isFinite(bestDisk) ? bestDisk : null;
+}
+
+const SCHEDULER_ENUM = ['Classic', 'Core', 'Root', 'Unknown'];
+function mapSchedulerType(raw) {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'number' && Number.isInteger(raw)) {
+    return SCHEDULER_ENUM[raw] ?? 'Unknown';
+  }
+  if (typeof raw === 'object') return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  if (/^\d+$/.test(s)) return SCHEDULER_ENUM[Number(s)] ?? 'Unknown';
+  const hit = SCHEDULER_ENUM.find((item) => item.toLowerCase() === s.toLowerCase());
+  return hit || s;
+}
+
+const HV_CHECK_STATE_ENUM = ['NotChecked', 'Passed', 'NotReady', 'Unknown'];
+function mapHyperVCheckState(raw) {
+  if (typeof raw === 'number' && Number.isInteger(raw)) return HV_CHECK_STATE_ENUM[raw] ?? 'Unknown';
+  const s = String(raw ?? '').trim();
+  if (!s) return 'Unknown';
+  if (/^\d+$/.test(s)) return HV_CHECK_STATE_ENUM[Number(s)] ?? 'Unknown';
+  return HV_CHECK_STATE_ENUM.find((x) => x.toLowerCase() === s.toLowerCase()) || s;
+}
+
+const HV_DIAG_KIND_ENUM = [
+  'None',
+  'NotRunning',
+  'NotFound',
+  'Timeout',
+  'AccessDenied',
+  'InvalidNamespace',
+  'InvalidClass',
+  'ProviderFailure',
+  'ConnectionFailure',
+  'InvalidData',
+  'QueryFailed',
+  'ServiceDisabled',
+  'ExecutableMissing'
+];
+function mapHyperVDiagnosticKind(raw) {
+  if (typeof raw === 'number' && Number.isInteger(raw)) return HV_DIAG_KIND_ENUM[raw] ?? 'None';
+  const s = String(raw ?? '').trim();
+  if (!s) return 'None';
+  if (/^\d+$/.test(s)) return HV_DIAG_KIND_ENUM[Number(s)] ?? 'None';
+  return HV_DIAG_KIND_ENUM.find((x) => x.toLowerCase() === s.toLowerCase()) || s;
+}
+
+function mapHyperVCheckResult(raw, stageFallback) {
+  if (!raw || typeof raw !== 'object') {
+    return { stage: stageFallback, state: 'NotChecked', diagnosticKind: 'None', message: '' };
+  }
+  return {
+    stage: String(pickField(raw, 'Stage', 'stage') ?? stageFallback),
+    state: mapHyperVCheckState(pickField(raw, 'State', 'state')),
+    diagnosticKind: mapHyperVDiagnosticKind(pickField(raw, 'DiagnosticKind', 'diagnosticKind')),
+    message: sanitizeDiagnosticText(pickField(raw, 'Message', 'message')),
+    failure: pickField(raw, 'Failure', 'failure') ?? null
+  };
+}
+
+function resolveHyperVDiagnostics(hvDiag) {
+  if (!hvDiag || typeof hvDiag !== 'object') {
+    return { serviceState: 'unknown', isReady: false, isInstalled: null, diagnostics: null };
+  }
+  const hasStructuredStages =
+    pickField(hvDiag, 'Hypervisor', 'hypervisor') != null ||
+    pickField(hvDiag, 'Vmms', 'vmms') != null ||
+    pickField(hvDiag, 'Wmi', 'wmi') != null;
+  const hvReady = pickField(hvDiag, 'IsReady', 'isReady') === true;
+  const hvInstalledRaw = pickField(hvDiag, 'IsInstalled', 'isInstalled');
+  const hvInstalled = typeof hvInstalledRaw === 'boolean' ? hvInstalledRaw : null;
+  const hypervisor = mapHyperVCheckResult(pickField(hvDiag, 'Hypervisor', 'hypervisor'), 'Hypervisor');
+  const vmms = mapHyperVCheckResult(pickField(hvDiag, 'Vmms', 'vmms'), 'Vmms');
+  const wmi = mapHyperVCheckResult(pickField(hvDiag, 'Wmi', 'wmi'), 'Wmi');
+  const vmmsServiceRaw = pickField(hvDiag, 'VmmsService', 'vmmsService') || null;
+  const vmmsImageRaw = vmmsServiceRaw ? pickField(vmmsServiceRaw, 'Image', 'image') || null : null;
+  const vmmsResolvedPath = String(pickField(vmmsImageRaw, 'ResolvedPath', 'resolvedPath') || '').trim();
+  const statusText = sanitizeDiagnosticText(pickField(hvDiag, 'StatusText', 'statusText'));
+
+  let serviceState = 'unknown';
+  let message = statusText;
+  if (hvReady) {
+    serviceState = 'ready';
+    message = '';
+  } else if (hasStructuredStages) {
+    if (hypervisor.state === 'NotReady') {
+      serviceState = 'inactive';
+      message = hypervisor.message || statusText;
+    } else if (hypervisor.state !== 'Passed') {
+      serviceState = 'unknown';
+      message = hypervisor.message || statusText;
+    } else if (vmms.state === 'NotReady') {
+      message = vmms.message || statusText;
+      if (vmms.diagnosticKind === 'NotRunning') serviceState = 'vmms-stopped';
+      else if (vmms.diagnosticKind === 'ServiceDisabled') serviceState = 'vmms-disabled';
+      else if (vmms.diagnosticKind === 'ExecutableMissing') serviceState = 'vmms-exe-missing';
+      else if (vmms.diagnosticKind === 'NotFound') serviceState = 'vmms-missing';
+      else serviceState = 'unknown';
+    } else if (vmms.state !== 'Passed') {
+      serviceState = 'unknown';
+      message = vmms.message || statusText;
+    } else if (wmi.diagnosticKind === 'Timeout' || wmi.diagnosticKind === 'AccessDenied') {
+      serviceState = 'unknown';
+      message = wmi.message || statusText;
+    } else {
+      serviceState = 'wmi-error';
+      message = wmi.message || statusText;
+    }
+  } else {
+    const legacyVmmsState = String(pickField(vmmsServiceRaw, 'State', 'state') || '');
+    if (hvInstalled === false) serviceState = 'vmms-missing';
+    else if (legacyVmmsState && legacyVmmsState !== 'Running') serviceState = 'vmms-stopped';
+    else serviceState = 'unknown';
+  }
+
+  return {
+    serviceState,
+    isReady: hvReady,
+    isInstalled: hvInstalled,
+    diagnostics: {
+      isReady: hvReady,
+      isInstalled: hvInstalled,
+      statusText,
+      message,
+      hypervisor,
+      vmms,
+      wmi,
+      vmmsService: vmmsServiceRaw,
+      vmmsResolvedPath,
+      firstIssue: pickField(hvDiag, 'FirstIssue', 'firstIssue') ?? null
+    }
+  };
+}
+
+const DISK_ACCESS_KIND_ENUM = [
+  'Normal',
+  'Missing',
+  'VmSavedOrPaused',
+  'VmRunning',
+  'HostMounted',
+  'LockedExternal',
+  'ParentInUse',
+  'Unavailable'
+];
+function mapDiskAccessKind(raw) {
+  if (typeof raw === 'number' && Number.isInteger(raw)) return DISK_ACCESS_KIND_ENUM[raw] ?? 'Unavailable';
+  const s = String(raw ?? '').trim();
+  if (!s) return 'Unavailable';
+  if (/^\d+$/.test(s)) return DISK_ACCESS_KIND_ENUM[Number(s)] ?? 'Unavailable';
+  return DISK_ACCESS_KIND_ENUM.find((x) => x.toLowerCase() === s.toLowerCase()) || s;
+}
+
+const PARTITION_LAYOUT_ENUM = ['Unavailable', 'Regular', 'NoTailSpace', 'Empty', 'Conservative', 'Corrupt'];
+function mapPartitionLayoutMode(raw) {
+  if (typeof raw === 'number' && Number.isInteger(raw)) return PARTITION_LAYOUT_ENUM[raw] ?? 'Unavailable';
+  const s = String(raw ?? '').trim();
+  if (!s) return 'Unavailable';
+  if (/^\d+$/.test(s)) return PARTITION_LAYOUT_ENUM[Number(s)] ?? 'Unavailable';
+  return PARTITION_LAYOUT_ENUM.find((x) => x.toLowerCase() === s.toLowerCase()) || s;
+}
+
+const DISK_CHAIN_STATUS_ENUM = [
+  'Complete',
+  'Missing',
+  'Locked',
+  'HostMounted',
+  'FormatMismatch',
+  'IdMismatch',
+  'Cycle',
+  'Unavailable'
+];
+function mapDiskChainStatus(raw) {
+  if (typeof raw === 'number' && Number.isInteger(raw)) return DISK_CHAIN_STATUS_ENUM[raw] ?? 'Unavailable';
+  const s = String(raw ?? '').trim();
+  if (!s) return 'Unavailable';
+  if (/^\d+$/.test(s)) return DISK_CHAIN_STATUS_ENUM[Number(s)] ?? 'Unavailable';
+  return DISK_CHAIN_STATUS_ENUM.find((x) => x.toLowerCase() === s.toLowerCase()) || s;
+}
+
+function normalizeDiskInspection(raw) {
+  if (!raw || typeof raw !== 'object') return raw ?? null;
+  const kind = mapDiskAccessKind(pickField(raw, 'Kind', 'kind'));
+  const message = sanitizeDiagnosticText(pickField(raw, 'Message', 'message'));
+  const vmState = String(pickField(raw, 'VmState', 'vmState') ?? '');
+  const isLocked = kind === 'LockedExternal' || kind === 'HostMounted' || kind === 'ParentInUse';
+  return {
+    ...raw,
+    kind,
+    Kind: kind,
+    message,
+    vmState,
+    isLocked,
+    IsLocked: isLocked,
+    isMissing: kind === 'Missing',
+    isHostMounted: kind === 'HostMounted',
+    canOpenFile: Boolean(pickField(raw, 'CanOpenFile', 'canOpenFile')),
+    canExpand: Boolean(pickField(raw, 'CanExpand', 'canExpand')),
+    canShrink: Boolean(pickField(raw, 'CanShrink', 'canShrink')),
+    canChangeType: Boolean(pickField(raw, 'CanChangeType', 'canChangeType')),
+    canCompact: Boolean(pickField(raw, 'CanCompact', 'canCompact')),
+    canUpgradeVhdx: Boolean(pickField(raw, 'CanUpgradeVhdx', 'canUpgradeVhdx')),
+    canExport: Boolean(pickField(raw, 'CanExport', 'canExport')),
+    canMerge: Boolean(pickField(raw, 'CanMerge', 'canMerge')),
+    canEditParentPath: Boolean(pickField(raw, 'CanEditParentPath', 'canEditParentPath')),
+    canDeleteFile: Boolean(pickField(raw, 'CanDeleteFile', 'canDeleteFile')),
+    canEditSlot: Boolean(pickField(raw, 'CanEditSlot', 'canEditSlot')),
+    canEditMedia: Boolean(pickField(raw, 'CanEditMedia', 'canEditMedia'))
+  };
+}
+
+function normalizeResizeSafety(raw) {
+  if (!raw || typeof raw !== 'object') return raw ?? null;
+  const access = normalizeDiskInspection(pickField(raw, 'Access', 'access'));
+  const currentCapacityBytes = toNullableNumber(pickField(raw, 'CurrentCapacityBytes', 'currentCapacityBytes'));
+  const currentCapacityGiB =
+    toNullableNumber(pickField(raw, 'CurrentCapacityGiB', 'currentCapacityGiB')) ??
+    (currentCapacityBytes != null ? currentCapacityBytes / BYTES_PER_GIB : null);
+  const maximumGiB = toNullableNumber(pickField(raw, 'MaximumGiB', 'maximumGiB'));
+  const minimumInternalSizeBytes = toNullableNumber(pickField(raw, 'MinimumInternalSizeBytes', 'minimumInternalSizeBytes'));
+  const lastPartitionEndBytes = toNullableNumber(pickField(raw, 'LastPartitionEndBytes', 'lastPartitionEndBytes'));
+  const safeMinimumGiB = toNullableNumber(pickField(raw, 'SafeMinimumGiB', 'safeMinimumGiB'));
+  const layout = mapPartitionLayoutMode(pickField(raw, 'Layout', 'layout'));
+  const message = sanitizeDiagnosticText(pickField(raw, 'Message', 'message'));
+  return {
+    ...raw,
+    access,
+    currentCapacityBytes,
+    currentCapacityGiB,
+    maximumGiB,
+    minimumInternalSizeBytes,
+    minimumSizeBytes: minimumInternalSizeBytes,
+    MinimumSizeBytes: minimumInternalSizeBytes,
+    lastPartitionEndBytes,
+    safeMinimumGiB,
+    layout,
+    Layout: layout,
+    message,
+    isLocked: Boolean(access?.isLocked),
+    IsLocked: Boolean(access?.isLocked),
+    canExpand: Boolean(pickField(raw, 'CanExpand', 'canExpand')),
+    canShrink: Boolean(pickField(raw, 'CanShrink', 'canShrink'))
+  };
+}
+
+function normalizeDifferencingChain(raw) {
+  if (!raw || typeof raw !== 'object') return raw ?? null;
+  const status = mapDiskChainStatus(pickField(raw, 'Status', 'status'));
+  const rawNodes = Array.isArray(pickField(raw, 'Nodes', 'nodes')) ? pickField(raw, 'Nodes', 'nodes') : [];
+  const nodes = rawNodes.map((node, idx) => ({
+    ...node,
+    depth: Number(pickField(node, 'Depth', 'depth') ?? idx),
+    path: String(pickField(node, 'Path', 'path') || ''),
+    format: pickField(node, 'Format', 'format') ?? null,
+    vhdType: pickField(node, 'VhdType', 'vhdType') ?? null,
+    linkageId: pickField(node, 'LinkageId', 'linkageId') ?? null,
+    parentIdentifier: pickField(node, 'ParentIdentifier', 'parentIdentifier') ?? null,
+    idMismatchIgnored: Boolean(pickField(node, 'IdMismatchIgnored', 'idMismatchIgnored'))
+  }));
+  const isComplete = pickField(raw, 'IsComplete', 'isComplete') === true || status === 'Complete';
+  const parentPath = nodes[1]?.path || null;
+  const message = sanitizeDiagnosticText(pickField(raw, 'Message', 'message'));
+  return {
+    ...raw,
+    status,
+    Status: status,
+    isComplete,
+    IsComplete: isComplete,
+    parentPath,
+    ParentPath: parentPath,
+    message,
+    nodes
+  };
+}
+
+const PCIE_STEP_ENUM = [
+  'Ready',
+  'ConfirmLastGpu',
+  'ConfirmOfflineDisks',
+  'ConfirmCompanions',
+  'Completed',
+  'Cancelled',
+  'Failed',
+  'ConfirmMmio'
+];
+function mapPcieStep(raw) {
+  if (typeof raw === 'number' && Number.isInteger(raw)) return PCIE_STEP_ENUM[raw] ?? 'Failed';
+  const s = String(raw ?? '').trim();
+  if (!s) return 'Ready';
+  if (/^\d+$/.test(s)) return PCIE_STEP_ENUM[Number(s)] ?? 'Failed';
+  return PCIE_STEP_ENUM.find((x) => x.toLowerCase() === s.toLowerCase()) || s;
+}
+
+const PCIE_ERROR_ENUM = ['None', 'MmioCheck', 'MmioUpdate', 'SystemDisk', 'Execution'];
+function mapPcieError(raw) {
+  if (typeof raw === 'number' && Number.isInteger(raw)) return PCIE_ERROR_ENUM[raw] ?? 'None';
+  const s = String(raw ?? '').trim();
+  if (!s) return 'None';
+  if (/^\d+$/.test(s)) return PCIE_ERROR_ENUM[Number(s)] ?? 'None';
+  return PCIE_ERROR_ENUM.find((x) => x.toLowerCase() === s.toLowerCase()) || s;
+}
+
+const INSTALL_PHASE_ENUM = [
+  'Preparing',
+  'WaitingForGuest',
+  'WaitingForFirstManualLogon',
+  'OutcomeUnknown',
+  'CleanupPending',
+  'Completed',
+  'Exited'
+];
+function mapInstallPhase(raw) {
+  if (typeof raw === 'number' && Number.isInteger(raw)) return INSTALL_PHASE_ENUM[raw] ?? 'OutcomeUnknown';
+  const s = String(raw ?? '').trim();
+  if (!s) return 'Preparing';
+  if (/^\d+$/.test(s)) return INSTALL_PHASE_ENUM[Number(s)] ?? 'OutcomeUnknown';
+  return INSTALL_PHASE_ENUM.find((x) => x.toLowerCase() === s.toLowerCase()) || s;
+}
+
+function normalizeInstallStatus(raw) {
+  if (!raw || typeof raw !== 'object') return raw ?? null;
+  const phase = mapInstallPhase(pickField(raw, 'Phase', 'phase'));
+  const errorRaw = pickField(raw, 'Error', 'error');
+  return {
+    ...raw,
+    vmId: String(pickField(raw, 'VmId', 'vmId') || ''),
+    phase,
+    Phase: phase,
+    coldBootStarted: Boolean(pickField(raw, 'ColdBootStarted', 'coldBootStarted')),
+    powerOnConfirmed: Boolean(pickField(raw, 'PowerOnConfirmed', 'powerOnConfirmed')),
+    systemDvd: String(pickField(raw, 'SystemDvd', 'systemDvd') || ''),
+    answerDvd: String(pickField(raw, 'AnswerDvd', 'answerDvd') || ''),
+    answerIsoDeleted: Boolean(pickField(raw, 'AnswerIsoDeleted', 'answerIsoDeleted')),
+    isServerCore: Boolean(pickField(raw, 'IsServerCore', 'isServerCore')),
+    IsServerCore: Boolean(pickField(raw, 'IsServerCore', 'isServerCore')),
+    error: errorRaw != null ? sanitizeDiagnosticText(errorRaw) : null
+  };
+}
+
+function normalizeInstallMediaProbe(raw) {
+  if (!raw || typeof raw !== 'object') return raw ?? null;
+  const rawEditions = Array.isArray(pickField(raw, 'Editions', 'editions')) ? pickField(raw, 'Editions', 'editions') : [];
+  const editions = rawEditions.map((ed) => {
+    const installType = String(pickField(ed, 'InstallationType', 'installationType') || '');
+    const rawCore = pickField(ed, 'IsServerCore', 'isServerCore');
+    const isServerCore = typeof rawCore === 'boolean' ? rawCore : installType.toLowerCase() === 'server core';
+    const rawLangs = pickField(ed, 'Languages', 'languages');
+    const languages = Array.isArray(rawLangs) ? rawLangs.map(String) : [];
+    const editionId = String(pickField(ed, 'EditionId', 'editionId') || '');
+    const isSingleLanguage =
+      toNullableBool(pickField(ed, 'IsSingleLanguage', 'isSingleLanguage')) ??
+      editionId.toLowerCase().endsWith('singlelanguage');
+    const isLanguageLocked =
+      toNullableBool(pickField(ed, 'IsLanguageLocked', 'isLanguageLocked')) ??
+      (isSingleLanguage || languages.length <= 1);
+    const requiresPassword =
+      toNullableBool(pickField(ed, 'RequiresPassword', 'requiresPassword')) ??
+      (isServerCore || installType.toLowerCase() === 'server');
+    return {
+      ...ed,
+      index: Number(pickField(ed, 'Index', 'index') ?? 0),
+      displayName: String(pickField(ed, 'DisplayName', 'displayName') || ''),
+      editionId,
+      installationType: installType,
+      architecture: String(pickField(ed, 'Architecture', 'architecture') || ''),
+      version: pickField(ed, 'Version', 'version') ?? null,
+      languages,
+      isSingleLanguage,
+      isLanguageLocked,
+      requiresPassword,
+      requiresKeyWarning: Boolean(pickField(ed, 'RequiresKeyWarning', 'requiresKeyWarning')),
+      isServerCore,
+      IsServerCore: isServerCore,
+      isCompatible: Boolean(pickField(ed, 'IsCompatible', 'isCompatible'))
+    };
+  });
+  const unsupportedReason = pickField(raw, 'UnsupportedReason', 'unsupportedReason') ?? null;
+  const isSupported = toNullableBool(pickField(raw, 'IsSupported', 'isSupported')) ?? (unsupportedReason == null);
+  return {
+    ...raw,
+    isSupported,
+    IsSupported: isSupported,
+    unsupportedReason,
+    hasEmbeddedAutounattend: Boolean(pickField(raw, 'HasEmbeddedAutounattend', 'hasEmbeddedAutounattend')),
+    hasEiCfg: Boolean(pickField(raw, 'HasEiCfg', 'hasEiCfg')),
+    hasPidTxt: Boolean(pickField(raw, 'HasPidTxt', 'hasPidTxt')),
+    editions
+  };
 }
 
 const networkId = (value) => String(value ?? '').trim().replace(/^\{|\}$/g, '').toLowerCase();
@@ -146,11 +629,10 @@ export function applyNetworkReading(target, reading, packetTime) {
   }
 }
 
-function pushSeries(arr, val, maxLen = 20) {
+function pushSeries(arr, val, maxLen = 60) {
   const list = Array.isArray(arr) ? arr.slice(-(maxLen - 1)) : [];
   const n = Number(val);
   list.push(Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0);
-  while (list.length < 7) list.unshift(list[0] ?? 0);
   return list;
 }
 
@@ -177,7 +659,7 @@ export async function requestConsoleConnection(client, vmId, mode, watchOnly = f
   const backendId = mode === 'enhanced' ? 'RdpEnhanced' : mode === 'external' ? info.extensionBackends?.[0] || 'External' : 'RdpBasic';
   const scoped = Boolean(vmId && info.consoleProtocolVersions?.includes(2) && info.authenticationMode !== 'loopback');
   if (!scoped && (watchOnly || ceiling || info.readOnly || mode === 'external')) {
-    throw new Error(mode === 'external' ? '宿主扩展不可达（EXT-001），请在宿主桌面端查看扩展状态' : '此连接无法授权仅观看会话');
+    throw new Error(mode === 'external' ? t('宿主扩展不可达（EXT-001），请在宿主桌面端查看扩展状态') : t('此连接无法授权仅观看会话'));
   }
   let scope = {}, extension = null;
   if (scoped) {
@@ -185,12 +667,12 @@ export async function requestConsoleConnection(client, vmId, mode, watchOnly = f
     const entry = directory.backends.find((item) => item.backendId === backendId);
     if (!entry?.rights?.includes('Watch')) {
       const id = entry?.extension?.diagnosticId;
-      const reason = entry?.extension?.reason || '扩展不可用';
-      throw new Error(mode === 'external' ? reason + '，请在宿主桌面端查看' + (/^[a-z0-9-]{1,32}$/i.test(id || '') ? '（' + id + '）' : '') : '观看权限未获准');
+      const reason = entry?.extension?.reason || t('扩展不可用');
+      throw new Error(mode === 'external' ? reason + t('，请在宿主桌面端查看') + (/^[a-z0-9-]{1,32}$/i.test(id || '') ? '（' + id + '）' : '') : t('观看权限未获准'));
     }
     extension = entry.extension;
     const allowed = Array.isArray(ceiling) ? entry.rights.filter(right => ceiling.includes(right)) : entry.rights;
-    if (!allowed.includes('Watch')) throw new Error('观看权限未获准');
+    if (!allowed.includes('Watch')) throw new Error(t('观看权限未获准'));
     scope = { vmId, backendId, channel: 'console', requestedRights: watchOnly ? ['Watch'] : allowed };
   }
   const { ticket, serverUrl } = await client.issueWsTicket(scope);
@@ -223,6 +705,7 @@ export function createServerAdapter(hooks = {}) {
     liveHostSnapshot: null,
     liveVms: [],
     vmDetailsByVm: {},
+    checkpointPendingWritesByVm: {},
     secureBootTemplates: null
   };
   const inflightVmDetails = new Map();
@@ -332,11 +815,13 @@ export function createServerAdapter(hooks = {}) {
   }
 
   function mapSwitchTypeLabel(modeVal = '') {
-    const m = String(modeVal || '').toLowerCase();
-    if (m === 'bridge' || m === 'external') return '外部桥接';
-    if (m === 'nat' || m === 'internal') return 'NAT';
-    if (m === 'isolated' || m === 'private') return '仅内网';
-    return modeVal || '虚拟交换机';
+    const m = String(modeVal || '').trim().toLowerCase();
+    if (m === 'bridge' || m === 'external') return t('外部桥接');
+    if (m === 'nat') return 'NAT';
+    if (m === 'internal') return t('内部网络');
+    if (m === 'isolated' || m === 'private') return t('仅内网');
+    if (!m || m === 'unknown') return '--';
+    return modeVal;
   }
 
   function emitStateChange(extra = {}) {
@@ -538,12 +1023,12 @@ export function createServerAdapter(hooks = {}) {
   }
 
   function mapDiskTypeLabel(rawType, isDvd) {
-    if (isDvd) return '光盘映像';
+    if (isDvd) return t('光盘映像');
     const low = String(rawType || '').toLowerCase();
-    if (low.includes('fixed') || low.includes('固定')) return '固定大小';
-    if (low.includes('diff') || low.includes('差')) return '差异';
-    if (low.includes('phys')) return '物理磁盘';
-    return '动态扩展';
+    if (low.includes('fixed') || low.includes('固定')) return tk('固定大小');
+    if (low.includes('diff') || low.includes('差')) return tk('差异');
+    if (low.includes('phys')) return tk('物理磁盘');
+    return t('动态扩展');
   }
 
   function mapStorageAttachmentPair(st, idx, rawDiskStats = [], prevDisk = null) {
@@ -575,14 +1060,11 @@ export function createServerAdapter(hooks = {}) {
       ? rawDiffDepth != null && Number.isFinite(Number(rawDiffDepth))
         ? Math.max(0, Number(rawDiffDepth))
         : vhdType === 'Differencing' || Boolean(parentPath) || isCheckpointAvhd
-          ? 1
+          ? null
           : 0
       : 0;
-    const vhdFormat = String(
-      pickField(st, 'VhdFormat', 'vhdFormat') || (pathVal.toLowerCase().endsWith('.vhd') ? 'VHD' : 'VHDX')
-    )
-      .replace(/^\./, '')
-      .toUpperCase();
+    const rawFormat = String(pickField(st, 'VhdFormat', 'vhdFormat') || '').replace(/^\./, '').toUpperCase();
+    const vhdFormat = rawFormat || (pathVal.toLowerCase().endsWith('.vhd') ? 'VHD' : pathVal.toLowerCase().endsWith('.vhdx') ? 'VHDX' : '');
     const vhdLabel = mapDiskTypeLabel(vhdType, isDvd);
     const hasIsoMedia = isDvd ? Boolean(pickField(st, 'HasIsoMedia', 'hasIsoMedia') || pathVal) : false;
     const ctrlType = String(pickField(st, 'ControllerType', 'controllerType') || 'SCSI');
@@ -593,23 +1075,57 @@ export function createServerAdapter(hooks = {}) {
       : pathVal
         ? pathVal.split(/[\\/]/).pop()
         : isDvd
-          ? '空光驱'
-          : `磁盘 ${idx + 1}`;
-    const capText = capGbRaw != null && Number(capGbRaw) > 0
-      ? formatBytesCompact(Number(capGbRaw) * 1024 ** 3)
-      : capBytes
-        ? formatBytesCompact(capBytes)
+          ? t('空光驱')
+          : tf('磁盘 {0}', idx + 1);
+    const capBytesNum = toNullableNumber(capBytes);
+    const fileBytesNum = toNullableNumber(fileBytes);
+    const capGiBNum = capGbRaw != null && Number.isFinite(Number(capGbRaw)) && Number(capGbRaw) > 0
+      ? Number(capGbRaw)
+      : capBytesNum != null && capBytesNum > 0
+        ? capBytesNum / BYTES_PER_GIB
+        : null;
+    const effectiveCapBytes = capBytesNum != null && capBytesNum > 0
+      ? capBytesNum
+      : capGiBNum != null
+        ? Math.round(capGiBNum * BYTES_PER_GIB)
+        : null;
+    const capText = effectiveCapBytes != null ? formatBytesCompact(effectiveCapBytes) : '--';
+    const capTextBinary = effectiveCapBytes != null ? formatBytesBinary(effectiveCapBytes) : '--';
+    const fileSizeText = fileBytesNum != null ? formatBytesCompact(fileBytesNum) : isPhysical ? capText : '--';
+    const fileSizeTextBinary = fileBytesNum != null ? formatBytesBinary(fileBytesNum) : isPhysical ? capTextBinary : '--';
+    const rawReadBps = stat ? toNullableNumber(pickField(stat, 'ReadBytesPerSecond', 'readBytesPerSecond')) : null;
+    const rawWriteBps = stat ? toNullableNumber(pickField(stat, 'WriteBytesPerSecond', 'writeBytesPerSecond')) : null;
+    const hasReadSample = rawReadBps != null && rawReadBps >= 0;
+    const hasWriteSample = rawWriteBps != null && rawWriteBps >= 0;
+    const hasIoSample = Boolean(prevDisk?.hasIoSample || hasReadSample || hasWriteSample);
+    const readBytesPerSec = prevDisk?.readBytesPerSec ?? (hasReadSample ? rawReadBps : null);
+    const writeBytesPerSec = prevDisk?.writeBytesPerSec ?? (hasWriteSample ? rawWriteBps : null);
+    const readRate = prevDisk?.hasIoSample
+      ? prevDisk.readRate
+      : hasReadSample
+        ? formatRateBytes(rawReadBps)
         : '--';
-    const fileSizeText = fileBytes != null ? formatBytesCompact(fileBytes) : isPhysical ? capText : '--';
-    const readRate = prevDisk?.readRate || (stat ? formatRateBytes(pickField(stat, 'ReadBytesPerSecond')) : '0 B/s');
-    const writeRate = prevDisk?.writeRate || (stat ? formatRateBytes(pickField(stat, 'WriteBytesPerSecond')) : '0 B/s');
+    const writeRate = prevDisk?.hasIoSample
+      ? prevDisk.writeRate
+      : hasWriteSample
+        ? formatRateBytes(rawWriteBps)
+        : '--';
     const key = String(pickField(st, 'SelectionToken', 'selectionToken') || prevDisk?.key || `disk-${ctrlType}-${ctrlNum}-${ctrlLoc}`);
+    const deviceToken = String(pickField(st, 'DeviceToken', 'deviceToken') || '');
     const serialNumber = String(pickField(st, 'SerialNumber', 'serialNumber') || '');
     const isStale = Boolean(pickField(st, 'IsPassthroughStale', 'isPassthroughStale'));
+    const isHostDiskOffline = toNullableBool(pickField(st, 'IsHostDiskOffline', 'isHostDiskOffline'));
+    const passthroughStatus = sanitizeDiagnosticText(pickField(st, 'PassthroughStatus', 'passthroughStatus'));
+    const metadataState = pickField(st, 'MetadataState', 'metadataState') ?? null;
+    const metadataMessage = sanitizeDiagnosticText(pickField(st, 'MetadataMessage', 'metadataMessage'));
+    const hostDiskNumber = isPhysical && diskNum != null && Number.isFinite(Number(diskNum))
+      ? Number(diskNum)
+      : resolveDiskNumberForPath(pathVal, adapterState.liveHostSnapshot?.disks);
 
     const diskView = {
       key,
-      title: fileName || '虚拟磁盘',
+      deviceToken,
+      title: fileName || t('虚拟磁盘'),
       subtitle: vhdLabel,
       controllerLoc: `${ctrlType} ${ctrlNum}:${ctrlLoc}`,
       controllerType: ctrlType,
@@ -620,31 +1136,53 @@ export function createServerAdapter(hooks = {}) {
       vhdType,
       vhdFormat: vhdLabel,
       glyph: isDvd ? '\uE958' : isPhysical ? '\uEDA2' : '\uEC59',
+      fileSizeBytes: fileBytesNum,
+      currentSizeBytes: fileBytesNum,
+      capacityBytes: effectiveCapBytes,
+      virtualCapacityBytes: effectiveCapBytes,
+      virtualCapacityGiB: capGiBNum,
       fileSizeText,
+      sizeText: fileSizeText,
+      sizeTextBinary: fileSizeTextBinary,
       capacityText: capText,
-      ratio: capBytes && fileBytes ? Math.max(0, Math.min(1, fileBytes / capBytes)) : 0,
+      capacityTextBinary: capTextBinary,
+      ratio: effectiveCapBytes != null && effectiveCapBytes > 0 && fileBytesNum != null
+        ? Math.max(0, Math.min(1, fileBytesNum / effectiveCapBytes))
+        : 0,
+      hasIoSample,
+      readBytesPerSec,
+      writeBytesPerSec,
       readRate,
       writeRate,
-      readPts: prevDisk?.readPts || [0, 0, 0, 0, 0, 0, 0],
-      writePts: prevDisk?.writePts || [0, 0, 0, 0, 0, 0, 0],
-      readIops: stat ? Number(pickField(stat, 'ReadOperationsPerSecond') || 0) : 0,
-      writeIops: stat ? Number(pickField(stat, 'WriteOperationsPerSecond') || 0) : 0,
-      queueLength: stat ? Number(pickField(stat, 'QueueLength') || 0) : 0,
+      readPts: Array.isArray(prevDisk?.readPts) ? prevDisk.readPts : [],
+      writePts: Array.isArray(prevDisk?.writePts) ? prevDisk.writePts : [],
+      readIops: stat ? toNullableNumber(pickField(stat, 'ReadOperationsPerSecond', 'readOperationsPerSecond')) : null,
+      writeIops: stat ? toNullableNumber(pickField(stat, 'WriteOperationsPerSecond', 'writeOperationsPerSecond')) : null,
+      queueLength: stat ? toNullableNumber(pickField(stat, 'QueueLength', 'queueLength')) : null,
       parentPath,
       basePath,
       diffDepth,
       hasIsoMedia,
       isPassthroughStale: isStale,
+      isHostDiskOffline,
+      passthroughStatus,
+      metadataState,
+      metadataMessage,
+      hostDiskNumber,
       physicalInfo: isPhysical
         ? {
             model: diskModel || fileName,
             diskNumber: diskNum ?? 0,
             serialNumber: serialNumber || '--',
             capacityText: capText,
+            capacityTextBinary: capTextBinary,
             readRate,
             writeRate,
-            readIops: stat ? Number(pickField(stat, 'ReadOperationsPerSecond') || 0) : 0,
-            writeIops: stat ? Number(pickField(stat, 'WriteOperationsPerSecond') || 0) : 0
+            readBytesPerSec,
+            writeBytesPerSec,
+            hasIoSample,
+            readIops: stat ? toNullableNumber(pickField(stat, 'ReadOperationsPerSecond', 'readOperationsPerSecond')) : null,
+            writeIops: stat ? toNullableNumber(pickField(stat, 'WriteOperationsPerSecond', 'writeOperationsPerSecond')) : null
           }
         : undefined,
       path: pathVal,
@@ -653,13 +1191,22 @@ export function createServerAdapter(hooks = {}) {
 
     const storageItem = {
       id: key,
+      deviceToken,
       driveType,
       diskType,
       vhdType,
       vhdFormat: `${vhdFormat} ${vhdLabel}`.trim(),
+      vhdFormatRaw: vhdFormat || '',
       displayName: fileName,
+      fileSizeBytes: fileBytesNum,
+      currentSizeBytes: fileBytesNum,
+      capacityBytes: effectiveCapBytes,
+      virtualCapacityBytes: effectiveCapBytes,
+      virtualCapacityGiB: capGiBNum,
       sizeText: fileSizeText,
+      sizeTextBinary: fileSizeTextBinary,
       capacityText: capText,
+      capacityTextBinary: capTextBinary,
       parentPath,
       basePath,
       diffDepth,
@@ -669,6 +1216,11 @@ export function createServerAdapter(hooks = {}) {
       path: isPhysical && diskNum != null && !pathVal ? `PhysicalDrive${diskNum}` : pathVal,
       hasIsoMedia,
       isPassthroughStale: isStale,
+      isHostDiskOffline,
+      passthroughStatus,
+      metadataState,
+      metadataMessage,
+      hostDiskNumber,
       diskNumber: diskNum,
       diskModel,
       serialNumber,
@@ -698,16 +1250,38 @@ export function createServerAdapter(hooks = {}) {
           ? 'ISO'
           : 'Dynamic';
     const vhdLabel = mapDiskTypeLabel(vhdType === 'Differencing' ? 'Differencing' : rawDiskType, isIso);
-    const diffDepth = vhdType === 'Differencing' ? 1 : 0;
-    const vhdFormat = rawPath.toLowerCase().endsWith('.vhd') ? 'VHD' : 'VHDX';
-    const capText = maxSize > 0 ? formatBytesCompact(maxSize) : '--';
-    const fileSizeText = curSize > 0 ? formatBytesCompact(curSize) : isIso ? capText : '--';
+    const diffDepth = vhdType === 'Differencing' ? null : 0;
+    const vhdFormat = rawPath.toLowerCase().endsWith('.vhd') ? 'VHD' : rawPath.toLowerCase().endsWith('.vhdx') ? 'VHDX' : '';
+    const capBytesNum = maxSize > 0 ? maxSize : null;
+    const fileBytesNum = curSize > 0 ? curSize : null;
+    const capText = capBytesNum != null ? formatBytesCompact(capBytesNum) : '--';
+    const capTextBinary = capBytesNum != null ? formatBytesBinary(capBytesNum) : '--';
+    const fileSizeText = fileBytesNum != null ? formatBytesCompact(fileBytesNum) : isIso ? capText : '--';
+    const fileSizeTextBinary = fileBytesNum != null ? formatBytesBinary(fileBytesNum) : isIso ? capTextBinary : '--';
     const numMatch = rawPath.match(/PhysicalDrive(\d+)/i);
-    const diskNumber = numMatch ? Number(numMatch[1]) : idx;
-    const readRate = prevDisk?.readRate || formatRateBytes(pickField(stat, 'ReadBytesPerSecond') || 0);
-    const writeRate = prevDisk?.writeRate || formatRateBytes(pickField(stat, 'WriteBytesPerSecond') || 0);
+    const diskNumber = isPhysical && numMatch ? Number(numMatch[1]) : null;
+    const rawReadBps = toNullableNumber(pickField(stat, 'ReadBytesPerSecond', 'readBytesPerSecond'));
+    const rawWriteBps = toNullableNumber(pickField(stat, 'WriteBytesPerSecond', 'writeBytesPerSecond'));
+    const hasReadSample = rawReadBps != null && rawReadBps >= 0;
+    const hasWriteSample = rawWriteBps != null && rawWriteBps >= 0;
+    const hasIoSample = Boolean(prevDisk?.hasIoSample || hasReadSample || hasWriteSample);
+    const readBytesPerSec = prevDisk?.readBytesPerSec ?? (hasReadSample ? rawReadBps : null);
+    const writeBytesPerSec = prevDisk?.writeBytesPerSec ?? (hasWriteSample ? rawWriteBps : null);
+    const readRate = prevDisk?.hasIoSample
+      ? prevDisk.readRate
+      : hasReadSample
+        ? formatRateBytes(rawReadBps)
+        : '--';
+    const writeRate = prevDisk?.hasIoSample
+      ? prevDisk.writeRate
+      : hasWriteSample
+        ? formatRateBytes(rawWriteBps)
+        : '--';
     const key = prevDisk?.key || `disk-stat-${idx}`;
-    const fileName = rawName || (rawPath ? rawPath.split(/[\\/]/).pop() : `磁盘 ${idx + 1}`);
+    const fileName = rawName || (rawPath ? rawPath.split(/[\\/]/).pop() : tf('磁盘 {0}', idx + 1));
+    const hostDiskNumber = isPhysical
+      ? (numMatch ? Number(numMatch[1]) : null)
+      : resolveDiskNumberForPath(rawPath, adapterState.liveHostSnapshot?.disks);
 
     const diskView = {
       key,
@@ -722,31 +1296,47 @@ export function createServerAdapter(hooks = {}) {
       vhdType,
       vhdFormat: vhdLabel,
       glyph: isIso ? '\uE958' : isPhysical ? '\uEDA2' : '\uEC59',
+      fileSizeBytes: fileBytesNum,
+      currentSizeBytes: fileBytesNum,
+      capacityBytes: capBytesNum,
+      virtualCapacityBytes: capBytesNum,
+      virtualCapacityGiB: capBytesNum != null ? capBytesNum / BYTES_PER_GIB : null,
       fileSizeText,
+      sizeText: fileSizeText,
+      sizeTextBinary: fileSizeTextBinary,
       capacityText: capText,
-      ratio: maxSize > 0 ? Math.max(0, Math.min(1, curSize / maxSize)) : 0,
+      capacityTextBinary: capTextBinary,
+      ratio: capBytesNum != null && fileBytesNum != null ? Math.max(0, Math.min(1, fileBytesNum / capBytesNum)) : 0,
+      hasIoSample,
+      readBytesPerSec,
+      writeBytesPerSec,
       readRate,
       writeRate,
-      readPts: prevDisk?.readPts || [0, 0, 0, 0, 0, 0, 0],
-      writePts: prevDisk?.writePts || [0, 0, 0, 0, 0, 0, 0],
-      readIops: Number(pickField(stat, 'ReadOperationsPerSecond') || 0),
-      writeIops: Number(pickField(stat, 'WriteOperationsPerSecond') || 0),
-      queueLength: Number(pickField(stat, 'QueueLength') || 0),
+      readPts: Array.isArray(prevDisk?.readPts) ? prevDisk.readPts : [],
+      writePts: Array.isArray(prevDisk?.writePts) ? prevDisk.writePts : [],
+      readIops: toNullableNumber(pickField(stat, 'ReadOperationsPerSecond', 'readOperationsPerSecond')),
+      writeIops: toNullableNumber(pickField(stat, 'WriteOperationsPerSecond', 'writeOperationsPerSecond')),
+      queueLength: toNullableNumber(pickField(stat, 'QueueLength', 'queueLength')),
       parentPath: '',
       basePath: '',
       diffDepth,
       hasIsoMedia: isIso && Boolean(rawPath),
       isPassthroughStale: false,
+      hostDiskNumber,
       physicalInfo: isPhysical
         ? {
             model: rawName || `PhysicalDrive${diskNumber}`,
             diskNumber,
             serialNumber: String(pickField(stat, 'PnpDeviceId', 'pnpDeviceId') || '--'),
             capacityText: capText,
+            capacityTextBinary: capTextBinary,
             readRate,
             writeRate,
-            readIops: Number(pickField(stat, 'ReadOperationsPerSecond') || 0),
-            writeIops: Number(pickField(stat, 'WriteOperationsPerSecond') || 0)
+            readBytesPerSec,
+            writeBytesPerSec,
+            hasIoSample,
+            readIops: toNullableNumber(pickField(stat, 'ReadOperationsPerSecond', 'readOperationsPerSecond')),
+            writeIops: toNullableNumber(pickField(stat, 'WriteOperationsPerSecond', 'writeOperationsPerSecond'))
           }
         : undefined,
       path: rawPath,
@@ -759,9 +1349,17 @@ export function createServerAdapter(hooks = {}) {
       diskType,
       vhdType,
       vhdFormat: `${vhdFormat} ${vhdLabel}`.trim(),
+      vhdFormatRaw: vhdFormat || '',
       displayName: fileName,
+      fileSizeBytes: fileBytesNum,
+      currentSizeBytes: fileBytesNum,
+      capacityBytes: capBytesNum,
+      virtualCapacityBytes: capBytesNum,
+      virtualCapacityGiB: capBytesNum != null ? capBytesNum / BYTES_PER_GIB : null,
       sizeText: fileSizeText,
+      sizeTextBinary: fileSizeTextBinary,
       capacityText: capText,
+      capacityTextBinary: capTextBinary,
       parentPath: '',
       basePath: '',
       diffDepth,
@@ -771,6 +1369,7 @@ export function createServerAdapter(hooks = {}) {
       path: rawPath,
       hasIsoMedia: isIso && Boolean(rawPath),
       isPassthroughStale: false,
+      hostDiskNumber,
       diskNumber,
       diskModel: isPhysical ? rawName : '',
       serialNumber: '',
@@ -798,7 +1397,7 @@ export function createServerAdapter(hooks = {}) {
       const connectedReal = isConn && Boolean(switchId);
       const swObj = connectedReal ? hostSwitches.find((s) => s.id === switchId) : null;
       const rawMac = String(pickField(n, 'MacAddress', 'macAddress') || prevNet?.macAddress || '');
-      const nicName = String(pickField(n, 'Name', 'name') || prevNet?.name || '网络适配器');
+      const nicName = String(pickField(n, 'Name', 'name') || prevNet?.name || t('网络适配器'));
       const ips = Array.isArray(pickField(n, 'IpAddresses', 'ipAddresses'))
         ? pickField(n, 'IpAddresses', 'ipAddresses')
         : prevNet?.ips || [];
@@ -813,10 +1412,11 @@ export function createServerAdapter(hooks = {}) {
       const trunkArr = hasFullPolicy ? pickField(n, 'TrunkAllowedVlanIds', 'trunkAllowedVlanIds') : null;
       const limitBps = hasFullPolicy
         ? Number(pickField(n, 'BandwidthLimitBitsPerSecond', 'bandwidthLimitBitsPerSecond') || 0)
-        : Number(prevNet?.bandwidthLimitMbps || 0) * 1_000_000;
+        : Number(prevNet?.bandwidthLimitBitsPerSecond ?? (Number(prevNet?.bandwidthLimitMbps || 0) * 1_000_000));
       const bandwidthLimitMbps = hasFullPolicy
-        ? (limitBps > 0 ? Math.round(limitBps / 1_000_000) : 0)
+        ? (limitBps > 0 ? Number((limitBps / 1_000_000).toFixed(3)) : 0)
         : Number(prevNet?.bandwidthLimitMbps || 0);
+      const resolvedSwitchMode = connectedReal ? (swObj?.mode || 'Unknown') : '';
 
       return {
         key,
@@ -825,8 +1425,9 @@ export function createServerAdapter(hooks = {}) {
         title: nicName,
         isConnected: connectedReal,
         switchName: switchId ? switchNameRaw : '',
-        switchType: connectedReal ? mapSwitchTypeLabel(swObj?.mode || 'Unknown') : '--',
-        subtitle: connectedReal ? switchNameRaw : '未连接',
+        switchMode: resolvedSwitchMode,
+        switchType: connectedReal ? mapSwitchTypeLabel(resolvedSwitchMode) : '--',
+        subtitle: connectedReal ? switchNameRaw : t('未连接'),
         mac: rawMac,
         macAddress: rawMac,
         isStaticMac: hasFullPolicy ? Boolean(pickField(n, 'IsStaticMac', 'isStaticMac')) : Boolean(prevNet?.isStaticMac),
@@ -838,7 +1439,16 @@ export function createServerAdapter(hooks = {}) {
         pvlanMode: hasFullPolicy ? String(pickField(n, 'PvlanMode', 'pvlanMode') || 'Isolated') : (prevNet?.pvlanMode || 'Isolated'),
         pvlanPrimaryId: hasFullPolicy ? Number(pickField(n, 'PvlanPrimaryId', 'pvlanPrimaryId') ?? 0) : Number(prevNet?.pvlanPrimaryId ?? 0),
         pvlanSecondaryId: hasFullPolicy ? Number(pickField(n, 'PvlanSecondaryId', 'pvlanSecondaryId') ?? 0) : Number(prevNet?.pvlanSecondaryId ?? 0),
-        vlanText: vlanMode === 'Access' && accessVlanId > 0 ? `VLAN ${accessVlanId}` : vlanMode === 'Trunk' ? 'VLAN Trunk' : vlanMode === 'Private' ? 'PVLAN' : '未启用',
+        vlanText: vlanMode === 'Access' && accessVlanId > 0
+          ? `VLAN ${accessVlanId}`
+          : vlanMode === 'Trunk'
+            ? 'VLAN Trunk'
+            : vlanMode === 'Private'
+              ? 'PVLAN'
+              : vlanMode === 'Unknown'
+                ? t('未知')
+                : t('未启用'),
+        bandwidthLimitBitsPerSecond: limitBps > 0 ? limitBps : 0,
         bandwidthLimitMbps,
         macSpoofing: hasFullPolicy ? Boolean(pickField(n, 'MacSpoofingAllowed', 'macSpoofingAllowed')) : Boolean(prevNet?.macSpoofing),
         teamingAllowed: hasFullPolicy ? Boolean(pickField(n, 'TeamingAllowed', 'teamingAllowed')) : Boolean(prevNet?.teamingAllowed),
@@ -852,12 +1462,17 @@ export function createServerAdapter(hooks = {}) {
         ips,
         ipv4: ips.filter((x) => x && !x.includes(':')),
         ipv6: ips.filter((x) => x && x.includes(':')),
+        sendBytesPerSecond: prevNet?.sendBytesPerSecond ?? null,
+        receiveBytesPerSecond: prevNet?.receiveBytesPerSecond ?? null,
+        hasNetworkSpeedSample: Boolean(prevNet?.hasNetworkSpeedSample),
         sendRate: prevNet?.sendRate || '--',
         recvRate: prevNet?.recvRate || '--',
         txRate: prevNet?.txRate || '--',
         rxRate: prevNet?.rxRate || '--',
         sendPts: prevNet?.sendPts || [],
         recvPts: prevNet?.recvPts || [],
+        sendBytesPts: prevNet?.sendBytesPts || [],
+        recvBytesPts: prevNet?.recvBytesPts || [],
         expanded: Boolean(prevNet?.expanded),
         _raw: hasFullPolicy ? n : (prevNet?._raw || n)
       };
@@ -910,7 +1525,7 @@ export function createServerAdapter(hooks = {}) {
       ? pickField(rawVm, 'AssignedGpus', 'assignedGpus')
       : [];
     const gpus = rawGpus.length > 0
-      ? mapVmGpuAssignments(rawGpus)
+      ? mapVmGpuAssignments(rawGpus, existingVm?.gpus || cachedDetail?.gpus || [])
       : Array.isArray(cachedDetail?.gpus)
         ? cachedDetail.gpus
         : Array.isArray(existingVm?.gpus)
@@ -919,12 +1534,13 @@ export function createServerAdapter(hooks = {}) {
 
     const diskSpecs = disks.slice(0, 3).map((d) => d.capacityText).filter((t) => t && t !== '--');
     const memLabel = memGb > 0 && memGb < 1 ? formatBytesCompact(memGb * 1024 ** 3) : `${memGb.toFixed(memGb % 1 === 0 ? 0 : 1)} GB`;
-    const configParts = [`${cores} 核`, memLabel];
+    const configParts = [tf('{0} 核', cores), memLabel];
     if (diskSpecs.length > 0) configParts.push(diskSpecs.join(' + '));
 
     const prev = existingVm && existingVm.id === id ? existingVm : null;
-    const cpuHist = prev?.telemetry?.cpuHistory || [0, 0, 0, 0, 0, 0, 0];
-    const memHist = prev?.telemetry?.memHistory || [0, 0, 0, 0, 0, 0, 0];
+    const cpuHist = Array.isArray(prev?.telemetry?.cpuHistory) ? prev.telemetry.cpuHistory : [];
+    const memHist = Array.isArray(prev?.telemetry?.memHistory) ? prev.telemetry.memHistory : [];
+    const rawDemandGb = toNullableNumber(pickField(rawVm, 'DemandMemoryGiB', 'demandMemoryGiB'));
 
     return {
       id,
@@ -932,7 +1548,7 @@ export function createServerAdapter(hooks = {}) {
       name,
       gen: generation,
       generation,
-      versionText: version ? `版本 ${version}` : '',
+      versionText: version ? tf('版本 {0}', version) : '',
       osImage: osMeta.osImage,
       osIcon: osMeta.osIcon,
       osText: osMeta.osText,
@@ -943,8 +1559,18 @@ export function createServerAdapter(hooks = {}) {
       liveUptime: isRunning ? formatTimespanText(rawUptime) : '00:00:00',
       cores,
       memoryGb: assignedGb || memGb,
-      usedMemoryGb: prev?.usedMemoryGb ?? (demandGb || 0),
-      demandMemoryGb: prev?.demandMemoryGb ?? (demandGb || 0),
+      assignedMemoryMiB: prev?.assignedMemoryMiB ?? (assignedGb > 0 ? Math.round(assignedGb * 1024) : null),
+      usedMemoryGb: prev?.usedMemoryGb ?? (rawDemandGb != null ? rawDemandGb : 0),
+      demandMemoryGb: prev?.demandMemoryGb !== undefined ? prev.demandMemoryGb : rawDemandGb,
+      demandMemoryMiB: prev?.demandMemoryMiB !== undefined
+        ? prev.demandMemoryMiB
+        : (rawDemandGb != null ? Math.round(rawDemandGb * 1024) : null),
+      hasDemandSample: Boolean(prev?.hasDemandSample || rawDemandGb != null),
+      guestAvailableMiB: prev?.guestAvailableMiB ?? null,
+      availableMemoryPercent: prev?.availableMemoryPercent ?? null,
+      pressurePct: prev?.pressurePct ?? null,
+      smartPagingMiB: prev?.smartPagingMiB ?? null,
+      hasMemorySample: Boolean(prev?.hasMemorySample),
       configText: configParts.join(' / '),
       generationText: '',
       gpuText: String(pickField(rawVm, 'GpuName', 'gpuName') || gpus[0]?.title || ''),
@@ -957,69 +1583,122 @@ export function createServerAdapter(hooks = {}) {
       adapters,
       processorRaw: pickField(rawVm, 'Processor', 'processor') || cachedDetail?.procRaw || null,
       memoryRaw: pickField(rawVm, 'MemorySettings', 'memorySettings') || cachedDetail?.memRaw || null,
-      mmioRaw: pickField(rawVm, 'MmioSettings', 'mmioSettings') || null,
+      mmioRaw: pickField(rawVm, 'MmioSettings', 'mmioSettings') || cachedDetail?.mmioRaw || null,
       telemetry: {
-        cpuPct: prev?.telemetry?.cpuPct || 0,
+        cpuPct: prev?.telemetry?.cpuPct ?? null,
         cpuHistory: cpuHist,
+        perCorePct: prev?.telemetry?.perCorePct || {},
         perCoreHistories: prev?.telemetry?.perCoreHistories || {},
+        memPct: prev?.telemetry?.memPct ?? null,
         memHistory: memHist,
-        gpu3dPct: prev?.telemetry?.gpu3dPct || 0,
-        gpuCopyPct: prev?.telemetry?.gpuCopyPct || 0,
-        gpuEncPct: prev?.telemetry?.gpuEncPct || 0,
-        gpuDecPct: prev?.telemetry?.gpuDecPct || 0,
-        gpuComputePct: prev?.telemetry?.gpuComputePct || 0,
-        gpu3dHistory: prev?.telemetry?.gpu3dHistory || [0, 0, 0, 0, 0, 0, 0],
-        gpuCopyHistory: prev?.telemetry?.gpuCopyHistory || [0, 0, 0, 0, 0, 0, 0],
-        gpuEncHistory: prev?.telemetry?.gpuEncHistory || [0, 0, 0, 0, 0, 0, 0],
-        gpuDecHistory: prev?.telemetry?.gpuDecHistory || [0, 0, 0, 0, 0, 0, 0],
-        gpuComputeHistory: prev?.telemetry?.gpuComputeHistory || [0, 0, 0, 0, 0, 0, 0],
-        gpuHistory: prev?.telemetry?.gpuHistory || [0, 0, 0, 0, 0, 0, 0]
+        gpu3dPct: prev?.telemetry?.gpu3dPct ?? null,
+        gpuCopyPct: prev?.telemetry?.gpuCopyPct ?? null,
+        gpuEncPct: prev?.telemetry?.gpuEncPct ?? null,
+        gpuDecPct: prev?.telemetry?.gpuDecPct ?? null,
+        gpuComputePct: prev?.telemetry?.gpuComputePct ?? null,
+        gpuHasEngineInstance: prev?.telemetry?.gpuHasEngineInstance ?? null,
+        gpuDedicatedMemoryUsedBytes: prev?.telemetry?.gpuDedicatedMemoryUsedBytes ?? null,
+        gpuSharedMemoryUsedBytes: prev?.telemetry?.gpuSharedMemoryUsedBytes ?? null,
+        gpuLocalMemoryUsedBytes: prev?.telemetry?.gpuLocalMemoryUsedBytes ?? null,
+        gpuCommittedMemoryBytes: prev?.telemetry?.gpuCommittedMemoryBytes ?? null,
+        gpu3dHistory: Array.isArray(prev?.telemetry?.gpu3dHistory) ? prev.telemetry.gpu3dHistory : [],
+        gpuCopyHistory: Array.isArray(prev?.telemetry?.gpuCopyHistory) ? prev.telemetry.gpuCopyHistory : [],
+        gpuEncHistory: Array.isArray(prev?.telemetry?.gpuEncHistory) ? prev.telemetry.gpuEncHistory : [],
+        gpuDecHistory: Array.isArray(prev?.telemetry?.gpuDecHistory) ? prev.telemetry.gpuDecHistory : [],
+        gpuComputeHistory: Array.isArray(prev?.telemetry?.gpuComputeHistory) ? prev.telemetry.gpuComputeHistory : [],
+        gpuHistory: Array.isArray(prev?.telemetry?.gpuHistory) ? prev.telemetry.gpuHistory : []
       },
       _raw: rawVm
     };
   }
 
-  function mapVmGpuAssignments(rawList) {
+  function mapVmGpuAssignments(rawList, prevList = []) {
     const arr = Array.isArray(rawList) ? rawList : [];
+    const hostGpus = Array.isArray(adapterState.liveHostSnapshot?.gpus) ? adapterState.liveHostSnapshot.gpus : [];
+    const prevArr = Array.isArray(prevList) ? prevList : [];
     const normalizeDeviceKind = (rawKind) => {
       if (rawKind === 1 || String(rawKind || '').toLowerCase() === 'npu') return 'npu';
       return 'gpu';
     };
-    const cleanVendor = (raw) => {
-      const s = String(raw ?? '').trim();
-      return !s || s.toLowerCase() === 'default' || s.toLowerCase() === 'unknown' ? '' : s;
-    };
     return arr.map((gpu, idx) => {
-      const memBytes = pickField(gpu, 'MemoryBytes', 'memoryBytes');
-      const sharedBytes = pickField(gpu, 'SharedSystemMemoryBytes', 'sharedSystemMemoryBytes');
+      const memBytes = toNullableNumber(pickField(gpu, 'MemoryBytes', 'memoryBytes'));
+      const sharedBytes = toNullableNumber(pickField(gpu, 'SharedSystemMemoryBytes', 'sharedSystemMemoryBytes'));
       const kind = normalizeDeviceKind(pickField(gpu, 'DeviceKind', 'deviceKind'));
+      const isNpu = kind === 'npu';
       const rawName = String(pickField(gpu, 'Name', 'name') || '').trim();
       const name = rawName && rawName.toLowerCase() !== 'unknown device'
         ? rawName
-        : kind === 'npu' ? 'NPU' : 'GPU';
-      const manu = cleanVendor(pickField(gpu, 'Manu', 'manu')) || cleanVendor(pickField(gpu, 'Vendor', 'vendor'));
-      const vendor = cleanVendor(pickField(gpu, 'Vendor', 'vendor'));
+        : isNpu ? 'NPU' : 'GPU';
+      const manu = cleanVendorName(pickField(gpu, 'Manu', 'manu'));
+      const vendor = cleanVendorName(pickField(gpu, 'Vendor', 'vendor'));
+      const instanceId = String(pickField(gpu, 'HostDeviceInstanceId', 'hostDeviceInstanceId') || '');
+      const normInst = normalizeGpuDeviceId(instanceId);
+      const matchedHost = normInst
+        ? hostGpus.find((hg) => normalizeGpuDeviceId(hg.instanceId || hg.id) === normInst) || null
+        : null;
       const guestDriver = String(pickField(gpu, 'GuestDriverVersion', 'guestDriverVersion') || '').trim();
-      const hostDriver = String(pickField(gpu, 'DriverVersion', 'driverVersion') || '').trim();
+      const rawHostDriver = String(pickField(gpu, 'DriverVersion', 'driverVersion') || '').trim();
+      const matchedHostDriver = matchedHost && matchedHost.driverVersion && matchedHost.driverVersion !== '--'
+        ? String(matchedHost.driverVersion).trim()
+        : '';
+      const hostDriver = rawHostDriver || matchedHostDriver;
+      const rawHasUpdate = toNullableBool(pickField(gpu, 'HasDriverUpdate', 'hasDriverUpdate'));
+      const versionDiffers = Boolean(guestDriver && hostDriver && guestDriver.toLowerCase() !== hostDriver.toLowerCase());
+      const hasDriverUpdate = rawHasUpdate !== null ? rawHasUpdate : versionDiffers;
+      const driverMismatch = Boolean(hasDriverUpdate || versionDiffers);
       const adapterId = String(pickField(gpu, 'AdapterId', 'adapterId') || `${kind}-${idx}`);
+      const prevGpu = prevArr.find((p) => (p.id || p.key) === adapterId) ||
+        (normInst ? prevArr.find((p) => normalizeGpuDeviceId(p.instanceId) === normInst) : null) ||
+        null;
+      const isUma = isNpu || (memBytes != null && memBytes <= UMA_DEDICATED_THRESHOLD_BYTES);
+      // NPU uses shared system memory only; never falls back to dedicated memoryBytes.
+      const effectiveMemBytes = isNpu
+        ? (sharedBytes != null && sharedBytes > 0 ? sharedBytes : null)
+        : isUma
+          ? (sharedBytes != null && sharedBytes > 0 ? sharedBytes : memBytes)
+          : (memBytes != null && memBytes > 0 ? memBytes : sharedBytes);
       return {
         id: adapterId,
         key: adapterId,
         deviceKind: kind,
+        isUma,
         name,
         title: name,
         manu,
         vendor,
-        memoryBytes: memBytes != null ? Number(memBytes) : null,
-        sharedSystemMemoryBytes: sharedBytes != null ? Number(sharedBytes) : null,
-        memoryText: memBytes != null ? formatBytesCompact(memBytes) : '--',
-        sharedMemoryText: sharedBytes != null ? formatBytesCompact(sharedBytes) : '',
+        memoryBytes: isNpu ? null : memBytes,
+        dedicatedMemoryBytes: isNpu ? null : memBytes,
+        sharedSystemMemoryBytes: sharedBytes,
+        memoryText: effectiveMemBytes != null && effectiveMemBytes > 0 ? formatBytesCompact(effectiveMemBytes) : '--',
+        sharedMemoryText: sharedBytes != null && sharedBytes > 0 ? formatBytesCompact(sharedBytes) : '',
+        vramTotalGb: effectiveMemBytes != null && effectiveMemBytes > 0 ? effectiveMemBytes / BYTES_PER_GIB : null,
+        sharedTotalGb: sharedBytes != null && sharedBytes > 0 ? sharedBytes / BYTES_PER_GIB : null,
         guestDriverVersion: guestDriver,
         hostDriverVersion: hostDriver,
         driverVersion: guestDriver || hostDriver || '--',
-        hasDriverUpdate: Boolean(pickField(gpu, 'HasDriverUpdate', 'hasDriverUpdate')),
-        instanceId: String(pickField(gpu, 'HostDeviceInstanceId', 'hostDeviceInstanceId') || ''),
+        hasDriverUpdate,
+        driverMismatch,
+        instanceId,
         partitionPath: String(pickField(gpu, 'PartitionableGpuPath', 'partitionableGpuPath') || ''),
+        pct: prevGpu?.pct ?? null,
+        pct3d: prevGpu?.pct3d ?? null,
+        pctCopy: prevGpu?.pctCopy ?? null,
+        pctEnc: prevGpu?.pctEnc ?? null,
+        pctDec: prevGpu?.pctDec ?? null,
+        pctCompute: prevGpu?.pctCompute ?? null,
+        engineBound: prevGpu?.engineBound ?? null,
+        dedicatedMemoryUsedBytes: prevGpu?.dedicatedMemoryUsedBytes ?? null,
+        sharedMemoryUsedBytes: prevGpu?.sharedMemoryUsedBytes ?? null,
+        localMemoryUsedBytes: prevGpu?.localMemoryUsedBytes ?? null,
+        committedMemoryBytes: prevGpu?.committedMemoryBytes ?? null,
+        memoryUsedBytes: prevGpu?.memoryUsedBytes ?? null,
+        memoryUsedText: prevGpu?.memoryUsedText ?? '',
+        vramUsedGb: prevGpu?.vramUsedGb ?? null,
+        pts3d: Array.isArray(prevGpu?.pts3d) ? prevGpu.pts3d : [],
+        ptsCopy: Array.isArray(prevGpu?.ptsCopy) ? prevGpu.ptsCopy : [],
+        ptsEnc: Array.isArray(prevGpu?.ptsEnc) ? prevGpu.ptsEnc : [],
+        ptsDec: Array.isArray(prevGpu?.ptsDec) ? prevGpu.ptsDec : [],
+        ptsCompute: Array.isArray(prevGpu?.ptsCompute) ? prevGpu.ptsCompute : [],
         _raw: gpu
       };
     });
@@ -1027,11 +1706,31 @@ export function createServerAdapter(hooks = {}) {
 
   function updateHostGpuAssignments(hostGpus, vms) {
     for (const hg of hostGpus || []) {
-      const inst = String(hg.instanceId || '').toLowerCase();
-      if (!inst) continue;
+      const normInst = normalizeGpuDeviceId(hg.instanceId || hg.id);
+      if (!normInst) continue;
       hg.assignedVms = (vms || [])
-        .filter((vm) => (vm.gpus || []).some((vg) => String(vg.instanceId || '').toLowerCase() === inst))
+        .filter((vm) => (vm.gpus || []).some((vg) => normalizeGpuDeviceId(vg.instanceId) === normInst))
         .map((vm) => vm.name);
+    }
+  }
+
+  function updateVmDiskOwnership(vms, hostDisks) {
+    if (!Array.isArray(vms) || !Array.isArray(hostDisks) || hostDisks.length === 0) return;
+    for (const vm of vms) {
+      for (const disk of vm.disks || []) {
+        if (disk.diskType === 'Physical' && disk.physicalInfo?.diskNumber != null) {
+          disk.hostDiskNumber = Number(disk.physicalInfo.diskNumber);
+        } else {
+          disk.hostDiskNumber = resolveDiskNumberForPath(disk.path, hostDisks);
+        }
+      }
+      for (const item of vm.storageItems || []) {
+        if (item.diskType === 'Physical' && item.diskNumber != null) {
+          item.hostDiskNumber = Number(item.diskNumber);
+        } else {
+          item.hostDiskNumber = resolveDiskNumberForPath(item.path, hostDisks);
+        }
+      }
     }
   }
 
@@ -1060,6 +1759,8 @@ export function createServerAdapter(hooks = {}) {
           const snap = adapterState.liveHostSnapshot;
           snap.liveVms = next;
           updateSwitchEndpoints(snap.switches, next);
+          updateHostGpuAssignments(snap.gpus, next);
+          updateVmDiskOwnership(next, snap.disks);
           snap.sys.runningVmCount = next.filter((v) => v.running).length;
           snap.sys.totalVmCount = next.length;
           snap.sys.vmAllocatedRamGb = Number(next.reduce((sum, v) => sum + (v.running ? v.memoryGb || 0 : 0), 0).toFixed(1));
@@ -1073,7 +1774,7 @@ export function createServerAdapter(hooks = {}) {
           return [];
         }
         if (adapterState.mode === 'live') {
-          adapterState.lastError = err?.message || '刷新虚拟机列表失败';
+          adapterState.lastError = err?.message || t('刷新虚拟机列表失败');
           emitStateChange();
         }
         return adapterState.liveVms;
@@ -1097,7 +1798,7 @@ export function createServerAdapter(hooks = {}) {
       const value = await client.call('M:ExHyperV.Services.HyperVSwitchService.GetNetworkInfoAsync');
       return { value };
     } catch (error) {
-      return { value: null, issue: error?.message || '宿主网络清单读取失败' };
+      return { value: null, issue: error?.message || t('宿主网络清单读取失败') };
     }
   }
 
@@ -1118,17 +1819,17 @@ export function createServerAdapter(hooks = {}) {
       const reportedMode = field('SwitchType');
       const mode = stateError && (kind === 'Unknown' || reportedMode === 'Bridge' && !field('Uplinks')?.length)
         ? 'Unknown' : reportedMode || 'Unknown';
-      const hostPorts = (field('HostPorts') || []).map(n => ({ ...mapNic(n), boundSwitch: field('SwitchName'), mediaNote: '宿主管理接口' }));
+      const hostPorts = (field('HostPorts') || []).map(n => ({ ...mapNic(n), boundSwitch: field('SwitchName'), mediaNote: t('宿主管理接口') }));
       const uplinks = (field('Uplinks') || []).map(mapNic);
       const upstream = field('Upstream');
-      const upstreamName = uplinks.map(n => n.name).join('，') || pickField(upstream, 'Name') || '';
+      const upstreamName = uplinks.map(n => n.name).join(t('，')) || pickField(upstream, 'Name') || '';
       return {
         id, name: field('SwitchName'), mode, switchKind: kind, stateError,
         natEngine: field('NatEngine') || 'None', subnetPrefix: field('SubnetPrefix') || null,
         desc: mapSwitchTypeLabel(mode), allowManagementOs: field('AllowManagementOS') === true,
         upstream: upstreamName || '--', upstreamName, upstreamId: networkId(pickField(upstream, 'ConnectionId')),
         natHostPortIds: (field('NatHostPortIds') || []).map(networkId),
-        uplinks, hostPorts, hostIpv4: hostPorts.flatMap(n => n.ipv4Addresses).join('，'),
+        uplinks, hostPorts, hostIpv4: hostPorts.flatMap(n => n.ipv4Addresses).join(t('，')),
         expanded: old?.expanded ?? false, endpoints: [], ...previousNetworkSample(old)
       };
     });
@@ -1136,11 +1837,11 @@ export function createServerAdapter(hooks = {}) {
     const mappedNics = upstreamsRaw.map(mapNic);
     for (const nic of mappedNics) {
       const bound = mappedSwitches.filter(sw => sw.uplinks.some(n => n.id === nic.id));
-      nic.boundSwitch = bound.map(s => s.name).join('，') || '空闲';
+      nic.boundSwitch = bound.map(s => s.name).join(t('，')) || tk('空闲');
       nic.isBound = bound.length > 0;
     }
 
-    return { nics: mappedNics, switches: mappedSwitches, networkIssue: issue || (netInfoTuple ? '' : '宿主网络清单读取失败') };
+    return { nics: mappedNics, switches: mappedSwitches, networkIssue: issue || (netInfoTuple ? '' : t('宿主网络清单读取失败')) };
   }
 
   let networkPoll;
@@ -1161,13 +1862,50 @@ export function createServerAdapter(hooks = {}) {
     if (adapterState.mode !== 'live' || !client.isConnected) return null;
     if (!hasToolset('host')) return null;
 
+    const readPendingProductSwitch = async () => {
+      try {
+        const rawReply = await client.call(
+          'M:ExHyperV.Services.HostProductTypeService.GetPendingSwitch',
+          {},
+          { raw: true, retainResult: true }
+        );
+        if (rawReply && typeof rawReply === 'object' && pickField(rawReply, 'Success', 'success') === false) {
+          return {
+            ok: false,
+            rawReply,
+            data: null,
+            error: sanitizeDiagnosticText(pickField(rawReply, 'Error', 'error')) || t('读取待处理系统类型切换失败')
+          };
+        }
+        const hasDataFlag = pickField(rawReply, 'HasData', 'hasData');
+        const innerData = pickField(rawReply, 'Data', 'data');
+        const isEnvelope =
+          pickField(rawReply, 'Success', 'success') !== undefined ||
+          hasDataFlag !== undefined ||
+          innerData !== undefined;
+        const data = isEnvelope
+          ? (hasDataFlag === false ? null : (innerData ?? null))
+          : (rawReply && typeof rawReply === 'object' ? rawReply : null);
+        return { ok: true, rawReply, data, error: null };
+      } catch (err) {
+        return {
+          ok: false,
+          rawReply: null,
+          data: null,
+          error: sanitizeDiagnosticText(err?.message) || t('读取待处理系统类型切换失败')
+        };
+      }
+    };
+
     const [
       sysInfo,
       memTuple,
       hvDiag,
       virtEnabled,
       iommuEnabled,
-      schedRunning,
+      gpuPvVerSupported,
+      schedRunningRaw,
+      schedConfiguredRaw,
       hostSettings,
       numaSpanning,
       autoMount,
@@ -1180,19 +1918,26 @@ export function createServerAdapter(hooks = {}) {
       pcieInfoRes,
       vmGroupsRes,
       serverProduct,
-      nativeNvme,
+      pendingSwitchRes,
+      nativeNvmeSupportedRaw,
+      nativeNvmeRaw,
       openHcl,
+      pciePolicyRelaxed,
       memSpec
     ] = await Promise.all([
       safeCall('M:ExHyperV.Services.HostSystemInfoService.GetSystemInfoAsync'),
       safeCall('M:ExHyperV.Services.HostSystemInfoService.TryReadHostMemoryMiB'),
       safeCall('M:ExHyperV.Services.HyperVHostService.GetHyperVDiagnosticsAsync'),
-      safeCall('M:ExHyperV.Services.HyperVHostService.IsVirtualizationEnabled', {}, true),
-      safeCall('M:ExHyperV.Services.HyperVHostService.IsIommuEnabled', {}, false),
-      safeCall('M:ExHyperV.Services.HyperVSchedulerService.GetSchedulerType', {}, 'Core'),
+      safeCall('M:ExHyperV.Services.HyperVHostService.IsVirtualizationEnabled', {}, null),
+      safeCall('M:ExHyperV.Services.HyperVHostService.IsIommuEnabled', {}, null),
+      hasToolset('devices')
+        ? safeCall('M:ExHyperV.Services.HostGpuService.IsGpuPartitioningVersionSupported(System.Nullable{System.Int32})', { buildNumber: null }, null)
+        : Promise.resolve(null),
+      safeCall('M:ExHyperV.Services.HyperVSchedulerService.GetSchedulerType', {}, null),
+      safeCall('M:ExHyperV.Services.HyperVSchedulerService.GetConfiguredSchedulerType', {}, null),
       safeCall('M:ExHyperV.Services.HyperVHostSettingsService.GetAsync'),
-      safeCall('M:ExHyperV.Services.HyperVNumaService.GetNumaSpanningEnabledAsync', {}, true),
-      safeCall('M:ExHyperV.Services.HostVolumeAutoMountService.GetState', {}, true),
+      safeCall('M:ExHyperV.Services.HyperVNumaService.GetNumaSpanningEnabledAsync', {}, null),
+      safeCall('M:ExHyperV.Services.HostVolumeAutoMountService.GetState', {}, null),
       safeCall('M:ExHyperV.Services.HostGpuService.GetHostGpusAsync', {}, []),
       safeCall('M:ExHyperV.Services.HostDiskService.GetHostDisksAsync', {}, []),
       safeCall('M:ExHyperV.Services.HostDiskService.GetHostOpticalDrivesAsync', {}, []),
@@ -1201,14 +1946,60 @@ export function createServerAdapter(hooks = {}) {
       safeCall('M:ExHyperV.Services.HostProcessorService.GetAffinityProcessorsAsync', {}, []),
       safeCall('M:ExHyperV.Services.HostPcieService.GetPCIeInfoAsync', {}, null),
       safeCall('M:ExHyperV.Services.VmGroupService.ReadAsync', {}, null),
-      safeCall('M:ExHyperV.Services.HostProductTypeService.IsServerSystem', {}, false),
-      safeCall('M:ExHyperV.Services.HostNvmeService.IsNativeNvmeEnabled', {}, false),
-      safeCall('M:ExHyperV.Services.HostOpenHclService.IsFirmwareLoadFromFileEnabled', {}, false),
+      safeCall('M:ExHyperV.Services.HostProductTypeService.IsServerSystem', {}, null),
+      readPendingProductSwitch(),
+      safeCall('M:ExHyperV.Services.HostNvmeService.IsNativeNvmeSupported(System.Nullable{System.Int32})', { buildNumber: null }, null),
+      safeCall('M:ExHyperV.Services.HostNvmeService.IsNativeNvmeEnabled', {}, null),
+      safeCall('M:ExHyperV.Services.HostOpenHclService.IsFirmwareLoadFromFileEnabled', {}, null),
+      hasToolset('devices')
+        ? safeCall('M:ExHyperV.Services.HostGpuService.GetAssignmentRestrictionsRelaxed', {}, null)
+        : Promise.resolve(null),
       safeCall('M:ExHyperV.Services.HostSystemInfoService.GetMemoryDisplaySpecAsync', {}, '')
     ]);
 
-    const totalMiB = pickField(memTuple, 'Item2', 'TotalMiB', 'item2') ?? 0;
-    const availMiB = pickField(memTuple, 'Item1', 'AvailableMiB', 'item1') ?? 0;
+    const pendingSwitchData = pendingSwitchRes?.ok ? pendingSwitchRes.data : null;
+    const productSwitchReadError = pendingSwitchRes?.ok ? null : (pendingSwitchRes?.error || null);
+    let canApplyProductSwitch = null;
+    if (pendingSwitchRes?.ok) {
+      if (pendingSwitchData) {
+        const pendingArg = rawArg(pendingSwitchData);
+        const canApplyRaw = await withPinnedHandles(pendingArg, () =>
+          safeCall(
+            'M:ExHyperV.Services.HostProductTypeService.CanApplySwitch(ExHyperV.Services.HostProductTypePendingSwitch)',
+            { pending: pendingArg },
+            null
+          )
+        );
+        canApplyProductSwitch = toNullableBool(canApplyRaw);
+      } else {
+        const canApplyRaw = await safeCall(
+          'M:ExHyperV.Services.HostProductTypeService.CanApplySwitch(ExHyperV.Services.HostProductTypePendingSwitch)',
+          { pending: null },
+          true
+        );
+        canApplyProductSwitch = toNullableBool(canApplyRaw);
+      }
+    }
+    const pendingProductSwitch = pendingSwitchData
+      ? {
+          targetType: String(pickField(pendingSwitchData, 'TargetType', 'targetType') || ''),
+          isConfirmed: Boolean(pickField(pendingSwitchData, 'IsConfirmed', 'isConfirmed')),
+          recoveryPaths: Array.isArray(pickField(pendingSwitchData, 'RecoveryPaths', 'recoveryPaths'))
+            ? pickField(pendingSwitchData, 'RecoveryPaths', 'recoveryPaths').map(String)
+            : [],
+          _raw: pendingSwitchData
+        }
+      : null;
+
+    const runningScheduler = mapSchedulerType(schedRunningRaw);
+    const configuredScheduler = mapSchedulerType(schedConfiguredRaw);
+    const schedulerType = configuredScheduler ?? runningScheduler;
+    const nativeNvmeSupported = toNullableBool(nativeNvmeSupportedRaw);
+    const nativeNvme = nativeNvmeSupported === false ? null : toNullableBool(nativeNvmeRaw);
+    const gpuPvSupported = toNullableBool(gpuPvVerSupported);
+
+    const totalMiB = toNullableNumber(pickField(memTuple, 'Item2', 'TotalMiB', 'item2')) ?? 0;
+    const availMiB = toNullableNumber(pickField(memTuple, 'Item1', 'AvailableMiB', 'item1')) ?? 0;
     const totalGb = totalMiB > 0 ? totalMiB / 1024 : 16;
     const usedGb = totalMiB > 0 ? Math.max(0, (totalMiB - availMiB) / 1024) : 0;
     const memPct = totalGb > 0 ? Math.round((usedGb / totalGb) * 100) : 0;
@@ -1217,68 +2008,122 @@ export function createServerAdapter(hooks = {}) {
       ? new Set(affinityProcs.map((p) => pickField(p, 'CoreId', 'coreId')).filter((x) => x !== null && x !== undefined)).size || lpCount
       : lpCount;
 
-    const hvReady = Boolean(pickField(hvDiag, 'IsReady', 'isReady'));
-    const hvInstalled = pickField(hvDiag, 'IsInstalled', 'isInstalled');
-    const vmmsState = String(pickField(pickField(hvDiag, 'VmmsService', 'vmmsService'), 'State', 'state') || '');
-    let hvServiceState = 'ready';
-    if (hvInstalled === false) hvServiceState = 'not-installed';
-    else if (!hvReady && vmmsState && vmmsState !== 'Running') hvServiceState = 'vmms-stopped';
-    else if (!hvReady) hvServiceState = 'unknown';
+    const hvResolved = resolveHyperVDiagnostics(hvDiag);
+    const hvServiceState = hvResolved.serviceState;
+    const hvReady = hvResolved.isReady;
+    const hvInstalled = hvResolved.isInstalled;
 
+    const prevHostGpus = Array.isArray(adapterState.liveHostSnapshot?.gpus) ? adapterState.liveHostSnapshot.gpus : [];
     const mappedGpus = (Array.isArray(gpusRaw) ? gpusRaw : []).map((g, idx) => {
-      const memBytes = pickField(g, 'MemoryBytes', 'memoryBytes');
-      const sharedBytes = pickField(g, 'SharedSystemMemoryBytes', 'sharedSystemMemoryBytes');
+      const memBytes = toNullableNumber(pickField(g, 'MemoryBytes', 'memoryBytes'));
+      const sharedBytes = toNullableNumber(pickField(g, 'SharedSystemMemoryBytes', 'sharedSystemMemoryBytes'));
       const rawKind = pickField(g, 'DeviceKind', 'deviceKind');
       const deviceKind = rawKind === 1 || String(rawKind || '').toLowerCase() === 'npu' ? 'npu' : 'gpu';
+      const isNpu = deviceKind === 'npu';
       const instanceId = String(pickField(g, 'InstanceId', 'instanceId') || `${deviceKind}-${idx}`);
+      const normInst = normalizeGpuDeviceId(instanceId);
+      const prevGpu = prevHostGpus.find((pg) => normalizeGpuDeviceId(pg.instanceId || pg.id) === normInst) || null;
       const assignedVms = adapterState.liveVms
         .filter((vm) =>
-          (vm.gpus || []).some((vg) => (vg.instanceId || '').toLowerCase() === instanceId.toLowerCase())
+          (vm.gpus || []).some((vg) => normalizeGpuDeviceId(vg.instanceId) === normInst)
         )
         .map((vm) => vm.name);
-      const cleanHostVendor = (raw) => {
-        const s = String(raw ?? '').trim();
-        return !s || s.toLowerCase() === 'default' || s.toLowerCase() === 'unknown' ? '' : s;
-      };
       const rawHostGpuName = String(pickField(g, 'Name', 'name') || '').trim();
+      const manu = cleanVendorName(pickField(g, 'Manu', 'manu'));
+      const vendor = cleanVendorName(pickField(g, 'Vendor', 'vendor'));
+      const rawDriver = String(pickField(g, 'DriverVersion', 'driverVersion') || '').trim();
+      const isUma = isNpu || (memBytes != null ? memBytes <= UMA_DEDICATED_THRESHOLD_BYTES : (sharedBytes != null && sharedBytes > 0));
+      const dedicatedTotalGb = !isNpu && memBytes != null ? memBytes / BYTES_PER_GIB : null;
+      const sharedTotalGb = sharedBytes != null ? sharedBytes / BYTES_PER_GIB : null;
+      // NPU uses shared memory only; UMA GPU uses shared system memory when available.
+      const vramTotalGb = isNpu
+        ? sharedTotalGb
+        : isUma
+          ? (sharedTotalGb != null && sharedTotalGb > 0 ? sharedTotalGb : dedicatedTotalGb)
+          : dedicatedTotalGb;
+      const effectiveTotalBytes = isNpu
+        ? (sharedBytes != null && sharedBytes > 0 ? sharedBytes : null)
+        : isUma
+          ? (sharedBytes != null && sharedBytes > 0 ? sharedBytes : memBytes)
+          : memBytes;
+      const prevDedicatedUsedGb = prevGpu?.dedicatedUsedGb ?? null;
+      const prevSharedUsedGb = prevGpu?.sharedUsedGb ?? prevGpu?.sharedVramUsedGb ?? null;
+      const prevVramUsedGb = isUma ? prevSharedUsedGb : prevDedicatedUsedGb;
       return {
         id: instanceId,
         deviceKind,
+        isUma,
         name: rawHostGpuName && rawHostGpuName.toLowerCase() !== 'unknown device'
           ? rawHostGpuName
-          : (deviceKind === 'npu' ? 'NPU' : 'GPU'),
-        manu: cleanHostVendor(pickField(g, 'Manu', 'manu')) || cleanHostVendor(pickField(g, 'Vendor', 'vendor')),
-        vendor: cleanHostVendor(pickField(g, 'Vendor', 'vendor')) || cleanHostVendor(pickField(g, 'Manu', 'manu')),
-        vram: memBytes != null ? formatBytesCompact(memBytes) : (deviceKind === 'npu' ? '0 MB' : '--'),
-        vramBytes: memBytes != null ? Number(memBytes) : null,
-        sharedVramBytes: sharedBytes != null ? Number(sharedBytes) : null,
-        memoryText: memBytes != null ? formatBytesCompact(memBytes) : '--',
+          : (isNpu ? 'NPU' : 'GPU'),
+        manu,
+        vendor,
+        vram: effectiveTotalBytes != null ? formatBytesCompact(effectiveTotalBytes) : '--',
+        vramBytes: isNpu ? null : memBytes,
+        sharedVramBytes: sharedBytes,
+        memoryText: effectiveTotalBytes != null ? formatBytesCompact(effectiveTotalBytes) : '--',
         sharedMemoryText: sharedBytes != null ? formatBytesCompact(sharedBytes) : '',
-        driver: String(pickField(g, 'DriverVersion', 'driverVersion') || '--'),
-        driverVersion: String(pickField(g, 'DriverVersion', 'driverVersion') || '--'),
+        vramGb: prevVramUsedGb,
+        vramTotalGb,
+        vramUsedGb: prevVramUsedGb,
+        dedicatedTotalGb,
+        dedicatedUsedGb: prevDedicatedUsedGb,
+        sharedTotalGb,
+        sharedUsedGb: prevSharedUsedGb,
+        sharedVramUsedGb: prevSharedUsedGb,
+        dedicatedMemoryUsedBytes: prevGpu?.dedicatedMemoryUsedBytes ?? null,
+        sharedMemoryUsedBytes: prevGpu?.sharedMemoryUsedBytes ?? null,
+        localMemoryUsedBytes: prevGpu?.localMemoryUsedBytes ?? null,
+        committedMemoryBytes: prevGpu?.committedMemoryBytes ?? null,
+        engines: prevGpu?.engines
+          ? { ...prevGpu.engines }
+          : { d3: null, copy: null, enc: null, dec: null, compute: null },
+        driver: rawDriver || '--',
+        driverVersion: rawDriver || '',
         instanceId,
         partitionPath: String(pickField(g, 'PartitionableGpuPath', 'partitionableGpuPath') || ''),
         partitionable: Boolean(pickField(g, 'IsPartitionable', 'isPartitionable')),
         assignedVms,
-        pct: 0,
-        pts3d: [0, 0, 0, 0, 0, 0, 0],
-        ptsCopy: [0, 0, 0, 0, 0, 0, 0],
-        ptsEnc: [0, 0, 0, 0, 0, 0, 0],
-        ptsDec: [0, 0, 0, 0, 0, 0, 0],
+        pct: prevGpu?.pct ?? null,
+        pts3d: Array.isArray(prevGpu?.pts3d) ? prevGpu.pts3d : [],
+        ptsCopy: Array.isArray(prevGpu?.ptsCopy) ? prevGpu.ptsCopy : [],
+        ptsEnc: Array.isArray(prevGpu?.ptsEnc) ? prevGpu.ptsEnc : [],
+        ptsDec: Array.isArray(prevGpu?.ptsDec) ? prevGpu.ptsDec : [],
+        ptsCompute: Array.isArray(prevGpu?.ptsCompute) ? prevGpu.ptsCompute : [],
         _raw: g
       };
     });
 
+    const prevHostDisks = Array.isArray(adapterState.liveHostSnapshot?.disks) ? adapterState.liveHostSnapshot.disks : [];
     const mappedDisks = (Array.isArray(disksRaw) ? disksRaw : []).map((d, idx) => {
-      const num = pickField(d, 'Number', 'number') ?? idx;
-      const sizeGiB = Number(pickField(d, 'SizeGiB', 'sizeGiB') || 0);
-      const sizeText = sizeGiB > 0 ? formatBytesCompact(sizeGiB * 1024 ** 3) : '0 B';
-      const isOffline = Boolean(pickField(d, 'IsOffline', 'isOffline'));
+      const num = Number(pickField(d, 'Number', 'number') ?? idx);
+      const prevDisk = prevHostDisks.find((pd) => Number(pd.number) === num) || null;
+      const sizeBytesRaw = toNullableNumber(pickField(d, 'SizeBytes', 'sizeBytes'));
+      const sizeGiBRaw = toNullableNumber(pickField(d, 'SizeGiB', 'sizeGiB'));
+      const sizeBytes = sizeBytesRaw != null && sizeBytesRaw > 0
+        ? sizeBytesRaw
+        : sizeGiBRaw != null && sizeGiBRaw > 0
+          ? Math.round(sizeGiBRaw * BYTES_PER_GIB)
+          : null;
+      const usedBytesRaw = toNullableNumber(pickField(d, 'UsedBytes', 'usedBytes'));
+      const usedBytes = usedBytesRaw != null && usedBytesRaw >= 0 ? usedBytesRaw : null;
+      const sizeGb = sizeBytes != null ? sizeBytes / BYTES_PER_GIB : (sizeGiBRaw != null && sizeGiBRaw > 0 ? sizeGiBRaw : null);
+      const usedGb = usedBytes != null ? usedBytes / BYTES_PER_GIB : null;
+      const volumePathsRaw = pickField(d, 'VolumePaths', 'volumePaths');
+      const volumePaths = Array.isArray(volumePathsRaw)
+        ? volumePathsRaw.map((p) => String(p ?? '').trim()).filter(Boolean)
+        : [];
+      const sizeText = sizeBytes != null ? formatBytesCompact(sizeBytes) : '0 B';
+      const sizeTextBinary = sizeBytes != null ? formatBytesBinary(sizeBytes) : '0 B';
+      const usedText = usedBytes != null ? formatBytesCompact(usedBytes) : '--';
+      const isOffline = toNullableBool(pickField(d, 'IsOffline', 'isOffline'));
+      const offline = isOffline === true;
       const canPassthrough = Boolean(pickField(d, 'CanPassthrough', 'canPassthrough'));
-      const friendlyName = String(pickField(d, 'FriendlyName', 'friendlyName') || `物理磁盘 ${num}`);
+      const friendlyName = String(pickField(d, 'FriendlyName', 'friendlyName') || tf('物理磁盘 {0}', num));
       const serial = String(pickField(d, 'SerialNumber', 'serialNumber') || '--');
+      const uniqueId = String(pickField(d, 'UniqueId', 'uniqueId') || '');
       const busType = String(pickField(d, 'BusType', 'busType') || 'Disk');
-      const statusText = String(pickField(d, 'Status', 'status') || (isOffline ? 'Offline' : 'Online'));
+      const statusText = String(pickField(d, 'Status', 'status') || (offline ? 'Offline' : 'Online'));
       return {
         id: `disk-${num}`,
         number: num,
@@ -1286,20 +2131,36 @@ export function createServerAdapter(hooks = {}) {
         friendlyName,
         model: friendlyName,
         busType,
+        sizeBytes,
+        SizeBytes: sizeBytes,
+        usedBytes,
+        UsedBytes: usedBytes,
+        sizeGiB: sizeGiBRaw ?? sizeGb,
+        sizeGb,
+        usedGb,
+        volumePaths,
+        VolumePaths: volumePaths,
         sizeText,
+        sizeTextBinary,
+        usedText,
+        uniqueId,
         serial,
         serialNumber: serial,
         path: `\\\\.\\PhysicalDrive${num}`,
         status: statusText,
-        offline: isOffline,
+        isOffline,
+        offline,
         readOnly: false,
         canPassthrough,
-        unavailabilityReason: canPassthrough ? '' : String(pickField(d, 'UnavailabilityReason', 'unavailabilityReason') || '包含系统引导卷或当前不可直通'),
-        pct: 0,
-        readRate: '0 B/s',
-        writeRate: '0 B/s',
-        readPts: [0, 0, 0, 0, 0, 0, 0],
-        writePts: [0, 0, 0, 0, 0, 0, 0],
+        unavailabilityReason: canPassthrough ? '' : String(pickField(d, 'UnavailabilityReason', 'unavailabilityReason') || t('包含系统引导卷或当前不可直通')),
+        pct: prevDisk?.pct ?? null,
+        hasIoSample: Boolean(prevDisk?.hasIoSample),
+        readBytesPerSec: prevDisk?.readBytesPerSec ?? null,
+        writeBytesPerSec: prevDisk?.writeBytesPerSec ?? null,
+        readRate: prevDisk?.readRate ?? '--',
+        writeRate: prevDisk?.writeRate ?? '--',
+        readPts: Array.isArray(prevDisk?.readPts) ? prevDisk.readPts : [],
+        writePts: Array.isArray(prevDisk?.writePts) ? prevDisk.writePts : [],
         _raw: d
       };
     });
@@ -1308,9 +2169,9 @@ export function createServerAdapter(hooks = {}) {
       id: `opt-${idx}`,
       number: idx,
       drive: String(pickField(o, 'Drive', 'drive') || ''),
-      model: String(pickField(o, 'Model', 'model') || `物理光驱 ${idx}`),
+      model: String(pickField(o, 'Model', 'model') || tf('物理光驱 {0}', idx)),
       busType: 'CDROM',
-      mediaStatus: '在位',
+      mediaStatus: t('在位'),
       pnpDeviceId: String(pickField(o, 'PnpDeviceId', 'pnpDeviceId') || ''),
       canPassthrough: true,
       unavailabilityReason: ''
@@ -1345,35 +2206,64 @@ export function createServerAdapter(hooks = {}) {
       const ownerVmId = String(pickField(assign, 'VirtualMachineId', 'virtualMachineId') || '');
       const ownerVmName = String(pickField(assign, 'VirtualMachineName', 'virtualMachineName') || '');
       const ownerKind = assignKind === 'VirtualMachine' ? 'vm' : assignKind === 'Host' ? 'host' : 'unassigned';
+      const ownerVmObj = ownerKind === 'vm' && ownerVmId
+        ? adapterState.liveVms.find((v) => v.id.toLowerCase() === ownerVmId.toLowerCase()) || null
+        : null;
       const instId = String(pickField(pd, 'InstanceId', 'instanceId') || `host-pcie-${idx}`);
       const cls = String(pickField(pd, 'ClassType', 'classType') || '');
+      const pathVal = String(pickField(pd, 'Path', 'path') || '');
       return {
         id: instId,
-        name: String(pickField(pd, 'FriendlyName', 'friendlyName') || 'PCIe 设备'),
+        name: String(pickField(pd, 'FriendlyName', 'friendlyName') || t('PCIe 设备')),
         classType: cls,
         displayClassType: String(pickField(pd, 'DisplayClassType', 'displayClassType') || cls),
         includedDevices: mapIncludedPcieDevices(pd),
+        companions: [],
+        cardKey: extractPcieCardKey(pathVal),
         glyph: mapPcieGlyph(cls),
-        vendor: String(pickField(pd, 'Vendor', 'vendor') || ''),
+        vendor: cleanVendorName(pickField(pd, 'Vendor', 'vendor')),
         instanceId: instId,
-        path: String(pickField(pd, 'Path', 'path') || ''),
+        path: pathVal,
         ownerKind,
         ownerVmId,
         ownerVmName,
-        ownerName: ownerKind === 'vm' ? ownerVmName : ownerKind === 'host' ? '宿主' : '已从宿主卸下（待分配）',
+        ownerVmState: ownerVmObj?.stateRaw || (ownerKind === 'vm' ? 'Unknown' : ''),
+        ownerName: ownerKind === 'vm' ? ownerVmName : ownerKind === 'host' ? t('宿主') : t('已从宿主卸下（待分配）'),
         canPassthrough: Boolean(pickField(pd, 'CanPassthrough', 'canPassthrough') ?? true),
         unavailabilityReason: '',
         expanded: false,
         _raw: pd
       };
     });
+    for (const dev of mappedPcieDevices) {
+      if (!dev.cardKey) continue;
+      dev.companions = mappedPcieDevices
+        .filter((other) =>
+          other.instanceId.toLowerCase() !== dev.instanceId.toLowerCase() &&
+          other.cardKey === dev.cardKey &&
+          other.ownerKind === dev.ownerKind &&
+          (other.ownerKind !== 'vm' || other.ownerVmId.toLowerCase() === dev.ownerVmId.toLowerCase())
+        )
+        .map((other) => ({
+          id: other.id,
+          name: other.name,
+          classType: other.classType,
+          displayClassType: other.displayClassType,
+          vendor: other.vendor,
+          instanceId: other.instanceId,
+          path: other.path,
+          ownerKind: other.ownerKind,
+          ownerVmId: other.ownerVmId,
+          ownerVmName: other.ownerVmName
+        }));
+    }
 
     const vmGroupRaw = Array.isArray(pickField(vmGroupsRes, 'Groups', 'groups'))
       ? pickField(vmGroupsRes, 'Groups', 'groups')
       : [];
     const mappedVmGroups = vmGroupRaw.map((g, idx) => ({
       id: String(pickField(g, 'Id', 'id') || `vg-${idx}`),
-      name: String(pickField(g, 'Name', 'name') || '分组'),
+      name: String(pickField(g, 'Name', 'name') || t('分组')),
       kind: String(pickField(g, 'Kind', 'kind') || 'VirtualMachines'),
       children: pickField(g, 'Children', 'children') || [],
       vms: pickField(g, 'VmIds', 'vmIds') || []
@@ -1384,7 +2274,7 @@ export function createServerAdapter(hooks = {}) {
       packageId: Number(pickField(p, 'PackageId', 'packageId') ?? 0),
       coreId: Number(pickField(p, 'CoreId', 'coreId') ?? idx),
       numaNode: Number(pickField(p, 'NumaNode', 'numaNode') ?? 0),
-      coreType: String(pickField(p, 'CoreType', 'coreType') || 'Performance')
+      coreType: String(pickField(p, 'CoreType', 'coreType') || 'Unknown')
     }));
 
     const mappedCpuGroups = (Array.isArray(cpuGroupsRaw) ? cpuGroupsRaw : []).map((grp) => ({
@@ -1411,10 +2301,20 @@ export function createServerAdapter(hooks = {}) {
       return s && s.toUpperCase() !== 'N/A' ? s : '';
     };
     const resolvedCpuModel = cleanSysField(pickField(sysInfo, 'CpuModel', 'cpuModel'));
+    const rawArch = cleanSysField(pickField(sysInfo, 'OSArchitecture', 'osArchitecture')) || adapterState.serverInfo?.osArchitecture || 'x64';
+    const isArm64 = /arm64|aarch64/i.test(rawArch);
+    const archNormalized = isArm64 ? 'arm64' : rawArch.toLowerCase();
+    const numaNodeCount = mappedAffinityProcs.length > 0
+      ? Math.max(1, new Set(mappedAffinityProcs.map((p) => p.numaNode)).size)
+      : 1;
 
     const hostSys = {
       os: cleanSysField(pickField(sysInfo, 'Caption', 'caption')) || '--',
-      arch: cleanSysField(pickField(sysInfo, 'OSArchitecture', 'osArchitecture')) || adapterState.serverInfo?.osArchitecture || 'x64',
+      arch: rawArch,
+      archNormalized,
+      isArm64,
+      gpuPvOk: gpuPvSupported,
+      gpuPvSupported,
       hostName: infoUrlHost,
       uptime: '--',
       cpu: resolvedCpuModel || 'CPU',
@@ -1423,15 +2323,17 @@ export function createServerAdapter(hooks = {}) {
       threads: lpCount,
       baseClock: '--',
       curClock: '--',
-      numaNodes: 1,
+      numaNodes: numaNodeCount,
+      totalMiB: totalMiB > 0 ? totalMiB : null,
+      availableMiB: totalMiB > 0 ? availMiB : null,
       memoryGb: Number(totalGb.toFixed(1)),
       usedMemoryGb: Number(usedGb.toFixed(1)),
       cpuPct: adapterState.liveHostSnapshot?.sys?.cpuPct || 0,
-      cpuHistory: adapterState.liveHostSnapshot?.sys?.cpuHistory || [0, 0, 0, 0, 0, 0, 0],
-      coreHistories: adapterState.liveHostSnapshot?.sys?.coreHistories || Array.from({ length: lpCount }, () => [0, 0, 0, 0, 0, 0, 0]),
-      memHistory: adapterState.liveHostSnapshot?.sys?.memHistory || [memPct, memPct, memPct, memPct, memPct, memPct, memPct],
+      cpuHistory: adapterState.liveHostSnapshot?.sys?.cpuHistory || [],
+      coreHistories: adapterState.liveHostSnapshot?.sys?.coreHistories || Array.from({ length: lpCount }, () => []),
+      memHistory: adapterState.liveHostSnapshot?.sys?.memHistory || (totalMiB > 0 ? [memPct] : []),
       memPct,
-      memNote: pickField(sysInfo, 'MemCap', 'memCap') || `物理内存 ${totalGb.toFixed(1)} GB`,
+      memNote: pickField(sysInfo, 'MemCap', 'memCap') || tf('物理内存 {0} GB', totalGb.toFixed(1)),
       memSpec: String(memSpec || '').trim(),
       runningVmCount: adapterState.liveVms.filter((v) => v.running).length,
       totalVmCount: adapterState.liveVms.length,
@@ -1439,29 +2341,64 @@ export function createServerAdapter(hooks = {}) {
       vmAllocatedVcpu: adapterState.liveVms.reduce((sum, v) => sum + (v.running ? v.cores || 0 : 0), 0)
     };
 
-    const pciePolicyRelaxed = await safeCall('M:ExHyperV.Services.HostGpuService.GetAssignmentRestrictionsRelaxed', {}, false);
+    const policy = {
+      schedulerType,
+      configuredScheduler,
+      runningScheduler,
+      numaSpanning: toNullableBool(numaSpanning),
+      defaultVmPath: String(pickField(hostSettings, 'DefaultVirtualMachinePath', 'defaultVirtualMachinePath') || ''),
+      defaultVhdPath: String(pickField(hostSettings, 'DefaultVirtualHardDiskPath', 'defaultVirtualHardDiskPath') || ''),
+      enhancedSession: toNullableBool(pickField(hostSettings, 'EnhancedSessionModeEnabled', 'enhancedSessionModeEnabled')),
+      volumeAutoMount: toNullableBool(autoMount),
+      macMin: formatDashedMac(pickField(hostSettings, 'MinimumMacAddress', 'minimumMacAddress')) || '',
+      macMax: formatDashedMac(pickField(hostSettings, 'MaximumMacAddress', 'maximumMacAddress')) || '',
+      pciePolicyUnlocked: toNullableBool(pciePolicyRelaxed),
+      serverProductTypeSpoof: toNullableBool(serverProduct),
+      nativeNvme,
+      nativeNvmeSupported,
+      openHclFirmware: toNullableBool(openHcl),
+      pendingProductSwitch,
+      canApplyProductSwitch,
+      productSwitchReadError
+    };
 
     const snapshot = {
       sys: hostSys,
       hyperVServiceState: hvServiceState,
+      hyperVDiagnostics: hvResolved.diagnostics,
       hyperVEnabled: hvReady || hvInstalled === true,
-      cpuVirtOk: Boolean(virtEnabled),
-      gpuPvOk: mappedGpus.some((g) => g.partitionable),
-      iommuOk: Boolean(iommuEnabled),
-      isWindowsServer: Boolean(serverProduct),
+      cpuVirtOk: toNullableBool(virtEnabled),
+      gpuPvOk: gpuPvSupported,
+      gpuPvSupported,
+      iommuOk: toNullableBool(iommuEnabled),
+      isWindowsServer: toNullableBool(serverProduct),
+      runningScheduler,
+      configuredScheduler,
+      nativeNvmeSupported,
+      pendingProductSwitch,
+      canApplyProductSwitch,
+      productSwitchReadError,
+      policy,
       saved: {
-        scheduler: String(schedRunning || 'Core'),
-        numaSpanning: Boolean(numaSpanning),
-        defaultVmPath: String(pickField(hostSettings, 'DefaultVirtualMachinePath', 'defaultVirtualMachinePath') || ''),
-        defaultVhdPath: String(pickField(hostSettings, 'DefaultVirtualHardDiskPath', 'defaultVirtualHardDiskPath') || ''),
-        enhancedSession: Boolean(pickField(hostSettings, 'EnhancedSessionModeEnabled', 'enhancedSessionModeEnabled')),
-        volumeAutoMount: Boolean(autoMount),
-        macMin: formatDashedMac(pickField(hostSettings, 'MinimumMacAddress', 'minimumMacAddress')) || '--',
-        macMax: formatDashedMac(pickField(hostSettings, 'MaximumMacAddress', 'maximumMacAddress')) || '--',
-        pciePolicyUnlocked: Boolean(pciePolicyRelaxed),
-        serverProductTypeSpoof: Boolean(serverProduct),
-        nativeNvme: Boolean(nativeNvme),
-        openHclFirmware: Boolean(openHcl)
+        scheduler: schedulerType || '',
+        schedulerType,
+        configuredScheduler,
+        runningScheduler,
+        numaSpanning: policy.numaSpanning,
+        defaultVmPath: policy.defaultVmPath,
+        defaultVhdPath: policy.defaultVhdPath,
+        enhancedSession: policy.enhancedSession,
+        volumeAutoMount: policy.volumeAutoMount,
+        macMin: policy.macMin,
+        macMax: policy.macMax,
+        pciePolicyUnlocked: policy.pciePolicyUnlocked,
+        serverProductTypeSpoof: policy.serverProductTypeSpoof,
+        nativeNvme: policy.nativeNvme,
+        nativeNvmeSupported: policy.nativeNvmeSupported,
+        openHclFirmware: policy.openHclFirmware,
+        pendingProductSwitch,
+        canApplyProductSwitch,
+        productSwitchReadError
       },
       ...mapNetworkInventory(netInfoTuple),
       gpus: mappedGpus,
@@ -1478,13 +2415,21 @@ export function createServerAdapter(hooks = {}) {
       (vm.adapters || []).forEach((a) => {
         if (a.isConnected && a.switchId) {
           const sw = snapshot.switches.find((s) => s.id === a.switchId);
-          if (sw) a.switchType = mapSwitchTypeLabel(sw.mode);
+          a.switchMode = sw?.mode || 'Unknown';
+          a.switchType = mapSwitchTypeLabel(a.switchMode);
         }
       });
     });
+    updateVmDiskOwnership(adapterState.liveVms, mappedDisks);
 
     networkPollGeneration++;
-    replaceScopeHandles('hostSnapshot', { gpusRaw, disksRaw, netValue: netInfoTuple?.value, pcieInfoRes });
+    replaceScopeHandles('hostSnapshot', {
+      gpusRaw,
+      disksRaw,
+      netValue: netInfoTuple?.value,
+      pcieInfoRes,
+      pendingSwitchReply: pendingSwitchRes?.rawReply
+    });
     replaceScopeHandles('hostNetwork', null);
     adapterState.liveHostSnapshot = snapshot;
     hooks.onHostUpdated?.(snapshot);
@@ -1532,20 +2477,55 @@ export function createServerAdapter(hooks = {}) {
       }
 
       if (h.gpu && typeof h.gpu === 'object' && !h.gpu.issue) {
+        const gpuEntries = Object.entries(h.gpu);
         snap.gpus.forEach((gpu) => {
-          const reading = h.gpu[gpu.id] || Object.entries(h.gpu).find(([k]) => k.toLowerCase() === gpu.id.toLowerCase())?.[1];
+          const normGpuId = normalizeGpuDeviceId(gpu.instanceId || gpu.id);
+          const reading =
+            h.gpu[gpu.id] ||
+            gpuEntries.find(([k]) => k.toLowerCase() === String(gpu.id || '').toLowerCase())?.[1] ||
+            (normGpuId ? gpuEntries.find(([k]) => normalizeGpuDeviceId(k) === normGpuId)?.[1] : null);
           if (reading && !reading.issue) {
-            const pCompute = Math.round(Number(reading.pctCompute ?? 0));
-            const p3d = gpu.deviceKind === 'npu' ? pCompute : Math.round(Number(reading.pct3D ?? 0));
-            const pCopy = Math.round(Number(reading.pctCopy ?? 0));
-            const pEnc = Math.round(Number(reading.pctEnc ?? 0));
-            const pDec = Math.round(Number(reading.pctDec ?? 0));
-            const peak = gpu.deviceKind === 'npu' ? pCompute : Math.max(p3d, pCopy, pEnc, pDec);
-            gpu.pct = peak;
-            gpu.pts3d = pushSeries(gpu.pts3d, p3d);
-            gpu.ptsCopy = pushSeries(gpu.ptsCopy, pCopy);
-            gpu.ptsEnc = pushSeries(gpu.ptsEnc, pEnc);
-            gpu.ptsDec = pushSeries(gpu.ptsDec, pDec);
+            const isNpu = gpu.deviceKind === 'npu';
+            const pCompute = toNullablePercent(pickField(reading, 'pctCompute', 'PctCompute'));
+            const p3d = isNpu ? pCompute : toNullablePercent(pickField(reading, 'pct3D', 'Pct3D'));
+            const pCopy = isNpu ? null : toNullablePercent(pickField(reading, 'pctCopy', 'PctCopy'));
+            const pEnc = isNpu ? null : toNullablePercent(pickField(reading, 'pctEnc', 'PctEnc'));
+            const pDec = isNpu ? null : toNullablePercent(pickField(reading, 'pctDec', 'PctDec'));
+            gpu.engines = {
+              d3: p3d,
+              copy: pCopy,
+              enc: pEnc,
+              dec: pDec,
+              compute: pCompute
+            };
+            const validPcts = (isNpu ? [pCompute] : [p3d, pCopy, pEnc, pDec]).filter((v) => v !== null);
+            gpu.pct = validPcts.length > 0 ? Math.max(...validPcts) : null;
+            if (p3d !== null) gpu.pts3d = pushSeries(gpu.pts3d, p3d);
+            if (pCopy !== null) gpu.ptsCopy = pushSeries(gpu.ptsCopy, pCopy);
+            if (pEnc !== null) gpu.ptsEnc = pushSeries(gpu.ptsEnc, pEnc);
+            if (pDec !== null) gpu.ptsDec = pushSeries(gpu.ptsDec, pDec);
+            if (pCompute !== null) gpu.ptsCompute = pushSeries(gpu.ptsCompute, pCompute);
+
+            const dedUsedRaw = toNullableNumber(pickField(reading, 'dedicatedMemoryUsedBytes', 'DedicatedMemoryUsedBytes'));
+            const localUsedRaw = toNullableNumber(pickField(reading, 'localMemoryUsedBytes', 'LocalMemoryUsedBytes'));
+            const sharedUsedRaw = toNullableNumber(pickField(reading, 'sharedMemoryUsedBytes', 'SharedMemoryUsedBytes'));
+            const committedRaw = toNullableNumber(pickField(reading, 'committedMemoryBytes', 'CommittedMemoryBytes'));
+            const dedUsedBytes = dedUsedRaw != null && dedUsedRaw >= 0 ? dedUsedRaw : null;
+            const localUsedBytes = localUsedRaw != null && localUsedRaw >= 0 ? localUsedRaw : null;
+            const sharedUsedBytes = sharedUsedRaw != null && sharedUsedRaw >= 0 ? sharedUsedRaw : null;
+            const committedBytes = committedRaw != null && committedRaw >= 0 ? committedRaw : null;
+            const effectiveDedBytes = isNpu ? null : (dedUsedBytes ?? localUsedBytes);
+            const effectiveSharedBytes = sharedUsedBytes ?? committedBytes;
+
+            gpu.dedicatedMemoryUsedBytes = dedUsedBytes;
+            gpu.localMemoryUsedBytes = localUsedBytes;
+            gpu.sharedMemoryUsedBytes = sharedUsedBytes;
+            gpu.committedMemoryBytes = committedBytes;
+            gpu.dedicatedUsedGb = effectiveDedBytes != null ? effectiveDedBytes / BYTES_PER_GIB : null;
+            gpu.sharedUsedGb = effectiveSharedBytes != null ? effectiveSharedBytes / BYTES_PER_GIB : null;
+            gpu.sharedVramUsedGb = gpu.sharedUsedGb;
+            gpu.vramUsedGb = gpu.isUma || isNpu ? gpu.sharedUsedGb : gpu.dedicatedUsedGb;
+            gpu.vramGb = gpu.vramUsedGb;
           }
         });
       }
@@ -1554,14 +2534,24 @@ export function createServerAdapter(hooks = {}) {
         snap.disks.forEach((disk) => {
           const reading = h.disk[String(disk.number)] ?? h.disk[disk.number];
           if (reading && !reading.issue) {
-            const pct = Math.round(Number(reading.activePercent || 0));
-            const readBps = Number(reading.readBytesPerSec || 0);
-            const writeBps = Number(reading.writeBytesPerSec || 0);
+            const activeRaw = toNullableNumber(pickField(reading, 'activePercent', 'ActivePercent'));
+            const readRaw = toNullableNumber(pickField(reading, 'readBytesPerSec', 'ReadBytesPerSec'));
+            const writeRaw = toNullableNumber(pickField(reading, 'writeBytesPerSec', 'WriteBytesPerSec'));
+            const pct = activeRaw != null ? Math.min(100, Math.max(0, Math.round(activeRaw))) : null;
+            const readBps = readRaw != null && readRaw >= 0 ? readRaw : null;
+            const writeBps = writeRaw != null && writeRaw >= 0 ? writeRaw : null;
+            disk.hasIoSample = pct !== null || readBps !== null || writeBps !== null;
             disk.pct = pct;
-            disk.readRate = formatRateBytes(readBps);
-            disk.writeRate = formatRateBytes(writeBps);
-            disk.readPts = pushSeries(disk.readPts, Math.min(100, Math.round(pct || readBps / (1024 * 1024))));
-            disk.writePts = pushSeries(disk.writePts, Math.min(100, Math.round(writeBps / (1024 * 1024))));
+            disk.readBytesPerSec = readBps;
+            disk.writeBytesPerSec = writeBps;
+            disk.readRate = readBps != null ? formatRateBytes(readBps) : '--';
+            disk.writeRate = writeBps != null ? formatRateBytes(writeBps) : '--';
+            if (pct !== null || readBps !== null) {
+              disk.readPts = pushSeries(disk.readPts, Math.min(100, Math.round(pct ?? (readBps / (1024 * 1024)))));
+            }
+            if (writeBps !== null) {
+              disk.writePts = pushSeries(disk.writePts, Math.min(100, Math.round(writeBps / (1024 * 1024))));
+            }
           }
         });
       }
@@ -1601,56 +2591,76 @@ export function createServerAdapter(hooks = {}) {
         if (cpuUsageObj) {
           const pct = Number(Math.max(0, Math.min(100, cpuUsageObj.value)).toFixed(1));
           vm.telemetry.cpuPct = pct;
-          vm.telemetry.cpuHistory = pushSeries(vm.telemetry.cpuHistory, Math.round(pct));
+          vm.telemetry.cpuHistory = pushSeries(vm.telemetry.cpuHistory, pct);
         }
         const coreRows = vmMetrics.cpu?.collections?.Processors?.rows;
         if (Array.isArray(coreRows)) {
+          vm.telemetry.perCorePct ||= {};
           vm.telemetry.perCoreHistories ||= {};
           coreRows.forEach((row, idx) => {
             const keyIdx = Number(String(row.key || '').split(':').pop());
             const coreIdx = Number.isFinite(keyIdx) ? keyIdx : idx;
             const cVal = Object.values(row.values || {}).find((x) => isValidSample(x));
             if (cVal) {
+              const corePct = Number(Math.max(0, Math.min(100, cVal.value)).toFixed(1));
+              vm.telemetry.perCorePct[coreIdx] = corePct;
               vm.telemetry.perCoreHistories[coreIdx] = pushSeries(
                 vm.telemetry.perCoreHistories[coreIdx],
-                Math.round(Math.max(0, Math.min(100, cVal.value)))
+                corePct
               );
             }
           });
         }
         const memVals = vmMetrics.memory?.values || {};
-        const assignedEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('assigned'));
-        const demandEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('demand'));
-        const guestAvailEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('guestavailable'));
-        const pressureEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('pressure'));
-        const smartPagingEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('smartpaging'));
-        const assignedMiB = isValidSample(assignedEntry?.[1]) ? assignedEntry[1].value : null;
-        const demandMiB = isValidSample(demandEntry?.[1]) ? demandEntry[1].value : null;
-        const guestAvailMiB = isValidSample(guestAvailEntry?.[1]) ? guestAvailEntry[1].value : null;
-        const pressurePct = isValidSample(pressureEntry?.[1]) ? Number(pressureEntry[1].value) : null;
-        const smartPagingMiB = isValidSample(smartPagingEntry?.[1]) ? Number(smartPagingEntry[1].value) : null;
-        if (assignedMiB !== null && assignedMiB > 0) {
-          vm.memoryGb = Number((assignedMiB / 1024).toFixed(2));
-        }
-        if (demandMiB !== null) {
-          vm.demandMemoryGb = Number((demandMiB / 1024).toFixed(2));
-        }
-        if (pressurePct !== null && Number.isFinite(pressurePct)) {
-          vm.pressurePct = Math.round(pressurePct);
-        }
-        if (smartPagingMiB !== null && Number.isFinite(smartPagingMiB)) {
-          vm.smartPagingMiB = Math.max(0, Math.round(smartPagingMiB));
-        }
-        if (guestAvailMiB !== null && vm.memoryGb > 0) {
-          const usedGiB = Math.max(0, Math.min(vm.memoryGb, vm.memoryGb - guestAvailMiB / 1024));
-          vm.usedMemoryGb = Number(usedGiB.toFixed(2));
-        } else if (demandMiB !== null && vm.memoryGb > 0) {
-          const clampedGiB = Math.max(0, Math.min(vm.memoryGb, demandMiB / 1024));
-          vm.usedMemoryGb = Number(clampedGiB.toFixed(2));
-        }
-        if (vm.memoryGb > 0 && (guestAvailMiB !== null || demandMiB !== null)) {
-          const mp = Math.min(100, Math.max(0, Math.round((vm.usedMemoryGb / vm.memoryGb) * 100)));
-          vm.telemetry.memHistory = pushSeries(vm.telemetry.memHistory, mp);
+        if (vmMetrics.memory && typeof vmMetrics.memory === 'object') {
+          const assignedEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('assigned'));
+          const demandEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('demand'));
+          const availPctEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('availablepercent'));
+          const guestAvailEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('guestavailable'));
+          const pressureEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('pressure'));
+          const smartPagingEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('smartpaging'));
+          const assignedMiB = isValidSample(assignedEntry?.[1]) ? Number(assignedEntry[1].value) : null;
+          const demandMiB = isValidSample(demandEntry?.[1]) ? Number(demandEntry[1].value) : null;
+          const availPct = isValidSample(availPctEntry?.[1]) ? Number(availPctEntry[1].value) : null;
+          const guestAvailMiB = isValidSample(guestAvailEntry?.[1]) ? Number(guestAvailEntry[1].value) : null;
+          const pressurePct = isValidSample(pressureEntry?.[1]) ? Number(pressureEntry[1].value) : null;
+          const smartPagingMiB = isValidSample(smartPagingEntry?.[1]) ? Number(smartPagingEntry[1].value) : null;
+
+          if (assignedMiB !== null && assignedMiB > 0) {
+            vm.assignedMemoryMiB = assignedMiB;
+            vm.memoryGb = Number((assignedMiB / 1024).toFixed(2));
+          }
+          if (demandMiB !== null && demandMiB >= 0) {
+            vm.demandMemoryMiB = demandMiB;
+            vm.demandMemoryGb = Number((demandMiB / 1024).toFixed(2));
+            vm.hasDemandSample = true;
+          }
+          vm.guestAvailableMiB = guestAvailMiB;
+          vm.availableMemoryPercent = availPct;
+          // Preserve null when pressure telemetry is absent; never substitute memPct.
+          vm.pressurePct = pressurePct !== null && Number.isFinite(pressurePct) ? Math.round(pressurePct) : null;
+          vm.smartPagingMiB = smartPagingMiB !== null && Number.isFinite(smartPagingMiB)
+            ? Math.max(0, Math.round(smartPagingMiB))
+            : null;
+
+          let nextMemPct = null;
+          if (availPct !== null && vm.memoryGb > 0) {
+            nextMemPct = Math.min(100, Math.max(0, Math.round(100 - availPct)));
+            vm.usedMemoryGb = Number(((vm.memoryGb * nextMemPct) / 100).toFixed(2));
+          } else if (guestAvailMiB !== null && vm.memoryGb > 0) {
+            const usedGiB = Math.max(0, Math.min(vm.memoryGb, vm.memoryGb - guestAvailMiB / 1024));
+            vm.usedMemoryGb = Number(usedGiB.toFixed(2));
+            nextMemPct = Math.min(100, Math.max(0, Math.round((usedGiB / vm.memoryGb) * 100)));
+          } else if (demandMiB !== null && vm.memoryGb > 0) {
+            const clampedGiB = Math.max(0, Math.min(vm.memoryGb, demandMiB / 1024));
+            vm.usedMemoryGb = Number(clampedGiB.toFixed(2));
+            nextMemPct = Math.min(100, Math.max(0, Math.round((clampedGiB / vm.memoryGb) * 100)));
+          }
+          if (nextMemPct !== null) {
+            vm.hasMemorySample = true;
+            vm.telemetry.memPct = nextMemPct;
+            vm.telemetry.memHistory = pushSeries(vm.telemetry.memHistory, nextMemPct);
+          }
         }
 
         const diskRows = vmMetrics.disk?.collections?.Storage?.rows;
@@ -1667,22 +2677,51 @@ export function createServerAdapter(hooks = {}) {
             if (targetDisk) {
               if (isValidSample(fileSizeEntry) && fileSizeEntry.value != null) {
                 const nextBytes = Number(fileSizeEntry.value);
-                if (Number.isFinite(nextBytes) && nextBytes >= 0 && nextBytes !== targetDisk.fileSizeBytes) {
+                if (Number.isFinite(nextBytes) && nextBytes >= 0) {
                   const formatted = formatBytesCompact(nextBytes);
+                  const formattedBinary = formatBytesBinary(nextBytes);
                   targetDisk.fileSizeBytes = nextBytes;
+                  targetDisk.currentSizeBytes = nextBytes;
                   targetDisk.fileSizeText = formatted;
                   targetDisk.sizeText = formatted;
+                  targetDisk.sizeTextBinary = formattedBinary;
+                  if (targetDisk.capacityBytes != null && targetDisk.capacityBytes > 0) {
+                    targetDisk.ratio = Math.max(0, Math.min(1, nextBytes / targetDisk.capacityBytes));
+                  }
+                  const matchedStorageItem = (vm.storageItems || []).find((si) => si.id === targetDisk.key);
+                  if (matchedStorageItem) {
+                    matchedStorageItem.fileSizeBytes = nextBytes;
+                    matchedStorageItem.currentSizeBytes = nextBytes;
+                    matchedStorageItem.sizeText = formatted;
+                    matchedStorageItem.sizeTextBinary = formattedBinary;
+                  }
                 }
               }
-              if (isValidSample(readEntry)) {
-                const readBps = Number(readEntry.value || 0);
+              const hasRead = isValidSample(readEntry) && Number(readEntry.value) >= 0;
+              const hasWrite = isValidSample(writeEntry) && Number(writeEntry.value) >= 0;
+              if (hasRead) {
+                const readBps = Number(readEntry.value);
+                targetDisk.hasIoSample = true;
+                targetDisk.readBytesPerSec = readBps;
                 targetDisk.readRate = formatRateBytes(readBps);
-                targetDisk.readPts = pushSeries(targetDisk.readPts, Math.min(100, Math.round(readBps / (512 * 1024))));
+                targetDisk.readPts = pushSeries(targetDisk.readPts, Math.min(100, Number((readBps / (512 * 1024)).toFixed(1))));
+                if (targetDisk.physicalInfo) {
+                  targetDisk.physicalInfo.hasIoSample = true;
+                  targetDisk.physicalInfo.readBytesPerSec = readBps;
+                  targetDisk.physicalInfo.readRate = targetDisk.readRate;
+                }
               }
-              if (isValidSample(writeEntry)) {
-                const writeBps = Number(writeEntry.value || 0);
+              if (hasWrite) {
+                const writeBps = Number(writeEntry.value);
+                targetDisk.hasIoSample = true;
+                targetDisk.writeBytesPerSec = writeBps;
                 targetDisk.writeRate = formatRateBytes(writeBps);
-                targetDisk.writePts = pushSeries(targetDisk.writePts, Math.min(100, Math.round(writeBps / (512 * 1024))));
+                targetDisk.writePts = pushSeries(targetDisk.writePts, Math.min(100, Number((writeBps / (512 * 1024)).toFixed(1))));
+                if (targetDisk.physicalInfo) {
+                  targetDisk.physicalInfo.hasIoSample = true;
+                  targetDisk.physicalInfo.writeBytesPerSec = writeBps;
+                  targetDisk.physicalInfo.writeRate = targetDisk.writeRate;
+                }
               }
             }
           });
@@ -1690,7 +2729,7 @@ export function createServerAdapter(hooks = {}) {
 
         const netRows = vmMetrics.network?.collections?.NetworkAdapters?.rows;
         if (Array.isArray(netRows) && Array.isArray(vm.adapters)) {
-          netRows.forEach((row, idx) => {
+          netRows.forEach((row) => {
             const nVals = row.values || {};
             const sendEntry = Object.entries(nVals).find(([k]) => k.toLowerCase().includes('sendbytes'))?.[1];
             const recvEntry = Object.entries(nVals).find(([k]) => k.toLowerCase().includes('receivebytes'))?.[1];
@@ -1700,11 +2739,17 @@ export function createServerAdapter(hooks = {}) {
             const matchingMac = vm.adapters.filter(a => macVal && a.mac.replace(/[^a-f0-9]/gi, '').toLowerCase() === macVal.replace(/[^a-f0-9]/gi, '').toLowerCase());
             const adapter = vm.adapters.find(a => a.deviceId === deviceId) || (!reportedId && matchingMac.length === 1 ? matchingMac[0] : null);
             if (adapter) {
-              for (const [direction, alias, entry] of [['send', 'tx', sendEntry], ['recv', 'rx', recvEntry]]) {
-                const value = isValidSample(entry) ? entry.value : null;
-                adapter[direction + 'Rate'] = adapter[alias + 'Rate'] = value == null ? '--' : formatBitRate(value);
-                adapter[direction + 'Pts'] = appendNetworkPoint(adapter[direction + 'Pts'], value == null ? null : value * 8 / 1e6);
-              }
+              const sendVal = isValidSample(sendEntry) && Number(sendEntry.value) >= 0 ? Number(sendEntry.value) : null;
+              const recvVal = isValidSample(recvEntry) && Number(recvEntry.value) >= 0 ? Number(recvEntry.value) : null;
+              adapter.sendBytesPerSecond = sendVal;
+              adapter.receiveBytesPerSecond = recvVal;
+              adapter.hasNetworkSpeedSample = sendVal !== null || recvVal !== null;
+              adapter.sendRate = adapter.txRate = sendVal == null ? '--' : formatRateBytes(sendVal);
+              adapter.recvRate = adapter.rxRate = recvVal == null ? '--' : formatRateBytes(recvVal);
+              adapter.sendPts = appendNetworkPoint(adapter.sendPts, sendVal == null ? null : sendVal / 1048576);
+              adapter.recvPts = appendNetworkPoint(adapter.recvPts, recvVal == null ? null : recvVal / 1048576);
+              adapter.sendBytesPts = appendNetworkPoint(adapter.sendBytesPts, sendVal);
+              adapter.recvBytesPts = appendNetworkPoint(adapter.recvBytesPts, recvVal);
               if (typeof row.observedIPv4 === 'string' && row.observedIPv4) {
                 adapter.ipv4 = [...new Set([row.observedIPv4, ...ipList(adapter.ipv4)])];
                 if (!adapter.ips.includes(row.observedIPv4)) adapter.ips = [row.observedIPv4, ...adapter.ips];
@@ -1718,29 +2763,156 @@ export function createServerAdapter(hooks = {}) {
         if (typeof netIp === 'string' && netIp) {
           vm.ipWhenRunning = netIp;
         }
+        const isValidBoolSample = (entry) =>
+          entry &&
+          typeof entry.value === 'boolean' &&
+          (entry.state === 'Available' || entry.state === 'Valid' || entry.state === 1 || entry.state == null);
+        const applyGpuCardMemory = (card, dedB, sharedB, localB, committedB) => {
+          const isNpu = card.deviceKind === 'npu';
+          card.dedicatedMemoryUsedBytes = isNpu ? null : dedB;
+          card.sharedMemoryUsedBytes = sharedB;
+          card.localMemoryUsedBytes = isNpu ? null : localB;
+          card.committedMemoryBytes = committedB;
+          const effectiveUsed = isNpu || card.isUma
+            ? (sharedB ?? committedB)
+            : (dedB ?? localB);
+          card.memoryUsedBytes = effectiveUsed;
+          card.vramUsedGb = effectiveUsed != null ? effectiveUsed / BYTES_PER_GIB : null;
+          card.memoryUsedText = effectiveUsed != null ? formatBytesCompact(effectiveUsed) : '';
+        };
         const gpuVals = vmMetrics.gpu?.values || {};
-        const g3dEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('3d'))?.[1];
-        const gCopyEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('copy'))?.[1];
-        const gEncEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('encode'))?.[1];
-        const gDecEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('decode'))?.[1];
-        const gCompEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('compute'))?.[1];
+        const findVal = (vals, needle) => Object.entries(vals).find(([k]) => k.toLowerCase().includes(needle))?.[1];
+        const g3dEntry = findVal(gpuVals, 'gpu3d') || findVal(gpuVals, '3d');
+        const gCopyEntry = findVal(gpuVals, 'gpucopy') || findVal(gpuVals, 'copy');
+        const gEncEntry = findVal(gpuVals, 'gpuencode') || findVal(gpuVals, 'encode');
+        const gDecEntry = findVal(gpuVals, 'gpudecode') || findVal(gpuVals, 'decode');
+        const gCompEntry = findVal(gpuVals, 'gpucompute') || findVal(gpuVals, 'compute');
+        const gBoundEntry = findVal(gpuVals, 'hasgpuengineinstance');
+        const gDedEntry = findVal(gpuVals, 'dedicatedmemoryusedbytes');
+        const gSharedEntry = findVal(gpuVals, 'sharedmemoryusedbytes');
+        const gLocalEntry = findVal(gpuVals, 'localmemoryusedbytes');
+        const gCommittedEntry = findVal(gpuVals, 'committedmemorybytes');
+
+        if (isValidBoolSample(gBoundEntry)) vm.telemetry.gpuHasEngineInstance = gBoundEntry.value;
+        if (isValidSample(gDedEntry)) vm.telemetry.gpuDedicatedMemoryUsedBytes = Math.max(0, Number(gDedEntry.value));
+        if (isValidSample(gSharedEntry)) vm.telemetry.gpuSharedMemoryUsedBytes = Math.max(0, Number(gSharedEntry.value));
+        if (isValidSample(gLocalEntry)) vm.telemetry.gpuLocalMemoryUsedBytes = Math.max(0, Number(gLocalEntry.value));
+        if (isValidSample(gCommittedEntry)) vm.telemetry.gpuCommittedMemoryBytes = Math.max(0, Number(gCommittedEntry.value));
+
         if (isValidSample(g3dEntry) || isValidSample(gCopyEntry) || isValidSample(gEncEntry) || isValidSample(gDecEntry) || isValidSample(gCompEntry)) {
-          const g3d = isValidSample(g3dEntry) ? Math.round(Math.max(0, Math.min(100, g3dEntry.value))) : vm.telemetry.gpu3dPct;
-          const gCopy = isValidSample(gCopyEntry) ? Math.round(Math.max(0, Math.min(100, gCopyEntry.value))) : vm.telemetry.gpuCopyPct;
-          const gEnc = isValidSample(gEncEntry) ? Math.round(Math.max(0, Math.min(100, gEncEntry.value))) : vm.telemetry.gpuEncPct;
-          const gDec = isValidSample(gDecEntry) ? Math.round(Math.max(0, Math.min(100, gDecEntry.value))) : vm.telemetry.gpuDecPct;
-          const gComp = isValidSample(gCompEntry) ? Math.round(Math.max(0, Math.min(100, gCompEntry.value))) : (vm.telemetry.gpuComputePct || 0);
-          vm.telemetry.gpu3dPct = g3d;
-          vm.telemetry.gpuCopyPct = gCopy;
-          vm.telemetry.gpuEncPct = gEnc;
-          vm.telemetry.gpuDecPct = gDec;
-          vm.telemetry.gpuComputePct = gComp;
-          vm.telemetry.gpu3dHistory = pushSeries(vm.telemetry.gpu3dHistory, g3d);
-          vm.telemetry.gpuCopyHistory = pushSeries(vm.telemetry.gpuCopyHistory, gCopy);
-          vm.telemetry.gpuEncHistory = pushSeries(vm.telemetry.gpuEncHistory, gEnc);
-          vm.telemetry.gpuDecHistory = pushSeries(vm.telemetry.gpuDecHistory, gDec);
-          vm.telemetry.gpuComputeHistory = pushSeries(vm.telemetry.gpuComputeHistory || [0, 0, 0, 0, 0, 0, 0], gComp);
-          vm.telemetry.gpuHistory = vm.telemetry.gpu3dHistory;
+          const readPct = (entry) => (isValidSample(entry) ? Number(Math.max(0, Math.min(100, entry.value)).toFixed(1)) : null);
+          const g3d = readPct(g3dEntry);
+          const gCopy = readPct(gCopyEntry);
+          const gEnc = readPct(gEncEntry);
+          const gDec = readPct(gDecEntry);
+          const gComp = readPct(gCompEntry);
+          if (g3d !== null) {
+            vm.telemetry.gpu3dPct = g3d;
+            vm.telemetry.gpu3dHistory = pushSeries(vm.telemetry.gpu3dHistory, g3d);
+            vm.telemetry.gpuHistory = vm.telemetry.gpu3dHistory;
+          }
+          if (gCopy !== null) {
+            vm.telemetry.gpuCopyPct = gCopy;
+            vm.telemetry.gpuCopyHistory = pushSeries(vm.telemetry.gpuCopyHistory, gCopy);
+          }
+          if (gEnc !== null) {
+            vm.telemetry.gpuEncPct = gEnc;
+            vm.telemetry.gpuEncHistory = pushSeries(vm.telemetry.gpuEncHistory, gEnc);
+          }
+          if (gDec !== null) {
+            vm.telemetry.gpuDecPct = gDec;
+            vm.telemetry.gpuDecHistory = pushSeries(vm.telemetry.gpuDecHistory, gDec);
+          }
+          if (gComp !== null) {
+            vm.telemetry.gpuComputePct = gComp;
+            vm.telemetry.gpuComputeHistory = pushSeries(vm.telemetry.gpuComputeHistory, gComp);
+          }
+        }
+
+        const gpuAssignRows = vmMetrics.gpu?.collections?.GpuAssignments?.rows;
+        if (Array.isArray(gpuAssignRows) && Array.isArray(vm.gpus) && vm.gpus.length > 0) {
+          gpuAssignRows.forEach((row) => {
+            const rv = row.values || {};
+            const rowKey = String(row.key || '').trim();
+            const normKey = normalizeGpuDeviceId(rowKey);
+            const card = vm.gpus.find((g) =>
+              (g.key && rowKey && g.key.toLowerCase() === rowKey.toLowerCase()) ||
+              (g.id && rowKey && g.id.toLowerCase() === rowKey.toLowerCase()) ||
+              (normKey && normalizeGpuDeviceId(g.instanceId) === normKey)
+            );
+            if (!card) return;
+            const isNpu = card.deviceKind === 'npu';
+            const r3d = findVal(rv, 'adaptergpu3d');
+            const rCopy = findVal(rv, 'adaptergpucopy');
+            const rEnc = findVal(rv, 'adaptergpuencode');
+            const rDec = findVal(rv, 'adaptergpudecode');
+            const rComp = findVal(rv, 'adaptergpucompute');
+            const rBound = findVal(rv, 'adapterhasengineinstance');
+            const rDed = findVal(rv, 'adapterdedicatedmemoryusedbytes');
+            const rShared = findVal(rv, 'adaptersharedmemoryusedbytes');
+            const rLocal = findVal(rv, 'adapterlocalmemoryusedbytes');
+            const rComm = findVal(rv, 'adaptercommittedmemorybytes');
+            if (isValidBoolSample(rBound)) card.engineBound = rBound.value;
+            const clamp1 = (entry) => (isValidSample(entry) ? Number(Math.max(0, Math.min(100, entry.value)).toFixed(1)) : null);
+            const pComp = clamp1(rComp);
+            const p3d = isNpu ? pComp : clamp1(r3d);
+            const pCopy = isNpu ? null : clamp1(rCopy);
+            const pEnc = isNpu ? null : clamp1(rEnc);
+            const pDec = isNpu ? null : clamp1(rDec);
+            if (p3d !== null) { card.pct3d = p3d; card.pts3d = pushSeries(card.pts3d, p3d); }
+            if (pCopy !== null) { card.pctCopy = pCopy; card.ptsCopy = pushSeries(card.ptsCopy, pCopy); }
+            if (pEnc !== null) { card.pctEnc = pEnc; card.ptsEnc = pushSeries(card.ptsEnc, pEnc); }
+            if (pDec !== null) { card.pctDec = pDec; card.ptsDec = pushSeries(card.ptsDec, pDec); }
+            if (pComp !== null) { card.pctCompute = pComp; card.ptsCompute = pushSeries(card.ptsCompute, pComp); }
+            const vals = (isNpu ? [card.pctCompute] : [card.pct3d, card.pctCopy, card.pctEnc, card.pctDec]).filter((v) => v !== null);
+            card.pct = vals.length > 0 ? Math.max(...vals) : null;
+            const dedB = isValidSample(rDed) ? Math.max(0, Number(rDed.value)) : card.dedicatedMemoryUsedBytes;
+            const sharedB = isValidSample(rShared) ? Math.max(0, Number(rShared.value)) : card.sharedMemoryUsedBytes;
+            const localB = isValidSample(rLocal) ? Math.max(0, Number(rLocal.value)) : card.localMemoryUsedBytes;
+            const commB = isValidSample(rComm) ? Math.max(0, Number(rComm.value)) : card.committedMemoryBytes;
+            if (isValidSample(rDed) || isValidSample(rShared) || isValidSample(rLocal) || isValidSample(rComm)) {
+              applyGpuCardMemory(card, dedB, sharedB, localB, commB);
+            }
+          });
+        } else if (Array.isArray(vm.gpus) && vm.gpus.length === 1) {
+          // Single-card fallback when Server telemetry only sends VM-level aggregate counters.
+          const card = vm.gpus[0];
+          const isNpu = card.deviceKind === 'npu';
+          if (vm.telemetry.gpuHasEngineInstance !== null) card.engineBound = vm.telemetry.gpuHasEngineInstance;
+          if (isNpu && vm.telemetry.gpuComputePct !== null) {
+            card.pctCompute = vm.telemetry.gpuComputePct;
+            card.pct3d = vm.telemetry.gpuComputePct;
+            card.ptsCompute = vm.telemetry.gpuComputeHistory;
+            card.pts3d = vm.telemetry.gpuComputeHistory;
+            card.pct = vm.telemetry.gpuComputePct;
+          } else if (!isNpu) {
+            card.pct3d = vm.telemetry.gpu3dPct;
+            card.pctCopy = vm.telemetry.gpuCopyPct;
+            card.pctEnc = vm.telemetry.gpuEncPct;
+            card.pctDec = vm.telemetry.gpuDecPct;
+            card.pctCompute = vm.telemetry.gpuComputePct;
+            card.pts3d = vm.telemetry.gpu3dHistory;
+            card.ptsCopy = vm.telemetry.gpuCopyHistory;
+            card.ptsEnc = vm.telemetry.gpuEncHistory;
+            card.ptsDec = vm.telemetry.gpuDecHistory;
+            card.ptsCompute = vm.telemetry.gpuComputeHistory;
+            const vals = [card.pct3d, card.pctCopy, card.pctEnc, card.pctDec].filter((v) => v !== null);
+            card.pct = vals.length > 0 ? Math.max(...vals) : null;
+          }
+          if (
+            vm.telemetry.gpuDedicatedMemoryUsedBytes !== null ||
+            vm.telemetry.gpuSharedMemoryUsedBytes !== null ||
+            vm.telemetry.gpuLocalMemoryUsedBytes !== null ||
+            vm.telemetry.gpuCommittedMemoryBytes !== null
+          ) {
+            applyGpuCardMemory(
+              card,
+              vm.telemetry.gpuDedicatedMemoryUsedBytes,
+              vm.telemetry.gpuSharedMemoryUsedBytes,
+              vm.telemetry.gpuLocalMemoryUsedBytes,
+              vm.telemetry.gpuCommittedMemoryBytes
+            );
+          }
         }
       }
       if (changed) hooks.onVmTelemetryTick?.(adapterState.liveVms);
@@ -1818,7 +2990,7 @@ export function createServerAdapter(hooks = {}) {
       const health = await client.probeHealth(adapterState.serverUrl);
       adapterState.lastProbeResult = {
         ok: true,
-        version: pickField(health, 'version') || '未知版本',
+        version: pickField(health, 'version') || t('未知版本'),
         authRequired: Boolean(pickField(health, 'authRequired'))
       };
       emitStateChange();
@@ -1851,7 +3023,7 @@ export function createServerAdapter(hooks = {}) {
       adapterState.mode = 'live';
       adapterState.status = 'connected';
       adapterState.serverInfo = session.info;
-      adapterState.lastConnectedAt = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      adapterState.lastConnectedAt = new Date().toLocaleTimeString(getLocaleTag(), { hour12: false });
       adapterState.lastProbeResult = {
         ok: true,
         version: session.health?.version || session.info?.version || '',
@@ -1881,7 +3053,7 @@ export function createServerAdapter(hooks = {}) {
       adapterState.mode = 'demo';
       adapterState.status = 'error';
       adapterState.serverInfo = null;
-      adapterState.lastError = err.message || '连接 ExHyperV.Server 失败';
+      adapterState.lastError = err.message || t('连接 ExHyperV.Server 失败');
       emitStateChange();
       throw err;
     }
@@ -1904,10 +3076,11 @@ export function createServerAdapter(hooks = {}) {
     adapterState.mode = 'demo';
     adapterState.status = 'error';
     adapterState.serverInfo = null;
-    adapterState.lastError = err?.message || '访问口令或令牌无效，或会话已过期';
+    adapterState.lastError = err?.message || t('访问口令或令牌无效，或会话已过期');
     adapterState.liveHostSnapshot = null;
     adapterState.liveVms = [];
     adapterState.vmDetailsByVm = {};
+    adapterState.checkpointPendingWritesByVm = {};
     adapterState.secureBootTemplates = null;
     inflightVmDetails.clear();
     emitStateChange({ authExpired: true });
@@ -1939,6 +3112,7 @@ export function createServerAdapter(hooks = {}) {
     adapterState.liveHostSnapshot = null;
     adapterState.liveVms = [];
     adapterState.vmDetailsByVm = {};
+    adapterState.checkpointPendingWritesByVm = {};
     adapterState.secureBootTemplates = null;
     inflightVmDetails.clear();
     emitStateChange();
@@ -2023,17 +3197,32 @@ export function createServerAdapter(hooks = {}) {
           enabled: Boolean(payload.enabled)
         });
         break;
-      case 'serverProductTypeSpoof':
-        await client.call('M:ExHyperV.Services.HostProductTypeService.ApplySwitch(System.Boolean)', {
-          toServer: Boolean(payload.enabled)
-        });
+      case 'serverProductTypeSpoof': {
+        const res = await client.call(
+          'M:ExHyperV.Services.HostProductTypeService.ApplySwitch(System.Boolean)',
+          { toServer: Boolean(payload.enabled) },
+          { raw: true }
+        );
+        if (res && typeof res === 'object' && pickField(res, 'Success', 'success') === false) {
+          const innerResp = pickField(res, 'Response', 'response');
+          const errMsg =
+            pickField(innerResp, 'Error', 'error') ||
+            pickField(res, 'Error', 'error') ||
+            t('切换系统产品类型失败');
+          const err = new Error(sanitizeDiagnosticText(errMsg));
+          err.switchState = pickField(res, 'State', 'state') ?? null;
+          err.recoveryPaths = pickField(res, 'RecoveryPaths', 'recoveryPaths') || [];
+          err.result = res;
+          throw err;
+        }
         break;
+      }
       case 'openHclFirmware': {
         const res = await client.call('M:ExHyperV.Services.HostOpenHclService.SetFirmwareLoadFromFileEnabled(System.Boolean)', {
           enabled: Boolean(payload.enabled)
         });
         if (res && typeof res === 'object' && pickField(res, 'Item1', 'item1') === false) {
-          throw new Error(pickField(res, 'Item2', 'item2') || '设置 OpenHCL 固件加载策略失败');
+          throw new Error(pickField(res, 'Item2', 'item2') || t('设置 OpenHCL 固件加载策略失败'));
         }
         break;
       }
@@ -2179,7 +3368,7 @@ export function createServerAdapter(hooks = {}) {
     );
     const status = pickField(res, 'Status', 'status');
     if (status === 'Failed' || status === 2) {
-      throw new Error(pickField(res, 'Error', 'error', 'CleanupError', 'cleanupError') || '保存核心绑定失败');
+      throw new Error(pickField(res, 'Error', 'error', 'CleanupError', 'cleanupError') || t('保存核心绑定失败'));
     }
     await loadVmDetails(vmId, true);
     return res;
@@ -2196,6 +3385,123 @@ export function createServerAdapter(hooks = {}) {
     await Promise.all([refreshVmList(), loadVmDetails(vmId, true)]);
   }
 
+  const MMIO_PROP_API = {
+    LowSizeMiB: 'P:ExHyperV.Models.VmMmioSettings.LowSizeMiB',
+    HighSizeMiB: 'P:ExHyperV.Models.VmMmioSettings.HighSizeMiB',
+    HighBaseMiB: 'P:ExHyperV.Models.VmMmioSettings.HighBaseMiB'
+  };
+
+  function unwrapMmioReply(reply) {
+    if (!reply || typeof reply !== 'object') return null;
+    if (pickField(reply, 'Success', 'success') === false) return null;
+    const hasDataFlag = pickField(reply, 'HasData', 'hasData');
+    const inner = pickField(reply, 'Data', 'data');
+    if (hasDataFlag !== undefined || inner !== undefined) {
+      return hasDataFlag === false ? null : (inner ?? null);
+    }
+    if (
+      pickField(reply, 'LowSizeMiB', 'lowSizeMiB') !== undefined ||
+      pickField(reply, 'HighSizeMiB', 'highSizeMiB') !== undefined ||
+      pickField(reply, 'HighBaseMiB', 'highBaseMiB') !== undefined ||
+      pickField(reply, '$handle')
+    ) {
+      return reply;
+    }
+    return null;
+  }
+
+  function normalizeMmioSettings(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const lowSizeMiB = toNullableNumber(pickField(raw, 'LowSizeMiB', 'lowSizeMiB'));
+    const highSizeMiB = toNullableNumber(pickField(raw, 'HighSizeMiB', 'highSizeMiB'));
+    const highBaseMiB = toNullableNumber(pickField(raw, 'HighBaseMiB', 'highBaseMiB'));
+    return {
+      LowSizeMiB: lowSizeMiB,
+      HighSizeMiB: highSizeMiB,
+      HighBaseMiB: highBaseMiB,
+      lowSizeMiB,
+      highSizeMiB,
+      highBaseMiB,
+      _raw: raw
+    };
+  }
+
+  async function saveMmioSetting(vmId, propName, value) {
+    const propApiId = MMIO_PROP_API[propName];
+    if (!propApiId) throw new Error(t('不支持的 MMIO 属性名称'));
+    const numVal = toNullableNumber(value);
+    if (numVal === null || numVal < 0) throw new Error(t('MMIO 容量或基址必须为非负整数'));
+    const intVal = Math.trunc(numVal);
+
+    const fetchFreshMmio = async () => {
+      const reply = await client.call(
+        'M:ExHyperV.Services.VmMmioService.GetSettingsAsync(System.Guid)',
+        { vmId },
+        { raw: true, retainResult: true }
+      );
+      const data = unwrapMmioReply(reply);
+      return { reply, data };
+    };
+
+    const applyWith = async (sourceObj) => {
+      const arg = rawArg(sourceObj);
+      return withPinnedHandles(arg, async () => {
+        const targetHandle = pickField(arg, '$handle');
+        if (targetHandle) {
+          await client.setProp(propApiId, intVal, targetHandle);
+          await client.call(
+            'M:ExHyperV.Services.VmMmioService.SetSettingAsync(System.Guid,ExHyperV.Models.VmMmioSettings,System.String)',
+            { vmId, settings: { $handle: targetHandle }, propertyName: propName }
+          );
+        } else {
+          const payload = sanitizeSettingsPayload(sourceObj || {}, { [propName]: intVal });
+          await client.call(
+            'M:ExHyperV.Services.VmMmioService.SetSettingAsync(System.Guid,ExHyperV.Models.VmMmioSettings,System.String)',
+            { vmId, settings: payload, propertyName: propName }
+          );
+        }
+      });
+    };
+
+    let current = adapterState.vmDetailsByVm[vmId]?.mmioRaw || null;
+    let tempReply = null;
+    try {
+      if (!current) {
+        const fresh = await fetchFreshMmio();
+        tempReply = fresh.reply;
+        current = fresh.data || {};
+      }
+      try {
+        await applyWith(current);
+      } catch (err) {
+        if (!isStaleHandleError(err)) throw err;
+        const fresh = await fetchFreshMmio();
+        if (tempReply) releaseUnusedHandles(collectTreeHandles(tempReply));
+        tempReply = fresh.reply;
+        current = fresh.data || {};
+        await applyWith(current);
+      }
+    } finally {
+      if (tempReply) releaseUnusedHandles(collectTreeHandles(tempReply));
+    }
+    const refreshed = await loadVmDetails(vmId, true);
+    return refreshed?.mmio ?? null;
+  }
+
+  async function checkVmMmioSpace(vmId) {
+    return client.call('M:ExHyperV.Services.VmMmioService.CheckMmioSpaceAsync(System.Guid)', { vmId });
+  }
+
+  async function updateVmMmioSpace(vmId) {
+    const res = await client.call('M:ExHyperV.Services.VmMmioService.UpdateMmioSpaceAsync(System.Guid)', { vmId });
+    await loadVmDetails(vmId, true);
+    return res;
+  }
+
+  async function checkVmForGpu(vmId) {
+    return callWithVmGpuHandle('M:ExHyperV.Services.VmGpuService.CheckVmForGpuAsync(System.Guid)', { vmId });
+  }
+
   const KNOWN_SB_TEMPLATE_GUIDS = {
     'Microsoft Windows': '1734c6e8-3154-4dda-ba5f-a874cc483422',
     'Microsoft UEFI 证书颁发机构': '272e7447-90a4-4563-a4b9-8e4ab00526ce',
@@ -2210,12 +3516,19 @@ export function createServerAdapter(hooks = {}) {
       });
     } else if (key === 'secureBootTemplate') {
       const templates = adapterState.secureBootTemplates || [];
-      let templateId = KNOWN_SB_TEMPLATE_GUIDS[value] || '';
+      const rawVal = String(value ?? '').trim();
+      let templateId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawVal)
+        ? rawVal
+        : (KNOWN_SB_TEMPLATE_GUIDS[rawVal] || '');
       if (!templateId) {
-        const hit = templates.find((t) => String(t.Name ?? t.name ?? '') === value);
-        templateId = hit ? String(hit.Id ?? hit.id ?? '') : '';
+        const hit = templates.find((tpl) => {
+          const tplName = String(pickField(tpl, 'Name', 'name') ?? '');
+          const tplId = String(pickField(tpl, 'Id', 'id') ?? '');
+          return tplName === rawVal || (tplId && tplId.toLowerCase() === rawVal.toLowerCase());
+        });
+        templateId = hit ? String(pickField(hit, 'Id', 'id') ?? '') : '';
       }
-      if (!templateId) throw new Error('未能解析安全启动模板 GUID');
+      if (!templateId) throw new Error(t('未能解析安全启动模板 GUID'));
       await client.call('M:ExHyperV.Services.VmSecurityService.SetSecureBootTemplateAsync(System.Guid,System.Guid)', {
         vmId,
         templateId
@@ -2281,21 +3594,42 @@ export function createServerAdapter(hooks = {}) {
         }
       );
     } else if (key === 'resolution') {
-      const m = String(val || '').match(/^(\d+)\s*[xX×]\s*(\d+)$/);
-      if (m) {
+      if (val && typeof val === 'object') {
+        const rt = Number(pickField(val, 'ResolutionType', 'resolutionType') ?? 4);
+        const width = rt === 3 ? Number(pickField(val, 'Width', 'width') ?? 0) : 0;
+        const height = rt === 3 ? Number(pickField(val, 'Height', 'height') ?? 0) : 0;
         await client.call('M:ExHyperV.Services.VmDisplaySettingsService.SetResolutionAsync(System.Guid,System.Int32,System.Int32,System.Int32)', {
           vmId,
-          resolutionType: 3,
-          width: Number(m[1]),
-          height: Number(m[2])
+          resolutionType: rt,
+          width,
+          height
         });
       } else {
-        await client.call('M:ExHyperV.Services.VmDisplaySettingsService.SetResolutionAsync(System.Guid,System.Int32,System.Int32,System.Int32)', {
-          vmId,
-          resolutionType: 4,
-          width: 0,
-          height: 0
-        });
+        const strVal = String(val || '').trim();
+        const lowVal = strVal.toLowerCase();
+        const m = strVal.match(/^(\d+)\s*[xX×]\s*(\d+)$/);
+        if (m) {
+          await client.call('M:ExHyperV.Services.VmDisplaySettingsService.SetResolutionAsync(System.Guid,System.Int32,System.Int32,System.Int32)', {
+            vmId,
+            resolutionType: 3,
+            width: Number(m[1]),
+            height: Number(m[2])
+          });
+        } else if (lowVal === 'maximum' || lowVal === 'max' || lowVal === '2' || strVal.startsWith('最大分辨率')) {
+          await client.call('M:ExHyperV.Services.VmDisplaySettingsService.SetResolutionAsync(System.Guid,System.Int32,System.Int32,System.Int32)', {
+            vmId,
+            resolutionType: 2,
+            width: 0,
+            height: 0
+          });
+        } else {
+          await client.call('M:ExHyperV.Services.VmDisplaySettingsService.SetResolutionAsync(System.Guid,System.Int32,System.Int32,System.Int32)', {
+            vmId,
+            resolutionType: 4,
+            width: 0,
+            height: 0
+          });
+        }
       }
     }
     await loadVmDetails(vmId, true);
@@ -2321,76 +3655,162 @@ export function createServerAdapter(hooks = {}) {
     await loadVmDetails(vmId, true);
   }
 
-  async function saveSerialPort(vmId, portNumber, pipePath, debuggerMode) {
-    await client.call(
-      'M:ExHyperV.Services.VmSerialPortService.SetPortSettingsAsync(System.Guid,System.Int32,System.String,System.Nullable{System.Boolean})',
-      { vmId, portNumber: Number(portNumber), pipePath: pipePath || '', debuggerMode }
-    );
+  async function saveSerialPort(vmId, portNumber, pipePath, debuggerMode = null) {
+    const normalizedPipe = String(pipePath ?? '').trim();
+    if (!normalizedPipe) {
+      // Closing the serial pipe must never overwrite or clear debuggerMode.
+      await client.call(
+        'M:ExHyperV.Services.VmSerialPortService.SetPipePathAsync(System.Guid,System.Int32,System.String)',
+        { vmId, portNumber: Number(portNumber), pipePath: '' }
+      );
+    } else {
+      await client.call(
+        'M:ExHyperV.Services.VmSerialPortService.SetPortSettingsAsync(System.Guid,System.Int32,System.String,System.Nullable{System.Boolean})',
+        {
+          vmId,
+          portNumber: Number(portNumber),
+          pipePath: normalizedPipe,
+          debuggerMode: typeof debuggerMode === 'boolean' ? debuggerMode : null
+        }
+      );
+    }
     await loadVmDetails(vmId, true);
   }
 
+  function clearCheckpointPendingWrite(vmId) {
+    if (!vmId) return;
+    delete adapterState.checkpointPendingWritesByVm[vmId];
+    const cached = adapterState.vmDetailsByVm[vmId];
+    if (cached) {
+      cached.pendingWrite = null;
+      cached.hasPendingWrites = false;
+    }
+  }
+
+  function checkCheckpointWriteResponse(vmId, action, rawResp, node = null) {
+    if (!rawResp || typeof rawResp !== 'object') return rawResp;
+    if (pickField(rawResp, 'Success', 'success') === false) {
+      const errorKind = String(pickField(rawResp, 'ErrorKind', 'errorKind') || 'OperationFailed');
+      const errorText = sanitizeDiagnosticText(pickField(rawResp, 'Error', 'error')) || t('快照操作失败');
+      const steps = Array.isArray(pickField(rawResp, 'Steps', 'steps')) ? pickField(rawResp, 'Steps', 'steps') : [];
+      const outcomeUnknown = errorKind === 'OutcomeUnknown';
+      const cleanupRequired = errorKind === 'CleanupRequired';
+      let pendingWrite = null;
+      if (outcomeUnknown || cleanupRequired) {
+        pendingWrite = {
+          vmId,
+          action,
+          errorKind,
+          outcomeUnknown,
+          cleanupRequired,
+          error: errorText,
+          steps,
+          node: node || null,
+          recordedAt: new Date().toISOString()
+        };
+        adapterState.checkpointPendingWritesByVm[vmId] = pendingWrite;
+        const cached = adapterState.vmDetailsByVm[vmId];
+        if (cached) {
+          cached.pendingWrite = pendingWrite;
+          cached.hasPendingWrites = true;
+        }
+      }
+      const err = new Error(errorText);
+      err.errorKind = errorKind;
+      err.outcomeUnknown = outcomeUnknown;
+      err.cleanupRequired = cleanupRequired;
+      err.pendingWrite = pendingWrite;
+      err.steps = steps;
+      throw err;
+    }
+    return rawResp;
+  }
+
   async function executeCheckpointAction(vmId, action, payload = {}) {
+    let rawResp = null;
     if (action === 'create') {
-      await client.call('M:ExHyperV.Services.VmCheckpointService.CreateSnapshotAsync(System.Guid)', { vmId });
+      rawResp = await client.call('M:ExHyperV.Services.VmCheckpointService.CreateSnapshotAsync(System.Guid)', { vmId }, { raw: true });
+      checkCheckpointWriteResponse(vmId, action, rawResp);
+      const settleMs = payload.settleMs !== undefined ? Number(payload.settleMs) : 1000;
+      if (Number.isFinite(settleMs) && settleMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, settleMs));
+      }
     } else if (action === 'setEnabled') {
-      await client.call('M:ExHyperV.Services.VmCheckpointService.SetCheckpointsEnabledAsync(System.Guid,System.Boolean)', {
-        vmId,
-        enabled: Boolean(payload.enabled)
-      });
+      rawResp = await client.call(
+        'M:ExHyperV.Services.VmCheckpointService.SetCheckpointsEnabledAsync(System.Guid,System.Boolean)',
+        { vmId, enabled: Boolean(payload.enabled) },
+        { raw: true }
+      );
+      checkCheckpointWriteResponse(vmId, action, rawResp);
     } else if (action === 'restore' && (payload.node?._raw || payload.node?.$handle)) {
       const nodeArg = rawArg(payload.node);
+      // Pass all real Core CheckpointNode instances (including Core's Current node if present), omitting only client-only placeholders without raw backing.
       const nodes = (adapterState.vmDetailsByVm[vmId]?.checkpointNodes || [])
-        .filter((n) => n && n.id !== 'CURRENT_STATE')
+        .filter((n) => n && (n._raw || n.$handle))
         .map((n) => rawArg(n))
         .filter(Boolean);
-      await withPinnedHandles({ node: nodeArg, nodes }, () =>
+      rawResp = await withPinnedHandles({ node: nodeArg, nodes }, () =>
         client.call(
           'M:ExHyperV.Services.VmCheckpointService.ApplySnapshotAsync(ExHyperV.Models.CheckpointNode,System.Guid,System.Collections.Generic.IEnumerable{ExHyperV.Models.CheckpointNode})',
-          { node: nodeArg, vmId, nodes }
+          { node: nodeArg, vmId, nodes },
+          { raw: true }
         )
       );
+      checkCheckpointWriteResponse(vmId, action, rawResp, payload.node);
     } else if (action === 'rename' && (payload.node?._raw || payload.node?.$handle)) {
       const nodeArg = rawArg(payload.node);
-      await withPinnedHandles(nodeArg, () =>
+      rawResp = await withPinnedHandles(nodeArg, () =>
         client.call(
           'M:ExHyperV.Services.VmCheckpointService.RenameSnapshotAsync(System.Guid,ExHyperV.Models.CheckpointNode,System.String)',
-          { vmId, node: nodeArg, newName: payload.newName || '' }
+          { vmId, node: nodeArg, newName: payload.newName || '' },
+          { raw: true }
         )
       );
+      checkCheckpointWriteResponse(vmId, action, rawResp, payload.node);
     } else if (action === 'delete' && (payload.node?._raw || payload.node?.$handle)) {
       const nodeArg = rawArg(payload.node);
-      await withPinnedHandles(nodeArg, () =>
+      rawResp = await withPinnedHandles(nodeArg, () =>
         client.call(
           'M:ExHyperV.Services.VmCheckpointService.DeleteSnapshotAsync(System.Guid,ExHyperV.Models.CheckpointNode)',
-          { vmId, node: nodeArg }
+          { vmId, node: nodeArg },
+          { raw: true }
         )
       );
+      checkCheckpointWriteResponse(vmId, action, rawResp, payload.node);
     } else if (action === 'merge' && (payload.node?._raw || payload.node?.$handle)) {
       const nodeArg = rawArg(payload.node);
-      await withPinnedHandles(nodeArg, () =>
+      rawResp = await withPinnedHandles(nodeArg, () =>
         client.call(
           'M:ExHyperV.Services.VmCheckpointService.MergeSnapshotAsync(System.Guid,ExHyperV.Models.CheckpointNode)',
-          { vmId, node: nodeArg }
+          { vmId, node: nodeArg },
+          { raw: true }
         )
       );
+      checkCheckpointWriteResponse(vmId, action, rawResp, payload.node);
     } else if (action === 'mountDisk' && (payload.node?._raw || payload.node?.$handle)) {
       const nodeArg = rawArg(payload.node);
-      await withPinnedHandles(nodeArg, () =>
+      rawResp = await withPinnedHandles(nodeArg, () =>
         client.call(
           'M:ExHyperV.Services.VmCheckpointService.MountHistoricalDiskAsync(System.Guid,ExHyperV.Models.CheckpointNode)',
-          { vmId, targetNode: nodeArg }
+          { vmId, targetNode: nodeArg },
+          { raw: true }
         )
       );
+      checkCheckpointWriteResponse(vmId, action, rawResp, payload.node);
     } else if (action === 'dismountDisk' && (payload.node?._raw || payload.node?.$handle)) {
       const nodeArg = rawArg(payload.node);
-      await withPinnedHandles(nodeArg, () =>
+      rawResp = await withPinnedHandles(nodeArg, () =>
         client.call(
           'M:ExHyperV.Services.VmCheckpointService.DismountHistoricalDiskAsync(System.Guid,ExHyperV.Models.CheckpointNode)',
-          { vmId, node: nodeArg }
+          { vmId, node: nodeArg },
+          { raw: true }
         )
       );
+      checkCheckpointWriteResponse(vmId, action, rawResp, payload.node);
+      clearCheckpointPendingWrite(vmId);
     }
     await Promise.all([refreshVmList(), loadVmDetails(vmId, true)]);
+    return rawResp;
   }
 
   async function removeVmGpu(vmId, gpuAssignmentRaw) {
@@ -2405,11 +3825,14 @@ export function createServerAdapter(hooks = {}) {
   }
 
   function mapBootKindGlyph(kind) {
-    const k = String(kind ?? '').toLowerCase();
+    const k = String(kind ?? '').trim().toLowerCase();
+    if (k === 'floppy' || k === '1') return '\uE74E';
     if (k === 'opticaldrive' || k === '2') return '\uE958';
-    if (k === 'harddisk' || k === 'floppy' || k === '3' || k === '1') return '\uEDA2';
+    if (k === 'harddisk' || k === '3') return '\uEDA2';
     if (k === 'network' || k === '4') return '\uE774';
-    return '\uE74C';
+    if (k === 'firmwarefile' || k === '5') return '\uE74C';
+    if (k === 'firmware' || k === '6') return '\uE713';
+    return '\uE9CE';
   }
 
   function mapCheckpointNodes(rawList) {
@@ -2421,14 +3844,16 @@ export function createServerAdapter(hooks = {}) {
       const dateMatch = rawDate.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/);
       const dateStr = dateMatch ? `${dateMatch[1]} ${dateMatch[2]}` : rawDate.slice(0, 19).replace('T', ' ');
       const vhdPath = String(pickField(n, 'VhdPath', 'vhdPath') || '');
+      const isHistoricalDiskMounted = Boolean(pickField(n, 'IsHistoricalDiskMounted', 'isHistoricalDiskMounted'));
       return {
         id: String(pickField(n, 'Id', 'id') || `cp-${idx}`),
         parentId: pickField(n, 'ParentId', 'parentId') || null,
-        name: String(pickField(n, 'Name', 'name') || '快照'),
+        name: String(pickField(n, 'Name', 'name') || t('快照')),
         date: dateStr,
         type: rawType === 'Origin' ? 'Origin' : rawType === 'Current' ? 'Current' : 'Snapshot',
         isCurrent,
-        historicalDisk: Boolean(pickField(n, 'IsHistoricalDiskMounted', 'isHistoricalDiskMounted')),
+        historicalDisk: isHistoricalDiskMounted,
+        isHistoricalDiskMounted,
         diskName: vhdPath ? vhdPath.split(/[\\/]/).pop() : '',
         vhdPath,
         note: vhdPath || '',
@@ -2440,11 +3865,12 @@ export function createServerAdapter(hooks = {}) {
       mapped.push({
         id: 'CURRENT_STATE',
         parentId: activeLeaf?.id || null,
-        name: '当前运行状态',
-        date: '现在',
+        name: t('当前运行状态'),
+        date: t('现在'),
         type: 'Current',
         isCurrent: true,
         historicalDisk: false,
+        isHistoricalDiskMounted: false,
         note: ''
       });
     }
@@ -2473,6 +3899,7 @@ export function createServerAdapter(hooks = {}) {
         cpEnabledRes,
         procRes,
         memRes,
+        mmioReply,
         affinityRes,
         netAdaptersRes,
         secRes,
@@ -2495,6 +3922,7 @@ export function createServerAdapter(hooks = {}) {
         safeCall('M:ExHyperV.Services.VmCheckpointService.GetCheckpointsEnabledAsync(System.Guid)', args, true),
         safeCall('M:ExHyperV.Services.VmProcessorService.GetVmProcessorAsync(System.Guid)', args, null),
         safeCall('M:ExHyperV.Services.VmMemoryService.GetVmMemorySettingsAsync(System.Guid)', args, null),
+        safeCall('M:ExHyperV.Services.VmMmioService.GetSettingsAsync(System.Guid)', args, null, { raw: true, retainResult: true }),
         safeCall('M:ExHyperV.Services.CpuAffinityService.ReadStateAsync(System.Guid)', args, null),
         safeCall('M:ExHyperV.Services.VmNetworkService.GetNetworkAdaptersAsync(System.Guid)', args, null),
         safeCall('M:ExHyperV.Services.VmSecurityService.GetSecuritySettingsAsync(System.Guid)', args, null),
@@ -2518,7 +3946,9 @@ export function createServerAdapter(hooks = {}) {
         readVmQueryFieldValues(vmId)
       ]);
       if (adapterState.mode !== 'live' || !client.isConnected) return null;
-      replaceScopeHandles(`vmDetail:${vmId}`, { storageRes, bootRes, cpRes, netAdaptersRes, pcieRes, gpuAssignsRes });
+      const mmioRes = unwrapMmioReply(mmioReply);
+      const mmio = normalizeMmioSettings(mmioRes);
+      replaceScopeHandles(`vmDetail:${vmId}`, { storageRes, bootRes, cpRes, netAdaptersRes, pcieRes, gpuAssignsRes, mmioReply, mmioRes });
       if (!adapterState.secureBootTemplates && Array.isArray(sbTemplates) && sbTemplates.length > 0) {
         adapterState.secureBootTemplates = sbTemplates;
       }
@@ -2538,8 +3968,9 @@ export function createServerAdapter(hooks = {}) {
       const bootRaw = Array.isArray(bootRes) ? bootRes : [];
       const seenBootKeys = new Map();
       const bootEntries = bootRaw.map((b, idx) => {
-        const kind = String(pickField(b, 'Kind', 'kind') || 'FirmwareFile');
-        const name = String(pickField(b, 'Name', 'name') || `引导项 ${idx + 1}`);
+        const rawKind = pickField(b, 'Kind', 'kind');
+        const kind = rawKind !== undefined && rawKind !== null && String(rawKind) !== '' ? String(rawKind) : 'Unknown';
+        const name = String(pickField(b, 'Name', 'name') || tf('引导项 {0}', idx + 1));
         const description = String(pickField(b, 'Description', 'description') || '');
         const key = `${kind}|${name}|${description}`;
         const occ = seenBootKeys.get(key) || 0;
@@ -2555,6 +3986,8 @@ export function createServerAdapter(hooks = {}) {
       });
 
       const checkpointNodes = mapCheckpointNodes(cpRes);
+      const hasMountedHistoricalDisk = checkpointNodes.some((n) => n.historicalDisk === true || n.isHistoricalDiskMounted === true);
+      const pendingWrite = adapterState.checkpointPendingWritesByVm[vmId] || null;
       const procValues = pickField(procRes, 'Values', 'values') || procRes || null;
       const memValues = pickField(memRes, 'Values', 'values') || memRes || null;
       const procStates = pickField(procRes, 'States', 'states') || null;
@@ -2571,27 +4004,111 @@ export function createServerAdapter(hooks = {}) {
         _raw: p
       }));
 
-      const pcieDevs = (Array.isArray(pickField(pcieRes, 'Devices', 'devices')) ? pickField(pcieRes, 'Devices', 'devices') : []).map((d, idx) => ({
-        id: String(pickField(d, 'DeviceInstanceId', 'deviceInstanceId') || `pcie-${idx}`),
-        name: String(pickField(d, 'Name', 'name') || 'PCIe 设备'),
-        classType: String(pickField(d, 'ClassType', 'classType') || ''),
-        vendor: String(pickField(d, 'Vendor', 'vendor') || ''),
-        includedDevices: (Array.isArray(pickField(d, 'IncludedDevices', 'includedDevices')) ? pickField(d, 'IncludedDevices', 'includedDevices') : [])
-          .map((item) => ({
-            name: String(pickField(item, 'Name', 'name') || '').trim(),
-            classType: String(pickField(item, 'ClassType', 'classType') || '').trim()
-          }))
-          .filter((item) => item.name.length > 0),
-        instanceId: String(pickField(d, 'DeviceInstanceId', 'deviceInstanceId') || ''),
-        path: String(pickField(d, 'Path', 'path') || ''),
-        guestMode: String(pickField(d, 'GuestMode', 'guestMode') ?? '0'),
-        expanded: false,
-        _raw: d
-      }));
+      const hostPcieList = Array.isArray(adapterState.liveHostSnapshot?.pcieDevices)
+        ? adapterState.liveHostSnapshot.pcieDevices
+        : [];
+      const pcieDevs = (Array.isArray(pickField(pcieRes, 'Devices', 'devices')) ? pickField(pcieRes, 'Devices', 'devices') : []).map((d, idx) => {
+        const instId = String(pickField(d, 'DeviceInstanceId', 'deviceInstanceId') || '');
+        const pathVal = String(pickField(d, 'Path', 'path') || '');
+        const cardKey = extractPcieCardKey(pathVal);
+        const hostMatch = hostPcieList.find((hp) =>
+          (instId && hp.instanceId && hp.instanceId.toLowerCase() === instId.toLowerCase()) ||
+          (pathVal && hp.path && hp.path.toLowerCase() === pathVal.toLowerCase())
+        );
+        return {
+          id: instId || `pcie-${idx}`,
+          name: String(pickField(d, 'Name', 'name') || t('PCIe 设备')),
+          classType: String(pickField(d, 'ClassType', 'classType') || ''),
+          vendor: cleanVendorName(pickField(d, 'Vendor', 'vendor')),
+          includedDevices: (Array.isArray(pickField(d, 'IncludedDevices', 'includedDevices')) ? pickField(d, 'IncludedDevices', 'includedDevices') : [])
+            .map((item) => ({
+              name: String(pickField(item, 'Name', 'name') || '').trim(),
+              classType: String(pickField(item, 'ClassType', 'classType') || '').trim()
+            }))
+            .filter((item) => item.name.length > 0),
+          companions: Array.isArray(hostMatch?.companions) ? hostMatch.companions : [],
+          cardKey,
+          instanceId: instId,
+          path: pathVal,
+          guestMode: String(pickField(d, 'GuestMode', 'guestMode') ?? '0'),
+          expanded: false,
+          _raw: d
+        };
+      });
+
+      const normalizedVtpm = vtpmRes && typeof vtpmRes === 'object'
+        ? (() => {
+            const rawAuthHosts = pickField(vtpmRes, 'AuthorizedHosts', 'authorizedHosts');
+            const authorizedHosts = Array.isArray(rawAuthHosts)
+              ? rawAuthHosts.map((h) => {
+                  const isLocal = Boolean(pickField(h, 'IsLocal', 'isLocal'));
+                  const isOwnerRaw = pickField(h, 'IsOwner', 'isOwner');
+                  const isOwner = typeof isOwnerRaw === 'boolean' ? isOwnerRaw : Boolean(isOwnerRaw);
+                  return {
+                    ...h,
+                    name: String(pickField(h, 'Name', 'name') || ''),
+                    signingThumbprint: String(pickField(h, 'SigningThumbprint', 'signingThumbprint') || ''),
+                    encryptionThumbprint: String(pickField(h, 'EncryptionThumbprint', 'encryptionThumbprint') || ''),
+                    isLocal,
+                    IsLocal: isLocal,
+                    isOwner,
+                    IsOwner: isOwner
+                  };
+                })
+              : [];
+            const keyReadErrorRaw = pickField(vtpmRes, 'KeyReadError', 'keyReadError');
+            const keyReadError = keyReadErrorRaw != null && String(keyReadErrorRaw).trim() !== ''
+              ? sanitizeDiagnosticText(keyReadErrorRaw)
+              : null;
+            const migratablePolicy = pickField(vtpmRes, 'MigratablePolicy', 'migratablePolicy') ?? null;
+            const migrationDisabledRaw = toNullableBool(pickField(vtpmRes, 'MigrationDisabled', 'migrationDisabled'));
+            return {
+              ...vtpmRes,
+              AuthorizedHosts: rawAuthHosts ?? authorizedHosts,
+              authorizedHosts,
+              KeyReadError: keyReadError,
+              keyReadError,
+              localGuardianName: String(pickField(vtpmRes, 'LocalGuardianName', 'localGuardianName') || ''),
+              localSigningThumbprint: String(pickField(vtpmRes, 'LocalSigningThumbprint', 'localSigningThumbprint') || ''),
+              guestStateFile: pickField(vtpmRes, 'GuestStateFile', 'guestStateFile') ?? null,
+              guestStateDescription: pickField(vtpmRes, 'GuestStateDescription', 'guestStateDescription') ?? null,
+              keyProtectorConfigured: Boolean(pickField(vtpmRes, 'KeyProtectorConfigured', 'keyProtectorConfigured')),
+              hasLocalKey: toNullableBool(pickField(vtpmRes, 'HasLocalKey', 'hasLocalKey')),
+              hasPreviousKey: Boolean(pickField(vtpmRes, 'HasPreviousKey', 'hasPreviousKey')),
+              tpmEnabled: toNullableBool(pickField(vtpmRes, 'TpmEnabled', 'tpmEnabled')),
+              encryptEnabled: toNullableBool(pickField(vtpmRes, 'EncryptEnabled', 'encryptEnabled')),
+              shielded: toNullableBool(pickField(vtpmRes, 'Shielded', 'shielded')),
+              bindToHostTpm: toNullableBool(pickField(vtpmRes, 'BindToHostTpm', 'bindToHostTpm')),
+              virtualizationBasedSecurityOptOut: toNullableBool(pickField(vtpmRes, 'VirtualizationBasedSecurityOptOut', 'virtualizationBasedSecurityOptOut')),
+              migratablePolicy,
+              migrationDisabled: migrationDisabledRaw
+            };
+          })()
+        : null;
+
+      const normalizedDisplayRes = displayRes && typeof displayRes === 'object'
+        ? (() => {
+            const rt = toNullableNumber(pickField(displayRes, 'ResolutionType', 'resolutionType'));
+            const width = toNullableNumber(pickField(displayRes, 'Width', 'width')) ?? 0;
+            const height = toNullableNumber(pickField(displayRes, 'Height', 'height')) ?? 0;
+            const kind = rt === 2 ? 'maximum' : rt === 3 ? 'single' : rt === 4 ? 'default' : 'unknown';
+            return {
+              ...displayRes,
+              ResolutionType: rt,
+              Width: width,
+              Height: height,
+              resolutionType: rt,
+              width,
+              height,
+              kind,
+              isKnownResolution: rt === 2 || rt === 3 || rt === 4
+            };
+          })()
+        : null;
 
       const prevDetailGpus = adapterState.vmDetailsByVm[vmId]?.gpus;
       const gpus = Array.isArray(gpuAssignsRes)
-        ? mapVmGpuAssignments(gpuAssignsRes)
+        ? mapVmGpuAssignments(gpuAssignsRes, prevDetailGpus || vm?.gpus || [])
         : Array.isArray(prevDetailGpus)
           ? prevDetailGpus
           : Array.isArray(vm?.gpus)
@@ -2608,19 +4125,24 @@ export function createServerAdapter(hooks = {}) {
         numLock: Boolean(numLockRes),
         checkpointNodes,
         checkpointsEnabled: cpEnabledRes !== false,
+        hasMountedHistoricalDisk,
+        pendingWrite,
+        hasPendingWrites: Boolean(pendingWrite),
         procRaw: procValues,
         procStates,
         memRaw: memValues,
         memStates,
+        mmio,
+        mmioRaw: mmioRes || null,
         affinityState: affinityRes || null,
         networkAdapters,
         sec: secRes || null,
-        vtpm: vtpmRes || null,
+        vtpm: normalizedVtpm,
         serialPorts,
         consoleState: consoleRes || null,
         consoleSupportEnabled: consoleSupportRes,
         consoleFeatures: consoleFeaturesRes || { clipboard: true, audioOutput: true, audioInput: true },
-        displayResolution: displayRes || null,
+        displayResolution: normalizedDisplayRes,
         battery: batteryRes || null,
         pcie: pcieRes || null,
         pcieDevices: pcieDevs,
@@ -2641,6 +4163,7 @@ export function createServerAdapter(hooks = {}) {
         if (detail.runtimeStateFilePath) vm.runtimeStatePath = detail.runtimeStateFilePath;
         vm.disks = disks;
         vm.storageItems = storageItems;
+        updateVmDiskOwnership([vm], adapterState.liveHostSnapshot?.disks);
         if (Array.isArray(gpuAssignsRes)) {
           vm.gpus = gpus;
           vm.gpuText = gpus[0]?.title || '';
@@ -2652,9 +4175,10 @@ export function createServerAdapter(hooks = {}) {
         }
         if (procValues) vm.processorRaw = procValues;
         if (memValues) vm.memoryRaw = memValues;
+        if (mmioRes) vm.mmioRaw = mmioRes;
         const diskSpecs = disks.slice(0, 3).map((d) => d.capacityText).filter((t) => t && t !== '--');
         const memLabel = vm.memoryGb > 0 && vm.memoryGb < 1 ? formatBytesCompact(vm.memoryGb * 1024 ** 3) : `${vm.memoryGb.toFixed(vm.memoryGb % 1 === 0 ? 0 : 1)} GB`;
-  const parts = [`${vm.cores} 核`, memLabel];
+  const parts = [tf('{0} 核', vm.cores), memLabel];
         if (diskSpecs.length > 0) parts.push(diskSpecs.join(' + '));
         vm.configText = parts.join(' / ');
       }
@@ -2667,7 +4191,7 @@ export function createServerAdapter(hooks = {}) {
           return null;
         }
         if (adapterState.mode === 'live') {
-          adapterState.lastError = err?.message || '读取虚拟机详情失败';
+          adapterState.lastError = err?.message || t('读取虚拟机详情失败');
           emitStateChange();
         }
         return adapterState.vmDetailsByVm[vmId] || null;
@@ -2749,29 +4273,88 @@ export function createServerAdapter(hooks = {}) {
       { vmName, vmId }
     );
     if (pickField(res, 'Success', 'success') === false) {
-      throw new Error(pickField(res, 'Error', 'error') || pickField(res, 'CleanupError', 'cleanupError') || '删除虚拟机失败');
+      throw new Error(pickField(res, 'Error', 'error') || pickField(res, 'CleanupError', 'cleanupError') || t('删除虚拟机失败'));
     }
     delete adapterState.vmDetailsByVm[vmId];
+    delete adapterState.checkpointPendingWritesByVm[vmId];
     replaceScopeHandles(`vmDetail:${vmId}`, null);
     await Promise.all([refreshVmList(), refreshHostSnapshot()]);
     return res;
   }
 
   async function getVmCreationOptions() {
-    const opts = await safeCall('M:ExHyperV.Services.VmCreateService.GetCreationOptionsAsync', {}, null);
-    if (opts) return opts;
-    const [paths, versions, iso] = await Promise.all([
+    const [opts, sbTemplatesRaw] = await Promise.all([
+      safeCall('M:ExHyperV.Services.VmCreateService.GetCreationOptionsAsync', {}, null),
+      adapterState.secureBootTemplates
+        ? Promise.resolve(adapterState.secureBootTemplates)
+        : safeCall('M:ExHyperV.Services.VmSecurityService.GetSecureBootTemplatesAsync', {}, [])
+    ]);
+    if (!adapterState.secureBootTemplates && Array.isArray(sbTemplatesRaw) && sbTemplatesRaw.length > 0) {
+      adapterState.secureBootTemplates = sbTemplatesRaw;
+    }
+    const rawTpls = Array.isArray(adapterState.secureBootTemplates)
+      ? adapterState.secureBootTemplates
+      : Array.isArray(sbTemplatesRaw)
+        ? sbTemplatesRaw
+        : [];
+    const secureBootTemplates = rawTpls.map((tpl) => {
+      const id = String(pickField(tpl, 'Id', 'id') || '');
+      const name = String(pickField(tpl, 'Name', 'name') || '');
+      const description = String(pickField(tpl, 'Description', 'description') || '');
+      return { ...tpl, id, name, description, Id: id, Name: name, Description: description };
+    });
+
+    if (opts && typeof opts === 'object') {
+      const versionsRaw = pickField(opts, 'Versions', 'versions');
+      const versions = Array.isArray(versionsRaw) ? versionsRaw.map(String) : [];
+      const isoSupported = toNullableBool(pickField(opts, 'IsolationSupported', 'isolationSupported'));
+      const isoTypesRaw = pickField(opts, 'IsolationTypes', 'isolationTypes');
+      const isolationTypes = Array.isArray(isoTypesRaw) && isoTypesRaw.length > 0 ? isoTypesRaw.map(String) : ['Disabled'];
+      const isolationSupport = {
+        supported: isoSupported === true,
+        supportedState: isoSupported,
+        types: isolationTypes
+      };
+      return {
+        ...opts,
+        defaultVmPath: String(pickField(opts, 'DefaultVmPath', 'defaultVmPath') || adapterState.liveHostSnapshot?.saved?.defaultVmPath || ''),
+        defaultVhdPath: String(pickField(opts, 'DefaultVhdPath', 'defaultVhdPath') || adapterState.liveHostSnapshot?.saved?.defaultVhdPath || ''),
+        versions,
+        Versions: versions,
+        isolationSupported: isoSupported === true,
+        isolationTypes,
+        isolationSupport,
+        hostIsolation: isolationSupport,
+        switches: pickField(opts, 'Switches', 'switches') || {},
+        secureBootTemplates
+      };
+    }
+
+    const [paths, versionsRaw, iso] = await Promise.all([
       safeCall('M:ExHyperV.Services.VmCreateService.GetHostDefaultPathsAsync', {}, null),
       safeCall('M:ExHyperV.Services.VmCreateService.GetSupportedVersionsAsync', {}, []),
       safeCall('M:ExHyperV.Services.VmCreateService.GetIsolationSupportAsync', {}, null)
     ]);
+    const versions = Array.isArray(versionsRaw) ? versionsRaw.map(String) : [];
+    const isoSupported = toNullableBool(pickField(iso, 'Supported', 'supported'));
+    const isoTypesRaw = pickField(iso, 'Types', 'types');
+    const isolationTypes = Array.isArray(isoTypesRaw) && isoTypesRaw.length > 0 ? isoTypesRaw.map(String) : ['Disabled'];
+    const isolationSupport = {
+      supported: isoSupported === true,
+      supportedState: isoSupported,
+      types: isolationTypes
+    };
     return {
-      defaultVmPath: pickField(paths, 'DefaultVmPath', 'defaultVmPath') || adapterState.liveHostSnapshot?.saved?.defaultVmPath || '',
-      defaultVhdPath: pickField(paths, 'DefaultVhdPath', 'defaultVhdPath') || adapterState.liveHostSnapshot?.saved?.defaultVhdPath || '',
-      versions: Array.isArray(versions) ? versions : [],
-      isolationSupported: Boolean(pickField(iso, 'Supported', 'supported')),
-      isolationTypes: pickField(iso, 'Types', 'types') || ['Disabled'],
-      switches: {}
+      defaultVmPath: String(pickField(paths, 'DefaultVmPath', 'defaultVmPath') || adapterState.liveHostSnapshot?.saved?.defaultVmPath || ''),
+      defaultVhdPath: String(pickField(paths, 'DefaultVhdPath', 'defaultVhdPath') || adapterState.liveHostSnapshot?.saved?.defaultVhdPath || ''),
+      versions,
+      Versions: versions,
+      isolationSupported: isoSupported === true,
+      isolationTypes,
+      isolationSupport,
+      hostIsolation: isolationSupport,
+      switches: {},
+      secureBootTemplates
     };
   }
 
@@ -2788,16 +4371,34 @@ export function createServerAdapter(hooks = {}) {
       { background: true, retainResult: true, raw: true, onProgress, timeoutMs: 300000 }
     );
     if (pickField(res, 'Success', 'success') === false) {
-      throw new Error(pickField(res, 'Error', 'error') || '创建虚拟机失败');
+      const err = new Error(sanitizeDiagnosticText(pickField(res, 'Error', 'error')) || t('创建虚拟机失败'));
+      const vmIdVal = pickField(res, 'VmId', 'vmId') ?? null;
+      const outcomeUnknown = Boolean(pickField(res, 'OutcomeUnknown', 'outcomeUnknown'));
+      err.vmId = vmIdVal;
+      err.outcomeUnknown = outcomeUnknown;
+      err.partialCreation = Boolean(vmIdVal || outcomeUnknown);
+      err.configurationIssues = Array.isArray(pickField(res, 'ConfigurationIssues', 'configurationIssues'))
+        ? pickField(res, 'ConfigurationIssues', 'configurationIssues')
+        : [];
+      err.result = res;
+      throw err;
     }
     await Promise.all([refreshVmList(), refreshHostSnapshot()]);
     return res;
   }
 
   async function probeInstallMedia(isoPath, generation = 2) {
-    return client.call(
+    const res = await client.call(
       'M:ExHyperV.Services.WindowsInstallationMedia.ProbeAsync(System.String,System.Int32,System.Threading.CancellationToken)',
       { isoPath, generation: Number(generation || 2) }
+    );
+    return normalizeInstallMediaProbe(res);
+  }
+
+  async function isValidUnattendedAdminName(vmId, computerName, administrator) {
+    return client.call(
+      'M:ExHyperV.Services.WindowsUnattendedInstallService.IsValidAdministratorName(System.Guid,System.String,System.String)',
+      { vmId, computerName: String(computerName ?? ''), administrator: String(administrator ?? '') }
     );
   }
 
@@ -2819,25 +4420,41 @@ export function createServerAdapter(hooks = {}) {
       }
     );
     await refreshVmList();
-    return res;
+    return normalizeInstallStatus(res);
   }
 
   async function getUnattendedInstallStatus(vmId) {
-    return client.call('M:ExHyperV.Services.WindowsUnattendedInstallService.GetStatus(System.Guid)', { vmId });
+    const res = await client.call('M:ExHyperV.Services.WindowsUnattendedInstallService.GetStatus(System.Guid)', { vmId });
+    return normalizeInstallStatus(res);
   }
 
   async function attachUnattendedInstall(vmId) {
-    return client.call('M:ExHyperV.Services.WindowsUnattendedInstallService.AttachOrRecoverAsync(System.Guid)', { vmId });
+    const res = await client.call('M:ExHyperV.Services.WindowsUnattendedInstallService.AttachOrRecoverAsync(System.Guid)', { vmId });
+    return normalizeInstallStatus(res);
   }
 
   async function exitUnattendedInstall(vmId) {
     const res = await client.call('M:ExHyperV.Services.WindowsUnattendedInstallService.ExitInstallAsync(System.Guid)', { vmId });
     await refreshVmList();
-    return res;
+    return normalizeInstallStatus(res);
+  }
+
+  async function dismissFailedUnattendedInstall(vmId) {
+    if (!vmId) return null;
+    try {
+      const current = await getUnattendedInstallStatus(vmId);
+      if (current != null) {
+        return await exitUnattendedInstall(vmId);
+      }
+    } catch {
+      // Matches WindowsInstallCoordinator.DismissFailedAsync: ignore cleanup failure on dismiss.
+    }
+    return null;
   }
 
   async function retryUnattendedCleanup(vmId) {
-    return client.call('M:ExHyperV.Services.WindowsUnattendedInstallService.RetryCleanupAsync(System.Guid)', { vmId });
+    const res = await client.call('M:ExHyperV.Services.WindowsUnattendedInstallService.RetryCleanupAsync(System.Guid)', { vmId });
+    return normalizeInstallStatus(res);
   }
 
   async function createVmGroup(name, kind = 'VirtualMachines', parentId = null) {
@@ -2980,13 +4597,24 @@ export function createServerAdapter(hooks = {}) {
     await reloadVmStorage(vmId);
   }
 
+  async function inspectDisk(vmId, storageItem) {
+    const res = await callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.InspectDiskAsync(System.Guid,ExHyperV.Models.VmStorageAttachment)',
+        { vmId, drive }
+      )
+    );
+    return normalizeDiskInspection(res);
+  }
+
   async function inspectResizeSafety(vmId, storageItem) {
-    return callWithStorageAttachment(vmId, storageItem, (drive) =>
+    const res = await callWithStorageAttachment(vmId, storageItem, (drive) =>
       client.call(
         'M:ExHyperV.Services.VmStorageService.InspectResizeSafetyAsync(System.Guid,ExHyperV.Models.VmStorageAttachment)',
         { vmId, drive }
       )
     );
+    return normalizeResizeSafety(res);
   }
 
   async function resizeVirtualDisk(vmId, storageItem, newSizeGiB) {
@@ -3032,9 +4660,18 @@ export function createServerAdapter(hooks = {}) {
   }
 
   async function inspectDifferencingChain(diskPath, overrideParentPath = null, ignoreParentIdMismatch = false) {
-    return client.call(
+    const res = await client.call(
       'M:ExHyperV.Services.VmStorageService.InspectDifferencingChainAsync(System.String,System.String,System.Boolean)',
       { diskPath, overrideParentPath, ignoreParentIdMismatch: Boolean(ignoreParentIdMismatch) }
+    );
+    return normalizeDifferencingChain(res);
+  }
+
+  async function getStoragePassthroughCandidates(vmId) {
+    return safeCall(
+      'M:ExHyperV.Services.VmStorageService.GetPassthroughCandidatesAsync(System.Guid)',
+      { vmId },
+      []
     );
   }
 
@@ -3161,7 +4798,7 @@ export function createServerAdapter(hooks = {}) {
       }
     );
     if (pickField(res, 'Success', 'success') === false) {
-      throw new Error(pickField(res, 'Error', 'error') || '添加虚拟网卡失败');
+      throw new Error(pickField(res, 'Error', 'error') || t('添加虚拟网卡失败'));
     }
     await reloadVmNetwork(vmId);
     return res;
@@ -3191,7 +4828,7 @@ export function createServerAdapter(hooks = {}) {
         { vmId, adapter: adapterArg, switchId: switchId || null }
       );
       if (pickField(res, 'Success', 'success') === false) {
-        throw new Error(pickField(res, 'Error', 'error') || '修改虚拟交换机连接失败');
+        throw new Error(pickField(res, 'Error', 'error') || t('修改虚拟交换机连接失败'));
       }
       return res;
     });
@@ -3229,7 +4866,7 @@ export function createServerAdapter(hooks = {}) {
   async function applyAdapterPolicy(vmId, adapter, propertyValues = {}, { vlanProps = [], bandwidthProps = [], securityProps = [] } = {}) {
     await callWithNetworkAdapter(vmId, adapter, async (argAdapter) => {
       const targetHandle = pickField(argAdapter, '$handle');
-      if (!targetHandle) throw new Error('虚拟网卡对象句柄无效，请刷新后重试');
+      if (!targetHandle) throw new Error(t('虚拟网卡对象句柄无效，请刷新后重试'));
       for (const [propName, val] of Object.entries(propertyValues)) {
         const apiId = ADAPTER_PROP_API[propName];
         if (apiId) await client.setProp(apiId, val, targetHandle);
@@ -3252,7 +4889,7 @@ export function createServerAdapter(hooks = {}) {
           { vmId, adapter: argAdapter, changedProperties: securityProps }
         );
         if (pickField(res, 'Success', 'success') === false) {
-          throw new Error(pickField(res, 'Message', 'message') || '安全策略应用失败');
+          throw new Error(pickField(res, 'Message', 'message') || t('安全策略应用失败'));
         }
       }
     });
@@ -3281,7 +4918,7 @@ export function createServerAdapter(hooks = {}) {
     const qHandle = await ensureVmQueryHandle();
     const gHandle = await ensureVmGpuHandle();
     const rawGpus = (Array.isArray(gpus) ? gpus : [gpus]).filter(Boolean).map((g) => rawArg(g));
-    if (rawGpus.length === 0) throw new Error('请选择需要部署的显卡或加速器设备');
+    if (rawGpus.length === 0) throw new Error(t('请选择需要部署的显卡或加速器设备'));
     const sessionRaw = await withPinnedHandles(rawGpus, () =>
       rawGpus.length === 1
         ? client.call(
@@ -3296,27 +4933,76 @@ export function createServerAdapter(hooks = {}) {
           )
     );
     const sessionHandle = pickField(sessionRaw, '$handle');
-    if (!sessionHandle) throw new Error('未能创建 GPU 部署会话');
+    if (!sessionHandle) throw new Error(t('未能创建 GPU 部署会话'));
+    let lastPendingRequestId = null;
+    const normalizeGpuSnapshot = (snap) => {
+      if (!snap || typeof snap !== 'object') return snap;
+      const pendingRaw = pickField(snap, 'PendingDecision', 'pendingDecision') ?? null;
+      const allowedRaw = pickField(snap, 'AllowedActions', 'allowedActions');
+      const allowedActions = Array.isArray(allowedRaw) ? allowedRaw : [];
+      const canGoBack =
+        Boolean(pickField(pendingRaw, 'CanGoBack', 'canGoBack')) ||
+        allowedActions.some((a) => a === 'BackToPartitions' || a === 2);
+      const pendingId = pickField(pendingRaw, 'Id', 'id') ?? null;
+      if (pendingId) lastPendingRequestId = pendingId;
+      else lastPendingRequestId = null;
+      const normalizedPending = pendingRaw && typeof pendingRaw === 'object'
+        ? { ...pendingRaw, id: pendingId, canGoBack, CanGoBack: canGoBack }
+        : null;
+      const stepPct = toNullableNumber(pickField(snap, 'StepProgressPercent', 'stepProgressPercent'));
+      return {
+        ...snap,
+        canGoBack,
+        pendingDecision: normalizedPending,
+        PendingDecision: normalizedPending,
+        allowedActions,
+        guestSetupCommand: pickField(snap, 'GuestSetupCommand', 'guestSetupCommand') ?? null,
+        linuxIsoPath: pickField(snap, 'LinuxIsoPath', 'linuxIsoPath') ?? null,
+        bundleError: pickField(snap, 'BundleError', 'bundleError') ?? null,
+        stepProgressPercent: stepPct,
+        outcomeUnknown: Boolean(pickField(snap, 'OutcomeUnknown', 'outcomeUnknown'))
+      };
+    };
     const notifySnap = (snap) => {
-      if (snap && typeof snap === 'object' && onSnapshot) onSnapshot(snap);
+      const normalized = normalizeGpuSnapshot(snap);
+      if (normalized && typeof normalized === 'object' && onSnapshot) onSnapshot(normalized);
+      return normalized;
+    };
+    const normalizeFallbackAction = (rawAction) => {
+      const s = String(rawAction ?? '').trim();
+      if (!s || s === 'SkipDrivers' || s.toLowerCase() === 'skipdriver' || s.toLowerCase() === 'skipdrivers') {
+        return 'SkipDriver';
+      }
+      return s;
     };
     const buildDecisionModel = (requestId, kind, payload = {}) => {
-      if (kind === 'confirmation') return { $type: 'ExHyperV.Models.GpuConfirmation', requestId, accepted: Boolean(payload.accepted) };
-      if (kind === 'partition') return { $type: 'ExHyperV.Models.GpuPartitionSelection', requestId, partitionId: String(payload.partitionId || '') };
-      if (kind === 'fallback') return { $type: 'ExHyperV.Models.GpuDriverFallbackSelection', requestId, action: payload.action };
+      const effectiveReqId = requestId || lastPendingRequestId;
+      if (kind === 'confirmation') return { $type: 'ExHyperV.Models.GpuConfirmation', requestId: effectiveReqId, accepted: Boolean(payload.accepted) };
+      if (kind === 'partition') return { $type: 'ExHyperV.Models.GpuPartitionSelection', requestId: effectiveReqId, partitionId: String(payload.partitionId || '') };
+      if (kind === 'fallback') return { $type: 'ExHyperV.Models.GpuDriverFallbackSelection', requestId: effectiveReqId, action: normalizeFallbackAction(payload.action) };
       if (kind === 'linuxBundle') {
         return {
           $type: 'ExHyperV.Models.GpuLinuxBundleSelection',
-          requestId,
+          requestId: effectiveReqId,
           source: payload.source || 'LocalFile',
           localBundlePath: payload.localBundlePath || null
         };
       }
-      if (kind === 'backToPartitions') return { $type: 'ExHyperV.Models.GpuBackToPartitions', requestId };
-      throw new Error('未知的 GPU 部署决策类型');
+      if (kind === 'backToPartitions') return { $type: 'ExHyperV.Models.GpuBackToPartitions', requestId: effectiveReqId };
+      throw new Error(t('未知的 GPU 部署决策类型'));
     };
     const refreshAfter = async () => {
       await Promise.all([refreshVmList(), vmId ? loadVmDetails(vmId, true) : Promise.resolve(), refreshHostSnapshot()]);
+    };
+    const submitDecision = async (requestId, kind, payload) => {
+      const snap = await client.call(
+        'M:ExHyperV.Services.GpuDeploymentSession.SubmitDecisionAsync(ExHyperV.Models.GpuDeploymentDecision)',
+        { decision: buildDecisionModel(requestId, kind, payload) },
+        { targetObjectId: sessionHandle, background: true, timeoutMs: 600000 }
+      );
+      const normalized = notifySnap(snap);
+      await refreshAfter();
+      return normalized;
     };
     return {
       sessionHandle,
@@ -3336,49 +5022,56 @@ export function createServerAdapter(hooks = {}) {
             }
           }
         );
-        notifySnap(snap);
+        const normalized = notifySnap(snap);
         await refreshAfter();
-        return snap;
+        return normalized;
       },
-      submitDecision: async (requestId, kind, payload) => {
-        const snap = await client.call(
-          'M:ExHyperV.Services.GpuDeploymentSession.SubmitDecisionAsync(ExHyperV.Models.GpuDeploymentDecision)',
-          { decision: buildDecisionModel(requestId, kind, payload) },
-          { targetObjectId: sessionHandle, background: true, timeoutMs: 600000 }
-        );
-        notifySnap(snap);
-        await refreshAfter();
-        return snap;
-      },
+      submitDecision,
+      backToPartitions: async (requestId = null) => submitDecision(requestId || lastPendingRequestId, 'backToPartitions'),
       cancel: async () => {
         await client.call('M:ExHyperV.Services.GpuDeploymentSession.RequestCancellation', {}, { targetObjectId: sessionHandle }).catch(() => {});
         const snap = await client.call('M:ExHyperV.Services.GpuDeploymentSession.CancelAsync', {}, { targetObjectId: sessionHandle });
-        notifySnap(snap);
+        const normalized = notifySnap(snap);
         await refreshAfter();
-        return snap;
+        return normalized;
       },
       retryCleanup: async () => {
         const snap = await client.call('M:ExHyperV.Services.GpuDeploymentSession.RetryCleanupAsync', {}, { targetObjectId: sessionHandle });
-        notifySnap(snap);
+        const normalized = notifySnap(snap);
         await refreshAfter();
-        return snap;
+        return normalized;
       },
       reconcile: async () => {
         const snap = await client.call('M:ExHyperV.Services.GpuDeploymentSession.ReconcileAsync', {}, { targetObjectId: sessionHandle });
-        notifySnap(snap);
+        const normalized = notifySnap(snap);
         await refreshAfter();
-        return snap;
+        return normalized;
       },
-      getStatus: async () => client.call('M:ExHyperV.Services.GpuDeploymentSession.GetStatus', {}, { targetObjectId: sessionHandle }),
+      getStatus: async () => normalizeGpuSnapshot(
+        await client.call('M:ExHyperV.Services.GpuDeploymentSession.GetStatus', {}, { targetObjectId: sessionHandle })
+      ),
       release: async () => client.releaseObject(sessionHandle)
     };
   }
 
   async function inspectLinuxGpuPvBundle(bundlePath) {
-    return client.call(
+    const raw = await client.call(
       'M:ExHyperV.Services.VmGpuService.InspectLinuxGpuPvBundleAsync(System.String,System.Threading.CancellationToken)',
       { bundlePath }
     );
+    if (!raw || typeof raw !== 'object') return raw;
+    const kernelCountRaw = toNullableNumber(pickField(raw, 'KernelCount', 'kernelCount'));
+    const fileSizeRaw = toNullableNumber(pickField(raw, 'FileSizeBytes', 'fileSizeBytes'));
+    return {
+      ...raw,
+      filePath: String(pickField(raw, 'FilePath', 'filePath') || bundlePath || ''),
+      fileName: String(pickField(raw, 'FileName', 'fileName') || ''),
+      fileSizeBytes: fileSizeRaw,
+      version: String(pickField(raw, 'Version', 'version') || ''),
+      architecture: String(pickField(raw, 'Architecture', 'architecture') || ''),
+      kernelCount: kernelCountRaw != null ? Math.max(0, Math.trunc(kernelCountRaw)) : 0,
+      KernelCount: kernelCountRaw != null ? Math.max(0, Math.trunc(kernelCountRaw)) : 0
+    };
   }
 
   async function findStaleGpuPartitions(vmId) {
@@ -3409,7 +5102,7 @@ export function createServerAdapter(hooks = {}) {
         { raw: true }
       );
     }
-    if (!targetObj) throw new Error('无效的 PCIe 分配目标');
+    if (!targetObj) throw new Error(t('无效的 PCIe 分配目标'));
     const targetHandle = pickField(targetObj, '$handle');
     const rawDevice = rawArg(device);
     const rawDevices = (allDevices || []).map((d) => rawArg(d));
@@ -3425,21 +5118,144 @@ export function createServerAdapter(hooks = {}) {
       )
     );
     const sessionHandle = pickField(sessionRaw, '$handle');
-    if (!sessionHandle) throw new Error('未能创建 PCIe 直通调度会话');
+    if (!sessionHandle) throw new Error(t('未能创建 PCIe 直通调度会话'));
+    const resolveSessionCompanions = () => {
+      const devRaw = device?._raw || device || {};
+      const devInst = String(device?.instanceId ?? pickField(devRaw, 'InstanceId', 'instanceId') ?? '').toLowerCase();
+      const devPath = String(device?.path ?? pickField(devRaw, 'Path', 'path') ?? '');
+      const cardKey = extractPcieCardKey(devPath);
+      if (!cardKey) return [];
+      const devAssign = pickField(devRaw, 'Assignment', 'assignment') || {};
+      const devOwnerKind = device?.ownerKind || String(pickField(devAssign, 'Kind', 'kind') || 'Host').toLowerCase();
+      const devOwnerVmId = String(device?.ownerVmId ?? pickField(devAssign, 'VirtualMachineId', 'virtualMachineId') ?? '').toLowerCase();
+      return (Array.isArray(allDevices) ? allDevices : [])
+        .filter((cand) => {
+          if (!cand) return false;
+          const cr = cand._raw || cand;
+          const ci = String(cand.instanceId ?? pickField(cr, 'InstanceId', 'instanceId') ?? '').toLowerCase();
+          if (ci && devInst && ci === devInst) return false;
+          const cp = String(cand.path ?? pickField(cr, 'Path', 'path') ?? '');
+          if (extractPcieCardKey(cp) !== cardKey) return false;
+          const ca = pickField(cr, 'Assignment', 'assignment') || {};
+          const cok = cand.ownerKind || String(pickField(ca, 'Kind', 'kind') || 'Host').toLowerCase();
+          if (cok !== devOwnerKind) return false;
+          if (cok === 'vm' || cok === 'virtualmachine') {
+            const cov = String(cand.ownerVmId ?? pickField(ca, 'VirtualMachineId', 'virtualMachineId') ?? '').toLowerCase();
+            return cov === devOwnerVmId;
+          }
+          return true;
+        })
+        .map((cand, idx) => {
+          const cr = cand._raw || cand;
+          const ci = String(cand.instanceId ?? pickField(cr, 'InstanceId', 'instanceId') ?? `companion-${idx}`);
+          const cls = String(cand.classType ?? pickField(cr, 'ClassType', 'classType') ?? '');
+          return {
+            id: cand.id || ci,
+            name: String(cand.name ?? pickField(cr, 'FriendlyName', 'friendlyName') ?? t('PCIe 设备')),
+            classType: cls,
+            displayClassType: String(cand.displayClassType ?? pickField(cr, 'DisplayClassType', 'displayClassType') ?? cls),
+            vendor: cleanVendorName(cand.vendor ?? pickField(cr, 'Vendor', 'vendor')),
+            instanceId: ci,
+            path: String(cand.path ?? pickField(cr, 'Path', 'path') ?? '')
+          };
+        });
+    };
+    const PCIE_DECISION_STEPS = new Set([
+      'ConfirmLastGpu',
+      'ConfirmOfflineDisks',
+      'ConfirmCompanions',
+      'ConfirmMmio'
+    ]);
+    let lastPendingRequestId = null;
+    const normalizePcieState = (res) => {
+      if (!res || typeof res !== 'object') return res;
+      const step = mapPcieStep(pickField(res, 'Step', 'step'));
+      const error = mapPcieError(pickField(res, 'Error', 'error'));
+      const title = sanitizeDiagnosticText(pickField(res, 'Title', 'title'));
+      const message = sanitizeDiagnosticText(pickField(res, 'Message', 'message'));
+      const requestId = pickField(res, 'RequestId', 'requestId') ?? null;
+      const requiresDecision =
+        pickField(res, 'RequiresDecision', 'requiresDecision') === true ||
+        PCIE_DECISION_STEPS.has(step);
+      const isCompleted = step === 'Completed';
+      const isCancelled = step === 'Cancelled';
+      const isFailed = step === 'Failed';
+      const isFinished =
+        pickField(res, 'IsFinished', 'isFinished') === true ||
+        isCompleted ||
+        isCancelled ||
+        isFailed;
+      lastPendingRequestId = requiresDecision ? requestId : null;
+      const companions = step === 'ConfirmCompanions' ? resolveSessionCompanions() : [];
+      const refreshRequired = Boolean(pickField(res, 'RefreshRequired', 'refreshRequired'));
+      const outcomeUnknown = Boolean(pickField(res, 'OutcomeUnknown', 'outcomeUnknown'));
+      const steps = Array.isArray(pickField(res, 'Steps', 'steps')) ? pickField(res, 'Steps', 'steps') : [];
+      const failure = pickField(res, 'Failure', 'failure') ?? null;
+      return {
+        ...res,
+        step,
+        Step: step,
+        decisionKind: requiresDecision ? step : null,
+        error,
+        Error: error,
+        title,
+        message,
+        messageCard: requiresDecision
+          ? {
+              kind: step,
+              title,
+              message,
+              requestId,
+              companions
+            }
+          : null,
+        companions,
+        requestId,
+        requiresDecision,
+        isFinished,
+        isCompleted,
+        isCancelled,
+        isFailed,
+        outcomeUnknown,
+        refreshRequired,
+        steps,
+        failure
+      };
+    };
+    const buildPcieDecision = (decision) => {
+      if (decision == null) return null;
+      if (typeof decision === 'boolean') {
+        return { requestId: lastPendingRequestId, approve: decision };
+      }
+      if (typeof decision === 'object') {
+        const reqId = pickField(decision, 'requestId', 'RequestId') ?? lastPendingRequestId;
+        const approveRaw = pickField(decision, 'approve', 'Approve', 'accepted', 'Accepted');
+        return {
+          requestId: reqId,
+          approve: Boolean(approveRaw)
+        };
+      }
+      return decision;
+    };
+    const advance = async (decision = null) => {
+      const res = await client.call(
+        'M:ExHyperV.Services.PcieAssignmentSession.AdvanceAsync(ExHyperV.Services.PcieAssignmentDecision)',
+        { decision: buildPcieDecision(decision) },
+        { targetObjectId: sessionHandle, background: true, timeoutMs: 300000 }
+      );
+      const normalized = normalizePcieState(res);
+      if (normalized?.isFinished || normalized?.refreshRequired) {
+        await Promise.all([refreshHostSnapshot(), refreshVmList(), targetVmId ? loadVmDetails(targetVmId, true) : Promise.resolve()]);
+      }
+      return normalized;
+    };
     return {
       sessionHandle,
-      advance: async (decision = null) => {
-        const res = await client.call(
-          'M:ExHyperV.Services.PcieAssignmentSession.AdvanceAsync(ExHyperV.Services.PcieAssignmentDecision)',
-          { decision },
-          { targetObjectId: sessionHandle, background: true, timeoutMs: 300000 }
-        );
-        const step = pickField(res, 'Step', 'step');
-        if (step === 'Completed' || step === 4 || step === 'Failed' || step === 6 || step === 'Cancelled' || step === 5 || pickField(res, 'RefreshRequired', 'refreshRequired')) {
-          await Promise.all([refreshHostSnapshot(), refreshVmList(), targetVmId ? loadVmDetails(targetVmId, true) : Promise.resolve()]);
-        }
-        return res;
-      },
+      advance,
+      confirm: async (approve = true, requestId = null) => advance({ requestId: requestId ?? lastPendingRequestId, approve: Boolean(approve) }),
+      getState: async () => normalizePcieState(
+        await client.getProp('P:ExHyperV.Services.PcieAssignmentSession.State', sessionHandle)
+      ),
       release: async () => {
         await client.releaseObject(sessionHandle);
         if (targetHandle) await client.releaseObject(targetHandle);
@@ -3493,9 +5309,30 @@ export function createServerAdapter(hooks = {}) {
     return client.exportVtpmGuardianCert(vmId);
   }
 
-  async function grantVtpmHost(vmId, payload) {
-    await client.grantVtpmHost(vmId, payload);
+  async function grantVtpmHost(vmId, payload = {}) {
+    const body = {};
+    if (typeof payload === 'string') {
+      body.xmlContent = payload;
+    } else if (payload && typeof payload === 'object') {
+      const xmlContent = pickField(payload, 'xmlContent', 'XmlContent');
+      const hostPath = pickField(payload, 'hostPath', 'HostPath');
+      const password = pickField(payload, 'password', 'Password');
+      const metadataPath = pickField(payload, 'metadataPath', 'MetadataPath');
+      if (xmlContent !== undefined && xmlContent !== null) body.xmlContent = xmlContent;
+      if (hostPath !== undefined && hostPath !== null) body.hostPath = hostPath;
+      if (password !== undefined && password !== null) body.password = password;
+      if (metadataPath !== undefined && metadataPath !== null) body.metadataPath = metadataPath;
+    }
+    const res = await client.grantVtpmHost(vmId, body);
+    if (res && typeof res === 'object' && pickField(res, 'success', 'Success') === false) {
+      const err = new Error(sanitizeDiagnosticText(pickField(res, 'error', 'Error')) || t('授权宿主机访问失败'));
+      err.errorKind = pickField(res, 'errorKind', 'ErrorKind') ?? null;
+      err.diagnosticCode = pickField(res, 'diagnosticCode', 'DiagnosticCode') ?? null;
+      err.payload = res;
+      throw err;
+    }
     await loadVmDetails(vmId, true);
+    return res;
   }
 
   async function revokeVtpmHost(vmId, signingThumbprint, encryptionThumbprint) {
@@ -3527,12 +5364,17 @@ export function createServerAdapter(hooks = {}) {
     saveProcessorCount,
     saveCpuAffinity,
     saveMemorySettings,
+    saveMmioSetting,
+    checkVmMmioSpace,
+    updateVmMmioSpace,
+    checkVmForGpu,
     saveSecuritySetting,
     savePowerSetting,
     saveConsoleSetting,
     saveCompatSetting,
     saveSerialPort,
     executeCheckpointAction,
+    clearCheckpointPendingWrite,
     removeVmGpu,
     loadVmDetails,
     saveVmBootOrder,
@@ -3546,10 +5388,12 @@ export function createServerAdapter(hooks = {}) {
     validateVmCreation,
     createVm,
     probeInstallMedia,
+    isValidUnattendedAdminName,
     startUnattendedInstall,
     getUnattendedInstallStatus,
     attachUnattendedInstall,
     exitUnattendedInstall,
+    dismissFailedUnattendedInstall,
     retryUnattendedCleanup,
     createVmGroup,
     renameVmGroup,
@@ -3560,12 +5404,15 @@ export function createServerAdapter(hooks = {}) {
     modifyDvdMedia,
     modifyHardDrivePath,
     modifyDriveSlot,
+    inspectDisk,
     inspectResizeSafety,
     resizeVirtualDisk,
     convertVirtualDiskType,
     compactDisk,
     upgradeVhdToVhdx,
     inspectDifferencingChain,
+    getStoragePassthroughCandidates,
+    resolveDiskNumberForPath,
     reconnectParentDisk,
     exportDifferencingDisk,
     mergeDifferencingDisk,

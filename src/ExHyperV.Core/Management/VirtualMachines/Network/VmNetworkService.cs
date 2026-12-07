@@ -146,7 +146,7 @@ public static partial class VmNetworkService
         try
         {
             if (vmId == Guid.Empty)
-                return ApiResponse<List<VmNetworkAdapter>>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse<List<VmNetworkAdapter>>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var vm = await WmiApi.QueryFirstAsync(
                 $"SELECT Name FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
                 obj => obj["Name"]?.ToString());
@@ -172,7 +172,7 @@ public static partial class VmNetworkService
             foreach (var port in (ports.Data ?? []).Concat(emulated.Data ?? []))
             {
                 if (string.IsNullOrEmpty(port.Id))
-                    return ApiResponse<List<VmNetworkAdapter>>.Fail("网卡查询返回了无效身份。", kind: ApiErrorKind.OperationFailed);
+                    return ApiResponse<List<VmNetworkAdapter>>.Fail(SR.Network_AdapterQueryIdentityInvalid, kind: ApiErrorKind.OperationFailed);
                 var adapter = new VmNetworkAdapter
                 {
                     Id = port.Id, Name = port.Name, MacAddress = MacAddress.Format(port.Address),
@@ -265,7 +265,7 @@ public static partial class VmNetworkService
         var result = new Dictionary<Guid, string>();
         foreach (var row in rows)
             if (!Guid.TryParse(row.Id, out var id) || id == Guid.Empty || !result.TryAdd(id, row.Name))
-                return ApiResponse<IReadOnlyDictionary<Guid, string>>.Fail("交换机查询返回无效或重复身份。", kind: ApiErrorKind.OperationFailed);
+                return ApiResponse<IReadOnlyDictionary<Guid, string>>.Fail(SR.Network_SwitchQueryIdentityInvalid, kind: ApiErrorKind.OperationFailed);
         return ApiResponse<IReadOnlyDictionary<Guid, string>>.Ok(new System.Collections.ObjectModel.ReadOnlyDictionary<Guid, string>(result));
     }
 
@@ -293,7 +293,7 @@ public static partial class VmNetworkService
     private static async Task<ApiResponse> FillDynamicIpsCoreAsync(Guid vmId, IEnumerable<VmNetworkAdapter> adapters, bool validateOwnership)
     {
         ArgumentNullException.ThrowIfNull(adapters);
-        if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         var list = adapters as IReadOnlyList<VmNetworkAdapter> ?? adapters.ToList();
         if (list.Count == 0) return ApiResponse.Ok();
         var results = await Task.WhenAll(list.Select(async adapter =>
@@ -403,7 +403,7 @@ public static partial class VmNetworkService
         bool isConnected = adapter.IsConnected;
         string adapterId = adapter.Id;
         if (isConnected && (switchId is null || switchId == Guid.Empty))
-            return ApiResponse.Fail("接通网卡必须指定目标交换机 GUID。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Network_ConnectTargetSwitchGuidRequired, kind: ApiErrorKind.InvalidArgument);
         var ownership = await ValidateAdapterOwnershipAsync(vmId, adapterId);
         if (!ownership.Success)
             return ownership;
@@ -414,7 +414,7 @@ public static partial class VmNetworkService
                 $"SELECT * FROM Msvm_VirtualEthernetSwitch WHERE Name = '{switchId:D}'", obj => obj.Path.Path);
             if (!selected.Success) return Failure(selected);
             if (!selected.HasData || string.IsNullOrEmpty(selected.Data))
-                return ApiResponse.Fail("所选交换机已不存在，未按名称选择其他交换机。", kind: ApiErrorKind.NotFound);
+                return ApiResponse.Fail(SR.Network_SelectedSwitchNotFound, kind: ApiErrorKind.NotFound);
             switchPath = selected.Data;
         }
 
@@ -456,7 +456,7 @@ public static partial class VmNetworkService
             return settings?.Path?.Path;
         });
         if (string.IsNullOrEmpty(settingsPath))
-            return ApiResponse.Fail("无法读取当前虚拟机配置。", kind: ApiErrorKind.OperationFailed);
+            return ApiResponse.Fail(SR.Network_VmConfigReadFailed, kind: ApiErrorKind.OperationFailed);
 
         var templateXml = await WmiApi.QueryFirstAsync(
             $"SELECT * FROM {VmNetworkAdapterCreation.AllocationClass} WHERE InstanceID LIKE '%Default%'",
@@ -469,7 +469,7 @@ public static partial class VmNetworkService
             });
         if (!templateXml.Success) return Failure(templateXml);
         if (!templateXml.HasData || string.IsNullOrEmpty(templateXml.Data))
-            return ApiResponse.Fail("未找到网卡连接资源模板。", kind: ApiErrorKind.NotFound);
+            return ApiResponse.Fail(SR.Network_ConnectionTemplateNotFound, kind: ApiErrorKind.NotFound);
 
         return await WmiApi.InvokeAsync(
             ServiceWql,
@@ -677,9 +677,9 @@ public static partial class VmNetworkService
     private static async Task<ApiResponse> ValidateAdapterOwnershipAsync(Guid vmId, string id)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         if (string.IsNullOrWhiteSpace(id))
-            return ApiResponse.Fail("请使用查询返回的虚拟机网卡。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Network_QueriedAdapterRequired, kind: ApiErrorKind.InvalidArgument);
         var vm = await WmiApi.QueryFirstAsync(
             $"SELECT Name FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
             obj => obj["Name"]?.ToString());
@@ -687,7 +687,7 @@ public static partial class VmNetworkService
         if (!vm.HasData) return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
         if (!Guid.TryParse(vm.Data, out Guid actualVmId)
             || !id.StartsWith($"Microsoft:{actualVmId:D}\\", StringComparison.OrdinalIgnoreCase))
-            return ApiResponse.Fail("网卡不属于指定虚拟机，请重新查询。", kind: ApiErrorKind.Conflict);
+            return ApiResponse.Fail(SR.Network_AdapterNotOwnedByVm, kind: ApiErrorKind.Conflict);
         return ApiResponse.Ok();
     }
 

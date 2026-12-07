@@ -1,4 +1,5 @@
 using System.Net;
+using ExHyperV.Server.Localization;
 
 namespace ExHyperV.Server.Hosting;
 
@@ -14,6 +15,7 @@ internal sealed class LaunchOptions
     public bool Service { get; private set; }
     public string ServiceName { get; private set; } = "ExHyperV.Server";
     public string? Password { get; private set; }
+    public string Language { get; private set; } = "auto";
     public HashSet<string> Origins { get; } = new(StringComparer.OrdinalIgnoreCase);
     public IReadOnlySet<string> Toolsets { get; private set; } = Groups.ToHashSet(StringComparer.Ordinal);
     public static string DefaultDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ExHyperV.Server");
@@ -23,16 +25,24 @@ internal sealed class LaunchOptions
     {
         var options = new LaunchOptions();
         var seen = new HashSet<string>();
+        string? explicitLang = null;
         for (int index = 0; index < args.Length; index++)
         {
-            var name = args[index];
-            if (!seen.Add(name)) throw new ArgumentException("启动参数重复。");
+            var rawArg = args[index];
+            string name = rawArg;
+            string? inlineValue = null;
+            if (rawArg.StartsWith("--lang=", StringComparison.Ordinal))
+            {
+                name = "--lang";
+                inlineValue = rawArg["--lang=".Length..];
+            }
+            if (!seen.Add(name)) throw new ArgumentException(L.Get("Err_DuplicateArg"));
             string Value() => ++index < args.Length && args[index].Length > 0 && (name == "--password" || !args[index].StartsWith("--", StringComparison.Ordinal))
-                ? args[index] : throw new ArgumentException($"请为 {name} 提供值。");
+                ? args[index] : throw new ArgumentException(L.Format("Err_MissingArgValue", name));
             void Mode(Command command)
             {
                 if (options.Command != Command.Run && options.Command != command)
-                    throw new ArgumentException("请一次选择一个启动命令。");
+                    throw new ArgumentException(L.Get("Err_MultipleCommands"));
                 options.Command = command;
             }
             switch (name)
@@ -67,12 +77,18 @@ internal sealed class LaunchOptions
                 case "--toolsets":
                     options.Toolsets = ParseGroups(Value().Split(',', StringSplitOptions.TrimEntries));
                     break;
-                default: throw new ArgumentException("未知启动参数，请使用 --help 查看用法。");
+                case "--lang":
+                    string rawLang = inlineValue ?? Value();
+                    if (rawLang.Length == 0) throw new ArgumentException(L.Format("Err_MissingArgValue", name));
+                    explicitLang = L.NormalizePreference(rawLang);
+                    break;
+                default: throw new ArgumentException(L.Get("Err_UnknownArg"));
             }
         }
-        if (string.IsNullOrWhiteSpace(options.StateDirectory)) throw new ArgumentException("请提供有效的状态目录。");
+        options.Language = explicitLang ?? L.NormalizePreference(Environment.GetEnvironmentVariable("EXHYPERV_SERVER_LANG"));
+        if (string.IsNullOrWhiteSpace(options.StateDirectory)) throw new ArgumentException(L.Get("Err_InvalidStateDir"));
         options.StateDirectory = Path.GetFullPath(options.StateDirectory);
-        if (seen.Contains("--read-only") && seen.Contains("--read-write")) throw new ArgumentException("请选择一种访问模式。");
+        if (seen.Contains("--read-only") && seen.Contains("--read-write")) throw new ArgumentException(L.Get("Err_ConflictingAccessMode"));
         if (options.Command is Command.Run or Command.SaveConfig or Command.Install && new ServerConfigStore(options.StateDirectory).Load() is { } config)
         {
             if (!seen.Contains("--url")) options.Url = config.Url;
@@ -87,16 +103,16 @@ internal sealed class LaunchOptions
     {
         if (!TryOrigin(url.EndsWith('/') ? url[..^1] : url, out var endpoint)
             || !(endpoint.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || IPAddress.TryParse(endpoint.DnsSafeHost, out _)))
-            throw new ArgumentException("--url 使用 HTTP 或 HTTPS 的 IP 地址或 localhost，例如 http://127.0.0.1:5191。");
+            throw new ArgumentException(L.Get("Err_InvalidUrl"));
         return endpoint;
     }
 
     internal static string[] ParseOrigins(string[] origins) => origins.Select(origin =>
-        TryOrigin(origin, out var uri) ? uri.GetLeftPart(UriPartial.Authority) : throw new ArgumentException("需要标准 HTTP 或 HTTPS Origin。")).ToArray();
+        TryOrigin(origin, out var uri) ? uri.GetLeftPart(UriPartial.Authority) : throw new ArgumentException(L.Get("Err_InvalidOrigin"))).ToArray();
 
     internal static IReadOnlySet<string> ParseGroups(string[] groups) =>
         groups.Length > 0 && groups.All(group => Groups.Contains(group)) ? groups.ToHashSet(StringComparer.Ordinal)
-            : throw new ArgumentException("工具组可选 " + string.Join(", ", Groups));
+            : throw new ArgumentException(L.Format("Err_InvalidToolsets", string.Join(", ", Groups)));
 
     internal static bool TryOrigin(string? text, out Uri uri)
     {

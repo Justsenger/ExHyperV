@@ -38,6 +38,18 @@ const showCandidatePanel =
           document.documentElement.lang = 'zh-CN';
           document.documentElement.dataset.uiLang = 'zh-CN';
         } catch {}
+        window.addEventListener(
+          'keydown',
+          (e) => {
+            if (e.repeat || e.key !== 'Enter' || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            const activeWin = document.querySelector('.w11-window.is-active');
+            const appId = activeWin ? activeWin.getAttribute('data-app') : '';
+            if (appId === 'exhyperv-console' || appId === 'exhyperv') {
+              e.stopImmediatePropagation();
+            }
+          },
+          true
+        );
       })();
     </script>
     <link rel="preload" as="image" href="/win11/wallpapers/bloom-dark.webp" />
@@ -165,9 +177,39 @@ const showCandidatePanel =
           spacer.style.width = `${clampedWidth}px`;
         };
 
+        const sanitizeFsToasts = (root: ParentNode) => {
+          root.querySelectorAll<HTMLElement>('.w11-fs-toast').forEach((el) => {
+            if (el.innerHTML.includes('\u00B7')) {
+              el.innerHTML = el.innerHTML.replace(/\s*\u00B7\s*/g, '，');
+            }
+          });
+        };
+
         const handleExhypervEvent = (channel: string, payload: unknown) => {
           if (channel === 'exhyperv:open-console' && payload && typeof payload === 'object') {
             openConsoleWindow(payload as Record<string, unknown>);
+            return;
+          }
+          if (channel === 'exhyperv:console-sync' && payload && typeof payload === 'object') {
+            const data = payload as { id?: unknown; vmId?: unknown };
+            const targetVmId = typeof data.id === 'string' ? data.id : (typeof data.vmId === 'string' ? data.vmId : '');
+            for (const [cid, ownedVmId] of Array.from(consoleVmByCid.entries())) {
+              if (!targetVmId || ownedVmId === targetVmId) {
+                try {
+                  api.sendToInstance(cid, channel, payload);
+                } catch {
+                  cleanupConsoleCid(cid);
+                }
+              }
+            }
+            return;
+          }
+          if (channel === 'exhyperv:shell-immersive' && payload && typeof payload === 'object') {
+            const active = Boolean((payload as { active?: unknown }).active);
+            const winEl = document.querySelector<HTMLElement>('.w11-window[data-app="exhyperv"]');
+            if (winEl) {
+              winEl.classList.toggle('is-shell-immersive', active);
+            }
             return;
           }
           if (
@@ -243,6 +285,12 @@ const showCandidatePanel =
               if (typeof targetId === 'string') focusConsoleByVmId(targetId);
             } else if (cChannel === 'exhyperv:console-new-window' && cPayload && typeof cPayload === 'object') {
               openConsoleWindow(cPayload as Record<string, unknown>);
+            } else if (cChannel === 'exhyperv:console-fullscreen' && cPayload && typeof cPayload === 'object') {
+              const wantFs = Boolean((cPayload as { fullscreen?: unknown }).fullscreen);
+              const winEl = document.querySelector<HTMLElement>(`.w11-window[data-instance-id="${CSS.escape(cid)}"]`);
+              if (winEl) {
+                winEl.dispatchEvent(new CustomEvent('w11-window-fullscreen', { bubbles: true, detail: wantFs }));
+              }
             } else if (cChannel === 'exhyperv:console-drag-rect' && cPayload && typeof cPayload === 'object') {
               updateConsoleSpacerDrag(cid, cPayload as Record<string, unknown>);
             } else if (cChannel === 'exhyperv:console-closed') {
@@ -289,8 +337,12 @@ const showCandidatePanel =
         resolveExhypervInstance(true);
 
         const windowsLayer = document.querySelector('[data-windows-layer]');
+        if (windowsLayer) {
+          sanitizeFsToasts(windowsLayer);
+        }
         if (windowsLayer && typeof MutationObserver !== 'undefined') {
           const observer = new MutationObserver(() => {
+            sanitizeFsToasts(windowsLayer);
             resolveExhypervInstance(false);
             for (const cid of Array.from(consoleUnsubs.keys())) {
               if (!windowsLayer.querySelector(`.w11-window[data-instance-id="${CSS.escape(cid)}"]`)) {
@@ -471,6 +523,53 @@ const showCandidatePanel =
     display: none !important;
   }
 
+  /* Hide extra 4th shell fullscreen caption button for ExHyperV windows (3 native buttons = 138px) */
+  .w11-window[data-app="exhyperv"] [data-win-fs],
+  .w11-window[data-app="exhyperv-console"] [data-win-fs] {
+    display: none !important;
+  }
+
+  /* Main ExHyperV window titlebar parity with MainWindow.xaml (Height=48, Icon=24, Gap=14, Title=14, inactive 0.55) */
+  .w11-window[data-app="exhyperv"] > .w11-win-titlebar {
+    height: 48px !important;
+    padding-left: 14px !important;
+  }
+  .w11-window[data-app="exhyperv"] > .w11-win-titlebar .w11-win-title {
+    gap: 14px !important;
+    font-size: 14px !important;
+    font-weight: 400;
+  }
+  .w11-window[data-app="exhyperv"] > .w11-win-titlebar .w11-win-title-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .w11-window[data-app="exhyperv"] > .w11-win-titlebar .w11-win-title-icon img,
+  .w11-window[data-app="exhyperv"] > .w11-win-titlebar .w11-win-title-icon svg {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  .w11-window[data-app="exhyperv"]:not(.is-active) > .w11-win-titlebar .w11-win-title {
+    opacity: 0.55;
+  }
+  .w11-window[data-app="exhyperv"] > .w11-win-body {
+    height: calc(100% - 48px);
+  }
+  [data-theme='light'] .w11-window[data-app="exhyperv"] {
+    --win-mica-bg: #F3F3F3;
+    --win-titlebar-inactive: #F3F3F3;
+    background-color: #F3F3F3 !important;
+    background-image: none !important;
+  }
+  [data-theme='light'] .w11-window[data-app="exhyperv"] > .w11-win-titlebar {
+    background: #F3F3F3 !important;
+  }
+  .w11-window[data-app="exhyperv"].is-shell-immersive > .w11-win-titlebar {
+    display: none !important;
+  }
+  .w11-window[data-app="exhyperv"].is-shell-immersive > .w11-win-body {
+    height: 100% !important;
+  }
+
   /* Single-row 40px console header: overlay native titlebar transparently so iframe starts at y=0 */
   .w11-window[data-app="exhyperv-console"] .w11-win-titlebar {
     position: absolute !important;
@@ -501,13 +600,50 @@ const showCandidatePanel =
     height: 40px;
     pointer-events: auto;
   }
+  .w11-window[data-app="exhyperv-console"] .w11-win-ctrl {
+    color: #FFFFFF !important;
+  }
+  .w11-window[data-app="exhyperv-console"] .w11-win-ctrl:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF !important;
+  }
+  .w11-window[data-app="exhyperv-console"] .w11-win-ctrl.is-close:hover {
+    background: #C42B1C;
+    color: #FFFFFF !important;
+  }
   .w11-window[data-app="exhyperv-console"] .w11-console-spacer-drag {
     position: absolute;
     top: 0;
     z-index: 1;
     height: 40px;
     pointer-events: auto;
-    cursor: move;
+    cursor: default;
+  }
+  /* Console renders its own top-docked #consoleFsBar in fullscreen; hide shell overlay bar, hover zone and toast */
+  .w11-shell .w11-windows-layer .w11-window[data-app="exhyperv-console"].is-game-fullscreen > .w11-win-titlebar,
+  .w11-shell .w11-windows-layer .w11-window[data-app="exhyperv-console"].is-game-fullscreen.is-fs-chrome-revealed > .w11-win-titlebar,
+  .w11-window[data-app="exhyperv-console"].is-game-fullscreen > .w11-fs-hover-zone,
+  .w11-window[data-app="exhyperv-console"].is-game-fullscreen > .w11-fs-toast {
+    display: none !important;
+    pointer-events: none !important;
+  }
+
+  /* Hide site floating topbar in fullscreen / immersive / active maximized ExHyperV windows so toolbar & capsule are never blocked */
+  body:has(.w11-window.is-game-fullscreen.is-active) > header.ex-top,
+  body:has(.w11-window.is-shell-immersive.is-active) > header.ex-top,
+  :fullscreen header.ex-top {
+    display: none !important;
+  }
+  body:has(.w11-window[data-app="exhyperv"].is-maximized.is-active:not(.is-minimized)) > header.ex-top,
+  body:has(.w11-window[data-app="exhyperv-console"].is-maximized.is-active:not(.is-minimized)) > header.ex-top {
+    opacity: 0;
+    transform: translateY(calc(-100% - 8px));
+    visibility: hidden;
+    pointer-events: none !important;
+  }
+  body:has(.w11-window[data-app="exhyperv"].is-maximized.is-active:not(.is-minimized)) > header.ex-top nav,
+  body:has(.w11-window[data-app="exhyperv-console"].is-maximized.is-active:not(.is-minimized)) > header.ex-top nav {
+    pointer-events: none !important;
   }
 
   body[data-module="uiDesign"] {
@@ -526,6 +662,7 @@ const showCandidatePanel =
     font-family: 'ExHyperV Brand', 'ExHyperV Resource Rounded CN', system-ui, sans-serif;
     font-size: 14px;
     font-weight: 600;
+    transition: transform 180ms ease, opacity 150ms ease, visibility 180ms ease;
   }
 
   .ex-top a {

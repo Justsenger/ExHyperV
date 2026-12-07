@@ -1,0 +1,837 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Cli_Help" xml:space="preserve">
+    <value>ExHyperV.Server 使用当前 Windows 进程的权限管理 Hyper-V。
+--url &lt;地址&gt; 默认 http://127.0.0.1:5191，支持 HTTP 和 HTTPS。
+--cors-origins &lt;来源列表&gt; 使用逗号分隔受信任的浏览器 Origin。
+--lang &lt;auto|zh-CN|en&gt; 选择输出与默认接口语言，也可设置 EXHYPERV_SERVER_LANG。
+--read-only 仅执行契约已确认的只读 API。
+--toolsets &lt;工具组&gt; 使用逗号选择 core,host,vm,devices,console,utilities。
+--state-dir &lt;目录&gt; 指定持久状态目录，也可设置 EXHYPERV_SERVER_STATE_DIRECTORY。
+--set-password 从标准输入读取一行访问口令并保存，--password &lt;口令&gt; 可直接提供值。
+--clear-password 清除持久口令。通过命令行更改后，请重启运行中的服务。
+EXHYPERV_SERVER_TOKEN 支持 32 至 512 位字母、数字或 -._~+/= 字符。
+非回环监听需要预先配置令牌或口令。远程传输凭证请使用 HTTPS。
+--service 使用 Windows Service 生命周期。控制台支持 Ctrl+C，重定向输入可发送 shutdown 单独一行退出。
+--save-config 将有效配置保存到状态目录的 server.json 后退出。--read-write 可覆盖只读配置。
+--install-service 注册自动启动的 Windows 服务。--uninstall-service 注销服务。
+--service-name &lt;名称&gt; 指定 SCM 服务名，默认 ExHyperV.Server。
+--contract-fingerprint 输出当前 Core 契约指纹。
+--verify-contracts 校验内嵌指纹，契约变更时返回非零退出码。
+--api-catalog 导出完整 Core API 目录。
+--version 输出版本。--help 或 -h 显示帮助。</value>
+  </data>
+  <data name="Cli_ContractChanged" xml:space="preserve">
+    <value>Core 公开契约已变化，请核对签名和权限分类后更新指纹。</value>
+  </data>
+  <data name="Cli_ConfigSaved" xml:space="preserve">
+    <value>运行配置已保存。</value>
+  </data>
+  <data name="Cli_PasswordSaved" xml:space="preserve">
+    <value>访问口令已保存。</value>
+  </data>
+  <data name="Cli_PasswordCleared" xml:space="preserve">
+    <value>访问口令已清除。</value>
+  </data>
+  <data name="Cli_StdinPasswordRequired" xml:space="preserve">
+    <value>标准输入需要一行口令。</value>
+  </data>
+  <data name="Cli_PasswordPrompt" xml:space="preserve">
+    <value>输入访问口令：</value>
+  </data>
+  <data name="Err_InvalidLang" xml:space="preserve">
+    <value>--lang 仅支持 auto、zh-CN 或 en。</value>
+  </data>
+  <data name="Err_DuplicateArg" xml:space="preserve">
+    <value>启动参数重复。</value>
+  </data>
+  <data name="Err_MissingArgValue" xml:space="preserve">
+    <value>请为 {0} 提供值。</value>
+  </data>
+  <data name="Err_MultipleCommands" xml:space="preserve">
+    <value>请一次选择一个启动命令。</value>
+  </data>
+  <data name="Err_UnknownArg" xml:space="preserve">
+    <value>未知启动参数，请使用 --help 查看用法。</value>
+  </data>
+  <data name="Err_InvalidStateDir" xml:space="preserve">
+    <value>请提供有效的状态目录。</value>
+  </data>
+  <data name="Err_ConflictingAccessMode" xml:space="preserve">
+    <value>请选择一种访问模式。</value>
+  </data>
+  <data name="Err_InvalidUrl" xml:space="preserve">
+    <value>--url 使用 HTTP 或 HTTPS 的 IP 地址或 localhost，例如 http://127.0.0.1:5191。</value>
+  </data>
+  <data name="Err_InvalidOrigin" xml:space="preserve">
+    <value>需要标准 HTTP 或 HTTPS Origin。</value>
+  </data>
+  <data name="Err_InvalidToolsets" xml:space="preserve">
+    <value>工具组可选 {0}</value>
+  </data>
+  <data name="Common_OperationFailed" xml:space="preserve">
+    <value>操作失败。</value>
+  </data>
+  <data name="Common_VerifyResourceState" xml:space="preserve">
+    <value>请核对资源的实际状态。</value>
+  </data>
+  <data name="Common_ServerStopping" xml:space="preserve">
+    <value>服务器正在退出。</value>
+  </data>
+  <data name="Common_ServiceStopping" xml:space="preserve">
+    <value>服务正在停止。</value>
+  </data>
+  <data name="Api_UnsupportedMetadataVersion" xml:space="preserve">
+    <value>不支持的 Core API 元数据版本。</value>
+  </data>
+  <data name="Api_MissingResource" xml:space="preserve">
+    <value>缺少 API 资源：{0}</value>
+  </data>
+  <data name="Api_IdNotFound" xml:space="preserve">
+    <value>API 标识已变化或未找到，请重新查询 /api/v1/core/catalog。</value>
+  </data>
+  <data name="Api_InvalidTypeOrDepth" xml:space="preserve">
+    <value>类型名称无效或嵌套过深。</value>
+  </data>
+  <data name="Api_InvalidTypeName" xml:space="preserve">
+    <value>类型 {0} 请使用 Core 目录内的完整名称或基础类型名。</value>
+  </data>
+  <data name="Api_PublicCtorFallback" xml:space="preserve">
+    <value>{0} 的公开构造入口：{1}</value>
+  </data>
+  <data name="Api_PublicMethodFallback" xml:space="preserve">
+    <value>{0} 的公开方法：{1}</value>
+  </data>
+  <data name="Api_PublicMemberFallback" xml:space="preserve">
+    <value>{0} 的公开成员：{1}</value>
+  </data>
+  <data name="Api_InvalidMemberKind" xml:space="preserve">
+    <value>成员种类无效。</value>
+  </data>
+  <data name="Codec_DepthExceeded" xml:space="preserve">
+    <value>参数嵌套层级超过安全上限。</value>
+  </data>
+  <data name="Codec_ValueRequired" xml:space="preserve">
+    <value>{0} 需要有效值。</value>
+  </data>
+  <data name="Codec_OwnerMustBeNull" xml:space="preserve">
+    <value>远程构造帧时所有者必须为空。</value>
+  </data>
+  <data name="Codec_InvalidHandle" xml:space="preserve">
+    <value>$handle 需要有效的对象 GUID。</value>
+  </data>
+  <data name="Codec_HandleTypeMismatch" xml:space="preserve">
+    <value>对象实际为 {0}，参数要求 {1}。</value>
+  </data>
+  <data name="Codec_BinaryTooLarge" xml:space="preserve">
+    <value>二进制参数超过大小限制。</value>
+  </data>
+  <data name="Codec_ArrayLimitExceeded" xml:space="preserve">
+    <value>数组元素数量超过安全上限。</value>
+  </data>
+  <data name="Codec_ArrayRequired" xml:space="preserve">
+    <value>{0} 需要 JSON 数组。</value>
+  </data>
+  <data name="Codec_ObjectRequired" xml:space="preserve">
+    <value>{0} 需要 JSON 对象。</value>
+  </data>
+  <data name="Codec_DictionaryLimitExceeded" xml:space="preserve">
+    <value>字典条目数量超过安全上限。</value>
+  </data>
+  <data name="Codec_CollectionLimitExceeded" xml:space="preserve">
+    <value>集合元素数量超过安全上限。</value>
+  </data>
+  <data name="Codec_CollectionCreateFailed" xml:space="preserve">
+    <value>集合 {0} 创建失败。</value>
+  </data>
+  <data name="Codec_ObjectOrHandleRequired" xml:space="preserve">
+    <value>{0} 使用 JSON 对象或 $handle。</value>
+  </data>
+  <data name="Codec_TypeConflict" xml:space="preserve">
+    <value>$type 与参数类型要求冲突。</value>
+  </data>
+  <data name="Codec_AbstractNeedsHandleOrType" xml:space="preserve">
+    <value>{0} 请传入已有对象的 $handle，或使用 $type 指定 Core 实现类型。</value>
+  </data>
+  <data name="Codec_FieldLimitExceeded" xml:space="preserve">
+    <value>对象字段数量超过安全上限。</value>
+  </data>
+  <data name="Codec_ModelToolsetDisabled" xml:space="preserve">
+    <value>模型所属工具组尚未启用。</value>
+  </data>
+  <data name="Codec_NoMatchingPublicCtor" xml:space="preserve">
+    <value>{0} 请通过公开构造函数或工厂取得 $handle。</value>
+  </data>
+  <data name="Codec_ComputedMismatch" xml:space="preserve">
+    <value>{0}.{1} 与构造参数不一致。</value>
+  </data>
+  <data name="Codec_MemberToolsetDisabled" xml:space="preserve">
+    <value>成员所属工具组尚未启用。</value>
+  </data>
+  <data name="Codec_NotWritableProperty" xml:space="preserve">
+    <value>{0}.{1} 需要通过构造函数或公开写入入口设置。</value>
+  </data>
+  <data name="Codec_TypeNameMustBeString" xml:space="preserve">
+    <value>类型名称需要 JSON 字符串。</value>
+  </data>
+  <data name="Codec_RedactedSecret" xml:space="preserve">
+    <value>[私密值]</value>
+  </data>
+  <data name="Exec_SubscriptionEnded" xml:space="preserve">
+    <value>订阅已结束。</value>
+  </data>
+  <data name="Exec_EventLimitRange" xml:space="preserve">
+    <value>事件条数为 1 至 128。</value>
+  </data>
+  <data name="Exec_MaxOperations" xml:space="preserve">
+    <value>已保留 256 个操作，请用 DELETE /api/v1/operations/{operationId} 清理已读取的结束记录。</value>
+  </data>
+  <data name="Exec_InvalidOperationId" xml:space="preserve">
+    <value>操作编号已失效。</value>
+  </data>
+  <data name="Exec_NotCallableMember" xml:space="preserve">
+    <value>此标识是属性、字段或事件，请选择相应的读取、写入或订阅工具。</value>
+  </data>
+  <data name="Exec_InstanceRequiresTarget" xml:space="preserve">
+    <value>实例方法需要 target 对象编号。</value>
+  </data>
+  <data name="Exec_InvalidParamName" xml:space="preserve">
+    <value>参数名无效：{0}。</value>
+  </data>
+  <data name="Exec_CallbackFormat" xml:space="preserve">
+    <value>回调 {0} 需要 null、$handle 或显式的 $callback 标记。</value>
+  </data>
+  <data name="Exec_CallbackMustBeTrue" xml:space="preserve">
+    <value>回调 {0} 的 $callback 必须为 true。</value>
+  </data>
+  <data name="Exec_MissingParam" xml:space="preserve">
+    <value>缺少参数：{0}。</value>
+  </data>
+  <data name="Exec_MaxCallbacks" xml:space="preserve">
+    <value>待回答事项已达到 64 项，请先处理当前事项。</value>
+  </data>
+  <data name="Exec_CallbackExpired" xml:space="preserve">
+    <value>确认编号已过期，请读取当前操作状态。</value>
+  </data>
+  <data name="Exec_CallbackAlreadySubmitted" xml:space="preserve">
+    <value>此确认已经提交。</value>
+  </data>
+  <data name="Exec_WaitOperationComplete" xml:space="preserve">
+    <value>请先等待操作结束。</value>
+  </data>
+  <data name="Exec_MaxSubscriptions" xml:space="preserve">
+    <value>已建立 64 个事件订阅，请先结束已使用完的订阅。</value>
+  </data>
+  <data name="Exec_InvalidSubscriptionId" xml:space="preserve">
+    <value>事件订阅编号已失效。</value>
+  </data>
+  <data name="Exec_SubscriptionAlreadyConnected" xml:space="preserve">
+    <value>此事件订阅已连接。</value>
+  </data>
+  <data name="Exec_LogCancelCallbackFailed" xml:space="preserve">
+    <value>操作 {0} 取消回调失败</value>
+  </data>
+  <data name="Exec_LogStopTimeoutOperations" xml:space="preserve">
+    <value>退出等待已到期，仍在执行的操作及其资源保留到进程结束：{0}</value>
+  </data>
+  <data name="Exec_LogSubscriptionCleanupFailed" xml:space="preserve">
+    <value>事件订阅清理失败</value>
+  </data>
+  <data name="Exec_LogStopTimeoutResources" xml:space="preserve">
+    <value>退出等待已到期，仍在使用的 Core 资源保持有效，等待实际结果核对</value>
+  </data>
+  <data name="Exec_LogResourceCleanupPending" xml:space="preserve">
+    <value>资源 {0} 的退出清理仍在执行，结果需要核对</value>
+  </data>
+  <data name="Exec_LogObjectReleaseFailed" xml:space="preserve">
+    <value>Core 对象 {0} 释放失败</value>
+  </data>
+  <data name="Objects_MaxCount" xml:space="preserve">
+    <value>已保留 4096 个对象，请先释放已使用完的资源。</value>
+  </data>
+  <data name="Objects_MaxBinaryBuffer" xml:space="preserve">
+    <value>二进制缓冲已达到 128 MiB，请先释放已使用完的数据。</value>
+  </data>
+  <data name="Objects_InvalidHandle" xml:space="preserve">
+    <value>对象编号已失效，请重新取得 Core 对象。</value>
+  </data>
+  <data name="Objects_ActiveCalls" xml:space="preserve">
+    <value>对象仍有执行中的调用，请先等待操作结束或请求取消。</value>
+  </data>
+  <data name="Objects_GpuCleanupPending" xml:space="preserve">
+    <value>GPU 流程仍需核对清理状态：{0}</value>
+  </data>
+  <data name="Objects_ImportCleanupPending" xml:space="preserve">
+    <value>导入工作资源仍需清理：{0}</value>
+  </data>
+  <data name="Policy_ToolsetDisabled" xml:space="preserve">
+    <value>启动配置未启用 {0} 工具组。</value>
+  </data>
+  <data name="Policy_ReadOnlyBlocked" xml:space="preserve">
+    <value>当前服务器为只读模式，此入口需要修改权限或尚未确认为只读。</value>
+  </data>
+  <data name="Policy_ReadOnlyModelOnly" xml:space="preserve">
+    <value>只读模式只接受普通参数模型，持续资源通过已开放的查询工具取得。</value>
+  </data>
+  <data name="Schema_EnumFlags" xml:space="preserve">
+    <value>枚举名称：{0}。多个标记可用逗号组合。</value>
+  </data>
+  <data name="Schema_EnumValues" xml:space="preserve">
+    <value>枚举名称：{0}。有效取值由 Core 核验。</value>
+  </data>
+  <data name="Schema_TypeName" xml:space="preserve">
+    <value>Core 目录中的类型全名或基础类型名。</value>
+  </data>
+  <data name="Schema_TimeSpan" xml:space="preserve">
+    <value>时间间隔，例如 00:00:30。</value>
+  </data>
+  <data name="Schema_ConcreteAssignableType" xml:space="preserve">
+    <value>可赋给 {0} 的具体 Core 类型全名。</value>
+  </data>
+  <data name="Schema_ConcreteCoreType" xml:space="preserve">
+    <value>具体 Core 类型全名。</value>
+  </data>
+  <data name="Gateway_CatalogPaging" xml:space="preserve">
+    <value>offset 从 0 开始，limit 为 1 至 100。</value>
+  </data>
+  <data name="Gateway_InvalidToolset" xml:space="preserve">
+    <value>工具组名称无效。</value>
+  </data>
+  <data name="Gateway_ToolsetDisabled" xml:space="preserve">
+    <value>当前配置未启用此工具组。</value>
+  </data>
+  <data name="Gateway_CallableRequired" xml:space="preserve">
+    <value>调用需要方法或构造函数标识。</value>
+  </data>
+  <data name="Gateway_ArgumentsMustBeObject" xml:space="preserve">
+    <value>arguments 需要按参数名填写 JSON 对象。</value>
+  </data>
+  <data name="Gateway_MissingIndexerArg" xml:space="preserve">
+    <value>缺少索引参数 {0}。</value>
+  </data>
+  <data name="Gateway_ValueRequired" xml:space="preserve">
+    <value>请提供 value。</value>
+  </data>
+  <data name="Gateway_MemberNotWritable" xml:space="preserve">
+    <value>此成员没有公开写入入口。</value>
+  </data>
+  <data name="Gateway_MemberNotReadable" xml:space="preserve">
+    <value>请使用可读取的属性或字段标识。</value>
+  </data>
+  <data name="Gateway_EventRequired" xml:space="preserve">
+    <value>请提供事件标识。</value>
+  </data>
+  <data name="Gateway_InvalidBinaryHandle" xml:space="preserve">
+    <value>请提供二进制缓冲、可定位的流、画面或截图的编号。</value>
+  </data>
+  <data name="Auth_InvalidTokenFormat" xml:space="preserve">
+    <value>EXHYPERV_SERVER_TOKEN 使用 32 至 512 位字母、数字或 -._~+/= 字符。</value>
+  </data>
+  <data name="Auth_NonLoopbackRequiresCredential" xml:space="preserve">
+    <value>非回环监听需要凭证，请先设置 EXHYPERV_SERVER_TOKEN 或使用 --set-password 保存访问口令。</value>
+  </data>
+  <data name="Auth_LoginInputInvalid" xml:space="preserve">
+    <value>请提供口令或根令牌中的一项，客户端名称最长 128 个字符。</value>
+  </data>
+  <data name="Auth_MaxSessions" xml:space="preserve">
+    <value>会话已达上限，请先吊销已使用完的会话。</value>
+  </data>
+  <data name="Auth_LoopbackPasswordChangeDenied" xml:space="preserve">
+    <value>匿名回环连接禁止设置持久化口令，请使用 --set-password 命令行或根令牌。</value>
+  </data>
+  <data name="Auth_MaxTickets" xml:space="preserve">
+    <value>有效票据已达上限，请稍后重试。</value>
+  </data>
+  <data name="Device_Unauthorized" xml:space="preserve">
+    <value>当前连接无权操作虚拟机设备。</value>
+  </data>
+  <data name="Device_ExtensionUnavailable" xml:space="preserve">
+    <value>当前虚拟机的扩展不可用。</value>
+  </data>
+  <data name="Device_CameraInvalidFile" xml:space="preserve">
+    <value>请上传 512 MiB 以内的有效视频文件。</value>
+  </data>
+  <data name="Device_CameraUnsupportedExt" xml:space="preserve">
+    <value>仅支持 mp4、mkv、mov、avi、webm 或 m4v 视频文件。</value>
+  </data>
+  <data name="Device_CameraPathRequired" xml:space="preserve">
+    <value>请提供有效的视频文件或宿主机本地视频路径。</value>
+  </data>
+  <data name="Device_CameraFileNotFound" xml:space="preserve">
+    <value>指定的宿主机视频文件不存在。</value>
+  </data>
+  <data name="Console_InvalidExtensionBackend" xml:space="preserve">
+    <value>扩展后端标识无效或重复。</value>
+  </data>
+  <data name="Console_ExtAccessDenied" xml:space="preserve">
+    <value>访问被拒绝</value>
+  </data>
+  <data name="Console_ExtUnreachable" xml:space="preserve">
+    <value>宿主扩展不可达</value>
+  </data>
+  <data name="Console_ExtMissing" xml:space="preserve">
+    <value>宿主扩展未安装</value>
+  </data>
+  <data name="Console_ExtNotAuthorized" xml:space="preserve">
+    <value>扩展未获授权</value>
+  </data>
+  <data name="Console_TooManyDisplayModes" xml:space="preserve">
+    <value>显示模式数量超出范围。</value>
+  </data>
+  <data name="Console_UnknownBackend" xml:space="preserve">
+    <value>未知的控制台后端。</value>
+  </data>
+  <data name="Console_ExtConnectFailed" xml:space="preserve">
+    <value>扩展连接失败（EXT-002）</value>
+  </data>
+  <data name="Console_Closed" xml:space="preserve">
+    <value>控制台已断开。</value>
+  </data>
+  <data name="Console_ExtDisconnected" xml:space="preserve">
+    <value>扩展连接已断开（EXT-002）</value>
+  </data>
+  <data name="Console_ExtRequestRejected" xml:space="preserve">
+    <value>扩展请求未获接受（EXT-003）</value>
+  </data>
+  <data name="Console_ExtAudioRejected" xml:space="preserve">
+    <value>扩展音频输入未获接受（EXT-004）</value>
+  </data>
+  <data name="Console_InvalidMicLength" xml:space="preserve">
+    <value>麦克风消息长度无效。</value>
+  </data>
+  <data name="Console_FrameUnavailable" xml:space="preserve">
+    <value>画面不可用。</value>
+  </data>
+  <data name="Console_UnsupportedEncoding" xml:space="preserve">
+    <value>不支持的视频编码格式。</value>
+  </data>
+  <data name="Console_CannotTakeControl" xml:space="preserve">
+    <value>无法接管控制权。</value>
+  </data>
+  <data name="Console_KeysBatchRange" xml:space="preserve">
+    <value>组合键需要 1 至 256 个按键事件。</value>
+  </data>
+  <data name="Console_InvalidPointerButton" xml:space="preserve">
+    <value>无效的鼠标按键。</value>
+  </data>
+  <data name="Console_TooManyClipboardFormats" xml:space="preserve">
+    <value>剪贴板最多接受三种格式。</value>
+  </data>
+  <data name="Console_InvalidOrFrequentMode" xml:space="preserve">
+    <value>显示模式无效或切换过于频繁。</value>
+  </data>
+  <data name="Console_UnknownCommand" xml:space="preserve">
+    <value>未知的控制台指令。</value>
+  </data>
+  <data name="Console_InputRejected" xml:space="preserve">
+    <value>当前连接拒绝此输入或数据格式无效。</value>
+  </data>
+  <data name="Console_NoControlOrStaleInput" xml:space="preserve">
+    <value>当前观众没有此控制权限或输入已过期。</value>
+  </data>
+  <data name="Console_InvalidVmGuid" xml:space="preserve">
+    <value>需要有效的虚拟机 GUID。</value>
+  </data>
+  <data name="Console_DuplicateParam" xml:space="preserve">
+    <value>参数 {0} 重复。</value>
+  </data>
+  <data name="Console_InvalidParam" xml:space="preserve">
+    <value>{0} 参数无效。</value>
+  </data>
+  <data name="Console_ExtUsesEnumeratedModes" xml:space="preserve">
+    <value>扩展使用已枚举的显示模式。</value>
+  </data>
+  <data name="Console_InvalidHandshakeParams" xml:space="preserve">
+    <value>控制台后端、编码、桌面尺寸、缩放或超时参数无效。</value>
+  </data>
+  <data name="Console_UnknownFrameFormat" xml:space="preserve">
+    <value>未知画面格式。</value>
+  </data>
+  <data name="Console_InvalidOutputAudio" xml:space="preserve">
+    <value>输出音频格式或大小无效。</value>
+  </data>
+  <data name="Console_AudioInputMismatch" xml:space="preserve">
+    <value>音频输入不可用或 PCM 数据不匹配。</value>
+  </data>
+  <data name="Telemetry_DiskWarmingOrMissing" xml:space="preserve">
+    <value>磁盘正在预热或本次缺测。</value>
+  </data>
+  <data name="Telemetry_UnknownHostMetric" xml:space="preserve">
+    <value>未知的宿主遥测指标。</value>
+  </data>
+  <data name="Telemetry_UnknownVmMetric" xml:space="preserve">
+    <value>未知的虚拟机遥测指标。</value>
+  </data>
+  <data name="Endpoints_ReadOnlyPasswordChange" xml:space="preserve">
+    <value>只读模式禁止修改访问口令。</value>
+  </data>
+  <data name="Endpoints_ScopedConsoleRequiresLogin" xml:space="preserve">
+    <value>限域控制台需要登录及控制台工具组。</value>
+  </data>
+  <data name="Endpoints_ConsoleRightsDenied" xml:space="preserve">
+    <value>请求的控制台权限未获准。</value>
+  </data>
+  <data name="Endpoints_ValidVmIdRequired" xml:space="preserve">
+    <value>需要有效的虚拟机标识。</value>
+  </data>
+  <data name="Endpoints_ConsoleToolsetDisabled" xml:space="preserve">
+    <value>控制台工具组未启用。</value>
+  </data>
+  <data name="Endpoints_LoginRequiredForConsole" xml:space="preserve">
+    <value>请先登录以查询虚拟机控制台。</value>
+  </data>
+  <data name="Endpoints_CallbackValueRequired" xml:space="preserve">
+    <value>请提供回调响应 value。</value>
+  </data>
+  <data name="Event_UnknownCommand" xml:space="preserve">
+    <value>未知的事件指令。</value>
+  </data>
+  <data name="Event_MaxWatches" xml:space="preserve">
+    <value>每条连接最多监听 64 个订阅。</value>
+  </data>
+  <data name="Browse_ToolsetOrPermissionDenied" xml:space="preserve">
+    <value>启动配置未启用 {0} 工具组或当前连接无权限。</value>
+  </data>
+  <data name="Browse_ReadOnlyBlocked" xml:space="preserve">
+    <value>当前服务器为只读模式，禁止执行此修改操作。</value>
+  </data>
+  <data name="Browse_InvalidKind" xml:space="preserve">
+    <value>kind 仅支持 any、dir 或 file。</value>
+  </data>
+  <data name="Browse_DirNotFound" xml:space="preserve">
+    <value>目录不存在：{0}</value>
+  </data>
+  <data name="Browse_DirAccessDenied" xml:space="preserve">
+    <value>无权读取目录：{0}</value>
+  </data>
+  <data name="Browse_ReadDirFailed" xml:space="preserve">
+    <value>读取宿主机目录失败。</value>
+  </data>
+  <data name="Browse_InvalidVmId" xml:space="preserve">
+    <value>虚拟机标识无效。</value>
+  </data>
+  <data name="Browse_CertPayloadTooLarge" xml:space="preserve">
+    <value>证书数据超过大小限制。</value>
+  </data>
+  <data name="Browse_InvalidBody" xml:space="preserve">
+    <value>请求正文格式无效。</value>
+  </data>
+  <data name="Browse_CertOrPathRequired" xml:space="preserve">
+    <value>请提供宿主机证书文件或路径。</value>
+  </data>
+  <data name="Browse_CertContentTooLarge" xml:space="preserve">
+    <value>证书文件内容过大。</value>
+  </data>
+  <data name="Browse_CertInvalidXml" xml:space="preserve">
+    <value>宿主机保护者证书不是有效的 XML 文件。</value>
+  </data>
+  <data name="Browse_CertOrLocalPathRequired" xml:space="preserve">
+    <value>请提供宿主机证书文件或本地文件路径。</value>
+  </data>
+  <data name="Http_HostMismatch" xml:space="preserve">
+    <value>请求主机与监听地址不匹配。</value>
+  </data>
+  <data name="Http_LoopbackOnly" xml:space="preserve">
+    <value>当前配置仅接受本机连接。</value>
+  </data>
+  <data name="Http_OriginNotAuthorized" xml:space="preserve">
+    <value>浏览器来源未获授权。</value>
+  </data>
+  <data name="Http_CrossSiteNotAuthorized" xml:space="preserve">
+    <value>浏览器跨站请求未获授权。</value>
+  </data>
+  <data name="Http_QueryTicketOnly" xml:space="preserve">
+    <value>地址中仅接受单次票据。</value>
+  </data>
+  <data name="Http_BearerRequired" xml:space="preserve">
+    <value>请提供有效的 Bearer 访问令牌。</value>
+  </data>
+  <data name="Http_TicketConsoleMismatch" xml:space="preserve">
+    <value>票据与请求的控制台不匹配。</value>
+  </data>
+  <data name="Http_WebSocketRequired" xml:space="preserve">
+    <value>请使用 WebSocket 升级请求。</value>
+  </data>
+  <data name="Http_LoginBodyTooLarge" xml:space="preserve">
+    <value>登录请求内容过大。</value>
+  </data>
+  <data name="Http_LoginRateLimited" xml:space="preserve">
+    <value>登录尝试过于频繁，请稍后重试。</value>
+  </data>
+  <data name="Http_InvalidCredential" xml:space="preserve">
+    <value>凭证无效或已过期。</value>
+  </data>
+  <data name="Http_InternalError" xml:space="preserve">
+    <value>服务器处理请求失败。</value>
+  </data>
+  <data name="Path_LocalDriveOnly" xml:space="preserve">
+    <value>仅接受本机盘符完整路径且禁止备用数据流：{0}</value>
+  </data>
+  <data name="State_InvalidPassword" xml:space="preserve">
+    <value>口令不能为空，最多接受 1024 个字符。</value>
+  </data>
+  <data name="State_InvalidAuthFile" xml:space="preserve">
+    <value>auth.json 的口令记录无效。</value>
+  </data>
+  <data name="State_FileCannotBeDir" xml:space="preserve">
+    <value>状态文件路径不能是目录。</value>
+  </data>
+  <data name="State_ReparseOrInsecureAcl" xml:space="preserve">
+    <value>状态路径不能是重解析点或访问权限不安全。</value>
+  </data>
+  <data name="State_OpenFailed" xml:space="preserve">
+    <value>无法打开状态路径。</value>
+  </data>
+  <data name="State_InsecureOwnerOrAcl" xml:space="preserve">
+    <value>状态路径的所有者或访问权限不安全，请检查权限。</value>
+  </data>
+  <data name="State_ReparsePointRejected" xml:space="preserve">
+    <value>状态路径不能是重解析点。</value>
+  </data>
+  <data name="Config_TooLarge" xml:space="preserve">
+    <value>server.json 超过 64 KiB。</value>
+  </data>
+  <data name="Config_InvalidFormat" xml:space="preserve">
+    <value>server.json 格式或配置值无效，请修复配置文件。</value>
+  </data>
+  <data name="Service_InvalidName" xml:space="preserve">
+    <value>服务名使用 1 至 80 位 ASCII 字母、数字、点、下划线或连字符，首位使用字母或数字。</value>
+  </data>
+  <data name="Service_CommandRequired" xml:space="preserve">
+    <value>需要安装或卸载服务命令。</value>
+  </data>
+  <data name="Service_InvalidArgChars" xml:space="preserve">
+    <value>服务启动参数含有无效字符。</value>
+  </data>
+  <data name="Socket_InvalidTicketScope" xml:space="preserve">
+    <value>需要有效的虚拟机、控制台通道、后端与观看范围。</value>
+  </data>
+  <data name="Socket_InvalidConsoleRight" xml:space="preserve">
+    <value>控制台权限名称无效或重复。</value>
+  </data>
+  <data name="Socket_WatchRightRequired" xml:space="preserve">
+    <value>控制台需要观看权限。</value>
+  </data>
+  <data name="Socket_ConsoleAuthRequired" xml:space="preserve">
+    <value>控制台需要相应的观看或控制授权。</value>
+  </data>
+  <data name="Socket_UnsupportedFeatures" xml:space="preserve">
+    <value>控制台必需特性不受支持。</value>
+  </data>
+  <data name="Socket_ConsoleAuthChanged" xml:space="preserve">
+    <value>控制台授权已变化。</value>
+  </data>
+  <data name="Socket_VmConsoleWatchDenied" xml:space="preserve">
+    <value>虚拟机控制台策略未授权观看。</value>
+  </data>
+  <data name="Socket_MaxConsolesReached" xml:space="preserve">
+    <value>并发控制台连接已达 16 条。</value>
+  </data>
+  <data name="Socket_ConnectionClosed" xml:space="preserve">
+    <value>连接结束。</value>
+  </data>
+  <data name="Socket_MessageTooLarge" xml:space="preserve">
+    <value>消息超过大小限制。</value>
+  </data>
+  <data name="Socket_JsonOnly" xml:space="preserve">
+    <value>此连接仅接受 JSON 消息。</value>
+  </data>
+  <data name="Telemetry_InvalidTargets" xml:space="preserve">
+    <value>请选择宿主机或最多 256 个有效虚拟机编号。</value>
+  </data>
+  <data name="Telemetry_InvalidMetrics" xml:space="preserve">
+    <value>遥测指标无效，hostThreads 需要订阅宿主机。</value>
+  </data>
+  <data name="Telemetry_HostToolsetRequired" xml:space="preserve">
+    <value>宿主遥测需要 host 工具组。</value>
+  </data>
+  <data name="Telemetry_VmToolsetRequired" xml:space="preserve">
+    <value>虚拟机遥测需要 vm 工具组。</value>
+  </data>
+  <data name="Telemetry_UnknownCommand" xml:space="preserve">
+    <value>未知的遥测指令。</value>
+  </data>
+  <data name="Telemetry_NoValidSample" xml:space="preserve">
+    <value>本次没有有效样本。</value>
+  </data>
+  <data name="Telemetry_VmSampleMissing" xml:space="preserve">
+    <value>未取得该虚拟机的样本。</value>
+  </data>
+  <data name="Telemetry_MetricJsonError" xml:space="preserve">
+    <value>此指标无法编码为 JSON。</value>
+  </data>
+  <data name="OpenApi_Resp_Completed" xml:space="preserve">
+    <value>请求已完成。</value>
+  </data>
+  <data name="OpenApi_Resp_Queued" xml:space="preserve">
+    <value>操作已进入队列。</value>
+  </data>
+  <data name="OpenApi_Resp_Binary" xml:space="preserve">
+    <value>二进制内容。</value>
+  </data>
+  <data name="OpenApi_Resp_LoginLimited" xml:space="preserve">
+    <value>登录暂时受限，可按 Retry-After 重试。</value>
+  </data>
+  <data name="OpenApi_Resp_DefaultError" xml:space="preserve">
+    <value>请求无效、未经授权或操作失败。</value>
+  </data>
+  <data name="OpenApi_Resp_WsUpgraded" xml:space="preserve">
+    <value>已升级为 WebSocket。</value>
+  </data>
+  <data name="OpenApi_BearerDescription" xml:space="preserve">
+    <value>使用根令牌或登录取得的会话令牌。仅回环且尚未配置凭证时允许本机直接访问。</value>
+  </data>
+  <data name="OpenApi_GetHealth" xml:space="preserve">
+    <value>查看服务健康状态。</value>
+  </data>
+  <data name="OpenApi_GetServerInfo" xml:space="preserve">
+    <value>查看权限、运行配置和 Core 契约。</value>
+  </data>
+  <data name="OpenApi_GetOpenApi" xml:space="preserve">
+    <value>读取本服务的 OpenAPI 文档。</value>
+  </data>
+  <data name="OpenApi_GetMetaGuide" xml:space="preserve">
+    <value>读取当前 Core 的原始 Markdown 指南。</value>
+  </data>
+  <data name="OpenApi_GetMetaFieldHelp" xml:space="preserve">
+    <value>读取当前 Core 的字段帮助文档。</value>
+  </data>
+  <data name="OpenApi_PostLogin" xml:space="preserve">
+    <value>使用口令或根令牌建立 24 小时会话。</value>
+  </data>
+  <data name="OpenApi_GetSessions" xml:space="preserve">
+    <value>列出有效会话的元数据。</value>
+  </data>
+  <data name="OpenApi_DeleteSession" xml:space="preserve">
+    <value>立即吊销会话及其票据。</value>
+  </data>
+  <data name="OpenApi_PostLogout" xml:space="preserve">
+    <value>结束当前会话，根令牌保持有效。</value>
+  </data>
+  <data name="OpenApi_PostPassword" xml:space="preserve">
+    <value>持久保存新口令并吊销现有会话和票据。</value>
+  </data>
+  <data name="OpenApi_PostWsTicket" xml:space="preserve">
+    <value>领取 30 秒单次票据，空对象使用 v1。</value>
+  </data>
+  <data name="OpenApi_GetConsoleBackends" xml:space="preserve">
+    <value>查询当前主体可用的后端与扩展状态。</value>
+  </data>
+  <data name="OpenApi_GetDeviceDisplay" xml:space="preserve">
+    <value>读取虚拟机支持的显示模式和当前模式。</value>
+  </data>
+  <data name="OpenApi_PostDeviceDisplayApply" xml:space="preserve">
+    <value>切换显示模式并返回虚拟机实际生效的值。</value>
+  </data>
+  <data name="OpenApi_GetDeviceTransport" xml:space="preserve">
+    <value>读取虚拟机控制台支持的传输模式与当前设置。</value>
+  </data>
+  <data name="OpenApi_PostDeviceTransportApply" xml:space="preserve">
+    <value>切换虚拟机控制台传输模式并返回生效值。</value>
+  </data>
+  <data name="OpenApi_GetDeviceCamera" xml:space="preserve">
+    <value>列出可用视频源或当前播放项。</value>
+  </data>
+  <data name="OpenApi_PostDeviceCameraStart" xml:space="preserve">
+    <value>开始播放所选视频源。</value>
+  </data>
+  <data name="OpenApi_PostDeviceCameraStartFile" xml:space="preserve">
+    <value>从上传视频文件或宿主机本地视频路径开始循环播放。</value>
+  </data>
+  <data name="OpenApi_PostDeviceCameraStop" xml:space="preserve">
+    <value>停止当前视频源。</value>
+  </data>
+  <data name="OpenApi_GetDeviceUsb" xml:space="preserve">
+    <value>列出已发布给此虚拟机的 USB 设备。</value>
+  </data>
+  <data name="OpenApi_PostDeviceUsbAssign" xml:space="preserve">
+    <value>将所选 USB 设备分配给此虚拟机。</value>
+  </data>
+  <data name="OpenApi_PostDeviceUsbReturn" xml:space="preserve">
+    <value>将所选 USB 设备归还宿主。</value>
+  </data>
+  <data name="OpenApi_PostDeviceUsbRecover" xml:space="preserve">
+    <value>强制收回曾分配给此虚拟机但异常滞留的 USB 设备。</value>
+  </data>
+  <data name="OpenApi_GetHostFs" xml:space="preserve">
+    <value>受控只读浏览宿主机本地盘符、目录和文件列表。</value>
+  </data>
+  <data name="OpenApi_PostVtpmExportCert" xml:space="preserve">
+    <value>导出当前宿主机保护者证书 XML（供浏览器下载）。</value>
+  </data>
+  <data name="OpenApi_PostVtpmGrantHost" xml:space="preserve">
+    <value>从上传的 XML 证书或宿主机路径为虚拟机授权其他宿主机。</value>
+  </data>
+  <data name="OpenApi_GetCoreCatalog" xml:space="preserve">
+    <value>按文本、工具组、种类和只读标记检索 Core 成员。</value>
+  </data>
+  <data name="OpenApi_GetCoreDescribe" xml:space="preserve">
+    <value>查看完整签名、参数与值的 JSON Schema、字段修改说明和异常。</value>
+  </data>
+  <data name="OpenApi_PostCoreCall" xml:space="preserve">
+    <value>调用方法或构造函数，可选择后台执行。</value>
+  </data>
+  <data name="OpenApi_PostCoreGet" xml:space="preserve">
+    <value>读取属性、索引器或字段。</value>
+  </data>
+  <data name="OpenApi_PostCoreSet" xml:space="preserve">
+    <value>写入属性、索引器或字段。</value>
+  </data>
+  <data name="OpenApi_GetObjects" xml:space="preserve">
+    <value>列出持有对象和借用状态。</value>
+  </data>
+  <data name="OpenApi_DeleteObject" xml:space="preserve">
+    <value>释放对象并等待资源清理。</value>
+  </data>
+  <data name="OpenApi_GetOperations" xml:space="preserve">
+    <value>列出运行中及已结束的操作。</value>
+  </data>
+  <data name="OpenApi_GetOperation" xml:space="preserve">
+    <value>读取状态、最终结果、进度和待回答事项。</value>
+  </data>
+  <data name="OpenApi_PostOperationCancel" xml:space="preserve">
+    <value>请求取消，最终状态以操作结果为准。</value>
+  </data>
+  <data name="OpenApi_PostOperationReply" xml:space="preserve">
+    <value>向挂起的 Core 回调提交回答。</value>
+  </data>
+  <data name="OpenApi_DeleteOperation" xml:space="preserve">
+    <value>清理已结束的操作记录。</value>
+  </data>
+  <data name="OpenApi_PostEventsSubscribe" xml:space="preserve">
+    <value>订阅 Core 事件。</value>
+  </data>
+  <data name="OpenApi_GetEvents" xml:space="preserve">
+    <value>取出事件及丢弃计数，画面只保留最新帧。</value>
+  </data>
+  <data name="OpenApi_DeleteEvents" xml:space="preserve">
+    <value>解绑事件并归还缓冲的画面租约。</value>
+  </data>
+  <data name="OpenApi_GetBinary" xml:space="preserve">
+    <value>读取二进制数据、PNG 画面或 JPEG 截图。</value>
+  </data>
+  <data name="OpenApi_WsEvents" xml:space="preserve">
+    <value>订阅操作状态、待处理回调和 Core 事件。</value>
+  </data>
+  <data name="OpenApi_WsTelemetry" xml:space="preserve">
+    <value>按需订阅宿主机和虚拟机遥测。</value>
+  </data>
+  <data name="OpenApi_WsConsoleV1" xml:space="preserve">
+    <value>连接原生虚拟机控制台，传输视频、音频和输入。</value>
+  </data>
+  <data name="OpenApi_WsConsoleV2" xml:space="preserve">
+    <value>使用限域票据订阅控制台。</value>
+  </data>
+</root>

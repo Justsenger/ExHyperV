@@ -7,7 +7,7 @@ internal static class VmConfigurationSwitch
 {
  internal static async Task<ApiResponse> SetAsync(Guid vmId, string propertyName, bool enabled, bool requiresStopped = false)
     {
-        if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         if (requiresStopped)
         {
             var state = await VmConfigurationState.ReadAsync(vmId);

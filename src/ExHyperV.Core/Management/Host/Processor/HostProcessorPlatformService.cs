@@ -51,7 +51,7 @@ public static class HostProcessorPlatformService
             if (response.Data is not { Count: > 0 })
                 return ApiResponse<IReadOnlyList<string>>.Empty();
             if (response.Data.Any(string.IsNullOrWhiteSpace))
-                return ApiResponse<IReadOnlyList<string>>.Fail("系统未返回完整的处理器厂商信息。",
+                return ApiResponse<IReadOnlyList<string>>.Fail(SR.HostCpu_IncompleteVendorInfo,
                     source: ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed);
 
             IReadOnlyList<string> manufacturers = Array.AsReadOnly(response.Data

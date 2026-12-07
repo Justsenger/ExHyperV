@@ -60,7 +60,7 @@ internal sealed class WmiOperationReceipt(string method, string target, string s
     {
         if (IsSettled) return Result!;
         if (read is null && string.IsNullOrWhiteSpace(Job))
-            return WmiJobWaiter.Unknown("原调用尚未结束，或没有可查询的作业引用；保留现场，未重放操作。");
+            return WmiJobWaiter.Unknown(SR.Wmi_OriginalCallUnfinishedNoJobReference);
         try
         {
             var observed = read is null ? await Task.Run(() =>
@@ -69,7 +69,7 @@ internal sealed class WmiOperationReceipt(string method, string target, string s
                 using var nativeJob = new ManagementObject(connection, new ManagementPath(Job!), null);
                 nativeJob.Get();
                 return WmiJobWaiter.Evaluate(WmiJobWaiter.Read(nativeJob), scope == WmiScope.HyperV)
-                    ?? WmiJobWaiter.Unknown("原作业仍在执行，未开始恢复。");
+                    ?? WmiJobWaiter.Unknown(SR.Wmi_OriginalJobStillRunning);
             }).ConfigureAwait(false) : await read().ConfigureAwait(false);
             Complete(observed);
             return Result!;

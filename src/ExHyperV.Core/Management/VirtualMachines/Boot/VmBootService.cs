@@ -69,7 +69,7 @@ public static partial class VmBootService
     {
         1 => VmModificationCondition.PoweredOff(state),
         2 => VmModificationCondition.Allowed,
-        _ => VmModificationCondition.Unsupported("未识别虚拟机代数。")
+        _ => VmModificationCondition.Unsupported(SR.Boot_VmGenerationUnrecognized)
     };
 
     /// <summary>读取第一代 BIOS 或第二代固件的启动设备顺序。</summary>
@@ -78,7 +78,7 @@ public static partial class VmBootService
     public static async Task<ApiResponse<List<BootOrderItem>>> GetBootOrderAsync(Guid vmId)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse<List<BootOrderItem>>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<List<BootOrderItem>>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         return await Task.Run(() =>
         {
             var result = new List<BootOrderItem>();
@@ -133,7 +133,7 @@ public static partial class VmBootService
                                     return ApiResponse<List<BootOrderItem>>.Fail(bootSourceResponse.Error, bootSourceResponse.Code,
                                         bootSourceResponse.ErrorSource, bootSourceResponse.Exception, bootSourceResponse.ErrorKind);
                                 if (!bootSourceResponse.HasData)
-                                    return ApiResponse<List<BootOrderItem>>.Fail("启动源已变化，请重新读取启动顺序。", kind: ApiErrorKind.Conflict);
+                                    return ApiResponse<List<BootOrderItem>>.Fail(SR.Boot_SourcesChanged, kind: ApiErrorKind.Conflict);
                                 var bs = bootSourceResponse.Data!;
 
                                 var item = new BootOrderItem
@@ -208,7 +208,7 @@ public static partial class VmBootService
                         {
                             var r = await WmiApi.GetByPathAsync(currentPaths[i], o => new { FirmwarePath = o["FirmwareDevicePath"]?.ToString() });
                             if (!r.Success) return ApiResponse.Fail(r.Error, r.Code, r.ErrorSource, r.Exception, r.ErrorKind);
-                            if (!r.HasData) return ApiResponse.Fail("启动源已变化，请重新读取启动顺序。", kind: ApiErrorKind.Conflict);
+                            if (!r.HasData) return ApiResponse.Fail(SR.Boot_SourcesChanged, kind: ApiErrorKind.Conflict);
                             currentFw[i] = r.Data.FirmwarePath;
                         }
                         catch (Exception ex) { return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed); }
@@ -228,11 +228,11 @@ public static partial class VmBootService
                 else
                 {
                     if (settings["BootOrder"] is not ushort[] currentOrder)
-                        return ApiResponse.Fail("当前配置未提供启动设备顺序。", kind: ApiErrorKind.Unsupported);
+                        return ApiResponse.Fail(SR.Boot_DeviceOrderUnavailable, kind: ApiErrorKind.Unsupported);
                     if (expected != null && !expected.SequenceEqual(currentOrder.Select(code => code.ToString())))
                         return ApiResponse.Fail("Boot order changed.", kind: ApiErrorKind.Conflict);
                     if (requestedItems!.Any(item => item.Reference is not int code || code < 0 || code > ushort.MaxValue || (!currentOrder.Contains((ushort)code) && !(expected != null && code == 3))))
-                        return ApiResponse.Fail("启动设备已变化，请重新读取启动顺序。", kind: ApiErrorKind.Conflict);
+                        return ApiResponse.Fail(SR.Boot_DevicesChanged, kind: ApiErrorKind.Conflict);
                     settings["BootOrder"] = requestedItems.Select(item => (ushort)(int)item.Reference).ToArray();
                 }
 
@@ -252,12 +252,12 @@ public static partial class VmBootService
     internal static ApiResponse ValidateBootOrderItems(Guid vmId, IEnumerable<BootOrderItem>? items)
     {
         if (vmId == Guid.Empty || items == null)
-            return ApiResponse.Fail("虚拟机 GUID 和启动顺序不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Boot_VmGuidAndOrderRequired, kind: ApiErrorKind.InvalidArgument);
         var snapshot = items.ToArray();
         if (snapshot.Any(item => item == null || item.OwnerVmId != vmId || item.Reference == null))
-            return ApiResponse.Fail("启动项不属于目标虚拟机，请重新读取该虚拟机的启动顺序。", kind: ApiErrorKind.Conflict);
+            return ApiResponse.Fail(SR.Boot_EntryNotOwnedByVm, kind: ApiErrorKind.Conflict);
         if (snapshot.Select(item => item.Reference).Distinct().Count() != snapshot.Length)
-            return ApiResponse.Fail("启动顺序包含重复设备。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Boot_OrderContainsDuplicateDevices, kind: ApiErrorKind.InvalidArgument);
         return ApiResponse.Ok();
     }
 
@@ -277,7 +277,7 @@ public static partial class VmBootService
                 if (!used[i] && sameSource) { matched = i; break; }
             }
             if (matched < 0)
-                return ApiResponse<string[]>.Fail("启动设备已变化，请重新读取启动顺序。", kind: ApiErrorKind.Conflict);
+                return ApiResponse<string[]>.Fail(SR.Boot_DevicesChanged, kind: ApiErrorKind.Conflict);
             ordered.Add(currentPaths[matched]);
             used[matched] = true;
         }
@@ -324,7 +324,7 @@ public static partial class VmBootService
     public static async Task<ApiResponse<bool>> GetBootNumLockAsync(Guid vmId)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse<bool>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<bool>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         return await Task.Run(() =>
         {
             try
@@ -334,7 +334,7 @@ public static partial class VmBootService
                 using var settings = WmiApi.GetVmSettings(vm);
                 if (settings == null) return ApiResponse<bool>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
                 return settings["BIOSNumLock"] is bool value ? ApiResponse<bool>.Ok(value)
-                    : ApiResponse<bool>.Fail("当前配置未提供引导 Num Lock 设置。", kind: ApiErrorKind.Unsupported);
+                    : ApiResponse<bool>.Fail(SR.Boot_NumLockSettingUnavailable, kind: ApiErrorKind.Unsupported);
             }
             catch (Exception ex) { return ApiResponse<bool>.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed); }
         });
@@ -347,7 +347,7 @@ public static partial class VmBootService
     public static async Task<ApiResponse> SetBootNumLockAsync(Guid vmId, bool enable)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         return await Task.Run(async () =>
         {
             try

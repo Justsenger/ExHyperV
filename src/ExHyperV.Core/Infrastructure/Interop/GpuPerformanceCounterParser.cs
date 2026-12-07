@@ -168,11 +168,11 @@ internal static class GpuPerformanceCounterParser
             {
                 var failed = slots.FirstOrDefault(slot => slot.State == PdhAddCounterState.Failed);
                 if (failed.State == PdhAddCounterState.Failed)
-                    throw new InvalidOperationException($"GPU Process Memory 计数器添加失败 (0x{failed.Status:X8})。");
+                    throw new InvalidOperationException(SR.Common_GpuProcessMemoryCounterAddFailed(failed.Status));
                 return (byVm, byVmLuid);
             }
             if (!batch.Collect(out uint status))
-                throw new InvalidOperationException($"GPU Process Memory 计数器采集失败 (0x{status:X8})。");
+                throw new InvalidOperationException(SR.Infra_GpuMemoryCounterCollectFailed(status));
             AccumulateProcessMemoryFromPdh(batch, slots[0], slots[1], slots[2], slots[3], pidToVm, true, out byVm, out byVmLuid);
             return (byVm, byVmLuid);
         }
@@ -271,7 +271,7 @@ internal static class GpuPerformanceCounterParser
         {
             var slot = slots[index];
             if (slot.IsAdded && !batch.TryForEachRawItem(slot.Handle, ref index, Visit, out uint status))
-                throw new InvalidOperationException($"GPU Process Memory 计数器读取失败 (0x{status:X8})。");
+                throw new InvalidOperationException(SR.Infra_GpuMemoryCounterReadFailed(status));
         }
         byVm = totals;
         byVmLuid = adapters;

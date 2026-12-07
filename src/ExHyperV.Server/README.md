@@ -1,19 +1,21 @@
-# ExHyperV.Server 接入指南
+# ExHyperV.Server Integration Guide
 
-ExHyperV.Server 在 Windows Hyper-V 宿主机上提供 HTTP 管理 API、实时遥测和原生虚拟机控制台。WoW、桌面程序和独立网页共用同一协议。运行实例的 Windows 账户决定 WMI、性能计数器、Packet Monitor 和虚拟机控制台的实际权限。
+[English](README.md) | [简体中文](README_zh.md)
 
-## 部署与运行
+ExHyperV.Server provides an HTTP management API, live telemetry, and native VM console streaming on Windows Hyper-V hosts. WoW, desktop clients, and standalone web apps all share the same protocol. The Windows account running the instance determines actual permissions for WMI, performance counters, Packet Monitor, and VM consoles.
 
-在安装有 VS 2026 MSBuild 和 .NET 11 SDK 的 Windows 开发机上，从仓库根目录运行以下命令。默认发布包含运行时。将对应架构的**整个发布目录**复制到宿主机。
+## Deployment and Running
+
+On a Windows development machine with Visual Studio 2026 MSBuild and the .NET 11 SDK installed, run the following commands from the repository root. Publishing is self-contained by default. Copy the **entire publish directory** for the target architecture to the host.
 
 ```powershell
 .\src\ExHyperV.Server\Build.ps1 -Runtime win-arm64
 .\src\ExHyperV.Server\Build.ps1 -Runtime win-x64
 ```
 
-产物位于 `.cache/server/win-arm64` 和 `.cache/server/win-x64`。交互使用时，在发布目录运行 `.\ExHyperV.Server.exe`，用 WoW 或自己的前端连接默认地址 `http://127.0.0.1:5191`。前端自行部署。Ctrl+C 会停止服务，重定向标准输入时也可以单独发送一行 `shutdown`。
+Outputs are written to `.cache/server/win-arm64` and `.cache/server/win-x64`. For interactive use, run `.\ExHyperV.Server.exe` from the publish directory and connect WoW or your own frontend to the default address `http://127.0.0.1:5191`. Deploy the frontend separately. Press `Ctrl+C` to stop the server, or send a single line `shutdown` when standard input is redirected.
 
-无头使用时可以直接运行同一程序，或在管理员 PowerShell 中注册服务。以下示例保存本机监听配置，并允许来自指定 HTTPS 站点的前端访问。先在宿主机设置访问口令。
+For headless operation, run the same executable directly or register a Windows service from an Administrator PowerShell window. The example below saves a local listen configuration and allows browser requests from a specific HTTPS origin. Set an access password on the host first.
 
 ```powershell
 .\ExHyperV.Server.exe --set-password
@@ -22,14 +24,14 @@ ExHyperV.Server 在 Windows Hyper-V 宿主机上提供 HTTP 管理 API、实时�
 Start-Service ExHyperV.Server
 ```
 
-SCM 将当前可执行文件的绝对路径注册为自动启动服务，启动参数包含 `--service`、服务名及绝对状态目录。默认以 LocalSystem 身份运行。请将发布目录放在只有管理员可写的位置。服务名首位为 ASCII 字母或数字，全名可含字母、数字、点、下划线和连字符，最多 80 位。卸载前先停止服务并等待活动会话退出。
+SCM registers the absolute path of the current executable as an auto-start service with `--service`, the service name, and the absolute state directory. It runs as `LocalSystem` by default. Place the publish directory in a location writable only by administrators. The service name must start with an ASCII letter or digit and may contain up to 80 letters, digits, dots, underscores, or hyphens. Stop the service and wait for active sessions to exit before uninstalling.
 
 ```powershell
 Stop-Service ExHyperV.Server
 .\ExHyperV.Server.exe --uninstall-service --service-name ExHyperV.Server
 ```
 
-状态目录优先取 `--state-dir`，其次取 `EXHYPERV_SERVER_STATE_DIRECTORY`，默认是 `%ProgramData%\ExHyperV.Server`。默认位置检查重解析点、所有者和写入 ACL。自定义位置由部署方设置目录和文件权限。运行设置、口令哈希分别存入 `server.json` 和 `auth.json`。以下是一个完整运行配置。
+The state directory uses `--state-dir` first, then `EXHYPERV_SERVER_STATE_DIRECTORY`, and defaults to `%ProgramData%\ExHyperV.Server`. The default location validates reparse points, owner, and write ACLs. Custom locations are expected to have appropriate directory and file permissions set by the deployer. Runtime settings and the password hash are stored in `server.json` and `auth.json`. Below is a complete runtime configuration.
 
 ```json
 {
@@ -40,16 +42,26 @@ Stop-Service ExHyperV.Server
 }
 ```
 
-显式 CLI 参数覆盖文件的对应字段。列表整体替换。`--read-only` 和 `--read-write` 可显式选择访问模式。运行 `--save-config` 会校验并原子保存合并结果。损坏的文件须先修复。修改后重启服务。安装命令中显式提供的 URL、工具组、访问模式及 Origin 会成为服务启动参数，之后仍优先于文件。需要随文件变更生效的字段，请通过 `--save-config` 设置。
+Explicit CLI flags override the matching fields in the file, and lists replace the file list as a whole. Use `--read-only` and `--read-write` to select the access mode explicitly. Running `--save-config` validates and atomically saves the merged result. Corrupted files must be repaired first. Restart the service after modifying configuration. URL, toolsets, access mode, Origins, and `--lang` passed explicitly to `--install-service` become service launch arguments and continue to take precedence over `server.json`. For fields that should take effect from file updates, configure them with `--save-config`.
 
-## 监听、鉴权与浏览器连接
+## Language and Localization
 
-- `--url` 接受 HTTP 或 HTTPS 的 IP 地址或 localhost。使用 IP 或 localhost 作为请求 Host。绑定通配 IP 时，客户端应使用实际宿主 IP。跨机器访问需要预先设置口令，或为服务进程设置 `EXHYPERV_SERVER_TOKEN`。根令牌由 32 至 512 位字母、数字或 `-._~+/=` 字符组成。远程部署应使用 HTTPS 与 WSS，可通过 `Kestrel__Certificates__Default__Path` 及 `Kestrel__Certificates__Default__Password` 为进程配置服务器证书。
-- 仅回环监听且未配置凭证时，本机进程可以直接调用。配置凭证后，除健康检查和登录外均要求鉴权。使用 `Authorization: Bearer <token>` 发送根令牌或登录取得的会话令牌。会话有效期为 24 小时。连续登录失败触发 HTTP 429，按 `Retry-After` 重试。
-- 服务在 WebSocket 升级前校验 Host、Origin 和凭证。同源请求可直接访问。跨源前端通过 `--cors-origins` 指定逗号分隔的精确 HTTP 或 HTTPS Origin，含协议、主机和可选端口。服务处理 OPTIONS 预检。来源或主机被拒返回 403，缺少有效凭证返回 401 并附 `WWW-Authenticate: Bearer`，已鉴权的普通 GET 访问 WebSocket 路由返回 400。
-- 浏览器先调用 `POST /api/v1/auth/ws-ticket`，再把响应的 `ticket` 放入 WebSocket URL。每张票仅供一次握手，30 秒后过期。每条连接及每次重连分别领票。会话吊销后，其未使用票据同步失效。长期令牌、根令牌和口令只经请求头或登录请求体传递。反向代理和访问日志应隐藏票据查询参数。
+CLI output, error messages, WebSocket handshake and message errors, and the OpenAPI document support English (`en`) and Simplified Chinese (`zh-CN`).
 
-以下 JavaScript 使用前端已持有的会话令牌连接。部署时将 origin 替换为服务实际地址。
+- Set the server default language with `--lang auto|zh-CN|en` (or `--lang=<value>`) or the `EXHYPERV_SERVER_LANG` environment variable. Under `auto`, the server follows the Windows UI culture (all `zh*` locales resolve to `zh-CN`, and all other locales resolve to `en`).
+- Each HTTP and WebSocket request resolves its language in the following priority order, automatically localizing both Server messages and in-process `ExHyperV.Core` responses:
+  1. Query parameter `?lang=zh-CN`, `?lang=en`, or `?lang=auto` (for example `GET /api/v1/openapi.json?lang=zh-CN`, invalid values are ignored and fall through)
+  2. `Accept-Language` request header (supports `q=` quality weights, maps any `zh*` tag to `zh-CN`, and maps other valid tags to `en`)
+  3. Server default language (`--lang`, `EXHYPERV_SERVER_LANG`, or OS UI culture)
+
+## Listening, Authentication, and Browser Access
+
+- `--url` accepts an HTTP or HTTPS IP address or `localhost`. Use an IP address or `localhost` as the request `Host` header. When binding a wildcard IP, clients should connect using the actual host IP. Cross-machine access requires setting a password in advance or setting `EXHYPERV_SERVER_TOKEN` for the service process. A root token consists of 32 to 512 ASCII letters, digits, or `-._~+/=` characters. Remote deployments should use HTTPS and WSS, configuring the server certificate via `Kestrel__Certificates__Default__Path` and `Kestrel__Certificates__Default__Password`.
+- When listening only on loopback with no credentials configured, local processes may call endpoints directly. Once credentials are configured, every endpoint except health check and login requires authentication. Send the root token or a session token obtained from login via `Authorization: Bearer <token>`. Sessions remain valid for 24 hours. Repeated failed logins trigger HTTP 429, retry according to `Retry-After`.
+- The server validates `Host`, `Origin`, and credentials before WebSocket upgrade. Same-origin requests are allowed directly. For cross-origin frontends, pass exact comma-separated HTTP or HTTPS Origins (scheme, host, and optional port) via `--cors-origins`. The server handles `OPTIONS` preflight requests. Rejected hosts or origins return 403, missing or invalid credentials return 401 with `WWW-Authenticate: Bearer`, and authenticated plain `GET` requests to WebSocket routes return 400.
+- Browsers first call `POST /api/v1/auth/ws-ticket`, then pass the returned `ticket` in the WebSocket URL query string. Each ticket is valid for a single handshake and expires after 30 seconds. Request a new ticket for every connection and reconnect. Revoking a session immediately invalidates its unused tickets. Long-lived tokens, root tokens, and passwords are sent only in request headers or the login request body. Reverse proxies and access logs should redact the ticket query parameter.
+
+The JavaScript example below opens a stream using an existing session token. Replace `origin` with your server address when deploying.
 
 ```js
 const origin = "https://192.0.2.10:5191"
@@ -57,7 +69,7 @@ async function openStream(path, token) {
   const response = await fetch(origin + "/api/v1/auth/ws-ticket", {
     method: "POST", headers: { Authorization: "Bearer " + token }
   })
-  if (!response.ok) throw new Error("领取票据失败 " + response.status)
+  if (!response.ok) throw new Error("Failed to issue ticket " + response.status)
   const url = new URL("/ws/v1/" + path, origin)
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:"
   url.searchParams.set("ticket", (await response.json()).ticket)
@@ -67,147 +79,147 @@ async function openStream(path, token) {
 }
 ```
 
-## HTTP 契约
+## HTTP Contract
 
-下表路径均相对于 `/api/v1`。请求体和普通返回体使用 JSON。无内容响应为 204。传输或参数错误通常含 `error`。Core 调用还要检查 `success`、`errorKind` 和 `error`。具体参数和返回模式由运行实例的 `GET /api/v1/openapi.json` 提供。
+All paths below are relative to `/api/v1`. Request bodies and normal response bodies use JSON. Empty responses return 204. Transport and argument errors typically include `error`. For Core calls, also inspect `success`, `errorKind`, and `error`. Exact parameter and response schemas are served by `GET /api/v1/openapi.json` on the running instance (pass `?lang=en` or `?lang=zh-CN`, or set `Accept-Language`, to switch document language).
 
-| 方法与路径 | 请求和返回 |
+| Method and Path | Request and Response |
 | --- | --- |
-| GET /health | 返回 status、version、authRequired |
-| GET /server/info | 返回管理员状态、鉴权模式、工具组、只读模式、监听地址、架构、进程号和 Core 契约指纹 |
-| GET /openapi.json | OpenAPI 3.0.3 路由文档 |
-| GET /meta/guide | Core 原始 Markdown 指南 |
-| GET /meta/field-help | Core 字段帮助 JSON |
-| POST /auth/login | 请求提供 password 或 token，可加 clientName。响应含 sessionId、token、expiresAt、clientName |
-| GET /auth/sessions | 有效会话元数据列表 |
-| DELETE /auth/sessions/{sessionId} | 吊销该会话及未使用票据 |
-| POST /auth/logout | 结束当前会话 |
-| POST /auth/password | 请求含 password，保存新口令并吊销会话和票据。需要写入权限 |
-| POST /auth/ws-ticket | 空请求体，返回 ticket 和 expiresAt |
-| GET /core/catalog | 按 search、group、kind、includeAuxiliary、readOnlyOnly 筛选。offset 从 0 起，limit 为 1 至 100，默认 30。返回 total、offset、limit、entries |
-| GET /core/describe?apiId=… | 返回成员签名、参数、输入或值的 Schema、字段说明及异常 |
-| POST /core/call | apiId 选择方法或构造函数。arguments 按参数名传值。实例调用提供 targetObjectId。可选 typeArguments、methodArguments、retainResult、background。同步返回 operationId 和结果，后台返回 202 和 operationId |
-| POST /core/get | apiId 选择属性或字段，可带 targetObjectId、typeArguments 及索引器 arguments。返回 value |
-| POST /core/set | 在 get 参数基础上提供 value，写入后返回 success |
-| GET /objects | 返回保留对象的 handle、type、owned 和 activeCalls |
-| DELETE /objects/{objectId} | 等待对象释放并返回结果。对象有活动调用或订阅时可能返回 409 |
-| GET /binaries/{objectId} | 返回二进制数据、PNG 画面或 JPEG 截图，按 Content-Type 解码 |
-| GET /operations | 返回操作摘要列表 |
-| GET /operations/{operationId} | 获取状态、result、pendingCallbacks 及事件批次。eventLimit 为 1 至 128，默认 30 |
-| POST /operations/{operationId}/reply | 请求体含 requestId 和符合回调类型的 value |
-| POST /operations/{operationId}/cancel | 请求取消，终态以操作状态为准 |
-| DELETE /operations/{operationId} | 删除已结束操作的记录 |
-| POST /events/subscribe | apiId 选择事件，实例事件提供 targetObjectId。返回 subscriptionId |
-| GET /events/{subscriptionId} | 取出事件批次。limit 为 1 至 128，默认 30 |
-| DELETE /events/{subscriptionId} | 解绑事件并释放尚在队列中的租约 |
+| GET /health | Returns `status`, `version`, and `authRequired` |
+| GET /server/info | Returns administrator state, authentication mode, toolsets, read-only mode, listen URL, architecture, process ID, and Core contract fingerprint |
+| GET /openapi.json | OpenAPI 3.0.3 route document (supports `?lang=en`, `?lang=zh-CN`, and `Accept-Language`) |
+| GET /meta/guide | Raw Markdown guide for Core |
+| GET /meta/field-help | Core field help JSON |
+| POST /auth/login | Accepts `password` or `token`, plus optional `clientName`. Returns `sessionId`, `token`, `expiresAt`, and `clientName` |
+| GET /auth/sessions | List of metadata for active sessions |
+| DELETE /auth/sessions/{sessionId} | Revokes the session and its unused tickets |
+| POST /auth/logout | Ends the current session |
+| POST /auth/password | Accepts `password`, persists the new password, and revokes existing sessions and tickets. Requires write access |
+| POST /auth/ws-ticket | Empty body returns a v1 `ticket` and `expiresAt` (or pass a scoped console ticket request for v2) |
+| GET /core/catalog | Filters by `search`, `group`, `kind`, `includeAuxiliary`, and `readOnlyOnly`. `offset` starts at 0, `limit` is 1 to 100 (default 30). Returns `total`, `offset`, `limit`, and `entries` |
+| GET /core/describe?apiId=… | Returns member signature, parameters, input/value JSON Schema, field documentation, and exceptions |
+| POST /core/call | `apiId` selects a method or constructor. Pass `arguments` keyed by parameter name and `targetObjectId` for instance calls. Optional `typeArguments`, `methodArguments`, `retainResult`, and `background`. Synchronous calls return `operationId` and result, background calls return 202 and `operationId` |
+| POST /core/get | `apiId` selects a property or field, with optional `targetObjectId`, `typeArguments`, and indexer `arguments`. Returns `value` |
+| POST /core/set | Adds `value` to the `get` parameters and returns `success` after writing |
+| GET /objects | Returns `handle`, `type`, `owned`, and `activeCalls` for retained objects |
+| DELETE /objects/{objectId} | Waits for the object to release and returns the result. May return 409 while calls or subscriptions are active |
+| GET /binaries/{objectId} | Returns binary data, a PNG console frame, or a JPEG screenshot. Decode according to `Content-Type` |
+| GET /operations | Returns the summary list of operations |
+| GET /operations/{operationId} | Reads state, `result`, `pendingCallbacks`, and an event batch. `eventLimit` is 1 to 128 (default 30) |
+| POST /operations/{operationId}/reply | Body contains `requestId` and a `value` matching the callback return type |
+| POST /operations/{operationId}/cancel | Requests cancellation. The final state is reflected in operation status |
+| DELETE /operations/{operationId} | Removes the record of a completed operation |
+| POST /events/subscribe | `apiId` selects an event, provide `targetObjectId` for instance events. Returns `subscriptionId` |
+| GET /events/{subscriptionId} | Drains an event batch. `limit` is 1 to 128 (default 30) |
+| DELETE /events/{subscriptionId} | Detaches the event and releases any queued frame leases |
 
-先检索目录并读取目标成员的 Schema，再调用成员。使用 `{"$handle":"对象 GUID"}` 引用保留对象。抽象模型和接口参数也可用 `$type` 指定可赋给该参数的 Core 具体类型，并提供其构造参数。对于含 `ref` 或 `out` 的方法，响应的 `result.result` 是方法返回值，`result.refArguments` 按参数名给出调用后的值。终态包括 `Completed`、`Failed`、`Cancelled` 和 `RequiresVerification`。出现 `RequiresVerification` 时，先核对实际宿主状态再决定后续操作。
+Query the catalog and inspect the target member's schema before invoking it. Reference retained objects with `{"$handle":"<object GUID>"}`. For abstract model and interface parameters, specify an assignable concrete Core type using `$type` together with its constructor arguments. For methods with `ref` or `out` parameters, `result.result` holds the return value and `result.refArguments` provides post-call values keyed by parameter name. Terminal states are `Completed`, `Failed`, `Cancelled`, and `RequiresVerification`. On `RequiresVerification`, verify the actual host state before retrying or proceeding.
 
-二进制输入可用 Base64。默认情况下，至多 65536 字节的字节数组结果以 Base64 返回。更大的数组返回含 `$handle`、`length` 和 `href` 的对象。通过 `GET /api/v1/binaries/{objectId}` 可下载字节数组、可读且可定位的流、PNG 控制台画面或 JPEG 截图。下载结束后调用 `DELETE /api/v1/objects/{objectId}` 释放对象。
+Binary inputs accept Base64. By default, byte array results up to 65,536 bytes are returned as Base64. Larger arrays return an object containing `$handle`, `length`, and `href`. Use `GET /api/v1/binaries/{objectId}` to download byte arrays, readable seekable streams, PNG console frames, or JPEG screenshots. Call `DELETE /api/v1/objects/{objectId}` to release the object once downloaded.
 
-对于默认值为 `null` 的 Core 决策回调，省略该参数会沿用默认值。在 `/core/call` 的 `arguments` 中显式传入 `{"$callback": true}`，并设置 `background: true`。Core 请求决定时，操作进入 `AwaitingInput`。读取 `pendingCallbacks` 中的 `requestId`，向 `POST /api/v1/operations/{operationId}/reply` 提交该编号和符合回调返回类型的 `value`，操作会继续执行。
+For Core decision callbacks whose default value is `null`, omitting the parameter keeps the default. To handle callbacks remotely, pass `{"$callback": true}` explicitly inside `/core/call` `arguments` and set `background: true`. When Core requests a decision, the operation enters `AwaitingInput`. Read `requestId` from `pendingCallbacks` and submit that ID along with a `value` matching the callback return type to `POST /api/v1/operations/{operationId}/reply` to resume execution.
 
-导入、导出、挂载 ISO 和管理 VHDX 时，文件路径指宿主机本地路径，或运行服务的 Windows 账户可访问的路径。HTTP 单请求体上限为 16 MiB。服务不提供大文件分片上传接口，请先将镜像或归档放到宿主机可访问的位置，再在调用参数中传入路径。
+When importing, exporting, mounting ISOs, or managing VHDX files, file paths refer to local host paths (or paths accessible to the Windows account running the service). The single HTTP request body limit is 16 MiB. The server does not offer chunked uploads for large images, so place images or archives in a host-accessible location first and pass their paths in call arguments.
 
-## 实时事件
+## Real-Time Events
 
-连接 `GET /ws/v1/events`。每个文本消息是一个 JSON 对象。三个 WebSocket 端点均支持 `{"type":"ping"}` 并返回 `{"type":"pong"}`。无效指令返回 `{"type":"error","error":"说明"}`。
+Connect to `GET /ws/v1/events`. Every text message is a JSON object. All three WebSocket endpoints accept `{"type":"ping"}` and reply with `{"type":"pong"}`. Invalid commands return `{"type":"error","error":"description"}`.
 
-| 客户端 type | 其余字段 | 服务端推送 |
+| Client `type` | Additional Fields | Server Push |
 | --- | --- | --- |
-| subscribeOperation | operationId | type 为 operation，含 operationId 和 status。内容与 HTTP 操作状态相同 |
-| subscribeEvent | subscriptionId | type 为 event，含 subscriptionId 和 batch |
-| unsubscribe | operationId 或 subscriptionId | type 为 unsubscribed，含 id |
+| subscribeOperation | `operationId` | `type` is `operation`, containing `operationId` and `status` (same payload as HTTP operation status) |
+| subscribeEvent | `subscriptionId` | `type` is `event`, containing `subscriptionId` and `batch` |
+| unsubscribe | `operationId` or `subscriptionId` | `type` is `unsubscribed`, containing `id` |
 
-订阅后先收到当前快照，后续由变化唤醒。相邻状态可能合并，使用最新 status 渲染。新增回调位于 `status.pendingCallbacks`，使用 HTTP reply 回答。操作监听结束后操作本身继续执行。一个 Core 事件编号可由一条 WebSocket 接管，退订或断线时服务解绑该事件，重连时重新创建订阅。
+After subscribing, the client first receives the current snapshot and is then woken by changes. Adjacent state updates may coalesce, render from the latest `status`. New pending callbacks appear in `status.pendingCallbacks` and are answered via the HTTP `reply` endpoint. Ending an operation watch does not stop the operation itself. Each Core event subscription ID can be claimed by one WebSocket at a time. Unsubscribing or disconnecting detaches the event, recreate the subscription on reconnect.
 
-批次包含 `events`、`dropped`、`remaining`、`resourceLimitReached`。每条记录含 sequence、time、name、arguments 和可空的 requestId。队列通常保留最近 128 项，画面事件只保留最新帧，dropped 是该队列累计替换数量。HTTP 读取和 WebSocket 推送共同消费同一队列，多个独立事件消费者应各自创建订阅。WebSocket 推送的帧句柄可在监听期间读取，结束监听时服务回收该监听仍保留的帧。资源受限时，主动释放已读对象可恢复推送。
+Each batch includes `events`, `dropped`, `remaining`, and `resourceLimitReached`. Each item contains `sequence`, `time`, `name`, `arguments`, and nullable `requestId`. Queues typically retain the most recent 128 items, while video frame events keep only the latest frame. `dropped` is the cumulative number of replaced items in that queue. HTTP reads and WebSocket pushes consume the same queue, so independent consumers should create separate subscriptions. Frame handles pushed over WebSocket can be read while watching and are reclaimed when the watch ends. When resource limits are reached, release read objects to resume delivery.
 
-## 遥测
+## Telemetry
 
-连接 `GET /ws/v1/telemetry` 并发送订阅。每次成功 subscribe 替换该连接原有订阅。收到 subscribed 时，旧采样器已释放。
+Connect to `GET /ws/v1/telemetry` and send a `subscribe` message. Each successful `subscribe` replaces the previous subscription on that connection. When `subscribed` arrives, the previous sampler has already been disposed.
 
 ```json
 {"type":"subscribe","host":true,"vmIds":["00112233-4455-6677-8899-aabbccddeeff"],"metrics":["cpu","memory","disk","network","gpu","hostThreads"],"intervalMs":1000}
 ```
 
-宿主目标需要 host 工具组，VM 目标需要 vm 工具组。vmIds 最多 256 项，hostThreads 仅用于宿主机。至少选择一个目标和一个指标。默认间隔 1000 毫秒，服务端将输入限制到 500 至 10000 毫秒，在 subscribed.intervalMs 中返回实际值。每轮完成后等待该间隔，慢采样不会重叠。退订发送 `{"type":"unsubscribe"}`，服务等待当前本地读取与释放完成后回复 unsubscribed。离开监控页时退订或关闭连接。
+Host targets require the `host` toolset, and VM targets require the `vm` toolset. Up to 256 `vmIds` are allowed, and `hostThreads` applies only to the host. Select at least one target and one metric. The default interval is 1000 ms, clamped by the server to 500 to 10000 ms, with the effective value returned in `subscribed.intervalMs`. The server waits for the interval after each sampling cycle completes, so slow samples never overlap. Send `{"type":"unsubscribe"}` to stop, the server replies with `unsubscribed` after the current local read and disposal finish. Unsubscribe or close the connection when leaving monitoring views.
 
-推送形如 `{"type":"telemetry","timestamp":"2026-01-01T00:00:00Z","host":{"memory":{"availableMiB":4096,"totalMiB":8192}},"vms":{}}`。host 为未订阅时的 null 或按指标名索引的对象。vms 以 VM GUID 为键，内部再按指标名索引。
+Pushed messages look like `{"type":"telemetry","timestamp":"2026-01-01T00:00:00Z","host":{"memory":{"availableMiB":4096,"totalMiB":8192}},"vms":{}}`. `host` is `null` when not subscribed or an object indexed by metric name. `vms` is keyed by VM GUID and indexed inside by metric name.
 
-- 宿主 cpu 按逻辑核心给出使用率和样本状态。memory 使用 MiB。disk 按物理盘号给出活动比例和读写字节速率。network 按接口 ID 给出吞吐及采样状态。gpu 按设备实例给出可用引擎的占用百分比。hostThreads 包含线程和消耗者归属报告。
-- VM 指标使用 Core 字段投影，values 以字段 ID 为键，collections 包含子设备行。值中有 state、observedAtUtc、value 和 issue。网络适配器可附带按 MAC 观察到的 IPv4 地址及 ARP 捕获问题。
-- 样本级失败返回 state 和 issue，其他指标继续推送。绘图时仅使用有效读数。预热、无观测值、空集合和有效的零读数具有不同含义。
+- Host `cpu` reports utilization and sample state per logical core. `memory` is in MiB. `disk` reports activity ratio and read/write byte rates by physical disk number. `network` reports throughput and sample state by interface ID. `gpu` reports utilization percentages across available engines per device instance. `hostThreads` includes the thread and consumer attribution report.
+- VM metrics use Core field projections, with `values` keyed by field ID and `collections` holding child device rows. Each value contains `state`, `observedAtUtc`, `value`, and `issue`. Network adapters may include observed IPv4 addresses by MAC and ARP capture issues.
+- Sample-level failures return `state` and `issue` while other metrics keep streaming. Plot only valid readings. Warm-up, missing observations, empty collections, and valid zero readings have distinct meanings.
 
-## 原生虚拟机控制台
+## Native VM Console
 
-连接 `GET /ws/v1/console/{vmId}`，vmId 是非空 GUID。需要 console 工具组及写入权限。默认同时允许 16 条控制台连接，已满时升级前返回 429。
+Connect to `GET /ws/v1/console/{vmId}`, where `vmId` is a non-empty GUID. Requires the `console` toolset and write access. Up to 16 concurrent console connections are allowed by default, returning 429 before upgrade when full.
 
-| 查询参数 | 默认值 | 接受值 |
+| Query Parameter | Default | Accepted Values |
 | --- | --- | --- |
-| backend | RdpBasic | RdpBasic 或 RdpEnhanced |
-| width、height | 1024、768 | 各 200 至 8192，宽 × 高 × 4 至多 64 MiB 减 64 字节 |
-| desktopScale | 100 | 整数 100 至 500 |
-| connectTimeoutMs | 2000 | 整数 1 至 120000，表示原生连接超时 |
-| frameEncoding | png | png、bgra、deflate |
-| hostCursor | false | true、false（1 或 0），true 时分离指针形状与视频帧 |
-| clipboard | true | true、false（1 或 0），是否在增强会话中启用剪贴板重定向 |
-| audioOutput | true | true、false（1 或 0），是否在增强会话中启用声音输出重定向 |
-| audioInput | true | true、false（1 或 0），是否在增强会话中启用麦克风输入重定向 |
+| backend | RdpBasic | `RdpBasic` or `RdpEnhanced` |
+| width, height | 1024, 768 | Each 200 to 8192, `width * height * 4` at most 64 MiB minus 64 bytes |
+| desktopScale | 100 | Integer 100 to 500 |
+| connectTimeoutMs | 2000 | Integer 1 to 120000 (native connect timeout) |
+| frameEncoding | png | `png`, `bgra`, or `deflate` |
+| hostCursor | false | `true` or `false` (`1` or `0`), separates cursor shape from video frames when `true` |
+| clipboard | true | `true` or `false` (`1` or `0`), enables clipboard redirection in Enhanced session |
+| audioOutput | true | `true` or `false` (`1` or `0`), enables audio output redirection in Enhanced session |
+| audioInput | true | `true` or `false` (`1` or `0`), enables microphone input redirection in Enhanced session |
 
-### 文本控制消息
+### Text Control Messages
 
-服务端 state 消息含 state、errorCode 和 error。典型顺序为 Connecting、Connected、LoginCompleted、Disconnected。capabilities 消息报告 backendId、supportsResize、clipboardAvailable、audioOutputAvailable、audioInputAvailable、audioInputFormat。能力可能在连接建立后变化。开启 hostCursor 时，指针变更推送 cursor 消息（含 visible，可见时另含 width、height、hotX、hotY 和 PNG Base64）。resizeRejected 含 errorCode，本地拒绝为 0。clipboard 与客户端同形。error 含错误说明。
+Server `state` messages include `state`, `errorCode`, and `error`. Typical progression is `Connecting`, `Connected`, `LoginCompleted`, and `Disconnected`. `capabilities` reports `backendId`, `supportsResize`, `clipboardAvailable`, `audioOutputAvailable`, `audioInputAvailable`, and `audioInputFormat`. Capabilities may change after connection. When `hostCursor` is enabled, pointer changes emit `cursor` messages (`visible`, plus `width`, `height`, `hotX`, `hotY`, and PNG Base64 when visible). `resizeRejected` carries `errorCode` (`0` for local rejection). `clipboard` matches the client format. `error` carries an error description.
 
-| 客户端 type | 字段和行为 |
+| Client `type` | Fields and Behavior |
 | --- | --- |
-| key | scanCode 为 UInt16，down 为布尔值，可选 extended，默认 false |
-| keys | events 数组，每项采用 key 的按键字段，一批 1 至 256 项 |
-| pause、releaseAllInputs | 分别发送 Pause 键、释放全部输入。前端失焦时应释放按键 |
-| syncKeyboard | flags 为锁定键位图，ScrollLock=1，NumLock=2，CapsLock=4，KanaLock=8 |
-| pointer | x、y 是来宾桌面像素坐标，UInt16。button 可为 None、Left、Right、Middle，默认 None。down 默认 false，wheel 为有符号 Int16，默认 0 |
-| click | x、y、可选 button，默认 Left |
-| resize | width、height 和可选 desktopScale，限制同握手参数 |
-| clipboard | formats 数组，最多 3 项。每项含 id、可空 name 和 Base64 编码的 data |
-| captureFrame | 请求最近画面，成功后下发完整视频帧，可用来重建客户端画布 |
+| key | `scanCode` (UInt16), `down` (boolean), optional `extended` (default `false`) |
+| keys | `events` array using `key` fields, 1 to 256 items per batch |
+| pause, releaseAllInputs | Sends the Pause key or releases all held inputs. Release keys when the frontend loses focus |
+| syncKeyboard | `flags` lock-key bitmask: `ScrollLock=1`, `NumLock=2`, `CapsLock=4`, `KanaLock=8` |
+| pointer | `x` and `y` are guest desktop pixel coordinates (UInt16). `button` can be `None`, `Left`, `Right`, or `Middle` (default `None`). `down` defaults to `false`, `wheel` is signed Int16 (default `0`) |
+| click | `x`, `y`, and optional `button` (default `Left`) |
+| resize | `width`, `height`, and optional `desktopScale`, with the same limits as handshake parameters |
+| clipboard | `formats` array with at most 3 items. Each item has `id`, nullable `name`, and Base64-encoded `data` |
+| captureFrame | Requests the latest frame and sends a full video frame on success, useful for rebuilding the client canvas |
 
-剪贴板支持 ID 13 的 UTF-16LE 文本（长度为偶数且以两个零字节终止）、ID 8 的 DIB、ID 0xC000 至 0xFFFF 且 name 为 `HTML Format` 的 HTML。两种标准格式的 name 为空。每种格式只能出现一次，单格式最多 16 MiB。计入 Core 格式描述和名称后的总量最多 32 MiB。
+Clipboard supports ID `13` UTF-16LE text (even byte length terminated by two zero bytes), ID `8` DIB, and ID `0xC000` to `0xFFFF` HTML with `name` set to `HTML Format`. Both standard formats leave `name` empty or null. Each format may appear at most once, up to 16 MiB per format, and at most 32 MiB total including Core format descriptors and names.
 
-### 二进制消息
+### Binary Messages
 
-一个完整 WebSocket 消息承载一个视频或音频包。所有多字节字段均为小端序。解析 64 位序号时在 JavaScript 中可用 `DataView.getBigInt64(offset, true)`。
+Each complete WebSocket binary message carries one video or audio packet. All multi-byte fields are little-endian. In JavaScript, read 64-bit sequence numbers using `DataView.getBigInt64(offset, true)`.
 
-| 偏移 | 字节 | 公共字段 |
+| Offset | Bytes | Common Field |
 | ---: | ---: | --- |
-| 0 | 2 | 固定 0x45、0x58，即 EX |
-| 2 | 1 | Type，1 表示视频，2 表示服务端音频输出，3 表示客户端音频输入 |
-| 3 | 1 | Flags，视频 bit 0 为整帧标志，其余位为 0。音频为 0 |
-| 4 | 1 | Format，视频 0=BGRA32、1=PNG、2=DeflateBGRA。音频 1=Signed16LE、2=Float32LE |
-| 5 | 1 | Channels，视频为 0，音频为 1 至 8 |
+| 0 | 2 | Fixed `0x45`, `0x58` (`EX`) |
+| 2 | 1 | `Type`: `1` = video, `2` = server audio output, `3` = client audio input |
+| 3 | 1 | `Flags`: video bit 0 indicates full frame (remaining bits 0). Audio is 0 |
+| 4 | 1 | `Format`: video `0=BGRA32`, `1=PNG`, `2=DeflateBGRA`. Audio `1=Signed16LE`, `2=Float32LE` |
+| 5 | 1 | `Channels`: `0` for video, `1` to `8` for audio |
 
-| 视频偏移 | 字节 | 字段 |
+| Video Offset | Bytes | Field |
 | ---: | ---: | --- |
-| 6 | 8 | Sequence，Int64 |
-| 14 | 8 | BaseSequence，Int64 |
-| 22 | 2 | TotalWidth，UInt16 |
-| 24 | 2 | TotalHeight，UInt16 |
-| 26 | 2 | RectX，UInt16 |
-| 28 | 2 | RectY，UInt16 |
-| 30 | 2 | RectWidth，UInt16 |
-| 32 | 2 | RectHeight，UInt16 |
-| 34 | 至消息末尾 | 矩形的图像载荷 |
+| 6 | 8 | `Sequence`, Int64 |
+| 14 | 8 | `BaseSequence`, Int64 |
+| 22 | 2 | `TotalWidth`, UInt16 |
+| 24 | 2 | `TotalHeight`, UInt16 |
+| 26 | 2 | `RectX`, UInt16 |
+| 28 | 2 | `RectY`, UInt16 |
+| 30 | 2 | `RectWidth`, UInt16 |
+| 32 | 2 | `RectHeight`, UInt16 |
+| 34 | to end of message | Rectangle image payload |
 
-整帧重设画布尺寸并覆盖画布。局部帧只更新指定矩形，左上角为原点。BGRA 每像素 4 字节，自上向下逐行紧密排列。Deflate 是同一字节布局的 raw DEFLATE，可使用 `DecompressionStream("deflate-raw")` 解码。PNG 可直接解码为矩形位图。前端应保持解码和绘制顺序。当尺寸变化或 Core 的 BaseSequence 与上一已发 Sequence 不连续时，服务自动发送整帧。客户端自行跳过消息后，可通过 captureFrame 请求恢复画面。
+A full frame resizes and replaces the canvas. A partial frame updates only the specified rectangle, with the top-left corner as the origin. BGRA uses 4 bytes per pixel packed tightly row by row from top to bottom. Deflate uses raw DEFLATE over the same byte layout and can be decoded with `DecompressionStream("deflate-raw")`. PNG can be decoded directly as a rectangle bitmap. Clients should preserve decode and draw order. When dimensions change or Core's `BaseSequence` is not contiguous with the last sent `Sequence`, the server sends a full frame automatically. If the client skips messages, send `captureFrame` to recover the image.
 
-| 音频偏移 | 字节 | 字段 |
+| Audio Offset | Bytes | Field |
 | ---: | ---: | --- |
-| 6 | 4 | SampleRate，Int32，每秒采样帧数 |
-| 10 | 8 | Timestamp，Int64，流内相对时间，单位 100 纳秒 |
-| 18 | 至消息末尾 | 声道交错排列的小端 PCM 数据 |
+| 6 | 4 | `SampleRate`, Int32, sample frames per second |
+| 10 | 8 | `Timestamp`, Int64, relative stream time in 100-nanosecond units |
+| 18 | to end of message | Channel-interleaved little-endian PCM data |
 
-上行使用 Type 3、非负时间戳和 capabilities 消息中 audioInputFormat 对应的格式、声道数与采样率。audioInputAvailable 变为 false 时暂停麦克风，恢复为 true 时按新的协商格式发送。采样率为 8000 至 192000。载荷非空，至多 1 MiB，长度须为声道数乘以每样本字节数的整数倍。输出使用 Type 2。处理音频时按包头读取格式。下行发送队列保留最近 8 个待发音频包，积压时丢弃最旧的包。
+Uplink audio uses `Type 3`, a non-negative timestamp, and the format, channel count, and sample rate reported in `capabilities.audioInputFormat`. Pause microphone sending when `audioInputAvailable` becomes `false`, and switch to the newly negotiated format when it becomes `true`. Sample rate must be 8000 to 192000. Payload must be non-empty, at most 1 MiB, and an integer multiple of `channels * bytesPerSample`. Downlink audio uses `Type 2`. Read the format from each packet header when processing audio. The downlink send queue keeps the 8 most recent pending audio packets, dropping the oldest on backlog.
 
-## 验证发布
+## Verifying a Release
 
 ```powershell
 .\ExHyperV.Server.exe --help
@@ -215,4 +227,4 @@ async function openStream(path, token) {
 .\ExHyperV.Server.exe --api-catalog
 ```
 
-契约校验成功返回 0。运行 `src/ExHyperV.Server.Tests/Test-Server.ps1` 可验证全部公开成员的描述和 Schema，并通过真实回环 HTTP 与 WebSocket 检查登录、管理回调、事件、遥测和控制台。测试使用模拟数据和独立状态目录。服务运维测试核对 SCM 命令参数，并按生成的启动命令运行服务模式子进程。
+Contract verification exits with `0` on success. Run `src/ExHyperV.Server.Tests/Test-Server.ps1` to validate descriptions and schemas across all public members and verify login, management callbacks, events, telemetry, and consoles over real loopback HTTP and WebSocket connections. Tests use simulated data and an isolated state directory. Service lifecycle tests verify SCM command arguments and launch a service-mode child process using the generated start command.

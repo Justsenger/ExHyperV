@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.IO.Compression;
 using ExHyperV.Infrastructure.Interop;
+using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 using Microsoft.AspNetCore.Http;
 
@@ -55,9 +56,9 @@ internal sealed record ConsoleRequest(ConsoleConnectionOptions Options, string B
 {
     internal static ConsoleRequest Parse(string id, IQueryCollection query, bool external = false)
     {
-        if (!Guid.TryParse(id, out var vmId) || vmId == Guid.Empty) throw new ArgumentException("需要有效的虚拟机 GUID。");
+        if (!Guid.TryParse(id, out var vmId) || vmId == Guid.Empty) throw new ArgumentException(L.Get("Console_InvalidVmGuid"));
         string Value(string name, string fallback) => query.TryGetValue(name, out var values)
-            ? values.Count == 1 ? values[0]! : throw new ArgumentException($"参数 {name} 重复。") : fallback;
+            ? values.Count == 1 ? values[0]! : throw new ArgumentException(L.Format("Console_DuplicateParam", name)) : fallback;
         int Number(string name, int fallback) => int.Parse(Value(name, fallback.ToString(CultureInfo.InvariantCulture)),
             NumberStyles.None, CultureInfo.InvariantCulture);
         string backend = Value("backend", ConsoleService.RdpBasicBackendId);
@@ -68,7 +69,7 @@ internal sealed record ConsoleRequest(ConsoleConnectionOptions Options, string B
         {
             "true" or "True" or "1" => true,
             "false" or "False" or "0" => false,
-            _ => throw new ArgumentException($"{name} 参数无效。")
+            _ => throw new ArgumentException(L.Format("Console_InvalidParam", name))
         };
         bool hostCursor = Flag("hostCursor", false);
         bool clipboard = Flag("clipboard", true);
@@ -76,11 +77,11 @@ internal sealed record ConsoleRequest(ConsoleConnectionOptions Options, string B
         bool audioInput = Flag("audioInput", true);
         bool discrete = external && !ConsoleDirectory.Builtin(backend);
         if (discrete && (query.ContainsKey("width") || query.ContainsKey("height") || query.ContainsKey("desktopScale")))
-            throw new ArgumentException("扩展使用已枚举的显示模式。");
+            throw new ArgumentException(L.Get("Console_ExtUsesEnumeratedModes"));
         if (!external && backend is not (ConsoleService.RdpBasicBackendId or ConsoleService.RdpEnhancedBackendId)
             || encoding is not ("png" or "bgra" or "deflate" or "h264") || !ConsolePayload.IsDesktopSize(width, height)
             || scale is < 100 or > 500 || timeout is < 1 or > 120000)
-            throw new ArgumentException("控制台后端、编码、桌面尺寸、缩放或超时参数无效。");
+            throw new ArgumentException(L.Get("Console_InvalidHandshakeParams"));
         return new(new() { VmId = vmId, Width = width, Height = height, DesktopScale = (uint)scale,
             ConnectTimeout = TimeSpan.FromMilliseconds(timeout), HostCursor = hostCursor,
             RedirectClipboard = clipboard, RedirectAudioOutput = audioOutput, RedirectAudioInput = audioInput }, backend, encoding);
@@ -116,7 +117,7 @@ internal static class ConsoleWire
         try
         {
             WriteVideoHeader(packet.Append(VideoHeader), full, encoding switch { "bgra" => 0, "png" => 1, "deflate" => 2,
-                _ => throw new ArgumentException("未知画面格式。") }, frame, rect);
+                _ => throw new ArgumentException(L.Get("Console_UnknownFrameFormat")) }, frame, rect);
             if (encoding == "png") ConsolePng.Write(packet, frame, rect);
             else
             {
@@ -211,7 +212,7 @@ internal static class ConsoleWire
     {
         var format = audio.Format;
         if (!ConsolePayload.TryGetAudioFrameAlignment(format, out _) || audio.Samples.Length > ConsolePayload.MaxAudioPacketBytes)
-            throw new ArgumentException("输出音频格式或大小无效。");
+            throw new ArgumentException(L.Get("Console_InvalidOutputAudio"));
         var owner = new ConsolePacket(AudioHeader + audio.Samples.Length);
         var packet = owner.Append(AudioHeader + audio.Samples.Length);
         Prefix(packet, 2, 0, SampleKind(format), (byte)format.Channels);
@@ -228,6 +229,6 @@ internal static class ConsoleWire
             || !packet[..4].SequenceEqual("EX\u0003\0"u8) || packet[4] != SampleKind(format) || packet[5] != format.Channels
             || BinaryPrimitives.ReadInt32LittleEndian(packet[6..]) != format.SampleRate || BinaryPrimitives.ReadInt64LittleEndian(packet[10..]) < 0
             || (packet.Length - AudioHeader) % align != 0 || !input.SendAudio(format, packet[AudioHeader..]))
-            throw new ArgumentException("音频输入不可用或 PCM 数据不匹配。");
+            throw new ArgumentException(L.Get("Console_AudioInputMismatch"));
     }
 }

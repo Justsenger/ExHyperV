@@ -13,7 +13,7 @@ internal static class ResourceCultureChecks
         try
         {
             R.Culture = null!;
-            foreach (string language in new[] { "en-US", "zh-CN", "zh-TW", "en-US" })
+            foreach (string language in new[] { "en-US", "zh-CN", "en-US" })
             {
                 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
                 var expected = new[]
@@ -51,6 +51,7 @@ internal static class ResourceCultureChecks
                 "explicit Resources.Culture remains the compatible process-wide override");
 
             R.Culture = null!;
+            CheckRuntimeStringLookup(check);
             await CheckPcieSnapshotsAsync(check);
             CheckNetworkIdentity(check);
             CheckCreationSwitchIdentity(check);
@@ -60,6 +61,28 @@ internal static class ResourceCultureChecks
             R.Culture = previousOverride;
             CultureInfo.CurrentUICulture = previousCulture;
         }
+    }
+
+    private static void CheckRuntimeStringLookup(Action<bool, string> check)
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
+        check(VmProcessorMetricFields.Index.Name == "虚拟处理器编号" && VmProcessorMetricFields.Index.Category == "处理器",
+            "zh-CN query field metadata returns canonical Simplified Chinese");
+
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-TW");
+        check(VmProcessorMetricFields.Index.Name == "虚拟处理器编号" && VmProcessorMetricFields.Index.Category == "处理器",
+            "zh-TW query field metadata maps to Simplified Chinese");
+
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+        check(VmProcessorMetricFields.Index.Name == "Virtual processor number" && VmProcessorMetricFields.Index.Category == "Processor",
+            "en-US query field metadata resolves English translation from RuntimeStrings.resx");
+
+        check(ExHyperV.Properties.SR.Common_VmGuidRequired == "VM GUID cannot be empty.",
+            "strongly-typed SR property resolves English text under en-US");
+
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
+        check(ExHyperV.Properties.SR.Common_VmGuidRequired == "虚拟机 GUID 不能为空。",
+            "strongly-typed SR property resolves Simplified Chinese text under zh-CN");
     }
 
     private static async Task CheckPcieSnapshotsAsync(Action<bool, string> check)

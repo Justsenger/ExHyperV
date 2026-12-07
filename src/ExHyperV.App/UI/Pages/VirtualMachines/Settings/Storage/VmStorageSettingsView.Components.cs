@@ -20,7 +20,11 @@ public sealed partial class VmStorageSettingsView
     private static readonly int[] CapacityStops = [16, 32, 40, 50, 64, 80, 100, 128, 160, 200, 256, 320, 512, 768, 1024, 1536, 2048, 4096];
 
     // Core and provider messages may use punctuation from the host locale.
-    private static string Clean(string text) => text.Replace('\u003b', '，').Replace('\uff1b', '，').Replace('\u00b7', ' ');
+    private static string Clean(string text)
+    {
+        string comma = L10n.Get("Common_CommaSeparator");
+        return text.Replace("\u003b", comma).Replace("\uff1b", comma).Replace("\u00b7", " ");
+    }
     private static bool SamePath(string? a, string? b) => string.Equals(a?.Trim() ?? "", b?.Trim() ?? "", StringComparison.OrdinalIgnoreCase);
     private static TextBlock Text(string value, double size = 14) =>
         new() { Text = value, FontSize = size, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
@@ -228,7 +232,7 @@ public sealed partial class VmStorageSettingsView
             IsEnabled = enabled
         };
         SettingFieldEditor.MakeBorderlessTransparent(box);
-        AutomationProperties.SetName(box, $"{title}（GiB）");
+        AutomationProperties.SetName(box, L10n.Format("Common_WithParen", title, "GiB"));
         var slider = new SettingsEnergySlider(EnergySliderKind.Custom, compact: false)
         {
             CustomHintFormatter = i => $"{CapacityStops[i]} GiB",

@@ -25,7 +25,7 @@ public partial class App : Microsoft.UI.Xaml.Application
 
     private MainWindow? window;
     private SingleInstanceCoordinator? singleInstance;
-    private readonly AppearanceSettings settings;
+    private AppearanceSettings settings;
     private readonly ConsoleIpcClient ipcClient;
     private int shutdownRequested;
     internal Microsoft.UI.WindowId MainWindowId => window?.AppWindow.Id
@@ -55,6 +55,12 @@ public partial class App : Microsoft.UI.Xaml.Application
         bool silentLogin = login && settings.AutoStart == StartupMode.Silent;
 #if DEBUG
         bool isDebugSnapshot = DebugUiSnapshot.TryParse(commandLineArgs, out var snapshotOptions);
+        if (isDebugSnapshot && !string.IsNullOrWhiteSpace(snapshotOptions.Language))
+        {
+            string normalizedLang = L10n.NormalizePreference(snapshotOptions.Language);
+            settings = settings with { Language = normalizedLang };
+            L10n.ApplyLanguage(normalizedLang);
+        }
         if (!isDebugSnapshot)
         {
             if (!TryAcquirePrimaryInstance(silentLogin)) { Shutdown(); return; }

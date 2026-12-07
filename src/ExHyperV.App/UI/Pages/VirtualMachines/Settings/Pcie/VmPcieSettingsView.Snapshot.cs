@@ -40,7 +40,7 @@ public sealed partial class VmPcieSettingsView
         {
             FriendlyName = "NVIDIA RTX A2000 12GB",
             ClassType = "Display",
-            DisplayClassType = "显示适配器",
+            DisplayClassType = T("Class_Display"),
             Vendor = "NVIDIA",
             InstanceId = @"PCI\VEN_10DE&DEV_2571\4&1198AA0&0&0008",
             Path = @"PCIROOT(0)#PCI(0100)#PCI(0000)",
@@ -50,7 +50,7 @@ public sealed partial class VmPcieSettingsView
         {
             FriendlyName = "NVIDIA High Definition Audio Controller",
             ClassType = "Media",
-            DisplayClassType = "声音、视频和游戏控制器",
+            DisplayClassType = T("Class_Media"),
             Vendor = "NVIDIA",
             InstanceId = @"PCI\VEN_10DE&DEV_228E\4&1198AA0&0&0108",
             Path = @"PCIROOT(0)#PCI(0100)#PCI(0001)",
@@ -60,7 +60,7 @@ public sealed partial class VmPcieSettingsView
         {
             FriendlyName = "Intel(R) Wi-Fi 7 BE200 320MHz",
             ClassType = "Net",
-            DisplayClassType = "网络适配器",
+            DisplayClassType = T("Class_Net"),
             Vendor = "Intel Corporation",
             InstanceId = @"PCI\VEN_8086&DEV_272B\4&38B012&0&00E8",
             Path = @"PCIROOT(0)#PCI(1C07)#PCI(0000)",
@@ -83,9 +83,9 @@ public sealed partial class VmPcieSettingsView
         };
         var candBlocked = new PcieDeviceInfo
         {
-            FriendlyName = "Samsung NVMe 控制器（系统引导盘）",
+            FriendlyName = L10n.Sample("Samsung NVMe 控制器（系统引导盘）", "Samsung NVMe Controller (System Boot Disk)"),
             ClassType = "SCSIAdapter",
-            DisplayClassType = "存储控制器",
+            DisplayClassType = T("Class_Storage"),
             Vendor = "Samsung Electronics Co., Ltd",
             InstanceId = @"PCI\VEN_144D&DEV_A80C\4&38B012&0&0000",
             Path = @"PCIROOT(0)#PCI(0600)#PCI(0000)",

@@ -17,7 +17,7 @@ internal sealed class ImportArchiveContext
     {
         ArgumentNullException.ThrowIfNull(options);
         if (options.MaxEntries < 0 || options.MaxEntryBytes < 0 || options.MaxTotalBytes < 0)
-            throw new ArgumentOutOfRangeException(nameof(options), "ZIP 解压额度不能为负数。");
+            throw new ArgumentOutOfRangeException(nameof(options), SR.Infra_ZipDecompressionQuotaNegative);
         Password = options.Password;
         MaxEntries = options.MaxEntries;
         MaxEntryBytes = options.MaxEntryBytes;
@@ -25,13 +25,13 @@ internal sealed class ImportArchiveContext
         if (options.TemporaryDirectory != null
             && (string.IsNullOrWhiteSpace(options.TemporaryDirectory)
                 || !Path.IsPathFullyQualified(options.TemporaryDirectory)))
-            throw new ArgumentException("ZIP 预览工作目录必须是绝对路径。", nameof(options));
+            throw new ArgumentException(SR.Infra_ZipPreviewDirectoryNotAbsolute, nameof(options));
         TemporaryDirectory = Path.GetFullPath(options.TemporaryDirectory ?? Path.GetTempPath());
         if (!Directory.Exists(TemporaryDirectory))
-            throw new DirectoryNotFoundException("ZIP 预览工作目录不存在：" + TemporaryDirectory);
+            throw new DirectoryNotFoundException(SR.Infra_ZipPreviewDirectoryNotFound + TemporaryDirectory);
         for (DirectoryInfo? parent = new(TemporaryDirectory); parent != null; parent = parent.Parent)
             if ((parent.Attributes & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("ZIP 预览工作目录不能经过重解析点：" + parent.FullName);
+                throw new IOException(SR.Infra_ZipPreviewDirectoryReparsePoint + parent.FullName);
     }
 
     internal void ClearPassword() => Password = null;
@@ -40,7 +40,7 @@ internal sealed class ImportArchiveContext
     {
         if (limit is long maximum && value > maximum)
             throw new VmImportArchiveException(VmImportArchiveError.LimitExceeded,
-                $"ZIP 超过 {name} 上限（{maximum}），本次读取已停止。", entry, name, maximum, value);
+                SR.Infra_ZipLimitExceeded(name,maximum), entry, name, maximum, value);
     }
 
     internal void CheckRemaining(long declaredBytes)

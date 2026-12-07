@@ -17,7 +17,7 @@ public static class VmIdentityFields
     /// <references><see cref="VmQueryRow"/>；<see href="https://learn.microsoft.com/en-us/windows/win32/hyperv_v2/msvm-summaryinformation">微软的虚拟机摘要字段定义</see>。</references>
     /// <modification kind="readonly">在创建或导入时确定。</modification>
     /// </fielddoc>
-    public static readonly VmQueryField<Guid> Id = new("Identity.Id", "身份", "基本信息", VmQueryCollection.VirtualMachine, "Summary", "Name", o => Guid.Parse(o.ToString()!));
+    public static readonly VmQueryField<Guid> Id = new("Identity.Id", nameof(SR.Query_Identity_Id), nameof(SR.QueryCategory_BasicInfo), VmQueryCollection.VirtualMachine, "Summary", "Name", o => Guid.Parse(o.ToString()!));
 
     /// <summary>虚拟机在管理工具中显示的名称。</summary>
     /// <fielddoc>
@@ -27,7 +27,7 @@ public static class VmIdentityFields
     /// <references><see cref="Id"/>；<see cref="VmEditService.RenameVmAsync"/>。</references>
     /// <modification kind="supported" input="newName" submission="单项提交"><see cref="VmEditService.RenameVmAsync"/></modification>
     /// </fielddoc>
-    public static readonly VmQueryField<string> Name = new("Identity.Name", "名称", "基本信息", VmQueryCollection.VirtualMachine, "Summary", "ElementName");
+    public static readonly VmQueryField<string> Name = new("Identity.Name", nameof(SR.Query_Identity_Name), nameof(SR.QueryCategory_BasicInfo), VmQueryCollection.VirtualMachine, "Summary", "ElementName");
 
     /// <summary>查询时虚拟机的电源与执行状态。</summary>
     /// <fielddoc>
@@ -36,7 +36,7 @@ public static class VmIdentityFields
     /// <references><see cref="VmState"/>；<see cref="VmPowerAction"/>。</references>
     /// <modification kind="operation" submission="操作流程">可通过<see cref="M:ExHyperV.Services.VmPowerService.ExecuteControlActionAsync(System.Guid,ExHyperV.Models.VmPowerAction)">电源操作</see>以及虚拟机内部改变。</modification>
     /// </fielddoc>
-    public static readonly VmQueryField<VmState> State = new("Identity.State", "运行状态", "基本信息", VmQueryCollection.VirtualMachine, "Summary", "EnabledState", o => VmMapper.MapState(Convert.ToUInt16(o)));
+    public static readonly VmQueryField<VmState> State = new("Identity.State", nameof(SR.Query_Identity_State), nameof(SR.QueryCategory_BasicInfo), VmQueryCollection.VirtualMachine, "Summary", "EnabledState", o => VmMapper.MapState(Convert.ToUInt16(o)));
 
     /// <summary>Hyper-V 报告的虚拟机本次启动以来的时长。</summary>
     /// <fielddoc>
@@ -46,7 +46,7 @@ public static class VmIdentityFields
     /// <references><see cref="State"/>；<see href="https://learn.microsoft.com/en-us/windows/win32/hyperv_v2/msvm-summaryinformation">微软的 UpTime 定义</see>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<TimeSpan> Uptime = new("Identity.Uptime", "运行时长", "基本信息", VmQueryCollection.VirtualMachine, "Summary", "UpTime", o => TimeSpan.FromMilliseconds(Convert.ToUInt64(o)));
+    public static readonly VmQueryField<TimeSpan> Uptime = new("Identity.Uptime", nameof(SR.Query_Identity_Uptime), nameof(SR.QueryCategory_BasicInfo), VmQueryCollection.VirtualMachine, "Summary", "UpTime", o => TimeSpan.FromMilliseconds(Convert.ToUInt64(o)));
 
     /// <summary>创建虚拟机时选定的虚拟硬件代数。</summary>
     /// <fielddoc>
@@ -61,7 +61,7 @@ public static class VmIdentityFields
     /// <references><see cref="ConfigurationVersion"/>；<see href="https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/plan/should-i-create-a-generation-1-or-2-virtual-machine-in-hyper-v">微软的虚拟机代数说明</see>。</references>
     /// <modification kind="readonly">创建时选定。</modification>
     /// </fielddoc>
-    public static readonly VmQueryField<int> Generation = new("Identity.Generation", "虚拟机代数", "基本信息", VmQueryCollection.VirtualMachine, "Settings", "VirtualSystemSubType", o => o.ToString()!.EndsWith(":1") ? 1 : o.ToString()!.EndsWith(":2") ? 2 : throw new InvalidDataException("无法识别虚拟机代数。"));
+    public static readonly VmQueryField<int> Generation = new("Identity.Generation", nameof(SR.Query_Identity_Generation), nameof(SR.QueryCategory_BasicInfo), VmQueryCollection.VirtualMachine, "Settings", "VirtualSystemSubType", o => o.ToString()!.EndsWith(":1") ? 1 : o.ToString()!.EndsWith(":2") ? 2 : throw new InvalidDataException(SR.Query_UnrecognizedVmGeneration));
 
     /// <summary>这台虚拟机使用的 Hyper-V 配置版本。</summary>
     /// <fielddoc>
@@ -72,7 +72,7 @@ public static class VmIdentityFields
     /// <modification kind="unavailable" />
     /// </fielddoc>
     /// <configurationversions />
-    public static readonly VmQueryField<string> ConfigurationVersion = new("Identity.ConfigurationVersion", "配置版本", "基本信息", VmQueryCollection.VirtualMachine, "Settings", "Version");
+    public static readonly VmQueryField<string> ConfigurationVersion = new("Identity.ConfigurationVersion", nameof(SR.Query_Identity_ConfigurationVersion), nameof(SR.QueryCategory_BasicInfo), VmQueryCollection.VirtualMachine, "Settings", "Version");
 
     /// <summary>虚拟机 VMCX 配置文件（.vmcx）在宿主上的完整路径。</summary>
     /// <fielddoc>
@@ -82,7 +82,7 @@ public static class VmIdentityFields
     /// <references><see cref="F:ExHyperV.Services.VmIdentityFields.ConfigurationVersion">配置版本与宿主 build</see>；<see cref="GuestStateFilePath"/>；<see cref="RuntimeStateFilePath"/>；<see href="https://learn.microsoft.com/en-us/windows/win32/hyperv_v2/msvm-virtualsystemsettingdata">微软的虚拟机配置字段定义</see>。</references>
     /// <modification kind="unavailable" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> ConfigurationFilePath = new("Identity.ConfigurationFilePath", "配置文件路径", "基本信息", VmQueryCollection.VirtualMachine, "VmFiles", "ConfigurationFilePath");
+    public static readonly VmQueryField<string> ConfigurationFilePath = new("Identity.ConfigurationFilePath", nameof(SR.Query_Identity_ConfigurationFilePath), nameof(SR.QueryCategory_BasicInfo), VmQueryCollection.VirtualMachine, "VmFiles", "ConfigurationFilePath");
 
     /// <summary>虚拟机来宾状态文件（.vmgs）的完整路径。</summary>
     /// <fielddoc>
@@ -92,7 +92,7 @@ public static class VmIdentityFields
     /// <references><see cref="ConfigurationFilePath"/>；<see cref="RuntimeStateFilePath"/>。</references>
     /// <modification kind="unavailable" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> GuestStateFilePath = new("Identity.GuestStateFilePath", "来宾状态文件路径", "基本信息", VmQueryCollection.VirtualMachine, "VmFiles", "GuestStateFilePath");
+    public static readonly VmQueryField<string> GuestStateFilePath = new("Identity.GuestStateFilePath", nameof(SR.Query_Identity_GuestStateFilePath), nameof(SR.QueryCategory_BasicInfo), VmQueryCollection.VirtualMachine, "VmFiles", "GuestStateFilePath");
 
     /// <summary>虚拟机运行状态文件（.vmrs）的完整路径。</summary>
     /// <fielddoc>
@@ -102,7 +102,7 @@ public static class VmIdentityFields
     /// <references><see cref="ConfigurationFilePath"/>；<see cref="GuestStateFilePath"/>。</references>
     /// <modification kind="unavailable" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> RuntimeStateFilePath = new("Identity.RuntimeStateFilePath", "运行状态文件路径", "基本信息", VmQueryCollection.VirtualMachine, "VmFiles", "RuntimeStateFilePath");
+    public static readonly VmQueryField<string> RuntimeStateFilePath = new("Identity.RuntimeStateFilePath", nameof(SR.Query_Identity_RuntimeStateFilePath), nameof(SR.QueryCategory_BasicInfo), VmQueryCollection.VirtualMachine, "VmFiles", "RuntimeStateFilePath");
 
     internal static readonly VmQueryField[] Items = [Id, Name, State, Uptime, Generation, ConfigurationVersion, ConfigurationFilePath, GuestStateFilePath, RuntimeStateFilePath];
 }

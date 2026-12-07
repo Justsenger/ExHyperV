@@ -31,7 +31,9 @@ internal static class CoreMessageResolver
             ConditionReasonCode.RequiresHardwareIsolation => L10n.Get("Cond_RequiresHardwareIsolation"),
             ConditionReasonCode.NestedVirtualizationUnsupportedOnArm64 => L10n.Get("Cond_NestedVirtUnsupportedOnArm64"),
             ConditionReasonCode.RequiresPerfmonPmu => L10n.Get("Cond_RequiresPerfmonPmu"),
-            ConditionReasonCode.RequiresPerfmonPmuAndPoweredOff => CombineActionReasons(L10n.Get("Cond_PoweredOff"), L10n.Get("Cond_RequiresPerfmonPmu")),
+            ConditionReasonCode.RequiresPerfmonPmuAndPoweredOff => L10n.Get("Cond_RequiresPerfmonPmuAndPoweredOff"),
+            ConditionReasonCode.UnsupportedBackingTypeHybrid => L10n.Get("Cond_UnsupportedBackingTypeHybrid"),
+            ConditionReasonCode.UnsupportedTrackingPerNuma => L10n.Get("Cond_UnsupportedTrackingPerNuma"),
             ConditionReasonCode.UnknownSetting => L10n.Get("Cond_UnknownSetting"),
             _ => string.IsNullOrWhiteSpace(condition.Reason)
                 ? L10n.Get("Cond_UnsupportedVmVersion")
@@ -43,8 +45,6 @@ internal static class CoreMessageResolver
     {
         if (string.IsNullOrWhiteSpace(first)) return second;
         if (string.IsNullOrWhiteSpace(second)) return first;
-        if (first.StartsWith("需要先", StringComparison.Ordinal) && second.StartsWith("需要先", StringComparison.Ordinal))
-            return $"{first}并{second[3..]}";
         return L10n.Format("Cond_CombinedTwoReasons", first, second);
     }
 
@@ -126,6 +126,8 @@ internal static class CoreMessageResolver
                 return L10n.Get("Err_RuntimeMemoryResizeFailed");
             case CoreErrorCode.StartFailedGen1OnArm64:
                 return L10n.Get("Err_StartFailedGen1OnArm64");
+            case CoreErrorCode.GuardianMetadataRequired:
+                return L10n.Get("Err_GuardianMetadataRequired");
             case CoreErrorCode.StartUnsupportedWithSuspects:
                 if (args.Count > 0)
                 {

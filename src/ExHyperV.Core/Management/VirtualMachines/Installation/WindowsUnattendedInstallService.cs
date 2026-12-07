@@ -338,7 +338,7 @@ public static class WindowsUnattendedInstallService
             {
                 consecutiveNotRunning++;
                 if (consecutiveNotRunning >= 2)
-                    return FirstBootOutcome.Failed("虚拟机在首次启动阶段已停止运行，自动安装无法继续。");
+                    return FirstBootOutcome.Failed(SR.Install_VmStoppedFirstBoot);
                 await delayAsync(200);
                 continue;
             }
@@ -433,7 +433,7 @@ public static class WindowsUnattendedInstallService
                         if (overdue)
                         {
                             if (current?.Phase == WindowsInstallPhase.WaitingForGuest)
-                                observedFailure = "等待系统完成首次配置已超过 2 小时，请连接虚拟机查看当前进度。";
+                                observedFailure = SR.Install_InitialSetupTimedOut;
                         }
                         else if (current?.Phase is WindowsInstallPhase.WaitingForGuest or WindowsInstallPhase.WaitingForFirstManualLogon)
                         {
@@ -446,7 +446,7 @@ public static class WindowsUnattendedInstallService
                                 {
                                     consecutiveOffPolls++;
                                     if (consecutiveOffPolls >= 6)
-                                        observedFailure = "虚拟机已关机，自动安装未能完成。";
+                                        observedFailure = SR.Install_VmShutDownIncomplete;
                                 }
                                 else
                                 {

@@ -82,7 +82,7 @@ public sealed partial class GpuDeploymentSession
     {
         ArgumentNullException.ThrowIfNull(gpus);
         if (gpus.Count == 0 || gpus.Any(g => g == null))
-            throw new ArgumentException("请至少选择一张有效的宿主显卡。", nameof(gpus));
+            throw new ArgumentException(SR.Gpu_ValidHostGpuSelectionRequired, nameof(gpus));
         if (gpus.Count == 1)
             return [gpus[0]];
 
@@ -273,7 +273,7 @@ public sealed partial class GpuDeploymentSession
         try
         {
             if (state != GpuDeploymentState.CleanupRequired || !(assignmentNeedsReconciliation || backend.HasRecovery))
-                throw new InvalidOperationException("当前没有可核实的部署操作。");
+                throw new InvalidOperationException(SR.Gpu_NoDeploymentToVerify);
             try
             {
                 if (assignmentNeedsReconciliation)
@@ -294,7 +294,7 @@ public sealed partial class GpuDeploymentSession
                 if (!observed.Success) cleanupError = observed.Error;
                 else
                 {
-                    retainedDiskCleanupError = backend.HasPendingRecovery ? "临时磁盘资源尚未恢复，请调用 RetryCleanupAsync。" : null;
+                    retainedDiskCleanupError = backend.HasPendingRecovery ? SR.Gpu_TemporaryDiskNotRestoredCallRetry : null;
                     cleanupError = retainedDiskCleanupError;
                     // A completed removal may already have removed owned adapters.
                     // This observation never issues a new removal or resumes deployment.
@@ -630,7 +630,7 @@ public sealed partial class GpuDeploymentSession
         Publish();
         try
         {
-            if (outcomeUnknown) throw new InvalidOperationException("底层操作结果尚未确认，已保留资源，未执行后续清理。");
+            if (outcomeUnknown) throw new InvalidOperationException(SR.Gpu_OperationUnconfirmedCleanupSkipped);
             if (unidentifiedAssignment) throw new InvalidOperationException(R.Warn_Gpu_RollbackAdapterNotIdentified);
             if (cleanupAdapterIds.Count > 0)
             {
@@ -646,7 +646,7 @@ public sealed partial class GpuDeploymentSession
                 }
             }
             state = retainedDiskCleanupError == null && !backend.HasPendingRecovery ? destination : GpuDeploymentState.CleanupRequired;
-            if (backend.HasPendingRecovery && cleanupError == null) cleanupError = "临时磁盘资源尚未恢复，请核实后重试清理。";
+            if (backend.HasPendingRecovery && cleanupError == null) cleanupError = SR.Gpu_TemporaryDiskNotRestoredVerifyCleanup;
         }
         catch (Exception exception)
         {
@@ -723,7 +723,7 @@ internal interface IGpuDeploymentBackend
     Task<ApiResponse> RetryRecoveryAsync() => Task.FromResult(ApiResponse.Ok());
     GpuDeploymentRecovery? GetRecovery() => null;
     Task<GpuAssignmentAttempt> ReconcileAssignmentAsync() => Task.FromResult(new GpuAssignmentAttempt(
-        ApiResponse.Fail("本次调用没有可核实的创建回执。", kind: ApiErrorKind.OutcomeUnknown), OwnershipUncertain: true));
+        ApiResponse.Fail(SR.Gpu_CreationReceiptNotVerifiable, kind: ApiErrorKind.OutcomeUnknown), OwnershipUncertain: true));
     Task VerifyTargetAsync();
     Task PrepareHostAsync();
     Task<bool> CheckConfigurationAsync();
@@ -781,7 +781,7 @@ internal sealed class NativeGpuDeploymentBackend(
 
     public Task<GpuAssignmentAttempt> ReconcileAssignmentAsync() => lastAssignmentTrace is { } trace
         ? gpu.ReconcileAssignmentAsync(vmId, trace)
-        : Task.FromResult(new GpuAssignmentAttempt(ApiResponse.Fail("未留下创建回执。", kind: ApiErrorKind.OutcomeUnknown), OwnershipUncertain: true));
+        : Task.FromResult(new GpuAssignmentAttempt(ApiResponse.Fail(SR.Gpu_CreationReceiptMissing, kind: ApiErrorKind.OutcomeUnknown), OwnershipUncertain: true));
 
     private static string ResolveGpuPath(HostGpuInfo info)
         => string.IsNullOrEmpty(info.PartitionableGpuPath) ? info.InstanceId : info.PartitionableGpuPath;
@@ -790,7 +790,7 @@ internal sealed class NativeGpuDeploymentBackend(
     {
         var response = await VmConfigurationState.ReadAsync(vmId);
         if (!response.HasData)
-            throw new InvalidOperationException(response.Success ? "目标虚拟机已不存在。" : response.Error);
+            throw new InvalidOperationException(response.Success ? SR.Gpu_TargetVmNotFound : response.Error);
     }
 
     public async Task PrepareHostAsync()

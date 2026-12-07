@@ -10,11 +10,11 @@ public static partial class VmStorageService
     internal static string? ValidateMove(VmConfigurationState vm, VmStorageAttachment drive,
         VmStorageSlot slot, IEnumerable<VmStorageAttachment> items)
     {
-        if (!vm.IsPoweredOff) return "请彻底关机后再迁移控制器槽位。";
-        if (vm.Generation is not (1 or 2)) return "无法确认虚拟机代数。";
+        if (!vm.IsPoweredOff) return SR.Storage_MoveSlotRequiresVmShutDown;
+        if (vm.Generation is not (1 or 2)) return SR.Storage_VmGenerationUnconfirmed;
         if (drive.DiskType == "Physical" && drive.DriveType == "DvdDrive" && vm.Generation != 1)
-            return "物理光驱仅支持第一代虚拟机。";
-        if (drive.IsPassthroughStale) return "物理直通引用已失效，请重新选择设备。";
+            return SR.Storage_PhysicalOpticalGen1Only;
+        if (drive.IsPassthroughStale) return SR.Storage_PassthroughReferenceInvalid;
         return GetAddSlotError(vm.Generation, false, new VmStorageAddRequest
         {
             ControllerType = slot.ControllerType, ControllerNumber = slot.ControllerNumber,
@@ -41,7 +41,7 @@ public static partial class VmStorageService
             if (AtSlot(t.Drive, target)) return ApiResponse.Ok();
             using var vm = WmiApi.GetVmComputerSystem(vmId);
             using var settings = vm == null ? null : WmiApi.GetVmSettings(vm);
-            if (settings == null) return Conflict("虚拟机配置已变化。");
+            if (settings == null) return Conflict(SR.Storage_VmConfigurationChanged);
             var ownership = new VmStorageCreationOwnership();
             ApiResponse result;
             try { result = await MoveToController(); }
@@ -70,16 +70,16 @@ public static partial class VmStorageService
                         p => { p["AffectedConfiguration"] = settings.Path.Path; p["ResourceSettings"] = new[] { controllerXml }; });
                     var after = await ReadCreatedStorageResourcesAsync(settings);
                     var owned = ownership.RecordCreation(added, after.Data, 6);
-                    if (ownership.IsUncertain) return ApiResponse.Fail("新增控制器的归属待确认，请检查虚拟机。", kind: ApiErrorKind.OutcomeUnknown);
+                    if (ownership.IsUncertain) return ApiResponse.Fail(SR.Storage_NewControllerOwnershipPending, kind: ApiErrorKind.OutcomeUnknown);
                     if (!added.Response.Success) return added.Response;
                     var refreshed = Require(after).Where(r => r.ResourceType == 6).ToList();
                     if (owned == null || refreshed.Count != controllers.Count + 1)
-                        return Conflict("控制器清单发生变化。");
+                        return Conflict(SR.Storage_ControllerListChanged);
                     controllers = refreshed;
                 }
                 var controller = resourceType == 6 ? controllers.ElementAtOrDefault(target.ControllerNumber)
                     : controllers.SingleOrDefault(c => int.TryParse(c.InstanceId.Split('\\')[^1], out int n) && n == target.ControllerNumber);
-                if (controller == null) return Conflict("未找到目标控制器。");
+                if (controller == null) return Conflict(SR.Storage_TargetControllerNotFound);
                 var fresh = await GetVmStorageItemsAsync(vmId);
                 var selected = Require(VmStorageRemoval.Select(vmId, t.Drive.SelectionToken, fresh));
                 string? changed = ValidateMove(Require(await VmConfigurationState.ReadAsync(vmId)), selected, target, Require(fresh));
@@ -97,7 +97,7 @@ public static partial class VmStorageService
                     && string.Equals(d.Selection?.Controller.InstanceId, controller.InstanceId, StringComparison.OrdinalIgnoreCase)
                     && d.DriveType == selected.DriveType && d.DiskType == selected.DiskType
                     && string.Equals(d.PathOrDiskNumber, selected.PathOrDiskNumber, StringComparison.OrdinalIgnoreCase));
-                return confirmed ? ApiResponse.Ok() : ApiResponse.Fail("迁移已提交，请核对新槽位和介质。", kind: ApiErrorKind.CleanupRequired);
+                return confirmed ? ApiResponse.Ok() : ApiResponse.Fail(SR.Storage_SlotMoveSubmittedVerify, kind: ApiErrorKind.CleanupRequired);
             }
         }, slotOnly: true);
 
@@ -151,7 +151,7 @@ public static partial class VmStorageService
         {
             var owner = assignments.FirstOrDefault(a => a.Drive.DriveType == "DvdDrive" &&
                 string.Equals(a.Drive.PathOrDiskNumber, device.PnpDeviceId, StringComparison.OrdinalIgnoreCase));
-            Add(null, device, owner.VmId, generation == 1, generation == 1 ? "可直通。" : "物理光驱仅支持第一代虚拟机。");
+            Add(null, device, owner.VmId, generation == 1, generation == 1 ? SR.Storage_AvailableForPassthrough : SR.Storage_PhysicalOpticalGen1Only);
         }
         return result.OrderBy(r => r.Availability).ThenByDescending(r => r.OwnerVmId == vmId)
             .ThenBy(r => r.Disk?.Number ?? int.MaxValue).ThenBy(r => r.OpticalDrive?.PnpDeviceId, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -159,7 +159,7 @@ public static partial class VmStorageService
         void Add(HostDiskInfo? disk, HostOpticalDriveInfo? dvd, Guid owner, bool available, string message)
         {
             if (owner != Guid.Empty)
-                result.Add(new(disk, dvd, VmPassthroughAvailability.Assigned, owner, owner == vmId ? "已分配给当前虚拟机。" : $"已分配给虚拟机 {owner:D}。"));
+                result.Add(new(disk, dvd, VmPassthroughAvailability.Assigned, owner, owner == vmId ? SR.Storage_AssignedToCurrentVm : SR.Storage_AssignedToVm(owner)));
             else result.Add(new(disk, dvd, available ? VmPassthroughAvailability.Available : VmPassthroughAvailability.Unavailable, null, message));
         }
     }

@@ -97,7 +97,7 @@ public sealed record VmModificationCondition
         => Denied("Requires an Intel processor.", ApiErrorKind.Unsupported, ConditionReasonCode.RequiresIntel);
 
     internal static VmModificationCondition RequiresAmd()
-        => Denied("仅支持 AMD 处理器平台。", ApiErrorKind.Unsupported, ConditionReasonCode.None);
+        => Denied(SR.Query_AmdPlatformOnly, ApiErrorKind.Unsupported, ConditionReasonCode.None);
 
     internal static VmModificationCondition RequiresHardwareIsolation()
         => Denied("Host lacks hardware isolation support.", ApiErrorKind.Unsupported, ConditionReasonCode.RequiresHardwareIsolation);

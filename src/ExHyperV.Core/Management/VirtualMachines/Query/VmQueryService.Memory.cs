@@ -32,7 +32,7 @@ public partial class VmQueryService
             {
                 if (!Guid.TryParse(row.Id, out var id) || id == Guid.Empty || result.ContainsKey(id))
                     return ApiResponse<Dictionary<Guid, VmDynamicMemoryData>>.Fail(
-                        "内存摘要包含无效或重复的虚拟机 GUID，不能归属样本。", kind: ApiErrorKind.AmbiguousTarget);
+                        SR.Query_MemorySummaryInvalidOrDuplicateGuid, kind: ApiErrorKind.AmbiguousTarget);
                 bool? dynamicEnabled = settings.Success ? dynamicSettings.GetValueOrDefault(id) : null;
                 var data = MapRuntimeMemory(row.Assigned, row.Available, row.State, dynamicEnabled, observed, row.AvailableBuffer);
                 if (!settings.Success)
@@ -104,13 +104,13 @@ public partial class VmQueryService
             if (!counters.Success || !afterSuccess)
                 failure = new(!counters.Success && (counters.ErrorKind == ApiErrorKind.Unsupported
                     || counters.Code == (int)ManagementStatus.InvalidClass) ? PerformanceSampleState.Unsupported : PerformanceSampleState.Failed,
-                    observed, !counters.Success ? counters.Error : "读取内存平衡器后的虚拟机状态摘要失败。");
+                    observed, !counters.Success ? counters.Error : SR.Query_MemoryBalancerSummaryFailed);
             else if (string.IsNullOrEmpty(counterName)
                 || before.Count(item => string.Equals(PerfCounterInstanceName.Normalize(item.Name), counterName, StringComparison.OrdinalIgnoreCase)) != 1
                 || afterRows.Count(item => string.Equals(PerfCounterInstanceName.Normalize(item.Name), counterName, StringComparison.OrdinalIgnoreCase)) != 1
                 || afterRows.Count(item => string.Equals(item.Id, row.Id, StringComparison.OrdinalIgnoreCase)) != 1
                 || (counters.Data ?? []).Any(item => PerfCounterInstanceName.HasDuplicateSuffix(item.Name, counterName)))
-                failure = new(PerformanceSampleState.Ambiguous, observed, "内存计数器名称无法唯一对应虚拟机 GUID。");
+                failure = new(PerformanceSampleState.Ambiguous, observed, SR.Query_MemoryCounterNameAmbiguous);
             else
             {
                 var owner = afterRows.Single(item => string.Equals(item.Id, row.Id, StringComparison.OrdinalIgnoreCase));
@@ -118,10 +118,10 @@ public partial class VmQueryService
                 if (!string.Equals(owner.Name, row.Name, StringComparison.OrdinalIgnoreCase)
                     || !VmMapper.IsActiveState(owner.State) || row.Uptime == 0 || owner.Uptime < row.Uptime
                     || !Equals(owner.Assigned, row.Assigned))
-                    failure = new(PerformanceSampleState.Unavailable, observed, "内存采样期间虚拟机身份、运行状态或分配量发生变化。");
+                    failure = new(PerformanceSampleState.Unavailable, observed, SR.Query_VmChangedDuringMemorySample);
                 else if (matches.Length != 1)
                     failure = new(matches.Length > 1 ? PerformanceSampleState.Ambiguous : PerformanceSampleState.Unavailable,
-                        observed, "未取得唯一的来宾内存需求计数器。");
+                        observed, SR.Query_UniqueMemoryDemandCounterMissing);
                 else
                 {
                     result[id] = MapBalancerMemoryCounters(data, matches[0].Pressure, matches[0].Visible,
@@ -150,7 +150,7 @@ public partial class VmQueryService
             if (data.AssignedSample?.IsValid != true || data.AssignedMiB <= 0
                 || pressurePercent <= 0 || visibleMiB <= 0 || physicalMiB != data.AssignedMiB)
                 return ApplyBalancerFailure(data, new(PerformanceSampleState.Unavailable, observed,
-                    "来宾内存需求尚未就绪，或计数器分配量与虚拟机摘要不一致。"), dynamicEnabled);
+                    SR.Query_GuestMemoryDemandNotReady), dynamicEnabled);
 
             var demandMiB = checked((long)decimal.Round(pressurePercent * visibleMiB / 100m, 0, MidpointRounding.AwayFromZero));
             var roundedPressure = checked((int)decimal.Round(pressurePercent, 0, MidpointRounding.AwayFromZero));
@@ -163,9 +163,9 @@ public partial class VmQueryService
                 GuestVisibleMiB = visibleMiB,
                 GuestVisibleSample = valid,
                 GuestAvailableMiB = guestAvailable != null ? Math.Max(0L, Convert.ToInt64(guestAvailable)) : 0,
-                GuestAvailableSample = guestAvailable != null ? valid : new(PerformanceSampleState.Unavailable, observed, "未取得来宾可用内存计数器。"),
+                GuestAvailableSample = guestAvailable != null ? valid : new(PerformanceSampleState.Unavailable, observed, SR.Query_GuestMemoryCounterMissing),
                 SmartPagingMiB = smartPaging != null ? Math.Max(0L, Convert.ToInt64(smartPaging)) : 0,
-                SmartPagingSample = smartPaging != null ? valid : new(PerformanceSampleState.Unavailable, observed, "未取得智能分页计数器。")
+                SmartPagingSample = smartPaging != null ? valid : new(PerformanceSampleState.Unavailable, observed, SR.Query_SmartPagingCounterMissing)
             };
 
             if (dynamicEnabled != true)
@@ -224,11 +224,11 @@ public partial class VmQueryService
     internal static VmDynamicMemoryData MapRuntimeMemory(object? assigned, object? available,
         ushort state, bool? dynamicEnabled, DateTimeOffset observed, object? availableBuffer = null)
     {
-        var assignedInfo = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observed, "未取得已分配内存。");
-        var availableInfo = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observed, "未确认动态内存配置或来宾可用内存。");
-        var bufferInfo = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observed, "未确认动态内存配置或可用内存缓冲。");
-        var demandInfo = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observed, "未取得内存需求。");
-        var balancerPending = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observed, "未取得动态内存平衡器计数器。");
+        var assignedInfo = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observed, SR.Query_AssignedMemoryUnavailable);
+        var availableInfo = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observed, SR.Query_GuestMemoryConfigUnconfirmed);
+        var bufferInfo = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observed, SR.Query_MemoryBufferConfigUnconfirmed);
+        var demandInfo = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observed, SR.Query_MemoryDemandUnavailable);
+        var balancerPending = new PerformanceSampleInfo(PerformanceSampleState.Unavailable, observed, SR.Query_MemoryBalancerCounterMissing);
         long assignedMiB = 0;
         int availablePercent = 0;
         int availableBufferPercent = 0;
@@ -270,13 +270,13 @@ public partial class VmQueryService
                 assignedMiB = Convert.ToInt64(assigned);
                 assignedInfo = assignedMiB > 0
                     ? new(PerformanceSampleState.Valid, observed)
-                    : new(PerformanceSampleState.Unavailable, observed, "运行中的虚拟机未报告正数已分配内存。");
+                    : new(PerformanceSampleState.Unavailable, observed, SR.Query_AssignedMemoryNotPositive);
             }
             catch (Exception error) { assignedInfo = new(PerformanceSampleState.Failed, observed, error.Message); }
         }
         if (dynamicEnabled == false)
         {
-            availableInfo = new(PerformanceSampleState.NotApplicable, observed, "未启用动态内存，此字段不适用。");
+            availableInfo = new(PerformanceSampleState.NotApplicable, observed, SR.Query_DynamicMemoryNotEnabled);
             bufferInfo = availableInfo;
         }
         else if (dynamicEnabled == true)
@@ -289,7 +289,7 @@ public partial class VmQueryService
                     // Microsoft documents negative MemoryAvailable as demand exceeding assigned memory.
                     availableInfo = availablePercent <= 100
                         ? new(PerformanceSampleState.Valid, observed)
-                        : new(PerformanceSampleState.Unavailable, observed, "来宾可用内存比例超出有效范围。");
+                        : new(PerformanceSampleState.Unavailable, observed, SR.Query_GuestAvailableMemoryOutOfRange);
                 }
                 catch (Exception error) { availableInfo = new(PerformanceSampleState.Failed, observed, error.Message); }
             }
@@ -305,7 +305,7 @@ public partial class VmQueryService
                     }
                     else
                     {
-                        bufferInfo = new(PerformanceSampleState.Unavailable, observed, "可用内存缓冲尚未就绪。");
+                        bufferInfo = new(PerformanceSampleState.Unavailable, observed, SR.Query_AvailableMemoryBufferNotReady);
                     }
                 }
                 catch (Exception error) { bufferInfo = new(PerformanceSampleState.Failed, observed, error.Message); }

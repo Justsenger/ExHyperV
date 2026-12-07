@@ -14,7 +14,7 @@ public static class VmCheckpointGlobalFields
     /// <modification kind="supported" input="enabled" submission="单项提交">重新启用时开启虚拟机快照功能。<see cref="VmCheckpointService.SetCheckpointsEnabledAsync"/></modification>
     /// <values kind="options"><c>true</c>：允许创建快照，<c>false</c>：禁止创建快照。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<bool> Enabled = new("CheckpointGlobal.Enabled", "快照开关", "快照", VmQueryCollection.VirtualMachine, "Settings", "UserSnapshotType", o => Convert.ToByte(o) != 2);
+    public static readonly VmQueryField<bool> Enabled = new("CheckpointGlobal.Enabled", nameof(SR.Query_CheckpointGlobal_Enabled), nameof(SR.QueryCategory_Snapshot), VmQueryCollection.VirtualMachine, "Settings", "UserSnapshotType", o => Convert.ToByte(o) != 2);
 
     internal static readonly VmQueryField[] Items = [Enabled];
 }

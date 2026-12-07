@@ -56,7 +56,7 @@
 
 ### 语言
 
-通过 `--lang auto|zh-CN|zh-TW|en`（或环境变量 `EXHYPERV_MCP_LANG`）指定工具描述、提示词与错误信息语言。
+通过 `--lang auto|zh-CN|en`（或环境变量 `EXHYPERV_MCP_LANG`）指定工具描述、提示词与错误信息语言。
 
 ## stdio 接入
 

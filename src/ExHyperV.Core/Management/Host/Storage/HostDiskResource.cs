@@ -21,7 +21,7 @@ internal static class HostDiskResource
         // 卷号与 FileId128 使大小写、链接和重命名别名仍指向同一个协调资源。
         // https://learn.microsoft.com/windows/win32/api/winbase/ns-winbase-file_id_info
         using SafeFileHandle file = CreateFileW(Path.GetFullPath(imagePath), 0, 7, 0, 3, 0, 0);
-        if (file.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error(), "无法读取映像文件身份，未执行存储操作。");
+        if (file.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error(), SR.HostStorage_ImageIdentityReadFailed);
         return Image(file);
     }
 
@@ -45,7 +45,7 @@ internal static class HostDiskResource
             if (handle.IsInvalid || !GetFileInformationByHandleEx(handle, 9, out AttributeTag tag, 8))
                 throw new Win32Exception(Marshal.GetLastWin32Error(), path);
             if ((tag.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
-                throw new IOException("不是可核实的常规目录：" + path);
+                throw new IOException(SR.HostStorage_NotVerifiableDirectory + path);
             return handle;
         }
         catch { handle.Dispose(); throw; }
@@ -54,9 +54,9 @@ internal static class HostDiskResource
     internal static string Image(SafeFileHandle file)
     {
         if (!GetFileInformationByHandleEx(file, 18 /* FileIdInfo */, out FileIdentity identity, 24))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "无法读取映像文件身份，未执行存储操作。");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), SR.HostStorage_ImageIdentityReadFailed);
         if (identity.IdLow == 0 && identity.IdHigh == 0)
-            throw new NotSupportedException("文件系统没有提供可用的映像文件身份，未执行存储操作。");
+            throw new NotSupportedException(SR.HostStorage_ImageIdentityUnavailable);
         return $"0:image:{identity.VolumeSerial:X16}:{identity.IdLow:X16}:{identity.IdHigh:X16}";
     }
 

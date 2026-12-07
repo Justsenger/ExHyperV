@@ -13,7 +13,7 @@ public static class VmGpuFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> HostDeviceInstanceId = new("Gpu.HostDeviceInstanceId", "宿主 GPU 身份", "GPU", VmQueryCollection.GpuAssignments, "Gpu", "HostDeviceInstanceId");
+    public static readonly VmQueryField<string> HostDeviceInstanceId = new("Gpu.HostDeviceInstanceId", nameof(SR.Query_Gpu_HostDeviceInstanceId), "GPU", VmQueryCollection.GpuAssignments, "Gpu", "HostDeviceInstanceId");
 
     /// <summary>GPU 名称：当前 GPU 分区关联的宿主 GPU 显示名称。</summary>
     /// <fielddoc>
@@ -22,7 +22,7 @@ public static class VmGpuFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> Name = new("Gpu.Name", "GPU 名称", "GPU", VmQueryCollection.GpuAssignments, "Gpu", "Name");
+    public static readonly VmQueryField<string> Name = new("Gpu.Name", nameof(SR.Query_Gpu_Name), "GPU", VmQueryCollection.GpuAssignments, "Gpu", "Name");
 
     /// <summary>GPU 芯片商：关联宿主 GPU 的芯片制造商名称。</summary>
     /// <fielddoc>
@@ -31,7 +31,7 @@ public static class VmGpuFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> Manu = new("Gpu.Manu", "GPU 芯片商", "GPU", VmQueryCollection.GpuAssignments, "Gpu", "Manu");
+    public static readonly VmQueryField<string> Manu = new("Gpu.Manu", nameof(SR.Query_Gpu_Manu), "GPU", VmQueryCollection.GpuAssignments, "Gpu", "Manu");
 
     /// <summary>GPU 板卡商：关联宿主 GPU 的板卡厂商名称。</summary>
     /// <fielddoc>
@@ -40,7 +40,7 @@ public static class VmGpuFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> Vendor = new("Gpu.Vendor", "GPU 板卡商", "GPU", VmQueryCollection.GpuAssignments, "Gpu", "Vendor");
+    public static readonly VmQueryField<string> Vendor = new("Gpu.Vendor", nameof(SR.Query_Gpu_Vendor), "GPU", VmQueryCollection.GpuAssignments, "Gpu", "Vendor");
 
     /// <summary>宿主驱动版本：关联宿主 GPU 当前安装的驱动版本。</summary>
     /// <fielddoc>
@@ -49,7 +49,7 @@ public static class VmGpuFields
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> DriverVersion = new("Gpu.DriverVersion", "宿主驱动版本", "GPU", VmQueryCollection.GpuAssignments, "Gpu", "DriverVersion");
+    public static readonly VmQueryField<string> DriverVersion = new("Gpu.DriverVersion", nameof(SR.Query_Gpu_DriverVersion), "GPU", VmQueryCollection.GpuAssignments, "Gpu", "DriverVersion");
 
     /// <summary>宿主专用显存容量：关联宿主 GPU 的 DXGI 专用显存容量，单位为字节。</summary>
     /// <fielddoc>
@@ -59,7 +59,7 @@ public static class VmGpuFields
     /// <modification kind="readonly" />
     /// <values kind="format">单位为字节；<c>1073741824</c> 表示 1 GiB，<c>0</c> 是有效容量。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> MemoryBytes = new("Gpu.MemoryBytes", "宿主专用显存容量", "GPU", VmQueryCollection.GpuAssignments, "Gpu", "MemoryBytes");
+    public static readonly VmQueryField<ulong> MemoryBytes = new("Gpu.MemoryBytes", nameof(SR.Query_Gpu_MemoryBytes), "GPU", VmQueryCollection.GpuAssignments, "Gpu", "MemoryBytes");
 
     /// <summary>宿主共享显存上限：关联宿主 GPU 的 DXGI 共享系统显存上限，单位为字节。</summary>
     /// <fielddoc>
@@ -69,7 +69,7 @@ public static class VmGpuFields
     /// <modification kind="readonly" />
     /// <values kind="format">单位为字节；<c>1073741824</c> 表示 1 GiB。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<ulong> SharedSystemMemoryBytes = new("Gpu.SharedSystemMemoryBytes", "宿主共享显存上限", "GPU", VmQueryCollection.GpuAssignments, "Gpu", "SharedSystemMemoryBytes");
+    public static readonly VmQueryField<ulong> SharedSystemMemoryBytes = new("Gpu.SharedSystemMemoryBytes", nameof(SR.Query_Gpu_SharedSystemMemoryBytes), "GPU", VmQueryCollection.GpuAssignments, "Gpu", "SharedSystemMemoryBytes");
 
     /// <summary>设备类别：区分图形显示适配器（Gpu）与可分区 NPU / 计算加速器（Npu）。</summary>
     /// <fielddoc>
@@ -79,7 +79,7 @@ public static class VmGpuFields
     /// <modification kind="readonly" />
     /// <values kind="options"><c>Gpu</c> 表示显示适配器，<c>Npu</c> 表示计算加速器（NPU-PV）。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<GpuDeviceKind> DeviceKind = new("Gpu.DeviceKind", "设备类别", "GPU", VmQueryCollection.GpuAssignments, "Gpu", "DeviceKind");
+    public static readonly VmQueryField<GpuDeviceKind> DeviceKind = new("Gpu.DeviceKind", nameof(SR.Query_Gpu_DeviceKind), "GPU", VmQueryCollection.GpuAssignments, "Gpu", "DeviceKind");
 
     internal static readonly VmQueryField[] Items = [HostDeviceInstanceId, Name, Manu, Vendor, DriverVersion, MemoryBytes, SharedSystemMemoryBytes, DeviceKind];
 }

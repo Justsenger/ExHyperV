@@ -35,7 +35,7 @@ internal static class RootAffinityWorkflow
                 status = CpuAffinityService.SaveStatus.Applied;
             }
             else if (CanQueue(state)) status = CpuAffinityService.SaveStatus.Queued;
-            else return Failed(ApiResponse.Fail("虚拟机正在转换状态，暂不能保存 CPU 亲和性。",
+            else return Failed(ApiResponse.Fail(SR.Processor_VmTransitioningCannotSave,
                 kind: ApiErrorKind.InvalidState));
 
             mutationAttempted = true;
@@ -57,7 +57,7 @@ internal static class RootAffinityWorkflow
                 Error = saved.Success ? null : saved.Error,
                 ErrorKind = saved.ErrorKind, ErrorCode = saved.Code, ErrorSource = saved.ErrorSource,
                 SavedPreferenceStatus = saved.Success ? assessment.Status : CpuAffinityService.PreferenceStatus.EnvironmentUnverified,
-                SavedPreferenceIssue = saved.Success ? assessment.Issue : "本次选择未确认保存成功。"
+                SavedPreferenceIssue = saved.Success ? assessment.Issue : SR.Processor_SelectionSaveUnconfirmed
             };
         }
         catch (CoreOperationException error) { return Failed(error.Result); }
@@ -79,11 +79,11 @@ internal static class RootAffinityWorkflow
         if (HasProcess(state))
             current = Require(await operations.ReadProcess(vmId).ConfigureAwait(false));
         else if (!CanQueue(state))
-            throw Failure("虚拟机正在转换状态，无法确认当前 CPU 亲和性。", ApiErrorKind.InvalidState);
+            throw Failure(SR.Processor_VmTransitioningCannotConfirm, ApiErrorKind.InvalidState);
 
         ushort confirmed = Require(await operations.ReadVmState(vmId).ConfigureAwait(false));
         if (confirmed != state)
-            throw Failure("读取期间虚拟机状态发生变化，请重新读取。", ApiErrorKind.Conflict);
+            throw Failure(SR.Processor_VmStateChangedOnRead, ApiErrorKind.Conflict);
         return new(VmMapper.MapState(state), current is null ? null : DecodeMask(current.Mask),
             saved.Preference is null ? null : Array.AsReadOnly(saved.Preference.LogicalProcessors), current?.ProcessId, current?.CreationTime)
         { SavedPreferenceStatus = saved.Status, SavedPreferenceIssue = saved.Issue };
@@ -118,7 +118,7 @@ internal static class RootAffinityWorkflow
             if (!HasProcess(state))
             {
                 if (state is 10 or 32770 or 32771 or 32777) continue;
-                throw Failure("虚拟机当前状态不允许恢复 CPU 亲和性。", ApiErrorKind.InvalidState);
+                throw Failure(SR.Processor_VmStateDisallowsRestore, ApiErrorKind.InvalidState);
             }
             cancellationToken.ThrowIfCancellationRequested();
             // 每次实际尝试前重新核实，不用进入等待循环前的旧环境放行后续重试。
@@ -148,9 +148,9 @@ internal static class RootAffinityWorkflow
     {
         int[] indices = selection.Distinct().Order().ToArray();
         if (topology.Group != 0 || topology.ActiveMask == 0)
-            throw Failure("Root 亲和性要求有效的单 Windows 处理器组拓扑。", ApiErrorKind.Unsupported);
+            throw Failure(SR.Processor_RootAffinityTopologyRequired, ApiErrorKind.Unsupported);
         if (indices.Any(index => index is < 0 or >= 64 || (topology.ActiveMask & (1UL << index)) == 0))
-            throw Failure("所选处理器不在当前宿主允许的处理器范围中。", ApiErrorKind.InvalidArgument);
+            throw Failure(SR.Processor_SelectedCpusOutOfHostRange, ApiErrorKind.InvalidArgument);
         return indices;
     }
 
@@ -162,7 +162,7 @@ internal static class RootAffinityWorkflow
     {
         if (value is null) return (null, CpuAffinityService.PreferenceStatus.None, null);
         if (!AffinityPreference.TryRead(value, out var preference))
-            return (null, CpuAffinityService.PreferenceStatus.InvalidConfiguration, "保存的亲和性内容无效，未自动应用；原元数据保留。");
+            return (null, CpuAffinityService.PreferenceStatus.InvalidConfiguration, SR.Processor_SavedAffinityInvalidNotApplied);
         var environment = preference!.CanCompareEnvironment(AffinityPreference.RootBackend)
             ? await AffinityPreference.ReadEnvironmentAsync(operations.ReadEnvironment).ConfigureAwait(false) : null;
         var result = preference.Check(AffinityPreference.RootBackend, environment);
@@ -175,7 +175,7 @@ internal static class RootAffinityWorkflow
     private static T Require<T>(ApiResponse<T> response)
     {
         if (response.HasData) return response.Data;
-        throw new CoreOperationException(ApiResponse.Fail(response.Success ? "未返回所需的亲和性数据。" : response.Error,
+        throw new CoreOperationException(ApiResponse.Fail(response.Success ? SR.Processor_AffinityDataMissing : response.Error,
             response.Code, response.ErrorSource, response.Exception, response.Success ? ApiErrorKind.InvalidState : response.ErrorKind));
     }
 
@@ -186,6 +186,6 @@ internal static class RootAffinityWorkflow
     {
         Error = error.Error, ErrorKind = error.ErrorKind, ErrorCode = error.Code, ErrorSource = error.ErrorSource,
         SavedPreferenceStatus = CpuAffinityService.PreferenceStatus.EnvironmentUnverified,
-        SavedPreferenceIssue = "本次选择未确认保存成功。"
+        SavedPreferenceIssue = SR.Processor_SelectionSaveUnconfirmed
     };
 }

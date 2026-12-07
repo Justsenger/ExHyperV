@@ -185,8 +185,8 @@ internal sealed class DriverInfFile : IDisposable
     }
 
     private InvalidOperationException ReadError(string operation, int error, uint line = 0) =>
-        new($"无法读取驱动 INF：{_path}；{operation} 返回 0x{error:X8}。" +
-            (line == 0 ? string.Empty : $" 错误行：{line}。"), new Win32Exception(error));
+        new(SR.Infra_DriverInfReadFailed(_path,operation,error) +
+            (line == 0 ? string.Empty : SR.Infra_DriverInfErrorLine(line)), new Win32Exception(error));
 
     [StructLayout(LayoutKind.Sequential)]
     private struct InfContext

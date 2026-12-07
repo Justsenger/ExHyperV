@@ -180,8 +180,8 @@ public sealed class VmImportBatchSession : IAsyncDisposable
             : failed || RetainedPaths.Count > 0 ? VmImportCleanupState.Failed : VmImportCleanupState.Completed;
         var errors = VirtualMachines.Select(session => session.CleanupError)
             .Where(error => !string.IsNullOrWhiteSpace(error)).Distinct().ToList();
-        if (blocked) errors.Add("原生操作或计划系统清理结果未确认，相关工作资源已保留。");
-        else if (failed || RetainedPaths.Count > 0) errors.Add("部分导入工作资源未能删除。");
+        if (blocked) errors.Add(SR.VmImport_CleanupResultUnconfirmed);
+        else if (failed || RetainedPaths.Count > 0) errors.Add(SR.VmImport_WorkingResourcesDeleteFailed);
         CleanupError = errors.Count > 0 ? string.Join(Environment.NewLine, errors) : null;
     }
 

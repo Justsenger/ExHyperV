@@ -95,14 +95,14 @@ namespace ExHyperV.Services
         /// <returns>是否允许修改及代数、电源状态或设置依赖方面的原因。</returns>
         public static VmModificationCondition GetModificationCondition(int generation, VmState state, VmSecurityInfo current, Setting setting)
         {
-            if (!Enum.IsDefined(setting)) return VmModificationCondition.Denied("未知的安全设置。", ApiErrorKind.InvalidArgument);
-            if (generation != 2) return VmModificationCondition.Unsupported("安全设置适用于第二代虚拟机。");
+            if (!Enum.IsDefined(setting)) return VmModificationCondition.Denied(SR.Security_UnknownSetting, ApiErrorKind.InvalidArgument);
+            if (generation != 2) return VmModificationCondition.Unsupported(SR.Security_SettingsRequireGen2);
             var power = VmModificationCondition.PoweredOff(state);
             if (!power.CanModify) return power;
             if (current.Shielded && setting != Setting.Shielding)
-                return VmModificationCondition.Denied("请先关闭屏蔽保护。");
+                return VmModificationCondition.Denied(SR.Security_DisableShieldingFirst);
             if (setting == Setting.SecureBootTemplate && !current.SecureBootEnabled)
-                return VmModificationCondition.Denied("请先开启安全启动。");
+                return VmModificationCondition.Denied(SR.Security_EnableSecureBootFirst);
             return VmModificationCondition.Allowed;
         }
 
@@ -112,7 +112,7 @@ namespace ExHyperV.Services
 
         private static async Task<ApiResponse> ValidateSettingAsync(Guid vmId, Setting setting)
         {
-            if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var state = await VmConfigurationState.ReadAsync(vmId);
             if (!state.HasData) return Failure(state);
             var current = await GetSecuritySettingsAsync(vmId);
@@ -125,7 +125,7 @@ namespace ExHyperV.Services
         /// <returns>安全配置视图或查询失败。此模型把 null 或非 bool 的属性值折为 false，需要区分缺测与关闭时使用相应 VmSecurityFields 查询结果。</returns>
         public static async Task<ApiResponse<VmSecurityInfo>> GetSecuritySettingsAsync(Guid vmId)
         {
-            if (vmId == Guid.Empty) return ApiResponse<VmSecurityInfo>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (vmId == Guid.Empty) return ApiResponse<VmSecurityInfo>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var sb = await WmiApi.QueryFirstAsync(
                 $"SELECT SecureBootEnabled, SecureBootTemplateId FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
                 obj => new { Sb = obj["SecureBootEnabled"] is bool b && b, Tpl = obj["SecureBootTemplateId"]?.ToString() ?? string.Empty }, WmiScope.HyperV);
@@ -170,7 +170,7 @@ namespace ExHyperV.Services
             {
                 if (string.IsNullOrEmpty(value.Id)) continue;
                 if (!Guid.TryParse(value.Id, out Guid id) || id == Guid.Empty)
-                    return ApiResponse<IReadOnlyList<SecureBootTemplate>>.Fail("宿主返回的安全启动模板身份无效。", kind: ApiErrorKind.OperationFailed);
+                    return ApiResponse<IReadOnlyList<SecureBootTemplate>>.Fail(SR.Security_SecureBootTemplateIdInvalid, kind: ApiErrorKind.OperationFailed);
                 if (seen.Add(id)) templates.Add(new(value.Name, id));
             }
             return ApiResponse<IReadOnlyList<SecureBootTemplate>>.Ok(templates.AsReadOnly());
@@ -197,7 +197,7 @@ namespace ExHyperV.Services
         public static Task<ApiResponse> SetSecureBootTemplateAsync(Guid vmId, Guid templateId) =>
             VmSettingsWriteLock.RunAsync(vmId, async () =>
         {
-            if (templateId == Guid.Empty) return ApiResponse.Fail("安全启动模板 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (templateId == Guid.Empty) return ApiResponse.Fail(SR.Security_SecureBootTemplateGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var validation = await ValidateSettingAsync(vmId, Setting.SecureBootTemplate);
             if (!validation.Success) return validation;
             return await WmiApi.WithObjectAsync(SystemSettingWql(vmId),

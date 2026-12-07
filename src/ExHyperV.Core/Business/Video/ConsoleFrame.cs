@@ -175,12 +175,12 @@ public sealed class ConsoleFrame : IDisposable
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sequence);
         if (stride <= 0 || stride % 4 != 0 || stride < (long)width * 4)
-            throw new ArgumentOutOfRangeException(nameof(stride), "行长度必须容纳完整 BGRA32 像素并按 4 字节对齐。");
+            throw new ArgumentOutOfRangeException(nameof(stride), SR.Console_RowStrideAlignmentInvalid);
         long byteLength = (long)stride * height;
         if (byteLength > int.MaxValue)
-            throw new ArgumentOutOfRangeException(nameof(height), "帧字节数超出托管内存长度范围。");
+            throw new ArgumentOutOfRangeException(nameof(height), SR.Console_FrameByteCountOutOfRange);
         if (pixels.Length != byteLength)
-            throw new ArgumentException("像素内存长度必须等于行长度乘以图像高度。", nameof(pixels));
+            throw new ArgumentException(SR.Console_PixelBufferLengthMismatch, nameof(pixels));
         return new SharedPixels(pixels, owner);
     }
 
@@ -225,7 +225,7 @@ public sealed class ConsoleFrame : IDisposable
             ConsoleFrameUpdateKind.Full => moves.Count == 0 && dirty.Count == 1 && dirty[0] == desktop,
             _ => false
         };
-        if (!valid) throw new ArgumentException("更新类型与区域列表不匹配。", nameof(kind));
+        if (!valid) throw new ArgumentException(SR.Console_UpdateTypeRegionMismatch, nameof(kind));
         ConsoleFrameRegion bounds = default;
         foreach (var region in dirty) Include(region);
         foreach (var move in moves)

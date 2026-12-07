@@ -263,7 +263,7 @@ public sealed partial class VmNetworkSettingsView
     private FrameworkElement PillCard<T>(string title, string help, T selected, Action<T> change, params (T Value, string Label)[] choices)
         where T : struct, Enum
     {
-        var pill = new SettingsSegmentedPill { Width = choices.Length * 80 };
+        var pill = new SettingsSegmentedPill { MinWidth = choices.Length * 80 };
         if (pill.Content is Border track) track.Height = 38;
         pill.SetOptions(choices.Select(item => new SettingOption(item.Value, item.Label)));
         pill.SelectedValue = selected;
@@ -497,14 +497,14 @@ public sealed partial class VmNetworkSettingsView
             catch (Exception ex) { result = ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OutcomeUnknown); }
             if (!result.Success)
             {
-                string applied = completed.Count == 0 ? "" : L10n.Format("Net_AppliedStep", string.Join("、", completed));
+                string applied = completed.Count == 0 ? "" : L10n.Format("Net_AppliedStep", string.Join(L10n.Get("Common_ListSeparator"), completed));
                 await FinishWriteAsync("", L10n.Format("Net_StepIncomplete", applied, label, CoreMessageResolver.ResolveError(result)), result.ErrorKind);
                 return;
             }
             completed.Add(label);
         }
         string successText = completed.Count is > 0 and <= 2
-            ? L10n.Format("Net_SettingsAppliedItems", a.Name, string.Join("、", completed))
+            ? L10n.Format("Net_SettingsAppliedItems", a.Name, string.Join(L10n.Get("Common_ListSeparator"), completed))
             : L10n.Format("Net_PortPolicyApplied", a.Name);
         await FinishWriteAsync(successText, null, ApiErrorKind.None);
     }

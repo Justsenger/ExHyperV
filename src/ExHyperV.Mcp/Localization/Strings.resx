@@ -18,7 +18,7 @@ stdio: ExHyperV.Mcp.exe
 HTTP : ExHyperV.Mcp.exe --transport http [--url http://127.0.0.1:5188]
 MCP endpoint: listen URL + /mcp. Set EXHYPERV_MCP_TOKEN (at least 32 chars) before listening on LAN.
 Management actions use the Windows token of the server process. Start HTTP mode manually and press Ctrl+C to stop.
---lang auto|zh-CN|zh-TW|en selects interface and tool schema language (or set EXHYPERV_MCP_LANG).
+--lang auto|zh-CN|en selects interface and tool schema language (or set EXHYPERV_MCP_LANG).
 --api-catalog exports the full Core API catalog.
 --read-only restricts to read-only operations, --toolsets host,vm,devices,console,utilities selects tool groups, --profile full|computer-use|lite|vm-ops selects a preset.
 --text-only-vision omits screenshot images and emits structured marks/changedText (or set EXHYPERV_MCP_TEXT_ONLY=1).
@@ -32,7 +32,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>MCP HTTP: {0}/mcp (auth: {1}, lang: {2})</value>
   </data>
   <data name="Err_InvalidLang" xml:space="preserve">
-    <value>--lang must be auto, zh-CN, zh-TW, or en.</value>
+    <value>--lang must be auto, zh-CN, or en.</value>
   </data>
   <data name="Err_UnknownArg" xml:space="preserve">
     <value>Unknown argument: {0}. Run with --help to see usage.</value>

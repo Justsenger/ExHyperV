@@ -638,7 +638,7 @@ namespace ExHyperV.Services
             RequireSuccess(defineResult);
 
             string createdSwitchPath = defineResult.Data?.SingleOrDefault()
-                ?? throw new CoreOperationException(ApiResponse.Fail("DefineSystem 未返回新交换机身份，无法确认所创建资源；未尝试按名称清理。",
+                ?? throw new CoreOperationException(ApiResponse.Fail(SR.Switch_NewIdentityMissingNoCleanup,
                     kind: ApiErrorKind.OutcomeUnknown));
             created(createdSwitchPath);
             using var switchObj = new ManagementObject(ms, new ManagementPath(createdSwitchPath), null);
@@ -1149,7 +1149,7 @@ namespace ExHyperV.Services
 
         private static async Task<ManagementObject> GetSwitchObjectAsync(Guid switchId)
         {
-            if (switchId == Guid.Empty) throw new ArgumentException("交换机 GUID 不能为空。", nameof(switchId));
+            if (switchId == Guid.Empty) throw new ArgumentException(SR.Switch_GuidRequired, nameof(switchId));
             var resp = await WmiApi.QueryAsync(
                 $"SELECT * FROM Msvm_VirtualEthernetSwitch WHERE Name = '{switchId:D}'",
                 obj => new ManagementObject(obj.Scope, obj.Path, null),
@@ -1158,7 +1158,7 @@ namespace ExHyperV.Services
             RequireSuccess(resp);
             if (resp.Data?.Count == 1) return resp.Data[0];
             foreach (var item in resp.Data ?? []) item.Dispose();
-            throw new CoreOperationException(ApiResponse.Fail($"无法唯一确定交换机 {switchId:D}。",
+            throw new CoreOperationException(ApiResponse.Fail(SR.Switch_NotUniquelyIdentified(switchId),
                 kind: resp.Data?.Count > 1 ? ApiErrorKind.AmbiguousTarget : ApiErrorKind.NotFound));
         }
 
@@ -1521,7 +1521,7 @@ namespace ExHyperV.Services
         {
             var ids = await GetHostConnectionIdsAsync(switchId);
             if (ids.Count > 1) throw new CoreOperationException(ApiResponse.Fail(
-                "此交换机连接多个宿主网卡，需要明确选择。", kind: ApiErrorKind.AmbiguousTarget));
+                SR.Switch_MultipleAdaptersRequireSelection, kind: ApiErrorKind.AmbiguousTarget));
             return ids.SingleOrDefault();
         }
 

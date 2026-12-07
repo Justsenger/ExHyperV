@@ -43,7 +43,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/",
@@ -105,7 +104,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/scale/25.04/gettingstarted/scalereleasenotes/",
@@ -167,7 +165,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/scale/24.10/gettingstarted/scalereleasenotes/",
@@ -229,7 +226,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/scale/24.04/gettingstarted/scalereleasenotes/",
@@ -291,7 +287,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/scale/23.10/gettingstarted/scalereleasenotes/",
@@ -353,7 +348,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/scale/22.12/gettingstarted/scalereleasenotes/",
@@ -415,7 +409,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/core/13.3/gettingstarted/corereleasenotes/",
@@ -477,7 +470,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
-            "zh-TW": "官方發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.truenas.com/docs/core/13.0/gettingstarted/corereleasenotes/",

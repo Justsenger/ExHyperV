@@ -26,7 +26,7 @@ internal static class VirtualDiskPartitionProbe
         uint infoSize = (uint)Marshal.SizeOf<LoadedInfo>();
         Check(GetVirtualDiskInformation(image, ref infoSize, ref loaded, out uint used));
         if (used < 12 || loaded.IsLoaded != 0)
-            return new(VmPartitionLayoutMode.Unavailable, null, "磁盘已在使用或挂载状态无法确认，请重新检测。");
+            return new(VmPartitionLayoutMode.Unavailable, null, SR.Vhd_InUseOrMountStateUnconfirmed);
         var attach = new AttachParameters { Version = 1 };
         Check(AttachVirtualDisk(image, 0, 3 /* READ_ONLY | NO_DRIVE_LETTER */, 0, ref attach, 0));
         try
@@ -48,7 +48,7 @@ internal static class VirtualDiskPartitionProbe
         {
             uint detach = DetachVirtualDisk(image, 0, 0);
             if (detach != 0) throw new CoreOperationException(ApiResponse.Fail(
-                "临时只读挂载的显式卸载失败，请重新检查宿主挂载状态。", (int)detach,
+                SR.Vhd_TemporaryReadOnlyDismountFailed, (int)detach,
                 ApiErrorSource.Win32, kind: ApiErrorKind.CleanupRequired));
         }
     }
@@ -63,13 +63,13 @@ internal static class VirtualDiskPartitionProbe
             int error = Marshal.GetLastWin32Error();
             if (error is not (122 or 234)) throw new Win32Exception(error);
         }
-        throw new InvalidDataException("分区表过大，无法确认完整边界。");
+        throw new InvalidDataException(SR.Vhd_PartitionTableTooLarge);
     }
 
     internal static VirtualDiskLayout DecodeLayout(byte[] data, long capacity, Func<long, byte[]> readSector)
     {
         const int headerSize = 48, entrySize = 144;
-        VirtualDiskLayout Invalid() => new(VmPartitionLayoutMode.Corrupt, null, "无法验证分区表完整性，已禁止收缩。");
+        VirtualDiskLayout Invalid() => new(VmPartitionLayoutMode.Corrupt, null, SR.Vhd_PartitionTableIntegrityFailed);
         if (data.Length < headerSize || capacity <= 0) return Invalid();
         int style = BitConverter.ToInt32(data), count = BitConverter.ToInt32(data, 4);
         if (style == 2) return Uninitialized(readSector(0));
@@ -115,7 +115,7 @@ internal static class VirtualDiskPartitionProbe
         {
             var gptState = VerifyGpt(mbr, capacity, readSector, extents.Count, last);
             if (gptState == GptVerifyResult.BackupNotAtEnd)
-                return new(VmPartitionLayoutMode.Unavailable, null, "备份 GPT 分区表尚未位于磁盘末尾，请先在系统内完成扩容后再收缩。");
+                return new(VmPartitionLayoutMode.Unavailable, null, SR.Vhd_BackupGptNotAtDiskEnd);
             if (gptState != GptVerifyResult.Valid) return Invalid();
         }
         if (style == 0 && primaryTypes.All(type => type == 0) != (last == 0)) return Invalid();
@@ -123,10 +123,10 @@ internal static class VirtualDiskPartitionProbe
             Enumerable.Range(0, 4).Where(i => primaryTypes[i] != 0).All(i =>
                 mbrRanges.Contains((primaryTypes[i], BitConverter.ToUInt32(mbr, 454 + i * 16) * sector,
                     BitConverter.ToUInt32(mbr, 458 + i * 16) * sector))))) return Invalid();
-        if (last == 0) return new(VmPartitionLayoutMode.Empty, 0, "磁盘没有已分配分区。");
+        if (last == 0) return new(VmPartitionLayoutMode.Empty, 0, SR.Vhd_NoAllocatedPartitions);
         return conservative
-            ? new(VmPartitionLayoutMode.Conservative, last, "可能包含 BitLocker、Linux 或未知文件系统，仅按完整分区外边界计算。")
-            : new(VmPartitionLayoutMode.Regular, last, "已读取完整分区边界。");
+            ? new(VmPartitionLayoutMode.Conservative, last, SR.Vhd_OuterPartitionBoundariesOnlyHint)
+            : new(VmPartitionLayoutMode.Regular, last, SR.Vhd_PartitionBoundariesRead);
     }
 
     private enum GptVerifyResult { Invalid, Valid, BackupNotAtEnd }
@@ -141,8 +141,8 @@ internal static class VirtualDiskPartitionProbe
 
     private static VirtualDiskLayout Uninitialized(byte[] sector) =>
         IsUninitializedMbrSector(sector)
-            ? new(VmPartitionLayoutMode.Empty, null, "磁盘尚未初始化分区表，当前仅支持扩展容量。")
-            : new(VmPartitionLayoutMode.Unavailable, null, "未检测到标准分区表，当前仅支持扩展容量。");
+            ? new(VmPartitionLayoutMode.Empty, null, SR.Vhd_PartitionTableUninitialized)
+            : new(VmPartitionLayoutMode.Unavailable, null, SR.Vhd_NoStandardPartitionTable);
 
     // A provider may recover a degraded GPT from one copy. Before permitting
     // shrink, require both on-disk headers and entry arrays to agree with Windows.

@@ -11,7 +11,7 @@ public static partial class VmStorageService
     // and physical-device identities, including in add, detach and media edits.
     private const string StorageConfigurationLock = "vm:storage-configuration";
     private static ApiResponse Denied(string message) => ApiResponse.Fail(
-        string.IsNullOrWhiteSpace(message) ? "当前设备不支持此维护操作。" : message, kind: ApiErrorKind.InvalidState);
+        string.IsNullOrWhiteSpace(message) ? SR.Storage_DeviceMaintenanceUnsupported : message, kind: ApiErrorKind.InvalidState);
     private static ApiResponse Conflict(string message) => ApiResponse.Fail(message, kind: ApiErrorKind.Conflict);
     private static ApiResponse Invalid(string message) => ApiResponse.Fail(message, kind: ApiErrorKind.InvalidArgument);
     private static ApiResponse Partial(string message, ApiResponse failure) => ApiResponse.Fail(
@@ -35,7 +35,7 @@ public static partial class VmStorageService
             string? token = drive?.SelectionToken;
             string? fileToken = drive?.MediaFileToken;
             var selected = await CurrentDrive(vmId, token).ConfigureAwait(false);
-            if (!slotOnly && selected.DiskType != "Virtual") return Denied("此操作仅适用于文件介质。");
+            if (!slotOnly && selected.DiskType != "Virtual") return Denied(SR.Storage_FileMediaOnlyOperation);
             string path = selected.PathOrDiskNumber;
             var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var keys = new List<string> { StorageConfigurationLock };
@@ -48,7 +48,7 @@ public static partial class VmStorageService
                     VmPurgeFileSafety.EnsureNoReparse(file);
                     paths[file] = HostDiskResource.Image(file);
                 }
-                if (fileToken != null && paths[path] != fileToken) return Conflict("介质文件自查询后已被替换，请重新选择。");
+                if (fileToken != null && paths[path] != fileToken) return Conflict(SR.Storage_MediaFileReplacedSinceQuery);
                 keys.AddRange(paths.Values);
             }
             else if (selected.DiskType == "Physical" && selected.DriveType == "HardDisk" && selected.DiskNumber >= 0)
@@ -58,12 +58,12 @@ public static partial class VmStorageService
             {
                 var current = await CurrentDrive(vmId, token);
                 foreach (var pair in paths)
-                    if (HostDiskResource.Image(pair.Key) != pair.Value) return Conflict("等待期间磁盘文件已替换，请重新检测。");
+                    if (HostDiskResource.Image(pair.Key) != pair.Value) return Conflict(SR.Storage_DiskFileReplacedWhileWaiting);
                 var access = await InspectCurrent(vmId, current);
                 var chain = includeChain ? await ReadChain(path, replacement, ignoreMismatch) : null;
                 if (chain != null && (!chain.IsComplete || chain.Nodes.Count != paths.Count ||
                     chain.Nodes.Any(n => !paths.TryGetValue(n.Path, out var id) || HostDiskResource.Image(n.Path) != id)))
-                    return Conflict("检查期间父链发生变化。" + chain.Message);
+                    return Conflict(SR.Storage_ParentChainChangedDuringScan + chain.Message);
                 return await execute(new(current, access, chain));
             });
         }
@@ -107,7 +107,7 @@ public static partial class VmStorageService
                 {
                     using var file = new FileStream(drive.PathOrDiskNumber, FileMode.Open, FileAccess.Read, FileShare.Read);
                     if (VirtualDiskLinkage.HasEmptyAllocationTable(file))
-                        layout = new(VmPartitionLayoutMode.Empty, 0, "已确认动态磁盘尚未分配任何数据块。");
+                        layout = new(VmPartitionLayoutMode.Empty, 0, SR.Storage_DynamicDiskUnallocated);
                 }
                 if (layout?.LastEnd is >= 0)
                 {
@@ -118,7 +118,7 @@ public static partial class VmStorageService
             catch (Exception ex) when (ex is not CoreOperationException)
             {
                 CoreDiagnostics.Report("DiskResizeProbeFailed", error: ex);
-                layout ??= new(VmPartitionLayoutMode.Unavailable, null, "无法确认磁盘安全收缩下限，已禁止收缩。");
+                layout ??= new(VmPartitionLayoutMode.Unavailable, null, SR.Storage_SafeMinimumShrinkUnconfirmed);
             }
         }
         return CalculateResize(drive, access, minimum, layout);
@@ -131,7 +131,7 @@ public static partial class VmStorageService
         long max = drive.VhdFormat == ".vhd" ? 2040 : 65536;
         var mode = layout?.Mode ?? VmPartitionLayoutMode.Unavailable;
         string message = layout?.Message ?? (access.Message.Length > 0 ? access.Message :
-            drive.VhdType == "Differencing" ? "差异盘需先导出或合并才能调整容量。" : "当前设备不支持收缩。");
+            drive.VhdType == "Differencing" ? SR.Storage_DifferencingDiskMustMergeToResize : SR.Storage_DeviceShrinkUnsupported);
         long? floor = null;
         if (access.CanShrink && size is > 0 && minimum is >= 0 && minimum <= size &&
             layout?.LastEnd is >= 0 && layout.LastEnd <= size && mode is VmPartitionLayoutMode.Regular or VmPartitionLayoutMode.Conservative or VmPartitionLayoutMode.Empty)
@@ -141,7 +141,7 @@ public static partial class VmStorageService
             if (floor >= 1 + (size.Value - 1) / GiB)
             {
                 mode = VmPartitionLayoutMode.NoTailSpace;
-                message += " 当前没有可按整 GiB 收缩的尾部空间。";
+                message += SR.Storage_NoShrinkableTrailingSpace;
             }
         }
         return new(access, size, max, minimum, layout?.LastEnd, floor, mode, message);
@@ -150,13 +150,13 @@ public static partial class VmStorageService
     internal static ApiResponse ValidateResize(VmResizeSafety safety, long newSizeGiB)
     {
         if (newSizeGiB <= 0 || newSizeGiB > safety.MaximumGiB)
-            return Invalid($"容量应在 1 至 {safety.MaximumGiB} GiB 范围内。");
-        if (safety.CurrentCapacityBytes is not > 0) return Denied("无法确认磁盘当前容量。");
+            return Invalid(SR.Storage_CapacityOutOfRange(safety.MaximumGiB));
+        if (safety.CurrentCapacityBytes is not > 0) return Denied(SR.Storage_CurrentCapacityUnconfirmed);
         long bytes = newSizeGiB * GiB;
-        if (bytes == safety.CurrentCapacityBytes) return Invalid("目标容量与当前容量相同。");
+        if (bytes == safety.CurrentCapacityBytes) return Invalid(SR.Storage_TargetCapacityUnchanged);
         if (bytes > safety.CurrentCapacityBytes) return safety.CanExpand ? ApiResponse.Ok() : Denied(safety.Message);
         if (!safety.CanShrink) return Denied(safety.Message);
-        return newSizeGiB >= safety.SafeMinimumGiB ? ApiResponse.Ok() : Invalid($"不能小于安全下限 {safety.SafeMinimumGiB} GiB。");
+        return newSizeGiB >= safety.SafeMinimumGiB ? ApiResponse.Ok() : Invalid(SR.Storage_CapacityBelowSafeMinimum(safety.SafeMinimumGiB));
     }
 
     /// <summary>按整数 GiB 调整容量。收缩在锁内重新探测分区末尾和磁盘提供程序下限。</summary>
@@ -178,12 +178,12 @@ public static partial class VmStorageService
             var current = await CurrentDrive(vmId, d.SelectionToken);
             var access = await InspectCurrent(vmId, current);
             if (current.VirtualCapacityBytes != d.VirtualCapacityBytes || !(shrinking ? access.CanShrink : access.CanExpand))
-                return Conflict("检查期间虚拟机或磁盘状态已变化，请重新检测。");
+                return Conflict(SR.Storage_StateChangedDuringInspection);
             if (shrinking)
             {
                 using var reader = new VirtualDiskMetadataReader();
                 if (newSizeGiB * GiB < reader.ReadMinimumSize(d.PathOrDiskNumber))
-                    return Conflict("磁盘安全下限已变化，请重新检查分区。");
+                    return Conflict(SR.Storage_SafeMinimumSizeChanged);
             }
             var resized = await ImageMethod("ResizeVirtualHardDisk", input =>
             {
@@ -195,24 +195,24 @@ public static partial class VmStorageService
             {
                 using var reader = new VirtualDiskMetadataReader();
                 if (reader.ReadGeometry(d.PathOrDiskNumber).Capacity == newSizeGiB * GiB) return ApiResponse.Ok();
-                return ApiResponse.Fail("调整请求已完成，但读取的容量与目标不符，请检查磁盘。", kind: ApiErrorKind.OutcomeUnknown);
+                return ApiResponse.Fail(SR.Storage_ResizeCapacityMismatch, kind: ApiErrorKind.OutcomeUnknown);
             }
             catch (Exception ex)
             {
-                return ApiResponse.Fail("调整请求已完成，无法复核磁盘容量。" + ex.Message, exception: ex, kind: ApiErrorKind.OutcomeUnknown);
+                return ApiResponse.Fail(SR.Storage_ResizeCompletedVerifyFailed + ex.Message, exception: ex, kind: ApiErrorKind.OutcomeUnknown);
             }
         });
 
     private static async Task<ApiResponse> ImageMethod(string method, Action<ManagementBaseObject> configure, IProgress<int>? progress = null)
     {
         using var service = WmiApi.GetImageManagementService();
-        if (service == null) return Denied("未找到 Hyper-V 映像管理服务。");
+        if (service == null) return Denied(SR.Storage_ImageManagementServiceNotFound);
         return StorageWriteResult(await WmiApi.InvokeOnObjectAsync(service, method, configure, progress: progress));
     }
 
     private static ApiResponse StorageWriteResult(ApiResponse result) =>
         !result.Success && result.ErrorSource == ApiErrorSource.Wmi && result.Code is 32771 or 32772
-            ? ApiResponse.Fail("Hyper-V 未能确认操作结果，请先重新检查。" + result.Error,
+            ? ApiResponse.Fail(SR.Storage_OperationResultUnconfirmed + result.Error,
                 result.Code, result.ErrorSource, result.Exception, ApiErrorKind.OutcomeUnknown)
             : result;
 
@@ -231,7 +231,7 @@ public static partial class VmStorageService
         {
             if (!t.Access.CanChangeType) return Task.FromResult(Denied(t.Access.Message));
             if (targetVhdType is not ("Fixed" or "Dynamic") || targetVhdType == t.Drive.VhdType)
-                return Task.FromResult(Invalid("请选择不同于当前类型的 Fixed 或 Dynamic。"));
+                return Task.FromResult(Invalid(SR.Storage_ConvertTargetTypeMustDiffer));
             string path = t.Drive.PathOrDiskNumber;
             string destination = Path.ChangeExtension(path, targetVhdType.ToLowerInvariant() + Extension(path));
             return ConvertAndAttach(vmId, t.Drive, destination, targetVhdType, null);
@@ -253,7 +253,7 @@ public static partial class VmStorageService
         string? publishedId = null;
         var converted = await ConvertToNew(drive, destination, type, new DiskProgress(p => progress?.Report(p * 9 / 10)), id => publishedId = id);
         if (!converted.Success) return converted;
-        var updated = await FinishRetarget(destination, "磁盘已转换，原文件已保留。", () => Retarget(vmId, drive, destination, publishedId!));
+        var updated = await FinishRetarget(destination, SR.Storage_DiskConvertedOriginalRetained, () => Retarget(vmId, drive, destination, publishedId!));
         if (updated.Success) new DiskProgress(p => progress?.Report(p)).Report(100);
         return updated;
     }
@@ -263,12 +263,12 @@ public static partial class VmStorageService
     {
         destination = FullPath(destination);
         string ext = Extension(destination);
-        if (ext is not (".vhdx" or ".vhd")) return Invalid("目标文件需使用 .vhd 或 .vhdx 扩展名。");
+        if (ext is not (".vhdx" or ".vhd")) return Invalid(SR.Storage_TargetExtensionMustBeVhdOrVhdx);
         string directory = Path.GetDirectoryName(destination)!;
         VmPurgeFileSafety.EnsureNoReparse(directory);
         using var sourcePin = HostDiskResource.PinImage(drive.PathOrDiskNumber);
         HostResourceLock.AssertHeld(HostDiskResource.Image(sourcePin));
-        if (File.Exists(destination) || Directory.Exists(destination)) return Conflict("目标路径已存在，请选择新文件。");
+        if (File.Exists(destination) || Directory.Exists(destination)) return Conflict(SR.Storage_TargetPathAlreadyExists);
         // The provider creates its own file. Publish by verified handle, without replacement,
         // so a competing writer cannot lose its destination during a long conversion.
         string stage = Path.Combine(directory, ".exhyperv-" + Guid.NewGuid().ToString("N") + ext);
@@ -290,7 +290,7 @@ public static partial class VmStorageService
         if (!result.Success)
         {
             if (result.ErrorKind == ApiErrorKind.OutcomeUnknown || File.Exists(stage))
-                return Partial($"请核对转换作业和临时文件 {stage}。", result);
+                return Partial(SR.Storage_VerifyConversionAndTemporaryFile(stage), result);
             return result;
         }
         try
@@ -301,13 +301,13 @@ public static partial class VmStorageService
             {
                 var geometry = reader.ReadGeometry(stage);
                 if (geometry.Format != ext || geometry.Type != type || geometry.Capacity != drive.VirtualCapacityBytes)
-                    throw new IOException("目标磁盘的格式、类型或容量与预期不符。");
+                    throw new IOException(SR.Storage_TargetDiskPropertiesMismatch);
             }
             OwnedFileOperations.MoveOrDelete(stage, id, destination);
             published?.Invoke(id);
             return ApiResponse.Ok();
         }
-        catch (Exception ex) { return Partial($"转换已完成，请核对临时文件 {stage} 和目标 {destination}。", Failure(ex)); }
+        catch (Exception ex) { return Partial(SR.Storage_ConvertCompletedVerifyFiles(stage,destination), Failure(ex)); }
     }
 
     /// <summary>替换直接父盘，提交前验证整个候选链。忽略 ID 只针对本次替换的直接父盘。</summary>
@@ -318,7 +318,7 @@ public static partial class VmStorageService
     /// <returns>差分盘父路径重连结果。</returns>
     public static Task<ApiResponse> ReconnectParentDiskAsync(Guid vmId, VmStorageAttachment drive, string newParentPath, bool ignoreIdMismatch)
     {
-        if (!Path.IsPathFullyQualified(newParentPath ?? "")) return Task.FromResult(Invalid("请选择完整的父盘路径。"));
+        if (!Path.IsPathFullyQualified(newParentPath ?? "")) return Task.FromResult(Invalid(SR.Storage_FullParentDiskPathRequired));
         return WithMaintenance(vmId, drive, async t =>
         {
             if (!t.Access.CanEditParentPath) return Denied(t.Access.Message);
@@ -341,8 +341,8 @@ public static partial class VmStorageService
                 if (HostDiskResource.Image(reader.ReadParentLocator(t.Drive.PathOrDiskNumber)) == HostDiskResource.Image(parentPin))
                     return ApiResponse.Ok();
             }
-            catch (Exception ex) { return Partial($"父盘已提交变更，无法核实 {parent}。", Failure(ex)); }
-            return ApiResponse.Fail($"父盘已提交变更，请重新核对目标 {parent}。", kind: ApiErrorKind.CleanupRequired);
+            catch (Exception ex) { return Partial(SR.Storage_ParentCommittedVerifyFailed(parent), Failure(ex)); }
+            return ApiResponse.Fail(SR.Storage_ParentCommittedReverifyTarget(parent), kind: ApiErrorKind.CleanupRequired);
         }, includeChain: true, replacement: newParentPath, ignoreMismatch: ignoreIdMismatch);
     }
 
@@ -357,11 +357,11 @@ public static partial class VmStorageService
         => WithMaintenance(vmId, drive, async t =>
         {
             if (!t.Access.CanExport) return Denied(t.Access.Message);
-            new DiskProgress(p => progress?.Report((0, p, "已验证导出源链。"))).Report(100);
-            var reporter = new DiskProgress(p => progress?.Report((1, p, "正在导出独立动态磁盘。")));
+            new DiskProgress(p => progress?.Report((0, p, SR.Storage_ExportSourceChainVerified))).Report(100);
+            var reporter = new DiskProgress(p => progress?.Report((1, p, SR.Storage_ExportingStandaloneDynamicDisk)));
             reporter.Report(0);
             var result = await ConvertToNew(t.Drive, destinationPath, "Dynamic", reporter);
-            if (result.Success) new DiskProgress(p => progress?.Report((2, p, "已验证导出文件。"))).Report(100);
+            if (result.Success) new DiskProgress(p => progress?.Report((2, p, SR.Storage_ExportedFileVerified))).Report(100);
             return result;
         }, includeChain: true);
 
@@ -381,7 +381,7 @@ public static partial class VmStorageService
         {
             if (!t.Access.CanMerge) return Denied(t.Access.Message);
             int depth = MergeDepth(t.Chain!, FullPath(targetAncestorPath));
-            if (depth < 1) return Invalid("目标必须是当前完整差异链上的祖先。");
+            if (depth < 1) return Invalid(SR.Storage_TargetMustBeChainAncestor);
             var nodes = t.Chain!.Nodes;
             string target = nodes[depth].Path;
             string targetId = HostDiskResource.Image(target);
@@ -395,17 +395,17 @@ public static partial class VmStorageService
                 HostResourceLock.AssertHeld(disk.Identity);
                 using var pin = OwnedFileOperations.PinImage(disk.Path, disk.Identity);
             }
-            new DiskProgress(p => progress?.Report((0, p, "已验证差异链和目标祖先。"))).Report(100);
-            var reporter = new DiskProgress(p => progress?.Report((1, p, "正在合并到所选祖先。")));
+            new DiskProgress(p => progress?.Report((0, p, SR.Storage_DifferencingAncestorVerified))).Report(100);
+            var reporter = new DiskProgress(p => progress?.Report((1, p, SR.Storage_MergingIntoAncestor)));
             var switched = await MergeAndRetarget(t.Drive.PathOrDiskNumber, target, (source, ancestor) => ImageMethod("MergeVirtualHardDisk", p =>
             {
                 p["SourcePath"] = source;
                 p["DestinationPath"] = ancestor;
             }, reporter), async ancestor =>
             {
-                new DiskProgress(p => progress?.Report((2, p, "正在更新原控制器槽位。"))).Report(0);
+                new DiskProgress(p => progress?.Report((2, p, SR.Storage_UpdatingOriginalControllerSlot))).Report(0);
                 var updated = await Retarget(vmId, t.Drive, ancestor, targetId);
-                if (updated.Success) new DiskProgress(p => progress?.Report((2, p, "已验证目标父盘挂接。"))).Report(100);
+                if (updated.Success) new DiskProgress(p => progress?.Report((2, p, SR.Storage_TargetParentAttachmentVerified))).Report(100);
                 return updated;
             });
             if (!switched.Success) return switched;
@@ -414,8 +414,8 @@ public static partial class VmStorageService
                 var use = await FindDependency(paths, new VmStorageAttachment());
                 return use.Kind == VmDiskAccessKind.Normal ? ApiResponse.Ok() : Denied(use.Detail);
             }, file => OwnedFileOperations.MoveOrDelete(file.Path, file.Identity, null));
-            if (cleanup.Success) new DiskProgress(p => progress?.Report((3, p, "已核实合并文件清理完成。"))).Report(100);
-            return cleanup.Success ? cleanup : Partial($"原槽位已切换到 {target}，请核对残留文件。", cleanup);
+            if (cleanup.Success) new DiskProgress(p => progress?.Report((3, p, SR.Storage_MergedFileCleanupConfirmed))).Report(100);
+            return cleanup.Success ? cleanup : Partial(SR.Storage_SlotSwitchedVerifyLeftoverFiles(target), cleanup);
         }, includeChain: true);
 
     // Some provider versions leave the invalidated child and intermediate files.
@@ -432,12 +432,12 @@ public static partial class VmStorageService
                 var current = identify(disk.Path);
                 if (!current.Success) return Partial(disk.Path, ApiResponse.FromFailure(current));
                 if (!current.HasData) continue;
-                if (current.Data != disk.Identity) return Partial(disk.Path, Conflict("文件已替换，已保留。"));
+                if (current.Data != disk.Identity) return Partial(disk.Path, Conflict(SR.Storage_FileReplacedAndRetained));
                 remaining.Add(disk);
             }
             if (remaining.Count == 0) return ApiResponse.Ok();
             var references = await checkReferences(remaining.Select(d => d.Path).ToArray());
-            if (!references.Success) return Partial(string.Join("，", remaining.Select(f => f.Path)), references);
+            if (!references.Success) return Partial(string.Join(SR.Common_CommaSeparator, remaining.Select(f => f.Path)), references);
             foreach (var disk in remaining)
             {
                 try { delete(disk); }
@@ -445,7 +445,7 @@ public static partial class VmStorageService
             }
             return ApiResponse.Ok();
         }
-        catch (Exception ex) { return Partial("请复核已并入的源盘与中间盘。", Failure(ex)); }
+        catch (Exception ex) { return Partial(SR.Storage_ReviewMergedDisks, Failure(ex)); }
     }
 
     internal static async Task<ApiResponse> MergeAndRetarget(string source, string target,
@@ -453,8 +453,8 @@ public static partial class VmStorageService
     {
         var result = await merge(source, target);
         if (!result.Success) return result.ErrorKind == ApiErrorKind.OutcomeUnknown
-            ? Partial($"合并结果待确认，请检查源盘与目标父盘 {target}。", result) : result;
-        return await FinishRetarget(target, "源盘已并入目标父盘。", () => retarget(target));
+            ? Partial(SR.Storage_MergeResultPendingConfirmation(target), result) : result;
+        return await FinishRetarget(target, SR.Storage_SourceDiskMergedIntoParent, () => retarget(target));
     }
 
     internal static async Task<ApiResponse> FinishRetarget(string target, string completed, Func<Task<ApiResponse>> retarget)
@@ -462,7 +462,7 @@ public static partial class VmStorageService
         ApiResponse result;
         try { result = await retarget(); }
         catch (Exception ex) { result = Failure(ex); }
-        return result.Success ? result : Partial($"{completed} 请手动核对原槽位并定位到 {target}。", result);
+        return result.Success ? result : Partial(SR.Storage_ManualVerifyOriginalSlot(completed,target), result);
     }
 
     private static async Task<ApiResponse> Retarget(Guid vmId, VmStorageAttachment drive, string target, string identity)
@@ -473,17 +473,17 @@ public static partial class VmStorageService
         var current = await Refresh();
         if (IsTarget(current)) return ApiResponse.Ok();
         if (current.SelectionToken != drive.SelectionToken || !Require(await VmConfigurationState.ReadAsync(vmId)).IsPoweredOff)
-            return Conflict("挂接或虚拟机状态发生变化。");
+            return Conflict(SR.Storage_AttachmentOrVmStateChanged);
         var media = current.Selection!.Media.Single();
         using var obj = new ManagementObject(media.ObjectPath);
         obj.Get();
         if (obj["HostResource"] is not string[] { Length: 1 } paths ||
-            !string.Equals(paths[0].Trim('"'), drive.PathOrDiskNumber, StringComparison.OrdinalIgnoreCase)) return Conflict("当前介质已变化。");
+            !string.Equals(paths[0].Trim('"'), drive.PathOrDiskNumber, StringComparison.OrdinalIgnoreCase)) return Conflict(SR.Storage_CurrentMediaChanged);
         obj["HostResource"] = new[] { target };
         string xml = obj.GetText(TextFormat.CimDtd20);
         var write = await WmiApi.InvokeAsync(VmManagement, "ModifyResourceSettings", p => p["ResourceSettings"] = new[] { xml });
         if (!write.Success) return StorageWriteResult(write);
-        return IsTarget(await Refresh()) ? ApiResponse.Ok() : Conflict("未确认原槽位已经引用目标磁盘。");
+        return IsTarget(await Refresh()) ? ApiResponse.Ok() : Conflict(SR.Storage_OriginalSlotSwitchUnconfirmed);
     }
 
     /// <summary>先移除已核实的挂接，再按文件身份删除介质。</summary>
@@ -503,7 +503,7 @@ public static partial class VmStorageService
                 // The former attachment is gone. Include every remaining reference in this last check.
                 var dep = await FindDependency([path], new VmStorageAttachment());
                 if (dep.Kind != VmDiskAccessKind.Normal) throw new IOException(dep.Detail);
-                if (await IsHostMounted(path)) throw new IOException("文件已被宿主挂载。");
+                if (await IsHostMounted(path)) throw new IOException(SR.Storage_FileMountedOnHost);
                 OwnedFileOperations.MoveOrDelete(path, id, null);
             });
         });
@@ -513,6 +513,6 @@ public static partial class VmStorageService
         var result = await detach();
         if (!result.Success) return result;
         try { await delete(); return ApiResponse.Ok(); }
-        catch (Exception ex) { return Partial($"挂接已移除，介质文件仍需核对：{path}。", Failure(ex)); }
+        catch (Exception ex) { return Partial(SR.Storage_AttachmentRemovedVerifyMedia(path), Failure(ex)); }
     }
 }

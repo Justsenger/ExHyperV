@@ -49,7 +49,7 @@ internal static class GpuRegistryEnhancement
             }
             try
             {
-                reportWarning($"[GPU 注册表增强警告] {stage}，临时键：HKLM\\{mountKey}，文件：{hivePath}，原因：{details}");
+                reportWarning(SR.Gpu_RegistryEnhancementWarningDetail(stage,mountKey,hivePath,details));
             }
             catch (Exception diagnosticError)
             {
@@ -60,7 +60,7 @@ internal static class GpuRegistryEnhancement
         string hiveName = Path.GetFileName(hivePath);
         if (!File.Exists(hivePath))
         {
-            Warn("未加载", "missing_hive", $"离线 {hiveName} 注册表文件不存在。");
+            Warn(SR.Gpu_OfflineRegistryNotLoaded, "missing_hive", SR.Gpu_OfflineRegistryFileNotFound(hiveName));
             return new GpuRegistryApplyOutcome(GpuRegistryApplyStatus.SkippedOrPartialWarning, mountKey, hivePath);
         }
 
@@ -71,25 +71,25 @@ internal static class GpuRegistryEnhancement
             TemporaryPrivileges.Run(["SeBackupPrivilege", "SeRestorePrivilege"], () =>
             {
                 bool loaded = false;
-                string stage = "加载失败";
+                string stage = SR.Gpu_OfflineRegistryLoadFailed;
                 string stageCode = "load_failed";
                 try
                 {
                     var load = Win32Api.LoadHive(mountKey, hivePath);
                     if (!load.Success)
                     {
-                        Warn(stage, stageCode, $"{load.Error}（{load.ErrorSource}：{load.Code}）", load.Exception);
+                        Warn(stage, stageCode, SR.Gpu_RegistryStatusDetailFormat(load.Error,load.ErrorSource,load.Code), load.Exception);
                         return 0;
                     }
 
                     loaded = true;
-                    stage = "打开失败";
+                    stage = SR.Gpu_OfflineRegistryOpenFailed;
                     stageCode = "open_failed";
                     using (var root = Registry.LocalMachine.OpenSubKey(mountKey, writable: true)
-                        ?? throw new IOException("无法打开已加载的离线注册表。"))
+                        ?? throw new IOException(SR.Gpu_LoadedOfflineRegistryOpenFailed))
                     {
                         SafeOfflineRegistry.EnsureKeyInsideMountedHive(root.Handle, mountKey, mountKey);
-                        stage = "写入失败";
+                        stage = SR.Gpu_OfflineRegistryWriteFailed;
                         stageCode = "write_failed";
                         try
                         {
@@ -101,7 +101,7 @@ internal static class GpuRegistryEnhancement
                             Warn(stage, stageCode, error.Message, error);
                         }
 
-                        stage = "键句柄关闭失败";
+                        stage = SR.Gpu_RegistryKeyHandleCloseFailed;
                         stageCode = "close_failed";
                     }
                 }
@@ -125,14 +125,14 @@ internal static class GpuRegistryEnhancement
 
                             if (!unload.Success)
                             {
-                                unloadFailure = $"{unload.Error}（{unload.ErrorSource}：{unload.Code}）";
-                                Warn("卸载失败且仍有残留挂载", "unload_failed", unloadFailure, unload.Exception);
+                                unloadFailure = SR.Gpu_RegistryStatusDetailFormat(unload.Error,unload.ErrorSource,unload.Code);
+                                Warn(SR.Gpu_OfflineRegistryUnloadLeftoverMount, "unload_failed", unloadFailure, unload.Exception);
                             }
                         }
                         catch (Exception error)
                         {
                             unloadFailure = error.Message;
-                            Warn("卸载失败且仍有残留挂载", "unload_failed", unloadFailure, error);
+                            Warn(SR.Gpu_OfflineRegistryUnloadLeftoverMount, "unload_failed", unloadFailure, error);
                         }
 
                         if (unloadFailure != null)
@@ -152,7 +152,7 @@ internal static class GpuRegistryEnhancement
         }
         catch (Exception error) when (!GuestVolumeBoundaryException.IsBoundaryFailure(error))
         {
-            Warn("临时操作执行或收尾失败", "privilege_failed", error.Message, error);
+            Warn(SR.Gpu_TemporaryOperationOrCleanupFailed, "privilege_failed", error.Message, error);
         }
 
         if (unloadFailure != null)
@@ -215,7 +215,7 @@ internal static class SafeOfflineRegistry
                 if (err != 0)
                 {
                     next.Dispose();
-                    throw new Win32Exception(err, $"无法打开离线注册表子键：{traversed}");
+                    throw new Win32Exception(err, SR.Gpu_OfflineRegistrySubkeyOpenFailed(traversed));
                 }
 
                 try
@@ -277,7 +277,7 @@ internal static class SafeOfflineRegistry
                 if (err != 0)
                 {
                     next.Dispose();
-                    throw new Win32Exception(err, $"无法创建离线注册表子键：{traversed}");
+                    throw new Win32Exception(err, SR.Gpu_OfflineRegistrySubkeyCreateFailed(traversed));
                 }
 
                 try
@@ -320,7 +320,7 @@ internal static class SafeOfflineRegistry
             : $"{parentPath}\\{childKeyName}";
         string[] segments = SplitSegments(fullRelativePath);
         if (segments.Length == 0)
-            throw new GuestVolumeBoundaryException($"离线注册表目标路径为空：{fullRelativePath}");
+            throw new GuestVolumeBoundaryException(SR.Gpu_OfflineRegistryTargetPathEmpty(fullRelativePath));
 
         SafeRegistryHandle? current = null;
         try
@@ -360,7 +360,7 @@ internal static class SafeOfflineRegistry
                 if (err != 0)
                 {
                     next.Dispose();
-                    throw new Win32Exception(err, $"无法打开或创建离线注册表值键：{traversed}");
+                    throw new Win32Exception(err, SR.Gpu_OfflineRegistryValueKeyOpenOrCreateFailed(traversed));
                 }
 
                 try
@@ -388,7 +388,7 @@ internal static class SafeOfflineRegistry
             }
 
             if (setErr != 0)
-                throw new Win32Exception(setErr, $"无法写入离线注册表值：{fullRelativePath}\\{valueName}");
+                throw new Win32Exception(setErr, SR.Gpu_OfflineRegistryValueWriteFailed(fullRelativePath,valueName));
         }
         finally
         {
@@ -436,7 +436,7 @@ internal static class SafeOfflineRegistry
                 if (err != 0)
                 {
                     next.Dispose();
-                    throw new Win32Exception(err, $"无法打开受保护离线注册表子键：{traversed}");
+                    throw new Win32Exception(err, SR.Gpu_OfflineRegistryProtectedSubkeyOpenFailed(traversed));
                 }
 
                 try
@@ -483,7 +483,7 @@ internal static class SafeOfflineRegistry
         if (err == 2 /* ERROR_FILE_NOT_FOUND */)
             return false;
         if (err != 0 && err != 234 /* ERROR_MORE_DATA */)
-            throw new Win32Exception(err, $"读取离线注册表原始值失败：{relativeKeyPath}\\{valueName}");
+            throw new Win32Exception(err, SR.Gpu_OfflineRegistryValueReadFailed(relativeKeyPath,valueName));
         if (size == 0)
         {
             data = Array.Empty<byte>();
@@ -499,7 +499,7 @@ internal static class SafeOfflineRegistry
             }
         }
         if (err != 0)
-            throw new Win32Exception(err, $"读取离线注册表原始值内容失败：{relativeKeyPath}\\{valueName}");
+            throw new Win32Exception(err, SR.Gpu_OfflineRegistryValueDataReadFailed(relativeKeyPath,valueName));
 
         if (size < buffer.Length)
             Array.Resize(ref buffer, (int)size);
@@ -547,7 +547,7 @@ internal static class SafeOfflineRegistry
             if (err != 0)
             {
                 CoreDiagnostics.Report("OfflineRegistryLinkProbeFailed", details: $"{displayPath} (Win32={err})");
-                throw new GuestVolumeBoundaryException($"无法核验离线注册表子键是否为符号链接：{displayPath}（Win32={err}）。");
+                throw new GuestVolumeBoundaryException(SR.Gpu_OfflineRegistrySymlinkVerifyFailed(displayPath,err));
             }
 
             uint dataSize = 0;
@@ -559,7 +559,7 @@ internal static class SafeOfflineRegistry
                 return;
 
             CoreDiagnostics.Report("OfflineRegistrySymlinkRejected", details: $"{displayPath} (qErr={qErr}, type={valueType})");
-            throw new GuestVolumeBoundaryException($"拒绝穿越来宾离线注册表符号链接或异常链接键：{displayPath}");
+            throw new GuestVolumeBoundaryException(SR.Gpu_OfflineRegistrySymlinkTraversalRefused(displayPath));
         }
     }
 
@@ -569,7 +569,7 @@ internal static class SafeOfflineRegistry
         if (err != 0)
         {
             dup.Dispose();
-            throw new Win32Exception(err, "无法复制离线注册表根句柄。");
+            throw new Win32Exception(err, SR.Gpu_OfflineRegistryRootHandleDuplicateFailed);
         }
 
         return dup;
@@ -581,7 +581,7 @@ internal static class SafeOfflineRegistry
             return Array.Empty<string>();
 
         if (relativePath.IndexOf('/') >= 0)
-            throw new GuestVolumeBoundaryException($"离线注册表路径包含非法分隔符：{relativePath}");
+            throw new GuestVolumeBoundaryException(SR.Gpu_OfflineRegistryPathInvalidSeparators(relativePath));
 
         string trimmed = relativePath.Trim('\\');
         if (trimmed.Length == 0)
@@ -591,7 +591,7 @@ internal static class SafeOfflineRegistry
         foreach (string part in parts)
         {
             if (string.IsNullOrWhiteSpace(part) || part is "." or "..")
-                throw new GuestVolumeBoundaryException($"离线注册表路径包含非法段落：{relativePath}");
+                throw new GuestVolumeBoundaryException(SR.Gpu_OfflineRegistryPathInvalidSegments(relativePath));
         }
 
         return parts;
@@ -608,7 +608,7 @@ internal static class SafeOfflineRegistry
             if (err != 0)
             {
                 CoreDiagnostics.Report("OfflineRegistryLinkProbeFailed", details: $"{displayPath} (Win32={err})");
-                throw new GuestVolumeBoundaryException($"无法核验离线注册表子键是否为符号链接：{displayPath}（Win32={err}）。");
+                throw new GuestVolumeBoundaryException(SR.Gpu_OfflineRegistrySymlinkVerifyFailed(displayPath,err));
             }
 
             uint dataSize = 0;
@@ -620,7 +620,7 @@ internal static class SafeOfflineRegistry
                 return;
 
             CoreDiagnostics.Report("OfflineRegistrySymlinkRejected", details: $"{displayPath} (qErr={qErr}, type={valueType})");
-            throw new GuestVolumeBoundaryException($"拒绝穿越来宾离线注册表符号链接或异常链接键：{displayPath}");
+            throw new GuestVolumeBoundaryException(SR.Gpu_OfflineRegistrySymlinkTraversalRefused(displayPath));
         }
     }
 
@@ -637,7 +637,7 @@ internal static class SafeOfflineRegistry
         }
 
         CoreDiagnostics.Report("OfflineRegistryEscapeRejected", details: $"{displayPath} -> {kernelPath}");
-        throw new GuestVolumeBoundaryException($"离线注册表句柄越出挂载边界：{displayPath}（解析为 {kernelPath}）。");
+        throw new GuestVolumeBoundaryException(SR.Gpu_OfflineRegistryHandleEscapesBoundary(displayPath,kernelPath));
     }
 
     internal static unsafe string QueryKernelKeyName(SafeRegistryHandle handle, string displayPath)
@@ -656,17 +656,17 @@ internal static class SafeOfflineRegistry
                 }
 
                 if (status < 0)
-                    throw new GuestVolumeBoundaryException($"无法核验离线注册表内核路径：{displayPath}（NTSTATUS=0x{status:X8}）。");
+                    throw new GuestVolumeBoundaryException(SR.Gpu_OfflineRegistryKernelPathVerifyFailed(displayPath,status));
 
                 int byteLen = Marshal.ReadInt32((nint)ptr);
                 if (byteLen < 0 || byteLen > buffer.Length - 4)
-                    throw new GuestVolumeBoundaryException($"离线注册表内核路径长度异常：{displayPath}");
+                    throw new GuestVolumeBoundaryException(SR.Gpu_OfflineRegistryKernelPathLengthAbnormal(displayPath));
 
                 return Encoding.Unicode.GetString(buffer, 4, byteLen);
             }
         }
 
-        throw new GuestVolumeBoundaryException($"离线注册表内核路径超出预期长度：{displayPath}");
+        throw new GuestVolumeBoundaryException(SR.Gpu_OfflineRegistryKernelPathTooLong(displayPath));
     }
 
     [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]

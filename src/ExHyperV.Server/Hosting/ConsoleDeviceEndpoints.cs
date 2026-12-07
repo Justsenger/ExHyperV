@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ExHyperV.ConsoleIpc;
+using ExHyperV.Server.Localization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -49,12 +50,12 @@ internal static class ConsoleDeviceEndpoints
             bool query = operation is IpcMessage.CameraSources or IpcMessage.UsbDevices or IpcMessage.DisplayModes or IpcMessage.TransportModes;
             if (grant.Subject == "loopback" || grant.Scoped || !options.Toolsets.Contains("console") ||
                 !HttpAccess.SecureConsole(context) || !query && options.ReadOnly)
-                throw new UnauthorizedAccessException("当前连接无权操作虚拟机设备。");
+                throw new UnauthorizedAccessException(L.Get("Device_Unauthorized"));
             var vm = await directory.InspectVm(vmId, context.RequestAborted);
             var rights = directory.Allowed(ConsoleDirectory.ExtensionSlot, vmId, grant, options, vm, true, out var access);
             rights &= grant.Rights;
             if (!rights.HasFlag(ConsoleRights.Watch) || access?.Ipc == null || access.Revoked.IsCancellationRequested)
-                throw new UnauthorizedAccessException("当前虚拟机的扩展不可用。");
+                throw new UnauthorizedAccessException(L.Get("Device_ExtensionUnavailable"));
             var required = ChangeRight(operation);
             bool canChange = !options.ReadOnly && rights.HasFlag(required);
             if (!query && !canChange) throw new UnauthorizedAccessException();
@@ -89,10 +90,10 @@ internal static class ConsoleDeviceEndpoints
                 var form = await context.Request.ReadFormAsync(context.RequestAborted);
                 var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
                 if (file == null || file.Length <= 0 || file.Length > MaxCameraFileBytes)
-                    throw new ArgumentException("请上传 512 MiB 以内的有效视频文件。");
+                    throw new ArgumentException(L.Get("Device_CameraInvalidFile"));
                 string ext = Path.GetExtension(file.FileName ?? string.Empty);
                 if (!AllowedCameraExtensions.Contains(ext))
-                    throw new ArgumentException("仅支持 mp4、mkv、mov、avi、webm 或 m4v 视频文件。");
+                    throw new ArgumentException(L.Get("Device_CameraUnsupportedExt"));
                 string tempDir = CameraTempDir(options);
                 Directory.CreateDirectory(tempDir);
                 mediaPath = Path.Combine(tempDir, $"{vmId:N}_{Guid.NewGuid():N}{ext}");
@@ -112,16 +113,16 @@ internal static class ConsoleDeviceEndpoints
             {
                 CameraFilePathRequest? body = null;
                 try { body = await JsonSerializer.DeserializeAsync<CameraFilePathRequest>(context.Request.Body, new JsonSerializerOptions(JsonSerializerDefaults.Web), context.RequestAborted); }
-                catch (JsonException) { throw new ArgumentException("请提供有效的视频文件或宿主机本地视频路径。"); }
+                catch (JsonException) { throw new ArgumentException(L.Get("Device_CameraPathRequired")); }
                 string rawPath = (body?.Path ?? string.Empty).Trim();
                 if (string.IsNullOrWhiteSpace(rawPath))
-                    throw new ArgumentException("请提供有效的视频文件或宿主机本地视频路径。");
+                    throw new ArgumentException(L.Get("Device_CameraPathRequired"));
                 mediaPath = LocalFilePaths.Normalize(rawPath);
                 string ext = Path.GetExtension(mediaPath);
                 if (!AllowedCameraExtensions.Contains(ext))
-                    throw new ArgumentException("仅支持 mp4、mkv、mov、avi、webm 或 m4v 视频文件。");
+                    throw new ArgumentException(L.Get("Device_CameraUnsupportedExt"));
                 if (!File.Exists(mediaPath))
-                    throw new KeyNotFoundException("指定的宿主机视频文件不存在。");
+                    throw new KeyNotFoundException(L.Get("Device_CameraFileNotFound"));
             }
 
             try

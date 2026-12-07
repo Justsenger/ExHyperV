@@ -89,94 +89,6 @@ const text = {
     notFoundTitle: '页面不存在', notFoundLead: '你访问的地址不存在或已被移除。', backHome: '返回首页',
     systemParameters: '系统参数', displayDriverModel: '显示驱动模型',
   },
-  'zh-TW': {
-    rotateModel: 'ExHyperV 三維圖示，拖曳或使用方向鍵旋轉，按兩下重設',
-    productDescription: '為 Windows 上的 Hyper\u2060-\u2060V，帶來現代化桌面體驗。', download: '下載', viewSource: '查看原始碼', releases: '版本與更新',
-    home: '首頁', wiki: '系統圖鑑', docs: '文件', gpuDocs: 'GPU-PV 顯示卡驅動要求', gpuResearchDocs: 'GPU-PV 驅動研究檔案', uiDesign: '線上體驗', desktopPageTitle: 'Windows 11 桌面體驗', navigation: '主站導覽', categories: '系統分類',
-    search: '搜尋...', searchVersions: '搜尋版本', expandCategories: '展開分類', closeCategories: '關閉分類',
-    architectures: '系統架構', architecture: '架構', imageSources: '映像來源', searchSuffix: '搜尋', authRequired: '需登入', installerFormat: '工具',
-    fullName: '查看完整名稱：{name}', content: '內容', imagePlaceholder: '圖片預留位置', imageScreenshot: '系統截圖',
-    supportedWddm: '系統支援的 WDDM 版本', supportedXddm: '系統支援 XDDM 顯示驅動模型', language: '語言', automatic: '自動',
-    buildNumberLabel: '組建版本號', graphicsVersionLabel: '圖形驅動版本',
-    breadcrumb: '頁面路徑', gpuDocsCrumb: '顯示卡驅動要求', gpuResearchCrumb: '驅動研究檔案',
-    gpuLeadCombined: '下表為各系列已知最早支援門檻，建議直接將宿主機 Windows 與顯示卡驅動程式更新至官方最新正式版。',
-    gpuLeadUpdate: '建議直接將宿主機 Windows 與顯示卡驅動程式更新至官方最新正式版。',
-    gpuLeadThreshold: '下表為各系列已知最早支援門檻，不等同於達到該版本即保證穩定。',
-    gpuResearchLink: '查看驅動研究檔案 →',
-    filterByVendor: '依廠商篩選', filterByRole: '依樣本類型篩選', filterAll: '全部',
-    gpuColSeries: '顯示卡系列', gpuColWindows: 'Windows 虛擬機器', gpuColLinux: 'Linux 虛擬機器', gpuColNotes: '說明',
-    gpuLineIntelCore: 'Intel Core 內顯', gpuLineIntelArc: 'Intel Arc 獨顯', gpuLineQualcomm: '高通 Snapdragon Adreno',
-    gpuTierXSeries: 'X 系列',
-    gpuNoteNvidiaCuda: 'Linux CUDA 僅支援 Pascal 及以上架構',
-    gpuNoteNvidiaWddmCuda: '需運作於 WDDM 模式，Linux CUDA 僅支援 Pascal 及以上架構',
-    gpuNoteIntelCore: '僅支援第 6 代 Core 及以上',
-    gpuNoteAmdRocm: 'Linux ROCm 需 32.0.11021.1007 及以上（僅支援部分 RDNA 3 及以上架構）',
-    gpuNoteQualcomm: '8cx Gen 1 / Gen 2 不支援 Linux',
-    researchSidebarAria: '驅動研究檔案目錄',
-    researchNavOverview: '總覽',
-    researchNavPackages: '驅動包索引（{count}）',
-    researchNavAppendix: '附錄與出處',
-    backToGpuDocs: '← 返回顯示卡驅動要求',
-    researchOverviewLead: '彙整了 {count} 個官方驅動包的解包提取紀錄與公開實機回饋，用於說明各廠商 GPU-PV 最低版本門檻是如何判定的。可由左側目錄查看各廠商依據或搜尋全部安裝包。',
-    researchArchiveLangNote: '結構化版本門檻、安裝包索引與檢索控制項已適配繁體中文。',
-    researchScopeHeading: '說明與判定方式',
-    researchMethodologySummary: '查看判定規則（Windows / Linux / 去重統計）',
-    researchHeadingPackages: '驅動包索引',
-    researchHeadingAppendix: '附錄與出處',
-    researchLeadNvidia: 'GeForce、Studio、Quadro / RTX Enterprise 與 Tesla 四條驅動線的門檻依據，以及 Studio 471.41 的 ELF 清單。',
-    researchLeadIntel: '第 6 代 Core 及以上內顯、Arc 獨顯與 DCH 三包關聯紀錄。',
-    researchLeadAmd: 'Radeon、Radeon PRO、ROCm 運算門檻與 13 份早期安裝包目錄前綴。',
-    researchLeadQualcomm: 'Snapdragon 8cx Gen 1 至 Gen 3、X1、X2 的多平台與本機分區紀錄，以及 SQ1 的說明。',
-    researchLeadPackages: '{count} 個完整官方安裝包彙整，支援依廠商、類型、檔案名稱與 SHA-256 搜尋。',
-    researchLeadAppendix: '四廠部署清單推演、腳本自檢結果、164 篇公開 DxDiag 貼文與 522 筆原始參考來源。',
-    researchRolePreThreshold: '較早未支援版本',
-    researchRoleMinThreshold: '最低門檻版本',
-    researchRoleComparison: '對比樣本',
-    researchSearchAria: '搜尋驅動安裝包',
-    researchSearchPlaceholder: '搜尋檔案名稱、版本、SHA-256 或路徑...',
-    researchCountStatus: '顯示 {visible} / {total} 筆',
-    researchColSeriesFile: '系列與檔案名稱',
-    researchColVersion: '版本',
-    researchColArch: '架構',
-    researchColWinSignal: 'Windows 情況',
-    researchColLinuxSignal: 'Linux 情況',
-    researchColDetails: '詳細資訊',
-    copyBtn: '複製',
-    copiedBtn: '已複製',
-    copyFailedBtn: '複製失敗',
-    copyShaAria: '複製 {name} 的 SHA-256',
-    researchEvidencePaths: '涉及路徑（{count} 筆）',
-    researchEmptyPackages: '沒有符合的驅動包紀錄。',
-    researchSpecWinThreshold: 'Windows 門檻',
-    researchSpecLinuxThreshold: 'Linux 門檻',
-    researchPrevUnsupported: '（較早未支援版本：{version}）',
-    researchSpecLimits: '限制說明',
-    researchSpecFindings: '要點紀錄',
-    researchSpecOpenQuestions: '待實機補測',
-    researchSpecArtifacts: '涉及檔案',
-    researchViewArtifacts: '查看安裝包與內部路徑（{count} 筆）',
-    researchExpandTable: '展開完整表格（共 {count} 筆）',
-    secCrossVendor: '各廠商版本分水嶺對照',
-    secNvidiaEvolution: 'NVIDIA 四條驅動線與 Studio 471.41 的 ELF 構成',
-    secIntelEvolution: 'Intel Core 代際與 Arc 首發情況',
-    secAmdEvolution: 'AMD 消費級、專業卡與 ROCm 版本對照',
-    secAmdElf: 'AMD 安裝包內的 Android、韌體與 WSL 檔案區分',
-    secQualcommEvolution: '高通 8cx、X1、X2 與本機分區測試',
-    secLimitations: '尚未實測或存疑的範圍',
-    secSampling: '樣本批次與規模彙整',
-    secSampling2: '跨批次重複的兩個安裝包',
-    secSampling3: '補充核對的 7 個 AMD 原包清單',
-    secDchDeploy: 'Intel DCH 三包關聯與部署清單詮釋資料',
-    secDchDeploy2: '四廠代表硬體的部署清單規模',
-    secAmdPrefix: '13 份早期 AMD 安裝包目錄清單',
-    secHistoricalDxdiag: '公開 DxDiag 歷史紀錄明細',
-    secReproduce: '如何依指紋複查與補充實測',
-    secDeploymentExamples: '四廠部署檔案與登錄檔範例',
-    secToolTests: '解析工具自檢紀錄',
-    secExternalSources: '公開依據與下載源索引',
-    notFoundTitle: '頁面不存在', notFoundLead: '你造訪的網址不存在或已被移除。', backHome: '返回首頁',
-    systemParameters: '系統參數', displayDriverModel: '顯示驅動模型',
-  },
   en: {
     rotateModel: 'ExHyperV 3D icon. Drag or use arrow keys to rotate, or double-click to reset.',
     productDescription: 'A modern desktop experience for Hyper\u2060-\u2060V on Windows.', download: 'Download', viewSource: 'View source', releases: 'Releases and updates',
@@ -268,18 +180,6 @@ const text = {
 };
 
 const winSignals = {
-  'zh-TW': {
-    '未提取到型号对应的内核匹配': '未提取到型號對應的核心比對',
-    '未提取到型号对应的内核匹配（历史 DxDiag 显示支持虚拟化）': '未提取到型號對應的核心比對（歷史 DxDiag 顯示支援虛擬化）',
-    '未做逐型号内核分析': '未做逐型號核心分析',
-    '有 INF 与接口线索（历史 DxDiag 显示支持虚拟化）': '有 INF 與介面線索（歷史 DxDiag 顯示支援虛擬化）',
-    '有 INF 与接口线索': '有 INF 與介面線索',
-    '内核含虚拟机回调': '核心含虛擬機器回呼',
-    '内核含半虚拟化标志位': '核心含半虛擬化旗標位',
-    '有 INF 与接口线索（历史 DxDiag 显示不支持）': '有 INF 與介面線索（歷史 DxDiag 顯示不支援）',
-    '有 INF 与接口线索（历史 DxDiag 在不同系统下存在支持与不支持两种记录）': '有 INF 與介面線索（歷史 DxDiag 在不同系統下有支援與不支援兩種紀錄）',
-    '内核含虚拟机回调（历史 DxDiag 显示支持虚拟化）': '核心含虛擬機器回呼（歷史 DxDiag 顯示支援虛擬化）',
-  },
   en: {
     '未提取到型号对应的内核匹配': 'No model-matched kernel GPU-PV entry',
     '未提取到型号对应的内核匹配（历史 DxDiag 显示支持虚拟化）': 'No model-matched kernel entry (historical DxDiag reports virtualization)',
@@ -303,19 +203,15 @@ export function translateGpuSignal(raw, kind, language = 'zh-CN') {
     return winSignals[ui]?.[textVal] || textVal;
   }
   if (textVal === '未发现 WSL / Linux 运行库') {
-    return ui === 'zh-TW' ? '未發現 WSL / Linux 執行階段程式庫' : 'No WSL / Linux runtime libraries found';
+    return 'No WSL / Linux runtime libraries found';
   }
   const mReg = textVal.match(/^发现\s*(\d+)\s*个 Linux 组件（INF 已注册）$/);
   if (mReg) {
-    return ui === 'zh-TW'
-      ? `發現 ${mReg[1]} 個 Linux 元件（INF 已註冊）`
-      : `${mReg[1]} Linux components found (INF registered)`;
+    return `${mReg[1]} Linux components found (INF registered)`;
   }
   const mPlain = textVal.match(/^发现\s*(\d+)\s*个 Linux 组件$/);
   if (mPlain) {
-    return ui === 'zh-TW'
-      ? `發現 ${mPlain[1]} 個 Linux 元件`
-      : `${mPlain[1]} Linux components found`;
+    return `${mPlain[1]} Linux components found`;
   }
   return textVal;
 }

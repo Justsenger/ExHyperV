@@ -18,7 +18,7 @@ namespace ExHyperV.Services
 
         private static async Task<ApiResponse<List<VmStorageAttachment>>> GetVmStorageItemsAsync(Guid vmId, bool readMetadata)
         {
-            if (vmId == Guid.Empty) return ApiResponse<List<VmStorageAttachment>>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (vmId == Guid.Empty) return ApiResponse<List<VmStorageAttachment>>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
 
             var resp = await WmiApi.WithFirstAsync(
                 $"SELECT * FROM Msvm_VirtualSystemSettingData " +
@@ -251,7 +251,7 @@ namespace ExHyperV.Services
                                 catch (Exception ex)
                                 {
                                     throw new CoreOperationException(ApiResponse.Fail(
-                                        "读取物理磁盘挂接身份失败。", exception: ex, kind: ApiErrorKind.OperationFailed));
+                                        SR.Storage_PhysicalDiskIdentityReadFailed, exception: ex, kind: ApiErrorKind.OperationFailed));
                                 }
                             }
                             else if (isPhysicalCdRom)
@@ -365,7 +365,7 @@ namespace ExHyperV.Services
         public static async Task<ApiResponse> CompactDiskAsync(Guid vmId, VmStorageAttachment drive)
         {
             if (vmId == Guid.Empty || drive == null || string.IsNullOrWhiteSpace(drive.SelectionToken))
-                return ApiResponse.Fail("请提供虚拟机及查询返回的存储挂接。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Storage_VmAndAttachmentRequired, kind: ApiErrorKind.InvalidArgument);
             string token = drive.SelectionToken;
             var selected = VmStorageRemoval.Select(vmId, token, await GetVmStorageItemsAsync(vmId));
             if (!selected.HasData) return VmStorageRemoval.Failure(selected);
@@ -376,7 +376,7 @@ namespace ExHyperV.Services
                 var current = VmStorageRemoval.Select(vmId, token, await GetVmStorageItemsAsync(vmId));
                 if (!current.HasData) return VmStorageRemoval.Failure(current);
                 if (drive.MediaFileToken != null && drive.MediaFileToken != current.Data.MediaFileToken)
-                    return Conflict("介质文件已被替换，请重新选择。");
+                    return Conflict(SR.Storage_MediaFileReplaced);
                 var access = await InspectCurrent(vmId, current.Data);
                 return access.CanCompact ? ApiResponse.Ok() : Denied(access.Message);
             });
@@ -391,11 +391,11 @@ namespace ExHyperV.Services
         public static async Task<ApiResponse> CompactDiskAsync(string vhdPath)
         {
             if (string.IsNullOrWhiteSpace(vhdPath))
-                return ApiResponse.Fail("请提供虚拟磁盘文件路径。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Common_VhdPathRequired, kind: ApiErrorKind.InvalidArgument);
 
             string fullPath;
             try { fullPath = Path.GetFullPath(vhdPath); }
-            catch (Exception ex) { return ApiResponse.Fail("虚拟磁盘路径无效：" + ex.Message, exception: ex, kind: ApiErrorKind.InvalidArgument); }
+            catch (Exception ex) { return ApiResponse.Fail(SR.Common_VhdPathInvalidPrefix + ex.Message, exception: ex, kind: ApiErrorKind.InvalidArgument); }
 
             if (!File.Exists(fullPath))
                 return ApiResponse.Fail(Properties.Resources.Error_Storage_FileNotExist, kind: ApiErrorKind.NotFound);
@@ -404,9 +404,9 @@ namespace ExHyperV.Services
             {
                 var dependency = await FindDependency([fullPath], new VmStorageAttachment());
                 if (dependency.Kind != VmDiskAccessKind.Normal)
-                    return Denied(dependency.Detail + " 已挂接的磁盘请从对应虚拟机发起压缩。");
+                    return Denied(dependency.Detail + SR.Storage_CompactAttachedDiskFromVmHint);
                 using var reader = new VirtualDiskMetadataReader();
-                if (reader.ReadGeometry(fullPath).Type == "Fixed") return Denied("固定大小磁盘不支持压缩。");
+                if (reader.ReadGeometry(fullPath).Type == "Fixed") return Denied(SR.Storage_FixedDiskCompactUnsupported);
                 if (!await IsHostMounted(fullPath)) ProbeExclusiveRead(fullPath);
                 return ApiResponse.Ok();
             }).ConfigureAwait(false);
@@ -420,7 +420,7 @@ namespace ExHyperV.Services
                 {
                     using var pin = HostDiskResource.PinImage(path);
                     try { HostResourceLock.AssertHeld(HostDiskResource.Image(pin)); }
-                    catch (InvalidOperationException ex) { return ApiResponse.Fail("虚拟磁盘身份已变化。", exception: ex, kind: ApiErrorKind.Conflict); }
+                    catch (InvalidOperationException ex) { return ApiResponse.Fail(SR.Storage_VirtualDiskIdentityChanged, exception: ex, kind: ApiErrorKind.Conflict); }
                     var condition = await validate();
                     if (!condition.Success) return condition;
                     return VirtualDiskCompactor.Compact(path);
@@ -548,7 +548,7 @@ namespace ExHyperV.Services
             Guid vmId, VmStorageAddRequest request, Action<string>? onVhdCreated)
         {
             if (vmId == Guid.Empty)
-                return ApiResponse<VmStorageSlot>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse<VmStorageSlot>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var validation = ValidateAddRequest(request);
             if (!validation.Success)
                 return ApiResponse<VmStorageSlot>.Fail(validation.Error, kind: validation.ErrorKind);
@@ -633,7 +633,7 @@ namespace ExHyperV.Services
                 int enabledState = WmiApi.Prop<int>(vmObj, "EnabledState", 0);
                 bool isRunning = enabledState == 2;
                 if (VmMapper.MapState((ushort)enabledState) is not (VmState.PoweredOff or VmState.Running))
-                    return ApiResponse<VmStorageSlot>.Fail("请等待虚拟机彻底关机后再添加存储设备。", kind: ApiErrorKind.InvalidState);
+                    return ApiResponse<VmStorageSlot>.Fail(SR.Storage_AddRequiresVmShutDown, kind: ApiErrorKind.InvalidState);
 
                 settings = WmiApi.GetVmSettings(vmObj);
                 if (settings == null)
@@ -653,12 +653,12 @@ namespace ExHyperV.Services
                 if (isPhysical && driveType == "DvdDrive")
                 {
                     if (generation != 1)
-                        return ApiResponse<VmStorageSlot>.Fail("物理光驱仅支持第一代虚拟机。", kind: ApiErrorKind.Unsupported);
+                        return ApiResponse<VmStorageSlot>.Fail(SR.Storage_PhysicalOpticalGen1Only, kind: ApiErrorKind.Unsupported);
                     var optical = await HostDiskService.GetHostOpticalDrivesAsync();
                     if (!optical.Success)
                         return ApiResponse<VmStorageSlot>.Fail(optical.Error, optical.Code, optical.ErrorSource, optical.Exception, optical.ErrorKind);
                     if (!optical.Data!.Any(item => string.Equals(item.PnpDeviceId, pathOrNumber, StringComparison.OrdinalIgnoreCase)))
-                        return ApiResponse<VmStorageSlot>.Fail("所选物理光驱已不存在，请重新查询。", kind: ApiErrorKind.NotFound);
+                        return ApiResponse<VmStorageSlot>.Fail(SR.Storage_PhysicalOpticalDriveNotFound, kind: ApiErrorKind.NotFound);
                 }
 
                 if (driveType == "DvdDrive" && isNew)
@@ -693,7 +693,7 @@ namespace ExHyperV.Services
                     if (controllerNumber >= scsiCount)
                     {
                         if (request.ExpectedControllerId != null)
-                            return await Fail("原控制器已不存在，未创建替代控制器。");
+                            return await Fail(SR.Storage_OriginalControllerNotFound);
                         if (isRunning)
                             return ApiResponse<VmStorageSlot>.Fail(Properties.Resources.Error_Storage_ScsiHotAdd, kind: ApiErrorKind.InvalidState);
 
@@ -725,7 +725,7 @@ namespace ExHyperV.Services
                             if (!addScsiResult.Response.Success || createdController == null || ownership.IsUncertain)
                             {
                                 scsiErr = addScsiResult.Response.Success
-                                    ? "新增控制器的身份尚未确认。" : FriendlyError.LastSentence(addScsiResult.Response.Error);
+                                    ? SR.Storage_NewControllerIdentityUnconfirmed : FriendlyError.LastSentence(addScsiResult.Response.Error);
                                 break;
                             }
                         }
@@ -792,7 +792,7 @@ namespace ExHyperV.Services
                     using var expectedController = new ManagementObject(controllerPath);
                     expectedController.Get();
                     if (!string.Equals(expectedController["InstanceID"]?.ToString(), request.ExpectedControllerId, StringComparison.OrdinalIgnoreCase))
-                        return await Fail("原控制器身份已变化，未向替代控制器重新挂接。");
+                        return await Fail(SR.Storage_OriginalControllerIdentityChanged);
                 }
 
                 if (driveType == "HardDisk" && isNew && !string.IsNullOrWhiteSpace(pathOrNumber))
@@ -957,7 +957,7 @@ namespace ExHyperV.Services
                     if (!addMediaResult.Response.Success)
                         return await Fail(FriendlyError.LastSentence(addMediaResult.Response.Error));
                     if (createdMedia == null || ownership.IsUncertain)
-                        return await Fail("新增介质的身份尚未确认。");
+                        return await Fail(SR.Storage_NewMediaIdentityUnconfirmed);
                 }
 
                 return ApiResponse<VmStorageSlot>.Ok(new(controllerType, controllerNumber, location));
@@ -989,12 +989,12 @@ namespace ExHyperV.Services
                 "Msvm_VirtualSystemSettingDataComponent", WmiScope.HyperV);
             if (!resources.Success) return resources;
             if (resources.Data == null)
-                return ApiResponse<List<VmCreatedStorageResource>>.Fail("未取得完整存储资源清单。", kind: ApiErrorKind.CleanupRequired);
+                return ApiResponse<List<VmCreatedStorageResource>>.Fail(SR.Storage_ResourceListIncomplete, kind: ApiErrorKind.CleanupRequired);
             var media = await WmiApi.QueryRelatedAsync(settings, "Msvm_StorageAllocationSettingData", Map,
                 "Msvm_VirtualSystemSettingDataComponent", WmiScope.HyperV);
             if (!media.Success) return media;
             if (media.Data == null)
-                return ApiResponse<List<VmCreatedStorageResource>>.Fail("未取得完整存储介质清单。", kind: ApiErrorKind.CleanupRequired);
+                return ApiResponse<List<VmCreatedStorageResource>>.Fail(SR.Storage_MediaListIncomplete, kind: ApiErrorKind.CleanupRequired);
             return ApiResponse<List<VmCreatedStorageResource>>.Ok([.. resources.Data, .. media.Data]);
         }
 
@@ -1087,7 +1087,7 @@ namespace ExHyperV.Services
         public static async Task<ApiResponse> RemoveDriveAsync(Guid vmId, VmStorageAttachment drive)
         {
             if (vmId == Guid.Empty || drive == null || string.IsNullOrWhiteSpace(drive.SelectionToken))
-                return ApiResponse.Fail("请提供目标虚拟机及存储查询返回的 SelectionToken。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Storage_VmAndSelectionTokenRequired, kind: ApiErrorKind.InvalidArgument);
             // 在第一次 await 前固定选择；调用方随后修改展示模型不会转移操作目标。
             string token = drive.SelectionToken;
             var selected = VmStorageRemoval.Select(vmId, token, await GetVmStorageItemsAsync(vmId));
@@ -1113,7 +1113,7 @@ namespace ExHyperV.Services
         private static async Task<ApiResponse> RemoveSelectedDriveAsync(Guid vmId, VmStorageAttachment drive)
         {
             if (drive.Selection is not { IsValid: true } selection || selection.VmId != vmId)
-                return ApiResponse.Fail("存储挂接身份不完整，请重新查询。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Storage_AttachmentIdentityIncomplete, kind: ApiErrorKind.InvalidArgument);
             HostDiskSnapshot? originalDisk = null;
             if (drive.DiskType == "Physical" && drive.DriveType == "HardDisk" && drive.DiskNumber >= 0)
             {
@@ -1121,7 +1121,7 @@ namespace ExHyperV.Services
                 var snapshot = await HostDiskService.ReadDiskSnapshotAsync(drive.DiskNumber);
                 if (!snapshot.HasData || !snapshot.Data!.SameDevice(snapshot.Data) ||
                     selection.PhysicalDisk?.SameDevice(snapshot.Data) != true)
-                    return ApiResponse.Fail("无法确认查询时的物理磁盘身份，未移除挂接。", kind: ApiErrorKind.Conflict);
+                    return ApiResponse.Fail(SR.Storage_PhysicalDiskIdentityUnconfirmed, kind: ApiErrorKind.Conflict);
                 originalDisk = snapshot.Data;
             }
             var vmResp = await WmiApi.QueryFirstAsync(
@@ -1153,14 +1153,14 @@ namespace ExHyperV.Services
                 // 否则主机看到的是只读盘、无法写(对齐 GPU 直通拿回 VmGpuService 的处理)。
                 var latest = await HostDiskService.ReadDiskSnapshotAsync(drive.DiskNumber);
                 if (!latest.HasData || originalDisk?.SameDevice(latest.Data!) != true)
-                    return ApiResponse.Fail("磁盘身份已经改变，挂接已移除但未修改替代设备。", kind: ApiErrorKind.CleanupRequired);
+                    return ApiResponse.Fail(SR.Storage_DiskIdentityChangedUnmodified, kind: ApiErrorKind.CleanupRequired);
                 var writable = await HostDiskService.SetDiskReadOnlyCoreAsync(drive.DiskNumber, false);
                 if (!writable.Success) return ApiResponse.Fail(writable.Error, writable.Code,
                     writable.ErrorSource, writable.Exception,
                     writable.ErrorKind == ApiErrorKind.OutcomeUnknown ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired);
                 latest = await HostDiskService.ReadDiskSnapshotAsync(drive.DiskNumber);
                 if (!latest.HasData || originalDisk?.SameDevice(latest.Data!) != true)
-                    return ApiResponse.Fail("磁盘身份已经改变，未继续联机替代设备。", kind: ApiErrorKind.CleanupRequired);
+                    return ApiResponse.Fail(SR.Storage_DiskIdentityChangedStayedOffline, kind: ApiErrorKind.CleanupRequired);
                 var online = await HostDiskService.SetDiskOfflineStatusCoreAsync(drive.DiskNumber, false);
                 if (!online.Success) return ApiResponse.Fail(online.Error, online.Code,
                     online.ErrorSource, online.Exception,
@@ -1195,7 +1195,7 @@ namespace ExHyperV.Services
             string driveType, string resourceSubType, string newPath)
         {
             if (vmId == Guid.Empty || drive == null || string.IsNullOrWhiteSpace(drive.DeviceToken))
-                return ApiResponse.Fail("请提供虚拟机及存储查询返回的 DeviceToken。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Storage_VmAndDeviceTokenRequired, kind: ApiErrorKind.InvalidArgument);
             string token = drive.DeviceToken;
             if (GetMediaPathError(newPath) is string pathError)
                 return ApiResponse.Fail(pathError, kind: ApiErrorKind.InvalidArgument);
@@ -1208,9 +1208,9 @@ namespace ExHyperV.Services
             if (!selected.HasData) return VmStorageRemoval.Failure(selected);
             var current = selected.Data;
             if (current.DriveType != driveType)
-                return ApiResponse.Fail("所选驱动器类型与修改入口不符。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Storage_DriveTypeEntryPointMismatch, kind: ApiErrorKind.InvalidArgument);
             if (driveType == "DvdDrive" && !string.IsNullOrWhiteSpace(newPath) && Extension(newPath) != ".iso")
-                return Invalid("虚拟光驱仅支持 ISO 文件，留空可弹出介质。");
+                return Invalid(SR.Storage_OpticalDriveIsoOnly);
             var condition = GetMediaModificationCondition(current, VmMapper.MapState(Convert.ToUInt16(vmObj["EnabledState"])));
             if (!condition.CanModify) return condition.ToResponse();
             var selection = current.Selection!;
@@ -1218,7 +1218,7 @@ namespace ExHyperV.Services
             {
                 var media = selection.Media[0];
                 if (!string.Equals(media.ResourceSubType, resourceSubType, StringComparison.OrdinalIgnoreCase))
-                    return ApiResponse.Fail("当前介质类型不允许通过此入口修改。", kind: ApiErrorKind.InvalidState);
+                    return ApiResponse.Fail(SR.Storage_MediaTypeModifyUnsupported, kind: ApiErrorKind.InvalidState);
                 if (string.IsNullOrWhiteSpace(newPath))
                     return await WmiApi.InvokeAsync("SELECT * FROM Msvm_VirtualSystemManagementService", "RemoveResourceSettings",
                         p => p["ResourceSettings"] = new[] { media.ObjectPath });
@@ -1280,7 +1280,7 @@ namespace ExHyperV.Services
         public static async Task<ApiResponse<VmStorageSlot>> DetachPhysicalDiskAsync(Guid vmId, HostDiskInfo disk)
         {
             if (vmId == Guid.Empty || disk == null || disk.Number < 0)
-                return ApiResponse<VmStorageSlot>.Fail("虚拟机 GUID 和物理磁盘不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse<VmStorageSlot>.Fail(SR.Storage_VmGuidAndPhysicalDiskRequired, kind: ApiErrorKind.InvalidArgument);
             var snapshot = SnapshotPhysicalDisk(disk)!;
             try
             {
@@ -1298,7 +1298,7 @@ namespace ExHyperV.Services
             Action<VmStorageSlot, string>? beforeDetach = null)
         {
             if (vmId == Guid.Empty || disk == null)
-                return ApiResponse<VmStorageSlot>.Fail("虚拟机 GUID 和物理磁盘不能为空。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse<VmStorageSlot>.Fail(SR.Storage_VmGuidAndPhysicalDiskRequired, kind: ApiErrorKind.InvalidArgument);
             var snapshot = SnapshotPhysicalDisk(disk)!;
             var validation = ValidateAddRequest(new() { IsPhysical = true, PhysicalDisk = snapshot });
             if (!validation.Success) return ApiResponse<VmStorageSlot>.Fail(validation.Error, kind: validation.ErrorKind);
@@ -1326,7 +1326,7 @@ namespace ExHyperV.Services
             Action<VmStorageSlot, string>? beforeDetach = null)
         {
             static ApiResponse<VmStorageSlot> Missing() => ApiResponse<VmStorageSlot>.Fail(
-                "未能唯一定位指定虚拟机的物理磁盘挂接，请重新查询设备状态。", kind: ApiErrorKind.NotFound);
+                SR.Storage_PhysicalDiskAttachmentAmbiguous, kind: ApiErrorKind.NotFound);
             static ApiResponse<VmStorageSlot> Failed<T>(ApiResponse<T> response) =>
                 ApiResponse<VmStorageSlot>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
             using var vmObj = WmiApi.GetVmComputerSystem(vmId);

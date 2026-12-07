@@ -133,7 +133,7 @@ public sealed partial class VmDashboardView
             var netEntry = new NetworkEntry
             {
                 Key = "0",
-                Title = "网络适配器",
+                Title = L10n.Sample("网络适配器", "Network adapter"),
                 RawSubtitle = "Default Switch",
                 SwitchDisplay = "Default Switch",
                 Connected = true,
@@ -254,7 +254,7 @@ public sealed partial class VmDashboardView
                         XamlRoot,
                         ActualTheme,
                         current?.Name ?? "Windows 11 Dev",
-                        "已发送关机请求，但虚拟机未响应。");
+                        L10n.Sample("已发送关机请求，但虚拟机未响应。", "Shutdown request sent, but the VM did not respond."));
                     await Task.Delay(180);
                     break;
                 case "vm-power-repair-gpu":

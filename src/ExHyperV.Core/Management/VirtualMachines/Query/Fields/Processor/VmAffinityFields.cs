@@ -15,7 +15,7 @@ public static class VmAffinityFields
     /// <references><see cref="CpuAffinityService"/>。Classic/Core 处理器组的总配额、调度优先级、空闲逻辑处理器保留数量和相对调度权重由 <see cref="HostCpuGroupService"/> 查询及修改；它们不属于 Root 进程亲和性。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<IReadOnlyList<int>> AppliedProcessors = new("Affinity.AppliedProcessors", "实际处理器选择", "处理器", VmQueryCollection.VirtualMachine, "Affinity", "AppliedProcessors");
+    public static readonly VmQueryField<IReadOnlyList<int>> AppliedProcessors = new("Affinity.AppliedProcessors", nameof(SR.Query_Affinity_AppliedProcessors), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Affinity", "AppliedProcessors");
 
     /// <summary>保存的处理器选择：为虚拟机保存的宿主逻辑处理器选择列表。</summary>
     /// <fielddoc>
@@ -26,7 +26,7 @@ public static class VmAffinityFields
     /// <modification kind="supported" input="coreIndices" submission="应用并保存"><see cref="M:ExHyperV.Services.CpuAffinityService.SaveAsync(System.Guid,System.Collections.Generic.List{System.Int32})"/></modification>
     /// <values kind="format">宿主逻辑处理器编号的只读列表，例如 <c>[0, 1, 2, 3]</c>。</values>
     /// </fielddoc>
-    public static readonly VmQueryField<IReadOnlyList<int>> SavedProcessors = new("Affinity.SavedProcessors", "保存的处理器选择", "处理器", VmQueryCollection.VirtualMachine, "Affinity", "SavedProcessors");
+    public static readonly VmQueryField<IReadOnlyList<int>> SavedProcessors = new("Affinity.SavedProcessors", nameof(SR.Query_Affinity_SavedProcessors), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Affinity", "SavedProcessors");
 
     /// <summary>保存配置的适用状态：保存的处理器选择是否仍属于当前宿主、后端和编号映射。</summary>
     /// <fielddoc>
@@ -36,7 +36,7 @@ public static class VmAffinityFields
     /// <references><see cref="CpuAffinityService.ReadStateAsync"/>；<see cref="M:ExHyperV.Services.CpuAffinityService.SaveAsync(System.Guid,System.Collections.Generic.List{System.Int32})"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<CpuAffinityService.PreferenceStatus> SavedPreferenceStatus = new("Affinity.SavedPreferenceStatus", "保存配置的适用状态", "处理器", VmQueryCollection.VirtualMachine, "Affinity", "SavedPreferenceStatus");
+    public static readonly VmQueryField<CpuAffinityService.PreferenceStatus> SavedPreferenceStatus = new("Affinity.SavedPreferenceStatus", nameof(SR.Query_Affinity_SavedPreferenceStatus), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Affinity", "SavedPreferenceStatus");
 
     /// <summary>需要重新选择的原因：无法复用保存的处理器选择时的具体原因。</summary>
     /// <fielddoc>
@@ -47,7 +47,7 @@ public static class VmAffinityFields
     /// <references><see cref="CpuAffinityService.ReadStateAsync"/>。</references>
     /// <modification kind="readonly" />
     /// </fielddoc>
-    public static readonly VmQueryField<string> SavedPreferenceIssue = new("Affinity.SavedPreferenceIssue", "需要重新选择的原因", "处理器", VmQueryCollection.VirtualMachine, "Affinity", "SavedPreferenceIssue");
+    public static readonly VmQueryField<string> SavedPreferenceIssue = new("Affinity.SavedPreferenceIssue", nameof(SR.Query_Affinity_SavedPreferenceIssue), nameof(SR.QueryCategory_Processor), VmQueryCollection.VirtualMachine, "Affinity", "SavedPreferenceIssue");
 
     internal static readonly VmQueryField[] Items = [AppliedProcessors, SavedProcessors, SavedPreferenceStatus, SavedPreferenceIssue];
 }

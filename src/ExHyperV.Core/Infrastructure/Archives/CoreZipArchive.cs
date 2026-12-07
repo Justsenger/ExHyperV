@@ -40,7 +40,7 @@ internal sealed class CoreZipArchive : IDisposable
             for (int i = 0; i < index.Count; i++)
             {
                 ZipEntry entry = index[i];
-                if (entry.Size < 0) throw new InvalidDataException("ZIP 条目没有有效大小：" + entry.Name);
+                if (entry.Size < 0) throw new InvalidDataException(SR.Infra_ZipEntrySizeInvalid + entry.Name);
                 ImportArchiveContext.Check(entry.Size, context?.MaxEntryBytes, nameof(VmImportArchiveOptions.MaxEntryBytes), entry.Name);
                 total = checked(total + entry.Size);
                 ImportArchiveContext.Check(total, context?.MaxTotalBytes, nameof(VmImportArchiveOptions.MaxTotalBytes));
@@ -48,10 +48,10 @@ internal sealed class CoreZipArchive : IDisposable
                 {
                     if (entry.AESKeySize is not (128 or 256))
                         throw new VmImportArchiveException(VmImportArchiveError.UnsupportedEncryption,
-                            "ZIP 条目不是受支持的 AES-128/AES-256 加密：" + entry.Name, entry.Name);
+                            SR.Infra_ZipEntryEncryptionUnsupported + entry.Name, entry.Name);
                     if (password is null)
                         throw new VmImportArchiveException(VmImportArchiveError.PasswordRequired,
-                            "读取此 ZIP 需要密码。", entry.Name);
+                            SR.Infra_ZipPasswordRequired, entry.Name);
                 }
                 entries.Add(new CoreZipEntry(this, i, entry));
             }
@@ -86,12 +86,12 @@ internal sealed class CoreZipArchive : IDisposable
                 {
                     ulong offset = BinaryPrimitives.ReadUInt64LittleEndian(tail.AsSpan(i - 12));
                     if (stream.Length < 56 || offset > (ulong)(stream.Length - 56))
-                        throw new InvalidDataException("ZIP64 目录位置无效。");
+                        throw new InvalidDataException(SR.Infra_Zip64CentralDirectoryOffsetInvalid);
                     stream.Position = (long)offset;
                     Span<byte> record = stackalloc byte[56];
                     stream.ReadExactly(record);
                     if (BinaryPrimitives.ReadUInt32LittleEndian(record) != 0x06064b50)
-                        throw new InvalidDataException("ZIP64 目录记录无效。");
+                        throw new InvalidDataException(SR.Infra_Zip64CentralDirectoryRecordInvalid);
                     count = BinaryPrimitives.ReadUInt64LittleEndian(record[32..]);
                 }
                 ImportArchiveContext.Check(count > long.MaxValue ? long.MaxValue : (long)count,
@@ -120,7 +120,7 @@ internal sealed class CoreZipArchive : IDisposable
                 plainArchive ??= new ZipArchive(source, ZipArchiveMode.Read, leaveOpen: true);
                 ZipArchiveEntry plain = plainArchive.Entries[entry.Index];
                 if (plain.FullName != entry.FullName || plain.Length != entry.Length)
-                    throw new InvalidDataException("ZIP 目录解析结果不一致。");
+                    throw new InvalidDataException(SR.Infra_ZipCentralDirectoryInconsistent);
                 stream = plain.Open();
             }
         }
@@ -177,13 +177,13 @@ internal sealed class CoreZipArchive : IDisposable
                 {
                     int tag = BinaryPrimitives.ReadUInt16LittleEndian(extra);
                     int size = BinaryPrimitives.ReadUInt16LittleEndian(extra[2..]);
-                    if (size > extra.Length - 4) throw new InvalidDataException("ZIP 扩展字段损坏。");
+                    if (size > extra.Length - 4) throw new InvalidDataException(SR.Infra_ZipExtraFieldCorrupted);
                     if (tag == 0x9901)
                     {
-                        if (size < 7) throw new InvalidDataException("ZIP AES 扩展字段损坏。");
+                        if (size < 7) throw new InvalidDataException(SR.Infra_ZipAesExtraFieldCorrupted);
                         int version = BinaryPrimitives.ReadUInt16LittleEndian(extra[4..]);
                         if (version == 2) Crc = null;
-                        else if (version != 1) throw new InvalidDataException("ZIP AES 格式版本不受支持。");
+                        else if (version != 1) throw new InvalidDataException(SR.Infra_ZipAesVersionUnsupported);
                     }
                     extra = extra[(4 + size)..];
                 }
@@ -191,7 +191,7 @@ internal sealed class CoreZipArchive : IDisposable
         }
         internal Stream Open() => owner.Open(this);
         internal VmImportArchiveException DecryptionFailure(Exception exception)
-            => new(VmImportArchiveError.DecryptionFailed, "ZIP 密码不正确或加密数据损坏：" + FullName,
+            => new(VmImportArchiveError.DecryptionFailed, SR.Infra_ZipPasswordOrDataInvalid + FullName,
                 FullName, cause: exception);
     }
 
@@ -207,7 +207,7 @@ internal sealed class CoreZipArchive : IDisposable
             if (count == 0)
             {
                 if (position != entry.Length || (entry.Crc is long expected && crc.Value != expected))
-                    throw new InvalidDataException("ZIP 条目长度或 CRC 校验失败：" + entry.FullName);
+                    throw new InvalidDataException(SR.Infra_ZipEntryLengthOrCrcFailed + entry.FullName);
                 authenticate(token);
                 completed = true;
                 return 0;
@@ -215,7 +215,7 @@ internal sealed class CoreZipArchive : IDisposable
             position = checked(position + count);
             ImportArchiveContext.Check(position, context?.MaxEntryBytes, nameof(VmImportArchiveOptions.MaxEntryBytes), entry.FullName);
             context?.Consume(count, entry.FullName);
-            if (position > entry.Length) throw new InvalidDataException("ZIP 实际解压量超过声明大小：" + entry.FullName);
+            if (position > entry.Length) throw new InvalidDataException(SR.Infra_ZipDecompressedSizeExceeded + entry.FullName);
             if (entry.Crc != null) crc.Update(new ArraySegment<byte>(buffer, offset, count));
             return count;
         }

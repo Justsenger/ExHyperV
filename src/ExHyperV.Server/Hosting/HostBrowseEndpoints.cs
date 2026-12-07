@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
 using ExHyperV.Server.Api;
+using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.AspNetCore.Builder;
@@ -36,9 +37,9 @@ internal static class HostBrowseEndpoints
     {
         var grant = (SocketAuthorization)context.Items[HttpAccess.SessionKey]!;
         if (grant.Scoped || !options.Toolsets.Contains(toolset))
-            throw new UnauthorizedAccessException($"启动配置未启用 {toolset} 工具组或当前连接无权限。");
+            throw new UnauthorizedAccessException(L.Format("Browse_ToolsetOrPermissionDenied", toolset));
         if (write && options.ReadOnly)
-            throw new UnauthorizedAccessException("当前服务器为只读模式，禁止执行此修改操作。");
+            throw new UnauthorizedAccessException(L.Get("Browse_ReadOnlyBlocked"));
         return grant;
     }
 
@@ -47,7 +48,7 @@ internal static class HostBrowseEndpoints
         RequireSession(context, options, "host", write: false);
         string mode = string.IsNullOrWhiteSpace(kind) ? "any" : kind.Trim().ToLowerInvariant();
         if (mode is not ("any" or "dir" or "file"))
-            throw new ArgumentException("kind 仅支持 any、dir 或 file。");
+            throw new ArgumentException(L.Get("Browse_InvalidKind"));
 
         HashSet<string>? allowedExts = null;
         if (!string.IsNullOrWhiteSpace(ext))
@@ -87,7 +88,7 @@ internal static class HostBrowseEndpoints
         string normalized = LocalFilePaths.Normalize(path.Trim());
         var info = new DirectoryInfo(normalized);
         if (!info.Exists)
-            throw new KeyNotFoundException($"目录不存在：{normalized}");
+            throw new KeyNotFoundException(L.Format("Browse_DirNotFound", normalized));
 
         string parentPath = info.Parent?.FullName ?? string.Empty;
         var entries = new List<object>();
@@ -135,15 +136,15 @@ internal static class HostBrowseEndpoints
         }
         catch (UnauthorizedAccessException)
         {
-            throw new UnauthorizedAccessException($"无权读取目录：{normalized}");
+            throw new UnauthorizedAccessException(L.Format("Browse_DirAccessDenied", normalized));
         }
         catch (DirectoryNotFoundException)
         {
-            throw new KeyNotFoundException($"目录不存在：{normalized}");
+            throw new KeyNotFoundException(L.Format("Browse_DirNotFound", normalized));
         }
         catch (IOException error)
         {
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(error.Message) ? "读取宿主机目录失败。" : error.Message);
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(error.Message) ? L.Get("Browse_ReadDirFailed") : error.Message);
         }
 
         return new
@@ -163,7 +164,7 @@ internal static class HostBrowseEndpoints
     private static async Task<IResult> ExportGuardianCertificateAsync(LaunchOptions options, Guid vmId, HttpContext context)
     {
         RequireSession(context, options, "vm", write: true);
-        if (vmId == Guid.Empty) throw new ArgumentException("虚拟机标识无效。");
+        if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Browse_InvalidVmId"));
 
         string tempDir = Path.Combine(options.StateDirectory, "tmp-vtpm");
         Directory.CreateDirectory(tempDir);
@@ -188,10 +189,10 @@ internal static class HostBrowseEndpoints
     private static async Task<IResult> GrantHostAccessAsync(LaunchOptions options, Guid vmId, HttpContext context)
     {
         RequireSession(context, options, "vm", write: true);
-        if (vmId == Guid.Empty) throw new ArgumentException("虚拟机标识无效。");
+        if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Browse_InvalidVmId"));
 
         if (context.Request.ContentLength > MaxGuardianXmlBytes)
-            throw new BadHttpRequestException("证书数据超过大小限制。", 413);
+            throw new BadHttpRequestException(L.Get("Browse_CertPayloadTooLarge"), 413);
         if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodyLimit)
             bodyLimit.MaxRequestBodySize = Math.Min(bodyLimit.MaxRequestBodySize ?? MaxGuardianXmlBytes, MaxGuardianXmlBytes);
 
@@ -203,10 +204,10 @@ internal static class HostBrowseEndpoints
         }
         catch (JsonException)
         {
-            throw new ArgumentException("请求正文格式无效。");
+            throw new ArgumentException(L.Get("Browse_InvalidBody"));
         }
 
-        if (body == null) throw new ArgumentException("请提供宿主机证书文件或路径。");
+        if (body == null) throw new ArgumentException(L.Get("Browse_CertOrPathRequired"));
 
         string? normalizedMetadataPath = !string.IsNullOrWhiteSpace(body.MetadataPath)
             ? LocalFilePaths.Normalize(body.MetadataPath.Trim())
@@ -217,7 +218,7 @@ internal static class HostBrowseEndpoints
         if (!string.IsNullOrWhiteSpace(body.XmlContent))
         {
             if (body.XmlContent.Length > MaxGuardianXmlBytes)
-                throw new ArgumentException("证书文件内容过大。");
+                throw new ArgumentException(L.Get("Browse_CertContentTooLarge"));
             try
             {
                 using var stringReader = new StringReader(body.XmlContent);
@@ -230,7 +231,7 @@ internal static class HostBrowseEndpoints
             }
             catch (XmlException)
             {
-                throw new ArgumentException("宿主机保护者证书不是有效的 XML 文件。");
+                throw new ArgumentException(L.Get("Browse_CertInvalidXml"));
             }
 
             string tempDir = Path.Combine(options.StateDirectory, "tmp-vtpm");
@@ -245,7 +246,7 @@ internal static class HostBrowseEndpoints
         }
         else
         {
-            throw new ArgumentException("请提供宿主机证书文件或本地文件路径。");
+            throw new ArgumentException(L.Get("Browse_CertOrLocalPathRequired"));
         }
 
         try
@@ -276,6 +277,6 @@ internal static class HostBrowseEndpoints
         string? cleanError = result.Error == null ? null : Api.DisplayText.Clean(result.Error);
         if (status == 200)
             return Results.Json(new { success = false, errorKind = result.ErrorKind.ToString(), error = cleanError });
-        return Results.Json(new { error = cleanError ?? "操作失败。", errorKind = result.ErrorKind.ToString() }, statusCode: status);
+        return Results.Json(new { error = cleanError ?? L.Get("Common_OperationFailed"), errorKind = result.ErrorKind.ToString() }, statusCode: status);
     }
 }

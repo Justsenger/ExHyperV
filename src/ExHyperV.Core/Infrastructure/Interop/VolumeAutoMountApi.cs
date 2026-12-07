@@ -15,7 +15,7 @@ internal static class VolumeAutoMountApi
         using var handle = Open(write: false);
         uint state = uint.MaxValue;
         if (!Native.DeviceIoControl(handle, QueryAutoMount, null, 0, &state, sizeof(uint), out uint returned, 0))
-            throw NativeError("读取卷自动挂载策略");
+            throw NativeError(SR.Infra_ReadVolumeAutoMountPolicy);
         return DecodeState(state, returned);
     }
 
@@ -24,13 +24,13 @@ internal static class VolumeAutoMountApi
         using var handle = Open(write: true);
         uint state = enabled ? 1u : 0u; // MOUNTMGR_AUTO_MOUNT_STATE: Disabled = 0, Enabled = 1
         if (!Native.DeviceIoControl(handle, SetAutoMount, &state, sizeof(uint), null, 0, out _, 0))
-            throw NativeError("修改卷自动挂载策略");
+            throw NativeError(SR.Infra_ModifyVolumeAutoMountPolicy);
     }
 
     internal static bool DecodeState(uint state, uint returned)
     {
         if (returned != sizeof(uint) || state > 1)
-            throw new InvalidDataException("Mount Manager 返回的自动挂载状态或数据长度无效。");
+            throw new InvalidDataException(SR.Infra_MountManagerResponseInvalid);
         return state == 1;
     }
 
@@ -40,7 +40,7 @@ internal static class VolumeAutoMountApi
         var handle = Native.CreateFileW(@"\\.\MountPointManager", write ? 0xC0000000u : 0u,
             3, 0, 3, 0, 0); // FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_EXISTING
         if (!handle.IsInvalid) return handle;
-        var error = NativeError("打开 Mount Manager");
+        var error = NativeError(SR.Infra_OpenMountManager);
         handle.Dispose();
         throw error;
     }
@@ -48,7 +48,7 @@ internal static class VolumeAutoMountApi
     private static Win32Exception NativeError(string operation)
     {
         int code = Marshal.GetLastWin32Error();
-        return new Win32Exception(code, $"{operation}失败：{new Win32Exception(code).Message}");
+        return new Win32Exception(code, SR.Common_OperationFailedFormat(operation,new Win32Exception(code).Message));
     }
 
     private static class Native

@@ -33,11 +33,11 @@ public static partial class VmNetworkService
                 VmNetworkAdapterInitializationState.NotStarted, [], error, ErrorKind: kind);
         try
         {
-            if (vmId == Guid.Empty) return BeforeCreation("虚拟机 GUID 不能为空。", ApiErrorKind.InvalidArgument);
+            if (vmId == Guid.Empty) return BeforeCreation(SR.Common_VmGuidRequired, ApiErrorKind.InvalidArgument);
             if (applyConnectionOptions && isConnected && (switchId is null || switchId == Guid.Empty))
-                return BeforeCreation("接通网卡必须指定目标交换机 GUID。", ApiErrorKind.InvalidArgument);
+                return BeforeCreation(SR.Network_ConnectTargetSwitchGuidRequired, ApiErrorKind.InvalidArgument);
             if (applyConnectionOptions && switchId == Guid.Empty)
-                return BeforeCreation("虚拟交换机 GUID 不能为空。", ApiErrorKind.InvalidArgument);
+                return BeforeCreation(SR.Network_SwitchGuidRequired, ApiErrorKind.InvalidArgument);
 
             string? normalizedMac = null;
             if (!string.IsNullOrWhiteSpace(staticMacAddress))
@@ -60,15 +60,15 @@ public static partial class VmNetworkService
 
             using var settings = WmiApi.GetVmSettings(vm);
             if (settings is null || string.IsNullOrEmpty(settings.Path?.Path))
-                return BeforeCreation("无法读取当前虚拟机配置。", ApiErrorKind.OperationFailed);
+                return BeforeCreation(SR.Network_VmConfigReadFailed, ApiErrorKind.OperationFailed);
 
             if (isLegacy)
             {
                 string subType = settings["VirtualSystemSubType"]?.ToString() ?? string.Empty;
                 if (string.Equals(subType, "Microsoft:Hyper-V:SubType:2", StringComparison.OrdinalIgnoreCase))
-                    return BeforeCreation("第 2 代虚拟机不支持添加旧版网卡。", ApiErrorKind.Unsupported);
+                    return BeforeCreation(SR.Network_Gen2LegacyAdapterUnsupported, ApiErrorKind.Unsupported);
                 if (!string.Equals(subType, "Microsoft:Hyper-V:SubType:1", StringComparison.OrdinalIgnoreCase))
-                    return BeforeCreation("无法确认虚拟机为第 1 代，无法添加旧版网卡。", ApiErrorKind.InvalidState);
+                    return BeforeCreation(SR.Network_Gen1UnconfirmedForLegacyAdapter, ApiErrorKind.InvalidState);
             }
 
             string portClass = isLegacy ? VmNetworkAdapterCreation.EmulatedPortClass : VmNetworkAdapterCreation.PortClass;
@@ -81,7 +81,7 @@ public static partial class VmNetworkService
                 using var switches = switchSearcher.Get();
                 using var targetSwitch = switches.Cast<ManagementObject>().FirstOrDefault();
                 if (targetSwitch is null || string.IsNullOrEmpty(targetSwitch.Path?.Path))
-                    return BeforeCreation("所选交换机已不存在，未按名称选择其他交换机。", ApiErrorKind.NotFound);
+                    return BeforeCreation(SR.Network_SelectedSwitchNotFound, ApiErrorKind.NotFound);
                 switchPath = targetSwitch.Path.Path;
             }
 
@@ -94,7 +94,7 @@ public static partial class VmNetworkService
                 new ObjectQuery($"SELECT * FROM {VmNetworkAdapterCreation.AllocationClass} WHERE InstanceID LIKE '%Default%'"));
             using var allocations = allocationSearcher.Get();
             using var allocation = allocations.Cast<ManagementObject>().FirstOrDefault();
-            if (allocation is null) return BeforeCreation("未找到网卡连接资源模板。", ApiErrorKind.NotFound);
+            if (allocation is null) return BeforeCreation(SR.Network_ConnectionTemplateNotFound, ApiErrorKind.NotFound);
 
             // 两个模板都在第一次写入前准备，避免已知前置条件缺失后再创建半成品。
             port["ElementName"] = Properties.Resources.Net_DefaultAdapterName;
@@ -145,7 +145,7 @@ public static partial class VmNetworkService
             if (workflowStarted)
                 return new(false, null, VmNetworkAdapterCreationState.Unknown,
                     VmNetworkAdapterInitializationState.Unknown, [], ex.Message,
-                    "创建工作流异常结束，无法确认相关资源状态，未继续自动撤销。", ApiErrorKind.OutcomeUnknown);
+                    SR.Network_CreationWorkflowAborted, ApiErrorKind.OutcomeUnknown);
             return BeforeCreation(ex.Message, ApiErrorKind.OperationFailed);
         }
     }
@@ -156,10 +156,10 @@ public static partial class VmNetworkService
         {
             using var vm = WmiApi.GetVmComputerSystem(vmId);
             if (vm is null)
-                return ApiResponse<List<VmCreatedNetworkResource>>.Fail("目标虚拟机已不存在，无法确认原创建资源的状态。", kind: ApiErrorKind.NotFound);
+                return ApiResponse<List<VmCreatedNetworkResource>>.Fail(SR.Network_TargetVmNotFoundAfterCreate, kind: ApiErrorKind.NotFound);
             using var settings = WmiApi.GetVmSettings(vm);
             if (settings is null)
-                return ApiResponse<List<VmCreatedNetworkResource>>.Fail("无法读取当前虚拟机配置。", kind: ApiErrorKind.OperationFailed);
+                return ApiResponse<List<VmCreatedNetworkResource>>.Fail(SR.Network_VmConfigReadFailed, kind: ApiErrorKind.OperationFailed);
 
             var resources = new List<(VmCreatedNetworkResource Resource, string Parent)>();
             foreach (string className in new[] { VmNetworkAdapterCreation.PortClass, VmNetworkAdapterCreation.EmulatedPortClass, VmNetworkAdapterCreation.AllocationClass })
@@ -171,10 +171,10 @@ public static partial class VmNetworkService
                     using (item)
                     {
                         if (!string.Equals(item.ClassPath.ClassName, className, StringComparison.Ordinal))
-                            throw new InvalidOperationException("网卡资源类型与查询目标不一致。");
+                            throw new InvalidOperationException(SR.Network_AdapterResourceTypeMismatch);
                         string instanceId = item["InstanceID"]?.ToString() ?? string.Empty;
                         if (!instanceId.StartsWith($"Microsoft:{vmId:D}\\", StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidOperationException("网卡资源身份与当前虚拟机不一致。");
+                            throw new InvalidOperationException(SR.Network_AdapterResourceVmMismatch);
                         var featurePaths = new List<string>();
                         if (className == VmNetworkAdapterCreation.AllocationClass)
                         {

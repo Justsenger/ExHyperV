@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ExHyperV.Server.Api;
+using ExHyperV.Server.Localization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,9 +27,9 @@ internal static class SocketRoutes
         var options = services.GetRequiredService<LaunchOptions>();
         var grant = (SocketAuthorization)ctx.Items[HttpAccess.SessionKey]!;
         if (!options.Toolsets.Contains("console") || !v2 && options.ReadOnly || v2 && !grant.Scoped)
-            throw new UnauthorizedAccessException("控制台需要相应的观看或控制授权。");
+            throw new UnauthorizedAccessException(L.Get("Socket_ConsoleAuthRequired"));
         if (v2 && ctx.Request.Query.TryGetValue("requiredFeatures", out var required) && required.ToString() != "0")
-            throw new ArgumentException("控制台必需特性不受支持。");
+            throw new ArgumentException(L.Get("Socket_UnsupportedFeatures"));
         var request = ConsoleRequest.Parse(vmId, ctx.Request.Query, v2);
         var directory = services.GetRequiredService<ConsoleDirectory>();
         var target = await directory.InspectVm(request.Options.VmId, ctx.RequestAborted);
@@ -36,13 +37,13 @@ internal static class SocketRoutes
         if (v2)
         {
             var allowed = directory.Allowed(request.Backend, request.Options.VmId, grant, options, target, HttpAccess.SecureConsole(ctx), out access);
-            if ((grant.Rights & allowed) != grant.Rights || grant.ExtensionVersion != access?.Snapshot.Version) throw new UnauthorizedAccessException("控制台授权已变化。");
+            if ((grant.Rights & allowed) != grant.Rights || grant.ExtensionVersion != access?.Snapshot.Version) throw new UnauthorizedAccessException(L.Get("Socket_ConsoleAuthChanged"));
             request = request with { Options = request.Options with { ViewerContextId = grant.ViewerContextId } };
         }
         else
         {
             var legacy = request.Backend == "RdpBasic" ? target.Basic : target.Enhanced;
-            if (!legacy.HasFlag(ConsoleRights.Watch)) throw new UnauthorizedAccessException("虚拟机控制台策略未授权观看。");
+            if (!legacy.HasFlag(ConsoleRights.Watch)) throw new UnauthorizedAccessException(L.Get("Socket_VmConsoleWatchDenied"));
             grant = grant with { Rights = legacy };
         }
         request = request with { Options = request.Options with
@@ -55,7 +56,7 @@ internal static class SocketRoutes
         if (!slots.Available.Wait(0))
         {
             ctx.Response.StatusCode = 429;
-            await ctx.Response.WriteAsJsonAsync(new { error = "并发控制台连接已达 16 条。" });
+            await ctx.Response.WriteAsJsonAsync(new { error = L.Get("Socket_MaxConsolesReached") });
             return;
         }
         try
@@ -72,7 +73,7 @@ internal static class SocketRoutes
         if (registration == null)
         {
             context.Response.StatusCode = 503;
-            await context.Response.WriteAsJsonAsync(new { error = "服务正在停止。" });
+            await context.Response.WriteAsJsonAsync(new { error = L.Get("Common_ServiceStopping") });
             return;
         }
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted,
@@ -97,7 +98,7 @@ internal static class SocketRoutes
             {
                 await peer.Close(WebSocketCloseStatus.MessageTooBig, error.Message);
             }
-            finally { await peer.Close(WebSocketCloseStatus.NormalClosure, "连接结束。"); active.Dispose(); }
+            finally { await peer.Close(WebSocketCloseStatus.NormalClosure, L.Get("Socket_ConnectionClosed")); active.Dispose(); }
         }
         finally { auth.Unregister(active); }
     }
@@ -156,7 +157,7 @@ internal sealed class SocketPeer(WebSocket socket, CancellationTokenSource lifet
                 if (part.MessageType == WebSocketMessageType.Close) return;
                 int limit = binary == null ? 65536 : part.MessageType == WebSocketMessageType.Binary
                     ? ExHyperV.Services.ConsolePayload.MaxAudioPacketBytes + 34 : maxTextBytes?.Invoke() ?? 65536;
-                if (body.Length + part.Count > limit) throw new InvalidDataException("消息超过大小限制。");
+                if (body.Length + part.Count > limit) throw new InvalidDataException(L.Get("Socket_MessageTooLarge"));
                 body.Write(chunk, 0, part.Count);
             } while (!part.EndOfMessage);
             if (socket.State == WebSocketState.CloseSent) continue;
@@ -165,7 +166,7 @@ internal sealed class SocketPeer(WebSocket socket, CancellationTokenSource lifet
             {
                 if (part.MessageType == WebSocketMessageType.Binary)
                 {
-                    if (binary == null) throw new ArgumentException("此连接仅接受 JSON 消息。");
+                    if (binary == null) throw new ArgumentException(L.Get("Socket_JsonOnly"));
                     binary(data);
                     continue;
                 }

@@ -1,0 +1,403 @@
+@font-face {
+  font-family: 'FluentSystemIcons-Regular';
+  src: url('/ui-design/FluentSystemIcons-Regular.ttf?v=4') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'FluentSystemIcons-Filled';
+  src: url('/ui-design/FluentSystemIcons-Filled.ttf?v=1') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+
+astro-dev-toolbar {
+  display: none !important;
+}
+
+.ui-workbench-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+  min-height: calc(100vh - 72px);
+}
+
+/* ============================================================================
+   1:1 ExHyperV.App Window & Theme Tokens
+   Exact match to Assets/Styles.xaml + UI/Shared/AppAppearance.cs + Real Screenshots
+   ============================================================================ */
+.winui-window,
+.vm-delete-backdrop {
+  --VmAccentColor: #4CC2FF;
+  --VmAccentRgb: 76, 194, 255;
+  --VmAccentBrush: #4CC2FF;
+  --VmHeaderCheckedBrush: #4CC2FF;
+  --VmHeaderCheckedHoverBrush: #5BC8FF;
+  --VmHeaderCheckedPressedBrush: #43A8DD;
+  --VmHeaderForegroundBrush: #000000;
+  --VmChartFillBrush: rgba(76, 194, 255, 0.25);
+  --VmGpuChartFillBrush: rgba(76, 194, 255, 0.40);
+
+  /* Exact Dark Theme brushes from Assets/Styles.xaml & WinUI 3 Dark dictionary */
+  --WindowMicaBg: #202020;
+  --NavContentBg: #272727;
+  --VmSurfaceBrush: rgba(58, 58, 58, 0.30);     /* #4C3A3A3A */
+  --VmListBrush: rgba(255, 255, 255, 0.059);    /* #0FFFFFFF */
+  --VmSummaryBrush: rgba(255, 255, 255, 0.082); /* #15FFFFFF */
+  --VmCardBrush: rgba(255, 255, 255, 0.051);    /* #0DFFFFFF */
+  --VmStrokeBrush: rgba(0, 0, 0, 0.098);        /* #19000000 */
+  --VmBadgeBrush: rgba(255, 255, 255, 0.031);   /* #08FFFFFF */
+  --VmDeviceBrush: rgba(255, 255, 255, 0.020);  /* #05FFFFFF */
+  --VmKvWellBrush: rgba(255, 255, 255, 0.035);  /* #09FFFFFF */
+  --VmKvWellBorderBrush: rgba(255, 255, 255, 0.07); /* #12FFFFFF */
+  --VmMetricUnselectedBg: rgba(128, 128, 128, 0.125); /* Color.FromArgb(32, 128, 128, 128) */
+  --VmSelectorHoverBg: rgba(136, 136, 136, 0.086);    /* #16888888 */
+
+  --TextFillColorPrimaryBrush: #FFFFFF;
+  --TextFillColorSecondaryBrush: rgba(255, 255, 255, 0.78);
+  --TextFillColorTertiaryBrush: rgba(255, 255, 255, 0.54);
+  --TextFillColorDisabledBrush: rgba(255, 255, 255, 0.36);
+
+  --ControlFillColorDefaultBrush: rgba(255, 255, 255, 0.0605);
+  --ControlFillColorSecondaryBrush: rgba(255, 255, 255, 0.0837);
+  --ControlFillColorTertiaryBrush: rgba(255, 255, 255, 0.0326);
+  --ControlFillColorDisabledBrush: rgba(255, 255, 255, 0.0419);
+  --ControlStrokeColorDefaultBrush: rgba(255, 255, 255, 0.085);
+  --CardBackgroundFillColorDefaultBrush: rgba(255, 255, 255, 0.051);
+  --CardBackgroundFillColorSecondaryBrush: rgba(255, 255, 255, 0.0326);
+  --CardStrokeColorDefaultBrush: rgba(0, 0, 0, 0.18);
+  --DividerStrokeColorDefaultBrush: rgba(255, 255, 255, 0.08);
+  --SubtleFillColorSecondaryBrush: rgba(255, 255, 255, 0.0605);
+  --SubtleFillColorTertiaryBrush: rgba(255, 255, 255, 0.04);
+  --SolidBackgroundFillColorTertiaryBrush: #282828;
+  --SolidBackgroundFillColorQuarternaryBrush: #2C2C2C;
+  --SystemFillColorSuccessBrush: #6CCB5F;
+  --SystemFillColorCautionBrush: #FCE100;
+  --SystemFillColorCriticalBrush: #FF99A4;
+  --SystemFillColorAttentionBackgroundBrush: rgba(255, 255, 255, 0.05);
+  --SystemFillColorCautionBackgroundBrush: rgba(67, 53, 25, 0.85);
+  --SystemFillColorCriticalBackgroundBrush: rgba(68, 39, 38, 0.85);
+  --SystemFillColorSuccessBackgroundBrush: rgba(24, 58, 36, 0.92);
+
+  --ChartCardBg: rgba(255, 255, 255, 0.031);     /* Color.FromArgb(8, 255, 255, 255) */
+  --ChartGridStroke: rgba(255, 255, 255, 0.082); /* Color.FromArgb(21, 255, 255, 255) */
+  --VmChartGridBrush: rgba(255, 255, 255, 0.082);
+  --ChartBorderBrush: rgba(136, 136, 136, 0.102);/* Color.FromArgb(26, 136, 136, 136) */
+}
+
+.winui-window {
+  width: 1140px;
+  max-width: none;
+  min-width: 520px;
+  height: 800px;
+  min-height: 400px;
+  flex-shrink: 0;
+  background: var(--WindowMicaBg);
+  color: var(--TextFillColorPrimaryBrush);
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62);
+  display: grid;
+  grid-template-rows: 48px 1fr;
+  overflow: visible;
+  position: relative;
+  z-index: 1200;
+  user-select: none;
+}
+
+.winui-window.wide-1280 {
+  max-width: 1280px;
+}
+
+.winui-window[data-theme="light"],
+.vm-delete-backdrop[data-theme="light"] {
+  --WindowMicaBg: #F3F3F3;
+  --NavContentBg: #F9F9F9;
+  --VmSurfaceBrush: rgba(255, 255, 255, 0.50);   /* #80FFFFFF */
+  --VmListBrush: rgba(255, 255, 255, 0.70);      /* #B3FFFFFF */
+  --VmSummaryBrush: #FFFFFF;                     /* #FFFFFF */
+  --VmCardBrush: rgba(255, 255, 255, 0.70);      /* #B3FFFFFF */
+  --VmStrokeBrush: rgba(0, 0, 0, 0.059);         /* #0F000000 */
+  --VmBadgeBrush: rgba(0, 0, 0, 0.020);          /* #05000000 */
+  --VmDeviceBrush: rgba(0, 0, 0, 0.012);         /* #03000000 */
+  --VmKvWellBrush: rgba(0, 0, 0, 0.024);         /* #06000000 */
+  --VmKvWellBorderBrush: rgba(0, 0, 0, 0.065);   /* #10000000 */
+  --VmMetricUnselectedBg: rgba(128, 128, 128, 0.125);
+  --VmSelectorHoverBg: rgba(136, 136, 136, 0.086);
+
+  --TextFillColorPrimaryBrush: rgba(0, 0, 0, 0.8956);
+  --TextFillColorSecondaryBrush: rgba(0, 0, 0, 0.6063);
+  --TextFillColorTertiaryBrush: rgba(0, 0, 0, 0.4458);
+  --TextFillColorDisabledBrush: rgba(0, 0, 0, 0.3614);
+
+  --ControlFillColorDefaultBrush: rgba(255, 255, 255, 0.7);
+  --ControlFillColorSecondaryBrush: rgba(0, 0, 0, 0.055);
+  --ControlFillColorTertiaryBrush: rgba(249, 249, 249, 0.3);
+  --ControlFillColorDisabledBrush: rgba(249, 249, 249, 0.3);
+  --ControlStrokeColorDefaultBrush: rgba(0, 0, 0, 0.08);
+  --CardBackgroundFillColorDefaultBrush: rgba(255, 255, 255, 0.7);
+  --CardBackgroundFillColorSecondaryBrush: rgba(246, 246, 246, 0.5);
+  --CardStrokeColorDefaultBrush: rgba(0, 0, 0, 0.065);
+  --DividerStrokeColorDefaultBrush: rgba(0, 0, 0, 0.08);
+  --SubtleFillColorSecondaryBrush: rgba(0, 0, 0, 0.0373);
+  --SubtleFillColorTertiaryBrush: rgba(0, 0, 0, 0.0241);
+  --SolidBackgroundFillColorTertiaryBrush: #F9F9F9;
+  --SolidBackgroundFillColorQuarternaryBrush: #FFFFFF;
+  --SystemFillColorSuccessBrush: #0F7B0F;
+  --SystemFillColorCautionBrush: #9D5D00;
+  --SystemFillColorCriticalBrush: #C42B1C;
+  --SystemFillColorAttentionBackgroundBrush: rgba(246, 246, 246, 0.9);
+  --SystemFillColorCautionBackgroundBrush: #FFF4CE;
+  --SystemFillColorCriticalBackgroundBrush: #FDE7E9;
+  --SystemFillColorSuccessBackgroundBrush: #DFF6DD;
+
+  --ChartCardBg: rgba(0, 0, 0, 0.020);
+  --ChartGridStroke: rgba(0, 0, 0, 0.078);
+  --VmChartGridBrush: rgba(0, 0, 0, 0.078);
+  --ChartBorderBrush: rgba(136, 136, 136, 0.102);
+}
+
+.winui-window[data-theme="light"] {
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+.winui-window ::-webkit-scrollbar { width: 4px; height: 4px; }
+.winui-window ::-webkit-scrollbar-track { background: transparent; }
+.winui-window ::-webkit-scrollbar-thumb { background: rgba(160, 160, 160, 0.45); border-radius: 2px; }
+
+/* Icons */
+.fi {
+  font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets', sans-serif;
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.fi-fluent {
+  font-family: 'FluentSystemIcons-Regular', 'Segoe Fluent Icons', sans-serif;
+}
+.fi-fluent-filled {
+  font-family: 'FluentSystemIcons-Filled', 'FluentSystemIcons-Regular', 'Segoe Fluent Icons', sans-serif;
+}
+.fi-svg {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+   Row 0: TitleBar (MainWindow.xaml lines 10-14)
+   Height="48", StackPanel Margin="14,0,0,0" Spacing="14", AppIcon 24x24, FontSize 14
+   ============================================================================ */
+.winui-titlebar {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 14px;
+  border-radius: 8px 8px 0 0;
+  overflow: hidden;
+}
+
+.winui-titlebar-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.app-icon-img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.app-title-text {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.caption-buttons {
+  display: flex;
+  height: 100%;
+}
+
+.caption-btn {
+  width: 46px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: var(--TextFillColorPrimaryBrush);
+}
+.caption-btn:hover { background: var(--SubtleFillColorSecondaryBrush); }
+.caption-btn.close:hover { background: #C42B1C; color: #FFFFFF; }
+
+/* ============================================================================
+   Row 1: NavigationView (MainWindow.xaml lines 20-32 + MainWindow.xaml.cs line 108)
+   OpenPaneLength="212", CompactPaneLength="48", CompactModeThresholdWidth="820", ExpandedModeThresholdWidth="1080"
+   ============================================================================ */
+.winui-navview {
+  display: grid;
+  grid-template-columns: 212px 1fr;
+  height: 100%;
+  min-height: 0;
+  border-radius: 0 0 8px 8px;
+  overflow: hidden;
+  position: relative;
+  transition: grid-template-columns 0.16s cubic-bezier(0, 0, 0, 1);
+}
+.winui-navview.compact {
+  grid-template-columns: 48px 1fr;
+}
+.winui-navview.minimal {
+  grid-template-columns: 0px 1fr;
+}
+.nav-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  background: rgba(0, 0, 0, 0.30);
+}
+
+.winui-navpane {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 4px 4px 8px 4px;
+  overflow: hidden;
+}
+.winui-navview.minimal .winui-navpane {
+  padding: 0;
+  overflow: visible;
+}
+.winui-navview.minimal:not(.minimal-open) .nav-item,
+.winui-navview.minimal:not(.minimal-open) .nav-bottom-group {
+  display: none;
+}
+.winui-navview.minimal .pane-toggle-btn {
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  z-index: 30;
+}
+.winui-navview.minimal .nav-content-frame {
+  margin-top: 48px;
+  height: calc(100% - 48px);
+}
+.winui-navview.minimal.minimal-open .winui-navpane,
+.winui-navview.compact-overlay.overlay-open .winui-navpane,
+.winui-navview.compact-overlay.pane-open .winui-navpane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 212px;
+  z-index: 45;
+  padding: 4px 4px 8px 4px;
+  background: var(--SolidBackgroundFillColorTertiaryBrush);
+  border-right: 1px solid var(--CardStrokeColorDefaultBrush);
+  box-shadow: 8px 0 28px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.winui-navview.minimal.minimal-open .pane-toggle-btn {
+  position: static;
+}
+
+.nav-top-group,
+.nav-bottom-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pane-toggle-btn {
+  width: 40px;
+  height: 36px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+.pane-toggle-btn:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.nav-item {
+  height: 36px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  padding: 0 11px;
+  gap: 16px;
+  cursor: pointer;
+  position: relative;
+  color: var(--TextFillColorPrimaryBrush);
+  font-size: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.nav-item > .fi {
+  width: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.nav-item:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+.nav-item.selected {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+.nav-item.selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 1.5px;
+  background: var(--VmAccentBrush);
+}
+.winui-navview.compact .nav-item .nav-label {
+  display: none;
+}
+.winui-navview.compact-overlay.overlay-open .nav-item .nav-label,
+.winui-navview.compact-overlay.pane-open .nav-item .nav-label,
+.winui-navview.minimal.minimal-open .nav-item .nav-label {
+  display: inline;
+}
+
+.nav-content-frame {
+  grid-column: 2;
+  grid-row: 1;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  background: var(--NavContentBg);
+  border-top-left-radius: 8px;
+  border-top: 1px solid rgba(0, 0, 0, 0.18);
+  border-left: 1px solid rgba(0, 0, 0, 0.18);
+}
+.winui-window[data-theme="light"] .nav-content-frame {
+  border-top-color: rgba(0, 0, 0, 0.06);
+  border-left-color: rgba(0, 0, 0, 0.06);
+}
+

@@ -1993,7 +1993,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/14.3R/",
@@ -2115,7 +2114,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/14.3R/",
@@ -2237,7 +2235,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/14.3R/",
@@ -2361,7 +2358,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/13.5R/",
@@ -2483,7 +2479,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/13.5R/",
@@ -2605,7 +2600,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/13.5R/",
@@ -2729,7 +2723,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/12.4R/",
@@ -2851,7 +2844,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/12.4R/",
@@ -2973,7 +2965,6 @@
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "发布说明",
-            "zh-TW": "發布說明",
             "en": "Release Notes"
           },
           "url": "https://www.freebsd.org/releases/12.4R/",

@@ -20,7 +20,7 @@ public static class VmEditService
     {
         if (GetNameError(newName) is string error)
             return ApiResponse.Fail(error, kind: ApiErrorKind.InvalidArgument);
-        if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+        if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
 
         // Msvm_ComputerSystem 里 Name 字段存的是 GUID，不是显示名
         // 先找到 VM 对应的 VirtualSystemSettingData，改 ElementName，再提交

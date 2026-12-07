@@ -13,7 +13,7 @@ internal static class VmSettingsWriteLock
         catch (CoreOperationException error) { return error.Result; }
         catch (AbandonedMutexException error)
         {
-            return ApiResponse.Fail("前一次虚拟机设置操作异常结束，请重新查询实际配置后再修改。",
+            return ApiResponse.Fail(SR.Infra_VmSettingsPreviousOperationAbnormal,
                 exception: error, kind: ApiErrorKind.Conflict);
         }
         catch (Exception error)

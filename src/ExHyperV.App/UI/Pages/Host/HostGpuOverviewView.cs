@@ -549,12 +549,12 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 body.Children.Add(vramBlock);
             }
 
-            var engineGrid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
+            var engineGrid = new Grid { ColumnSpacing = 8, RowSpacing = 10 };
             int engineCount = card.IsNpu ? 1 : 4;
             var engines = new List<EngineTileVisual>(engineCount);
             for (int e = 0; e < engineCount; e++)
             {
-                var tileHead = new Grid { ColumnSpacing = 6 };
+                var tileHead = new Grid { ColumnSpacing = 4 };
                 tileHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 tileHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 tileHead.Children.Add(new TextBlock
@@ -588,7 +588,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                     BorderBrush = tileStroke,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(14, 12, 14, 12),
+                    Padding = new Thickness(11, 12, 11, 12),
                     Child = tileStack
                 };
                 engineGrid.Children.Add(tileBorder);

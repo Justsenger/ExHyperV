@@ -28,7 +28,7 @@ public sealed partial class VmCheckpointSettingsView
         {
             Id = "cp-root-01",
             ParentId = null,
-            Name = "初始纯净安装",
+            Name = L10n.Sample("初始纯净安装", "Clean initial install"),
             CreatedDate = now.AddDays(-5),
             NodeType = CheckpointNodeType.Snapshot,
             VhdPath = @"C:\Hyper-V\Snapshots\root.avhdx"
@@ -37,7 +37,7 @@ public sealed partial class VmCheckpointSettingsView
         {
             Id = "cp-branch-a",
             ParentId = rootNode.Id,
-            Name = "已安装 CUDA 12.8 与 WSL2",
+            Name = L10n.Sample("已安装 CUDA 12.8 与 WSL2", "CUDA 12.8 and WSL2 installed"),
             CreatedDate = now.AddDays(-2),
             NodeType = CheckpointNodeType.Snapshot,
             IsCurrent = true,
@@ -47,7 +47,7 @@ public sealed partial class VmCheckpointSettingsView
         {
             Id = "cp-branch-b",
             ParentId = rootNode.Id,
-            Name = "内核调试快照",
+            Name = L10n.Sample("内核调试快照", "Kernel debug snapshot"),
             CreatedDate = now.AddDays(-1),
             NodeType = CheckpointNodeType.Snapshot,
             VhdPath = @"C:\Hyper-V\Snapshots\kd.avhdx"

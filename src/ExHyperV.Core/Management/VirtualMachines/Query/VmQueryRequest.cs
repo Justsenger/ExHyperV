@@ -15,10 +15,10 @@ public sealed class VmQueryRequest
         ArgumentNullException.ThrowIfNull(fields);
         var selected = fields.ToArray();
         if (selected.Any(f => f == null || !VmQueryFields.All.Contains(f)))
-            throw new ArgumentException("查询字段必须来自内置字段目录。", nameof(fields));
+            throw new ArgumentException(SR.Query_FieldMustBeFromCatalog, nameof(fields));
         Fields = Array.AsReadOnly(selected.Distinct().ToArray());
         var ids = vmIds?.Distinct().ToArray();
-        if (ids?.Contains(Guid.Empty) == true) throw new ArgumentException("虚拟机 GUID 不能为空。", nameof(vmIds));
+        if (ids?.Contains(Guid.Empty) == true) throw new ArgumentException(SR.Common_VmGuidRequired, nameof(vmIds));
         VmIds = ids == null ? null : Array.AsReadOnly(ids);
     }
 
@@ -58,15 +58,17 @@ public enum VmQueryCollection
 /// <summary>内置可查询字段的描述。</summary>
 public abstract class VmQueryField
 {
+    private readonly string _nameKey;
+    private readonly string _categoryKey;
     internal VmQueryField(string id, string name, string category, VmQueryCollection collection, Type valueType,
         string source, string property, Func<object, object?>? convert = null)
-    { Id = id; Name = name; Category = category; Collection = collection; ValueType = valueType; Source = source; Property = property; ConvertValue = convert; }
+    { Id = id; _nameKey = name; _categoryKey = category; Collection = collection; ValueType = valueType; Source = source; Property = property; ConvertValue = convert; }
     /// <summary>稳定字段标识，可供网页或配置文件保存查询选择。</summary>
     public string Id { get; }
-    /// <summary>字段中文名称。</summary>
-    public string Name { get; }
-    /// <summary>字段在查询目录中的所属领域。</summary>
-    public string Category { get; }
+    /// <summary>字段显示名称，随当前界面语言返回中文或英文。</summary>
+    public string Name => SR.Get(_nameKey);
+    /// <summary>字段在查询目录中的所属领域，随当前界面语言返回中文或英文。</summary>
+    public string Category => SR.Get(_categoryKey);
     /// <summary>值所属的记录集合；VirtualMachine 表示虚拟机级值。</summary>
     public VmQueryCollection Collection { get; }
     /// <summary>成功值的托管类型；失败状态没有有效值。</summary>
@@ -85,6 +87,6 @@ public sealed class VmQueryField<T> : VmQueryField
         string property, Func<object, object?>? convert = null) : base(id, name, category, collection, typeof(T), source, property, convert) { }
     internal override VmQueryValue Make(VmQueryValueState state, object? value, DateTimeOffset time, string? error = null)
         => state == VmQueryValueState.Available && value is not T
-            ? new VmQueryValue<T>(VmQueryValueState.Failed, default, time, "字段结果类型与目录不一致：" + Id)
+            ? new VmQueryValue<T>(VmQueryValueState.Failed, default, time, SR.Query_FieldResultTypeMismatch + Id)
             : new VmQueryValue<T>(state, value is T typed ? typed : default, time, error);
 }

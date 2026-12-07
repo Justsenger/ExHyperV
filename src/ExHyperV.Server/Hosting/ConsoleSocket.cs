@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Net.WebSockets;
 using System.Text.Json;
 using System.Threading.Channels;
+using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 
 namespace ExHyperV.Server.Hosting;
@@ -10,6 +12,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     internal const int IdleLosslessCompensationMs = 300;
     private const int MaxVideoBytes = 65 * 1024 * 1024;
     private readonly object gate = new();
+    private readonly CultureInfo uiCulture = CultureInfo.CurrentUICulture;
     private readonly Channel<bool> wake = Channel.CreateBounded<bool>(1);
     private readonly Queue<(byte[] Json, bool Terminal)> controls = [];
     private readonly Queue<ConsolePacket> sound = [];
@@ -62,7 +65,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     {
         try { await sources.Serve(peer, request, grant, access); }
         catch (Exception error) when (!peer.Token.IsCancellationRequested && error is not (InvalidDataException or WebSocketException))
-        { await peer.Error(access == null ? error.Message : "扩展连接失败（EXT-002）"); }
+        { await peer.Error(access == null ? error.Message : L.Get("Console_ExtConnectFailed")); }
     }
 
     internal void Attach()
@@ -111,7 +114,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
             await stop.CancelAsync();
             if (!receive.IsCompleted && !peer.Token.IsCancellationRequested)
             {
-                await peer.Close(WebSocketCloseStatus.NormalClosure, "控制台已断开。");
+                await peer.Close(WebSocketCloseStatus.NormalClosure, L.Get("Console_Closed"));
                 try { await receive.WaitAsync(TimeSpan.FromSeconds(2)); } catch (TimeoutException) { peer.Stop(); }
             }
             if (!send.IsCompleted && receive.IsCompleted)
@@ -301,7 +304,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     }
     private void Login() => Control(new State("LoginCompleted"));
     private void Disconnected(ConsoleDisconnectInfo info) => Control(new State("Disconnected", info.ErrorCode,
-        info.Error == null ? null : ConsoleDirectory.Builtin(request.Backend) ? Api.DisplayText.Clean(info.Error) : "扩展连接已断开（EXT-002）"));
+        info.Error == null ? null : ConsoleDirectory.Builtin(request.Backend) ? Api.DisplayText.Clean(info.Error) : L.Get("Console_ExtDisconnected", uiCulture)));
     private void ResizeRejected(uint errorCode) => Control(new { type = "resizeRejected", errorCode });
     private void Clipboard(ConsoleClipboardData clipboard) => Control(new { type = "clipboard", clipboard.Formats });
 
@@ -357,20 +360,20 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     {
         try { await Command(message); }
         catch (Exception) when (!ConsoleDirectory.Builtin(request.Backend) && !peer.Token.IsCancellationRequested)
-        { throw new ArgumentException("扩展请求未获接受（EXT-003）"); }
+        { throw new ArgumentException(L.Get("Console_ExtRequestRejected")); }
     }
     private void ReceiveMicrophone(ReadOnlyMemory<byte> data)
     {
         try { Microphone(data); }
         catch (Exception) when (!ConsoleDirectory.Builtin(request.Backend) && !peer.Token.IsCancellationRequested)
-        { throw new ArgumentException("扩展音频输入未获接受（EXT-004）"); }
+        { throw new ArgumentException(L.Get("Console_ExtAudioRejected")); }
     }
     private void Microphone(ReadOnlyMemory<byte> data)
     {
         long generation = 0, sequence = 0;
         if (V2)
         {
-            if (data.Length < 34) throw new ArgumentException("麦克风消息长度无效。");
+            if (data.Length < 34) throw new ArgumentException(L.Get("Console_InvalidMicLength"));
             generation = System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(data.Span);
             sequence = System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(data.Span[8..]);
             data = data[16..];
@@ -382,7 +385,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
         var type = msg.GetProperty("type").GetString();
         if (type == "captureFrame")
         {
-            if (group?.Refresh() != true) throw new ArgumentException("画面不可用。");
+            if (group?.Refresh() != true) throw new ArgumentException(L.Get("Console_FrameUnavailable"));
             return;
         }
         if (type == "displayed" && V2)
@@ -397,7 +400,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
         if (type == "setEncoding")
         {
             var encoding = msg.GetProperty("encoding").GetString();
-            if (encoding is not ("h264" or "bgra" or "deflate" or "png")) throw new ArgumentException("不支持的视频编码格式。");
+            if (encoding is not ("h264" or "bgra" or "deflate" or "png")) throw new ArgumentException(L.Get("Console_UnsupportedEncoding"));
             encoding = Choose(encoding);
             if (activeEncoding != encoding)
             {
@@ -420,11 +423,11 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
         long generation = V2 ? msg.GetProperty("generation").GetInt64() : 0;
         if (V2 && type == "takeControl")
         {
-            if (!Has(ConsoleRights.Control)) throw new UnauthorizedAccessException("无法接管控制权。");
+            if (!Has(ConsoleRights.Control)) throw new UnauthorizedAccessException(L.Get("Console_CannotTakeControl"));
             if (connection is ExHyperV.ConsoleIpc.ConsoleIpcSession external && !external.CanAcceptInput)
             {
                 if (!await external.TakeControlAsync(peer.Token))
-                    throw new UnauthorizedAccessException("无法接管控制权。");
+                    throw new UnauthorizedAccessException(L.Get("Console_CannotTakeControl"));
             }
             source.Controller.Take(this, generation);
             return;
@@ -451,7 +454,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
                 break;
             case "keys":
                 var keys = Get("events");
-                if (keys.GetArrayLength() is < 1 or > 256) throw new ArgumentException("组合键需要 1 至 256 个按键事件。");
+                if (keys.GetArrayLength() is < 1 or > 256) throw new ArgumentException(L.Get("Console_KeysBatchRange"));
                 var batch = keys.EnumerateArray().Select(key => new ConsoleKeyEvent(key.GetProperty("scanCode").GetUInt16(),
                     key.TryGetProperty("extended", out var ext) && ext.GetBoolean(), key.GetProperty("down").GetBoolean())).ToArray();
                 accepted = input?.SendKeys(batch);
@@ -467,7 +470,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
                 break;
             case "pointer": case "click":
                 var button = Optional("button", type == "click" ? ConsolePointerButton.Left : ConsolePointerButton.None);
-                if (!Enum.IsDefined(button)) throw new ArgumentException("无效的鼠标按键。");
+                if (!Enum.IsDefined(button)) throw new ArgumentException(L.Get("Console_InvalidPointerButton"));
                 ushort x = Get("x").GetUInt16(), y = Get("y").GetUInt16();
                 accepted = type == "click" ? input?.SendClick(x, y, button)
                     : input?.SendPointer(x, y, button, Optional("down", false), Optional<short>("wheel", 0));
@@ -488,7 +491,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
                 return Task.CompletedTask;
             case "clipboard":
                 var formats = Get("formats");
-                if (formats.GetArrayLength() > 3) throw new ArgumentException("剪贴板最多接受三种格式。");
+                if (formats.GetArrayLength() > 3) throw new ArgumentException(L.Get("Console_TooManyClipboardFormats"));
                 var clipboard = new ConsoleClipboardData(formats.Deserialize<ConsoleClipboardFormat[]>(SocketPeer.Json)!);
                 accepted = ConsolePayload.TryWriteClipboard(clipboard, out _) && connection.Clipboard?.SetClipboard(clipboard) == true;
                 break;
@@ -496,13 +499,13 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
                 var modes = connection.Video as IConsoleDisplayModes;
                 string? id = Get("id").GetString();
                 if (modes == null || !ConsoleDirectory.SafeModes(modes.GetModes()).Any(mode => mode.Id == id) || Environment.TickCount64 - lastMode < 500)
-                    throw new ArgumentException("显示模式无效或切换过于频繁。");
+                    throw new ArgumentException(L.Get("Console_InvalidOrFrequentMode"));
                 lastMode = Environment.TickCount64;
                 Control(new { type = "displayMode", result = modes.SetMode(id!) });
                 return Task.CompletedTask;
-            default: throw new ArgumentException("未知的控制台指令。");
+            default: throw new ArgumentException(L.Get("Console_UnknownCommand"));
         }
-        if (accepted != true) throw new ArgumentException("当前连接拒绝此输入或数据格式无效。");
+        if (accepted != true) throw new ArgumentException(L.Get("Console_InputRejected"));
         return Task.CompletedTask;
     }
 }

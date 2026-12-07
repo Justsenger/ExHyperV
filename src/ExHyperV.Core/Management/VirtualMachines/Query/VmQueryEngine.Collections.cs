@@ -35,13 +35,13 @@ internal sealed partial class VmQueryEngine
             VmQueryCollection.NetworkAdapters => "Ports", VmQueryCollection.BootEntries => "Boot",
             VmQueryCollection.GpuAssignments => "Gpu", VmQueryCollection.PcieDevices => "PcieDevices",
             VmQueryCollection.SerialPorts => "SerialPorts",
-            VmQueryCollection.Checkpoints => "Checkpoints", _ => throw new InvalidOperationException("未知查询集合。")
+            VmQueryCollection.Checkpoints => "Checkpoints", _ => throw new InvalidOperationException(SR.Query_UnknownCollection)
         };
         ReadResult basis = source == "Ports" ? Ports() : await DerivedAsync(source, id).ConfigureAwait(false);
         if (basis.State != VmQueryValueState.Available) return new(basis.State, [], basis.Error, basis.Time) { Failure = basis.Failure };
         var rows = basis.Rows.Where(r => source == "Ports" ? Owned(r, id) : r["@Owner"] is Guid g && g == id).ToArray();
         if (rows.Any(r => r.Key.Length == 0) || rows.Select(r => r.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count() != rows.Length)
-            return new(VmQueryValueState.Ambiguous, [], "集合含空身份或重复身份。", basis.Time);
+            return new(VmQueryValueState.Ambiguous, [], SR.Query_CollectionInvalidIdentities, basis.Time);
         var output = new List<VmQueryRow>();
         foreach (var row in rows)
         {
@@ -57,7 +57,7 @@ internal sealed partial class VmQueryEngine
                         data = Read(field.Source);
                         var matches = data.Rows.Where(r => r.Key.StartsWith(row.Key + "\\", StringComparison.OrdinalIgnoreCase)).ToArray();
                         valueRow = matches.Length == 1 ? matches[0] : null;
-                        if (matches.Length > 1) data = data with { State = VmQueryValueState.Ambiguous, Error = "存在多个同类设备功能记录。" };
+                        if (matches.Length > 1) data = data with { State = VmQueryValueState.Ambiguous, Error = SR.Query_MultipleDeviceCapabilities };
                     }
                     else
                     {
@@ -105,7 +105,7 @@ internal sealed partial class VmQueryEngine
             case "GpuPerformance": return await BuildGpuPerformanceAsync().ConfigureAwait(false);
             case "NetworkPerformance": return await BuildNetworkPerformanceAsync().ConfigureAwait(false);
             case "DiskPerformance": return await BuildDiskPerformanceAsync().ConfigureAwait(false);
-            default: throw new InvalidOperationException("读取阶段未实现：" + source);
+            default: throw new InvalidOperationException(SR.Query_ReadPhaseNotImplemented + source);
         }
     }
 
@@ -118,9 +118,9 @@ internal sealed partial class VmQueryEngine
         foreach (var id in _ids)
         {
             var config = settings.Rows.SingleOrDefault(r => Owned(r, id));
-            if (config == null) throw new InvalidDataException("未找到虚拟机当前配置。");
+            if (config == null) throw new InvalidDataException(SR.Query_CollectionVmConfigNotFound);
             var kvp = data.Rows.SingleOrDefault(r => r.Key.Equals(config.Text("InstanceID") + "\\" + VmMetadataService.ComponentId, StringComparison.OrdinalIgnoreCase));
-            if (kvp == null) throw new InvalidDataException("未找到当前配置的 HostOnlyItems 组件。");
+            if (kvp == null) throw new InvalidDataException(SR.Query_HostOnlyItemsNotFound);
             foreach (var pair in VmMetadataService.ParseItems(kvp.Strings("HostOnlyItems")))
                 rows.Add(Row(id + ":" + pair.Key, id, ("Key", pair.Key), ("Value", pair.Value)));
         }
@@ -138,9 +138,9 @@ internal sealed partial class VmQueryEngine
             try
             {
                 var config = settings.Rows.SingleOrDefault(r => Owned(r, id))
-                    ?? throw new InvalidDataException("未找到虚拟机当前配置。");
+                    ?? throw new InvalidDataException(SR.Query_CollectionVmConfigNotFound);
                 var kvp = data.Rows.SingleOrDefault(r => r.Key.Equals(config.Text("InstanceID") + "\\" + VmMetadataService.ComponentId, StringComparison.OrdinalIgnoreCase))
-                    ?? throw new InvalidDataException("未找到当前配置的 HostOnlyItems 组件。");
+                    ?? throw new InvalidDataException(SR.Query_HostOnlyItemsNotFound);
                 var metadata = VmMetadataService.ParseItems(kvp.Strings("HostOnlyItems"));
                 var features = VmMetadataService.ParseConsoleFeatures(metadata);
                 rows.Add(Row(id.ToString("D"), id,
@@ -168,11 +168,11 @@ internal sealed partial class VmQueryEngine
         {
             var a = allocations.Rows.Where(r => r.Key.StartsWith(port.Key + "\\", StringComparison.OrdinalIgnoreCase)).ToArray();
             var values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-            if (a.Length > 1) throw new InvalidDataException("同一网卡存在多个连接资源。");
+            if (a.Length > 1) throw new InvalidDataException(SR.Query_MultipleAdapterConnections);
             values["IsConnected"] = a.Length == 0 || a[0].Strings("HostResource").Length == 0 ? false : a[0]["EnabledState"] == null ? null : VmNetworkService.ConnectionEnabled(a[0].Text("EnabledState"), a[0].Strings("HostResource"));
             string switchId = a.Length == 0 ? "" : RefId(a[0].Strings("HostResource").FirstOrDefault() ?? "", "Name");
-            values["SwitchId"] = Guid.TryParse(switchId, out var sid) ? sid : VmNetworkFields.SwitchId.Make(VmQueryValueState.NotApplicable, null, allocations.Time, "没有连接目标交换机。");
-            values["SwitchName"] = switchId.Length == 0 ? VmNetworkFields.SwitchName.Make(VmQueryValueState.NotApplicable, null, allocations.Time, "没有连接目标交换机。")
+            values["SwitchId"] = Guid.TryParse(switchId, out var sid) ? sid : VmNetworkFields.SwitchId.Make(VmQueryValueState.NotApplicable, null, allocations.Time, SR.Query_NoTargetSwitchConnected);
+            values["SwitchName"] = switchId.Length == 0 ? VmNetworkFields.SwitchName.Make(VmQueryValueState.NotApplicable, null, allocations.Time, SR.Query_NoTargetSwitchConnected)
                 : switches.State != VmQueryValueState.Available ? Failure(VmNetworkFields.SwitchName, switches)
                 : switches.Rows.FirstOrDefault(s => s.Key.Equals(switchId, StringComparison.OrdinalIgnoreCase))?["ElementName"];
             return new RawRow(port.Key, values);
@@ -230,7 +230,7 @@ internal sealed partial class VmQueryEngine
                     else if (assignment.HostDeviceInstanceId.Length == 0
                         || (field == VmGpuFields.MemoryBytes && !assignment.MemoryBytes.HasValue)
                         || (field == VmGpuFields.SharedSystemMemoryBytes && !assignment.SharedSystemMemoryBytes.HasValue))
-                        row.Values[field.Property] = field.Make(VmQueryValueState.Unavailable, null, raw.Time, "未能确认宿主 GPU 对应关系或容量；不以首张卡代替。");
+                        row.Values[field.Property] = field.Make(VmQueryValueState.Unavailable, null, raw.Time, SR.Query_HostGpuMappingUnconfirmed);
                 }
                 rows.Add(row);
             }

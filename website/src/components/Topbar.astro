@@ -32,10 +32,6 @@ const links = [ ['home', '首页', '/'], ['wiki', '系统图鉴', '/os/'], ['doc
           <span class="topbar-lang-option-main">简体中文</span>
           <svg class="topbar-lang-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
         </button>
-        <button type="button" class="topbar-lang-option" role="option" data-lang-option="zh-TW" aria-selected="false">
-          <span class="topbar-lang-option-main">繁體中文</span>
-          <svg class="topbar-lang-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-        </button>
         <button type="button" class="topbar-lang-option" role="option" data-lang-option="en" aria-selected="false">
           <span class="topbar-lang-option-main">English</span>
           <svg class="topbar-lang-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
@@ -80,9 +76,9 @@ const links = [ ['home', '首页', '/'], ['wiki', '系统图鉴', '/os/'], ['doc
         if (alias[raw.toLowerCase()]) return alias[raw.toLowerCase()];
         try { return Intl.getCanonicalLocales(raw)[0] || 'und'; } catch { return 'und'; }
       };
-      const toUi = (loc) => (loc.startsWith('zh') ? (/TW|HK|Hant/.test(loc) ? 'zh-TW' : 'zh-CN') : 'en');
+      const toUi = (loc) => (loc.startsWith('zh') ? 'zh-CN' : 'en');
       const saved = localStorage.getItem('exhyperv.language');
-      const pref = saved === 'zh-CN' || saved === 'zh-TW' || saved === 'en' ? saved : 'auto';
+      const pref = saved === 'zh-CN' || saved === 'en' ? saved : 'auto';
       const browserRaw = (navigator.languages || [navigator.language]).map(normalize).find((item) => item !== 'und') || 'zh-CN';
       const browserUi = toUi(browserRaw);
       const ui = pref !== 'auto' ? toUi(normalize(pref)) : browserUi;
@@ -90,10 +86,9 @@ const links = [ ['home', '首页', '/'], ['wiki', '系统图鉴', '/os/'], ['doc
       document.documentElement.dataset.uiLang = ui;
       const dict = {
         'zh-CN': { home: '首页', wiki: '系统图鉴', docs: '文档', uiDesign: '在线体验', navigation: '主站导航', language: '语言', automatic: '自动', expandCategories: '展开分类' },
-        'zh-TW': { home: '首頁', wiki: '系統圖鑑', docs: '文件', uiDesign: '線上體驗', navigation: '主站導覽', language: '語言', automatic: '自動', expandCategories: '展開分類' },
         en: { home: 'Home', wiki: 'System Gallery', docs: 'Docs', uiDesign: 'Live Demo', navigation: 'Main navigation', language: 'Language', automatic: 'Auto', expandCategories: 'Open categories' },
       };
-      const optionNames = { 'zh-CN': '简体中文', 'zh-TW': '繁體中文', en: 'English' };
+      const optionNames = { 'zh-CN': '简体中文', en: 'English' };
       const copy = dict[ui] || dict['zh-CN'];
       for (const el of header.querySelectorAll('[data-i18n]')) {
         const k = el.getAttribute('data-i18n');

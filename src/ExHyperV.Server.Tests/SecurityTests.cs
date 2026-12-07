@@ -390,11 +390,11 @@ public sealed class SecurityTests
         var member = typeof(VmExportPackageOptions).GetProperty(nameof(options.Password))!;
         var json = await TransportTests.Json(await host.Http.PostAsJsonAsync("core/get",
             new { apiId = ApiCatalog.Id(member), targetObjectId = id }));
-        Assert.AreEqual("[私密值]", json.GetProperty("value").GetString());
+        Assert.AreEqual(ApiCodec.Redacted, json.GetProperty("value").GetString());
         var codec = host.App.Services.GetRequiredService<ApiCodec>();
         var packed = JsonSerializer.SerializeToElement(codec.Pack(new Dictionary<string, string>
             { ["accessToken"] = "private", ["SelectionToken"] = "selection" }));
-        Assert.AreEqual("[私密值]", packed.GetProperty("accessToken").GetString());
+        Assert.AreEqual(ApiCodec.Redacted, packed.GetProperty("accessToken").GetString());
         Assert.AreEqual("selection", packed.GetProperty("SelectionToken").GetString());
     }
 

@@ -10,12 +10,11 @@ import VmConsoleView from './VmConsoleView.astro';
       <div class="winui-titlebar-left">
         <img class="app-icon-img" src="/ui-design/app-icon.webp" alt="ExHyperV" draggable="false" />
         <span class="app-title-text">ExHyperV</span>
-        <span class="winui-demo-tag" id="winuiDemoBadge">演示模式</span>
       </div>
       <div class="caption-buttons">
-        <div class="caption-btn" id="winMinimizeBtn" title="最小化"><span class="fi">&#xE921;</span></div>
-        <div class="caption-btn" id="winMaximizeBtn" title="最大化/还原"><span class="fi" id="winMaximizeIcon">&#xE922;</span></div>
-        <div class="caption-btn close" id="winCloseBtn" title="关闭"><span class="fi">&#xE8BB;</span></div>
+        <div class="caption-btn" id="winMinimizeBtn" title="最小化" data-i18n-title="最小化"><span class="fi">&#xE921;</span></div>
+        <div class="caption-btn" id="winMaximizeBtn" title="最大化/还原" data-i18n-title="最大化/还原"><span class="fi" id="winMaximizeIcon">&#xE922;</span></div>
+        <div class="caption-btn close" id="winCloseBtn" title="关闭" data-i18n-title="关闭"><span class="fi">&#xE8BB;</span></div>
       </div>
     </div>
 
@@ -24,28 +23,27 @@ import VmConsoleView from './VmConsoleView.astro';
       <div class="nav-drawer-backdrop" id="navDrawerBackdrop" hidden></div>
       <div class="winui-navpane">
         <div class="nav-top-group">
-          <button class="pane-toggle-btn" id="paneToggleBtn" title="打开/折叠导航窗格">
+          <button class="pane-toggle-btn" id="paneToggleBtn" title="打开/折叠导航窗格" data-i18n-title="打开/折叠导航窗格">
             <span class="fi" style="font-size:16px;">&#xE700;</span>
           </button>
-          <span class="minimal-nav-title" id="minimalNavTitle">虚拟机</span>
           <div class="nav-item selected" data-nav-target="vm">
             <span class="fi" style="font-size:18px;">&#xF5ED;</span>
-            <span class="nav-label">虚拟机</span>
+            <span class="nav-label" data-i18n="虚拟机">虚拟机</span>
           </div>
           <div class="nav-item" data-nav-target="host">
             <span class="fi fi-vec" id="navHostIcon" style="font-size:16px;"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" style="display:block;flex-shrink:0;"><path d="M 3.95 0.215 H 12.05 A 3.555 3.555 0 0 1 15.605 3.77 V 8.99 A 3.555 3.555 0 0 1 12.05 12.545 H 3.95 A 3.555 3.555 0 0 1 0.395 8.99 V 3.77 A 3.555 3.555 0 0 1 3.95 0.215 Z M 3.95 1.385 A 2.385 2.385 0 0 0 1.565 3.77 V 8.99 A 2.385 2.385 0 0 0 3.95 11.375 H 12.05 A 2.385 2.385 0 0 0 14.435 8.99 V 3.77 A 2.385 2.385 0 0 0 12.05 1.385 Z M 2.42 14.39 H 13.58 A 0.585 0.585 0 0 1 13.58 15.56 H 2.42 A 0.585 0.585 0 0 1 2.42 14.39 Z" fill="currentColor" /></svg></span>
-            <span class="nav-label">宿主机</span>
+            <span class="nav-label" data-i18n="宿主机">宿主机</span>
           </div>
         </div>
-        <div class="nav-top-group">
-          <div class="nav-item" data-nav-target="remote" id="navRemoteItem" title="远程（演示 / 连接 ExHyperV.Server）">
+        <div class="nav-bottom-group">
+          <div class="nav-item" data-nav-target="remote" id="navRemoteItem" title="远程（演示 / 连接 ExHyperV.Server）" data-i18n-title="远程（演示 / 连接 ExHyperV.Server）">
             <span class="fi" style="font-size:16px;">&#xE71B;</span>
-            <span class="nav-label">远程</span>
+            <span class="nav-label" data-i18n="远程">远程</span>
             <span class="nav-remote-dot" id="navRemoteDot" hidden></span>
           </div>
           <div class="nav-item" data-nav-target="settings">
             <span class="fi" style="font-size:16px;">&#xE713;</span>
-            <span class="nav-label">应用设置</span>
+            <span class="nav-label" data-i18n="应用设置">应用设置</span>
           </div>
         </div>
       </div>
@@ -57,14 +55,14 @@ import VmConsoleView from './VmConsoleView.astro';
           <div class="vm-list-pane">
             <div class="vm-search-row">
               <div class="vm-search-grid">
-                <input type="text" class="vm-search-input" id="vmSearchBox" placeholder="搜索虚拟机…" />
+                <input type="text" class="vm-search-input" id="vmSearchBox" placeholder="搜索虚拟机…" aria-label="搜索虚拟机" data-i18n-placeholder="搜索虚拟机…" data-i18n-aria="搜索虚拟机" />
                 <span class="fi vm-search-icon">&#xE721;</span>
               </div>
-              <button class="vm-add-btn" id="vmAddBtn" type="button" title="新增虚拟机" aria-label="新增虚拟机">
+              <button class="vm-add-btn" id="vmAddBtn" type="button" title="新增虚拟机" aria-label="新增虚拟机" data-i18n-title="新增虚拟机" data-i18n-aria="新增虚拟机">
                 <span class="fi">&#xE710;</span>
               </button>
             </div>
-            <div class="vm-listview" id="vmListContainer"></div>
+            <div class="vm-listview" id="vmListContainer" role="listbox" aria-label="虚拟机列表" data-i18n-aria="虚拟机列表"></div>
           </div>
 
           <!-- Column 1: VmDashboardView.xaml -->
@@ -95,27 +93,27 @@ import VmConsoleView from './VmConsoleView.astro';
                     <div class="vm-name-text" id="vmTitleText">test</div>
                     <div class="vm-summary-actions" id="vmSummaryActions">
                       <div class="power-split-wrap stopped" id="vmPowerWrap">
-                        <button class="power-main-btn" id="vmPowerMainBtn" type="button">启动</button>
-                        <button class="power-drop-btn" id="vmPowerDropBtn" type="button" title="更多电源操作" hidden>
+                        <button class="power-main-btn" id="vmPowerMainBtn" type="button" data-i18n="启动">启动</button>
+                        <button class="power-drop-btn" id="vmPowerDropBtn" type="button" title="更多电源操作" hidden data-i18n-title="更多电源操作">
                           <span class="fi" style="font-size:10px;">&#xE70D;</span>
                         </button>
                         <div class="power-flyout" id="vmPowerFlyout" hidden>
                           <button class="power-flyout-item" data-power-action="restart">
-                            <span class="fi fi-fluent">&#xF140;</span><span>重启</span>
+                            <span class="fi fi-fluent">&#xF140;</span><span data-i18n="重启">重启</span>
                           </button>
                           <button class="power-flyout-item" data-power-action="pause">
-                            <span class="fi fi-fluent">&#xF5A2;</span><span>暂停</span>
+                            <span class="fi fi-fluent">&#xF5A2;</span><span data-i18n="暂停">暂停</span>
                           </button>
                           <div class="power-flyout-sep"></div>
                           <button class="power-flyout-item" data-power-action="save">
-                            <span class="fi fi-fluent">&#xF680;</span><span>保存状态</span>
+                            <span class="fi fi-fluent">&#xF680;</span><span data-i18n="保存状态">保存状态</span>
                           </button>
                           <button class="power-flyout-item danger" data-power-action="turnoff">
-                            <span class="fi fi-fluent">&#xF60F;</span><span>强制关闭</span>
+                            <span class="fi fi-fluent">&#xF60F;</span><span data-i18n="强制关闭">强制关闭</span>
                           </button>
                         </div>
                       </div>
-                      <button class="vm-connect-btn" id="vmConnectBtn" type="button">连接</button>
+                      <button class="vm-connect-btn" id="vmConnectBtn" type="button" data-i18n="连接">连接</button>
                     </div>
                   </div>
 
@@ -123,19 +121,19 @@ import VmConsoleView from './VmConsoleView.astro';
                   <div class="vm-state-row">
                     <div class="vm-badge" id="vmStateBadge">
                       <span class="fi fi-fluent vm-badge-icon">&#xE9DD;</span>
-                      <span class="vm-badge-text" id="vmStateText">已关机</span>
+                      <span class="vm-badge-text" id="vmStateText" data-i18n="已关机">已关机</span>
                     </div>
                     <div class="vm-badge" id="vmUptimeBadge">
                       <span class="fi fi-fluent vm-badge-icon">&#xF827;</span>
                       <span class="vm-badge-text" id="vmUptimeText">00:00:00</span>
                     </div>
                     <div class="vm-badge" id="vmGenSwitchBtn">
-                      <span class="vm-badge-icon vm-badge-svg-icon" id="vmGenIcon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="13" rx="2.5"></rect><path d="M8 17.5V20M12 17.5V20M16 17.5V20"></path><rect x="7.5" y="8.5" width="4.5" height="4.5" rx="0.8"></rect><path d="M15 9H17M15 12.5H17"></path></svg></span>
-                      <span class="vm-badge-text" id="vmGenText">2代</span>
+                      <span class="vm-badge-icon vm-badge-svg-icon" id="vmGenIcon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" fill-rule="nonzero"><path d="M 6.00 3.70 H 18.00 A 3.30 3.30 0 0 1 21.30 7.00 V 15.00 A 3.30 3.30 0 0 1 18.00 18.30 H 6.00 A 3.30 3.30 0 0 1 2.70 15.00 V 7.00 A 3.30 3.30 0 0 1 6.00 3.70 Z M 6.00 5.30 A 1.70 1.70 0 0 0 4.30 7.00 V 15.00 A 1.70 1.70 0 0 0 6.00 16.70 H 18.00 A 1.70 1.70 0 0 0 19.70 15.00 V 7.00 A 1.70 1.70 0 0 0 18.00 5.30 Z M 8.80 17.50 V 20.00 A 0.80 0.80 0 0 1 7.20 20.00 V 17.50 Z M 12.80 17.50 V 20.00 A 0.80 0.80 0 0 1 11.20 20.00 V 17.50 Z M 16.80 17.50 V 20.00 A 0.80 0.80 0 0 1 15.20 20.00 V 17.50 Z M 8.30 7.70 H 11.20 A 1.60 1.60 0 0 1 12.80 9.30 V 12.20 A 1.60 1.60 0 0 1 11.20 13.80 H 8.30 A 1.60 1.60 0 0 1 6.70 12.20 V 9.30 A 1.60 1.60 0 0 1 8.30 7.70 Z M 8.55 9.30 A 0.25 0.25 0 0 0 8.30 9.55 V 11.95 A 0.25 0.25 0 0 0 8.55 12.20 H 10.95 A 0.25 0.25 0 0 0 11.20 11.95 V 9.55 A 0.25 0.25 0 0 0 10.95 9.30 Z M 15.00 8.20 H 17.00 A 0.80 0.80 0 0 1 17.00 9.80 H 15.00 A 0.80 0.80 0 0 1 15.00 8.20 Z M 15.00 11.70 H 17.00 A 0.80 0.80 0 0 1 17.00 13.30 H 15.00 A 0.80 0.80 0 0 1 15.00 11.70 Z" /></svg></span>
+                      <span class="vm-badge-text" id="vmGenText" data-i18n="2代">2代</span>
                     </div>
                     <div class="vm-badge" id="vmStateVersionWrap">
                       <span class="fi vm-badge-icon">&#xE946;</span>
-                      <span class="vm-badge-text" id="vmStateVersionText">版本 11.0</span>
+                      <span class="vm-badge-text" id="vmStateVersionText" data-i18n="版本 11.0">版本 11.0</span>
                     </div>
                   </div>
 
@@ -143,7 +141,7 @@ import VmConsoleView from './VmConsoleView.astro';
                   <div class="vm-badges-row row-1" id="vmBadgeRow1">
                     <div class="vm-badge" id="vmConfigBadgeBox">
                       <span class="fi vm-badge-icon">&#xE81E;</span>
-                      <span class="vm-badge-text" id="vmConfigBadgeText">12 核 / 2 GB / 128 GB + 128 GB</span>
+                      <span class="vm-badge-text" id="vmConfigBadgeText" data-i18n="12 核 / 2 GB / 128 GB + 128 GB">12 核 / 2 GB / 128 GB + 128 GB</span>
                     </div>
                     <div class="vm-badge" id="vmGenerationBadge" hidden>
                       <span class="fi vm-badge-icon">&#xE8C8;</span>
@@ -166,8 +164,7 @@ import VmConsoleView from './VmConsoleView.astro';
                     </div>
                     <div class="os-picker-flyout" id="osPickerFlyout" hidden>
                       <div class="os-picker-search-wrap">
-                        <span class="fi os-picker-search-icon">&#xE721;</span>
-                        <input type="text" class="os-picker-search" id="osPickerSearch" placeholder="搜索系统…" autocomplete="off" />
+                        <input type="text" class="os-picker-search" id="osPickerSearch" placeholder="搜索系统…" autocomplete="off" data-i18n-placeholder="搜索系统…" />
                       </div>
                       <div class="os-picker-grid" id="osPickerGrid"></div>
                     </div>
@@ -176,15 +173,15 @@ import VmConsoleView from './VmConsoleView.astro';
                   <!-- Candidate D Matrix (Right-side 3-cell key-value grid) -->
                   <div class="vm-summary-matrix" id="vmSummaryMatrix">
                     <div class="vm-matrix-cell">
-                      <span class="vm-matrix-label">系统</span>
+                      <span class="vm-matrix-label" data-i18n="系统">系统</span>
                       <span class="vm-matrix-val" id="vmMatrixOs">Windows</span>
                     </div>
                     <div class="vm-matrix-cell">
-                      <span class="vm-matrix-label">核心 / 内存</span>
-                      <span class="vm-matrix-val" id="vmMatrixSpec">12 核 / 2 GB</span>
+                      <span class="vm-matrix-label" data-i18n="核心 / 内存">核心 / 内存</span>
+                      <span class="vm-matrix-val" id="vmMatrixSpec" data-i18n="12 核 / 2 GB">12 核 / 2 GB</span>
                     </div>
-                    <div class="vm-matrix-cell" id="vmMatrixIpCell" title="点击复制 IP">
-                      <span class="vm-matrix-label">网络 IP</span>
+                    <div class="vm-matrix-cell" id="vmMatrixIpCell" title="点击复制 IP" data-i18n-title="点击复制 IP">
+                      <span class="vm-matrix-label" data-i18n="网络 IP">网络 IP</span>
                       <span class="vm-matrix-val" id="vmMatrixIp">---</span>
                     </div>
                   </div>
@@ -205,14 +202,14 @@ import VmConsoleView from './VmConsoleView.astro';
                     <button class="vm-metric-card selected" id="metricCpuCard">
                       <span class="fi vm-metric-icon" style="transform:rotate(90deg);">&#xF58E;</span>
                       <div class="vm-metric-text-stack">
-                        <div class="vm-metric-title">处理器</div>
+                        <div class="vm-metric-title" data-i18n="处理器">处理器</div>
                       </div>
                       <div class="vm-metric-reading" id="cpuReadingVal">0.0<span class="unit"> %</span></div>
                     </button>
                     <button class="vm-metric-card" id="metricMemCard">
                       <span class="fi vm-metric-icon">&#xEEA0;</span>
                       <div class="vm-metric-text-stack">
-                        <div class="vm-metric-title">内存</div>
+                        <div class="vm-metric-title" data-i18n="内存">内存</div>
                       </div>
                       <div class="vm-metric-reading" id="memReadingVal">0.0 / 0.0<span class="unit"> GB</span></div>
                     </button>
@@ -252,24 +249,8 @@ import VmConsoleView from './VmConsoleView.astro';
               </div>
             </div>
 
-            <!-- ExHyperV.App Bottom Center Floating Feedback (FloatingSuccessToast + FloatingNoticeBanner) -->
-            <div class="winui-floating-toast" id="vmSuccessToast" role="status" hidden>
-              <span class="winui-floating-toast-badge"><span class="fi">&#xE73E;</span></span>
-              <span id="vmSuccessToastText">已应用</span>
-            </div>
-            <div class="winui-floating-banner is-error" id="vmNoticeBanner" hidden>
-              <span class="winui-floating-banner-badge"><span class="fi" id="vmNoticeBannerIcon">&#xE711;</span></span>
-              <span class="winui-floating-banner-text" id="vmNoticeBannerText"></span>
-              <div class="winui-floating-banner-actions">
-                <button type="button" class="winui-btn winui-floating-banner-details" id="vmNoticeDetailsBtn" hidden>查看详情</button>
-                <button type="button" class="winui-floating-banner-close" id="vmNoticeCloseBtn" title="关闭">
-                  <span class="fi" style="font-size:11px;">&#xE711;</span>
-                </button>
-              </div>
-            </div>
-
             <!-- Scheme A: Floating Hover HD Screen Popover (Image-only) -->
-            <div class="vm-screen-hover-popover" id="vmScreenHoverPopover" role="img" aria-label="虚拟机高清画面悬浮预览" hidden>
+            <div class="vm-screen-hover-popover" id="vmScreenHoverPopover" role="img" aria-label="虚拟机高清画面悬浮预览" hidden data-i18n-aria="虚拟机高清画面悬浮预览">
               <div class="vm-screen-stage is-popover" id="vmScreenHoverStage"></div>
             </div>
           </div>
@@ -277,8 +258,8 @@ import VmConsoleView from './VmConsoleView.astro';
           <div class="vm-add-view" id="vmAddView" hidden></div>
           <div class="vm-empty-view" id="vmEmptyView" hidden>
             <div class="vm-empty-box">
-              <div class="vm-empty-icon"><svg viewBox="0 0 16 16" width="36" height="36" aria-hidden="true" focusable="false" style="display:block;"><path d="M 3.283 1.476 H 12.717 A 2.444 2.444 0 0 1 15.161 3.92 V 8.892 A 2.444 2.444 0 0 1 12.717 11.336 H 8.574 V 13.164 H 11.188 A 0.574 0.574 0 0 1 11.188 14.311 H 4.812 A 0.574 0.574 0 0 1 4.812 13.164 H 7.426 V 11.336 H 3.283 A 2.444 2.444 0 0 1 0.839 8.892 V 3.92 A 2.444 2.444 0 0 1 3.283 1.476 Z M 3.282 2.624 A 1.296 1.296 0 0 0 1.986 3.92 V 8.893 A 1.296 1.296 0 0 0 3.282 10.189 H 12.718 A 1.296 1.296 0 0 0 14.014 8.893 V 3.92 A 1.296 1.296 0 0 0 12.718 2.624 Z" fill="currentColor" /></svg></div>
-              <div class="vm-empty-text">看起来还没有虚拟机，在左上角点击 + 添加吧！</div>
+              <div class="vm-empty-icon"><svg viewBox="0 0 16 16" width="26" height="26" aria-hidden="true" focusable="false" style="display:block;"><path d="M 3.283 1.476 H 12.717 A 2.444 2.444 0 0 1 15.161 3.92 V 8.892 A 2.444 2.444 0 0 1 12.717 11.336 H 8.574 V 13.164 H 11.188 A 0.574 0.574 0 0 1 11.188 14.311 H 4.812 A 0.574 0.574 0 0 1 4.812 13.164 H 7.426 V 11.336 H 3.283 A 2.444 2.444 0 0 1 0.839 8.892 V 3.92 A 2.444 2.444 0 0 1 3.283 1.476 Z M 3.282 2.624 A 1.296 1.296 0 0 0 1.986 3.92 V 8.893 A 1.296 1.296 0 0 0 3.282 10.189 H 12.718 A 1.296 1.296 0 0 0 14.014 8.893 V 3.92 A 1.296 1.296 0 0 0 12.718 2.624 Z" fill="currentColor" /></svg></div>
+              <div class="vm-empty-text" data-i18n="看起来还没有虚拟机，在左上角点击 + 添加吧！">看起来还没有虚拟机，在左上角点击 + 添加吧！</div>
             </div>
           </div>
         </div>
@@ -291,19 +272,36 @@ import VmConsoleView from './VmConsoleView.astro';
 
         <!-- ==================== Page 4: SettingsPage.xaml ==================== -->
         <div id="pageSettings" class="app-settings-root" hidden></div>
+
+        <!-- Global Bottom Center Floating Feedback (visible across VM / Host / Remote / Settings / Empty / Wizard) -->
+        <div class="winui-floating-toast" id="vmSuccessToast" role="status" hidden>
+          <span class="winui-floating-toast-badge"><span class="fi">&#xE73E;</span></span>
+          <span id="vmSuccessToastText" data-i18n="已应用">已应用</span>
+        </div>
+        <div class="winui-floating-banner is-error" id="vmNoticeBanner" hidden>
+          <span class="winui-floating-banner-badge"><span class="fi" id="vmNoticeBannerIcon">&#xE711;</span></span>
+          <span class="winui-floating-banner-text" id="vmNoticeBannerText"></span>
+          <div class="winui-floating-banner-actions">
+            <span class="winui-floating-banner-action-host" id="vmNoticeActionHost" hidden></span>
+            <button type="button" class="winui-btn winui-floating-banner-details" id="vmNoticeDetailsBtn" hidden data-i18n="查看详情">查看详情</button>
+            <button type="button" class="winui-floating-banner-close" id="vmNoticeCloseBtn" title="关闭" data-i18n-title="关闭">
+              <span class="fi" style="font-size:10px;">&#xE711;</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- FloatingNoticeBanner Details Dialog (FloatingFeedbackControls.cs OpenDetailsDialogAsync) -->
     <div class="winui-dialog-backdrop" id="vmNoticeDetailsModal" hidden>
       <div class="winui-dialog" role="dialog" aria-modal="true" aria-labelledby="vmNoticeDetailsTitle">
-        <div class="winui-dialog-title" id="vmNoticeDetailsTitle">详细信息</div>
+        <div class="winui-dialog-title" id="vmNoticeDetailsTitle" data-i18n="详细信息">详细信息</div>
         <div class="winui-dialog-body-box">
           <pre class="winui-dialog-body-text" id="vmNoticeDetailsText"></pre>
         </div>
         <div class="winui-dialog-footer">
-          <button type="button" class="winui-btn" id="vmNoticeCopyAllBtn">复制全文</button>
-          <button type="button" class="winui-btn" id="vmNoticeModalCloseBtn">关闭</button>
+          <button type="button" class="winui-btn" id="vmNoticeCopyAllBtn" data-i18n="复制全文">复制全文</button>
+          <button type="button" class="winui-btn" id="vmNoticeModalCloseBtn" data-i18n="关闭">关闭</button>
         </div>
       </div>
     </div>
@@ -311,13 +309,13 @@ import VmConsoleView from './VmConsoleView.astro';
     <!-- Settings Clear Logs Confirmation Dialog -->
     <div class="winui-dialog-backdrop" id="settingsClearLogsModal" hidden>
       <div class="cp-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsClearLogsTitle">
-        <div class="cp-confirm-title" id="settingsClearLogsTitle">日志管理</div>
+        <div class="cp-confirm-title" id="settingsClearLogsTitle" data-i18n="日志管理">日志管理</div>
         <div class="cp-confirm-body">
-          <p>要删除所有已保留的运行日志吗？启用日志期间，新事件会继续写入。</p>
+          <p data-i18n="要删除所有已保留的运行日志吗？启用日志期间，新事件会继续写入。">要删除所有已保留的运行日志吗？启用日志期间，新事件会继续写入。</p>
         </div>
         <div class="cp-confirm-actions">
-          <button type="button" class="cp-confirm-btn is-danger" id="settingsClearLogsConfirmBtn">清空</button>
-          <button type="button" class="cp-confirm-btn" id="settingsClearLogsCancelBtn">取消</button>
+          <button type="button" class="cp-confirm-btn is-danger" id="settingsClearLogsConfirmBtn" data-i18n="清空">清空</button>
+          <button type="button" class="cp-confirm-btn" id="settingsClearLogsCancelBtn" data-i18n="取消">取消</button>
         </div>
       </div>
     </div>
@@ -325,14 +323,14 @@ import VmConsoleView from './VmConsoleView.astro';
     <!-- Storage Delete File Confirmation Dialog (ContentDialog) -->
     <div class="winui-dialog-backdrop" id="stDeleteConfirmModal" hidden>
       <div class="cp-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="stDeleteConfirmTitle">
-        <div class="cp-confirm-title" id="stDeleteConfirmTitle">确认彻底删除磁盘文件</div>
+        <div class="cp-confirm-title" id="stDeleteConfirmTitle" data-i18n="确认彻底删除磁盘文件">确认彻底删除磁盘文件</div>
         <div class="cp-confirm-body">
-          <p id="stDeleteConfirmDesc">确定要从宿主机永久删除该虚拟磁盘文件吗？此操作不可撤销。</p>
+          <p id="stDeleteConfirmDesc" data-i18n="确定要从宿主机永久删除该磁盘文件吗？此操作不可撤销。">确定要从宿主机永久删除该磁盘文件吗？此操作不可撤销。</p>
           <p class="cp-confirm-sub" id="stDeleteConfirmPath" style="word-break:break-all;font-family:Consolas,monospace;"></p>
         </div>
         <div class="cp-confirm-actions">
-          <button type="button" class="cp-confirm-btn is-danger" id="stDeleteConfirmOkBtn">删除</button>
-          <button type="button" class="cp-confirm-btn" id="stDeleteConfirmCancelBtn">取消</button>
+          <button type="button" class="cp-confirm-btn is-danger" id="stDeleteConfirmOkBtn" data-i18n="删除">删除</button>
+          <button type="button" class="cp-confirm-btn" id="stDeleteConfirmCancelBtn" data-i18n="取消">取消</button>
         </div>
       </div>
     </div>
@@ -349,21 +347,21 @@ import VmConsoleView from './VmConsoleView.astro';
           <div class="vm-screen-lightbox-actions">
             <button type="button" class="winui-btn vm-screen-head-btn" id="vmScreenLightboxRefreshBtn">
               <span class="fi">&#xE72C;</span>
-              <span>刷新画面</span>
+              <span data-i18n="刷新画面">刷新画面</span>
             </button>
             <button type="button" class="winui-btn accent vm-screen-head-btn" id="vmScreenLightboxConnectBtn">
               <span class="fi">&#xE8A7;</span>
-              <span>连接控制台</span>
+              <span data-i18n="连接控制台">连接控制台</span>
             </button>
-            <button type="button" class="winui-floating-banner-close" id="vmScreenLightboxCloseBtn" title="关闭预览 (Esc)" aria-label="关闭预览">
+            <button type="button" class="winui-floating-banner-close" id="vmScreenLightboxCloseBtn" title="关闭预览 (Esc)" aria-label="关闭预览" data-i18n-title="关闭预览 (Esc)" data-i18n-aria="关闭预览">
               <span class="fi" style="font-size:12px;">&#xE711;</span>
             </button>
           </div>
         </div>
         <div class="vm-screen-stage is-lightbox" id="vmScreenLightboxStage"></div>
         <div class="vm-screen-lightbox-foot">
-          <span id="vmScreenLightboxNote">当前通过基本会话显存抓取，无需建立完整桌面连接即可看清界面文字</span>
-          <span class="vm-screen-lightbox-kbd">按 Esc 关闭</span>
+          <span id="vmScreenLightboxNote" data-i18n="当前通过基本会话显存抓取，无需建立完整桌面连接即可看清界面文字">当前通过基本会话显存抓取，无需建立完整桌面连接即可看清界面文字</span>
+          <span class="vm-screen-lightbox-kbd" data-i18n="按 Esc 关闭">按 Esc 关闭</span>
         </div>
       </div>
     </div>
@@ -378,22 +376,22 @@ import VmConsoleView from './VmConsoleView.astro';
         <div class="winui-cp-sv-black"></div>
         <div class="winui-cp-thumb" id="settingsCpThumb"></div>
       </div>
-      <input type="range" class="winui-cp-hue" id="settingsCpHue" min="0" max="360" value="200" aria-label="色相" />
+      <input type="range" class="winui-cp-hue" id="settingsCpHue" min="0" max="360" value="200" aria-label="色相" data-i18n-aria="色相" />
       <div class="winui-cp-hex-row">
         <div class="winui-cp-preview" id="settingsCpPreview"></div>
         <input type="text" class="winui-textbox winui-cp-hex-input" id="settingsCpHexInput" maxlength="7" value="#4CC2FF" />
       </div>
       <div class="winui-cp-actions">
-        <button type="button" class="winui-btn accent" id="settingsCpApplyBtn">应用</button>
-        <button type="button" class="winui-btn" id="settingsCpCancelBtn">取消</button>
+        <button type="button" class="winui-btn accent" id="settingsCpApplyBtn" data-i18n="应用">应用</button>
+        <button type="button" class="winui-btn" id="settingsCpCancelBtn" data-i18n="取消">取消</button>
       </div>
     </div>
 
     <!-- 8-Way Window Resize Handles (Top, Bottom, Left, Right, and 4 Corners) -->
-    <div class="win-resize-handle win-resize-t" id="winResizeT" title="上下拖动调整高度"></div>
-    <div class="win-resize-handle win-resize-b" id="winResizeB" title="上下拖动调整高度"></div>
-    <div class="win-resize-handle win-resize-l" id="winResizeL" title="左右拖动调整宽度"></div>
-    <div class="win-resize-handle win-resize-r" id="winResizeR" title="左右拖动调整宽度"></div>
+    <div class="win-resize-handle win-resize-t" id="winResizeT" title="上下拖动调整高度" data-i18n-title="上下拖动调整高度"></div>
+    <div class="win-resize-handle win-resize-b" id="winResizeB" title="上下拖动调整高度" data-i18n-title="上下拖动调整高度"></div>
+    <div class="win-resize-handle win-resize-l" id="winResizeL" title="左右拖动调整宽度" data-i18n-title="左右拖动调整宽度"></div>
+    <div class="win-resize-handle win-resize-r" id="winResizeR" title="左右拖动调整宽度" data-i18n-title="左右拖动调整宽度"></div>
     <div class="win-resize-handle win-resize-tl" id="winResizeTL"></div>
     <div class="win-resize-handle win-resize-tr" id="winResizeTR"></div>
     <div class="win-resize-handle win-resize-bl" id="winResizeBL"></div>

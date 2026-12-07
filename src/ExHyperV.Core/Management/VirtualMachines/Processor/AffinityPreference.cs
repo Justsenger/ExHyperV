@@ -65,16 +65,16 @@ internal sealed record AffinityPreference(int Version, string Backend, int[] Log
     {
         if (LogicalProcessors.Length == 0) return (CpuAffinityService.PreferenceStatus.Unrestricted, null);
         if (Version is not (0 or 1 or 2))
-            return (CpuAffinityService.PreferenceStatus.EnvironmentUnverified, "保存的亲和性格式版本尚不支持，请重新选择并保存。");
+            return (CpuAffinityService.PreferenceStatus.EnvironmentUnverified, SR.Processor_SavedAffinityVersionUnsupported);
         if (Backend != backend)
-            return (CpuAffinityService.PreferenceStatus.EnvironmentChanged, "保存的处理器编号属于其他亲和性后端，请重新选择并保存。");
+            return (CpuAffinityService.PreferenceStatus.EnvironmentChanged, SR.Processor_SavedAffinityBackendMismatch);
         if (Version != 2 || !IsFingerprint(HostFingerprint) || !IsFingerprint(TopologyFingerprint))
-            return (CpuAffinityService.PreferenceStatus.EnvironmentUnverified, "保存的亲和性缺少有效的宿主或拓扑信息，请重新选择并保存。");
+            return (CpuAffinityService.PreferenceStatus.EnvironmentUnverified, SR.Processor_SavedAffinityHostInfoMissing);
         if (current is not { HasData: true })
             return (CpuAffinityService.PreferenceStatus.EnvironmentUnverified,
-                "当前亲和性环境无法核实，未自动应用保存的选择。" + current?.Error);
+                SR.Processor_AffinityEnvironmentUnverified + current?.Error);
         if (current.Data.Backend != Backend || current.Data.HostFingerprint != HostFingerprint || current.Data.TopologyFingerprint != TopologyFingerprint)
-            return (CpuAffinityService.PreferenceStatus.EnvironmentChanged, "宿主、亲和性后端或处理器编号映射已改变，请重新选择并保存。");
+            return (CpuAffinityService.PreferenceStatus.EnvironmentChanged, SR.Processor_AffinityEnvironmentChanged);
         return (CpuAffinityService.PreferenceStatus.MatchesEnvironment, null);
     }
 
@@ -87,7 +87,7 @@ internal sealed record AffinityPreference(int Version, string Backend, int[] Log
 
     internal static async Task<ApiResponse<AffinityEnvironment>> ReadEnvironmentAsync(Func<Task<ApiResponse<AffinityEnvironment>>>? read)
     {
-        if (read is null) return ApiResponse<AffinityEnvironment>.Fail("未提供环境读取能力。", kind: ApiErrorKind.Unsupported);
+        if (read is null) return ApiResponse<AffinityEnvironment>.Fail(SR.Processor_EnvironmentReaderUnavailable, kind: ApiErrorKind.Unsupported);
         try { return await read().ConfigureAwait(false); }
         catch (Exception error) { return ApiResponse<AffinityEnvironment>.Fail(error.Message, error.HResult, exception: error, kind: ApiErrorKind.OperationFailed); }
     }

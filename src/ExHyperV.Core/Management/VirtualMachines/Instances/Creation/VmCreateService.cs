@@ -101,7 +101,7 @@ namespace ExHyperV.Services
                 "SELECT * FROM Msvm_VirtualSystemManagementCapabilities", obj => obj.Path.Path);
             if (!capability.Success) return CreationQueryFailure<List<T>, string>(capability);
             if (!capability.HasData)
-                return ApiResponse<List<T>>.Fail("未找到 Hyper-V 宿主管理能力。", kind: ApiErrorKind.NotFound);
+                return ApiResponse<List<T>>.Fail(SR.VmCreate_HostCapabilityNotFound, kind: ApiErrorKind.NotFound);
             return await WmiApi.QueryAsync(
                 $"ASSOCIATORS OF {{{capability.Data}}} WHERE AssocClass = Msvm_SettingsDefineCapabilities ResultClass = Msvm_VirtualSystemSettingData", map);
         }
@@ -120,7 +120,7 @@ namespace ExHyperV.Services
                     obj.TryGetString("DefaultVirtualHardDiskPath") ?? string.Empty));
             if (!response.Success) return response;
             return response.HasData ? response : ApiResponse<VmHostDefaultPaths>.Fail(
-                "未找到 Hyper-V 宿主默认目录配置。", kind: ApiErrorKind.NotFound);
+                SR.VmCreate_HostDefaultDirectoryNotFound, kind: ApiErrorKind.NotFound);
         }
 
         /// <summary>校验一台虚拟机的名称、代数、内存、磁盘和部分隔离选项，不创建资源。</summary>
@@ -129,13 +129,13 @@ namespace ExHyperV.Services
         public static string? GetCreationError(VmCreationParameters p)
         {
             ArgumentNullException.ThrowIfNull(p);
-            if (p.Generation is not (1 or 2)) return "虚拟机代数必须是 1 或 2。";
-            if (p.SwitchId == Guid.Empty) return "交换机 GUID 不能为全零；不连接时使用 null。";
-            if (p.SecureBootTemplateId == Guid.Empty) return "安全启动模板 GUID 不能为全零；不指定时使用 null。";
+            if (p.Generation is not (1 or 2)) return SR.VmCreate_GenerationMustBe1Or2;
+            if (p.SwitchId == Guid.Empty) return SR.VmCreate_SwitchGuidAllZeros;
+            if (p.SecureBootTemplateId == Guid.Empty) return SR.VmCreate_SecureBootTemplateGuidAllZeros;
             if (VmEditService.GetNameError(p.Name) is string nameError)
                 return nameError;
             if (p.DiskMode is < 0 or > 2)
-                return "磁盘模式无效；请选择新建、使用已有磁盘或暂不挂接。";
+                return SR.VmCreate_InvalidDiskMode;
 
             // Empty new-disk directories are supported: GetNewDiskDirectory falls
             // back to the VM directory. The desktop's picker completeness is separate.
@@ -168,7 +168,7 @@ namespace ExHyperV.Services
                 if (minMemory < 32)
                     return Properties.Resources.VmPage_InvalidMemory;
                 if (p.EnableDynamicMemory && minMemory > p.MemoryMiB)
-                    return "动态内存下限不能大于启动内存。";
+                    return SR.VmCreate_DynamicMinimumExceedsStartup;
             }
             if (p.DiskMode == 0 && p.DiskSizeGiB < 1)
                 return Properties.Resources.VmPage_InvalidDiskSize;
@@ -411,7 +411,7 @@ namespace ExHyperV.Services
                     retainedConfigurationCleanupError = addNicResult.CleanupError;
                     configurationOutcomeUnknown = addNicResult.AdapterState == VmNetworkAdapterCreationState.Unknown
                         || addNicResult.InitializationState == VmNetworkAdapterInitializationState.Unknown;
-                    RequireCreationMutation(ApiResponse.Fail(addNicResult.Error ?? "网卡创建失败。",
+                    RequireCreationMutation(ApiResponse.Fail(addNicResult.Error ?? SR.VmCreate_NetworkAdapterFailed,
                         kind: addNicResult.ErrorKind));
                 }
                 if (selectedSwitchId is not null)
@@ -494,7 +494,7 @@ namespace ExHyperV.Services
                         modifier: obj =>
                         {
                             if (!obj.HasProperty("SecureBootEnabled"))
-                                throw new NotSupportedException("宿主未提供安全启动配置属性，无法完成请求的配置。");
+                                throw new NotSupportedException(SR.VmCreate_SecureBootPropertiesUnavailable);
                             obj["SecureBootEnabled"] = effectiveSecureBoot;
                             if (effectiveSecureBoot && p.SecureBootTemplateId is { } templateId)
                             {
@@ -563,7 +563,7 @@ namespace ExHyperV.Services
                 // 提交后缺少本次创建身份时不能按名称猜测目标，也不能证明原生任务未创建资源。
                 if (defineSystemInvoked && (defineSystemOutcomeUnknown || (vmCreated && createdVmId == Guid.Empty)))
                     return Failure(VmRegistrationState.Unknown,
-                        "创建提交结果尚未确认，已保留本次操作的文件和目录。", retainedPaths);
+                        SR.VmCreate_SubmissionUnconfirmedRetained, retainedPaths);
 
                 // 存储提交可能仍在运行，或者它自己的回滚未能安全完成。此时继续
                 // 注销 VM 或删盘可能与原生作业竞争，保留半成品并明确交回调用方。
@@ -571,7 +571,7 @@ namespace ExHyperV.Services
                     || mutationFailure != null && MustPreserveCreation(mutationFailure.ErrorKind)
                     || retainedConfigurationCleanupError != null)
                     return Failure(VmRegistrationState.Registered,
-                        "配置操作尚需核查或清理，已保留本次创建的虚拟机和相关路径，未继续回滚。" +
+                        SR.VmCreate_ConfigurationPendingRetained +
                         retainedConfigurationCleanupError, retainedPaths,
                         mutationUnknown || configurationOutcomeUnknown ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired);
 

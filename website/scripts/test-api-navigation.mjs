@@ -113,7 +113,7 @@ test('document title stays fixed across routes and follows browser language chan
   assert.ok(titleScript);
   const routes = ['overview','category-tools',data.types[0].id,data.types[0].members[0].id,...(data.designs.length ? [data.designs[0].id] : []),'missing-route'];
   const view = page();
-  for (const [language, title] of [['zh-CN','API 文档'],['en-US','API Documentation'],['zh-TW','API 文件'],['zh-HK','API 文件'],['zh-CN','API 文档']]) {
+  for (const [language, title] of [['zh-CN','API 文档'],['en-US','API Documentation'],['zh-TW','API 文档'],['zh-HK','API 文档'],['zh-CN','API 文档']]) {
     view.setLanguage(language);
     assert.equal(view.title,title);
     for (const id of routes) { view.open(id);assert.equal(view.title,title,id); }

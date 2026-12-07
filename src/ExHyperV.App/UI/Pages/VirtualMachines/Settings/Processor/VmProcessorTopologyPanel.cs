@@ -246,7 +246,7 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
 
                 var rightTag = new TextBlock
                 {
-                    Text = $"NUMA {nIdx}{clusterBadge}",
+                    Text = $"{L10n.Format("Topo_NumaLabel", nIdx)}{clusterBadge}",
                     FontSize = 11,
                     Foreground = accentBrush
                 };
@@ -259,7 +259,7 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
             {
                 var rightTag = new TextBlock
                 {
-                    Text = $"{takeNumas} NUMA{clusterBadge}",
+                    Text = $"{L10n.Format("Topo_NumaCount", takeNumas)}{clusterBadge}",
                     FontSize = 11,
                     Foreground = secondaryBrush
                 };
@@ -285,7 +285,7 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
                     var nHdr = new Grid { ColumnSpacing = 6 };
                     nHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     nHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    nHdr.Children.Add(new TextBlock { Text = $"NUMA {nIdx}", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = accentBrush });
+                    nHdr.Children.Add(new TextBlock { Text = L10n.Format("Topo_NumaLabel", nIdx), FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = accentBrush });
                     var nSub = new TextBlock { Text = L10n.Format("Topo_CoresUnit", vpsInNuma), FontSize = 11, Foreground = secondaryBrush };
                     Grid.SetColumn(nSub, 1);
                     nHdr.Children.Add(nSub);

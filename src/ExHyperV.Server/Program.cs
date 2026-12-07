@@ -1,10 +1,13 @@
+using System.Globalization;
 using System.Net;
 using System.Reflection;
 using System.Text.Json;
 using ExHyperV.Server.Api;
 using ExHyperV.Server.Hosting;
+using ExHyperV.Server.Localization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -16,35 +19,17 @@ namespace ExHyperV.Server;
 internal static class Program
 {
     internal static readonly string Version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
-    private const string Help = """
-        ExHyperV.Server 使用当前 Windows 进程的权限管理 Hyper-V。
-        --url <地址> 默认 http://127.0.0.1:5191，支持 HTTP 和 HTTPS。
-        --cors-origins <来源列表> 使用逗号分隔受信任的浏览器 Origin。
-        --read-only 仅执行契约已确认的只读 API。
-        --toolsets <工具组> 使用逗号选择 core,host,vm,devices,console,utilities。
-        --state-dir <目录> 指定持久状态目录，也可设置 EXHYPERV_SERVER_STATE_DIRECTORY。
-        --set-password 从标准输入读取一行访问口令并保存，--password <口令> 可直接提供值。
-        --clear-password 清除持久口令。通过命令行更改后，请重启运行中的服务。
-        EXHYPERV_SERVER_TOKEN 支持 32 至 512 位字母、数字或 -._~+/= 字符。
-        非回环监听需要预先配置令牌或口令。远程传输凭证请使用 HTTPS。
-        --service 使用 Windows Service 生命周期。控制台支持 Ctrl+C，重定向输入可发送 shutdown 单独一行退出。
-        --save-config 将有效配置保存到状态目录的 server.json 后退出。--read-write 可覆盖只读配置。
-        --install-service 注册自动启动的 Windows 服务。--uninstall-service 注销服务。
-        --service-name <名称> 指定 SCM 服务名，默认 ExHyperV.Server。
-        --contract-fingerprint 输出当前 Core 契约指纹。
-        --verify-contracts 校验内嵌指纹，契约变更时返回非零退出码。
-        --api-catalog 导出完整 Core API 目录。
-        --version 输出版本。--help 或 -h 显示帮助。
-        """;
 
     internal static async Task<int> Main(string[] args)
     {
+        L.TryApplyEarlyFromArgs(args);
         try
         {
             var options = LaunchOptions.Parse(args);
+            L.Apply(options.Language);
             switch (options.Command)
             {
-                case Command.Help: Console.WriteLine(Help); return 0;
+                case Command.Help: Console.WriteLine(L.Get("Cli_Help")); return 0;
                 case Command.Version: Console.WriteLine(Version); return 0;
                 case Command.Fingerprint: case Command.Verify: case Command.Catalog:
                     var catalog = new ApiCatalog();
@@ -53,19 +38,19 @@ internal static class Program
                             coverage = catalog.Coverage(), entries = catalog.Members.Values.Select(m => catalog.Describe(m)) });
                     else Console.WriteLine(catalog.ContractFingerprint);
                     if (options.Command == Command.Verify && !catalog.ContractReviewed)
-                    { Console.Error.WriteLine("Core 公开契约已变化，请核对签名和权限分类后更新指纹。"); return 1; }
+                    { Console.Error.WriteLine(L.Get("Cli_ContractChanged")); return 1; }
                     return 0;
                 case Command.SaveConfig:
                     new ServerConfigStore(options.StateDirectory).Save(options);
-                    Console.WriteLine("运行配置已保存。"); return 0;
+                    Console.WriteLine(L.Get("Cli_ConfigSaved")); return 0;
                 case Command.Install: case Command.Uninstall:
                     return await ServiceCommandBuilder.Execute(options, args);
                 case Command.SetPassword:
                     new PasswordStore(options.StateDirectory).Save(PasswordHash.Create(options.Password ?? ReadPassword()));
-                    Console.WriteLine("访问口令已保存。"); return 0;
+                    Console.WriteLine(L.Get("Cli_PasswordSaved")); return 0;
                 case Command.ClearPassword:
                     new PasswordStore(options.StateDirectory).Clear();
-                    Console.WriteLine("访问口令已清除。"); return 0;
+                    Console.WriteLine(L.Get("Cli_PasswordCleared")); return 0;
             }
 
             await using var app = Build(options, Environment.GetEnvironmentVariable("EXHYPERV_SERVER_TOKEN"));
@@ -87,8 +72,8 @@ internal static class Program
 
     private static string ReadPassword()
     {
-        if (Console.IsInputRedirected) return Console.ReadLine() ?? throw new ArgumentException("标准输入需要一行口令。");
-        Console.Error.Write("输入访问口令：");
+        if (Console.IsInputRedirected) return Console.ReadLine() ?? throw new ArgumentException(L.Get("Cli_StdinPasswordRequired"));
+        Console.Error.Write(L.Get("Cli_PasswordPrompt"));
         var password = new System.Text.StringBuilder();
         while (true)
         {
@@ -156,6 +141,21 @@ internal static class Program
         var resources = app.Services.GetRequiredService<LoginResources>();
         app.Lifetime.ApplicationStopping.Register(resources.BeginStop);
         app.Lifetime.ApplicationStopping.Register(app.Services.GetRequiredService<SocketSessions>().BeginStop);
+        var defaultCulture = L.ResolveCulture(options.Language, CultureInfo.CurrentUICulture);
+        app.Use(async (context, next) =>
+        {
+            var previousCulture = CultureInfo.CurrentUICulture;
+            CultureInfo.CurrentUICulture = ResolveRequestCulture(context, defaultCulture, previousCulture);
+            ExHyperV.Properties.Resources.Culture = null!;
+            try
+            {
+                await next(context);
+            }
+            finally
+            {
+                CultureInfo.CurrentUICulture = previousCulture;
+            }
+        });
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
         app.UseRouting();
         app.Use((context, next) => HttpAccess.Invoke(context, next, options, auth));
@@ -163,5 +163,27 @@ internal static class Program
         Endpoints.Map(app, options, auth);
         SocketRoutes.Map(app);
         return app;
+    }
+
+    internal static CultureInfo ResolveRequestCulture(HttpContext context, CultureInfo defaultCulture, CultureInfo ambientCulture)
+    {
+        if (context.Request.Query.TryGetValue("lang", out var langValues) && langValues.Count == 1)
+        {
+            string? rawLang = langValues[0];
+            if (!string.IsNullOrWhiteSpace(rawLang) && L.TryNormalizePreference(rawLang, out string pref))
+            {
+                if (pref != "auto") return L.ResolveCulture(pref);
+                if (context.Request.Headers.TryGetValue("Accept-Language", out var autoAccept)
+                    && L.TryResolveAcceptLanguage(autoAccept.ToString()) is { } autoCulture)
+                    return autoCulture;
+                return L.ResolveCulture("auto", ambientCulture);
+            }
+        }
+
+        if (context.Request.Headers.TryGetValue("Accept-Language", out var acceptLang)
+            && L.TryResolveAcceptLanguage(acceptLang.ToString()) is { } headerCulture)
+            return headerCulture;
+
+        return defaultCulture;
     }
 }

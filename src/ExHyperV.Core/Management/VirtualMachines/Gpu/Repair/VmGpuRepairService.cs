@@ -110,7 +110,7 @@ namespace ExHyperV.Services
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(candidateId);
                 var candidate = Candidates.SingleOrDefault(c => string.Equals(c.Id, candidateId, StringComparison.OrdinalIgnoreCase))
-                    ?? throw new ArgumentException("请选择本次扫描返回的 GPU 候选。", nameof(candidateId));
+                    ?? throw new ArgumentException(SR.Gpu_RepairScanCandidateRequired, nameof(candidateId));
                 return new(VmId, VdevNumber, Instance, HostResource, Candidates, IsStructurallyIncomplete, candidate.Id);
             }
         }
@@ -134,7 +134,7 @@ namespace ExHyperV.Services
         /// <returns>现存配置文件与状态；查询失败或文件缺失均返回失败，不返回拼凑默认路径。</returns>
         internal static async Task<ApiResponse<ConfigurationFile>> ResolveVmcxAsync(Guid vmId)
         {
-            if (vmId == Guid.Empty) return ApiResponse<ConfigurationFile>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (vmId == Guid.Empty) return ApiResponse<ConfigurationFile>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var config = await WmiApi.QueryFirstAsync(
                 $"SELECT ConfigurationDataRoot, ConfigurationFile FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
                 obj => (Root: obj["ConfigurationDataRoot"]?.ToString(), File: obj["ConfigurationFile"]?.ToString()));
@@ -143,7 +143,7 @@ namespace ExHyperV.Services
             var state = await WmiApi.QueryFirstAsync(
                 $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
                 obj => Convert.ToUInt16(obj["EnabledState"] ?? 0));
-            if (!state.HasData) return ApiResponse<ConfigurationFile>.Fail(state.Success ? "虚拟机已不存在。" : state.Error,
+            if (!state.HasData) return ApiResponse<ConfigurationFile>.Fail(state.Success ? SR.Gpu_VmNotFound : state.Error,
                 state.Code, state.ErrorSource, state.Exception, state.Success ? ApiErrorKind.NotFound : state.ErrorKind);
             try
             {
@@ -201,13 +201,13 @@ namespace ExHyperV.Services
 
         internal static ApiResponse ValidateRepairTargets(Guid vmId, IReadOnlyList<StaleGpuPartition> targets)
         {
-            if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var seen = new HashSet<Guid>();
             foreach (var target in targets)
             {
-                if (target == null || target.VmId != vmId) return ApiResponse.Fail("修复清单包含其他虚拟机或未查询的设备。", kind: ApiErrorKind.InvalidArgument);
+                if (target == null || target.VmId != vmId) return ApiResponse.Fail(SR.Gpu_RepairListContainsForeignDevices, kind: ApiErrorKind.InvalidArgument);
                 if (!Guid.TryParse(target.Instance.Trim('{', '}', '_', ' '), out Guid instance) || instance == Guid.Empty || !seen.Add(instance))
-                    return ApiResponse.Fail("修复清单包含无效或重复的设备实例。", kind: ApiErrorKind.InvalidArgument);
+                    return ApiResponse.Fail(SR.Gpu_RepairListInvalidOrDuplicateDevices, kind: ApiErrorKind.InvalidArgument);
             }
             return ApiResponse.Ok();
         }
@@ -220,16 +220,16 @@ namespace ExHyperV.Services
     /// <editentry label="修复 GPU 配置" category="GPU"/>
         public static async Task<ApiResponse<RepairResult>> RepairAsync(Guid vmId, IEnumerable<StaleGpuPartition> targets)
         {
-            if (targets == null) return ApiResponse<RepairResult>.Fail("修复目标不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (targets == null) return ApiResponse<RepairResult>.Fail(SR.Gpu_RepairTargetRequired, kind: ApiErrorKind.InvalidArgument);
             var list = targets.ToArray();
             var validation = ValidateRepairTargets(vmId, list);
             if (!validation.Success) return ApiResponse<RepairResult>.Fail(validation.Error, kind: validation.ErrorKind);
             if (list.Any(target => target.RequiresSelection))
-                return ApiResponse<RepairResult>.Fail("多个 GPU 符合修复条件，请为每个待修复设备明确选择候选。尚未修改配置。", kind: ApiErrorKind.AmbiguousTarget);
+                return ApiResponse<RepairResult>.Fail(SR.Gpu_RepairMultipleCandidatesRequireSelection, kind: ApiErrorKind.AmbiguousTarget);
             if (list.Length == 0) return ApiResponse<RepairResult>.Ok(new(0, 0));
             var location = await ResolveVmcxAsync(vmId);
             if (!location.HasData) return ApiResponse<RepairResult>.Fail(location.Error, location.Code, location.ErrorSource, location.Exception, location.ErrorKind);
-            if (location.Data.State != State_Off) return ApiResponse<RepairResult>.Fail("GPU 修复要求虚拟机已关机；暂停、保存或无法确认状态时不能修改配置。", kind: ApiErrorKind.InvalidState);
+            if (location.Data.State != State_Off) return ApiResponse<RepairResult>.Fail(SR.Gpu_RepairRequiresVmPoweredOff, kind: ApiErrorKind.InvalidState);
             var scan = await FindStaleGpuPartitionsAsync(vmId);
             if (!scan.HasData) return ApiResponse<RepairResult>.Fail(scan.Error, scan.Code, scan.ErrorSource, scan.Exception, scan.ErrorKind);
             var refreshed = ValidateRepairSnapshot(list, scan.Data);
@@ -245,7 +245,7 @@ namespace ExHyperV.Services
                     Guid instance = Guid.Parse(target.Instance.Trim('{', '}', '_', ' '));
                     var current = currentDevices.SingleOrDefault(p => Guid.TryParse(p.Instance.Trim('{', '}', '_', ' '), out var id) && id == instance);
                     if (current == null || current.HostResource != target.HostResource)
-                        return ApiResponse<RepairResult>.Fail("GPU 配置已变化，请重新扫描。", kind: ApiErrorKind.Conflict);
+                        return ApiResponse<RepairResult>.Fail(SR.Gpu_ConfigChangedRescanRequired, kind: ApiErrorKind.Conflict);
                     if (!string.IsNullOrEmpty(target.RebindPath))
                     {
                         var key = document.Find("/configuration/_" + instance.ToString("D") + "_/HostResource").Single();
@@ -257,14 +257,14 @@ namespace ExHyperV.Services
                 var confirm = await ResolveVmcxAsync(vmId);
                 if (!confirm.HasData) return ApiResponse<RepairResult>.Fail(confirm.Error, confirm.Code, confirm.ErrorSource, confirm.Exception, confirm.ErrorKind);
                 if (confirm.Data.State != State_Off || !string.Equals(confirm.Data.Path, location.Data.Path, StringComparison.OrdinalIgnoreCase))
-                    return ApiResponse<RepairResult>.Fail("虚拟机配置路径或电源状态已变化，请重新扫描。", kind: ApiErrorKind.Conflict);
+                    return ApiResponse<RepairResult>.Fail(SR.Gpu_RepairVmStateChangedRescan, kind: ApiErrorKind.Conflict);
                 await Task.Run(() => edit.Commit());
                 return ApiResponse<RepairResult>.Ok(new(rebound, removed));
             }
             catch (Exception error)
             {
                 string detail = error.Message;
-                if (error is VmcxEditException { BackupPath: { } backup }) detail += " 备份：" + backup;
+                if (error is VmcxEditException { BackupPath: { } backup }) detail += SR.Gpu_BackupLabel + backup;
                 return ApiResponse<RepairResult>.Fail(Properties.Resources.GpuRepair_RepairFailed + detail, exception: error,
                     kind: error is VmcxEditException ? ApiErrorKind.CleanupRequired : ApiErrorKind.OperationFailed);
             }

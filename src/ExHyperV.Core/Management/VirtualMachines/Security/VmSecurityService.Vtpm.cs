@@ -71,7 +71,7 @@ public static partial class VmSecurityService
         using var searcher = new ManagementObjectSearcher(scope, new ObjectQuery(wql));
         using var rows = searcher.Get();
         return rows.Cast<ManagementObject>().SingleOrDefault() ??
-            throw new CoreOperationException(ApiResponse.Fail("未找到所需的 Hyper-V 配置或服务。", kind: ApiErrorKind.NotFound));
+            throw new CoreOperationException(ApiResponse.Fail(SR.Security_HyperVConfigOrServiceNotFound, kind: ApiErrorKind.NotFound));
     }
 
     // VMMS 可仅返回四字节头部。实际宿主身份由 HGS 解码后确认。
@@ -83,8 +83,8 @@ public static partial class VmSecurityService
         using var input = service.GetMethodParameters("GetKeyProtector");
         input["SecuritySettingData"] = securityXml;
         using var output = service.InvokeMethod("GetKeyProtector", input, null);
-        if (output?["ReturnValue"] is not uint code) throw new InvalidDataException("读取解锁密钥时未返回执行状态。");
-        if (code != 0) throw new CoreOperationException(ApiResponse.Fail($"读取解锁密钥失败（{code}）。",
+        if (output?["ReturnValue"] is not uint code) throw new InvalidDataException(SR.Security_UnlockKeyReadStatusMissing);
+        if (code != 0) throw new CoreOperationException(ApiResponse.Fail(SR.Security_UnlockKeyReadFailed(code),
             unchecked((int)code), ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed));
         return DecodeKeyOutput(output["KeyProtector"]);
     }
@@ -95,7 +95,7 @@ public static partial class VmSecurityService
             raw.AsSpan().SequenceEqual(new byte[4]) || raw.AsSpan().SequenceEqual(new byte[] { 1, 0, 0, 0 }) ||
             raw.AsSpan().SequenceEqual(new byte[] { 0, 0, 0, 4 })))
             return raw;
-        throw new InvalidDataException("宿主未返回可识别的密钥保护器数据。");
+        throw new InvalidDataException(SR.Security_KeyProtectorDataUnrecognized);
     }
 
     /// <summary>读取真实安全配置、宿主授权、来宾状态文件和各策略的可用性。</summary>
@@ -105,7 +105,7 @@ public static partial class VmSecurityService
     {
         try
         {
-            if (vmId == Guid.Empty) throw new ArgumentException("虚拟机 GUID 不能为空。");
+            if (vmId == Guid.Empty) throw new ArgumentException(SR.Common_VmGuidRequired);
             using var system = ReadInstance(SystemSettingWql(vmId));
             using var security = ReadInstance(string.Format(SecuritySettingWql, vmId));
             bool? configured = null;
@@ -127,7 +127,7 @@ public static partial class VmSecurityService
                     thumb = HgsGuardians.Thumbprint(local);
                 }
             }
-            catch (Exception e) { keyError = $"无法读取当前宿主密钥信息。{e.Message}"; }
+            catch (Exception e) { keyError = SR.Security_HostKeyInfoReadFailed(e.Message); }
 
             var (file, description) = GuestStateLocation(system);
             return ApiResponse<VmVtpmInfo>.Ok(new((bool)security["TpmEnabled"], (bool)security["EncryptStateAndVmMigrationTraffic"],
@@ -146,7 +146,7 @@ public static partial class VmSecurityService
     {
         string? Text(string property) => settings.HasProperty(property) ? settings[property] as string : null;
         string? root = Text("GuestStateDataRoot"), file = Text("GuestStateFile");
-        if (!settings.HasProperty("GuestStateFile")) return (null, "当前宿主未提供 GuestStateFile 属性。");
+        if (!settings.HasProperty("GuestStateFile")) return (null, SR.Security_GuestStateFilePropertyMissing);
         string? directory = string.IsNullOrWhiteSpace(root) ? Text("ConfigurationDataRoot") : root;
         if (!string.IsNullOrWhiteSpace(file))
         {
@@ -158,9 +158,9 @@ public static partial class VmSecurityService
             }
             catch (FileNotFoundException) { }
             catch (DirectoryNotFoundException) { }
-            catch (Exception e) { return (null, $"无法核实状态文件。{e.Message}"); }
+            catch (Exception e) { return (null, SR.Security_StateFileVerifyFailed(e.Message)); }
         }
-        return (null, string.IsNullOrWhiteSpace(directory) ? "尚未生成，宿主未报告虚拟机目录。" : $"尚未生成，虚拟机目录为 {directory}");
+        return (null, string.IsNullOrWhiteSpace(directory) ? SR.Security_NotGeneratedVmDirectoryUnknown : SR.Security_NotGeneratedWithVmDirectory(directory));
     }
 
     private static RecoveryPoint? FindRecovery(Guid vmId, byte[] raw) =>
@@ -193,7 +193,7 @@ public static partial class VmSecurityService
         try
         {
             return CryptographicOperations.FixedTimeEquals(SHA256.HashData(expected), SHA256.HashData(read()))
-                ? ApiResponse.Ok() : ApiResponse.Fail("回读的密钥保护器与提交值不符。", kind: ApiErrorKind.Conflict);
+                ? ApiResponse.Ok() : ApiResponse.Fail(SR.Security_KeyProtectorReadbackMismatch, kind: ApiErrorKind.Conflict);
         }
         catch (Exception error)
         {
@@ -239,7 +239,7 @@ public static partial class VmSecurityService
     });
 
     internal static VmModificationCondition GetKeyChangeCondition(int generation, VmState state) =>
-        generation == 2 ? VmModificationCondition.PoweredOff(state) : VmModificationCondition.Unsupported("仅第 2 代虚拟机支持 vTPM。");
+        generation == 2 ? VmModificationCondition.PoweredOff(state) : VmModificationCondition.Unsupported(SR.Security_VtpmRequiresGen2);
 
     private static Task<ApiResponse> ChangeKeyAsync(Guid vmId, Func<Task<ApiResponse>> action) =>
         VmSettingsWriteLock.RunAsync(vmId, async () =>
@@ -265,7 +265,7 @@ public static partial class VmSecurityService
         string xml = security.GetText(TextFormat.CimDtd20);
         var raw = ReadKey(xml);
         var point = FindRecovery(vmId, raw);
-        if (point == null) return ApiResponse.Fail("本次会话没有与当前配置匹配的上一版解锁密钥。", kind: ApiErrorKind.InvalidState);
+        if (point == null) return ApiResponse.Fail(SR.Security_PreviousUnlockKeyNotFound, kind: ApiErrorKind.InvalidState);
         var result = await ReplaceKeyAsync(vmId, xml, raw, point.Previous);
         if (result.Success) recovery.TryRemove(vmId, out _);
         return result;
@@ -312,7 +312,7 @@ public static partial class VmSecurityService
             using var security = ReadInstance(string.Format(SecuritySettingWql, vmId));
             string xml = security.GetText(TextFormat.CimDtd20);
             var raw = ReadKey(xml);
-            if (!ContainsProtector(raw)) return ApiResponse.Fail("请先签发当前宿主密钥。", kind: ApiErrorKind.InvalidState);
+            if (!ContainsProtector(raw)) return ApiResponse.Fail(SR.Security_IssueHostKeyFirst, kind: ApiErrorKind.InvalidState);
             using var hgs = new HgsGuardians();
             using var key = hgs.Decode(raw);
             return await ReplaceKeyAsync(vmId, xml, raw, edit(hgs, key));
@@ -328,19 +328,19 @@ public static partial class VmSecurityService
         {
             using var security = ReadInstance(string.Format(SecuritySettingWql, vmId));
             if (security["ShieldingRequested"] is true)
-                return ApiResponse.Fail("受防护模式已锁定此策略。", kind: ApiErrorKind.InvalidState);
+                return ApiResponse.Fail(SR.Security_PolicyLockedByShieldedMode, kind: ApiErrorKind.InvalidState);
             string field = policy switch
             {
                 VtpmPolicy.BindToHostTpm => "BindToHostTpm",
                 VtpmPolicy.VirtualizationBasedSecurityOptOut => "VirtualizationBasedSecurityOptOut",
                 VtpmPolicy.DisableMigration => "MigratablePolicy",
-                _ => throw new ArgumentException("未知的 vTPM 策略。")
+                _ => throw new ArgumentException(SR.Security_UnknownVtpmPolicy)
             };
             if (!security.HasProperty(field) || (policy == VtpmPolicy.DisableMigration
                     ? security[field] is not byte migration || migration > 1 : security[field] is not bool))
-                return ApiResponse.Fail($"当前宿主未提供可识别的 {field} 策略。", kind: ApiErrorKind.Unsupported);
+                return ApiResponse.Fail(SR.Security_HostPolicyUnrecognized(field), kind: ApiErrorKind.Unsupported);
             if (policy == VtpmPolicy.BindToHostTpm && security["TpmEnabled"] is not true)
-                return ApiResponse.Fail("请先开启 vTPM。", kind: ApiErrorKind.InvalidState);
+                return ApiResponse.Fail(SR.Security_EnableVtpmFirst, kind: ApiErrorKind.InvalidState);
             security[field] = policy == VtpmPolicy.DisableMigration ? (byte)(enabled ? 1 : 0) : enabled;
             string xml = security.GetText(TextFormat.CimDtd20);
             var result = await WmiApi.InvokeAsync(SecurityServiceWql, "ModifySecuritySettings", p => p["SecuritySettingData"] = xml);
@@ -358,7 +358,7 @@ public static partial class VmSecurityService
             || error.Contains("Fibre Channel", StringComparison.OrdinalIgnoreCase))
         {
             return ApiResponse.Fail(
-                "关闭“禁用 VBS”前，请先关闭“启用完整 SCSI 命令集”和“嵌套虚拟化”，并移除虚拟光纤通道适配器",
+                SR.Security_ClearDisableVbsPrerequisites,
                 result.Code, result.ErrorSource, result.Exception, ApiErrorKind.InvalidState);
         }
         return result;

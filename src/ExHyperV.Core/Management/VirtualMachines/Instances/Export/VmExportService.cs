@@ -250,7 +250,7 @@ public static partial class VmExportService
                         Properties.Resources.VmExport_DiskSelectionCheckpointsConflict);
 
                 if (!Enum.IsDefined(checkpointMode))
-                    return Fail("快照导出模式无效。", kind: ApiErrorKind.InvalidArgument);
+                    return Fail(SR.VmExport_InvalidSnapshotExportMode, kind: ApiErrorKind.InvalidArgument);
                 using var service = WmiApi.GetVirtualSystemManagementService();
                 using var vm = WmiApi.GetVmComputerSystem(vmId);
                 if (vm == null)

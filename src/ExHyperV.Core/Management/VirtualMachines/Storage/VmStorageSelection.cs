@@ -113,7 +113,7 @@ internal static class VmStorageRemoval
         var matches = inventory.Data.Where(item => item.DeviceToken == token &&
             item.Selection is { IsValid: true } selection && selection.VmId == vmId).ToArray();
         return matches.Length == 1 ? ApiResponse<VmStorageAttachment>.Ok(matches[0]) :
-            ApiResponse<VmStorageAttachment>.Fail("所选驱动器身份已变化或不存在，请重新查询。", kind: ApiErrorKind.Conflict);
+            ApiResponse<VmStorageAttachment>.Fail(SR.Storage_SelectedDriveNotFoundOrChanged, kind: ApiErrorKind.Conflict);
     }
 
     internal static ApiResponse Failure<T>(ApiResponse<T> response) => ApiResponse.Fail(
@@ -128,7 +128,7 @@ internal static class VmStorageRemoval
         var matches = inventory.Data!.Where(item => item.SelectionToken == token &&
             item.Selection is { IsValid: true } selection && selection.VmId == vmId).ToArray();
         return matches.Length == 1 ? ApiResponse<VmStorageAttachment>.Ok(matches[0]) :
-            ApiResponse<VmStorageAttachment>.Fail("所选存储挂接已变化或已不存在，请重新查询。", kind: ApiErrorKind.Conflict);
+            ApiResponse<VmStorageAttachment>.Fail(SR.Storage_SelectedAttachmentChanged, kind: ApiErrorKind.Conflict);
     }
 
     // WMI 没有原子比较并删除接口。这里只按原对象身份及配置复核，绝不退回槽位定位；
@@ -141,7 +141,7 @@ internal static class VmStorageRemoval
         try
         {
             if (!expected.IsValid)
-                return ApiResponse.Fail("存储挂接身份不完整，请重新查询。", kind: ApiErrorKind.InvalidArgument);
+                return ApiResponse.Fail(SR.Storage_AttachmentIdentityIncomplete, kind: ApiErrorKind.InvalidArgument);
             var before = await CurrentAsync();
             if (!before.HasData) return Failure(before);
             if (expected.Media.Length != 0)
@@ -158,7 +158,7 @@ internal static class VmStorageRemoval
             if (!removed.Success) return mediaRemoved ? Partial(removed) : removed;
             var after = await read();
             if (!after.HasData || after.Data!.Any(item => item.Selection is { } value && expected.SameSlot(value)))
-                return ApiResponse.Fail("移除请求已提交，但尚未确认原存储挂接已消失。" + after.Error,
+                return ApiResponse.Fail(SR.Storage_AttachmentRemovalUnconfirmed + after.Error,
                     kind: ApiErrorKind.CleanupRequired);
             return ApiResponse.Ok();
         }
@@ -176,14 +176,14 @@ internal static class VmStorageRemoval
                     inventory.Exception, inventory.ErrorKind);
             var current = inventory.Data!.Select(item => item.Selection).Where(item => item != null && expected.SameSlot(item)).ToArray();
             if (current.Length != 1 || !expected.Matches(current[0]!, mediaRemoved))
-                return ApiResponse<VmStorageSelection>.Fail("原存储挂接或介质已变化，未移除替代对象。", kind: ApiErrorKind.Conflict);
+                return ApiResponse<VmStorageSelection>.Fail(SR.Storage_OriginalAttachmentChanged, kind: ApiErrorKind.Conflict);
             return ApiResponse<VmStorageSelection>.Ok(current[0]!);
         }
 
         ApiResponse Failure<T>(ApiResponse<T> response) => mediaRemoved
             ? Partial(VmStorageRemoval.Failure(response)) : VmStorageRemoval.Failure(response);
         static ApiResponse Partial(ApiResponse response) => ApiResponse.Fail(
-            "原介质已移除，但槽位清理未完成：" + response.Error,
+            SR.Storage_MediaRemovedSlotCleanupIncomplete + response.Error,
             response.Code, response.ErrorSource, response.Exception,
             response.ErrorKind == ApiErrorKind.OutcomeUnknown ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired);
     }

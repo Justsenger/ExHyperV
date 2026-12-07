@@ -18,7 +18,7 @@ stdio：ExHyperV.Mcp.exe
 HTTP ：ExHyperV.Mcp.exe --transport http [--url http://127.0.0.1:5188]
 MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MCP_TOKEN（至少 32 位）。
 管理操作使用服务器进程的 Windows 权限，HTTP 模式由用户启动并保持运行，Ctrl+C 正常退出。
---lang auto|zh-CN|zh-TW|en 选择提示与工具描述语言（也可通过 EXHYPERV_MCP_LANG 设置）。
+--lang auto|zh-CN|en 选择提示与工具描述语言（也可通过 EXHYPERV_MCP_LANG 设置）。
 --api-catalog 导出当前 Core 的完整 API 目录。
 --read-only 仅开放只读操作，--toolsets host,vm,devices,console,utilities 选择工具组，--profile full|computer-use|lite|vm-ops 选择精简模式。
 --text-only-vision 省略截图像素并输出结构化编号与变化文本（也可设 EXHYPERV_MCP_TEXT_ONLY=1）。
@@ -32,7 +32,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>MCP HTTP：{0}/mcp（验证：{1}，语言：{2}）</value>
   </data>
   <data name="Err_InvalidLang" xml:space="preserve">
-    <value>--lang 请使用 auto、zh-CN、zh-TW 或 en。</value>
+    <value>--lang 请使用 auto、zh-CN 或 en。</value>
   </data>
   <data name="Err_UnknownArg" xml:space="preserve">
     <value>未知参数：{0}。使用 --help 查看启动方法。</value>

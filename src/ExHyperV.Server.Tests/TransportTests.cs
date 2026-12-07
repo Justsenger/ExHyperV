@@ -171,7 +171,9 @@ public sealed class TransportTests
         var apiId = catalog.GetProperty("entries")[0].GetProperty("apiId").GetString();
         var describe = await http.GetFromJsonAsync<JsonElement>("core/describe?apiId=" + Uri.EscapeDataString(apiId!));
         Assert.AreEqual("object", describe.GetProperty("inputSchema").GetProperty("type").GetString());
-        Assert.IsTrue(describe.GetProperty("description").GetString()!.Contains("后端"));
+        string description = describe.GetProperty("description").GetString()!;
+        Assert.IsFalse(string.IsNullOrWhiteSpace(description));
+        Assert.IsTrue(description.Contains("后端", StringComparison.Ordinal) || description.Contains("backend", StringComparison.OrdinalIgnoreCase), description);
         Assert.AreEqual(0, (await http.GetFromJsonAsync<JsonElement>("core/catalog?group=vm")).GetProperty("total").GetInt32());
         var call = await Json(await http.PostAsJsonAsync("core/call", new { apiId, background = false }));
         Assert.IsTrue(call.GetProperty("success").GetBoolean());

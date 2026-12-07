@@ -27,7 +27,7 @@ internal sealed class VmImportCleanupGuard
         CancellationToken cancellationToken, TimeSpan timeout, TimeSpan pollInterval,
         Func<Task>? captureCompletedResult = null)
     {
-        if (IsBlocked) throw new InvalidOperationException("存在尚未确认终态的导入操作，暂不能清理或重复提交。");
+        if (IsBlocked) throw new InvalidOperationException(SR.VmImport_TerminalStateUnconfirmed);
         cancellationToken.ThrowIfCancellationRequested();
         // A failed submission response can be ambiguous too. Only an observed completion releases this guard.
         IsBlocked = true;
@@ -42,7 +42,7 @@ internal sealed class VmImportCleanupGuard
             var elapsed = Stopwatch.StartNew();
             while (!await isTerminal())
             {
-                if (elapsed.Elapsed >= timeout) throw new TimeoutException("未能在限定时间内确认导入原生任务结束。");
+                if (elapsed.Elapsed >= timeout) throw new TimeoutException(SR.VmImport_NativeTaskCompletionTimeout);
                 // Cancellation does not cancel a native job. Observe it before allowing cleanup.
                 await Task.Delay(pollInterval);
             }

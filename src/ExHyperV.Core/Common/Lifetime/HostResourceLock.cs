@@ -30,7 +30,7 @@ internal static class HostResourceLock
             ArgumentException.ThrowIfNullOrWhiteSpace(key);
             return key;
         }).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        if (keys.Length == 0) throw new ArgumentException("至少需要一个宿主资源键。", nameof(resources));
+        if (keys.Length == 0) throw new ArgumentException(SR.Common_HostResourceKeyRequired, nameof(resources));
         ValidateOrder(keys);
 
         // Windows mutex 归属线程。等待、持有及释放均在同一专用线程完成，
@@ -70,7 +70,7 @@ internal static class HostResourceLock
                 {
                     // Wait 已经转移所有权，仍需在本线程释放；本次不继续修改资源。
                     handles[^1] = (mutex, true);
-                    throw new AbandonedMutexException("前一资源操作异常结束，无法确认其恢复状态；请核对后再执行。", error);
+                    throw new AbandonedMutexException(SR.Common_PreviousResourceOperationAbnormal, error);
                 }
                 token.ThrowIfCancellationRequested();
             }
@@ -90,7 +90,7 @@ internal static class HostResourceLock
                 try
                 {
                     if (entry.Owned && !ReleaseMutex(entry.Mutex.SafeWaitHandle))
-                        throw new Win32Exception(Marshal.GetLastWin32Error(), "释放宿主资源互斥量失败。");
+                        throw new Win32Exception(Marshal.GetLastWin32Error(), SR.Common_HostMutexReleaseFailed);
                 }
                 catch (Exception error) { (cleanupFailures ??= new()).Add(error); }
                 finally { entry.Mutex.Dispose(); }
@@ -100,7 +100,7 @@ internal static class HostResourceLock
         if (cleanupFailures != null)
         {
             if (failure != null) cleanupFailures.Insert(0, failure);
-            throw new AggregateException("宿主资源操作或互斥量释放失败。", cleanupFailures);
+            throw new AggregateException(SR.Common_HostOperationOrMutexReleaseFailed, cleanupFailures);
         }
         if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
         return result;
@@ -112,7 +112,7 @@ internal static class HostResourceLock
         {
             if (!Volatile.Read(ref scope.Active)) continue;
             if (StringComparer.Ordinal.Compare(keys[0], scope.Keys[^1]) <= 0)
-                throw new InvalidOperationException("宿主资源锁不能重复或逆序嵌套；应预先一次取得资源集合，或调用已持锁的内部实现。");
+                throw new InvalidOperationException(SR.Common_HostLockOrderViolation);
         }
     }
 
@@ -125,18 +125,18 @@ internal static class HostResourceLock
         for (HeldScope? scope = CurrentScope.Value; scope != null; scope = scope.Parent)
             if (Volatile.Read(ref scope.Active) && Array.BinarySearch(scope.Keys, resource, StringComparer.Ordinal) >= 0)
                 return;
-        throw new InvalidOperationException("此内部操作要求先取得相应宿主资源锁。");
+        throw new InvalidOperationException(SR.Common_HostResourceLockRequired);
     }
 
     private static NativeMutex OpenMutex(string resource)
     {
         using var identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Query);
-        string sid = identity.User?.Value ?? throw new UnauthorizedAccessException("无法读取当前 Windows 用户身份。");
+        string sid = identity.User?.Value ?? throw new UnauthorizedAccessException(SR.Common_CurrentUserIdentityReadFailed);
         // Global 名称跨登录会话一致；系统服务、管理员及创建用户可等待和释放。
         // 不把用户 SID、PID 或程序集版本加入名称，否则不同调用者会拿到不同的锁。
         string sddl = $"D:P(A;;0x00100001;;;SY)(A;;0x00100001;;;BA)(A;;0x00100001;;;{sid})";
         if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, out nint descriptor, out _))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "创建宿主资源互斥量的权限描述失败。");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), SR.Common_HostMutexSecurityDescriptorFailed);
         try
         {
             var attributes = new SecurityAttributes
@@ -149,7 +149,7 @@ internal static class HostResourceLock
             {
                 int error = Marshal.GetLastWin32Error();
                 handle.Dispose();
-                throw new Win32Exception(error, "无法取得宿主共享资源锁；未退回进程内锁。");
+                throw new Win32Exception(error, SR.Common_HostSharedLockAcquireFailed);
             }
             return new NativeMutex(handle);
         }

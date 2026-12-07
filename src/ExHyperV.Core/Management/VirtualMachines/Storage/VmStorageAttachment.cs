@@ -90,8 +90,8 @@ namespace ExHyperV.Models
         public bool? IsHostDiskOffline { get; internal set; }
         /// <summary>物理直通挂接状态说明。</summary>
         public string PassthroughStatus => DiskType != "Physical" ? string.Empty : IsPassthroughStale
-            ? "宿主直通资源已失效，请检查磁盘是否脱机且仍连接。" : IsHostDiskOffline == true
-                ? "宿主磁盘已脱机，已配置虚拟机直通。" : "已配置物理直通。";
+            ? SR.Storage_HostPassthroughResourceInvalid : IsHostDiskOffline == true
+                ? SR.Storage_HostDiskOfflinePassthrough : SR.Storage_PhysicalPassthroughConfigured;
 
         /// <summary>物理磁盘序列号。</summary>
         public string SerialNumber { get => _serialNumber; set => _serialNumber = value; }
