@@ -80,8 +80,30 @@ public static class VmFeatureDiagnostics
         ["EnableGpaPinning"] = new(29617, "12.4")
     };
 
+    [ThreadStatic]
+    private static int? _scopedHostBuildOverride;
+
+    /// <summary>在当前线程作用域内临时覆盖宿主机 Build 号，供确定性离线夹具生成与跨版本回归测试使用。</summary>
+    internal static IDisposable PushHostBuildOverride(int hostBuild)
+    {
+        int? previous = _scopedHostBuildOverride;
+        _scopedHostBuildOverride = hostBuild;
+        return new HostBuildOverrideScope(previous);
+    }
+
+    private sealed class HostBuildOverrideScope(int? previous) : IDisposable
+    {
+        private bool _disposed;
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _scopedHostBuildOverride = previous;
+        }
+    }
+
     /// <summary>返回当前宿主机 Windows Build 号。</summary>
-    internal static int GetCurrentHostBuild() => Environment.OSVersion.Version.Build;
+    internal static int GetCurrentHostBuild() => _scopedHostBuildOverride ?? Environment.OSVersion.Version.Build;
 
     /// <summary>将已知 Windows Build 映射为面向用户的系统版本名称。</summary>
     internal static string FormatHostBuildOsName(int build) => build switch

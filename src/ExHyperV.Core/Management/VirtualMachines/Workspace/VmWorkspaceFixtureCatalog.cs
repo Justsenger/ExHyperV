@@ -419,7 +419,9 @@ internal static class VmWorkspaceFixtureCatalog
         NewLine = "\n",
     };
 
-    /// <summary>在固定 zh-CN 界面区域下构建全部工作区预设与错误样例 DTO。</summary>
+    private const int FixtureHostOsBuild = 28000;
+
+    /// <summary>在固定 zh-CN 界面区域与基准宿主 Build（28000）下构建全部工作区预设与错误样例 DTO。</summary>
     internal static VmWorkspaceFixtureBundle BuildBundle()
     {
         var zhCn = CultureInfo.GetCultureInfo(PrimaryCultureName);
@@ -428,6 +430,7 @@ internal static class VmWorkspaceFixtureCatalog
         var previousCulture = CultureInfo.CurrentCulture;
         CultureInfo.CurrentUICulture = zhCn;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        using var hostBuildScope = VmFeatureDiagnostics.PushHostBuildOverride(FixtureHostOsBuild);
         try
         {
             VmWorkspaceFixturePreset[] presets =
