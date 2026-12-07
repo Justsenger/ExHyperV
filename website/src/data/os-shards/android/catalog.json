@@ -3,7 +3,7 @@
   "os_id": "android",
   "os_type": "Android",
   "checked_on": "2026-12-07",
-  "scope_note": "Bliss OS 通用 x64 FOSS/GApps/Go 归档及 Android-x86 官方 SourceForge 现存全系列可直链下载分支（含替代内核版与 1.6–5.1 经典版）。",
+  "scope_note": "覆盖 Bliss OS、Android-x86、PrimeOS、LineageOS TV x86、Remix OS 与 OpenThos 的通用 x86/x64 开箱引导镜像。",
   "category": {
     "name": "Android",
     "icon": "Android",
@@ -193,6 +193,246 @@
               "x86": "https://sourceforge.net/projects/android-x86/files/Release%201.6-r2/"
             },
             "build_number": null
+          }
+        ]
+      },
+      {
+        "key": "primeos",
+        "name": "PrimeOS",
+        "devices": [
+          {
+            "name": "PrimeOS 2.1.3 BETA",
+            "codename": "android-primeos-2-1-3-beta",
+            "release_version": "2.1.3 BETA",
+            "release_date": "2022-07-20",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/primeos/files/64-bit/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/primeos/files/64-bit/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "PrimeOS 2.1.2 BETA",
+            "codename": "android-primeos-2-1-2-beta",
+            "release_version": "2.1.2 BETA",
+            "release_date": "2022-05-31",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/primeos/files/64-bit/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/primeos/files/64-bit/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "PrimeOS 2.1.0 BETA",
+            "codename": "android-primeos-2-1-0-beta",
+            "release_version": "2.1.0 BETA",
+            "release_date": "2022-02-23",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/primeos/files/64-bit/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/primeos/files/64-bit/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "PrimeOS 2.0.1 BETA",
+            "codename": "android-primeos-2-0-1-beta",
+            "release_version": "2.0.1 BETA",
+            "release_date": "2022-01-02",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/primeos/files/64-bit/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/primeos/files/64-bit/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "PrimeOS 0.6.1",
+            "codename": "android-primeos-0-6-1",
+            "release_version": "0.6.1",
+            "release_date": "2021-12-06",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/primeos/files/Mainline/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/primeos/files/Mainline/",
+              "x86": "https://sourceforge.net/projects/primeos/files/Classic/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "PrimeOS 0.6.0",
+            "codename": "android-primeos-0-6-0",
+            "release_version": "0.6.0",
+            "release_date": "2021-11-23",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/primeos/files/Mainline/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/primeos/files/Mainline/",
+              "x86": "https://sourceforge.net/projects/primeos/files/Classic/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "PrimeOS 0.5.5",
+            "codename": "android-primeos-0-5-5",
+            "release_version": "0.5.5",
+            "release_date": "2021-11-13",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/primeos/files/Mainline/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/primeos/files/Mainline/",
+              "x86": "https://sourceforge.net/projects/primeos/files/Classic/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "PrimeOS 0.5.0",
+            "codename": "android-primeos-0-5-0",
+            "release_version": "0.5.0",
+            "release_date": "2021-09-15",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/primeos/files/Mainline/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/primeos/files/Mainline/",
+              "x86": "https://sourceforge.net/projects/primeos/files/Classic/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "PrimeOS 0.4.5",
+            "codename": "android-primeos-0-4-5",
+            "release_version": "0.4.5",
+            "release_date": "2021-09-01",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/primeos/files/Mainline/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/primeos/files/Mainline/",
+              "x86": "https://sourceforge.net/projects/primeos/files/Classic/"
+            },
+            "build_number": null
+          }
+        ]
+      },
+      {
+        "key": "lineageos-tv-x86",
+        "name": "LineageOS TV x86",
+        "devices": [
+          {
+            "name": "LineageOS TV x86 21.0",
+            "codename": "android-lineageos-tv-x86-21-0",
+            "release_version": "21.0",
+            "release_date": "2026-03-31",
+            "lifecycle": "active",
+            "source": "https://sourceforge.net/projects/lineageos-tv-x86/files/lineage-21.0/x86_64_tv/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/lineageos-tv-x86/files/lineage-21.0/x86_64_tv/"
+            },
+            "build_number": "20260331"
+          }
+        ]
+      },
+      {
+        "key": "remix-os",
+        "name": "Remix OS",
+        "devices": [
+          {
+            "name": "Remix OS 3.0.207",
+            "codename": "android-remix-os-3-0-207",
+            "release_version": "3.0.207",
+            "release_date": "2016-11-21",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/remixos/files/3.0.207/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/remixos/files/3.0.207/",
+              "x86": "https://sourceforge.net/projects/remixos/files/3.0.207/"
+            },
+            "build_number": "B2016112101"
+          }
+        ]
+      },
+      {
+        "key": "openthos",
+        "name": "OpenThos",
+        "devices": [
+          {
+            "name": "OpenThos 8.1.0",
+            "codename": "android-openthos-8-1-0",
+            "release_version": "8.1.0",
+            "release_date": "2019-11-02",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/openthos/files/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/openthos/files/"
+            },
+            "build_number": "191102"
           }
         ]
       }

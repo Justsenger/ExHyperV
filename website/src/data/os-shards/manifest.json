@@ -460,10 +460,26 @@
         {
           "key": "android-x86",
           "name": "Android-x86"
+        },
+        {
+          "key": "primeos",
+          "name": "PrimeOS"
+        },
+        {
+          "key": "lineageos-tv-x86",
+          "name": "LineageOS TV x86"
+        },
+        {
+          "key": "remix-os",
+          "name": "Remix OS"
+        },
+        {
+          "key": "openthos",
+          "name": "OpenThos"
         }
       ],
       "min_versions": 3,
-      "max_recommended_versions": 10,
+      "max_recommended_versions": 30,
       "policy_notes": "Bliss OS 收在维护稳定主线 ISO；Android-x86 收 7.1 / 8.1 / 9.0 经典末版 ISO。严禁收录 WSA、Windows 模拟器与手机刷机 ROM。"
     },
     {

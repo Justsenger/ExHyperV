@@ -1019,6 +1019,746 @@
           "notes": "通用 x86 PC 安装及试用光盘。"
         }
       ]
+    },
+    "android-primeos-2-1-3-beta": {
+      "x64": [
+        {
+          "label": "PrimeOS 官方 SourceForge",
+          "url": "https://sourceforge.net/projects/primeos/files/64-bit/PrimeOS-2.1.3-64-bit-20220719-BETA.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/64-bit/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/64-bit/PrimeOS-2.1.3-64-bit-20220719-BETA.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "PrimeOS-2.1.3-64-bit-20220719-BETA.iso",
+            "architecture": "x64",
+            "size_bytes": 1771044864
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/64-bit/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "基于 Android 11 的 64 位桌面版测试镜像。"
+        }
+      ]
+    },
+    "android-primeos-2-1-2-beta": {
+      "x64": [
+        {
+          "label": "PrimeOS 官方 SourceForge",
+          "url": "https://sourceforge.net/projects/primeos/files/64-bit/PrimeOS-2.1.2-64-bit-20220531-BETA.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/64-bit/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/64-bit/PrimeOS-2.1.2-64-bit-20220531-BETA.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "PrimeOS-2.1.2-64-bit-20220531-BETA.iso",
+            "architecture": "x64",
+            "size_bytes": 1628438528
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/64-bit/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "基于 Android 11 的 64 位桌面版测试镜像。"
+        }
+      ]
+    },
+    "android-primeos-2-1-0-beta": {
+      "x64": [
+        {
+          "label": "PrimeOS 官方 SourceForge",
+          "url": "https://sourceforge.net/projects/primeos/files/64-bit/PrimeOS-2.1.0-64-bit-20220223-BETA.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/64-bit/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/64-bit/PrimeOS-2.1.0-64-bit-20220223-BETA.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "PrimeOS-2.1.0-64-bit-20220223-BETA.iso",
+            "architecture": "x64",
+            "size_bytes": 1604321280
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/64-bit/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "基于 Android 11 的 64 位桌面版测试镜像。"
+        }
+      ]
+    },
+    "android-primeos-2-0-1-beta": {
+      "x64": [
+        {
+          "label": "PrimeOS 官方 SourceForge",
+          "url": "https://sourceforge.net/projects/primeos/files/64-bit/PrimeOS-2.0.1-64-bit-20220102-BETA.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/64-bit/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/64-bit/PrimeOS-2.0.1-64-bit-20220102-BETA.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "PrimeOS-2.0.1-64-bit-20220102-BETA.iso",
+            "architecture": "x64",
+            "size_bytes": 1542455296
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/64-bit/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "基于 Android 11 的 64 位桌面版测试镜像。"
+        }
+      ]
+    },
+    "android-primeos-0-6-1": {
+      "x64": [
+        {
+          "label": "PrimeOS 官方 SourceForge (Mainline)",
+          "url": "https://sourceforge.net/projects/primeos/files/Mainline/primeOS-mainline_0.6.1-20211206.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Mainline/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Mainline/primeOS-mainline_0.6.1-20211206.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeOS-mainline_0.6.1-20211206.iso",
+            "architecture": "x64",
+            "size_bytes": 1334837248
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Mainline/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Mainline 分支适配较新 UEFI 硬件与高内核环境。",
+          "variant_slot": "mainline",
+          "variant_label": "Mainline 版"
+        },
+        {
+          "label": "PrimeOS 官方 SourceForge (Standard)",
+          "url": "https://sourceforge.net/projects/primeos/files/Standard/primeOS-standard_0.6.1-20211206.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Standard/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Standard/primeOS-standard_0.6.1-20211206.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeOS-standard_0.6.1-20211206.iso",
+            "architecture": "x64",
+            "size_bytes": 1323302912
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Standard/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Standard 分支面向常见 64 位 PC 与虚拟机环境。",
+          "variant_slot": "standard",
+          "variant_label": "Standard 版"
+        }
+      ],
+      "x86": [
+        {
+          "label": "PrimeOS 官方 SourceForge (Classic 32-bit)",
+          "url": "https://sourceforge.net/projects/primeos/files/Classic/primeOS-classic_0.6.1-20211206.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Classic/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Classic/primeOS-classic_0.6.1-20211206.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeOS-classic_0.6.1-20211206.iso",
+            "architecture": "x86",
+            "size_bytes": 1111490560
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Classic/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Classic 分支面向 32 位旧硬件与 BIOS 环境。",
+          "variant_slot": "classic",
+          "variant_label": "Classic 版"
+        }
+      ]
+    },
+    "android-primeos-0-6-0": {
+      "x64": [
+        {
+          "label": "PrimeOS 官方 SourceForge (Mainline)",
+          "url": "https://sourceforge.net/projects/primeos/files/Mainline/primeOS-mainline_0.6.0-20211123.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Mainline/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Mainline/primeOS-mainline_0.6.0-20211123.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeOS-mainline_0.6.0-20211123.iso",
+            "architecture": "x64",
+            "size_bytes": 1331691520
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Mainline/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Mainline 分支适配较新 UEFI 硬件与高内核环境。",
+          "variant_slot": "mainline",
+          "variant_label": "Mainline 版"
+        },
+        {
+          "label": "PrimeOS 官方 SourceForge (Standard)",
+          "url": "https://sourceforge.net/projects/primeos/files/Standard/primeOS-standard_0.6.0-20211123.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Standard/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Standard/primeOS-standard_0.6.0-20211123.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeOS-standard_0.6.0-20211123.iso",
+            "architecture": "x64",
+            "size_bytes": 1320157184
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Standard/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Standard 分支面向常见 64 位 PC 与虚拟机环境。",
+          "variant_slot": "standard",
+          "variant_label": "Standard 版"
+        }
+      ],
+      "x86": [
+        {
+          "label": "PrimeOS 官方 SourceForge (Classic 32-bit)",
+          "url": "https://sourceforge.net/projects/primeos/files/Classic/primeOS-classic_0.6.0-20211123.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Classic/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Classic/primeOS-classic_0.6.0-20211123.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeOS-classic_0.6.0-20211123.iso",
+            "architecture": "x86",
+            "size_bytes": 1108344832
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Classic/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Classic 分支面向 32 位旧硬件与 BIOS 环境。",
+          "variant_slot": "classic",
+          "variant_label": "Classic 版"
+        }
+      ]
+    },
+    "android-primeos-0-5-5": {
+      "x64": [
+        {
+          "label": "PrimeOS 官方 SourceForge (Mainline)",
+          "url": "https://sourceforge.net/projects/primeos/files/Mainline/primeOS-mainline_0.5.5-20211112.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Mainline/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Mainline/primeOS-mainline_0.5.5-20211112.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeOS-mainline_0.5.5-20211112.iso",
+            "architecture": "x64",
+            "size_bytes": 1317011456
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Mainline/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Mainline 分支适配较新 UEFI 硬件与高内核环境。",
+          "variant_slot": "mainline",
+          "variant_label": "Mainline 版"
+        },
+        {
+          "label": "PrimeOS 官方 SourceForge (Standard)",
+          "url": "https://sourceforge.net/projects/primeos/files/Standard/primeOS-standard_0.5.5-20211112.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Standard/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Standard/primeOS-standard_0.5.5-20211112.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeOS-standard_0.5.5-20211112.iso",
+            "architecture": "x64",
+            "size_bytes": 1315962880
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Standard/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Standard 分支面向常见 64 位 PC 与虚拟机环境。",
+          "variant_slot": "standard",
+          "variant_label": "Standard 版"
+        }
+      ],
+      "x86": [
+        {
+          "label": "PrimeOS 官方 SourceForge (Classic 32-bit)",
+          "url": "https://sourceforge.net/projects/primeos/files/Classic/primeOS-classic_0.5.5-20211112.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Classic/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Classic/primeOS-classic_0.5.5-20211112.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeOS-classic_0.5.5-20211112.iso",
+            "architecture": "x86",
+            "size_bytes": 1102053376
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Classic/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Classic 分支面向 32 位旧硬件与 BIOS 环境。",
+          "variant_slot": "classic",
+          "variant_label": "Classic 版"
+        }
+      ]
+    },
+    "android-primeos-0-5-0": {
+      "x64": [
+        {
+          "label": "PrimeOS 官方 SourceForge (Mainline)",
+          "url": "https://sourceforge.net/projects/primeos/files/Mainline/primeos_mainline_0.5.0.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Mainline/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Mainline/primeos_mainline_0.5.0.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeos_mainline_0.5.0.iso",
+            "architecture": "x64",
+            "size_bytes": 1308622848
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Mainline/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Mainline 分支适配较新 UEFI 硬件与高内核环境。",
+          "variant_slot": "mainline",
+          "variant_label": "Mainline 版"
+        },
+        {
+          "label": "PrimeOS 官方 SourceForge (Standard)",
+          "url": "https://sourceforge.net/projects/primeos/files/Standard/primeos_standard_0.5.0.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Standard/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Standard/primeos_standard_0.5.0.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeos_standard_0.5.0.iso",
+            "architecture": "x64",
+            "size_bytes": 1307574272
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Standard/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Standard 分支面向常见 64 位 PC 与虚拟机环境。",
+          "variant_slot": "standard",
+          "variant_label": "Standard 版"
+        }
+      ],
+      "x86": [
+        {
+          "label": "PrimeOS 官方 SourceForge (Classic 32-bit)",
+          "url": "https://sourceforge.net/projects/primeos/files/Classic/primeos_classic_0.5.0.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Classic/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Classic/primeos_classic_0.5.0.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeos_classic_0.5.0.iso",
+            "architecture": "x86",
+            "size_bytes": 1094713344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Classic/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Classic 分支面向 32 位旧硬件与 BIOS 环境。",
+          "variant_slot": "classic",
+          "variant_label": "Classic 版"
+        }
+      ]
+    },
+    "android-primeos-0-4-5": {
+      "x64": [
+        {
+          "label": "PrimeOS 官方 SourceForge (Mainline)",
+          "url": "https://sourceforge.net/projects/primeos/files/Mainline/primeos_mainline_0.4.5.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Mainline/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Mainline/primeos_mainline_0.4.5.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeos_mainline_0.4.5.iso",
+            "architecture": "x64",
+            "size_bytes": 1145044992
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Mainline/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Mainline 分支适配较新 UEFI 硬件与高内核环境。",
+          "variant_slot": "mainline",
+          "variant_label": "Mainline 版"
+        },
+        {
+          "label": "PrimeOS 官方 SourceForge (Standard)",
+          "url": "https://sourceforge.net/projects/primeos/files/Standard/primeos_standard_0.4.5.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Standard/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Standard/primeos_standard_0.4.5.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeos_standard_0.4.5.iso",
+            "architecture": "x64",
+            "size_bytes": 1107296256
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Standard/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Standard 分支面向常见 64 位 PC 与虚拟机环境。",
+          "variant_slot": "standard",
+          "variant_label": "Standard 版"
+        }
+      ],
+      "x86": [
+        {
+          "label": "PrimeOS 官方 SourceForge (Classic 32-bit)",
+          "url": "https://sourceforge.net/projects/primeos/files/Classic/primeos_classic_0.4.5.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/primeos/files/Classic/",
+          "direct_download_url": "https://sourceforge.net/projects/primeos/files/Classic/primeos_classic_0.4.5.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "primeos_classic_0.4.5.iso",
+            "architecture": "x86",
+            "size_bytes": 921698304
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/primeos/files/Classic/",
+            "https://www.primeos.in/"
+          ],
+          "notes": "Classic 分支面向 32 位旧硬件与 BIOS 环境。",
+          "variant_slot": "classic",
+          "variant_label": "Classic 版"
+        }
+      ]
+    },
+    "android-lineageos-tv-x86-21-0": {
+      "x64": [
+        {
+          "label": "LineageOS TV x86 SourceForge (标准版)",
+          "url": "https://sourceforge.net/projects/lineageos-tv-x86/files/lineage-21.0/x86_64_tv/lineage-21.0-20260331-UNOFFICIAL-x86_64_tv-signed.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/lineageos-tv-x86/files/lineage-21.0/x86_64_tv/",
+          "direct_download_url": "https://sourceforge.net/projects/lineageos-tv-x86/files/lineage-21.0/x86_64_tv/lineage-21.0-20260331-UNOFFICIAL-x86_64_tv-signed.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "lineage-21.0-20260331-UNOFFICIAL-x86_64_tv-signed.iso",
+            "architecture": "x64",
+            "size_bytes": 2630580224
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/lineageos-tv-x86/files/lineage-21.0/x86_64_tv/",
+            "https://github.com/LineageOS-TV-x86/x86_64_tv/releases"
+          ],
+          "notes": "基于 Android 14 / LineageOS 21.0 的 x86_64 Android TV 镜像。",
+          "variant_slot": "tv",
+          "variant_label": "标准 TV 版"
+        },
+        {
+          "label": "LineageOS TV x86 SourceForge (Go 轻量版)",
+          "url": "https://sourceforge.net/projects/lineageos-tv-x86/files/lineage-21.0/x86_64_tv_go/lineage-21.0-20260331-UNOFFICIAL-x86_64_tv_go-signed.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/lineageos-tv-x86/files/lineage-21.0/x86_64_tv_go/",
+          "direct_download_url": "https://sourceforge.net/projects/lineageos-tv-x86/files/lineage-21.0/x86_64_tv_go/lineage-21.0-20260331-UNOFFICIAL-x86_64_tv_go-signed.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "lineage-21.0-20260331-UNOFFICIAL-x86_64_tv_go-signed.iso",
+            "architecture": "x64",
+            "size_bytes": 2600069120
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/lineageos-tv-x86/files/lineage-21.0/x86_64_tv_go/",
+            "https://github.com/LineageOS-TV-x86/x86_64_tv/releases"
+          ],
+          "notes": "面向低内存虚拟机的 Android TV Go 精简版镜像。",
+          "variant_slot": "tv-go",
+          "variant_label": "TV Go 轻量版"
+        }
+      ]
+    },
+    "android-remix-os-3-0-207": {
+      "x64": [
+        {
+          "label": "Remix OS 官方 SourceForge (64-bit)",
+          "url": "https://sourceforge.net/projects/remixos/files/3.0.207/Remix_OS_for_PC_Android_M_64bit_B2016112101.zip/download",
+          "source_page_url": "https://sourceforge.net/projects/remixos/files/3.0.207/",
+          "direct_download_url": "https://sourceforge.net/projects/remixos/files/3.0.207/Remix_OS_for_PC_Android_M_64bit_B2016112101.zip/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ZIP",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "Remix_OS_for_PC_Android_M_64bit_B2016112101.zip",
+            "architecture": "x64",
+            "size_bytes": 1097779088
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/remixos/files/3.0.207/"
+          ],
+          "notes": "内含 64 位 PC 版启动 ISO 与安装工具。"
+        }
+      ],
+      "x86": [
+        {
+          "label": "Remix OS 官方 SourceForge (32-bit)",
+          "url": "https://sourceforge.net/projects/remixos/files/3.0.207/Remix_OS_for_PC_Android_M_32bit_B2016112201.zip/download",
+          "source_page_url": "https://sourceforge.net/projects/remixos/files/3.0.207/",
+          "direct_download_url": "https://sourceforge.net/projects/remixos/files/3.0.207/Remix_OS_for_PC_Android_M_32bit_B2016112201.zip/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ZIP",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "Remix_OS_for_PC_Android_M_32bit_B2016112201.zip",
+            "architecture": "x86",
+            "size_bytes": 891546353
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/remixos/files/3.0.207/"
+          ],
+          "notes": "内含 32 位 PC 版启动 ISO 与安装工具。"
+        }
+      ]
+    },
+    "android-openthos-8-1-0": {
+      "x64": [
+        {
+          "label": "OpenThos 官方 SourceForge",
+          "url": "https://sourceforge.net/projects/openthos/files/openthos-8.1.0.191102.img/download",
+          "source_page_url": "https://sourceforge.net/projects/openthos/files/",
+          "direct_download_url": "https://sourceforge.net/projects/openthos/files/openthos-8.1.0.191102.img/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openthos-8.1.0.191102.img",
+            "architecture": "x64",
+            "size_bytes": 982921216
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/openthos/files/",
+            "https://github.com/openthos"
+          ],
+          "notes": "清华同方系开源桌面 Android 8.1 原始磁盘镜像。"
+        }
+      ]
     }
   }
 }

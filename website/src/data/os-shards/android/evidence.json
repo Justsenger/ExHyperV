@@ -12,7 +12,7 @@
     "https://sourceforge.net/projects/android-x86/files/",
     "https://sourceforge.net/projects/android-x86/rss?path=/"
   ],
-  "scope_summary": "Bliss OS 通用 x64 FOSS/GApps/Go 归档及 Android-x86 官方 SourceForge 现存全系列可直链下载分支（含替代内核版与 1.6–5.1 经典版）。",
+  "scope_summary": "覆盖 Bliss OS、Android-x86、PrimeOS、LineageOS TV x86、Remix OS 与 OpenThos 的通用 x86/x64 开箱引导镜像。",
   "records": {
     "android-bliss-os-16-9-7": {
       "version_source": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/",
@@ -155,6 +155,168 @@
       "media": {
         "x86": [
           "https://sourceforge.net/projects/android-x86/files/Release%201.6-r2/android-x86-1.6-r2.iso/download"
+        ]
+      }
+    },
+    "android-primeos-2-1-3-beta": {
+      "version_source": "https://sourceforge.net/projects/primeos/files/64-bit/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/primeos/files/64-bit/PrimeOS-2.1.3-64-bit-20220719-BETA.iso/download"
+        ]
+      }
+    },
+    "android-primeos-2-1-2-beta": {
+      "version_source": "https://sourceforge.net/projects/primeos/files/64-bit/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/primeos/files/64-bit/PrimeOS-2.1.2-64-bit-20220531-BETA.iso/download"
+        ]
+      }
+    },
+    "android-primeos-2-1-0-beta": {
+      "version_source": "https://sourceforge.net/projects/primeos/files/64-bit/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/primeos/files/64-bit/PrimeOS-2.1.0-64-bit-20220223-BETA.iso/download"
+        ]
+      }
+    },
+    "android-primeos-2-0-1-beta": {
+      "version_source": "https://sourceforge.net/projects/primeos/files/64-bit/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/primeos/files/64-bit/PrimeOS-2.0.1-64-bit-20220102-BETA.iso/download"
+        ]
+      }
+    },
+    "android-primeos-0-6-1": {
+      "version_source": "https://sourceforge.net/projects/primeos/files/Mainline/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/primeos/files/Mainline/primeOS-mainline_0.6.1-20211206.iso/download",
+          "https://sourceforge.net/projects/primeos/files/Standard/primeOS-standard_0.6.1-20211206.iso/download"
+        ],
+        "x86": [
+          "https://sourceforge.net/projects/primeos/files/Classic/primeOS-classic_0.6.1-20211206.iso/download"
+        ]
+      }
+    },
+    "android-primeos-0-6-0": {
+      "version_source": "https://sourceforge.net/projects/primeos/files/Mainline/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/primeos/files/Mainline/primeOS-mainline_0.6.0-20211123.iso/download",
+          "https://sourceforge.net/projects/primeos/files/Standard/primeOS-standard_0.6.0-20211123.iso/download"
+        ],
+        "x86": [
+          "https://sourceforge.net/projects/primeos/files/Classic/primeOS-classic_0.6.0-20211123.iso/download"
+        ]
+      }
+    },
+    "android-primeos-0-5-5": {
+      "version_source": "https://sourceforge.net/projects/primeos/files/Mainline/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/primeos/files/Mainline/primeOS-mainline_0.5.5-20211112.iso/download",
+          "https://sourceforge.net/projects/primeos/files/Standard/primeOS-standard_0.5.5-20211112.iso/download"
+        ],
+        "x86": [
+          "https://sourceforge.net/projects/primeos/files/Classic/primeOS-classic_0.5.5-20211112.iso/download"
+        ]
+      }
+    },
+    "android-primeos-0-5-0": {
+      "version_source": "https://sourceforge.net/projects/primeos/files/Mainline/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/primeos/files/Mainline/primeos_mainline_0.5.0.iso/download",
+          "https://sourceforge.net/projects/primeos/files/Standard/primeos_standard_0.5.0.iso/download"
+        ],
+        "x86": [
+          "https://sourceforge.net/projects/primeos/files/Classic/primeos_classic_0.5.0.iso/download"
+        ]
+      }
+    },
+    "android-primeos-0-4-5": {
+      "version_source": "https://sourceforge.net/projects/primeos/files/Mainline/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/primeos/files/Mainline/primeos_mainline_0.4.5.iso/download",
+          "https://sourceforge.net/projects/primeos/files/Standard/primeos_standard_0.4.5.iso/download"
+        ],
+        "x86": [
+          "https://sourceforge.net/projects/primeos/files/Classic/primeos_classic_0.4.5.iso/download"
+        ]
+      }
+    },
+    "android-lineageos-tv-x86-21-0": {
+      "version_source": "https://sourceforge.net/projects/lineageos-tv-x86/files/lineage-21.0/x86_64_tv/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/lineageos-tv-x86/files/lineage-21.0/x86_64_tv/lineage-21.0-20260331-UNOFFICIAL-x86_64_tv-signed.iso/download",
+          "https://sourceforge.net/projects/lineageos-tv-x86/files/lineage-21.0/x86_64_tv_go/lineage-21.0-20260331-UNOFFICIAL-x86_64_tv_go-signed.iso/download"
+        ]
+      }
+    },
+    "android-remix-os-3-0-207": {
+      "version_source": "https://sourceforge.net/projects/remixos/files/3.0.207/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/remixos/files/3.0.207/Remix_OS_for_PC_Android_M_64bit_B2016112101.zip/download"
+        ],
+        "x86": [
+          "https://sourceforge.net/projects/remixos/files/3.0.207/Remix_OS_for_PC_Android_M_32bit_B2016112201.zip/download"
+        ]
+      }
+    },
+    "android-openthos-8-1-0": {
+      "version_source": "https://sourceforge.net/projects/openthos/files/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/openthos/files/openthos-8.1.0.191102.img/download"
         ]
       }
     }
