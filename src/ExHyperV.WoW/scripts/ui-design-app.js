@@ -986,6 +986,9 @@ export function initUiDesignWorkbench() {
     }
     appCtx.syncTelemetryTarget();
     renderActiveWorkspace();
+    if (serverAdapter.isLive && (target === 'host' || target === 'vm')) {
+      serverAdapter.syncActiveContext?.({ forceSlow: true });
+    }
   }
 
   async function executePowerCommand(vm, actionName, { rethrow = false } = {}) {

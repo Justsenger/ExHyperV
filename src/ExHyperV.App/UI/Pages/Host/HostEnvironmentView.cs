@@ -61,6 +61,8 @@ internal sealed partial class HostEnvironmentView : UserControl
 
     public void ApplyInventory(HostInventorySnapshot inventory)
     {
+        var previous = currentInventory;
+        var prevPending = pendingToggle;
         currentInventory = inventory;
         var diag = inventory.Diagnostics;
         if (pendingToggle == PendingToggleKind.Enable && diag?.IsReady == true ||
@@ -70,8 +72,21 @@ internal sealed partial class HostEnvironmentView : UserControl
         if (diag?.Hypervisor.State == HyperVCheckState.Passed)
             unsupportedReason = null;
 
+        if (previous != null && prevPending == pendingToggle && !EnvironmentSnapshotChanged(previous, inventory))
+            return;
+
         RenderInventory(inventory);
     }
+
+    private static bool EnvironmentSnapshotChanged(HostInventorySnapshot a, HostInventorySnapshot b)
+        => a.CpuVirtOk != b.CpuVirtOk ||
+           a.GpuPvSupported != b.GpuPvSupported ||
+           a.IommuOk != b.IommuOk ||
+           a.IsServerSystem != b.IsServerSystem ||
+           a.Arch != b.Arch ||
+           !string.Equals(a.OsCaption, b.OsCaption, StringComparison.Ordinal) ||
+           !Equals(a.PendingProductSwitch, b.PendingProductSwitch) ||
+           !Equals(a.Diagnostics, b.Diagnostics);
 
     private void RenderInventory(HostInventorySnapshot inventory)
     {

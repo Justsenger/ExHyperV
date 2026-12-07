@@ -29,6 +29,9 @@ public sealed partial class VmBootSettingsView : VmSettingsView
     private double dragStride = 62;
     private bool isDragging;
 
+    protected override bool HasPendingEdits => isDragging || dragCard != null;
+    protected override bool CanRevalidateOnFocus => !HasPendingEdits;
+
     public VmBootSettingsView(Guid vmId) : base(vmId)
     {
         rowsHost.Child = rowsPanel;

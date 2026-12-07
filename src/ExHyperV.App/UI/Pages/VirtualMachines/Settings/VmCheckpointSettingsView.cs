@@ -97,12 +97,13 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     private List<CheckpointNode> nodes = [];
     private CheckpointNode? selected;
     private Task operation = Task.CompletedTask;
+    private Task silentOperation = Task.CompletedTask;
     private Task? stopping;
     private CancellationTokenSource readCts = new();
     private readonly List<string> stopFailures = [];
     private ContentDialog? dialog;
     private Border? renameEditor;
-    private bool started, stopped, busy, mutating, checkpointsEnabled, syncingEnabledToggle, dragging, pinching, suppressCardClick, stateAvailable, isFullscreen, hasUserTransform;
+    private bool started, stopped, busy, mutating, checkpointsEnabled, syncingEnabledToggle, dragging, pinching, suppressCardClick, stateAvailable, isFullscreen, hasUserTransform, isContextMenuOpen;
     private VmState powerState = VmState.Unknown;
     private bool powerStateKnown;
 
@@ -209,12 +210,13 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     {
         stopFailures.Clear();
         stopped = true;
+        isContextMenuOpen = false;
         readCts.Cancel();
         ResetPointerState();
         SetFullscreen(false);
         CloseRenameEditor();
         dialog?.Hide();
-        await operation;
+        await Task.WhenAll(operation, silentOperation);
         if (stopFailures.Count == 0) return;
 
         string failure = string.Join(Environment.NewLine, stopFailures);
@@ -310,18 +312,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         powerStateKnown = config.HasData;
         powerState = config.HasData ? config.Data!.State : VmState.Unknown;
         checkpointsEnabled = enabled.Data;
-        nodes = response.Data!;
-        if (!nodes.Any(node => node.NodeType == CheckpointNodeType.Snapshot))
-        {
-            var origin = nodes.FirstOrDefault(node => node.NodeType == CheckpointNodeType.Origin);
-            var current = nodes.FirstOrDefault(node => node.NodeType == CheckpointNodeType.Current);
-            if (origin != null && current != null)
-            {
-                current.CreatedDate = origin.CreatedDate;
-                current.ParentId = null;
-                nodes.Remove(origin);
-            }
-        }
+        nodes = NormalizeCheckpointNodes(response.Data!);
 
         selected = nodes.FirstOrDefault(node => node.Id == selectedId)
             ?? nodes.FirstOrDefault(node => node.NodeType == CheckpointNodeType.Current)
@@ -331,6 +322,96 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         DrawTree();
         RefreshOverlays();
         if (!hasUserTransform) DispatcherQueue.TryEnqueue(CenterView);
+    }
+
+    private bool CanSilentRevalidateCheckpoint =>
+        !stopped && started && stateAvailable && !busy && !mutating && !dragging && !pinching &&
+        renameEditor == null && dialog == null && !isContextMenuOpen && !PendingWrites.ContainsKey(vmId);
+
+    internal void TrySilentRevalidate()
+    {
+        if (!CanSilentRevalidateCheckpoint || !silentOperation.IsCompleted) return;
+        silentOperation = SilentRevalidateAsync();
+    }
+
+    private async Task SilentRevalidateAsync()
+    {
+        try
+        {
+            var token = readCts.Token;
+            var configTask = VmConfigurationState.ReadAsync(vmId).WaitAsync(token);
+            var enabledTask = VmCheckpointService.GetCheckpointsEnabledAsync(vmId).WaitAsync(token);
+            var nodesTask = VmCheckpointService.GetCheckpointNodesAsync(vmId).WaitAsync(token);
+            await Task.WhenAll(configTask, enabledTask, nodesTask).WaitAsync(token);
+            if (!CanSilentRevalidateCheckpoint) return;
+
+            var config = await configTask;
+            var enabled = await enabledTask;
+            var response = await nodesTask;
+            if (!enabled.Success || !enabled.HasData || !response.Success || !response.HasData) return;
+
+            bool nextPowerKnown = config.HasData;
+            VmState nextPower = config.HasData ? config.Data!.State : VmState.Unknown;
+            bool nextEnabled = enabled.Data;
+            var nextNodes = NormalizeCheckpointNodes(response.Data!);
+            if (powerStateKnown == nextPowerKnown && powerState == nextPower &&
+                checkpointsEnabled == nextEnabled && AreCheckpointNodesEqual(nodes, nextNodes))
+                return;
+
+            string? preferredSelectedId = selected?.Id;
+            powerStateKnown = nextPowerKnown;
+            powerState = nextPower;
+            checkpointsEnabled = nextEnabled;
+            nodes = nextNodes;
+            selected = nodes.FirstOrDefault(node => node.Id == preferredSelectedId)
+                ?? nodes.FirstOrDefault(node => node.NodeType == CheckpointNodeType.Current)
+                ?? nodes.FirstOrDefault();
+
+            SyncEnabledToggleState();
+            interactiveHost.IsEnabled = stateAvailable && checkpointsEnabled && !stopped;
+            DrawTree();
+            RefreshOverlays();
+        }
+        catch (OperationCanceledException) when (stopped || readCts.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            ExHyperV.App.Diagnostics.AppDiagnostics.Failure(nameof(VmCheckpointSettingsView), "SilentRevalidateFailed", ex);
+        }
+    }
+
+    private static List<CheckpointNode> NormalizeCheckpointNodes(List<CheckpointNode> rawNodes)
+    {
+        var list = rawNodes;
+        if (!list.Any(node => node.NodeType == CheckpointNodeType.Snapshot))
+        {
+            var origin = list.FirstOrDefault(node => node.NodeType == CheckpointNodeType.Origin);
+            var current = list.FirstOrDefault(node => node.NodeType == CheckpointNodeType.Current);
+            if (origin != null && current != null)
+            {
+                current.CreatedDate = origin.CreatedDate;
+                current.ParentId = null;
+                list.Remove(origin);
+            }
+        }
+        return list;
+    }
+
+    private static bool AreCheckpointNodesEqual(IReadOnlyList<CheckpointNode> left, IReadOnlyList<CheckpointNode> right)
+    {
+        if (left.Count != right.Count) return false;
+        for (int i = 0; i < left.Count; i++)
+        {
+            var a = left[i];
+            var b = right[i];
+            if (!string.Equals(a.Id, b.Id, StringComparison.Ordinal) ||
+                !string.Equals(a.ParentId, b.ParentId, StringComparison.Ordinal) ||
+                !string.Equals(a.Name, b.Name, StringComparison.Ordinal) ||
+                a.NodeType != b.NodeType ||
+                a.CreatedDate != b.CreatedDate ||
+                a.IsHistoricalDiskMounted != b.IsHistoricalDiskMounted)
+                return false;
+        }
+        return true;
     }
 
     private async Task MutateAsync(Func<Task<ApiResponse>> mutation, string? selectedId = null, int settleMilliseconds = 0, CheckpointNode? mount = null)
@@ -838,8 +919,10 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         var menu = ContextMenuHelper.CreateMenu();
         menu.Opening += (_, _) =>
         {
+            isContextMenuOpen = true;
             if (!busy && !stopped) SelectNodeInPlace(node);
         };
+        menu.Closed += (_, _) => isContextMenuOpen = false;
 
         bool blockedByPending = PendingWrites.ContainsKey(vmId);
 

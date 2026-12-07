@@ -33,9 +33,15 @@ public abstract partial class VmSettingsView : UserControl
     private readonly List<Task> backgroundReads = [];
     private int operationVersion;
     private Action? revisitSettings;
+    private readonly List<(int Version, Func<Task> Callback)> silentRevalidators = [];
+    private long lastRevalidateTimestamp;
     internal VmSettingsCache SettingsCache { get; set; } = new();
     private protected static HostInventoryCache HostInventory => ((App)Application.Current).HostInventory;
     protected virtual bool CanRevalidate => false;
+    protected virtual bool CanRevalidateOnFocus => CanRevalidate;
+    protected virtual bool HasPendingEdits => false;
+    protected virtual TimeSpan? PeriodicRevalidateInterval => CanRevalidate ? TimeSpan.FromSeconds(15) : null;
+    protected bool IsSilentLoading { get; private set; }
     private Task? stopping;
     private readonly List<string> stopFailures = [];
     private VmProcessorService.HostCapabilities? hostCapabilities;
@@ -108,15 +114,21 @@ public abstract partial class VmSettingsView : UserControl
     }
 
     private protected Task PresentSettingsAsync<T>(SettingsDomain<T> domain, Action<T> apply) =>
-        PresentAsync(() => SettingsCache.TryGet(VmId, domain), () => SettingsCache.LoadAsync(VmId, domain, CancellationToken),
-            apply, () => CanRevalidate, recheckOnActivation: true);
+        PresentAsync(
+            () => SettingsCache.TryGet(VmId, domain),
+            () => SettingsCache.LoadAsync(VmId, domain, CancellationToken),
+            apply,
+            () => CanRevalidate,
+            recheckOnActivation: true,
+            forceRead: () => SettingsCache.LoadAsync(VmId, domain, CancellationToken, forceRefresh: true));
 
     // A cached subview keeps its editors and notices on a fresh hit. A recreated view draws immediately.
     private protected async Task PresentAsync<T>(Func<CacheSnapshot<T>?> peek, Func<Task<T>> read,
-        Action<T> apply, Func<bool> canRefresh, bool recheckOnActivation = false)
+        Action<T> apply, Func<bool> canRefresh, bool recheckOnActivation = false, Func<Task<T>>? forceRead = null)
     {
         if (recheckOnActivation) revisitSettings = () => _ = RunAsync(LoadAsync);
         int version = operationVersion;
+        silentRevalidators.RemoveAll(r => r.Version != version);
         var cached = peek();
         if (cached != null)
         {
@@ -133,6 +145,16 @@ public abstract partial class VmSettingsView : UserControl
         void Draw(T snapshot)
         {
             apply(snapshot);
+            silentRevalidators.RemoveAll(r => r.Version != operationVersion);
+            silentRevalidators.Add((version, async () =>
+            {
+                if (stopped || version != operationVersion || IsBusy || HasActiveSettingsWrite || !canRefresh())
+                    return;
+                var latest = await (forceRead ?? read)().WaitAsync(CancellationToken);
+                if (!stopped && version == operationVersion && !IsBusy && !HasActiveSettingsWrite && canRefresh() &&
+                    !Equals(latest, snapshot))
+                    Draw(latest);
+            }));
             if (recheckOnActivation) revisitSettings = () =>
             {
                 var latest = peek();
@@ -147,6 +169,89 @@ public abstract partial class VmSettingsView : UserControl
             var updated = await read().WaitAsync(CancellationToken);
             if (!stopped && expectedVersion == operationVersion && canRefresh() && IsCurrent(updated)) Draw(updated);
         }
+    }
+
+    internal virtual void TrySilentRevalidate(bool fromFocus)
+    {
+        if (stopped || !loaded || IsBusy || HasActiveSettingsWrite) return;
+        if (!fromFocus)
+        {
+            if (PeriodicRevalidateInterval is not { } interval || !CanRevalidate) return;
+            if (lastRevalidateTimestamp != 0 && Stopwatch.GetElapsedTime(lastRevalidateTimestamp) < interval)
+                return;
+        }
+        else
+        {
+            if (!CanRevalidateOnFocus || HasPendingEdits || HasFocusedInputOrPopup(this)) return;
+        }
+
+        var activeRevalidators = silentRevalidators.Where(r => r.Version == operationVersion).ToArray();
+        if (activeRevalidators.Length > 0)
+        {
+            lastRevalidateTimestamp = Stopwatch.GetTimestamp();
+            foreach (var entry in activeRevalidators)
+                TrackBackground(entry.Callback());
+            return;
+        }
+
+        if (fromFocus && CanRevalidateOnFocus)
+        {
+            lastRevalidateTimestamp = Stopwatch.GetTimestamp();
+            TrackBackground(SilentReloadFormAsync(operationVersion));
+        }
+    }
+
+    private async Task SilentReloadFormAsync(int expectedVersion)
+    {
+        if (stopped || expectedVersion != operationVersion || IsBusy || HasActiveSettingsWrite ||
+            HasPendingEdits || HasFocusedInputOrPopup(this))
+            return;
+        IsSilentLoading = true;
+        try
+        {
+            await LoadAsync();
+        }
+        catch (OperationCanceledException) when (stopped || CancellationToken.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            AppDiagnostics.Failure(GetType().Name, "SilentReloadFailed", ex);
+        }
+        finally
+        {
+            IsSilentLoading = false;
+        }
+    }
+
+    internal static bool HasFocusedInputOrPopup(UIElement root)
+    {
+        if (root.XamlRoot is not { } xamlRoot) return false;
+        if (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(xamlRoot) is DependencyObject focused)
+        {
+            for (DependencyObject? current = focused; current != null; current = VisualTreeHelper.GetParent(current))
+            {
+                if (ReferenceEquals(current, root))
+                {
+                    if (IsInteractiveInputElement(focused)) return true;
+                    break;
+                }
+            }
+        }
+        foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot))
+        {
+            if (popup.IsOpen) return true;
+        }
+        return false;
+    }
+
+    private static bool IsInteractiveInputElement(DependencyObject focused)
+    {
+        for (DependencyObject? current = focused; current != null; current = VisualTreeHelper.GetParent(current))
+        {
+            if (current is TextBox or NumberBox or PasswordBox or RichEditBox or AutoSuggestBox or ComboBox or Microsoft.UI.Xaml.Controls.Primitives.RangeBase)
+                return true;
+            if (current is UserControl or Page) break;
+        }
+        return false;
     }
 
     protected void TrackBackground(Task read)

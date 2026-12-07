@@ -32,6 +32,16 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     private bool pollWakePending;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? graceStopTimer;
     private VmQueryService? sharedQuery;
+    private static readonly TimeSpan ConfigurationRevalidateInterval = TimeSpan.FromSeconds(15);
+    private bool forceNextConfigRevalidate;
+
+    internal void NotifyWindowFocused()
+    {
+        if (stopped || !pageAttached || !windowVisible || current == null) return;
+        forceNextConfigRevalidate = true;
+        WakeMetricPoll();
+        RevalidateActiveSettingsView(fromFocus: true);
+    }
 
     internal void SetWindowVisible(bool visible)
     {
@@ -498,6 +508,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             var query = sharedQuery ??= new VmQueryService();
             detailWork = LoadDeviceConfigurationAsync(id, started, token);
             long nextPoll = Stopwatch.GetTimestamp();
+            long lastConfigCheck = started;
             long lastDiskFileSizePoll = 0;
             int consecutiveServiceMisses = 0;
             int consecutiveEmptyVmList = 0;
@@ -657,6 +668,18 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     await Task.Delay(GpuWarmupInterval, token);
                     continue;
                 }
+                bool shouldCheckConfig = forceNextConfigRevalidate ||
+                    Stopwatch.GetElapsedTime(lastConfigCheck) >= ConfigurationRevalidateInterval;
+                if (shouldCheckConfig && pageAttached && windowVisible && !IsPowerPending &&
+                    !Settings.VmSettingsView.HasActiveSettingsWrite && detailWork.IsCompleted)
+                {
+                    bool fromExplicitTrigger = forceNextConfigRevalidate;
+                    forceNextConfigRevalidate = false;
+                    lastConfigCheck = Stopwatch.GetTimestamp();
+                    await RevalidateConfigurationSilentAsync(id, query, token);
+                    if (!fromExplicitTrigger && !token.IsCancellationRequested && current?.Id == id)
+                        RevalidateActiveSettingsView(fromFocus: false);
+                }
                 nextPoll = await WaitForNextMetricPollAsync(nextPoll, token);
             }
         }
@@ -810,6 +833,115 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
 
     private static string Text<T>(VmQueryRow row, VmQueryField<T> field)
         => row.Get(field) is { HasValue: true } result ? result.Value?.ToString() ?? "" : MissingText;
+
+    private async Task RevalidateConfigurationSilentAsync(Guid id, VmQueryService query, CancellationToken token)
+    {
+        try
+        {
+            int expectedRev = cache?.GetRevision(id) ?? 0;
+            var result = await Task.Run(() => query.QueryAsync(new VmQueryRequest(ConfigurationFields, (Guid[])[id]), token), token);
+            token.ThrowIfCancellationRequested();
+            if (stopped || !IsLoaded || current?.Id != id || !result.HasData) return;
+            if (result.Data!.VirtualMachines.FirstOrDefault() is not { } row) return;
+
+            cache?.UpdateDetailsIfUnchanged(id, expectedRev, row);
+            if (ConfigurationHasChanged(displayedConfiguration, row))
+            {
+                ShowConfiguration(row, preserveLiveIdentity: true);
+            }
+            else
+            {
+                ShowIdentity(row, live: stateVerified);
+                UpdateNetworkAddresses(row);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            ExHyperV.App.Diagnostics.AppDiagnostics.Failure("Dashboard", "SilentConfigRevalidateFailed", ex);
+        }
+    }
+
+    private static bool FieldEqual<T>(VmQueryRow a, VmQueryRow b, VmQueryField<T> field)
+    {
+        var va = a.Get(field);
+        var vb = b.Get(field);
+        if (va.HasValue != vb.HasValue || va.State != vb.State) return false;
+        return !va.HasValue || EqualityComparer<T>.Default.Equals(va.Value, vb.Value);
+    }
+
+    private static bool CollectionRowsEqual(VmQueryRow a, VmQueryRow b, VmQueryCollection collection, Func<VmQueryRow, VmQueryRow, bool> rowComparer)
+    {
+        var ca = a.GetCollection(collection);
+        var cb = b.GetCollection(collection);
+        if (ca.State != cb.State || ca.Rows.Count != cb.Rows.Count) return false;
+        for (int i = 0; i < ca.Rows.Count; i++)
+        {
+            var ra = ca.Rows[i];
+            var rb = cb.Rows[i];
+            if (!string.Equals(ra.Key, rb.Key, StringComparison.Ordinal) || !rowComparer(ra, rb))
+                return false;
+        }
+        return true;
+    }
+
+    private static bool ConfigurationHasChanged(VmQueryRow? previous, VmQueryRow next)
+    {
+        if (previous == null) return true;
+        if (!FieldEqual(previous, next, VmIdentityFields.Name) ||
+            !FieldEqual(previous, next, VmIdentityFields.Generation) ||
+            !FieldEqual(previous, next, VmIdentityFields.ConfigurationVersion) ||
+            !FieldEqual(previous, next, VmIdentityFields.ConfigurationFilePath) ||
+            !FieldEqual(previous, next, VmProcessorFields.Count) ||
+            !FieldEqual(previous, next, VmProcessorFields.ExposeVirtualizationExtensions) ||
+            !FieldEqual(previous, next, VmProcessorFields.SmtMode) ||
+            !FieldEqual(previous, next, VmMemoryFields.Startup) ||
+            !FieldEqual(previous, next, VmMemoryFields.DynamicMemoryEnabled) ||
+            !FieldEqual(previous, next, VmMemoryFields.Minimum) ||
+            !FieldEqual(previous, next, VmMemoryFields.Maximum))
+            return true;
+
+        if (!CollectionRowsEqual(previous, next, VmQueryCollection.Metadata, static (a, b) =>
+                FieldEqual(a, b, VmMetadataFields.Key) && FieldEqual(a, b, VmMetadataFields.Value)))
+            return true;
+
+        if (!CollectionRowsEqual(previous, next, VmQueryCollection.Storage, static (a, b) =>
+                FieldEqual(a, b, VmStorageFields.Path) &&
+                FieldEqual(a, b, VmStorageFields.DriveType) &&
+                FieldEqual(a, b, VmStorageFields.DiskType) &&
+                FieldEqual(a, b, VmStorageFields.VirtualDiskType) &&
+                FieldEqual(a, b, VmStorageFields.ParentPath) &&
+                FieldEqual(a, b, VmStorageFields.DiffDepth) &&
+                FieldEqual(a, b, VmStorageFields.BasePath) &&
+                FieldEqual(a, b, VmStorageFields.CapacityBytes) &&
+                FieldEqual(a, b, VmStorageFields.FileSizeBytes) &&
+                FieldEqual(a, b, VmStorageFields.DiskModel) &&
+                FieldEqual(a, b, VmStorageFields.ControllerType) &&
+                FieldEqual(a, b, VmStorageFields.ControllerNumber) &&
+                FieldEqual(a, b, VmStorageFields.ControllerLocation) &&
+                FieldEqual(a, b, VmStorageFields.DiskNumber)))
+            return true;
+
+        if (!CollectionRowsEqual(previous, next, VmQueryCollection.NetworkAdapters, static (a, b) =>
+                FieldEqual(a, b, VmNetworkFields.Name) &&
+                FieldEqual(a, b, VmNetworkFields.SwitchName) &&
+                FieldEqual(a, b, VmNetworkFields.MacAddress) &&
+                FieldEqual(a, b, VmNetworkFields.IsConnected)))
+            return true;
+
+        if (!CollectionRowsEqual(previous, next, VmQueryCollection.GpuAssignments, static (a, b) =>
+                FieldEqual(a, b, VmGpuFields.Name) &&
+                FieldEqual(a, b, VmGpuFields.Manu) &&
+                FieldEqual(a, b, VmGpuFields.Vendor) &&
+                FieldEqual(a, b, VmGpuFields.DriverVersion) &&
+                FieldEqual(a, b, VmGpuFields.MemoryBytes) &&
+                FieldEqual(a, b, VmGpuFields.SharedSystemMemoryBytes) &&
+                FieldEqual(a, b, VmGpuFields.HostDeviceInstanceId) &&
+                FieldEqual(a, b, VmGpuFields.DeviceKind)))
+            return true;
+
+        return false;
+    }
 
     private void ShowConfiguration(VmQueryRow row, bool preserveLiveIdentity = false)
     {

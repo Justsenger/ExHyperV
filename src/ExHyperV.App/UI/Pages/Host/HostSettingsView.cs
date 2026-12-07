@@ -167,9 +167,60 @@ internal sealed partial class HostSettingsView : UserControl
 
     public void ApplyInventory(HostInventorySnapshot inventory)
     {
+        macDirty = false;
         currentInventory = inventory;
         RenderSection();
     }
+
+    internal bool CanAcceptBackgroundRefresh => !busy && !macDirty && !HasFocusedTextInput();
+
+    internal void ApplyBackgroundInventory(HostInventorySnapshot inventory)
+    {
+        var previous = currentInventory;
+        currentInventory = inventory;
+        if (!CanAcceptBackgroundRefresh) return;
+        if (previous != null && !SettingsSnapshotChanged(previous, inventory)) return;
+        double savedOffset = rightScroll.VerticalOffset;
+        RenderSection();
+        if (savedOffset > 0)
+            DispatcherQueue.TryEnqueue(() => rightScroll.ChangeView(null, savedOffset, null, disableAnimation: true));
+    }
+
+    private bool macDirty;
+
+    private bool HasFocusedTextInput()
+    {
+        if (XamlRoot == null) return false;
+        if (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is not DependencyObject focused)
+            return false;
+        bool insideSection = false;
+        bool isTextInput = false;
+        for (DependencyObject? cur = focused; cur != null; cur = VisualTreeHelper.GetParent(cur))
+        {
+            if (cur is TextBox or NumberBox or PasswordBox or RichEditBox or AutoSuggestBox or ComboBox)
+                isTextInput = true;
+            if (ReferenceEquals(cur, sectionHost))
+            {
+                insideSection = true;
+                break;
+            }
+        }
+        return insideSection && isTextInput;
+    }
+
+    private static bool SettingsSnapshotChanged(HostInventorySnapshot a, HostInventorySnapshot b)
+        => a.ConfiguredScheduler != b.ConfiguredScheduler ||
+           a.RunningScheduler != b.RunningScheduler ||
+           a.NumaSpanningEnabled != b.NumaSpanningEnabled ||
+           a.VolumeAutoMountEnabled != b.VolumeAutoMountEnabled ||
+           a.GpuRestrictionsRelaxed != b.GpuRestrictionsRelaxed ||
+           a.NativeNvmeSupported != b.NativeNvmeSupported ||
+           a.NativeNvmeEnabled != b.NativeNvmeEnabled ||
+           a.OpenHclFromFileEnabled != b.OpenHclFromFileEnabled ||
+           a.IsServerSystem != b.IsServerSystem ||
+           !string.Equals(a.ProductSwitchReadError, b.ProductSwitchReadError, StringComparison.Ordinal) ||
+           !Equals(a.PendingProductSwitch, b.PendingProductSwitch) ||
+           !Equals(a.HostSettings, b.HostSettings);
 
     public void RefreshTheme()
     {
@@ -185,6 +236,7 @@ internal sealed partial class HostSettingsView : UserControl
     private void RenderSection()
     {
         if (currentInventory == null) return;
+        macDirty = false;
         updating = true;
         try
         {
@@ -540,6 +592,7 @@ internal sealed partial class HostSettingsView : UserControl
             string curMax = HostUiHelpers.FormatMacWithDashes(maxBox.Text);
             bool dirty = !string.Equals(curMin, savedMin, StringComparison.OrdinalIgnoreCase)
                 || !string.Equals(curMax, savedMax, StringComparison.OrdinalIgnoreCase);
+            macDirty = dirty;
             bool isDefault = string.Equals(curMin, DefaultMacMin, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(curMax, DefaultMacMax, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(savedMin, DefaultMacMin, StringComparison.OrdinalIgnoreCase)

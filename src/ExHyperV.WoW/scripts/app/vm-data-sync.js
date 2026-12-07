@@ -48,7 +48,70 @@ export function createVmDataSync(appCtx) {
       );
       if (openOverlay) return true;
     }
+    if (typeof document.querySelector === 'function') {
+      const activeOverlay = document.querySelector(
+        '.winui-dialog-backdrop:not([hidden]), .host-fs-picker-backdrop:not([hidden]), .vm-delete-dialog-backdrop:not([hidden])'
+      );
+      if (activeOverlay) return true;
+    }
     return false;
+  }
+
+  function hasDirtyVmFormEdits(vmId) {
+    if (PROCESSOR_SECTIONS.some((sec) => (sec.fields || []).some((f) => f.savedValue !== undefined && f.value !== f.savedValue))) {
+      return true;
+    }
+    if (MEMORY_SECTIONS.some((sec) => (sec.fields || []).some((f) => f.savedValue !== undefined && f.value !== f.savedValue))) {
+      return true;
+    }
+    if (vmId) {
+      const comp = appCtx.state?.computeByVm?.[vmId];
+      if (comp?.draft && comp?.saved && (
+        comp.draft.Count !== comp.saved.Count ||
+        comp.draft.Reservation !== comp.saved.Reservation ||
+        comp.draft.Limit !== comp.saved.Limit ||
+        comp.draft.RelativeWeight !== comp.saved.RelativeWeight
+      )) {
+        return true;
+      }
+      const isa = appCtx.state?.isaByVm?.[vmId];
+      if (isa?.draft && isa?.saved && (
+        isa.draft.nested !== isa.saved.nested ||
+        isa.draft.legacyOs !== isa.saved.legacyOs ||
+        isa.draft.migrationEnabled !== isa.saved.migrationEnabled ||
+        isa.draft.migrationMode !== isa.saved.migrationMode ||
+        isa.draft.cpuBrand !== isa.saved.cpuBrand
+      )) {
+        return true;
+      }
+    }
+    if (appCtx.state?.savedAffinityMask && appCtx.state?.affinityMask) {
+      if (appCtx.state.affinityMask.size !== appCtx.state.savedAffinityMask.size) return true;
+      for (const x of appCtx.state.affinityMask) {
+        if (!appCtx.state.savedAffinityMask.has(x)) return true;
+      }
+    }
+    return false;
+  }
+
+  function renderWorkspacePreservingScroll() {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') {
+      appCtx.renderActiveWorkspace();
+      return;
+    }
+    const selectors = ['.vm-overview-scroll', '.settings-host-scroll', '.vm-overview-rail', '#vmSettingsHost'];
+    const saved = selectors.map((sel) => {
+      const el = document.querySelector(sel);
+      return el ? { sel, top: el.scrollTop, left: el.scrollLeft } : null;
+    }).filter(Boolean);
+    appCtx.renderActiveWorkspace();
+    saved.forEach((item) => {
+      const el = document.querySelector(item.sel);
+      if (el) {
+        el.scrollTop = item.top;
+        el.scrollLeft = item.left;
+      }
+    });
   }
   function getActiveFixturePresetId() {
     return String(appCtx.state?.fixturePresetId || appCtx.fixtureTransport?.presetId || 'default').trim() || 'default';
@@ -1109,9 +1172,11 @@ export function createVmDataSync(appCtx) {
       !selectedStateChanged &&
       !switchedSelection &&
       appCtx.state.activeTabKey !== 'overview' &&
-      (Boolean(appCtx.hasVmWriteInFlight?.(appCtx.state.selectedVmId)) || isUserInteractingInSettingsHost());
+      (Boolean(appCtx.hasVmWriteInFlight?.(appCtx.state.selectedVmId)) ||
+        isUserInteractingInSettingsHost() ||
+        hasDirtyVmFormEdits(appCtx.state.selectedVmId));
     if (appCtx.state.navTarget === 'vm' && !editingCheckpointUi && !skipSettingsRebuild) {
-      appCtx.renderActiveWorkspace();
+      renderWorkspacePreservingScroll();
     }
     syncTelemetryTarget();
   }
@@ -1134,6 +1199,24 @@ export function createVmDataSync(appCtx) {
 
   function mount() {
     appCtx.serverAdapter = createServerAdapter({
+      getSyncContext: () => {
+        const vmId = appCtx.state.selectedVmId || '';
+        const editingCp =
+          appCtx.state.activeTabKey === 'checkpoints' &&
+          Boolean(appCtx.state.checkpointMenuOpenId || appCtx.state.checkpointRenaming || appCtx.state.checkpointConfirmDeleteId);
+        const busyVm =
+          Boolean(vmId && appCtx.hasVmWriteInFlight?.(vmId)) ||
+          isUserInteractingInSettingsHost() ||
+          hasDirtyVmFormEdits(vmId) ||
+          editingCp;
+        return {
+          navTarget: appCtx.state.navTarget,
+          selectedVmId: vmId,
+          hostActiveTab: appCtx.hostMod?.getActiveHostTab?.() || null,
+          hostOverviewResource: appCtx.hostMod?.getActiveOverviewResource?.() || null,
+          skipDetailPoll: busyVm
+        };
+      },
       onStatusChange: (st) => {
         updateRemoteNavIndicator(st);
         if (appCtx.state.navTarget === 'remote') {
@@ -1158,9 +1241,13 @@ export function createVmDataSync(appCtx) {
             !forcedByStateChange &&
             !wasUnHydrated &&
             appCtx.state.activeTabKey !== 'overview' &&
-            (Boolean(appCtx.hasVmWriteInFlight?.(vmId)) || isUserInteractingInSettingsHost());
+            (Boolean(appCtx.hasVmWriteInFlight?.(vmId)) ||
+              isUserInteractingInSettingsHost() ||
+              hasDirtyVmFormEdits(vmId) ||
+              appCtx.state.activeTabKey === 'processor' ||
+              appCtx.state.activeTabKey === 'memory');
           if (appCtx.state.navTarget === 'vm' && !editingCheckpointUi && !skipSettingsRebuild) {
-            appCtx.renderActiveWorkspace();
+            renderWorkspacePreservingScroll();
           }
         }
       },

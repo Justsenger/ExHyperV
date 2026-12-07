@@ -31,6 +31,7 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
     }
 
     protected override bool CanRevalidate => page == Page.List;
+    protected override TimeSpan? PeriodicRevalidateInterval => CanRevalidate ? TimeSpan.FromSeconds(30) : null;
     private VmState? observedPower;
 
     protected override Task LoadAsync() => PresentSettingsAsync(VmSettingsCache.PcieSettings, snapshot =>

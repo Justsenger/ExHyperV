@@ -718,6 +718,15 @@ export function createServerAdapter(hooks = {}) {
   let vmQueryFieldHandlesPromise = null;
   let livePollTimer = null;
   let inflightVmPoll = null;
+  let inflightSlowHostPoll = null;
+  let lastSlowPollAt = 0;
+  let lastVisibilityResumeAt = 0;
+  let telemetryPausedByVisibility = false;
+  let desiredTelemetryArgs = null;
+  let visibilityHandler = null;
+  const FAST_POLL_MS = 4000;
+  const SLOW_POLL_MS = 16000;
+  const VISIBILITY_RESUME_COOLDOWN_MS = 2500;
 
   function collectTreeHandles(node, out = new Set()) {
     if (!node || typeof node !== 'object') return out;
@@ -2985,6 +2994,8 @@ export function createServerAdapter(hooks = {}) {
 
   async function syncTelemetrySubscription({ host = false, vmIds = [] } = {}) {
     if (adapterState.mode !== 'live' || !client.isConnected) {
+      desiredTelemetryArgs = null;
+      telemetryPausedByVisibility = false;
       closeTelemetrySocket();
       return;
     }
@@ -2995,9 +3006,19 @@ export function createServerAdapter(hooks = {}) {
       : [];
 
     if (!wantHost && cleanVmIds.length === 0) {
+      desiredTelemetryArgs = null;
+      telemetryPausedByVisibility = false;
       closeTelemetrySocket();
       return;
     }
+
+    desiredTelemetryArgs = { host: wantHost, vmIds: cleanVmIds };
+    if (typeof document !== 'undefined' && document.hidden) {
+      telemetryPausedByVisibility = true;
+      closeTelemetrySocket();
+      return;
+    }
+    telemetryPausedByVisibility = false;
 
     const metrics = wantHost
       ? ['cpu', 'memory', 'disk', 'network', 'gpu', 'hostThreads']
@@ -3036,14 +3057,98 @@ export function createServerAdapter(hooks = {}) {
         if (adapterState.telemetrySocket === sock) {
           adapterState.telemetrySocket = null;
           adapterState.telemetryKey = '';
-          if (adapterState.mode === 'live' && client.isConnected) {
+          if (adapterState.mode === 'live' && client.isConnected && !(typeof document !== 'undefined' && document.hidden)) {
             adapterState.telemetryRetryTimer = setTimeout(() => {
               syncTelemetrySubscription({ host: wantHost, vmIds: cleanVmIds }).catch(() => {});
             }, 3000);
+          } else if (adapterState.mode === 'live' && client.isConnected && typeof document !== 'undefined' && document.hidden) {
+            telemetryPausedByVisibility = true;
           }
         }
       });
     } catch {}
+  }
+
+  function stopLivePolling() {
+    if (livePollTimer) {
+      clearInterval(livePollTimer);
+      livePollTimer = null;
+    }
+  }
+
+  function runPollTick({ forceSlow = false } = {}) {
+    if (adapterState.mode !== 'live' || !client.isConnected) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      stopLivePolling();
+      return;
+    }
+    const ctx = hooks.getSyncContext?.() || {};
+    void refreshVmList();
+    const isHostNetView =
+      !ctx.navTarget ||
+      (ctx.navTarget === 'host' &&
+        (!ctx.hostActiveTab || (ctx.hostActiveTab === 'overview' && (!ctx.hostOverviewResource || ctx.hostOverviewResource === 'net'))));
+    if (isHostNetView) {
+      pollNetworkInventory();
+    }
+    const now = Date.now();
+    if (forceSlow || lastSlowPollAt === 0 || now - lastSlowPollAt >= SLOW_POLL_MS) {
+      lastSlowPollAt = now;
+      if (hasToolset('host') && !inflightSlowHostPoll) {
+        inflightSlowHostPoll = refreshHostSnapshot()
+          .catch(() => null)
+          .finally(() => {
+            inflightSlowHostPoll = null;
+          });
+      }
+      if (ctx.navTarget === 'vm' && ctx.selectedVmId && !ctx.skipDetailPoll) {
+        void loadVmDetails(ctx.selectedVmId, true).catch(() => {});
+      }
+    }
+  }
+
+  function startLivePolling() {
+    stopLivePolling();
+    if (adapterState.mode !== 'live' || !client.isConnected) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    livePollTimer = setInterval(() => {
+      runPollTick({ forceSlow: false });
+    }, FAST_POLL_MS);
+  }
+
+  function ensureVisibilitySyncBound() {
+    if (visibilityHandler || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    visibilityHandler = () => {
+      if (adapterState.mode !== 'live' || !client.isConnected) return;
+      if (document.hidden) {
+        stopLivePolling();
+        if (adapterState.telemetrySocket || adapterState.telemetryRetryTimer || desiredTelemetryArgs) {
+          telemetryPausedByVisibility = true;
+          closeTelemetrySocket();
+        }
+        return;
+      }
+      if (telemetryPausedByVisibility && desiredTelemetryArgs) {
+        telemetryPausedByVisibility = false;
+        syncTelemetrySubscription(desiredTelemetryArgs).catch(() => {});
+      }
+      startLivePolling();
+      const now = Date.now();
+      if (lastVisibilityResumeAt === 0 || now - lastVisibilityResumeAt >= VISIBILITY_RESUME_COOLDOWN_MS) {
+        lastVisibilityResumeAt = now;
+        runPollTick({ forceSlow: true });
+      }
+    };
+    document.addEventListener('visibilitychange', visibilityHandler);
+  }
+
+  function syncActiveContext({ forceSlow = false } = {}) {
+    if (adapterState.mode !== 'live' || !client.isConnected) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (forceSlow) {
+      lastSlowPollAt = 0;
+    }
+    runPollTick({ forceSlow });
   }
 
   async function probeServer(url) {
@@ -3096,24 +3201,16 @@ export function createServerAdapter(hooks = {}) {
 
       await refreshVmList();
       await refreshHostSnapshot();
-      if (livePollTimer) {
-        clearInterval(livePollTimer);
-        livePollTimer = null;
-      }
-      livePollTimer = setInterval(() => {
-        if (adapterState.mode === 'live' && client.isConnected) {
-          void refreshVmList();
-          pollNetworkInventory();
-        }
-      }, 4000);
+      lastSlowPollAt = Date.now();
+      ensureVisibilitySyncBound();
+      startLivePolling();
       emitStateChange();
       hooks.onModeSwitched?.('live');
       return session;
     } catch (err) {
-      if (livePollTimer) {
-        clearInterval(livePollTimer);
-        livePollTimer = null;
-      }
+      stopLivePolling();
+      desiredTelemetryArgs = null;
+      telemetryPausedByVisibility = false;
       adapterState.mode = 'demo';
       adapterState.status = 'error';
       adapterState.serverInfo = null;
@@ -3125,10 +3222,9 @@ export function createServerAdapter(hooks = {}) {
 
   function handleUnauthorizedSession(err) {
     if (adapterState.mode !== 'live' && adapterState.status !== 'connected') return;
-    if (livePollTimer) {
-      clearInterval(livePollTimer);
-      livePollTimer = null;
-    }
+    stopLivePolling();
+    desiredTelemetryArgs = null;
+    telemetryPausedByVisibility = false;
     networkPollGeneration++;
     closeTelemetrySocket();
     adapterState.vmQueryHandle = null;
@@ -3155,10 +3251,9 @@ export function createServerAdapter(hooks = {}) {
     adapterState.mode = 'demo';
     adapterState.status = 'demo';
     networkPollGeneration++;
-    if (livePollTimer) {
-      clearInterval(livePollTimer);
-      livePollTimer = null;
-    }
+    stopLivePolling();
+    desiredTelemetryArgs = null;
+    telemetryPausedByVisibility = false;
     closeTelemetrySocket();
     const pendingInflight = [inflightVmPoll, networkPoll, ...inflightVmDetails.values()].filter(Boolean);
     if (pendingInflight.length > 0) {
@@ -5449,6 +5544,7 @@ export function createServerAdapter(hooks = {}) {
     refreshVmList,
     refreshHostSnapshot,
     syncTelemetrySubscription,
+    syncActiveContext,
     executeVmPower,
     setVmOsType,
     executeHostAction,

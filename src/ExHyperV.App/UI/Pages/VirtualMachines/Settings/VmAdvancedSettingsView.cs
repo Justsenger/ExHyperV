@@ -76,6 +76,11 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
     private VmDisplayResolution? appliedResolution;
     private string appliedResolutionText = string.Empty;
 
+    protected override bool HasPendingEdits =>
+        !string.Equals(resolution.Text.Trim(), appliedResolutionText, StringComparison.Ordinal);
+
+    protected override bool CanRevalidateOnFocus => !HasPendingEdits;
+
     private readonly Section activeSection;
 
     public VmAdvancedSettingsView(Guid vmId, Section section = Section.All) : base(vmId)

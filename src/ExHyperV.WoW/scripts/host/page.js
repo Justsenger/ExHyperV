@@ -20,6 +20,7 @@ import {
   getHostUiThemeMode,
   hostRuntime,
   hostState,
+  isMacPoolDirty,
   resolveHostWindowTheme,
   resolveInitialUnifiedVmPath,
   toSelectionSet
@@ -879,8 +880,56 @@ export function setHostFsPicker(fn) {
   hostRuntime.hostFsPickerHandler = typeof fn === 'function' ? fn : null;
 }
 
+export function getActiveHostTab() {
+  return hostState.activeTab;
+}
+
+export function getActiveOverviewResource() {
+  return hostState.overviewResource;
+}
+
+export function isUserInteractingInHostPage() {
+  if (hostState.policyBusy) return true;
+  if (hostState.activeTab === 'overview' && hostState.overviewResource === 'net' && hostState.topoInspector) {
+    return true;
+  }
+  if (typeof document === 'undefined') return false;
+  const page = document.getElementById('pageHost');
+  if (!page || page.hidden) return false;
+  const active = document.activeElement;
+  if (active && typeof page.contains === 'function' && page.contains(active)) {
+    const tag = String(active.tagName || '').toUpperCase();
+    const editableAttr = typeof active.getAttribute === 'function' ? active.getAttribute('contenteditable') : null;
+    if (
+      tag === 'INPUT' ||
+      tag === 'TEXTAREA' ||
+      tag === 'SELECT' ||
+      active.isContentEditable === true ||
+      editableAttr === '' ||
+      editableAttr === 'true'
+    ) {
+      return true;
+    }
+  }
+  if (typeof page.querySelector === 'function') {
+    if (page.querySelector('.winui-combo.is-open, .winui-combo-flyout:not([hidden]), [role="listbox"]:not([hidden]), [role="menu"]:not([hidden]), [aria-expanded="true"]')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isHostMacInputFocused() {
+  if (typeof document === 'undefined') return false;
+  const activeId = document.activeElement?.id;
+  return activeId === 'hostMacMinInput' || activeId === 'hostMacMaxInput';
+}
+
 export function applyLiveHostSnapshot(snapshot) {
   if (!snapshot) return;
+  const keepMacDraft = isMacPoolDirty() || isHostMacInputFocused();
+  const prevMacMin = hostState.draft.macMin;
+  const prevMacMax = hostState.draft.macMax;
   hostState.isLive = true;
   hostState.networkIssue = snapshot.networkIssue || '';
   if (snapshot.sys) Object.assign(HOST_SYS, snapshot.sys);
@@ -917,6 +966,10 @@ export function applyLiveHostSnapshot(snapshot) {
       hostState.saved.scheduler = String(cfgSched);
     }
     hostState.draft = structuredClone(hostState.saved);
+    if (keepMacDraft) {
+      hostState.draft.macMin = prevMacMin;
+      hostState.draft.macMax = prevMacMax;
+    }
   }
   const runSched = pol.runningScheduler ?? snapshot.runningScheduler ?? pol.schedulerType ?? snapshot.saved?.runningScheduler ?? snapshot.saved?.scheduler;
   if (runSched != null && runSched !== '') {
@@ -963,7 +1016,7 @@ export function applyLiveHostSnapshot(snapshot) {
   if (snapshot.sys?.threads) hostState.mockThreads = String(snapshot.sys.threads);
 
   const page = typeof document !== 'undefined' ? document.getElementById('pageHost') : null;
-  if (page && !page.hidden) renderHostPage();
+  if (page && !page.hidden && !isUserInteractingInHostPage()) renderHostPage();
 }
 
 export function applyLiveHostTelemetry(snapshot) {
@@ -977,7 +1030,7 @@ export function applyLiveHostTelemetry(snapshot) {
   if (Array.isArray(snapshot.liveVms)) hostState.liveVms = snapshot.liveVms;
   if (snapshot.liveHostThreadReport) hostState.liveHostThreadReport = snapshot.liveHostThreadReport;
   const page = typeof document !== 'undefined' ? document.getElementById('pageHost') : null;
-  if (page && !page.hidden) renderHostPage();
+  if (page && !page.hidden && !isUserInteractingInHostPage()) renderHostPage();
 }
 
 export function resetHostToDemo() {

@@ -45,6 +45,11 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         return RunAsync(LoadAsync);
     }
 
+    protected override bool HasPendingEdits =>
+        uncertain || fields.Any(f => f.HasPendingEdit) || mmioFields.Any(f => f.HasPendingEdit);
+
+    protected override bool CanRevalidateOnFocus => !HasPendingEdits;
+
     private Exception CreateApplyFailure(string? message, Exception? reloadFailure)
     {
         string detail = string.IsNullOrWhiteSpace(message) ? L10n.Get("Err_GenericDefault") : message;
@@ -576,9 +581,12 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
 
     protected override async Task LoadAsync()
     {
-        snapshot = null;
-        mmioSnapshot = null;
-        foreach (var field in fields.Concat(mmioFields)) field.SetAvailability(false, null);
+        if (!IsSilentLoading)
+        {
+            snapshot = null;
+            mmioSnapshot = null;
+            foreach (var field in fields.Concat(mmioFields)) field.SetAvailability(false, null);
+        }
 
         var memoryTask = VmMemoryService.GetVmMemorySettingsAsync(VmId);
         var mmioTask = VmMmioService.GetSettingsAsync(VmId);

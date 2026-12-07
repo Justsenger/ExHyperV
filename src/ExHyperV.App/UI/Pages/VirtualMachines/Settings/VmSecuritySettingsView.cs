@@ -33,6 +33,8 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
     private VmSecurityService.VmSecurityInfo? applied;
     private string appliedSbSelection = OffValue;
 
+    protected override bool CanRevalidateOnFocus => true;
+
     public VmSecuritySettingsView(Guid vmId) : base(vmId)
     {
         sbHeaderLabel = SettingLabel(L10n.Get("Security_SecureBoot"), SecureBootDesc, out sbHeaderInfo);

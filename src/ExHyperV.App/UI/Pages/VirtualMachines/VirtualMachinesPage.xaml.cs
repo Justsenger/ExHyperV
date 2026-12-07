@@ -53,10 +53,36 @@ public sealed partial class VirtualMachinesPage : Page
     private DateTime inlineRenameOpenedAtUtc;
     private bool committingRename;
     private readonly HashSet<Guid> deletingVmIds = [];
+    private static readonly TimeSpan SidebarSyncInterval = TimeSpan.FromSeconds(5);
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer sidebarSyncTimer;
+    private CancellationTokenSource? silentSyncCts;
+    private Task silentSyncTask = Task.CompletedTask;
+    private bool pageActive;
+    private bool windowVisible = true;
 
     internal event Action<bool>? ImmersiveRequested;
 
-    internal void SetWindowVisible(bool visible) => Dashboard.SetWindowVisible(visible);
+    internal void SetWindowVisible(bool visible)
+    {
+        if (windowVisible == visible) return;
+        windowVisible = visible;
+        Dashboard.SetWindowVisible(visible);
+        if (!visible) silentSyncCts?.Cancel();
+        SyncSidebarTimerState();
+    }
+
+    internal void NotifyWindowFocused()
+    {
+        if (!pageActive || !windowVisible || stopped) return;
+        if (loadedOnce && ViewModel.HasLoadedOnce)
+        {
+            sidebarSyncTimer.Stop();
+            SyncSidebarTimerState();
+            StartSilentSidebarSync();
+            if (AddVmView.Visibility != Visibility.Visible)
+                Dashboard.NotifyWindowFocused();
+        }
+    }
 
     public VirtualMachinesPage()
     {
@@ -80,9 +106,19 @@ public sealed partial class VirtualMachinesPage : Page
         AddVmView.Created += OnVmCreatedAsync;
         AddVmView.ConsoleRequested += OpenInstallConsoleAsync;
         ViewModel.ErrorOccurred += ShowNotice;
+        sidebarSyncTimer = DispatcherQueue.CreateTimer();
+        sidebarSyncTimer.Interval = SidebarSyncInterval;
+        sidebarSyncTimer.Tick += (_, _) =>
+        {
+            if (pageActive && windowVisible && !stopped && loadedOnce)
+                StartSilentSidebarSync();
+        };
         Loaded += OnLoaded;
         Unloaded += (_, _) =>
         {
+            pageActive = false;
+            sidebarSyncTimer.Stop();
+            silentSyncCts?.Cancel();
             WindowsInstallCoordinator.Changed -= OnInstallChanged;
             ViewModel.Cancel();
             Dashboard.PauseWithGrace();
@@ -144,7 +180,7 @@ public sealed partial class VirtualMachinesPage : Page
 
     private void OnVmListSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (syncingListSelection || refreshingWizard || ViewModel.RefreshCommand.IsRunning || stopped || activeRenameBox?.Visibility == Visibility.Visible) return;
+        if (syncingListSelection || refreshingWizard || stopped || activeRenameBox?.Visibility == Visibility.Visible) return;
         if (VmList.SelectedItem is VmGroupSidebarEntry groupEntry)
         {
             syncingListSelection = true;
@@ -275,6 +311,7 @@ public sealed partial class VirtualMachinesPage : Page
 
         activeRenameLabel = label;
         activeRenameBox = box;
+        UpdateSidebarRebuildDeferral();
         inlineRenameOpenedAtUtc = DateTime.UtcNow;
         box.Text = label.Text;
         label.Visibility = Visibility.Collapsed;
@@ -329,6 +366,7 @@ public sealed partial class VirtualMachinesPage : Page
         if (activeRenameLabel != null) activeRenameLabel.Visibility = Visibility.Visible;
         activeRenameBox = null;
         activeRenameLabel = null;
+        UpdateSidebarRebuildDeferral();
     }
 
     private async Task CommitInlineRenameAsync(TextBox box)
@@ -555,6 +593,7 @@ public sealed partial class VirtualMachinesPage : Page
             if (dx * dx + dy * dy < 36) return;
 
             pointerDragging = true;
+            UpdateSidebarRebuildDeferral();
             VmList.CapturePointer(e.Pointer);
             if (pointerDragSourceElement != null)
                 pointerDragSourceElement.Opacity = 0.35;
@@ -693,6 +732,7 @@ public sealed partial class VirtualMachinesPage : Page
         pointerDragging = false;
         hasValidDropTarget = false;
         currentDropTargetGroupId = null;
+        UpdateSidebarRebuildDeferral();
     }
 
     private async Task PromptCreateGroupAsync(Guid? initialVmId, Guid? sourceGroupId)
@@ -877,6 +917,7 @@ public sealed partial class VirtualMachinesPage : Page
         ListNoticeBanner.Hide();
         bool purge = deleteDisksCheck.IsChecked == true;
         if (!deletingVmIds.Add(vm.Id)) return;
+        UpdateSidebarRebuildDeferral();
         VmDeletionResult result;
         try
         {
@@ -892,6 +933,7 @@ public sealed partial class VirtualMachinesPage : Page
         {
             deletingVmIds.Remove(vm.Id);
             ViewModel.ClearUnregisteredSuppression(vm.Id);
+            UpdateSidebarRebuildDeferral();
         }
         if (result.Success || result.RegistrationState != VmRegistrationState.Registered)
         {
@@ -927,9 +969,67 @@ public sealed partial class VirtualMachinesPage : Page
         return $"{bytes} B";
     }
 
+    private void UpdateSidebarRebuildDeferral() => ViewModel.SetSidebarRebuildDeferred(
+        stopped || (activeRenameBox?.Visibility == Visibility.Visible) || pointerDragging || deletingVmIds.Count > 0);
+
+    private void SyncSidebarTimerState()
+    {
+        bool shouldRun = pageActive && windowVisible && !stopped && loadedOnce;
+        if (!shouldRun)
+        {
+            sidebarSyncTimer.Stop();
+            return;
+        }
+        if (!sidebarSyncTimer.IsRunning)
+            sidebarSyncTimer.Start();
+    }
+
+    private void StartSilentSidebarSync()
+    {
+        if (!pageActive || !windowVisible || stopped || !loadedOnce || ViewModel.RefreshCommand.IsRunning) return;
+        if (silentSyncCts is { IsCancellationRequested: false }) return;
+        var cts = new CancellationTokenSource();
+        silentSyncCts = cts;
+        silentSyncTask = RunSilentSidebarSyncAsync(silentSyncTask, cts);
+    }
+
+    private async Task RunSilentSidebarSyncAsync(Task previous, CancellationTokenSource cts)
+    {
+        var token = cts.Token;
+        try
+        {
+            try { await previous; }
+            catch (OperationCanceledException) { }
+            token.ThrowIfCancellationRequested();
+            if (!pageActive || !windowVisible || stopped) return;
+            bool updated = await ViewModel.SilentRefreshAsync(token);
+            token.ThrowIfCancellationRequested();
+            if (updated && !stopped && IsLoaded)
+            {
+                SyncListSelectionToViewModel();
+                SyncRightPaneVisibility();
+                if (AddVmView.Visibility != Visibility.Visible)
+                    await WindowsInstallCoordinator.RecoverAsync(ViewModel.Items.Select(m => m.Id));
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.AppDiagnostics.Failure("VmSidebar", "SilentSyncFailed", ex);
+        }
+        finally
+        {
+            if (ReferenceEquals(silentSyncCts, cts)) silentSyncCts = null;
+            cts.Dispose();
+        }
+    }
+
     private async void OnLoaded(object sender, RoutedEventArgs args) => await UiEvent.RunAsync(async () =>
     {
         if (stopped) return;
+        pageActive = true;
         WindowsInstallCoordinator.Changed -= OnInstallChanged;
         WindowsInstallCoordinator.Changed += OnInstallChanged;
 #if DEBUG
@@ -943,6 +1043,8 @@ public sealed partial class VirtualMachinesPage : Page
         {
             if (AddVmView.InstallationVm is { } installVm && WindowsInstallCoordinator.Current(installVm) is { } current)
                 OpenSession(current);
+            SyncSidebarTimerState();
+            StartSilentSidebarSync();
             return;
         }
         if (loadedOnce && ViewModel.HasLoadedOnce)
@@ -951,10 +1053,16 @@ public sealed partial class VirtualMachinesPage : Page
             {
                 SetImmersiveMode(Dashboard.IsSettingsImmersive);
                 Dashboard.ResumeMonitoring(vm.Id);
-                return;
+                Dashboard.NotifyWindowFocused();
             }
+            else
+            {
+                await Dashboard.SelectAsync(ViewModel.Selected);
+            }
+            SyncSidebarTimerState();
+            StartSilentSidebarSync();
+            return;
         }
-        if (loadedOnce && ViewModel.HasLoadedOnce) { await Dashboard.SelectAsync(ViewModel.Selected); return; }
         await ViewModel.RefreshCommand.ExecuteAsync(null);
         if (stopped) return;
         loadedOnce = ViewModel.HasLoadedOnce;
@@ -963,6 +1071,7 @@ public sealed partial class VirtualMachinesPage : Page
             WindowsInstallCoordinator.Active(recovered.Status)) OpenSession(recovered);
         SyncListSelectionToViewModel();
         SyncRightPaneVisibility();
+        SyncSidebarTimerState();
     }, ShowNotice);
 
     private async void Refresh_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => await UiEvent.RunAsync(async () =>
@@ -984,8 +1093,15 @@ public sealed partial class VirtualMachinesPage : Page
         await AddVmView.StopAsync();
         await Dashboard.StopAsync();
         stopped = true;
+        pageActive = false;
+        sidebarSyncTimer.Stop();
+        UpdateSidebarRebuildDeferral();
+        silentSyncCts?.Cancel();
         ViewModel.Cancel();
+        try { await silentSyncTask; }
+        catch (OperationCanceledException) { }
         await (ViewModel.RefreshCommand.ExecutionTask ?? Task.CompletedTask);
+        await ViewModel.DisposeAsync();
         Dashboard.Stop();
     }
 

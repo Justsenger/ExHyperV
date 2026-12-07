@@ -29,6 +29,14 @@ public sealed class VmInfoCache
         details.TryRemove(id, out _);
     }
 
+    internal int GetRevision(Guid id) => revisions.GetValueOrDefault(id);
+
+    internal void UpdateDetailsIfUnchanged(Guid id, int expectedRevision, VmQueryRow row)
+    {
+        if (revisions.GetValueOrDefault(id) == expectedRevision)
+            details[id] = new(row, DateTimeOffset.UtcNow, expectedRevision);
+    }
+
     public void Retain(IReadOnlySet<Guid> ids)
     {
         Settings.Retain(ids);

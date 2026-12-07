@@ -66,13 +66,18 @@ public sealed class VmItemSidebarEntry : VmSidebarEntry
     }
 }
 
-public sealed partial class VirtualMachinesPageViewModel : ObservableObject
+public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAsyncDisposable
 {
     private IReadOnlyList<VmListItem> all = [];
     private VmListItem[] currentVisible = [];
     private IReadOnlyList<VmGroup> groups = [];
     private readonly HashSet<Guid> collapsedGroupIds = [];
     private readonly HashSet<Guid> suppressedRemovedIds = [];
+    private readonly SemaphoreSlim refreshGate = new(1, 1);
+    private VmQueryService? sharedQuery;
+    private bool disposed;
+    private bool deferSidebarRebuild;
+    private bool pendingSidebarRebuild;
     private bool hasLoadedOnce, lastLoadSucceeded;
     private VmListItem? selected;
     private string filter = "";
@@ -89,7 +94,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
     public ObservableCollection<VmSidebarEntry> SidebarEntries { get; } = [];
     public IReadOnlyList<VmGroup> Groups => groups;
     public bool HasGroups => groups.Count > 0;
-    public bool IsEmptyHost => hasLoadedOnce && lastLoadSucceeded && all.Count == 0;
+    public bool IsEmptyHost => VmSidebarSyncRules.ComputeIsEmptyHost(hasLoadedOnce, lastLoadSucceeded, all.Count);
     internal bool HasLoadedOnce => hasLoadedOnce;
     internal event Action<string>? ErrorOccurred;
     public VmListItem? Selected { get => selected; set => SetProperty(ref selected, value); }
@@ -162,21 +167,80 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
         return true;
     }
 
-    private async Task RefreshAsync(CancellationToken cancellationToken)
+    public async ValueTask DisposeAsync()
     {
+        if (disposed) return;
+        disposed = true;
+        Cancel();
+        var queryToDispose = Interlocked.Exchange(ref sharedQuery, null);
+        if (queryToDispose != null)
+        {
+            try { await queryToDispose.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception) { }
+        }
+        refreshGate.Dispose();
+    }
+
+    internal void SetSidebarRebuildDeferred(bool defer)
+    {
+        if (deferSidebarRebuild == defer) return;
+        deferSidebarRebuild = defer;
+        if (!defer && pendingSidebarRebuild)
+        {
+            pendingSidebarRebuild = false;
+            ApplyFilter();
+            OnPropertyChanged(nameof(HasGroups));
+            OnPropertyChanged(nameof(IsEmptyHost));
+        }
+    }
+
+    internal Task<bool> SilentRefreshAsync(CancellationToken cancellationToken) =>
+        ExecuteRefreshAsync(silent: true, cancellationToken);
+
+    private Task RefreshAsync(CancellationToken cancellationToken) =>
+        ExecuteRefreshAsync(silent: false, cancellationToken);
+
+    private async Task<bool> ExecuteRefreshAsync(bool silent, CancellationToken cancellationToken)
+    {
+        if (disposed || cancellationToken.IsCancellationRequested) return false;
+        bool gateAcquired = false;
         try
         {
-            // Read only the list's fields. Hardware, disks and performance are loaded by their own pages later.
-            var vmTask = Task.Run(async () =>
+            if (silent)
             {
-                await using var query = new VmQueryService();
-                return await query.QueryAsync(new VmQueryRequest(
-                    (VmQueryField[])[VmIdentityFields.Name, VmIdentityFields.State, VmIdentityFields.Uptime,
-                    VmMetadataFields.Key, VmMetadataFields.Value]), cancellationToken).ConfigureAwait(false);
+                if (!await refreshGate.WaitAsync(0, cancellationToken)) return false;
+            }
+            else
+            {
+                await refreshGate.WaitAsync(cancellationToken);
+            }
+            gateAcquired = true;
+            if (disposed) return false;
+
+            // Read only the list's fields. Hardware, disks and performance are loaded by their own pages later.
+            var responseTask = Task.Run(async () =>
+            {
+                var query = sharedQuery ??= new VmQueryService();
+                try
+                {
+                    return await query.QueryAsync(new VmQueryRequest(
+                        (VmQueryField[])[VmIdentityFields.Name, VmIdentityFields.State, VmIdentityFields.Uptime,
+                        VmMetadataFields.Key, VmMetadataFields.Value]), cancellationToken).ConfigureAwait(false);
+                }
+                catch when (!cancellationToken.IsCancellationRequested)
+                {
+                    if (ReferenceEquals(sharedQuery, query))
+                    {
+                        sharedQuery = null;
+                        try { await query.DisposeAsync().ConfigureAwait(false); }
+                        catch (Exception) { }
+                    }
+                    throw;
+                }
             }, cancellationToken);
             var groupTask = SafeReadGroupsAsync();
-            await Task.WhenAll(vmTask, groupTask);
-            var response = await vmTask;
+            await Task.WhenAll(responseTask, groupTask);
+            var response = await responseTask;
             var groupSnapshot = await groupTask;
             cancellationToken.ThrowIfCancellationRequested();
             if (!response.HasData) throw new InvalidOperationException(
@@ -203,30 +267,49 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
             }
             foreach (var vm in all) vm.PropertyChanged -= OnVmPropertyChanged;
             all = updated;
-            groups = groupSnapshot?.Groups ?? [];
+            if (groupSnapshot != null) groups = groupSnapshot.Groups;
             hasLoadedOnce = true;
             lastLoadSucceeded = true;
             foreach (var vm in all) vm.PropertyChanged += OnVmPropertyChanged;
             Cache.Retain(all.Select(vm => vm.Id).ToHashSet());
-            ApplyFilter();
+            if (deferSidebarRebuild)
+                pendingSidebarRebuild = true;
+            else
+                ApplyFilter();
             OnPropertyChanged(nameof(HasGroups));
             OnPropertyChanged(nameof(IsEmptyHost));
-            if (missingFields > 0) ErrorOccurred?.Invoke(L10n.Format("VmList_MissingFields", missingFields));
+            if (!silent && missingFields > 0) ErrorOccurred?.Invoke(L10n.Format("VmList_MissingFields", missingFields));
+            return true;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            return false;
         }
         catch (Exception exception)
         {
-            lastLoadSucceeded = false;
-            OnPropertyChanged(nameof(IsEmptyHost));
-            ErrorOccurred?.Invoke(CoreMessageResolver.ResolveException(exception));
+            if (!silent)
+            {
+                lastLoadSucceeded = false;
+                OnPropertyChanged(nameof(IsEmptyHost));
+                ErrorOccurred?.Invoke(CoreMessageResolver.ResolveException(exception));
+            }
+            return false;
+        }
+        finally
+        {
+            if (gateAcquired) refreshGate.Release();
         }
     }
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(VmListItem.IsRunning)) ApplyFilter();
+        if (args.PropertyName != nameof(VmListItem.IsRunning)) return;
+        if (deferSidebarRebuild)
+        {
+            pendingSidebarRebuild = true;
+            return;
+        }
+        ApplyFilter();
     }
 
     private void ApplyFilter(int preferredFallbackIndex = -1)
@@ -236,23 +319,13 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
             || vm.Id.ToString().Contains(Filter, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(vm => vm.IsRunning)
             .ThenBy(vm => vm.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
-        for (var index = 0; index < visible.Length; index++)
-        {
-            if (index < Items.Count && ReferenceEquals(Items[index], visible[index])) continue;
-            var currentIndex = Items.IndexOf(visible[index]);
-            if (currentIndex >= 0) Items.Move(currentIndex, index);
-            else Items.Insert(index, visible[index]);
-        }
-        while (Items.Count > visible.Length) Items.RemoveAt(Items.Count - 1);
+        VmSidebarSyncRules.ReconcileOrderedCollection(Items, visible, Items.Move);
 
         currentVisible = visible;
         RebuildSidebarEntries(visible);
-        var fallback = Items.Count == 0
-            ? null
-            : preferredFallbackIndex >= 0
-                ? Items[Math.Clamp(preferredFallbackIndex, 0, Items.Count - 1)]
-                : Items[0];
-        Selected = Items.FirstOrDefault(vm => vm.Id == selectedId) ?? fallback;
+        var nextSelectedId = VmSidebarSyncRules.ResolveSelectedId(
+            visible.Select(vm => vm.Id).ToArray(), selectedId, preferredFallbackIndex);
+        Selected = nextSelectedId.HasValue ? Items.FirstOrDefault(vm => vm.Id == nextSelectedId.Value) : null;
     }
 
     private void RebuildSidebarEntries(VmListItem[] visible)
@@ -322,16 +395,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
             }
         }
 
-        for (int index = 0; index < desired.Count; index++)
-        {
-            var entry = desired[index];
-            if (index < SidebarEntries.Count && ReferenceEquals(SidebarEntries[index], entry)) continue;
-            int currentIndex = SidebarEntries.IndexOf(entry);
-            if (currentIndex >= 0) SidebarEntries.Move(currentIndex, index);
-            else SidebarEntries.Insert(index, entry);
-        }
-        while (SidebarEntries.Count > desired.Count)
-            SidebarEntries.RemoveAt(SidebarEntries.Count - 1);
+        VmSidebarSyncRules.ReconcileOrderedCollection(SidebarEntries, desired, SidebarEntries.Move);
     }
 
     private static async Task<VmGroupSnapshot?> SafeReadGroupsAsync()

@@ -35,8 +35,11 @@ public sealed partial class VmProcessorSettingsView
 
     protected override async Task LoadAsync()
     {
-        snapshot = null;
-        foreach (var field in fields) field.Editor.SetAvailability(false, null);
+        if (!IsSilentLoading)
+        {
+            snapshot = null;
+            foreach (var field in fields) field.Editor.SetAvailability(false, null);
+        }
         var settingsTask = VmProcessorService.GetVmProcessorAsync(VmId, includePreviewSettings: true);
         var hostTask = ReadHostCapabilitiesAsync();
         var contextTask = ReadContextWithVersionAsync();

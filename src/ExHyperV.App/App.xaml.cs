@@ -34,6 +34,12 @@ public partial class App : Microsoft.UI.Xaml.Application
     internal HostInventoryCache HostInventory { get; } = new();
     internal AppAppearance Appearance { get; private set; } = null!;
 
+    internal void InvalidateHostSwitchInventory()
+    {
+        HostInventory.InvalidateSwitches();
+        HostInventory.InvalidateSwitchIovCapacities();
+    }
+
     public App()
     {
         ipcClient = new ConsoleIpcClient(new ConsoleIpcDiscovery(), 1);

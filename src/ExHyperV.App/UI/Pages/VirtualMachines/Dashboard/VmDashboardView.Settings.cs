@@ -986,6 +986,16 @@ public sealed partial class VmDashboardView
         }
     }
 
+    internal void RevalidateActiveSettingsView(bool fromFocus)
+    {
+        if (stopped || current == null || !IsLoaded || activeTopKey == "overview") return;
+        object? target = SettingsHost.Content is ScrollViewer scroll ? scroll.Content : SettingsHost.Content;
+        if (target is VmSettingsView settingsView)
+            settingsView.TrySilentRevalidate(fromFocus);
+        else if (target is VmCheckpointSettingsView checkpointView)
+            checkpointView.TrySilentRevalidate();
+    }
+
 #if DEBUG
     internal void SyncDebugSubNavigationSelection()
     {

@@ -44,6 +44,11 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
     private CpuAffinityTile? lastToggled;
     private int arrangedColumns;
 
+    internal bool IsDirtyForSync => HasPendingEdits;
+
+    protected override bool HasPendingEdits => dragPointer != null || HasUnknownOperation(VmId) || revert.IsEnabled;
+    protected override bool CanRevalidateOnFocus => !HasPendingEdits;
+
     public static bool HasUnknownOperation(Guid vmId) => unknownOperations.ContainsKey(vmId);
     public static void MarkUnknownOperation(Guid vmId) => unknownOperations.TryAdd(vmId, 0);
     public static void ClearUnknownOperation(Guid vmId) => unknownOperations.TryRemove(vmId, out _);

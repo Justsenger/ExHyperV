@@ -29,6 +29,17 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
         set { if (value) unknownOperations.TryAdd(VmId, 0); else unknownOperations.TryRemove(VmId, out _); }
     }
 
+    protected override bool HasPendingEdits =>
+        uncertain || fields.Any(f => f.Editor.HasPendingEdit) || (affinityView != null && affinityView.IsDirtyForSync);
+
+    protected override bool CanRevalidateOnFocus => !HasPendingEdits;
+
+    internal override void TrySilentRevalidate(bool fromFocus)
+    {
+        base.TrySilentRevalidate(fromFocus);
+        if (fromFocus) affinityView?.TrySilentRevalidate(fromFocus: true);
+    }
+
     public VmProcessorSettingsView(Guid vmId) : base(vmId)
     {
         AddGroup(L10n.Get("Cpu_Group_Compute"), useRectActions: true,

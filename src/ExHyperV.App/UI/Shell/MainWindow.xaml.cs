@@ -1,4 +1,5 @@
 
+using System.Diagnostics;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.Host;
 using ExHyperV.App.UI.Pages.Settings;
@@ -32,6 +33,10 @@ public sealed partial class MainWindow : Window
     private bool paneOpenBeforeImmersive;
     private XamlRoot? titleBarRoot;
     private readonly ThemeSettings themeSettings;
+    private bool wasDeactivated;
+    private bool lastContentVisible = true;
+    private long lastFocusNotifyTimestamp;
+    private static readonly TimeSpan FocusSyncCooldown = TimeSpan.FromSeconds(2.5);
 #if DEBUG
     private bool debugNetworkRoute;
     private readonly TaskCompletionSource debugLoadedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -189,9 +194,37 @@ public sealed partial class MainWindow : Window
             if (page is HostPage host) host.SetWindowVisible(visible);
             else if (page is VirtualMachinesPage vms) vms.SetWindowVisible(visible);
         }
+        bool restored = visible && !lastContentVisible;
+        lastContentVisible = visible;
+        if (!visible) wasDeactivated = true;
+        else if (restored) NotifyActivePageFocusReturned();
     }
     private void OnActivated(object sender, WindowActivatedEventArgs args)
-        => TitleContent.Opacity = args.WindowActivationState == WindowActivationState.Deactivated ? .55 : 1;
+    {
+        bool active = args.WindowActivationState != WindowActivationState.Deactivated;
+        TitleContent.Opacity = active ? 1 : .55;
+        if (!active)
+        {
+            wasDeactivated = true;
+            return;
+        }
+        if (!wasDeactivated) return;
+        wasDeactivated = false;
+        NotifyActivePageFocusReturned();
+    }
+
+    private void NotifyActivePageFocusReturned()
+    {
+        if (closed || closeAfterCleanup || cleanupInProgress || !ContentVisible) return;
+        long now = Stopwatch.GetTimestamp();
+        if (lastFocusNotifyTimestamp != 0 && Stopwatch.GetElapsedTime(lastFocusNotifyTimestamp) < FocusSyncCooldown)
+            return;
+        lastFocusNotifyTimestamp = now;
+        if (PageContent.Content is VirtualMachinesPage vms)
+            vms.NotifyWindowFocused();
+        else if (PageContent.Content is HostPage host)
+            host.NotifyWindowFocused();
+    }
 
     private void OnNavigationDisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
     {

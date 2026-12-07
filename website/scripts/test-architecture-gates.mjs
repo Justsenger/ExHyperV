@@ -1439,3 +1439,50 @@ test('M4-3: Bespoke canvas Core session types exist as public contracts in API.j
   }
   assert.deepEqual(missing, [], `Invalid bespokeCanvas Core session contracts:\n${missing.join('\n')}`);
 });
+
+test('G5-1: WoW visibilitychange sync, scroll selectors, and host/VM edit protection hold', async () => {
+  const hostPagePath = path.join(wowScriptsRoot, 'host', 'page.js');
+  const hostPageSrc = fs.readFileSync(hostPagePath, 'utf8');
+  for (const requiredSel of [
+    '.tc-left-rail',
+    '.tc-right-card',
+    '.tc-canvas-body',
+    '.vm-overview-scroll',
+    '.settings-host-scroll',
+    '.host-flat-scroll'
+  ]) {
+    assert.ok(hostPageSrc.includes(`'${requiredSel}'`), `Missing scroll selector ${requiredSel} in host/page.js`);
+  }
+
+  const serverAdapterSrc = fs.readFileSync(path.join(wowScriptsRoot, 'server-adapter.js'), 'utf8');
+  assert.ok(serverAdapterSrc.includes("addEventListener('visibilitychange'"), 'Missing visibilitychange listener in server-adapter.js');
+  assert.ok(serverAdapterSrc.includes('SLOW_POLL_MS'), 'Missing low-frequency host/detail polling interval in server-adapter.js');
+  assert.ok(serverAdapterSrc.includes('telemetryPausedByVisibility'), 'Missing telemetry pause flag in server-adapter.js');
+
+  const vmDataSyncSrc = fs.readFileSync(path.join(wowScriptsRoot, 'app', 'vm-data-sync.js'), 'utf8');
+  assert.ok(vmDataSyncSrc.includes('getSyncContext'), 'Missing getSyncContext hook in vm-data-sync.js');
+  assert.ok(vmDataSyncSrc.includes('hasDirtyVmFormEdits'), 'Missing hasDirtyVmFormEdits guard in vm-data-sync.js');
+
+  const hostStateMod = await import(pathToFileURL(path.join(wowScriptsRoot, 'host', 'state.js')).href);
+  const hostPageMod = await import(pathToFileURL(hostPagePath).href);
+  try {
+    hostPageMod.resetHostToDemo();
+    hostStateMod.hostState.saved.macMin = '00-15-5D-01-00-00';
+    hostStateMod.hostState.saved.macMax = '00-15-5D-01-FF-FF';
+    hostStateMod.hostState.draft.macMin = 'AA-BB-CC-DD-EE-01';
+    hostStateMod.hostState.draft.macMax = '00-15-5D-01-FF-FF';
+
+    hostPageMod.applyLiveHostSnapshot({
+      saved: { macMin: '00-15-5D-02-00-00', macMax: '00-15-5D-02-FF-FF' },
+      policy: { numaSpanning: true },
+      vmGroups: [{ id: '00000000-0000-0000-0000-000000000001', name: 'G1', vmIds: [] }]
+    });
+
+    assert.equal(hostStateMod.hostState.saved.macMin, '00-15-5D-02-00-00');
+    assert.equal(hostStateMod.hostState.draft.macMin, 'AA-BB-CC-DD-EE-01');
+    assert.equal(hostStateMod.hostState.draft.numaSpanning, true);
+    assert.equal(hostStateMod.hostState.vmGroups.length, 1);
+  } finally {
+    hostPageMod.resetHostToDemo();
+  }
+});
