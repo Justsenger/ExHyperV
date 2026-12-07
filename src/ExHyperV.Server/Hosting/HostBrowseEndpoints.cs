@@ -161,19 +161,20 @@ internal static class HostBrowseEndpoints
         try { return reader(); } catch { return null; }
     }
 
+    private static StateTempDirectory VtpmTemp(LaunchOptions options) => new(options.StateDirectory, "tmp-vtpm", credential: true);
+
     private static async Task<IResult> ExportGuardianCertificateAsync(LaunchOptions options, Guid vmId, HttpContext context)
     {
         RequireSession(context, options, "vm", write: true);
         if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Browse_InvalidVmId"));
 
-        string tempDir = Path.Combine(options.StateDirectory, "tmp-vtpm");
-        Directory.CreateDirectory(tempDir);
-        string tempPath = Path.Combine(tempDir, $"guardian-{vmId:N}-{Guid.NewGuid():N}.xml");
+        var vtpmTemp = VtpmTemp(options);
+        string tempPath = vtpmTemp.PrepareFilePath($"guardian-{vmId:N}-{Guid.NewGuid():N}.xml");
         try
         {
             var result = await VmSecurityService.ExportLocalGuardianAsync(vmId, tempPath);
             if (!result.Success) return MapCoreFailure(result);
-            string xmlContent = await File.ReadAllTextAsync(tempPath, context.RequestAborted);
+            string xmlContent = await vtpmTemp.ReadAllTextVerifiedAsync(tempPath, context.RequestAborted);
             return Results.Ok(new
             {
                 fileName = $"{Environment.MachineName}-Guardian.xml",
@@ -182,7 +183,7 @@ internal static class HostBrowseEndpoints
         }
         finally
         {
-            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            try { vtpmTemp.TryDelete(tempPath); } catch { }
         }
     }
 
@@ -234,10 +235,8 @@ internal static class HostBrowseEndpoints
                 throw new ArgumentException(L.Get("Browse_CertInvalidXml"));
             }
 
-            string tempDir = Path.Combine(options.StateDirectory, "tmp-vtpm");
-            Directory.CreateDirectory(tempDir);
-            tempPath = Path.Combine(tempDir, $"grant-{vmId:N}-{Guid.NewGuid():N}.xml");
-            await File.WriteAllTextAsync(tempPath, body.XmlContent, context.RequestAborted);
+            var vtpmTemp = VtpmTemp(options);
+            tempPath = await vtpmTemp.WriteNewTextAsync($"grant-{vmId:N}-{Guid.NewGuid():N}.xml", body.XmlContent, context.RequestAborted);
             effectivePath = tempPath;
         }
         else if (!string.IsNullOrWhiteSpace(body.HostPath))
@@ -259,7 +258,7 @@ internal static class HostBrowseEndpoints
         {
             if (tempPath != null)
             {
-                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                try { VtpmTemp(options).TryDelete(tempPath); } catch { }
             }
         }
     }

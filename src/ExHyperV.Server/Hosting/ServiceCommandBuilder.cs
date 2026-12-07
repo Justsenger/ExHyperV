@@ -50,8 +50,26 @@ internal static class ServiceCommandBuilder
         return "\"" + value + new string('\\', value.Length - value.TrimEnd('\\').Length) + "\"";
     }
 
+    internal static void ValidateInstall(LaunchOptions options, string? rootToken = null)
+    {
+        if (options.Command != Command.Install) throw new ArgumentException(L.Get("Service_CommandRequired"));
+        _ = ValidateName(options.ServiceName);
+        var store = new PasswordStore(options.StateDirectory);
+        store.EnsureDirectory();
+        bool hasPassword = store.Load() != null;
+        string? effectiveToken = rootToken
+            ?? Environment.GetEnvironmentVariable("EXHYPERV_SERVER_TOKEN")
+            ?? Environment.GetEnvironmentVariable("EXHYPERV_SERVER_TOKEN", EnvironmentVariableTarget.Machine);
+        if (!string.IsNullOrEmpty(effectiveToken) && !Authentication.ValidToken(effectiveToken))
+            throw new ArgumentException(L.Get("Auth_InvalidTokenFormat"));
+        if (!hasPassword && string.IsNullOrEmpty(effectiveToken))
+            throw new ArgumentException(L.Get("Auth_ServiceRequiresCredential"));
+    }
+
     internal static async Task<int> Execute(LaunchOptions options, string[] args)
     {
+        if (options.Command == Command.Install)
+            ValidateInstall(options);
         using var process = Process.Start(Build(options, Environment.ProcessPath!, args))!;
         await process.WaitForExitAsync();
         return process.ExitCode;

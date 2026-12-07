@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
 using ZipArchive = ExHyperV.Tools.CoreZipArchive;
 using ZipArchiveEntry = ExHyperV.Tools.CoreZipArchive.CoreZipEntry;
 using System.Management;
@@ -9,6 +11,7 @@ using System.Xml.Linq;
 using ExHyperV.Models;
 using ExHyperV.Tools;
 using ExHyperV.Vmcx;
+using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Services;
 
@@ -385,6 +388,7 @@ public static partial class VmImportService
             throw new DirectoryNotFoundException(SR.VmImport_SelectedFolderNotFound);
 
         string fullRoot = Path.GetFullPath(sourcePath);
+        EnsureDirectoryTreeNoReparse(fullRoot);
         string[] candidates = Directory.GetFiles(fullRoot, "*.vmcx", SearchOption.AllDirectories)
             .Where(IsMainConfigurationPath)
             .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
@@ -593,9 +597,27 @@ public static partial class VmImportService
                     continue;
                 }
 
-                VhdMetadata metadata = await ReadArchiveDiskMetadataAsync(
-                    entry,
-                    cancellationToken);
+                VhdMetadata metadata;
+                try
+                {
+                    metadata = await ReadArchiveDiskMetadataAsync(
+                        entry,
+                        cancellationToken);
+                    await ValidateArchiveParentChainAsync(
+                        session,
+                        entryName!,
+                        metadata.ParentPath,
+                        entries,
+                        cancellationToken);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex)
+                {
+                    session.Preview.AddDisk(CreateMissingDiskPreview(reference));
+                    session.Preview.AddIssue(ex.Message);
+                    continue;
+                }
+
                 session.Preview.AddDisk(new VmImportDiskPreview
                 {
                     Name = Path.GetFileName(entry.FullName),
@@ -619,7 +641,8 @@ public static partial class VmImportService
         {
             cancellationToken.ThrowIfCancellationRequested();
             string sourcePath = ResolveSourceDiskPath(session, reference.ConfiguredPath);
-            if (!File.Exists(sourcePath))
+            if (!File.Exists(sourcePath)
+                || (session.PlacementMode == VmImportPlacementMode.HostDirectories && !IsWithinAllowedHostCopyRoots(session, sourcePath)))
             {
                 session.Preview.AddDisk(CreateMissingDiskPreview(reference));
                 session.Preview.AddIssue(
@@ -627,8 +650,28 @@ public static partial class VmImportService
                 continue;
             }
 
-            VhdMetadata metadata = await ReadLocalVhdMetadataAsync(sourcePath, cancellationToken);
-            long actualSize = new FileInfo(sourcePath).Length;
+            VhdMetadata metadata;
+            long actualSize;
+            try
+            {
+                EnsureVerifiedDiskFile(sourcePath, requireSingleLink: session.PlacementMode == VmImportPlacementMode.HostDirectories);
+                metadata = await ReadLocalVhdMetadataAsync(sourcePath, cancellationToken);
+                await ValidateFolderDiskChainAsync(
+                    session,
+                    sourcePath,
+                    metadata.ParentPath,
+                    requireSingleLink: session.PlacementMode == VmImportPlacementMode.HostDirectories,
+                    cancellationToken);
+                actualSize = new FileInfo(sourcePath).Length;
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                session.Preview.AddDisk(CreateMissingDiskPreview(reference));
+                session.Preview.AddIssue(ex.Message);
+                continue;
+            }
+
             session.Preview.AddDisk(new VmImportDiskPreview
             {
                 Name = Path.GetFileName(sourcePath),
@@ -646,15 +689,84 @@ public static partial class VmImportService
         }
     }
 
+    private static async Task ReadAndCheckArchiveParentAsync(
+        VmImportSession session,
+        string childEntryName,
+        string? parentLocator,
+        IReadOnlyDictionary<string, ZipArchiveEntry> entries,
+        HashSet<string> visitedEntries,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(parentLocator)) return;
+        RequireSupportedDiskExtension(parentLocator);
+        if (!TryFindArchiveDiskEntry(session, parentLocator, childEntryName, out string? parentEntryName)
+            || parentEntryName == null
+            || !entries.TryGetValue(parentEntryName, out ZipArchiveEntry? parentEntry))
+        {
+            throw new InvalidDataException(SR.VmImport_DiskTargetPathOutOfBounds);
+        }
+        if (!visitedEntries.Add(NormalizeEntryName(parentEntry.FullName)))
+            throw new InvalidDataException(SR.VmImport_CircularDifferencingDiskChain);
+
+        VhdMetadata parentMeta = await ReadArchiveDiskMetadataAsync(parentEntry, cancellationToken);
+        await ReadAndCheckArchiveParentAsync(
+            session,
+            NormalizeEntryName(parentEntry.FullName),
+            parentMeta.ParentPath,
+            entries,
+            visitedEntries,
+            cancellationToken);
+    }
+
+    private static Task ValidateArchiveParentChainAsync(
+        VmImportSession session,
+        string childEntryName,
+        string? parentLocator,
+        IReadOnlyDictionary<string, ZipArchiveEntry> entries,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(parentLocator)) return Task.CompletedTask;
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { NormalizeEntryName(childEntryName) };
+        return ReadAndCheckArchiveParentAsync(session, childEntryName, parentLocator, entries, visited, cancellationToken);
+    }
+
+    private static async Task ValidateFolderDiskChainAsync(
+        VmImportSession session,
+        string childPath,
+        string? initialParentLocator,
+        bool requireSingleLink,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(initialParentLocator)) return;
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(childPath) };
+        string currentChild = Path.GetFullPath(childPath);
+        string? locator = initialParentLocator;
+        while (!string.IsNullOrWhiteSpace(locator))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string parent = ResolveParentDiskPath(session, currentChild, locator);
+            RequireSupportedDiskExtension(parent);
+            RequireAllowedDiskInSessionBounds(session, parent);
+            if (!File.Exists(parent))
+                throw new FileNotFoundException(SR.VmImport_DifferencingDiskChainIncomplete, parent);
+            if (!visited.Add(Path.GetFullPath(parent)))
+                throw new InvalidDataException(SR.VmImport_CircularDifferencingDiskChain);
+            EnsureVerifiedDiskFile(parent, requireSingleLink);
+            VhdMetadata parentMeta = await ReadLocalVhdMetadataAsync(parent, cancellationToken);
+            currentChild = Path.GetFullPath(parent);
+            locator = parentMeta.ParentPath;
+        }
+    }
+
     private static async Task<VhdMetadata> ReadArchiveDiskMetadataAsync(
         ZipArchiveEntry entry,
         CancellationToken cancellationToken)
     {
         string extension = Path.GetExtension(entry.FullName);
-        // VHD 的关键页脚位于文件末尾；压缩条目若不可寻址，为了预览它而顺序读取整块
-        // 大磁盘得不偿失。此时以条目大小兜底，VHDX/AVHDX 的元数据位于文件头部，可快速读取。
-        if (extension.Equals(".vhd", StringComparison.OrdinalIgnoreCase)
-            || extension.Equals(".avhd", StringComparison.OrdinalIgnoreCase))
+        // VHD 的关键页脚位于文件末尾；大体积压缩条目顺序跳过耗时高，对小条目仍直接核验页脚与差分父链。
+        if ((extension.Equals(".vhd", StringComparison.OrdinalIgnoreCase)
+             || extension.Equals(".avhd", StringComparison.OrdinalIgnoreCase))
+            && entry.Length > 16L * 1024 * 1024)
         {
             return new VhdMetadata(
                 extension.TrimStart('.').ToUpperInvariant(),
@@ -811,6 +923,8 @@ public static partial class VmImportService
         foreach (var allocation in allocations)
         {
             string resolved = ResolveSourceDiskPath(session, allocation.HostResource);
+            RequireSupportedDiskExtension(resolved);
+            RequireAllowedDiskInSessionBounds(session, resolved);
             if (!File.Exists(resolved)) throw new FileNotFoundException(SR.VmImport_VirtualDiskNotFound, allocation.HostResource);
             await AddDiskChainAsync(session, resolved, sourcePaths, parentByChild, cancellationToken);
         }
@@ -855,8 +969,7 @@ public static partial class VmImportService
                 continue;
 
             Directory.CreateDirectory(Path.GetDirectoryName(pair.Value)!);
-            await using var input = new FileStream(pair.Key, FileMode.Open, FileAccess.Read, FileShare.Read,
-                buffer.Length, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await using var input = OpenVerifiedSourceDiskForCopy(session, pair.Key, buffer.Length);
             await using var output = new FileStream(pair.Value, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                 buffer.Length, FileOptions.Asynchronous | FileOptions.SequentialScan);
             int read;
@@ -905,8 +1018,13 @@ public static partial class VmImportService
         {
             cancellationToken.ThrowIfCancellationRequested();
             string source = ResolveSourceDiskPath(session, allocation.HostResource);
+            RequireSupportedDiskExtension(source);
+            RequireAllowedDiskInSessionBounds(session, source);
             if (!File.Exists(source))
                 throw new FileNotFoundException(SR.VmImport_DirectoryDiskNotFound, allocation.HostResource);
+            EnsureVerifiedDiskFile(source, requireSingleLink: false);
+            VhdMetadata metadata = await ReadLocalVhdMetadataAsync(source, cancellationToken);
+            await ValidateFolderDiskChainAsync(session, source, metadata.ParentPath, requireSingleLink: false, cancellationToken);
             sourceByAllocation[allocation.Path] = source;
         }
 
@@ -965,7 +1083,10 @@ public static partial class VmImportService
         while (visited.Add(current))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            RequireSupportedDiskExtension(current);
+            RequireAllowedDiskInSessionBounds(session, current);
             if (!File.Exists(current)) throw new FileNotFoundException(SR.VmImport_DifferencingDiskChainIncomplete, current);
+            EnsureVerifiedDiskFile(current, requireSingleLink: session.PlacementMode == VmImportPlacementMode.HostDirectories);
             paths.Add(current);
             VhdMetadata metadata = await ReadLocalVhdMetadataAsync(current, cancellationToken);
             if (string.IsNullOrWhiteSpace(metadata.ParentPath)) return;
@@ -1438,11 +1559,15 @@ public static partial class VmImportService
         => new(SR.VmImport_ZipEntryVerifyFailed(entry.FullName));
 
     private static Task<VhdMetadata> ReadLocalVhdMetadataAsync(string path, CancellationToken cancellationToken)
-        => ReadVhdMetadataFromFactoryAsync(
+    {
+        RequireSupportedDiskExtension(path);
+        EnsureVerifiedDiskFile(path, requireSingleLink: false);
+        return ReadVhdMetadataFromFactoryAsync(
             () => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete),
             new FileInfo(path).Length,
             Path.GetExtension(path),
             cancellationToken);
+    }
 
     private static async Task<VhdMetadata> ReadVhdMetadataFromFactoryAsync(
         Func<Stream> streamFactory,
@@ -1456,7 +1581,7 @@ public static partial class VmImportService
         if (extension.Equals(".vhd", StringComparison.OrdinalIgnoreCase)
             || extension.Equals(".avhd", StringComparison.OrdinalIgnoreCase))
             return await ReadVhdMetadataAsync(streamFactory, length, cancellationToken);
-        return new VhdMetadata(extension.TrimStart('.').ToUpperInvariant(), string.Empty, 0, null);
+        throw new InvalidDataException(SR.VmImport_InvalidVhdxSignature);
     }
 
     private static async Task<VhdMetadata> ReadVhdxMetadataAsync(
@@ -1744,14 +1869,16 @@ public static partial class VmImportService
 
     private static string ResolveSourceDiskPathCore(VmImportSession session, string configuredPath)
     {
-        if (session.SourceKind == VmImportSourceKind.Zip && session.ArchiveFullyExtracted)
+        if (session.SourceKind == VmImportSourceKind.Zip)
         {
-            if (TryFindArchiveDiskEntry(session, configuredPath, null, out string? entryName)
+            if (session.ArchiveFullyExtracted
+                && TryFindArchiveDiskEntry(session, configuredPath, null, out string? entryName)
                 && entryName != null
                 && session.ExtractedArchivePaths?.TryGetValue(entryName, out string? extracted) == true)
             {
-                return extracted;
+                return Path.GetFullPath(extracted);
             }
+            throw new InvalidDataException(SR.VmImport_VirtualDiskPathNotFound(Path.GetFileName(configuredPath)));
         }
 
         // 来源目录优先于配置里记录的旧绝对路径。Hyper-V 导出会复制 VHD，但 VMCX
@@ -1768,23 +1895,63 @@ public static partial class VmImportService
         imported = FindUniqueSourceFile(session.TargetDiskRoot, Path.GetFileName(configuredPath));
         if (imported != null) return imported;
 
-        // 非导出布局可以合法引用目录外的既有磁盘；仅当所选目录内确实没有同名盘时回退。
+        if (session.PlacementMode == VmImportPlacementMode.HostDirectories)
+        {
+            string missingName = Path.GetFileName(configuredPath);
+            if (string.IsNullOrWhiteSpace(missingName)) missingName = "__missing__.vhdx";
+            return Path.Combine(session.SourceRoot, "__outside_source__", missingName);
+        }
+
+        // 原位注册（ExistingDirectory，不拷贝磁盘文件）允许引用目录外既有虚拟磁盘，后续强制校验扩展名、无重解析点与真实 VHD/VHDX 头。
         return File.Exists(configuredPath) ? Path.GetFullPath(configuredPath) : configuredPath;
     }
 
-    private static string ResolveParentDiskPath(
+    internal static string ResolveParentDiskPath(
         VmImportSession session,
         string childPath,
         string parentLocator)
     {
-        string relative = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(childPath)!, parentLocator));
-        if (!Path.IsPathRooted(parentLocator) && File.Exists(relative)) return relative;
+        RequireSupportedDiskExtension(parentLocator);
+        string? relative = !Path.IsPathRooted(parentLocator)
+            ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(childPath)!, parentLocator))
+            : null;
 
+        if (session.SourceKind == VmImportSourceKind.Zip)
+        {
+            if (relative != null && IsExtractedArchiveDiskPath(session, relative) && File.Exists(relative))
+                return relative;
+
+            string? childEntry = session.ExtractedArchivePaths?
+                .FirstOrDefault(pair => string.Equals(Path.GetFullPath(pair.Value), Path.GetFullPath(childPath), StringComparison.OrdinalIgnoreCase))
+                .Key;
+            if (TryFindArchiveDiskEntry(session, parentLocator, childEntry, out string? entryName)
+                && entryName != null
+                && session.ExtractedArchivePaths?.TryGetValue(entryName, out string? extracted) == true)
+            {
+                return Path.GetFullPath(extracted);
+            }
+
+            throw new InvalidDataException(SR.VmImport_DiskTargetPathOutOfBounds);
+        }
+
+        if (session.PlacementMode == VmImportPlacementMode.HostDirectories)
+        {
+            if (relative != null && IsWithinAllowedHostCopyRoots(session, relative) && File.Exists(relative))
+                return relative;
+
+            string? inBounds = FindUniqueSourceFile(session.TargetDiskRoot, Path.GetFileName(parentLocator));
+            inBounds ??= FindUniqueSourceFile(session.SourceRoot, Path.GetFileName(parentLocator));
+            if (inBounds != null) return inBounds;
+
+            throw new InvalidDataException(SR.VmImport_DiskTargetPathOutOfBounds);
+        }
+
+        if (relative != null && File.Exists(relative)) return relative;
         string? imported = FindUniqueSourceFile(session.TargetDiskRoot, Path.GetFileName(parentLocator));
         imported ??= FindUniqueSourceFile(session.SourceRoot, Path.GetFileName(parentLocator));
         if (imported != null) return imported;
         if (Path.IsPathRooted(parentLocator)) return Path.GetFullPath(parentLocator);
-        return relative;
+        return relative!;
     }
 
     private static string? FindUniqueSourceFile(string root, string fileName)
@@ -1995,4 +2162,183 @@ public static partial class VmImportService
         }
         catch { return false; }
     }
+
+    private const uint ImportGenericRead = 0x80000000u;
+    private const uint ImportFileFlagBackupSemantics = 0x02000000u;
+    private const uint ImportFileFlagOpenReparsePoint = 0x00200000u;
+    private const uint ImportFileFlagSequentialScan = 0x08000000u;
+    private const uint ImportFileFlagOverlapped = 0x40000000u;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ImportByHandleFileInfo
+    {
+        public uint FileAttributes;
+        public uint CreationTimeLow, CreationTimeHigh;
+        public uint LastAccessTimeLow, LastAccessTimeHigh;
+        public uint LastWriteTimeLow, LastWriteTimeHigh;
+        public uint VolumeSerialNumber;
+        public uint FileSizeHigh, FileSizeLow;
+        public uint NumberOfLinks;
+        public uint FileIndexHigh, FileIndexLow;
+    }
+
+    internal static void RequireSupportedDiskExtension(string path)
+    {
+        string ext = Path.GetExtension(path);
+        if (string.IsNullOrWhiteSpace(ext) || !DiskExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidDataException(SR.VmImport_InvalidVhdxSignature);
+    }
+
+    internal static void EnsureDirectoryTreeNoReparse(string root)
+    {
+        string full = Path.GetFullPath(root);
+        VmPurgeFileSafety.EnsureNoReparse(full);
+        var stack = new Stack<string>();
+        stack.Push(full);
+        while (stack.Count > 0)
+        {
+            string dir = stack.Pop();
+            foreach (string entry in Directory.EnumerateFileSystemEntries(dir))
+            {
+                var attrs = File.GetAttributes(entry);
+                if ((attrs & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException(SR.Vm_ConfigCleanupReparsePointSkipped(entry));
+                if ((attrs & FileAttributes.Directory) != 0)
+                    stack.Push(entry);
+            }
+        }
+    }
+
+    private static bool IsExtractedArchiveDiskPath(VmImportSession session, string candidate)
+    {
+        if (session.ExtractedArchivePaths is not { Count: > 0 } map) return false;
+        string full = Path.GetFullPath(candidate);
+        foreach (string extracted in map.Values)
+        {
+            if (string.Equals(Path.GetFullPath(extracted), full, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool IsWithinAllowedHostCopyRoots(VmImportSession session, string path)
+    {
+        string full = Path.GetFullPath(path);
+        if (!string.IsNullOrWhiteSpace(session.SourceRoot) && IsWithin(full, session.SourceRoot))
+            return true;
+        if (!string.IsNullOrWhiteSpace(session.TargetDiskRoot) && IsWithin(full, session.TargetDiskRoot))
+            return true;
+        return false;
+    }
+
+    private static void RequireAllowedDiskInSessionBounds(VmImportSession session, string diskPath)
+    {
+        if (session.SourceKind == VmImportSourceKind.Zip)
+        {
+            if (session.ArchiveFullyExtracted && !IsExtractedArchiveDiskPath(session, diskPath))
+                throw new InvalidDataException(SR.VmImport_DiskTargetPathOutOfBounds);
+            return;
+        }
+
+        if (session.PlacementMode == VmImportPlacementMode.HostDirectories && !IsWithinAllowedHostCopyRoots(session, diskPath))
+            throw new InvalidDataException(SR.VmImport_DiskTargetPathOutOfBounds);
+    }
+
+    private static void EnsureVerifiedDiskFile(string path, bool requireSingleLink)
+    {
+        string full = Path.GetFullPath(path);
+        VmPurgeFileSafety.EnsureNoReparse(full);
+        using var handle = OpenImportHandleNoReparse(full, directory: false, asyncSequential: false);
+        if (!GetImportFileInformationByHandle(handle, out var info))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        if ((info.FileAttributes & ((uint)FileAttributes.ReparsePoint | (uint)FileAttributes.Directory)) != 0)
+            throw new IOException(SR.Vm_ConfigCleanupReparsePointSkipped(full));
+        if (requireSingleLink && info.NumberOfLinks != 1)
+            throw new IOException(SR.VmExport_SourceFileMultipleHardLinks + full);
+    }
+
+    private static FileStream OpenVerifiedSourceDiskForCopy(VmImportSession session, string sourcePath, int bufferSize)
+    {
+        string full = Path.GetFullPath(sourcePath);
+        RequireSupportedDiskExtension(full);
+        RequireAllowedDiskInSessionBounds(session, full);
+        VmPurgeFileSafety.EnsureNoReparse(full);
+
+        SafeFileHandle handle = OpenImportHandleNoReparse(full, directory: false, asyncSequential: true);
+        try
+        {
+            if (!GetImportFileInformationByHandle(handle, out var info))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            if ((info.FileAttributes & ((uint)FileAttributes.ReparsePoint | (uint)FileAttributes.Directory)) != 0)
+                throw new IOException(SR.Vm_ConfigCleanupReparsePointSkipped(full));
+            if (info.NumberOfLinks != 1)
+                throw new IOException(SR.VmExport_SourceFileMultipleHardLinks + full);
+
+            string fileFinal = GetImportFinalPath(handle);
+            bool withinFinalRoot = false;
+            foreach (string? rootCandidate in new[] { session.SourceRoot, session.TargetDiskRoot })
+            {
+                if (string.IsNullOrWhiteSpace(rootCandidate) || !Directory.Exists(rootCandidate)) continue;
+                using var rootHandle = OpenImportHandleNoReparse(Path.GetFullPath(rootCandidate), directory: true, asyncSequential: false);
+                string rootFinal = GetImportFinalPath(rootHandle);
+                if (IsWithin(fileFinal, rootFinal))
+                {
+                    withinFinalRoot = true;
+                    break;
+                }
+            }
+            if (!withinFinalRoot)
+                throw new InvalidDataException(SR.VmImport_DiskTargetPathOutOfBounds);
+
+            var stream = new FileStream(handle, FileAccess.Read, bufferSize, isAsync: true);
+            handle = null!;
+            return stream;
+        }
+        finally
+        {
+            handle?.Dispose();
+        }
+    }
+
+    private static SafeFileHandle OpenImportHandleNoReparse(string fullPath, bool directory, bool asyncSequential)
+    {
+        uint flags = ImportFileFlagOpenReparsePoint
+            | (directory ? ImportFileFlagBackupSemantics : 0u)
+            | (asyncSequential ? (ImportFileFlagOverlapped | ImportFileFlagSequentialScan) : 0u);
+        var share = directory ? (FileShare.ReadWrite | FileShare.Delete) : FileShare.Read;
+        var handle = CreateImportFileW(fullPath, ImportGenericRead, share, 0, FileMode.Open, flags, 0);
+        if (handle.IsInvalid)
+        {
+            int err = Marshal.GetLastWin32Error();
+            handle.Dispose();
+            if (err is 2 or 3)
+                throw new FileNotFoundException(SR.VmImport_VirtualDiskNotFound, fullPath);
+            throw new Win32Exception(err);
+        }
+        return handle;
+    }
+
+    private static string GetImportFinalPath(SafeFileHandle handle)
+    {
+        var sb = new StringBuilder(32768);
+        uint len = GetImportFinalPathNameByHandleW(handle, sb, (uint)sb.Capacity, 0);
+        if (len == 0 || len >= sb.Capacity)
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        string raw = sb.ToString();
+        if (raw.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
+            return @"\\" + raw[8..];
+        if (raw.StartsWith(@"\\?\", StringComparison.OrdinalIgnoreCase))
+            return raw[4..];
+        return Path.GetFullPath(raw);
+    }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    private static extern SafeFileHandle CreateImportFileW(string lpFileName, uint dwDesiredAccess, FileShare dwShareMode, nint lpSecurityAttributes, FileMode dwCreationDisposition, uint dwFlagsAndAttributes, nint hTemplateFile);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandle", SetLastError = true, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetImportFileInformationByHandle(SafeFileHandle hFile, out ImportByHandleFileInfo lpFileInformation);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    private static extern uint GetImportFinalPathNameByHandleW(SafeFileHandle hFile, StringBuilder lpszFilePath, uint cchFilePath, uint dwFlags);
 }

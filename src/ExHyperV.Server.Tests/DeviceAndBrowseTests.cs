@@ -112,6 +112,114 @@ public sealed class DeviceAndBrowseTests
         }
     }
 
+    [TestMethod]
+    public async Task StateTempDirectoriesProtectAclAllowSubsequentPasswordSaveAndRejectJunctions()
+    {
+        string weakParent = Path.Combine(TestStorage.CreatePath(), "weak-parent");
+        Directory.CreateDirectory(weakParent);
+        var usersSid = new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.BuiltinUsersSid, null);
+        var parentInfo = new DirectoryInfo(weakParent);
+        var parentAcl = parentInfo.GetAccessControl();
+        parentAcl.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+            usersSid,
+            System.Security.AccessControl.FileSystemRights.FullControl,
+            System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit,
+            System.Security.AccessControl.PropagationFlags.None,
+            System.Security.AccessControl.AccessControlType.Allow));
+        parentInfo.SetAccessControl(parentAcl);
+
+        string freshStateDir = Path.Combine(weakParent, "ExHyperV.Server");
+        var vtpmStore = new StateTempDirectory(freshStateDir, "tmp-vtpm", credential: true);
+        string written = await vtpmStore.WriteNewTextAsync("grant-test.xml", "<Guardian />", CancellationToken.None);
+        Assert.AreEqual("<Guardian />", await vtpmStore.ReadAllTextVerifiedAsync(written, CancellationToken.None));
+        vtpmStore.TryDelete(written);
+
+        foreach (string dir in new[] { freshStateDir, Path.Combine(freshStateDir, "tmp-vtpm") })
+        {
+            var acl = new DirectoryInfo(dir).GetAccessControl();
+            Assert.IsTrue(acl.AreAccessRulesProtected, dir);
+            bool hasUsersRule = acl.GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier))
+                .OfType<System.Security.AccessControl.FileSystemAccessRule>()
+                .Any(r => r.IdentityReference.Equals(usersSid));
+            Assert.IsFalse(hasUsersRule, $"Unexpected BUILTIN\\Users rule on {dir}");
+        }
+
+        // Subsequent PasswordStore.Save/Load must not self-lock with State_InsecureOwnerOrAcl.
+        var pwdStore = new PasswordStore(freshStateDir);
+        pwdStore.Save(PasswordHash.Create("post-vtpm-secret"));
+        Assert.IsTrue(pwdStore.Load()!.Verify("post-vtpm-secret"));
+
+        // Replace tmp-camera and tmp-vtpm with NTFS junctions pointing to an external directory with a sentinel file.
+        using var peer = new DeviceIpcPeer();
+        await using var host = await SocketHost.Start(args: ["--toolsets", "console,host,vm,devices"], configure: services =>
+        {
+            services.AddSingleton<ConsoleIpcDiscovery>(peer);
+            services.AddSingleton<IConsoleSessionFactory>(new FakeConsole());
+        }, root: Root);
+        host.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
+
+        string hostStateDir = host.App.Services.GetRequiredService<LaunchOptions>().StateDirectory;
+        string victimDir = Path.Combine(weakParent, "victim");
+        Directory.CreateDirectory(victimDir);
+        string sentinelPath = Path.Combine(victimDir, "sentinel.txt");
+        await File.WriteAllTextAsync(sentinelPath, "must-survive");
+
+        foreach (string sub in new[] { "tmp-camera", "tmp-vtpm" })
+        {
+            string subPath = Path.Combine(hostStateDir, sub);
+            if (Directory.Exists(subPath)) Directory.Delete(subPath, recursive: true);
+            var mklink = new System.Diagnostics.ProcessStartInfo("cmd.exe")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            mklink.ArgumentList.Add("/c");
+            mklink.ArgumentList.Add("mklink");
+            mklink.ArgumentList.Add("/J");
+            mklink.ArgumentList.Add(subPath);
+            mklink.ArgumentList.Add(victimDir);
+            using var proc = System.Diagnostics.Process.Start(mklink)!;
+            await proc.WaitForExitAsync();
+            Assert.AreEqual(0, proc.ExitCode);
+        }
+
+        try
+        {
+            var vmId = Guid.NewGuid();
+            using (var stopRes = await host.Http.PostAsJsonAsync($"vms/{vmId}/console/devices/camera/stop", new { id = new string('b', 64) }))
+                Assert.AreEqual(HttpStatusCode.Forbidden, stopRes.StatusCode);
+
+            using (var multipart = new MultipartFormDataContent())
+            using (var content = new ByteArrayContent([0x00, 0x01, 0x02, 0x03]))
+            {
+                content.Headers.ContentType = MediaTypeHeaderValue.Parse("video/mp4");
+                multipart.Add(content, "file", "clip.mp4");
+                using var uploadRes = await host.Http.PostAsync($"vms/{vmId}/console/devices/camera/startFile", multipart);
+                Assert.AreEqual(HttpStatusCode.Forbidden, uploadRes.StatusCode);
+            }
+
+            using (var grantRes = await host.Http.PostAsJsonAsync($"vms/{vmId}/vtpm/grant-host", new { xmlContent = "<Guardian />" }))
+                Assert.AreEqual(HttpStatusCode.Forbidden, grantRes.StatusCode);
+
+            using (var exportRes = await host.Http.PostAsync($"vms/{vmId}/vtpm/guardian-cert/export", null))
+                Assert.AreEqual(HttpStatusCode.Forbidden, exportRes.StatusCode);
+
+            Assert.IsTrue(File.Exists(sentinelPath));
+            Assert.AreEqual("must-survive", await File.ReadAllTextAsync(sentinelPath));
+            Assert.AreEqual(1, Directory.GetFileSystemEntries(victimDir).Length);
+        }
+        finally
+        {
+            foreach (string sub in new[] { "tmp-camera", "tmp-vtpm" })
+            {
+                string subPath = Path.Combine(hostStateDir, sub);
+                if (Directory.Exists(subPath) && (File.GetAttributes(subPath) & FileAttributes.ReparsePoint) != 0)
+                    Directory.Delete(subPath, recursive: false);
+            }
+            TestStorage.Delete(Path.GetDirectoryName(weakParent)!);
+        }
+    }
+
     private sealed class ZeroFillHttpContent(long totalBytes) : HttpContent
     {
         protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)

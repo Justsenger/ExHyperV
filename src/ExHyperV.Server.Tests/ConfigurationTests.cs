@@ -85,7 +85,8 @@ public sealed class ConfigurationTests
         foreach (var invalid in new[] { "/name", "-start", "two words", "a&b", "a\"b", "a\r\nb", new string('a', 81) })
             Assert.Throws<ArgumentException>(() => LaunchOptions.Parse(["--install-service", "--service-name", invalid]));
         Assert.AreEqual("ExHyperV.Server", LaunchOptions.Parse(["--uninstall-service"]).ServiceName);
-        await using var host = await SocketHost.Start(["--service", "--service-name", "ExHyperV.Test-1"]);
+        await Assert.ThrowsAsync<ArgumentException>(() => SocketHost.Start(["--service", "--service-name", "ExHyperV.Test-1"]));
+        await using var host = await SocketHost.Start(["--service", "--service-name", "ExHyperV.Test-1"], root: new string('S', 32));
         Assert.AreEqual(System.Net.HttpStatusCode.OK, (await host.Http.GetAsync("health")).StatusCode);
     }
 

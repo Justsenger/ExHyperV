@@ -592,6 +592,40 @@ public sealed class SecurityTests
         }
     }
 
+    [TestMethod]
+    public void ServiceModeAndInstallRequireCredentialsWhileInteractiveLoopbackRemainsOpen()
+    {
+        Assert.IsFalse(Create(new Clock()).Required);
+        Assert.Throws<ArgumentException>(() => Create(new Clock(), "--service"));
+
+        string? oldProcToken = Environment.GetEnvironmentVariable("EXHYPERV_SERVER_TOKEN");
+        string? machineToken = Environment.GetEnvironmentVariable("EXHYPERV_SERVER_TOKEN", EnvironmentVariableTarget.Machine);
+        try
+        {
+            Environment.SetEnvironmentVariable("EXHYPERV_SERVER_TOKEN", null);
+            var installOpts = LaunchOptions.Parse(["--install-service", "--state-dir", directory]);
+            if (string.IsNullOrEmpty(machineToken))
+            {
+                Assert.Throws<ArgumentException>(() => ServiceCommandBuilder.ValidateInstall(installOpts, rootToken: null));
+                Assert.IsTrue(new DirectoryInfo(directory).GetAccessControl().AreAccessRulesProtected);
+            }
+
+            ServiceCommandBuilder.ValidateInstall(installOpts, rootToken: Root);
+            var withToken = new Authentication(LaunchOptions.Parse(["--state-dir", directory, "--service"]), Root, new Clock());
+            Assert.IsTrue(withToken.Required);
+
+            new PasswordStore(directory).Save(PasswordHash.Create("service-password"));
+            if (string.IsNullOrEmpty(machineToken))
+                ServiceCommandBuilder.ValidateInstall(installOpts, rootToken: null);
+            var withPassword = Create(new Clock(), "--service");
+            Assert.IsTrue(withPassword.Required);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("EXHYPERV_SERVER_TOKEN", oldProcToken);
+        }
+    }
+
     private sealed class Clock : TimeProvider
     {
         private DateTimeOffset now = DateTimeOffset.UnixEpoch;

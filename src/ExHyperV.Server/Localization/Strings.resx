@@ -342,6 +342,9 @@ Non-loopback listening requires a configured token or password. Use HTTPS for re
   <data name="Auth_NonLoopbackRequiresCredential" xml:space="preserve">
     <value>Non-loopback listening requires credentials. Set EXHYPERV_SERVER_TOKEN or save an access password with --set-password.</value>
   </data>
+  <data name="Auth_ServiceRequiresCredential" xml:space="preserve">
+    <value>Windows service mode requires credentials. Set EXHYPERV_SERVER_TOKEN or save an access password with --set-password.</value>
+  </data>
   <data name="Auth_LoginInputInvalid" xml:space="preserve">
     <value>Provide either a password or a root token. Client name can be at most 128 characters.</value>
   </data>

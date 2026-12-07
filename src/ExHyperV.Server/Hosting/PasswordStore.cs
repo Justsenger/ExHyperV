@@ -85,7 +85,21 @@ internal class StateFiles(string directory, bool credential = false)
         public uint FileIndexLow;
     }
 
+    internal void EnsureDirectory()
+    {
+        VerifyAncestors();
+        CreateProtectedDirectory();
+        VerifyDirectory();
+    }
+
+    internal void VerifyExistingDirectory() => VerifyDirectory();
+
     protected string StatePath(string name) => Path.Combine(directory, name);
+
+    private sealed class NamedFileStream(SafeFileHandle handle, string verifiedPath) : FileStream(handle, FileAccess.Read)
+    {
+        public override string Name => verifiedPath;
+    }
 
     protected FileStream OpenVerifiedRead(string path)
     {
@@ -94,7 +108,7 @@ internal class StateFiles(string directory, bool credential = false)
         try
         {
             VerifyOpenFileHandle(handle);
-            var stream = new FileStream(handle, FileAccess.Read);
+            var stream = new NamedFileStream(handle, path);
             handle = null!;
             return stream;
         }
@@ -201,6 +215,7 @@ internal class StateFiles(string directory, bool credential = false)
         FileSystemAclExtensions.CreateDirectory((DirectorySecurity)ProtectedAcl(true), directory);
 
     internal static DirectorySecurity CreateProtectedDirectoryAcl() => (DirectorySecurity)ProtectedAcl(true);
+    internal static FileSecurity CreateProtectedFileAcl() => (FileSecurity)ProtectedAcl(false);
 
     private static FileSystemSecurity ProtectedAcl(bool forDirectory)
     {
@@ -209,9 +224,10 @@ internal class StateFiles(string directory, bool credential = false)
         using var identity = WindowsIdentity.GetCurrent();
         var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
         var principals = new HashSet<SecurityIdentifier> { administrators, new(WellKnownSidType.LocalSystemSid, null) };
-        if (new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+        bool isAdmin = identity.IsSystem || new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        if (isAdmin)
             security.SetOwner(administrators);
-        if (identity.User != null)
+        else if (identity.User != null)
             principals.Add(identity.User);
         foreach (var sid in principals)
         {
@@ -294,4 +310,109 @@ internal class StateFiles(string directory, bool credential = false)
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", ExactSpelling = true)]
     private static extern nint LocalFree(nint hMem);
+}
+
+internal sealed class StateTempDirectory(string rootStateDirectory, string subDirectoryName, bool credential = false)
+    : StateFiles(Path.Combine(rootStateDirectory, subDirectoryName), credential)
+{
+    private readonly StateFiles root = new(rootStateDirectory, credential: false);
+    private readonly string subDirectoryPath = Path.Combine(rootStateDirectory, subDirectoryName);
+
+    private static void RequireSingleFileName(string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName) || Path.GetFileName(fileName) != fileName || fileName is "." or "..")
+            throw new ArgumentException(L.Get("State_OpenFailed"));
+    }
+
+    internal string PrepareFilePath(string fileName)
+    {
+        RequireSingleFileName(fileName);
+        root.EnsureDirectory();
+        EnsureDirectory();
+        return StatePath(fileName);
+    }
+
+    internal (string FullPath, FileStream Stream) CreateNewFile(string fileName)
+    {
+        string fullPath = PrepareFilePath(fileName);
+        var stream = new FileInfo(fullPath).Create(
+            FileMode.CreateNew,
+            FileSystemRights.FullControl,
+            FileShare.None,
+            65536,
+            FileOptions.Asynchronous,
+            CreateProtectedFileAcl());
+        return (fullPath, stream);
+    }
+
+    internal FileStream OpenRead(string fullPath)
+    {
+        root.VerifyExistingDirectory();
+        return OpenVerifiedRead(fullPath);
+    }
+
+    internal async Task<string> ReadAllTextVerifiedAsync(string fullPath, CancellationToken token)
+    {
+        using var stream = OpenRead(fullPath);
+        using var reader = new StreamReader(stream, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return await reader.ReadToEndAsync(token);
+    }
+
+    internal async Task<string> WriteNewTextAsync(string fileName, string content, CancellationToken token)
+    {
+        var (fullPath, stream) = CreateNewFile(fileName);
+        try
+        {
+            await using (stream)
+            {
+                byte[] bytes = System.Text.Encoding.UTF8.GetBytes(content);
+                await stream.WriteAsync(bytes, token);
+                await stream.FlushAsync(token);
+            }
+            return fullPath;
+        }
+        catch
+        {
+            TryDelete(fullPath);
+            throw;
+        }
+    }
+
+    internal void TryDelete(string? fullPath)
+    {
+        if (string.IsNullOrEmpty(fullPath)) return;
+        try
+        {
+            root.VerifyExistingDirectory();
+            DeleteVerifiedFile(fullPath);
+        }
+        catch (FileNotFoundException) { }
+        catch (DirectoryNotFoundException) { }
+    }
+
+    internal void Prune(string? keepFullPath = null)
+    {
+        try
+        {
+            VerifyExistingDirectory();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return;
+        }
+
+        root.VerifyExistingDirectory();
+        foreach (string entry in Directory.EnumerateFileSystemEntries(subDirectoryPath))
+        {
+            if (keepFullPath != null && string.Equals(entry, keepFullPath, StringComparison.OrdinalIgnoreCase))
+                continue;
+            try
+            {
+                DeleteVerifiedFile(entry);
+            }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+            catch (IOException) { }
+        }
+    }
 }

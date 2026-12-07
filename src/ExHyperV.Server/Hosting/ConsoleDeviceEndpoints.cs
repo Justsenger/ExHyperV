@@ -23,22 +23,7 @@ internal static class ConsoleDeviceEndpoints
             ? ConsoleRights.DisplayMode
             : ConsoleRights.Control;
 
-    private static string CameraTempDir(LaunchOptions options) => Path.Combine(options.StateDirectory, "tmp-camera");
-
-    private static void TryPruneCameraTempDir(LaunchOptions options, string? keepPath = null)
-    {
-        try
-        {
-            string dir = CameraTempDir(options);
-            if (!Directory.Exists(dir)) return;
-            foreach (string file in Directory.EnumerateFiles(dir))
-            {
-                if (keepPath != null && string.Equals(file, keepPath, StringComparison.OrdinalIgnoreCase)) continue;
-                try { File.Delete(file); } catch { }
-            }
-        }
-        catch { }
-    }
+    private static StateTempDirectory CameraTemp(LaunchOptions options) => new(options.StateDirectory, "tmp-camera", credential: false);
 
     internal static void Map(RouteGroupBuilder api, LaunchOptions options)
     {
@@ -66,9 +51,10 @@ internal static class ConsoleDeviceEndpoints
             IpcMessage operation, string? id)
         {
             var (grant, canChange) = await AuthorizeAsync(vmId, context, directory, operation);
+            var cameraTemp = operation == IpcMessage.CameraStop ? CameraTemp(options) : null;
+            cameraTemp?.Prune();
             var discovery = context.RequestServices.GetService<ConsoleIpcDiscovery>();
             var result = await ConsoleDeviceClient.Call(vmId, grant.Subject, 2, operation, id, context.RequestAborted, discovery: discovery);
-            if (operation == IpcMessage.CameraStop) TryPruneCameraTempDir(options);
             return result with { CanChange = result.CanChange && canChange };
         }
 
@@ -94,18 +80,18 @@ internal static class ConsoleDeviceEndpoints
                 string ext = Path.GetExtension(file.FileName ?? string.Empty);
                 if (!AllowedCameraExtensions.Contains(ext))
                     throw new ArgumentException(L.Get("Device_CameraUnsupportedExt"));
-                string tempDir = CameraTempDir(options);
-                Directory.CreateDirectory(tempDir);
-                mediaPath = Path.Combine(tempDir, $"{vmId:N}_{Guid.NewGuid():N}{ext}");
+                var cameraTemp = CameraTemp(options);
+                var created = cameraTemp.CreateNewFile($"{vmId:N}_{Guid.NewGuid():N}{ext}");
+                mediaPath = created.FullPath;
                 uploadedTemp = true;
                 try
                 {
-                    await using (var target = new FileStream(mediaPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                        await file.CopyToAsync(target, context.RequestAborted);
+                    await using (created.Stream)
+                        await file.CopyToAsync(created.Stream, context.RequestAborted);
                 }
                 catch
                 {
-                    try { File.Delete(mediaPath); } catch { }
+                    try { cameraTemp.TryDelete(mediaPath); } catch { }
                     throw;
                 }
             }
@@ -127,15 +113,17 @@ internal static class ConsoleDeviceEndpoints
 
             try
             {
-                using var stream = new FileStream(mediaPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                using var stream = uploadedTemp
+                    ? CameraTemp(options).OpenRead(mediaPath)
+                    : new FileStream(mediaPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
                 var discovery = context.RequestServices.GetService<ConsoleIpcDiscovery>();
                 var result = await ConsoleDeviceClient.Call(vmId, grant.Subject, 2, IpcMessage.CameraStartFile, null, context.RequestAborted, stream, discovery);
-                if (uploadedTemp) TryPruneCameraTempDir(options, mediaPath);
+                if (uploadedTemp) CameraTemp(options).Prune(mediaPath);
                 return result with { CanChange = result.CanChange && canChange };
             }
             catch
             {
-                if (uploadedTemp) { try { File.Delete(mediaPath); } catch { } }
+                if (uploadedTemp) { try { CameraTemp(options).TryDelete(mediaPath); } catch { } }
                 throw;
             }
         }

@@ -41,12 +41,19 @@ internal sealed class Authentication
         this.clock = clock;
         this.verifyPassword = verifyPassword ?? ((hash, value) => hash.Verify(value));
         store = new(options.StateDirectory);
+        bool isAdmin;
+        using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent())
+            isAdmin = identity.IsSystem || new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+        if (options.Service || isAdmin || !options.StateDirectory.Equals(LaunchOptions.DefaultDirectory, StringComparison.OrdinalIgnoreCase) || Directory.Exists(options.StateDirectory))
+            store.EnsureDirectory();
         if (!string.IsNullOrEmpty(rootToken))
         {
             if (!ValidToken(rootToken)) throw new ArgumentException(L.Get("Auth_InvalidTokenFormat"));
             root = Digest(rootToken);
         }
         password = store.Load();
+        if (options.Service && !Required)
+            throw new ArgumentException(L.Get("Auth_ServiceRequiresCredential"));
         if (!options.LoopbackOnly && !Required)
             throw new ArgumentException(L.Get("Auth_NonLoopbackRequiresCredential"));
     }
@@ -54,7 +61,7 @@ internal sealed class Authentication
     internal string Mode { get { lock (gate) return (root != null, password != null) switch
         { (true, true) => "token+password", (true, false) => "token", (false, true) => "password", _ => "loopback" }; } }
     internal bool Required { get { lock (gate) return root != null || password != null; } }
-    private static bool ValidToken(string? text) => text is { Length: >= 32 and <= 512 }
+    internal static bool ValidToken(string? text) => text is { Length: >= 32 and <= 512 }
         && text.All(c => char.IsAsciiLetterOrDigit(c) || "-._~+/=".Contains(c));
     private static byte[] Digest(string text) => SHA256.HashData(Encoding.UTF8.GetBytes(text));
     private static string Secret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));

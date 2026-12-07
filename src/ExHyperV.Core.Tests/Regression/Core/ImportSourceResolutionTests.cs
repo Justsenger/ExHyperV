@@ -30,7 +30,10 @@ public sealed class ImportSourceResolutionTests
     {
         using var fixture = new Files();
         File.WriteAllText(fixture.Original, "external-source");
-        var session = fixture.Session();
+        var hostCopySession = fixture.Session(VmImportSourceKind.Folder, VmImportPlacementMode.HostDirectories);
+        Assert.AreNotEqual(fixture.Original, Resolve(hostCopySession, fixture.Original));
+
+        var session = fixture.Session(VmImportSourceKind.Folder, VmImportPlacementMode.ExistingDirectory);
         Assert.AreEqual(fixture.Original, Resolve(session, fixture.Original));
         // A later same-name file must not replace the source already shown in the preview.
         File.WriteAllText(fixture.Exported, "late-copy");
@@ -52,10 +55,12 @@ public sealed class ImportSourceResolutionTests
             Directory.CreateDirectory(Path.GetDirectoryName(Original)!);
             Directory.CreateDirectory(Path.GetDirectoryName(Exported)!);
         }
-        internal VmImportSession Session(VmImportSourceKind kind = VmImportSourceKind.Folder) => new()
+        internal VmImportSession Session(
+            VmImportSourceKind kind = VmImportSourceKind.Folder,
+            VmImportPlacementMode placement = VmImportPlacementMode.HostDirectories) => new()
         {
             SourcePath = Source, SourceRoot = Source, SourceKind = kind,
-            PlacementMode = VmImportPlacementMode.HostDirectories,
+            PlacementMode = placement,
             ArchiveFullyExtracted = kind == VmImportSourceKind.Zip,
             ArchiveEntries = new Dictionary<string, long> { ["Virtual Hard Disks/disk.vhdx"] = 13 },
             ExtractedArchivePaths = new Dictionary<string, string> { ["Virtual Hard Disks/disk.vhdx"] = Exported }

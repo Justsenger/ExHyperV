@@ -221,13 +221,27 @@ public sealed class SecurityAndRecognitionTests
         var catalog = new ApiCatalog();
         var policy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--allowed-iso-paths", root]));
         var unrestricted = new ApiPolicy(catalog, McpLaunchOptions.Parse([]));
-        foreach (var method in new[] { typeof(VmStorageService).GetMethod(nameof(VmStorageService.ModifyDvdDrivePathAsync))!,
+        foreach (var method in new System.Reflection.MethodInfo[] { typeof(VmStorageService).GetMethod(nameof(VmStorageService.ModifyDvdDrivePathAsync))!,
             typeof(VmStorageService).GetMethod(nameof(VmStorageService.AddDriveAsync))!,
             typeof(VmStorageService).GetMethod(nameof(VmStorageService.ModifyHardDrivePathAsync))!,
             typeof(VmStorageService).GetMethod(nameof(VmStorageService.PrepareAddRequest))!,
             typeof(VmStorageService).GetMethod(nameof(VmStorageService.ReconnectParentDiskAsync))!,
+            typeof(VmStorageService).GetMethod(nameof(VmStorageService.InspectDifferencingChainAsync))!,
+            typeof(VmStorageService).GetMethod(nameof(VmStorageService.ExportDifferencingDiskAsync))!,
+            typeof(VmStorageService).GetMethod(nameof(VmStorageService.MergeDifferencingDiskAsync))!,
+            typeof(VmStorageService).GetMethod(nameof(VmStorageService.GetVirtualDiskSizesAsync))!,
+            typeof(VmStorageService).GetMethod(nameof(VmStorageService.GetMediaPathError))!,
+            typeof(VmStorageService).GetMethods().First(m => m.Name == nameof(VmStorageService.CompactDiskAsync) && m.GetParameters()[0].ParameterType == typeof(string)),
             typeof(HostDiskService).GetMethod(nameof(HostDiskService.MountDiskImageAsync))!,
             typeof(HostDiskService).GetMethod(nameof(HostDiskService.MountVhdxAsync))!,
+            typeof(HostDiskService).GetMethod(nameof(HostDiskService.DismountVhdxAsync))!,
+            typeof(HostDiskService).GetMethod(nameof(HostDiskService.SetDefaultVirtualHardDiskPathAsync))!,
+            typeof(HyperVHostSettingsService).GetMethod(nameof(HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync))!,
+            typeof(VmExportService).GetMethod(nameof(VmExportService.ExportAsync))!,
+            typeof(VmExportPackagingService).GetMethods().First(m => m.Name == nameof(VmExportPackagingService.CreatePackageAsync)),
+            typeof(VmExportPackagingService).GetMethods().Last(m => m.Name == nameof(VmExportPackagingService.CreatePackageAsync)),
+            typeof(VmSecurityService).GetMethod(nameof(VmSecurityService.ExportLocalGuardianAsync))!,
+            typeof(VmSecurityService).GetMethod(nameof(VmSecurityService.GrantHostAccessAsync))!,
             typeof(VmImportService).GetMethods().First(m => m.Name == nameof(VmImportService.PreparePreviewsAsync)),
             typeof(ExHyperV.Vmcx.VmcxDocument).GetMethod(nameof(ExHyperV.Vmcx.VmcxDocument.Read))!,
             typeof(ExHyperV.Vmcx.VmcxEditSession).GetMethod(nameof(ExHyperV.Vmcx.VmcxEditSession.AddScsiDrive))!,
@@ -238,7 +252,35 @@ public sealed class SecurityAndRecognitionTests
             unrestricted.Demand(method);
         }
 
-        // VmCreationParameters with existing disk or differencing parent outside allowed ISO roots must be rejected.
+        // Non-loopback HTTP default sandbox and explicit --allowed-iso-paths must block every catalog member taking arbitrary host paths.
+        Environment.SetEnvironmentVariable("EXHYPERV_MCP_TOKEN", new string('T', 32) + "1234abcd");
+        PolicyCheckNonLoopbackAndCatalog();
+        void PolicyCheckNonLoopbackAndCatalog()
+        {
+            try
+            {
+                var nonLoopbackPolicy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--transport", "http", "--url", "http://0.0.0.0:5188"]));
+                foreach (var member in catalog.Members.Values)
+                {
+                    if (member is not System.Reflection.MethodBase callable) continue;
+                    if (!callable.GetParameters().Any(LocalFilePaths.IsUnrestrictedHostPathParameter)) continue;
+                    Assert.IsFalse(policy.Visible(member), $"{member.DeclaringType?.Name}.{member.Name}");
+                    Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(member), $"{member.DeclaringType?.Name}.{member.Name}");
+                    Assert.IsFalse(nonLoopbackPolicy.Visible(member), $"NonLoopback: {member.DeclaringType?.Name}.{member.Name}");
+                    Assert.Throws<UnauthorizedAccessException>(() => nonLoopbackPolicy.Demand(member), $"NonLoopback: {member.DeclaringType?.Name}.{member.Name}");
+                }
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("EXHYPERV_MCP_TOKEN", null);
+            }
+        }
+
+        // VmCreationParameters with existing disk, custom VM folder, or differencing parent outside allowed ISO roots must be rejected.
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            LocalFilePaths.NormalizeModel(new VmCreationParameters { Path = @"C:\outside\vm-root" }, [root]));
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            LocalFilePaths.NormalizeModel(new VmCreationParameters { DiskMode = 0, VhdPath = @"C:\outside\new.vhdx" }, [root]));
         Assert.Throws<UnauthorizedAccessException>(() =>
             LocalFilePaths.NormalizeModel(new VmCreationParameters { DiskMode = 1, VhdPath = @"C:\outside\boot.vhdx" }, [root]));
         Assert.Throws<UnauthorizedAccessException>(() =>

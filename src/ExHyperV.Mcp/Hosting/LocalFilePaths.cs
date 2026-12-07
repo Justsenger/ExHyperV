@@ -86,12 +86,14 @@ internal static class LocalFilePaths
         {
             case VmCreationParameters creation:
                 if (!string.IsNullOrWhiteSpace(creation.Path))
-                    creation.Path = Normalize(creation.Path);
+                    creation.Path = hasSandbox
+                        ? ValidateIsoSource(creation.Path, allowedIsoRoots)
+                        : Normalize(creation.Path);
                 if (!string.IsNullOrEmpty(creation.IsoPath))
                     creation.IsoPath = hasSandbox
                         ? ValidateIsoSource(creation.IsoPath, allowedIsoRoots)
                         : Normalize(creation.IsoPath);
-                if (hasSandbox && creation.DiskMode == 1)
+                if (hasSandbox && (creation.DiskMode == 1 || !string.IsNullOrWhiteSpace(creation.VhdPath)))
                     creation.VhdPath = ValidateIsoSource(creation.VhdPath, allowedIsoRoots);
                 else if (!string.IsNullOrWhiteSpace(creation.VhdPath))
                     creation.VhdPath = Normalize(creation.VhdPath);
@@ -118,7 +120,7 @@ internal static class LocalFilePaths
                         ? (hasSandbox ? ValidateIsoSource(addReq.IsoSourcePath, allowedIsoRoots) : Normalize(addReq.IsoSourcePath))
                         : addReq.IsoSourcePath,
                     IsoOutputPath = !string.IsNullOrWhiteSpace(addReq.IsoOutputPath)
-                        ? Normalize(addReq.IsoOutputPath)
+                        ? (hasSandbox ? ValidateIsoSource(addReq.IsoOutputPath, allowedIsoRoots) : Normalize(addReq.IsoOutputPath))
                         : addReq.IsoOutputPath
                 };
 
@@ -129,15 +131,15 @@ internal static class LocalFilePaths
                     MaxEntries = archive.MaxEntries,
                     MaxEntryBytes = archive.MaxEntryBytes,
                     MaxTotalBytes = archive.MaxTotalBytes,
-                    TemporaryDirectory = Normalize(archive.TemporaryDirectory)
+                    TemporaryDirectory = hasSandbox ? ValidateIsoSource(archive.TemporaryDirectory, allowedIsoRoots) : Normalize(archive.TemporaryDirectory)
                 };
 
             case VmImportOptions importOpts:
                 string? cfgDir = !string.IsNullOrWhiteSpace(importOpts.ConfigurationDirectory)
-                    ? Normalize(importOpts.ConfigurationDirectory)
+                    ? (hasSandbox ? ValidateIsoSource(importOpts.ConfigurationDirectory, allowedIsoRoots) : Normalize(importOpts.ConfigurationDirectory))
                     : importOpts.ConfigurationDirectory;
                 string? diskDir = !string.IsNullOrWhiteSpace(importOpts.DiskDirectory)
-                    ? Normalize(importOpts.DiskDirectory)
+                    ? (hasSandbox ? ValidateIsoSource(importOpts.DiskDirectory, allowedIsoRoots) : Normalize(importOpts.DiskDirectory))
                     : importOpts.DiskDirectory;
                 return cfgDir == importOpts.ConfigurationDirectory && diskDir == importOpts.DiskDirectory
                     ? importOpts
@@ -175,7 +177,7 @@ internal static class LocalFilePaths
 
         if (owner == typeof(VmStorageService) && method == nameof(VmStorageService.GetVirtualDiskSizesAsync)
             && decoded is IEnumerable<string> paths)
-            return paths.Select(Normalize).ToArray();
+            return paths.Select(p => allowedIsoRoots is { Count: > 0 } ? ValidateIsoSource(p, allowedIsoRoots) : Normalize(p)).ToArray();
 
         if (decoded is not string path)
             return decoded;
@@ -187,12 +189,24 @@ internal static class LocalFilePaths
             return allowedIsoRoots is { Count: > 0 } ? ValidateIsoSource(path, allowedIsoRoots) : Normalize(path);
 
         if (IsRequiredLocalPath(owner, method, paramName))
-            return Normalize(path);
+            return allowedIsoRoots is { Count: > 0 } ? ValidateIsoSource(path, allowedIsoRoots) : Normalize(path);
 
         if (IsOptionalLocalPath(owner, method, paramName) && !string.IsNullOrWhiteSpace(path))
-            return Normalize(path);
+            return allowedIsoRoots is { Count: > 0 } ? ValidateIsoSource(path, allowedIsoRoots) : Normalize(path);
 
         return decoded;
+    }
+
+    internal static bool IsUnrestrictedHostPathParameter(ParameterInfo parameter)
+    {
+        var owner = parameter.Member.DeclaringType;
+        string method = parameter.Member.Name;
+        string? paramName = parameter.Name;
+        if (owner == typeof(VmStorageService) && method == nameof(VmStorageService.GetVirtualDiskSizesAsync) && paramName == "paths")
+            return true;
+        if (parameter.ParameterType != typeof(string))
+            return false;
+        return IsRequiredLocalPath(owner, method, paramName) || IsOptionalLocalPath(owner, method, paramName);
     }
 
     private static bool IsRequiredLocalPath(Type? owner, string method, string? paramName) =>
@@ -203,11 +217,11 @@ internal static class LocalFilePaths
             or nameof(HostDiskService.DismountVhdxAsync)
             or nameof(HostDiskService.SetDefaultVirtualHardDiskPathAsync))
         || (owner == typeof(HyperVHostSettingsService) && method == nameof(HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync))
-        || (owner == typeof(VmStorageService) && method is nameof(VmStorageService.InspectDifferencingChainAsync)
-            or nameof(VmStorageService.CompactDiskAsync)
-            or nameof(VmStorageService.ReconnectParentDiskAsync)
-            or nameof(VmStorageService.ExportDifferencingDiskAsync)
-            or nameof(VmStorageService.MergeDifferencingDiskAsync))
+        || (owner == typeof(VmStorageService) && (method == nameof(VmStorageService.InspectDifferencingChainAsync) && paramName == "diskPath"
+            || method == nameof(VmStorageService.CompactDiskAsync) && paramName == "vhdPath"
+            || method is nameof(VmStorageService.ReconnectParentDiskAsync)
+                or nameof(VmStorageService.ExportDifferencingDiskAsync)
+                or nameof(VmStorageService.MergeDifferencingDiskAsync)))
         || (owner == typeof(IsoBuilderService) && method == nameof(IsoBuilderService.BuildUdfIso)
             && paramName is "sourceDirectory" or "targetIsoPath")
         || (owner == typeof(VmExportService) && method == nameof(VmExportService.ExportAsync) && paramName == "destinationRoot")
@@ -218,9 +232,10 @@ internal static class LocalFilePaths
         || (owner == typeof(VmSecurityService) && method == nameof(VmSecurityService.GrantHostAccessAsync) && paramName == "path");
 
     private static bool IsOptionalLocalPath(Type? owner, string method, string? paramName) =>
-        (owner == typeof(VmStorageService) && method is nameof(VmStorageService.GetMediaPathError)
+        (owner == typeof(VmStorageService) && (method is nameof(VmStorageService.GetMediaPathError)
             or nameof(VmStorageService.ModifyDvdDrivePathAsync)
-            or nameof(VmStorageService.ModifyHardDrivePathAsync))
+            or nameof(VmStorageService.ModifyHardDrivePathAsync)
+            || method == nameof(VmStorageService.InspectDifferencingChainAsync) && paramName == "overrideParentPath"))
         || (owner == typeof(ExHyperV.Vmcx.VmcxEditSession) && method == nameof(ExHyperV.Vmcx.VmcxEditSession.AddScsiDrive)
             && paramName == "mediaPath")
         || (owner == typeof(VmSecurityService) && method == nameof(VmSecurityService.GrantHostAccessAsync)
