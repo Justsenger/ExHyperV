@@ -1,36 +1,388 @@
-{
-  "schema_version": 1,
-  "os_id": "chromeos",
-  "os_type": "ChromeOS",
-  "checked_on": "2026-12-06",
-  "scope_note": "Google 官方清单中 reven 的 STABLE 通道，仅保留当前 x64 恢复镜像与官方安装指引。",
-  "category": {
-    "name": "ChromeOS Flex",
-    "icon": "ChromeOS",
-    "groups": [
-      {
-        "key": "flex",
-        "name": "Flex",
-        "devices": [
-          {
-            "name": "ChromeOS Flex 158",
-            "codename": "chromeos-flex-16868-29-0",
-            "release_version": "16868.29.0",
-            "release_date": "2026-11-30",
-            "lifecycle": "active",
-            "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
-            "evidence": "official-release-index",
-            "architectures": [
-              "x64"
-            ],
-            "default_architecture": "x64",
-            "architecture_sources": {
-              "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
-            },
-            "build_number": "16868.29.0"
-          }
-        ]
-      }
-    ]
-  }
+﻿{
+    "schema_version":  1,
+    "os_id":  "chromeos",
+    "os_type":  "ChromeOS",
+    "checked_on":  "2026-12-07",
+    "scope_note":  "全量收录 Google 官方 ChromeOS Flex 通用 x64 恢复镜像（Milestone 105 至 158 历史与当前稳定版、150 LTS/LTC 长期支持通道、Beta/Dev 预览通道）。",
+    "category":  {
+                     "name":  "ChromeOS Flex",
+                     "icon":  "ChromeOS",
+                     "groups":  [
+                                    {
+                                        "key":  "flex",
+                                        "name":  "Flex",
+                                        "devices":  [
+                                                        {
+                                                            "name":  "ChromeOS Flex 158",
+                                                            "codename":  "chromeos-flex-16868-29-0",
+                                                            "release_version":  "16868.29.0",
+                                                            "release_date":  "2026-11-30",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "16868.29.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 156",
+                                                            "codename":  "chromeos-flex-16836-32-0",
+                                                            "release_version":  "16836.32.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+                                                                                     },
+                                                            "build_number":  "16836.32.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 154",
+                                                            "codename":  "chromeos-flex-16805-36-0",
+                                                            "release_version":  "16805.36.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+                                                                                     },
+                                                            "build_number":  "16805.36.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 152",
+                                                            "codename":  "chromeos-flex-16765-51-0",
+                                                            "release_version":  "16765.51.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+                                                                                     },
+                                                            "build_number":  "16765.51.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 151",
+                                                            "codename":  "chromeos-flex-16733-57-0",
+                                                            "release_version":  "16733.57.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+                                                                                     },
+                                                            "build_number":  "16733.57.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 150",
+                                                            "codename":  "chromeos-flex-16700-60-0",
+                                                            "release_version":  "16700.60.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+                                                                                     },
+                                                            "build_number":  "16700.60.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 149",
+                                                            "codename":  "chromeos-flex-16667-62-0",
+                                                            "release_version":  "16667.62.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+                                                                                     },
+                                                            "build_number":  "16667.62.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 148",
+                                                            "codename":  "chromeos-flex-16640-57-0",
+                                                            "release_version":  "16640.57.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "16640.57.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 142",
+                                                            "codename":  "chromeos-flex-16433-57-0",
+                                                            "release_version":  "16433.57.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "16433.57.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 138",
+                                                            "codename":  "chromeos-flex-16295-74-0",
+                                                            "release_version":  "16295.74.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "16295.74.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 129",
+                                                            "codename":  "chromeos-flex-16002-51-0",
+                                                            "release_version":  "16002.51.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "16002.51.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 123",
+                                                            "codename":  "chromeos-flex-15786-60-0",
+                                                            "release_version":  "15786.60.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "15786.60.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 122",
+                                                            "codename":  "chromeos-flex-15753-55-0",
+                                                            "release_version":  "15753.55.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "15753.55.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 121",
+                                                            "codename":  "chromeos-flex-15699-72-0",
+                                                            "release_version":  "15699.72.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "15699.72.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 110",
+                                                            "codename":  "chromeos-flex-15236-80-0",
+                                                            "release_version":  "15236.80.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "15236.80.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 106",
+                                                            "codename":  "chromeos-flex-15054-115-0",
+                                                            "release_version":  "15054.115.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "15054.115.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 105",
+                                                            "codename":  "chromeos-flex-14989-86-0",
+                                                            "release_version":  "14989.86.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "14989.86.0"
+                                                        }
+                                                    ]
+                                    },
+                                    {
+                                        "key":  "lts",
+                                        "name":  "LTS / LTC",
+                                        "devices":  [
+                                                        {
+                                                            "name":  "ChromeOS Flex 150 LTS",
+                                                            "codename":  "chromeos-flex-16700-71-0-lts",
+                                                            "release_version":  "16700.71.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "lts",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "16700.71.0"
+                                                        }
+                                                    ]
+                                    },
+                                    {
+                                        "key":  "preview",
+                                        "name":  "Beta / Dev",
+                                        "devices":  [
+                                                        {
+                                                            "name":  "ChromeOS Flex 160 Dev",
+                                                            "codename":  "chromeos-flex-16893-0-0-dev",
+                                                            "release_version":  "16893.0.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "16893.0.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 159 Beta",
+                                                            "codename":  "chromeos-flex-16883-13-0-beta",
+                                                            "release_version":  "16883.13.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "16883.13.0"
+                                                        },
+                                                        {
+                                                            "name":  "ChromeOS Flex 145 Beta",
+                                                            "codename":  "chromeos-flex-16581-37-0-beta",
+                                                            "release_version":  "16581.37.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                                     },
+                                                            "build_number":  "16581.37.0"
+                                                        }
+                                                    ]
+                                    }
+                                ]
+                 }
 }

@@ -7364,6 +7364,166 @@
       "description": ""
     }
   },
+  "chromeos-flex-16836-32-0": {
+    "x64": {
+      "image": null,
+      "build_number": "16836.32.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16805-36-0": {
+    "x64": {
+      "image": null,
+      "build_number": "16805.36.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16765-51-0": {
+    "x64": {
+      "image": null,
+      "build_number": "16765.51.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16733-57-0": {
+    "x64": {
+      "image": null,
+      "build_number": "16733.57.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16700-60-0": {
+    "x64": {
+      "image": null,
+      "build_number": "16700.60.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16667-62-0": {
+    "x64": {
+      "image": null,
+      "build_number": "16667.62.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16640-57-0": {
+    "x64": {
+      "image": null,
+      "build_number": "16640.57.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16433-57-0": {
+    "x64": {
+      "image": null,
+      "build_number": "16433.57.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16295-74-0": {
+    "x64": {
+      "image": null,
+      "build_number": "16295.74.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16002-51-0": {
+    "x64": {
+      "image": null,
+      "build_number": "16002.51.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-15786-60-0": {
+    "x64": {
+      "image": null,
+      "build_number": "15786.60.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-15753-55-0": {
+    "x64": {
+      "image": null,
+      "build_number": "15753.55.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-15699-72-0": {
+    "x64": {
+      "image": null,
+      "build_number": "15699.72.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-15236-80-0": {
+    "x64": {
+      "image": null,
+      "build_number": "15236.80.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-15054-115-0": {
+    "x64": {
+      "image": null,
+      "build_number": "15054.115.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-14989-86-0": {
+    "x64": {
+      "image": null,
+      "build_number": "14989.86.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16700-71-0-lts": {
+    "x64": {
+      "image": null,
+      "build_number": "16700.71.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16893-0-0-dev": {
+    "x64": {
+      "image": null,
+      "build_number": "16893.0.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16883-13-0-beta": {
+    "x64": {
+      "image": null,
+      "build_number": "16883.13.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16581-37-0-beta": {
+    "x64": {
+      "image": null,
+      "build_number": "16581.37.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
   "fydeos-pc-23-1": {
     "x64": {
       "image": null,

@@ -1,37 +1,316 @@
-{
-  "schema_version": 1,
-  "os_id": "chromeos",
-  "os_type": "ChromeOS",
-  "checked_on": "2026-12-06",
-  "upstream_indexes": [
-    "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
-    "https://chromeenterprise.google/intl/en_us/os/chromeosflex/",
-    "https://chromeos.google/products/chromeos-flex/",
-    "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=Chrome%20OS%20Flex"
-  ],
-  "scope_summary": "Google 官方清单中 reven 的 STABLE 通道，仅保留当前 x64 恢复镜像与官方安装指引。",
-  "records": {
-    "chromeos-flex-16868-29-0": {
-      "version_source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
-      "architectures": [
-        "x64"
-      ],
-      "media": {
-        "x64": [
-          "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16868.29.0_reven_recovery_stable-channel_RevenMPKeys-v11.bin.zip"
-        ]
-      },
-      "notes": "发布日期取官方恢复镜像包在 dl.google.com 的 HTTP Last-Modified UTC 日期 2026-11-30，对应 ChromeOS 158 稳定通道 16868.29.0 推送批次。"
-    }
-  },
-  "excluded_items": [
-    {
-      "name": "Chromebook 专用 board 恢复镜像",
-      "reason": "按 Chromebook 机型构建。"
-    },
-    {
-      "name": "Brunch",
-      "reason": "第三方打包，不属于 Google 官方 Flex 发行。"
-    }
-  ]
+﻿{
+    "schema_version":  1,
+    "os_id":  "chromeos",
+    "os_type":  "ChromeOS",
+    "checked_on":  "2026-12-07",
+    "upstream_indexes":  [
+                             "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                             "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+                             "https://chromeos.google/products/chromeos-flex/",
+                             "https://chromeenterprise.google/intl/en_us/os/chromeosflex/"
+                         ],
+    "scope_summary":  "全量收录 Google 官方 ChromeOS Flex 通用 x64 恢复镜像（Milestone 105 至 158 历史与当前稳定版、150 LTS/LTC 长期支持通道、Beta/Dev 预览通道）。",
+    "records":  {
+                    "chromeos-flex-16868-29-0":  {
+                                                     "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16868.29.0_reven_recovery_stable-channel_RevenMPKeys-v11.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-16836-32-0":  {
+                                                     "version_source":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16836.32.0_reven_recovery_stable-channel_RevenMPKeys-v11.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-16805-36-0":  {
+                                                     "version_source":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16805.36.0_reven_recovery_stable-channel_RevenMPKeys-v11.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-16765-51-0":  {
+                                                     "version_source":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16765.51.0_reven_recovery_stable-channel_RevenMPKeys-v11.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-16733-57-0":  {
+                                                     "version_source":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16733.57.0_reven_recovery_stable-channel_RevenMPKeys-v11.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-16700-60-0":  {
+                                                     "version_source":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16700.60.0_reven_recovery_stable-channel_RevenMPKeys-v11.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-16667-62-0":  {
+                                                     "version_source":  "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16667.62.0_reven_recovery_stable-channel_RevenMPKeys-v10.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-16640-57-0":  {
+                                                     "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16640.57.0_reven_recovery_stable-channel_RevenMPKeys-v10.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-16433-57-0":  {
+                                                     "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16433.57.0_reven_recovery_stable-channel_mp-v8.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-16295-74-0":  {
+                                                     "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16295.74.0_reven_recovery_stable-channel_mp-v8.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-16002-51-0":  {
+                                                     "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16002.51.0_reven_recovery_stable-channel_mp-v6.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-15786-60-0":  {
+                                                     "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_15786.60.0_reven_recovery_stable-channel_mp-v3.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-15753-55-0":  {
+                                                     "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_15753.55.0_reven_recovery_stable-channel_mp-v3.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-15699-72-0":  {
+                                                     "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_15699.72.0_reven_recovery_stable-channel_mp-v3.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-15236-80-0":  {
+                                                     "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_15236.80.0_reven_recovery_stable-channel_mp-v2.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-15054-115-0":  {
+                                                      "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                      "architectures":  [
+                                                                            "x64"
+                                                                        ],
+                                                      "media":  {
+                                                                    "x64":  [
+                                                                                "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_15054.115.0_reven_recovery_stable-channel_mp-v2.bin.zip"
+                                                                            ]
+                                                                },
+                                                      "checksum_urls":  [
+                                                                            "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                        ]
+                                                  },
+                    "chromeos-flex-14989-86-0":  {
+                                                     "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                     "architectures":  [
+                                                                           "x64"
+                                                                       ],
+                                                     "media":  {
+                                                                   "x64":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_14989.86.0_reven_recovery_stable-channel_mp-v2.bin.zip"
+                                                                           ]
+                                                               },
+                                                     "checksum_urls":  [
+                                                                           "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                       ]
+                                                 },
+                    "chromeos-flex-16700-71-0-lts":  {
+                                                         "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                         "architectures":  [
+                                                                               "x64"
+                                                                           ],
+                                                         "media":  {
+                                                                       "x64":  [
+                                                                                   "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16700.71.0_reven_recovery_lts-channel_RevenMPKeys-v11.bin.zip",
+                                                                                   "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16700.71.0_reven_recovery_ltc-channel_RevenMPKeys-v11.bin.zip"
+                                                                               ]
+                                                                   },
+                                                         "checksum_urls":  [
+                                                                               "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                           ]
+                                                     },
+                    "chromeos-flex-16893-0-0-dev":  {
+                                                        "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                        "architectures":  [
+                                                                              "x64"
+                                                                          ],
+                                                        "media":  {
+                                                                      "x64":  [
+                                                                                  "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16893.0.0_reven_recovery_dev-channel_RevenMPKeys-v11.bin.zip"
+                                                                              ]
+                                                                  },
+                                                        "checksum_urls":  [
+                                                                              "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                          ]
+                                                    },
+                    "chromeos-flex-16883-13-0-beta":  {
+                                                          "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                          "architectures":  [
+                                                                                "x64"
+                                                                            ],
+                                                          "media":  {
+                                                                        "x64":  [
+                                                                                    "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16883.13.0_reven_recovery_beta-channel_RevenMPKeys-v11.bin.zip"
+                                                                                ]
+                                                                    },
+                                                          "checksum_urls":  [
+                                                                                "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                            ]
+                                                      },
+                    "chromeos-flex-16581-37-0-beta":  {
+                                                          "version_source":  "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+                                                          "architectures":  [
+                                                                                "x64"
+                                                                            ],
+                                                          "media":  {
+                                                                        "x64":  [
+                                                                                    "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16581.37.0_reven_recovery_beta-channel_RevenMPKeys-v10.bin.zip"
+                                                                                ]
+                                                                    },
+                                                          "checksum_urls":  [
+                                                                                "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+                                                                            ]
+                                                      }
+                },
+    "excluded_items":  [
+                           {
+                               "name":  "Chromebook 原版机型专用恢复镜像",
+                               "reason":  "各款 Chromebook 专用镜像绑定对应主板固件与硬件驱动，非通用 x64 PC 镜像。"
+                           }
+                       ]
 }

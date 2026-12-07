@@ -359,11 +359,13 @@
       "icon": "ChromeOS",
       "thread": "T8",
       "default_groups": [
-        { "key": "flex", "name": "Flex" }
+        { "key": "flex", "name": "Flex" },
+        { "key": "lts", "name": "LTS / LTC" },
+        { "key": "preview", "name": "Beta / Dev" }
       ],
       "min_versions": 1,
-      "max_recommended_versions": 4,
-      "policy_notes": "原版 ChromeOS 仅限 Chromebook，改收 Google 官方 ChromeOS Flex 通用 x64 恢复镜像入口与说明页，标注 media_format=IMG_ZIP 或 INSTALLER。"
+      "max_recommended_versions": 30,
+      "policy_notes": "全量收录 Google 官方 ChromeOS Flex 通用 x64 恢复镜像（Stable 历史版、LTS/LTC 长期支持通道、Beta/Dev 预览通道及 Archive.org 历史存档）。"
     },
     {
       "id": "fydeos",

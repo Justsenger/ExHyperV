@@ -98,7 +98,9 @@
       "Android-x86": 3
     },
     "ChromeOS Flex": {
-      "Flex": 1
+      "Flex": 17,
+      "LTS / LTC": 1,
+      "Beta / Dev": 3
     },
     "FydeOS": {
       "for PC": 22,
@@ -108,7 +110,7 @@
       "openFyde": 8
     }
   },
-  "total": 633,
+  "total": 653,
   "scope": "Released PC Windows product lines, official feature/LTSC/LTSB releases and documented service packs and Windows 8.1 Update; Ubuntu Desktop/Server releases and archived image revisions. No monthly KB updates, preview-only product versions, mobile/CE platforms or package revisions. Architecture options can include documented Insider builds of a released version; architecture_channels distinguishes the channel. Navigation groups Windows by Desktop, Server, PE and IoT; the Embedded category and its nineteen records and routes are deleted. Other legacy routes are retained. PE entries include the documented legacy selection and fifteen separately identified Windows 10/11 ADK base builds; this is not an exhaustive development-build inventory. Architecture choices belong to each canonical version; old architecture-qualified URLs are compatibility aliases and not separate version-directory entries. Product editions are not selectable or independently listed; former edition URLs resolve to the matching build. ARM32 architecture options and routes are excluded.",
   "ubuntu_expected_base_releases": 45,
   "ubuntu_missing_bases": {
@@ -11399,6 +11401,358 @@
                 "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
               },
               "build_number": "16868.29.0"
+            },
+            {
+              "name": "ChromeOS Flex 156",
+              "codename": "chromeos-flex-16836-32-0",
+              "release_version": "16836.32.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+              },
+              "build_number": "16836.32.0"
+            },
+            {
+              "name": "ChromeOS Flex 154",
+              "codename": "chromeos-flex-16805-36-0",
+              "release_version": "16805.36.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+              },
+              "build_number": "16805.36.0"
+            },
+            {
+              "name": "ChromeOS Flex 152",
+              "codename": "chromeos-flex-16765-51-0",
+              "release_version": "16765.51.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+              },
+              "build_number": "16765.51.0"
+            },
+            {
+              "name": "ChromeOS Flex 151",
+              "codename": "chromeos-flex-16733-57-0",
+              "release_version": "16733.57.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+              },
+              "build_number": "16733.57.0"
+            },
+            {
+              "name": "ChromeOS Flex 150",
+              "codename": "chromeos-flex-16700-60-0",
+              "release_version": "16700.60.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+              },
+              "build_number": "16700.60.0"
+            },
+            {
+              "name": "ChromeOS Flex 149",
+              "codename": "chromeos-flex-16667-62-0",
+              "release_version": "16667.62.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=ChromeOS%20Flex"
+              },
+              "build_number": "16667.62.0"
+            },
+            {
+              "name": "ChromeOS Flex 148",
+              "codename": "chromeos-flex-16640-57-0",
+              "release_version": "16640.57.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "16640.57.0"
+            },
+            {
+              "name": "ChromeOS Flex 142",
+              "codename": "chromeos-flex-16433-57-0",
+              "release_version": "16433.57.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "16433.57.0"
+            },
+            {
+              "name": "ChromeOS Flex 138",
+              "codename": "chromeos-flex-16295-74-0",
+              "release_version": "16295.74.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "16295.74.0"
+            },
+            {
+              "name": "ChromeOS Flex 129",
+              "codename": "chromeos-flex-16002-51-0",
+              "release_version": "16002.51.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "16002.51.0"
+            },
+            {
+              "name": "ChromeOS Flex 123",
+              "codename": "chromeos-flex-15786-60-0",
+              "release_version": "15786.60.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "15786.60.0"
+            },
+            {
+              "name": "ChromeOS Flex 122",
+              "codename": "chromeos-flex-15753-55-0",
+              "release_version": "15753.55.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "15753.55.0"
+            },
+            {
+              "name": "ChromeOS Flex 121",
+              "codename": "chromeos-flex-15699-72-0",
+              "release_version": "15699.72.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "15699.72.0"
+            },
+            {
+              "name": "ChromeOS Flex 110",
+              "codename": "chromeos-flex-15236-80-0",
+              "release_version": "15236.80.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "15236.80.0"
+            },
+            {
+              "name": "ChromeOS Flex 106",
+              "codename": "chromeos-flex-15054-115-0",
+              "release_version": "15054.115.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "15054.115.0"
+            },
+            {
+              "name": "ChromeOS Flex 105",
+              "codename": "chromeos-flex-14989-86-0",
+              "release_version": "14989.86.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "14989.86.0"
+            }
+          ]
+        },
+        {
+          "key": "lts",
+          "name": "LTS / LTC",
+          "devices": [
+            {
+              "name": "ChromeOS Flex 150 LTS",
+              "codename": "chromeos-flex-16700-71-0-lts",
+              "release_version": "16700.71.0",
+              "release_date": null,
+              "lifecycle": "lts",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "16700.71.0"
+            }
+          ]
+        },
+        {
+          "key": "preview",
+          "name": "Beta / Dev",
+          "devices": [
+            {
+              "name": "ChromeOS Flex 160 Dev",
+              "codename": "chromeos-flex-16893-0-0-dev",
+              "release_version": "16893.0.0",
+              "release_date": null,
+              "lifecycle": "active",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "16893.0.0"
+            },
+            {
+              "name": "ChromeOS Flex 159 Beta",
+              "codename": "chromeos-flex-16883-13-0-beta",
+              "release_version": "16883.13.0",
+              "release_date": null,
+              "lifecycle": "active",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "16883.13.0"
+            },
+            {
+              "name": "ChromeOS Flex 145 Beta",
+              "codename": "chromeos-flex-16581-37-0-beta",
+              "release_version": "16581.37.0",
+              "release_date": null,
+              "lifecycle": "eol_classic",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "16581.37.0"
             }
           ]
         }
@@ -11434,7 +11788,7 @@
               "name": "FydeOS for PC 22.1",
               "codename": "fydeos-pc-22-1",
               "release_version": "22.1",
-              "release_date": null,
+              "release_date": "2026-08-20",
               "lifecycle": "eol_classic",
               "source": "https://community.fydeos.io/t/topic/23786",
               "evidence": "official-release-index",
@@ -11451,7 +11805,7 @@
               "name": "FydeOS for PC 21.0",
               "codename": "fydeos-pc-21-0",
               "release_version": "21.0",
-              "release_date": null,
+              "release_date": "2025-09-29",
               "lifecycle": "eol_classic",
               "source": "https://community.fydeos.io/t/topic/23786",
               "evidence": "official-release-index",
@@ -11468,7 +11822,7 @@
               "name": "FydeOS for PC 20.0",
               "codename": "fydeos-pc-20-0",
               "release_version": "20.0",
-              "release_date": null,
+              "release_date": "2025-04-22",
               "lifecycle": "eol_classic",
               "source": "https://community.fydeos.io/t/topic/23786",
               "evidence": "official-release-index",
@@ -11553,7 +11907,7 @@
               "name": "FydeOS for PC 16.1",
               "codename": "fydeos-pc-16-1",
               "release_version": "16.1",
-              "release_date": null,
+              "release_date": "2023-05-16",
               "lifecycle": "eol_classic",
               "source": "https://community.fydeos.io/t/topic/23786",
               "evidence": "official-release-index",
@@ -11570,7 +11924,7 @@
               "name": "FydeOS for PC 16.0",
               "codename": "fydeos-pc-16-0",
               "release_version": "16.0",
-              "release_date": null,
+              "release_date": "2023-01-23",
               "lifecycle": "eol_classic",
               "source": "https://community.fydeos.io/t/topic/23786",
               "evidence": "official-release-index",
@@ -11587,7 +11941,7 @@
               "name": "FydeOS for PC 15.1",
               "codename": "fydeos-pc-15-1",
               "release_version": "15.1",
-              "release_date": null,
+              "release_date": "2022-10-26",
               "lifecycle": "eol_classic",
               "source": "https://community.fydeos.com/t/topic/17572",
               "evidence": "official-release-index",
@@ -12329,7 +12683,7 @@
               "name": "openFyde r138",
               "codename": "fydeos-openfyde-r138",
               "release_version": "r138",
-              "release_date": null,
+              "release_date": "2025-10-17",
               "lifecycle": "eol_classic",
               "source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r138",
               "evidence": "official-release-index",
@@ -12367,7 +12721,7 @@
               "name": "openFyde r126",
               "codename": "fydeos-openfyde-r126",
               "release_version": "r126",
-              "release_date": null,
+              "release_date": "2024-10-31",
               "lifecycle": "eol_classic",
               "source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r126",
               "evidence": "official-release-index",
@@ -12386,7 +12740,7 @@
               "name": "openFyde r120",
               "codename": "fydeos-openfyde-r120",
               "release_version": "r120",
-              "release_date": null,
+              "release_date": "2024-04-16",
               "lifecycle": "eol_classic",
               "source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r120",
               "evidence": "official-release-index",
@@ -12405,7 +12759,7 @@
               "name": "openFyde r114",
               "codename": "fydeos-openfyde-r114",
               "release_version": "r114",
-              "release_date": null,
+              "release_date": "2024-01-26",
               "lifecycle": "eol_classic",
               "source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r114-r2",
               "evidence": "official-release-index",
@@ -12424,7 +12778,7 @@
               "name": "openFyde r108",
               "codename": "fydeos-openfyde-r108",
               "release_version": "r108",
-              "release_date": null,
+              "release_date": "2023-05-22",
               "lifecycle": "eol_classic",
               "source": "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r108",
               "evidence": "official-release-index",
@@ -12443,7 +12797,7 @@
               "name": "openFyde r102",
               "codename": "fydeos-openfyde-r102",
               "release_version": "r102",
-              "release_date": null,
+              "release_date": "2022-10-24",
               "lifecycle": "eol_classic",
               "source": "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r102-r2",
               "evidence": "official-release-index",
@@ -12766,7 +13120,7 @@
       "architecture": "arm64"
     }
   ],
-  "route_total": 689,
+  "route_total": 709,
   "version_aliases": [
     {
       "codename": "windows-xp-tablet-pc-edition",
