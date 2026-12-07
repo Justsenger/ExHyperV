@@ -75,11 +75,9 @@ for (const record of records) {
     } else {
       assert.equal(preview.image, null, `Missing image state: ${record.codename}/${architecture}`);
       const fullName = record.family === 'Ubuntu' && ['Server', 'Desktop', 'Cloud'].includes(record.branch) ? record.name.replace('Ubuntu', `Ubuntu ${record.branch}`) : record.name;
-      const label = { x86: 'x86', x64: 'x64', arm64: 'ARM64', default: '' }[architecture];
-      const caption = `${fullName}${label ? ` ${label}` : ''}`;
       const placeholder = html.match(new RegExp(`<figure\\b[^>]*data-placeholder-architecture="${architecture}"[^>]*>([\\s\\S]*?)<\\/figure>`));
       assert(placeholder?.[1].includes('src="/images/system-placeholder.svg"'), `Missing shared background: ${record.codename}/${architecture}`);
-      assert(placeholder[1].includes(`>${caption}</span>`), `Missing live placeholder text: ${record.codename}/${architecture}`);
+      assert(placeholder[1].includes(`>${fullName}</span>`), `Missing live placeholder text: ${record.codename}/${architecture}`);
     }
   }
   for (const architecture of record.architectures || []) {
