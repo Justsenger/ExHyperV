@@ -70,7 +70,7 @@
         }
       ],
       "min_versions": 4,
-      "max_recommended_versions": 12,
+      "max_recommended_versions": 23,
       "policy_notes": "按主线（19.3/20.3/21.3/22.x 等最新点版）与 LMDE（5/6/7 等）分组，桌面环境（Cinnamon/MATE/Xfce）不拆独立版本条目。"
     },
     {
@@ -90,7 +90,7 @@
         }
       ],
       "min_versions": 2,
-      "max_recommended_versions": 12,
+      "max_recommended_versions": 14,
       "policy_notes": "Rolling 最新入口必收（含 Installer、Live、Hyper-V VM 与 Purple 规格），外加近 2 至 3 年关键季度/年度里程碑归档，禁止平铺全部历史快照。"
     },
     {
@@ -113,12 +113,20 @@
           "name": "Server"
         },
         {
+          "key": "cloud",
+          "name": "Cloud"
+        },
+        {
           "key": "coreos",
           "name": "CoreOS"
+        },
+        {
+          "key": "classic",
+          "name": "Classic"
         }
       ],
       "min_versions": 6,
-      "max_recommended_versions": 34,
+      "max_recommended_versions": 122,
       "policy_notes": "收录 Workstation、升格为官方主线的 KDE Plasma、Server 及 CoreOS（含 Hyper-V VHDX），经典 EOL 收代表性大版本。"
     },
     {
@@ -154,7 +162,7 @@
         }
       ],
       "min_versions": 3,
-      "max_recommended_versions": 8,
+      "max_recommended_versions": 15,
       "require_auth_portal": true,
       "policy_notes": "仅收录 Red Hat 官方版本下载/登录入口页（7.9/8.10/9.x/10.x 最新点版），所有入口必须标记 auth_required=true，严禁第三方搬运 ISO。"
     },
@@ -184,6 +192,10 @@
         {
           "key": "server",
           "name": "Server"
+        },
+        {
+          "key": "kitten",
+          "name": "Kitten"
         }
       ],
       "min_versions": 2,
@@ -200,6 +212,10 @@
         {
           "key": "rolling",
           "name": "Rolling"
+        },
+        {
+          "key": "archive",
+          "name": "Archive"
         }
       ],
       "min_versions": 1,
@@ -216,10 +232,18 @@
         {
           "key": "desktop",
           "name": "Desktop"
+        },
+        {
+          "key": "archive",
+          "name": "Archive"
+        },
+        {
+          "key": "arm-generic-efi",
+          "name": "ARM Generic EFI"
         }
       ],
       "min_versions": 1,
-      "max_recommended_versions": 6,
+      "max_recommended_versions": 26,
       "policy_notes": "滚动发行版，仅收当前稳定主线及少量关键大版本里程碑（GNOME/KDE/Xfce 合并为来源或按主线少量列出，不铺历史小构建）。"
     },
     {
@@ -239,7 +263,7 @@
         }
       ],
       "min_versions": 4,
-      "max_recommended_versions": 16,
+      "max_recommended_versions": 52,
       "policy_notes": "在维护及近 3 至 4 年半年稳定版（YY.05 / YY.11），核验 x64 与 arm64 官方通用 ISO。"
     },
     {
@@ -260,10 +284,14 @@
         {
           "key": "micro",
           "name": "MicroOS & Leap Micro"
+        },
+        {
+          "key": "classic-archive",
+          "name": "Classic Archive"
         }
       ],
       "min_versions": 4,
-      "max_recommended_versions": 18,
+      "max_recommended_versions": 27,
       "policy_notes": "Rolling 组收 Tumbleweed 与 Slowroll，Leap 组收在维护及经典 15.x / 16.x 正式版，Micro 组收 MicroOS 与 Leap Micro。"
     },
     {
@@ -283,7 +311,7 @@
         }
       ],
       "min_versions": 6,
-      "max_recommended_versions": 20,
+      "max_recommended_versions": 44,
       "policy_notes": "3.16 起各 3.x 分支仅取最新修订版 3.x.y，优先收录面向虚拟机的 Virtual ISO 与 Standard ISO，支持 x86/x64/arm64。"
     },
     {
@@ -299,7 +327,7 @@
         }
       ],
       "min_versions": 4,
-      "max_recommended_versions": 14,
+      "max_recommended_versions": 23,
       "policy_notes": "在维护及经典大版本最新 RELEASE（如 12.4 / 13.x / 14.x / 15.x），可同时收录 disc1/dvd1 ISO 与官方 VM-IMAGES（VHD/RAW）说明页。"
     },
     {
@@ -312,10 +340,14 @@
         {
           "key": "desktop",
           "name": "Desktop"
+        },
+        {
+          "key": "live-system",
+          "name": "Live System"
         }
       ],
       "min_versions": 3,
-      "max_recommended_versions": 10,
+      "max_recommended_versions": 15,
       "policy_notes": "经典与在维护主线最新点版（15.11 / 20.9 / 23.x / 25.x 等，按官方发布页核验），优先官网与国内镜像站。"
     },
     {
@@ -335,7 +367,7 @@
         }
       ],
       "min_versions": 4,
-      "max_recommended_versions": 12,
+      "max_recommended_versions": 26,
       "policy_notes": "LTS 组收 20.03 / 22.03 / 24.03 / 26.03（如已发布）各自最新 SP；Innovation 组仅收近 1 至 2 年创新版。"
     },
     {
@@ -359,7 +391,7 @@
         }
       ],
       "min_versions": 3,
-      "max_recommended_versions": 16,
+      "max_recommended_versions": 23,
       "policy_notes": "openKylin（开放麒麟）收开源社区免登录正式版（x64/arm64），Ubuntu Kylin（优麒麟）收开源社区免费 LTS 最新点版，KylinOS（银河麒麟）仅收麒麟软件官网试用申请页并标 auth_required=true，严禁网盘泄露盘。"
     },
     {
@@ -375,7 +407,7 @@
         }
       ],
       "min_versions": 4,
-      "max_recommended_versions": 10,
+      "max_recommended_versions": 13,
       "policy_notes": "仅收通用 x86/64（combined-efi.img.gz）、早期 x86/generic 及 armsr/armv8（UEFI ARM64）；严禁收录任何路由器/开发板专用固件。"
     },
     {
@@ -407,7 +439,7 @@
         }
       ],
       "min_versions": 1,
-      "max_recommended_versions": 6,
+      "max_recommended_versions": 9,
       "policy_notes": "飞牛 fnOS，仅收官网正式安装 ISO 与官方发布页，标注实际支持的架构（x64 及核验是否有官方通用 arm64）。"
     },
     {
@@ -424,10 +456,14 @@
         {
           "key": "core",
           "name": "CORE"
+        },
+        {
+          "key": "freenas",
+          "name": "FreeNAS Archive"
         }
       ],
       "min_versions": 4,
-      "max_recommended_versions": 12,
+      "max_recommended_versions": 14,
       "policy_notes": "SCALE / Community Edition 收 22.12 起各大版本最新点版；CORE 收 13.0 / 13.3 经典归档末版。"
     },
     {
@@ -504,23 +540,11 @@
         {
           "key": "cloudready",
           "name": "CloudReady"
-        },
-        {
-          "key": "chromebook",
-          "name": "Chromebook (x64)"
-        },
-        {
-          "key": "chromebook-arm64",
-          "name": "Chromebook (ARM64)"
-        },
-        {
-          "key": "chromebook-x86",
-          "name": "Chromebook (x86)"
         }
       ],
       "min_versions": 1,
-      "max_recommended_versions": 150,
-      "allow_board_targets": true,
+      "max_recommended_versions": 26,
+      "allow_board_targets": false,
       "policy_notes": "全量收录 ChromeOS Flex（含历史版与多通道）、Neverware CloudReady 前身归档、以及 Google 官方 recovery2.json 中全部 x64 / arm64 / x86 Chromebook 主板恢复镜像（排除 16 块已停服 arm32 老主板）。"
     },
     {
@@ -539,21 +563,13 @@
           "name": "for VM"
         },
         {
-          "key": "you",
-          "name": "for You"
-        },
-        {
-          "key": "sbc",
-          "name": "for SBC"
-        },
-        {
           "key": "openfyde",
           "name": "openFyde"
         }
       ],
       "min_versions": 2,
-      "max_recommended_versions": 250,
-      "allow_board_targets": true,
+      "max_recommended_versions": 40,
+      "allow_board_targets": false,
       "allow_official_cloud_archives": true,
       "policy_notes": "全量收录 FydeOS for PC（含早期历史版）、for VM（含预览版）、for You 专属机型、for SBC 单板机及 openFyde 通用构建。"
     }

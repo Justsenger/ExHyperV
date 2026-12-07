@@ -2,15 +2,16 @@
   "schema_version": 1,
   "os_id": "truenas",
   "os_type": "TrueNAS",
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-07",
   "upstream_indexes": [
     "https://download.sys.truenas.net/",
     "https://download.freenas.org/",
     "https://www.truenas.com/download/",
     "https://www.truenas.com/docs/software-status/",
+    "https://www.truenas.com/docs/sitemap.xml",
     "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/"
   ],
-  "scope_summary": "SCALE 22.12 起各稳定系列和 CORE 13.0、13.3 的归档末版。25.04 起使用 Community Edition 名称。",
+  "scope_summary": "收录 Community Edition / SCALE 22.02 起全部正式系列末版、CORE 12.0/13.0/13.3 末版及 FreeNAS 11.0 至 11.3 归档末版，25.04 起采用 Community Edition 名称。",
   "records": {
     "truenas-scale-25-10-8": {
       "version_source": "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/",
@@ -20,6 +21,7 @@
       "media": {
         "x64": [
           "https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso",
+          "https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso.sha256",
           "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/"
         ]
       }
@@ -32,6 +34,7 @@
       "media": {
         "x64": [
           "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.2.6/TrueNAS-SCALE-25.04.2.6.iso",
+          "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.2.6/TrueNAS-SCALE-25.04.2.6.iso.sha256",
           "https://www.truenas.com/docs/scale/25.04/gettingstarted/scalereleasenotes/"
         ]
       }
@@ -44,6 +47,7 @@
       "media": {
         "x64": [
           "https://download.sys.truenas.net/TrueNAS-SCALE-ElectricEel/24.10.2.4/TrueNAS-SCALE-24.10.2.4.iso",
+          "https://download.sys.truenas.net/TrueNAS-SCALE-ElectricEel/24.10.2.4/TrueNAS-SCALE-24.10.2.4.iso.sha256",
           "https://www.truenas.com/docs/scale/24.10/gettingstarted/scalereleasenotes/"
         ]
       }
@@ -56,6 +60,7 @@
       "media": {
         "x64": [
           "https://download.sys.truenas.net/TrueNAS-SCALE-Dragonfish/24.04.2.5/TrueNAS-SCALE-24.04.2.5.iso",
+          "https://download.sys.truenas.net/TrueNAS-SCALE-Dragonfish/24.04.2.5/TrueNAS-SCALE-24.04.2.5.iso.sha256",
           "https://www.truenas.com/docs/scale/24.04/gettingstarted/scalereleasenotes/"
         ]
       }
@@ -68,6 +73,7 @@
       "media": {
         "x64": [
           "https://download.sys.truenas.net/TrueNAS-SCALE-Cobia/23.10.2/TrueNAS-SCALE-23.10.2.iso",
+          "https://download.sys.truenas.net/TrueNAS-SCALE-Cobia/23.10.2/TrueNAS-SCALE-23.10.2.iso.sha256",
           "https://www.truenas.com/docs/scale/23.10/gettingstarted/scalereleasenotes/"
         ]
       }
@@ -80,7 +86,21 @@
       "media": {
         "x64": [
           "https://download.sys.truenas.net/TrueNAS-SCALE-Bluefin/22.12.4.2/TrueNAS-SCALE-22.12.4.2.iso",
+          "https://download.sys.truenas.net/TrueNAS-SCALE-Bluefin/22.12.4.2/TrueNAS-SCALE-22.12.4.2.iso.sha256",
           "https://www.truenas.com/docs/scale/22.12/gettingstarted/scalereleasenotes/"
+        ]
+      }
+    },
+    "truenas-scale-22-02-4": {
+      "version_source": "https://www.truenas.com/blog/truenas-scale-angelfish-enables-ix-storj-service/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.sys.truenas.net/TrueNAS-SCALE-Angelfish/22.02.4/TrueNAS-SCALE-22.02.4.iso",
+          "https://download.sys.truenas.net/TrueNAS-SCALE-Angelfish/22.02.4/TrueNAS-SCALE-22.02.4.iso.sha256",
+          "https://www.truenas.com/blog/truenas-scale-angelfish-enables-ix-storj-service/"
         ]
       }
     },
@@ -92,6 +112,7 @@
       "media": {
         "x64": [
           "https://download.freenas.org/13.3/STABLE/U1.2/x64/TrueNAS-13.3-U1.2.iso",
+          "https://download.freenas.org/13.3/STABLE/U1.2/x64/TrueNAS-13.3-U1.2.iso.sha256",
           "https://www.truenas.com/docs/core/13.3/gettingstarted/corereleasenotes/"
         ]
       }
@@ -104,16 +125,112 @@
       "media": {
         "x64": [
           "https://download.freenas.org/13.0/STABLE/U6.8/x64/TrueNAS-13.0-U6.8.iso",
+          "https://download.freenas.org/13.0/STABLE/U6.8/x64/TrueNAS-13.0-U6.8.iso.sha256",
           "https://www.truenas.com/docs/core/13.0/gettingstarted/corereleasenotes/"
+        ]
+      }
+    },
+    "truenas-core-12-0-u8-1": {
+      "version_source": "https://www.truenas.com/docs/_archive/corereleasenotes/12.0/12.0u8.1/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.freenas.org/12.0/STABLE/U8.1/x64/TrueNAS-12.0-U8.1.iso",
+          "https://download.freenas.org/12.0/STABLE/U8.1/x64/TrueNAS-12.0-U8.1.iso.sha256",
+          "https://www.truenas.com/docs/_archive/corereleasenotes/12.0/12.0u8.1/"
+        ]
+      }
+    },
+    "truenas-freenas-11-3-u5": {
+      "version_source": "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.3/11.3u5/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.freenas.org/11.3/STABLE/U5/x64/FreeNAS-11.3-U5.iso",
+          "https://download.freenas.org/11.3/STABLE/U5/x64/FreeNAS-11.3-U5.iso.sha256",
+          "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.3/11.3u5/"
+        ]
+      }
+    },
+    "truenas-freenas-11-2-u8": {
+      "version_source": "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.2/11.2u8/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.freenas.org/11.2/STABLE/U8/x64/FreeNAS-11.2-U8.iso",
+          "https://download.freenas.org/11.2/STABLE/U8/x64/FreeNAS-11.2-U8.iso.sha256",
+          "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.2/11.2u8/"
+        ]
+      }
+    },
+    "truenas-freenas-11-1-u7": {
+      "version_source": "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.1/11.1u7/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.freenas.org/11/11.1-U7/x64/FreeNAS-11.1-U7.iso",
+          "https://download.freenas.org/11/11.1-U7/x64/FreeNAS-11.1-U7.iso.sha256",
+          "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.1/11.1u7/"
+        ]
+      }
+    },
+    "truenas-freenas-11-0-u4": {
+      "version_source": "https://download.freenas.org/11/11.0-U4/ReleaseNotes",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.freenas.org/11/11.0-U4/x64/FreeNAS-11.0-U4.iso",
+          "https://download.freenas.org/11/11.0-U4/x64/FreeNAS-11.0-U4.iso.sha256",
+          "https://download.freenas.org/11/11.0-U4/ReleaseNotes"
         ]
       }
     }
   },
   "excluded_items": [
     {
-      "name": "26 测试版、27 RC 与每日构建",
-      "reason": "官方稳定下载入口列出 25.10.8，预发布镜像不进入稳定分组。",
-      "url": "https://www.truenas.com/download-truenas-community-edition/"
+      "name": "TrueNAS 26 测试版、27 RC、28 与各分支每日构建",
+      "reason": "26 仅发布过 BETA.1 至 BETA.3 与 Nightlies 后更名为 27，27 目前仅发布 27.0.0-RC.1 与 Nightlies，官方稳定下载主线为 25.10.8，预发布镜像不进入稳定分组。",
+      "url": "https://iso.sys.truenas.net/"
+    },
+    {
+      "name": "各系列 Alpha / Beta / RC 及非末版小修订 ISO",
+      "reason": "按大版本或主要次版本分支末版原则收录，不铺开同系列历史小补丁与早期候选测试版本。",
+      "url": "https://download.sys.truenas.net/"
+    },
+    {
+      "name": "在线升级包 (.update / -manual-update.tar) 与调试包 (.debug.txz / .deb)",
+      "reason": "属于已有系统原地升级归档、调试符号包或底层软件包，并非独立可引导安装镜像。",
+      "url": "https://download.sys.truenas.net/"
+    },
+    {
+      "name": "download.freenas.org/bhyve-templates/ (RancherOS) 与 jails / 32 位 plugins (.pbi)",
+      "reason": "bhyve-templates 为第三方 RancherOS 虚拟机模板，jails 与 x32 i386 .pbi 插件包均非 TrueNAS 系统安装镜像且含 32 位非通用包。",
+      "url": "https://download.freenas.org/"
+    },
+    {
+      "name": "TrueNAS Enterprise 11.1-U7.1 / 11.2-U8.1 文档条目",
+      "reason": "属于付费企业版专用热修补丁分支文档，download.freenas.org 公开社区归档仅提供 11.1-U7 与 11.2-U8 社区安装 ISO。",
+      "url": "https://www.truenas.com/docs/_archive/corereleasenotes/truenas/11.2/11.2u8.1/"
+    },
+    {
+      "name": "FreeNAS 早期已迁出归档 (archive.freenas.org)",
+      "reason": "download.freenas.org/archived/MOVED 指向 archive.freenas.org，实测连接失败无法直连核验。",
+      "url": "https://download.freenas.org/archived/MOVED"
+    },
+    {
+      "name": "OVA / VHDX / QCOW2 等虚拟机预置格式及 arm64 / x86 架构包",
+      "reason": "经全面核查官网下载页与两大官方 CDN 全部索引，TrueNAS 与 FreeNAS 官方仅发布 x64 架构安装 ISO 与升级归档，未提供官方 OVA 模板或 arm64/x86 通用安装包。",
+      "url": "https://www.truenas.com/download/"
     }
   ]
 }

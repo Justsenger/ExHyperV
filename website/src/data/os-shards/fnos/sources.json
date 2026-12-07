@@ -2,11 +2,42 @@
   "schema_version": 1,
   "os_id": "fnos",
   "os_type": "FnOS",
-  "checked_on": "2026-12-06",
-  "verification_scope": "官方下载页与社区更新日志 GET 核验及 CDN 镜像防盗链状态探测，未下载完整镜像或测试启动。",
+  "checked_on": "2026-12-07",
+  "verification_scope": "官方下载页与社区更新公告 GET 核验，Wayback Machine 历史官网快照校验提取，官方直链节点与 Internet Archive 镜像 HTTP HEAD 及 ISO9660 文件头探测，未下载完整镜像或测试启动。",
   "records": {
     "fnos-1-2-1202": {
       "x64": [
+        {
+          "label": "fnOS 官方直链镜像",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.2.1202_3296.iso",
+          "source_page_url": "https://fnnas.com/download",
+          "direct_download_url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.2.1202_3296.iso",
+          "http_reason": "飞牛官方下载页内置的直链节点仅提供 HTTP 8080 端口下载服务，未配置 HTTPS",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fnnas.com/download",
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121"
+          ],
+          "declared_file": {
+            "name": "fnos_Mainland-PE_x86_1.2.1202_3296.iso",
+            "architecture": "x64",
+            "size_bytes": 3780542464
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.2.1202_3296.iso"
+          },
+          "notes": "官网下载页内置直链节点，官方公布 MD5 为 c8c966349679fc245803ab06e2741b07。"
+        },
         {
           "label": "fnOS 官方下载页",
           "variant_slot": "download-page",
@@ -28,17 +59,17 @@
           "verification": {
             "status": "page_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
-          "notes": "官方下载页列有 v1.2.1202 正式版 x64 ISO 镜像下载入口。"
+          "notes": "官方下载页提供 v1.2.1202 正式版 x64 ISO 镜像下载入口与 MD5 校验弹窗。"
         },
         {
           "label": "fnOS 官方更新日志",
           "variant_slot": "release-notes",
           "variant_label": {
-            "zh-CN": "更新日志",
-            "en": "Changelog"
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
           },
           "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121",
           "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121",
@@ -54,13 +85,13 @@
           "verification": {
             "status": "page_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
           "notes": "飞牛官方社区 v1.2.1202 版本发布通知与更新日志。"
         },
         {
-          "label": "fnOS 官方镜像",
+          "label": "fnOS 签名 CDN 节点",
           "url": "https://iso.liveupdate.fnnas.com/x86_64/trim/fnos_Mainland-PE_x86_1.2.1202_3296.iso",
           "source_page_url": "https://fnnas.com/download",
           "direct_download_url": "https://iso.liveupdate.fnnas.com/x86_64/trim/fnos_Mainland-PE_x86_1.2.1202_3296.iso",
@@ -74,23 +105,55 @@
           ],
           "declared_file": {
             "name": "fnos_Mainland-PE_x86_1.2.1202_3296.iso",
-            "architecture": "x64"
+            "architecture": "x64",
+            "size_bytes": 3780542464
           },
           "verification": {
             "status": "login_or_blocked",
             "http_status": 403,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head"
           },
           "display_eligible": false,
-          "notes": "CDN 直链开启动态签名校验，需从官方下载页点击获取。"
+          "notes": "HTTPS 主 CDN 节点启用动态签名参数校验，未带签名直接请求返回 403。"
         }
       ]
     },
     "fnos-arm64-1-2-1011": {
       "arm64": [
         {
-          "label": "fnOS ARM64 官方下载页",
+          "label": "fnOS 通用 UEFI ARM64 直链镜像",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "http://thunder.liveupdate.fnnas.com:8080/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.1011_armsr_3133.iso",
+          "source_page_url": "https://fnnas.com/download-arm",
+          "direct_download_url": "http://thunder.liveupdate.fnnas.com:8080/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.1011_armsr_3133.iso",
+          "http_reason": "飞牛官方下载页内置的直链节点仅提供 HTTP 8080 端口下载服务，未配置 HTTPS",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fnnas.com/download-arm",
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275"
+          ],
+          "declared_file": {
+            "name": "fnos_Mainland-PE_arm_1.2.1011_armsr_3133.iso",
+            "architecture": "arm64",
+            "size_bytes": 3201017856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "http://thunder.liveupdate.fnnas.com:8080/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.1011_armsr_3133.iso"
+          },
+          "notes": "官网 ARM 下载页提供的通用 UEFI ARM64 虚拟机安装 ISO，官方公布 MD5 为 1e2073528f7ffee774012a6a9646bd98。"
+        },
+        {
+          "label": "fnOS ARM 官方下载页",
           "variant_slot": "download-page",
           "variant_label": {
             "zh-CN": "官方下载页",
@@ -110,13 +173,13 @@
           "verification": {
             "status": "page_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
-          "notes": "在设备列表中选择通用 UEFI ARM 安装镜像 ISO（支持虚拟化及通用 UEFI ARM64 平台）。"
+          "notes": "在设备列表中选择通用 UEFI ARM 安装镜像 ISO，排除各类单板机专用刷机固件。"
         },
         {
-          "label": "fnOS ARM64 官方发布说明",
+          "label": "fnOS ARM 官方发布说明",
           "variant_slot": "release-notes",
           "variant_label": {
             "zh-CN": "官方发布说明",
@@ -136,13 +199,13 @@
           "verification": {
             "status": "page_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
           "notes": "飞牛官方社区 ARM 架构公测发布说明与 UEFI 通用版安装指引。"
         },
         {
-          "label": "fnOS ARM64 UEFI 官方镜像",
+          "label": "fnOS 签名 CDN 节点",
           "url": "https://iso.liveupdate.fnnas.com/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.1011_armsr_3133.iso",
           "source_page_url": "https://fnnas.com/download-arm",
           "direct_download_url": "https://iso.liveupdate.fnnas.com/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.1011_armsr_3133.iso",
@@ -156,16 +219,500 @@
           ],
           "declared_file": {
             "name": "fnos_Mainland-PE_arm_1.2.1011_armsr_3133.iso",
-            "architecture": "arm64"
+            "architecture": "arm64",
+            "size_bytes": 3201017856
           },
           "verification": {
             "status": "login_or_blocked",
             "http_status": 403,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head"
           },
           "display_eligible": false,
-          "notes": "CDN 直链开启动态签名校验，需从官方 ARM 下载页选择通用 UEFI 版本获取。"
+          "notes": "HTTPS 主 CDN 节点启用动态签名参数校验，未带签名直接请求返回 403。"
+        }
+      ]
+    },
+    "fnos-1-2-0800": {
+      "x64": [
+        {
+          "label": "fnOS 官方直链镜像",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.2.0800_2778.iso",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=73572",
+          "direct_download_url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.2.0800_2778.iso",
+          "http_reason": "飞牛官方下载页内置的直链节点仅提供 HTTP 8080 端口下载服务，未配置 HTTPS",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=73572",
+            "https://web.archive.org/web/20261016081216id_/https://www.fnnas.com/download"
+          ],
+          "declared_file": {
+            "name": "fnos_Mainland-PE_x86_1.2.0800_2778.iso",
+            "architecture": "x64",
+            "size_bytes": 3743416320
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.2.0800_2778.iso"
+          },
+          "notes": "官方历史直链，官网快照公布 MD5 为 851da934d172c71e48eec8335874aa3a。"
+        },
+        {
+          "label": "fnOS 官方更新日志",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=73572",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=73572",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=73572",
+            "https://web.archive.org/web/20261016081216id_/https://www.fnnas.com/download"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "飞牛官方社区 v1.2.0800 版本发布通知与更新日志。"
+        }
+      ]
+    },
+    "fnos-1-2-0302": {
+      "x64": [
+        {
+          "label": "fnOS 官方直链镜像",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.2.0302_2275.iso",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=68402",
+          "direct_download_url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.2.0302_2275.iso",
+          "http_reason": "飞牛官方下载页内置的直链节点仅提供 HTTP 8080 端口下载服务，未配置 HTTPS",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=68402",
+            "https://web.archive.org/web/20260810074117id_/https://www.fnnas.com/download"
+          ],
+          "declared_file": {
+            "name": "fnos_Mainland-PE_x86_1.2.0302_2275.iso",
+            "architecture": "x64",
+            "size_bytes": 3486253056
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.2.0302_2275.iso"
+          },
+          "notes": "官方 CDN 留存的 1.2.0302 正式版 x64 ISO 镜像。"
+        },
+        {
+          "label": "fnOS 官方更新日志",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=68402",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=68402",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=68402",
+            "https://web.archive.org/web/20260810074117id_/https://www.fnnas.com/download"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "飞牛官方社区 v1.2.0302 版本发布通知与更新日志。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "fnOS 通用 UEFI ARM64 直链镜像",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "http://thunder.liveupdate.fnnas.com:8080/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.0302_armsr_2301.iso",
+          "source_page_url": "https://fnnas.com/download-arm",
+          "direct_download_url": "http://thunder.liveupdate.fnnas.com:8080/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.0302_armsr_2301.iso",
+          "http_reason": "飞牛官方下载页内置的直链节点仅提供 HTTP 8080 端口下载服务，未配置 HTTPS",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://web.archive.org/web/20260810072356id_/https://www.fnnas.com/download-arm",
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275"
+          ],
+          "declared_file": {
+            "name": "fnos_Mainland-PE_arm_1.2.0302_armsr_2301.iso",
+            "architecture": "arm64",
+            "size_bytes": 3162941440
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "http://thunder.liveupdate.fnnas.com:8080/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.0302_armsr_2301.iso"
+          },
+          "notes": "官方历史直链，官网快照公布 MD5 为 7babaa1bf2405a6880e802904b58a809。"
+        },
+        {
+          "label": "fnOS ARM 官方发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275",
+          "kind": "exact_release_page",
+          "match": "family_collection",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275",
+            "https://web.archive.org/web/20260810072356id_/https://www.fnnas.com/download-arm"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "飞牛官方社区 ARM 架构公测发布说明与 UEFI 通用版安装指引。"
+        }
+      ]
+    },
+    "fnos-1-1-3107": {
+      "x64": [
+        {
+          "label": "fnOS 官方直链镜像",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.1.3107_1809.iso",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=65177",
+          "direct_download_url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.1.3107_1809.iso",
+          "http_reason": "飞牛官方下载页内置的直链节点仅提供 HTTP 8080 端口下载服务，未配置 HTTPS",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=65177",
+            "https://web.archive.org/web/20260716230028id_/https://www.fnnas.com/download"
+          ],
+          "declared_file": {
+            "name": "fnos_Mainland-PE_x86_1.1.3107_1809.iso",
+            "architecture": "x64",
+            "size_bytes": 3442606080
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.1.3107_1809.iso"
+          },
+          "notes": "1.1 系列 x64 末版官方直链，官网快照公布 MD5 为 91736c332b66e18aac0bba0ea741b221。"
+        },
+        {
+          "label": "fnOS 官方更新日志",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=65177",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=65177",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=65177",
+            "https://web.archive.org/web/20260716230028id_/https://www.fnnas.com/download"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "飞牛官方社区 v1.1.3107 版本发布通知与更新日志。"
+        }
+      ]
+    },
+    "fnos-1-1-31": {
+      "arm64": [
+        {
+          "label": "fnOS 通用 UEFI ARM64 直链镜像",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "http://thunder.liveupdate.fnnas.com:8080/arm/trim/1.1.31/armsr/fnos_Mainland-PE_arm_1.1.31_armsr_1366.iso",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=62401",
+          "direct_download_url": "http://thunder.liveupdate.fnnas.com:8080/arm/trim/1.1.31/armsr/fnos_Mainland-PE_arm_1.1.31_armsr_1366.iso",
+          "http_reason": "飞牛官方下载页内置的直链节点仅提供 HTTP 8080 端口下载服务，未配置 HTTPS",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=62401",
+            "https://web.archive.org/web/20260618135012id_/https://www.fnnas.com/download-arm"
+          ],
+          "declared_file": {
+            "name": "fnos_Mainland-PE_arm_1.1.31_armsr_1366.iso",
+            "architecture": "arm64",
+            "size_bytes": 3255758848
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "http://thunder.liveupdate.fnnas.com:8080/arm/trim/1.1.31/armsr/fnos_Mainland-PE_arm_1.1.31_armsr_1366.iso"
+          },
+          "notes": "1.1 系列 ARM64 UEFI 通用末版，官网快照公布 MD5 为 090e65da2ab025a63a697919933adb84。"
+        },
+        {
+          "label": "fnOS ARM 1.1.31 官方更新通知",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=62401",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=62401",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=62401",
+            "https://web.archive.org/web/20260618135012id_/https://www.fnnas.com/download-arm"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "飞牛官方社区 ARM v1.1.31 公测更新通知。"
+        }
+      ]
+    },
+    "fnos-1-1-26": {
+      "x64": [
+        {
+          "label": "fnOS 官方直链镜像",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos-1.1.26-1650.iso",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=59570",
+          "direct_download_url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos-1.1.26-1650.iso",
+          "http_reason": "飞牛官方下载页内置的直链节点仅提供 HTTP 8080 端口下载服务，未配置 HTTPS",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=59570",
+            "https://web.archive.org/web/20260419211828id_/https://www.fnnas.com/download"
+          ],
+          "declared_file": {
+            "name": "fnos-1.1.26-1650.iso",
+            "architecture": "x64",
+            "size_bytes": 2704637952
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos-1.1.26-1650.iso"
+          },
+          "notes": "采用旧版命名格式且仍在官方直链节点在线的历史版，官网快照公布 MD5 为 4bb837420ba55f8ee8f4e56972bc4886。"
+        },
+        {
+          "label": "fnOS 官方更新日志",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=59570",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=59570",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=59570",
+            "https://web.archive.org/web/20260419211828id_/https://www.fnnas.com/download"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "飞牛官方社区 v1.1.26 版本发布通知与更新日志。"
+        }
+      ]
+    },
+    "fnos-1-1-23": {
+      "x64": [
+        {
+          "label": "Internet Archive 存档直链",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "https://archive.org/download/fnos-1.1.23-1627/fnos-1.1.23-1627.iso",
+          "source_page_url": "https://archive.org/details/fnos-1.1.23-1627",
+          "direct_download_url": "https://archive.org/download/fnos-1.1.23-1627/fnos-1.1.23-1627.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.org/details/fnos-1.1.23-1627",
+            "https://web.archive.org/web/20260304091807id_/https://www.fnnas.com/download",
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=56790"
+          ],
+          "declared_file": {
+            "name": "fnos-1.1.23-1627.iso",
+            "architecture": "x64",
+            "size_bytes": 2701983744
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "notes": "Internet Archive 永久归档镜像，MD5（9c6af662c635dc2e67b66ea3c48c7da2）与官网快照完全匹配。"
+        },
+        {
+          "label": "fnOS 官方更新日志",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=56790",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=56790",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=56790",
+            "https://archive.org/details/fnos-1.1.23-1627"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "飞牛官方社区 v1.1.23 版本发布通知与更新日志。"
+        }
+      ]
+    },
+    "fnos-0-9-8": {
+      "x64": [
+        {
+          "label": "Internet Archive 存档直链",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "https://archive.org/download/fnos-0.9.8-902/fnos-0.9.8-902.iso",
+          "source_page_url": "https://archive.org/details/fnos-0.9.8-902",
+          "direct_download_url": "https://archive.org/download/fnos-0.9.8-902/fnos-0.9.8-902.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.org/details/fnos-0.9.8-902",
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=27137"
+          ],
+          "declared_file": {
+            "name": "fnos-0.9.8-902.iso",
+            "architecture": "x64",
+            "size_bytes": 2170388480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "notes": "Internet Archive 永久归档的 0.9.8 历史测试版 ISO，归档 MD5 为 4ed48dbc2bbd7b57c02a3b4c633f4509。"
+        },
+        {
+          "label": "fnOS 官方更新日志",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=27137",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=27137",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=27137",
+            "https://archive.org/details/fnos-0.9.8-902"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "飞牛官方社区 V0.9.8 版本更新日志。"
         }
       ]
     }

@@ -2,14 +2,18 @@
   "schema_version": 1,
   "os_id": "fnos",
   "os_type": "FnOS",
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-07",
   "upstream_indexes": [
     "https://fnnas.com/download",
     "https://fnnas.com/download-arm",
-    "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121",
-    "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275"
+    "https://club.fnnas.com/forum.php?mod=forumdisplay&fid=2&orderby=dateline&filter=author",
+    "https://club.fnnas.com/forum.php?mod=forumdisplay&fid=36",
+    "https://web.archive.org/cdx/search/cdx?url=www.fnnas.com/download&output=json&filter=statuscode:200&collapse=digest&limit=100",
+    "https://web.archive.org/cdx/search/cdx?url=www.fnnas.com/download-arm&output=json&filter=statuscode:200&collapse=digest&limit=100",
+    "https://archive.org/details/fnos-1.1.23-1627",
+    "https://archive.org/details/fnos-0.9.8-902"
   ],
-  "scope_summary": "飞牛 fnOS 官网正式安装版与通用 ARM64 UEFI 虚拟机安装版，排除特定开发板刷机包。",
+  "scope_summary": "飞牛 fnOS 官网现行版及仍在官方直链节点或 Internet Archive 保留的历史正式里程碑版，覆盖 x64 与通用 UEFI ARM64（armsr）ISO，排除单板机固件与已下架或同分支高频小补丁。",
   "records": {
     "fnos-1-2-1202": {
       "version_source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121",
@@ -18,6 +22,7 @@
       ],
       "media": {
         "x64": [
+          "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.2.1202_3296.iso",
           "https://fnnas.com/download",
           "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121",
           "https://iso.liveupdate.fnnas.com/x86_64/trim/fnos_Mainland-PE_x86_1.2.1202_3296.iso"
@@ -31,18 +36,131 @@
       ],
       "media": {
         "arm64": [
+          "http://thunder.liveupdate.fnnas.com:8080/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.1011_armsr_3133.iso",
           "https://fnnas.com/download-arm",
           "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275",
           "https://iso.liveupdate.fnnas.com/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.1011_armsr_3133.iso"
+        ]
+      }
+    },
+    "fnos-1-2-0800": {
+      "version_source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=73572",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.2.0800_2778.iso",
+          "https://club.fnnas.com/forum.php?mod=viewthread&tid=73572",
+          "https://web.archive.org/web/20261016081216id_/https://www.fnnas.com/download"
+        ]
+      }
+    },
+    "fnos-1-2-0302": {
+      "version_source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=68402",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.2.0302_2275.iso",
+          "https://club.fnnas.com/forum.php?mod=viewthread&tid=68402",
+          "https://web.archive.org/web/20260810074117id_/https://www.fnnas.com/download"
+        ],
+        "arm64": [
+          "http://thunder.liveupdate.fnnas.com:8080/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.0302_armsr_2301.iso",
+          "https://web.archive.org/web/20260810072356id_/https://www.fnnas.com/download-arm",
+          "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275"
+        ]
+      }
+    },
+    "fnos-1-1-3107": {
+      "version_source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=65177",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos_Mainland-PE_x86_1.1.3107_1809.iso",
+          "https://club.fnnas.com/forum.php?mod=viewthread&tid=65177",
+          "https://web.archive.org/web/20260716230028id_/https://www.fnnas.com/download"
+        ]
+      }
+    },
+    "fnos-1-1-31": {
+      "version_source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=62401",
+      "architectures": [
+        "arm64"
+      ],
+      "media": {
+        "arm64": [
+          "http://thunder.liveupdate.fnnas.com:8080/arm/trim/1.1.31/armsr/fnos_Mainland-PE_arm_1.1.31_armsr_1366.iso",
+          "https://club.fnnas.com/forum.php?mod=viewthread&tid=62401",
+          "https://web.archive.org/web/20260618135012id_/https://www.fnnas.com/download-arm"
+        ]
+      }
+    },
+    "fnos-1-1-26": {
+      "version_source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=59570",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "http://thunder.liveupdate.fnnas.com:8080/x86_64/trim/fnos-1.1.26-1650.iso",
+          "https://club.fnnas.com/forum.php?mod=viewthread&tid=59570",
+          "https://web.archive.org/web/20260419211828id_/https://www.fnnas.com/download"
+        ]
+      }
+    },
+    "fnos-1-1-23": {
+      "version_source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=56790",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.org/download/fnos-1.1.23-1627/fnos-1.1.23-1627.iso",
+          "https://archive.org/details/fnos-1.1.23-1627",
+          "https://club.fnnas.com/forum.php?mod=viewthread&tid=56790"
+        ]
+      }
+    },
+    "fnos-0-9-8": {
+      "version_source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=27137",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.org/download/fnos-0.9.8-902/fnos-0.9.8-902.iso",
+          "https://archive.org/details/fnos-0.9.8-902",
+          "https://club.fnnas.com/forum.php?mod=viewthread&tid=27137"
         ]
       }
     }
   },
   "excluded_items": [
     {
-      "name": "Rockchip / Amlogic 等 ARM 开发板与盒子刷机镜像",
-      "reason": "特定单板设备刷机介质，仅收录通用 UEFI ARM64 ISO 虚拟机镜像。",
+      "name": "ARM 单板机与电视盒子专用刷机固件（Boca TCN100、CMCC TCN200、Hinlink HNAS、Radxa ROCK 系列、NanoPi / NanoPC、OrangePi、树莓派 bcm27xx、网心云 OES、斐讯 N1 等 .img.gz）",
+      "reason": "绑定特定 ARM SoC、设备树或 eMMC/TF 引导的硬件专用刷机包，不适用于通用 Hyper-V UEFI 虚拟机，仅收录通用 armsr UEFI ARM64 ISO。",
       "url": "https://fnnas.com/download-arm"
+    },
+    {
+      "name": "fnOS 0.8.x 全系早期内测版（0.8.11 至 0.8.47）及已下线 0.9.x 历史构建（0.9.2、0.9.9 至 0.9.37）",
+      "reason": "实测 thunder.liveupdate.fnnas.com:8080 均返回 HTTP 404，iso/download.liveupdate.fnnas.com 未带动态签名返回 403 且官网已无对应版本签名入口，除 Internet Archive 保留的 0.9.8 外均无可验证直链。",
+      "url": "https://web.archive.org/cdx/search/cdx?url=www.fnnas.com/download"
+    },
+    {
+      "name": "fnOS 1.1.4 至 1.1.20 早期历史构建与 1.1.19 初版 ARM64 UEFI ISO",
+      "reason": "实测官方直链节点 thunder.liveupdate.fnnas.com:8080 返回 HTTP 404，且未在公开永久存档库发现可核验副本。",
+      "url": "http://thunder.liveupdate.fnnas.com:8080/arm/trim/1.1.19/uefi/fnos_Mainland-PE_arm_1.1.19_armsr_624.iso"
+    },
+    {
+      "name": "fnOS 1.1.3106、1.2.0401、1.2.0505、1.2.0604、1.2.0701、1.2.1000 同分支中间小补丁版本",
+      "reason": "实测在 thunder.liveupdate.fnnas.com:8080 仍可达（200 OK），按大版本及主要里程碑分支末版原则不铺开同系列双周小补丁，统一以 1.1.3107、1.2.0302、1.2.0800 与 1.2.1202 代表对应阶段。",
+      "url": "https://club.fnnas.com/forum.php?mod=forumdisplay&fid=2&orderby=dateline&filter=author"
     }
   ]
 }

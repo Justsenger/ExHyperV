@@ -2,9 +2,10 @@
   "schema_version": 1,
   "os_id": "openwrt",
   "os_type": "OpenWrt",
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-07",
   "upstream_indexes": [
     "https://downloads.openwrt.org/releases/",
+    "https://archive.openwrt.org/",
     "https://archive.openwrt.org/releases/",
     "https://openwrt.org/about/history",
     "https://openwrt.org/releases/25.12/notes-25.12.6",
@@ -12,9 +13,16 @@
     "https://openwrt.org/releases/23.05/notes-23.05.6",
     "https://openwrt.org/releases/22.03/notes-22.03.7",
     "https://openwrt.org/releases/21.02/notes-21.02.7",
-    "https://openwrt.org/releases/19.07/notes-19.07.10"
+    "https://openwrt.org/releases/19.07/notes-19.07.10",
+    "https://openwrt.org/releases/18.06/notes-18.06.9",
+    "https://openwrt.org/releases/17.01/notes-17.01.7",
+    "https://openwrt.org/releases/15.05/notes-15.05.1",
+    "https://openwrt.org/releases/14.07/notes-14.07",
+    "https://openwrt.org/releases/12.09/notes-12.09",
+    "https://openwrt.org/releases/10.03/notes-10.03.1",
+    "https://openwrt.org/releases/8.09/notes-8.09.2"
   ],
-  "scope_summary": "19.07 至 25.12 各分支末版，收录通用 x86（UEFI 与传统 BIOS）及 ARM64 完整磁盘镜像。",
+  "scope_summary": "8.09.2（Kamikaze）至 25.12.6 各主流稳定分支末版，收录通用 x64、x86（UEFI 与传统 BIOS）及 ARM64（armsr/armv8）完整磁盘镜像。",
   "records": {
     "openwrt-25-12-6": {
       "version_source": "https://openwrt.org/releases/25.12/notes-25.12.6",
@@ -26,30 +34,69 @@
       "media": {
         "x64": [
           "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.cloud.tencent.com/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirror.sjtu.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
           "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
-          "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz"
+          "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+          "https://mirrors.cloud.tencent.com/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+          "https://mirror.sjtu.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+          "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-squashfs-combined.img.gz"
         ],
         "x86": [
           "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.cloud.tencent.com/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirror.sjtu.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
           "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
-          "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz"
+          "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+          "https://mirrors.cloud.tencent.com/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+          "https://mirror.sjtu.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+          "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-squashfs-combined.img.gz"
         ],
         "arm64": [
           "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz"
+          "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.cloud.tencent.com/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "https://mirror.sjtu.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-squashfs-combined-efi.img.gz"
         ]
       },
       "checksum_urls": [
@@ -68,30 +115,69 @@
       "media": {
         "x64": [
           "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.cloud.tencent.com/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirror.sjtu.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
           "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
-          "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz"
+          "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+          "https://mirrors.cloud.tencent.com/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+          "https://mirror.sjtu.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+          "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-squashfs-combined.img.gz"
         ],
         "x86": [
           "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.cloud.tencent.com/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirror.sjtu.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
           "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
-          "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz"
+          "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+          "https://mirrors.cloud.tencent.com/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+          "https://mirror.sjtu.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+          "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-squashfs-combined.img.gz"
         ],
         "arm64": [
           "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz"
+          "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.cloud.tencent.com/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "https://mirror.sjtu.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-squashfs-combined-efi.img.gz"
         ]
       },
       "checksum_urls": [
@@ -110,33 +196,69 @@
       "media": {
         "x64": [
           "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
           "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
-          "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz"
+          "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
+          "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-squashfs-combined.img.gz"
         ],
         "x86": [
           "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
           "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
-          "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz"
+          "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
+          "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-squashfs-combined.img.gz"
         ],
         "arm64": [
           "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
           "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
           "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
-          "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "https://mirrors.nju.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
           "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
-          "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz"
+          "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-squashfs-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-squashfs-combined.img.gz",
+          "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-squashfs-combined.img.gz",
+          "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-squashfs-combined.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-squashfs-combined.img.gz"
         ]
       },
       "checksum_urls": [
@@ -154,19 +276,31 @@
       "media": {
         "x64": [
           "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz",
           "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz",
           "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz",
-          "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz",
-          "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz"
+          "https://mirrors.huaweicloud.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz",
+          "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-squashfs-combined.img.gz"
         ],
         "x86": [
           "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz",
           "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz",
           "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz",
-          "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz",
-          "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz"
+          "https://mirrors.huaweicloud.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz",
+          "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-squashfs-combined.img.gz"
         ]
       },
       "checksum_urls": [
@@ -183,19 +317,31 @@
       "media": {
         "x64": [
           "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz",
           "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz",
           "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz",
-          "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz",
-          "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz"
+          "https://mirrors.huaweicloud.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz",
+          "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-squashfs-combined-efi.img.gz",
+          "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-squashfs-combined.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-squashfs-combined.img.gz"
         ],
         "x86": [
           "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz",
-          "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz",
           "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz",
           "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz",
-          "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz",
-          "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz"
+          "https://mirrors.huaweicloud.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz",
+          "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-squashfs-combined-efi.img.gz",
+          "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-squashfs-combined.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-squashfs-combined.img.gz"
         ]
       },
       "checksum_urls": [
@@ -212,29 +358,224 @@
       "media": {
         "x64": [
           "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz",
-          "https://mirrors.ustc.edu.cn/openwrt/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz",
-          "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz"
+          "https://mirrors.huaweicloud.com/openwrt/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz",
+          "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-squashfs.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-squashfs.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-squashfs.img.gz"
         ],
         "x86": [
           "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz",
-          "https://mirrors.ustc.edu.cn/openwrt/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz",
-          "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz"
+          "https://mirrors.huaweicloud.com/openwrt/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz",
+          "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-squashfs.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-squashfs.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-squashfs.img.gz"
         ]
       },
       "checksum_urls": [
         "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/sha256sums",
         "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/sha256sums"
       ]
+    },
+    "openwrt-18-06-9": {
+      "version_source": "https://openwrt.org/releases/18.06/notes-18.06.9",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.openwrt.org/releases/18.06.9/targets/x86/64/openwrt-18.06.9-x86-64-combined-ext4.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/18.06.9/targets/x86/64/openwrt-18.06.9-x86-64-combined-ext4.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/18.06.9/targets/x86/64/openwrt-18.06.9-x86-64-combined-ext4.img.gz",
+          "https://archive.openwrt.org/releases/18.06.9/targets/x86/64/openwrt-18.06.9-x86-64-combined-squashfs.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/18.06.9/targets/x86/64/openwrt-18.06.9-x86-64-combined-squashfs.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/18.06.9/targets/x86/64/openwrt-18.06.9-x86-64-combined-squashfs.img.gz"
+        ],
+        "x86": [
+          "https://archive.openwrt.org/releases/18.06.9/targets/x86/generic/openwrt-18.06.9-x86-generic-combined-ext4.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/18.06.9/targets/x86/generic/openwrt-18.06.9-x86-generic-combined-ext4.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/18.06.9/targets/x86/generic/openwrt-18.06.9-x86-generic-combined-ext4.img.gz",
+          "https://archive.openwrt.org/releases/18.06.9/targets/x86/generic/openwrt-18.06.9-x86-generic-combined-squashfs.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/18.06.9/targets/x86/generic/openwrt-18.06.9-x86-generic-combined-squashfs.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/18.06.9/targets/x86/generic/openwrt-18.06.9-x86-generic-combined-squashfs.img.gz"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.openwrt.org/releases/18.06.9/targets/x86/64/sha256sums",
+        "https://archive.openwrt.org/releases/18.06.9/targets/x86/generic/sha256sums"
+      ]
+    },
+    "openwrt-17-01-7": {
+      "version_source": "https://openwrt.org/releases/17.01/notes-17.01.7",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.openwrt.org/releases/17.01.7/targets/x86/64/lede-17.01.7-x86-64-combined-ext4.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/17.01.7/targets/x86/64/lede-17.01.7-x86-64-combined-ext4.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/17.01.7/targets/x86/64/lede-17.01.7-x86-64-combined-ext4.img.gz",
+          "https://archive.openwrt.org/releases/17.01.7/targets/x86/64/lede-17.01.7-x86-64-combined-squashfs.img",
+          "https://mirrors.huaweicloud.com/openwrt/releases/17.01.7/targets/x86/64/lede-17.01.7-x86-64-combined-squashfs.img",
+          "https://mirrors.aliyun.com/openwrt/releases/17.01.7/targets/x86/64/lede-17.01.7-x86-64-combined-squashfs.img"
+        ],
+        "x86": [
+          "https://archive.openwrt.org/releases/17.01.7/targets/x86/generic/lede-17.01.7-x86-generic-combined-ext4.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/releases/17.01.7/targets/x86/generic/lede-17.01.7-x86-generic-combined-ext4.img.gz",
+          "https://mirrors.aliyun.com/openwrt/releases/17.01.7/targets/x86/generic/lede-17.01.7-x86-generic-combined-ext4.img.gz",
+          "https://archive.openwrt.org/releases/17.01.7/targets/x86/generic/lede-17.01.7-x86-generic-combined-squashfs.img",
+          "https://mirrors.huaweicloud.com/openwrt/releases/17.01.7/targets/x86/generic/lede-17.01.7-x86-generic-combined-squashfs.img",
+          "https://mirrors.aliyun.com/openwrt/releases/17.01.7/targets/x86/generic/lede-17.01.7-x86-generic-combined-squashfs.img"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.openwrt.org/releases/17.01.7/targets/x86/64/sha256sums",
+        "https://archive.openwrt.org/releases/17.01.7/targets/x86/generic/sha256sums"
+      ]
+    },
+    "openwrt-15-05-1": {
+      "version_source": "https://openwrt.org/releases/15.05/notes-15.05.1",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.openwrt.org/chaos_calmer/15.05.1/x86/64/openwrt-15.05.1-x86-64-combined-ext4.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/chaos_calmer/15.05.1/x86/64/openwrt-15.05.1-x86-64-combined-ext4.img.gz",
+          "https://archive.openwrt.org/chaos_calmer/15.05.1/x86/64/openwrt-15.05.1-x86-64-combined-squashfs.img",
+          "https://mirrors.huaweicloud.com/openwrt/chaos_calmer/15.05.1/x86/64/openwrt-15.05.1-x86-64-combined-squashfs.img"
+        ],
+        "x86": [
+          "https://archive.openwrt.org/chaos_calmer/15.05.1/x86/generic/openwrt-15.05.1-x86-generic-combined-ext4.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/chaos_calmer/15.05.1/x86/generic/openwrt-15.05.1-x86-generic-combined-ext4.img.gz",
+          "https://archive.openwrt.org/chaos_calmer/15.05.1/x86/generic/openwrt-15.05.1-x86-generic-combined-squashfs.img",
+          "https://mirrors.huaweicloud.com/openwrt/chaos_calmer/15.05.1/x86/generic/openwrt-15.05.1-x86-generic-combined-squashfs.img"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.openwrt.org/chaos_calmer/15.05.1/x86/64/sha256sums",
+        "https://archive.openwrt.org/chaos_calmer/15.05.1/x86/generic/sha256sums"
+      ]
+    },
+    "openwrt-14-07": {
+      "version_source": "https://openwrt.org/releases/14.07/notes-14.07",
+      "architectures": [
+        "x86"
+      ],
+      "media": {
+        "x86": [
+          "https://archive.openwrt.org/barrier_breaker/14.07/x86/generic/openwrt-x86-generic-combined-ext4.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/barrier_breaker/14.07/x86/generic/openwrt-x86-generic-combined-ext4.img.gz",
+          "https://archive.openwrt.org/barrier_breaker/14.07/x86/generic/openwrt-x86-generic-combined-squashfs.img",
+          "https://mirrors.huaweicloud.com/openwrt/barrier_breaker/14.07/x86/generic/openwrt-x86-generic-combined-squashfs.img"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.openwrt.org/barrier_breaker/14.07/x86/generic/md5sums"
+      ]
+    },
+    "openwrt-12-09": {
+      "version_source": "https://openwrt.org/releases/12.09/notes-12.09",
+      "architectures": [
+        "x86"
+      ],
+      "media": {
+        "x86": [
+          "https://archive.openwrt.org/attitude_adjustment/12.09/x86/generic/openwrt-x86-generic-combined-ext4.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/attitude_adjustment/12.09/x86/generic/openwrt-x86-generic-combined-ext4.img.gz",
+          "https://archive.openwrt.org/attitude_adjustment/12.09/x86/generic/openwrt-x86-generic-combined-squashfs.img",
+          "https://mirrors.huaweicloud.com/openwrt/attitude_adjustment/12.09/x86/generic/openwrt-x86-generic-combined-squashfs.img"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.openwrt.org/attitude_adjustment/12.09/x86/generic/md5sums"
+      ]
+    },
+    "openwrt-10-03-1": {
+      "version_source": "https://openwrt.org/releases/10.03/notes-10.03.1",
+      "architectures": [
+        "x86"
+      ],
+      "media": {
+        "x86": [
+          "https://archive.openwrt.org/backfire/10.03.1/x86_generic/openwrt-x86-generic-combined-ext2.img.gz",
+          "https://mirrors.huaweicloud.com/openwrt/backfire/10.03.1/x86_generic/openwrt-x86-generic-combined-ext2.img.gz",
+          "https://archive.openwrt.org/backfire/10.03.1/x86_generic/openwrt-x86-generic-combined-squashfs.img",
+          "https://mirrors.huaweicloud.com/openwrt/backfire/10.03.1/x86_generic/openwrt-x86-generic-combined-squashfs.img"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.openwrt.org/backfire/10.03.1/x86_generic/md5sums"
+      ]
+    },
+    "openwrt-8-09-2": {
+      "version_source": "https://openwrt.org/releases/8.09/notes-8.09.2",
+      "architectures": [
+        "x86"
+      ],
+      "media": {
+        "x86": [
+          "https://archive.openwrt.org/kamikaze/8.09.2/x86/openwrt-x86-ext2.image",
+          "https://mirrors.huaweicloud.com/openwrt/kamikaze/8.09.2/x86/openwrt-x86-ext2.image",
+          "https://archive.openwrt.org/kamikaze/8.09.2/x86/openwrt-x86-squashfs.image",
+          "https://mirrors.huaweicloud.com/openwrt/kamikaze/8.09.2/x86/openwrt-x86-squashfs.image"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.openwrt.org/kamikaze/8.09.2/x86/md5sums"
+      ]
     }
   },
   "excluded_items": [
     {
-      "name": "armvirt/64",
-      "reason": "旧版目录缺少可独立引导的完整压缩磁盘镜像。"
+      "name": "armvirt/64（18.06.9 至 22.03.7）",
+      "reason": "仅提供独立内核 Image 与 rootfs 压缩包，缺少可由 Hyper-V UEFI 独立引导的完整磁盘镜像。",
+      "url": "https://archive.openwrt.org/releases/22.03.7/targets/armvirt/64/"
     },
     {
-      "name": "ath79、mediatek、ramips、rockchip 等设备目标",
-      "reason": "硬路由与单板设备专用刷机固件。"
+      "name": "x86/kvm_guest（12.09 至 15.05.1）",
+      "reason": "面向早期 KVM virtio 的精简子目标，缺少通用 Hyper-V IDE/SCSI 与标准网卡驱动。",
+      "url": "https://archive.openwrt.org/chaos_calmer/15.05.1/x86/kvm_guest/"
+    },
+    {
+      "name": "x86/geode 与 x86/legacy",
+      "reason": "面向 AMD Geode LX 与超老旧 i586 嵌入式主板硬件，非通用虚拟机目标。",
+      "url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/"
+    },
+    {
+      "name": "armsr/armv7",
+      "reason": "32 位 ARMv7 架构，超出 x86、x64 与 arm64 收录边界。",
+      "url": "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/"
+    },
+    {
+      "name": "ath79、mediatek、ramips、ipq40xx、ipq806x、qualcommax、bcm27xx、rockchip、sunxi 等目标",
+      "reason": "物理硬路由与 ARM 单板机专用刷机固件，不符合路线一通用虚拟机标准。"
+    },
+    {
+      "name": "loongarch64、riscv64（d1/sifiveu/starfive）、mips、powerpc 等非目标架构",
+      "reason": "非通用 PC 或 Hyper-V 支持的 x86/x64/arm64 架构。"
+    },
+    {
+      "name": "whiterussian/0.9",
+      "reason": "早期 Broadcom brcm-2.4 MIPS 路由器专用固件（.trx/.bin），无 x86 通用镜像。",
+      "url": "https://archive.openwrt.org/whiterussian/0.9/"
+    },
+    {
+      "name": "OpenWrt snapshots",
+      "reason": "每日滚动开发快照，版本号与哈希每日变动且默认不含 LuCI 界面，非正式稳定分支。",
+      "url": "https://downloads.openwrt.org/snapshots/"
+    },
+    {
+      "name": "rootfs、kernel.bin、imagebuilder、sdk、toolchain 及 .vdi/.vmdk 衍生文件",
+      "reason": "非独立完整引导镜像、开发构建包或超出站点规范格式的衍生虚拟盘文件。"
+    },
+    {
+      "name": "部分国内镜像站已裁撤的历史版本路径",
+      "reason": "实测 USTC/TUNA/ZJU/NJU 仅保留 23.05.6 起版本（22.03.7 及更早返回 404），Aliyun 仅保留 17.01.7 至 23.05.6（24.10.8/25.12.6 与 15.05.1 及更早返回 404），SJTU/Tencent 仅保留 24.10.8 与 25.12.6，故按实测可达范围配置镜像。"
     }
   ]
 }

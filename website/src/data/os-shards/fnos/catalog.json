@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "fnos",
   "os_type": "FnOS",
-  "checked_on": "2026-12-06",
-  "scope_note": "飞牛 fnOS 官网正式安装版与通用 ARM64 UEFI 虚拟机安装版，排除特定开发板刷机包。",
+  "checked_on": "2026-12-07",
+  "scope_note": "飞牛 fnOS 官网现行版及仍在官方节点或永久归档库保留的历史里程碑正式版 ISO，覆盖 x64 与通用 UEFI ARM64（armsr）镜像，严格排除单板机及开发板专用固件。",
   "category": {
     "name": "fnOS",
     "icon": "FnOS",
@@ -29,7 +29,7 @@
             }
           },
           {
-            "name": "fnOS 1.2.1011 ARM64 UEFI",
+            "name": "fnOS 1.2.1011",
             "codename": "fnos-arm64-1-2-1011",
             "release_version": "1.2.1011",
             "release_date": "2026-11-16",
@@ -44,6 +44,127 @@
               "arm64": "https://fnnas.com/download-arm"
             },
             "notes": "通用 UEFI ARM64 安装镜像 ISO，支持虚拟机及通用 UEFI ARM64 硬件平台。"
+          },
+          {
+            "name": "fnOS 1.2.0800",
+            "codename": "fnos-1-2-0800",
+            "release_version": "1.2.0800",
+            "release_date": "2026-09-24",
+            "lifecycle": "eol_classic",
+            "source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=73572",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://club.fnnas.com/forum.php?mod=viewthread&tid=73572"
+            },
+            "notes": "fnOS 1.2 系列中期里程碑版本，引入 fnOS CLI 与 NPU 硬件加速支持。"
+          },
+          {
+            "name": "fnOS 1.2.0302",
+            "codename": "fnos-1-2-0302",
+            "release_version": "1.2.0302",
+            "release_date": "2026-07-23",
+            "lifecycle": "eol_classic",
+            "source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=68402",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://club.fnnas.com/forum.php?mod=viewthread&tid=68402",
+              "arm64": "https://fnnas.com/download-arm"
+            },
+            "notes": "fnOS 1.2 早期双架构里程碑版本，官方节点同时保留 x64 与通用 UEFI ARM64 ISO 镜像。"
+          },
+          {
+            "name": "fnOS 1.1.3107",
+            "codename": "fnos-1-1-3107",
+            "release_version": "1.1.3107",
+            "release_date": "2026-06-05",
+            "lifecycle": "eol_classic",
+            "source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=65177",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://club.fnnas.com/forum.php?mod=viewthread&tid=65177"
+            },
+            "notes": "fnOS 1.1 系列 x64 分支最终正式版本。"
+          },
+          {
+            "name": "fnOS 1.1.31",
+            "codename": "fnos-1-1-31",
+            "release_version": "1.1.31",
+            "release_date": "2026-04-28",
+            "lifecycle": "eol_classic",
+            "source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=62401",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "arm64"
+            ],
+            "default_architecture": "arm64",
+            "architecture_sources": {
+              "arm64": "https://club.fnnas.com/forum.php?mod=viewthread&tid=62401"
+            },
+            "notes": "fnOS 1.1 系列通用 UEFI ARM64 公测末版镜像。"
+          },
+          {
+            "name": "fnOS 1.1.26",
+            "codename": "fnos-1-1-26",
+            "release_version": "1.1.26",
+            "release_date": "2026-03-26",
+            "lifecycle": "eol_classic",
+            "source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=59570",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://club.fnnas.com/forum.php?mod=viewthread&tid=59570"
+            },
+            "notes": "保留早期经典命名格式并在官方直链节点在线的 1.1.26 正式版本。"
+          },
+          {
+            "name": "fnOS 1.1.23",
+            "codename": "fnos-1-1-23",
+            "release_version": "1.1.23",
+            "release_date": "2026-02-26",
+            "lifecycle": "eol_classic",
+            "source": "https://archive.org/details/fnos-1.1.23-1627",
+            "evidence": "archive-org-verified",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.org/details/fnos-1.1.23-1627"
+            },
+            "notes": "Internet Archive 永久归档留存的 fnOS 1.1.23 历史版本，文件 MD5 与官网历史快照完全一致。"
+          },
+          {
+            "name": "fnOS 0.9.8",
+            "codename": "fnos-0-9-8",
+            "release_version": "0.9.8",
+            "release_date": "2025-05-29",
+            "lifecycle": "eol_classic",
+            "source": "https://archive.org/details/fnos-0.9.8-902",
+            "evidence": "archive-org-verified",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.org/details/fnos-0.9.8-902"
+            },
+            "notes": "0.9 公测系列目前唯一可在 Internet Archive 稳定直链下载的历史版本。"
           }
         ]
       }

@@ -2,14 +2,20 @@
   "schema_version": 1,
   "os_id": "rhel",
   "os_type": "RHEL",
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-07",
   "upstream_indexes": [
     "https://access.redhat.com/kb/3078",
-    "https://access.redhat.com/downloads/content/rhel",
     "https://developers.redhat.com/products/rhel/download",
-    "https://access.redhat.com/articles/4038291"
+    "https://access.redhat.com/downloads/content/rhel",
+    "https://access.redhat.com/downloads/content/479",
+    "https://access.redhat.com/downloads/content/69",
+    "https://access.redhat.com/support/policy/updates/errata",
+    "https://access.redhat.com/support/policy/updates/errata_legacy",
+    "https://access.redhat.com/product-life-cycles/",
+    "https://access.redhat.com/kb/767733",
+    "https://access.redhat.com/kb/4038291"
   ],
-  "scope_summary": "收录 7 至 10 各主线最新正式点版。下载需要 Red Hat 账号和相应订阅权限。",
+  "scope_summary": "收录 RHEL 6.10 至 10.3 处于官方维护、ELCP/EUS/E4S 或 ELS 延长支持周期及开发者门户在架分支，涵盖 x64、arm64 与 RHEL 6.10 x86。下载需要 Red Hat 账号及对应订阅权限。",
   "records": {
     "rhel-10-3": {
       "version_source": "https://access.redhat.com/kb/3078",
@@ -19,12 +25,64 @@
       ],
       "media": {
         "x64": [
-          "https://access.redhat.com/downloads/content/rhel",
-          "https://developers.redhat.com/products/rhel/download"
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.3/rhel-10.3-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.3/rhel-10.3-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---10/10.3/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
         ],
         "arm64": [
-          "https://access.redhat.com/downloads/content/rhel",
-          "https://developers.redhat.com/products/rhel/download"
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.3/rhel-10.3-aarch64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.3/rhel-10.3-aarch64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---10/10.3/aarch64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ]
+      }
+    },
+    "rhel-10-2": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.2/rhel-10.2-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.2/rhel-10.2-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---10/10.2/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ],
+        "arm64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.2/rhel-10.2-aarch64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.2/rhel-10.2-aarch64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---10/10.2/aarch64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ]
+      }
+    },
+    "rhel-10-0": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.0/rhel-10.0-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.0/rhel-10.0-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---10/10.0/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ],
+        "arm64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.0/rhel-10.0-aarch64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.0/rhel-10.0-aarch64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---10/10.0/aarch64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
         ]
       }
     },
@@ -36,12 +94,133 @@
       ],
       "media": {
         "x64": [
-          "https://access.redhat.com/downloads/content/rhel",
-          "https://developers.redhat.com/products/rhel/download"
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.9/rhel-9.9-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.9/rhel-9.9-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.9/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
         ],
         "arm64": [
-          "https://access.redhat.com/downloads/content/rhel",
-          "https://developers.redhat.com/products/rhel/download"
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.9/rhel-9.9-aarch64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.9/rhel-9.9-aarch64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.9/aarch64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ]
+      }
+    },
+    "rhel-9-8": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.8/rhel-9.8-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.8/rhel-9.8-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.8/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ],
+        "arm64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.8/rhel-9.8-aarch64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.8/rhel-9.8-aarch64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.8/aarch64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ]
+      }
+    },
+    "rhel-9-6": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.6/rhel-9.6-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.6/rhel-9.6-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.6/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ],
+        "arm64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.6/rhel-9.6-aarch64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.6/rhel-9.6-aarch64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.6/aarch64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ]
+      }
+    },
+    "rhel-9-4": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.4/rhel-9.4-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.4/rhel-9.4-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.4/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ],
+        "arm64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.4/rhel-9.4-aarch64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.4/rhel-9.4-aarch64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.4/aarch64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ]
+      }
+    },
+    "rhel-9-2": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/9.2/rhel-9.2-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/9.2/rhel-9.2-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.2/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ],
+        "arm64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/9.2/rhel-9.2-aarch64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/9.2/rhel-9.2-aarch64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.2/aarch64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ]
+      }
+    },
+    "rhel-9-0": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://developers.redhat.com/content-gateway/file/rhel-baseos-9.0-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel-baseos-9.0-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.0/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ],
+        "arm64": [
+          "https://developers.redhat.com/content-gateway/file/rhel-baseos-9.0-aarch64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel-baseos-9.0-aarch64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.0/aarch64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
         ]
       }
     },
@@ -53,12 +232,87 @@
       ],
       "media": {
         "x64": [
-          "https://access.redhat.com/downloads/content/rhel",
-          "https://developers.redhat.com/products/rhel/download"
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_8.10/rhel-8.10-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_8.10/rhel-8.10-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.10/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
         ],
         "arm64": [
-          "https://access.redhat.com/downloads/content/rhel",
-          "https://developers.redhat.com/products/rhel/download"
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_8.10/rhel-8.10-aarch64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_8.10/rhel-8.10-aarch64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.10/aarch64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ]
+      }
+    },
+    "rhel-8-8": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/8.8.0/rhel-8.8-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/8.8.0/rhel-8.8-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.8/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ],
+        "arm64": [
+          "https://developers.redhat.com/content-gateway/file/rhel/8.8.0/rhel-8.8-aarch64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel/8.8.0/rhel-8.8-aarch64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.8/aarch64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ]
+      }
+    },
+    "rhel-8-6": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://developers.redhat.com/content-gateway/file/rhel-8.6-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel-8.6-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.6/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ],
+        "arm64": [
+          "https://developers.redhat.com/content-gateway/file/rhel-8.6-aarch64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel-8.6-aarch64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.6/aarch64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ]
+      }
+    },
+    "rhel-8-4": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://developers.redhat.com/content-gateway/file/rhel-8.4-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel-8.4-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.4/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ],
+        "arm64": [
+          "https://developers.redhat.com/content-gateway/file/rhel-8.4-aarch64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel-8.4-aarch64-boot.iso",
+          "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.4/aarch64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
         ]
       }
     },
@@ -69,17 +323,82 @@
       ],
       "media": {
         "x64": [
-          "https://access.redhat.com/downloads/content/69",
-          "https://developers.redhat.com/products/rhel/download"
+          "https://developers.redhat.com/content-gateway/file/rhel-server-7.9-x86_64-dvd.iso",
+          "https://developers.redhat.com/content-gateway/file/rhel-server-7.9-x86_64-boot.iso",
+          "https://access.redhat.com/downloads/content/69/ver=/rhel---7/7.9/x86_64/product-software",
+          "https://developers.redhat.com/products/rhel/download",
+          "https://access.redhat.com/downloads/content/rhel"
+        ]
+      }
+    },
+    "rhel-6-10": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://access.redhat.com/downloads/content/69/ver=/rhel---6/6.10/x86_64/product-software",
+          "https://access.redhat.com/downloads/content/rhel"
+        ],
+        "x86": [
+          "https://access.redhat.com/downloads/content/69/ver=/rhel---6/6.10/i386/product-software",
+          "https://access.redhat.com/downloads/content/rhel"
         ]
       }
     }
   },
   "excluded_items": [
     {
-      "name": "RHEL 7.9 arm64",
-      "reason": "Red Hat 将 RHEL 7 ARM 的最后点版列为 7.6。",
-      "url": "https://access.redhat.com/articles/4038291"
+      "name": "RHEL 7.9 arm64 (aarch64)",
+      "reason": "Red Hat 将 RHEL 7 ARM 的最后点版列为 7.6（2020-11-30 停止维护且不提供 ELS），7.9 仅提供 x86_64。",
+      "url": "https://access.redhat.com/kb/4038291"
+    },
+    {
+      "name": "RHEL 8/9/10 ppc64le (IBM Power)",
+      "reason": "非通用 x86/ARM64 架构（IBM Power 小端），Hyper-V 不支持运行，按路线一边界剔除。",
+      "url": "https://access.redhat.com/kb/767733"
+    },
+    {
+      "name": "RHEL 6/7/8/9/10 s390x (IBM Z)",
+      "reason": "IBM Z 大型机专用架构（s390x），Hyper-V 不支持运行，按路线一边界剔除。",
+      "url": "https://access.redhat.com/kb/767733"
+    },
+    {
+      "name": "RHEL 6 ppc64 (IBM Power)",
+      "reason": "IBM Power 64 位架构（ppc64），Hyper-V 不支持运行，按路线一边界剔除。",
+      "url": "https://access.redhat.com/kb/767733"
+    },
+    {
+      "name": "RHEL 10 RISC-V Developer Preview (riscv64)",
+      "reason": "开发者门户提供的 SiFive HiFive Premier P550 RISC-V 开发预览版磁盘镜像，属于非目标架构且不兼容 Hyper-V。",
+      "url": "https://access.redhat.com/kb/7117031"
+    },
+    {
+      "name": "RHEL 9.6/9.8/9.9/10.0/10.2/10.3 WSL2 镜像",
+      "reason": "Windows Subsystem for Linux 专用分发包（wsl2.wsl / wsl2.tar.gz），非 Hyper-V 虚拟机可引导安装介质。",
+      "url": "https://developers.redhat.com/products/rhel/download"
+    },
+    {
+      "name": "RHEL 9.5 SAP / SAP HANA 专用变体镜像",
+      "reason": "面向 SAP S/4HANA 工作负载定制的专用分支 DVD（rhel-sap / rhel-saphana），不属于通用服务器安装介质。",
+      "url": "https://developers.redhat.com/products/rhel/download"
+    },
+    {
+      "name": "RHEL 5.11 及更早版本（RHEL 2.1 至 5）",
+      "reason": "RHEL 5 ELS 已于 2020-11-30 彻底结束且不提供 Long-Life 续期支持，已完全退役。",
+      "url": "https://access.redhat.com/kb/4038291"
+    },
+    {
+      "name": "已退役的常规 6 个月奇数/非扩展支持次版本（10.1/9.7/9.5/9.3/9.1/8.9/8.7/8.5/8.3/8.2/8.1/8.0/7.0-7.8/6.0-6.9）",
+      "reason": "仅提供短期标准支持或已退役的旧次版本，无现行 EUS/ELCP/E4S/ELS 维护且不在开发者门户下载列表保留。",
+      "url": "https://access.redhat.com/support/policy/updates/errata_legacy"
+    },
+    {
+      "name": "未经授权的第三方网盘或盗版搬运 RHEL ISO",
+      "reason": "RHEL 为商业授权系统（require_auth_portal=true），严禁收录非 Red Hat 官方授权的第三方网盘或搬运镜像。",
+      "url": "https://access.redhat.com/kb/subscription-faq"
     }
   ]
 }

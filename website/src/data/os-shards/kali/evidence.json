@@ -2,14 +2,17 @@
   "schema_version": 1,
   "os_id": "kali",
   "os_type": "Kali",
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-07",
   "upstream_indexes": [
     "https://cdimage.kali.org/current/",
+    "https://cdimage.kali.org/kali-weekly/",
     "https://old.kali.org/kali-images/",
+    "https://old.kali.org/virtual-images/",
     "https://www.kali.org/get-kali/",
+    "https://www.kali.org/releases/",
     "https://www.kali.org/blog/"
   ],
-  "scope_summary": "最新季度正式版（合列 Installer、Live、Hyper-V VM 与 Purple）及前三个年度末版归档。",
+  "scope_summary": "收录 Rolling 2026.3 最新季度正式版与 2013 至 2025 共 13 个年度/代际里程碑归档（覆盖 x64、arm64、x86 通用镜像与官方虚拟机镜像）。",
   "records": {
     "kali-2026-3": {
       "version_source": "https://cdimage.kali.org/current/",
@@ -20,28 +23,64 @@
       ],
       "media": {
         "x64": [
-          "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
-          "https://www.kali.org/get-kali/#kali-live",
           "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-netinst-amd64.iso",
           "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
-          "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-qemu-amd64.7z",
+          "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-virtualbox-amd64.7z",
+          "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-vmware-amd64.7z",
+          "https://www.kali.org/get-kali/#kali-live",
+          "https://www.kali.org/get-kali/#kali-installer",
+          "https://cdimage.kali.org/kali-weekly/",
           "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-netinst-amd64.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
-          "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-qemu-amd64.7z",
+          "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-virtualbox-amd64.7z",
+          "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-vmware-amd64.7z",
           "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-netinst-amd64.iso",
           "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
-          "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-qemu-amd64.7z",
+          "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-virtualbox-amd64.7z",
+          "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-vmware-amd64.7z",
+          "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
           "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
-          "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso"
+          "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-netinst-amd64.iso",
+          "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
+          "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-netinst-amd64.iso",
+          "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
+          "https://mirrors.hust.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "https://mirrors.hust.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://mirrors.huaweicloud.com/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "https://mirrors.huaweicloud.com/kali-images/kali-2026.3/kali-linux-2026.3-vmware-amd64.7z",
+          "https://mirrors.huaweicloud.com/kali-images/kali-2026.3/kali-linux-2026.3-virtualbox-amd64.7z",
+          "https://mirrors.huaweicloud.com/kali-images/kali-2026.3/kali-linux-2026.3-qemu-amd64.7z",
+          "https://www.kali.org/blog/kali-linux-2026-3-release/"
         ],
         "arm64": [
           "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-netinst-arm64.iso",
           "https://www.kali.org/get-kali/#kali-live",
+          "https://cdimage.kali.org/kali-weekly/",
           "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-netinst-arm64.iso",
           "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
-          "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-netinst-arm64.iso",
           "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
-          "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso"
+          "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-netinst-arm64.iso",
+          "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-netinst-arm64.iso",
+          "https://mirrors.hust.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "https://www.kali.org/blog/kali-linux-2026-3-release/"
         ]
       }
     },
@@ -54,13 +93,24 @@
       ],
       "media": {
         "x64": [
+          "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-hyperv-amd64.7z",
           "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-installer-amd64.iso",
-          "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-installer-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-installer-netinst-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-installer-purple-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-qemu-amd64.7z",
+          "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-virtualbox-amd64.7z",
+          "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-vmware-amd64.7z",
+          "https://old.kali.org/kali-images/kali-2025.4/",
+          "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-hyperv-amd64.7z",
+          "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-vmware-amd64.7z",
+          "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-virtualbox-amd64.7z",
+          "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-qemu-amd64.7z",
           "https://www.kali.org/blog/kali-linux-2025-4-release/"
         ],
         "arm64": [
           "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-installer-arm64.iso",
-          "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-installer-arm64.iso",
+          "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-installer-netinst-arm64.iso",
+          "https://old.kali.org/kali-images/kali-2025.4/",
           "https://www.kali.org/blog/kali-linux-2025-4-release/"
         ]
       }
@@ -74,11 +124,21 @@
       ],
       "media": {
         "x64": [
+          "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-hyperv-amd64.7z",
           "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-installer-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-installer-netinst-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-installer-purple-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-live-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-qemu-amd64.7z",
+          "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-virtualbox-amd64.7z",
+          "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-vmware-amd64.7z",
+          "https://old.kali.org/kali-images/kali-2024.4/",
           "https://www.kali.org/blog/kali-linux-2024-4-release/"
         ],
         "arm64": [
           "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-installer-arm64.iso",
+          "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-installer-netinst-arm64.iso",
+          "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-live-arm64.iso",
           "https://www.kali.org/blog/kali-linux-2024-4-release/"
         ]
       }
@@ -93,24 +153,335 @@
       ],
       "media": {
         "x64": [
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-hyperv-amd64.7z",
           "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-netinst-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-purple-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-live-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-qemu-amd64.7z",
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-virtualbox-amd64.7z",
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-vmware-amd64.7z",
+          "https://old.kali.org/kali-images/kali-2023.4/",
           "https://www.kali.org/blog/kali-linux-2023-4-release/"
         ],
         "arm64": [
           "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-arm64.iso",
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-netinst-arm64.iso",
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-live-arm64.iso",
           "https://www.kali.org/blog/kali-linux-2023-4-release/"
         ],
         "x86": [
           "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-i386.iso",
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-netinst-i386.iso",
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-live-i386.iso",
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-qemu-i386.7z",
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-virtualbox-i386.7z",
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-vmware-i386.7z",
           "https://www.kali.org/blog/kali-linux-2023-4-release/"
+        ]
+      }
+    },
+    "kali-2022-4": {
+      "version_source": "https://old.kali.org/kali-images/kali-2022.4/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-2022-4-release/",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-installer-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-installer-netinst-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-live-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-qemu-amd64.7z",
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-virtualbox-amd64.7z",
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-vmware-amd64.7z",
+          "https://www.kali.org/blog/kali-linux-2022-4-release/"
+        ],
+        "arm64": [
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-installer-arm64.iso",
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-installer-netinst-arm64.iso",
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-live-arm64.iso",
+          "https://www.kali.org/blog/kali-linux-2022-4-release/"
+        ],
+        "x86": [
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-installer-i386.iso",
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-installer-netinst-i386.iso",
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-live-i386.iso",
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-qemu-i386.7z",
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-virtualbox-i386.7z",
+          "https://old.kali.org/kali-images/kali-2022.4/kali-linux-2022.4-vmware-i386.7z",
+          "https://www.kali.org/blog/kali-linux-2022-4-release/"
+        ]
+      }
+    },
+    "kali-2021-4a": {
+      "version_source": "https://old.kali.org/kali-images/kali-2021.4a/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-2021-4-release/",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://old.kali.org/kali-images/kali-2021.4a/kali-linux-2021.4a-installer-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2021.4a/kali-linux-2021.4a-installer-netinst-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2021.4a/kali-linux-2021.4a-live-amd64.iso",
+          "https://old.kali.org/virtual-images/kali-2021.4a/kali-linux-2021.4a-virtualbox-amd64.ova",
+          "https://old.kali.org/virtual-images/kali-2021.4a/kali-linux-2021.4a-vmware-amd64.7z",
+          "https://www.kali.org/blog/kali-linux-2021-4-release/"
+        ],
+        "arm64": [
+          "https://old.kali.org/kali-images/kali-2021.4a/kali-linux-2021.4a-installer-arm64.iso",
+          "https://old.kali.org/kali-images/kali-2021.4a/kali-linux-2021.4a-installer-netinst-arm64.iso",
+          "https://old.kali.org/kali-images/kali-2021.4a/kali-linux-2021.4a-live-arm64.iso",
+          "https://www.kali.org/blog/kali-linux-2021-4-release/"
+        ],
+        "x86": [
+          "https://old.kali.org/kali-images/kali-2021.4a/kali-linux-2021.4a-installer-i386.iso",
+          "https://old.kali.org/kali-images/kali-2021.4a/kali-linux-2021.4a-installer-netinst-i386.iso",
+          "https://old.kali.org/kali-images/kali-2021.4a/kali-linux-2021.4a-live-i386.iso",
+          "https://old.kali.org/virtual-images/kali-2021.4a/kali-linux-2021.4a-virtualbox-i386.ova",
+          "https://old.kali.org/virtual-images/kali-2021.4a/kali-linux-2021.4a-vmware-i386.7z",
+          "https://www.kali.org/blog/kali-linux-2021-4-release/"
+        ]
+      }
+    },
+    "kali-2020-4": {
+      "version_source": "https://old.kali.org/kali-images/kali-2020.4/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-2020-4-release/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://old.kali.org/kali-images/kali-2020.4/kali-linux-2020.4-installer-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2020.4/kali-linux-2020.4-installer-netinst-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2020.4/kali-linux-2020.4-live-amd64.iso",
+          "https://old.kali.org/virtual-images/kali-2020.4/kali-linux-2020.4-vbox-amd64.ova",
+          "https://old.kali.org/virtual-images/kali-2020.4/kali-linux-2020.4-vmware-amd64.7z",
+          "https://www.kali.org/blog/kali-linux-2020-4-release/"
+        ],
+        "x86": [
+          "https://old.kali.org/kali-images/kali-2020.4/kali-linux-2020.4-installer-i386.iso",
+          "https://old.kali.org/kali-images/kali-2020.4/kali-linux-2020.4-installer-netinst-i386.iso",
+          "https://old.kali.org/kali-images/kali-2020.4/kali-linux-2020.4-live-i386.iso",
+          "https://old.kali.org/virtual-images/kali-2020.4/kali-linux-2020.4-vbox-i386.ova",
+          "https://old.kali.org/virtual-images/kali-2020.4/kali-linux-2020.4-vmware-i386.7z",
+          "https://www.kali.org/blog/kali-linux-2020-4-release/"
+        ]
+      }
+    },
+    "kali-2019-4": {
+      "version_source": "https://old.kali.org/kali-images/kali-2019.4/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-2019-4-release/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://old.kali.org/kali-images/kali-2019.4/kali-linux-2019.4-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2019.4/kali-linux-2019.4-gnome-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2019.4/kali-linux-2019.4-kde-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2019.4/kali-linux-2019.4-light-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2019.4/kali-linux-2019.4-lxde-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2019.4/kali-linux-2019.4-mate-amd64.iso",
+          "https://old.kali.org/virtual-images/kali-2019.4/kali-linux-2019.4-hyperv.zip",
+          "https://old.kali.org/virtual-images/kali-2019.4/kali-linux-2019.4-vbox-amd64.ova",
+          "https://old.kali.org/virtual-images/kali-2019.4/kali-linux-2019.4-vmware-amd64.zip",
+          "https://www.kali.org/blog/kali-linux-2019-4-release/"
+        ],
+        "x86": [
+          "https://old.kali.org/kali-images/kali-2019.4/kali-linux-2019.4-i386.iso",
+          "https://old.kali.org/kali-images/kali-2019.4/kali-linux-2019.4-light-i386.iso",
+          "https://old.kali.org/virtual-images/kali-2019.4/kali-linux-2019.4-vbox-i386.ova",
+          "https://old.kali.org/virtual-images/kali-2019.4/kali-linux-2019.4-vmware-i386.zip",
+          "https://www.kali.org/blog/kali-linux-2019-4-release/"
+        ]
+      }
+    },
+    "kali-2018-4": {
+      "version_source": "https://old.kali.org/kali-images/kali-2018.4/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-2018-4-release/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://old.kali.org/kali-images/kali-2018.4/kali-linux-2018.4-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2018.4/kali-linux-e17-2018.4-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2018.4/kali-linux-kde-2018.4-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2018.4/kali-linux-light-2018.4-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2018.4/kali-linux-lxde-2018.4-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2018.4/kali-linux-mate-2018.4-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2018.4/kali-linux-xfce-2018.4-amd64.iso",
+          "https://old.kali.org/virtual-images/kali-2018.4/kali-linux-2018.4-vbox-amd64.ova",
+          "https://old.kali.org/virtual-images/kali-2018.4/kali-linux-2018.4-vm-amd64.7z",
+          "https://www.kali.org/blog/kali-linux-2018-4-release/"
+        ],
+        "x86": [
+          "https://old.kali.org/kali-images/kali-2018.4/kali-linux-2018.4-i386.iso",
+          "https://old.kali.org/kali-images/kali-2018.4/kali-linux-light-2018.4-i386.iso",
+          "https://old.kali.org/virtual-images/kali-2018.4/kali-linux-2018.4-vbox-i386.ova",
+          "https://old.kali.org/virtual-images/kali-2018.4/kali-linux-2018.4-vm-i386.7z",
+          "https://www.kali.org/blog/kali-linux-2018-4-release/"
+        ]
+      }
+    },
+    "kali-2017-3": {
+      "version_source": "https://old.kali.org/kali-images/kali-2017.3/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-2017-3-release/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://old.kali.org/kali-images/kali-2017.3/kali-linux-2017.3-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2017.3/kali-linux-e17-2017.3-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2017.3/kali-linux-kde-2017.3-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2017.3/kali-linux-light-2017.3-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2017.3/kali-linux-lxde-2017.3-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2017.3/kali-linux-mate-2017.3-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2017.3/kali-linux-xfce-2017.3-amd64.iso",
+          "https://old.kali.org/virtual-images/kali-2017.3/kali-linux-2017.3-hyperv-amd64.7z",
+          "https://old.kali.org/virtual-images/kali-2017.3/kali-linux-2017.3-vbox-amd64.ova",
+          "https://old.kali.org/virtual-images/kali-2017.3/kali-linux-2017.3-vm-amd64.ova",
+          "https://www.kali.org/blog/kali-linux-2017-3-release/"
+        ],
+        "x86": [
+          "https://old.kali.org/kali-images/kali-2017.3/kali-linux-2017.3-i386.iso",
+          "https://old.kali.org/kali-images/kali-2017.3/kali-linux-light-2017.3-i386.iso",
+          "https://old.kali.org/virtual-images/kali-2017.3/kali-linux-2017.3-vbox-i386.ova",
+          "https://old.kali.org/virtual-images/kali-2017.3/kali-linux-2017.3-vm-i386.ova",
+          "https://www.kali.org/blog/kali-linux-2017-3-release/"
+        ]
+      }
+    },
+    "kali-2016-2": {
+      "version_source": "https://old.kali.org/kali-images/kali-2016.2/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-2016-2-release/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://old.kali.org/kali-images/kali-2016.2/kali-linux-2016.2-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2016.2/kali-linux-e17-2016.2-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2016.2/kali-linux-light-2016.2-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2016.2/kali-linux-lxde-2016.2-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2016.2/kali-linux-mate-2016.2-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2016.2/kali-linux-xfce-2016.2-amd64.iso",
+          "https://old.kali.org/virtual-images/kali-2016.2/Kali-Linux-2016.2-hyperv-amd64.7z",
+          "https://old.kali.org/virtual-images/kali-2016.2/Kali-Linux-2016.2-vbox-amd64.ova",
+          "https://old.kali.org/virtual-images/kali-2016.2/Kali-Linux-2016.2-vm-amd64.7z",
+          "https://old.kali.org/virtual-images/kali-2016.2/Kali-Linux-Light-2016.2-vbox-amd64.ova",
+          "https://old.kali.org/virtual-images/kali-2016.2/Kali-Linux-Light-2016.2-vm-amd64.7z",
+          "https://www.kali.org/blog/kali-linux-2016-2-release/"
+        ],
+        "x86": [
+          "https://old.kali.org/kali-images/kali-2016.2/kali-linux-2016.2-i386.iso",
+          "https://old.kali.org/kali-images/kali-2016.2/kali-linux-light-2016.2-i386.iso",
+          "https://old.kali.org/virtual-images/kali-2016.2/Kali-Linux-2016.2-vbox-i686.ova",
+          "https://old.kali.org/virtual-images/kali-2016.2/Kali-Linux-2016.2-vm-i686.7z",
+          "https://old.kali.org/virtual-images/kali-2016.2/Kali-Linux-Light-2016.2-vbox-i686.ova",
+          "https://old.kali.org/virtual-images/kali-2016.2/Kali-Linux-Light-2016.2-vm-i686.7z",
+          "https://www.kali.org/blog/kali-linux-2016-2-release/"
+        ]
+      }
+    },
+    "kali-2-0": {
+      "version_source": "https://old.kali.org/kali-images/kali-2.0/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-2-0-release/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://old.kali.org/kali-images/kali-2.0/kali-linux-2.0-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2.0/kali-linux-light-2.0-amd64.iso",
+          "https://old.kali.org/kali-images/kali-2.0/kali-linux-mini-2.0-amd64.iso",
+          "https://www.kali.org/blog/kali-linux-2-0-release/"
+        ],
+        "x86": [
+          "https://old.kali.org/kali-images/kali-2.0/kali-linux-2.0-i386.iso",
+          "https://old.kali.org/kali-images/kali-2.0/kali-linux-light-2.0-i386.iso",
+          "https://old.kali.org/kali-images/kali-2.0/kali-linux-mini-2.0-i386.iso",
+          "https://www.kali.org/blog/kali-linux-2-0-release/"
+        ]
+      }
+    },
+    "kali-1-1-0a": {
+      "version_source": "https://old.kali.org/kali-images/kali-1.1.0a/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-1-1-0-release/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://old.kali.org/kali-images/kali-1.1.0a/kali-linux-1.1.0a-amd64-mini.iso",
+          "https://old.kali.org/kali-images/kali-1.1.0a/kali-linux-1.1.0a-amd64.iso",
+          "https://www.kali.org/blog/kali-linux-1-1-0-release/"
+        ],
+        "x86": [
+          "https://old.kali.org/kali-images/kali-1.1.0a/kali-linux-1.1.0a-i386.iso",
+          "https://old.kali.org/kali-images/kali-1.1.0a/legacy/kali-linux-1.1.0a-i386-mini-1.iso",
+          "https://www.kali.org/blog/kali-linux-1-1-0-release/"
+        ]
+      }
+    },
+    "kali-1-0-0": {
+      "version_source": "https://old.kali.org/kali-images/kali-1.0.0/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-1-0-0-release/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://old.kali.org/kali-images/kali-1.0.0/kali-linux-1.0-amd64.iso",
+          "https://old.kali.org/kali-images/kali-1.0.0/kali-linux-1.0-mini-amd64.iso",
+          "https://www.kali.org/blog/kali-linux-1-0-0-release/"
+        ],
+        "x86": [
+          "https://old.kali.org/kali-images/kali-1.0.0/kali-linux-1.0-mini-i386.iso",
+          "https://www.kali.org/blog/kali-linux-1-0-0-release/"
         ]
       }
     }
   },
   "excluded_items": [
     {
-      "name": "未收录变体与设备固件",
-      "reason": "排除非关键季度归档、weekly 快照、NetHunter 及开发板专用 ARM 镜像。2026.3 Live ISO 上游仅提供 BitTorrent 种子，收录官方下载页入口。"
+      "name": "ARM 单板机与开发板镜像 (arm-images / armhf / armel)",
+      "reason": "绑定树莓派、Pinebook、Odroid、NanoPi、BananaPi、Gateworks 等特定物理开发板 U-Boot/设备树及 armhf/armel 非目标架构，不符合通用 VM 边界。",
+      "url": "https://old.kali.org/arm-images/"
+    },
+    {
+      "name": "NetHunter 与 NetHunter Pro 移动设备刷机包",
+      "reason": "面向 Android 手机、Linux 手机及穿戴设备的移动固件与 ROM，非通用 PC 或虚拟化可用镜像。",
+      "url": "https://old.kali.org/nethunter-images/"
+    },
+    {
+      "name": "Cloud tar.xz / WSL / Docker / Vagrant 镜像",
+      "reason": "属于云平台底层 tar.xz 归档、容器根文件系统或子系统封装，非通用开箱可引导 ISO 或标准虚拟机压缩包。",
+      "url": "https://old.kali.org/cloud-images/"
+    },
+    {
+      "name": "同年度非末版季度快照与 kali-weekly 具体周次文件",
+      "reason": "避免铺开 2013 至 2026 全部季度小版本及每周轮换改名的周次快照直链（Rolling 已在变体槽保留稳定的官方 kali-weekly 目录页入口）。",
+      "url": "https://cdimage.kali.org/kali-weekly/"
+    },
+    {
+      "name": "实测不可达或风控拦截镜像站链接",
+      "reason": "阿里云镜像 302 跳转 http://iso-osm.mirrors.aliyuncs.com 返回 502 Bad Gateway，华为云 .iso 路径触发 CloudWAF 418 拦截（仅保留实测 200 的 .7z），上海交大返回 Cerberus 人机挑战或 403，腾讯云仅存 2024.1/2024.2。"
     }
   ]
 }

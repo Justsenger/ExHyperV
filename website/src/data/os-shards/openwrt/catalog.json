@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "openwrt",
   "os_type": "OpenWrt",
-  "checked_on": "2026-12-06",
-  "scope_note": "19.07 至 25.12 各分支末版，收录通用 x86（UEFI 与传统 BIOS）及 ARM64 完整磁盘镜像。",
+  "checked_on": "2026-12-07",
+  "scope_note": "8.09.2（Kamikaze）至 25.12.6 各主流稳定分支末版，收录通用 x64、x86（UEFI 与传统 BIOS）及 ARM64（armsr/armv8）完整磁盘镜像。",
   "category": {
     "name": "OpenWrt",
     "icon": "OpenWrt",
@@ -124,6 +124,124 @@
             "architecture_sources": {
               "x64": "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/",
               "x86": "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/"
+            }
+          },
+          {
+            "name": "OpenWrt 18.06.9",
+            "codename": "openwrt-18-06-9",
+            "release_version": "18.06.9",
+            "release_date": "2020-12-09",
+            "lifecycle": "eol_classic",
+            "source": "https://openwrt.org/releases/18.06/notes-18.06.9",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.openwrt.org/releases/18.06.9/targets/x86/64/",
+              "x86": "https://archive.openwrt.org/releases/18.06.9/targets/x86/generic/"
+            }
+          },
+          {
+            "name": "OpenWrt 17.01.7 (LEDE)",
+            "codename": "openwrt-17-01-7",
+            "release_version": "17.01.7",
+            "release_date": "2019-06-21",
+            "lifecycle": "eol_classic",
+            "source": "https://openwrt.org/releases/17.01/notes-17.01.7",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.openwrt.org/releases/17.01.7/targets/x86/64/",
+              "x86": "https://archive.openwrt.org/releases/17.01.7/targets/x86/generic/"
+            }
+          },
+          {
+            "name": "OpenWrt 15.05.1 (Chaos Calmer)",
+            "codename": "openwrt-15-05-1",
+            "release_version": "15.05.1",
+            "release_date": "2016-03-22",
+            "lifecycle": "eol_classic",
+            "source": "https://openwrt.org/releases/15.05/notes-15.05.1",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.openwrt.org/chaos_calmer/15.05.1/x86/64/",
+              "x86": "https://archive.openwrt.org/chaos_calmer/15.05.1/x86/generic/"
+            }
+          },
+          {
+            "name": "OpenWrt 14.07 (Barrier Breaker)",
+            "codename": "openwrt-14-07",
+            "release_version": "14.07",
+            "release_date": "2014-10-02",
+            "lifecycle": "eol_classic",
+            "source": "https://openwrt.org/releases/14.07/notes-14.07",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86"
+            ],
+            "default_architecture": "x86",
+            "architecture_sources": {
+              "x86": "https://archive.openwrt.org/barrier_breaker/14.07/x86/generic/"
+            }
+          },
+          {
+            "name": "OpenWrt 12.09 (Attitude Adjustment)",
+            "codename": "openwrt-12-09",
+            "release_version": "12.09",
+            "release_date": "2013-04-25",
+            "lifecycle": "eol_classic",
+            "source": "https://openwrt.org/releases/12.09/notes-12.09",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86"
+            ],
+            "default_architecture": "x86",
+            "architecture_sources": {
+              "x86": "https://archive.openwrt.org/attitude_adjustment/12.09/x86/generic/"
+            }
+          },
+          {
+            "name": "OpenWrt 10.03.1 (Backfire)",
+            "codename": "openwrt-10-03-1",
+            "release_version": "10.03.1",
+            "release_date": "2011-12-21",
+            "lifecycle": "eol_classic",
+            "source": "https://openwrt.org/releases/10.03/notes-10.03.1",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86"
+            ],
+            "default_architecture": "x86",
+            "architecture_sources": {
+              "x86": "https://archive.openwrt.org/backfire/10.03.1/x86_generic/"
+            }
+          },
+          {
+            "name": "OpenWrt 8.09.2 (Kamikaze)",
+            "codename": "openwrt-8-09-2",
+            "release_version": "8.09.2",
+            "release_date": "2010-01-10",
+            "lifecycle": "eol_classic",
+            "source": "https://openwrt.org/releases/8.09/notes-8.09.2",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86"
+            ],
+            "default_architecture": "x86",
+            "architecture_sources": {
+              "x86": "https://archive.openwrt.org/kamikaze/8.09.2/x86/"
             }
           }
         ]

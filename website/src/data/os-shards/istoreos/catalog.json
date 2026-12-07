@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "istoreos",
   "os_type": "iStoreOS",
-  "checked_on": "2026-12-06",
-  "scope_note": "25.12、24.10、22.03 三个系列各取最新通用 x64（UEFI 与传统 BIOS）构建，匹配相同构建号的通用 ARM64 UEFI 镜像。",
+  "checked_on": "2026-12-07",
+  "scope_note": "25.12、24.10、22.03 与 21.02 四个主要稳定系列各取最新通用 x64（UEFI 与传统 BIOS）构建，并在 25.12 与 24.10 匹配相同构建号的通用 ARM64 SystemReady UEFI 镜像。",
   "category": {
     "name": "iStoreOS",
     "icon": "iStoreOS",
@@ -49,10 +49,26 @@
             }
           },
           {
-            "name": "iStoreOS 22.03.7-2025050912",
-            "codename": "istoreos-22-03-7-2025050912",
-            "release_version": "22.03.7-2025050912",
-            "release_date": "2025-05-09",
+            "name": "iStoreOS 22.03.7-2025051615",
+            "codename": "istoreos-22-03-7-2025051615",
+            "release_version": "22.03.7-2025051615",
+            "release_date": "2025-05-16",
+            "lifecycle": "eol_classic",
+            "source": "https://fw.koolcenter.com/iStoreOS-22.03/x86_64_efi/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://fw.koolcenter.com/iStoreOS-22.03/x86_64_efi/"
+            }
+          },
+          {
+            "name": "iStoreOS 21.02.3-2023060914",
+            "codename": "istoreos-21-02-3-2023060914",
+            "release_version": "21.02.3-2023060914",
+            "release_date": "2023-06-09",
             "lifecycle": "eol_classic",
             "source": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
             "evidence": "official-release-index",

@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "fedora",
   "os_type": "Fedora",
-  "checked_on": "2026-12-06",
-  "scope_note": "收录 Workstation、升格为官方主线的 KDE Plasma、Server 维护及代表性历史大版本，以及 Fedora CoreOS Stable（含 Hyper-V VHDX 与 Live ISO）。",
+  "checked_on": "2026-12-07",
+  "scope_note": "全量收录 Fedora Workstation (21-45)、KDE Plasma (21-45)、Server (21-45 含 Everything Netinst 及 KVM/Host 镜像)、Cloud (22-45 含 Generic/UEFI-UKI QCOW2 与 Hyper-V VHD)、CoreOS (Stable/Testing/Next 含 Hyper-V VHDX/Live ISO/Azure VHD/QEMU QCOW2/Bare Metal RAW) 及 Classic 历史经典系列 (Fedora Core 1-6 与 Fedora 7-20)，仅保留 Hyper-V/PC/VM 通用可引导镜像。",
   "category": {
     "name": "Fedora",
     "icon": "Fedora",
@@ -17,6 +17,7 @@
             "codename": "fedora-workstation-45",
             "release_version": "45",
             "lifecycle": "active",
+            "release_date": "2026-11-03",
             "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/",
             "evidence": "official-release-index",
             "architectures": [
@@ -28,13 +29,14 @@
               "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/x86_64/iso/",
               "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/aarch64/iso/"
             },
-            "release_date": "2026-11-03"
+            "notes": "官方现行支持版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
           },
           {
             "name": "Fedora Workstation 44",
             "codename": "fedora-workstation-44",
             "release_version": "44",
             "lifecycle": "active",
+            "release_date": "2026-04-28",
             "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/",
             "evidence": "official-release-index",
             "architectures": [
@@ -46,13 +48,14 @@
               "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Workstation/x86_64/iso/",
               "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Workstation/aarch64/iso/"
             },
-            "release_date": "2026-04-28"
+            "notes": "官方现行支持版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
           },
           {
             "name": "Fedora Workstation 43",
             "codename": "fedora-workstation-43",
             "release_version": "43",
             "lifecycle": "eol_classic",
+            "release_date": "2025-10-28",
             "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/",
             "evidence": "official-release-index",
             "architectures": [
@@ -64,13 +67,14 @@
               "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Workstation/x86_64/iso/",
               "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Workstation/aarch64/iso/"
             },
-            "release_date": "2025-10-28"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
           },
           {
             "name": "Fedora Workstation 42",
             "codename": "fedora-workstation-42",
             "release_version": "42",
             "lifecycle": "eol_classic",
+            "release_date": "2025-04-15",
             "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/",
             "evidence": "official-release-index",
             "architectures": [
@@ -82,13 +86,33 @@
               "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Workstation/x86_64/iso/",
               "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Workstation/aarch64/iso/"
             },
-            "release_date": "2025-04-15"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Workstation 41",
+            "codename": "fedora-workstation-41",
+            "release_version": "41",
+            "lifecycle": "eol_classic",
+            "release_date": "2024-10-29",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/Workstation/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
           },
           {
             "name": "Fedora Workstation 40",
             "codename": "fedora-workstation-40",
             "release_version": "40",
             "lifecycle": "eol_classic",
+            "release_date": "2024-04-23",
             "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/",
             "evidence": "official-release-index",
             "architectures": [
@@ -100,13 +124,33 @@
               "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Workstation/x86_64/iso/",
               "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Workstation/aarch64/iso/"
             },
-            "release_date": "2024-04-23"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Workstation 39",
+            "codename": "fedora-workstation-39",
+            "release_version": "39",
+            "lifecycle": "eol_classic",
+            "release_date": "2023-11-07",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/39/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/39/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/39/Workstation/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
           },
           {
             "name": "Fedora Workstation 38",
             "codename": "fedora-workstation-38",
             "release_version": "38",
             "lifecycle": "eol_classic",
+            "release_date": "2023-04-18",
             "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/",
             "evidence": "official-release-index",
             "architectures": [
@@ -118,13 +162,33 @@
               "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Workstation/x86_64/iso/",
               "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Workstation/aarch64/iso/"
             },
-            "release_date": "2023-04-18"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Workstation 37",
+            "codename": "fedora-workstation-37",
+            "release_version": "37",
+            "lifecycle": "eol_classic",
+            "release_date": "2022-11-15",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/37/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/37/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/37/Workstation/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
           },
           {
             "name": "Fedora Workstation 36",
             "codename": "fedora-workstation-36",
             "release_version": "36",
             "lifecycle": "eol_classic",
+            "release_date": "2022-05-10",
             "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/",
             "evidence": "official-release-index",
             "architectures": [
@@ -136,13 +200,52 @@
               "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Workstation/x86_64/iso/",
               "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Workstation/aarch64/iso/"
             },
-            "release_date": "2022-05-10"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Workstation 35",
+            "codename": "fedora-workstation-35",
+            "release_version": "35",
+            "lifecycle": "eol_classic",
+            "release_date": "2021-11-02",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/35/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/35/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/35/Workstation/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Workstation 34",
+            "codename": "fedora-workstation-34",
+            "release_version": "34",
+            "lifecycle": "eol_classic",
+            "release_date": "2021-04-27",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/34/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/34/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/34/Workstation/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
           },
           {
             "name": "Fedora Workstation 33",
             "codename": "fedora-workstation-33",
             "release_version": "33",
             "lifecycle": "eol_classic",
+            "release_date": "2020-10-27",
             "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/",
             "evidence": "official-release-index",
             "architectures": [
@@ -154,14 +257,15 @@
               "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Workstation/x86_64/iso/",
               "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Workstation/aarch64/iso/"
             },
-            "release_date": "2020-10-27"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
           },
           {
-            "name": "Fedora Workstation 26",
-            "codename": "fedora-workstation-26",
-            "release_version": "26",
+            "name": "Fedora Workstation 32",
+            "codename": "fedora-workstation-32",
+            "release_version": "32",
             "lifecycle": "eol_classic",
-            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/",
+            "release_date": "2020-04-28",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/32/",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
@@ -169,10 +273,229 @@
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/Workstation/x86_64/iso/",
-              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/26/Workstation/aarch64/iso/"
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/32/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/32/Workstation/aarch64/images/"
             },
-            "release_date": "2017-07-11"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Workstation 31",
+            "codename": "fedora-workstation-31",
+            "release_version": "31",
+            "lifecycle": "eol_classic",
+            "release_date": "2019-10-29",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/31/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/31/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/31/Workstation/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Workstation 30",
+            "codename": "fedora-workstation-30",
+            "release_version": "30",
+            "lifecycle": "eol_classic",
+            "release_date": "2019-04-30",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/30/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/30/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/30/Workstation/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/30/Workstation/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（Live 安装镜像、网络安装镜像、预装磁盘镜像 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Workstation 29",
+            "codename": "fedora-workstation-29",
+            "release_version": "29",
+            "lifecycle": "eol_classic",
+            "release_date": "2018-10-30",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/29/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/29/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/29/Workstation/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/29/Workstation/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（Live 安装镜像、网络安装镜像、预装磁盘镜像 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Workstation 28",
+            "codename": "fedora-workstation-28",
+            "release_version": "28",
+            "lifecycle": "eol_classic",
+            "release_date": "2018-05-01",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/28/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/28/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/28/Workstation/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/28/Workstation/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（Live 安装镜像、网络安装镜像、预装磁盘镜像 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Workstation 27",
+            "codename": "fedora-workstation-27",
+            "release_version": "27",
+            "lifecycle": "eol_classic",
+            "release_date": "2017-11-14",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/27/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/27/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/27/Workstation/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/27/Workstation/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（Live 安装镜像、网络安装镜像、预装磁盘镜像 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Workstation 26",
+            "codename": "fedora-workstation-26",
+            "release_version": "26",
+            "lifecycle": "eol_classic",
+            "release_date": "2017-07-11",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/26/Workstation/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/26/Workstation/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（Live 安装镜像、网络安装镜像、预装磁盘镜像 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Workstation 25",
+            "codename": "fedora-workstation-25",
+            "release_version": "25",
+            "lifecycle": "eol_classic",
+            "release_date": "2016-11-22",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/25/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/25/Workstation/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/25/Workstation/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、x86 架构（Live 安装镜像、网络安装镜像）"
+          },
+          {
+            "name": "Fedora Workstation 24",
+            "codename": "fedora-workstation-24",
+            "release_version": "24",
+            "lifecycle": "eol_classic",
+            "release_date": "2016-06-21",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/24/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/24/Workstation/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/24/Workstation/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、x86 架构（Live 安装镜像、网络安装镜像）"
+          },
+          {
+            "name": "Fedora Workstation 23",
+            "codename": "fedora-workstation-23",
+            "release_version": "23",
+            "lifecycle": "eol_classic",
+            "release_date": "2015-11-03",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/23/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/23/Workstation/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/23/Workstation/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、x86 架构（Live 安装镜像、网络安装镜像）"
+          },
+          {
+            "name": "Fedora Workstation 22",
+            "codename": "fedora-workstation-22",
+            "release_version": "22",
+            "lifecycle": "eol_classic",
+            "release_date": "2015-05-26",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/22/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/22/Workstation/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/22/Workstation/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、x86 架构（Live 安装镜像、网络安装镜像）"
+          },
+          {
+            "name": "Fedora Workstation 21",
+            "codename": "fedora-workstation-21",
+            "release_version": "21",
+            "lifecycle": "eol_classic",
+            "release_date": "2014-12-09",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/Workstation/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/Workstation/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、x86 架构（Live 安装镜像）"
           }
         ]
       },
@@ -181,10 +504,11 @@
         "name": "KDE Plasma",
         "devices": [
           {
-            "name": "Fedora KDE Plasma Desktop 45",
+            "name": "Fedora KDE Plasma 45",
             "codename": "fedora-kde-45",
             "release_version": "45",
             "lifecycle": "active",
+            "release_date": "2026-11-03",
             "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/",
             "evidence": "official-release-index",
             "architectures": [
@@ -196,13 +520,14 @@
               "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/KDE/x86_64/iso/",
               "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/KDE/aarch64/iso/"
             },
-            "release_date": "2026-11-03"
+            "notes": "官方现行支持版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
           },
           {
-            "name": "Fedora KDE Plasma Desktop 44",
+            "name": "Fedora KDE Plasma 44",
             "codename": "fedora-kde-44",
             "release_version": "44",
             "lifecycle": "active",
+            "release_date": "2026-04-28",
             "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/",
             "evidence": "official-release-index",
             "architectures": [
@@ -214,13 +539,14 @@
               "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/KDE/x86_64/iso/",
               "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/KDE/aarch64/iso/"
             },
-            "release_date": "2026-04-28"
+            "notes": "官方现行支持版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
           },
           {
-            "name": "Fedora KDE Plasma Desktop 43",
+            "name": "Fedora KDE Plasma 43",
             "codename": "fedora-kde-43",
             "release_version": "43",
             "lifecycle": "eol_classic",
+            "release_date": "2025-10-28",
             "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/",
             "evidence": "official-release-index",
             "architectures": [
@@ -232,13 +558,14 @@
               "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/KDE/x86_64/iso/",
               "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/KDE/aarch64/iso/"
             },
-            "release_date": "2025-10-28"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
           },
           {
-            "name": "Fedora KDE Plasma Desktop 42",
+            "name": "Fedora KDE Plasma 42",
             "codename": "fedora-kde-42",
             "release_version": "42",
             "lifecycle": "eol_classic",
+            "release_date": "2025-04-15",
             "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/",
             "evidence": "official-release-index",
             "architectures": [
@@ -250,7 +577,388 @@
               "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/KDE/x86_64/iso/",
               "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/KDE/aarch64/iso/"
             },
-            "release_date": "2025-04-15"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像、预装磁盘镜像 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora KDE Plasma 41",
+            "codename": "fedora-kde-41",
+            "release_version": "41",
+            "lifecycle": "eol_classic",
+            "release_date": "2024-10-29",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/Spins/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/Spins/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 40",
+            "codename": "fedora-kde-40",
+            "release_version": "40",
+            "lifecycle": "eol_classic",
+            "release_date": "2024-04-23",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Spins/x86_64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 39",
+            "codename": "fedora-kde-39",
+            "release_version": "39",
+            "lifecycle": "eol_classic",
+            "release_date": "2023-11-07",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/39/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/39/Spins/x86_64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 38",
+            "codename": "fedora-kde-38",
+            "release_version": "38",
+            "lifecycle": "eol_classic",
+            "release_date": "2023-04-18",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Spins/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/38/Spins/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 37",
+            "codename": "fedora-kde-37",
+            "release_version": "37",
+            "lifecycle": "eol_classic",
+            "release_date": "2022-11-15",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/37/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/37/Spins/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/37/Spins/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 36",
+            "codename": "fedora-kde-36",
+            "release_version": "36",
+            "lifecycle": "eol_classic",
+            "release_date": "2022-05-10",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Spins/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/36/Spins/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 35",
+            "codename": "fedora-kde-35",
+            "release_version": "35",
+            "lifecycle": "eol_classic",
+            "release_date": "2021-11-02",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/35/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/35/Spins/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/35/Spins/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 34",
+            "codename": "fedora-kde-34",
+            "release_version": "34",
+            "lifecycle": "eol_classic",
+            "release_date": "2021-04-27",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/34/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/34/Spins/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/34/Spins/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 33",
+            "codename": "fedora-kde-33",
+            "release_version": "33",
+            "lifecycle": "eol_classic",
+            "release_date": "2020-10-27",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Spins/x86_64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 32",
+            "codename": "fedora-kde-32",
+            "release_version": "32",
+            "lifecycle": "eol_classic",
+            "release_date": "2020-04-28",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/32/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/32/Spins/x86_64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 31",
+            "codename": "fedora-kde-31",
+            "release_version": "31",
+            "lifecycle": "eol_classic",
+            "release_date": "2019-10-29",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/31/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/31/Spins/x86_64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 30",
+            "codename": "fedora-kde-30",
+            "release_version": "30",
+            "lifecycle": "eol_classic",
+            "release_date": "2019-04-30",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/30/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/30/Spins/x86_64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 29",
+            "codename": "fedora-kde-29",
+            "release_version": "29",
+            "lifecycle": "eol_classic",
+            "release_date": "2018-10-30",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/29/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/29/Spins/x86_64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 28",
+            "codename": "fedora-kde-28",
+            "release_version": "28",
+            "lifecycle": "eol_classic",
+            "release_date": "2018-05-01",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/28/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/28/Spins/x86_64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 27",
+            "codename": "fedora-kde-27",
+            "release_version": "27",
+            "lifecycle": "eol_classic",
+            "release_date": "2017-11-14",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/27/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/27/Spins/x86_64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 26",
+            "codename": "fedora-kde-26",
+            "release_version": "26",
+            "lifecycle": "eol_classic",
+            "release_date": "2017-07-11",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/Spins/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/26/Spins/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、x86 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 25",
+            "codename": "fedora-kde-25",
+            "release_version": "25",
+            "lifecycle": "eol_classic",
+            "release_date": "2016-11-22",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/25/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/25/Spins/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/25/Spins/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、x86 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 24",
+            "codename": "fedora-kde-24",
+            "release_version": "24",
+            "lifecycle": "eol_classic",
+            "release_date": "2016-06-21",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/24/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/24/Spins/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/24/Spins/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、x86 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 23",
+            "codename": "fedora-kde-23",
+            "release_version": "23",
+            "lifecycle": "eol_classic",
+            "release_date": "2015-11-03",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/23/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/23/Live/x86_64/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/23/Live/i386/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、x86 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 22",
+            "codename": "fedora-kde-22",
+            "release_version": "22",
+            "lifecycle": "eol_classic",
+            "release_date": "2015-05-26",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/22/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/22/Live/x86_64/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/22/Live/i386/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、x86 架构（Live 安装镜像）"
+          },
+          {
+            "name": "Fedora KDE Plasma 21",
+            "codename": "fedora-kde-21",
+            "release_version": "21",
+            "lifecycle": "eol_classic",
+            "release_date": "2014-12-09",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/Live/x86_64/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/Live/i386/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、x86 架构（Live 安装镜像）"
           }
         ]
       },
@@ -263,6 +971,7 @@
             "codename": "fedora-server-45",
             "release_version": "45",
             "lifecycle": "active",
+            "release_date": "2026-11-03",
             "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/",
             "evidence": "official-release-index",
             "architectures": [
@@ -274,13 +983,14 @@
               "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Server/x86_64/iso/",
               "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Server/aarch64/iso/"
             },
-            "release_date": "2026-11-03"
+            "notes": "官方现行支持版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server KVM 虚拟机镜像 (QCOW2)、Server 通用预装磁盘 (RAW XZ)）"
           },
           {
             "name": "Fedora Server 44",
             "codename": "fedora-server-44",
             "release_version": "44",
             "lifecycle": "active",
+            "release_date": "2026-04-28",
             "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/",
             "evidence": "official-release-index",
             "architectures": [
@@ -292,13 +1002,14 @@
               "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Server/x86_64/iso/",
               "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Server/aarch64/iso/"
             },
-            "release_date": "2026-04-28"
+            "notes": "官方现行支持版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server KVM 虚拟机镜像 (QCOW2)、Server 通用预装磁盘 (RAW XZ)）"
           },
           {
             "name": "Fedora Server 43",
             "codename": "fedora-server-43",
             "release_version": "43",
             "lifecycle": "eol_classic",
+            "release_date": "2025-10-28",
             "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/",
             "evidence": "official-release-index",
             "architectures": [
@@ -310,13 +1021,14 @@
               "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Server/x86_64/iso/",
               "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Server/aarch64/iso/"
             },
-            "release_date": "2025-10-28"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server KVM 虚拟机镜像 (QCOW2)、Server 通用预装磁盘 (RAW XZ)）"
           },
           {
             "name": "Fedora Server 42",
             "codename": "fedora-server-42",
             "release_version": "42",
             "lifecycle": "eol_classic",
+            "release_date": "2025-04-15",
             "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/",
             "evidence": "official-release-index",
             "architectures": [
@@ -328,13 +1040,33 @@
               "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Server/x86_64/iso/",
               "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Server/aarch64/iso/"
             },
-            "release_date": "2025-04-15"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server KVM 虚拟机镜像 (QCOW2)、Server 通用预装磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Server 41",
+            "codename": "fedora-server-41",
+            "release_version": "41",
+            "lifecycle": "eol_classic",
+            "release_date": "2024-10-29",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/Server/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server KVM 虚拟机镜像 (QCOW2)、Server 通用预装磁盘 (RAW XZ)）"
           },
           {
             "name": "Fedora Server 40",
             "codename": "fedora-server-40",
             "release_version": "40",
             "lifecycle": "eol_classic",
+            "release_date": "2024-04-23",
             "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/",
             "evidence": "official-release-index",
             "architectures": [
@@ -346,13 +1078,33 @@
               "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Server/x86_64/iso/",
               "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Server/aarch64/iso/"
             },
-            "release_date": "2024-04-23"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server KVM 虚拟机镜像 (QCOW2)、Server 通用预装磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Server 39",
+            "codename": "fedora-server-39",
+            "release_version": "39",
+            "lifecycle": "eol_classic",
+            "release_date": "2023-11-07",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/39/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/39/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/39/Server/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server KVM 虚拟机镜像 (QCOW2)、Server 通用预装磁盘 (RAW XZ)）"
           },
           {
             "name": "Fedora Server 38",
             "codename": "fedora-server-38",
             "release_version": "38",
             "lifecycle": "eol_classic",
+            "release_date": "2023-04-18",
             "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/",
             "evidence": "official-release-index",
             "architectures": [
@@ -364,13 +1116,33 @@
               "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Server/x86_64/iso/",
               "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Server/aarch64/iso/"
             },
-            "release_date": "2023-04-18"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server KVM 虚拟机镜像 (QCOW2)、Server 通用预装磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Server 37",
+            "codename": "fedora-server-37",
+            "release_version": "37",
+            "lifecycle": "eol_classic",
+            "release_date": "2022-11-15",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/37/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/37/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/37/Server/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server KVM 虚拟机镜像 (QCOW2)、Server 通用预装磁盘 (RAW XZ)）"
           },
           {
             "name": "Fedora Server 36",
             "codename": "fedora-server-36",
             "release_version": "36",
             "lifecycle": "eol_classic",
+            "release_date": "2022-05-10",
             "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/",
             "evidence": "official-release-index",
             "architectures": [
@@ -382,13 +1154,52 @@
               "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Server/x86_64/iso/",
               "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Server/aarch64/iso/"
             },
-            "release_date": "2022-05-10"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server 通用预装磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Server 35",
+            "codename": "fedora-server-35",
+            "release_version": "35",
+            "lifecycle": "eol_classic",
+            "release_date": "2021-11-02",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/35/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/35/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/35/Server/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server 通用预装磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Server 34",
+            "codename": "fedora-server-34",
+            "release_version": "34",
+            "lifecycle": "eol_classic",
+            "release_date": "2021-04-27",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/34/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/34/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/34/Server/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server 通用预装磁盘 (RAW XZ)）"
           },
           {
             "name": "Fedora Server 33",
             "codename": "fedora-server-33",
             "release_version": "33",
             "lifecycle": "eol_classic",
+            "release_date": "2020-10-27",
             "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/",
             "evidence": "official-release-index",
             "architectures": [
@@ -400,14 +1211,15 @@
               "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Server/x86_64/iso/",
               "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Server/aarch64/iso/"
             },
-            "release_date": "2020-10-27"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server 通用预装磁盘 (RAW XZ)）"
           },
           {
-            "name": "Fedora Server 21",
-            "codename": "fedora-server-21",
-            "release_version": "21",
+            "name": "Fedora Server 32",
+            "codename": "fedora-server-32",
+            "release_version": "32",
             "lifecycle": "eol_classic",
-            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/",
+            "release_date": "2020-04-28",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/32/",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
@@ -415,10 +1227,697 @@
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/Server/x86_64/iso/",
-              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/21/Server/aarch64/iso/"
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/32/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/32/Server/aarch64/iso/"
             },
-            "release_date": "2014-12-09"
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server 通用预装磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Server 31",
+            "codename": "fedora-server-31",
+            "release_version": "31",
+            "lifecycle": "eol_classic",
+            "release_date": "2019-10-29",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/31/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/31/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/31/Server/aarch64/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server 通用预装磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Server 30",
+            "codename": "fedora-server-30",
+            "release_version": "30",
+            "lifecycle": "eol_classic",
+            "release_date": "2019-04-30",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/30/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/30/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/30/Server/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/30/Server/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server 通用预装磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Server 29",
+            "codename": "fedora-server-29",
+            "release_version": "29",
+            "lifecycle": "eol_classic",
+            "release_date": "2018-10-30",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/29/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/29/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/29/Server/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/29/Server/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server 通用预装磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Server 28",
+            "codename": "fedora-server-28",
+            "release_version": "28",
+            "lifecycle": "eol_classic",
+            "release_date": "2018-05-01",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/28/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/28/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/28/Server/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/28/Server/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server 通用预装磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Server 27",
+            "codename": "fedora-server-27",
+            "release_version": "27",
+            "lifecycle": "eol_classic",
+            "release_date": "2017-11-14",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/27/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/27/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/27/Server/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/27/Server/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server 通用预装磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Server 26",
+            "codename": "fedora-server-26",
+            "release_version": "26",
+            "lifecycle": "eol_classic",
+            "release_date": "2017-07-11",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/26/Server/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/26/Server/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版、Server 通用预装磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Server 25",
+            "codename": "fedora-server-25",
+            "release_version": "25",
+            "lifecycle": "eol_classic",
+            "release_date": "2016-11-22",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/25/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/25/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/25/Server/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/25/Server/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版）"
+          },
+          {
+            "name": "Fedora Server 24",
+            "codename": "fedora-server-24",
+            "release_version": "24",
+            "lifecycle": "eol_classic",
+            "release_date": "2016-06-21",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/24/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/24/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/24/Server/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/24/Server/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（DVD 完整安装版、Server 网络安装版、Everything 通用网络安装版）"
+          },
+          {
+            "name": "Fedora Server 23",
+            "codename": "fedora-server-23",
+            "release_version": "23",
+            "lifecycle": "eol_classic",
+            "release_date": "2015-11-03",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/23/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/23/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/23/Server/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/23/Server/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（DVD 完整安装版、Server 网络安装版）"
+          },
+          {
+            "name": "Fedora Server 22",
+            "codename": "fedora-server-22",
+            "release_version": "22",
+            "lifecycle": "eol_classic",
+            "release_date": "2015-05-26",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/22/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/22/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/22/Server/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/22/Server/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（DVD 完整安装版、Server 网络安装版）"
+          },
+          {
+            "name": "Fedora Server 21",
+            "codename": "fedora-server-21",
+            "release_version": "21",
+            "lifecycle": "eol_classic",
+            "release_date": "2014-12-09",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/21/Server/aarch64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/Server/i386/iso/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64、x86 架构（DVD 完整安装版、Server 网络安装版）"
+          }
+        ]
+      },
+      {
+        "key": "cloud",
+        "name": "Cloud",
+        "devices": [
+          {
+            "name": "Fedora Cloud 45",
+            "codename": "fedora-cloud-45",
+            "release_version": "45",
+            "lifecycle": "active",
+            "release_date": "2026-11-03",
+            "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/",
+              "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/aarch64/images/"
+            },
+            "notes": "官方现行支持版本，覆盖 x64、arm64 架构（Hyper-V/Azure 固定 VHD (XZ)、Cloud Base 通用镜像 (QCOW2)、Cloud Base UEFI-UKI (QCOW2)）"
+          },
+          {
+            "name": "Fedora Cloud 44",
+            "codename": "fedora-cloud-44",
+            "release_version": "44",
+            "lifecycle": "active",
+            "release_date": "2026-04-28",
+            "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/",
+              "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/aarch64/images/"
+            },
+            "notes": "官方现行支持版本，覆盖 x64、arm64 架构（Hyper-V/Azure 固定 VHD (XZ)、Cloud Base 通用镜像 (QCOW2)、Cloud Base UEFI-UKI (QCOW2)）"
+          },
+          {
+            "name": "Fedora Cloud 43",
+            "codename": "fedora-cloud-43",
+            "release_version": "43",
+            "lifecycle": "eol_classic",
+            "release_date": "2025-10-28",
+            "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Cloud/x86_64/images/",
+              "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Hyper-V/Azure 固定 VHD (XZ)、Cloud Base 通用镜像 (QCOW2)）"
+          },
+          {
+            "name": "Fedora Cloud 42",
+            "codename": "fedora-cloud-42",
+            "release_version": "42",
+            "lifecycle": "eol_classic",
+            "release_date": "2025-04-15",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Hyper-V/Azure 固定 VHD (XZ)、Cloud Base 通用镜像 (QCOW2)、Cloud Base UEFI-UKI (QCOW2)）"
+          },
+          {
+            "name": "Fedora Cloud 41",
+            "codename": "fedora-cloud-41",
+            "release_version": "41",
+            "lifecycle": "eol_classic",
+            "release_date": "2024-10-29",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Hyper-V/Azure 固定 VHD (XZ)、Cloud Base 通用镜像 (QCOW2)、Cloud Base UEFI-UKI (QCOW2)）"
+          },
+          {
+            "name": "Fedora Cloud 40",
+            "codename": "fedora-cloud-40",
+            "release_version": "40",
+            "lifecycle": "eol_classic",
+            "release_date": "2024-04-23",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Hyper-V/Azure 固定 VHD (XZ)、Cloud Base 通用镜像 (QCOW2)、Cloud Base UEFI-UKI (QCOW2)）"
+          },
+          {
+            "name": "Fedora Cloud 39",
+            "codename": "fedora-cloud-39",
+            "release_version": "39",
+            "lifecycle": "eol_classic",
+            "release_date": "2023-11-07",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/39/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/39/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/39/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 38",
+            "codename": "fedora-cloud-38",
+            "release_version": "38",
+            "lifecycle": "eol_classic",
+            "release_date": "2023-04-18",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 37",
+            "codename": "fedora-cloud-37",
+            "release_version": "37",
+            "lifecycle": "eol_classic",
+            "release_date": "2022-11-15",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/37/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/37/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/37/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 36",
+            "codename": "fedora-cloud-36",
+            "release_version": "36",
+            "lifecycle": "eol_classic",
+            "release_date": "2022-05-10",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 35",
+            "codename": "fedora-cloud-35",
+            "release_version": "35",
+            "lifecycle": "eol_classic",
+            "release_date": "2021-11-02",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/35/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/35/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/35/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 34",
+            "codename": "fedora-cloud-34",
+            "release_version": "34",
+            "lifecycle": "eol_classic",
+            "release_date": "2021-04-27",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/34/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/34/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/34/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 33",
+            "codename": "fedora-cloud-33",
+            "release_version": "33",
+            "lifecycle": "eol_classic",
+            "release_date": "2020-10-27",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 32",
+            "codename": "fedora-cloud-32",
+            "release_version": "32",
+            "lifecycle": "eol_classic",
+            "release_date": "2020-04-28",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/32/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/32/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/32/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 31",
+            "codename": "fedora-cloud-31",
+            "release_version": "31",
+            "lifecycle": "eol_classic",
+            "release_date": "2019-10-29",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/31/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/31/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/31/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 30",
+            "codename": "fedora-cloud-30",
+            "release_version": "30",
+            "lifecycle": "eol_classic",
+            "release_date": "2019-04-30",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/30/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/30/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/30/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 29",
+            "codename": "fedora-cloud-29",
+            "release_version": "29",
+            "lifecycle": "eol_classic",
+            "release_date": "2018-10-30",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/29/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/29/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/29/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 28",
+            "codename": "fedora-cloud-28",
+            "release_version": "28",
+            "lifecycle": "eol_classic",
+            "release_date": "2018-05-01",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/28/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/28/Cloud/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/28/Cloud/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 27",
+            "codename": "fedora-cloud-27",
+            "release_version": "27",
+            "lifecycle": "eol_classic",
+            "release_date": "2017-11-14",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/27/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/27/CloudImages/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/27/CloudImages/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 26",
+            "codename": "fedora-cloud-26",
+            "release_version": "26",
+            "lifecycle": "eol_classic",
+            "release_date": "2017-07-11",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/CloudImages/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/26/CloudImages/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 25",
+            "codename": "fedora-cloud-25",
+            "release_version": "25",
+            "lifecycle": "eol_classic",
+            "release_date": "2016-11-22",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/25/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/25/CloudImages/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/25/CloudImages/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 24",
+            "codename": "fedora-cloud-24",
+            "release_version": "24",
+            "lifecycle": "eol_classic",
+            "release_date": "2016-06-21",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/24/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/24/CloudImages/x86_64/images/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/24/CloudImages/aarch64/images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64、arm64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 23",
+            "codename": "fedora-cloud-23",
+            "release_version": "23",
+            "lifecycle": "eol_classic",
+            "release_date": "2015-11-03",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/23/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/23/Cloud/x86_64/Images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
+          },
+          {
+            "name": "Fedora Cloud 22",
+            "codename": "fedora-cloud-22",
+            "release_version": "22",
+            "lifecycle": "eol_classic",
+            "release_date": "2015-05-26",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/22/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/22/Cloud/x86_64/Images/"
+            },
+            "notes": "官方历史归档版本，覆盖 x64 架构（Cloud Base 通用镜像 (QCOW2)、Cloud Base 通用磁盘 (RAW XZ)）"
           }
         ]
       },
@@ -430,9 +1929,9 @@
             "name": "Fedora CoreOS Stable",
             "codename": "fedora-coreos-stable",
             "release_version": "45.20261118.3.1",
-            "release_date": "2026-12-03",
             "lifecycle": "rolling",
-            "source": "https://fedoraproject.org/coreos/download",
+            "release_date": "2026-12-02",
+            "source": "https://builds.coreos.fedoraproject.org/streams/stable.json",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
@@ -442,7 +1941,432 @@
             "architecture_sources": {
               "x64": "https://builds.coreos.fedoraproject.org/streams/stable.json",
               "arm64": "https://builds.coreos.fedoraproject.org/streams/stable.json"
-            }
+            },
+            "notes": "Fedora CoreOS stable 滚动分支，提供 Live 安装镜像、Hyper-V 预装盘 (VHDX ZIP)、Hyper-V/Azure VHD (XZ)、QEMU/KVM 镜像 (QCOW2 XZ)、通用裸机磁盘 (RAW XZ) 等官方镜像"
+          },
+          {
+            "name": "Fedora CoreOS Testing",
+            "codename": "fedora-coreos-testing",
+            "release_version": "45.20261201.2.1",
+            "lifecycle": "rolling",
+            "release_date": "2026-12-02",
+            "source": "https://builds.coreos.fedoraproject.org/streams/testing.json",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://builds.coreos.fedoraproject.org/streams/testing.json",
+              "arm64": "https://builds.coreos.fedoraproject.org/streams/testing.json"
+            },
+            "notes": "Fedora CoreOS testing 滚动分支，提供 Live 安装镜像、Hyper-V 预装盘 (VHDX ZIP)、Hyper-V/Azure VHD (XZ)、QEMU/KVM 镜像 (QCOW2 XZ)、通用裸机磁盘 (RAW XZ) 等官方镜像"
+          },
+          {
+            "name": "Fedora CoreOS Next",
+            "codename": "fedora-coreos-next",
+            "release_version": "45.20261201.1.1",
+            "lifecycle": "rolling",
+            "release_date": "2026-12-02",
+            "source": "https://builds.coreos.fedoraproject.org/streams/next.json",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://builds.coreos.fedoraproject.org/streams/next.json",
+              "arm64": "https://builds.coreos.fedoraproject.org/streams/next.json"
+            },
+            "notes": "Fedora CoreOS next 滚动分支，提供 Live 安装镜像、Hyper-V 预装盘 (VHDX ZIP)、Hyper-V/Azure VHD (XZ)、QEMU/KVM 镜像 (QCOW2 XZ)、通用裸机磁盘 (RAW XZ) 等官方镜像"
+          }
+        ]
+      },
+      {
+        "key": "classic",
+        "name": "Classic",
+        "devices": [
+          {
+            "name": "Fedora 20",
+            "codename": "fedora-20",
+            "release_version": "20",
+            "lifecycle": "eol_classic",
+            "release_date": "2013-12-17",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/20/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/20/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/20/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、网络安装镜像、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora 19",
+            "codename": "fedora-19",
+            "release_version": "19",
+            "lifecycle": "eol_classic",
+            "release_date": "2013-07-02",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/19/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/19/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/19/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、网络安装镜像、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora 18",
+            "codename": "fedora-18",
+            "release_version": "18",
+            "lifecycle": "eol_classic",
+            "release_date": "2013-01-15",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/18/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/18/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/18/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、网络安装镜像、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora 17",
+            "codename": "fedora-17",
+            "release_version": "17",
+            "lifecycle": "eol_classic",
+            "release_date": "2012-05-29",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/17/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/17/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/17/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、网络安装镜像、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora 16",
+            "codename": "fedora-16",
+            "release_version": "16",
+            "lifecycle": "eol_classic",
+            "release_date": "2011-11-08",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/16/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/16/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/16/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、网络安装镜像、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora 15",
+            "codename": "fedora-15",
+            "release_version": "15",
+            "lifecycle": "eol_classic",
+            "release_date": "2011-05-24",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/15/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/15/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/15/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、网络安装镜像、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora 14",
+            "codename": "fedora-14",
+            "release_version": "14",
+            "lifecycle": "eol_classic",
+            "release_date": "2010-11-02",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/14/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/14/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/14/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、网络安装镜像、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora 13",
+            "codename": "fedora-13",
+            "release_version": "13",
+            "lifecycle": "eol_classic",
+            "release_date": "2010-05-25",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/13/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/13/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/13/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、网络安装镜像、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora 12",
+            "codename": "fedora-12",
+            "release_version": "12",
+            "lifecycle": "eol_classic",
+            "release_date": "2009-11-17",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/12/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/12/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/12/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、网络安装镜像、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora 11",
+            "codename": "fedora-11",
+            "release_version": "11",
+            "lifecycle": "eol_classic",
+            "release_date": "2009-06-09",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/11/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/11/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/11/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、网络安装镜像、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora 10",
+            "codename": "fedora-10",
+            "release_version": "10",
+            "lifecycle": "eol_classic",
+            "release_date": "2008-11-25",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/10/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/10/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/10/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、网络安装镜像、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora 9",
+            "codename": "fedora-9",
+            "release_version": "9",
+            "lifecycle": "eol_classic",
+            "release_date": "2008-05-13",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/9/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/9/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/9/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、网络安装镜像、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora 8",
+            "codename": "fedora-8",
+            "release_version": "8",
+            "lifecycle": "eol_classic",
+            "release_date": "2007-11-08",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/8/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/8/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/8/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora 7",
+            "codename": "fedora-7",
+            "release_version": "7",
+            "lifecycle": "eol_classic",
+            "release_date": "2007-05-31",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/7/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/7/Fedora/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/7/Fedora/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版、Live Desktop 桌面版、Live KDE 桌面版）"
+          },
+          {
+            "name": "Fedora Core 6",
+            "codename": "fedora-core-6",
+            "release_version": "Core 6",
+            "lifecycle": "eol_classic",
+            "release_date": "2006-10-24",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/6/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/6/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/6/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版）"
+          },
+          {
+            "name": "Fedora Core 5",
+            "codename": "fedora-core-5",
+            "release_version": "Core 5",
+            "lifecycle": "eol_classic",
+            "release_date": "2006-03-20",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/5/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/5/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/5/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版）"
+          },
+          {
+            "name": "Fedora Core 4",
+            "codename": "fedora-core-4",
+            "release_version": "Core 4",
+            "lifecycle": "eol_classic",
+            "release_date": "2005-06-13",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/4/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/4/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/4/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版）"
+          },
+          {
+            "name": "Fedora Core 3",
+            "codename": "fedora-core-3",
+            "release_version": "Core 3",
+            "lifecycle": "eol_classic",
+            "release_date": "2004-11-08",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/3/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/3/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/3/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版）"
+          },
+          {
+            "name": "Fedora Core 2",
+            "codename": "fedora-core-2",
+            "release_version": "Core 2",
+            "lifecycle": "eol_classic",
+            "release_date": "2004-05-18",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/2/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/2/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/2/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（DVD 完整安装版）"
+          },
+          {
+            "name": "Fedora Core 1",
+            "codename": "fedora-core-1",
+            "release_version": "Core 1",
+            "lifecycle": "eol_classic",
+            "release_date": "2003-11-05",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/1/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/1/x86_64/iso/",
+              "x86": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/1/i386/iso/"
+            },
+            "notes": "官方历史归档经典版本，覆盖 x64、x86 架构（安装光盘 CD 1、安装光盘 CD 2、安装光盘 CD 3）"
           }
         ]
       }

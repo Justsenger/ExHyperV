@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "kylin",
   "os_type": "Kylin",
-  "checked_on": "2026-12-06",
-  "scope_note": "openKylin 社区正式版、Ubuntu Kylin LTS 桌面安装盘与银河麒麟桌面及高级服务器正式试用入口。",
+  "checked_on": "2026-12-07",
+  "scope_note": "openKylin 社区桌面及服务器正式版、Ubuntu Kylin 现行与历史发行版安装盘、以及银河麒麟与中标麒麟官方公开评估镜像与产品入口。",
   "category": {
     "name": "Kylin",
     "icon": "Kylin",
@@ -29,6 +29,25 @@
               "x64": "https://releases.openkylin.top/3.0-SP1/",
               "arm64": "https://releases.openkylin.top/3.0-SP1/"
             }
+          },
+          {
+            "name": "openKylin 3.0",
+            "codename": "kylin-openkylin-desktop-3-0",
+            "release_version": "3.0",
+            "lifecycle": "active",
+            "release_date": "2026-09-18",
+            "source": "https://www.openkylin.top/downloads/index-cn.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.openkylin.top/3.0/",
+              "arm64": "https://releases.openkylin.top/3.0/"
+            },
+            "notes": "x64 面板提供标准桌面修订版（20260918.1）及同源 AgentOS 智能体桌面版。"
           },
           {
             "name": "openKylin 3.0 Server",
@@ -64,7 +83,43 @@
             "architecture_sources": {
               "x64": "https://releases.openkylin.top/2.0-SP2/",
               "arm64": "https://releases.openkylin.top/2.0-SP2/"
+            },
+            "notes": "x64 面板同时提供 2.0 SP2 常规桌面版与 AgentOS 特性版。"
+          },
+          {
+            "name": "openKylin 2.0 SP1",
+            "codename": "kylin-openkylin-desktop-2-0-sp1",
+            "release_version": "2.0-SP1",
+            "lifecycle": "lts",
+            "release_date": "2024-12-20",
+            "source": "https://www.openkylin.top/news/3605-cn.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.openkylin.top/2.0-SP1/",
+              "arm64": "https://releases.openkylin.top/2.0-SP1/"
             }
+          },
+          {
+            "name": "openKylin 2.0",
+            "codename": "kylin-openkylin-desktop-2-0",
+            "release_version": "2.0",
+            "lifecycle": "lts",
+            "release_date": "2024-08-08",
+            "source": "https://www.openkylin.top/news/3477-cn.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.openkylin.top/2.0/"
+            },
+            "notes": "2.0 初始版本仅提供通用 x64 桌面安装 ISO，ARM64 镜像均为嵌入式开发板专用包。"
           }
         ]
       },
@@ -73,10 +128,27 @@
         "name": "Ubuntu Kylin",
         "devices": [
           {
+            "name": "Ubuntu Kylin 26.10",
+            "codename": "kylin-ubuntu-kylin-26-10",
+            "release_version": "26.10",
+            "lifecycle": "active",
+            "release_date": "2026-10-15",
+            "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.10/release/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.10/release/"
+            }
+          },
+          {
             "name": "Ubuntu Kylin 26.04.1",
             "codename": "kylin-ubuntu-kylin-26-04-1",
             "release_version": "26.04.1",
             "lifecycle": "lts",
+            "release_date": "2026-08-27",
             "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/",
             "evidence": "official-release-index",
             "architectures": [
@@ -85,14 +157,30 @@
             "default_architecture": "x64",
             "architecture_sources": {
               "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/"
-            },
-            "release_date": "2026-08-27"
+            }
+          },
+          {
+            "name": "Ubuntu Kylin 25.10",
+            "codename": "kylin-ubuntu-kylin-25-10",
+            "release_version": "25.10",
+            "lifecycle": "eol_classic",
+            "release_date": "2025-10-09",
+            "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/25.10/release/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/25.10/release/"
+            }
           },
           {
             "name": "Ubuntu Kylin 24.04.5",
             "codename": "kylin-ubuntu-kylin-24-04-5",
             "release_version": "24.04.5",
             "lifecycle": "lts",
+            "release_date": "2026-09-10",
             "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/",
             "evidence": "official-release-index",
             "architectures": [
@@ -101,14 +189,14 @@
             "default_architecture": "x64",
             "architecture_sources": {
               "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/"
-            },
-            "release_date": "2026-09-10"
+            }
           },
           {
             "name": "Ubuntu Kylin 22.04.5",
             "codename": "kylin-ubuntu-kylin-22-04-5",
             "release_version": "22.04.5",
-            "lifecycle": "eol_classic",
+            "lifecycle": "lts",
+            "release_date": "2024-09-12",
             "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/",
             "evidence": "official-release-index",
             "architectures": [
@@ -117,14 +205,31 @@
             "default_architecture": "x64",
             "architecture_sources": {
               "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/"
+            }
+          },
+          {
+            "name": "Ubuntu Kylin 20.10",
+            "codename": "kylin-ubuntu-kylin-20-10",
+            "release_version": "20.10",
+            "lifecycle": "eol_classic",
+            "release_date": "2020-11-05",
+            "source": "https://ubuntukylin.mirrorservice.org/free/",
+            "evidence": "official-mirror-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ubuntukylin.mirrorservice.org/free/"
             },
-            "release_date": "2024-09-12"
+            "notes": "收录官网推荐英国镜像站 MirrorService 留存的 20.10 Enhanced 正式版 ISO。"
           },
           {
             "name": "Ubuntu Kylin 20.04.6",
             "codename": "kylin-ubuntu-kylin-20-04-6",
             "release_version": "20.04.6",
             "lifecycle": "eol_classic",
+            "release_date": "2023-03-23",
             "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/",
             "evidence": "official-release-index",
             "architectures": [
@@ -134,7 +239,58 @@
             "architecture_sources": {
               "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/"
             },
-            "release_date": "2023-03-23"
+            "notes": "同时收录标准 20.04.6 LTS 与官网镜像站留存的 20.04 Pro SP1 增强版。"
+          },
+          {
+            "name": "Ubuntu Kylin 19.04",
+            "codename": "kylin-ubuntu-kylin-19-04",
+            "release_version": "19.04",
+            "lifecycle": "eol_classic",
+            "release_date": "2019-04-18",
+            "source": "https://old-releases.ubuntu.com/releases/ubuntukylin/releases/19.04/release/",
+            "evidence": "official-archive-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://old-releases.ubuntu.com/releases/ubuntukylin/releases/19.04/release/"
+            }
+          },
+          {
+            "name": "Ubuntu Kylin 18.04.5",
+            "codename": "kylin-ubuntu-kylin-18-04-5",
+            "release_version": "18.04.5",
+            "lifecycle": "eol_classic",
+            "release_date": "2020-08-13",
+            "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/18.04.5/release/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/18.04.5/release/",
+              "x86": "https://cdimage.ubuntu.com/ubuntukylin/releases/18.04.5/release/"
+            },
+            "notes": "同时提供 64 位与 32 位桌面安装镜像，为 Ubuntu Kylin 最后一个官方 32 位发布分支。"
+          },
+          {
+            "name": "Ubuntu Kylin 16.04.7",
+            "codename": "kylin-ubuntu-kylin-16-04-7",
+            "release_version": "16.04.7",
+            "lifecycle": "eol_classic",
+            "release_date": "2020-08-14",
+            "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/16.04.7/release/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/16.04.7/release/"
+            }
           }
         ]
       },
@@ -147,76 +303,131 @@
             "codename": "kylin-kylinos-desktop-v11-2603-update1",
             "release_version": "V11（2603 Update1）",
             "lifecycle": "active",
+            "release_date": "2026-08-18",
             "source": "https://www.kylinos.cn/support/trial/download/",
-            "evidence": "official-trial-product-list",
+            "evidence": "official-trial-cdn-share",
             "architectures": [
               "x64",
               "arm64"
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://www.kylinos.cn/support/trial/download/",
-              "arm64": "https://www.kylinos.cn/support/trial/download/"
+              "x64": "https://iso.kylinos.cn/web_pungi/download/cdn/PeVzrtEfNgmLZY0dFWqXwx9DCJO7Bpjy/",
+              "arm64": "https://iso.kylinos.cn/web_pungi/download/cdn/VFDPGeuHdCqTw2O3zK0Mm5nl97XJQa68/"
             },
-            "notes": "申请页按处理器提供桌面版，ARM64 面板对应飞腾版。",
-            "release_date": "2026-08-18"
+            "notes": "麒麟软件官网公开提供试用评估 ISO 直链下载，商业生产部署需购买正式授权。"
+          },
+          {
+            "name": "银河麒麟桌面操作系统 V11",
+            "codename": "kylin-kylinos-desktop-v11",
+            "release_version": "V11",
+            "lifecycle": "active",
+            "release_date": "2026-02-28",
+            "source": "https://www.kylinos.cn/support/trial/download/",
+            "evidence": "official-trial-cdn-share",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://iso.kylinos.cn/web_pungi/download/cdn/5Kmv3q98GLtFdMQSDTOe6wr4ZcnpXVCb/",
+              "arm64": "https://iso.kylinos.cn/web_pungi/download/cdn/jZDL6iwJVUtKQIHClOo4pcRd1eg5qy0T/"
+            },
+            "notes": "银河麒麟桌面操作系统 V11 2603 初始正式版官方公开评估镜像。"
           },
           {
             "name": "银河麒麟高级服务器操作系统 V11",
             "codename": "kylin-kylinos-server-v11",
             "release_version": "V11",
             "lifecycle": "active",
+            "release_date": "2025-07-15",
             "source": "https://www.kylinos.cn/support/trial/download/",
-            "evidence": "official-trial-product-list",
+            "evidence": "official-trial-cdn-share",
             "architectures": [
               "x64",
               "arm64"
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://www.kylinos.cn/support/trial/download/",
-              "arm64": "https://www.kylinos.cn/support/trial/download/"
+              "x64": "https://iso.kylinos.cn/web_pungi/download/cdn/j48wuqBDX129pAnHN0raFZOhcJ7boEQf/",
+              "arm64": "https://iso.kylinos.cn/web_pungi/download/cdn/WMe7UrQI2mx0LY1nPfbSTCv83sypjioa/"
             },
-            "notes": "申请页分别列有 X86 版与 ARM64 版。",
-            "release_date": "2025-07-15"
+            "notes": "银河麒麟高级服务器操作系统 V11 2503 官方公开评估镜像。"
           },
           {
             "name": "银河麒麟桌面操作系统 V10",
             "codename": "kylin-kylinos-desktop-v10",
             "release_version": "V10",
             "lifecycle": "active",
+            "release_date": "2025-04-30",
             "source": "https://www.kylinos.cn/support/trial/download/",
-            "evidence": "official-trial-product-list",
+            "evidence": "official-trial-cdn-share",
             "architectures": [
               "x64",
               "arm64"
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://www.kylinos.cn/support/trial/download/",
-              "arm64": "https://www.kylinos.cn/support/trial/download/"
+              "x64": "https://iso.kylinos.cn/web_pungi/download/cdn/N1kIGe0WnfAMilFVURgrC75szThH6QKc/",
+              "arm64": "https://iso.kylinos.cn/web_pungi/download/cdn/i8JVstPLwnSjzaFpgr6f74mdhBlq1N5Y/"
             },
-            "notes": "申请页按处理器提供桌面版，ARM64 面板对应飞腾版。",
-            "release_date": "2025-04-30"
+            "notes": "x64 面板提供标准版与 Intel HWE/HWE-PP 内核版，ARM64 面板提供 2503 及 2503 Update1 版本。"
           },
           {
             "name": "银河麒麟高级服务器操作系统 V10",
             "codename": "kylin-kylinos-server-v10",
             "release_version": "V10",
             "lifecycle": "active",
+            "release_date": "2024-04-26",
             "source": "https://www.kylinos.cn/support/trial/download/",
-            "evidence": "official-trial-product-list",
+            "evidence": "official-trial-cdn-share",
             "architectures": [
               "x64",
               "arm64"
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://www.kylinos.cn/support/trial/download/",
-              "arm64": "https://www.kylinos.cn/support/trial/download/"
+              "x64": "https://iso.kylinos.cn/web_pungi/download/cdn/bzhWCpanIXV2rtOU4jsdo1T59FGqvBPS/",
+              "arm64": "https://iso.kylinos.cn/web_pungi/download/cdn/fmUqRnOrxXzIM5wNAhbVpJyCYK26Gi4D/"
             },
-            "notes": "申请页分别列有 X86 版与 ARM64 版。",
-            "release_date": "2024-04-26"
+            "notes": "对应银河麒麟高级服务器操作系统 V10 SP3 2403 官方公开评估镜像。"
+          },
+          {
+            "name": "银河麒麟云底座操作系统 V10",
+            "codename": "kylin-kylinos-hostos-v10",
+            "release_version": "V10",
+            "lifecycle": "active",
+            "release_date": "2024-07-19",
+            "source": "https://www.kylinos.cn/support/trial/download/",
+            "evidence": "official-trial-cdn-share",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://iso.kylinos.cn/web_pungi/download/cdn/dgmEA1NjMLoxVH2rqI9iQFRs6zSUeyX7/",
+              "arm64": "https://iso.kylinos.cn/web_pungi/download/cdn/dNYgc5IhCOMHDzqQRA8VuZpBUme4n3TJ/"
+            },
+            "notes": "对应 Kylin HostOS V10 2406 云宿主机官方公开评估镜像。"
+          },
+          {
+            "name": "中标麒麟高级服务器操作系统 V7.0",
+            "codename": "kylin-neokylin-server-v7-0",
+            "release_version": "V7.0",
+            "lifecycle": "eol_classic",
+            "release_date": "2022-03-11",
+            "source": "https://www.kylinos.cn/support/trial/download/",
+            "evidence": "official-trial-cdn-share",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://distro-images.kylinos.cn:8802/web_pungi/download/share/vuZcr27xpAb69Nfet4iaLyD1J8KBVhqP/"
+            },
+            "notes": "麒麟软件官网下载列表留存的中标麒麟高级服务器 V7.0 Build09.06 评估镜像。"
           }
         ]
       }

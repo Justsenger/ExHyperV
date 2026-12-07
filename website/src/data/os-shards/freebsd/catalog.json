@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "freebsd",
   "os_type": "FreeBSD",
-  "checked_on": "2026-12-06",
-  "scope_note": "12.4 和 13.5 经典版本，以及 14.x、15.x 已正式发布的代表版本，收录通用 disc1/dvd1 安装光盘与官方 Hyper-V VHD 虚拟机镜像。",
+  "checked_on": "2026-12-07",
+  "scope_note": "涵盖 FreeBSD 15.x 与 14.x/13.x 各正式分支（15.1、15.0、14.5 至 14.0、13.5 至 13.0）及 12.4 至 4.11 各大分支收官稳定版，收拢通用 Disc1、DVD1、Bootonly 安装光盘与官方预制 Hyper-V VHD、QCOW2、RAW 虚拟机磁盘镜像。",
   "category": {
     "name": "FreeBSD",
     "icon": "FreeBSD",
@@ -114,6 +114,69 @@
             "build_number": null
           },
           {
+            "name": "FreeBSD 14.2-RELEASE",
+            "codename": "freebsd-release-14-2-release",
+            "release_version": "14.2-RELEASE",
+            "release_date": "2024-12-03",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.2/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.2/",
+              "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.2/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 14.1-RELEASE",
+            "codename": "freebsd-release-14-1-release",
+            "release_version": "14.1-RELEASE",
+            "release_date": "2024-06-04",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.1/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.1/",
+              "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.1/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 14.0-RELEASE",
+            "codename": "freebsd-release-14-0-release",
+            "release_version": "14.0-RELEASE",
+            "release_date": "2023-11-20",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.0/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.0/",
+              "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.0/"
+            },
+            "build_number": null
+          },
+          {
             "name": "FreeBSD 13.5-RELEASE",
             "codename": "freebsd-release-13-5-release",
             "release_version": "13.5-RELEASE",
@@ -135,6 +198,111 @@
             "build_number": null
           },
           {
+            "name": "FreeBSD 13.4-RELEASE",
+            "codename": "freebsd-release-13-4-release",
+            "release_version": "13.4-RELEASE",
+            "release_date": "2024-09-17",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.4/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.4/",
+              "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.4/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 13.3-RELEASE",
+            "codename": "freebsd-release-13-3-release",
+            "release_version": "13.3-RELEASE",
+            "release_date": "2024-03-05",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.3/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.3/",
+              "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.3/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 13.2-RELEASE",
+            "codename": "freebsd-release-13-2-release",
+            "release_version": "13.2-RELEASE",
+            "release_date": "2023-04-11",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.2/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.2/",
+              "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.2/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 13.1-RELEASE",
+            "codename": "freebsd-release-13-1-release",
+            "release_version": "13.1-RELEASE",
+            "release_date": "2022-05-16",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.1/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.1/",
+              "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.1/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 13.0-RELEASE",
+            "codename": "freebsd-release-13-0-release",
+            "release_version": "13.0-RELEASE",
+            "release_date": "2021-04-13",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.0/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.0/",
+              "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.0/"
+            },
+            "build_number": null
+          },
+          {
             "name": "FreeBSD 12.4-RELEASE",
             "codename": "freebsd-release-12-4-release",
             "release_version": "12.4-RELEASE",
@@ -152,6 +320,158 @@
               "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
               "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
               "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 11.4-RELEASE",
+            "codename": "freebsd-release-11-4-release",
+            "release_version": "11.4-RELEASE",
+            "release_date": "2020-06-23",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/11.4/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/11.4/",
+              "arm64": "https://archive.freebsd.org/old-releases/arm64/aarch64/ISO-IMAGES/11.4/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 10.4-RELEASE",
+            "codename": "freebsd-release-10-4-release",
+            "release_version": "10.4-RELEASE",
+            "release_date": "2017-10-03",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/10.4/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/10.4/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 9.3-RELEASE",
+            "codename": "freebsd-release-9-3-release",
+            "release_version": "9.3-RELEASE",
+            "release_date": "2014-07-16",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/9.3/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/9.3/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 8.4-RELEASE",
+            "codename": "freebsd-release-8-4-release",
+            "release_version": "8.4-RELEASE",
+            "release_date": "2013-06-07",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/i386/ISO-IMAGES/8.4/",
+              "x64": "https://archive.freebsd.org/old-releases/amd64/ISO-IMAGES/8.4/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 7.4-RELEASE",
+            "codename": "freebsd-release-7-4-release",
+            "release_version": "7.4-RELEASE",
+            "release_date": "2011-02-24",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/i386/ISO-IMAGES/7.4/",
+              "x64": "https://archive.freebsd.org/old-releases/amd64/ISO-IMAGES/7.4/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 6.4-RELEASE",
+            "codename": "freebsd-release-6-4-release",
+            "release_version": "6.4-RELEASE",
+            "release_date": "2008-11-28",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/i386/ISO-IMAGES/6.4/",
+              "x64": "https://archive.freebsd.org/old-releases/amd64/ISO-IMAGES/6.4/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 5.5-RELEASE",
+            "codename": "freebsd-release-5-5-release",
+            "release_version": "5.5-RELEASE",
+            "release_date": "2006-05-25",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/i386/ISO-IMAGES/5.5/",
+              "x64": "https://archive.freebsd.org/old-releases/amd64/ISO-IMAGES/5.5/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 4.11-RELEASE",
+            "codename": "freebsd-release-4-11-release",
+            "release_version": "4.11-RELEASE",
+            "release_date": "2005-01-25",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86"
+            ],
+            "default_architecture": "x86",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/i386/ISO-IMAGES/4.11/"
             },
             "build_number": null
           }

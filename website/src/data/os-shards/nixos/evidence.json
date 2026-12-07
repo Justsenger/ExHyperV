@@ -2,10 +2,13 @@
   "schema_version": 1,
   "os_id": "nixos",
   "os_type": "NixOS",
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-07",
   "upstream_indexes": [
     "https://nixos.org/download/",
-    "https://nixos.org/blog/announcements/2026/nixos-2611/",
+    "https://channels.nixos.org/",
+    "https://releases.nixos.org/?prefix=nixos/",
+    "https://nixos.org/manual/nixos/stable/release-notes",
+    "https://nixos.org/blog/announcements-rss.xml",
     "https://channels.nixos.org/nixos-26.11",
     "https://channels.nixos.org/nixos-26.05",
     "https://channels.nixos.org/nixos-25.11",
@@ -15,9 +18,15 @@
     "https://channels.nixos.org/nixos-23.11",
     "https://channels.nixos.org/nixos-23.05",
     "https://channels.nixos.org/nixos-22.11",
-    "https://nixos.org/manual/nixos/stable/release-notes"
+    "https://channels.nixos.org/nixos-22.05",
+    "https://channels.nixos.org/nixos-21.11",
+    "https://channels.nixos.org/nixos-21.05",
+    "https://channels.nixos.org/nixos-20.09",
+    "https://channels.nixos.org/nixos-20.03",
+    "https://channels.nixos.org/nixos-19.09",
+    "https://channels.nixos.org/nixos-19.03"
   ],
-  "scope_summary": "Graphical 覆盖 22.11 至 26.11 的九个半年版，Minimal 覆盖最近五个半年版。",
+  "scope_summary": "收录 NixOS 13.10 至 26.11 全部 26 个正式半年分支在 Graphical 与 Minimal 两个分组下的通用 ISO 与 VirtualBox OVA 镜像，涵盖 x64、arm64 与历史 x86 通用架构。",
   "records": {
     "nixos-graphical-26-11": {
       "version_source": "https://nixos.org/blog/announcements/2026/nixos-2611/",
@@ -30,15 +39,23 @@
           "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-graphical-26.11.937.dd3cfcafd316-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso"
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso"
         ],
         "arm64": [
           "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-graphical-26.11.937.dd3cfcafd316-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso"
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-graphical-26.11.937.dd3cfcafd316-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-graphical-26.11.937.dd3cfcafd316-aarch64-linux.iso.sha256"
+      ]
     },
     "nixos-minimal-26-11": {
       "version_source": "https://nixos.org/blog/announcements/2026/nixos-2611/",
@@ -51,64 +68,88 @@
           "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-minimal-26.11.937.dd3cfcafd316-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso"
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso"
         ],
         "arm64": [
           "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-minimal-26.11.937.dd3cfcafd316-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso"
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-minimal-26.11.937.dd3cfcafd316-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-minimal-26.11.937.dd3cfcafd316-aarch64-linux.iso.sha256"
+      ]
     },
     "nixos-graphical-26-05": {
-      "version_source": "https://nixos.org/manual/nixos/stable/release-notes",
+      "version_source": "https://nixos.org/blog/announcements/2026/nixos-2605/",
       "architectures": [
         "x64",
         "arm64"
       ],
       "media": {
         "x64": [
-          "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-graphical-26.05.15642.64ac961a07ff-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6/nixos-graphical-26.05.15675.3c1b4aef12b6-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso"
         ],
         "arm64": [
-          "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-graphical-26.05.15642.64ac961a07ff-aarch64-linux.iso",
+          "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6/nixos-graphical-26.05.15675.3c1b4aef12b6-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6/nixos-graphical-26.05.15675.3c1b4aef12b6-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6/nixos-graphical-26.05.15675.3c1b4aef12b6-aarch64-linux.iso.sha256"
+      ]
     },
     "nixos-minimal-26-05": {
-      "version_source": "https://nixos.org/manual/nixos/stable/release-notes",
+      "version_source": "https://nixos.org/blog/announcements/2026/nixos-2605/",
       "architectures": [
         "x64",
         "arm64"
       ],
       "media": {
         "x64": [
-          "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-minimal-26.05.15642.64ac961a07ff-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6/nixos-minimal-26.05.15675.3c1b4aef12b6-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso"
         ],
         "arm64": [
-          "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-minimal-26.05.15642.64ac961a07ff-aarch64-linux.iso",
+          "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6/nixos-minimal-26.05.15675.3c1b4aef12b6-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6/nixos-minimal-26.05.15675.3c1b4aef12b6-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6/nixos-minimal-26.05.15675.3c1b4aef12b6-aarch64-linux.iso.sha256"
+      ]
     },
     "nixos-graphical-25-11": {
-      "version_source": "https://nixos.org/manual/nixos/stable/release-notes",
+      "version_source": "https://nixos.org/blog/announcements/2025/nixos-2511/",
       "architectures": [
         "x64",
         "arm64"
@@ -118,20 +159,28 @@
           "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-graphical-25.11.12484.b6018f87da91-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso"
         ],
         "arm64": [
           "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-graphical-25.11.12484.b6018f87da91-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-graphical-25.11.12484.b6018f87da91-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-graphical-25.11.12484.b6018f87da91-aarch64-linux.iso.sha256"
+      ]
     },
     "nixos-minimal-25-11": {
-      "version_source": "https://nixos.org/manual/nixos/stable/release-notes",
+      "version_source": "https://nixos.org/blog/announcements/2025/nixos-2511/",
       "architectures": [
         "x64",
         "arm64"
@@ -141,20 +190,28 @@
           "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-minimal-25.11.12484.b6018f87da91-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso"
         ],
         "arm64": [
           "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-minimal-25.11.12484.b6018f87da91-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-minimal-25.11.12484.b6018f87da91-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-minimal-25.11.12484.b6018f87da91-aarch64-linux.iso.sha256"
+      ]
     },
     "nixos-graphical-25-05": {
-      "version_source": "https://nixos.org/manual/nixos/stable/release-notes",
+      "version_source": "https://nixos.org/blog/announcements/2025/nixos-2505/",
       "architectures": [
         "x64",
         "arm64"
@@ -164,20 +221,28 @@
           "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-graphical-25.05.813814.ac62194c3917-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso"
         ],
         "arm64": [
           "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-graphical-25.05.813814.ac62194c3917-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-graphical-25.05.813814.ac62194c3917-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-graphical-25.05.813814.ac62194c3917-aarch64-linux.iso.sha256"
+      ]
     },
     "nixos-minimal-25-05": {
-      "version_source": "https://nixos.org/manual/nixos/stable/release-notes",
+      "version_source": "https://nixos.org/blog/announcements/2025/nixos-2505/",
       "architectures": [
         "x64",
         "arm64"
@@ -187,20 +252,28 @@
           "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-minimal-25.05.813814.ac62194c3917-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso"
         ],
         "arm64": [
           "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-minimal-25.05.813814.ac62194c3917-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-minimal-25.05.813814.ac62194c3917-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-minimal-25.05.813814.ac62194c3917-aarch64-linux.iso.sha256"
+      ]
     },
     "nixos-graphical-24-11": {
-      "version_source": "https://nixos.org/manual/nixos/stable/release-notes",
+      "version_source": "https://nixos.org/blog/announcements/2024/nixos-2411/",
       "architectures": [
         "x64",
         "arm64"
@@ -210,20 +283,44 @@
           "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-gnome-24.11.719113.50ab793786d9-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-plasma6-24.11.719113.50ab793786d9-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-plasma6-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-plasma6-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-plasma6-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-plasma6-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-24.11/latest-nixos-plasma6-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-24.11/latest-nixos-plasma6-x86_64-linux.iso"
         ],
         "arm64": [
           "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-gnome-24.11.719113.50ab793786d9-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
+          "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-plasma6-24.11.719113.50ab793786d9-aarch64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-plasma6-aarch64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-plasma6-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-plasma6-aarch64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-plasma6-aarch64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-24.11/latest-nixos-plasma6-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-24.11/latest-nixos-plasma6-aarch64-linux.iso"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-gnome-24.11.719113.50ab793786d9-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-plasma6-24.11.719113.50ab793786d9-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-gnome-24.11.719113.50ab793786d9-aarch64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-plasma6-24.11.719113.50ab793786d9-aarch64-linux.iso.sha256"
+      ]
     },
     "nixos-minimal-24-11": {
-      "version_source": "https://nixos.org/manual/nixos/stable/release-notes",
+      "version_source": "https://nixos.org/blog/announcements/2024/nixos-2411/",
       "architectures": [
         "x64",
         "arm64"
@@ -233,20 +330,28 @@
           "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-minimal-24.11.719113.50ab793786d9-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso"
         ],
         "arm64": [
           "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-minimal-24.11.719113.50ab793786d9-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-minimal-24.11.719113.50ab793786d9-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-minimal-24.11.719113.50ab793786d9-aarch64-linux.iso.sha256"
+      ]
     },
     "nixos-graphical-24-05": {
-      "version_source": "https://nixos.org/manual/nixos/stable/release-notes",
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-24.05",
       "architectures": [
         "x64",
         "arm64"
@@ -256,20 +361,77 @@
           "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-gnome-24.05.7376.b134951a4c9f-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-plasma6-24.05.7376.b134951a4c9f-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/latest-nixos-plasma6-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/latest-nixos-plasma6-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-plasma6-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/latest-nixos-plasma6-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-24.05/latest-nixos-plasma6-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-24.05/latest-nixos-plasma6-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-24.05.7376.b134951a4c9f-x86_64-linux.ova"
         ],
         "arm64": [
           "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-gnome-24.05.7376.b134951a4c9f-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
+          "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-plasma6-24.05.7376.b134951a4c9f-aarch64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/latest-nixos-plasma6-aarch64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/latest-nixos-plasma6-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-plasma6-aarch64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/latest-nixos-plasma6-aarch64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-24.05/latest-nixos-plasma6-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-24.05/latest-nixos-plasma6-aarch64-linux.iso"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-gnome-24.05.7376.b134951a4c9f-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-plasma6-24.05.7376.b134951a4c9f-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-24.05.7376.b134951a4c9f-x86_64-linux.ova.sha256",
+        "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-gnome-24.05.7376.b134951a4c9f-aarch64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-plasma6-24.05.7376.b134951a4c9f-aarch64-linux.iso.sha256"
+      ]
+    },
+    "nixos-minimal-24-05": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-24.05",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-minimal-24.05.7376.b134951a4c9f-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-24.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-24.05/latest-nixos-minimal-x86_64-linux.iso"
+        ],
+        "arm64": [
+          "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-minimal-24.05.7376.b134951a4c9f-aarch64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-24.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-24.05/latest-nixos-minimal-aarch64-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-minimal-24.05.7376.b134951a4c9f-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-minimal-24.05.7376.b134951a4c9f-aarch64-linux.iso.sha256"
+      ]
     },
     "nixos-graphical-23-11": {
-      "version_source": "https://nixos.org/manual/nixos/stable/release-notes",
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-23.11",
       "architectures": [
         "x64",
         "arm64"
@@ -279,20 +441,88 @@
           "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-gnome-23.11.7870.205fd4226592-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-plasma5-23.11.7870.205fd4226592-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-23.11.7870.205fd4226592-x86_64-linux.ova"
         ],
         "arm64": [
           "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-gnome-23.11.7870.205fd4226592-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
+          "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-plasma5-23.11.7870.205fd4226592-aarch64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.11/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.11/latest-nixos-plasma5-aarch64-linux.iso"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-gnome-23.11.7870.205fd4226592-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-plasma5-23.11.7870.205fd4226592-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-23.11.7870.205fd4226592-x86_64-linux.ova.sha256",
+        "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-gnome-23.11.7870.205fd4226592-aarch64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-plasma5-23.11.7870.205fd4226592-aarch64-linux.iso.sha256"
+      ]
+    },
+    "nixos-minimal-23-11": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-23.11",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-minimal-23.11.7870.205fd4226592-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-x86_64-linux.iso"
+        ],
+        "arm64": [
+          "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-minimal-23.11.7870.205fd4226592-aarch64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-aarch64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-minimal-23.11.7870.205fd4226592-i686-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.11/latest-nixos-minimal-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-minimal-23.11.7870.205fd4226592-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-minimal-23.11.7870.205fd4226592-aarch64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-minimal-23.11.7870.205fd4226592-i686-linux.iso.sha256"
+      ]
     },
     "nixos-graphical-23-05": {
-      "version_source": "https://nixos.org/manual/nixos/stable/release-notes",
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-23.05",
       "architectures": [
         "x64",
         "arm64"
@@ -302,20 +532,88 @@
           "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-gnome-23.05.5533.70bdadeb94ff-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-plasma5-23.05.5533.70bdadeb94ff-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-23.05.5533.70bdadeb94ff-x86_64-linux.ova"
         ],
         "arm64": [
           "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-gnome-23.05.5533.70bdadeb94ff-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
+          "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-plasma5-23.05.5533.70bdadeb94ff-aarch64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.05/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.05/latest-nixos-plasma5-aarch64-linux.iso"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-gnome-23.05.5533.70bdadeb94ff-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-plasma5-23.05.5533.70bdadeb94ff-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-23.05.5533.70bdadeb94ff-x86_64-linux.ova.sha256",
+        "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-gnome-23.05.5533.70bdadeb94ff-aarch64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-plasma5-23.05.5533.70bdadeb94ff-aarch64-linux.iso.sha256"
+      ]
+    },
+    "nixos-minimal-23-05": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-23.05",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-minimal-23.05.5533.70bdadeb94ff-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-x86_64-linux.iso"
+        ],
+        "arm64": [
+          "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-minimal-23.05.5533.70bdadeb94ff-aarch64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-aarch64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-minimal-23.05.5533.70bdadeb94ff-i686-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-23.05/latest-nixos-minimal-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-minimal-23.05.5533.70bdadeb94ff-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-minimal-23.05.5533.70bdadeb94ff-aarch64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-minimal-23.05.5533.70bdadeb94ff-i686-linux.iso.sha256"
+      ]
     },
     "nixos-graphical-22-11": {
-      "version_source": "https://nixos.org/manual/nixos/stable/release-notes",
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-22.11",
       "architectures": [
         "x64",
         "arm64"
@@ -325,23 +623,891 @@
           "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-gnome-22.11.4773.ea4c80b39be4-x86_64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-plasma5-22.11.4773.ea4c80b39be4-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-22.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-22.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-22.11.4773.ea4c80b39be4-x86_64-linux.ova"
         ],
         "arm64": [
           "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-gnome-22.11.4773.ea4c80b39be4-aarch64-linux.iso",
           "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
           "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
           "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
-          "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso"
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
+          "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-plasma5-22.11.4773.ea4c80b39be4-aarch64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-22.11/latest-nixos-plasma5-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-22.11/latest-nixos-plasma5-aarch64-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-gnome-22.11.4773.ea4c80b39be4-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-plasma5-22.11.4773.ea4c80b39be4-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-22.11.4773.ea4c80b39be4-x86_64-linux.ova.sha256",
+        "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-gnome-22.11.4773.ea4c80b39be4-aarch64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-plasma5-22.11.4773.ea4c80b39be4-aarch64-linux.iso.sha256"
+      ]
+    },
+    "nixos-minimal-22-11": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-22.11",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-minimal-22.11.4773.ea4c80b39be4-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-x86_64-linux.iso"
+        ],
+        "arm64": [
+          "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-minimal-22.11.4773.ea4c80b39be4-aarch64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-aarch64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-aarch64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-minimal-22.11.4773.ea4c80b39be4-i686-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-22.11/latest-nixos-minimal-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-minimal-22.11.4773.ea4c80b39be4-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-minimal-22.11.4773.ea4c80b39be4-aarch64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-minimal-22.11.4773.ea4c80b39be4-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-22-05": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-22.05",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d/nixos-gnome-22.05.4694.380be19fbd2d-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-22.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-22.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-22.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-22.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-22.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d/nixos-plasma5-22.05.4694.380be19fbd2d-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-22.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-22.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-22.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-22.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-22.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d/nixos-22.05.4694.380be19fbd2d-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d/nixos-gnome-22.05.4694.380be19fbd2d-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d/nixos-plasma5-22.05.4694.380be19fbd2d-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d/nixos-22.05.4694.380be19fbd2d-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-22-05": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-22.05",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d/nixos-minimal-22.05.4694.380be19fbd2d-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-22.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-22.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-22.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-22.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-22.05/latest-nixos-minimal-x86_64-linux.iso"
+        ],
+        "arm64": [
+          "https://releases.nixos.org/nixos/22.05-aarch64/nixos-22.05.4694.380be19fbd2d/nixos-minimal-22.05.4694.380be19fbd2d-aarch64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d/nixos-minimal-22.05.4694.380be19fbd2d-i686-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-22.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-22.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-22.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-22.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-22.05/latest-nixos-minimal-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d/nixos-minimal-22.05.4694.380be19fbd2d-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/22.05-aarch64/nixos-22.05.4694.380be19fbd2d/nixos-minimal-22.05.4694.380be19fbd2d-aarch64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d/nixos-minimal-22.05.4694.380be19fbd2d-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-21-11": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-21.11",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918/nixos-gnome-21.11.337975.eabc3821918-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-21.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-21.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-21.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-21.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-21.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-21.11/latest-nixos-gnome-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918/nixos-plasma5-21.11.337975.eabc3821918-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-21.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-21.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-21.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-21.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-21.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-21.11/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918/nixos-21.11.337975.eabc3821918-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918/nixos-gnome-21.11.337975.eabc3821918-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918/nixos-plasma5-21.11.337975.eabc3821918-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918/nixos-21.11.337975.eabc3821918-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-21-11": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-21.11",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918/nixos-minimal-21.11.337975.eabc3821918-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-21.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-21.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-21.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-21.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-21.11/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-21.11/latest-nixos-minimal-x86_64-linux.iso"
+        ],
+        "arm64": [
+          "https://releases.nixos.org/nixos/21.11-aarch64/nixos-21.11.337975.eabc3821918/nixos-minimal-21.11.337975.eabc3821918-aarch64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918/nixos-minimal-21.11.337975.eabc3821918-i686-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-21.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-21.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-21.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-21.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-21.11/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-21.11/latest-nixos-minimal-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918/nixos-minimal-21.11.337975.eabc3821918-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/21.11-aarch64/nixos-21.11.337975.eabc3821918/nixos-minimal-21.11.337975.eabc3821918-aarch64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918/nixos-minimal-21.11.337975.eabc3821918-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-21-05": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-21.05",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2/nixos-gnome-21.05.4737.022caabb5f2-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-21.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-21.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-21.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-21.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-21.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-21.05/latest-nixos-gnome-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2/nixos-plasma5-21.05.4737.022caabb5f2-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-21.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-21.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-21.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-21.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-21.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-21.05/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2/nixos-21.05.4737.022caabb5f2-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2/nixos-gnome-21.05.4737.022caabb5f2-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2/nixos-plasma5-21.05.4737.022caabb5f2-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2/nixos-21.05.4737.022caabb5f2-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-21-05": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-21.05",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2/nixos-minimal-21.05.4737.022caabb5f2-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-21.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-21.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-21.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-21.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-21.05/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-21.05/latest-nixos-minimal-x86_64-linux.iso"
+        ],
+        "arm64": [
+          "https://releases.nixos.org/nixos/21.05-aarch64/nixos-21.05.4737.022caabb5f2/nixos-minimal-21.05.4737.022caabb5f2-aarch64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2/nixos-minimal-21.05.4737.022caabb5f2-i686-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-21.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-21.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-21.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-21.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-21.05/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-21.05/latest-nixos-minimal-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2/nixos-minimal-21.05.4737.022caabb5f2-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/21.05-aarch64/nixos-21.05.4737.022caabb5f2/nixos-minimal-21.05.4737.022caabb5f2-aarch64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2/nixos-minimal-21.05.4737.022caabb5f2-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-20-09": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-20.09",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9/nixos-gnome-20.09.4407.1c1f5649bb9-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-20.09/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-20.09/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-20.09/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-20.09/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-20.09/latest-nixos-gnome-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-20.09/latest-nixos-gnome-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9/nixos-plasma5-20.09.4407.1c1f5649bb9-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-20.09/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-20.09/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-20.09/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-20.09/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-20.09/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-20.09/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9/nixos-20.09.4407.1c1f5649bb9-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9/nixos-gnome-20.09.4407.1c1f5649bb9-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9/nixos-plasma5-20.09.4407.1c1f5649bb9-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9/nixos-20.09.4407.1c1f5649bb9-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-20-09": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-20.09",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9/nixos-minimal-20.09.4407.1c1f5649bb9-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-20.09/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-20.09/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-20.09/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-20.09/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-20.09/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-20.09/latest-nixos-minimal-x86_64-linux.iso"
+        ],
+        "arm64": [
+          "https://releases.nixos.org/nixos/20.09-aarch64/nixos-20.09.4244.47e580e291f/nixos-minimal-20.09.4244.47e580e291f-aarch64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9/nixos-minimal-20.09.4407.1c1f5649bb9-i686-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-20.09/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-20.09/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-20.09/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-20.09/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-20.09/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-20.09/latest-nixos-minimal-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9/nixos-minimal-20.09.4407.1c1f5649bb9-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/20.09-aarch64/nixos-20.09.4244.47e580e291f/nixos-minimal-20.09.4244.47e580e291f-aarch64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9/nixos-minimal-20.09.4407.1c1f5649bb9-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-20-03": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-20.03",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/20.03/nixos-20.03.3330.1db42b7fe38/nixos-plasma5-20.03.3330.1db42b7fe38-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-20.03/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-20.03/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-20.03/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-20.03/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-20.03/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-20.03/latest-nixos-plasma5-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/20.03/nixos-20.03.3330.1db42b7fe38/nixos-20.03.3330.1db42b7fe38-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/20.03/nixos-20.03.3330.1db42b7fe38/nixos-plasma5-20.03.3330.1db42b7fe38-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/20.03/nixos-20.03.3330.1db42b7fe38/nixos-20.03.3330.1db42b7fe38-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-20-03": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-20.03",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/20.03/nixos-20.03.3330.1db42b7fe38/nixos-minimal-20.03.3330.1db42b7fe38-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-20.03/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-20.03/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-20.03/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-20.03/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-20.03/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-20.03/latest-nixos-minimal-x86_64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/20.03/nixos-20.03.3330.1db42b7fe38/nixos-minimal-20.03.3330.1db42b7fe38-i686-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-20.03/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-20.03/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-20.03/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-20.03/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-20.03/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-20.03/latest-nixos-minimal-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/20.03/nixos-20.03.3330.1db42b7fe38/nixos-minimal-20.03.3330.1db42b7fe38-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/20.03/nixos-20.03.3330.1db42b7fe38/nixos-minimal-20.03.3330.1db42b7fe38-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-19-09": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-19.09",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/19.09/nixos-19.09.2522.75f4ba05c63/nixos-graphical-19.09.2522.75f4ba05c63-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-19.09/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-19.09/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-19.09/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-19.09/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-19.09/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-19.09/latest-nixos-graphical-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/19.09/nixos-19.09.2522.75f4ba05c63/nixos-19.09.2522.75f4ba05c63-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/19.09/nixos-19.09.2522.75f4ba05c63/nixos-graphical-19.09.2522.75f4ba05c63-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/19.09/nixos-19.09.2522.75f4ba05c63/nixos-19.09.2522.75f4ba05c63-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-19-09": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-19.09",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/19.09/nixos-19.09.2522.75f4ba05c63/nixos-minimal-19.09.2522.75f4ba05c63-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-19.09/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-19.09/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-19.09/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-19.09/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-19.09/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-19.09/latest-nixos-minimal-x86_64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/19.09/nixos-19.09.2522.75f4ba05c63/nixos-minimal-19.09.2522.75f4ba05c63-i686-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-19.09/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-19.09/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-19.09/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-19.09/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-19.09/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-19.09/latest-nixos-minimal-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/19.09/nixos-19.09.2522.75f4ba05c63/nixos-minimal-19.09.2522.75f4ba05c63-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/19.09/nixos-19.09.2522.75f4ba05c63/nixos-minimal-19.09.2522.75f4ba05c63-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-19-03": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-19.03",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/19.03/nixos-19.03.173691.34c7eb7545d/nixos-graphical-19.03.173691.34c7eb7545d-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-19.03/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-19.03/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-19.03/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-19.03/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-19.03/latest-nixos-graphical-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-19.03/latest-nixos-graphical-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/19.03/nixos-19.03.173691.34c7eb7545d/nixos-19.03.173691.34c7eb7545d-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/19.03/nixos-19.03.173691.34c7eb7545d/nixos-graphical-19.03.173691.34c7eb7545d-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/19.03/nixos-19.03.173691.34c7eb7545d/nixos-19.03.173691.34c7eb7545d-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-19-03": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-19.03",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/19.03/nixos-19.03.173691.34c7eb7545d/nixos-minimal-19.03.173691.34c7eb7545d-x86_64-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-19.03/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-19.03/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-19.03/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-19.03/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-19.03/latest-nixos-minimal-x86_64-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-19.03/latest-nixos-minimal-x86_64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/19.03/nixos-19.03.173691.34c7eb7545d/nixos-minimal-19.03.173691.34c7eb7545d-i686-linux.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-19.03/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.nju.edu.cn/nixos-images/nixos-19.03/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.zju.edu.cn/nixos-images/nixos-19.03/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.iscas.ac.cn/nixos-images/nixos-19.03/latest-nixos-minimal-i686-linux.iso",
+          "https://mirrors.cernet.edu.cn/nixos-images/nixos-19.03/latest-nixos-minimal-i686-linux.iso",
+          "https://mirror.lzu.edu.cn/nixos-images/nixos-19.03/latest-nixos-minimal-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/19.03/nixos-19.03.173691.34c7eb7545d/nixos-minimal-19.03.173691.34c7eb7545d-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/19.03/nixos-19.03.173691.34c7eb7545d/nixos-minimal-19.03.173691.34c7eb7545d-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-18-09": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-18.09",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/18.09/nixos-18.09.2574.a7e559a5504/nixos-graphical-18.09.2574.a7e559a5504-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/18.09/nixos-18.09.2574.a7e559a5504/nixos-18.09.2574.a7e559a5504-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/18.09/nixos-18.09.2574.a7e559a5504/nixos-graphical-18.09.2574.a7e559a5504-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/18.09/nixos-18.09.2574.a7e559a5504/nixos-18.09.2574.a7e559a5504-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-18-09": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-18.09",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/18.09/nixos-18.09.2574.a7e559a5504/nixos-minimal-18.09.2574.a7e559a5504-x86_64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/18.09/nixos-18.09.2574.a7e559a5504/nixos-minimal-18.09.2574.a7e559a5504-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/18.09/nixos-18.09.2574.a7e559a5504/nixos-minimal-18.09.2574.a7e559a5504-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/18.09/nixos-18.09.2574.a7e559a5504/nixos-minimal-18.09.2574.a7e559a5504-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-18-03": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-18.03",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/18.03/nixos-18.03.133402.cb0e20d6db9/nixos-graphical-18.03.133402.cb0e20d6db9-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/18.03/nixos-18.03.133402.cb0e20d6db9/nixos-18.03.133402.cb0e20d6db9-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/18.03/nixos-18.03.133402.cb0e20d6db9/nixos-graphical-18.03.133402.cb0e20d6db9-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/18.03/nixos-18.03.133402.cb0e20d6db9/nixos-18.03.133402.cb0e20d6db9-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-18-03": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-18.03",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/18.03/nixos-18.03.133402.cb0e20d6db9/nixos-minimal-18.03.133402.cb0e20d6db9-x86_64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/18.03/nixos-18.03.133402.cb0e20d6db9/nixos-minimal-18.03.133402.cb0e20d6db9-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/18.03/nixos-18.03.133402.cb0e20d6db9/nixos-minimal-18.03.133402.cb0e20d6db9-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/18.03/nixos-18.03.133402.cb0e20d6db9/nixos-minimal-18.03.133402.cb0e20d6db9-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-17-09": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-17.09",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/17.09/nixos-17.09.3269.14f9ee66e63/nixos-graphical-17.09.3269.14f9ee66e63-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/17.09/nixos-17.09.3269.14f9ee66e63/nixos-17.09.3269.14f9ee66e63-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/17.09/nixos-17.09.3269.14f9ee66e63/nixos-graphical-17.09.3269.14f9ee66e63-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/17.09/nixos-17.09.3269.14f9ee66e63/nixos-17.09.3269.14f9ee66e63-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-17-09": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-17.09",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/17.09/nixos-17.09.3269.14f9ee66e63/nixos-minimal-17.09.3269.14f9ee66e63-x86_64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/17.09/nixos-17.09.3269.14f9ee66e63/nixos-minimal-17.09.3269.14f9ee66e63-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/17.09/nixos-17.09.3269.14f9ee66e63/nixos-minimal-17.09.3269.14f9ee66e63-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/17.09/nixos-17.09.3269.14f9ee66e63/nixos-minimal-17.09.3269.14f9ee66e63-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-17-03": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-17.03",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/17.03/nixos-17.03.1949.78e9665b48f/nixos-graphical-17.03.1949.78e9665b48f-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/17.03/nixos-17.03.1949.78e9665b48f/nixos-17.03.1949.78e9665b48f-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/17.03/nixos-17.03.1949.78e9665b48f/nixos-graphical-17.03.1949.78e9665b48f-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/17.03/nixos-17.03.1949.78e9665b48f/nixos-17.03.1949.78e9665b48f-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-17-03": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-17.03",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/17.03/nixos-17.03.1949.78e9665b48f/nixos-minimal-17.03.1949.78e9665b48f-x86_64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/17.03/nixos-17.03.1949.78e9665b48f/nixos-minimal-17.03.1949.78e9665b48f-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/17.03/nixos-17.03.1949.78e9665b48f/nixos-minimal-17.03.1949.78e9665b48f-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/17.03/nixos-17.03.1949.78e9665b48f/nixos-minimal-17.03.1949.78e9665b48f-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-16-09": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-16.09",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/16.09/nixos-16.09.1943.25f4906da6/nixos-graphical-16.09.1943.25f4906da6-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/16.09/nixos-16.09.1943.25f4906da6/nixos-16.09.1943.25f4906da6-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/16.09/nixos-16.09.1943.25f4906da6/nixos-graphical-16.09.1943.25f4906da6-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/16.09/nixos-16.09.1943.25f4906da6/nixos-16.09.1943.25f4906da6-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-16-09": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-16.09",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/16.09/nixos-16.09.1943.25f4906da6/nixos-minimal-16.09.1943.25f4906da6-x86_64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/16.09/nixos-16.09.1943.25f4906da6/nixos-minimal-16.09.1943.25f4906da6-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/16.09/nixos-16.09.1943.25f4906da6/nixos-minimal-16.09.1943.25f4906da6-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/16.09/nixos-16.09.1943.25f4906da6/nixos-minimal-16.09.1943.25f4906da6-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-16-03": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-16.03",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/16.03/nixos-16.03.1349.dda40aa8d1/nixos-graphical-16.03.1349.dda40aa8d1-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/16.03/nixos-16.03.1349.dda40aa8d1/nixos-16.03.1349.dda40aa8d1-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/16.03/nixos-16.03.1349.dda40aa8d1/nixos-graphical-16.03.1349.dda40aa8d1-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/16.03/nixos-16.03.1349.dda40aa8d1/nixos-16.03.1349.dda40aa8d1-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-16-03": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-16.03",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/16.03/nixos-16.03.1349.dda40aa8d1/nixos-minimal-16.03.1349.dda40aa8d1-x86_64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/16.03/nixos-16.03.1349.dda40aa8d1/nixos-minimal-16.03.1349.dda40aa8d1-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/16.03/nixos-16.03.1349.dda40aa8d1/nixos-minimal-16.03.1349.dda40aa8d1-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/16.03/nixos-16.03.1349.dda40aa8d1/nixos-minimal-16.03.1349.dda40aa8d1-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-15-09": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-15.09",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/15.09/nixos-15.09.1262.3727911/nixos-graphical-15.09.1262.3727911-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/15.09/nixos-15.09.1262.3727911/nixos-15.09.1262.3727911-x86_64-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/15.09/nixos-15.09.1262.3727911/nixos-graphical-15.09.1262.3727911-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/15.09/nixos-15.09.1262.3727911/nixos-15.09.1262.3727911-x86_64-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-15-09": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-15.09",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/15.09/nixos-15.09.1262.3727911/nixos-minimal-15.09.1262.3727911-x86_64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/15.09/nixos-15.09.1262.3727911/nixos-minimal-15.09.1262.3727911-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/15.09/nixos-15.09.1262.3727911/nixos-minimal-15.09.1262.3727911-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/15.09/nixos-15.09.1262.3727911/nixos-minimal-15.09.1262.3727911-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-14-12": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-14.12",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/14.12/nixos-14.12.885.b373bf9/nixos-graphical-14.12.885.b373bf9-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/14.12/nixos-14.12.885.b373bf9/nixos-14.12.885.b373bf9-x86_64-linux.ova"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/14.12/nixos-14.12.885.b373bf9/nixos-graphical-14.12.885.b373bf9-i686-linux.iso",
+          "https://releases.nixos.org/nixos/14.12/nixos-14.12.885.b373bf9/nixos-14.12.885.b373bf9-i686-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/14.12/nixos-14.12.885.b373bf9/nixos-graphical-14.12.885.b373bf9-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/14.12/nixos-14.12.885.b373bf9/nixos-14.12.885.b373bf9-x86_64-linux.ova.sha256",
+        "https://releases.nixos.org/nixos/14.12/nixos-14.12.885.b373bf9/nixos-graphical-14.12.885.b373bf9-i686-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/14.12/nixos-14.12.885.b373bf9/nixos-14.12.885.b373bf9-i686-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-14-12": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-14.12",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/14.12/nixos-14.12.885.b373bf9/nixos-minimal-14.12.885.b373bf9-x86_64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/14.12/nixos-14.12.885.b373bf9/nixos-minimal-14.12.885.b373bf9-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/14.12/nixos-14.12.885.b373bf9/nixos-minimal-14.12.885.b373bf9-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/14.12/nixos-14.12.885.b373bf9/nixos-minimal-14.12.885.b373bf9-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-14-04": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-14.04",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/14.04/nixos-14.04.630.8a3eea0/nixos-graphical-14.04.630.8a3eea0-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/14.04/nixos-14.04.630.8a3eea0/nixos-14.04.630.8a3eea0-x86_64-linux.ova"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/14.04/nixos-14.04.630.8a3eea0/nixos-graphical-14.04.630.8a3eea0-i686-linux.iso",
+          "https://releases.nixos.org/nixos/14.04/nixos-14.04.630.8a3eea0/nixos-14.04.630.8a3eea0-i686-linux.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/14.04/nixos-14.04.630.8a3eea0/nixos-graphical-14.04.630.8a3eea0-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/14.04/nixos-14.04.630.8a3eea0/nixos-14.04.630.8a3eea0-x86_64-linux.ova.sha256",
+        "https://releases.nixos.org/nixos/14.04/nixos-14.04.630.8a3eea0/nixos-graphical-14.04.630.8a3eea0-i686-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/14.04/nixos-14.04.630.8a3eea0/nixos-14.04.630.8a3eea0-i686-linux.ova.sha256"
+      ]
+    },
+    "nixos-minimal-14-04": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-14.04",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/14.04/nixos-14.04.630.8a3eea0/nixos-minimal-14.04.630.8a3eea0-x86_64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/14.04/nixos-14.04.630.8a3eea0/nixos-minimal-14.04.630.8a3eea0-i686-linux.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://releases.nixos.org/nixos/14.04/nixos-14.04.630.8a3eea0/nixos-minimal-14.04.630.8a3eea0-x86_64-linux.iso.sha256",
+        "https://releases.nixos.org/nixos/14.04/nixos-14.04.630.8a3eea0/nixos-minimal-14.04.630.8a3eea0-i686-linux.iso.sha256"
+      ]
+    },
+    "nixos-graphical-13-10": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-13.10",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/13.10/nixos-13.10.35728.91e952a/nixos-graphical-13.10.35728.91e952a-x86_64-linux.iso",
+          "https://releases.nixos.org/nixos/13.10/nixos-13.10.35728.91e952a/nixos-13.10.35728.91e952a-x86_64-linux.ova"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/13.10/nixos-13.10.35728.91e952a/nixos-graphical-13.10.35728.91e952a-i686-linux.iso",
+          "https://releases.nixos.org/nixos/13.10/nixos-13.10.35728.91e952a/nixos-13.10.35728.91e952a-i686-linux.ova"
+        ]
+      }
+    },
+    "nixos-minimal-13-10": {
+      "version_source": "https://nixos.org/manual/nixos/stable/release-notes#sec-release-13.10",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.nixos.org/nixos/13.10/nixos-13.10.35728.91e952a/nixos-minimal-13.10.35728.91e952a-x86_64-linux.iso"
+        ],
+        "x86": [
+          "https://releases.nixos.org/nixos/13.10/nixos-13.10.35728.91e952a/nixos-minimal-13.10.35728.91e952a-i686-linux.iso"
         ]
       }
     }
   },
   "excluded_items": [
     {
-      "name": "i686 Minimal 与 SD 卡镜像",
-      "reason": "本分片收录 x86_64 和 aarch64 通用安装 ISO。"
+      "name": "ARM 单板机 SD 卡镜像（nixos-sd-image-* / sd-image-aarch64-*）",
+      "reason": "绑定树莓派及 ARM SoC 开发板引导固件与设备树，不属于通用 PC、Server 或 Hyper-V 虚拟机开箱镜像，故排除。"
+    },
+    {
+      "name": "NixOS unstable（nixos-unstable / nixos-unstable-small）滚动开发通道",
+      "reason": "属于持续滚动开发快照通道而非正式半年发布大次版本，本分片仅收录正式大次版本最终小版，故排除。"
+    },
+    {
+      "name": "NixOS -small 通道（nixos-14.04-small 至 nixos-26.11-small）",
+      "reason": "仅分发 Nix 表达式与二进制包索引，不产出图形桌面或极简安装 ISO，故排除。"
+    },
+    {
+      "name": "NixOps / Charon 专有部署镜像（virtualbox-nixops-images / virtualbox-charon-images）",
+      "reason": "面向 NixOps 编排工具内部节点的 .vdi.xz / .vmdk.xz 专用映像，非通用交互安装或标准桌面/服务器发行介质，故排除。"
+    },
+    {
+      "name": "公有云平台映像（amazonImage AMI）与早期 0.1/0.2 pre 快照",
+      "reason": "依赖云平台映像导入 API 或属于 13.10 正式半年分支制度建立前的早期 unstable 试验快照，故排除。"
     }
   ]
 }

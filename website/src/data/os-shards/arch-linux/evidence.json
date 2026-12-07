@@ -2,28 +2,98 @@
   "schema_version": 1,
   "os_id": "arch-linux",
   "os_type": "ArchLinux",
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-07",
   "upstream_indexes": [
     "https://archlinux.org/download/",
-    "https://geo.mirror.pkgbuild.com/iso/latest/"
+    "https://archlinux.org/releng/releases/",
+    "https://archlinux.org/releng/releases/json/",
+    "https://archlinux.org/releng/netboot/",
+    "https://geo.mirror.pkgbuild.com/iso/latest/",
+    "https://geo.mirror.pkgbuild.com/images/latest/",
+    "https://archive.archlinux.org/iso/"
   ],
-  "scope_summary": "滚动入口对应核验当天最新月度 ISO。",
+  "scope_summary": "主线 Rolling 最新月度入口（含 ISO、VM Basic QCOW2、VM Cloud QCOW2 与 UEFI Netboot）及近三年代表性年度收官归档（2023.12.01 至 2025.12.01）。",
   "records": {
     "arch-linux-rolling": {
-      "version_source": "https://geo.mirror.pkgbuild.com/iso/latest/",
+      "version_source": "https://archlinux.org/download/",
+      "release_date_source": "https://archlinux.org/releng/releases/json/",
       "architectures": [
         "x64"
       ],
       "media": {
         "x64": [
           "https://geo.mirror.pkgbuild.com/iso/latest/archlinux-x86_64.iso",
+          "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "https://archlinux.org/static/netboot/ipxe-arch.efi",
           "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "https://mirrors.tuna.tsinghua.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
           "https://mirrors.ustc.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
-          "https://mirrors.nju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "https://mirrors.ustc.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "https://mirrors.ustc.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "https://mirrors.aliyun.com/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "https://mirrors.aliyun.com/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
           "https://mirrors.bfsu.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "https://mirrors.bfsu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "https://mirrors.nju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "https://mirrors.nju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "https://mirrors.nju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "https://mirrors.zju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "https://mirrors.zju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "https://mirrors.zju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "https://mirror.sjtu.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "https://mirror.sjtu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "https://mirror.sjtu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "https://mirrors.pku.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "https://mirrors.pku.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "https://mirrors.pku.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
           "https://mirrors.cloud.tencent.com/archlinux/iso/latest/archlinux-x86_64.iso",
-          "https://mirror.iscas.ac.cn/archlinux/iso/latest/archlinux-x86_64.iso",
-          "https://mirrors.zju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
+          "https://mirrors.cloud.tencent.com/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "https://mirrors.cloud.tencent.com/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2"
+        ]
+      }
+    },
+    "arch-linux-2025-12-01": {
+      "version_source": "https://archive.archlinux.org/iso/2025.12.01/",
+      "release_date_source": "https://archlinux.org/releng/releases/json/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.archlinux.org/iso/2025.12.01/archlinux-2025.12.01-x86_64.iso",
+          "https://archive.archlinux.org/iso/2025.12.01/sha256sums.txt",
+          "https://archlinux.org/releng/releases/2025.12.01/"
+        ]
+      }
+    },
+    "arch-linux-2024-12-01": {
+      "version_source": "https://archive.archlinux.org/iso/2024.12.01/",
+      "release_date_source": "https://archlinux.org/releng/releases/json/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.archlinux.org/iso/2024.12.01/archlinux-2024.12.01-x86_64.iso",
+          "https://archive.archlinux.org/iso/2024.12.01/sha256sums.txt",
+          "https://archlinux.org/releng/releases/2024.12.01/"
+        ]
+      }
+    },
+    "arch-linux-2023-12-01": {
+      "version_source": "https://archive.archlinux.org/iso/2023.12.01/",
+      "release_date_source": "https://archlinux.org/releng/releases/json/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.archlinux.org/iso/2023.12.01/archlinux-2023.12.01-x86_64.iso",
+          "https://archive.archlinux.org/iso/2023.12.01/sha256sums.txt",
+          "https://archlinux.org/releng/releases/2023.12.01/"
         ]
       }
     }
@@ -31,7 +101,33 @@
   "excluded_items": [
     {
       "name": "Arch Linux 32 和 Arch Linux ARM",
-      "reason": "独立衍生项目，Arch Linux 官方安装盘仅提供 x86_64。"
+      "reason": "独立社区衍生项目，Arch Linux 官方安装盘与 VM 镜像仅提供 x86_64，排除非官方 i686、ARM32 及开发板固件。"
+    },
+    {
+      "name": "archive.archlinux.org/iso/ 其余历史月度快照（2002 年 0.1 至 2026.11.01 共约 186 个中间版本）",
+      "reason": "滚动发行版仅收录 Rolling 最新入口及近三年代表性年度收官归档（2025.12.01、2024.12.01、2023.12.01），避免平铺百余个历史月度快照；其中 2024.03.01 因上游 xz 后门事件已被官方撤回。"
+    },
+    {
+      "name": "archlinux-bootstrap-x86_64.tar.zst、Arch Linux WSL 镜像（archlinux.wsl）及 Docker 官方镜像",
+      "reason": "分别为 chroot/容器引导归档或 WSL 根文件系统分发包，非 Hyper-V 可直接启动的光盘 ISO 或虚拟磁盘镜像。"
+    },
+    {
+      "name": "ipxe-arch.pxe 与 ipxe-arch.lkrn（BIOS 网络引导载荷）",
+      "reason": "仅用于传统 BIOS PXE 或 Linux 内核格式引导，已由 Netboot 变体中的 UEFI 载荷 ipxe-arch.efi 及其来源页索引覆盖。"
+    },
+    {
+      "name": "中科院软件所镜像（mirror.iscas.ac.cn）",
+      "reason": "实测其 /archlinux/iso/latest/ 与 /images/latest/ 仍停留在 2026.10.01（1640497152 字节）与 v20261015（536215552 字节），尚未同步主线 2026.12.01，予以剔除。",
+      "url": "https://mirror.iscas.ac.cn/archlinux/iso/latest/archlinux-x86_64.iso"
+    },
+    {
+      "name": "阿里云镜像（mirrors.aliyun.com）ISO 入口",
+      "reason": "实测其 ISO 下载链接 302 跳转至明文 http://iso-osm.mirrors.aliyuncs.com/archlinux/iso/latest/archlinux-x86_64.iso 并返回 502 Bad Gateway（仅保留 HTTPS 直连 200 的 VM Basic QCOW2 与 VM Cloud QCOW2）。",
+      "url": "https://mirrors.aliyun.com/archlinux/iso/latest/archlinux-x86_64.iso"
+    },
+    {
+      "name": "华为云、SJTUG、华中科大及网易镜像",
+      "reason": "实测 mirrors.huaweicloud.com 返回 418、repo.huaweicloud.com 与 mirrors.sjtug.sjtu.edu.cn 返回 403、mirrors.hust.edu.cn 探测超时且 mirrors.163.com 部分校验请求失败，暂不纳入公开直链。"
     }
   ]
 }

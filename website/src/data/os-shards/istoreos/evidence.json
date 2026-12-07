@@ -2,18 +2,24 @@
   "schema_version": 1,
   "os_id": "istoreos",
   "os_type": "iStoreOS",
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-07",
   "upstream_indexes": [
     "https://fw.koolcenter.com/iStoreOS/",
     "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
     "https://fw.koolcenter.com/iStoreOS/x86_64/",
     "https://fw.koolcenter.com/iStoreOS/armsr/",
+    "https://fw.koolcenter.com/iStoreOS-22.03/",
+    "https://fw.koolcenter.com/iStoreOS-22.03/x86_64_efi/",
+    "https://fw.koolcenter.com/iStoreOS-22.03/x86_64/",
+    "https://site.istoreos.com/firmware/x86_64/",
+    "https://site.istoreos.com/firmware/x86_64_efi/",
+    "https://site.istoreos.com/firmware/armsr/",
     "https://doc.linkease.com/zh/guide/istoreos/"
   ],
-  "scope_summary": "25.12、24.10、22.03 三个系列各取最新通用 x64（UEFI 与传统 BIOS）构建，匹配相同构建号的通用 ARM64 UEFI 镜像。",
+  "scope_summary": "25.12、24.10、22.03 与 21.02 四个主要稳定系列各取最新通用 x64（UEFI 与传统 BIOS）构建，并在 25.12 与 24.10 匹配相同构建号的通用 ARM64 SystemReady UEFI 镜像。",
   "records": {
     "istoreos-25-12-6-2026112721": {
-      "version_source": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+      "version_source": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/version.latest.v2",
       "architectures": [
         "x64",
         "arm64"
@@ -28,10 +34,15 @@
           "https://fw.koolcenter.com/iStoreOS/armsr/istoreos-25.12.6-2026112721-armsr-squashfs-combined-efi.img.gz",
           "https://fw.koolcenter.com/iStoreOS/"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://fw.koolcenter.com/iStoreOS/x86_64_efi/version.latest.v2",
+        "https://fw.koolcenter.com/iStoreOS/x86_64/version.latest.v2",
+        "https://fw.koolcenter.com/iStoreOS/armsr/version.latest.v2"
+      ]
     },
     "istoreos-24-10-8-2026073111": {
-      "version_source": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+      "version_source": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/version.latest",
       "architectures": [
         "x64",
         "arm64"
@@ -46,17 +57,39 @@
           "https://fw.koolcenter.com/iStoreOS/armsr/istoreos-24.10.8-2026073111-armsr-squashfs-combined-efi.img.gz",
           "https://fw.koolcenter.com/iStoreOS/"
         ]
-      }
+      },
+      "checksum_urls": [
+        "https://fw.koolcenter.com/iStoreOS/x86_64_efi/version.latest",
+        "https://fw.koolcenter.com/iStoreOS/x86_64/version.latest",
+        "https://fw.koolcenter.com/iStoreOS/armsr/version.latest"
+      ]
     },
-    "istoreos-22-03-7-2025050912": {
-      "version_source": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+    "istoreos-22-03-7-2025051615": {
+      "version_source": "https://fw.koolcenter.com/iStoreOS-22.03/x86_64_efi/version.latest",
       "architectures": [
         "x64"
       ],
       "media": {
         "x64": [
-          "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-22.03.7-2025050912-x86-64-squashfs-combined-efi.img.gz",
-          "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-22.03.7-2025050912-x86-64-squashfs-combined.img.gz",
+          "https://fw.koolcenter.com/iStoreOS-22.03/x86_64_efi/istoreos-22.03.7-2025051615-x86-64-squashfs-combined-efi.img.gz",
+          "https://fw.koolcenter.com/iStoreOS-22.03/x86_64/istoreos-22.03.7-2025051615-x86-64-squashfs-combined.img.gz",
+          "https://fw.koolcenter.com/iStoreOS-22.03/"
+        ]
+      },
+      "checksum_urls": [
+        "https://fw.koolcenter.com/iStoreOS-22.03/x86_64_efi/version.latest",
+        "https://fw.koolcenter.com/iStoreOS-22.03/x86_64/version.latest"
+      ]
+    },
+    "istoreos-21-02-3-2023060914": {
+      "version_source": "https://site.istoreos.com/firmware/x86_64/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-21.02.3-2023060914-x86-64-squashfs-combined-efi.img.gz",
+          "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-21.02.3-2023060914-x86-64-squashfs-combined.img.gz",
           "https://fw.koolcenter.com/iStoreOS/"
         ]
       }
@@ -64,9 +97,29 @@
   },
   "excluded_items": [
     {
-      "name": "R2S、R4S、R5S、H68K、EasePi 与树莓派固件",
-      "reason": "按设备定制构建，仅收录通用 x86_64 与 ARM64 SystemReady 镜像。",
+      "name": "NanoPi/EasePi/HinLink/Radxa/树莓派等单板机与物理路由器硬件靶标（r2s、r3s、r4s、r4s-1g、r4se、r5s、r6s、r6xs、r66s、r68s、r76s、rpi4、rpi5、h28k、h6xk、h88k、t68m、station-p2、p2pro、e20c、e24c、e52c、e54c、easepi-r1、easepi-r1-lite、easepi-r2、easepi-a2、ars2、ars4、ala2、seed-ac1/ac2/ac3/ac5/ac5s、zx3000、mt3000、gl-be3600）",
+      "reason": "绑定特定 ARM 或 MTK/Rockchip/Broadcom 设备树与引导器的物理硬件专用刷机包，不适用于通用 PC 与 Hyper-V 虚拟机收录边界。",
       "url": "https://fw.koolcenter.com/iStoreOS/"
+    },
+    {
+      "name": "iStoreOS/alpha 测试通道构建（23.05-SNAPSHOT-2023092209、24.10.0-rc4、22.03.5_I915_OOT 及 oec/n1/orangepi-5-plus/xgp）",
+      "reason": "23.05 分支未在 x86_64 与 armsr 发布正式稳定版，alpha 目录仅保留内测快照与 RC 构建，按各主要稳定系列最新稳定版收敛原则不予收录。",
+      "url": "https://fw.koolcenter.com/iStoreOS/alpha/"
+    },
+    {
+      "name": "iStoreOS/Virtual、Tools 与 ib 目录（22.03.7-2024122015 vhdx.gz/vmdk.gz、未标注版本的 armsr hdd.gz、virtio-win、UTM.dmg、balenaEtcher 与 ImageBuilder）",
+      "reason": "属于早期构建号的格式转换归档包、辅助工具或 ImageBuilder 打包环境，非最新主稳定线标准可引导发行介质。",
+      "url": "https://fw.koolcenter.com/iStoreOS/Virtual/"
+    },
+    {
+      "name": "各系列早期历史小版本与旧格式构建（25.12.5、24.10.0 至 24.10.7、22.03.4 至 22.03.7-2025050912、21.02.1 至 21.02.2 及其早期 ISO/VMDK/VDI）",
+      "reason": "遵循各主要稳定线收敛至最新稳定末版策略，同一大分支下不再平铺历史小补丁与过渡构建。",
+      "url": "https://fw.koolcenter.com/iStoreOS/x86_64/"
+    },
+    {
+      "name": "fw0.koolcenter.com 镜像链接与 SourceForge 项目页",
+      "reason": "实测 fw0.koolcenter.com 对最新 25.12.6-2026112721 与历史直链 HEAD 返回 404，SourceForge 页面返回 Cloudflare 403 拦截，均不作为候选来源收录。",
+      "url": "https://sourceforge.net/projects/istoreos/files/"
     }
   ]
 }

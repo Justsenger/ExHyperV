@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "truenas",
   "os_type": "TrueNAS",
-  "checked_on": "2026-12-06",
-  "scope_note": "SCALE 22.12 起各稳定系列和 CORE 13.0、13.3 的归档末版。25.04 起使用 Community Edition 名称。",
+  "checked_on": "2026-12-07",
+  "scope_note": "收录 Community Edition / SCALE 22.02 起全部正式系列末版、CORE 12.0/13.0/13.3 末版及 FreeNAS 11.0 至 11.3 归档末版，25.04 起采用 Community Edition 名称。",
   "category": {
     "name": "TrueNAS",
     "icon": "TrueNAS",
@@ -107,6 +107,22 @@
             "architecture_sources": {
               "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-Bluefin/22.12.4.2/"
             }
+          },
+          {
+            "name": "TrueNAS SCALE 22.02.4",
+            "codename": "truenas-scale-22-02-4",
+            "release_version": "22.02.4",
+            "release_date": "2022-09-27",
+            "lifecycle": "eol_classic",
+            "source": "https://www.truenas.com/blog/truenas-scale-angelfish-enables-ix-storj-service/",
+            "evidence": "official-blog-and-cdn-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-Angelfish/22.02.4/"
+            }
           }
         ]
       },
@@ -144,6 +160,92 @@
             "default_architecture": "x64",
             "architecture_sources": {
               "x64": "https://download.freenas.org/13.0/STABLE/U6.8/x64/"
+            }
+          },
+          {
+            "name": "TrueNAS CORE 12.0-U8.1",
+            "codename": "truenas-core-12-0-u8-1",
+            "release_version": "12.0-U8.1",
+            "release_date": "2022-04-14",
+            "lifecycle": "eol_classic",
+            "source": "https://www.truenas.com/docs/_archive/corereleasenotes/12.0/12.0u8.1/",
+            "evidence": "official-archive-release-notes",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.freenas.org/12.0/STABLE/U8.1/x64/"
+            }
+          }
+        ]
+      },
+      {
+        "key": "freenas",
+        "name": "FreeNAS Archive",
+        "devices": [
+          {
+            "name": "FreeNAS 11.3-U5",
+            "codename": "truenas-freenas-11-3-u5",
+            "release_version": "11.3-U5",
+            "release_date": "2020-09-29",
+            "lifecycle": "eol_classic",
+            "source": "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.3/11.3u5/",
+            "evidence": "official-archive-release-notes",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.freenas.org/11.3/STABLE/U5/x64/"
+            }
+          },
+          {
+            "name": "FreeNAS 11.2-U8",
+            "codename": "truenas-freenas-11-2-u8",
+            "release_version": "11.2-U8",
+            "release_date": "2020-02-18",
+            "lifecycle": "eol_classic",
+            "source": "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.2/11.2u8/",
+            "evidence": "official-archive-release-notes",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.freenas.org/11.2/STABLE/U8/x64/"
+            }
+          },
+          {
+            "name": "FreeNAS 11.1-U7",
+            "codename": "truenas-freenas-11-1-u7",
+            "release_version": "11.1-U7",
+            "release_date": "2019-01-24",
+            "lifecycle": "eol_classic",
+            "source": "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.1/11.1u7/",
+            "evidence": "official-archive-release-notes",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.freenas.org/11/11.1-U7/x64/"
+            }
+          },
+          {
+            "name": "FreeNAS 11.0-U4",
+            "codename": "truenas-freenas-11-0-u4",
+            "release_version": "11.0-U4",
+            "release_date": "2017-09-25",
+            "lifecycle": "eol_classic",
+            "source": "https://download.freenas.org/11/11.0-U4/ReleaseNotes",
+            "evidence": "official-checksums-metadata",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.freenas.org/11/11.0-U4/x64/"
             }
           }
         ]

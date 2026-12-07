@@ -2,13 +2,15 @@
   "schema_version": 1,
   "os_id": "arch-linux",
   "os_type": "ArchLinux",
-  "checked_on": "2026-12-06",
-  "verification_scope": "发布索引 GET、SHA256 校验文件与 ISO 响应头 HEAD 核验。",
+  "checked_on": "2026-12-07",
+  "verification_scope": "官方下载页、releng releases JSON、镜像站目录与 sha256sums.txt/.SHA256 校验文件使用 GET，ISO、VM QCOW2 与 UEFI Netboot 载荷使用 HEAD 核验（未下载完整镜像或实测启动）。",
   "records": {
     "arch-linux-rolling": {
       "x64": [
         {
-          "label": "官方",
+          "label": "官方 ISO",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
           "url": "https://geo.mirror.pkgbuild.com/iso/latest/archlinux-x86_64.iso",
           "source_page_url": "https://geo.mirror.pkgbuild.com/iso/latest/",
           "direct_download_url": "https://geo.mirror.pkgbuild.com/iso/latest/archlinux-x86_64.iso",
@@ -17,6 +19,7 @@
           "media_format": "ISO",
           "media_role": "full_install_iso",
           "auth_required": false,
+          "display_eligible": true,
           "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
           "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
           "declared_file": {
@@ -27,17 +30,119 @@
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head",
             "final_url": "https://geo.mirror.pkgbuild.com/iso/latest/archlinux-x86_64.iso"
           },
           "evidence_urls": [
+            "https://archlinux.org/download/",
             "https://geo.mirror.pkgbuild.com/iso/latest/",
             "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt"
           ]
         },
         {
-          "label": "清华大学",
+          "label": "官方 VM Basic QCOW2",
+          "variant_slot": "vm-basic-qcow2",
+          "variant_label": "VM Basic QCOW2",
+          "url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "source_page_url": "https://geo.mirror.pkgbuild.com/images/latest/",
+          "direct_download_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "kind": "official_media",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256",
+          "sha256": "2313138f1fc50afbdce29f9ed800a3671e11397b48733b96212ffb197b620b05",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-basic.qcow2",
+            "architecture": "x64",
+            "size_bytes": 509607936
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2"
+          },
+          "evidence_urls": [
+            "https://archlinux.org/download/",
+            "https://geo.mirror.pkgbuild.com/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256"
+          ],
+          "notes": "官方 arch-boxes 本地虚拟机镜像（默认用户 arch，密码 arch，启用 sshd）"
+        },
+        {
+          "label": "官方 VM Cloud QCOW2",
+          "variant_slot": "vm-cloud-qcow2",
+          "variant_label": "VM Cloud QCOW2",
+          "url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "source_page_url": "https://geo.mirror.pkgbuild.com/images/latest/",
+          "direct_download_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "kind": "official_media",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256",
+          "sha256": "5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-cloudimg.qcow2",
+            "architecture": "x64",
+            "size_bytes": 570939392
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2"
+          },
+          "evidence_urls": [
+            "https://archlinux.org/download/",
+            "https://geo.mirror.pkgbuild.com/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256"
+          ],
+          "notes": "官方 arch-boxes 云镜像（预装 cloud-init，支持 NoCloud 等自动化初始化）"
+        },
+        {
+          "label": "官方 Netboot",
+          "variant_slot": "netboot",
+          "variant_label": "Netboot",
+          "url": "https://archlinux.org/static/netboot/ipxe-arch.efi",
+          "source_page_url": "https://archlinux.org/releng/netboot/",
+          "direct_download_url": "https://archlinux.org/static/netboot/ipxe-arch.efi",
+          "kind": "official_media",
+          "match": "current_release_arch",
+          "media_format": "IMG",
+          "media_role": "installation_components",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "ipxe-arch.efi",
+            "architecture": "x64",
+            "size_bytes": 1036640
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://archlinux.org/static/netboot/ipxe-arch.efi"
+          },
+          "evidence_urls": [
+            "https://archlinux.org/releng/netboot/",
+            "https://archlinux.org/download/"
+          ],
+          "notes": "官方 x86_64 UEFI iPXE 网络引导载荷，BIOS PXE 镜像与 PGP 签名见 Netboot 页面"
+        },
+        {
+          "label": "清华大学 ISO",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
           "url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
           "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/latest/",
           "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
@@ -46,6 +151,7 @@
           "media_format": "ISO",
           "media_role": "full_install_iso",
           "auth_required": false,
+          "display_eligible": true,
           "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
           "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
           "declared_file": {
@@ -56,17 +162,83 @@
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head",
             "final_url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
           },
           "evidence_urls": [
-            "https://geo.mirror.pkgbuild.com/iso/latest/",
-            "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/latest/"
+            "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/latest/",
+            "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt"
           ]
         },
         {
-          "label": "中国科学技术大学",
+          "label": "清华大学 VM Basic QCOW2",
+          "variant_slot": "vm-basic-qcow2",
+          "variant_label": "VM Basic QCOW2",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256",
+          "sha256": "2313138f1fc50afbdce29f9ed800a3671e11397b48733b96212ffb197b620b05",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-basic.qcow2",
+            "architecture": "x64",
+            "size_bytes": 509607936
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "清华大学 VM Cloud QCOW2",
+          "variant_slot": "vm-cloud-qcow2",
+          "variant_label": "VM Cloud QCOW2",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256",
+          "sha256": "5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-cloudimg.qcow2",
+            "architecture": "x64",
+            "size_bytes": 570939392
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "中国科学技术大学 ISO",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
           "url": "https://mirrors.ustc.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
           "source_page_url": "https://mirrors.ustc.edu.cn/archlinux/iso/latest/",
           "direct_download_url": "https://mirrors.ustc.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
@@ -75,6 +247,7 @@
           "media_format": "ISO",
           "media_role": "full_install_iso",
           "auth_required": false,
+          "display_eligible": true,
           "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
           "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
           "declared_file": {
@@ -85,46 +258,147 @@
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head",
             "final_url": "https://mirrors.ustc.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
           },
           "evidence_urls": [
-            "https://geo.mirror.pkgbuild.com/iso/latest/",
-            "https://mirrors.ustc.edu.cn/archlinux/iso/latest/"
+            "https://mirrors.ustc.edu.cn/archlinux/iso/latest/",
+            "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt"
           ]
         },
         {
-          "label": "南京大学",
-          "url": "https://mirrors.nju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
-          "source_page_url": "https://mirrors.nju.edu.cn/archlinux/iso/latest/",
-          "direct_download_url": "https://mirrors.nju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "label": "中国科学技术大学 VM Basic QCOW2",
+          "variant_slot": "vm-basic-qcow2",
+          "variant_label": "VM Basic QCOW2",
+          "url": "https://mirrors.ustc.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "source_page_url": "https://mirrors.ustc.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
           "kind": "mirror",
           "match": "current_release_arch",
-          "media_format": "ISO",
-          "media_role": "full_install_iso",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
           "auth_required": false,
-          "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
-          "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256",
+          "sha256": "2313138f1fc50afbdce29f9ed800a3671e11397b48733b96212ffb197b620b05",
           "declared_file": {
-            "name": "archlinux-x86_64.iso",
+            "name": "Arch-Linux-x86_64-basic.qcow2",
             "architecture": "x64",
-            "size_bytes": 1333084160
+            "size_bytes": 509607936
           },
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head",
-            "final_url": "https://mirrors.nju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
+            "final_url": "https://mirrors.ustc.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2"
           },
           "evidence_urls": [
-            "https://geo.mirror.pkgbuild.com/iso/latest/",
-            "https://mirrors.nju.edu.cn/archlinux/iso/latest/"
+            "https://mirrors.ustc.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256"
           ]
         },
         {
-          "label": "北京外国语大学",
+          "label": "中国科学技术大学 VM Cloud QCOW2",
+          "variant_slot": "vm-cloud-qcow2",
+          "variant_label": "VM Cloud QCOW2",
+          "url": "https://mirrors.ustc.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "source_page_url": "https://mirrors.ustc.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256",
+          "sha256": "5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-cloudimg.qcow2",
+            "architecture": "x64",
+            "size_bytes": 570939392
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "阿里云 VM Basic QCOW2",
+          "variant_slot": "vm-basic-qcow2",
+          "variant_label": "VM Basic QCOW2",
+          "url": "https://mirrors.aliyun.com/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "source_page_url": "https://mirrors.aliyun.com/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.aliyun.com/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256",
+          "sha256": "2313138f1fc50afbdce29f9ed800a3671e11397b48733b96212ffb197b620b05",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-basic.qcow2",
+            "architecture": "x64",
+            "size_bytes": 509607936
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.aliyun.com/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.aliyun.com/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "阿里云 VM Cloud QCOW2",
+          "variant_slot": "vm-cloud-qcow2",
+          "variant_label": "VM Cloud QCOW2",
+          "url": "https://mirrors.aliyun.com/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "source_page_url": "https://mirrors.aliyun.com/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.aliyun.com/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256",
+          "sha256": "5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-cloudimg.qcow2",
+            "architecture": "x64",
+            "size_bytes": 570939392
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.aliyun.com/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.aliyun.com/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "北京外国语大学 ISO",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
           "url": "https://mirrors.bfsu.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
           "source_page_url": "https://mirrors.bfsu.edu.cn/archlinux/iso/latest/",
           "direct_download_url": "https://mirrors.bfsu.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
@@ -133,6 +407,7 @@
           "media_format": "ISO",
           "media_role": "full_install_iso",
           "auth_required": false,
+          "display_eligible": true,
           "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
           "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
           "declared_file": {
@@ -143,20 +418,86 @@
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head",
             "final_url": "https://mirrors.bfsu.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
           },
           "evidence_urls": [
-            "https://geo.mirror.pkgbuild.com/iso/latest/",
-            "https://mirrors.bfsu.edu.cn/archlinux/iso/latest/"
+            "https://mirrors.bfsu.edu.cn/archlinux/iso/latest/",
+            "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt"
           ]
         },
         {
-          "label": "腾讯云",
-          "url": "https://mirrors.cloud.tencent.com/archlinux/iso/latest/archlinux-x86_64.iso",
-          "source_page_url": "https://mirrors.cloud.tencent.com/archlinux/iso/latest/",
-          "direct_download_url": "https://mirrors.cloud.tencent.com/archlinux/iso/latest/archlinux-x86_64.iso",
+          "label": "北京外国语大学 VM Basic QCOW2",
+          "variant_slot": "vm-basic-qcow2",
+          "variant_label": "VM Basic QCOW2",
+          "url": "https://mirrors.bfsu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256",
+          "sha256": "2313138f1fc50afbdce29f9ed800a3671e11397b48733b96212ffb197b620b05",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-basic.qcow2",
+            "architecture": "x64",
+            "size_bytes": 509607936
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.bfsu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "北京外国语大学 VM Cloud QCOW2",
+          "variant_slot": "vm-cloud-qcow2",
+          "variant_label": "VM Cloud QCOW2",
+          "url": "https://mirrors.bfsu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256",
+          "sha256": "5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-cloudimg.qcow2",
+            "architecture": "x64",
+            "size_bytes": 570939392
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.bfsu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "南京大学 ISO",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "https://mirrors.nju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/archlinux/iso/latest/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
           "kind": "mirror",
           "match": "current_release_arch",
           "media_format": "ISO",
@@ -173,45 +514,83 @@
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
+            "checked_on": "2026-12-07",
             "method": "head",
-            "checked_on": "2026-12-06",
-            "final_url": "https://mirrors.cloud.tencent.com/archlinux/iso/latest/archlinux-x86_64.iso"
+            "final_url": "https://mirrors.nju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
           },
           "evidence_urls": [
-            "https://mirrors.cloud.tencent.com/archlinux/iso/latest/"
+            "https://mirrors.nju.edu.cn/archlinux/iso/latest/",
+            "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt"
           ]
         },
         {
-          "label": "中科院软件所",
-          "url": "https://mirror.iscas.ac.cn/archlinux/iso/latest/archlinux-x86_64.iso",
-          "source_page_url": "https://mirror.iscas.ac.cn/archlinux/iso/latest/",
-          "direct_download_url": "https://mirror.iscas.ac.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "label": "南京大学 VM Basic QCOW2",
+          "variant_slot": "vm-basic-qcow2",
+          "variant_label": "VM Basic QCOW2",
+          "url": "https://mirrors.nju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "source_page_url": "https://mirrors.nju.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
           "kind": "mirror",
           "match": "current_release_arch",
-          "media_format": "ISO",
-          "media_role": "full_install_iso",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
           "auth_required": false,
           "display_eligible": true,
-          "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
-          "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256",
+          "sha256": "2313138f1fc50afbdce29f9ed800a3671e11397b48733b96212ffb197b620b05",
           "declared_file": {
-            "name": "archlinux-x86_64.iso",
+            "name": "Arch-Linux-x86_64-basic.qcow2",
             "architecture": "x64",
-            "size_bytes": 1333084160
+            "size_bytes": 509607936
           },
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
+            "checked_on": "2026-12-07",
             "method": "head",
-            "checked_on": "2026-12-06",
-            "final_url": "https://mirror.iscas.ac.cn/archlinux/iso/latest/archlinux-x86_64.iso"
+            "final_url": "https://mirrors.nju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2"
           },
           "evidence_urls": [
-            "https://mirror.iscas.ac.cn/archlinux/iso/latest/"
+            "https://mirrors.nju.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256"
           ]
         },
         {
-          "label": "浙江大学",
+          "label": "南京大学 VM Cloud QCOW2",
+          "variant_slot": "vm-cloud-qcow2",
+          "variant_label": "VM Cloud QCOW2",
+          "url": "https://mirrors.nju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "source_page_url": "https://mirrors.nju.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256",
+          "sha256": "5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-cloudimg.qcow2",
+            "architecture": "x64",
+            "size_bytes": 570939392
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "浙江大学 ISO",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
           "url": "https://mirrors.zju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
           "source_page_url": "https://mirrors.zju.edu.cn/archlinux/iso/latest/",
           "direct_download_url": "https://mirrors.zju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
@@ -231,12 +610,476 @@
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
+            "checked_on": "2026-12-07",
             "method": "head",
-            "checked_on": "2026-12-06",
             "final_url": "https://mirrors.zju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
           },
           "evidence_urls": [
-            "https://mirrors.zju.edu.cn/archlinux/iso/latest/"
+            "https://mirrors.zju.edu.cn/archlinux/iso/latest/",
+            "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt"
+          ]
+        },
+        {
+          "label": "浙江大学 VM Basic QCOW2",
+          "variant_slot": "vm-basic-qcow2",
+          "variant_label": "VM Basic QCOW2",
+          "url": "https://mirrors.zju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "source_page_url": "https://mirrors.zju.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256",
+          "sha256": "2313138f1fc50afbdce29f9ed800a3671e11397b48733b96212ffb197b620b05",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-basic.qcow2",
+            "architecture": "x64",
+            "size_bytes": 509607936
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.zju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "浙江大学 VM Cloud QCOW2",
+          "variant_slot": "vm-cloud-qcow2",
+          "variant_label": "VM Cloud QCOW2",
+          "url": "https://mirrors.zju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "source_page_url": "https://mirrors.zju.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256",
+          "sha256": "5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-cloudimg.qcow2",
+            "architecture": "x64",
+            "size_bytes": 570939392
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.zju.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "上海交通大学 ISO",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "https://mirror.sjtu.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "source_page_url": "https://mirror.sjtu.edu.cn/archlinux/iso/latest/",
+          "direct_download_url": "https://mirror.sjtu.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
+          "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+          "declared_file": {
+            "name": "archlinux-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1333084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://ftp.sjtu.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.sjtu.edu.cn/archlinux/iso/latest/",
+            "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt"
+          ]
+        },
+        {
+          "label": "上海交通大学 VM Basic QCOW2",
+          "variant_slot": "vm-basic-qcow2",
+          "variant_label": "VM Basic QCOW2",
+          "url": "https://mirror.sjtu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "source_page_url": "https://mirror.sjtu.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirror.sjtu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256",
+          "sha256": "2313138f1fc50afbdce29f9ed800a3671e11397b48733b96212ffb197b620b05",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-basic.qcow2",
+            "architecture": "x64",
+            "size_bytes": 509607936
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://ftp.sjtu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirror.sjtu.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "上海交通大学 VM Cloud QCOW2",
+          "variant_slot": "vm-cloud-qcow2",
+          "variant_label": "VM Cloud QCOW2",
+          "url": "https://mirror.sjtu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "source_page_url": "https://mirror.sjtu.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirror.sjtu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256",
+          "sha256": "5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-cloudimg.qcow2",
+            "architecture": "x64",
+            "size_bytes": 570939392
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://ftp.sjtu.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirror.sjtu.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "北京大学 ISO",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "https://mirrors.pku.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "source_page_url": "https://mirrors.pku.edu.cn/archlinux/iso/latest/",
+          "direct_download_url": "https://mirrors.pku.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
+          "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+          "declared_file": {
+            "name": "archlinux-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1333084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.pku.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.pku.edu.cn/archlinux/iso/latest/",
+            "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt"
+          ]
+        },
+        {
+          "label": "北京大学 VM Basic QCOW2",
+          "variant_slot": "vm-basic-qcow2",
+          "variant_label": "VM Basic QCOW2",
+          "url": "https://mirrors.pku.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "source_page_url": "https://mirrors.pku.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.pku.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256",
+          "sha256": "2313138f1fc50afbdce29f9ed800a3671e11397b48733b96212ffb197b620b05",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-basic.qcow2",
+            "architecture": "x64",
+            "size_bytes": 509607936
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.pku.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.pku.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "北京大学 VM Cloud QCOW2",
+          "variant_slot": "vm-cloud-qcow2",
+          "variant_label": "VM Cloud QCOW2",
+          "url": "https://mirrors.pku.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "source_page_url": "https://mirrors.pku.edu.cn/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.pku.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256",
+          "sha256": "5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-cloudimg.qcow2",
+            "architecture": "x64",
+            "size_bytes": 570939392
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.pku.edu.cn/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.pku.edu.cn/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "腾讯云 ISO",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "https://mirrors.cloud.tencent.com/archlinux/iso/latest/archlinux-x86_64.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/archlinux/iso/latest/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/archlinux/iso/latest/archlinux-x86_64.iso",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
+          "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+          "declared_file": {
+            "name": "archlinux-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1333084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.cloud.tencent.com/archlinux/iso/latest/archlinux-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/archlinux/iso/latest/",
+            "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt"
+          ]
+        },
+        {
+          "label": "腾讯云 VM Basic QCOW2",
+          "variant_slot": "vm-basic-qcow2",
+          "variant_label": "VM Basic QCOW2",
+          "url": "https://mirrors.cloud.tencent.com/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "source_page_url": "https://mirrors.cloud.tencent.com/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256",
+          "sha256": "2313138f1fc50afbdce29f9ed800a3671e11397b48733b96212ffb197b620b05",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-basic.qcow2",
+            "architecture": "x64",
+            "size_bytes": 509607936
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.cloud.tencent.com/archlinux/images/latest/Arch-Linux-x86_64-basic.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256"
+          ]
+        },
+        {
+          "label": "腾讯云 VM Cloud QCOW2",
+          "variant_slot": "vm-cloud-qcow2",
+          "variant_label": "VM Cloud QCOW2",
+          "url": "https://mirrors.cloud.tencent.com/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "source_page_url": "https://mirrors.cloud.tencent.com/archlinux/images/latest/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256",
+          "sha256": "5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361",
+          "declared_file": {
+            "name": "Arch-Linux-x86_64-cloudimg.qcow2",
+            "architecture": "x64",
+            "size_bytes": 570939392
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://mirrors.cloud.tencent.com/archlinux/images/latest/Arch-Linux-x86_64-cloudimg.qcow2"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/archlinux/images/latest/",
+            "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2.SHA256"
+          ]
+        }
+      ]
+    },
+    "arch-linux-2025-12-01": {
+      "x64": [
+        {
+          "label": "官方归档 ISO",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "https://archive.archlinux.org/iso/2025.12.01/archlinux-2025.12.01-x86_64.iso",
+          "source_page_url": "https://archive.archlinux.org/iso/2025.12.01/",
+          "direct_download_url": "https://archive.archlinux.org/iso/2025.12.01/archlinux-2025.12.01-x86_64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://archive.archlinux.org/iso/2025.12.01/sha256sums.txt",
+          "sha256": "c2b1f13a68482db3aad008f14bb75cb15a44cd38fa8a1aa15e6675a50d4c4374",
+          "declared_file": {
+            "name": "archlinux-2025.12.01-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1538670592
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://archive.archlinux.org/iso/2025.12.01/archlinux-2025.12.01-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://archive.archlinux.org/iso/2025.12.01/",
+            "https://archive.archlinux.org/iso/2025.12.01/sha256sums.txt",
+            "https://archlinux.org/releng/releases/2025.12.01/"
+          ]
+        }
+      ]
+    },
+    "arch-linux-2024-12-01": {
+      "x64": [
+        {
+          "label": "官方归档 ISO",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "https://archive.archlinux.org/iso/2024.12.01/archlinux-2024.12.01-x86_64.iso",
+          "source_page_url": "https://archive.archlinux.org/iso/2024.12.01/",
+          "direct_download_url": "https://archive.archlinux.org/iso/2024.12.01/archlinux-2024.12.01-x86_64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://archive.archlinux.org/iso/2024.12.01/sha256sums.txt",
+          "sha256": "56b246d1a569f1670c0f98198f5c9a32558d54d010cd3434356cc1e20ad97945",
+          "declared_file": {
+            "name": "archlinux-2024.12.01-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1217429504
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://archive.archlinux.org/iso/2024.12.01/archlinux-2024.12.01-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://archive.archlinux.org/iso/2024.12.01/",
+            "https://archive.archlinux.org/iso/2024.12.01/sha256sums.txt",
+            "https://archlinux.org/releng/releases/2024.12.01/"
+          ]
+        }
+      ]
+    },
+    "arch-linux-2023-12-01": {
+      "x64": [
+        {
+          "label": "官方归档 ISO",
+          "variant_slot": "iso",
+          "variant_label": "ISO",
+          "url": "https://archive.archlinux.org/iso/2023.12.01/archlinux-2023.12.01-x86_64.iso",
+          "source_page_url": "https://archive.archlinux.org/iso/2023.12.01/",
+          "direct_download_url": "https://archive.archlinux.org/iso/2023.12.01/archlinux-2023.12.01-x86_64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://archive.archlinux.org/iso/2023.12.01/sha256sums.txt",
+          "sha256": "50c688670abf27345b3effa03068b0302810f8da0db80d06d11a932c3ef99056",
+          "declared_file": {
+            "name": "archlinux-2023.12.01-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 914698240
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://archive.archlinux.org/iso/2023.12.01/archlinux-2023.12.01-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://archive.archlinux.org/iso/2023.12.01/",
+            "https://archive.archlinux.org/iso/2023.12.01/sha256sums.txt",
+            "https://archlinux.org/releng/releases/2023.12.01/"
           ]
         }
       ]

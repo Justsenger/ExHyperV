@@ -2,364 +2,92 @@
   "schema_version": 1,
   "os_id": "rhel",
   "os_type": "RHEL",
-  "checked_on": "2026-12-06",
-  "verification_scope": "GET 核对官方发布记录和下载门户，记录未登录响应。",
+  "checked_on": "2026-12-07",
+  "verification_scope": "GET 核对官方发布日期表（KB 3078）、生命周期接口与开发者下载门户，cookieCheck 跟踪全部 54 个 content-gateway ISO 入口与 29 个客户门户版本页重定向至 Red Hat SSO。SHA-256 取自官方页面，未登录下载完整镜像。",
   "records": {
     "rhel-10-3": {
       "x64": [
         {
-          "label": "Red Hat 客户门户",
-          "variant_slot": "customer-portal",
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
           "variant_label": {
-            "zh-CN": "客户门户",
-            "en": "Customer Portal"
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
           },
-          "url": "https://access.redhat.com/downloads/content/rhel",
-          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
-          "kind": "account_portal",
-          "match": "family_collection",
-          "media_format": "PORTAL",
-          "media_role": "account_portal",
-          "auth_required": true,
-          "display_eligible": true,
-          "verification": {
-            "status": "page_accessible",
-            "http_status": 200,
-            "checked_on": "2026-12-06",
-            "method": "get_page"
-          },
-          "evidence_urls": [
-            "https://access.redhat.com/kb/3078",
-            "https://access.redhat.com/downloads/content/rhel"
-          ],
-          "notes": "登录 Red Hat 客户门户后按订阅权限选择 RHEL 10.3 x86_64 安装介质。"
-        },
-        {
-          "label": "Red Hat Developer 下载门户",
-          "variant_slot": "developer",
-          "variant_label": {
-            "zh-CN": "开发者免费订阅",
-            "en": "Developer Subscription"
-          },
-          "url": "https://developers.redhat.com/products/rhel/download",
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.3/rhel-10.3-x86_64-dvd.iso",
           "source_page_url": "https://developers.redhat.com/products/rhel/download",
           "kind": "account_portal",
-          "match": "family_collection",
-          "media_format": "PORTAL",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
           "media_role": "account_portal",
           "auth_required": true,
           "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "e75131f850de8baef88d3822c63abe1f66434992be168afed30506906a69ceff",
+          "declared_file": {
+            "name": "rhel-10.3-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
           "verification": {
-            "status": "page_accessible",
-            "http_status": 200,
-            "checked_on": "2026-12-06",
-            "method": "get_page"
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
           },
           "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
             "https://access.redhat.com/kb/3078",
-            "https://developers.redhat.com/products/rhel/download"
+            "https://access.redhat.com/errata/RHBA-2026:97036"
           ],
-          "notes": "在下载页选择 10.3 的 x86_64 安装介质，可使用个人免费的 Red Hat Developer 订阅登录下载。"
-        }
-      ],
-      "arm64": [
-        {
-          "label": "Red Hat 客户门户",
-          "variant_slot": "customer-portal",
-          "variant_label": {
-            "zh-CN": "客户门户",
-            "en": "Customer Portal"
-          },
-          "url": "https://access.redhat.com/downloads/content/rhel",
-          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
-          "kind": "account_portal",
-          "match": "family_collection",
-          "media_format": "PORTAL",
-          "media_role": "account_portal",
-          "auth_required": true,
-          "display_eligible": true,
-          "verification": {
-            "status": "page_accessible",
-            "http_status": 200,
-            "checked_on": "2026-12-06",
-            "method": "get_page"
-          },
-          "evidence_urls": [
-            "https://access.redhat.com/kb/3078",
-            "https://access.redhat.com/downloads/content/rhel"
-          ],
-          "notes": "登录 Red Hat 客户门户后按订阅权限选择 RHEL 10.3 aarch64 安装介质。"
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 10.3 x86_64 完整 Binary DVD 安装镜像（官网标示约 10.91 GB）。"
         },
         {
-          "label": "Red Hat Developer 下载门户",
-          "variant_slot": "developer",
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
           "variant_label": {
-            "zh-CN": "开发者免费订阅",
-            "en": "Developer Subscription"
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
           },
-          "url": "https://developers.redhat.com/products/rhel/download",
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.3/rhel-10.3-x86_64-boot.iso",
           "source_page_url": "https://developers.redhat.com/products/rhel/download",
           "kind": "account_portal",
-          "match": "family_collection",
-          "media_format": "PORTAL",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
           "media_role": "account_portal",
           "auth_required": true,
           "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "a7d65755139a526b3fb62c012d41b14c1f247546419e831bebb564f91451a967",
+          "declared_file": {
+            "name": "rhel-10.3-x86_64-boot.iso",
+            "architecture": "x64"
+          },
           "verification": {
-            "status": "page_accessible",
-            "http_status": 200,
-            "checked_on": "2026-12-06",
-            "method": "get_page"
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
           },
           "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
             "https://access.redhat.com/kb/3078",
-            "https://developers.redhat.com/products/rhel/download"
+            "https://access.redhat.com/errata/RHBA-2026:97036"
           ],
-          "notes": "在下载页选择 10.3 的 aarch64 安装介质，可使用个人免费的 Red Hat Developer 订阅登录下载。"
-        }
-      ]
-    },
-    "rhel-9-9": {
-      "x64": [
-        {
-          "label": "Red Hat 客户门户",
-          "variant_slot": "customer-portal",
-          "variant_label": {
-            "zh-CN": "客户门户",
-            "en": "Customer Portal"
-          },
-          "url": "https://access.redhat.com/downloads/content/rhel",
-          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
-          "kind": "account_portal",
-          "match": "family_collection",
-          "media_format": "PORTAL",
-          "media_role": "account_portal",
-          "auth_required": true,
-          "display_eligible": true,
-          "verification": {
-            "status": "page_accessible",
-            "http_status": 200,
-            "checked_on": "2026-12-06",
-            "method": "get_page"
-          },
-          "evidence_urls": [
-            "https://access.redhat.com/kb/3078",
-            "https://access.redhat.com/downloads/content/rhel"
-          ],
-          "notes": "登录 Red Hat 客户门户后按订阅权限选择 RHEL 9.9 x86_64 安装介质。"
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 10.3 x86_64 网络引导 Boot ISO（官网标示约 893.18 MB，安装需联网拉取仓库）。"
         },
         {
-          "label": "Red Hat Developer 下载门户",
-          "variant_slot": "developer",
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
           "variant_label": {
-            "zh-CN": "开发者免费订阅",
-            "en": "Developer Subscription"
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
           },
-          "url": "https://developers.redhat.com/products/rhel/download",
-          "source_page_url": "https://developers.redhat.com/products/rhel/download",
-          "kind": "account_portal",
-          "match": "family_collection",
-          "media_format": "PORTAL",
-          "media_role": "account_portal",
-          "auth_required": true,
-          "display_eligible": true,
-          "verification": {
-            "status": "page_accessible",
-            "http_status": 200,
-            "checked_on": "2026-12-06",
-            "method": "get_page"
-          },
-          "evidence_urls": [
-            "https://access.redhat.com/kb/3078",
-            "https://developers.redhat.com/products/rhel/download"
-          ],
-          "notes": "在下载页选择 9.9 的 x86_64 安装介质，可使用个人免费的 Red Hat Developer 订阅登录下载。"
-        }
-      ],
-      "arm64": [
-        {
-          "label": "Red Hat 客户门户",
-          "variant_slot": "customer-portal",
-          "variant_label": {
-            "zh-CN": "客户门户",
-            "en": "Customer Portal"
-          },
-          "url": "https://access.redhat.com/downloads/content/rhel",
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---10/10.3/x86_64/product-software",
           "source_page_url": "https://access.redhat.com/downloads/content/rhel",
           "kind": "account_portal",
-          "match": "family_collection",
-          "media_format": "PORTAL",
-          "media_role": "account_portal",
-          "auth_required": true,
-          "display_eligible": true,
-          "verification": {
-            "status": "page_accessible",
-            "http_status": 200,
-            "checked_on": "2026-12-06",
-            "method": "get_page"
-          },
-          "evidence_urls": [
-            "https://access.redhat.com/kb/3078",
-            "https://access.redhat.com/downloads/content/rhel"
-          ],
-          "notes": "登录 Red Hat 客户门户后按订阅权限选择 RHEL 9.9 aarch64 安装介质。"
-        },
-        {
-          "label": "Red Hat Developer 下载门户",
-          "variant_slot": "developer",
-          "variant_label": {
-            "zh-CN": "开发者免费订阅",
-            "en": "Developer Subscription"
-          },
-          "url": "https://developers.redhat.com/products/rhel/download",
-          "source_page_url": "https://developers.redhat.com/products/rhel/download",
-          "kind": "account_portal",
-          "match": "family_collection",
-          "media_format": "PORTAL",
-          "media_role": "account_portal",
-          "auth_required": true,
-          "display_eligible": true,
-          "verification": {
-            "status": "page_accessible",
-            "http_status": 200,
-            "checked_on": "2026-12-06",
-            "method": "get_page"
-          },
-          "evidence_urls": [
-            "https://access.redhat.com/kb/3078",
-            "https://developers.redhat.com/products/rhel/download"
-          ],
-          "notes": "在下载页选择 9.9 的 aarch64 安装介质，可使用个人免费的 Red Hat Developer 订阅登录下载。"
-        }
-      ]
-    },
-    "rhel-8-10": {
-      "x64": [
-        {
-          "label": "Red Hat 客户门户",
-          "variant_slot": "customer-portal",
-          "variant_label": {
-            "zh-CN": "客户门户",
-            "en": "Customer Portal"
-          },
-          "url": "https://access.redhat.com/downloads/content/rhel",
-          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
-          "kind": "account_portal",
-          "match": "family_collection",
-          "media_format": "PORTAL",
-          "media_role": "account_portal",
-          "auth_required": true,
-          "display_eligible": true,
-          "verification": {
-            "status": "page_accessible",
-            "http_status": 200,
-            "checked_on": "2026-12-06",
-            "method": "get_page"
-          },
-          "evidence_urls": [
-            "https://access.redhat.com/kb/3078",
-            "https://access.redhat.com/downloads/content/rhel"
-          ],
-          "notes": "登录 Red Hat 客户门户后按订阅权限选择 RHEL 8.10 x86_64 安装介质。"
-        },
-        {
-          "label": "Red Hat Developer 下载门户",
-          "variant_slot": "developer",
-          "variant_label": {
-            "zh-CN": "开发者免费订阅",
-            "en": "Developer Subscription"
-          },
-          "url": "https://developers.redhat.com/products/rhel/download",
-          "source_page_url": "https://developers.redhat.com/products/rhel/download",
-          "kind": "account_portal",
-          "match": "family_collection",
-          "media_format": "PORTAL",
-          "media_role": "account_portal",
-          "auth_required": true,
-          "display_eligible": true,
-          "verification": {
-            "status": "page_accessible",
-            "http_status": 200,
-            "checked_on": "2026-12-06",
-            "method": "get_page"
-          },
-          "evidence_urls": [
-            "https://access.redhat.com/kb/3078",
-            "https://developers.redhat.com/products/rhel/download"
-          ],
-          "notes": "在下载页选择 8.10 的 x86_64 安装介质，可使用个人免费的 Red Hat Developer 订阅登录下载。"
-        }
-      ],
-      "arm64": [
-        {
-          "label": "Red Hat 客户门户",
-          "variant_slot": "customer-portal",
-          "variant_label": {
-            "zh-CN": "客户门户",
-            "en": "Customer Portal"
-          },
-          "url": "https://access.redhat.com/downloads/content/rhel",
-          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
-          "kind": "account_portal",
-          "match": "family_collection",
-          "media_format": "PORTAL",
-          "media_role": "account_portal",
-          "auth_required": true,
-          "display_eligible": true,
-          "verification": {
-            "status": "page_accessible",
-            "http_status": 200,
-            "checked_on": "2026-12-06",
-            "method": "get_page"
-          },
-          "evidence_urls": [
-            "https://access.redhat.com/kb/3078",
-            "https://access.redhat.com/downloads/content/rhel"
-          ],
-          "notes": "登录 Red Hat 客户门户后按订阅权限选择 RHEL 8.10 aarch64 安装介质。"
-        },
-        {
-          "label": "Red Hat Developer 下载门户",
-          "variant_slot": "developer",
-          "variant_label": {
-            "zh-CN": "开发者免费订阅",
-            "en": "Developer Subscription"
-          },
-          "url": "https://developers.redhat.com/products/rhel/download",
-          "source_page_url": "https://developers.redhat.com/products/rhel/download",
-          "kind": "account_portal",
-          "match": "family_collection",
-          "media_format": "PORTAL",
-          "media_role": "account_portal",
-          "auth_required": true,
-          "display_eligible": true,
-          "verification": {
-            "status": "page_accessible",
-            "http_status": 200,
-            "checked_on": "2026-12-06",
-            "method": "get_page"
-          },
-          "evidence_urls": [
-            "https://access.redhat.com/kb/3078",
-            "https://developers.redhat.com/products/rhel/download"
-          ],
-          "notes": "在下载页选择 8.10 的 aarch64 安装介质，可使用个人免费的 Red Hat Developer 订阅登录下载。"
-        }
-      ]
-    },
-    "rhel-7-9": {
-      "x64": [
-        {
-          "label": "Red Hat 客户门户",
-          "variant_slot": "customer-portal",
-          "variant_label": {
-            "zh-CN": "客户门户",
-            "en": "Customer Portal"
-          },
-          "url": "https://access.redhat.com/downloads/content/69",
-          "source_page_url": "https://access.redhat.com/downloads/content/69",
-          "kind": "account_portal",
-          "match": "family_collection",
+          "match": "exact_version_arch",
           "media_format": "PORTAL",
           "media_role": "account_portal",
           "auth_required": true,
@@ -367,22 +95,49 @@
           "verification": {
             "status": "login_or_blocked",
             "http_status": 302,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:97036"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 10.3 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
           "evidence_urls": [
             "https://access.redhat.com/kb/3078",
-            "https://access.redhat.com/articles/4038291",
-            "https://access.redhat.com/downloads/content/69"
+            "https://access.redhat.com/downloads/content/rhel"
           ],
-          "notes": "客户门户将未登录请求转到 Red Hat 单点登录。登录后按订阅权限选择 RHEL Server 7.9 x86_64。"
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 10.3 x86_64 Binary DVD、Boot ISO 或云镜像。"
         },
         {
           "label": "Red Hat Developer 下载门户",
-          "variant_slot": "developer",
+          "variant_slot": "developer-portal",
           "variant_label": {
-            "zh-CN": "开发者免费订阅",
-            "en": "Developer Subscription"
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
           },
           "url": "https://developers.redhat.com/products/rhel/download",
           "source_page_url": "https://developers.redhat.com/products/rhel/download",
@@ -395,14 +150,4264 @@
           "verification": {
             "status": "page_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
           "evidence_urls": [
             "https://access.redhat.com/kb/3078",
             "https://developers.redhat.com/products/rhel/download"
           ],
-          "notes": "可使用个人免费的 Red Hat Developer 订阅登录并在历史版本列表中获取 RHEL 7.9 x86_64 介质。"
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 10.3 x86_64 介质。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.3/rhel-10.3-aarch64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "2cc3e29511d9fa0a85f97ffc3ef99688500c77239e9a12cbc77fe6bc48da5f7b",
+          "declared_file": {
+            "name": "rhel-10.3-aarch64-dvd.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:97036"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 10.3 aarch64 完整 Binary DVD 安装镜像（官网标示约 10.28 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.3/rhel-10.3-aarch64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "2e4a85e43e940ad3458e5a687e1b3a4786f0f2d1d8ca001da5a235b536d00011",
+          "declared_file": {
+            "name": "rhel-10.3-aarch64-boot.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:97036"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 10.3 aarch64 网络引导 Boot ISO（官网标示约 978.3 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---10/10.3/aarch64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:97036"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 10.3 aarch64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 10.3 aarch64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 10.3 aarch64 介质。"
+        }
+      ]
+    },
+    "rhel-10-2": {
+      "x64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.2/rhel-10.2-x86_64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "e15cb333529c332e76e4b1b946efe3515c99f996546675aec18e8effdf2540a5",
+          "declared_file": {
+            "name": "rhel-10.2-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:18131"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 10.2 x86_64 完整 Binary DVD 安装镜像（官网标示约 10.3 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.2/rhel-10.2-x86_64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "675001a587c15f0c56c09beca6b1576c3be63cc4a0754e375ce93a6afda3dc8a",
+          "declared_file": {
+            "name": "rhel-10.2-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:18131"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 10.2 x86_64 网络引导 Boot ISO（官网标示约 993.04 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---10/10.2/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:18131"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 10.2 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 10.2 x86_64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 10.2 x86_64 介质。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.2/rhel-10.2-aarch64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "63b6c005a55d8a1a89245732e4ed4af156c7e6825344a7ab68e691a09cf52f60",
+          "declared_file": {
+            "name": "rhel-10.2-aarch64-dvd.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:18131"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 10.2 aarch64 完整 Binary DVD 安装镜像（官网标示约 9.7 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.2/rhel-10.2-aarch64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "80d2be3f0017b98c7732291355416697282473133c97c59b0fef378735cd33d2",
+          "declared_file": {
+            "name": "rhel-10.2-aarch64-boot.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:18131"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 10.2 aarch64 网络引导 Boot ISO（官网标示约 1.03 GB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---10/10.2/aarch64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:18131"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 10.2 aarch64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 10.2 aarch64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 10.2 aarch64 介质。"
+        }
+      ]
+    },
+    "rhel-10-0": {
+      "x64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.0/rhel-10.0-x86_64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "edce2dd6f8e1d1b2ff0b204f89b0659bc9e320d175beb7caad60712957a19608",
+          "declared_file": {
+            "name": "rhel-10.0-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2025:6295"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 10.0 x86_64 完整 Binary DVD 安装镜像（官网标示约 7.88 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.0/rhel-10.0-x86_64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "008eff6d005e0e418da2dc06ad323f099e02749f32d8074593abdeae4763a0fb",
+          "declared_file": {
+            "name": "rhel-10.0-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2025:6295"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 10.0 x86_64 网络引导 Boot ISO（官网标示约 816.45 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---10/10.0/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2025:6295"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 10.0 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 10.0 x86_64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 10.0 x86_64 介质。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.0/rhel-10.0-aarch64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "5ccdd72c89830273dfcd5f57dc19084ea03ee7666d079b35330002ace0e1ce5e",
+          "declared_file": {
+            "name": "rhel-10.0-aarch64-dvd.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2025:6295"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 10.0 aarch64 完整 Binary DVD 安装镜像（官网标示约 7.35 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_10.0/rhel-10.0-aarch64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "657dcfd91b2434bb3ee57f0b035c85d86a9f683ca6519c3785ec27cdf672f2e6",
+          "declared_file": {
+            "name": "rhel-10.0-aarch64-boot.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2025:6295"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 10.0 aarch64 网络引导 Boot ISO（官网标示约 810.84 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---10/10.0/aarch64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2025:6295"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 10.0 aarch64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 10.0 aarch64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 10.0 aarch64 介质。"
+        }
+      ]
+    },
+    "rhel-9-9": {
+      "x64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.9/rhel-9.9-x86_64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "9833bfb1888a307228cc2487912c0529d5253ffe96c79ef1a5219011e4ab067e",
+          "declared_file": {
+            "name": "rhel-9.9-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:97422"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 9.9 x86_64 完整 Binary DVD 安装镜像（官网标示约 15.1 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.9/rhel-9.9-x86_64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "5b285d3634227ca1ceb5d5b8a6c0c046dee867b555770bd01f8564158b44a77e",
+          "declared_file": {
+            "name": "rhel-9.9-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:97422"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 9.9 x86_64 网络引导 Boot ISO（官网标示约 1.46 GB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.9/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:97422"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 9.9 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 9.9 x86_64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 9.9 x86_64 介质。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.9/rhel-9.9-aarch64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "54ee36b11b18e0b419856af603cff66880e500b4b804645c74cee62ac7cf66ed",
+          "declared_file": {
+            "name": "rhel-9.9-aarch64-dvd.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:97422"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 9.9 aarch64 完整 Binary DVD 安装镜像（官网标示约 12.98 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.9/rhel-9.9-aarch64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "3dfaf6500035995886ca22b4e82f1c71d978974cc2246884c671c7d1236fb496",
+          "declared_file": {
+            "name": "rhel-9.9-aarch64-boot.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:97422"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 9.9 aarch64 网络引导 Boot ISO（官网标示约 1.4 GB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.9/aarch64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:97422"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 9.9 aarch64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 9.9 aarch64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 9.9 aarch64 介质。"
+        }
+      ]
+    },
+    "rhel-9-8": {
+      "x64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.8/rhel-9.8-x86_64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "c0dd53b73406b85b40d6168d1748e605d71361b2992d282c408b7d7d2e1d2c80",
+          "declared_file": {
+            "name": "rhel-9.8-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:18586"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 9.8 x86_64 完整 Binary DVD 安装镜像（官网标示约 14.47 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.8/rhel-9.8-x86_64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "18fecefe070e9c40502287281ec86e3bd4d64e2f48796a1cb166d9371308e5e6",
+          "declared_file": {
+            "name": "rhel-9.8-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:18586"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 9.8 x86_64 网络引导 Boot ISO（官网标示约 1.41 GB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.8/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:18586"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 9.8 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 9.8 x86_64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 9.8 x86_64 介质。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.8/rhel-9.8-aarch64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "1da7c7f9b30f2587d44f8ef6b34b2a27f2f0571bf09da6046195a74df275fa92",
+          "declared_file": {
+            "name": "rhel-9.8-aarch64-dvd.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:18586"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 9.8 aarch64 完整 Binary DVD 安装镜像（官网标示约 12.39 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.8/rhel-9.8-aarch64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "e4fc0515bb87f55e074f68add647831e39f39c458ecc3593a50b01a362f0aa16",
+          "declared_file": {
+            "name": "rhel-9.8-aarch64-boot.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:18586"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 9.8 aarch64 网络引导 Boot ISO（官网标示约 1.35 GB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.8/aarch64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2026:18586"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 9.8 aarch64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 9.8 aarch64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 9.8 aarch64 介质。"
+        }
+      ]
+    },
+    "rhel-9-6": {
+      "x64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.6/rhel-9.6-x86_64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "febcc1359fd68faceff82d7eed8d21016e022a17e9c74e0e3f9dc3a78816b2bb",
+          "declared_file": {
+            "name": "rhel-9.6-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2025:6965"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 9.6 x86_64 完整 Binary DVD 安装镜像（官网标示约 11.89 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.6/rhel-9.6-x86_64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "36a06d4c36605550c2626d5af9ee84fc2badce9e71010b7e94a9a469a0335d63",
+          "declared_file": {
+            "name": "rhel-9.6-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2025:6965"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 9.6 x86_64 网络引导 Boot ISO（官网标示约 1.15 GB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.6/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2025:6965"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 9.6 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 9.6 x86_64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 9.6 x86_64 介质。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.6/rhel-9.6-aarch64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "d36097550f6746b54f486b5505cb2dc436caa1f138d88036e712abe410fb5fe6",
+          "declared_file": {
+            "name": "rhel-9.6-aarch64-dvd.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2025:6965"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 9.6 aarch64 完整 Binary DVD 安装镜像（官网标示约 10.04 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.6/rhel-9.6-aarch64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "1bdf15155853673f2a75de36531a57fae42ce2271b78b76c78f695613519ba45",
+          "declared_file": {
+            "name": "rhel-9.6-aarch64-boot.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2025:6965"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 9.6 aarch64 网络引导 Boot ISO（官网标示约 1.1 GB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.6/aarch64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2025:6965"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 9.6 aarch64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 9.6 aarch64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 9.6 aarch64 介质。"
+        }
+      ]
+    },
+    "rhel-9-4": {
+      "x64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.4/rhel-9.4-x86_64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "398561d7b66f1a4bf23664f4aa8f2cfbb3641aa2f01a320068e86bd1fc0e9076",
+          "declared_file": {
+            "name": "rhel-9.4-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2024:2393"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 9.4 x86_64 完整 Binary DVD 安装镜像（官网标示约 10.32 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.4/rhel-9.4-x86_64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "17b013f605e6b85affd37431b533b6904541f8b889179ae3f99e1e480dd4ae38",
+          "declared_file": {
+            "name": "rhel-9.4-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2024:2393"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 9.4 x86_64 网络引导 Boot ISO（官网标示约 991 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.4/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2024:2393"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 9.4 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 9.4 x86_64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 9.4 x86_64 介质。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.4/rhel-9.4-aarch64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "91daa324f4de673ff707c796bbc1589e341962f3dfb429ac97997a5076e62be1",
+          "declared_file": {
+            "name": "rhel-9.4-aarch64-dvd.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2024:2393"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 9.4 aarch64 完整 Binary DVD 安装镜像（官网标示约 8.72 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_9.4/rhel-9.4-aarch64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "7de492ee2cda87a1f88ca36920f7676c62a7a70920f3305bda90c39359a86017",
+          "declared_file": {
+            "name": "rhel-9.4-aarch64-boot.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2024:2393"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 9.4 aarch64 网络引导 Boot ISO（官网标示约 948.48 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.4/aarch64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2024:2393"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 9.4 aarch64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 9.4 aarch64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 9.4 aarch64 介质。"
+        }
+      ]
+    },
+    "rhel-9-2": {
+      "x64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/9.2/rhel-9.2-x86_64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "a18bf014e2cb5b6b9cee3ea09ccfd7bc2a84e68e09487bb119a98aa0e3563ac2",
+          "declared_file": {
+            "name": "rhel-9.2-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2023:2455"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 9.2 x86_64 完整 Binary DVD 安装镜像（官网标示约 8.94 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/9.2/rhel-9.2-x86_64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "087f5387f28e6edf1f770ec7eb41e56823b6c3c4d4c3ef09b3b61f59440c229c",
+          "declared_file": {
+            "name": "rhel-9.2-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2023:2455"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 9.2 x86_64 网络引导 Boot ISO（官网标示约 865 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.2/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2023:2455"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 9.2 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 9.2 x86_64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 9.2 x86_64 介质。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/9.2/rhel-9.2-aarch64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "e9079bb03f16da5421b62e912d7f12620d177bc0944f304645b2ecf722f5a146",
+          "declared_file": {
+            "name": "rhel-9.2-aarch64-dvd.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2023:2455"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 9.2 aarch64 完整 Binary DVD 安装镜像（官网标示约 7.37 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/9.2/rhel-9.2-aarch64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "c0d6dc21f157c2c8a4a0ebba0f5e2899f6cbb986d5f0bdd3cef1909b55fe25a8",
+          "declared_file": {
+            "name": "rhel-9.2-aarch64-boot.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2023:2455"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 9.2 aarch64 网络引导 Boot ISO（官网标示约 814.55 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.2/aarch64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2023:2455"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 9.2 aarch64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 9.2 aarch64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 9.2 aarch64 介质。"
+        }
+      ]
+    },
+    "rhel-9-0": {
+      "x64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-baseos-9.0-x86_64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "c6942e3ed65947ed48c30589d9c1a752e96c5b94ee8de1923331449fee162cc1",
+          "declared_file": {
+            "name": "rhel-baseos-9.0-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2022:3893"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 9.0 x86_64 完整 Binary DVD 安装镜像（官网标示约 7.9 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-baseos-9.0-x86_64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "f3ca9b53122212ed98866ef60e4895cc762493ced765e2961458944ba7c0ced3",
+          "declared_file": {
+            "name": "rhel-baseos-9.0-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2022:3893"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 9.0 x86_64 网络引导 Boot ISO（官网标示约 766 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.0/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2022:3893"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 9.0 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 9.0 x86_64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 9.0 x86_64 介质。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-baseos-9.0-aarch64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "635cddcdf02000ab6ffc264d3cfda4c3031196f69ee0c1ad4178824ebff6baae",
+          "declared_file": {
+            "name": "rhel-baseos-9.0-aarch64-dvd.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2022:3893"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 9.0 aarch64 完整 Binary DVD 安装镜像（官网标示约 6.37 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-baseos-9.0-aarch64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "e34e781d7357ccd9c913d3e1fa8a1f3cb702a42809a8694856c973f67076435c",
+          "declared_file": {
+            "name": "rhel-baseos-9.0-aarch64-boot.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2022:3893"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 9.0 aarch64 网络引导 Boot ISO（官网标示约 723.26 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---9/9.0/aarch64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2022:3893"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 9.0 aarch64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 9.0 aarch64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 9.0 aarch64 介质。"
+        }
+      ]
+    },
+    "rhel-8-10": {
+      "x64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_8.10/rhel-8.10-x86_64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "9b3c8e31bc2cdd2de9cf96abb3726347f5840ff3b176270647b3e66639af291b",
+          "declared_file": {
+            "name": "rhel-8.10-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2024:3135"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 8.10 x86_64 完整 Binary DVD 安装镜像（官网标示约 13.26 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_8.10/rhel-8.10-x86_64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "6ced368628750ff3ea8a2fc52a371ba368d3377b8307caafda69070849a9e4e7",
+          "declared_file": {
+            "name": "rhel-8.10-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2024:3135"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 8.10 x86_64 网络引导 Boot ISO（官网标示约 1021 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.10/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2024:3135"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 8.10 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 8.10 x86_64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 8.10 x86_64 介质。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_8.10/rhel-8.10-aarch64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "eb844f479ac369ef31a2670485c33c2cb851f6186af3e2ba5c990a23f9d715c2",
+          "declared_file": {
+            "name": "rhel-8.10-aarch64-dvd.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2024:3135"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 8.10 aarch64 完整 Binary DVD 安装镜像（官网标示约 10.43 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/Red_Hat_Enterprise_Linux_8.10/rhel-8.10-aarch64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "9faafdabba57b4bafc96304ba1d702d284d2c7cc35ec8d222aee8b37f481566d",
+          "declared_file": {
+            "name": "rhel-8.10-aarch64-boot.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2024:3135"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 8.10 aarch64 网络引导 Boot ISO（官网标示约 948.08 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.10/aarch64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2024:3135"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 8.10 aarch64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 8.10 aarch64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 8.10 aarch64 介质。"
+        }
+      ]
+    },
+    "rhel-8-8": {
+      "x64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/8.8.0/rhel-8.8-x86_64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "517abcc67ee3b7212f57e180f5d30be3e8269e7a99e127a3399b7935c7e00a09",
+          "declared_file": {
+            "name": "rhel-8.8-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2023:2946"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 8.8 x86_64 完整 Binary DVD 安装镜像（官网标示约 11.67 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/8.8.0/rhel-8.8-x86_64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "1419ea8ae06722f858734bcc8060285314c335522e2086f0963941cd00432f8c",
+          "declared_file": {
+            "name": "rhel-8.8-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2023:2946"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 8.8 x86_64 网络引导 Boot ISO（官网标示约 905 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.8/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2023:2946"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 8.8 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 8.8 x86_64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 8.8 x86_64 介质。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/8.8.0/rhel-8.8-aarch64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "db49b3d58cad98aa43063a76d3bda0076571b86d06f03bb723d0a82623ba2276",
+          "declared_file": {
+            "name": "rhel-8.8-aarch64-dvd.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2023:2946"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 8.8 aarch64 完整 Binary DVD 安装镜像（官网标示约 9.04 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel/8.8.0/rhel-8.8-aarch64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "ec5d73fc31cdedc475992a54f47f18a58453b04c7a61cfe8ddf0308f80318c31",
+          "declared_file": {
+            "name": "rhel-8.8-aarch64-boot.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2023:2946"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 8.8 aarch64 网络引导 Boot ISO（官网标示约 827.54 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.8/aarch64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2023:2946"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 8.8 aarch64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 8.8 aarch64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 8.8 aarch64 介质。"
+        }
+      ]
+    },
+    "rhel-8-6": {
+      "x64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-8.6-x86_64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "8cb0dfacc94b789933253d5583a2fb7afce26d38d75be7c204975fe20b7bdf71",
+          "declared_file": {
+            "name": "rhel-8.6-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2022:1984"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 8.6 x86_64 完整 Binary DVD 安装镜像（官网标示约 10.68 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-8.6-x86_64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "10edaf029513bd18150f1f39b5122ced0b04fa7762d6d82f800cc210e89e5f7d",
+          "declared_file": {
+            "name": "rhel-8.6-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2022:1984"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 8.6 x86_64 网络引导 Boot ISO（官网标示约 846 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.6/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2022:1984"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 8.6 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 8.6 x86_64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 8.6 x86_64 介质。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-8.6-aarch64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "dfacaed41a31c3a782f3838c70278629f6e5eb8a5ba25859b12a96e9132255dc",
+          "declared_file": {
+            "name": "rhel-8.6-aarch64-dvd.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2022:1984"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 8.6 aarch64 完整 Binary DVD 安装镜像（官网标示约 8.17 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-8.6-aarch64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "31ca4631529c628a56efe7eaa6be74ecb0cd0d62cf7513299a603c27cc5c1630",
+          "declared_file": {
+            "name": "rhel-8.6-aarch64-boot.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2022:1984"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 8.6 aarch64 网络引导 Boot ISO（官网标示约 767.87 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.6/aarch64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2022:1984"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 8.6 aarch64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 8.6 aarch64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 8.6 aarch64 介质。"
+        }
+      ]
+    },
+    "rhel-8-4": {
+      "x64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-8.4-x86_64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "ea5f349d492fed819e5086d351de47261c470fc794f7124805d176d69ddf1fcd",
+          "declared_file": {
+            "name": "rhel-8.4-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2021:1569"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 8.4 x86_64 完整 Binary DVD 安装镜像（官网标示约 9.43 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-8.4-x86_64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "cd87fc4c5014c9af97246fb93ade8b9e1bba1411c73afd28ce23e171e66896e3",
+          "declared_file": {
+            "name": "rhel-8.4-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2021:1569"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 8.4 x86_64 网络引导 Boot ISO（官网标示约 721 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.4/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2021:1569"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 8.4 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 8.4 x86_64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 8.4 x86_64 介质。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-8.4-aarch64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "0d340cf1667179db8832c6fd8c0f9ce3ff38173b657c576bfc26cf3d200e3691",
+          "declared_file": {
+            "name": "rhel-8.4-aarch64-dvd.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2021:1569"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 8.4 aarch64 完整 Binary DVD 安装镜像（官网标示约 6.86 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-8.4-aarch64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "b708a01a2bf06b564572d2621d0ded7ea77685c813c53ebe4707f34bff5604b1",
+          "declared_file": {
+            "name": "rhel-8.4-aarch64-boot.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2021:1569"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 8.4 aarch64 网络引导 Boot ISO（官网标示约 646.29 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/479/ver=/rhel---8/8.4/aarch64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2021:1569"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 8.4 aarch64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 8.4 aarch64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 8.4 aarch64 介质。"
+        }
+      ]
+    },
+    "rhel-7-9": {
+      "x64": [
+        {
+          "label": "Red Hat Developer Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-server-7.9-x86_64-dvd.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "e373d3efe1a6e3f6d6de105d32c2632ee661363d6fe0c24285379b85f99437cb",
+          "declared_file": {
+            "name": "rhel-server-7.9-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2020:3849"
+          ],
+          "notes": "通过免费注册的 Red Hat Developer 个人订阅登录后下载 RHEL 7.9 x86_64 完整 Binary DVD 安装镜像（官网标示约 4.21 GB）。"
+        },
+        {
+          "label": "Red Hat Developer Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://developers.redhat.com/content-gateway/file/rhel-server-7.9-x86_64-boot.iso",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "checksum_url": "https://developers.redhat.com/products/rhel/download",
+          "sha256": "7a4797c4a16e01a40eb2b83642e8d6aea92e2b3cadf3f933c8af9d50711189e8",
+          "declared_file": {
+            "name": "rhel-server-7.9-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head",
+            "final_url": "https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/auth"
+          },
+          "evidence_urls": [
+            "https://developers.redhat.com/products/rhel/download",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2020:3849"
+          ],
+          "notes": "通过免费 Red Hat Developer 账号登录后下载 RHEL 7.9 x86_64 网络引导 Boot ISO（官网标示约 605 MB，安装需联网拉取仓库）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/69/ver=/rhel---7/7.9/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/errata/RHBA-2020:3849"
+          ],
+          "notes": "登录 Red Hat 客户门户对应版本页下载 RHEL 7.9 x86_64 预制 KVM Guest Image（QCOW2，默认启用 cloud-init，导入 Hyper-V 前可使用 qemu-img 转为 VHDX）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "红帽客户门户官方 RHEL 下载入口，使用企业订阅登录后可选择 RHEL 7.9 x86_64 Binary DVD、Boot ISO 或云镜像。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer-portal",
+          "variant_label": {
+            "zh-CN": "开发者门户",
+            "en": "Developer Portal"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "开发者门户公开展示页（含官方 SHA-256 校验值），使用免费 Red Hat Developer 个人订阅即可登录获取 RHEL 7.9 x86_64 介质。"
+        }
+      ]
+    },
+    "rhel-6-10": {
+      "x64": [
+        {
+          "label": "Red Hat 客户门户 Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://access.redhat.com/downloads/content/69/ver=/rhel---6/6.10/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "rhel-server-6.10-x86_64-dvd.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/support/policy/updates/errata_legacy",
+            "https://access.redhat.com/errata/RHBA-2018:1856"
+          ],
+          "notes": "需登录拥有 RHEL 6 ELS Long-Life 订阅的红帽客户门户账号，在版本页下载 x86_64 完整 Binary DVD ISO。"
+        },
+        {
+          "label": "Red Hat 客户门户 Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://access.redhat.com/downloads/content/69/ver=/rhel---6/6.10/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "rhel-server-6.10-x86_64-boot.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/support/policy/updates/errata_legacy",
+            "https://access.redhat.com/errata/RHBA-2018:1856"
+          ],
+          "notes": "需登录红帽客户门户后在版本页获取 x86_64 最小网络引导 Boot ISO（安装时需配合本地或官方软件源）。"
+        },
+        {
+          "label": "Red Hat 客户门户 KVM Guest Image",
+          "variant_slot": "kvm-qcow2",
+          "variant_label": {
+            "zh-CN": "KVM Guest QCOW2",
+            "en": "KVM Guest QCOW2"
+          },
+          "url": "https://access.redhat.com/downloads/content/69/ver=/rhel---6/6.10/x86_64/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/support/policy/updates/errata_legacy"
+          ],
+          "notes": "RHEL 6.10 仅面向 x86_64 提供预制 KVM Guest Image（QCOW2），需订阅登录客户门户获取。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/support/policy/updates/errata_legacy"
+          ],
+          "notes": "红帽客户门户 RHEL 统一下载总览页，登录后可切换产品与版本查看 RHEL 6.10 历史介质。"
+        }
+      ],
+      "x86": [
+        {
+          "label": "Red Hat 客户门户 Binary DVD",
+          "variant_slot": "dvd",
+          "variant_label": {
+            "zh-CN": "Binary DVD",
+            "en": "Binary DVD"
+          },
+          "url": "https://access.redhat.com/downloads/content/69/ver=/rhel---6/6.10/i386/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "rhel-server-6.10-i386-dvd.iso",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/support/policy/updates/errata_legacy",
+            "https://access.redhat.com/errata/RHBA-2018:1856"
+          ],
+          "notes": "需登录拥有 RHEL 6 ELS Long-Life 订阅的红帽客户门户账号，在版本页下载 i386 完整 Binary DVD ISO。"
+        },
+        {
+          "label": "Red Hat 客户门户 Boot ISO",
+          "variant_slot": "boot",
+          "variant_label": {
+            "zh-CN": "Boot ISO",
+            "en": "Boot ISO"
+          },
+          "url": "https://access.redhat.com/downloads/content/69/ver=/rhel---6/6.10/i386/product-software",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "exact_version_arch",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "rhel-server-6.10-i386-boot.iso",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/support/policy/updates/errata_legacy",
+            "https://access.redhat.com/errata/RHBA-2018:1856"
+          ],
+          "notes": "需登录红帽客户门户后在版本页获取 i386 最小网络引导 Boot ISO（安装时需配合本地或官方软件源）。"
+        },
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/downloads/content/rhel",
+            "https://access.redhat.com/support/policy/updates/errata_legacy"
+          ],
+          "notes": "红帽客户门户 RHEL 统一下载总览页，登录后可切换产品与版本查看 RHEL 6.10 历史介质。"
         }
       ]
     }

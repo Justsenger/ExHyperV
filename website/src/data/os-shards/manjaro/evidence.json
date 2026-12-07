@@ -2,13 +2,19 @@
   "schema_version": 1,
   "os_id": "manjaro",
   "os_type": "Manjaro",
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-07",
   "upstream_indexes": [
     "https://manjaro.org/products/download/x86",
+    "https://manjaro.org/products/download/arm/?device=Generic+EFI",
     "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
-    "https://sourceforge.net/projects/manjarolinux/files/"
+    "https://sourceforge.net/projects/manjarolinux/files/",
+    "https://sourceforge.net/projects/manjarolinux-community/files/",
+    "https://manjaro-sway.download/",
+    "https://github.com/manjaro-arm/generic-efi-images/releases",
+    "https://archive.org/details/manjaro_202212",
+    "https://archive.org/details/manjaro_archive"
   ],
-  "scope_summary": "当前稳定主线的 KDE Plasma、GNOME 和 Xfce 桌面安装盘。",
+  "scope_summary": "全量覆盖 Manjaro 27.0 官方旗舰桌面（KDE Plasma、GNOME、Xfce）、Cinnamon/i3/Sway 官方社区版、17.1.12 至 26.1.3 各命名大分支末版（兼及 21.0.7 与 21.3.7 社区版归档），以及 Manjaro ARM 通用 UEFI ARM64 Generic EFI 磁盘镜像；严格剔除开发板/手机专版、非 UEFI 板卡 SPI 固件镜像、OEM 预装盘、非官方 32 位衍生项目与每日测试构建。",
   "records": {
     "manjaro-27-0-kde": {
       "version_source": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
@@ -19,6 +25,10 @@
         "x64": [
           "https://download.manjaro.org/kde/27.0/manjaro-kde-27.0-261123-linux618.iso",
           "https://sourceforge.net/projects/manjarolinux/files/kde/27.0/manjaro-kde-27.0-261123-linux618.iso/download",
+          "https://download.manjaro.org/kde/27.0/manjaro-kde-27.0-261123-linux73.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/kde/27.0/manjaro-kde-27.0-261123-linux73.iso/download",
+          "https://download.manjaro.org/kde/27.0/manjaro-kde-27.0-minimal-261123-linux618.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/kde/27.0/manjaro-kde-27.0-minimal-261123-linux618.iso/download",
           "https://manjaro.org/products/download/x86"
         ]
       }
@@ -32,6 +42,10 @@
         "x64": [
           "https://download.manjaro.org/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso",
           "https://sourceforge.net/projects/manjarolinux/files/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso/download",
+          "https://download.manjaro.org/gnome/27.0/manjaro-gnome-27.0-261123-linux73.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/27.0/manjaro-gnome-27.0-261123-linux73.iso/download",
+          "https://download.manjaro.org/gnome/27.0/manjaro-gnome-27.0-minimal-261123-linux618.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/27.0/manjaro-gnome-27.0-minimal-261123-linux618.iso/download",
           "https://manjaro.org/products/download/x86"
         ]
       }
@@ -45,20 +59,398 @@
         "x64": [
           "https://download.manjaro.org/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso",
           "https://sourceforge.net/projects/manjarolinux/files/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso/download",
+          "https://download.manjaro.org/xfce/27.0/manjaro-xfce-27.0-261123-linux73.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/27.0/manjaro-xfce-27.0-261123-linux73.iso/download",
+          "https://download.manjaro.org/xfce/27.0/manjaro-xfce-27.0-minimal-261123-linux618.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/27.0/manjaro-xfce-27.0-minimal-261123-linux618.iso/download",
           "https://manjaro.org/products/download/x86"
+        ]
+      }
+    },
+    "manjaro-cinnamon-25-0-3": {
+      "version_source": "https://manjaro.org/products/download/x86",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.manjaro.org/cinnamon/25.0.3/manjaro-cinnamon-25.0.3-250609-linux612.iso",
+          "https://archive.org/download/manjaro_202212/Cinnamon/manjaro-cinnamon-25.0.3-250609-linux612.iso",
+          "https://download.manjaro.org/cinnamon/25.0.3/manjaro-cinnamon-25.0.3-minimal-250609-linux612.iso",
+          "https://manjaro.org/products/download/x86"
+        ]
+      }
+    },
+    "manjaro-i3-25-0-3": {
+      "version_source": "https://manjaro.org/products/download/x86",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.manjaro.org/i3/25.0.3/manjaro-i3-25.0.3-250609-linux612.iso",
+          "https://download.manjaro.org/i3/25.0.3/manjaro-i3-25.0.3-minimal-250609-linux612.iso",
+          "https://manjaro.org/products/download/x86"
+        ]
+      }
+    },
+    "manjaro-sway": {
+      "version_source": "https://manjaro-sway.download/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://manjaro-sway.download/iso/202612061038/manjaro-sway-27.1-unstable-261206-linux73.iso",
+          "https://manjaro-sway.download/iso/latest/manjaro-sway.iso",
+          "https://manjaro-sway.download/"
+        ]
+      }
+    },
+    "manjaro-26-1-3": {
+      "version_source": "https://forum.manjaro.org/t/manjaro-26-1-bian-may-released/189526",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.manjaro.org/kde/26.1.3/manjaro-kde-26.1.3-261028-linux72.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/kde/26.1.3/manjaro-kde-26.1.3-261028-linux72.iso/download",
+          "https://download.manjaro.org/gnome/26.1.3/manjaro-gnome-26.1.3-261028-linux72.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/26.1.3/manjaro-gnome-26.1.3-261028-linux72.iso/download",
+          "https://download.manjaro.org/xfce/26.1.3/manjaro-xfce-26.1.3-261028-linux72.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/26.1.3/manjaro-xfce-26.1.3-261028-linux72.iso/download"
+        ]
+      }
+    },
+    "manjaro-26-0-4": {
+      "version_source": "https://forum.manjaro.org/t/manjaro-26-0-anh-linh-released/184526",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.manjaro.org/kde/26.0.4/manjaro-kde-26.0.4-260327-linux618.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/kde/26.0.4/manjaro-kde-26.0.4-260327-linux618.iso/download",
+          "https://archive.org/download/manjaro_202212/KDE%20Plasma/manjaro-kde-26.0.4-260327-linux618.iso",
+          "https://download.manjaro.org/gnome/26.0.4/manjaro-gnome-26.0.4-260327-linux618.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/26.0.4/manjaro-gnome-26.0.4-260327-linux618.iso/download",
+          "https://archive.org/download/manjaro_202212/GNOME/manjaro-gnome-26.0.4-260327-linux618.iso",
+          "https://download.manjaro.org/xfce/26.0.4/manjaro-xfce-26.0.4-260327-linux618.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/26.0.4/manjaro-xfce-26.0.4-260327-linux618.iso/download",
+          "https://archive.org/download/manjaro_202212/XFCE/manjaro-xfce-26.0.4-260327-linux618.iso"
+        ]
+      }
+    },
+    "manjaro-25-0-10": {
+      "version_source": "https://forum.manjaro.org/t/manjaro-25-0-zetar-released/177008",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.manjaro.org/kde/25.0.10/manjaro-kde-25.0.10-251013-linux612.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/kde/25.0.10/manjaro-kde-25.0.10-251013-linux612.iso/download",
+          "https://download.manjaro.org/gnome/25.0.10/manjaro-gnome-25.0.10-251013-linux612.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/25.0.10/manjaro-gnome-25.0.10-251013-linux612.iso/download",
+          "https://download.manjaro.org/xfce/25.0.10/manjaro-xfce-25.0.10-251013-linux612.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/25.0.10/manjaro-xfce-25.0.10-251013-linux612.iso/download"
+        ]
+      }
+    },
+    "manjaro-24-2-1": {
+      "version_source": "https://forum.manjaro.org/t/manjaro-24-2-yonada-released/171684",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.manjaro.org/kde/24.2.1/manjaro-kde-24.2.1-241216-linux612.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/kde/24.2.1/manjaro-kde-24.2.1-241216-linux612.iso/download",
+          "https://download.manjaro.org/gnome/24.2.1/manjaro-gnome-24.2.1-241216-linux612.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/24.2.1/manjaro-gnome-24.2.1-241216-linux612.iso/download",
+          "https://download.manjaro.org/xfce/24.2.1/manjaro-xfce-24.2.1-241216-linux612.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/24.2.1/manjaro-xfce-24.2.1-241216-linux612.iso/download"
+        ]
+      }
+    },
+    "manjaro-24-1-2": {
+      "version_source": "https://forum.manjaro.org/t/manjaro-24-1-xahea-released/168699",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.manjaro.org/kde/24.1.2/manjaro-kde-24.1.2-241104-linux610.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/kde/24.1.2/manjaro-kde-24.1.2-241104-linux610.iso/download",
+          "https://download.manjaro.org/gnome/24.1.2/manjaro-gnome-24.1.2-241104-linux610.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/24.1.2/manjaro-gnome-24.1.2-241104-linux610.iso/download",
+          "https://download.manjaro.org/xfce/24.1.2/manjaro-xfce-24.1.2-241104-linux610.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/24.1.2/manjaro-xfce-24.1.2-241104-linux610.iso/download"
+        ]
+      }
+    },
+    "manjaro-24-0-8": {
+      "version_source": "https://forum.manjaro.org/t/manjaro-24-0-wynsdey-released/161527",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.manjaro.org/kde/24.0.8/manjaro-kde-24.0.8-240908-linux69.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/kde/24.0.8/manjaro-kde-24.0.8-240908-linux69.iso/download",
+          "https://download.manjaro.org/gnome/24.0.8/manjaro-gnome-24.0.8-240908-linux69.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/24.0.8/manjaro-gnome-24.0.8-240908-linux69.iso/download",
+          "https://download.manjaro.org/xfce/24.0.8/manjaro-xfce-24.0.8-240908-linux69.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/24.0.8/manjaro-xfce-24.0.8-240908-linux69.iso/download"
+        ]
+      }
+    },
+    "manjaro-23-1-4": {
+      "version_source": "https://forum.manjaro.org/t/manjaro-23-1-vulcan-released/153458",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.manjaro.org/kde/23.1.4/manjaro-kde-23.1.4-240406-linux66.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/kde/23.1.4/manjaro-kde-23.1.4-240406-linux66.iso/download",
+          "https://download.manjaro.org/gnome/23.1.4/manjaro-gnome-23.1.4-240406-linux66.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/23.1.4/manjaro-gnome-23.1.4-240406-linux66.iso/download",
+          "https://download.manjaro.org/xfce/23.1.4/manjaro-xfce-23.1.4-240406-linux66.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/23.1.4/manjaro-xfce-23.1.4-240406-linux66.iso/download"
+        ]
+      }
+    },
+    "manjaro-23-0-4": {
+      "version_source": "https://forum.manjaro.org/t/manjaro-23-0-uranos-released/147448",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.manjaro.org/kde/23.0.4/manjaro-kde-23.0.4-231015-linux65.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/kde/23.0.4/manjaro-kde-23.0.4-231015-linux65.iso/download",
+          "https://download.manjaro.org/gnome/23.0.4/manjaro-gnome-23.0.4-231015-linux65.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/23.0.4/manjaro-gnome-23.0.4-231015-linux65.iso/download",
+          "https://download.manjaro.org/xfce/23.0.4/manjaro-xfce-23.0.4-231015-linux65.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/23.0.4/manjaro-xfce-23.0.4-231015-linux65.iso/download"
+        ]
+      }
+    },
+    "manjaro-22-1-3": {
+      "version_source": "https://forum.manjaro.org/t/manjaro-22-1-talos-released/139155",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/manjarolinux/files/kde/22.1.3/manjaro-kde-22.1.3-230529-linux61.iso/download",
+          "https://archive.org/download/manjaro_202212/KDE%20Plasma/manjaro-kde-22.1.3-230529-linux61.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/22.1.3/manjaro-gnome-22.1.3-230529-linux61.iso/download",
+          "https://archive.org/download/manjaro_202212/GNOME/manjaro-gnome-22.1.3-230529-linux61.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/22.1.3/manjaro-xfce-22.1.3-230529-linux61.iso/download",
+          "https://archive.org/download/manjaro_202212/XFCE/manjaro-xfce-22.1.3-230529-linux61.iso"
+        ]
+      }
+    },
+    "manjaro-22-0-5": {
+      "version_source": "https://forum.manjaro.org/t/manjaro-22-0-sikaris-released/129983",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/manjarolinux/files/kde/22.0.5/manjaro-kde-22.0.5-230316-linux61.iso/download",
+          "https://archive.org/download/manjaro_202212/KDE%20Plasma/manjaro-kde-22.0.5-230316-linux61.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/22.0.5/manjaro-gnome-22.0.5-230316-linux61.iso/download",
+          "https://archive.org/download/manjaro_202212/GNOME/manjaro-gnome-22.0.5-230316-linux61.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/22.0.5/manjaro-xfce-22.0.5-230316-linux61.iso/download",
+          "https://archive.org/download/manjaro_202212/XFCE/manjaro-xfce-22.0.5-230316-linux61.iso"
+        ]
+      }
+    },
+    "manjaro-21-3-7": {
+      "version_source": "https://forum.manjaro.org/t/manjaro-21-3-ruah-released/114220",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/manjarolinux/files/kde/21.3.7/manjaro-kde-21.3.7-220816-linux515.iso/download",
+          "https://archive.org/download/manjaro_202212/KDE%20Plasma/manjaro-kde-21.3.7-220816-linux515.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/21.3.7/manjaro-gnome-21.3.7-220816-linux515.iso/download",
+          "https://archive.org/download/manjaro_202212/GNOME/manjaro-gnome-21.3.7-220816-linux515.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/21.3.7/manjaro-xfce-21.3.7-220816-linux515.iso/download",
+          "https://archive.org/download/manjaro_202212/XFCE/manjaro-xfce-21.3.7-220816-linux515.iso",
+          "https://archive.org/download/manjaro_202212/Cinnamon/manjaro-cinnamon-21.3.7-220826-linux515.iso",
+          "https://archive.org/download/manjaro_202212/MATE/manjaro-mate-21.3.7-220817-linux515.iso",
+          "https://archive.org/download/manjaro_202212/Budgie/manjaro-budgie-21.3.7-220817-linux515.iso"
+        ]
+      }
+    },
+    "manjaro-21-2-6": {
+      "version_source": "https://sourceforge.net/projects/manjarolinux/files/kde/21.2.6/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/manjarolinux/files/kde/21.2.6/manjaro-kde-21.2.6-220416-linux515.iso/download",
+          "https://archive.org/download/manjaro_202212/KDE%20Plasma/manjaro-kde-21.2.6-220416-linux515.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/21.2.6/manjaro-gnome-21.2.6-220416-linux515.iso/download",
+          "https://archive.org/download/manjaro_202212/GNOME/manjaro-gnome-21.2.6-220416-linux515.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/21.2.6/manjaro-xfce-21.2.6-220416-linux515.iso/download",
+          "https://archive.org/download/manjaro_202212/XFCE/manjaro-xfce-21.2.6-220416-linux515.iso"
+        ]
+      }
+    },
+    "manjaro-21-1-6": {
+      "version_source": "https://sourceforge.net/projects/manjarolinux/files/kde/21.1.6/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/manjarolinux/files/kde/21.1.6/manjaro-kde-21.1.6-211017-linux513.iso/download",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/21.1.6/manjaro-gnome-21.1.6-211017-linux513.iso/download",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/21.1.6/manjaro-xfce-21.1.6-211017-linux513.iso/download"
+        ]
+      }
+    },
+    "manjaro-21-0-7": {
+      "version_source": "https://sourceforge.net/projects/manjarolinux/files/kde/21.0.7/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/manjarolinux/files/kde/21.0.7/manjaro-kde-21.0.7-210614-linux510.iso/download",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/21.0.7/manjaro-gnome-21.0.7-210614-linux510.iso/download",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/21.0.7/manjaro-xfce-21.0.7-210614-linux510.iso/download",
+          "https://sourceforge.net/projects/manjarolinux-community/files/cinnamon/21.0.7/manjaro-cinnamon-21.0.7-210623-linux510.iso/download",
+          "https://sourceforge.net/projects/manjarolinux-community/files/i3/21.0.7/manjaro-i3-21.0.7-210623-linux510.iso/download",
+          "https://sourceforge.net/projects/manjarolinux-community/files/mate/21.0.7/manjaro-mate-21.0.7-210623-linux510.iso/download",
+          "https://sourceforge.net/projects/manjarolinux-community/files/budgie/21.0.7/manjaro-budgie-21.0.7-210623-linux510.iso/download"
+        ]
+      }
+    },
+    "manjaro-20-0-3": {
+      "version_source": "https://archive.org/details/manjaro-xfce-20.0.3-200606-linux56",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.org/download/manjaro-xfce-20.0.3-200606-linux56/manjaro-xfce-20.0.3-200606-linux56.iso"
+        ]
+      }
+    },
+    "manjaro-18-1-5": {
+      "version_source": "https://archive.org/details/manjaro_archive",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.org/download/manjaro_archive/manjaro-kde-18.1.5-191229-linux54.iso"
+        ]
+      }
+    },
+    "manjaro-18-0": {
+      "version_source": "https://archive.org/details/manjaro_archive",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.org/download/manjaro_archive/manjaro-kde-18.0-stable-x86_64.iso",
+          "https://archive.org/download/manjaro_archive/manjaro-gnome-18.0-stable-x86_64.iso",
+          "https://archive.org/download/manjaro_archive/manjaro-xfce-18.0-stable-x86_64.iso"
+        ]
+      }
+    },
+    "manjaro-17-1-12": {
+      "version_source": "https://archive.org/details/manjaro_archive",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.org/download/manjaro_archive/manjaro-kde-17.1.12-stable-x86_64.iso",
+          "https://archive.org/download/manjaro_archive/manjaro-gnome-17.1.12-stable-x86_64.iso",
+          "https://archive.org/download/manjaro_archive/manjaro-xfce-17.1.12-stable-x86_64.iso"
+        ]
+      }
+    },
+    "manjaro-arm-generic-efi-rolling": {
+      "version_source": "https://github.com/manjaro-arm/generic-efi-images/releases/tag/20261012",
+      "architectures": [
+        "arm64"
+      ],
+      "media": {
+        "arm64": [
+          "https://github.com/manjaro-arm/generic-efi-images/releases/download/20261012/Manjaro-ARM-kde-plasma-generic-efi-20261012.img.xz",
+          "https://github.com/manjaro-arm/generic-efi-images/releases/download/20261012/Manjaro-ARM-gnome-generic-efi-20261012.img.xz",
+          "https://github.com/manjaro-arm/generic-efi-images/releases/download/20261012/Manjaro-ARM-xfce-generic-efi-20261012.img.xz",
+          "https://github.com/manjaro-arm/generic-efi-images/releases/download/20261012/Manjaro-ARM-sway-generic-efi-20261012.img.xz",
+          "https://github.com/manjaro-arm/generic-efi-images/releases/download/20261012/Manjaro-ARM-mate-generic-efi-20261012.img.xz",
+          "https://github.com/manjaro-arm/generic-efi-images/releases/download/20261012/Manjaro-ARM-minimal-generic-efi-20261012.img.xz"
+        ]
+      }
+    },
+    "manjaro-arm-generic-efi-23-02": {
+      "version_source": "https://manjaro.org/products/download/arm/?device=Generic+EFI",
+      "architectures": [
+        "arm64"
+      ],
+      "media": {
+        "arm64": [
+          "https://github.com/manjaro-arm/generic-efi-images/releases/download/23.02/Manjaro-ARM-kde-plasma-generic-efi-23.02.img.xz",
+          "https://github.com/manjaro-arm/generic-efi-images/releases/download/23.02/Manjaro-ARM-xfce-generic-efi-23.02.img.xz",
+          "https://github.com/manjaro-arm/generic-efi-images/releases/download/23.02/Manjaro-ARM-sway-generic-efi-23.02.img.xz",
+          "https://github.com/manjaro-arm/generic-efi-images/releases/download/23.02/Manjaro-ARM-mate-generic-efi-23.02.img.xz",
+          "https://github.com/manjaro-arm/generic-efi-images/releases/download/23.02/Manjaro-ARM-minimal-generic-efi-23.02.img.xz",
+          "https://manjaro.org/products/download/arm/?device=Generic+EFI"
         ]
       }
     }
   },
   "excluded_items": [
     {
-      "name": "Raspberry Pi、PinePhone 等设备镜像",
-      "reason": "面向特定板卡或手机。"
+      "name": "Raspberry Pi、Pinebook Pro、PinePhone、Orange Pi、Khadas Vim、Odroid、Rock 3A、Quartz64、Radxa Zero、Ugoos AM6 等单板机与手机镜像",
+      "reason": "绑定特定 ARM SoC U-Boot 与设备树（DTB）固件的物理板卡专版，不符合通用虚拟机与标准 PC/UEFI 边界。",
+      "url": "https://manjaro.org/products/download/arm/"
     },
     {
-      "name": "Manjaro ARM Generic EFI",
-      "reason": "ARM 团队另行发布，未核实对应 27.0 桌面主线的通用安装介质。",
-      "url": "https://manjaro.org/products/download/arm/?device=Generic+EFI"
+      "name": "Manjaro ARM Generic（non-EFI generic-images）",
+      "reason": "官方明确要求目标开发板 SPI 闪存预先刷入 Tow-Boot 等专用板卡引导固件，故排除并改收标准 UEFI 的 Generic EFI 镜像。",
+      "url": "https://github.com/manjaro-arm/generic-images/releases"
+    },
+    {
+      "name": "Manjaro-ARM-gnome-generic-efi-23.02.img.xz",
+      "reason": "GitHub Releases 23.02 标签下该文件实测仅 1196784 字节，属于上游上传截断损坏文件（已收录正常的 20261012 GNOME Generic EFI 镜像）。",
+      "url": "https://github.com/manjaro-arm/generic-efi-images/releases/tag/23.02"
+    },
+    {
+      "name": "Manjaro Generic OEM（generic-oem-kde / generic-oem-gnome）",
+      "reason": "面向硬件厂商出厂预装的 Calamares OEM 专用镜像，非通用交互式桌面安装介质。",
+      "url": "https://sourceforge.net/projects/manjarolinux/files/generic-oem-kde/"
+    },
+    {
+      "name": "Manjaro32（18.0.4 x32 i686）与早期未校验 i686 上传包",
+      "reason": "Manjaro 官方已于 2017 年（17.0.3 起）停止 32 位 x86 支持；Manjaro32 为第三方社区延续项目且无官方 SHA-256 校验链。",
+      "url": "https://archive.org/details/manjaro-xfce-18.0.4-x32-stable-minimal-i686"
+    },
+    {
+      "name": "GitHub release-review / main-editions / community-editions 每日开发测试构建（.z01/.z02/.zip 分卷）",
+      "reason": "面向 CI 回归测试的每日 unstable/testing 分卷压缩快照，避免无意义日构建铺开。",
+      "url": "https://github.com/manjaro/release-review/releases"
+    },
+    {
+      "name": "TUNA、USTC、Aliyun、BFSU、NJU、SJTUG、Huawei Cloud 等国内镜像站",
+      "reason": "实测仅镜像 Manjaro Pacman 软件包仓库（/manjaro/），不提供 Manjaro ISO 安装盘镜像（/manjaro-isos/ 返回 404 或 403）。",
+      "url": "https://mirrors.tuna.tsinghua.edu.cn/manjaro/"
     }
   ]
 }

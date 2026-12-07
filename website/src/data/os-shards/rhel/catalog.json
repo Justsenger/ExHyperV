@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "rhel",
   "os_type": "RHEL",
-  "checked_on": "2026-12-06",
-  "scope_note": "收录 7 至 10 各主线最新正式点版。下载需要 Red Hat 账号和相应订阅权限。",
+  "checked_on": "2026-12-07",
+  "scope_note": "收录 RHEL 6.10 至 10.3 处于官方维护、ELCP/EUS/E4S 或 ELS 延长支持周期及开发者门户在架分支，涵盖 x64、arm64 与 RHEL 6.10 x86。下载需要 Red Hat 账号及对应订阅权限。",
   "category": {
     "name": "Red Hat Enterprise Linux",
     "icon": "RHEL",
@@ -29,7 +29,48 @@
               "x64": "https://developers.redhat.com/products/rhel/download",
               "arm64": "https://developers.redhat.com/products/rhel/download"
             },
-            "build_number": null
+            "build_number": null,
+            "notes": "RHEL 10 最新点版，处于完整支持阶段（持续至 2030-05-31），官方提供 Binary DVD、Boot ISO 与 KVM Guest QCOW2 入口。"
+          },
+          {
+            "name": "Red Hat Enterprise Linux 10.2",
+            "codename": "rhel-10-2",
+            "release_version": "10.2",
+            "release_date": "2026-05-19",
+            "lifecycle": "lts",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://developers.redhat.com/products/rhel/download",
+              "arm64": "https://developers.redhat.com/products/rhel/download"
+            },
+            "build_number": null,
+            "notes": "RHEL 10 偶数次版本长期分支，支持 Extended Life Cycle Premium (ELCP) 6 年扩展维护与 Enhanced EUS。"
+          },
+          {
+            "name": "Red Hat Enterprise Linux 10.0",
+            "codename": "rhel-10-0",
+            "release_version": "10.0",
+            "release_date": "2025-05-20",
+            "lifecycle": "lts",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://developers.redhat.com/products/rhel/download",
+              "arm64": "https://developers.redhat.com/products/rhel/download"
+            },
+            "build_number": null,
+            "notes": "RHEL 10 初始 GA 长期分支，Enhanced EUS 与 E4S 扩展维护支持至 2029-05-31。"
           },
           {
             "name": "Red Hat Enterprise Linux 9.9",
@@ -48,7 +89,108 @@
               "x64": "https://developers.redhat.com/products/rhel/download",
               "arm64": "https://developers.redhat.com/products/rhel/download"
             },
-            "build_number": null
+            "build_number": null,
+            "notes": "RHEL 9 最新点版，处于完整支持阶段（持续至 2027-05-31，维护支持至 2032-05-31）。"
+          },
+          {
+            "name": "Red Hat Enterprise Linux 9.8",
+            "codename": "rhel-9-8",
+            "release_version": "9.8",
+            "release_date": "2026-05-19",
+            "lifecycle": "lts",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://developers.redhat.com/products/rhel/download",
+              "arm64": "https://developers.redhat.com/products/rhel/download"
+            },
+            "build_number": null,
+            "notes": "RHEL 9 偶数次版本扩展支持分支，适用 EUS、Enhanced EUS、E4S 与 ELCP 6 年维护周期。"
+          },
+          {
+            "name": "Red Hat Enterprise Linux 9.6",
+            "codename": "rhel-9-6",
+            "release_version": "9.6",
+            "release_date": "2025-05-20",
+            "lifecycle": "lts",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://developers.redhat.com/products/rhel/download",
+              "arm64": "https://developers.redhat.com/products/rhel/download"
+            },
+            "build_number": null,
+            "notes": "RHEL 9 偶数次版本扩展支持分支，EUS 延续至 2027-05-31，Enhanced EUS 与 E4S 延续至 2029-05-31。"
+          },
+          {
+            "name": "Red Hat Enterprise Linux 9.4",
+            "codename": "rhel-9-4",
+            "release_version": "9.4",
+            "release_date": "2024-04-30",
+            "lifecycle": "lts",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://developers.redhat.com/products/rhel/download",
+              "arm64": "https://developers.redhat.com/products/rhel/download"
+            },
+            "build_number": null,
+            "notes": "RHEL 9 偶数次版本扩展支持分支，Enhanced EUS 与 E4S 延续至 2028-04-30，并适用 ELCP 6 年维护。"
+          },
+          {
+            "name": "Red Hat Enterprise Linux 9.2",
+            "codename": "rhel-9-2",
+            "release_version": "9.2",
+            "release_date": "2023-05-10",
+            "lifecycle": "lts",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://developers.redhat.com/products/rhel/download",
+              "arm64": "https://developers.redhat.com/products/rhel/download"
+            },
+            "build_number": null,
+            "notes": "RHEL 9 首个 ELCP 覆盖分支，Enhanced EUS 与 E4S 延续至 2027-05-31。"
+          },
+          {
+            "name": "Red Hat Enterprise Linux 9.0",
+            "codename": "rhel-9-0",
+            "release_version": "9.0",
+            "release_date": "2022-05-17",
+            "lifecycle": "eol_classic",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://developers.redhat.com/products/rhel/download",
+              "arm64": "https://developers.redhat.com/products/rhel/download"
+            },
+            "build_number": null,
+            "notes": "RHEL 9 初始 GA 版本，常规与 Enhanced EUS 已于 2026-05-31 结束，开发者下载门户仍保留官方安装镜像。"
           },
           {
             "name": "Red Hat Enterprise Linux 8.10",
@@ -67,7 +209,68 @@
               "x64": "https://developers.redhat.com/products/rhel/download",
               "arm64": "https://developers.redhat.com/products/rhel/download"
             },
-            "build_number": null
+            "build_number": null,
+            "notes": "RHEL 8 最终次版本，处于官方维护支持阶段至 2029-05-31，后续衔接 ELCP 扩展支持至 2033-05-31。"
+          },
+          {
+            "name": "Red Hat Enterprise Linux 8.8",
+            "codename": "rhel-8-8",
+            "release_version": "8.8",
+            "release_date": "2023-05-16",
+            "lifecycle": "lts",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://developers.redhat.com/products/rhel/download",
+              "arm64": "https://developers.redhat.com/products/rhel/download"
+            },
+            "build_number": null,
+            "notes": "RHEL 8 最后一个 E4S 扩展维护分支，SAP 解决方案更新服务延续至 2027-05-31。"
+          },
+          {
+            "name": "Red Hat Enterprise Linux 8.6",
+            "codename": "rhel-8-6",
+            "release_version": "8.6",
+            "release_date": "2022-05-10",
+            "lifecycle": "eol_classic",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://developers.redhat.com/products/rhel/download",
+              "arm64": "https://developers.redhat.com/products/rhel/download"
+            },
+            "build_number": null,
+            "notes": "RHEL 8 历史 EUS 分支（E4S 已于 2026-05-31 结束），开发者下载门户仍保留官方 ISO。"
+          },
+          {
+            "name": "Red Hat Enterprise Linux 8.4",
+            "codename": "rhel-8-4",
+            "release_version": "8.4",
+            "release_date": "2021-05-18",
+            "lifecycle": "eol_classic",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://developers.redhat.com/products/rhel/download",
+              "arm64": "https://developers.redhat.com/products/rhel/download"
+            },
+            "build_number": null,
+            "notes": "RHEL 8 早期 EUS 历史分支，开发者下载门户仍保留官方安装介质用于兼容对照。"
           },
           {
             "name": "Red Hat Enterprise Linux 7.9",
@@ -82,10 +285,30 @@
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://access.redhat.com/downloads/content/69"
+              "x64": "https://developers.redhat.com/products/rhel/download"
             },
             "build_number": null,
-            "notes": "常规维护已结束，延长生命周期支持须另行订阅。"
+            "notes": "RHEL 7 最终点版，常规维护已于 2024-06-30 结束，现处于延长生命周期支持（ELS）至 2029-05-31，仅提供 x86_64 通用镜像。"
+          },
+          {
+            "name": "Red Hat Enterprise Linux 6.10",
+            "codename": "rhel-6-10",
+            "release_version": "6.10",
+            "release_date": "2018-06-19",
+            "lifecycle": "eol_classic",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://access.redhat.com/downloads/content/69/ver=/rhel---6/6.10/x86_64/product-software",
+              "x86": "https://access.redhat.com/downloads/content/69/ver=/rhel---6/6.10/i386/product-software"
+            },
+            "build_number": null,
+            "notes": "RHEL 6 最终点版，现处于可按年续期的 ELS Long-Life 延长支持阶段（覆盖 x86_64 与 32 位 i386），仅限客户门户订阅获取。"
           }
         ]
       }

@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "alpine",
   "os_type": "Alpine",
-  "checked_on": "2026-12-05",
-  "scope_note": "3.16 至 3.25 各稳定分支最新修订版的 Virtual 与 Standard ISO。",
+  "checked_on": "2026-12-07",
+  "scope_note": "3.4 至 3.25 各稳定分支最新点版的 Virtual 与 Standard ISO，并附带官方 Extended ISO 与 Cloud VHD/QCOW2 镜像",
   "category": {
     "name": "Alpine Linux",
     "icon": "Alpine",
@@ -219,6 +219,244 @@
               "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86/",
               "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86_64/",
               "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.15.11 Virtual",
+            "codename": "alpine-virtual-3-15-11",
+            "release_version": "3.15.11",
+            "release_date": "2023-11-30",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.15.11-3.16.8-3.17.6-3.18.5-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.15/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.15/releases/x86_64/",
+              "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.15/releases/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.14.10 Virtual",
+            "codename": "alpine-virtual-3-14-10",
+            "release_version": "3.14.10",
+            "release_date": "2023-03-29",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.14.10-3.15.8-3.16.5-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.14/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.14/releases/x86_64/",
+              "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.14/releases/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.13.12 Virtual",
+            "codename": "alpine-virtual-3-13-12",
+            "release_version": "3.13.12",
+            "release_date": "2022-08-09",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.13.12-3.14.8-3.15.6-3.16.2-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.13/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.13/releases/x86_64/",
+              "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.13/releases/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.12.12 Virtual",
+            "codename": "alpine-virtual-3-12-12",
+            "release_version": "3.12.12",
+            "release_date": "2022-04-04",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.12.12-3.13.10-3.14.6-3.15.4-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.12/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.12/releases/x86_64/",
+              "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.12/releases/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.11.13 Virtual",
+            "codename": "alpine-virtual-3-11-13",
+            "release_version": "3.11.13",
+            "release_date": "2021-11-12",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.11.13-3.12.9-3.13.7-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.11/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.11/releases/x86_64/",
+              "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.11/releases/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.10.9 Virtual",
+            "codename": "alpine-virtual-3-10-9",
+            "release_version": "3.10.9",
+            "release_date": "2021-04-14",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.10.9-3.11.11-3.12.7-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.10/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.10/releases/x86_64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.9.6 Virtual",
+            "codename": "alpine-virtual-3-9-6",
+            "release_version": "3.9.6",
+            "release_date": "2020-04-23",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.9.6-and-3.10.5-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.9/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.9/releases/x86_64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.8.5 Virtual",
+            "codename": "alpine-virtual-3-8-5",
+            "release_version": "3.8.5",
+            "release_date": "2020-01-23",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.8/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.8/releases/x86_64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.7.3 Virtual",
+            "codename": "alpine-virtual-3-7-3",
+            "release_version": "3.7.3",
+            "release_date": "2019-03-06",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.7/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.7/releases/x86_64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.6.5 Virtual",
+            "codename": "alpine-virtual-3-6-5",
+            "release_version": "3.6.5",
+            "release_date": "2019-03-06",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.6/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.6/releases/x86_64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.5.3 Virtual",
+            "codename": "alpine-virtual-3-5-3",
+            "release_version": "3.5.3",
+            "release_date": "2018-09-11",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.5/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.5/releases/x86_64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.4.6 Virtual",
+            "codename": "alpine-virtual-3-4-6",
+            "release_version": "3.4.6",
+            "release_date": "2016-11-08",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.4.6-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.4/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.4/releases/x86_64/"
             },
             "build_number": null
           }
@@ -437,6 +675,245 @@
               "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/aarch64/"
             },
             "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.15.11 Standard",
+            "codename": "alpine-standard-3-15-11",
+            "release_version": "3.15.11",
+            "release_date": "2023-11-30",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.15.11-3.16.8-3.17.6-3.18.5-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.15/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.15/releases/x86_64/",
+              "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.15/releases/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.14.10 Standard",
+            "codename": "alpine-standard-3-14-10",
+            "release_version": "3.14.10",
+            "release_date": "2023-03-29",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.14.10-3.15.8-3.16.5-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.14/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.14/releases/x86_64/",
+              "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.14/releases/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.13.12 Standard",
+            "codename": "alpine-standard-3-13-12",
+            "release_version": "3.13.12",
+            "release_date": "2022-08-09",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.13.12-3.14.8-3.15.6-3.16.2-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.13/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.13/releases/x86_64/",
+              "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.13/releases/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.12.12 Standard",
+            "codename": "alpine-standard-3-12-12",
+            "release_version": "3.12.12",
+            "release_date": "2022-04-04",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.12.12-3.13.10-3.14.6-3.15.4-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.12/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.12/releases/x86_64/",
+              "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.12/releases/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.11.13 Standard",
+            "codename": "alpine-standard-3-11-13",
+            "release_version": "3.11.13",
+            "release_date": "2021-11-12",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.11.13-3.12.9-3.13.7-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.11/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.11/releases/x86_64/",
+              "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.11/releases/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.10.9 Standard",
+            "codename": "alpine-standard-3-10-9",
+            "release_version": "3.10.9",
+            "release_date": "2021-04-14",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.10.9-3.11.11-3.12.7-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.10/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.10/releases/x86_64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.9.6 Standard",
+            "codename": "alpine-standard-3-9-6",
+            "release_version": "3.9.6",
+            "release_date": "2020-04-23",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.9.6-and-3.10.5-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.9/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.9/releases/x86_64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.8.5 Standard",
+            "codename": "alpine-standard-3-8-5",
+            "release_version": "3.8.5",
+            "release_date": "2020-01-23",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.8/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.8/releases/x86_64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.7.3 Standard",
+            "codename": "alpine-standard-3-7-3",
+            "release_version": "3.7.3",
+            "release_date": "2019-03-06",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.7/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.7/releases/x86_64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.6.5 Standard",
+            "codename": "alpine-standard-3-6-5",
+            "release_version": "3.6.5",
+            "release_date": "2019-03-06",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.6/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.6/releases/x86_64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.5.3 Standard",
+            "codename": "alpine-standard-3-5-3",
+            "release_version": "3.5.3",
+            "release_date": "2018-09-11",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.5/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.5/releases/x86_64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Alpine Linux 3.4.6 Standard",
+            "codename": "alpine-standard-3-4-6",
+            "release_version": "3.4.6",
+            "release_date": "2016-11-08",
+            "lifecycle": "eol_classic",
+            "source": "https://alpinelinux.org/posts/alpine-3.4.6-released/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.4/releases/x86/",
+              "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.4/releases/x86_64/"
+            },
+            "build_number": null,
+            "notes": "v3.4 时期标准安装盘文件名为 alpine-3.4.6，自 v3.5 起正式定名为 alpine-standard"
           }
         ]
       }

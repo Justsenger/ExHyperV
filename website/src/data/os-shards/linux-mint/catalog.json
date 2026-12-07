@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "linux-mint",
   "os_type": "LinuxMint",
-  "checked_on": "2026-12-06",
-  "scope_note": "主线 19 至 22 各大版本最新点版（合列 Cinnamon、MATE、Xfce 及 21.3 Edge）与 LMDE 5 至 7。",
+  "checked_on": "2026-12-07",
+  "scope_note": "主线 7 至 22.3 各大版本最终点版及 27 Beta（含 HWE 7.0 与 Edge 变体、Cinnamon/MATE/Xfce/KDE/GNOME/LXDE/Fluxbox）与 LMDE 2 至 7。",
   "category": {
     "name": "Linux Mint",
     "icon": "LinuxMint",
@@ -12,6 +12,22 @@
         "key": "main",
         "name": "Main",
         "devices": [
+          {
+            "name": "Linux Mint 27 Beta",
+            "codename": "linux-mint-27-beta",
+            "release_version": "27-beta",
+            "lifecycle": "active",
+            "source": "https://blog.linuxmint.com/?p=5120",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://mirrors.edge.kernel.org/linuxmint/testing/"
+            },
+            "release_date": "2026-11-27"
+          },
           {
             "name": "Linux Mint 22.3",
             "codename": "linux-mint-22-3",
@@ -77,6 +93,222 @@
               "x86": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/"
             },
             "release_date": "2019-12-18"
+          },
+          {
+            "name": "Linux Mint 18.3",
+            "codename": "linux-mint-18-3",
+            "release_version": "18.3",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=3457",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/18.3/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/18.3/"
+            },
+            "release_date": "2017-11-27"
+          },
+          {
+            "name": "Linux Mint 17.3",
+            "codename": "linux-mint-17-3",
+            "release_version": "17.3",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=2947",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/17.3/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/17.3/"
+            },
+            "release_date": "2015-12-04"
+          },
+          {
+            "name": "Linux Mint 16",
+            "codename": "linux-mint-16",
+            "release_version": "16",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=2489",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/16/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/16/"
+            },
+            "release_date": "2013-11-30"
+          },
+          {
+            "name": "Linux Mint 15",
+            "codename": "linux-mint-15",
+            "release_version": "15",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=2366",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/15/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/15/"
+            },
+            "release_date": "2013-05-29"
+          },
+          {
+            "name": "Linux Mint 14.1",
+            "codename": "linux-mint-14-1",
+            "release_version": "14.1",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=2234",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/14/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/14/"
+            },
+            "release_date": "2012-11-30"
+          },
+          {
+            "name": "Linux Mint 13",
+            "codename": "linux-mint-13",
+            "release_version": "13",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=2031",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/13/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/13/"
+            },
+            "release_date": "2012-05-23"
+          },
+          {
+            "name": "Linux Mint 12",
+            "codename": "linux-mint-12",
+            "release_version": "12",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=1889",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/12/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/12/"
+            },
+            "release_date": "2011-11-26"
+          },
+          {
+            "name": "Linux Mint 11",
+            "codename": "linux-mint-11",
+            "release_version": "11",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=1760",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/11/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/11/"
+            },
+            "release_date": "2011-05-26"
+          },
+          {
+            "name": "Linux Mint 10",
+            "codename": "linux-mint-10",
+            "release_version": "10",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=1581",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/10/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/10/"
+            },
+            "release_date": "2010-11-12"
+          },
+          {
+            "name": "Linux Mint 9",
+            "codename": "linux-mint-9",
+            "release_version": "9",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=1403",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/9/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/9/"
+            },
+            "release_date": "2010-05-18"
+          },
+          {
+            "name": "Linux Mint 8",
+            "codename": "linux-mint-8",
+            "release_version": "8",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=1155",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/8/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/8/"
+            },
+            "release_date": "2009-11-28"
+          },
+          {
+            "name": "Linux Mint 7",
+            "codename": "linux-mint-7",
+            "release_version": "7",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=847",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/7/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/stable/7/"
+            },
+            "release_date": "2009-05-26"
           }
         ]
       },
@@ -135,6 +367,60 @@
               "x86": "https://mirrors.edge.kernel.org/linuxmint/debian/"
             },
             "release_date": "2022-03-20"
+          },
+          {
+            "name": "LMDE 4",
+            "codename": "linux-mint-lmde-4",
+            "release_version": "4",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=3867",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://mirrors.edge.kernel.org/linuxmint/debian/",
+              "x86": "https://mirrors.edge.kernel.org/linuxmint/debian/"
+            },
+            "release_date": "2020-03-20"
+          },
+          {
+            "name": "LMDE 3",
+            "codename": "linux-mint-lmde-3",
+            "release_version": "3",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=3633",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/debian/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/debian/"
+            },
+            "release_date": "2018-08-31"
+          },
+          {
+            "name": "LMDE 2",
+            "codename": "linux-mint-lmde-2",
+            "release_version": "2",
+            "lifecycle": "eol_classic",
+            "source": "https://blog.linuxmint.com/?p=3232",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/debian/",
+              "x86": "https://ftp.udx.icscoe.jp/Linux/linuxmint/iso/debian/"
+            },
+            "release_date": "2017-03-13"
           }
         ]
       }

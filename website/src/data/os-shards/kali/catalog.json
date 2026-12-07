@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "kali",
   "os_type": "Kali",
-  "checked_on": "2026-12-06",
-  "scope_note": "最新季度正式版（合列 Installer、Live、Hyper-V VM 与 Purple）及前三个年度末版归档。",
+  "checked_on": "2026-12-07",
+  "scope_note": "覆盖 Rolling 当前主线（含 Installer、Netinst、Purple、Hyper-V/VMware/VirtualBox/QEMU VM、Live/Everything 种子与 Weekly 目录）及 2013 至 2025 全部年度里程碑正式归档。",
   "category": {
     "name": "Kali Linux",
     "icon": "Kali",
@@ -91,6 +91,190 @@
               "x86": "https://old.kali.org/kali-images/kali-2023.4/"
             },
             "release_date": "2023-12-05"
+          },
+          {
+            "name": "Kali Linux 2022.4",
+            "codename": "kali-2022-4",
+            "release_version": "2022.4",
+            "lifecycle": "eol_classic",
+            "source": "https://old.kali.org/kali-images/kali-2022.4/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://old.kali.org/kali-images/kali-2022.4/",
+              "arm64": "https://old.kali.org/kali-images/kali-2022.4/",
+              "x86": "https://old.kali.org/kali-images/kali-2022.4/"
+            },
+            "release_date": "2022-12-06"
+          },
+          {
+            "name": "Kali Linux 2021.4a",
+            "codename": "kali-2021-4a",
+            "release_version": "2021.4a",
+            "lifecycle": "eol_classic",
+            "source": "https://old.kali.org/kali-images/kali-2021.4a/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://old.kali.org/kali-images/kali-2021.4a/",
+              "arm64": "https://old.kali.org/kali-images/kali-2021.4a/",
+              "x86": "https://old.kali.org/kali-images/kali-2021.4a/"
+            },
+            "release_date": "2021-12-23"
+          },
+          {
+            "name": "Kali Linux 2020.4",
+            "codename": "kali-2020-4",
+            "release_version": "2020.4",
+            "lifecycle": "eol_classic",
+            "source": "https://old.kali.org/kali-images/kali-2020.4/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://old.kali.org/kali-images/kali-2020.4/",
+              "x86": "https://old.kali.org/kali-images/kali-2020.4/"
+            },
+            "release_date": "2020-11-18"
+          },
+          {
+            "name": "Kali Linux 2019.4",
+            "codename": "kali-2019-4",
+            "release_version": "2019.4",
+            "lifecycle": "eol_classic",
+            "source": "https://old.kali.org/kali-images/kali-2019.4/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://old.kali.org/kali-images/kali-2019.4/",
+              "x86": "https://old.kali.org/kali-images/kali-2019.4/"
+            },
+            "release_date": "2019-11-26"
+          },
+          {
+            "name": "Kali Linux 2018.4",
+            "codename": "kali-2018-4",
+            "release_version": "2018.4",
+            "lifecycle": "eol_classic",
+            "source": "https://old.kali.org/kali-images/kali-2018.4/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://old.kali.org/kali-images/kali-2018.4/",
+              "x86": "https://old.kali.org/kali-images/kali-2018.4/"
+            },
+            "release_date": "2018-10-29"
+          },
+          {
+            "name": "Kali Linux 2017.3",
+            "codename": "kali-2017-3",
+            "release_version": "2017.3",
+            "lifecycle": "eol_classic",
+            "source": "https://old.kali.org/kali-images/kali-2017.3/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://old.kali.org/kali-images/kali-2017.3/",
+              "x86": "https://old.kali.org/kali-images/kali-2017.3/"
+            },
+            "release_date": "2017-11-21"
+          },
+          {
+            "name": "Kali Linux 2016.2",
+            "codename": "kali-2016-2",
+            "release_version": "2016.2",
+            "lifecycle": "eol_classic",
+            "source": "https://old.kali.org/kali-images/kali-2016.2/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://old.kali.org/kali-images/kali-2016.2/",
+              "x86": "https://old.kali.org/kali-images/kali-2016.2/"
+            },
+            "release_date": "2016-08-31"
+          },
+          {
+            "name": "Kali Linux 2.0",
+            "codename": "kali-2-0",
+            "release_version": "2.0",
+            "lifecycle": "eol_classic",
+            "source": "https://old.kali.org/kali-images/kali-2.0/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://old.kali.org/kali-images/kali-2.0/",
+              "x86": "https://old.kali.org/kali-images/kali-2.0/"
+            },
+            "release_date": "2015-08-11"
+          },
+          {
+            "name": "Kali Linux 1.1.0a",
+            "codename": "kali-1-1-0a",
+            "release_version": "1.1.0a",
+            "lifecycle": "eol_classic",
+            "source": "https://old.kali.org/kali-images/kali-1.1.0a/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://old.kali.org/kali-images/kali-1.1.0a/",
+              "x86": "https://old.kali.org/kali-images/kali-1.1.0a/"
+            },
+            "release_date": "2015-03-13"
+          },
+          {
+            "name": "Kali Linux 1.0.0",
+            "codename": "kali-1-0-0",
+            "release_version": "1.0.0",
+            "lifecycle": "eol_classic",
+            "source": "https://old.kali.org/kali-images/kali-1.0.0/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://old.kali.org/kali-images/kali-1.0.0/",
+              "x86": "https://old.kali.org/kali-images/kali-1.0.0/"
+            },
+            "release_date": "2013-03-13"
           }
         ]
       }

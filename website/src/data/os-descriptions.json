@@ -573,7 +573,16 @@
     "Android::PrimeOS": "{name} 是面向桌面多窗口与键鼠映射优化的 Android-x86 发行版，适合体验桌面办公与轻量应用。",
     "Android::LineageOS TV x86": "{name} 是基于 LineageOS 21.0 移植的 x86_64 Android TV 系统，适合大屏媒体播放与虚拟机测试。",
     "Android::Remix OS": "{name} 是经典的 PC 桌面化 Android 发行版归档，提供接近传统桌面的任务栏与多窗口交互体验。",
-    "Android::OpenThos": "{name} 是基于 Android 8.1 打造的开源桌面操作系统，支持多窗口运行与通用 x64 磁盘镜像引导。"
+    "Android::OpenThos": "{name} 是基于 Android 8.1 打造的开源桌面操作系统，支持多窗口运行与通用 x64 磁盘镜像引导。",
+    "Fedora::Cloud": "{name} 是面向云平台与虚拟化环境优化的轻量 Linux 镜像，提供开箱可用的 QCOW2 与 VHD 通用云磁盘格式。",
+    "Fedora::Classic": "{name} 为 Fedora 早期历史正式版本归档，提供传统 DVD、网络安装与早期 Live 光盘镜像，适合怀旧与兼容环境测试。",
+    "AlmaLinux::Kitten": "{name} 是面向下一代企业级 Linux 生态的社区预览分支，与常规生产版本并行演进，适合提前验证新内核与软件兼容性。",
+    "Arch Linux::Archive": "{name} 是 Arch Linux 官方归档的年度收官镜像快照，保留对应时期内核与软件包集合，适合历史环境复现与镜像验证。",
+    "Manjaro::Archive": "{name} 保留 Manjaro 历史主要分支末版安装盘，适合历史环境复现、内核对照与离线安装测试。",
+    "Manjaro::ARM Generic EFI": "{name} 是面向标准 UEFI 固件的 Manjaro ARM 通用磁盘镜像，不绑定特定开发板，适合在虚拟化环境中引导部署。",
+    "openSUSE::Classic Archive": "{name} 是 openSUSE 启用 Leap 命名体系前的经典发行版归档，保留早期桌面与服务器环境，适合历史复现与 32 位兼容性测试。",
+    "deepin::Live System": "{name} 是深度操作系统官方提供的轻量级 Live 应急维护光盘，无需安装即可启动排查故障与开展系统数据救援。",
+    "TrueNAS::FreeNAS Archive": "{name} 是更名为 TrueNAS CORE 之前的经典 FreeNAS 历史归档版本，基于 FreeBSD 与 OpenZFS 构建，适合早期存储环境兼容复现。"
   },
   "family_templates": {
     "Windows": "{name} 是微软推出的 Windows 操作系统发行版本，覆盖对应时期的桌面、服务器或专用平台计算生态。",

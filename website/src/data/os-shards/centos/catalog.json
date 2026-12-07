@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "centos",
   "os_type": "CentOS",
-  "checked_on": "2026-12-06",
-  "scope_note": "CentOS Stream 8 至 10 与 CentOS Linux 6 至 8 的最终点版。",
+  "checked_on": "2026-12-07",
+  "scope_note": "覆盖 CentOS Stream 8 至 10 持续交付主线与 CentOS Linux 2.1 至 8.5.2111 各大分支末版，聚合 DVD、Minimal、Boot、NetInstall 与 GenericCloud 等通用开箱镜像。",
   "category": {
     "name": "CentOS",
     "icon": "CentOS",
@@ -11,13 +11,17 @@
       {
         "key": "stream",
         "name": "Stream",
+        "primary_ids": [
+          "centos-stream-10",
+          "centos-stream-9"
+        ],
         "devices": [
           {
             "name": "CentOS Stream 10",
             "codename": "centos-stream-10",
             "release_version": "10",
             "lifecycle": "rolling",
-            "source": "https://mirror.stream.centos.org/10-stream/",
+            "source": "https://www.centos.org/centos10/",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
@@ -25,16 +29,17 @@
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/",
-              "arm64": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/"
-            }
+              "x64": "https://mirrors.centos.org/mirrorlist?path=/10-stream/BaseOS/x86_64/iso/&protocol=https",
+              "arm64": "https://mirrors.centos.org/mirrorlist?path=/10-stream/BaseOS/aarch64/iso/&protocol=https"
+            },
+            "notes": "RHEL 10 持续交付上游滚动分支，提供 DVD ISO、Boot ISO 与 GenericCloud QCOW2 云镜像。"
           },
           {
             "name": "CentOS Stream 9",
             "codename": "centos-stream-9",
             "release_version": "9",
             "lifecycle": "rolling",
-            "source": "https://mirror.stream.centos.org/9-stream/",
+            "source": "https://www.centos.org/stream9/",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
@@ -42,16 +47,18 @@
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/",
-              "arm64": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/"
-            }
+              "x64": "https://mirrors.centos.org/mirrorlist?path=/9-stream/BaseOS/x86_64/iso/&protocol=https",
+              "arm64": "https://mirrors.centos.org/mirrorlist?path=/9-stream/BaseOS/aarch64/iso/&protocol=https"
+            },
+            "notes": "RHEL 9 持续交付上游滚动分支，提供 DVD ISO、Boot ISO 与 GenericCloud QCOW2 云镜像。"
           },
           {
             "name": "CentOS Stream 8",
             "codename": "centos-stream-8",
             "release_version": "8",
             "lifecycle": "eol_classic",
-            "source": "https://vault.centos.org/8-stream/",
+            "release_date": "2019-09-24",
+            "source": "https://linuxsoft.cern.ch/centos-vault/8-stream/",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
@@ -59,23 +66,29 @@
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://vault.centos.org/8-stream/isos/x86_64/",
-              "arm64": "https://vault.centos.org/8-stream/isos/aarch64/"
+              "x64": "https://linuxsoft.cern.ch/centos-vault/8-stream/isos/x86_64/",
+              "arm64": "https://linuxsoft.cern.ch/centos-vault/8-stream/isos/aarch64/"
             },
-            "release_date": "2019-09-24"
+            "notes": "CentOS 转型滚动上游后的初代 Stream 分支，2024-05-31 结束维护，归档末版构建 20240603.0。"
           }
         ]
       },
       {
         "key": "linux-archive",
         "name": "Linux Archive",
+        "primary_ids": [
+          "centos-linux-8-5-2111",
+          "centos-linux-7-9-2009",
+          "centos-linux-6-10"
+        ],
         "devices": [
           {
             "name": "CentOS Linux 8.5.2111",
             "codename": "centos-linux-8-5-2111",
             "release_version": "8.5.2111",
             "lifecycle": "eol_classic",
-            "source": "https://vault.centos.org/8.5.2111/",
+            "release_date": "2021-11-16",
+            "source": "https://linuxsoft.cern.ch/centos-vault/8.5.2111/",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
@@ -83,35 +96,39 @@
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://vault.centos.org/8.5.2111/isos/x86_64/",
-              "arm64": "https://vault.centos.org/8.5.2111/isos/aarch64/"
+              "x64": "https://linuxsoft.cern.ch/centos-vault/8.5.2111/isos/x86_64/",
+              "arm64": "https://linuxsoft.cern.ch/centos-vault/8.5.2111/isos/aarch64/"
             },
-            "release_date": "2021-11-16"
+            "notes": "CentOS Linux 8 系列最终点版，对应 RHEL 8.5 二进制兼容生态，提供 DVD 与 Boot ISO。"
           },
           {
             "name": "CentOS Linux 7.9.2009",
             "codename": "centos-linux-7-9-2009",
             "release_version": "7.9.2009",
             "lifecycle": "eol_classic",
-            "source": "https://vault.centos.org/7.9.2009/",
+            "release_date": "2020-11-12",
+            "source": "https://linuxsoft.cern.ch/centos-vault/7.9.2009/",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
-              "arm64"
+              "arm64",
+              "x86"
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://vault.centos.org/7.9.2009/isos/x86_64/",
-              "arm64": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/"
+              "x64": "https://linuxsoft.cern.ch/centos-vault/7.9.2009/isos/x86_64/",
+              "arm64": "https://linuxsoft.cern.ch/centos-vault/altarch/7.9.2009/isos/aarch64/",
+              "x86": "https://linuxsoft.cern.ch/centos-vault/altarch/7.9.2009/isos/i386/"
             },
-            "release_date": "2020-11-12"
+            "notes": "CentOS Linux 7 系列最终点版，x64 提供 2207-02 安全引导更新镜像与 GenericCloud 2211 云镜像，ARM64 与 32 位 x86 通过 AltArch 归档提供。"
           },
           {
             "name": "CentOS Linux 6.10",
             "codename": "centos-linux-6-10",
             "release_version": "6.10",
             "lifecycle": "eol_classic",
-            "source": "https://vault.centos.org/6.10/",
+            "release_date": "2018-07-03",
+            "source": "https://linuxsoft.cern.ch/centos-vault/6.10/",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
@@ -119,10 +136,84 @@
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://vault.centos.org/6.10/isos/x86_64/",
-              "x86": "https://vault.centos.org/6.10/isos/i386/"
+              "x64": "https://linuxsoft.cern.ch/centos-vault/6.10/isos/x86_64/",
+              "x86": "https://linuxsoft.cern.ch/centos-vault/6.10/isos/i386/"
             },
-            "release_date": "2018-07-03"
+            "notes": "CentOS Linux 6 系列最终点版，保留 SysVinit 启动体系，提供 DVD-1、Minimal、NetInstall、LiveDVD 与 GenericCloud 镜像。"
+          },
+          {
+            "name": "CentOS Linux 5.11",
+            "codename": "centos-linux-5-11",
+            "release_version": "5.11",
+            "lifecycle": "eol_classic",
+            "release_date": "2014-09-30",
+            "source": "https://linuxsoft.cern.ch/centos-vault/5.11/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://linuxsoft.cern.ch/centos-vault/5.11/isos/x86_64/",
+              "x86": "https://linuxsoft.cern.ch/centos-vault/5.11/isos/i386/"
+            },
+            "notes": "CentOS Linux 5 系列最终点版，提供双 DVD 首盘与网络安装 NetInstall ISO。"
+          },
+          {
+            "name": "CentOS Linux 4.9",
+            "codename": "centos-linux-4-9",
+            "release_version": "4.9",
+            "lifecycle": "eol_classic",
+            "release_date": "2011-03-02",
+            "source": "https://linuxsoft.cern.ch/centos-vault/4.9/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://linuxsoft.cern.ch/centos-vault/4.9/os/x86_64/images/",
+              "x86": "https://linuxsoft.cern.ch/centos-vault/4.9/os/i386/images/"
+            },
+            "notes": "CentOS Linux 4 系列最终点版，按官方说明上游未重制 4.9 全量安装盘，提供 4.9 网络引导 Boot ISO 与归档目录下的 4.8 CD-1 安装盘。"
+          },
+          {
+            "name": "CentOS Linux 3.9",
+            "codename": "centos-linux-3-9",
+            "release_version": "3.9",
+            "lifecycle": "eol_classic",
+            "release_date": "2007-07-26",
+            "source": "https://linuxsoft.cern.ch/centos-vault/3.9/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://linuxsoft.cern.ch/centos-vault/3.9/isos/x86_64/",
+              "x86": "https://linuxsoft.cern.ch/centos-vault/3.9/isos/i386/"
+            },
+            "notes": "CentOS Linux 3 系列最终点版，提供单盘 Server CD、CD-1 与 Boot ISO。"
+          },
+          {
+            "name": "CentOS 2.1",
+            "codename": "centos-linux-2-1",
+            "release_version": "2.1",
+            "lifecycle": "eol_classic",
+            "release_date": "2004-05-14",
+            "source": "https://linuxsoft.cern.ch/centos-vault/2.1/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86"
+            ],
+            "default_architecture": "x86",
+            "architecture_sources": {
+              "x86": "https://linuxsoft.cern.ch/centos-vault/2.1/final/isos/"
+            },
+            "notes": "CentOS 项目首个历史正式发行版，仅支持 32 位 x86 架构，提供 Disc-1 与 Boot ISO。"
           }
         ]
       }

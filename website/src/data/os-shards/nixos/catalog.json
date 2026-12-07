@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "nixos",
   "os_type": "NixOS",
-  "checked_on": "2026-12-06",
-  "scope_note": "Graphical 覆盖 22.11 至 26.11 的九个半年版，Minimal 覆盖最近五个半年版。",
+  "checked_on": "2026-12-07",
+  "scope_note": "覆盖 NixOS 13.10 至 26.11 全部 26 个正式半年分支最终构建，分为 Graphical（含统一 Graphical ISO、GNOME ISO、KDE Plasma ISO 与 VirtualBox OVA）与 Minimal（极简安装 ISO），涵盖 x64、arm64 与历史 x86 通用架构。",
   "category": {
     "name": "NixOS",
     "icon": "NixOS",
@@ -16,6 +16,7 @@
             "name": "NixOS 26.11 Graphical",
             "codename": "nixos-graphical-26-11",
             "release_version": "26.11",
+            "release_date": "2026-12-03",
             "lifecycle": "active",
             "source": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
             "evidence": "official-release-index",
@@ -28,15 +29,15 @@
               "x64": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
               "arm64": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316"
             },
-            "notes": "官方提供统一 Graphical 安装盘，桌面在安装时选择（含 GNOME 与 Plasma）。",
-            "release_date": "2026-12-03"
+            "notes": "官方提供统一 Graphical 安装盘，可在安装器中选择 GNOME 或 KDE Plasma 桌面（nixos-26.11.937.dd3cfcafd316）。"
           },
           {
             "name": "NixOS 26.05 Graphical",
             "codename": "nixos-graphical-26-05",
             "release_version": "26.05",
+            "release_date": "2026-05-30",
             "lifecycle": "active",
-            "source": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "source": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
@@ -44,16 +45,16 @@
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
-              "arm64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff"
+              "x64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6",
+              "arm64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6"
             },
-            "notes": "官方提供统一 Graphical 安装盘，桌面在安装时选择（含 GNOME 与 Plasma）。",
-            "release_date": "2026-05-30"
+            "notes": "官方提供统一 Graphical 安装盘，可在安装器中选择 GNOME 或 KDE Plasma 桌面（nixos-26.05.15675.3c1b4aef12b6）。"
           },
           {
             "name": "NixOS 25.11 Graphical",
             "codename": "nixos-graphical-25-11",
             "release_version": "25.11",
+            "release_date": "2025-11-30",
             "lifecycle": "eol_classic",
             "source": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
             "evidence": "official-release-index",
@@ -66,13 +67,13 @@
               "x64": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
               "arm64": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91"
             },
-            "notes": "官方提供统一 Graphical 安装盘，桌面在安装时选择（含 GNOME 与 Plasma）。",
-            "release_date": "2025-11-30"
+            "notes": "官方提供统一 Graphical 安装盘，可在安装器中选择 GNOME 或 KDE Plasma 桌面（nixos-25.11.12484.b6018f87da91）。"
           },
           {
             "name": "NixOS 25.05 Graphical",
             "codename": "nixos-graphical-25-05",
             "release_version": "25.05",
+            "release_date": "2025-05-23",
             "lifecycle": "eol_classic",
             "source": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
             "evidence": "official-release-index",
@@ -85,13 +86,13 @@
               "x64": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
               "arm64": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917"
             },
-            "notes": "官方提供统一 Graphical 安装盘，桌面在安装时选择（含 GNOME 与 Plasma）。",
-            "release_date": "2025-05-23"
+            "notes": "官方提供统一 Graphical 安装盘，可在安装器中选择 GNOME 或 KDE Plasma 桌面（nixos-25.05.813814.ac62194c3917）。"
           },
           {
             "name": "NixOS 24.11 Graphical",
             "codename": "nixos-graphical-24-11",
             "release_version": "24.11",
+            "release_date": "2024-11-30",
             "lifecycle": "eol_classic",
             "source": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
             "evidence": "official-release-index",
@@ -104,13 +105,13 @@
               "x64": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
               "arm64": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9"
             },
-            "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
-            "release_date": "2024-11-28"
+            "notes": "收拢 GNOME ISO 与 KDE Plasma 6 ISO 桌面安装介质（nixos-24.11.719113.50ab793786d9）。"
           },
           {
             "name": "NixOS 24.05 Graphical",
             "codename": "nixos-graphical-24-05",
             "release_version": "24.05",
+            "release_date": "2024-05-31",
             "lifecycle": "eol_classic",
             "source": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
             "evidence": "official-release-index",
@@ -123,13 +124,13 @@
               "x64": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
               "arm64": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f"
             },
-            "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
-            "release_date": "2024-05-31"
+            "notes": "收拢 GNOME ISO、KDE Plasma 6 ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-24.05.7376.b134951a4c9f）。"
           },
           {
             "name": "NixOS 23.11 Graphical",
             "codename": "nixos-graphical-23-11",
             "release_version": "23.11",
+            "release_date": "2023-11-29",
             "lifecycle": "eol_classic",
             "source": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
             "evidence": "official-release-index",
@@ -142,13 +143,13 @@
               "x64": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
               "arm64": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592"
             },
-            "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
-            "release_date": "2023-11-29"
+            "notes": "收拢 GNOME ISO、KDE Plasma 5 ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-23.11.7870.205fd4226592）。"
           },
           {
             "name": "NixOS 23.05 Graphical",
             "codename": "nixos-graphical-23-05",
             "release_version": "23.05",
+            "release_date": "2023-05-31",
             "lifecycle": "eol_classic",
             "source": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
             "evidence": "official-release-index",
@@ -161,13 +162,13 @@
               "x64": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
               "arm64": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff"
             },
-            "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
-            "release_date": "2023-05-31"
+            "notes": "收拢 GNOME ISO、KDE Plasma 5 ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-23.05.5533.70bdadeb94ff）。"
           },
           {
             "name": "NixOS 22.11 Graphical",
             "codename": "nixos-graphical-22-11",
             "release_version": "22.11",
+            "release_date": "2022-11-30",
             "lifecycle": "eol_classic",
             "source": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
             "evidence": "official-release-index",
@@ -180,8 +181,302 @@
               "x64": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
               "arm64": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4"
             },
-            "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
-            "release_date": "2022-11-30"
+            "notes": "收拢 GNOME ISO、KDE Plasma 5 ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-22.11.4773.ea4c80b39be4）。"
+          },
+          {
+            "name": "NixOS 22.05 Graphical",
+            "codename": "nixos-graphical-22-05",
+            "release_version": "22.05",
+            "release_date": "2022-05-30",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d"
+            },
+            "notes": "收拢 GNOME ISO、KDE Plasma 5 ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-22.05.4694.380be19fbd2d）。"
+          },
+          {
+            "name": "NixOS 21.11 Graphical",
+            "codename": "nixos-graphical-21-11",
+            "release_version": "21.11",
+            "release_date": "2021-11-30",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918"
+            },
+            "notes": "收拢 GNOME ISO、KDE Plasma 5 ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-21.11.337975.eabc3821918）。"
+          },
+          {
+            "name": "NixOS 21.05 Graphical",
+            "codename": "nixos-graphical-21-05",
+            "release_version": "21.05",
+            "release_date": "2021-05-31",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2"
+            },
+            "notes": "收拢 GNOME ISO、KDE Plasma 5 ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-21.05.4737.022caabb5f2）。"
+          },
+          {
+            "name": "NixOS 20.09 Graphical",
+            "codename": "nixos-graphical-20-09",
+            "release_version": "20.09",
+            "release_date": "2020-10-27",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9"
+            },
+            "notes": "收拢 GNOME ISO、KDE Plasma 5 ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-20.09.4407.1c1f5649bb9）。"
+          },
+          {
+            "name": "NixOS 20.03 Graphical",
+            "codename": "nixos-graphical-20-03",
+            "release_version": "20.03",
+            "release_date": "2020-04-20",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/20.03/nixos-20.03.3330.1db42b7fe38",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/20.03/nixos-20.03.3330.1db42b7fe38"
+            },
+            "notes": "20.03 正式发布目录提供 KDE Plasma 5 ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-20.03.3330.1db42b7fe38）。"
+          },
+          {
+            "name": "NixOS 19.09 Graphical",
+            "codename": "nixos-graphical-19-09",
+            "release_version": "19.09",
+            "release_date": "2019-10-09",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/19.09/nixos-19.09.2522.75f4ba05c63",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/19.09/nixos-19.09.2522.75f4ba05c63"
+            },
+            "notes": "收拢传统统一 Graphical ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-19.09.2522.75f4ba05c63）。"
+          },
+          {
+            "name": "NixOS 19.03 Graphical",
+            "codename": "nixos-graphical-19-03",
+            "release_version": "19.03",
+            "release_date": "2019-04-11",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/19.03/nixos-19.03.173691.34c7eb7545d",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/19.03/nixos-19.03.173691.34c7eb7545d"
+            },
+            "notes": "收拢传统统一 Graphical ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-19.03.173691.34c7eb7545d）。"
+          },
+          {
+            "name": "NixOS 18.09 Graphical",
+            "codename": "nixos-graphical-18-09",
+            "release_version": "18.09",
+            "release_date": "2018-10-05",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/18.09/nixos-18.09.2574.a7e559a5504",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/18.09/nixos-18.09.2574.a7e559a5504"
+            },
+            "notes": "收拢传统统一 Graphical ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-18.09.2574.a7e559a5504）。"
+          },
+          {
+            "name": "NixOS 18.03 Graphical",
+            "codename": "nixos-graphical-18-03",
+            "release_version": "18.03",
+            "release_date": "2018-04-04",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/18.03/nixos-18.03.133402.cb0e20d6db9",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/18.03/nixos-18.03.133402.cb0e20d6db9"
+            },
+            "notes": "收拢传统统一 Graphical ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-18.03.133402.cb0e20d6db9）。"
+          },
+          {
+            "name": "NixOS 17.09 Graphical",
+            "codename": "nixos-graphical-17-09",
+            "release_version": "17.09",
+            "release_date": "2017-09-29",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/17.09/nixos-17.09.3269.14f9ee66e63",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/17.09/nixos-17.09.3269.14f9ee66e63"
+            },
+            "notes": "收拢传统统一 Graphical ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-17.09.3269.14f9ee66e63）。"
+          },
+          {
+            "name": "NixOS 17.03 Graphical",
+            "codename": "nixos-graphical-17-03",
+            "release_version": "17.03",
+            "release_date": "2017-03-31",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/17.03/nixos-17.03.1949.78e9665b48f",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/17.03/nixos-17.03.1949.78e9665b48f"
+            },
+            "notes": "收拢传统统一 Graphical ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-17.03.1949.78e9665b48f）。"
+          },
+          {
+            "name": "NixOS 16.09 Graphical",
+            "codename": "nixos-graphical-16-09",
+            "release_version": "16.09",
+            "release_date": "2016-09-30",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/16.09/nixos-16.09.1943.25f4906da6",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/16.09/nixos-16.09.1943.25f4906da6"
+            },
+            "notes": "收拢传统统一 Graphical ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-16.09.1943.25f4906da6）。"
+          },
+          {
+            "name": "NixOS 16.03 Graphical",
+            "codename": "nixos-graphical-16-03",
+            "release_version": "16.03",
+            "release_date": "2016-03-31",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/16.03/nixos-16.03.1349.dda40aa8d1",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/16.03/nixos-16.03.1349.dda40aa8d1"
+            },
+            "notes": "收拢传统统一 Graphical ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-16.03.1349.dda40aa8d1）。"
+          },
+          {
+            "name": "NixOS 15.09 Graphical",
+            "codename": "nixos-graphical-15-09",
+            "release_version": "15.09",
+            "release_date": "2015-09-30",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/15.09/nixos-15.09.1262.3727911",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/15.09/nixos-15.09.1262.3727911"
+            },
+            "notes": "收拢传统统一 Graphical ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-15.09.1262.3727911）。"
+          },
+          {
+            "name": "NixOS 14.12 Graphical",
+            "codename": "nixos-graphical-14-12",
+            "release_version": "14.12",
+            "release_date": "2014-12-30",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/?prefix=nixos/14.12/nixos-14.12.885.b373bf9/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/?prefix=nixos/14.12/nixos-14.12.885.b373bf9/",
+              "x86": "https://releases.nixos.org/?prefix=nixos/14.12/nixos-14.12.885.b373bf9/"
+            },
+            "notes": "收拢传统统一 Graphical ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-14.12.885.b373bf9）。"
+          },
+          {
+            "name": "NixOS 14.04 Graphical",
+            "codename": "nixos-graphical-14-04",
+            "release_version": "14.04",
+            "release_date": "2014-04-30",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/?prefix=nixos/14.04/nixos-14.04.630.8a3eea0/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/?prefix=nixos/14.04/nixos-14.04.630.8a3eea0/",
+              "x86": "https://releases.nixos.org/?prefix=nixos/14.04/nixos-14.04.630.8a3eea0/"
+            },
+            "notes": "收拢传统统一 Graphical ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-14.04.630.8a3eea0）。"
+          },
+          {
+            "name": "NixOS 13.10 Graphical",
+            "codename": "nixos-graphical-13-10",
+            "release_version": "13.10",
+            "release_date": "2013-10-31",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/?prefix=nixos/13.10/nixos-13.10.35728.91e952a/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/?prefix=nixos/13.10/nixos-13.10.35728.91e952a/",
+              "x86": "https://releases.nixos.org/?prefix=nixos/13.10/nixos-13.10.35728.91e952a/"
+            },
+            "notes": "收拢传统统一 Graphical ISO 与官方 VirtualBox OVA 虚拟机镜像（nixos-13.10.35728.91e952a）。"
           }
         ]
       },
@@ -193,6 +488,7 @@
             "name": "NixOS 26.11 Minimal",
             "codename": "nixos-minimal-26-11",
             "release_version": "26.11",
+            "release_date": "2026-12-03",
             "lifecycle": "active",
             "source": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
             "evidence": "official-release-index",
@@ -204,15 +500,15 @@
             "architecture_sources": {
               "x64": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
               "arm64": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316"
-            },
-            "release_date": "2026-12-03"
+            }
           },
           {
             "name": "NixOS 26.05 Minimal",
             "codename": "nixos-minimal-26-05",
             "release_version": "26.05",
+            "release_date": "2026-05-30",
             "lifecycle": "active",
-            "source": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "source": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
@@ -220,15 +516,15 @@
             ],
             "default_architecture": "x64",
             "architecture_sources": {
-              "x64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
-              "arm64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff"
-            },
-            "release_date": "2026-05-30"
+              "x64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6",
+              "arm64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15675.3c1b4aef12b6"
+            }
           },
           {
             "name": "NixOS 25.11 Minimal",
             "codename": "nixos-minimal-25-11",
             "release_version": "25.11",
+            "release_date": "2025-11-30",
             "lifecycle": "eol_classic",
             "source": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
             "evidence": "official-release-index",
@@ -240,13 +536,13 @@
             "architecture_sources": {
               "x64": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
               "arm64": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91"
-            },
-            "release_date": "2025-11-30"
+            }
           },
           {
             "name": "NixOS 25.05 Minimal",
             "codename": "nixos-minimal-25-05",
             "release_version": "25.05",
+            "release_date": "2025-05-23",
             "lifecycle": "eol_classic",
             "source": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
             "evidence": "official-release-index",
@@ -258,13 +554,13 @@
             "architecture_sources": {
               "x64": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
               "arm64": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917"
-            },
-            "release_date": "2025-05-23"
+            }
           },
           {
             "name": "NixOS 24.11 Minimal",
             "codename": "nixos-minimal-24-11",
             "release_version": "24.11",
+            "release_date": "2024-11-30",
             "lifecycle": "eol_classic",
             "source": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
             "evidence": "official-release-index",
@@ -276,8 +572,403 @@
             "architecture_sources": {
               "x64": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
               "arm64": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9"
+            }
+          },
+          {
+            "name": "NixOS 24.05 Minimal",
+            "codename": "nixos-minimal-24-05",
+            "release_version": "24.05",
+            "release_date": "2024-05-31",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+              "arm64": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f"
+            }
+          },
+          {
+            "name": "NixOS 23.11 Minimal",
+            "codename": "nixos-minimal-23-11",
+            "release_version": "23.11",
+            "release_date": "2023-11-29",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+              "arm64": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+              "x86": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592"
+            }
+          },
+          {
+            "name": "NixOS 23.05 Minimal",
+            "codename": "nixos-minimal-23-05",
+            "release_version": "23.05",
+            "release_date": "2023-05-31",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+              "arm64": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+              "x86": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff"
+            }
+          },
+          {
+            "name": "NixOS 22.11 Minimal",
+            "codename": "nixos-minimal-22-11",
+            "release_version": "22.11",
+            "release_date": "2022-11-30",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+              "arm64": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+              "x86": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4"
+            }
+          },
+          {
+            "name": "NixOS 22.05 Minimal",
+            "codename": "nixos-minimal-22-05",
+            "release_version": "22.05",
+            "release_date": "2022-05-30",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d",
+              "arm64": "https://releases.nixos.org/nixos/22.05-aarch64/nixos-22.05.4694.380be19fbd2d",
+              "x86": "https://releases.nixos.org/nixos/22.05/nixos-22.05.4694.380be19fbd2d"
             },
-            "release_date": "2024-11-28"
+            "notes": "arm64 极简安装盘由官方对应版本的 aarch64 独立发布通道提供。"
+          },
+          {
+            "name": "NixOS 21.11 Minimal",
+            "codename": "nixos-minimal-21-11",
+            "release_version": "21.11",
+            "release_date": "2021-11-30",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918",
+              "arm64": "https://releases.nixos.org/nixos/21.11-aarch64/nixos-21.11.337975.eabc3821918",
+              "x86": "https://releases.nixos.org/nixos/21.11/nixos-21.11.337975.eabc3821918"
+            },
+            "notes": "arm64 极简安装盘由官方对应版本的 aarch64 独立发布通道提供。"
+          },
+          {
+            "name": "NixOS 21.05 Minimal",
+            "codename": "nixos-minimal-21-05",
+            "release_version": "21.05",
+            "release_date": "2021-05-31",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2",
+              "arm64": "https://releases.nixos.org/nixos/21.05-aarch64/nixos-21.05.4737.022caabb5f2",
+              "x86": "https://releases.nixos.org/nixos/21.05/nixos-21.05.4737.022caabb5f2"
+            },
+            "notes": "arm64 极简安装盘由官方对应版本的 aarch64 独立发布通道提供。"
+          },
+          {
+            "name": "NixOS 20.09 Minimal",
+            "codename": "nixos-minimal-20-09",
+            "release_version": "20.09",
+            "release_date": "2020-10-27",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9",
+              "arm64": "https://releases.nixos.org/nixos/20.09-aarch64/nixos-20.09.4244.47e580e291f",
+              "x86": "https://releases.nixos.org/nixos/20.09/nixos-20.09.4407.1c1f5649bb9"
+            },
+            "notes": "arm64 极简安装盘由官方对应版本的 aarch64 独立发布通道提供。"
+          },
+          {
+            "name": "NixOS 20.03 Minimal",
+            "codename": "nixos-minimal-20-03",
+            "release_version": "20.03",
+            "release_date": "2020-04-20",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/20.03/nixos-20.03.3330.1db42b7fe38",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/20.03/nixos-20.03.3330.1db42b7fe38",
+              "x86": "https://releases.nixos.org/nixos/20.03/nixos-20.03.3330.1db42b7fe38"
+            }
+          },
+          {
+            "name": "NixOS 19.09 Minimal",
+            "codename": "nixos-minimal-19-09",
+            "release_version": "19.09",
+            "release_date": "2019-10-09",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/19.09/nixos-19.09.2522.75f4ba05c63",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/19.09/nixos-19.09.2522.75f4ba05c63",
+              "x86": "https://releases.nixos.org/nixos/19.09/nixos-19.09.2522.75f4ba05c63"
+            }
+          },
+          {
+            "name": "NixOS 19.03 Minimal",
+            "codename": "nixos-minimal-19-03",
+            "release_version": "19.03",
+            "release_date": "2019-04-11",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/19.03/nixos-19.03.173691.34c7eb7545d",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/19.03/nixos-19.03.173691.34c7eb7545d",
+              "x86": "https://releases.nixos.org/nixos/19.03/nixos-19.03.173691.34c7eb7545d"
+            }
+          },
+          {
+            "name": "NixOS 18.09 Minimal",
+            "codename": "nixos-minimal-18-09",
+            "release_version": "18.09",
+            "release_date": "2018-10-05",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/18.09/nixos-18.09.2574.a7e559a5504",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/18.09/nixos-18.09.2574.a7e559a5504",
+              "x86": "https://releases.nixos.org/nixos/18.09/nixos-18.09.2574.a7e559a5504"
+            }
+          },
+          {
+            "name": "NixOS 18.03 Minimal",
+            "codename": "nixos-minimal-18-03",
+            "release_version": "18.03",
+            "release_date": "2018-04-04",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/18.03/nixos-18.03.133402.cb0e20d6db9",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/18.03/nixos-18.03.133402.cb0e20d6db9",
+              "x86": "https://releases.nixos.org/nixos/18.03/nixos-18.03.133402.cb0e20d6db9"
+            }
+          },
+          {
+            "name": "NixOS 17.09 Minimal",
+            "codename": "nixos-minimal-17-09",
+            "release_version": "17.09",
+            "release_date": "2017-09-29",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/17.09/nixos-17.09.3269.14f9ee66e63",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/17.09/nixos-17.09.3269.14f9ee66e63",
+              "x86": "https://releases.nixos.org/nixos/17.09/nixos-17.09.3269.14f9ee66e63"
+            }
+          },
+          {
+            "name": "NixOS 17.03 Minimal",
+            "codename": "nixos-minimal-17-03",
+            "release_version": "17.03",
+            "release_date": "2017-03-31",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/17.03/nixos-17.03.1949.78e9665b48f",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/17.03/nixos-17.03.1949.78e9665b48f",
+              "x86": "https://releases.nixos.org/nixos/17.03/nixos-17.03.1949.78e9665b48f"
+            }
+          },
+          {
+            "name": "NixOS 16.09 Minimal",
+            "codename": "nixos-minimal-16-09",
+            "release_version": "16.09",
+            "release_date": "2016-09-30",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/16.09/nixos-16.09.1943.25f4906da6",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/16.09/nixos-16.09.1943.25f4906da6",
+              "x86": "https://releases.nixos.org/nixos/16.09/nixos-16.09.1943.25f4906da6"
+            }
+          },
+          {
+            "name": "NixOS 16.03 Minimal",
+            "codename": "nixos-minimal-16-03",
+            "release_version": "16.03",
+            "release_date": "2016-03-31",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/16.03/nixos-16.03.1349.dda40aa8d1",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/16.03/nixos-16.03.1349.dda40aa8d1",
+              "x86": "https://releases.nixos.org/nixos/16.03/nixos-16.03.1349.dda40aa8d1"
+            }
+          },
+          {
+            "name": "NixOS 15.09 Minimal",
+            "codename": "nixos-minimal-15-09",
+            "release_version": "15.09",
+            "release_date": "2015-09-30",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/15.09/nixos-15.09.1262.3727911",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/15.09/nixos-15.09.1262.3727911",
+              "x86": "https://releases.nixos.org/nixos/15.09/nixos-15.09.1262.3727911"
+            }
+          },
+          {
+            "name": "NixOS 14.12 Minimal",
+            "codename": "nixos-minimal-14-12",
+            "release_version": "14.12",
+            "release_date": "2014-12-30",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/?prefix=nixos/14.12/nixos-14.12.885.b373bf9/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/?prefix=nixos/14.12/nixos-14.12.885.b373bf9/",
+              "x86": "https://releases.nixos.org/?prefix=nixos/14.12/nixos-14.12.885.b373bf9/"
+            }
+          },
+          {
+            "name": "NixOS 14.04 Minimal",
+            "codename": "nixos-minimal-14-04",
+            "release_version": "14.04",
+            "release_date": "2014-04-30",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/?prefix=nixos/14.04/nixos-14.04.630.8a3eea0/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/?prefix=nixos/14.04/nixos-14.04.630.8a3eea0/",
+              "x86": "https://releases.nixos.org/?prefix=nixos/14.04/nixos-14.04.630.8a3eea0/"
+            }
+          },
+          {
+            "name": "NixOS 13.10 Minimal",
+            "codename": "nixos-minimal-13-10",
+            "release_version": "13.10",
+            "release_date": "2013-10-31",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/?prefix=nixos/13.10/nixos-13.10.35728.91e952a/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/?prefix=nixos/13.10/nixos-13.10.35728.91e952a/",
+              "x86": "https://releases.nixos.org/?prefix=nixos/13.10/nixos-13.10.35728.91e952a/"
+            }
           }
         ]
       }

@@ -2,15 +2,17 @@
   "schema_version": 1,
   "os_id": "rocky-linux",
   "os_type": "RockyLinux",
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-07",
   "upstream_indexes": [
+    "https://rockylinux.org/download",
     "https://docs.rockylinux.org/releases/",
-    "https://download.rockylinux.org/pub/rocky/"
+    "https://dl.rockylinux.org/pub/rocky/",
+    "https://dl.rockylinux.org/vault/rocky/"
   ],
-  "scope_summary": "收录 8 至 10 各主线最新正式点版，每版合列 DVD、Minimal 和 Boot 安装介质。",
+  "scope_summary": "覆盖 Rocky Linux 10（10.3、10.0）、9（9.9、9.6、9.4、9.2、9.0）与 8（8.10、8.5、8.4）共 10 个官方主线与 Vault 里程碑点版，每个版本按 x64 与 arm64 收拢 DVD、Minimal、Boot ISO 与 GenericCloud QCOW2。",
   "records": {
     "rocky-linux-10-3": {
-      "version_source": "https://docs.rockylinux.org/releases/",
+      "version_source": "https://docs.rockylinux.org/releases/release_notes/10_3/",
       "architectures": [
         "x64",
         "arm64"
@@ -18,28 +20,135 @@
       "media": {
         "x64": [
           "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
-          "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
-          "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-minimal.iso",
           "https://mirrors.ustc.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
           "https://mirrors.nju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
-          "https://mirrors.zju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso"
+          "https://mirrors.zju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "https://mirror.sjtu.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "https://mirrors.pku.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "https://mirrors.hust.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "https://mirror.lzu.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-minimal.iso",
+          "https://mirrors.ustc.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-minimal.iso",
+          "https://mirrors.zju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-minimal.iso",
+          "https://mirror.sjtu.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-minimal.iso",
+          "https://mirrors.hust.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-minimal.iso",
+          "https://mirror.lzu.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-minimal.iso",
+          "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
+          "https://mirrors.ustc.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
+          "https://mirrors.zju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
+          "https://mirror.sjtu.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
+          "https://mirrors.hust.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
+          "https://mirror.lzu.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
+          "https://dl.rockylinux.org/pub/rocky/10.3/images/x86_64/Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2",
+          "https://mirrors.ustc.edu.cn/rocky/10.3/images/x86_64/Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky/10.3/images/x86_64/Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2",
+          "https://mirrors.zju.edu.cn/rocky/10.3/images/x86_64/Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2",
+          "https://mirror.sjtu.edu.cn/rocky/10.3/images/x86_64/Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky/10.3/images/x86_64/Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2",
+          "https://mirrors.hust.edu.cn/rocky/10.3/images/x86_64/Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2",
+          "https://mirror.lzu.edu.cn/rocky/10.3/images/x86_64/Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2",
+          "https://mirrors.aliyun.com/rockylinux/10.3/images/x86_64/Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2"
         ],
         "arm64": [
           "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
-          "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
-          "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-minimal.iso",
           "https://mirrors.ustc.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
           "https://mirrors.nju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
-          "https://mirrors.zju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso"
+          "https://mirrors.zju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "https://mirror.sjtu.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "https://mirrors.pku.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "https://mirrors.hust.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "https://mirror.lzu.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-minimal.iso",
+          "https://mirrors.ustc.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-minimal.iso",
+          "https://mirrors.zju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-minimal.iso",
+          "https://mirror.sjtu.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-minimal.iso",
+          "https://mirrors.hust.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-minimal.iso",
+          "https://mirror.lzu.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-minimal.iso",
+          "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
+          "https://mirrors.ustc.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
+          "https://mirrors.zju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
+          "https://mirror.sjtu.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
+          "https://mirrors.hust.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
+          "https://mirror.lzu.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
+          "https://dl.rockylinux.org/pub/rocky/10.3/images/aarch64/Rocky-10-GenericCloud-Base-10.3-20261112.0.aarch64.qcow2",
+          "https://mirrors.ustc.edu.cn/rocky/10.3/images/aarch64/Rocky-10-GenericCloud-Base-10.3-20261112.0.aarch64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky/10.3/images/aarch64/Rocky-10-GenericCloud-Base-10.3-20261112.0.aarch64.qcow2",
+          "https://mirrors.zju.edu.cn/rocky/10.3/images/aarch64/Rocky-10-GenericCloud-Base-10.3-20261112.0.aarch64.qcow2",
+          "https://mirror.sjtu.edu.cn/rocky/10.3/images/aarch64/Rocky-10-GenericCloud-Base-10.3-20261112.0.aarch64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky/10.3/images/aarch64/Rocky-10-GenericCloud-Base-10.3-20261112.0.aarch64.qcow2",
+          "https://mirrors.hust.edu.cn/rocky/10.3/images/aarch64/Rocky-10-GenericCloud-Base-10.3-20261112.0.aarch64.qcow2",
+          "https://mirror.lzu.edu.cn/rocky/10.3/images/aarch64/Rocky-10-GenericCloud-Base-10.3-20261112.0.aarch64.qcow2",
+          "https://mirrors.aliyun.com/rockylinux/10.3/images/aarch64/Rocky-10-GenericCloud-Base-10.3-20261112.0.aarch64.qcow2"
         ]
       },
       "checksum_urls": [
         "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/CHECKSUM",
-        "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM"
+        "https://dl.rockylinux.org/pub/rocky/10.3/images/x86_64/CHECKSUM",
+        "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM",
+        "https://dl.rockylinux.org/pub/rocky/10.3/images/aarch64/CHECKSUM"
+      ]
+    },
+    "rocky-linux-10-0": {
+      "version_source": "https://docs.rockylinux.org/releases/release_notes/10_0/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://dl.rockylinux.org/vault/rocky/10.0/isos/x86_64/Rocky-10.0-x86_64-dvd1.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/10.0/isos/x86_64/Rocky-10.0-x86_64-dvd1.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/10.0/isos/x86_64/Rocky-10.0-x86_64-dvd1.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/10.0/isos/x86_64/Rocky-10.0-x86_64-dvd1.iso",
+          "https://dl.rockylinux.org/vault/rocky/10.0/isos/x86_64/Rocky-10.0-x86_64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/10.0/isos/x86_64/Rocky-10.0-x86_64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/10.0/isos/x86_64/Rocky-10.0-x86_64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/10.0/isos/x86_64/Rocky-10.0-x86_64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/10.0/isos/x86_64/Rocky-10.0-x86_64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/10.0/isos/x86_64/Rocky-10.0-x86_64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/10.0/isos/x86_64/Rocky-10.0-x86_64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/10.0/isos/x86_64/Rocky-10.0-x86_64-boot.iso",
+          "https://dl.rockylinux.org/vault/rocky/10.0/images/x86_64/Rocky-10-GenericCloud-Base-10.0-20250609.1.x86_64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky-vault/10.0/images/x86_64/Rocky-10-GenericCloud-Base-10.0-20250609.1.x86_64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky-vault/10.0/images/x86_64/Rocky-10-GenericCloud-Base-10.0-20250609.1.x86_64.qcow2",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/10.0/images/x86_64/Rocky-10-GenericCloud-Base-10.0-20250609.1.x86_64.qcow2"
+        ],
+        "arm64": [
+          "https://dl.rockylinux.org/vault/rocky/10.0/isos/aarch64/Rocky-10.0-aarch64-dvd1.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/10.0/isos/aarch64/Rocky-10.0-aarch64-dvd1.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/10.0/isos/aarch64/Rocky-10.0-aarch64-dvd1.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/10.0/isos/aarch64/Rocky-10.0-aarch64-dvd1.iso",
+          "https://dl.rockylinux.org/vault/rocky/10.0/isos/aarch64/Rocky-10.0-aarch64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/10.0/isos/aarch64/Rocky-10.0-aarch64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/10.0/isos/aarch64/Rocky-10.0-aarch64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/10.0/isos/aarch64/Rocky-10.0-aarch64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/10.0/isos/aarch64/Rocky-10.0-aarch64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/10.0/isos/aarch64/Rocky-10.0-aarch64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/10.0/isos/aarch64/Rocky-10.0-aarch64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/10.0/isos/aarch64/Rocky-10.0-aarch64-boot.iso",
+          "https://dl.rockylinux.org/vault/rocky/10.0/images/aarch64/Rocky-10-GenericCloud-Base-10.0-20250609.1.aarch64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky-vault/10.0/images/aarch64/Rocky-10-GenericCloud-Base-10.0-20250609.1.aarch64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky-vault/10.0/images/aarch64/Rocky-10-GenericCloud-Base-10.0-20250609.1.aarch64.qcow2",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/10.0/images/aarch64/Rocky-10-GenericCloud-Base-10.0-20250609.1.aarch64.qcow2"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl.rockylinux.org/vault/rocky/10.0/isos/x86_64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/10.0/images/x86_64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/10.0/isos/aarch64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/10.0/images/aarch64/CHECKSUM"
       ]
     },
     "rocky-linux-9-9": {
-      "version_source": "https://docs.rockylinux.org/releases/",
+      "version_source": "https://docs.rockylinux.org/9/release_notes/9_9/",
       "architectures": [
         "x64",
         "arm64"
@@ -47,28 +156,288 @@
       "media": {
         "x64": [
           "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
-          "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
-          "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso",
           "https://mirrors.ustc.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
           "https://mirrors.nju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
-          "https://mirrors.zju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso"
+          "https://mirrors.zju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "https://mirror.sjtu.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "https://mirrors.pku.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "https://mirrors.hust.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "https://mirror.lzu.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso",
+          "https://mirrors.ustc.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso",
+          "https://mirrors.zju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso",
+          "https://mirror.sjtu.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso",
+          "https://mirrors.hust.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso",
+          "https://mirror.lzu.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso",
+          "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
+          "https://mirrors.ustc.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
+          "https://mirrors.zju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
+          "https://mirror.sjtu.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
+          "https://mirrors.hust.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
+          "https://mirror.lzu.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
+          "https://dl.rockylinux.org/pub/rocky/9.9/images/x86_64/Rocky-9-GenericCloud-Base-9.9-20261112.0.x86_64.qcow2",
+          "https://mirrors.ustc.edu.cn/rocky/9.9/images/x86_64/Rocky-9-GenericCloud-Base-9.9-20261112.0.x86_64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky/9.9/images/x86_64/Rocky-9-GenericCloud-Base-9.9-20261112.0.x86_64.qcow2",
+          "https://mirrors.zju.edu.cn/rocky/9.9/images/x86_64/Rocky-9-GenericCloud-Base-9.9-20261112.0.x86_64.qcow2",
+          "https://mirror.sjtu.edu.cn/rocky/9.9/images/x86_64/Rocky-9-GenericCloud-Base-9.9-20261112.0.x86_64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky/9.9/images/x86_64/Rocky-9-GenericCloud-Base-9.9-20261112.0.x86_64.qcow2",
+          "https://mirrors.hust.edu.cn/rocky/9.9/images/x86_64/Rocky-9-GenericCloud-Base-9.9-20261112.0.x86_64.qcow2",
+          "https://mirror.lzu.edu.cn/rocky/9.9/images/x86_64/Rocky-9-GenericCloud-Base-9.9-20261112.0.x86_64.qcow2",
+          "https://mirrors.aliyun.com/rockylinux/9.9/images/x86_64/Rocky-9-GenericCloud-Base-9.9-20261112.0.x86_64.qcow2"
         ],
         "arm64": [
           "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
-          "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
-          "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-minimal.iso",
           "https://mirrors.ustc.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
           "https://mirrors.nju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
-          "https://mirrors.zju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso"
+          "https://mirrors.zju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "https://mirror.sjtu.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "https://mirrors.pku.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "https://mirrors.hust.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "https://mirror.lzu.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-minimal.iso",
+          "https://mirrors.ustc.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-minimal.iso",
+          "https://mirrors.zju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-minimal.iso",
+          "https://mirror.sjtu.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-minimal.iso",
+          "https://mirrors.hust.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-minimal.iso",
+          "https://mirror.lzu.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-minimal.iso",
+          "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
+          "https://mirrors.ustc.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
+          "https://mirrors.zju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
+          "https://mirror.sjtu.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
+          "https://mirrors.hust.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
+          "https://mirror.lzu.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
+          "https://dl.rockylinux.org/pub/rocky/9.9/images/aarch64/Rocky-9-GenericCloud-Base-9.9-20261112.0.aarch64.qcow2",
+          "https://mirrors.ustc.edu.cn/rocky/9.9/images/aarch64/Rocky-9-GenericCloud-Base-9.9-20261112.0.aarch64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky/9.9/images/aarch64/Rocky-9-GenericCloud-Base-9.9-20261112.0.aarch64.qcow2",
+          "https://mirrors.zju.edu.cn/rocky/9.9/images/aarch64/Rocky-9-GenericCloud-Base-9.9-20261112.0.aarch64.qcow2",
+          "https://mirror.sjtu.edu.cn/rocky/9.9/images/aarch64/Rocky-9-GenericCloud-Base-9.9-20261112.0.aarch64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky/9.9/images/aarch64/Rocky-9-GenericCloud-Base-9.9-20261112.0.aarch64.qcow2",
+          "https://mirrors.hust.edu.cn/rocky/9.9/images/aarch64/Rocky-9-GenericCloud-Base-9.9-20261112.0.aarch64.qcow2",
+          "https://mirror.lzu.edu.cn/rocky/9.9/images/aarch64/Rocky-9-GenericCloud-Base-9.9-20261112.0.aarch64.qcow2",
+          "https://mirrors.aliyun.com/rockylinux/9.9/images/aarch64/Rocky-9-GenericCloud-Base-9.9-20261112.0.aarch64.qcow2"
         ]
       },
       "checksum_urls": [
         "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/CHECKSUM",
-        "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM"
+        "https://dl.rockylinux.org/pub/rocky/9.9/images/x86_64/CHECKSUM",
+        "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM",
+        "https://dl.rockylinux.org/pub/rocky/9.9/images/aarch64/CHECKSUM"
+      ]
+    },
+    "rocky-linux-9-6": {
+      "version_source": "https://docs.rockylinux.org/9/release_notes/9_6/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://dl.rockylinux.org/vault/rocky/9.6/isos/x86_64/Rocky-9.6-x86_64-dvd.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.6/isos/x86_64/Rocky-9.6-x86_64-dvd.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.6/isos/x86_64/Rocky-9.6-x86_64-dvd.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.6/isos/x86_64/Rocky-9.6-x86_64-dvd.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.6/isos/x86_64/Rocky-9.6-x86_64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.6/isos/x86_64/Rocky-9.6-x86_64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.6/isos/x86_64/Rocky-9.6-x86_64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.6/isos/x86_64/Rocky-9.6-x86_64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.6/isos/x86_64/Rocky-9.6-x86_64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.6/isos/x86_64/Rocky-9.6-x86_64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.6/isos/x86_64/Rocky-9.6-x86_64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.6/isos/x86_64/Rocky-9.6-x86_64-boot.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.6/images/x86_64/Rocky-9-GenericCloud-Base-9.6-20250531.0.x86_64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.6/images/x86_64/Rocky-9-GenericCloud-Base-9.6-20250531.0.x86_64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.6/images/x86_64/Rocky-9-GenericCloud-Base-9.6-20250531.0.x86_64.qcow2",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.6/images/x86_64/Rocky-9-GenericCloud-Base-9.6-20250531.0.x86_64.qcow2"
+        ],
+        "arm64": [
+          "https://dl.rockylinux.org/vault/rocky/9.6/isos/aarch64/Rocky-9.6-aarch64-dvd.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.6/isos/aarch64/Rocky-9.6-aarch64-dvd.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.6/isos/aarch64/Rocky-9.6-aarch64-dvd.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.6/isos/aarch64/Rocky-9.6-aarch64-dvd.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.6/isos/aarch64/Rocky-9.6-aarch64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.6/isos/aarch64/Rocky-9.6-aarch64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.6/isos/aarch64/Rocky-9.6-aarch64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.6/isos/aarch64/Rocky-9.6-aarch64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.6/isos/aarch64/Rocky-9.6-aarch64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.6/isos/aarch64/Rocky-9.6-aarch64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.6/isos/aarch64/Rocky-9.6-aarch64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.6/isos/aarch64/Rocky-9.6-aarch64-boot.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.6/images/aarch64/Rocky-9-GenericCloud-Base-9.6-20250531.0.aarch64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.6/images/aarch64/Rocky-9-GenericCloud-Base-9.6-20250531.0.aarch64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.6/images/aarch64/Rocky-9-GenericCloud-Base-9.6-20250531.0.aarch64.qcow2",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.6/images/aarch64/Rocky-9-GenericCloud-Base-9.6-20250531.0.aarch64.qcow2"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl.rockylinux.org/vault/rocky/9.6/isos/x86_64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/9.6/images/x86_64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/9.6/isos/aarch64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/9.6/images/aarch64/CHECKSUM"
+      ]
+    },
+    "rocky-linux-9-4": {
+      "version_source": "https://docs.rockylinux.org/9/release_notes/9_4/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://dl.rockylinux.org/vault/rocky/9.4/isos/x86_64/Rocky-9.4-x86_64-dvd.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.4/isos/x86_64/Rocky-9.4-x86_64-dvd.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.4/isos/x86_64/Rocky-9.4-x86_64-dvd.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.4/isos/x86_64/Rocky-9.4-x86_64-dvd.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.4/isos/x86_64/Rocky-9.4-x86_64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.4/isos/x86_64/Rocky-9.4-x86_64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.4/isos/x86_64/Rocky-9.4-x86_64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.4/isos/x86_64/Rocky-9.4-x86_64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.4/isos/x86_64/Rocky-9.4-x86_64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.4/isos/x86_64/Rocky-9.4-x86_64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.4/isos/x86_64/Rocky-9.4-x86_64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.4/isos/x86_64/Rocky-9.4-x86_64-boot.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.4/images/x86_64/Rocky-9-GenericCloud-Base-9.4-20240609.1.x86_64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.4/images/x86_64/Rocky-9-GenericCloud-Base-9.4-20240609.1.x86_64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.4/images/x86_64/Rocky-9-GenericCloud-Base-9.4-20240609.1.x86_64.qcow2",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.4/images/x86_64/Rocky-9-GenericCloud-Base-9.4-20240609.1.x86_64.qcow2"
+        ],
+        "arm64": [
+          "https://dl.rockylinux.org/vault/rocky/9.4/isos/aarch64/Rocky-9.4-aarch64-dvd.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.4/isos/aarch64/Rocky-9.4-aarch64-dvd.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.4/isos/aarch64/Rocky-9.4-aarch64-dvd.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.4/isos/aarch64/Rocky-9.4-aarch64-dvd.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.4/isos/aarch64/Rocky-9.4-aarch64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.4/isos/aarch64/Rocky-9.4-aarch64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.4/isos/aarch64/Rocky-9.4-aarch64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.4/isos/aarch64/Rocky-9.4-aarch64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.4/isos/aarch64/Rocky-9.4-aarch64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.4/isos/aarch64/Rocky-9.4-aarch64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.4/isos/aarch64/Rocky-9.4-aarch64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.4/isos/aarch64/Rocky-9.4-aarch64-boot.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.4/images/aarch64/Rocky-9-GenericCloud-Base-9.4-20240609.0.aarch64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.4/images/aarch64/Rocky-9-GenericCloud-Base-9.4-20240609.0.aarch64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.4/images/aarch64/Rocky-9-GenericCloud-Base-9.4-20240609.0.aarch64.qcow2",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.4/images/aarch64/Rocky-9-GenericCloud-Base-9.4-20240609.0.aarch64.qcow2"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl.rockylinux.org/vault/rocky/9.4/isos/x86_64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/9.4/images/x86_64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/9.4/isos/aarch64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/9.4/images/aarch64/CHECKSUM"
+      ]
+    },
+    "rocky-linux-9-2": {
+      "version_source": "https://docs.rockylinux.org/9/release_notes/9_2/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://dl.rockylinux.org/vault/rocky/9.2/isos/x86_64/Rocky-9.2-x86_64-dvd.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.2/isos/x86_64/Rocky-9.2-x86_64-dvd.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.2/isos/x86_64/Rocky-9.2-x86_64-dvd.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.2/isos/x86_64/Rocky-9.2-x86_64-dvd.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.2/isos/x86_64/Rocky-9.2-x86_64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.2/isos/x86_64/Rocky-9.2-x86_64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.2/isos/x86_64/Rocky-9.2-x86_64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.2/isos/x86_64/Rocky-9.2-x86_64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.2/isos/x86_64/Rocky-9.2-x86_64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.2/isos/x86_64/Rocky-9.2-x86_64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.2/isos/x86_64/Rocky-9.2-x86_64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.2/isos/x86_64/Rocky-9.2-x86_64-boot.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.2/images/x86_64/Rocky-9-GenericCloud-Base-9.2-20230513.0.x86_64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.2/images/x86_64/Rocky-9-GenericCloud-Base-9.2-20230513.0.x86_64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.2/images/x86_64/Rocky-9-GenericCloud-Base-9.2-20230513.0.x86_64.qcow2",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.2/images/x86_64/Rocky-9-GenericCloud-Base-9.2-20230513.0.x86_64.qcow2"
+        ],
+        "arm64": [
+          "https://dl.rockylinux.org/vault/rocky/9.2/isos/aarch64/Rocky-9.2-aarch64-dvd.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.2/isos/aarch64/Rocky-9.2-aarch64-dvd.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.2/isos/aarch64/Rocky-9.2-aarch64-dvd.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.2/isos/aarch64/Rocky-9.2-aarch64-dvd.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.2/isos/aarch64/Rocky-9.2-aarch64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.2/isos/aarch64/Rocky-9.2-aarch64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.2/isos/aarch64/Rocky-9.2-aarch64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.2/isos/aarch64/Rocky-9.2-aarch64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.2/isos/aarch64/Rocky-9.2-aarch64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.2/isos/aarch64/Rocky-9.2-aarch64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.2/isos/aarch64/Rocky-9.2-aarch64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.2/isos/aarch64/Rocky-9.2-aarch64-boot.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.2/images/aarch64/Rocky-9-GenericCloud-Base-9.2-20230513.0.aarch64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.2/images/aarch64/Rocky-9-GenericCloud-Base-9.2-20230513.0.aarch64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.2/images/aarch64/Rocky-9-GenericCloud-Base-9.2-20230513.0.aarch64.qcow2",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.2/images/aarch64/Rocky-9-GenericCloud-Base-9.2-20230513.0.aarch64.qcow2"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl.rockylinux.org/vault/rocky/9.2/isos/x86_64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/9.2/images/x86_64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/9.2/isos/aarch64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/9.2/images/aarch64/CHECKSUM"
+      ]
+    },
+    "rocky-linux-9-0": {
+      "version_source": "https://docs.rockylinux.org/9/release_notes/9_0/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://dl.rockylinux.org/vault/rocky/9.0/isos/x86_64/Rocky-9.0-x86_64-dvd.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.0/isos/x86_64/Rocky-9.0-x86_64-dvd.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.0/isos/x86_64/Rocky-9.0-x86_64-dvd.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.0/isos/x86_64/Rocky-9.0-x86_64-dvd.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.0/isos/x86_64/Rocky-9.0-x86_64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.0/isos/x86_64/Rocky-9.0-x86_64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.0/isos/x86_64/Rocky-9.0-x86_64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.0/isos/x86_64/Rocky-9.0-x86_64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.0/isos/x86_64/Rocky-9.0-x86_64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.0/isos/x86_64/Rocky-9.0-x86_64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.0/isos/x86_64/Rocky-9.0-x86_64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.0/isos/x86_64/Rocky-9.0-x86_64-boot.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.0/images/x86_64/Rocky-9-GenericCloud-9.0-20220830.0.x86_64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.0/images/x86_64/Rocky-9-GenericCloud-9.0-20220830.0.x86_64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.0/images/x86_64/Rocky-9-GenericCloud-9.0-20220830.0.x86_64.qcow2",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.0/images/x86_64/Rocky-9-GenericCloud-9.0-20220830.0.x86_64.qcow2"
+        ],
+        "arm64": [
+          "https://dl.rockylinux.org/vault/rocky/9.0/isos/aarch64/Rocky-9.0-aarch64-dvd.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.0/isos/aarch64/Rocky-9.0-aarch64-dvd.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.0/isos/aarch64/Rocky-9.0-aarch64-dvd.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.0/isos/aarch64/Rocky-9.0-aarch64-dvd.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.0/isos/aarch64/Rocky-9.0-aarch64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.0/isos/aarch64/Rocky-9.0-aarch64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.0/isos/aarch64/Rocky-9.0-aarch64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.0/isos/aarch64/Rocky-9.0-aarch64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.0/isos/aarch64/Rocky-9.0-aarch64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.0/isos/aarch64/Rocky-9.0-aarch64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.0/isos/aarch64/Rocky-9.0-aarch64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.0/isos/aarch64/Rocky-9.0-aarch64-boot.iso",
+          "https://dl.rockylinux.org/vault/rocky/9.0/images/aarch64/Rocky-9-GenericCloud-9.0-20220830.0.aarch64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky-vault/9.0/images/aarch64/Rocky-9-GenericCloud-9.0-20220830.0.aarch64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky-vault/9.0/images/aarch64/Rocky-9-GenericCloud-9.0-20220830.0.aarch64.qcow2",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/9.0/images/aarch64/Rocky-9-GenericCloud-9.0-20220830.0.aarch64.qcow2"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl.rockylinux.org/vault/rocky/9.0/isos/x86_64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/9.0/images/x86_64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/9.0/isos/aarch64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/9.0/images/aarch64/CHECKSUM"
       ]
     },
     "rocky-linux-8-10": {
-      "version_source": "https://docs.rockylinux.org/releases/",
+      "version_source": "https://docs.rockylinux.org/8/release_notes/8_10/",
       "architectures": [
         "x64",
         "arm64"
@@ -76,26 +445,244 @@
       "media": {
         "x64": [
           "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
-          "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
-          "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-minimal.iso",
           "https://mirrors.ustc.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
           "https://mirrors.nju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
-          "https://mirrors.zju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso"
+          "https://mirrors.zju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "https://mirror.sjtu.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "https://mirrors.pku.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "https://mirrors.hust.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "https://mirror.lzu.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-minimal.iso",
+          "https://mirrors.ustc.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-minimal.iso",
+          "https://mirrors.zju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-minimal.iso",
+          "https://mirror.sjtu.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-minimal.iso",
+          "https://mirrors.hust.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-minimal.iso",
+          "https://mirror.lzu.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-minimal.iso",
+          "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
+          "https://mirrors.ustc.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
+          "https://mirrors.zju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
+          "https://mirror.sjtu.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
+          "https://mirrors.hust.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
+          "https://mirror.lzu.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
+          "https://dl.rockylinux.org/pub/rocky/8.10/images/x86_64/Rocky-8-GenericCloud-Base-8.10-20240528.0.x86_64.qcow2",
+          "https://mirrors.ustc.edu.cn/rocky/8.10/images/x86_64/Rocky-8-GenericCloud-Base-8.10-20240528.0.x86_64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky/8.10/images/x86_64/Rocky-8-GenericCloud-Base-8.10-20240528.0.x86_64.qcow2",
+          "https://mirrors.zju.edu.cn/rocky/8.10/images/x86_64/Rocky-8-GenericCloud-Base-8.10-20240528.0.x86_64.qcow2",
+          "https://mirror.sjtu.edu.cn/rocky/8.10/images/x86_64/Rocky-8-GenericCloud-Base-8.10-20240528.0.x86_64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky/8.10/images/x86_64/Rocky-8-GenericCloud-Base-8.10-20240528.0.x86_64.qcow2",
+          "https://mirrors.hust.edu.cn/rocky/8.10/images/x86_64/Rocky-8-GenericCloud-Base-8.10-20240528.0.x86_64.qcow2",
+          "https://mirror.lzu.edu.cn/rocky/8.10/images/x86_64/Rocky-8-GenericCloud-Base-8.10-20240528.0.x86_64.qcow2",
+          "https://mirrors.aliyun.com/rockylinux/8.10/images/x86_64/Rocky-8-GenericCloud-Base-8.10-20240528.0.x86_64.qcow2"
         ],
         "arm64": [
           "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
-          "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
-          "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-minimal.iso",
           "https://mirrors.ustc.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
           "https://mirrors.nju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
-          "https://mirrors.zju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso"
+          "https://mirrors.zju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "https://mirror.sjtu.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "https://mirrors.pku.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "https://mirrors.hust.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "https://mirror.lzu.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-minimal.iso",
+          "https://mirrors.ustc.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-minimal.iso",
+          "https://mirrors.zju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-minimal.iso",
+          "https://mirror.sjtu.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-minimal.iso",
+          "https://mirrors.hust.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-minimal.iso",
+          "https://mirror.lzu.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-minimal.iso",
+          "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
+          "https://mirrors.ustc.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
+          "https://mirrors.zju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
+          "https://mirror.sjtu.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
+          "https://mirrors.hust.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
+          "https://mirror.lzu.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
+          "https://dl.rockylinux.org/pub/rocky/8.10/images/aarch64/Rocky-8-GenericCloud-Base-8.10-20240528.0.aarch64.qcow2",
+          "https://mirrors.ustc.edu.cn/rocky/8.10/images/aarch64/Rocky-8-GenericCloud-Base-8.10-20240528.0.aarch64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky/8.10/images/aarch64/Rocky-8-GenericCloud-Base-8.10-20240528.0.aarch64.qcow2",
+          "https://mirrors.zju.edu.cn/rocky/8.10/images/aarch64/Rocky-8-GenericCloud-Base-8.10-20240528.0.aarch64.qcow2",
+          "https://mirror.sjtu.edu.cn/rocky/8.10/images/aarch64/Rocky-8-GenericCloud-Base-8.10-20240528.0.aarch64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky/8.10/images/aarch64/Rocky-8-GenericCloud-Base-8.10-20240528.0.aarch64.qcow2",
+          "https://mirrors.hust.edu.cn/rocky/8.10/images/aarch64/Rocky-8-GenericCloud-Base-8.10-20240528.0.aarch64.qcow2",
+          "https://mirror.lzu.edu.cn/rocky/8.10/images/aarch64/Rocky-8-GenericCloud-Base-8.10-20240528.0.aarch64.qcow2",
+          "https://mirrors.aliyun.com/rockylinux/8.10/images/aarch64/Rocky-8-GenericCloud-Base-8.10-20240528.0.aarch64.qcow2"
         ]
       },
       "checksum_urls": [
         "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/CHECKSUM",
-        "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM"
+        "https://dl.rockylinux.org/pub/rocky/8.10/images/x86_64/CHECKSUM",
+        "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM",
+        "https://dl.rockylinux.org/pub/rocky/8.10/images/aarch64/CHECKSUM"
+      ]
+    },
+    "rocky-linux-8-5": {
+      "version_source": "https://docs.rockylinux.org/8/release_notes/8_5/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://dl.rockylinux.org/vault/rocky/8.5/isos/x86_64/Rocky-8.5-x86_64-dvd1.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.5/isos/x86_64/Rocky-8.5-x86_64-dvd1.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.5/isos/x86_64/Rocky-8.5-x86_64-dvd1.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.5/isos/x86_64/Rocky-8.5-x86_64-dvd1.iso",
+          "https://dl.rockylinux.org/vault/rocky/8.5/isos/x86_64/Rocky-8.5-x86_64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.5/isos/x86_64/Rocky-8.5-x86_64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.5/isos/x86_64/Rocky-8.5-x86_64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.5/isos/x86_64/Rocky-8.5-x86_64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/8.5/isos/x86_64/Rocky-8.5-x86_64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.5/isos/x86_64/Rocky-8.5-x86_64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.5/isos/x86_64/Rocky-8.5-x86_64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.5/isos/x86_64/Rocky-8.5-x86_64-boot.iso",
+          "https://dl.rockylinux.org/vault/rocky/8.5/images/Rocky-8-GenericCloud-8.5-20211114.2.x86_64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.5/images/Rocky-8-GenericCloud-8.5-20211114.2.x86_64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.5/images/Rocky-8-GenericCloud-8.5-20211114.2.x86_64.qcow2",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.5/images/Rocky-8-GenericCloud-8.5-20211114.2.x86_64.qcow2"
+        ],
+        "arm64": [
+          "https://dl.rockylinux.org/vault/rocky/8.5/isos/aarch64/Rocky-8.5-aarch64-dvd1.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.5/isos/aarch64/Rocky-8.5-aarch64-dvd1.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.5/isos/aarch64/Rocky-8.5-aarch64-dvd1.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.5/isos/aarch64/Rocky-8.5-aarch64-dvd1.iso",
+          "https://dl.rockylinux.org/vault/rocky/8.5/isos/aarch64/Rocky-8.5-aarch64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.5/isos/aarch64/Rocky-8.5-aarch64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.5/isos/aarch64/Rocky-8.5-aarch64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.5/isos/aarch64/Rocky-8.5-aarch64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/8.5/isos/aarch64/Rocky-8.5-aarch64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.5/isos/aarch64/Rocky-8.5-aarch64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.5/isos/aarch64/Rocky-8.5-aarch64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.5/isos/aarch64/Rocky-8.5-aarch64-boot.iso",
+          "https://dl.rockylinux.org/vault/rocky/8.5/images/Rocky-8-GenericCloud-8.5.20211114.1.aarch64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.5/images/Rocky-8-GenericCloud-8.5.20211114.1.aarch64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.5/images/Rocky-8-GenericCloud-8.5.20211114.1.aarch64.qcow2",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.5/images/Rocky-8-GenericCloud-8.5.20211114.1.aarch64.qcow2"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl.rockylinux.org/vault/rocky/8.5/isos/x86_64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/8.5/images/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/8.5/isos/aarch64/CHECKSUM"
+      ]
+    },
+    "rocky-linux-8-4": {
+      "version_source": "https://docs.rockylinux.org/8/release_notes/8_4/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://dl.rockylinux.org/vault/rocky/8.4/isos/x86_64/Rocky-8.4-x86_64-dvd1.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.4/isos/x86_64/Rocky-8.4-x86_64-dvd1.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.4/isos/x86_64/Rocky-8.4-x86_64-dvd1.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.4/isos/x86_64/Rocky-8.4-x86_64-dvd1.iso",
+          "https://dl.rockylinux.org/vault/rocky/8.4/isos/x86_64/Rocky-8.4-x86_64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.4/isos/x86_64/Rocky-8.4-x86_64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.4/isos/x86_64/Rocky-8.4-x86_64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.4/isos/x86_64/Rocky-8.4-x86_64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/8.4/isos/x86_64/Rocky-8.4-x86_64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.4/isos/x86_64/Rocky-8.4-x86_64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.4/isos/x86_64/Rocky-8.4-x86_64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.4/isos/x86_64/Rocky-8.4-x86_64-boot.iso",
+          "https://dl.rockylinux.org/vault/rocky/8.4/images/Rocky-8-GenericCloud-8.4-20210620.0.x86_64.qcow2",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.4/images/Rocky-8-GenericCloud-8.4-20210620.0.x86_64.qcow2",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.4/images/Rocky-8-GenericCloud-8.4-20210620.0.x86_64.qcow2",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.4/images/Rocky-8-GenericCloud-8.4-20210620.0.x86_64.qcow2"
+        ],
+        "arm64": [
+          "https://dl.rockylinux.org/vault/rocky/8.4/isos/aarch64/Rocky-8.4-aarch64-dvd1.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.4/isos/aarch64/Rocky-8.4-aarch64-dvd1.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.4/isos/aarch64/Rocky-8.4-aarch64-dvd1.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.4/isos/aarch64/Rocky-8.4-aarch64-dvd1.iso",
+          "https://dl.rockylinux.org/vault/rocky/8.4/isos/aarch64/Rocky-8.4-aarch64-minimal.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.4/isos/aarch64/Rocky-8.4-aarch64-minimal.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.4/isos/aarch64/Rocky-8.4-aarch64-minimal.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.4/isos/aarch64/Rocky-8.4-aarch64-minimal.iso",
+          "https://dl.rockylinux.org/vault/rocky/8.4/isos/aarch64/Rocky-8.4-aarch64-boot.iso",
+          "https://mirrors.nju.edu.cn/rocky-vault/8.4/isos/aarch64/Rocky-8.4-aarch64-boot.iso",
+          "https://mirrors.pku.edu.cn/rocky-vault/8.4/isos/aarch64/Rocky-8.4-aarch64-boot.iso",
+          "https://ftp.gwdg.de/pub/linux/rocky-vault/8.4/isos/aarch64/Rocky-8.4-aarch64-boot.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl.rockylinux.org/vault/rocky/8.4/isos/x86_64/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/8.4/images/CHECKSUM",
+        "https://dl.rockylinux.org/vault/rocky/8.4/isos/aarch64/CHECKSUM"
       ]
     }
   },
-  "excluded_items": []
+  "excluded_items": [
+    {
+      "name": "Rocky Linux 10.3 ppc64le / s390x / riscv64 架构目录",
+      "url": "https://dl.rockylinux.org/pub/rocky/10.3/isos/",
+      "reason": "非通用 x86/x64/arm64 架构，按 Hyper-V 可引导路线一边界排除 IBM Power、IBM Z 与 RISC-V 安装镜像。"
+    },
+    {
+      "name": "Rocky Linux 9.9 ppc64le / s390x 架构目录",
+      "url": "https://dl.rockylinux.org/pub/rocky/9.9/isos/",
+      "reason": "非通用 x86/x64/arm64 架构，排除 IBM Power 与 IBM Z 专用镜像。"
+    },
+    {
+      "name": "Rocky Linux Live 桌面体验镜像（Workstation / KDE / XFCE / MATE / Cinnamon）",
+      "url": "https://dl.rockylinux.org/pub/rocky/10.3/live/x86_64/",
+      "reason": "属于桌面 Live 试验衍生光盘而非标准服务器安装介质，按专属采集规范排除。"
+    },
+    {
+      "name": "Rocky Linux Raspberry Pi SBC 镜像（Rocky-*-SBC-RaspberryPi-*.aarch64.raw.xz）",
+      "url": "https://dl.rockylinux.org/pub/rocky/10.3/images/aarch64/",
+      "reason": "绑定树莓派单板机硬件（SBC）的专用固件包，不符合通用虚拟机与 Hyper-V 路线一边界。"
+    },
+    {
+      "name": "Rocky Linux SIG 特别兴趣小组仓库（altarch-rockyrpi / cloud / hpc / storage-ceph 等）",
+      "url": "https://dl.rockylinux.org/pub/sig/",
+      "reason": "SIG 试验/专项软件仓库及树莓派 altarch 分支，非官方标准服务器安装或通用云镜像。"
+    },
+    {
+      "name": "Rocky Linux 容器根文件系统、WSL 分发包、Vagrant Box 与特定云厂商专版（Container / WSL / Vagrant / EC2 / Azure / OCP）",
+      "url": "https://dl.rockylinux.org/pub/rocky/10.3/images/x86_64/",
+      "reason": "容器归档、WSL 用户态包或绑定特定公有云/Vagrant 运行环境的专用镜像，通用云虚拟机需求已由 GenericCloud QCOW2 覆盖。"
+    },
+    {
+      "name": "Rocky Linux 历史中间小修订（10.1、10.2、9.1、9.3、9.5、9.7、9.8、8.3、8.6 至 8.9）",
+      "url": "https://dl.rockylinux.org/vault/rocky/",
+      "reason": "控制版本颗粒度不无意义铺开全部小修订：10 系列保留首发 10.0 与现行 10.3，9 系列保留 9.0/9.2/9.4/9.6/9.9 年度代表节点，8 系列保留首发 GA 8.4、经典迁移节点 8.5 与终版 8.10，8.3 为无独立发布说明的早期引导归档。"
+    },
+    {
+      "name": "清华大学 / 北京外国语大学 / 中科院软件所镜像站",
+      "url": "https://mirrors.tuna.tsinghua.edu.cn/",
+      "reason": "实测未收录 Rocky Linux 主线或 Vault 目录（/rocky/、/rockylinux/、/rocky-vault/ 均返回 HTTP 404）。"
+    },
+    {
+      "name": "腾讯云开源镜像站",
+      "url": "https://mirrors.cloud.tencent.com/rocky/",
+      "reason": "目录存在但仅同步 RPM 软件包与 torrent/CHECKSUM 元数据，实测全部 .iso 与 .qcow2 文件 HEAD 返回 HTTP 404。"
+    },
+    {
+      "name": "华为云开源镜像站（ISO 路径）",
+      "url": "https://mirrors.huaweicloud.com/rockylinux/",
+      "reason": "实测对 .iso 安装光盘的 HEAD 与 Range GET 请求均返回 HTTP 418 拦截，无法通过直链可达核验。"
+    },
+    {
+      "name": "阿里云开源镜像站（ISO 路径）",
+      "url": "https://mirrors.aliyun.com/rockylinux/",
+      "reason": "实测仅 GenericCloud QCOW2 返回 HTTP 200 可达，.iso 大文件 HEAD 与 Range GET 请求均连接中断失败。"
+    },
+    {
+      "name": "上海交通大学 SJTUG 域名镜像入口",
+      "url": "https://mirrors.sjtug.sjtu.edu.cn/rocky/",
+      "reason": "mirrors.sjtug.sjtu.edu.cn 入口返回 HTTP 403，实际有效可达服务位于 mirror.sjtu.edu.cn/rocky/（已收录）。"
+    },
+    {
+      "name": "CERNET 镜像站",
+      "url": "https://mirrors.cernet.edu.cn/rocky/",
+      "reason": "实测对 .iso 请求返回 HTTP 468 拦截响应页，不收录为有效直链。"
+    }
+  ]
 }

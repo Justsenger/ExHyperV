@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "truenas",
   "os_type": "TrueNAS",
-  "checked_on": "2026-12-06",
-  "verification_scope": "官方索引 GET 与镜像 HEAD 探测，未下载完整镜像或测试启动。",
+  "checked_on": "2026-12-07",
+  "verification_scope": "官方索引 GET、SHA-256 校验文件读取与直链 HEAD 200 实测，补齐字节大小与发布日期，未下载完整镜像或测试启动。",
   "records": {
     "truenas-scale-25-10-8": {
       "x64": [
@@ -26,12 +26,13 @@
           "checksum_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso.sha256",
           "declared_file": {
             "name": "TrueNAS-SCALE-25.10.8.iso",
-            "architecture": "x64"
+            "architecture": "x64",
+            "size_bytes": 2340974592
           },
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head"
           },
           "notes": "",
@@ -59,7 +60,7 @@
           "verification": {
             "status": "page_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
           "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
@@ -87,12 +88,13 @@
           "checksum_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.2.6/TrueNAS-SCALE-25.04.2.6.iso.sha256",
           "declared_file": {
             "name": "TrueNAS-SCALE-25.04.2.6.iso",
-            "architecture": "x64"
+            "architecture": "x64",
+            "size_bytes": 1989947392
           },
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head"
           },
           "notes": "",
@@ -120,7 +122,7 @@
           "verification": {
             "status": "page_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
           "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
@@ -148,12 +150,13 @@
           "checksum_url": "https://download.sys.truenas.net/TrueNAS-SCALE-ElectricEel/24.10.2.4/TrueNAS-SCALE-24.10.2.4.iso.sha256",
           "declared_file": {
             "name": "TrueNAS-SCALE-24.10.2.4.iso",
-            "architecture": "x64"
+            "architecture": "x64",
+            "size_bytes": 1874327552
           },
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head"
           },
           "notes": "",
@@ -181,7 +184,7 @@
           "verification": {
             "status": "page_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
           "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
@@ -209,12 +212,13 @@
           "checksum_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Dragonfish/24.04.2.5/TrueNAS-SCALE-24.04.2.5.iso.sha256",
           "declared_file": {
             "name": "TrueNAS-SCALE-24.04.2.5.iso",
-            "architecture": "x64"
+            "architecture": "x64",
+            "size_bytes": 1630273536
           },
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head"
           },
           "notes": "",
@@ -242,7 +246,7 @@
           "verification": {
             "status": "page_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
           "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
@@ -270,12 +274,13 @@
           "checksum_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Cobia/23.10.2/TrueNAS-SCALE-23.10.2.iso.sha256",
           "declared_file": {
             "name": "TrueNAS-SCALE-23.10.2.iso",
-            "architecture": "x64"
+            "architecture": "x64",
+            "size_bytes": 1585971200
           },
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head"
           },
           "notes": "",
@@ -303,7 +308,7 @@
           "verification": {
             "status": "page_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
           "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
@@ -331,12 +336,13 @@
           "checksum_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Bluefin/22.12.4.2/TrueNAS-SCALE-22.12.4.2.iso.sha256",
           "declared_file": {
             "name": "TrueNAS-SCALE-22.12.4.2.iso",
-            "architecture": "x64"
+            "architecture": "x64",
+            "size_bytes": 1755006976
           },
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head"
           },
           "notes": "",
@@ -364,10 +370,73 @@
           "verification": {
             "status": "page_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
           "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
+        }
+      ]
+    },
+    "truenas-scale-22-02-4": {
+      "x64": [
+        {
+          "label": "TrueNAS 官方镜像",
+          "url": "https://download.sys.truenas.net/TrueNAS-SCALE-Angelfish/22.02.4/TrueNAS-SCALE-22.02.4.iso",
+          "source_page_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Angelfish/22.02.4/",
+          "direct_download_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Angelfish/22.02.4/TrueNAS-SCALE-22.02.4.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.sys.truenas.net/TrueNAS-SCALE-Angelfish/22.02.4/",
+            "https://download.sys.truenas.net/",
+            "https://www.truenas.com/blog/truenas-scale-angelfish-enables-ix-storj-service/"
+          ],
+          "sha256": "4a51fc5fb13beda49a1f8e62fcab02ac79ddd6e8f0ae5e6d97783d668c6d7644",
+          "checksum_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Angelfish/22.02.4/TrueNAS-SCALE-22.02.4.iso.sha256",
+          "declared_file": {
+            "name": "TrueNAS-SCALE-22.02.4.iso",
+            "architecture": "x64",
+            "size_bytes": 1665032192
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "TrueNAS 官方版本发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.truenas.com/blog/truenas-scale-angelfish-enables-ix-storj-service/",
+          "source_page_url": "https://www.truenas.com/blog/truenas-scale-angelfish-enables-ix-storj-service/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://www.truenas.com/blog/truenas-scale-angelfish-enables-ix-storj-service/",
+            "https://www.truenas.com/docs/archive/",
+            "https://download.sys.truenas.net/TrueNAS-SCALE-Angelfish/22.02.4/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "TrueNAS SCALE 22.02（Angelfish）收官版本官方发布公告与归档索引参考。"
         }
       ]
     },
@@ -392,12 +461,13 @@
           "checksum_url": "https://download.freenas.org/13.3/STABLE/U1.2/x64/TrueNAS-13.3-U1.2.iso.sha256",
           "declared_file": {
             "name": "TrueNAS-13.3-U1.2.iso",
-            "architecture": "x64"
+            "architecture": "x64",
+            "size_bytes": 994920448
           },
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head"
           },
           "notes": "",
@@ -425,7 +495,7 @@
           "verification": {
             "status": "page_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
           "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
@@ -453,12 +523,13 @@
           "checksum_url": "https://download.freenas.org/13.0/STABLE/U6.8/x64/TrueNAS-13.0-U6.8.iso.sha256",
           "declared_file": {
             "name": "TrueNAS-13.0-U6.8.iso",
-            "architecture": "x64"
+            "architecture": "x64",
+            "size_bytes": 1042089984
           },
           "verification": {
             "status": "headers_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "head"
           },
           "notes": "",
@@ -486,10 +557,321 @@
           "verification": {
             "status": "page_accessible",
             "http_status": 200,
-            "checked_on": "2026-12-06",
+            "checked_on": "2026-12-07",
             "method": "get_page"
           },
           "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
+        }
+      ]
+    },
+    "truenas-core-12-0-u8-1": {
+      "x64": [
+        {
+          "label": "TrueNAS 官方镜像",
+          "url": "https://download.freenas.org/12.0/STABLE/U8.1/x64/TrueNAS-12.0-U8.1.iso",
+          "source_page_url": "https://download.freenas.org/12.0/STABLE/U8.1/x64/",
+          "direct_download_url": "https://download.freenas.org/12.0/STABLE/U8.1/x64/TrueNAS-12.0-U8.1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.freenas.org/12.0/STABLE/U8.1/x64/",
+            "https://download.freenas.org/",
+            "https://www.truenas.com/docs/_archive/corereleasenotes/12.0/12.0u8.1/"
+          ],
+          "sha256": "bce6f92e2b0240c292c1e36843469bd1df0f72cdecc83a2e8312205c069ab459",
+          "checksum_url": "https://download.freenas.org/12.0/STABLE/U8.1/x64/TrueNAS-12.0-U8.1.iso.sha256",
+          "declared_file": {
+            "name": "TrueNAS-12.0-U8.1.iso",
+            "architecture": "x64",
+            "size_bytes": 975628288
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "TrueNAS 官方版本发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.truenas.com/docs/_archive/corereleasenotes/12.0/12.0u8.1/",
+          "source_page_url": "https://www.truenas.com/docs/_archive/corereleasenotes/12.0/12.0u8.1/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://www.truenas.com/docs/_archive/corereleasenotes/12.0/12.0u8.1/",
+            "https://download.freenas.org/12.0/STABLE/U8.1/x64/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "TrueNAS 官方文档站归档对应版本的发布说明与修复记录。"
+        }
+      ]
+    },
+    "truenas-freenas-11-3-u5": {
+      "x64": [
+        {
+          "label": "FreeNAS 官方镜像",
+          "url": "https://download.freenas.org/11.3/STABLE/U5/x64/FreeNAS-11.3-U5.iso",
+          "source_page_url": "https://download.freenas.org/11.3/STABLE/U5/x64/",
+          "direct_download_url": "https://download.freenas.org/11.3/STABLE/U5/x64/FreeNAS-11.3-U5.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.freenas.org/11.3/STABLE/U5/x64/",
+            "https://download.freenas.org/",
+            "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.3/11.3u5/"
+          ],
+          "sha256": "ba0c4a8d66d03da537db839a58cae686f2deaced787fa2f964f6f63c7ba21890",
+          "checksum_url": "https://download.freenas.org/11.3/STABLE/U5/x64/FreeNAS-11.3-U5.iso.sha256",
+          "declared_file": {
+            "name": "FreeNAS-11.3-U5.iso",
+            "architecture": "x64",
+            "size_bytes": 793356288
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "FreeNAS 官方版本发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.3/11.3u5/",
+          "source_page_url": "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.3/11.3u5/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.3/11.3u5/",
+            "https://download.freenas.org/11.3/STABLE/U5/x64/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "TrueNAS 官方文档站归档对应 FreeNAS 版本的发布说明与修复记录。"
+        }
+      ]
+    },
+    "truenas-freenas-11-2-u8": {
+      "x64": [
+        {
+          "label": "FreeNAS 官方镜像",
+          "url": "https://download.freenas.org/11.2/STABLE/U8/x64/FreeNAS-11.2-U8.iso",
+          "source_page_url": "https://download.freenas.org/11.2/STABLE/U8/x64/",
+          "direct_download_url": "https://download.freenas.org/11.2/STABLE/U8/x64/FreeNAS-11.2-U8.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.freenas.org/11.2/STABLE/U8/x64/",
+            "https://download.freenas.org/",
+            "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.2/11.2u8/"
+          ],
+          "sha256": "017345d2f10cbd0e121c4870ac846b2211ad413c16d70950b68594f2cefa3811",
+          "checksum_url": "https://download.freenas.org/11.2/STABLE/U8/x64/FreeNAS-11.2-U8.iso.sha256",
+          "declared_file": {
+            "name": "FreeNAS-11.2-U8.iso",
+            "architecture": "x64",
+            "size_bytes": 602433536
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "FreeNAS 官方版本发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.2/11.2u8/",
+          "source_page_url": "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.2/11.2u8/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.2/11.2u8/",
+            "https://download.freenas.org/11.2/STABLE/U8/x64/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "TrueNAS 官方文档站归档对应 FreeNAS 版本的发布说明与修复记录。"
+        }
+      ]
+    },
+    "truenas-freenas-11-1-u7": {
+      "x64": [
+        {
+          "label": "FreeNAS 官方镜像",
+          "url": "https://download.freenas.org/11/11.1-U7/x64/FreeNAS-11.1-U7.iso",
+          "source_page_url": "https://download.freenas.org/11/11.1-U7/x64/",
+          "direct_download_url": "https://download.freenas.org/11/11.1-U7/x64/FreeNAS-11.1-U7.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.freenas.org/11/11.1-U7/x64/",
+            "https://download.freenas.org/",
+            "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.1/11.1u7/"
+          ],
+          "sha256": "5a5851370d5aa50875f9d5fad43b26b522554d982b10bbaf7618aa308130c75d",
+          "checksum_url": "https://download.freenas.org/11/11.1-U7/x64/FreeNAS-11.1-U7.iso.sha256",
+          "declared_file": {
+            "name": "FreeNAS-11.1-U7.iso",
+            "architecture": "x64",
+            "size_bytes": 573380608
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "FreeNAS 官方版本发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.1/11.1u7/",
+          "source_page_url": "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.1/11.1u7/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://www.truenas.com/docs/_archive/corereleasenotes/freenas/11.1/11.1u7/",
+            "https://download.freenas.org/11/11.1-U7/x64/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "TrueNAS 官方文档站归档对应 FreeNAS 版本的发布说明与修复记录。"
+        }
+      ]
+    },
+    "truenas-freenas-11-0-u4": {
+      "x64": [
+        {
+          "label": "FreeNAS 官方镜像",
+          "url": "https://download.freenas.org/11/11.0-U4/x64/FreeNAS-11.0-U4.iso",
+          "source_page_url": "https://download.freenas.org/11/11.0-U4/x64/",
+          "direct_download_url": "https://download.freenas.org/11/11.0-U4/x64/FreeNAS-11.0-U4.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.freenas.org/11/11.0-U4/x64/",
+            "https://download.freenas.org/",
+            "https://download.freenas.org/11/11.0-U4/CHECKSUMS.json"
+          ],
+          "sha256": "25b612ba7ef544af64094059aa87cefb69a34652aae19c51f816a49160b50919",
+          "checksum_url": "https://download.freenas.org/11/11.0-U4/x64/FreeNAS-11.0-U4.iso.sha256",
+          "declared_file": {
+            "name": "FreeNAS-11.0-U4.iso",
+            "architecture": "x64",
+            "size_bytes": 567312384
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "FreeNAS 官方版本发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "en": "Release Notes"
+          },
+          "url": "https://download.freenas.org/11/11.0-U4/ReleaseNotes",
+          "source_page_url": "https://download.freenas.org/11/11.0-U4/ReleaseNotes",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.freenas.org/11/11.0-U4/ReleaseNotes",
+            "https://download.freenas.org/11/11.0-U4/ChangeLog",
+            "https://download.freenas.org/11/11.0-U4/CHECKSUMS.json"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "get_page"
+          },
+          "notes": "官方下载目录自带的 FreeNAS 11.0-U4 发布说明与构建元数据。"
         }
       ]
     }

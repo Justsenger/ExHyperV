@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "opensuse",
   "os_type": "openSUSE",
-  "checked_on": "2026-12-06",
-  "scope_note": "Leap 收录 15.3 至 16.1 的离线安装盘，Rolling 收录 Tumbleweed 与 Slowroll，Micro 组收录 MicroOS 与 Leap Micro 5.5 至 6.2。",
+  "checked_on": "2026-12-07",
+  "scope_note": "Leap 覆盖 42.1 至 16.1 全主线历史与现行版本，Rolling 收录 Tumbleweed 与 Slowroll，MicroOS & Leap Micro 覆盖 MicroOS 与 Leap Micro 5.2 至 6.2，Classic Archive 收录 10.3 至 13.2 历史归档版本。聚合展示 DVD、NET、Live、Agama、SelfInstall、Hyper-V VHDX 与 KVM QCOW2 通用开箱镜像，排除非目标硬件架构与单板机包。",
   "category": {
     "name": "openSUSE",
     "icon": "openSUSE",
@@ -11,12 +11,18 @@
       {
         "key": "leap",
         "name": "Leap",
+        "primary_ids": [
+          "opensuse-leap-16-1",
+          "opensuse-leap-16-0",
+          "opensuse-leap-15-6"
+        ],
         "devices": [
           {
             "name": "openSUSE Leap 16.1",
             "codename": "opensuse-leap-16-1",
             "release_version": "16.1",
             "lifecycle": "active",
+            "release_date": "2026-11-03",
             "source": "https://download.opensuse.org/distribution/leap/16.1/offline/",
             "evidence": "official-release-index",
             "architectures": [
@@ -28,13 +34,14 @@
               "x64": "https://download.opensuse.org/distribution/leap/16.1/offline/",
               "arm64": "https://download.opensuse.org/distribution/leap/16.1/offline/"
             },
-            "release_date": "2026-11-03"
+            "notes": "支持传统与不可变（Immutable）安装模式，整合原 Leap Micro 6.3 能力并采用 Agama 安装器。"
           },
           {
             "name": "openSUSE Leap 16.0",
             "codename": "opensuse-leap-16-0",
             "release_version": "16.0",
             "lifecycle": "active",
+            "release_date": "2025-10-01",
             "source": "https://download.opensuse.org/distribution/leap/16.0/offline/",
             "evidence": "official-release-index",
             "architectures": [
@@ -46,13 +53,14 @@
               "x64": "https://download.opensuse.org/distribution/leap/16.0/offline/",
               "arm64": "https://download.opensuse.org/distribution/leap/16.0/offline/"
             },
-            "release_date": "2025-10-01"
+            "notes": "首个基于 SLE 16 底座与 24 个月维护周期的 Leap 16 主线版本，提供 Agama 与 Hyper-V 虚拟机镜像。"
           },
           {
             "name": "openSUSE Leap 15.6",
             "codename": "opensuse-leap-15-6",
             "release_version": "15.6",
             "lifecycle": "eol_classic",
+            "release_date": "2024-06-12",
             "source": "https://download.opensuse.org/distribution/leap/15.6/iso/",
             "evidence": "official-release-index",
             "architectures": [
@@ -64,13 +72,14 @@
               "x64": "https://download.opensuse.org/distribution/leap/15.6/iso/",
               "arm64": "https://download.opensuse.org/distribution/leap/15.6/iso/"
             },
-            "release_date": "2024-06-12"
+            "notes": "Leap 15 系列末代版本，已于 2026-04-30 结束官方维护。"
           },
           {
             "name": "openSUSE Leap 15.5",
             "codename": "opensuse-leap-15-5",
             "release_version": "15.5",
             "lifecycle": "eol_classic",
+            "release_date": "2023-06-07",
             "source": "https://download.opensuse.org/distribution/leap/15.5/iso/",
             "evidence": "official-release-index",
             "architectures": [
@@ -81,14 +90,14 @@
             "architecture_sources": {
               "x64": "https://download.opensuse.org/distribution/leap/15.5/iso/",
               "arm64": "https://download.opensuse.org/distribution/leap/15.5/iso/"
-            },
-            "release_date": "2023-06-07"
+            }
           },
           {
             "name": "openSUSE Leap 15.4",
             "codename": "opensuse-leap-15-4",
             "release_version": "15.4",
             "lifecycle": "eol_classic",
+            "release_date": "2022-06-08",
             "source": "https://download.opensuse.org/distribution/leap/15.4/iso/",
             "evidence": "official-release-index",
             "architectures": [
@@ -99,14 +108,14 @@
             "architecture_sources": {
               "x64": "https://download.opensuse.org/distribution/leap/15.4/iso/",
               "arm64": "https://download.opensuse.org/distribution/leap/15.4/iso/"
-            },
-            "release_date": "2022-06-08"
+            }
           },
           {
             "name": "openSUSE Leap 15.3",
             "codename": "opensuse-leap-15-3",
             "release_version": "15.3",
             "lifecycle": "eol_classic",
+            "release_date": "2021-06-02",
             "source": "https://download.opensuse.org/distribution/leap/15.3/iso/",
             "evidence": "official-release-index",
             "architectures": [
@@ -117,14 +126,122 @@
             "architecture_sources": {
               "x64": "https://download.opensuse.org/distribution/leap/15.3/iso/",
               "arm64": "https://download.opensuse.org/distribution/leap/15.3/iso/"
+            }
+          },
+          {
+            "name": "openSUSE Leap 15.2",
+            "codename": "opensuse-leap-15-2",
+            "release_version": "15.2",
+            "lifecycle": "eol_classic",
+            "release_date": "2020-07-02",
+            "source": "https://download.opensuse.org/distribution/leap/15.2/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap/15.2/iso/",
+              "arm64": "https://download.opensuse.org/ports/aarch64/distribution/leap/15.2/iso/"
             },
-            "release_date": "2021-06-02"
+            "notes": "官方主站保留 x64 与 arm64 安装盘，x64 Live 与 JeOS 虚拟机镜像由国内外镜像保留。"
+          },
+          {
+            "name": "openSUSE Leap 15.1",
+            "codename": "opensuse-leap-15-1",
+            "release_version": "15.1",
+            "lifecycle": "eol_classic",
+            "release_date": "2019-05-22",
+            "source": "https://download.opensuse.org/distribution/leap/15.1/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap/15.1/iso/",
+              "arm64": "https://download.opensuse.org/ports/aarch64/distribution/leap/15.1/iso/"
+            }
+          },
+          {
+            "name": "openSUSE Leap 15.0",
+            "codename": "opensuse-leap-15-0",
+            "release_version": "15.0",
+            "lifecycle": "eol_classic",
+            "release_date": "2018-05-25",
+            "source": "https://download.opensuse.org/distribution/leap/15.0/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap/15.0/iso/",
+              "arm64": "https://download.opensuse.org/ports/aarch64/distribution/leap/15.0/iso/"
+            }
+          },
+          {
+            "name": "openSUSE Leap 42.3",
+            "codename": "opensuse-leap-42-3",
+            "release_version": "42.3",
+            "lifecycle": "eol_classic",
+            "release_date": "2017-07-26",
+            "source": "https://download.opensuse.org/distribution/leap/42.3/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap/42.3/iso/"
+            }
+          },
+          {
+            "name": "openSUSE Leap 42.2",
+            "codename": "opensuse-leap-42-2",
+            "release_version": "42.2",
+            "lifecycle": "eol_classic",
+            "release_date": "2016-11-16",
+            "source": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/leap/42.2/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/leap/42.2/iso/"
+            },
+            "notes": "已停止维护并迁移至 GWDG EOL 官方归档镜像。"
+          },
+          {
+            "name": "openSUSE Leap 42.1",
+            "codename": "opensuse-leap-42-1",
+            "release_version": "42.1",
+            "lifecycle": "eol_classic",
+            "release_date": "2015-11-04",
+            "source": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/leap/42.1/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/leap/42.1/iso/"
+            },
+            "notes": "openSUSE 首个 Leap 命名版本，已迁移至 GWDG EOL 官方归档镜像。"
           }
         ]
       },
       {
         "key": "rolling",
         "name": "Rolling",
+        "primary_ids": [
+          "opensuse-tumbleweed",
+          "opensuse-slowroll"
+        ],
         "devices": [
           {
             "name": "openSUSE Tumbleweed",
@@ -144,7 +261,7 @@
               "x86": "https://download.opensuse.org/ports/i586/tumbleweed/iso/",
               "arm64": "https://download.opensuse.org/ports/aarch64/tumbleweed/iso/"
             },
-            "notes": "32 位安装盘由 LegacyX86 分支发布，各架构的快照日期可不同。"
+            "notes": "32 位安装盘由 LegacyX86 分支发布，各架构与镜像站同步快照日期可能存在时差。"
           },
           {
             "name": "openSUSE Slowroll",
@@ -159,13 +276,18 @@
             "default_architecture": "x64",
             "architecture_sources": {
               "x64": "https://download.opensuse.org/slowroll/iso/"
-            }
+            },
+            "notes": "约 30 天大版本滚动周期，目前仅官方提供 x64 DVD ISO。"
           }
         ]
       },
       {
         "key": "micro",
         "name": "MicroOS & Leap Micro",
+        "primary_ids": [
+          "opensuse-microos",
+          "opensuse-leap-micro-6-2"
+        ],
         "devices": [
           {
             "name": "openSUSE MicroOS",
@@ -183,14 +305,14 @@
               "x64": "https://download.opensuse.org/tumbleweed/iso/",
               "arm64": "https://download.opensuse.org/ports/aarch64/tumbleweed/iso/"
             },
-            "notes": "基于 Tumbleweed 的不可变容器与虚拟化宿主系统，提供离线 DVD 与 SelfInstall 自安装介质。"
+            "notes": "基于 Tumbleweed 的不可变容器与虚拟化宿主系统，提供离线 DVD、SelfInstall 及 Hyper-V 与 KVM 磁盘镜像。"
           },
           {
             "name": "openSUSE Leap Micro 6.2",
             "codename": "opensuse-leap-micro-6-2",
             "release_version": "6.2",
             "lifecycle": "active",
-            "release_date": "2025-11-04",
+            "release_date": "2025-10-01",
             "source": "https://get.opensuse.org/leapmicro/6.2/",
             "evidence": "official-release-index",
             "architectures": [
@@ -202,13 +324,13 @@
               "x64": "https://download.opensuse.org/distribution/leap-micro/6.2/appliances/iso/",
               "arm64": "https://download.opensuse.org/distribution/leap-micro/6.2/appliances/iso/"
             },
-            "notes": "采用 Default SelfInstall 可引导自安装 ISO。"
+            "notes": "采用 Leap 16 同期 24 个月维护周期，提供 SelfInstall 可引导安装盘与 KVM 预置镜像，后续 6.3 合并入 Leap 16.1 不可变版。"
           },
           {
             "name": "openSUSE Leap Micro 6.1",
             "codename": "opensuse-leap-micro-6-1",
             "release_version": "6.1",
-            "lifecycle": "active",
+            "lifecycle": "eol_classic",
             "release_date": "2024-12-06",
             "source": "https://get.opensuse.org/leapmicro/6.1/",
             "evidence": "official-release-index",
@@ -221,13 +343,13 @@
               "x64": "https://download.opensuse.org/distribution/leap-micro/6.1/appliances/iso/",
               "arm64": "https://download.opensuse.org/distribution/leap-micro/6.1/appliances/iso/"
             },
-            "notes": "采用 Default SelfInstall 可引导自安装 ISO。"
+            "notes": "已于 2026-11-03 Leap 16.1 发布后结束维护，提供 SelfInstall ISO 与 KVM QCOW2。"
           },
           {
             "name": "openSUSE Leap Micro 6.0",
             "codename": "opensuse-leap-micro-6-0",
             "release_version": "6.0",
-            "lifecycle": "active",
+            "lifecycle": "eol_classic",
             "release_date": "2024-06-25",
             "source": "https://get.opensuse.org/leapmicro/6.0/",
             "evidence": "official-release-index",
@@ -240,7 +362,7 @@
               "x64": "https://download.opensuse.org/distribution/leap-micro/6.0/appliances/iso/",
               "arm64": "https://download.opensuse.org/distribution/leap-micro/6.0/appliances/iso/"
             },
-            "notes": "采用 Default SelfInstall 可引导自安装 ISO。"
+            "notes": "已于 2025-10-01 结束维护，提供 SelfInstall ISO 与 KVM QCOW2。"
           },
           {
             "name": "openSUSE Leap Micro 5.5",
@@ -259,7 +381,163 @@
               "x64": "https://download.opensuse.org/distribution/leap-micro/5.5/product/iso/",
               "arm64": "https://download.opensuse.org/distribution/leap-micro/5.5/product/iso/"
             },
-            "notes": "经典 5.x 分支末版，提供传统离线 DVD 安装盘。"
+            "notes": "经典 5.x 分支末版，同时提供离线 DVD 安装盘、SelfInstall 与 KVM 镜像。"
+          },
+          {
+            "name": "openSUSE Leap Micro 5.4",
+            "codename": "opensuse-leap-micro-5-4",
+            "release_version": "5.4",
+            "lifecycle": "eol_classic",
+            "release_date": "2023-04-27",
+            "source": "https://download.opensuse.org/distribution/leap-micro/5.4/product/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap-micro/5.4/product/iso/",
+              "arm64": "https://download.opensuse.org/distribution/leap-micro/5.4/product/iso/"
+            }
+          },
+          {
+            "name": "openSUSE Leap Micro 5.3",
+            "codename": "opensuse-leap-micro-5-3",
+            "release_version": "5.3",
+            "lifecycle": "eol_classic",
+            "release_date": "2022-11-17",
+            "source": "https://download.opensuse.org/distribution/leap-micro/5.3/product/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap-micro/5.3/product/iso/",
+              "arm64": "https://download.opensuse.org/distribution/leap-micro/5.3/product/iso/"
+            }
+          },
+          {
+            "name": "openSUSE Leap Micro 5.2",
+            "codename": "opensuse-leap-micro-5-2",
+            "release_version": "5.2",
+            "lifecycle": "eol_classic",
+            "release_date": "2022-05-02",
+            "source": "https://download.opensuse.org/distribution/leap-micro/5.2/product/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap-micro/5.2/product/iso/",
+              "arm64": "https://download.opensuse.org/distribution/leap-micro/5.2/product/iso/"
+            }
+          }
+        ]
+      },
+      {
+        "key": "classic-archive",
+        "name": "Classic Archive",
+        "primary_ids": [
+          "opensuse-13-2",
+          "opensuse-13-1"
+        ],
+        "devices": [
+          {
+            "name": "openSUSE 13.2",
+            "codename": "opensuse-13-2",
+            "release_version": "13.2",
+            "lifecycle": "eol_classic",
+            "release_date": "2014-11-04",
+            "source": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/13.2/iso/",
+            "evidence": "official-discontinued-archive",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/13.2/iso/",
+              "x86": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/13.2/iso/"
+            },
+            "notes": "Leap 启用前的最后一个经典常规数字版本，完整保留 x64 与 32 位 i586/i686 镜像于 GWDG 官方归档镜像。"
+          },
+          {
+            "name": "openSUSE 13.1",
+            "codename": "opensuse-13-1",
+            "release_version": "13.1",
+            "lifecycle": "eol_classic",
+            "release_date": "2013-11-19",
+            "source": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/13.1/iso/",
+            "evidence": "official-discontinued-archive",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/13.1/iso/",
+              "x86": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/13.1/iso/"
+            },
+            "notes": "经典 Evergreen 社区长期支持版本，由 GWDG 归档镜像提供完整安装盘与 Live CD。"
+          },
+          {
+            "name": "openSUSE 12.3",
+            "codename": "opensuse-12-3",
+            "release_version": "12.3",
+            "lifecycle": "eol_classic",
+            "release_date": "2013-03-13",
+            "source": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/12.3/iso/",
+            "evidence": "official-discontinued-archive",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/12.3/iso/",
+              "x86": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/12.3/iso/"
+            }
+          },
+          {
+            "name": "openSUSE 11.4",
+            "codename": "opensuse-11-4",
+            "release_version": "11.4",
+            "lifecycle": "eol_classic",
+            "release_date": "2011-03-10",
+            "source": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/11.4/iso/",
+            "evidence": "official-discontinued-archive",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/11.4/iso/",
+              "x86": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/11.4/iso/"
+            }
+          },
+          {
+            "name": "openSUSE 10.3",
+            "codename": "opensuse-10-3",
+            "release_version": "10.3",
+            "lifecycle": "eol_classic",
+            "release_date": "2007-10-04",
+            "source": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/10.3/iso/dvd/",
+            "evidence": "official-discontinued-archive",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/10.3/iso/dvd/",
+              "x86": "https://ftp5.gwdg.de/pub/opensuse/discontinued/distribution/10.3/iso/dvd/"
+            }
           }
         ]
       }

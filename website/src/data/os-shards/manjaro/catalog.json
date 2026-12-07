@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "manjaro",
   "os_type": "Manjaro",
-  "checked_on": "2026-12-06",
-  "scope_note": "当前稳定主线的 KDE Plasma、GNOME 和 Xfce 桌面安装盘。",
+  "checked_on": "2026-12-07",
+  "scope_note": "覆盖 Manjaro 27.0 官方三大桌面（KDE Plasma、GNOME、Xfce）、Cinnamon/i3/Sway 官方社区版、17.1.12 至 26.1.3 各命名分支末版归档及通用 UEFI ARM64 Generic EFI 镜像，排除树莓派/Pinebook 等单板机专版。",
   "category": {
     "name": "Manjaro",
     "icon": "Manjaro",
@@ -11,6 +11,11 @@
       {
         "key": "desktop",
         "name": "Desktop",
+        "primary_ids": [
+          "manjaro-27-0-kde",
+          "manjaro-27-0-gnome",
+          "manjaro-27-0-xfce"
+        ],
         "devices": [
           {
             "name": "Manjaro 27.0 KDE Plasma",
@@ -26,7 +31,7 @@
             "architecture_sources": {
               "x64": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404"
             },
-            "notes": "Caldonia 稳定版，选用 Linux 6.18 安装盘。",
+            "notes": "Caldonia 稳定主线，提供 Linux 6.18 LTS、Linux 7.3 与 Minimal 精简版安装盘。",
             "release_date": "2026-11-23"
           },
           {
@@ -43,7 +48,7 @@
             "architecture_sources": {
               "x64": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404"
             },
-            "notes": "Caldonia 稳定版，选用 Linux 6.18 安装盘。",
+            "notes": "Caldonia 稳定主线，提供 Linux 6.18 LTS、Linux 7.3 与 Minimal 精简版安装盘。",
             "release_date": "2026-11-23"
           },
           {
@@ -60,8 +65,424 @@
             "architecture_sources": {
               "x64": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404"
             },
-            "notes": "Caldonia 稳定版，选用 Linux 6.18 安装盘。",
+            "notes": "Caldonia 稳定主线，提供 Linux 6.18 LTS、Linux 7.3 与 Minimal 精简版安装盘。",
             "release_date": "2026-11-23"
+          },
+          {
+            "name": "Manjaro Cinnamon 25.0.3",
+            "codename": "manjaro-cinnamon-25-0-3",
+            "release_version": "25.0.3",
+            "lifecycle": "rolling",
+            "source": "https://manjaro.org/products/download/x86",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://manjaro.org/products/download/x86"
+            },
+            "notes": "Manjaro 官方社区版，提供标准版与 Minimal 精简版（Linux 6.12 LTS）。",
+            "release_date": "2025-06-09"
+          },
+          {
+            "name": "Manjaro i3 25.0.3",
+            "codename": "manjaro-i3-25-0-3",
+            "release_version": "25.0.3",
+            "lifecycle": "rolling",
+            "source": "https://manjaro.org/products/download/x86",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://manjaro.org/products/download/x86"
+            },
+            "notes": "Manjaro 官方社区版，搭载 i3 平铺窗口管理器（Linux 6.12 LTS），含精简版。",
+            "release_date": "2025-06-09"
+          },
+          {
+            "name": "Manjaro Sway",
+            "codename": "manjaro-sway",
+            "release_version": "Rolling",
+            "lifecycle": "rolling",
+            "source": "https://manjaro-sway.download/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://manjaro-sway.download/"
+            },
+            "notes": "Manjaro 官方推荐 Sway Wayland 社区版，提供 2026-12-06 快照（27.1-unstable）与 latest 滚动入口。",
+            "release_date": "2026-12-06"
+          }
+        ]
+      },
+      {
+        "key": "archive",
+        "name": "Archive",
+        "primary_ids": [
+          "manjaro-26-1-3",
+          "manjaro-26-0-4",
+          "manjaro-25-0-10",
+          "manjaro-24-2-1",
+          "manjaro-23-1-4",
+          "manjaro-22-1-3",
+          "manjaro-21-3-7"
+        ],
+        "devices": [
+          {
+            "name": "Manjaro 26.1.3",
+            "codename": "manjaro-26-1-3",
+            "release_version": "26.1.3",
+            "lifecycle": "eol_classic",
+            "source": "https://forum.manjaro.org/t/manjaro-26-1-bian-may-released/189526",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/manjaro-26-1-bian-may-released/189526"
+            },
+            "notes": "Bian-May（26.1 系列）最终维护点版，合并 KDE Plasma、GNOME 与 Xfce 三大官方桌面安装盘。",
+            "release_date": "2026-10-28"
+          },
+          {
+            "name": "Manjaro 26.0.4",
+            "codename": "manjaro-26-0-4",
+            "release_version": "26.0.4",
+            "lifecycle": "eol_classic",
+            "source": "https://forum.manjaro.org/t/manjaro-26-0-anh-linh-released/184526",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/manjaro-26-0-anh-linh-released/184526"
+            },
+            "notes": "Anh-Linh（26.0 系列）最终维护点版，官方 CDN、SourceForge 与 Internet Archive 均有留存。",
+            "release_date": "2026-03-27"
+          },
+          {
+            "name": "Manjaro 25.0.10",
+            "codename": "manjaro-25-0-10",
+            "release_version": "25.0.10",
+            "lifecycle": "eol_classic",
+            "source": "https://forum.manjaro.org/t/manjaro-25-0-zetar-released/177008",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/manjaro-25-0-zetar-released/177008"
+            },
+            "notes": "Zetar（25.0 系列）最终维护点版，25.0 主线引入 Btrfs 默认快照方案。",
+            "release_date": "2025-10-13"
+          },
+          {
+            "name": "Manjaro 24.2.1",
+            "codename": "manjaro-24-2-1",
+            "release_version": "24.2.1",
+            "lifecycle": "eol_classic",
+            "source": "https://forum.manjaro.org/t/manjaro-24-2-yonada-released/171684",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/manjaro-24-2-yonada-released/171684"
+            },
+            "notes": "Yonada（24.2 系列）最终维护点版，搭载 Linux 6.12 LTS 内核。",
+            "release_date": "2024-12-16"
+          },
+          {
+            "name": "Manjaro 24.1.2",
+            "codename": "manjaro-24-1-2",
+            "release_version": "24.1.2",
+            "lifecycle": "eol_classic",
+            "source": "https://forum.manjaro.org/t/manjaro-24-1-xahea-released/168699",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/manjaro-24-1-xahea-released/168699"
+            },
+            "notes": "Xahea（24.1 系列）最终维护点版，搭载 Linux 6.10 内核。",
+            "release_date": "2024-11-04"
+          },
+          {
+            "name": "Manjaro 24.0.8",
+            "codename": "manjaro-24-0-8",
+            "release_version": "24.0.8",
+            "lifecycle": "eol_classic",
+            "source": "https://forum.manjaro.org/t/manjaro-24-0-wynsdey-released/161527",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/manjaro-24-0-wynsdey-released/161527"
+            },
+            "notes": "Wynsdey（24.0 系列）最终维护点版，首个正式搭载 KDE Plasma 6 的大版本分支末版。",
+            "release_date": "2024-09-08"
+          },
+          {
+            "name": "Manjaro 23.1.4",
+            "codename": "manjaro-23-1-4",
+            "release_version": "23.1.4",
+            "lifecycle": "eol_classic",
+            "source": "https://forum.manjaro.org/t/manjaro-23-1-vulcan-released/153458",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/manjaro-23-1-vulcan-released/153458"
+            },
+            "notes": "Vulcan（23.1 系列）最终维护点版，搭载 Linux 6.6 LTS 内核。",
+            "release_date": "2024-04-06"
+          },
+          {
+            "name": "Manjaro 23.0.4",
+            "codename": "manjaro-23-0-4",
+            "release_version": "23.0.4",
+            "lifecycle": "eol_classic",
+            "source": "https://forum.manjaro.org/t/manjaro-23-0-uranos-released/147448",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/manjaro-23-0-uranos-released/147448"
+            },
+            "notes": "Uranos（23.0 系列）最终维护点版，也是官方 CDN 保留的最早历史主线分支。",
+            "release_date": "2023-10-15"
+          },
+          {
+            "name": "Manjaro 22.1.3",
+            "codename": "manjaro-22-1-3",
+            "release_version": "22.1.3",
+            "lifecycle": "eol_classic",
+            "source": "https://forum.manjaro.org/t/manjaro-22-1-talos-released/139155",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/manjaro-22-1-talos-released/139155"
+            },
+            "notes": "Talos（22.1 系列）最终维护点版，由 SourceForge 官方项目页与 Internet Archive 共同归档。",
+            "release_date": "2023-05-29"
+          },
+          {
+            "name": "Manjaro 22.0.5",
+            "codename": "manjaro-22-0-5",
+            "release_version": "22.0.5",
+            "lifecycle": "eol_classic",
+            "source": "https://forum.manjaro.org/t/manjaro-22-0-sikaris-released/129983",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/manjaro-22-0-sikaris-released/129983"
+            },
+            "notes": "Sikaris（22.0 系列）最终维护点版，由 SourceForge 与 Internet Archive 留存。",
+            "release_date": "2023-03-16"
+          },
+          {
+            "name": "Manjaro 21.3.7",
+            "codename": "manjaro-21-3-7",
+            "release_version": "21.3.7",
+            "lifecycle": "eol_classic",
+            "source": "https://forum.manjaro.org/t/manjaro-21-3-ruah-released/114220",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/manjaro-21-3-ruah-released/114220"
+            },
+            "notes": "Ruah（21.3 系列）最终维护点版，并收录 Cinnamon、MATE 与 Budgie 社区归档镜像。",
+            "release_date": "2022-08-16"
+          },
+          {
+            "name": "Manjaro 21.2.6",
+            "codename": "manjaro-21-2-6",
+            "release_version": "21.2.6",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/manjarolinux/files/kde/21.2.6/",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/manjarolinux/files/kde/21.2.6/"
+            },
+            "notes": "Qonos（21.2 系列）最终维护点版，由 SourceForge 与 Internet Archive 留存。",
+            "release_date": "2022-04-16"
+          },
+          {
+            "name": "Manjaro 21.1.6",
+            "codename": "manjaro-21-1-6",
+            "release_version": "21.1.6",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/manjarolinux/files/kde/21.1.6/",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/manjarolinux/files/kde/21.1.6/"
+            },
+            "notes": "Pahvo（21.1 系列）最终维护点版，搭载 Linux 5.13 内核。",
+            "release_date": "2021-10-17"
+          },
+          {
+            "name": "Manjaro 21.0.7",
+            "codename": "manjaro-21-0-7",
+            "release_version": "21.0.7",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/manjarolinux/files/kde/21.0.7/",
+            "evidence": "official-release-archive",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/manjarolinux/files/kde/21.0.7/"
+            },
+            "notes": "Ornara（21.0 系列）最终维护点版，同时保留官方三大桌面与 Cinnamon、i3、MATE、Budgie 社区版。",
+            "release_date": "2021-06-14"
+          },
+          {
+            "name": "Manjaro 20.0.3",
+            "codename": "manjaro-20-0-3",
+            "release_version": "20.0.3",
+            "lifecycle": "eol_classic",
+            "source": "https://archive.org/details/manjaro-xfce-20.0.3-200606-linux56",
+            "evidence": "archive-org-verified",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.org/details/manjaro-xfce-20.0.3-200606-linux56"
+            },
+            "notes": "Lysia（20.0 系列）历史归档版本，Internet Archive 留存 Xfce 桌面安装盘。",
+            "release_date": "2020-06-08"
+          },
+          {
+            "name": "Manjaro 18.1.5",
+            "codename": "manjaro-18-1-5",
+            "release_version": "18.1.5",
+            "lifecycle": "eol_classic",
+            "source": "https://archive.org/details/manjaro_archive",
+            "evidence": "archive-org-verified",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.org/details/manjaro_archive"
+            },
+            "notes": "Juhraya（18.1 系列）历史归档版本，Internet Archive 留存 KDE Plasma 安装盘。",
+            "release_date": "2019-12-29"
+          },
+          {
+            "name": "Manjaro 18.0",
+            "codename": "manjaro-18-0",
+            "release_version": "18.0",
+            "lifecycle": "eol_classic",
+            "source": "https://archive.org/details/manjaro_archive",
+            "evidence": "archive-org-verified",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.org/details/manjaro_archive"
+            },
+            "notes": "Illyria（18.0 系列）首发正式版，Internet Archive 留存 KDE Plasma、GNOME 与 Xfce 安装盘。",
+            "release_date": "2018-10-30"
+          },
+          {
+            "name": "Manjaro 17.1.12",
+            "codename": "manjaro-17-1-12",
+            "release_version": "17.1.12",
+            "lifecycle": "eol_classic",
+            "source": "https://archive.org/details/manjaro_archive",
+            "evidence": "archive-org-verified",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.org/details/manjaro_archive"
+            },
+            "notes": "Hakoila（17.1 系列）收官点版，Internet Archive 留存 KDE Plasma、GNOME 与 Xfce 安装盘。",
+            "release_date": "2018-08-18"
+          }
+        ]
+      },
+      {
+        "key": "arm-generic-efi",
+        "name": "ARM Generic EFI",
+        "primary_ids": [
+          "manjaro-arm-generic-efi-rolling",
+          "manjaro-arm-generic-efi-23-02"
+        ],
+        "devices": [
+          {
+            "name": "Manjaro ARM Generic EFI Rolling",
+            "codename": "manjaro-arm-generic-efi-rolling",
+            "release_version": "20261012",
+            "lifecycle": "rolling",
+            "source": "https://github.com/manjaro-arm/generic-efi-images/releases/tag/20261012",
+            "evidence": "official-release-index",
+            "architectures": [
+              "arm64"
+            ],
+            "default_architecture": "arm64",
+            "architecture_sources": {
+              "arm64": "https://github.com/manjaro-arm/generic-efi-images/releases/tag/20261012"
+            },
+            "notes": "Manjaro ARM 官方通用 UEFI ARM64 原始磁盘镜像（.img.xz），解压后可直接用于 UEFI ARM64 虚拟机或通用 EFI 平台。",
+            "release_date": "2026-10-12"
+          },
+          {
+            "name": "Manjaro ARM Generic EFI 23.02",
+            "codename": "manjaro-arm-generic-efi-23-02",
+            "release_version": "23.02",
+            "lifecycle": "eol_classic",
+            "source": "https://manjaro.org/products/download/arm/?device=Generic+EFI",
+            "evidence": "official-release-index",
+            "architectures": [
+              "arm64"
+            ],
+            "default_architecture": "arm64",
+            "architecture_sources": {
+              "arm64": "https://manjaro.org/products/download/arm/?device=Generic+EFI"
+            },
+            "notes": "Manjaro 官网 ARM 下载页指向的 23.02 稳定快照（已排除上游损坏的 1.1 MB GNOME 镜像）。",
+            "release_date": "2023-02-17"
           }
         ]
       }

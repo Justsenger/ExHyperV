@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "arch-linux",
   "os_type": "ArchLinux",
-  "checked_on": "2026-12-06",
-  "scope_note": "滚动入口对应核验当天最新月度 ISO。",
+  "checked_on": "2026-12-07",
+  "scope_note": "收录主线 Rolling 最新月度入口（合列 ISO、VM Basic QCOW2、VM Cloud QCOW2 与 UEFI Netboot），以及 archive.archlinux.org 近三年代表性年度收官快照（2023.12.01 至 2025.12.01）。",
   "category": {
     "name": "Arch Linux",
     "icon": "ArchLinux",
@@ -17,7 +17,8 @@
             "codename": "arch-linux-rolling",
             "release_version": "Rolling",
             "lifecycle": "rolling",
-            "source": "https://geo.mirror.pkgbuild.com/iso/latest/",
+            "release_date": "2026-12-01",
+            "source": "https://archlinux.org/download/",
             "evidence": "official-release-index",
             "architectures": [
               "x64"
@@ -26,7 +27,64 @@
             "architecture_sources": {
               "x64": "https://geo.mirror.pkgbuild.com/iso/latest/"
             },
-            "notes": "2026-12-06 核验的月度快照为 2026.12.01，latest 入口随上游更新。"
+            "notes": "2026-12-07 核验的主线月度 ISO 为 2026.12.01（Linux 7.3.6），VM QCOW2 为 v20261201.633489，latest 入口随上游更新"
+          }
+        ]
+      },
+      {
+        "key": "archive",
+        "name": "Archive",
+        "devices": [
+          {
+            "name": "Arch Linux 2025.12.01",
+            "codename": "arch-linux-2025-12-01",
+            "release_version": "2025.12.01",
+            "lifecycle": "eol_classic",
+            "release_date": "2025-12-01",
+            "source": "https://archive.archlinux.org/iso/2025.12.01/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.archlinux.org/iso/2025.12.01/"
+            },
+            "notes": "2025 年度收官月度快照（Linux 6.17.9）"
+          },
+          {
+            "name": "Arch Linux 2024.12.01",
+            "codename": "arch-linux-2024-12-01",
+            "release_version": "2024.12.01",
+            "lifecycle": "eol_classic",
+            "release_date": "2024-12-01",
+            "source": "https://archive.archlinux.org/iso/2024.12.01/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.archlinux.org/iso/2024.12.01/"
+            },
+            "notes": "2024 年度收官月度快照（Linux 6.12.1）"
+          },
+          {
+            "name": "Arch Linux 2023.12.01",
+            "codename": "arch-linux-2023-12-01",
+            "release_version": "2023.12.01",
+            "lifecycle": "eol_classic",
+            "release_date": "2023-12-01",
+            "source": "https://archive.archlinux.org/iso/2023.12.01/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.archlinux.org/iso/2023.12.01/"
+            },
+            "notes": "2023 年度收官月度快照（Linux 6.6.3）"
           }
         ]
       }

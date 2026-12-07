@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "open-euler",
   "os_type": "openEuler",
-  "checked_on": "2026-12-06",
-  "scope_note": "各 LTS 主线最新 SP 与近两年创新版，提供标准离线 DVD ISO 及 LTS 官方 QCOW2 虚拟机镜像。",
+  "checked_on": "2026-12-07",
+  "scope_note": "收录 openEuler 20.03、22.03、24.03 全系列 LTS 与 SP 服务包，以及 1.0 Base 与 20.09 至 26.09 全部创新版本，统一覆盖 x64 与 arm64 通用架构，收拢标准 DVD ISO、Netinst ISO、Everything ISO、QCOW2 虚拟机镜像与 DevStation 桌面版。",
   "category": {
     "name": "openEuler",
     "icon": "openEuler",
@@ -31,6 +31,78 @@
             "release_date": "2026-06-30"
           },
           {
+            "name": "openEuler 24.03 LTS SP3",
+            "codename": "open-euler-lts-24-03-lts-sp3",
+            "release_version": "24.03-LTS-SP3",
+            "lifecycle": "lts",
+            "source": "https://repo.openeuler.org/openEuler-24.03-LTS-SP3/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-24.03-LTS-SP3/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-24.03-LTS-SP3/ISO/aarch64/"
+            },
+            "release_date": "2025-12-30"
+          },
+          {
+            "name": "openEuler 24.03 LTS SP2",
+            "codename": "open-euler-lts-24-03-lts-sp2",
+            "release_version": "24.03-LTS-SP2",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-24.03-LTS-SP2/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-24.03-LTS-SP2/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-24.03-LTS-SP2/ISO/aarch64/"
+            },
+            "release_date": "2025-06-30"
+          },
+          {
+            "name": "openEuler 24.03 LTS SP1",
+            "codename": "open-euler-lts-24-03-lts-sp1",
+            "release_version": "24.03-LTS-SP1",
+            "lifecycle": "lts",
+            "source": "https://repo.openeuler.org/openEuler-24.03-LTS-SP1/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-24.03-LTS-SP1/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-24.03-LTS-SP1/ISO/aarch64/"
+            },
+            "release_date": "2024-12-30"
+          },
+          {
+            "name": "openEuler 24.03 LTS",
+            "codename": "open-euler-lts-24-03-lts",
+            "release_version": "24.03-LTS",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-24.03-LTS/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-24.03-LTS/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-24.03-LTS/ISO/aarch64/"
+            },
+            "release_date": "2024-06-06"
+          },
+          {
             "name": "openEuler 22.03 LTS SP4",
             "codename": "open-euler-lts-22-03-lts-sp4",
             "release_version": "22.03-LTS-SP4",
@@ -49,10 +121,82 @@
             "release_date": "2024-06-30"
           },
           {
+            "name": "openEuler 22.03 LTS SP3",
+            "codename": "open-euler-lts-22-03-lts-sp3",
+            "release_version": "22.03-LTS-SP3",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-22.03-LTS-SP3/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-22.03-LTS-SP3/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-22.03-LTS-SP3/ISO/aarch64/"
+            },
+            "release_date": "2023-12-30"
+          },
+          {
+            "name": "openEuler 22.03 LTS SP2",
+            "codename": "open-euler-lts-22-03-lts-sp2",
+            "release_version": "22.03-LTS-SP2",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-22.03-LTS-SP2/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-22.03-LTS-SP2/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-22.03-LTS-SP2/ISO/aarch64/"
+            },
+            "release_date": "2023-06-30"
+          },
+          {
+            "name": "openEuler 22.03 LTS SP1",
+            "codename": "open-euler-lts-22-03-lts-sp1",
+            "release_version": "22.03-LTS-SP1",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-22.03-LTS-SP1/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-22.03-LTS-SP1/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-22.03-LTS-SP1/ISO/aarch64/"
+            },
+            "release_date": "2022-12-30"
+          },
+          {
+            "name": "openEuler 22.03 LTS",
+            "codename": "open-euler-lts-22-03-lts",
+            "release_version": "22.03-LTS",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-22.03-LTS/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-22.03-LTS/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-22.03-LTS/ISO/aarch64/"
+            },
+            "release_date": "2022-03-30"
+          },
+          {
             "name": "openEuler 20.03 LTS SP4",
             "codename": "open-euler-lts-20-03-lts-sp4",
             "release_version": "20.03-LTS-SP4",
-            "lifecycle": "lts",
+            "lifecycle": "eol_classic",
             "source": "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/ISO/x86_64/",
             "evidence": "official-release-index",
             "architectures": [
@@ -65,6 +209,78 @@
               "arm64": "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/ISO/aarch64/"
             },
             "release_date": "2023-11-30"
+          },
+          {
+            "name": "openEuler 20.03 LTS SP3",
+            "codename": "open-euler-lts-20-03-lts-sp3",
+            "release_version": "20.03-LTS-SP3",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-20.03-LTS-SP3/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-20.03-LTS-SP3/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-20.03-LTS-SP3/ISO/aarch64/"
+            },
+            "release_date": "2021-12-30"
+          },
+          {
+            "name": "openEuler 20.03 LTS SP2",
+            "codename": "open-euler-lts-20-03-lts-sp2",
+            "release_version": "20.03-LTS-SP2",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-20.03-LTS-SP2/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-20.03-LTS-SP2/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-20.03-LTS-SP2/ISO/aarch64/"
+            },
+            "release_date": "2021-06-30"
+          },
+          {
+            "name": "openEuler 20.03 LTS SP1",
+            "codename": "open-euler-lts-20-03-lts-sp1",
+            "release_version": "20.03-LTS-SP1",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-20.03-LTS-SP1/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-20.03-LTS-SP1/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-20.03-LTS-SP1/ISO/aarch64/"
+            },
+            "release_date": "2020-12-30"
+          },
+          {
+            "name": "openEuler 20.03 LTS",
+            "codename": "open-euler-lts-20-03-lts",
+            "release_version": "20.03-LTS",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-20.03-LTS/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-20.03-LTS/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-20.03-LTS/ISO/aarch64/"
+            },
+            "release_date": "2020-03-27"
           }
         ]
       },
@@ -125,6 +341,148 @@
               "arm64": "https://repo.openeuler.org/openEuler-25.03/ISO/aarch64/"
             },
             "release_date": "2025-03-30"
+          },
+          {
+            "name": "openEuler 24.09",
+            "codename": "open-euler-innovation-24-09",
+            "release_version": "24.09",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-24.09/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-24.09/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-24.09/ISO/aarch64/"
+            },
+            "release_date": "2024-09-30"
+          },
+          {
+            "name": "openEuler 23.09",
+            "codename": "open-euler-innovation-23-09",
+            "release_version": "23.09",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-23.09/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-23.09/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-23.09/ISO/aarch64/"
+            },
+            "release_date": "2023-09-28"
+          },
+          {
+            "name": "openEuler 23.03",
+            "codename": "open-euler-innovation-23-03",
+            "release_version": "23.03",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-23.03/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-23.03/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-23.03/ISO/aarch64/"
+            },
+            "release_date": "2023-03-30"
+          },
+          {
+            "name": "openEuler 22.09",
+            "codename": "open-euler-innovation-22-09",
+            "release_version": "22.09",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.openeuler.org/openEuler-22.09/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.openeuler.org/openEuler-22.09/ISO/x86_64/",
+              "arm64": "https://archives.openeuler.org/openEuler-22.09/ISO/aarch64/"
+            },
+            "release_date": "2022-09-30"
+          },
+          {
+            "name": "openEuler 21.09",
+            "codename": "open-euler-innovation-21-09",
+            "release_version": "21.09",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.openeuler.org/openEuler-21.09/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.openeuler.org/openEuler-21.09/ISO/x86_64/",
+              "arm64": "https://archives.openeuler.org/openEuler-21.09/ISO/aarch64/"
+            },
+            "release_date": "2021-09-30"
+          },
+          {
+            "name": "openEuler 21.03",
+            "codename": "open-euler-innovation-21-03",
+            "release_version": "21.03",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.openeuler.org/openEuler-21.03/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.openeuler.org/openEuler-21.03/ISO/x86_64/",
+              "arm64": "https://archives.openeuler.org/openEuler-21.03/ISO/aarch64/"
+            },
+            "release_date": "2021-03-31"
+          },
+          {
+            "name": "openEuler 20.09",
+            "codename": "open-euler-innovation-20-09",
+            "release_version": "20.09",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.openeuler.org/openEuler-20.09/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.openeuler.org/openEuler-20.09/ISO/x86_64/",
+              "arm64": "https://archives.openeuler.org/openEuler-20.09/ISO/aarch64/"
+            },
+            "release_date": "2020-09-30"
+          },
+          {
+            "name": "openEuler 1.0 Base",
+            "codename": "open-euler-innovation-1-0-base",
+            "release_version": "1.0-Base",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.openeuler.org/openeuler1.0/base/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "arm64"
+            ],
+            "default_architecture": "arm64",
+            "architecture_sources": {
+              "arm64": "https://archives.openeuler.org/openeuler1.0/base/iso/"
+            },
+            "release_date": "2020-02-07"
           }
         ]
       }

@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "debian",
   "os_type": "Debian",
-  "checked_on": "2026-12-06",
-  "scope_note": "Debian 8 至 13 各大版本最新点版，涵盖 Netinst、DVD-1、Live GNOME 与 Generic Cloud 镜像。",
+  "checked_on": "2026-12-07",
+  "scope_note": "Debian 3.0r6 至 13.8.0 共 12 个官方大版本最终点版，涵盖 Netinst、DVD-1、CD-1、Live GNOME 与 Cloud 镜像。",
   "category": {
     "name": "Debian",
     "icon": "Debian",
@@ -127,6 +127,110 @@
               "x86": "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-cd/"
             },
             "release_date": "2019-02-11"
+          },
+          {
+            "name": "Debian 7.11.0",
+            "codename": "debian-7-11-0",
+            "release_version": "7.11.0",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.debian.org/cdimage/archive/7.11.0/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.debian.org/cdimage/archive/7.11.0/amd64/iso-cd/",
+              "x86": "https://cdimage.debian.org/cdimage/archive/7.11.0/i386/iso-cd/"
+            },
+            "release_date": "2016-06-04"
+          },
+          {
+            "name": "Debian 6.0.10",
+            "codename": "debian-6-0-10",
+            "release_version": "6.0.10",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.debian.org/cdimage/archive/6.0.10/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.debian.org/cdimage/archive/6.0.10/amd64/iso-cd/",
+              "x86": "https://cdimage.debian.org/cdimage/archive/6.0.10/i386/iso-cd/"
+            },
+            "release_date": "2014-07-19"
+          },
+          {
+            "name": "Debian 5.0.10",
+            "codename": "debian-5-0-10",
+            "release_version": "5.0.10",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.debian.org/cdimage/archive/5.0.10/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.debian.org/cdimage/archive/5.0.10/amd64/iso-cd/",
+              "x86": "https://cdimage.debian.org/cdimage/archive/5.0.10/i386/iso-cd/"
+            },
+            "release_date": "2012-03-10"
+          },
+          {
+            "name": "Debian 4.0r9",
+            "codename": "debian-4-0-r9",
+            "release_version": "4.0r9",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.debian.org/cdimage/archive/4.0_r9/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.debian.org/cdimage/archive/4.0_r9/amd64/iso-cd/",
+              "x86": "https://cdimage.debian.org/cdimage/archive/4.0_r9/i386/iso-cd/"
+            },
+            "release_date": "2010-05-22"
+          },
+          {
+            "name": "Debian 3.1r8",
+            "codename": "debian-3-1-r8",
+            "release_version": "3.1r8",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.debian.org/cdimage/archive/3.1_r8/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86"
+            ],
+            "default_architecture": "x86",
+            "architecture_sources": {
+              "x86": "https://cdimage.debian.org/cdimage/archive/3.1_r8/i386/iso-cd/"
+            },
+            "release_date": "2008-04-13"
+          },
+          {
+            "name": "Debian 3.0r6",
+            "codename": "debian-3-0-r6",
+            "release_version": "3.0r6",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.debian.org/cdimage/archive/3.0_r6/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86"
+            ],
+            "default_architecture": "x86",
+            "architecture_sources": {
+              "x86": "https://cdimage.debian.org/cdimage/archive/3.0_r6/i386/iso-cd/"
+            },
+            "release_date": "2005-06-02"
           }
         ]
       }

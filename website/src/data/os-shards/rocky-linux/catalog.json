@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "rocky-linux",
   "os_type": "RockyLinux",
-  "checked_on": "2026-12-06",
-  "scope_note": "收录 8 至 10 各主线最新正式点版，每版合列 DVD、Minimal 和 Boot 安装介质。",
+  "checked_on": "2026-12-07",
+  "scope_note": "收录 Rocky Linux 8、9、10 主线最新正式点版及 Vault 经典里程碑点版（10.3、10.0、9.9、9.6、9.4、9.2、9.0、8.10、8.5、8.4），完整覆盖 x64 与 arm64 架构，并收拢 DVD、Minimal、Boot 安装光盘与 GenericCloud QCOW2 镜像。",
   "category": {
     "name": "Rocky Linux",
     "icon": "RockyLinux",
@@ -18,7 +18,7 @@
             "release_version": "10.3",
             "release_date": "2026-11-16",
             "lifecycle": "active",
-            "source": "https://docs.rockylinux.org/releases/",
+            "source": "https://docs.rockylinux.org/releases/release_notes/10_3/",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
@@ -32,12 +32,32 @@
             "build_number": null
           },
           {
+            "name": "Rocky Linux 10.0",
+            "codename": "rocky-linux-10-0",
+            "release_version": "10.0",
+            "release_date": "2025-06-11",
+            "lifecycle": "eol_classic",
+            "source": "https://docs.rockylinux.org/releases/release_notes/10_0/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.rockylinux.org/vault/rocky/10.0/isos/x86_64/",
+              "arm64": "https://dl.rockylinux.org/vault/rocky/10.0/isos/aarch64/"
+            },
+            "build_number": null,
+            "notes": "官方历史点版已归档至 Rocky Linux Vault 仓库。"
+          },
+          {
             "name": "Rocky Linux 9.9",
             "codename": "rocky-linux-9-9",
             "release_version": "9.9",
             "release_date": "2026-11-16",
             "lifecycle": "active",
-            "source": "https://docs.rockylinux.org/releases/",
+            "source": "https://docs.rockylinux.org/9/release_notes/9_9/",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
@@ -51,12 +71,92 @@
             "build_number": null
           },
           {
+            "name": "Rocky Linux 9.6",
+            "codename": "rocky-linux-9-6",
+            "release_version": "9.6",
+            "release_date": "2025-06-04",
+            "lifecycle": "eol_classic",
+            "source": "https://docs.rockylinux.org/9/release_notes/9_6/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.rockylinux.org/vault/rocky/9.6/isos/x86_64/",
+              "arm64": "https://dl.rockylinux.org/vault/rocky/9.6/isos/aarch64/"
+            },
+            "build_number": null,
+            "notes": "官方历史点版已归档至 Rocky Linux Vault 仓库。"
+          },
+          {
+            "name": "Rocky Linux 9.4",
+            "codename": "rocky-linux-9-4",
+            "release_version": "9.4",
+            "release_date": "2024-05-09",
+            "lifecycle": "eol_classic",
+            "source": "https://docs.rockylinux.org/9/release_notes/9_4/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.rockylinux.org/vault/rocky/9.4/isos/x86_64/",
+              "arm64": "https://dl.rockylinux.org/vault/rocky/9.4/isos/aarch64/"
+            },
+            "build_number": null,
+            "notes": "官方历史点版已归档至 Rocky Linux Vault 仓库。"
+          },
+          {
+            "name": "Rocky Linux 9.2",
+            "codename": "rocky-linux-9-2",
+            "release_version": "9.2",
+            "release_date": "2023-05-16",
+            "lifecycle": "eol_classic",
+            "source": "https://docs.rockylinux.org/9/release_notes/9_2/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.rockylinux.org/vault/rocky/9.2/isos/x86_64/",
+              "arm64": "https://dl.rockylinux.org/vault/rocky/9.2/isos/aarch64/"
+            },
+            "build_number": null,
+            "notes": "官方历史点版已归档至 Rocky Linux Vault 仓库。"
+          },
+          {
+            "name": "Rocky Linux 9.0",
+            "codename": "rocky-linux-9-0",
+            "release_version": "9.0",
+            "release_date": "2022-07-14",
+            "lifecycle": "eol_classic",
+            "source": "https://docs.rockylinux.org/9/release_notes/9_0/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.rockylinux.org/vault/rocky/9.0/isos/x86_64/",
+              "arm64": "https://dl.rockylinux.org/vault/rocky/9.0/isos/aarch64/"
+            },
+            "build_number": null,
+            "notes": "官方历史点版已归档至 Rocky Linux Vault 仓库。"
+          },
+          {
             "name": "Rocky Linux 8.10",
             "codename": "rocky-linux-8-10",
             "release_version": "8.10",
             "release_date": "2024-05-31",
             "lifecycle": "active",
-            "source": "https://docs.rockylinux.org/releases/",
+            "source": "https://docs.rockylinux.org/8/release_notes/8_10/",
             "evidence": "official-release-index",
             "architectures": [
               "x64",
@@ -67,7 +167,48 @@
               "x64": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/",
               "arm64": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/"
             },
-            "build_number": null
+            "build_number": null,
+            "notes": "安全维护支持延续至 2029-05-31，仍保留在官方主线镜像目录。"
+          },
+          {
+            "name": "Rocky Linux 8.5",
+            "codename": "rocky-linux-8-5",
+            "release_version": "8.5",
+            "release_date": "2021-11-15",
+            "lifecycle": "eol_classic",
+            "source": "https://docs.rockylinux.org/8/release_notes/8_5/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.rockylinux.org/vault/rocky/8.5/isos/x86_64/",
+              "arm64": "https://dl.rockylinux.org/vault/rocky/8.5/isos/aarch64/"
+            },
+            "build_number": null,
+            "notes": "官方历史点版已归档至 Rocky Linux Vault 仓库。"
+          },
+          {
+            "name": "Rocky Linux 8.4",
+            "codename": "rocky-linux-8-4",
+            "release_version": "8.4",
+            "release_date": "2021-06-21",
+            "lifecycle": "eol_classic",
+            "source": "https://docs.rockylinux.org/8/release_notes/8_4/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.rockylinux.org/vault/rocky/8.4/isos/x86_64/",
+              "arm64": "https://dl.rockylinux.org/vault/rocky/8.4/isos/aarch64/"
+            },
+            "build_number": null,
+            "notes": "官方历史点版已归档至 Rocky Linux Vault 仓库。"
           }
         ]
       }
