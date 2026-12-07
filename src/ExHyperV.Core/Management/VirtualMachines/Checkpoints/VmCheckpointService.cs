@@ -241,14 +241,14 @@ public static class VmCheckpointService
     private static T RequireData<T>(ApiResponse<T> result)
     {
         if (result.HasData) return result.Data;
-        throw new CheckpointReadException(ApiResponse.Fail(result.Success ? SR.Checkpoint_TargetVmConfigReadFailed : result.Error,
-            result.Code, result.ErrorSource, result.Exception, result.Success ? ApiErrorKind.NotFound : result.ErrorKind));
+        throw new CheckpointReadException(result.Success
+            ? ApiResponse.Fail(SR.Checkpoint_TargetVmConfigReadFailed, kind: ApiErrorKind.NotFound)
+            : ApiResponse.FromFailure(result));
     }
 
     private static void RequireSuccess<T>(ApiResponse<T> result)
     {
-        if (!result.Success) throw new CheckpointReadException(ApiResponse.Fail(result.Error,
-            result.Code, result.ErrorSource, result.Exception, result.ErrorKind));
+        if (!result.Success) throw new CheckpointReadException(ApiResponse.FromFailure(result));
     }
 
     private static void RequireSuccess(ApiResponse result)
@@ -472,6 +472,9 @@ public static class VmCheckpointService
 
         RequireSuccess(CheckHistoricalDiskOutputPaths(tmpDisk, renamedVhdx));
 
+        var vmState = RequireData(await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false));
+        RequireSuccess(VmModificationCondition.PoweredOffOrRunning(vmState.State).ToResponse());
+
         var (ctrlType, ctrlNum, ctrlLoc) = await FindFreeScsiSlotAsync(vmId);
         if (ctrlNum == -1) return (false, Properties.Resources.VmCheckpointService_ErrNoScsiSlot);
 
@@ -532,6 +535,9 @@ public static class VmCheckpointService
             return (false, Properties.Resources.VmCheckpointService_ErrSnapshotPathInvalid);
         if (!PrepareHistoricalDiskDismount(node, currentNode))
             return (false, Properties.Resources.VmCheckpointService_ErrNoActiveHistoricalDisk);
+
+        var vmState = RequireData(await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false));
+        RequireSuccess(VmModificationCondition.PoweredOffOrRunning(vmState.State).ToResponse());
 
         try
         {
@@ -701,6 +707,7 @@ public static class VmCheckpointService
             steps.Add(OperationStepResult.From(name, result));
             return result.WithSteps(steps);
         }
+        static bool IsReadyForApply(ushort code) => code is 3 or 6 or 32769 or 32779 or 32783;
         async Task TryRestoreDetachedGpusAsync(bool skipIfAlreadyAttached, bool resumeIfSaved)
         {
             if (detachedGpuCount <= 0 || backend.ReattachGpuPartitions == null) return;
@@ -712,7 +719,7 @@ public static class VmCheckpointService
                 {
                     var stateNow = await backend.ReadState();
                     if (!stateNow.HasData) return;
-                    if (stateNow.Data is not (3 or 6)) { startedBack = true; break; }
+                    if (!IsReadyForApply(stateNow.Data)) { startedBack = true; break; }
                     var resumed = await backend.Power(VmPowerAction.Start);
                     steps.Add(OperationStepResult.From("RestoreStart", resumed));
                     if (resumed.Success) { startedBack = true; break; }
@@ -727,15 +734,17 @@ public static class VmCheckpointService
         {
             var initial = await backend.ReadState();
             if (!initial.HasData) return Finish(SnapshotStateFailure(initial), stage);
-            bool restart = initial.Data is 2 or 32768;
-            if (initial.Data is not (3 or 6))
+            bool restart = initial.Data is 2 or 9 or 32768;
+            if (!IsReadyForApply(initial.Data))
             {
+                if (!restart)
+                    return Finish(ApiResponse.Fail(SR.Checkpoint_VmStateNotEligibleForApply, kind: ApiErrorKind.InvalidState), stage);
                 if (backend.DetachGpuPartitions != null)
                 {
                     stage = "DetachGpuPartitions";
                     var detached = await backend.DetachGpuPartitions();
                     if (!detached.Success)
-                        return Finish(ApiResponse.Fail(detached.Error, detached.Code, detached.ErrorSource, detached.Exception, detached.ErrorKind), stage);
+                        return Finish(ApiResponse.FromFailure(detached), stage);
                     detachedGpuCount = detached.Data;
                     if (detachedGpuCount > 0)
                         steps.Add(OperationStepResult.From(stage, ApiResponse.Ok()));
@@ -759,7 +768,7 @@ public static class VmCheckpointService
                         await TryRestoreDetachedGpusAsync(skipIfAlreadyAttached: false, resumeIfSaved: false);
                         return Finish(SnapshotStateFailure(current), stage);
                     }
-                    if (current.Data is 3 or 6) { ready = true; break; }
+                    if (IsReadyForApply(current.Data)) { ready = true; break; }
                 }
                 if (!ready)
                 {
@@ -803,7 +812,7 @@ public static class VmCheckpointService
                     return Finish(ApiResponse.Fail(SR.Checkpoint_AppliedRestartStateReadFailed + failure.Error,
                         failure.Code, failure.ErrorSource, failure.Exception, failure.ErrorKind), stage);
                 }
-                if (current.Data is 3 or 6)
+                if (IsReadyForApply(current.Data))
                 {
                     stage = "Start";
                     var started = await backend.Power(VmPowerAction.Start);
@@ -1052,16 +1061,54 @@ public static class VmCheckpointService
                 result.Code, result.ErrorSource, result.Exception, result.Success ? ApiErrorKind.NotFound : result.ErrorKind);
     }
 
-    /// <summary>按稳定身份设置虚拟机是否允许使用快照。</summary>
+    /// <summary>评估虚拟机快照开关的修改条件。</summary>
+    /// <param name="available">当前宿主是否提供快照策略属性。</param>
+    /// <param name="state">查询得到的虚拟机电源状态。</param>
+    /// <returns>属性可用且虚拟机处于关机或运行状态时允许修改，否则返回原因及需要的电源状态。</returns>
+    public static VmModificationCondition GetCheckpointsEnabledModificationCondition(bool available, VmState state) => available
+        ? VmModificationCondition.PoweredOffOrRunning(state) : VmModificationCondition.Unsupported();
+
+    /// <summary>按稳定身份设置虚拟机是否允许使用快照，仅允许在关机或运行状态下修改。</summary>
     /// <param name="vmId">目标虚拟机的非空 GUID。</param>
     /// <param name="enabled">true 启用快照，false 禁用。</param>
     /// <returns>设置结果，错误包含实际查询或提交原因。</returns>
     public static Task<ApiResponse> SetCheckpointsEnabledAsync(Guid vmId, bool enabled)
     {
         if (vmId == Guid.Empty) return Task.FromResult(ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument));
-        return VmSettingsWriteLock.RunAsync(vmId, () => WmiApi.WithObjectAsync(
-            $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
-            obj => obj["UserSnapshotType"] = enabled ? (byte)3 : (byte)2));
+        return VmSettingsWriteLock.RunAsync(vmId, async () =>
+        {
+            var vmState = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
+            if (!vmState.HasData)
+                return vmState.Success
+                    ? ApiResponse.Fail(Properties.Resources.VmCheckpointService_ErrVmNotFound, kind: ApiErrorKind.NotFound)
+                    : ApiResponse.FromFailure(vmState);
+
+            var xmlResponse = await WmiApi.QueryFirstAsync(
+                $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
+                obj =>
+                {
+                    bool available = obj.HasProperty("UserSnapshotType");
+                    var condition = GetCheckpointsEnabledModificationCondition(available, vmState.Data.State);
+                    if (!condition.CanModify)
+                        return (Condition: condition, Xml: (string?)null);
+
+                    obj["UserSnapshotType"] = enabled ? (byte)3 : (byte)2;
+                    return (Condition: condition, Xml: (string?)obj.GetText(TextFormat.CimDtd20));
+                }).ConfigureAwait(false);
+
+            if (!xmlResponse.HasData)
+                return xmlResponse.Success
+                    ? ApiResponse.Fail(SR.Checkpoint_SettingMissingOrInvalid, kind: ApiErrorKind.NotFound)
+                    : ApiResponse.FromFailure(xmlResponse);
+
+            if (!xmlResponse.Data.Condition.CanModify)
+                return xmlResponse.Data.Condition.ToResponse();
+
+            return await WmiApi.InvokeAsync(
+                ManagementServiceWql,
+                "ModifySystemSettings",
+                p => p["SystemSettings"] = xmlResponse.Data.Xml!).ConfigureAwait(false);
+        });
     }
 
     private static async Task<List<string>> GetVmScsiDiskPathsAsync(string vmGuid)

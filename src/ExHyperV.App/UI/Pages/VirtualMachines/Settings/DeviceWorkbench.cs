@@ -256,7 +256,20 @@ internal static class DeviceWorkbench
             identity.Children.Add(subText);
         }
 
-        var actions = Actions(spacing: 6, IconButton(scope, "\uE713", configureTooltip, configure), toggle);
+        FrameworkElement toggleControl = toggle;
+        if (!toggle.IsEnabled && ToolTipService.GetToolTip(toggle) is { } toggleTip)
+        {
+            ToolTipService.SetToolTip(toggle, null);
+            var toggleHost = new Border
+            {
+                Background = new SolidColorBrush(Colors.Transparent),
+                VerticalAlignment = toggle.VerticalAlignment,
+                Child = toggle
+            };
+            ToolTipService.SetToolTip(toggleHost, toggleTip);
+            toggleControl = toggleHost;
+        }
+        var actions = Actions(spacing: 6, IconButton(scope, "\uE713", configureTooltip, configure), toggleControl);
         var header = new Grid
         {
             Padding = new Thickness(16, 12, 16, 12),

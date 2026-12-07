@@ -141,7 +141,10 @@ public sealed partial class VmAddView
         submitted = true;
         installStatus = entry.Status;
         installError = entry.Failed;
-        installErrorDetail = string.IsNullOrWhiteSpace(entry.Error) ? entry.Status?.Error : entry.Error;
+        string? rawInstallError = string.IsNullOrWhiteSpace(entry.Error) ? entry.Status?.Error : entry.Error;
+        installErrorDetail = string.IsNullOrWhiteSpace(rawInstallError)
+            ? null
+            : CoreMessageResolver.PresentRaw(rawInstallError).Summary;
         serverCore = entry.ServerCore;
         notice.Hide();
         Render();

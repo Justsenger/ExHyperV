@@ -1,0 +1,2478 @@
+{
+  "schemaVersion": 1,
+  "culture": "zh-CN",
+  "id": "saved-shielded",
+  "title": "已保存与受防护虚拟机",
+  "description": "验证已保存电源态与受防护安全策略双重门控锁定",
+  "defaultVmId": "vm-saved-shielded",
+  "host": {
+    "name": "EXHYPERV-SEC-X64",
+    "architecture": "X64",
+    "isIntel": true,
+    "isArm64": false,
+    "hardwareIsolationSupported": true,
+    "logicalProcessorCount": 16,
+    "cpuModel": "Intel(R) Xeon(R) Gold 6430 @ 2.10 GHz",
+    "memoryMiB": 65536,
+    "switches": [
+      "Default Switch",
+      "Corp Isolated Switch"
+    ]
+  },
+  "vms": [
+    {
+      "id": "vm-saved-shielded",
+      "guid": "2E8D4F10-6A1B-4C93-8E55-19A0B3C7D401",
+      "name": "Shielded-Corp-01",
+      "osType": "windows",
+      "osDisplayName": "Windows",
+      "groupName": "受防护工作负载",
+      "state": "Saved",
+      "uptime": "00:00:00",
+      "generation": 2,
+      "configurationVersion": "12.0",
+      "networkAdapterIsLegacy": false,
+      "processor": {
+        "count": 8,
+        "reservation": 0,
+        "limit": 100000,
+        "relativeWeight": 200,
+        "exposeVirtualizationExtensions": false,
+        "enableHostResourceProtection": true,
+        "compatibilityForMigrationEnabled": false,
+        "compatibilityForMigrationMode": "MinimumFeatureSet",
+        "compatibilityForOlderOperatingSystemsEnabled": false,
+        "smtMode": "MultiThread",
+        "disableSpeculationControls": false,
+        "maxProcessorsPerNumaNode": 16,
+        "maxNumaNodesPerSocket": 1,
+        "supportedProps": [
+          "ApicMode",
+          "CpuBrandString",
+          "DisableSpeculationControls",
+          "EnableHostResourceProtection",
+          "EnablePageShattering",
+          "EnablePerfmonIpt",
+          "EnablePerfmonLbr",
+          "EnablePerfmonPebs",
+          "EnablePerfmonPmu",
+          "ExposeVirtualizationExtensions",
+          "ExtendedVirtualizationExtensions",
+          "HwThreadsPerCore",
+          "L3CacheWays",
+          "L3ProcessorDistributionPolicy",
+          "Limit",
+          "LimitCPUID",
+          "LimitProcessorFeatures",
+          "LimitProcessorFeaturesMode",
+          "MaxClusterCountPerSocket",
+          "MaxHwIsolatedGuests",
+          "MaxNumaNodesPerSocket",
+          "MaxProcessorCountPerL3",
+          "MaxProcessorsPerNumaNode",
+          "PerfCpuAutonomousActivityWindow",
+          "PerfCpuEnergyPerformancePreference",
+          "PerfCpuFreqCapMhz",
+          "PerfCpuFreqDesiredMhz",
+          "PerfCpuFreqMinMhz",
+          "PerfCpuIgnoreHostMaxFrequency",
+          "PhysicalAddressWidth",
+          "Reservation",
+          "VirtualQuantity",
+          "Weight"
+        ]
+      },
+      "memory": {
+        "startup": 16384,
+        "assigned": 16384,
+        "usedPercent": 48,
+        "dynamicMemoryEnabled": false,
+        "minimum": 4096,
+        "maximum": 32768,
+        "buffer": 20,
+        "weight": 5000,
+        "backingPageSize": 0,
+        "supportsBackingPageSize": true,
+        "sgxEnabled": false,
+        "supportedProps": [
+          "BackingPageSize",
+          "BackingType",
+          "CxlEnabled",
+          "DynamicMemoryEnabled",
+          "DynMemOperationAlignment",
+          "EnableColdHint",
+          "EnableEpf",
+          "EnableGpaPinning",
+          "EnableHotHint",
+          "EnablePrivateCompressionStore",
+          "Limit",
+          "MaxMemoryBlocksPerNumaNode",
+          "MemoryAccessTrackingPolicy",
+          "MemoryAccessTrackingState",
+          "MemoryEncryptionPolicy",
+          "Reservation",
+          "SgxEnabled",
+          "SgxLaunchControlDefault",
+          "SgxLaunchControlMode",
+          "SgxSize",
+          "TargetMemoryBuffer",
+          "VirtualQuantity",
+          "Weight"
+        ]
+      },
+      "power": {
+        "hibernationEnabled": false,
+        "hibernationAvailable": true,
+        "turnOffOnGuestRestart": false,
+        "turnOffOnGuestRestartAvailable": true,
+        "batteryEnabled": false,
+        "batteryAvailable": true
+      },
+      "console": {
+        "available": true,
+        "basicEnabled": false,
+        "lockOnDisconnect": true,
+        "lockOnDisconnectAvailable": true,
+        "resolutionType": 4,
+        "width": 1920,
+        "height": 1080,
+        "resolutionAvailable": false,
+        "resolutionKnown": false,
+        "enhancedClipboard": false,
+        "enhancedClipboardAvailable": true,
+        "enhancedAudioOutput": false,
+        "enhancedAudioOutputAvailable": true,
+        "enhancedAudioInput": false,
+        "enhancedAudioInputAvailable": true
+      },
+      "compat": {
+        "bootPciExpress": false,
+        "bootPciExpressAvailable": true,
+        "fullScsiEnabled": false,
+        "fullScsiAvailable": true,
+        "numLockEnabled": false,
+        "numLockAvailable": true
+      },
+      "pcie": {
+        "emulationAvailable": true,
+        "emulationEnabled": false,
+        "topologyAvailable": true,
+        "deviceAvailable": false
+      },
+      "security": {
+        "available": true,
+        "secureBootEnabled": true,
+        "secureBootTemplateId": "1734c6e8-3154-4dda-ba5f-a874cc483422",
+        "tpmEnabled": true,
+        "encryptEnabled": true,
+        "shielded": true,
+        "bindToHostTpm": true,
+        "bindToHostTpmAvailable": true,
+        "virtualizationBasedSecurityOptOut": false,
+        "vbsOptOutAvailable": true,
+        "migrationDisabled": true,
+        "migratableAvailable": true
+      },
+      "checkpoints": {
+        "enabled": false,
+        "enabledAvailable": true,
+        "available": true,
+        "currentId": null,
+        "nodes": []
+      },
+      "storage": [
+        {
+          "id": "st-vm-saved-shielded-0",
+          "displayName": "Shielded-Corp-01.vhdx",
+          "driveType": "HardDisk",
+          "diskType": "Virtual",
+          "vhdType": "Dynamic",
+          "controllerType": "SCSI",
+          "controllerNumber": 0,
+          "controllerLocation": 0,
+          "path": "D:\\Hyper-V\\Shielded\\Shielded-Corp-01.vhdx",
+          "parentPath": null,
+          "fileSizeBytes": 68719476736,
+          "capacityBytes": 274877906944,
+          "fileSizeText": "64.0 GiB",
+          "capacityText": "256.0 GiB",
+          "hasIsoMedia": false,
+          "diskNumber": null,
+          "serialNumber": null
+        }
+      ],
+      "network": [
+        {
+          "id": "nic-vm-saved-shielded-0",
+          "name": "受防护网络适配器",
+          "isLegacy": false,
+          "isConnected": true,
+          "switchName": "Corp Isolated Switch",
+          "macAddress": "00:15:5D:88:10:01",
+          "isStaticMac": true,
+          "vlanMode": "Access",
+          "ipv4": [],
+          "ipv6": []
+        }
+      ],
+      "bootOrder": [
+        {
+          "id": "boot-win",
+          "type": "File",
+          "displayName": "Windows Boot Manager",
+          "description": "Windows 启动管理器"
+        },
+        {
+          "id": "boot-scsi",
+          "type": "Drive",
+          "displayName": "EFI SCSI Device",
+          "description": "Shielded-Corp-01.vhdx"
+        }
+      ],
+      "conditions": {
+        "vmId": "2e8d4f10-6a1b-4c93-8e55-19a0b3c7d401",
+        "state": "Saved",
+        "generation": 2,
+        "configurationVersion": "12.0",
+        "vmRevision": "ddf7bbfdfd2c2fc5",
+        "fields": {
+          "Boot.BootOrder": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Checkpoints.Enabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Checkpoints.Rename": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Compat.AllowFullScsiCommandSet": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Compat.BootPciExpress": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Compat.NumLock": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Console.BasicEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Console.EnhancedAudioInput": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "受防护模式已锁定控制台支持。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Console.EnhancedAudioOutput": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "受防护模式已锁定控制台支持。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Console.EnhancedClipboard": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "受防护模式已锁定控制台支持。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Console.LockOnDisconnect": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Console.Resolution": {
+            "available": false,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": true
+          },
+          "Gpu.Partitions": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Identity.Group": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Identity.Metadata": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Identity.Name": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.BackingPageSize": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.BackingType": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.Buffer": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.CxlEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Memory.DynMemOperationAlignment": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.4",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.4 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Memory.DynamicMemoryEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.EnableColdHint": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.EnableEpf": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.EnableGpaPinning": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.4",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.4 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Memory.EnableHotHint": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.EnablePrivateCompressionStore": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.MaxMemoryBlocksPerNumaNode": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.Maximum": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.MemoryAccessTrackingPolicy": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.MemoryAccessTrackingState": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.MemoryEncryptionPolicy": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.Minimum": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.SgxEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.SgxLaunchControlDefault": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.SgxLaunchControlMode": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.SgxSize": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.Startup": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Memory.Weight": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Mmio.Settings": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.AddLegacy": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "RequiresGeneration1",
+            "reasonArgs": [],
+            "reason": "仅第 1 代虚拟机支持",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Network.AddSynthetic": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.Bandwidth": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.Connection": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.DhcpGuardEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.IpsecOffloadEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.MacSpoofingAllowed": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.MonitorMode": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.RouterGuardEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.SriovEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.StaticMac": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.StormLimit": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.TeamingAllowed": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.Vlan": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Network.VmqEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Pcie.EmulationEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Pcie.GuestMode": {
+            "available": false,
+            "canModify": false,
+            "reasonCode": "UnsupportedVmVersion",
+            "reasonArgs": [],
+            "reason": "当前虚拟机版本不支持",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Pcie.Topology": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Power.BatteryEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Power.EnableHibernation": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Power.TurnOffOnGuestRestart": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.Affinity": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.AllowAcountMcount": {
+            "available": false,
+            "canModify": false,
+            "reasonCode": "HostSettingMissing",
+            "reasonArgs": [],
+            "reason": "当前系统或硬件不支持",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.ApicMode": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.CompatibilityForMigrationEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.CompatibilityForMigrationMode": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.CompatibilityForOlderOperatingSystemsEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.Count": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.CpuBrandString": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.DisableSpeculationControls": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.EnableHostResourceProtection": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.EnablePerfmonArchPmu": {
+            "available": false,
+            "canModify": false,
+            "reasonCode": "HostSettingMissing",
+            "reasonArgs": [],
+            "reason": "当前系统或硬件不支持",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.EnablePerfmonIpt": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "RequiresPerfmonPmuAndPoweredOff",
+            "reasonArgs": [],
+            "reason": "需先开启“硬件性能计数器（PMU）”，关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.EnablePerfmonLbr": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.EnablePerfmonPebs": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "RequiresPerfmonPmuAndPoweredOff",
+            "reasonArgs": [],
+            "reason": "需先开启“硬件性能计数器（PMU）”，关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.EnablePerfmonPmu": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.ExposeVirtualizationExtensions": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.HardwareIsolationExtensionsEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.L3CacheWays": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.L3DistributionPolicy": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "仅支持 AMD 处理器平台。",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.Limit": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.LpiMode": {
+            "available": false,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.MaxClusterCountPerSocket": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "仅支持 AMD 处理器平台。",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.MaxHwIsolatedGuests": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.MaxNumaNodesPerSocket": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.MaxProcessorCountPerL3": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "仅支持 AMD 处理器平台。",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.MaxProcessorsPerNumaNode": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.PageShatterMode": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.PerfCpuAutonomousActivityWindow": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.PerfCpuEnergyPerformancePreference": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.PerfCpuFreqCapMhz": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.PerfCpuFreqDesiredMhz": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.PerfCpuFreqMinMhz": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.PerfCpuIgnoreHostMaxFrequency": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.PhysicalAddressWidth": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.RelativeWeight": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.Reservation": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Processor.SmtMode": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Security.Encryption": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Security.SecureBoot": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Security.SecureBootTemplate": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Security.Shielding": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Security.Tpm": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Serial.Ports": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Storage.Media": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Vtpm.BindToHostTpm": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Vtpm.ManageKeys": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Vtpm.Migratable": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          },
+          "Vtpm.VbsOptOut": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "PoweredOffRequired",
+            "reasonArgs": [],
+            "reason": "关机后可修改",
+            "requiredState": "PoweredOff",
+            "isHardUnsupported": false
+          }
+        }
+      }
+    },
+    {
+      "id": "vm-off-shielded",
+      "guid": "4F7A1C88-3B92-4E61-9D40-22B8E5F1A704",
+      "name": "Shielded-Corp-Off",
+      "osType": "windows",
+      "osDisplayName": "Windows",
+      "groupName": "受防护工作负载",
+      "state": "PoweredOff",
+      "uptime": "00:00:00",
+      "generation": 2,
+      "configurationVersion": "12.0",
+      "networkAdapterIsLegacy": false,
+      "processor": {
+        "count": 8,
+        "reservation": 0,
+        "limit": 100000,
+        "relativeWeight": 200,
+        "exposeVirtualizationExtensions": false,
+        "enableHostResourceProtection": true,
+        "compatibilityForMigrationEnabled": false,
+        "compatibilityForMigrationMode": "MinimumFeatureSet",
+        "compatibilityForOlderOperatingSystemsEnabled": false,
+        "smtMode": "MultiThread",
+        "disableSpeculationControls": false,
+        "maxProcessorsPerNumaNode": 16,
+        "maxNumaNodesPerSocket": 1,
+        "supportedProps": [
+          "ApicMode",
+          "CpuBrandString",
+          "DisableSpeculationControls",
+          "EnableHostResourceProtection",
+          "EnablePageShattering",
+          "EnablePerfmonIpt",
+          "EnablePerfmonLbr",
+          "EnablePerfmonPebs",
+          "EnablePerfmonPmu",
+          "ExposeVirtualizationExtensions",
+          "ExtendedVirtualizationExtensions",
+          "HwThreadsPerCore",
+          "L3CacheWays",
+          "L3ProcessorDistributionPolicy",
+          "Limit",
+          "LimitCPUID",
+          "LimitProcessorFeatures",
+          "LimitProcessorFeaturesMode",
+          "MaxClusterCountPerSocket",
+          "MaxHwIsolatedGuests",
+          "MaxNumaNodesPerSocket",
+          "MaxProcessorCountPerL3",
+          "MaxProcessorsPerNumaNode",
+          "PerfCpuAutonomousActivityWindow",
+          "PerfCpuEnergyPerformancePreference",
+          "PerfCpuFreqCapMhz",
+          "PerfCpuFreqDesiredMhz",
+          "PerfCpuFreqMinMhz",
+          "PerfCpuIgnoreHostMaxFrequency",
+          "PhysicalAddressWidth",
+          "Reservation",
+          "VirtualQuantity",
+          "Weight"
+        ]
+      },
+      "memory": {
+        "startup": 16384,
+        "assigned": 0,
+        "usedPercent": 0,
+        "dynamicMemoryEnabled": false,
+        "minimum": 4096,
+        "maximum": 32768,
+        "buffer": 20,
+        "weight": 5000,
+        "backingPageSize": 0,
+        "supportsBackingPageSize": true,
+        "sgxEnabled": false,
+        "supportedProps": [
+          "BackingPageSize",
+          "BackingType",
+          "CxlEnabled",
+          "DynamicMemoryEnabled",
+          "DynMemOperationAlignment",
+          "EnableColdHint",
+          "EnableEpf",
+          "EnableGpaPinning",
+          "EnableHotHint",
+          "EnablePrivateCompressionStore",
+          "Limit",
+          "MaxMemoryBlocksPerNumaNode",
+          "MemoryAccessTrackingPolicy",
+          "MemoryAccessTrackingState",
+          "MemoryEncryptionPolicy",
+          "Reservation",
+          "SgxEnabled",
+          "SgxLaunchControlDefault",
+          "SgxLaunchControlMode",
+          "SgxSize",
+          "TargetMemoryBuffer",
+          "VirtualQuantity",
+          "Weight"
+        ]
+      },
+      "power": {
+        "hibernationEnabled": false,
+        "hibernationAvailable": true,
+        "turnOffOnGuestRestart": false,
+        "turnOffOnGuestRestartAvailable": true,
+        "batteryEnabled": false,
+        "batteryAvailable": true
+      },
+      "console": {
+        "available": true,
+        "basicEnabled": false,
+        "lockOnDisconnect": true,
+        "lockOnDisconnectAvailable": true,
+        "resolutionType": 4,
+        "width": 1920,
+        "height": 1080,
+        "resolutionAvailable": false,
+        "resolutionKnown": false,
+        "enhancedClipboard": false,
+        "enhancedClipboardAvailable": true,
+        "enhancedAudioOutput": false,
+        "enhancedAudioOutputAvailable": true,
+        "enhancedAudioInput": false,
+        "enhancedAudioInputAvailable": true
+      },
+      "compat": {
+        "bootPciExpress": false,
+        "bootPciExpressAvailable": true,
+        "fullScsiEnabled": false,
+        "fullScsiAvailable": true,
+        "numLockEnabled": false,
+        "numLockAvailable": true
+      },
+      "pcie": {
+        "emulationAvailable": true,
+        "emulationEnabled": false,
+        "topologyAvailable": true,
+        "deviceAvailable": false
+      },
+      "security": {
+        "available": true,
+        "secureBootEnabled": true,
+        "secureBootTemplateId": "1734c6e8-3154-4dda-ba5f-a874cc483422",
+        "tpmEnabled": true,
+        "encryptEnabled": true,
+        "shielded": true,
+        "bindToHostTpm": true,
+        "bindToHostTpmAvailable": true,
+        "virtualizationBasedSecurityOptOut": false,
+        "vbsOptOutAvailable": true,
+        "migrationDisabled": true,
+        "migratableAvailable": true
+      },
+      "checkpoints": {
+        "enabled": false,
+        "enabledAvailable": true,
+        "available": true,
+        "currentId": null,
+        "nodes": []
+      },
+      "storage": [
+        {
+          "id": "st-vm-off-shielded-0",
+          "displayName": "Shielded-Corp-Off.vhdx",
+          "driveType": "HardDisk",
+          "diskType": "Virtual",
+          "vhdType": "Dynamic",
+          "controllerType": "SCSI",
+          "controllerNumber": 0,
+          "controllerLocation": 0,
+          "path": "D:\\Hyper-V\\Shielded\\Shielded-Corp-Off.vhdx",
+          "parentPath": null,
+          "fileSizeBytes": 68719476736,
+          "capacityBytes": 274877906944,
+          "fileSizeText": "64.0 GiB",
+          "capacityText": "256.0 GiB",
+          "hasIsoMedia": false,
+          "diskNumber": null,
+          "serialNumber": null
+        }
+      ],
+      "network": [
+        {
+          "id": "nic-vm-off-shielded-0",
+          "name": "受防护网络适配器",
+          "isLegacy": false,
+          "isConnected": true,
+          "switchName": "Corp Isolated Switch",
+          "macAddress": "00:15:5D:88:10:02",
+          "isStaticMac": true,
+          "vlanMode": "Access",
+          "ipv4": [],
+          "ipv6": []
+        }
+      ],
+      "bootOrder": [
+        {
+          "id": "boot-win",
+          "type": "File",
+          "displayName": "Windows Boot Manager",
+          "description": "Windows 启动管理器"
+        },
+        {
+          "id": "boot-scsi",
+          "type": "Drive",
+          "displayName": "EFI SCSI Device",
+          "description": "Shielded-Corp-Off.vhdx"
+        }
+      ],
+      "conditions": {
+        "vmId": "4f7a1c88-3b92-4e61-9d40-22b8e5f1a704",
+        "state": "PoweredOff",
+        "generation": 2,
+        "configurationVersion": "12.0",
+        "vmRevision": "5b010418989a29db",
+        "fields": {
+          "Boot.BootOrder": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Checkpoints.Enabled": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Checkpoints.Rename": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Compat.AllowFullScsiCommandSet": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "已在“高级 → 安全”开启受防护模式，需先关闭受防护模式并前往“设备 → vTPM”开启“禁用 VBS”后才能启用完整 SCSI 命令集",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Compat.BootPciExpress": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Compat.NumLock": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Console.BasicEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "受防护模式已锁定控制台支持。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Console.EnhancedAudioInput": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "受防护模式已锁定控制台支持。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Console.EnhancedAudioOutput": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "受防护模式已锁定控制台支持。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Console.EnhancedClipboard": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "受防护模式已锁定控制台支持。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Console.LockOnDisconnect": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Console.Resolution": {
+            "available": false,
+            "canModify": false,
+            "reasonCode": "UnsupportedVmVersion",
+            "reasonArgs": [],
+            "reason": "当前虚拟机版本不支持",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Gpu.Partitions": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Identity.Group": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Identity.Metadata": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Identity.Name": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.BackingPageSize": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.BackingType": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.Buffer": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.CxlEnabled": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Memory.DynMemOperationAlignment": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.4",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.4 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Memory.DynamicMemoryEnabled": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.EnableColdHint": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.EnableEpf": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.EnableGpaPinning": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.4",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.4 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Memory.EnableHotHint": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.EnablePrivateCompressionStore": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.MaxMemoryBlocksPerNumaNode": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.Maximum": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.MemoryAccessTrackingPolicy": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.MemoryAccessTrackingState": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.MemoryEncryptionPolicy": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.Minimum": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.SgxEnabled": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.SgxLaunchControlDefault": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.SgxLaunchControlMode": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.SgxSize": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.Startup": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Memory.Weight": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Mmio.Settings": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.AddLegacy": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "RequiresGeneration1",
+            "reasonArgs": [],
+            "reason": "仅第 1 代虚拟机支持",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Network.AddSynthetic": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.Bandwidth": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.Connection": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.DhcpGuardEnabled": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.IpsecOffloadEnabled": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.MacSpoofingAllowed": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.MonitorMode": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.RouterGuardEnabled": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.SriovEnabled": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.StaticMac": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.StormLimit": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.TeamingAllowed": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.Vlan": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Network.VmqEnabled": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Pcie.EmulationEnabled": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Pcie.GuestMode": {
+            "available": false,
+            "canModify": false,
+            "reasonCode": "UnsupportedVmVersion",
+            "reasonArgs": [],
+            "reason": "当前虚拟机版本不支持",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Pcie.Topology": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Power.BatteryEnabled": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Power.EnableHibernation": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Power.TurnOffOnGuestRestart": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.Affinity": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.AllowAcountMcount": {
+            "available": false,
+            "canModify": false,
+            "reasonCode": "HostSettingMissing",
+            "reasonArgs": [],
+            "reason": "当前系统或硬件不支持",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.ApicMode": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.CompatibilityForMigrationEnabled": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.CompatibilityForMigrationMode": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.CompatibilityForOlderOperatingSystemsEnabled": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.Count": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.CpuBrandString": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.DisableSpeculationControls": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.EnableHostResourceProtection": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.EnablePerfmonArchPmu": {
+            "available": false,
+            "canModify": false,
+            "reasonCode": "HostSettingMissing",
+            "reasonArgs": [],
+            "reason": "当前系统或硬件不支持",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.EnablePerfmonIpt": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "RequiresPerfmonPmu",
+            "reasonArgs": [],
+            "reason": "需先开启“硬件性能计数器（PMU）”",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.EnablePerfmonLbr": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.EnablePerfmonPebs": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "RequiresPerfmonPmu",
+            "reasonArgs": [],
+            "reason": "需先开启“硬件性能计数器（PMU）”",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.EnablePerfmonPmu": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.ExposeVirtualizationExtensions": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.HardwareIsolationExtensionsEnabled": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.L3CacheWays": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.L3DistributionPolicy": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "仅支持 AMD 处理器平台。",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.Limit": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.LpiMode": {
+            "available": false,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.MaxClusterCountPerSocket": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "仅支持 AMD 处理器平台。",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.MaxHwIsolatedGuests": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.MaxNumaNodesPerSocket": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.MaxProcessorCountPerL3": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "仅支持 AMD 处理器平台。",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.MaxProcessorsPerNumaNode": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.PageShatterMode": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.PerfCpuAutonomousActivityWindow": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.PerfCpuEnergyPerformancePreference": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.PerfCpuFreqCapMhz": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.PerfCpuFreqDesiredMhz": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.PerfCpuFreqMinMhz": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.PerfCpuIgnoreHostMaxFrequency": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "VmConfigVersionTooLow",
+            "reasonArgs": [
+              "12.3",
+              "12.0"
+            ],
+            "reason": "需要虚拟机配置版本 12.3 及以上（当前 12.0），关机后可升级",
+            "requiredState": null,
+            "isHardUnsupported": true
+          },
+          "Processor.PhysicalAddressWidth": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.RelativeWeight": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.Reservation": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Processor.SmtMode": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Security.Encryption": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "请先关闭屏蔽保护。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Security.SecureBoot": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "请先关闭屏蔽保护。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Security.SecureBootTemplate": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "请先关闭屏蔽保护。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Security.Shielding": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Security.Tpm": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "请先关闭屏蔽保护。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Serial.Ports": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Storage.Media": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Vtpm.BindToHostTpm": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "受防护模式已锁定此策略。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Vtpm.ManageKeys": {
+            "available": true,
+            "canModify": true,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": null,
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Vtpm.Migratable": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "受防护模式已锁定此策略。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          },
+          "Vtpm.VbsOptOut": {
+            "available": true,
+            "canModify": false,
+            "reasonCode": "None",
+            "reasonArgs": [],
+            "reason": "受防护模式已锁定此策略。",
+            "requiredState": null,
+            "isHardUnsupported": false
+          }
+        }
+      }
+    }
+  ]
+}

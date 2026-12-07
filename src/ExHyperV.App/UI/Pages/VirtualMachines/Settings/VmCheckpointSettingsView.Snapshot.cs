@@ -66,6 +66,8 @@ public sealed partial class VmCheckpointSettingsView
         checkpointsEnabled = key != "vm-checkpoints-disabled";
         nodes = [rootNode, devBranch, expBranch, currentRun];
         selected = devBranch;
+        powerState = VmState.PoweredOff;
+        powerStateKnown = true;
         stateAvailable = true;
         interactiveHost.IsEnabled = true;
 

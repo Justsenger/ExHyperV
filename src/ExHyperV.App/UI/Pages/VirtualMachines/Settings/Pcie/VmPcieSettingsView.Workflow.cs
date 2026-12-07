@@ -41,7 +41,7 @@ public sealed partial class VmPcieSettingsView
         }
         catch (Exception ex)
         {
-            failures.Add(ex.Message);
+            failures.Add(CoreMessageResolver.ResolveException(ex));
             await FinishFlowAsync();
         }
     });
@@ -210,7 +210,7 @@ public sealed partial class VmPcieSettingsView
                             answer = new(request, false);
                             break;
                         default:
-                            throw new InvalidOperationException(state.Message);
+                            throw new InvalidOperationException(CoreMessageResolver.PresentRaw(state.Message).Summary);
                     }
                 }
                 if (session.State.Step == PcieAssignmentStep.Completed)
@@ -220,10 +220,10 @@ public sealed partial class VmPcieSettingsView
                         foreach (var related in confirmedRelated[d]) queue.Enqueue(related);
                 }
                 else if (session.State.Step == PcieAssignmentStep.Cancelled) skipped++;
-                else failures.Add(F("DeviceError", d.FriendlyName, session.State.Message));
+                else failures.Add(F("DeviceError", d.FriendlyName, CoreMessageResolver.PresentRaw(session.State.Message).Summary));
             }
             catch (OperationCanceledException) when (IsStopped) { break; }
-            catch (Exception ex) { failures.Add(F("DeviceError", d.FriendlyName, ex.Message)); }
+            catch (Exception ex) { failures.Add(F("DeviceError", d.FriendlyName, CoreMessageResolver.ResolveException(ex))); }
             queue.Dequeue();
             resumed = null;
             answer = null;

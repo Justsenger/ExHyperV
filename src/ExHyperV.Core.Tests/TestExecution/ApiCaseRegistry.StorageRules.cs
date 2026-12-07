@@ -15,7 +15,7 @@ internal static partial class ApiCaseRegistry
         add("VmStorageService 介质修改规则", [c =>
         {
             foreach (bool running in new[] { false, true }) foreach (string controller in new[] { "IDE", "SCSI" }) foreach (string type in new[] { "HardDisk", "DvdDrive" }) foreach (string source in new[] { "Virtual", "Physical" })
-            { var item = new VmStorageAttachment { ControllerType = controller, DriveType = type, DiskType = source }; c.Equal(source == "Virtual" && !(running && controller == "IDE" && type == "HardDisk"), c.Call(() => VmStorageService.GetEditStoragePathError(item, running)) is null, $"{source}/{controller}/{type}/运行={running}"); }
+            { var item = new VmStorageAttachment { ControllerType = controller, DriveType = type, DiskType = source }; c.Equal(source == "Virtual" && !(running && type == "HardDisk"), c.Call(() => VmStorageService.GetEditStoragePathError(item, running)) is null, $"{source}/{controller}/{type}/运行={running}"); }
         }]);
         add("VmStorageService.GetMediaPathError()", [c =>
         {

@@ -1,4 +1,5 @@
 import { t, tf } from '../i18n.js';
+import { isVmRunningState } from '../vm-state.js';
 import {
   bindSteppedEnergySlider,
   escapeDeviceHtml,
@@ -135,7 +136,7 @@ export function renderStorageWorkbench(host, ctx) {
   if (!ctx.isLive) syncVmDisksFromStorageState(state, vm);
   ctx.setPageTabsTrailingAction?.('', null);
   const generation = Number(vm.generation) === 1 ? 1 : 2;
-  const running = Boolean(vm.running);
+  const running = isVmRunningState(vm);
   const canWrite = !hasVmUnresolvedStorageChange(state, vm.id);
   const unresolvedBannerHtml = renderUnresolvedStorageBannerHtml(state, vm.id);
 
@@ -307,7 +308,7 @@ export function renderStorageWorkbench(host, ctx) {
     const isLiveStorage = Boolean(ctx.isLive && ctx.serverAdapter);
     if (isLiveStorage && targetItem.diskType !== 'Physical') {
       const cacheKey = `${vm.id}::${getStorageItemStableKey(targetItem)}`;
-      const pathSig = `${String(targetItem.path || '').trim()}|r=${running ? 1 : 0}|s=${String(vm.state || '')}`;
+      const pathSig = `${String(targetItem.path || '').trim()}|r=${running ? 1 : 0}|s=${String(vm.state ?? vm.stateRaw ?? '')}`;
       const store = (state.storageLiveInspectByKey ||= {});
       const entry = store[cacheKey];
       const isHardDiskTarget = targetItem.driveType !== 'DvdDrive';

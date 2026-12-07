@@ -10,13 +10,14 @@ internal static class ApiExceptionDetails
     // while leaving native Exception internals out of protocol serialization.
     public static Dictionary<string, object?> Capture(Exception error)
     {
-        string message = error is CoreOperationException core
-            ? CoreErrorMessageResolver.ResolveError(core.Result)
-            : error.Message;
+        var presented = CoreErrorPresenter.PresentException(error);
         var result = new Dictionary<string, object?>
         {
             ["type"] = error.GetType().Name,
-            ["message"] = message,
+            ["message"] = presented.Summary,
+            ["detail"] = presented.Detail,
+            ["diagnosticCode"] = presented.DiagnosticCode.ToString(),
+            ["errorKind"] = presented.ErrorKind,
             ["hResult"] = error.HResult
         };
         for (Type? type = error.GetType(); type != null && type.Assembly == ApiCatalog.Core; type = type.BaseType)

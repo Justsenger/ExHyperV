@@ -602,7 +602,11 @@ internal sealed class HostTelemetrySampler
                 if (netList != null)
                 {
                     var nics = row.GetCollection(VmQueryCollection.NetworkAdapters);
-                    var portError = nics.State == VmQueryValueState.Available ? null : nics.Error ?? L10n.Get("Err_NoValidData");
+                    var portError = nics.State == VmQueryValueState.Available
+                        ? null
+                        : string.IsNullOrWhiteSpace(nics.Error)
+                            ? L10n.Get("Err_NoValidData")
+                            : CoreMessageResolver.PresentRaw(nics.Error).Summary;
                     var adapters = new List<VmNetworkAdapterUsage>();
                     foreach (var nRow in nics.Rows)
                     {

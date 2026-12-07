@@ -421,7 +421,14 @@ internal sealed partial class HostSettingsView : UserControl
             {
                 var vmRes = await HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync(path);
                 if (!vmRes.Success) return vmRes;
-                return await HostDiskService.SetDefaultVirtualHardDiskPathAsync(path);
+                var vhdRes = await HostDiskService.SetDefaultVirtualHardDiskPathAsync(path);
+                if (vhdRes.Success) return vhdRes;
+                var vhdPresented = CoreMessageResolver.PresentError(vhdRes);
+                string partialSummary = L10n.Format("Host_Set_PathPartialFailed", vhdPresented.Summary);
+                string partialMessage = string.Equals(vhdPresented.Detail, vhdPresented.Summary, StringComparison.Ordinal)
+                    ? partialSummary
+                    : $"{partialSummary}\n{vhdPresented.Detail}";
+                return ApiResponse.Fail(partialMessage, kind: ApiErrorKind.OperationFailed);
             }));
 
         // 2. Enhanced Session Mode (Host-side Hyper-V WMI setting)
@@ -432,9 +439,15 @@ internal sealed partial class HostSettingsView : UserControl
             bool next = enhSwitch.IsOn;
             await RunBusyAsync(async () =>
             {
-                var res = await HostConsoleService.SetEnhancedSessionModeEnabledAsync(next);
-                HandleApiResponse(res);
-                await RefreshInventoryAsync();
+                try
+                {
+                    var res = await HostConsoleService.SetEnhancedSessionModeEnabledAsync(next);
+                    HandleApiResponse(res);
+                }
+                finally
+                {
+                    await RefreshInventoryAsync();
+                }
             });
         };
         var enhCard = SettingCard(Row(L10n.Get("Host_Set_EnhancedSession_Title"), L10n.Get("Host_Set_EnhancedSession_Desc"), enhSwitch));
@@ -449,9 +462,15 @@ internal sealed partial class HostSettingsView : UserControl
             bool next = autoMount.IsOn;
             await RunBusyAsync(async () =>
             {
-                var res = await HostVolumeAutoMountService.SetEnabledAsync(next);
-                HandleApiResponse(res);
-                await RefreshInventoryAsync();
+                try
+                {
+                    var res = await HostVolumeAutoMountService.SetEnabledAsync(next);
+                    HandleApiResponse(res);
+                }
+                finally
+                {
+                    await RefreshInventoryAsync();
+                }
             });
         };
         var autoMountCard = SettingCard(Row(L10n.Get("Host_Set_AutoMount_Title"), L10n.Get("Host_Set_AutoMount_Desc"), autoMount));
@@ -484,9 +503,15 @@ internal sealed partial class HostSettingsView : UserControl
             {
                 string? folder = await StoragePickers.FolderAsync();
                 if (string.IsNullOrWhiteSpace(folder) || !IsLoaded) return;
-                var res = await setter(folder);
-                HandleApiResponse(res);
-                await RefreshInventoryAsync();
+                try
+                {
+                    var res = await setter(folder);
+                    HandleApiResponse(res);
+                }
+                finally
+                {
+                    await RefreshInventoryAsync();
+                }
             });
         };
 
@@ -761,7 +786,8 @@ internal sealed partial class HostSettingsView : UserControl
     {
         if (!res.Success)
         {
-            feedbackHost?.ShowSettingsNotice(CoreMessageResolver.ResolveError(res), InfoBarSeverity.Error);
+            var presented = CoreMessageResolver.PresentError(res);
+            feedbackHost?.ShowSettingsNotice(presented.Summary, InfoBarSeverity.Error, null, presented.Detail);
         }
         else if (!string.IsNullOrWhiteSpace(restartNoticeKey))
         {

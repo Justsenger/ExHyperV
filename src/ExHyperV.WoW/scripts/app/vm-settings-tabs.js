@@ -1,6 +1,9 @@
 /* VM memory, boot, console, power, security, and compatibility settings tabs. */
 import { t, tf, tk } from '../i18n.js';
 import { INITIAL_VTPM_BY_VM, MEMORY_SECTIONS, formatVmSummaryConfigText } from '../ui-design-data.js';
+import { isVmRunningState } from '../vm-state.js';
+import { getVmFieldCondition } from '../vm-conditions.js';
+import { renderSchemaToggleCardsHtml, resolveSchemaFieldCondition } from '../ui-schema-renderer.js';
 
 export function createVmSettingsTabs(appCtx) {
   // Tab 2: 内存 (VmMemorySettingsView.cs lines 22-101)
@@ -66,10 +69,12 @@ export function createVmSettingsTabs(appCtx) {
     const isSecDirty = () => sec.fields.some((f) => f.value !== f.savedValue);
     const syncSecActionBtns = () => {
       const dirty = isSecDirty();
+      const activeVmId = appCtx.getVm()?.id;
+      const saving = Boolean(activeVmId && appCtx.state._memSavingByVm?.[activeVmId]);
       const rev = document.getElementById('memGroupRevertBtn');
       const app = document.getElementById('memGroupApplyBtn');
-      if (rev) rev.disabled = !dirty;
-      if (app) app.disabled = !dirty;
+      if (rev) rev.disabled = !dirty || saving;
+      if (app) app.disabled = !dirty || saving;
     };
 
     const isMemoryCompute = sec.titleEnShort === 'Memory';
@@ -81,34 +86,99 @@ export function createVmSettingsTabs(appCtx) {
     const curMemVm = appCtx.getVm();
     const curMemStates = curMemVm?.id ? appCtx.state.memStatesByVm?.[curMemVm.id] : null;
     const curMemDetail = curMemVm?.id ? appCtx.serverAdapter.state.vmDetailsByVm?.[curMemVm.id] : null;
-    const memVmNotOff = !appCtx.isVmPoweredOff(curMemVm);
+    const memVmOff = appCtx.isVmPoweredOff(curMemVm);
+    const memVmNotOff = !memVmOff;
+    const memVmOffOrRunning = appCtx.isVmPoweredOffOrRunning(curMemVm);
+    const memIsGen1 = Number(curMemVm?.generation ?? curMemVm?.gen ?? 2) === 1;
+    const hostArchLower = appCtx.resolveHostArchLower();
+    const cpuModelText = String(
+      appCtx.serverAdapter.isLive
+        ? (appCtx.serverAdapter.state.liveHostSnapshot?.sys?.cpu || appCtx.state.hostCpuModel || '')
+        : (appCtx.state.hostCpuModel || '')
+    ).toLowerCase();
+    const isHostNonIntel = hostArchLower.includes('arm') || (cpuModelText.length > 0 && !cpuModelText.includes('intel'));
+    const sgxEnabledActive = Boolean(
+      curMemDetail?.memRaw?.SgxEnabled ??
+      curMemDetail?.memRaw?.sgxEnabled ??
+      appCtx.getMemoryField('SgxEnabled')?.savedValue ??
+      appCtx.getMemoryField('SgxEnabled')?.value
+    );
+    const SGX_SUB_IDS = new Set(['SgxLaunchControlMode', 'SgxSize', 'SgxLaunchControlDefault']);
     const supportsBackingPageSize = curMemDetail?.memRaw?.SupportsBackingPageSize ?? curMemDetail?.memRaw?.supportsBackingPageSize;
-    const LIVE_HOT_MEM_IDS = new Set(['Weight', 'Buffer', 'Minimum', 'Maximum']);
+    const isMemSaving = Boolean(curMemVm?.id && appCtx.state._memSavingByVm?.[curMemVm.id]);
     const renderMemCard = (f, idx, forceNoSpan = false) => {
       const obs = appCtx.resolveObservationDisabled(curMemStates, f.id);
+      const isSgxSubField = sec.titleEnShort === 'Security' && SGX_SUB_IDS.has(f.id);
+      const isSgxToggle = sec.titleEnShort === 'Security' && f.id === 'SgxEnabled';
+      const isSgxHostLocked = isHostNonIntel && (isSgxSubField || (isSgxToggle && !sgxEnabledActive));
       const isMmioLocked = sec.titleEnShort === 'MMIO' && memVmNotOff;
-      const isRuntimeLocked = memVmNotOff && !(isMemoryCompute && dynEnabled && LIVE_HOT_MEM_IDS.has(f.id)) && !(isMemoryCompute && f.id === 'Startup' && curMemVm?.running && !dynEnabled);
+      let isRuntimeLocked = false;
+      let runtimeReason = '';
+      if (isMemoryCompute) {
+        if (f.id === 'Weight') {
+          if (!memVmOffOrRunning) {
+            isRuntimeLocked = true;
+            runtimeReason = t('仅在虚拟机已关机或正在运行时可修改此项');
+          }
+        } else if (f.id === 'Startup') {
+          if (dynEnabled || memIsGen1) {
+            if (memVmNotOff) {
+              isRuntimeLocked = true;
+              runtimeReason = t('需要先关闭虚拟机');
+            }
+          } else if (!memVmOffOrRunning) {
+            isRuntimeLocked = true;
+            runtimeReason = t('仅在虚拟机已关机或正在运行时可修改此项');
+          }
+        } else if (DYN_DEP_IDS.has(f.id)) {
+          if (dynEnabled && !memVmOffOrRunning) {
+            isRuntimeLocked = true;
+            runtimeReason = t('仅在虚拟机已关机或正在运行时可修改此项');
+          }
+        } else if (memVmNotOff) {
+          isRuntimeLocked = true;
+          runtimeReason = t('需要先关闭虚拟机');
+        }
+      } else if (memVmNotOff) {
+        isRuntimeLocked = true;
+        runtimeReason = t('需要先关闭虚拟机');
+      }
       const isTrackingDisabled = sec.titleEnShort === 'Extensions' && f.id === 'MemoryAccessTrackingPolicy' && appCtx.getMemoryField('MemoryAccessTrackingState')?.value === '0';
-      const isSgxDisabled = sec.titleEnShort === 'Security' && ['SgxLaunchControlMode', 'SgxSize', 'SgxLaunchControlDefault'].includes(f.id) && !appCtx.getMemoryField('SgxEnabled')?.value;
+      const isSgxDisabled = isSgxSubField && !appCtx.getMemoryField('SgxEnabled')?.value;
       const isPhysicalBackingDisabled = sec.titleEnShort === 'Mapping'
         && ['EnableColdHint', 'EnableHotHint', 'EnableEpf', 'EnablePrivateCompressionStore'].includes(f.id)
         && appCtx.getMemoryField('BackingType')?.value === '0';
       const isDynDepDisabled = isMemoryCompute && DYN_DEP_IDS.has(f.id) && !dynEnabled;
-      const isDynDisabled = Boolean(obs) || isMmioLocked || isRuntimeLocked || isDynDepDisabled || isTrackingDisabled || isSgxDisabled || isPhysicalBackingDisabled;
-      const disTone = obs?.tone || 'action';
-      const disReason = obs
+      const memFieldKey = sec.titleEnShort === 'MMIO' ? 'Mmio.Settings' : `Memory.${f.id}`;
+      const localMemBlocked = Boolean(obs) || isSgxHostLocked || isMmioLocked || isRuntimeLocked;
+      const localMemReason = obs
         ? obs.reason
-        : (isMmioLocked || isRuntimeLocked)
-          ? t('需要先关闭虚拟机')
-          : isTrackingDisabled
-            ? t('需要先启用“内存访问跟踪”')
-            : isSgxDisabled
-              ? t('需要先启用“SGX”')
-              : isPhysicalBackingDisabled
-                ? t('需要先改用“虚拟后备”内存')
-                : isDynDepDisabled
-                  ? t('需要先开启“动态内存”')
-                  : '';
+        : isSgxHostLocked
+          ? t('当前宿主机不支持 SGX（仅支持 Intel 处理器）')
+          : isMmioLocked
+            ? t('需要先关闭虚拟机')
+            : isRuntimeLocked
+              ? runtimeReason
+              : '';
+      const memCond = getVmFieldCondition(curMemVm, curMemDetail, memFieldKey, () => ({
+        canModify: !localMemBlocked,
+        isHardUnsupported: obs?.tone === 'hard' || isSgxHostLocked,
+        reason: localMemReason
+      }));
+      const condBlocked = !memCond.canModify;
+      const isDynDisabled = condBlocked || isDynDepDisabled || isTrackingDisabled || isSgxDisabled || isPhysicalBackingDisabled || isMemSaving;
+      const disTone = condBlocked ? (memCond.isHardUnsupported ? 'hard' : 'action') : 'action';
+      const disReason = condBlocked
+        ? (memCond.source === 'server' && memCond.reason ? memCond.reason : (memCond.reason || localMemReason))
+        : isTrackingDisabled
+          ? t('需要先启用“内存访问跟踪”')
+          : isSgxDisabled
+            ? t('需要先启用“SGX”')
+            : isPhysicalBackingDisabled
+              ? t('需要先改用“虚拟后备”内存')
+              : isDynDepDisabled
+                ? t('需要先开启“动态内存”')
+                : '';
       const labelHtml = appCtx.renderSettingLabelHtml(t(f.title), t(f.desc), disReason, disTone);
       const disClass = isDynDisabled ? 'is-disabled' : '';
       const disTitle = disReason ? `title="${appCtx.escapeHtmlText(disReason)}"` : '';
@@ -265,19 +335,6 @@ export function createVmSettingsTabs(appCtx) {
       bodyGridHtml = `<div class="isa-grid-2x2">${sec.fields.map((f, idx) => renderMemCard(f, idx)).join('')}</div>`;
     }
 
-    const hostArchLower = appCtx.resolveHostArchLower();
-    const cpuModelText = String(
-      appCtx.serverAdapter.isLive
-        ? (appCtx.serverAdapter.state.liveHostSnapshot?.sys?.cpu || appCtx.state.hostCpuModel || '')
-        : (appCtx.state.hostCpuModel || '')
-    ).toLowerCase();
-    const isHostNonIntel = hostArchLower.includes('arm') || (cpuModelText.length > 0 && !cpuModelText.includes('intel'));
-    const sgxEnabledActive = Boolean(
-      curMemDetail?.memRaw?.SgxEnabled ??
-      curMemDetail?.memRaw?.sgxEnabled ??
-      appCtx.getMemoryField('SgxEnabled')?.savedValue ??
-      appCtx.getMemoryField('SgxEnabled')?.value
-    );
     const sgxInfoBannerHtml = isHostNonIntel && sgxEnabledActive
       ? `<div class="winui-floating-banner is-inline is-info" role="status" style="margin-bottom:4px;"><span class="winui-floating-banner-badge is-info"><span class="fi">&#xE946;</span></span><span>${appCtx.escapeHtmlText(t('当前宿主机不支持 SGX，建议在“机密计算”中将其关闭，关闭后将禁止再次开启'))}</span></div>`
       : '';
@@ -561,28 +618,56 @@ export function createVmSettingsTabs(appCtx) {
         }
       });
       if (appCtx.serverAdapter.isLive && curVm && !curVm._empty && changedKeys.length > 0) {
+        const targetVmId = curVm.id;
+        const savingMap = (appCtx.state._memSavingByVm ||= {});
+        if (savingMap[targetVmId]) return;
+        savingMap[targetVmId] = true;
+        syncSecActionBtns();
+        const submittedMap = Object.fromEntries(sec.fields.map((f) => [f.id, f.value]));
+        const endWrite = appCtx.beginVmWrite?.(targetVmId);
         const savePromise = sec.titleEnShort === 'MMIO' && typeof appCtx.serverAdapter.saveMmioSetting === 'function'
           ? (async () => {
               for (const k of changedKeys) {
-                await appCtx.serverAdapter.saveMmioSetting(curVm.id, k, vals[k]);
+                await appCtx.serverAdapter.saveMmioSetting(targetVmId, k, vals[k]);
               }
             })()
-          : appCtx.serverAdapter.saveMemorySettings(curVm.id, vals, changedKeys);
-        savePromise
+          : appCtx.serverAdapter.saveMemorySettings(targetVmId, vals, changedKeys);
+        Promise.resolve(savePromise)
           .then(() => {
-            sec.fields.forEach((f) => { f.savedValue = f.value; });
-            appCtx.saveMemorySectionFieldsToVm(curVm);
+            const targetMemMap = appCtx.ensureMemoryStateForVm?.(curVm);
+            if (targetMemMap) {
+              for (const [fid, fval] of Object.entries(submittedMap)) {
+                targetMemMap[fid] = { value: fval, savedValue: fval };
+              }
+            }
+            const stillViewingVm = appCtx.getVm()?.id === targetVmId;
+            if (stillViewingVm) {
+              sec.fields.forEach((f) => {
+                if (f.id in submittedMap) {
+                  f.value = submittedMap[f.id];
+                  f.savedValue = submittedMap[f.id];
+                }
+              });
+            }
             if (typeof vals.Startup === 'number' && vals.Startup > 0) {
               curVm.memoryGb = Math.max(0.1, Math.round((vals.Startup / 1024) * 10) / 10);
               curVm.configText = formatVmSummaryConfigText(curVm);
               appCtx.renderVmList();
               appCtx.renderDashboardSummary();
             }
-            host.querySelectorAll('.energy-card.is-dirty').forEach((el) => el.classList.remove('is-dirty'));
-            syncSecActionBtns();
+            if (stillViewingVm && appCtx.state.navTarget === 'vm' && appCtx.state.activeTabKey === 'memory') {
+              host.querySelectorAll('.energy-card.is-dirty').forEach((el) => el.classList.remove('is-dirty'));
+            }
             appCtx.showNotice(t('已应用'));
           })
-          .catch((err) => appCtx.showNotice(err?.message || t('保存内存配置失败'), 'error'));
+          .catch((err) => appCtx.showNotice(err, 'error', { fallback: t('保存内存配置失败') }))
+          .finally(() => {
+            delete savingMap[targetVmId];
+            endWrite?.();
+            if (appCtx.getVm()?.id === targetVmId && appCtx.state.navTarget === 'vm' && appCtx.state.activeTabKey === 'memory') {
+              syncSecActionBtns();
+            }
+          });
         return;
       }
       sec.fields.forEach((f) => {
@@ -634,18 +719,39 @@ export function createVmSettingsTabs(appCtx) {
     };
 
     const vm = appCtx.getVm();
+    const targetVmId = vm && !vm._empty ? vm.id : '';
     const persistBootOrder = (prevEntries) => {
-      if (!appCtx.serverAdapter.isLive || !vm || vm._empty) {
+      if (targetVmId) {
+        appCtx.state.bootEntriesByVm[targetVmId] = structuredClone(appCtx.state.bootEntries);
+      }
+      if (!appCtx.serverAdapter.isLive || !targetVmId) {
         appCtx.showNotice(t('已应用'));
         return;
       }
-      appCtx.serverAdapter
-        .saveVmBootOrder(vm.id, appCtx.state.bootEntries)
+      const savingMap = (appCtx.state._bootSavingByVm ||= {});
+      if (savingMap[targetVmId]) return;
+      savingMap[targetVmId] = true;
+      const nextEntries = structuredClone(appCtx.state.bootEntries);
+      const endWrite = appCtx.beginVmWrite?.(targetVmId);
+      const isStillOnBootTab = () =>
+        appCtx.getVm()?.id === targetVmId &&
+        appCtx.state.navTarget === 'vm' &&
+        appCtx.state.activeTabKey === 'advanced' &&
+        appCtx.state.advancedSubKey === 'boot';
+      Promise.resolve()
+        .then(() => appCtx.serverAdapter.saveVmBootOrder(targetVmId, nextEntries))
         .then(() => appCtx.showNotice(t('已应用')))
         .catch((err) => {
-          appCtx.state.bootEntries = prevEntries;
-          renderBootTab(host);
-          appCtx.showNotice(err?.message || t('保存启动顺序失败'), 'error');
+          appCtx.state.bootEntriesByVm[targetVmId] = structuredClone(prevEntries);
+          if (appCtx.getVm()?.id === targetVmId) {
+            appCtx.state.bootEntries = structuredClone(prevEntries);
+          }
+          if (isStillOnBootTab()) renderBootTab(host);
+          appCtx.showNotice(err, 'error', { fallback: t('保存启动顺序失败') });
+        })
+        .finally(() => {
+          delete savingMap[targetVmId];
+          endWrite?.();
         });
     };
 
@@ -654,14 +760,21 @@ export function createVmSettingsTabs(appCtx) {
       return;
     }
 
-    const bootLocked = (vm?.generation === 1 || vm?.gen === 1) && !appCtx.isVmPoweredOff(vm);
+    const isGen1Boot = vm?.generation === 1 || vm?.gen === 1;
+    const bootDetail = vm?.id ? (appCtx.getVmDetail?.(vm.id) ?? appCtx.serverAdapter?.state?.vmDetailsByVm?.[vm.id] ?? null) : null;
+    const bootCond = getVmFieldCondition(vm, bootDetail, 'Boot.BootOrder', () => ({
+      canModify: isGen1Boot ? appCtx.isVmPoweredOff(vm) : appCtx.isVmPoweredOffOrRunning(vm),
+      reason: isGen1Boot ? t('需要先关闭虚拟机') : t('仅在虚拟机已关机或正在运行时可修改此项')
+    }));
+    const bootLocked = !bootCond.canModify;
+    const bootLockTitle = (bootCond.source === 'server' && bootCond.reason) ? bootCond.reason : (bootCond.reason || (isGen1Boot ? t('需要先关闭虚拟机') : t('仅在虚拟机已关机或正在运行时可修改此项')));
     const itemsHtml = appCtx.state.bootEntries
       .map((b, idx) => {
         const isFirst = idx === 0;
 
         return `
           <div class="boot-cascade-row" data-boot-row="${idx}">
-            <div class="boot-order-item${isFirst ? ' is-primary' : ''}${bootLocked ? ' is-locked' : ''}" data-boot-id="${appCtx.escapeHtmlText(b.id)}" data-boot-idx="${idx}" ${bootLocked ? `title="${appCtx.escapeHtmlText(t('需要先关闭虚拟机'))}"` : ''}>
+            <div class="boot-order-item${isFirst ? ' is-primary' : ''}${bootLocked ? ' is-locked' : ''}" data-boot-id="${appCtx.escapeHtmlText(b.id)}" data-boot-idx="${idx}" ${bootLocked ? `title="${appCtx.escapeHtmlText(bootLockTitle)}"` : ''}>
               <span class="fi boot-order-icon">${b.glyph}</span>
               <div class="boot-order-text">
                 <span class="boot-order-name">${appCtx.escapeHtmlText(t(b.name))}</span>
@@ -685,7 +798,7 @@ export function createVmSettingsTabs(appCtx) {
     host.querySelectorAll('[data-boot-idx]').forEach((card) => {
       const startIdx = Number(card.getAttribute('data-boot-idx'));
       card.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || (targetVmId && appCtx.state._bootSavingByVm?.[targetVmId])) return;
 
         const startY = e.clientY;
         let dragging = false;
@@ -779,9 +892,14 @@ export function createVmSettingsTabs(appCtx) {
     }
 
     const vm = appCtx.getVm();
+    const isLive = Boolean(appCtx.serverAdapter?.isLive);
+    const vmDetail = vm?.id ? (appCtx.getVmDetail?.(vm.id) ?? appCtx.serverAdapter?.state?.vmDetailsByVm?.[vm.id] ?? null) : null;
     const isGen1 = vm?.generation === 1 || vm?.gen === 1;
+    const secUnavailable = isLive && !isGen1 && !vmDetail?.sec;
+    const consoleSupportUnavailable = isLive && (vmDetail?.consoleSupportEnabled === null || vmDetail?.consoleSupportEnabled === undefined);
+    const lockOnDisconnectUnavailable = isLive && (vmDetail?.lockOnDisconnect === null || vmDetail?.lockOnDisconnect === undefined);
     const consoleLockedByShield = !isGen1 && Boolean(appCtx.state.advSettings.shielding);
-    const consoleOn = !consoleLockedByShield && Boolean(appCtx.state.advSettings.consoleSupport);
+    const consoleOn = !consoleLockedByShield && !consoleSupportUnavailable && Boolean(appCtx.state.advSettings.consoleSupport);
     const enhancedBlockedReason = isGen1
       ? t('第 1 代虚拟机仅支持基本会话，无法配置增强会话资源')
       : consoleLockedByShield
@@ -789,7 +907,14 @@ export function createVmSettingsTabs(appCtx) {
         : !consoleOn
           ? t('已关闭“启用控制台”，开启控制台后才可使用增强会话')
           : '';
-    const enhancedLocked = Boolean(enhancedBlockedReason);
+    const enhancedCond = getVmFieldCondition(vm, vmDetail, 'Console.EnhancedClipboard', () => ({
+      canModify: !enhancedBlockedReason,
+      isHardUnsupported: isGen1,
+      reason: enhancedBlockedReason
+    }));
+    const enhancedLocked = !enhancedCond.canModify;
+    const enhancedEffectiveReason = enhancedLocked ? ((enhancedCond.source === 'server' && enhancedCond.reason) ? enhancedCond.reason : (enhancedCond.reason || enhancedBlockedReason)) : '';
+    const enhancedTone = enhancedCond.isHardUnsupported ? 'hard' : (isGen1 ? 'hard' : 'action');
     const showExternal = appCtx.state.showExtensionEntries && (appCtx.serverAdapter.state.mode === 'demo' || appCtx.serverAdapter.isLive);
     if (!showExternal && appCtx.state.consoleSubTab === 'external') appCtx.state.consoleSubTab = 'general';
     const consoleSubTab = appCtx.state.consoleSubTab || 'general';
@@ -814,8 +939,79 @@ export function createVmSettingsTabs(appCtx) {
       .join('');
 
     const vmNotOff = !appCtx.isVmPoweredOff(vm);
-    const consoleToggleLocked = isGen1 || consoleLockedByShield || vmNotOff;
-    const resLocked = consoleLockedByShield || !consoleOn || vmNotOff;
+    const vmNotOffOrRunning = !appCtx.isVmPoweredOffOrRunning(vm);
+    const adv = appCtx.state.advSettings;
+    const basicCond = getVmFieldCondition(vm, vmDetail, 'Console.BasicEnabled', () => ({
+      available: !consoleSupportUnavailable && !secUnavailable,
+      canModify: !(isGen1 || consoleLockedByShield || consoleSupportUnavailable || secUnavailable || vmNotOff),
+      isHardUnsupported: isGen1,
+      reason: isGen1
+        ? t('仅支持第 2 代虚拟机')
+        : consoleSupportUnavailable || secUnavailable
+          ? t('当前无法读取此设置')
+          : consoleLockedByShield
+            ? t('已在“安全”中开启受防护模式并锁定关闭，需先关闭受防护模式才能启用')
+            : vmNotOff
+              ? t('需要先关闭虚拟机')
+              : ''
+    }));
+    const consoleToggleLocked = !basicCond.canModify;
+    const consoleToggleTone = basicCond.isHardUnsupported ? 'hard' : 'action';
+    const lockOnDiscCond = getVmFieldCondition(vm, vmDetail, 'Console.LockOnDisconnect', () => ({
+      available: !lockOnDisconnectUnavailable,
+      canModify: !(lockOnDisconnectUnavailable || vmNotOffOrRunning),
+      reason: lockOnDisconnectUnavailable
+        ? t('当前无法读取此设置')
+        : vmNotOffOrRunning
+          ? t('仅在虚拟机已关机或正在运行时可修改此项')
+          : ''
+    }));
+    const lockOnDisconnectLocked = !lockOnDiscCond.canModify;
+    const lockOnDisconnectTone = lockOnDiscCond.isHardUnsupported ? 'hard' : 'action';
+    const lockOnDisconnectReason = lockOnDisconnectUnavailable
+      ? t('当前无法读取此设置')
+      : vmNotOffOrRunning
+        ? t('仅在虚拟机已关机或正在运行时可修改此项')
+        : '';
+    const resUnknown = adv.resolutionKnown === false || (isLive && !vmDetail?.displayResolution);
+    const resSaving = Boolean(vm?.id && appCtx.state._resSavingByVm?.[vm.id]);
+    const resCond = getVmFieldCondition(vm, vmDetail, 'Console.Resolution', () => ({
+      available: !consoleSupportUnavailable && !resUnknown,
+      canModify: !(consoleLockedByShield || consoleSupportUnavailable || !consoleOn || resUnknown || vmNotOff),
+      reason: consoleSupportUnavailable
+        ? t('当前无法读取此设置')
+        : consoleLockedByShield
+          ? t('已在“安全”中开启受防护模式并锁定关闭控制台，当前无基本会话显示控制器，需先关闭受防护模式并启用控制台')
+          : !consoleOn
+            ? t('已关闭“启用控制台”，当前无基本会话显示控制器，开启控制台后才可设置默认分辨率')
+            : resUnknown
+              ? t('当前分辨率策略未知或无法读取，暂不支持修改')
+              : vmNotOff
+                ? t('需要先关闭虚拟机')
+                : ''
+    }));
+    const resLocked = !resCond.canModify || resSaving;
+    const resTone = resCond.isHardUnsupported ? 'hard' : 'action';
+    const consoleToggleReason = isGen1
+      ? t('仅支持第 2 代虚拟机')
+      : consoleSupportUnavailable || secUnavailable
+        ? t('当前无法读取此设置')
+        : consoleLockedByShield
+          ? t('已在“安全”中开启受防护模式并锁定关闭，需先关闭受防护模式才能启用')
+          : vmNotOff
+            ? t('需要先关闭虚拟机')
+            : '';
+    const resLockedReason = consoleSupportUnavailable
+      ? t('当前无法读取此设置')
+      : consoleLockedByShield
+        ? t('已在“安全”中开启受防护模式并锁定关闭控制台，当前无基本会话显示控制器，需先关闭受防护模式并启用控制台')
+        : !consoleOn
+          ? t('已关闭“启用控制台”，当前无基本会话显示控制器，开启控制台后才可设置默认分辨率')
+          : resUnknown
+            ? t('当前分辨率策略未知或无法读取，暂不支持修改')
+            : vmNotOff
+              ? t('需要先关闭虚拟机')
+              : '';
     const basicBodyHtml = `
       <div class="isa-grid-2x2">
         <div class="isa-card uniform-1row span-2${consoleToggleLocked ? ' is-disabled' : ''}">
@@ -823,22 +1019,21 @@ export function createVmSettingsTabs(appCtx) {
             ${appCtx.renderSettingLabelHtml(
               t('启用控制台'),
               t('关闭后会移除虚拟显示与键鼠，基本会话与增强会话将不可用，适合改用 RDP、SSH 或 GPU 直通串流'),
-              isGen1
-                ? t('仅支持第 2 代虚拟机')
-                : consoleLockedByShield
-                  ? t('已在“安全”中开启受防护模式并锁定关闭，需先关闭受防护模式才能启用')
-                  : vmNotOff
-                    ? t('需要先关闭虚拟机')
-                    : '',
-              isGen1 ? 'hard' : 'action'
+              consoleToggleLocked ? ((basicCond.source === 'server' && basicCond.reason) ? basicCond.reason : (basicCond.reason || consoleToggleReason)) : '',
+              consoleToggleTone
             )}
-            <div class="winui-switch ${consoleOn ? 'on' : ''}${consoleToggleLocked ? ' disabled is-locked' : ''}" data-setting-key="consoleSupport"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
+            <div class="winui-switch ${consoleOn ? 'on' : ''}${consoleToggleLocked ? ' disabled is-locked' : ''}" data-setting-key="consoleSupport"${consoleToggleLocked ? ' aria-disabled="true"' : ''}><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
           </div>
         </div>
-        <div class="isa-card uniform-1row span-2">
+        <div class="isa-card uniform-1row span-2${lockOnDisconnectLocked ? ' is-disabled' : ''}">
           <div class="isa-card-row">
-            ${appCtx.renderSettingLabelHtml(t('断开时锁屏'), t('关闭控制台连接窗口时，自动锁定虚拟机内的系统'))}
-            <div class="winui-switch ${appCtx.state.advSettings.lockOnDisconnect ? 'on' : ''}" data-setting-key="lockOnDisconnect"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
+            ${appCtx.renderSettingLabelHtml(
+              t('断开时锁屏'),
+              t('关闭控制台连接窗口时，自动锁定虚拟机内的系统'),
+              lockOnDisconnectLocked ? ((lockOnDiscCond.source === 'server' && lockOnDiscCond.reason) ? lockOnDiscCond.reason : (lockOnDiscCond.reason || lockOnDisconnectReason)) : '',
+              lockOnDisconnectTone
+            )}
+            <div class="winui-switch ${adv.lockOnDisconnect ? 'on' : ''}${lockOnDisconnectLocked ? ' disabled is-locked' : ''}" data-setting-key="lockOnDisconnect"${lockOnDisconnectLocked ? ' aria-disabled="true"' : ''}><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
           </div>
         </div>
         <div class="isa-card uniform-1row span-2${resLocked ? ' is-disabled' : ''}">
@@ -846,13 +1041,8 @@ export function createVmSettingsTabs(appCtx) {
             ${appCtx.renderSettingLabelHtml(
               t('默认分辨率'),
               t('控制台使用基本会话时的默认窗口分辨率'),
-              consoleLockedByShield
-                ? t('已在“安全”中开启受防护模式并锁定关闭控制台，当前无基本会话显示控制器，需先关闭受防护模式并启用控制台')
-                : !consoleOn
-                  ? t('已关闭“启用控制台”，当前无基本会话显示控制器，开启控制台后才可设置默认分辨率')
-                  : vmNotOff
-                    ? t('需要先关闭虚拟机')
-                    : ''
+              !resCond.canModify ? ((resCond.source === 'server' && resCond.reason) ? resCond.reason : (resCond.reason || resLockedReason)) : '',
+              resTone
             )}
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
               <div class="winui-combo" id="consoleResCombo">
@@ -887,11 +1077,11 @@ export function createVmSettingsTabs(appCtx) {
       </div>
     `;
 
-    const enhancedNoticeHtml = enhancedBlockedReason
+    const enhancedNoticeHtml = enhancedEffectiveReason
       ? `
         <div class="winui-floating-banner is-inline is-warning" role="status" style="margin-bottom:10px;">
           <span class="winui-floating-banner-badge is-warning"><span class="fi">&#xF13C;</span></span>
-          <div class="winui-floating-banner-text">${appCtx.escapeHtmlText(enhancedBlockedReason)}</div>
+          <div class="winui-floating-banner-text">${appCtx.escapeHtmlText(enhancedEffectiveReason)}</div>
         </div>
       `
       : '';
@@ -904,8 +1094,8 @@ export function createVmSettingsTabs(appCtx) {
             ${appCtx.renderSettingLabelHtml(
               t('增强会话剪贴板共享'),
               t('允许在增强会话中与虚拟机同步剪贴板内容，修改将在下次连接或重连增强会话时生效'),
-              enhancedBlockedReason,
-              isGen1 ? 'hard' : 'action'
+              enhancedEffectiveReason,
+              enhancedTone
             )}
             <div class="winui-switch ${appCtx.state.advSettings.consoleClipboard !== false ? 'on' : ''}${enhancedLocked ? ' disabled is-locked' : ''}" data-setting-key="consoleClipboard"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
           </div>
@@ -943,7 +1133,7 @@ export function createVmSettingsTabs(appCtx) {
     `;
 
     host.innerHTML = `
-      <div style="padding:4px 24px 24px 24px;">
+      <div style="padding:4px 0 24px 0;">
         <div class="st-pivot-track" role="tablist" style="margin-bottom:12px;">
           <button
             class="st-pivot-btn ${consoleSubTab === 'general' ? 'active' : ''}"
@@ -1098,7 +1288,7 @@ export function createVmSettingsTabs(appCtx) {
         appCtx.renderExtensionDevice(grid, 'display', appCtx.settingsRenderToken);
         return;
       }
-      if (!vm.running) {
+      if (!isVmRunningState(vm)) {
         const notice = document.createElement('div');
         notice.className = 'winui-floating-banner is-inline is-info span-2';
         notice.setAttribute('role', 'status');
@@ -1153,62 +1343,86 @@ export function createVmSettingsTabs(appCtx) {
       });
     };
 
+    const resApplyBtn = host.querySelector('#consoleResApplyBtn');
     const applyConsoleResolution = () => {
-      if (!resInput) return;
+      if (resLocked || !resInput) return;
+      const targetVmId = vm && !vm._empty ? vm.id : '';
+      const savingMap = (appCtx.state._resSavingByVm ||= {});
+      if (targetVmId && savingMap[targetVmId]) return;
       const raw = resInput.value.trim();
       if (!raw) {
         appCtx.showNotice(t('请输入有效分辨率，如 1280 x 720'), 'error');
         return;
       }
+      let nextStored = '';
+      let nextDisplay = '';
+      let payloadVal = '';
       if (raw === '默认' || raw === t('默认')) {
-        if (appCtx.serverAdapter.isLive && vm && !vm._empty) {
-          appCtx.serverAdapter
-            .saveConsoleSetting(vm.id, 'resolution', t('默认'))
-            .then(() => {
-              appCtx.state.advSettings.resolution = tk('默认');
-              resInput.value = t('默认');
-              syncResPresetSelection(t('默认'));
-              closeResFlyout();
-              appCtx.showNotice(t('已应用'));
-            })
-            .catch((err) => appCtx.showNotice(err?.message || t('保存控制台分辨率失败'), 'error'));
+        nextStored = tk('默认');
+        nextDisplay = t('默认');
+        payloadVal = t('默认');
+      } else {
+        const parts = raw.split(/[xX×*,\s]+/).filter(Boolean);
+        const width = parts.length === 2 && /^\d+$/.test(parts[0]) ? Number(parts[0]) : NaN;
+        const height = parts.length === 2 && /^\d+$/.test(parts[1]) ? Number(parts[1]) : NaN;
+        if (!Number.isInteger(width) || !Number.isInteger(height)) {
+          appCtx.showNotice(t('请输入有效分辨率，如 1280 x 720'), 'error');
           return;
         }
-        appCtx.state.advSettings.resolution = tk('默认');
-        resInput.value = t('默认');
-        syncResPresetSelection(t('默认'));
-        closeResFlyout();
-        appCtx.showNotice(t('已应用'));
-        return;
+        if (width < 200 || width > 7680 || height < 200 || height > 4320) {
+          appCtx.showNotice(t('分辨率超出有效范围（宽 200 至 7680，高 200 至 4320）'), 'error');
+          return;
+        }
+        nextStored = `${width & ~1} x ${height & ~1}`;
+        nextDisplay = nextStored;
+        payloadVal = nextStored;
       }
-      const parts = raw.split(/[xX×*,\s]+/).filter(Boolean);
-      const width = parts.length === 2 && /^\d+$/.test(parts[0]) ? Number(parts[0]) : NaN;
-      const height = parts.length === 2 && /^\d+$/.test(parts[1]) ? Number(parts[1]) : NaN;
-      if (!Number.isInteger(width) || !Number.isInteger(height)) {
-        appCtx.showNotice(t('请输入有效分辨率，如 1280 x 720'), 'error');
-        return;
-      }
-      if (width < 200 || width > 7680 || height < 200 || height > 4320) {
-        appCtx.showNotice(t('分辨率超出有效范围（宽 200 至 7680，高 200 至 4320）'), 'error');
-        return;
-      }
-      const normalized = `${width & ~1} x ${height & ~1}`;
-      if (appCtx.serverAdapter.isLive && vm && !vm._empty) {
-        appCtx.serverAdapter
-          .saveConsoleSetting(vm.id, 'resolution', normalized)
+      if (appCtx.serverAdapter.isLive && targetVmId) {
+        savingMap[targetVmId] = true;
+        if (resApplyBtn) resApplyBtn.disabled = true;
+        if (resPresetBtn) resPresetBtn.disabled = true;
+        resInput.disabled = true;
+        const endWrite = appCtx.beginVmWrite?.(targetVmId, 'resolution');
+        const isStillOnBasicConsole = () =>
+          appCtx.getVm()?.id === targetVmId &&
+          appCtx.state.navTarget === 'vm' &&
+          appCtx.state.activeTabKey === 'advanced' &&
+          appCtx.state.advancedSubKey === 'console' &&
+          (appCtx.state.consoleSubTab || 'general') === 'basic';
+        Promise.resolve()
+          .then(() => appCtx.serverAdapter.saveConsoleSetting(targetVmId, 'resolution', payloadVal))
           .then(() => {
-            appCtx.state.advSettings.resolution = normalized;
-            resInput.value = normalized;
-            syncResPresetSelection(normalized);
-            closeResFlyout();
+            if (appCtx.state.advSettingsByVm?.[targetVmId]) {
+              appCtx.state.advSettingsByVm[targetVmId].resolution = nextStored;
+            }
+            if (appCtx.getVm()?.id === targetVmId) {
+              appCtx.state.advSettings.resolution = nextStored;
+            }
+            if (isStillOnBasicConsole()) {
+              resInput.value = nextDisplay;
+              syncResPresetSelection(nextDisplay);
+              closeResFlyout();
+            }
             appCtx.showNotice(t('已应用'));
           })
-          .catch((err) => appCtx.showNotice(err?.message || t('保存控制台分辨率失败'), 'error'));
+          .catch((err) => appCtx.showNotice(err, 'error', { fallback: t('保存控制台分辨率失败') }))
+          .finally(() => {
+            delete savingMap[targetVmId];
+            endWrite?.();
+            if (isStillOnBasicConsole()) {
+              if (resApplyBtn) resApplyBtn.disabled = false;
+              if (resPresetBtn) resPresetBtn.disabled = false;
+              resInput.disabled = false;
+            }
+          });
         return;
       }
-      appCtx.state.advSettings.resolution = normalized;
-      resInput.value = normalized;
-      syncResPresetSelection(normalized);
+      if (targetVmId && appCtx.state.advSettingsByVm?.[targetVmId]) {
+        appCtx.state.advSettingsByVm[targetVmId].resolution = nextStored;
+      }
+      appCtx.state.advSettings.resolution = nextStored;
+      resInput.value = nextDisplay;
+      syncResPresetSelection(nextDisplay);
       closeResFlyout();
       appCtx.showNotice(t('已应用'));
     };
@@ -1265,32 +1479,86 @@ export function createVmSettingsTabs(appCtx) {
   // 电源 (VmPowerService)
   function renderPowerTab(host) {
     const vm = appCtx.getVm();
-    const isRunning = !appCtx.isVmPoweredOff(vm);
+    const isLive = Boolean(appCtx.serverAdapter?.isLive);
+    const vmDetail = vm?.id ? (appCtx.getVmDetail?.(vm.id) ?? appCtx.serverAdapter?.state?.vmDetailsByVm?.[vm.id] ?? null) : null;
+    const isNotOff = !appCtx.isVmPoweredOff(vm);
+    const isNotOffOrRunning = !appCtx.isVmPoweredOffOrRunning(vm);
+    const adv = appCtx.state.advSettings;
+
+    const hibUnavailable = isLive && (!vmDetail || vmDetail.enableHibernation === null || vmDetail.enableHibernation === undefined);
+    const hibReason = hibUnavailable
+      ? t('当前无法读取此设置')
+      : isNotOff
+        ? t('需要先关闭虚拟机')
+        : '';
+
+    const turnOffUnavailable = isLive && (!vmDetail || vmDetail.turnOffOnGuestRestart === null || vmDetail.turnOffOnGuestRestart === undefined);
+    const turnOffReason = turnOffUnavailable
+      ? t('当前无法读取此设置')
+      : isNotOffOrRunning
+        ? t('仅在虚拟机已关机或正在运行时可修改此项')
+        : '';
+
+    const batteryAvailField = vmDetail?.battery ? (vmDetail.battery.Available ?? vmDetail.battery.available) : undefined;
+    const batteryUnsupported = isLive && vmDetail?.battery != null && batteryAvailField === false;
+    const batteryUnavailable = isLive && (!vmDetail || vmDetail.battery == null);
+    const batteryReason = batteryUnsupported
+      ? t('当前虚拟机不支持电池透传')
+      : batteryUnavailable
+        ? t('当前无法读取此设置')
+        : isNotOff
+          ? t('需要先关闭虚拟机')
+          : '';
+
+    const cardsHtml = renderSchemaToggleCardsHtml('vm.advanced.power', {
+      t,
+      renderSettingLabelHtml: appCtx.renderSettingLabelHtml,
+      resolveItem(item) {
+        if (item.id === 'hibernation') {
+          const cond = resolveSchemaFieldCondition(vm, vmDetail, item, () => ({
+            available: !hibUnavailable,
+            canModify: !(hibUnavailable || isNotOff),
+            reason: hibReason
+          }));
+          return {
+            checked: !hibUnavailable && adv.hibernation,
+            cond,
+            fallbackReason: hibReason
+          };
+        }
+        if (item.id === 'turnOffOnRestart') {
+          const cond = resolveSchemaFieldCondition(vm, vmDetail, item, () => ({
+            available: !turnOffUnavailable,
+            canModify: !(turnOffUnavailable || isNotOffOrRunning),
+            reason: turnOffReason
+          }));
+          return {
+            checked: !turnOffUnavailable && adv.turnOffOnRestart,
+            cond,
+            fallbackReason: turnOffReason
+          };
+        }
+        if (item.id === 'batteryPassthrough') {
+          const cond = resolveSchemaFieldCondition(vm, vmDetail, item, () => ({
+            available: !batteryUnsupported && !batteryUnavailable,
+            canModify: !(batteryUnsupported || batteryUnavailable || isNotOff),
+            isHardUnsupported: batteryUnsupported,
+            reason: batteryReason
+          }));
+          return {
+            checked: !batteryUnavailable && !batteryUnsupported && adv.batteryPassthrough,
+            cond,
+            fallbackReason: batteryReason
+          };
+        }
+        return {};
+      }
+    });
+
     host.innerHTML = `
-      <div style="padding:4px 24px 24px 24px;">
+      <div style="padding:4px 0 24px 0;">
         <div class="isa-grid-2x2">
-          <div class="isa-card uniform-1row span-2${isRunning ? ' is-disabled' : ''}">
-            <div class="isa-card-row">
-              ${appCtx.renderSettingLabelHtml(
-                t('允许休眠'),
-                t('向虚拟机开放 ACPI 休眠（S4）能力，允许虚拟机系统启用休眠或 Windows 快速启动'),
-                isRunning ? t('需要先关闭虚拟机') : ''
-              )}
-              <div class="winui-switch ${appCtx.state.advSettings.hibernation ? 'on' : ''}${isRunning ? ' disabled is-locked' : ''}" data-setting-key="hibernation"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
-            </div>
-          </div>
-          <div class="isa-card uniform-1row span-2">
-            <div class="isa-card-row">
-              ${appCtx.renderSettingLabelHtml(t('重启时关机'), t('当虚拟机内部请求重启时，改为直接关机而不是重新启动'))}
-              <div class="winui-switch ${appCtx.state.advSettings.turnOffOnRestart ? 'on' : ''}" data-setting-key="turnOffOnRestart"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
-            </div>
-          </div>
-          <div class="isa-card uniform-1row span-2">
-            <div class="isa-card-row">
-              ${appCtx.renderSettingLabelHtml(t('电池透传'), t('将宿主机电池电量与充电状态同步给虚拟机'))}
-              <div class="winui-switch ${appCtx.state.advSettings.batteryPassthrough ? 'on' : ''}" data-setting-key="batteryPassthrough"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
-            </div>
-          </div>
+          ${cardsHtml}
         </div>
       </div>
     `;
@@ -1299,17 +1567,47 @@ export function createVmSettingsTabs(appCtx) {
   // 高级 -> 安全 (安全启动、状态与迁移加密、受防护模式，全部来自 VmSecurityService)
   function renderSecurityTab(host) {
     const vm = appCtx.getVm();
+    const isLive = Boolean(appCtx.serverAdapter?.isLive);
+    const vmDetail = vm?.id ? (appCtx.getVmDetail?.(vm.id) ?? appCtx.serverAdapter?.state?.vmDetailsByVm?.[vm.id] ?? null) : null;
     const isGen1 = vm?.generation === 1 || vm?.gen === 1;
     const isRunning = !appCtx.isVmPoweredOff(vm);
+    const secUnavailable = isLive && !vmDetail?.sec;
+    const secSaving = Boolean(vm?.id && appCtx.state._secSavingByVm?.[vm.id]);
     const adv = appCtx.state.advSettings;
-    const canEditShield = !isGen1 && !isRunning;
-    const canEditEnc = canEditShield && !adv.shielding;
-    const detailTpls = vm?.id ? appCtx.serverAdapter.state.vmDetailsByVm?.[vm.id]?.secureBootTemplates : null;
+    const localCanEditShield = !isGen1 && !isRunning && !secUnavailable;
+    const localCanEditEnc = localCanEditShield && !adv.shielding;
+    const shieldCond = getVmFieldCondition(vm, vmDetail, 'Security.Shielding', () => ({
+      available: !secUnavailable,
+      canModify: localCanEditShield,
+      isHardUnsupported: isGen1,
+      reason: isGen1 ? t('仅第 2 代虚拟机支持受防护模式') : secUnavailable ? t('当前无法读取安全设置') : isRunning ? t('需要先关闭虚拟机') : ''
+    }));
+    const encCond = getVmFieldCondition(vm, vmDetail, 'Security.Encryption', () => ({
+      available: !secUnavailable,
+      canModify: localCanEditEnc,
+      isHardUnsupported: isGen1,
+      reason: isGen1 ? t('仅第 2 代虚拟机支持状态与迁移加密') : secUnavailable ? t('当前无法读取安全设置') : isRunning ? t('需要先关闭虚拟机') : adv.shielding ? t('已由受防护模式锁定开启') : ''
+    }));
+    const sbCond = getVmFieldCondition(vm, vmDetail, 'Security.SecureBoot', () => ({
+      available: !secUnavailable,
+      canModify: localCanEditEnc,
+      isHardUnsupported: isGen1,
+      reason: isGen1 ? t('仅第 2 代虚拟机支持安全启动') : secUnavailable ? t('当前无法读取安全设置') : isRunning ? t('需要先关闭虚拟机') : adv.shielding ? t('已由受防护模式锁定，需先关闭受防护模式才能更改') : ''
+    }));
+    const sbTplCond = getVmFieldCondition(vm, vmDetail, 'Security.SecureBootTemplate', () => ({
+      available: !secUnavailable,
+      canModify: localCanEditEnc,
+      isHardUnsupported: isGen1,
+      reason: isGen1 ? t('仅第 2 代虚拟机支持安全启动') : secUnavailable ? t('当前无法读取安全设置') : isRunning ? t('需要先关闭虚拟机') : adv.shielding ? t('已由受防护模式锁定，需先关闭受防护模式才能更改') : ''
+    }));
+    const canEditShield = shieldCond.canModify && !secSaving;
+    const canEditEnc = encCond.canModify && !secSaving;
+    const detailTpls = vmDetail?.secureBootTemplates ?? null;
     const hostTpls = appCtx.serverAdapter.isLive
       ? (Array.isArray(detailTpls) ? detailTpls : Array.isArray(appCtx.serverAdapter.state.secureBootTemplates) ? appCtx.serverAdapter.state.secureBootTemplates : null)
       : null;
     const noHostTemplates = appCtx.serverAdapter.isLive && Array.isArray(hostTpls) && hostTpls.length === 0;
-    const sbLocked = !canEditEnc || noHostTemplates;
+    const sbLocked = !sbCond.canModify || !sbTplCond.canModify || noHostTemplates || secSaving;
     const encOn = !isGen1 && Boolean(adv.encryptState);
     const shieldOn = !isGen1 && Boolean(adv.shielding);
 
@@ -1365,115 +1663,161 @@ export function createVmSettingsTabs(appCtx) {
     const sbDesc = t('决定开机时允许启动哪些系统：Windows 选 Windows，Linux 或第三方签名系统选 UEFI / CA，PE、macOS 或未签名系统选关闭');
     const sbReason = isGen1
       ? t('仅第 2 代虚拟机支持安全启动')
-      : isRunning
-        ? t('需要先关闭虚拟机')
-        : adv.shielding
-          ? t('已由受防护模式锁定，需先关闭受防护模式才能更改')
-          : noHostTemplates
-            ? t('宿主机未提供可用的安全启动模板')
-            : '';
+      : secUnavailable
+        ? t('当前无法读取安全设置')
+        : isRunning
+          ? t('需要先关闭虚拟机')
+          : adv.shielding
+            ? t('已由受防护模式锁定，需先关闭受防护模式才能更改')
+            : noHostTemplates
+              ? t('宿主机未提供可用的安全启动模板')
+              : '';
     const encDesc = t('加密保存状态、快照内存文件以及跨宿主机实时迁移数据，开启时会自动启用 vTPM 并签发宿主机密钥');
     const encReason = isGen1
       ? t('仅第 2 代虚拟机支持状态与迁移加密')
-      : isRunning
-        ? t('需要先关闭虚拟机')
-        : adv.shielding
-          ? t('已由受防护模式锁定开启')
-          : '';
+      : secUnavailable
+        ? t('当前无法读取安全设置')
+        : isRunning
+          ? t('需要先关闭虚拟机')
+          : adv.shielding
+            ? t('已由受防护模式锁定开启')
+            : '';
     const shieldDesc = t('企业级隔离模式，会强制锁定安全启动、vTPM 与状态加密，并禁用控制台画面与增强会话，仅能通过 RDP 或 SSH 远程连接，个人单机通常无需开启');
     const shieldReason = isGen1
       ? t('仅第 2 代虚拟机支持受防护模式')
-      : isRunning
-        ? t('需要先关闭虚拟机')
-        : '';
+      : secUnavailable
+        ? t('当前无法读取安全设置')
+        : isRunning
+          ? t('需要先关闭虚拟机')
+          : '';
     const secReasonTone = isGen1 ? 'hard' : 'action';
 
     host.innerHTML = `
-      <div style="padding:4px 24px 24px 24px;">
+      <div style="padding:4px 0 24px 0;">
         <div class="settings-section-title${sbLocked ? ' is-disabled' : ''}" style="margin-top:0;">
-          ${appCtx.renderSettingLabelHtml(t('安全启动'), sbDesc, sbReason, secReasonTone)}
+          ${appCtx.renderSettingLabelHtml(t('安全启动'), sbDesc, !sbCond.canModify ? ((sbCond.source === 'server' && sbCond.reason) ? sbCond.reason : (sbCond.reason || sbReason)) : !sbTplCond.canModify ? ((sbTplCond.source === 'server' && sbTplCond.reason) ? sbTplCond.reason : (sbTplCond.reason || sbReason)) : (noHostTemplates ? t('宿主机未提供可用的安全启动模板') : ''), (sbCond.isHardUnsupported || sbTplCond.isHardUnsupported) ? 'hard' : secReasonTone)}
         </div>
-        <div class="isa-pill-track ${sbColsCls}">
+        <div class="isa-pill-track ${sbColsCls}${sbLocked ? ' is-disabled' : ''}">
           ${sbPillsHtml}
         </div>
         <div class="isa-grid-2x2" style="margin-top:14px;">
           <div class="isa-card uniform-1row${canEditEnc ? '' : ' is-disabled'}">
             <div class="isa-card-row">
-              ${appCtx.renderSettingLabelHtml(t('状态与迁移加密'), encDesc, encReason, secReasonTone)}
-              <div class="winui-switch ${encOn ? 'on' : ''}${canEditEnc ? '' : ' disabled is-locked'}" data-security-key="encryptState" data-custom-switch="true"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
+              ${appCtx.renderSettingLabelHtml(t('状态与迁移加密'), encDesc, !encCond.canModify ? ((encCond.source === 'server' && encCond.reason) ? encCond.reason : (encCond.reason || encReason)) : '', encCond.isHardUnsupported ? 'hard' : secReasonTone)}
+              <div class="winui-switch ${encOn ? 'on' : ''}${canEditEnc ? '' : ' disabled is-locked'}" data-security-key="encryptState" data-custom-switch="true"${canEditEnc ? '' : ' aria-disabled="true"'}><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
             </div>
           </div>
           <div class="isa-card uniform-1row${canEditShield ? '' : ' is-disabled'}">
             <div class="isa-card-row">
-              ${appCtx.renderSettingLabelHtml(t('受防护模式'), shieldDesc, shieldReason, secReasonTone)}
-              <div class="winui-switch ${shieldOn ? 'on' : ''}${canEditShield ? '' : ' disabled is-locked'}" data-security-key="shielding" data-custom-switch="true"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
+              ${appCtx.renderSettingLabelHtml(t('受防护模式'), shieldDesc, !shieldCond.canModify ? ((shieldCond.source === 'server' && shieldCond.reason) ? shieldCond.reason : (shieldCond.reason || shieldReason)) : '', shieldCond.isHardUnsupported ? 'hard' : secReasonTone)}
+              <div class="winui-switch ${shieldOn ? 'on' : ''}${canEditShield ? '' : ' disabled is-locked'}" data-security-key="shielding" data-custom-switch="true"${canEditShield ? '' : ' aria-disabled="true"'}><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
             </div>
           </div>
         </div>
       </div>
     `;
 
+    const isStillOnSecurityTab = (targetVmId) =>
+      (!targetVmId || appCtx.getVm()?.id === targetVmId) &&
+      appCtx.state.navTarget === 'vm' &&
+      appCtx.state.activeTabKey === 'advanced' &&
+      appCtx.state.advancedSubKey === 'security';
+
     host.querySelectorAll('[data-security-sb-val]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        if (sbLocked) return;
+        if (sbLocked || btn.disabled) return;
+        const targetVmId = vm && !vm._empty ? vm.id : '';
+        const savingMap = (appCtx.state._secSavingByVm ||= {});
+        if (targetVmId && savingMap[targetVmId]) return;
         const val = btn.getAttribute('data-security-sb-val');
-        const prevSb = adv.secureBoot;
-        const prevTpl = adv.secureBootTemplate;
-        if (val === 'off') {
-          adv.secureBoot = false;
-        } else {
-          adv.secureBoot = true;
-          adv.secureBootTemplate = val;
-        }
-        renderSecurityTab(host);
-        appCtx.bindSettingsHostControls(host);
-        if (appCtx.serverAdapter.isLive && vm && !vm._empty) {
+        const vmAdvEntry = targetVmId ? appCtx.state.advSettingsByVm?.[targetVmId] : null;
+        const prevSb = vmAdvEntry ? vmAdvEntry.secureBoot : appCtx.state.advSettings.secureBoot;
+        const prevTpl = vmAdvEntry ? vmAdvEntry.secureBootTemplate : appCtx.state.advSettings.secureBootTemplate;
+        const applySbValues = (sbVal, tplVal) => {
+          if (targetVmId && appCtx.state.advSettingsByVm?.[targetVmId]) {
+            appCtx.state.advSettingsByVm[targetVmId].secureBoot = sbVal;
+            appCtx.state.advSettingsByVm[targetVmId].secureBootTemplate = tplVal;
+          }
+          if (!targetVmId || appCtx.getVm()?.id === targetVmId) {
+            appCtx.state.advSettings.secureBoot = sbVal;
+            appCtx.state.advSettings.secureBootTemplate = tplVal;
+          }
+        };
+        const nextSb = val !== 'off';
+        const nextTpl = val === 'off' ? prevTpl : val;
+        applySbValues(nextSb, nextTpl);
+        if (appCtx.serverAdapter.isLive && targetVmId) {
+          savingMap[targetVmId] = true;
+          const endSbWrite = appCtx.beginVmWrite?.(targetVmId, 'secureBoot');
+          const endTplWrite = appCtx.beginVmWrite?.(targetVmId, 'secureBootTemplate');
+          renderSecurityTab(host);
+          appCtx.bindSettingsHostControls(host);
           try {
             let enabledSbInThisCall = false;
             if (val === 'off') {
-              await appCtx.serverAdapter.saveSecuritySetting(vm.id, 'secureBoot', false);
+              await appCtx.serverAdapter.saveSecuritySetting(targetVmId, 'secureBoot', false);
             } else {
               if (!prevSb) {
-                await appCtx.serverAdapter.saveSecuritySetting(vm.id, 'secureBoot', true);
+                await appCtx.serverAdapter.saveSecuritySetting(targetVmId, 'secureBoot', true);
                 enabledSbInThisCall = true;
               }
               try {
-                await appCtx.serverAdapter.saveSecuritySetting(vm.id, 'secureBootTemplate', val);
+                await appCtx.serverAdapter.saveSecuritySetting(targetVmId, 'secureBootTemplate', val);
               } catch (tplErr) {
                 if (enabledSbInThisCall) {
-                  await appCtx.serverAdapter.saveSecuritySetting(vm.id, 'secureBoot', false).catch(() => {});
+                  await appCtx.serverAdapter.saveSecuritySetting(targetVmId, 'secureBoot', false).catch(() => {});
                 }
                 throw tplErr;
               }
             }
             appCtx.showNotice(t('已应用'));
           } catch (err) {
-            adv.secureBoot = prevSb;
-            adv.secureBootTemplate = prevTpl;
-            renderSecurityTab(host);
-            appCtx.bindSettingsHostControls(host);
-            appCtx.showNotice(err?.message || t('保存安全启动设置失败'), 'error');
+            applySbValues(prevSb, prevTpl);
+            appCtx.showNotice(err, 'error', { fallback: t('保存安全启动设置失败') });
+          } finally {
+            delete savingMap[targetVmId];
+            endSbWrite?.();
+            endTplWrite?.();
+            if (isStillOnSecurityTab(targetVmId)) {
+              renderSecurityTab(host);
+              appCtx.bindSettingsHostControls(host);
+            }
           }
           return;
         }
+        renderSecurityTab(host);
+        appCtx.bindSettingsHostControls(host);
         appCtx.showNotice(t('已应用'));
       });
     });
 
     host.querySelectorAll('[data-security-key]').forEach((sw) => {
       sw.addEventListener('click', async () => {
+        if (appCtx.isControlDisabled?.(sw)) return;
+        const targetVmId = vm && !vm._empty ? vm.id : '';
+        const savingMap = (appCtx.state._secSavingByVm ||= {});
+        if (targetVmId && savingMap[targetVmId]) return;
         const key = sw.dataset.securityKey;
         if (key === 'encryptState') {
           if (!canEditEnc) return;
           const next = !adv.encryptState;
-          if (appCtx.serverAdapter.isLive && vm && !vm._empty) {
+          if (appCtx.serverAdapter.isLive && targetVmId) {
+            savingMap[targetVmId] = true;
+            const endWrite = appCtx.beginVmWrite?.(targetVmId, 'encryptState');
+            renderSecurityTab(host);
+            appCtx.bindSettingsHostControls(host);
             try {
-              await appCtx.serverAdapter.saveSecuritySetting(vm.id, 'encryptState', next);
-              renderSecurityTab(host);
-              appCtx.bindSettingsHostControls(host);
+              await appCtx.serverAdapter.saveSecuritySetting(targetVmId, 'encryptState', next);
               appCtx.showNotice(t('已应用'));
             } catch (err) {
-              appCtx.showNotice(err?.message || t('保存加密设置失败'), 'error');
+              appCtx.showNotice(err, 'error', { fallback: t('保存加密设置失败') });
+            } finally {
+              delete savingMap[targetVmId];
+              endWrite?.();
+              if (isStillOnSecurityTab(targetVmId)) {
+                renderSecurityTab(host);
+                appCtx.bindSettingsHostControls(host);
+              }
             }
             return;
           }
@@ -1486,14 +1830,23 @@ export function createVmSettingsTabs(appCtx) {
         } else if (key === 'shielding') {
           if (!canEditShield) return;
           const next = !adv.shielding;
-          if (appCtx.serverAdapter.isLive && vm && !vm._empty) {
+          if (appCtx.serverAdapter.isLive && targetVmId) {
+            savingMap[targetVmId] = true;
+            const endWrite = appCtx.beginVmWrite?.(targetVmId, 'shielding');
+            renderSecurityTab(host);
+            appCtx.bindSettingsHostControls(host);
             try {
-              await appCtx.serverAdapter.saveSecuritySetting(vm.id, 'shielding', next);
-              renderSecurityTab(host);
-              appCtx.bindSettingsHostControls(host);
+              await appCtx.serverAdapter.saveSecuritySetting(targetVmId, 'shielding', next);
               appCtx.showNotice(t('已应用'));
             } catch (err) {
-              appCtx.showNotice(err?.message || t('保存受防护模式失败'), 'error');
+              appCtx.showNotice(err, 'error', { fallback: t('保存受防护模式失败') });
+            } finally {
+              delete savingMap[targetVmId];
+              endWrite?.();
+              if (isStillOnSecurityTab(targetVmId)) {
+                renderSecurityTab(host);
+                appCtx.bindSettingsHostControls(host);
+              }
             }
             return;
           }
@@ -1507,7 +1860,7 @@ export function createVmSettingsTabs(appCtx) {
             adv.consoleSupport = false;
           }
         }
-        if (appCtx.state.navTarget === 'vm' && appCtx.state.activeTabKey === 'advanced' && appCtx.state.advancedSubKey === 'security') {
+        if (isStillOnSecurityTab(targetVmId)) {
           renderSecurityTab(host);
           appCtx.bindSettingsHostControls(host);
           appCtx.showNotice(t('已应用'));
@@ -1516,93 +1869,188 @@ export function createVmSettingsTabs(appCtx) {
     });
   }
 
-  // 高级 -> 其他 (PCIe 设备引导 + 完整 SCSI 命令集)
+  // 高级 -> 其他 (PCIe 设备引导 + 完整 SCSI 命令集 + 开机数字小键盘)
   function renderCompatTab(host) {
     const vm = appCtx.getVm();
+    const isLive = Boolean(appCtx.serverAdapter?.isLive);
+    const vmDetail = vm?.id ? (appCtx.getVmDetail?.(vm.id) ?? appCtx.serverAdapter?.state?.vmDetailsByVm?.[vm.id] ?? null) : null;
     const isGen1 = vm?.generation === 1 || vm?.gen === 1;
     const isRunning = !appCtx.isVmPoweredOff(vm);
+    const compatSaving = Boolean(vm?.id && appCtx.state._compatSavingByVm?.[vm.id]);
     const adv = appCtx.state.advSettings;
-    const pcieCfg = ((appCtx.state.pcieSettingsByVm ??= {})[vm.id] ??= { emulationEnabled: true, topology: '0', bootVpci: false });
-    const canEditPcieBoot = !isGen1 && !isRunning;
-    const bootVpciOn = !isGen1 && Boolean(pcieCfg.bootVpci);
-    const isShielded = !isGen1 && Boolean(adv.shielding);
-    const vbsOptOutOn = Boolean(adv.vbsOptOut);
-    const fullScsiOn = Boolean(adv.fullScsi);
-    const canEditFullScsi = isGen1 || fullScsiOn || (!isShielded && vbsOptOutOn);
-
-    const bootVpciDesc = t('在 UEFI 启动阶段加载 vPCI 驱动，允许从直通的 NVMe 等受支持的 PCIe 设备启动');
+    const pcieCfg = ((appCtx.state.pcieSettingsByVm ??= {})[vm.id] ??= { emulationEnabled: true, topology: '0', bootVpci: false, bootVpciAvailable: true });
+    const rawBootAvail = vmDetail?.pcie ? (vmDetail.pcie.BootPciExpressAvailable ?? vmDetail.pcie.bootPciExpressAvailable) : undefined;
+    const bootVpciUnavailable = isLive && !vmDetail?.pcie;
+    const bootVpciUnsupported = isLive && vmDetail?.pcie != null && rawBootAvail === false;
+    const bootVpciOn = !isGen1 && !bootVpciUnavailable && !bootVpciUnsupported && Boolean(pcieCfg.bootVpci);
     const bootVpciReason = isGen1
       ? t('仅第 2 代虚拟机支持通过 UEFI 加载 vPCI 驱动引导')
+      : bootVpciUnsupported
+        ? t('当前宿主机或虚拟机版本不支持 PCIe 设备引导')
+        : bootVpciUnavailable
+          ? t('当前无法读取此设置')
+          : isRunning
+            ? t('需要先关闭虚拟机')
+            : '';
+
+    const fullScsiUnavailable = isLive && (!vmDetail || vmDetail.allowFullScsiCommandSet === null || vmDetail.allowFullScsiCommandSet === undefined);
+    const fullScsiOn = !fullScsiUnavailable && Boolean(adv.fullScsi);
+    const hasSecurityData = !isLive || Boolean((vmDetail?.sec || vmDetail?.vtpm) && adv.vbsOptOut !== null && adv.vbsOptOut !== undefined);
+    const isShielded = !isGen1 && Boolean(adv.shielding);
+    const vbsOptOutOn = adv.vbsOptOut === true;
+    const fullScsiSecMissing = !isGen1 && !fullScsiOn && !hasSecurityData;
+    const fullScsiBlockedByPolicy = !isGen1 && !fullScsiOn && (isShielded || !vbsOptOutOn);
+    const fullScsiReason = fullScsiUnavailable
+      ? t('当前无法读取此设置')
+      : fullScsiSecMissing
+        ? t('当前无法读取安全与 VBS 状态，暂不可启用')
+        : (!isGen1 && !fullScsiOn && isShielded)
+          ? t('已在“高级 → 安全”开启受防护模式，需先关闭受防护模式并前往“设备 → vTPM”开启“禁用 VBS”')
+          : (!isGen1 && !fullScsiOn && !vbsOptOutOn)
+            ? (isRunning
+                ? t('需先关闭虚拟机，再前往“设备 → vTPM”开启“禁用 VBS”后才能启用')
+                : t('需先前往“设备 → vTPM”开启“禁用 VBS”后才能启用'))
+            : isRunning
+              ? t('需要先关闭虚拟机')
+              : '';
+
+    const numLockUnavailable = isLive && (!vmDetail || vmDetail.numLock === null || vmDetail.numLock === undefined);
+    const numLockReason = numLockUnavailable
+      ? t('当前无法读取此设置')
       : isRunning
         ? t('需要先关闭虚拟机')
         : '';
 
-    const fullScsiDesc = t('仅对挂载到虚拟 SCSI 控制器的物理直通磁盘生效，对普通 VHDX 虚拟磁盘和 PCIe 设备直通无效。关闭命令过滤后，可供虚拟机读取 SMART 信息或使用阵列等存储管理工具，平时建议保持关闭。');
-    const fullScsiReason = !canEditFullScsi
-      ? isShielded
-        ? t('已在“高级 → 安全”开启受防护模式，需先关闭受防护模式并前往“设备 → vTPM”开启“禁用 VBS”')
-        : isRunning
-          ? t('需先关闭虚拟机，再前往“设备 → vTPM”开启“禁用 VBS”后才能启用')
-          : t('需先前往“设备 → vTPM”开启“禁用 VBS”后才能启用')
-      : '';
+    let canEditPcieBoot = false;
+    let canEditFullScsi = false;
+
+    const cardsHtml = renderSchemaToggleCardsHtml('vm.advanced.other', {
+      t,
+      renderSettingLabelHtml: appCtx.renderSettingLabelHtml,
+      resolveItem(item) {
+        if (item.id === 'bootPciExpress') {
+          const cond = resolveSchemaFieldCondition(vm, vmDetail, item, () => ({
+            available: !bootVpciUnavailable && !bootVpciUnsupported,
+            canModify: !isGen1 && !isRunning && !bootVpciUnavailable && !bootVpciUnsupported,
+            isHardUnsupported: isGen1 || bootVpciUnsupported,
+            reason: bootVpciReason
+          }));
+          canEditPcieBoot = cond.canModify && !compatSaving;
+          return {
+            checked: bootVpciOn,
+            cond,
+            busy: compatSaving,
+            locked: !canEditPcieBoot,
+            fallbackReason: bootVpciReason,
+            customAttrHtml: 'data-custom-switch="true"'
+          };
+        }
+        if (item.id === 'fullScsi') {
+          const cond = resolveSchemaFieldCondition(vm, vmDetail, item, () => ({
+            available: !fullScsiUnavailable,
+            canModify: !fullScsiUnavailable && !isRunning && !fullScsiSecMissing && !fullScsiBlockedByPolicy,
+            reason: fullScsiReason
+          }));
+          canEditFullScsi = cond.canModify && !compatSaving;
+          return {
+            checked: fullScsiOn,
+            cond,
+            busy: compatSaving,
+            locked: !canEditFullScsi,
+            fallbackReason: fullScsiReason,
+            customAttrHtml: 'data-custom-switch="true"'
+          };
+        }
+        if (item.id === 'numLock') {
+          const cond = resolveSchemaFieldCondition(vm, vmDetail, item, () => ({
+            available: !numLockUnavailable,
+            canModify: !(numLockUnavailable || isRunning),
+            reason: numLockReason
+          }));
+          return {
+            checked: !numLockUnavailable && adv.numLock,
+            cond,
+            fallbackReason: numLockReason
+          };
+        }
+        return {};
+      }
+    });
 
     host.innerHTML = `
-      <div style="padding:4px 24px 24px 24px;">
+      <div style="padding:4px 0 24px 0;">
         <div class="isa-grid-2x2">
-          <div class="isa-card uniform-1row span-2${canEditPcieBoot ? '' : ' is-disabled'}">
-            <div class="isa-card-row">
-              ${appCtx.renderSettingLabelHtml(t('PCIe 设备引导'), bootVpciDesc, bootVpciReason, isGen1 ? 'hard' : 'action')}
-              <div class="winui-switch ${bootVpciOn ? 'on' : ''}${canEditPcieBoot ? '' : ' disabled is-locked'}" data-compat-key="bootVpci" data-custom-switch="true"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
-            </div>
-          </div>
-          <div class="isa-card uniform-1row span-2${canEditFullScsi ? '' : ' is-disabled'}">
-            <div class="isa-card-row">
-              ${appCtx.renderSettingLabelHtml(t('启用完整 SCSI 命令集'), fullScsiDesc, fullScsiReason)}
-              <div class="winui-switch ${fullScsiOn ? 'on' : ''}${canEditFullScsi ? '' : ' disabled is-locked'}" data-compat-key="fullScsi" data-custom-switch="true"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
-            </div>
-          </div>
-          <div class="isa-card uniform-1row span-2${isRunning ? ' is-disabled' : ''}">
-            <div class="isa-card-row">
-              ${appCtx.renderSettingLabelHtml(
-                t('开机数字小键盘'),
-                t('开机时默认开启 NumLock，避免连接控制台时同步关闭宿主机小键盘'),
-                isRunning ? t('需要先关闭虚拟机') : ''
-              )}
-              <div class="winui-switch ${adv.numLock ? 'on' : ''}${isRunning ? ' disabled is-locked' : ''}" data-setting-key="numLock"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
-            </div>
-          </div>
+          ${cardsHtml}
         </div>
       </div>
     `;
 
     host.querySelectorAll('[data-compat-key]').forEach((sw) => {
       sw.addEventListener('click', () => {
+        if (appCtx.isControlDisabled?.(sw)) return;
+        const targetVmId = vm && !vm._empty ? vm.id : '';
+        const savingMap = (appCtx.state._compatSavingByVm ||= {});
+        if (targetVmId && savingMap[targetVmId]) return;
         const key = sw.dataset.compatKey;
         let nextVal = false;
+        let prevVal = false;
         if (key === 'bootVpci') {
           if (!canEditPcieBoot) return;
-          pcieCfg.bootVpci = !pcieCfg.bootVpci;
-          nextVal = pcieCfg.bootVpci;
+          prevVal = Boolean(pcieCfg.bootVpci);
+          nextVal = !prevVal;
+          pcieCfg.bootVpci = nextVal;
         } else if (key === 'fullScsi') {
           if (!canEditFullScsi) return;
-          adv.fullScsi = !adv.fullScsi;
-          nextVal = adv.fullScsi;
+          prevVal = Boolean(adv.fullScsi);
+          nextVal = !prevVal;
+          adv.fullScsi = nextVal;
+          if (targetVmId && appCtx.state.advSettingsByVm?.[targetVmId]) {
+            appCtx.state.advSettingsByVm[targetVmId].fullScsi = nextVal;
+          }
+        } else {
+          return;
         }
-        renderCompatTab(host);
-        appCtx.bindSettingsHostControls(host);
-        if (appCtx.serverAdapter.isLive && vm && !vm._empty) {
-          appCtx.serverAdapter
-            .saveCompatSetting(vm.id, key, nextVal)
+        const isStillOnCompatTab = () =>
+          (!targetVmId || appCtx.getVm()?.id === targetVmId) &&
+          appCtx.state.navTarget === 'vm' &&
+          appCtx.state.activeTabKey === 'advanced' &&
+          appCtx.state.advancedSubKey === 'compat';
+        if (appCtx.serverAdapter.isLive && targetVmId) {
+          savingMap[targetVmId] = true;
+          const endWrite = appCtx.beginVmWrite?.(targetVmId, key === 'fullScsi' ? 'fullScsi' : null);
+          renderCompatTab(host);
+          appCtx.bindSettingsHostControls(host);
+          Promise.resolve()
+            .then(() => appCtx.serverAdapter.saveCompatSetting(targetVmId, key, nextVal))
             .then(() => appCtx.showNotice(t('已应用')))
             .catch((err) => {
-              if (key === 'bootVpci') pcieCfg.bootVpci = !nextVal;
-              else if (key === 'fullScsi') adv.fullScsi = !nextVal;
-              renderCompatTab(host);
-              appCtx.bindSettingsHostControls(host);
-              appCtx.showNotice(err?.message || t('保存兼容设置失败'), 'error');
+              if (key === 'bootVpci') {
+                if (appCtx.state.pcieSettingsByVm?.[targetVmId]) {
+                  appCtx.state.pcieSettingsByVm[targetVmId].bootVpci = prevVal;
+                }
+                pcieCfg.bootVpci = prevVal;
+              } else if (key === 'fullScsi') {
+                if (appCtx.state.advSettingsByVm?.[targetVmId]) {
+                  appCtx.state.advSettingsByVm[targetVmId].fullScsi = prevVal;
+                }
+                if (appCtx.getVm()?.id === targetVmId) {
+                  appCtx.state.advSettings.fullScsi = prevVal;
+                }
+              }
+              appCtx.showNotice(err, 'error', { fallback: t('保存兼容设置失败') });
+            })
+            .finally(() => {
+              delete savingMap[targetVmId];
+              endWrite?.();
+              if (isStillOnCompatTab()) {
+                renderCompatTab(host);
+                appCtx.bindSettingsHostControls(host);
+              }
             });
           return;
         }
+        renderCompatTab(host);
+        appCtx.bindSettingsHostControls(host);
         appCtx.showNotice(t('已应用'));
       });
     });

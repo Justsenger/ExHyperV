@@ -9,7 +9,7 @@ internal static class CoreResultExtensions
     internal static T RequireData<T>(this ApiResponse<T> result)
     {
         if (!result.Success || !result.HasData)
-            throw new InvalidOperationException(CoreMessageResolver.ResolveError(result));
+            throw new CoreOperationException(ApiResponse.FromFailure(result));
         return result.Data!;
     }
 }

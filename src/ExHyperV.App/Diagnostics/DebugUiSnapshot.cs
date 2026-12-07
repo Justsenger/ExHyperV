@@ -1,10 +1,16 @@
 #if DEBUG
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.Json;
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Pages.VirtualMachines;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
+using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
 using ExHyperV.App.UI.Shell;
+using ExHyperV.Models;
+using ExHyperV.Services;
+using ExHyperV.Tools;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -27,10 +33,61 @@ internal sealed record DebugUiSnapshotOptions(
     string? NoticesManifestPath = null,
     string? MetaOutputPath = null,
     bool SkipManifest = false,
-    string? Language = null);
+    string? Language = null,
+    string? Fixture = null);
+
+internal sealed record DebugSnapshotFixtureVmEntry(
+    string Id,
+    Guid Guid,
+    string Name,
+    string? GroupName,
+    VmState State,
+    string OsType,
+    string OsDisplayName,
+    string Uptime,
+    int Generation,
+    string ConfigurationVersion);
+
+internal sealed record DebugSnapshotFixtureContext(
+    string PresetId,
+    string? SourcePath,
+    string PrimaryVmSlug,
+    Guid PrimaryVmId,
+    string Name,
+    string OsDisplayName,
+    VmState State,
+    string Uptime,
+    int Generation,
+    string ConfigurationVersion,
+    int ProcessorCount,
+    long MemoryStartupMiB,
+    long MemoryAssignedMiB,
+    int MemoryUsedPercent,
+    bool MemoryDynamicEnabled,
+    bool HibernationEnabled,
+    bool TurnOffOnGuestRestart,
+    bool BatteryEnabled,
+    bool ConsoleBasicEnabled,
+    bool ConsoleLockOnDisconnect,
+    int ConsoleResolutionType,
+    int ConsoleResolutionWidth,
+    int ConsoleResolutionHeight,
+    bool ConsoleResolutionAvailable,
+    bool EnhancedClipboard,
+    bool BootPciExpress,
+    bool FullScsiEnabled,
+    bool NumLockEnabled,
+    bool SecurityAvailable,
+    bool SecuritySecureBootEnabled,
+    string SecuritySecureBootTemplateId,
+    bool SecurityEncryptEnabled,
+    bool SecurityShielded,
+    VmWorkspaceConditionsSnapshot Conditions,
+    IReadOnlyList<DebugSnapshotFixtureVmEntry> Vms);
 
 internal static partial class DebugUiSnapshot
 {
+    internal static DebugSnapshotFixtureContext? ActiveFixture { get; private set; }
     private static readonly string[] WizardTargets =
     [
         "wizard-step1",
@@ -247,6 +304,7 @@ internal static partial class DebugUiSnapshot
         string? metaOutPath = null;
         bool skipManifest = false;
         string? language = null;
+        string? fixture = null;
 
         foreach (string arg in args.Skip(1))
         {
@@ -305,6 +363,10 @@ internal static partial class DebugUiSnapshot
             {
                 language = arg["--snapshot-lang=".Length..].Trim();
             }
+            else if (arg.StartsWith("--snapshot-fixture=", StringComparison.OrdinalIgnoreCase))
+            {
+                fixture = arg["--snapshot-fixture=".Length..].Trim().Trim('"');
+            }
         }
 
         if (!requested)
@@ -327,7 +389,8 @@ internal static partial class DebugUiSnapshot
             string.IsNullOrWhiteSpace(noticesPath) ? null : Path.GetFullPath(noticesPath),
             string.IsNullOrWhiteSpace(metaOutPath) ? null : Path.GetFullPath(metaOutPath),
             skipManifest,
-            string.IsNullOrWhiteSpace(language) ? null : language);
+            string.IsNullOrWhiteSpace(language) ? null : language,
+            string.IsNullOrWhiteSpace(fixture) ? null : fixture);
         return true;
     }
 
@@ -340,6 +403,10 @@ internal static partial class DebugUiSnapshot
         ConsoleWindow? debugConsoleWindow = null;
         try
         {
+            ActiveFixture = string.IsNullOrWhiteSpace(options.Fixture)
+                ? null
+                : LoadFixtureContext(options.Fixture);
+
             await window.WaitUntilDebugLoadedAsync().WaitAsync(TimeSpan.FromSeconds(20));
             window.ApplyDebugSnapshotViewport(options.Width, options.Height, options.Theme);
             await WaitForRenderAsync(window.DebugSnapshotRoot);
@@ -370,11 +437,31 @@ internal static partial class DebugUiSnapshot
                 else
                 {
                     networkData = await window.NavigateDebugSnapshotPageAsync(target);
+                    if (ActiveFixture != null
+                        && IsVmFixtureTarget(target)
+                        && FindVisualDescendant<VirtualMachinesPage>(window.DebugSnapshotRoot) is { } vmPage)
+                    {
+                        vmPage.ApplyDebugSnapshotFixtureSidebar(ActiveFixture);
+                    }
+                    if (FindVisualDescendant<VmDashboardView>(window.DebugSnapshotRoot) is { } dashboard)
+                    {
+                        if (ActiveFixture != null && IsVmFixtureTarget(target))
+                        {
+                            bool preserveFeedback = string.Equals(target, "vm-banner-error", StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(target, "vm-notice-details", StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(target, "vm-toast-success", StringComparison.OrdinalIgnoreCase);
+                            await dashboard.ApplyDebugSnapshotFixtureAsync(ActiveFixture, preserveFeedback);
+                            networkData = $"fixture:{ActiveFixture.PresetId}";
+                        }
+                        dashboard.SyncDebugSubNavigationSelection();
+                    }
                 }
 
                 bool hasOpenPopup = captureRoot.XamlRoot != null &&
                                     VisualTreeHelper.GetOpenPopupsForXamlRoot(captureRoot.XamlRoot).Count > 0;
-                await WaitForRenderAsync(captureRoot, expanding: hasOpenPopup);
+                bool settleSubNav = target.StartsWith("vm-adv-", StringComparison.OrdinalIgnoreCase)
+                    || target.StartsWith("vm-dev-", StringComparison.OrdinalIgnoreCase);
+                await WaitForRenderAsync(captureRoot, expanding: hasOpenPopup || settleSubNav);
 
                 var l10nEntries = L10n.EndDebugCapture();
                 var fieldHelpEntries = ApiFieldHelp.EndDebugCapture();
@@ -419,6 +506,7 @@ internal static partial class DebugUiSnapshot
         }
         finally
         {
+            ActiveFixture = null;
             if (debugConsoleWindow != null)
             {
                 try { await debugConsoleWindow.ShutdownDebugSnapshotWindowAsync(); } catch { }
@@ -845,6 +933,22 @@ internal static partial class DebugUiSnapshot
         writer.WriteStartObject();
         writer.WriteString("capturedAtUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
         writer.WriteString("theme", actualTheme.ToString());
+        if (!string.IsNullOrWhiteSpace(options.Fixture))
+        {
+            writer.WriteString("fixture", ActiveFixture?.PresetId ?? options.Fixture.Trim().ToLowerInvariant());
+            if (ActiveFixture != null)
+            {
+                writer.WriteString("fixtureVmId", ActiveFixture.PrimaryVmId.ToString("D", CultureInfo.InvariantCulture));
+                writer.WriteString("fixtureVmName", ActiveFixture.Name);
+                writer.WriteString("fixtureVmState", ActiveFixture.State.ToString());
+                writer.WriteNumber("fixtureVmGeneration", ActiveFixture.Generation);
+                writer.WriteString("fixtureVmVersion", ActiveFixture.ConfigurationVersion);
+                writer.WriteString("fixtureVmRevision", ActiveFixture.Conditions.VmRevision);
+                writer.WriteNumber("fixtureVmCount", ActiveFixture.Vms.Count);
+                if (!string.IsNullOrWhiteSpace(ActiveFixture.SourcePath))
+                    writer.WriteString("fixtureSource", ActiveFixture.SourcePath);
+            }
+        }
         writer.WriteNumber("dipWidth", options.Width);
         writer.WriteNumber("dipHeight", options.Height);
         if (entries.Count > 0)
@@ -899,6 +1003,269 @@ internal static partial class DebugUiSnapshot
             writer.WriteString(k, v);
         writer.WriteEndObject();
         writer.WriteEndObject();
+    }
+
+    private static bool IsVmFixtureTarget(string target) =>
+        string.Equals(target, "virtual-machines", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(target, "dashboard-preview", StringComparison.OrdinalIgnoreCase)
+        || (target.StartsWith("vm-", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(target, "vm-empty", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(target, "vm-search-empty", StringComparison.OrdinalIgnoreCase));
+
+    private static T? FindVisualDescendant<T>(DependencyObject? root) where T : DependencyObject
+    {
+        if (root == null) return null;
+        if (root is T self) return self;
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            var found = FindVisualDescendant<T>(VisualTreeHelper.GetChild(root, i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static string? TryResolveFixtureFilePath(string normalizedPreset)
+    {
+        string fileName = normalizedPreset + ".json";
+        foreach (string start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+        {
+            for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
+            {
+                string candidate = Path.Combine(dir.FullName, "src", "ExHyperV.Core", "Contracts", "Fixtures", fileName);
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+        }
+        return null;
+    }
+
+    private static DebugSnapshotFixtureContext LoadFixtureContext(string presetName)
+    {
+        string normalized = presetName.Trim().ToLowerInvariant();
+        if (normalized.IndexOfAny(['/', '\\', '.']) >= 0 || !VmWorkspaceFixtureCatalog.PresetIds.Contains(normalized, StringComparer.Ordinal))
+        {
+            throw new ArgumentException(
+                $"Unknown --snapshot-fixture preset '{presetName}'. Supported presets: {string.Join(", ", VmWorkspaceFixtureCatalog.PresetIds)}.");
+        }
+
+        string? filePath = TryResolveFixtureFilePath(normalized);
+        if (filePath != null)
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(filePath));
+            return ParseFixturePresetElement(doc.RootElement, normalized, filePath);
+        }
+
+        var preset = VmWorkspaceFixtureCatalog.GetPreset(normalized)
+            ?? throw new ArgumentException($"Failed to load embedded fixture preset '{normalized}'.");
+        var primary = preset.Vms.FirstOrDefault(v => string.Equals(v.Id, preset.DefaultVmId, StringComparison.Ordinal))
+            ?? preset.Vms[0];
+        var vmEntries = preset.Vms
+            .Select(v => new DebugSnapshotFixtureVmEntry(
+                Id: v.Id,
+                Guid: v.Guid,
+                Name: v.Name,
+                GroupName: string.IsNullOrWhiteSpace(v.GroupName) ? null : v.GroupName.Trim(),
+                State: v.State,
+                OsType: v.OsType,
+                OsDisplayName: v.OsDisplayName,
+                Uptime: v.Uptime,
+                Generation: v.Generation,
+                ConfigurationVersion: v.ConfigurationVersion))
+            .ToArray();
+
+        return new DebugSnapshotFixtureContext(
+            PresetId: preset.Id,
+            SourcePath: "embedded:VmWorkspaceFixtureCatalog",
+            PrimaryVmSlug: primary.Id,
+            PrimaryVmId: primary.Guid,
+            Name: primary.Name,
+            OsDisplayName: primary.OsDisplayName,
+            State: primary.State,
+            Uptime: primary.Uptime,
+            Generation: primary.Generation,
+            ConfigurationVersion: primary.ConfigurationVersion,
+            ProcessorCount: primary.Processor.Count,
+            MemoryStartupMiB: primary.Memory.Startup,
+            MemoryAssignedMiB: primary.Memory.Assigned,
+            MemoryUsedPercent: primary.Memory.UsedPercent,
+            MemoryDynamicEnabled: primary.Memory.DynamicMemoryEnabled,
+            HibernationEnabled: primary.Power.HibernationEnabled,
+            TurnOffOnGuestRestart: primary.Power.TurnOffOnGuestRestart,
+            BatteryEnabled: primary.Power.BatteryEnabled,
+            ConsoleBasicEnabled: primary.Console.BasicEnabled,
+            ConsoleLockOnDisconnect: primary.Console.LockOnDisconnect,
+            ConsoleResolutionType: primary.Console.ResolutionType,
+            ConsoleResolutionWidth: primary.Console.Width,
+            ConsoleResolutionHeight: primary.Console.Height,
+            ConsoleResolutionAvailable: primary.Console.ResolutionAvailable,
+            EnhancedClipboard: primary.Console.EnhancedClipboard,
+            BootPciExpress: primary.Compat.BootPciExpress,
+            FullScsiEnabled: primary.Compat.FullScsiEnabled,
+            NumLockEnabled: primary.Compat.NumLockEnabled,
+            SecurityAvailable: primary.Security.Available,
+            SecuritySecureBootEnabled: primary.Security.SecureBootEnabled,
+            SecuritySecureBootTemplateId: primary.Security.SecureBootTemplateId,
+            SecurityEncryptEnabled: primary.Security.EncryptEnabled,
+            SecurityShielded: primary.Security.Shielded,
+            Conditions: primary.Conditions,
+            Vms: vmEntries);
+    }
+
+    private static DebugSnapshotFixtureContext ParseFixturePresetElement(JsonElement root, string fallbackId, string sourcePath)
+    {
+        string presetId = root.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String
+            ? idEl.GetString() ?? fallbackId
+            : fallbackId;
+        string defaultVmId = root.TryGetProperty("defaultVmId", out var defEl) && defEl.ValueKind == JsonValueKind.String
+            ? defEl.GetString() ?? string.Empty
+            : string.Empty;
+
+        var vmEntries = new List<DebugSnapshotFixtureVmEntry>();
+        JsonElement primary = default;
+        bool foundPrimary = false;
+        bool matchedDefault = false;
+        foreach (var vm in root.GetProperty("vms").EnumerateArray())
+        {
+            string entryId = vm.TryGetProperty("id", out var vmIdEl) && vmIdEl.ValueKind == JsonValueKind.String
+                ? vmIdEl.GetString() ?? string.Empty
+                : string.Empty;
+            Guid entryGuid = Guid.Parse(vm.GetProperty("guid").GetString()!);
+            string entryName = vm.GetProperty("name").GetString() ?? string.Empty;
+            string? entryGroupName = vm.TryGetProperty("groupName", out var grpEl) && grpEl.ValueKind == JsonValueKind.String
+                ? grpEl.GetString()?.Trim()
+                : null;
+            if (string.IsNullOrWhiteSpace(entryGroupName)) entryGroupName = null;
+            VmState entryState = Enum.Parse<VmState>(vm.GetProperty("state").GetString()!, ignoreCase: false);
+            string entryOsType = vm.TryGetProperty("osType", out var osTypeEl) && osTypeEl.ValueKind == JsonValueKind.String
+                ? osTypeEl.GetString() ?? "windows"
+                : "windows";
+            string entryOsDisplayName = vm.TryGetProperty("osDisplayName", out var osDispEl) && osDispEl.ValueKind == JsonValueKind.String
+                ? osDispEl.GetString() ?? "Windows"
+                : "Windows";
+            string entryUptime = vm.TryGetProperty("uptime", out var entryUpEl) && entryUpEl.ValueKind == JsonValueKind.String
+                ? entryUpEl.GetString() ?? "00:00:00"
+                : "00:00:00";
+            int entryGeneration = vm.GetProperty("generation").GetInt32();
+            string entryConfigVersion = vm.TryGetProperty("configurationVersion", out var entryVerEl) && entryVerEl.ValueKind == JsonValueKind.String
+                ? entryVerEl.GetString() ?? string.Empty
+                : string.Empty;
+
+            vmEntries.Add(new DebugSnapshotFixtureVmEntry(
+                Id: entryId,
+                Guid: entryGuid,
+                Name: entryName,
+                GroupName: entryGroupName,
+                State: entryState,
+                OsType: entryOsType,
+                OsDisplayName: entryOsDisplayName,
+                Uptime: entryUptime,
+                Generation: entryGeneration,
+                ConfigurationVersion: entryConfigVersion));
+
+            if (!foundPrimary)
+            {
+                primary = vm;
+                foundPrimary = true;
+            }
+            if (!matchedDefault && string.Equals(entryId, defaultVmId, StringComparison.Ordinal))
+            {
+                primary = vm;
+                matchedDefault = true;
+            }
+        }
+        if (!foundPrimary)
+            throw new InvalidDataException($"Fixture '{sourcePath}' contains no virtual machines.");
+
+        Guid vmGuid = Guid.Parse(primary.GetProperty("guid").GetString()!);
+        VmState vmState = Enum.Parse<VmState>(primary.GetProperty("state").GetString()!, ignoreCase: false);
+        int generation = primary.GetProperty("generation").GetInt32();
+        string configVersion = primary.GetProperty("configurationVersion").GetString() ?? string.Empty;
+
+        var proc = primary.GetProperty("processor");
+        var mem = primary.GetProperty("memory");
+        var power = primary.GetProperty("power");
+        var console = primary.GetProperty("console");
+        var compat = primary.GetProperty("compat");
+        var security = primary.GetProperty("security");
+        var conditionsEl = primary.GetProperty("conditions");
+
+        var fields = new Dictionary<string, VmFieldConditionSnapshot>(128, StringComparer.Ordinal);
+        foreach (var entry in conditionsEl.GetProperty("fields").EnumerateObject())
+        {
+            var f = entry.Value;
+            var reasonCode = Enum.TryParse<ConditionReasonCode>(f.GetProperty("reasonCode").GetString(), ignoreCase: false, out var parsedCode)
+                ? parsedCode
+                : ConditionReasonCode.None;
+            string[] reasonArgs = f.TryGetProperty("reasonArgs", out var argsEl) && argsEl.ValueKind == JsonValueKind.Array
+                ? argsEl.EnumerateArray().Select(a => a.GetString() ?? string.Empty).ToArray()
+                : [];
+            string? reason = f.TryGetProperty("reason", out var reasonEl) && reasonEl.ValueKind == JsonValueKind.String
+                ? reasonEl.GetString()
+                : null;
+            VmState? requiredState = f.TryGetProperty("requiredState", out var reqEl)
+                && reqEl.ValueKind == JsonValueKind.String
+                && Enum.TryParse<VmState>(reqEl.GetString(), ignoreCase: false, out var parsedReq)
+                ? parsedReq
+                : null;
+            fields[entry.Name] = new VmFieldConditionSnapshot(
+                Available: f.GetProperty("available").GetBoolean(),
+                CanModify: f.GetProperty("canModify").GetBoolean(),
+                ReasonCode: reasonCode,
+                ReasonArgs: reasonArgs,
+                Reason: reason,
+                RequiredState: requiredState,
+                IsHardUnsupported: f.GetProperty("isHardUnsupported").GetBoolean());
+        }
+
+        var conditions = new VmWorkspaceConditionsSnapshot(
+            VmId: Guid.Parse(conditionsEl.GetProperty("vmId").GetString()!),
+            State: Enum.Parse<VmState>(conditionsEl.GetProperty("state").GetString()!, ignoreCase: false),
+            Generation: conditionsEl.GetProperty("generation").GetInt32(),
+            ConfigurationVersion: conditionsEl.GetProperty("configurationVersion").GetString() ?? configVersion,
+            VmRevision: conditionsEl.GetProperty("vmRevision").GetString() ?? string.Empty,
+            Fields: new ReadOnlyDictionary<string, VmFieldConditionSnapshot>(fields));
+
+        return new DebugSnapshotFixtureContext(
+            PresetId: presetId,
+            SourcePath: sourcePath,
+            PrimaryVmSlug: primary.GetProperty("id").GetString() ?? string.Empty,
+            PrimaryVmId: vmGuid,
+            Name: primary.GetProperty("name").GetString() ?? string.Empty,
+            OsDisplayName: primary.TryGetProperty("osDisplayName", out var osEl) && osEl.ValueKind == JsonValueKind.String
+                ? osEl.GetString() ?? "Windows"
+                : "Windows",
+            State: vmState,
+            Uptime: primary.TryGetProperty("uptime", out var upEl) && upEl.ValueKind == JsonValueKind.String
+                ? upEl.GetString() ?? "00:00:00"
+                : "00:00:00",
+            Generation: generation,
+            ConfigurationVersion: configVersion,
+            ProcessorCount: proc.GetProperty("count").GetInt32(),
+            MemoryStartupMiB: mem.GetProperty("startup").GetInt64(),
+            MemoryAssignedMiB: mem.TryGetProperty("assigned", out var assEl) ? assEl.GetInt64() : mem.GetProperty("startup").GetInt64(),
+            MemoryUsedPercent: mem.TryGetProperty("usedPercent", out var usedEl) ? usedEl.GetInt32() : 0,
+            MemoryDynamicEnabled: mem.GetProperty("dynamicMemoryEnabled").GetBoolean(),
+            HibernationEnabled: power.GetProperty("hibernationEnabled").GetBoolean(),
+            TurnOffOnGuestRestart: power.GetProperty("turnOffOnGuestRestart").GetBoolean(),
+            BatteryEnabled: power.GetProperty("batteryEnabled").GetBoolean(),
+            ConsoleBasicEnabled: console.GetProperty("basicEnabled").GetBoolean(),
+            ConsoleLockOnDisconnect: console.GetProperty("lockOnDisconnect").GetBoolean(),
+            ConsoleResolutionType: console.GetProperty("resolutionType").GetInt32(),
+            ConsoleResolutionWidth: console.GetProperty("width").GetInt32(),
+            ConsoleResolutionHeight: console.GetProperty("height").GetInt32(),
+            ConsoleResolutionAvailable: console.GetProperty("resolutionAvailable").GetBoolean(),
+            EnhancedClipboard: console.GetProperty("enhancedClipboard").GetBoolean(),
+            BootPciExpress: compat.GetProperty("bootPciExpress").GetBoolean(),
+            FullScsiEnabled: compat.GetProperty("fullScsiEnabled").GetBoolean(),
+            NumLockEnabled: compat.GetProperty("numLockEnabled").GetBoolean(),
+            SecurityAvailable: security.GetProperty("available").GetBoolean(),
+            SecuritySecureBootEnabled: security.GetProperty("secureBootEnabled").GetBoolean(),
+            SecuritySecureBootTemplateId: security.GetProperty("secureBootTemplateId").GetString() ?? string.Empty,
+            SecurityEncryptEnabled: security.GetProperty("encryptEnabled").GetBoolean(),
+            SecurityShielded: security.GetProperty("shielded").GetBoolean(),
+            Conditions: conditions,
+            Vms: vmEntries);
     }
 }
 #endif

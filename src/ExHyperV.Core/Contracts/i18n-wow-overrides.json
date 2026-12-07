@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "description": "Curated Simplified Chinese (zh-CN) to English (en) translation overrides for ExHyperV.WoW keys not verbatim-matched in .resx files. Zero forbidden punctuation.",
+  "overrides": {
+    "OpenHCL 模式需选择 .igvm、.bin 或 .img 固件文件": "OpenHCL mode requires an .igvm, .bin, or .img firmware file",
+    "介质文件正被占用，暂不可修改": "Media file is currently in use and cannot be modified",
+    "完成配置": "Finalize setup",
+    "挂载镜像": "Mount image",
+    "未找到 ISO 映像文件": "ISO image file not found",
+    "物理磁盘直通引用已失效，请核对当前设备后重新挂载": "Physical disk passthrough reference is invalid. Verify the device and reattach.",
+    "版本 12.3": "Version 12.3",
+    "版本 9.0": "Version 9.0",
+    "确定要从宿主机永久删除该磁盘文件吗？此操作不可撤销。": "Permanently delete this disk file from the host? This action cannot be undone.",
+    "选择宿主机现有虚拟硬盘 (.vhdx / .vhd / .avhdx / .avhd)": "Select existing host virtual hard disk (.vhdx / .vhd / .avhdx / .avhd)"
+  }
+}

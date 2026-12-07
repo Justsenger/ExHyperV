@@ -1,12 +1,15 @@
 /* VM demo hydration and live server state synchronization. */
 import {
   CHECKPOINT_NODES,
+  INITIAL_SERIAL_PORTS,
   INITIAL_STORAGE_ITEMS,
   MEMORY_SECTIONS,
   PROCESSOR_SECTIONS,
   VM_ITEMS,
+  createDemoVmsForFixture,
   createNicAdapterState,
   formatVmSummaryConfigText,
+  getDemoVmDetailFromFixture,
   networkItemsToVmAdapters,
   storageItemsToVmDisks
 } from '../ui-design-data.js';
@@ -14,8 +17,251 @@ import { t, tf, tk } from '../i18n.js';
 import { createServerAdapter } from '../server-adapter.js';
 import { renderRemotePage } from '../remote-page.js';
 import { openHostFsPicker } from '../host-fs-picker.js';
+import { normalizeVmState } from '../vm-state.js';
 
 export function createVmDataSync(appCtx) {
+  const prevVmStateById = new Map();
+  const pendingStateRefreshVmIds = new Set();
+
+  function isUserInteractingInSettingsHost() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return false;
+    const container = document.getElementById('vmSettingsArea') || document.getElementById('vmSettingsHost');
+    if (!container) return false;
+    const active = document.activeElement;
+    if (active && typeof container.contains === 'function' && container.contains(active)) {
+      const tag = String(active.tagName || '').toUpperCase();
+      const editableAttr = typeof active.getAttribute === 'function' ? active.getAttribute('contenteditable') : null;
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        active.isContentEditable === true ||
+        editableAttr === '' ||
+        editableAttr === 'true'
+      ) {
+        return true;
+      }
+    }
+    if (typeof container.querySelector === 'function') {
+      const openOverlay = container.querySelector(
+        '.winui-combo.is-open, .winui-combo-flyout:not([hidden]), [role="listbox"]:not([hidden]), [role="menu"]:not([hidden]), [aria-expanded="true"], .is-dragging'
+      );
+      if (openOverlay) return true;
+    }
+    return false;
+  }
+  function getActiveFixturePresetId() {
+    return String(appCtx.state?.fixturePresetId || appCtx.fixtureTransport?.presetId || 'default').trim() || 'default';
+  }
+
+  function getRawDemoFixtureConditions(vm) {
+    if (!vm?.id) return null;
+    if (vm.fixtureConditions && typeof vm.fixtureConditions === 'object') {
+      return structuredClone(vm.fixtureConditions);
+    }
+    const presetId = getActiveFixturePresetId();
+    const detail = appCtx.fixtureTransport?.getVmDetail
+      ? appCtx.fixtureTransport.getVmDetail(vm.id, { baseTemplate: vm })
+      : getDemoVmDetailFromFixture(vm.id, presetId);
+    return detail?.conditions && typeof detail.conditions === 'object'
+      ? structuredClone(detail.conditions)
+      : null;
+  }
+
+  function syncDemoVmDetailConditions(vm) {
+    if (!vm?.id || appCtx.serverAdapter?.isLive) return null;
+    if (!appCtx.state.demoVmDetailsByVm) appCtx.state.demoVmDetailsByVm = {};
+    const detail =
+      appCtx.state.demoVmDetailsByVm[vm.id] ||
+      appCtx.serverAdapter?.state?.vmDetailsByVm?.[vm.id] ||
+      null;
+    if (!detail) return null;
+
+    const curState = normalizeVmState(vm.state ?? vm.stateRaw);
+    const baseCond = detail._fixtureConditions !== undefined
+      ? detail._fixtureConditions
+      : (detail.conditions ? structuredClone(detail.conditions) : getRawDemoFixtureConditions(vm));
+    detail._fixtureConditions = baseCond || null;
+
+    if (baseCond && normalizeVmState(baseCond.state) === curState) {
+      detail.conditions = baseCond;
+      const rev = String(baseCond.vmRevision ?? '').trim();
+      if (rev) {
+        detail.vmRevision = rev;
+        vm.vmRevision = rev;
+      }
+    } else if (baseCond || detail.conditions) {
+      if (!detail.conditions || normalizeVmState(detail.conditions.state) !== curState) {
+        detail.conditions = null;
+      }
+    }
+
+    appCtx.state.demoVmDetailsByVm[vm.id] = detail;
+    if (!appCtx.serverAdapter?.isLive && appCtx.serverAdapter?.state?.vmDetailsByVm) {
+      appCtx.serverAdapter.state.vmDetailsByVm[vm.id] = detail;
+    }
+    return detail;
+  }
+
+  function ensureDemoVmDetail(vm) {
+    if (!vm?.id || appCtx.serverAdapter?.isLive) return null;
+    if (!appCtx.state.demoVmDetailsByVm) appCtx.state.demoVmDetailsByVm = {};
+    if (!appCtx.state.demoVmDetailsByVm[vm.id]) {
+      const presetId = getActiveFixturePresetId();
+      let detail = appCtx.fixtureTransport?.getVmDetail
+        ? appCtx.fixtureTransport.getVmDetail(vm.id, { baseTemplate: vm })
+        : getDemoVmDetailFromFixture(vm.id, presetId);
+      if (!detail && vm.fixtureConditions && typeof vm.fixtureConditions === 'object') {
+        detail = {
+          vmId: vm.id,
+          guid: vm.guid || vm.id,
+          name: vm.name || vm.id,
+          state: normalizeVmState(vm.state ?? vm.stateRaw),
+          isFixture: true,
+          fixturePresetId: presetId,
+          conditions: structuredClone(vm.fixtureConditions),
+          vmRevision: String(vm.vmRevision || vm.fixtureConditions.vmRevision || '').trim()
+        };
+      }
+      if (detail) {
+        detail._fixtureConditions = detail.conditions ? structuredClone(detail.conditions) : null;
+        appCtx.state.demoVmDetailsByVm[vm.id] = detail;
+      }
+    }
+    return syncDemoVmDetailConditions(vm);
+  }
+
+  function getVmDetail(vmId) {
+    if (!vmId) return null;
+    if (appCtx.serverAdapter?.isLive) {
+      return appCtx.serverAdapter.state?.vmDetailsByVm?.[vmId] ?? null;
+    }
+    const vm = (appCtx.activeVms || []).find((v) => v.id === vmId);
+    if (!vm) {
+      return appCtx.state?.demoVmDetailsByVm?.[vmId] ?? null;
+    }
+    return ensureDemoVmDetail(vm);
+  }
+
+  function buildAdvSettingsFromDetail(detail) {
+    const res = detail.displayResolution;
+    const rawResType = res?.ResolutionType ?? res?.resolutionType;
+    const resType = rawResType == null ? null : Number(rawResType);
+    const resW = res?.Width ?? res?.width;
+    const resH = res?.Height ?? res?.height;
+    let resolutionText = t('默认');
+    let resolutionKnown = Boolean(res);
+    if (!res) {
+      resolutionKnown = false;
+    } else if (resType === 3 && resW && resH) {
+      resolutionText = `${resW} x ${resH}`;
+    } else if (resType === 2 && resW && resH) {
+      resolutionText = tf('最大分辨率（{0} x {1}）', resW, resH);
+    } else if (resType === 4 || resType === 0) {
+      resolutionText = t('默认');
+    } else if (resType === null) {
+      resolutionKnown = false;
+    } else if (Number.isFinite(resType)) {
+      resolutionText = resW && resH
+        ? tf('当前策略 {0}（{1} x {2}）', resType, resW, resH)
+        : tf('当前策略 {0}', resType);
+      resolutionKnown = false;
+    }
+    if (res && res.isKnownResolution === false) {
+      resolutionKnown = false;
+    }
+
+    const toNullableBool = (v) => (v === null || v === undefined ? null : Boolean(v));
+    const sec = detail.sec || {};
+    const vtpm = detail.vtpm || {};
+    const consoleFeatures = detail.consoleFeatures || {};
+    const rawBindHostTpm = vtpm.BindToHostTpm ?? vtpm.bindToHostTpm;
+    const rawVbsOptOut = vtpm.VirtualizationBasedSecurityOptOut ?? vtpm.virtualizationBasedSecurityOptOut;
+    const rawMigDis = vtpm.MigrationDisabled ?? vtpm.migrationDisabled;
+    const rawMigPol = vtpm.MigratablePolicy ?? vtpm.migratablePolicy;
+    const rawSbTplId = String(sec.SecureBootTemplateId ?? sec.secureBootTemplateId ?? '').trim();
+    return {
+      secureBoot: Boolean(sec.SecureBootEnabled ?? sec.secureBootEnabled),
+      secureBootTemplate: resolveSecureBootTemplateLabel(
+        rawSbTplId,
+        detail.secureBootTemplates || appCtx.serverAdapter?.state?.secureBootTemplates
+      ),
+      secureBootTemplateId: rawSbTplId,
+      tpmEnabled: Boolean(vtpm.TpmEnabled ?? vtpm.tpmEnabled ?? sec.TpmEnabled ?? sec.tpmEnabled),
+      encryptState: Boolean(vtpm.EncryptEnabled ?? vtpm.encryptEnabled ?? sec.EncryptEnabled ?? sec.encryptEnabled),
+      shielding: Boolean(vtpm.Shielded ?? vtpm.shielded ?? sec.Shielded ?? sec.shielded),
+      bindHostTpm: toNullableBool(rawBindHostTpm),
+      vbsOptOut: toNullableBool(rawVbsOptOut),
+      migratableDisabled: rawMigDis !== undefined && rawMigDis !== null
+        ? Boolean(rawMigDis)
+        : rawMigPol !== undefined && rawMigPol !== null
+          ? Number(rawMigPol) === 1
+          : null,
+      fullScsi: detail.allowFullScsiCommandSet != null ? Boolean(detail.allowFullScsiCommandSet) : false,
+      numLock: detail.numLock != null ? Boolean(detail.numLock) : false,
+      consoleSupport:
+        detail.consoleSupportEnabled != null ? Boolean(detail.consoleSupportEnabled) : false,
+      consoleClipboard: (consoleFeatures.Clipboard ?? consoleFeatures.clipboard) !== false,
+      consoleAudioOutput: (consoleFeatures.AudioOutput ?? consoleFeatures.audioOutput) !== false,
+      consoleAudioInput: (consoleFeatures.AudioInput ?? consoleFeatures.audioInput) !== false,
+      resolution: resolutionText,
+      resolutionKnown,
+      resolutionType: resType,
+      lockOnDisconnect: detail.lockOnDisconnect != null ? Boolean(detail.lockOnDisconnect) : false,
+      hibernation: detail.enableHibernation != null ? Boolean(detail.enableHibernation) : false,
+      turnOffOnRestart: detail.turnOffOnGuestRestart != null ? Boolean(detail.turnOffOnGuestRestart) : false,
+      batteryPassthrough: Boolean(detail.battery?.Enabled ?? detail.battery?.enabled),
+      secAvailable: detail.sec != null,
+      batteryAvailable: detail.battery != null && (detail.battery.Available ?? detail.battery.available) !== false,
+      hibernationAvailable: detail.enableHibernation !== null && detail.enableHibernation !== undefined,
+      turnOffOnRestartAvailable: detail.turnOffOnGuestRestart !== null && detail.turnOffOnGuestRestart !== undefined,
+      consoleSupportAvailable: detail.consoleSupportEnabled !== null && detail.consoleSupportEnabled !== undefined,
+      lockOnDisconnectAvailable: detail.lockOnDisconnect !== null && detail.lockOnDisconnect !== undefined,
+      fullScsiAvailable: detail.allowFullScsiCommandSet !== null && detail.allowFullScsiCommandSet !== undefined,
+      numLockAvailable: detail.numLock !== null && detail.numLock !== undefined
+    };
+  }
+
+  function buildVtpmStateFromDetail(vtpmRaw) {
+    if (!vtpmRaw || typeof vtpmRaw !== 'object') {
+      return {
+        kpConfigured: false,
+        hasPreviousKey: false,
+        localGuardianName: '',
+        boundHost: '',
+        authorizedHosts: [],
+        signingThumbprint: '',
+        keyReadError: '',
+        guestStateDescription: '',
+        guestStateFile: ''
+      };
+    }
+    const rawHosts = vtpmRaw.AuthorizedHosts ?? vtpmRaw.authorizedHosts;
+    const authHosts = Array.isArray(rawHosts)
+      ? rawHosts.map((h, i) => ({
+          id: (h.IsLocal ?? h.isLocal) ? 'local' : `host-${i}`,
+          name: h.Name ?? h.name ?? '',
+          thumbprint:
+            h.SigningThumbprint ?? h.signingThumbprint ?? h.EncryptionThumbprint ?? h.encryptionThumbprint ?? '',
+          isLocal: Boolean(h.IsLocal ?? h.isLocal),
+          isOwner: Boolean(h.IsOwner ?? h.isOwner ?? false)
+        }))
+      : [];
+    const guardian = vtpmRaw.LocalGuardianName ?? vtpmRaw.localGuardianName ?? '';
+    return {
+      kpConfigured: Boolean(vtpmRaw.KeyProtectorConfigured ?? vtpmRaw.keyProtectorConfigured),
+      hasPreviousKey: Boolean(vtpmRaw.HasPreviousKey ?? vtpmRaw.hasPreviousKey),
+      localGuardianName: guardian,
+      boundHost: guardian ? tf('{0}（当前宿主机）', guardian) : authHosts[0]?.name || '',
+      authorizedHosts: authHosts,
+      signingThumbprint: vtpmRaw.LocalSigningThumbprint ?? vtpmRaw.localSigningThumbprint ?? '',
+      keyReadError: String(vtpmRaw.KeyReadError ?? vtpmRaw.keyReadError ?? ''),
+      guestStateDescription: String(vtpmRaw.GuestStateDescription ?? vtpmRaw.guestStateDescription ?? ''),
+      guestStateFile:
+        vtpmRaw.GuestStateFile ?? vtpmRaw.guestStateFile ?? vtpmRaw.GuestStateDescription ?? vtpmRaw.guestStateDescription ?? ''
+    };
+  }
+
   function getEffectiveVmCores(vm) {
     if (!vm) return 12;
     return appCtx.state.computeByVm?.[vm.id]?.saved?.Count ?? vm.cores ?? 12;
@@ -25,15 +271,30 @@ export function createVmDataSync(appCtx) {
     if (!vm?.id) return null;
     if (!appCtx.state.memoryByVm) appCtx.state.memoryByVm = {};
     if (!appCtx.state.memoryByVm[vm.id]) {
+      const detail = !appCtx.serverAdapter?.isLive ? ensureDemoVmDetail(vm) : null;
+      const mr = detail?.memRaw || null;
+      const mmioSrc = detail?.mmioRaw || detail?.mmio || null;
       const map = {};
       for (const sec of MEMORY_SECTIONS) {
+        const isMmioSec = sec.titleEnShort === 'MMIO';
+        const srcObj = isMmioSec && mmioSrc ? mmioSrc : mr;
         for (const f of sec.fields || []) {
           const snap = appCtx.demoSnapshots.memoryFields[f.id];
-          const val = snap ? snap.value : f.value;
-          map[f.id] = { value: val, savedValue: snap ? snap.savedValue : val };
+          let val = snap ? snap.value : f.value;
+          let savedVal = snap ? snap.savedValue : val;
+          if (srcObj && typeof srcObj === 'object') {
+            const camelKey = f.id.charAt(0).toLowerCase() + f.id.slice(1);
+            if (f.id in srcObj || camelKey in srcObj) {
+              const rawVal = f.id in srcObj ? srcObj[f.id] : srcObj[camelKey];
+              val = f.kind === 'toggle' ? Boolean(rawVal) : rawVal == null ? '' : String(rawVal);
+              savedVal = val;
+            }
+          }
+          map[f.id] = { value: val, savedValue: savedVal };
         }
       }
-      const startupMib = String(Math.max(32, Math.round((Number(vm.memoryGb) || 2) * 1024)));
+      const startupNum = mr?.Startup ?? vm.memoryMiB ?? Math.round((Number(vm.memoryGb) || 2) * 1024);
+      const startupMib = String(Math.max(32, Math.round(Number(startupNum) || 2048)));
       map.Startup = { value: startupMib, savedValue: startupMib };
       appCtx.state.memoryByVm[vm.id] = map;
     }
@@ -73,6 +334,26 @@ export function createVmDataSync(appCtx) {
       countF.value = countVal;
       countF.savedValue = countVal;
     }
+    const compSaved = appCtx.state.computeByVm?.[vm.id]?.saved;
+    if (compSaved) {
+      for (const key of ['Reservation', 'Limit', 'RelativeWeight']) {
+        const fld = appCtx.getProcessorField(key);
+        if (fld && compSaved[key] !== undefined) {
+          const strVal = String(compSaved[key]);
+          fld.value = strVal;
+          fld.savedValue = strVal;
+        }
+      }
+    }
+    const detail = !appCtx.serverAdapter?.isLive ? ensureDemoVmDetail(vm) : null;
+    if (detail?.procRaw?.SmtMode) {
+      const smtF = appCtx.getProcessorField('SmtMode');
+      if (smtF) {
+        const smtVal = String(detail.procRaw.SmtMode);
+        smtF.value = smtVal;
+        smtF.savedValue = smtVal;
+      }
+    }
     const isaSaved = appCtx.state.isaByVm?.[vm.id]?.saved;
     const nestedF = appCtx.getProcessorField('ExposeVirtualizationExtensions');
     if (nestedF && isaSaved) {
@@ -111,14 +392,19 @@ export function createVmDataSync(appCtx) {
   function ensureDemoAdvSettingsForVm(vm) {
     if (!vm?.id) return structuredClone(appCtx.demoSnapshots.advSettings);
     if (!appCtx.state.advSettingsByVm[vm.id]) {
-      const cloned = structuredClone(appCtx.demoSnapshots.advSettings);
-      if (Number(vm.generation ?? vm.gen ?? 2) === 1) {
-        cloned.secureBoot = false;
-        cloned.tpmEnabled = false;
-        cloned.encryptState = false;
-        cloned.shielding = false;
+      const detail = ensureDemoVmDetail(vm);
+      if (detail && (detail.power || detail.console || detail.compat || detail.sec !== undefined)) {
+        appCtx.state.advSettingsByVm[vm.id] = buildAdvSettingsFromDetail(detail);
+      } else {
+        const cloned = structuredClone(appCtx.demoSnapshots.advSettings);
+        if (Number(vm.generation ?? vm.gen ?? 2) === 1) {
+          cloned.secureBoot = false;
+          cloned.tpmEnabled = false;
+          cloned.encryptState = false;
+          cloned.shielding = false;
+        }
+        appCtx.state.advSettingsByVm[vm.id] = cloned;
       }
-      appCtx.state.advSettingsByVm[vm.id] = cloned;
     }
     return appCtx.state.advSettingsByVm[vm.id];
   }
@@ -126,28 +412,41 @@ export function createVmDataSync(appCtx) {
   function ensureDemoCheckpointsForVm(vm) {
     if (!vm?.id) return structuredClone(CHECKPOINT_NODES);
     if (!appCtx.state.checkpointNodesByVm[vm.id]) {
-      const firstDisk = (vm.disks || []).find((d) => d.driveType !== 'DvdDrive' && d.diskType !== 'Physical');
-      const baseTitle = String(firstDisk?.title || vm.name || 'VM').replace(/\.(a?vhdx?|vhd)$/i, '');
-      const ext = /\.vhd$/i.test(String(firstDisk?.title || '')) ? 'vhd' : 'vhdx';
-      const nodes = structuredClone(CHECKPOINT_NODES).map((n) => ({
-        ...n,
-        diskName: String(n.diskName || 'Win11-Dev.vhdx')
-          .replace(/^Win11-Dev/i, baseTitle)
-          .replace(/\.vhdx$/i, `.${ext}`)
-          .replace(/\.avhdx$/i, `.a${ext}`)
-      }));
-      appCtx.state.checkpointNodesByVm[vm.id] = nodes;
+      const detail = ensureDemoVmDetail(vm);
+      if (Array.isArray(detail?.checkpointNodes) && detail.checkpointNodes.length > 0) {
+        appCtx.state.checkpointNodesByVm[vm.id] = structuredClone(detail.checkpointNodes);
+      } else if (Array.isArray(vm.checkpointNodes) && vm.checkpointNodes.length > 0) {
+        appCtx.state.checkpointNodesByVm[vm.id] = structuredClone(vm.checkpointNodes);
+      } else if (detail?.checkpoints?.hasExplicitNodes && getActiveFixturePresetId() !== 'default') {
+        appCtx.state.checkpointNodesByVm[vm.id] = [];
+      } else {
+        const firstDisk = (vm.disks || []).find((d) => d.driveType !== 'DvdDrive' && d.diskType !== 'Physical');
+        const baseTitle = String(firstDisk?.title || vm.name || 'VM').replace(/\.(a?vhdx?|vhd)$/i, '');
+        const ext = /\.vhd$/i.test(String(firstDisk?.title || '')) ? 'vhd' : 'vhdx';
+        const nodes = structuredClone(CHECKPOINT_NODES).map((n) => ({
+          ...n,
+          diskName: String(n.diskName || 'Win11-Dev.vhdx')
+            .replace(/^Win11-Dev/i, baseTitle)
+            .replace(/\.vhdx$/i, `.${ext}`)
+            .replace(/\.avhdx$/i, `.a${ext}`)
+        }));
+        appCtx.state.checkpointNodesByVm[vm.id] = nodes;
+      }
     }
     return appCtx.state.checkpointNodesByVm[vm.id];
   }
 
   function hydrateDemoVm(vm) {
     if (!vm || !vm.id || appCtx.serverAdapter.isLive) return;
+    const detail = ensureDemoVmDetail(vm);
+    const isDefaultPreset = getActiveFixturePresetId() === 'default';
     if (!Array.isArray(appCtx.state.storageItemsByVm[vm.id])) {
-      if (vm.id === 'vm-test') {
+      if (isDefaultPreset && vm.id === 'vm-test') {
         appCtx.state.storageItemsByVm[vm.id] = structuredClone(INITIAL_STORAGE_ITEMS);
       } else if (Array.isArray(vm.storageItems) && vm.storageItems.length > 0) {
         appCtx.state.storageItemsByVm[vm.id] = structuredClone(vm.storageItems);
+      } else if (Array.isArray(detail?.storageItems) && detail.storageItems.length > 0) {
+        appCtx.state.storageItemsByVm[vm.id] = structuredClone(detail.storageItems);
       } else {
         appCtx.state.storageItemsByVm[vm.id] = (vm.disks || []).map((d, idx) => ({
           id: d.key || `st-${vm.id}-${idx}`,
@@ -175,22 +474,62 @@ export function createVmDataSync(appCtx) {
     vm.disks = storageItemsToVmDisks(appCtx.state.storageItemsByVm[vm.id], vm.disks || []);
 
     if (!Array.isArray(appCtx.state.networkAdaptersByVm[vm.id])) {
-      appCtx.state.networkAdaptersByVm[vm.id] = (vm.adapters || []).map((a, idx) => createNicAdapterState(a, idx));
+      const seedAdapters = Array.isArray(vm.adapters) && vm.adapters.length > 0
+        ? vm.adapters
+        : (Array.isArray(detail?.networkAdapters) ? detail.networkAdapters : []);
+      appCtx.state.networkAdaptersByVm[vm.id] = seedAdapters.map((a, idx) => createNicAdapterState(a, idx));
     }
     vm.adapters = networkItemsToVmAdapters(appCtx.state.networkAdaptersByVm[vm.id], vm.adapters || []);
 
     if (!Array.isArray(appCtx.state.gpuAssignmentsByVm[vm.id])) {
       appCtx.state.gpuAssignmentsByVm[vm.id] = Array.isArray(vm.gpus) ? structuredClone(vm.gpus) : [];
     }
+    if (!Array.isArray(appCtx.state.serialPortsByVm[vm.id])) {
+      appCtx.state.serialPortsByVm[vm.id] = structuredClone(detail?.serialPorts || INITIAL_SERIAL_PORTS);
+    }
+    if (!Array.isArray(appCtx.state.pcieDevicesByVm[vm.id])) {
+      appCtx.state.pcieDevicesByVm[vm.id] = structuredClone(detail?.pcieDevices || []);
+    }
+    if (!appCtx.state.pcieSettingsByVm[vm.id] && detail?.pcie) {
+      const bootAvailRaw = detail.pcie.BootPciExpressAvailable ?? detail.pcie.bootPciExpressAvailable;
+      appCtx.state.pcieSettingsByVm[vm.id] = {
+        emulationEnabled: Boolean(detail.pcie.EmulationEnabled ?? detail.pcie.emulationEnabled ?? true),
+        topology: String(detail.pcie.Topology ?? detail.pcie.topology ?? '0'),
+        bootVpci: Boolean(detail.pcie.BootPciExpress ?? detail.pcie.bootPciExpress ?? false),
+        bootVpciAvailable: bootAvailRaw !== false
+      };
+    }
+    if (!appCtx.state.vtpmByVm[vm.id]) {
+      appCtx.state.vtpmByVm[vm.id] = buildVtpmStateFromDetail(detail?.vtpm);
+    }
+    if (!appCtx.state.computeByVm[vm.id] && detail?.procRaw) {
+      const pr = detail.procRaw;
+      const computeObj = {
+        Count: Number(pr.Count ?? vm.cores ?? 4),
+        Reservation: Math.round(Number(pr.Reservation ?? 0) / 1000),
+        Limit: Math.min(100, Math.round(Number(pr.Limit ?? 100000) / 1000)),
+        RelativeWeight: Number(pr.RelativeWeight ?? 100)
+      };
+      appCtx.state.computeByVm[vm.id] = { saved: { ...computeObj }, draft: { ...computeObj } };
+    }
     if (!appCtx.state.isaByVm[vm.id]) {
+      const pr = detail?.procRaw;
       const initIsa = {
-        nested: true,
-        legacyOs: false,
-        migrationEnabled: false,
-        migrationMode: 'MinimumFeatureSet',
-        cpuBrand: ''
+        nested: pr && 'ExposeVirtualizationExtensions' in pr
+          ? Boolean(pr.ExposeVirtualizationExtensions)
+          : !detail?.isArm64Host,
+        legacyOs: Boolean(pr?.CompatibilityForOlderOperatingSystemsEnabled ?? false),
+        migrationEnabled: Boolean(pr?.CompatibilityForMigrationEnabled ?? false),
+        migrationMode: String(pr?.CompatibilityForMigrationMode || 'MinimumFeatureSet'),
+        cpuBrand: String(pr?.CpuBrandString || '')
       };
       appCtx.state.isaByVm[vm.id] = { saved: { ...initIsa }, draft: { ...initIsa } };
+    }
+    if (appCtx.state.checkpointEnabledByVm[vm.id] === undefined && detail) {
+      appCtx.state.checkpointEnabledByVm[vm.id] = detail.checkpointsEnabled !== false;
+    }
+    if (detail?.vmRevision) {
+      vm.vmRevision = detail.vmRevision;
     }
     ensureMemoryStateForVm(vm);
     vm.configText = formatVmSummaryConfigText(vm);
@@ -206,13 +545,23 @@ export function createVmDataSync(appCtx) {
     const vm = appCtx.activeVms.find((v) => v.id === vmId) || appCtx.activeVms[0];
     if (!vm) return;
     hydrateDemoVm(vm);
+    const detail = ensureDemoVmDetail(vm);
+    if (detail?.host) {
+      appCtx.state.vmAddHostArch = detail.host.isArm64 ? 'arm64' : 'x64';
+      if (detail.host.cpuModel) appCtx.state.hostCpuModel = detail.host.cpuModel;
+      if (detail.host.logicalCores) appCtx.state.hostLogicalCores = detail.host.logicalCores;
+    }
     appCtx.state.storageItems = appCtx.state.storageItemsByVm[vm.id] || [];
     appCtx.state.bootEntries = ensureDemoBootEntriesForVm(vm);
     appCtx.state.advSettings = ensureDemoAdvSettingsForVm(vm);
     appCtx.state.checkpointNodes = ensureDemoCheckpointsForVm(vm);
-    appCtx.state.checkpointEnabled = appCtx.state.checkpointEnabledByVm[vm.id] ?? true;
-    if (!appCtx.state.checkpointNodes.some((n) => n.id === appCtx.state.checkpointSelectedId)) {
-      const curNode = appCtx.state.checkpointNodes.find((n) => n.type === 'Current') || appCtx.state.checkpointNodes[appCtx.state.checkpointNodes.length - 1];
+    appCtx.state.checkpointEnabled = appCtx.state.checkpointEnabledByVm[vm.id] ?? (detail?.checkpointsEnabled !== false);
+    if (appCtx.state.checkpointNodes.length === 0) {
+      appCtx.state.checkpointSelectedId = '';
+    } else if (!appCtx.state.checkpointNodes.some((n) => n.id === appCtx.state.checkpointSelectedId)) {
+      const curNode =
+        appCtx.state.checkpointNodes.find((n) => n.isCurrent || n.type === 'Current') ||
+        appCtx.state.checkpointNodes[appCtx.state.checkpointNodes.length - 1];
       appCtx.state.checkpointSelectedId = curNode?.id || '';
     }
     syncMemorySectionFieldsFromVm(vm);
@@ -241,7 +590,55 @@ export function createVmDataSync(appCtx) {
   }
 
   function applyVmDetailToState(vmId, detailOverride = null) {
-    if (!appCtx.serverAdapter.isLive || !vmId) return false;
+    if (!vmId) return false;
+    const isLive = Boolean(appCtx.serverAdapter?.isLive);
+    if (!isLive) {
+      const vm = (appCtx.activeVms || []).find((v) => v.id === vmId);
+      if (detailOverride && typeof detailOverride === 'object') {
+        if (!appCtx.state.demoVmDetailsByVm) appCtx.state.demoVmDetailsByVm = {};
+        const nextDetail = { ...detailOverride, isFixture: detailOverride.isFixture !== false };
+        nextDetail._fixtureConditions = nextDetail.conditions ? structuredClone(nextDetail.conditions) : null;
+        appCtx.state.demoVmDetailsByVm[vmId] = nextDetail;
+        if (appCtx.serverAdapter?.state?.vmDetailsByVm) {
+          appCtx.serverAdapter.state.vmDetailsByVm[vmId] = nextDetail;
+        }
+      }
+      const detail = vm ? ensureDemoVmDetail(vm) : (appCtx.state.demoVmDetailsByVm?.[vmId] ?? null);
+      if (!detail) return false;
+      const syncedRev = String(detail.vmRevision ?? detail.conditions?.vmRevision ?? '').trim();
+      if (syncedRev) {
+        detail.vmRevision = syncedRev;
+        if (vm) vm.vmRevision = syncedRev;
+      }
+      if (detail.power || detail.console || detail.compat || detail.sec !== undefined) {
+        const vmAdv = buildAdvSettingsFromDetail(detail);
+        appCtx.state.advSettingsByVm[vmId] = vmAdv;
+        if (vmId === appCtx.state.selectedVmId) {
+          appCtx.state.advSettings = structuredClone(vmAdv);
+        }
+      }
+      if (detail.vtpm) {
+        appCtx.state.vtpmByVm[vmId] = buildVtpmStateFromDetail(detail.vtpm);
+      }
+      if (detail.pcie) {
+        const bootAvailRaw = detail.pcie.BootPciExpressAvailable ?? detail.pcie.bootPciExpressAvailable;
+        appCtx.state.pcieSettingsByVm[vmId] = {
+          emulationEnabled: Boolean(detail.pcie.EmulationEnabled ?? detail.pcie.emulationEnabled ?? true),
+          topology: String(detail.pcie.Topology ?? detail.pcie.topology ?? '0'),
+          bootVpci: Boolean(detail.pcie.BootPciExpress ?? detail.pcie.bootPciExpress ?? false),
+          bootVpciAvailable: bootAvailRaw !== false
+        };
+      }
+      if (Array.isArray(detail.checkpointNodes) && detail.checkpointNodes.length > 0) {
+        appCtx.state.checkpointNodesByVm[vmId] = structuredClone(detail.checkpointNodes);
+        appCtx.state.checkpointEnabledByVm[vmId] = detail.checkpointsEnabled !== false;
+        if (vmId === appCtx.state.selectedVmId) {
+          appCtx.state.checkpointNodes = structuredClone(detail.checkpointNodes);
+          appCtx.state.checkpointEnabled = detail.checkpointsEnabled !== false;
+        }
+      }
+      return true;
+    }
     const detail = detailOverride || appCtx.serverAdapter.state.vmDetailsByVm?.[vmId];
     const vm = appCtx.activeVms.find((v) => v.id === vmId);
     const isSelected = vmId === appCtx.state.selectedVmId;
@@ -268,13 +665,22 @@ export function createVmDataSync(appCtx) {
           migratableDisabled: false,
           fullScsi: false,
           numLock: false,
-          consoleSupport: true,
+          consoleSupport: false,
           ...vmFeatures,
           resolution: t('默认'),
+          resolutionKnown: false,
           lockOnDisconnect: false,
           hibernation: false,
           turnOffOnRestart: false,
-          batteryPassthrough: false
+          batteryPassthrough: false,
+          secAvailable: false,
+          batteryAvailable: false,
+          hibernationAvailable: false,
+          turnOffOnRestartAvailable: false,
+          consoleSupportAvailable: false,
+          lockOnDisconnectAvailable: false,
+          fullScsiAvailable: false,
+          numLockAvailable: false
         };
       }
       return false;
@@ -329,11 +735,15 @@ export function createVmDataSync(appCtx) {
 
     appCtx.state.pcieDevicesByVm[vmId] = structuredClone(detail.pcieDevices || []);
     if (detail.pcie) {
+      const bootAvailRaw = detail.pcie.BootPciExpressAvailable ?? detail.pcie.bootPciExpressAvailable;
       appCtx.state.pcieSettingsByVm[vmId] = {
         emulationEnabled: Boolean(detail.pcie.EmulationEnabled ?? detail.pcie.emulationEnabled ?? true),
         topology: String(detail.pcie.Topology ?? detail.pcie.topology ?? '0'),
-        bootVpci: Boolean(detail.pcie.BootPciExpress ?? detail.pcie.bootPciExpress ?? false)
+        bootVpci: Boolean(detail.pcie.BootPciExpress ?? detail.pcie.bootPciExpress ?? false),
+        bootVpciAvailable: bootAvailRaw !== false
       };
+    } else if (appCtx.state.pcieSettingsByVm[vmId]) {
+      appCtx.state.pcieSettingsByVm[vmId].bootVpciAvailable = false;
     }
 
     const res = detail.displayResolution;
@@ -342,13 +752,17 @@ export function createVmDataSync(appCtx) {
     const resW = res?.Width ?? res?.width;
     const resH = res?.Height ?? res?.height;
     let resolutionText = t('默认');
-    let resolutionKnown = true;
-    if (resType === 3 && resW && resH) {
+    let resolutionKnown = Boolean(res);
+    if (!res) {
+      resolutionKnown = false;
+    } else if (resType === 3 && resW && resH) {
       resolutionText = `${resW} x ${resH}`;
     } else if (resType === 2 && resW && resH) {
       resolutionText = tf('最大分辨率（{0} x {1}）', resW, resH);
-    } else if (resType === 4 || resType === null || resType === 0) {
+    } else if (resType === 4 || resType === 0) {
       resolutionText = t('默认');
+    } else if (resType === null) {
+      resolutionKnown = false;
     } else if (Number.isFinite(resType)) {
       resolutionText = resW && resH
         ? tf('当前策略 {0}（{1} x {2}）', resType, resW, resH)
@@ -383,9 +797,9 @@ export function createVmDataSync(appCtx) {
           ? Number(rawMigPol) === 1
           : null,
       fullScsi: detail.allowFullScsiCommandSet != null ? Boolean(detail.allowFullScsiCommandSet) : false,
-      numLock: Boolean(detail.numLock),
+      numLock: detail.numLock != null ? Boolean(detail.numLock) : false,
       consoleSupport:
-        detail.consoleSupportEnabled != null ? Boolean(detail.consoleSupportEnabled) : true,
+        detail.consoleSupportEnabled != null ? Boolean(detail.consoleSupportEnabled) : false,
       consoleClipboard: (consoleFeatures.Clipboard ?? consoleFeatures.clipboard) !== false,
       consoleAudioOutput: (consoleFeatures.AudioOutput ?? consoleFeatures.audioOutput) !== false,
       consoleAudioInput: (consoleFeatures.AudioInput ?? consoleFeatures.audioInput) !== false,
@@ -395,12 +809,34 @@ export function createVmDataSync(appCtx) {
       lockOnDisconnect: detail.lockOnDisconnect != null ? Boolean(detail.lockOnDisconnect) : false,
       hibernation: detail.enableHibernation != null ? Boolean(detail.enableHibernation) : false,
       turnOffOnRestart: detail.turnOffOnGuestRestart != null ? Boolean(detail.turnOffOnGuestRestart) : false,
-      batteryPassthrough: Boolean(detail.battery?.Enabled ?? detail.battery?.enabled)
+      batteryPassthrough: Boolean(detail.battery?.Enabled ?? detail.battery?.enabled),
+      secAvailable: detail.sec != null,
+      batteryAvailable: detail.battery != null && (detail.battery.Available ?? detail.battery.available) !== false,
+      hibernationAvailable: detail.enableHibernation !== null && detail.enableHibernation !== undefined,
+      turnOffOnRestartAvailable: detail.turnOffOnGuestRestart !== null && detail.turnOffOnGuestRestart !== undefined,
+      consoleSupportAvailable: detail.consoleSupportEnabled !== null && detail.consoleSupportEnabled !== undefined,
+      lockOnDisconnectAvailable: detail.lockOnDisconnect !== null && detail.lockOnDisconnect !== undefined,
+      fullScsiAvailable: detail.allowFullScsiCommandSet !== null && detail.allowFullScsiCommandSet !== undefined,
+      numLockAvailable: detail.numLock !== null && detail.numLock !== undefined
     };
+    const prevAdvForVm = appCtx.state.advSettingsByVm?.[vmId];
+    const pendingAdvKeys = appCtx.getVmPendingAdvKeys?.(vmId);
+    const hasWriteInFlight = Boolean(appCtx.hasVmWriteInFlight?.(vmId));
+    if (prevAdvForVm && pendingAdvKeys && pendingAdvKeys.size > 0) {
+      for (const pendingKey of pendingAdvKeys) {
+        if (pendingKey in prevAdvForVm) {
+          vmAdv[pendingKey] = prevAdvForVm[pendingKey];
+        }
+      }
+    }
     appCtx.state.advSettingsByVm[vmId] = vmAdv;
     if (detail.procStates) appCtx.state.procStatesByVm[vmId] = detail.procStates;
     if (detail.memStates) appCtx.state.memStatesByVm[vmId] = detail.memStates;
-    if (detail.mmioCondition) appCtx.state.mmioConditionByVm[vmId] = detail.mmioCondition;
+    const syncedRevision = String(detail.vmRevision ?? detail.conditions?.vmRevision ?? '').trim();
+    if (syncedRevision) {
+      detail.vmRevision = syncedRevision;
+      if (vm) vm.vmRevision = syncedRevision;
+    }
 
     if (!isSelected) return true;
 
@@ -416,7 +852,17 @@ export function createVmDataSync(appCtx) {
         appCtx.state.checkpointNodes[appCtx.state.checkpointNodes.length - 1];
       appCtx.state.checkpointSelectedId = curNode?.id || '';
     }
-    appCtx.state.advSettings = structuredClone(vmAdv);
+    if (switchedVm || !hasWriteInFlight) {
+      appCtx.state.advSettings = structuredClone(vmAdv);
+    } else if (pendingAdvKeys && pendingAdvKeys.size > 0) {
+      const mergedAdv = structuredClone(vmAdv);
+      for (const pendingKey of pendingAdvKeys) {
+        if (appCtx.state.advSettings && pendingKey in appCtx.state.advSettings) {
+          mergedAdv[pendingKey] = appCtx.state.advSettings[pendingKey];
+        }
+      }
+      appCtx.state.advSettings = mergedAdv;
+    }
 
     if (detail.procRaw) {
       const pr = detail.procRaw;
@@ -564,12 +1010,12 @@ export function createVmDataSync(appCtx) {
     }
   }
 
-  async function safeLoadVmDetails(vmId) {
+  async function safeLoadVmDetails(vmId, force = false) {
     if (!vmId || !appCtx.serverAdapter.isLive) return null;
     try {
-      return await appCtx.serverAdapter.loadVmDetails(vmId);
+      return await appCtx.serverAdapter.loadVmDetails(vmId, force);
     } catch (err) {
-      appCtx.showNotice(err?.message || t('读取虚拟机详情失败'), 'error');
+      appCtx.showNotice(err, 'error', { fallback: t('读取虚拟机详情失败') });
       return null;
     }
   }
@@ -585,11 +1031,32 @@ export function createVmDataSync(appCtx) {
   }
 
   function applyLiveVmListToUi(vms) {
+    const prevSelectedId = appCtx.state.selectedVmId;
     appCtx.activeVms = Array.isArray(vms) ? vms : [];
+    const changedStateIds = new Set();
+    const seenIds = new Set();
+    for (const vm of appCtx.activeVms) {
+      if (!vm?.id) continue;
+      seenIds.add(vm.id);
+      const nextState = normalizeVmState(vm.state ?? vm.stateRaw);
+      const prevState = prevVmStateById.get(vm.id);
+      if (prevState !== undefined && prevState !== nextState) {
+        changedStateIds.add(vm.id);
+      }
+      prevVmStateById.set(vm.id, nextState);
+    }
+    for (const oldId of Array.from(prevVmStateById.keys())) {
+      if (!seenIds.has(oldId)) {
+        prevVmStateById.delete(oldId);
+        pendingStateRefreshVmIds.delete(oldId);
+      }
+    }
     if (appCtx.serverAdapter.isLive) appCtx.state.hasLoadedLiveVms = true;
     if (!appCtx.activeVms.some((v) => v.id === appCtx.state.selectedVmId)) {
       appCtx.state.selectedVmId = appCtx.activeVms[0]?.id || '';
     }
+    const switchedSelection = prevSelectedId !== appCtx.state.selectedVmId || appCtx.state._hydratedVmId !== appCtx.state.selectedVmId;
+    const selectedStateChanged = Boolean(appCtx.state.selectedVmId && changedStateIds.has(appCtx.state.selectedVmId));
     appCtx.activeVms.forEach((vm) => {
       const cachedDetail = appCtx.serverAdapter.state.vmDetailsByVm?.[vm.id];
       if (Array.isArray(cachedDetail?.gpus)) {
@@ -628,7 +1095,8 @@ export function createVmDataSync(appCtx) {
       applyVmDetailToState(appCtx.state.selectedVmId);
       const curVm = getVm();
       if (curVm && !curVm._empty) {
-        void safeLoadVmDetails(curVm.id);
+        if (selectedStateChanged) pendingStateRefreshVmIds.add(curVm.id);
+        void safeLoadVmDetails(curVm.id, selectedStateChanged);
       }
     }
     if (!appCtx.renamingVmId && !appCtx.renamingGroupId) appCtx.renderVmList();
@@ -637,7 +1105,12 @@ export function createVmDataSync(appCtx) {
     const editingCheckpointUi =
       appCtx.state.activeTabKey === 'checkpoints' &&
       Boolean(appCtx.state.checkpointMenuOpenId || appCtx.state.checkpointRenaming || appCtx.state.checkpointConfirmDeleteId);
-    if (appCtx.state.navTarget === 'vm' && !editingCheckpointUi) {
+    const skipSettingsRebuild =
+      !selectedStateChanged &&
+      !switchedSelection &&
+      appCtx.state.activeTabKey !== 'overview' &&
+      (Boolean(appCtx.hasVmWriteInFlight?.(appCtx.state.selectedVmId)) || isUserInteractingInSettingsHost());
+    if (appCtx.state.navTarget === 'vm' && !editingCheckpointUi && !skipSettingsRebuild) {
       appCtx.renderActiveWorkspace();
     }
     syncTelemetryTarget();
@@ -650,9 +1123,11 @@ export function createVmDataSync(appCtx) {
     ensureMemoryStateForVm,
     getEffectiveVmCores,
     getVm,
+    getVmDetail,
     hydrateDemoVms,
     safeLoadVmDetails,
     saveMemorySectionFieldsToVm,
+    syncDemoVmDetailConditions,
     syncTelemetryTarget,
     updateRemoteNavIndicator
   });
@@ -670,6 +1145,8 @@ export function createVmDataSync(appCtx) {
         applyLiveVmListToUi(vms);
       },
       onVmDetailsUpdated: (vmId, detail) => {
+        const wasUnHydrated = appCtx.state._hydratedVmId !== vmId;
+        const forcedByStateChange = pendingStateRefreshVmIds.delete(vmId);
         applyVmDetailToState(vmId, detail);
         if (vmId === appCtx.state.selectedVmId) {
           if (!appCtx.renamingVmId && !appCtx.renamingGroupId) appCtx.renderVmList();
@@ -677,7 +1154,12 @@ export function createVmDataSync(appCtx) {
           const editingCheckpointUi =
             appCtx.state.activeTabKey === 'checkpoints' &&
             Boolean(appCtx.state.checkpointMenuOpenId || appCtx.state.checkpointRenaming || appCtx.state.checkpointConfirmDeleteId);
-          if (appCtx.state.navTarget === 'vm' && !editingCheckpointUi) {
+          const skipSettingsRebuild =
+            !forcedByStateChange &&
+            !wasUnHydrated &&
+            appCtx.state.activeTabKey !== 'overview' &&
+            (Boolean(appCtx.hasVmWriteInFlight?.(vmId)) || isUserInteractingInSettingsHost());
+          if (appCtx.state.navTarget === 'vm' && !editingCheckpointUi && !skipSettingsRebuild) {
             appCtx.renderActiveWorkspace();
           }
         }
@@ -706,16 +1188,28 @@ export function createVmDataSync(appCtx) {
         }
       },
       onModeSwitched: (nextMode, meta) => {
+        prevVmStateById.clear();
+        pendingStateRefreshVmIds.clear();
         if (typeof appCtx.clearLiveVmScreenshotCache === 'function') {
           appCtx.clearLiveVmScreenshotCache();
         }
         appCtx.renderPageTabs();
         if (nextMode === 'demo') {
           if (typeof appCtx.resetDemoVmGroups === 'function') appCtx.resetDemoVmGroups();
-          appCtx.activeVms = structuredClone(VM_ITEMS);
-          appCtx.state.selectedVmId = appCtx.activeVms[0]?.id || 'vm-test';
-          appCtx.state.hostLogicalCores = 12;
-          appCtx.state.hostCpuModel = '';
+          const activePreset = getActiveFixturePresetId();
+          appCtx.activeVms = activePreset === 'default'
+            ? structuredClone(VM_ITEMS)
+            : createDemoVmsForFixture(activePreset);
+          const prefId = appCtx.fixtureTransport?.defaultVmId;
+          appCtx.state.selectedVmId =
+            (prefId && appCtx.activeVms.some((v) => v.id === prefId) ? prefId : '') ||
+            appCtx.activeVms[0]?.id ||
+            'vm-test';
+          appCtx.state.demoVmDetailsByVm = {};
+          if (appCtx.serverAdapter?.state) appCtx.serverAdapter.state.vmDetailsByVm = {};
+          appCtx.state.hostLogicalCores = appCtx.fixtureTransport?.host?.logicalCores || 12;
+          appCtx.state.hostCpuModel = appCtx.fixtureTransport?.host?.cpuModel || '';
+          appCtx.state.vmAddHostArch = appCtx.fixtureTransport?.host?.isArm64 === false ? 'x64' : 'arm64';
           appCtx.state._hydratedVmId = '';
           appCtx.state.bootEntriesByVm = {};
           appCtx.state.checkpointNodesByVm = {};
@@ -769,6 +1263,12 @@ export function createVmDataSync(appCtx) {
             appCtx.showNotice(t('已切回演示模式'), 'info');
           }
         } else {
+          const liveDetails = appCtx.serverAdapter?.state?.vmDetailsByVm;
+          if (liveDetails && typeof liveDetails === 'object') {
+            for (const key of Object.keys(liveDetails)) {
+              if (liveDetails[key]?.isFixture) delete liveDetails[key];
+            }
+          }
           appCtx.state._hydratedVmId = '';
           appCtx.state.hostCpuModel = appCtx.serverAdapter.state.liveHostSnapshot?.sys?.cpu || '';
           appCtx.state.computeByVm = {};

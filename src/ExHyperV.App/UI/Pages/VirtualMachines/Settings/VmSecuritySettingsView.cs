@@ -161,7 +161,7 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
         var context = await contextTask;
         var settings = await settingsTask;
         var availableTemplates = await templatesTask;
-        if (!settings.HasData) throw new InvalidOperationException(settings.Error);
+        if (!settings.HasData) throw new CoreOperationException(ApiResponse.FromFailure(settings));
         if (IsStopped) return;
 
         var info = settings.Data;
@@ -169,8 +169,17 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
         Updating = true;
         try
         {
-            var sbCondition = VmSecurityService.GetModificationCondition(
-                context.Generation, context.State, info, VmSecurityService.Setting.SecureBoot);
+            var workspace = VmWorkspaceService.EvaluateConditions(new VmWorkspaceConditionInput
+            {
+                VmId = VmId,
+                State = context.State,
+                Generation = context.Generation,
+                SecurityAvailable = true,
+                Security = info,
+                Shielded = info.Shielded,
+                TpmEnabled = info.TpmEnabled,
+            });
+            var sbCondition = workspace.Fields[VmWorkspaceFieldKeys.SecuritySecureBoot];
             bool templatesOk = availableTemplates.HasData && availableTemplates.Data!.Count > 0;
             bool sbEditable = sbCondition.CanModify && templatesOk;
 
@@ -225,35 +234,33 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
                 : !sbCondition.CanModify
                     ? (info.Shielded ? L10n.Get("Security_ShieldedLocked") : sbCondition.Reason)
                     : !availableTemplates.HasData
-                        ? availableTemplates.Error
+                        ? CoreMessageResolver.ResolveError(availableTemplates)
                         : !templatesOk
                             ? L10n.Get("Security_NoTemplates")
                             : null;
             sbHeaderLabel.Opacity = sbEditable ? 1.0 : 0.55;
-            sbHeaderInfo.SetDescription(SecureBootDesc, sbDisabledReason, isHardUnsupported: context.Generation != 2);
+            sbHeaderInfo.SetDescription(SecureBootDesc, sbDisabledReason, isHardUnsupported: sbCondition.IsHardUnsupported || context.Generation != 2);
 
             encryption.IsOn = context.Generation == 2 && info.EncryptEnabled;
             shielding.IsOn = context.Generation == 2 && info.Shielded;
 
-            var encCond = VmSecurityService.GetModificationCondition(
-                context.Generation, context.State, info, VmSecurityService.Setting.Encryption);
+            var encCond = workspace.Fields[VmWorkspaceFieldKeys.SecurityEncryption];
             string? encDisabledReason = context.Generation != 2
                 ? L10n.Get("Security_EncryptionGeneration")
                 : info.Shielded && !encCond.CanModify && context.State == VmState.PoweredOff
                     ? L10n.Get("Security_ShieldedOn")
-                    : encCond.CanModify ? null : encCond.Reason;
+                    : encCond.Reason;
             ApplyCardState(encLabel, encInfo, encryption, EncryptionDesc,
                 available: context.Generation == 2, editable: encCond.CanModify, encDisabledReason, encDisabledReason);
 
-            var shieldCond = VmSecurityService.GetModificationCondition(
-                context.Generation, context.State, info, VmSecurityService.Setting.Shielding);
+            var shieldCond = workspace.Fields[VmWorkspaceFieldKeys.SecurityShielding];
             string? shieldDisabledReason = context.Generation != 2
                 ? L10n.Get("Security_ShieldingGeneration")
-                : shieldCond.CanModify ? null : shieldCond.Reason;
+                : shieldCond.Reason;
             ApplyCardState(shieldLabel, shieldInfo, shielding, ShieldingDesc,
                 available: context.Generation == 2, editable: shieldCond.CanModify, shieldDisabledReason, shieldDisabledReason);
 
-            if (!availableTemplates.HasData) ShowError(availableTemplates.Error);
+            if (!availableTemplates.HasData) ShowError(CoreMessageResolver.PresentError(availableTemplates));
         }
         finally { Updating = false; }
     }

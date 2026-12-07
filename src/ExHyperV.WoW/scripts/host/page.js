@@ -1,4 +1,5 @@
 import { t, tf } from '../i18n.js';
+import { formatNoticePayload } from '../notice-modal.js';
 import {
   CARD_CONTENT_CANDIDATES,
   CARD_STYLE_CANDIDATES,
@@ -476,7 +477,7 @@ function buildHostNoticeOverlaysHtml() {
         toastHtml = `
           <div class="winui-floating-toast" role="status">
             <span class="winui-floating-toast-badge"><span class="fi">&#xE73E;</span></span>
-            <span>${esc(hostState.notice.text)}</span>
+            <span>${esc(formatNoticePayload(hostState.notice).summary)}</span>
           </div>
         `;
         if (typeof setTimeout === 'function') {
@@ -489,13 +490,13 @@ function buildHostNoticeOverlaysHtml() {
         }
       }
     } else {
-      const rawNotice = String(hostState.notice.text || '');
-      const hasOverflow = rawNotice.includes('\n') || rawNotice.length > 60;
+      const formattedNotice = formatNoticePayload(hostState.notice);
+      const hasOverflow = formattedNotice.hasDetails || formattedNotice.summary.length > 60;
       const iconMap = { warning: '&#xF13C;', info: '&#xE946;', error: '&#xE711;' };
       bannerHtml = `
         <div class="winui-floating-banner is-${sev}" role="alert">
           <span class="winui-floating-banner-badge"><span class="fi">${iconMap[sev] || '&#xE946;'}</span></span>
-          <span class="winui-floating-banner-text">${esc(rawNotice)}</span>
+          <span class="winui-floating-banner-text">${esc(formattedNotice.summary)}</span>
           <div class="winui-floating-banner-actions">
             ${hasOverflow ? `<button type="button" class="winui-btn winui-floating-banner-details" id="hostNoticeDetailsBtn">${t('查看详情')}</button>` : ''}
             <button type="button" class="winui-floating-banner-close" id="hostNoticeCloseBtn" title="${t('关闭')}">

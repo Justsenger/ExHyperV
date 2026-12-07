@@ -337,7 +337,10 @@ public sealed partial class VmAddView
             });
             var result = await VmCreateService.CreateVirtualMachineAsync(template, creationProgress);
             partialCreation |= result.VmId.HasValue || result.OutcomeUnknown;
-            if (!result.Success || result.VmId is not { } vm) throw new InvalidOperationException(result.Error ?? T("VmAdd_CreateFailed"));
+            if (!result.Success || result.VmId is not { } vm)
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.Error)
+                    ? T("VmAdd_CreateFailed")
+                    : CoreMessageResolver.PresentRaw(result.Error).Summary);
             creationName = result.ActualName ?? template.Name;
             SetStep3Progress(94, T("Wizard_StageFinalize"));
             var metadata = await VmMetadataService.SetAsync(vm, VmMetadataService.OsTypeKey, osType);
@@ -401,6 +404,6 @@ public sealed partial class VmAddView
 
     private static void Require(ApiResponse response)
     {
-        if (!response.Success) throw new InvalidOperationException(CoreMessageResolver.ResolveError(response));
+        if (!response.Success) throw new CoreOperationException(response);
     }
 }

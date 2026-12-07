@@ -132,7 +132,8 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
             object? result = await action(operation);
             var byRef = result as ByRefResult;
             object? value = byRef == null ? result : byRef.Value;
-            response = OperationResult.FromCore(value, codec.Pack(value, retain: operation.RetainResult));
+            object? prepared = OperationResult.PrepareCoreValue(value);
+            response = OperationResult.FromCore(value, codec.Pack(prepared, retain: operation.RetainResult));
             if (byRef != null)
                 response = response with { Result = new { result = response.Result,
                     refArguments = byRef.Arguments.ToDictionary(pair => pair.Key, pair => codec.Pack(pair.Value)) } };

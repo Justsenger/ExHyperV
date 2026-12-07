@@ -687,11 +687,14 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         OverlaySuccessToast.Hide();
     }
 
-    public void ShowSettingsNotice(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null)
+    public void ShowSettingsNotice(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null) =>
+        ShowSettingsNotice(text, severity, actionButton, detail: null);
+
+    public void ShowSettingsNotice(string? text, InfoBarSeverity severity, Button? actionButton, string? detail)
     {
-        if (!pageActive || stopping) { deferredNotice = (text, severity); return; }
+        if (!pageActive || stopping) { deferredNotice = (detail ?? text, severity); return; }
         HideSuccessToast();
-        HostNoticeBanner.Show(text, severity, actionButton);
+        HostNoticeBanner.Show(text, severity, actionButton, detail);
     }
 
     public void ClearSettingsNotice()

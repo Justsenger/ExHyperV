@@ -1,4 +1,5 @@
 import { t, tf, tk } from '../i18n.js';
+import { formatNoticePayload } from '../notice-modal.js';
 
 export const hostRuntime = {
   hostActionHandler: null,
@@ -1175,9 +1176,11 @@ export function dispatchHostMutation(action, payload, applyDemoFallback, success
         }
       })
       .catch((err) => {
+        const formatted = formatNoticePayload(err, t('宿主机操作失败'));
         hostState.notice = {
           severity: 'error',
-          text: err?.message || t('宿主机操作失败')
+          text: formatted.summary,
+          detail: formatted.detail
         };
       })
       .finally(() => {

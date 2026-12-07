@@ -60,10 +60,13 @@ public sealed partial class VmGpuSettingsView
 
     private async Task StartDeploymentAsync(IReadOnlyList<HostGpuInfo> gpus, GpuDeploymentMode mode)
     {
-        EnsureNoUnfinishedDeployment();
+        EnsureCanMutateGpu();
         var identity = await QueryAsync(VmIdentityFields.Name);
         var name = identity.Get(VmIdentityFields.Name);
-        if (!name.HasValue) throw new InvalidOperationException(name.Error ?? L10n.Get("Gpu_ReadVmNameFailed"));
+        if (!name.HasValue)
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(name.Error)
+                ? L10n.Get("Gpu_ReadVmNameFailed")
+                : CoreMessageResolver.PresentRaw(name.Error).Summary);
         if (closing || IsStopped) return;
 
         var vmName = name.Value ?? throw new InvalidOperationException(L10n.Get("Gpu_EmptyVmName"));
@@ -172,8 +175,15 @@ public sealed partial class VmGpuSettingsView
                 GpuDeploymentState.Cancelled => InfoBarSeverity.Warning,
                 _ => InfoBarSeverity.Informational
             };
-            var errors = new[] { value.Error, value.CleanupError }.Where(text => !string.IsNullOrWhiteSpace(text)).Distinct().ToArray();
-            Notice(errors.Length > 0 ? L10n.Format("Common_LabeledValue", title, string.Join(" ", errors)) : title, severity);
+            var rawErrors = new[] { value.Error, value.CleanupError }.Where(text => !string.IsNullOrWhiteSpace(text)).Distinct().ToArray();
+            var presentedErrors = rawErrors.Select(text => CoreMessageResolver.PresentRaw(text)).ToArray();
+            string summaryText = presentedErrors.Length > 0
+                ? L10n.Format("Common_LabeledValue", title, string.Join(" ", presentedErrors.Select(p => p.Summary).Distinct()))
+                : title;
+            string? detailText = presentedErrors.Length > 0
+                ? L10n.Format("Common_LabeledValue", title, string.Join("\n", presentedErrors.Select(p => p.Detail).Distinct()))
+                : null;
+            Notice(summaryText, severity, detailText);
         }
 
         RenderTaskSteps(value);
@@ -505,7 +515,8 @@ public sealed partial class VmGpuSettingsView
 
     private void EnsureNoUnfinishedDeployment()
     {
-        if (unconfirmedRemovals.TryGetValue(VmId, out var removal)) throw new InvalidOperationException(removal.Detail);
+        if (unconfirmedRemovals.TryGetValue(VmId, out var removal))
+            throw new ActionableException(removal.Detail, L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync);
         if (!CanReleaseWorkflow()) throw new InvalidOperationException(L10n.Get("Gpu_UnfinishedDeployment"));
     }
 
@@ -763,6 +774,7 @@ public sealed partial class VmGpuSettingsView
         {
             var errors = new[] { previewSnapshot.Error, previewSnapshot.CleanupError }
                 .Where(text => !string.IsNullOrWhiteSpace(text))
+                .Select(text => CoreMessageResolver.PresentRaw(text).Summary)
                 .Distinct()
                 .ToArray();
             string title = L10n.Get("Gpu_DeploymentFailed");

@@ -3,6 +3,7 @@ using ExHyperV.Models;
 using System.Diagnostics;
 using System.Management;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics.X86;
 
 namespace ExHyperV.Services;
 
@@ -150,18 +151,32 @@ public static class VmMemoryService
     /// <param name="state">查询得到的虚拟机电源状态。</param>
     /// <returns>是否允许修改及原因。具体取值和配置组合在提交时校验。</returns>
     public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state)
-        => GetModificationConditionCore(settings, propertyName, state, isIntelHost: null, vmVersion: null);
+        => GetModificationConditionCore(settings, propertyName, state, isIntelHost: null, vmVersion: null, generation: 2);
 
-    /// <summary>结合虚拟机配置版本评估一项内存设置的修改条件。</summary>
+    /// <summary>结合虚拟机配置版本、代数及宿主处理器厂商评估一项内存设置的修改条件。</summary>
     /// <param name="settings">查询得到的内存配置。</param>
     /// <param name="propertyName">要修改的内存设置成员名。</param>
     /// <param name="state">查询得到的虚拟机电源状态。</param>
     /// <param name="vmVersion">查询得到的虚拟机配置版本，未知时传 null。</param>
+    /// <param name="generation">查询得到的虚拟机代数，默认 2。第 1 代不支持运行态调整静态启动内存。</param>
+    /// <param name="isIntelHost">宿主是否为 Intel 平台，传 null 时自动检测本机原生处理器厂商。</param>
     /// <returns>是否允许修改及原因。具体取值和配置组合在提交时校验。</returns>
-    public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state, string? vmVersion)
-        => GetModificationConditionCore(settings, propertyName, state, isIntelHost: null, vmVersion: vmVersion);
+    public static VmModificationCondition GetModificationCondition(
+        VmMemorySettings settings,
+        string propertyName,
+        VmState state,
+        string? vmVersion,
+        int generation = 2,
+        bool? isIntelHost = null)
+        => GetModificationConditionCore(settings, propertyName, state, isIntelHost, vmVersion, generation);
 
-    private static VmModificationCondition GetModificationConditionCore(VmMemorySettings settings, string propertyName, VmState state, bool? isIntelHost, string? vmVersion = null)
+    private static VmModificationCondition GetModificationConditionCore(
+        VmMemorySettings settings,
+        string propertyName,
+        VmState state,
+        bool? isIntelHost,
+        string? vmVersion = null,
+        int generation = 2)
     {
         if (!SupportsSingleMemorySetting(propertyName))
             return VmModificationCondition.Denied("Unknown memory setting.", ApiErrorKind.InvalidArgument, ConditionReasonCode.UnknownSetting);
@@ -173,7 +188,7 @@ public static class VmMemoryService
         var versionCondition = VmFeatureDiagnostics.EvaluateVmVersionRequirement(nativeName, isMemory: true, vmVersion);
         if (!versionCondition.CanModify) return versionCondition;
 
-        return GetMemoryStateCondition(settings, propertyName, state, isIntelHost);
+        return GetMemoryStateCondition(settings, propertyName, state, isIntelHost, generation);
     }
 
     private static bool IsSgxSetting(string propertyName) => propertyName is
@@ -182,51 +197,76 @@ public static class VmMemoryService
         nameof(VmMemorySettings.SgxLaunchControlMode) or
         nameof(VmMemorySettings.SgxLaunchControlDefault);
 
-    private static VmModificationCondition GetMemoryStateCondition(VmMemorySettings current, string propertyName, VmState state, bool? isIntelHost)
+    private static bool ResolveIsIntelHost(bool? isIntelHost)
     {
-        bool nonIntel = isIntelHost.HasValue
-            ? !isIntelHost.Value
-            : HostProcessorPlatformService.GetArchitecture() == Architecture.Arm64;
+        if (isIntelHost.HasValue)
+            return isIntelHost.Value;
+        if (HostProcessorPlatformService.GetArchitecture() != Architecture.X64)
+            return false;
+        if (X86Base.IsSupported)
+        {
+            var (_, ebx, ecx, edx) = X86Base.CpuId(0, 0);
+            return ebx == 0x756e6547 && edx == 0x49656e69 && ecx == 0x6c65746e;
+        }
+        return false;
+    }
+
+    private static VmModificationCondition GetMemoryStateCondition(
+        VmMemorySettings current,
+        string propertyName,
+        VmState state,
+        bool? isIntelHost,
+        int generation)
+    {
+        bool nonIntel = !ResolveIsIntelHost(isIntelHost);
         if (IsSgxSetting(propertyName) && nonIntel)
         {
             bool allowingTurnOff = propertyName == nameof(VmMemorySettings.SgxEnabled) && current.SgxEnabled == true;
             if (!allowingTurnOff)
                 return VmModificationCondition.RequiresIntel();
-            return state == VmState.PoweredOff
+            return VmModificationCondition.PoweredOff(state);
+        }
+        if (state == VmState.PoweredOff)
+            return VmModificationCondition.Allowed;
+        if (state != VmState.Running)
+            return VmModificationCondition.PoweredOff(state);
+        if (propertyName == nameof(VmMemorySettings.Weight))
+            return VmModificationCondition.Allowed;
+        if (propertyName == nameof(VmMemorySettings.Startup))
+        {
+            if (current.DynamicMemoryEnabled)
+                return VmModificationCondition.PoweredOff(state, Properties.Resources.Warn_DynRamRunning, ConditionReasonCode.DynamicMemoryRunningStartupLocked);
+            return generation == 2
                 ? VmModificationCondition.Allowed
                 : VmModificationCondition.PoweredOff(state);
         }
-        if (state == VmState.PoweredOff || propertyName == nameof(VmMemorySettings.Weight)) return VmModificationCondition.Allowed;
-        if (propertyName == nameof(VmMemorySettings.Startup)) return current.DynamicMemoryEnabled
-            ? VmModificationCondition.PoweredOff(state, Properties.Resources.Warn_DynRamRunning, ConditionReasonCode.DynamicMemoryRunningStartupLocked)
-            : VmModificationCondition.Allowed;
         if (propertyName is nameof(VmMemorySettings.Minimum) or nameof(VmMemorySettings.Maximum) or nameof(VmMemorySettings.Buffer))
-            if (current.DynamicMemoryEnabled) return VmModificationCondition.Allowed;
+        {
+            if (current.DynamicMemoryEnabled)
+                return VmModificationCondition.Allowed;
+        }
         return VmModificationCondition.PoweredOff(state);
     }
 
-    internal static ApiResponse ValidateMemoryChange(VmMemorySettings current, VmMemorySettings requested, VmState state,
-        string? changedProperty = null, VmProcessorService.HostCapabilities? host = null)
+    internal static ApiResponse ValidateMemoryChange(
+        VmMemorySettings current,
+        VmMemorySettings requested,
+        VmState state,
+        string? changedProperty = null,
+        VmProcessorService.HostCapabilities? host = null,
+        string? vmVersion = null,
+        int generation = 2)
     {
         if (changedProperty != null && !SupportsSingleMemorySetting(changedProperty))
             return ApiResponse.Fail(SR.Memory_FieldModifyUnsupported(changedProperty), kind: ApiErrorKind.InvalidArgument);
         bool? isIntel = host?.IsIntel;
-        bool nonIntelHost = isIntel.HasValue ? !isIntel.Value : HostProcessorPlatformService.GetArchitecture() == Architecture.Arm64;
         foreach (var property in typeof(VmMemorySettings).GetProperties())
         {
             if (property.SetMethod?.IsPublic != true || (changedProperty != null && property.Name != changedProperty)) continue;
             object? oldVal = property.GetValue(current);
             object? newVal = property.GetValue(requested);
             if (Equals(oldVal, newVal)) continue;
-            if (IsSgxSetting(property.Name) && nonIntelHost)
-            {
-                bool allowingTurnOff = property.Name == nameof(VmMemorySettings.SgxEnabled)
-                    && oldVal is true
-                    && newVal is not true;
-                if (!allowingTurnOff)
-                    return VmModificationCondition.RequiresIntel().ToResponse();
-            }
-            var condition = GetModificationConditionCore(current, property.Name, state, isIntel);
+            var condition = GetModificationConditionCore(current, property.Name, state, isIntel, vmVersion, generation);
             if (!condition.CanModify) return condition.ToResponse();
         }
         return ValidateMemoryValues(current, requested);
@@ -374,12 +414,10 @@ public static class VmMemoryService
         var steps = new List<OperationStepResult>();
         try
         {
-            var vm = await WmiApi.QueryFirstAsync(
-                $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
-                obj => VmMapper.MapState(Convert.ToUInt16(obj["EnabledState"])));
+            var vm = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
             if (!vm.Success) return ApiResponse.FromFailure(vm);
             if (!vm.HasData) return ApiResponse.Fail(Properties.Resources.Error_Memory_VmNotFound, kind: ApiErrorKind.NotFound);
-            isVmRunning = vm.Data != VmState.PoweredOff;
+            isVmRunning = vm.Data.State != VmState.PoweredOff;
             var hostResponse = await VmProcessorService.GetHostCapabilitiesAsync().ConfigureAwait(false);
             var hostCapabilities = hostResponse.HasData ? hostResponse.Data : null;
             ApiResponse? validation = null;
@@ -393,7 +431,8 @@ public static class VmMemoryService
                     if (selectionError != null) return null;
                     var current = MapMemory(obj);
                     var target = MergeMemorySelection(current, selection);
-                    validation = ValidateMemoryChange(current, target, vm.Data, host: hostCapabilities);
+                    validation = ValidateMemoryChange(current, target, vm.Data.State, host: hostCapabilities,
+                        vmVersion: vm.Data.Version, generation: vm.Data.Generation);
                     if (!validation.Success) return null;
                     var writes = BuildMemoryWrites(raw, target, selection, isVmRunning);
                     foreach (var (name, value) in writes) obj[name] = value;

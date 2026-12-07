@@ -376,9 +376,16 @@ public sealed partial class VmNetworkSettingsView
         return PortSetting(title, L10n.Get("Net_VlanRangeExamples"), input);
     }
 
+    private string? FeatureLock(bool isLegacy, string propertyName)
+    {
+        var condition = VmNetworkService.GetFeatureModificationCondition(isLegacy, propertyName, power);
+        return condition.CanModify ? null : CoreMessageResolver.ResolveConditionReason(condition);
+    }
+
     private string? IovLock(VmNetworkPolicyDraft draft)
     {
-        if (draft.Values.IsLegacy) return L10n.Get("Net_LegacyNoSriov");
+        if (FeatureLock(draft.Values.IsLegacy, nameof(VmNetworkAdapter.SriovEnabled)) is string coreLock)
+            return coreLock;
         if (draft.SwitchId is not Guid id) return L10n.Get("Net_SriovSwitchRequired");
         return iovCapacities.TryGetValue(id, out var capacity) && capacity == 0
             ? L10n.Get("Net_NoVirtualFunctions") : null;
@@ -407,10 +414,14 @@ public sealed partial class VmNetworkSettingsView
             Spacing = 12,
             Children =
             {
-                ToggleCard(L10n.Get("Net_AllowMacSpoofing"), L10n.Get("Net_MacSpoofingHelp"), a.MacSpoofingAllowed, value => a.MacSpoofingAllowed = value),
-                ToggleCard(L10n.Get("Net_AllowTeaming"), L10n.Get("Net_TeamingHelp"), a.TeamingAllowed, value => a.TeamingAllowed = value),
-                ToggleCard(L10n.Get("Net_DhcpGuard"), L10n.Get("Net_DhcpGuardHelp"), a.DhcpGuardEnabled, value => a.DhcpGuardEnabled = value),
-                ToggleCard(L10n.Get("Net_RouterGuard"), L10n.Get("Net_RouterGuardHelp"), a.RouterGuardEnabled, value => a.RouterGuardEnabled = value)
+                ToggleCard(L10n.Get("Net_AllowMacSpoofing"), L10n.Get("Net_MacSpoofingHelp"), a.MacSpoofingAllowed, value => a.MacSpoofingAllowed = value,
+                    FeatureLock(a.IsLegacy, nameof(VmNetworkAdapter.MacSpoofingAllowed))),
+                ToggleCard(L10n.Get("Net_AllowTeaming"), L10n.Get("Net_TeamingHelp"), a.TeamingAllowed, value => a.TeamingAllowed = value,
+                    FeatureLock(a.IsLegacy, nameof(VmNetworkAdapter.TeamingAllowed))),
+                ToggleCard(L10n.Get("Net_DhcpGuard"), L10n.Get("Net_DhcpGuardHelp"), a.DhcpGuardEnabled, value => a.DhcpGuardEnabled = value,
+                    FeatureLock(a.IsLegacy, nameof(VmNetworkAdapter.DhcpGuardEnabled))),
+                ToggleCard(L10n.Get("Net_RouterGuard"), L10n.Get("Net_RouterGuardHelp"), a.RouterGuardEnabled, value => a.RouterGuardEnabled = value,
+                    FeatureLock(a.IsLegacy, nameof(VmNetworkAdapter.RouterGuardEnabled)))
             }
         });
         cards.Children.Add(PillCard(L10n.Get("Net_PortMirroring"), L10n.Get("Net_PortMirroringHelp"),
@@ -419,9 +430,10 @@ public sealed partial class VmNetworkSettingsView
         cards.Children.Add(RateCard(draft, bandwidth: false));
 
         string? reason = IovLock(draft);
+        string? sriovStateLock = FeatureLock(a.IsLegacy, nameof(VmNetworkAdapter.SriovEnabled));
         string help = L10n.Get("Net_SriovHelp");
-        // A configured synthetic adapter can still turn SR-IOV off after losing a capable switch.
-        bool canClear = !a.IsLegacy && a.SriovEnabled && reason != null;
+        // A configured synthetic adapter can still turn SR-IOV off after losing a capable switch (when VM state allows).
+        bool canClear = !a.IsLegacy && sriovStateLock == null && a.SriovEnabled && reason != null;
         string? infoNote = canClear
             ? reason
             : reason == null && draft.SwitchId is Guid id && !iovCapacities.ContainsKey(id)

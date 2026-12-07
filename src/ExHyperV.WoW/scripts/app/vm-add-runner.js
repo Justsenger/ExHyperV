@@ -957,6 +957,8 @@ export function createVmAddRunner(appCtx) {
       name: vmName,
       osImage: `/ui-design/os/${osType}.svg`,
       running: false,
+      state: 'PoweredOff',
+      stateRaw: 'PoweredOff',
       stateText: t('已关机'),
       uptime: '00:00:00',
       liveUptime: '00:00:08',

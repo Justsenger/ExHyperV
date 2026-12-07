@@ -1,3 +1,4 @@
+using ExHyperV.Models;
 using ExHyperV.Tools;
 using System.Management;
 using System.Text.Json;
@@ -47,98 +48,92 @@ public static partial class VmNetworkService
                     return BeforeCreation(Properties.Resources.Error_Net_MacInvalid, ApiErrorKind.InvalidArgument);
             }
 
-            using var vm = WmiApi.GetVmComputerSystem(vmId);
-            if (vm is null) return BeforeCreation(Properties.Resources.Error_Net_VmNotFound, ApiErrorKind.NotFound);
-
-            if (isLegacy || normalizedMac is not null)
+            return await HostResourceLock.RunAsync(VmSettingsWriteLock.Resource(vmId), async () =>
             {
-                var vmState = VmMapper.MapState(Convert.ToUInt16(vm["EnabledState"]));
-                var condition = GetMacModificationCondition(vmState);
-                if (!condition.CanModify)
-                    return BeforeCreation(condition.Reason, ApiErrorKind.InvalidState);
-            }
+                using var vm = WmiApi.GetVmComputerSystem(vmId);
+                if (vm is null) return BeforeCreation(Properties.Resources.Error_Net_VmNotFound, ApiErrorKind.NotFound);
 
-            using var settings = WmiApi.GetVmSettings(vm);
-            if (settings is null || string.IsNullOrEmpty(settings.Path?.Path))
-                return BeforeCreation(SR.Network_VmConfigReadFailed, ApiErrorKind.OperationFailed);
+                using var settings = WmiApi.GetVmSettings(vm);
+                if (settings is null || string.IsNullOrEmpty(settings.Path?.Path))
+                    return BeforeCreation(SR.Network_VmConfigReadFailed, ApiErrorKind.OperationFailed);
 
-            if (isLegacy)
-            {
                 string subType = settings["VirtualSystemSubType"]?.ToString() ?? string.Empty;
-                if (string.Equals(subType, "Microsoft:Hyper-V:SubType:2", StringComparison.OrdinalIgnoreCase))
-                    return BeforeCreation(SR.Network_Gen2LegacyAdapterUnsupported, ApiErrorKind.Unsupported);
-                if (!string.Equals(subType, "Microsoft:Hyper-V:SubType:1", StringComparison.OrdinalIgnoreCase))
-                    return BeforeCreation(SR.Network_Gen1UnconfirmedForLegacyAdapter, ApiErrorKind.InvalidState);
-            }
+                int generation = string.Equals(subType, "Microsoft:Hyper-V:SubType:1", StringComparison.OrdinalIgnoreCase) ? 1
+                    : string.Equals(subType, "Microsoft:Hyper-V:SubType:2", StringComparison.OrdinalIgnoreCase) ? 2 : 0;
+                var vmState = VmMapper.MapState(Convert.ToUInt16(vm["EnabledState"]));
+                var condition = GetAddAdapterModificationCondition(generation, isLegacy, normalizedMac is not null, vmState);
+                if (!condition.CanModify)
+                    return BeforeCreation(condition.Reason, condition.ErrorKind);
 
-            string portClass = isLegacy ? VmNetworkAdapterCreation.EmulatedPortClass : VmNetworkAdapterCreation.PortClass;
-            using var service = WmiApi.GetVirtualSystemManagementService();
-            string? switchPath = null;
-            if (applyConnectionOptions && switchId.HasValue)
-            {
-                using var switchSearcher = new ManagementObjectSearcher(service.Scope,
-                    new ObjectQuery($"SELECT * FROM Msvm_VirtualEthernetSwitch WHERE Name = '{switchId.Value:D}'"));
-                using var switches = switchSearcher.Get();
-                using var targetSwitch = switches.Cast<ManagementObject>().FirstOrDefault();
-                if (targetSwitch is null || string.IsNullOrEmpty(targetSwitch.Path?.Path))
-                    return BeforeCreation(SR.Network_SelectedSwitchNotFound, ApiErrorKind.NotFound);
-                switchPath = targetSwitch.Path.Path;
-            }
-
-            using var portSearcher = new ManagementObjectSearcher(service.Scope,
-                new ObjectQuery($"SELECT * FROM {portClass} WHERE InstanceID LIKE '%Default%'"));
-            using var ports = portSearcher.Get();
-            using var port = ports.Cast<ManagementObject>().FirstOrDefault();
-            if (port is null) return BeforeCreation(Properties.Resources.Error_Net_TemplateNotFound, ApiErrorKind.NotFound);
-            using var allocationSearcher = new ManagementObjectSearcher(service.Scope,
-                new ObjectQuery($"SELECT * FROM {VmNetworkAdapterCreation.AllocationClass} WHERE InstanceID LIKE '%Default%'"));
-            using var allocations = allocationSearcher.Get();
-            using var allocation = allocations.Cast<ManagementObject>().FirstOrDefault();
-            if (allocation is null) return BeforeCreation(SR.Network_ConnectionTemplateNotFound, ApiErrorKind.NotFound);
-
-            // 两个模板都在第一次写入前准备，避免已知前置条件缺失后再创建半成品。
-            port["ElementName"] = Properties.Resources.Net_DefaultAdapterName;
-            if (normalizedMac is not null)
-            {
-                port["StaticMacAddress"] = true;
-                port["Address"] = normalizedMac;
-            }
-            string portXml = port.GetText(TextFormat.CimDtd20);
-            string configurationPath = settings.Path.Path;
-            workflowStarted = true;
-            return await VmNetworkAdapterCreation.ExecuteAsync(vmId,
-                () => WmiApi.InvokeCreationAsync(ServiceWql, "AddResourceSettings", portClass, input =>
+                string portClass = isLegacy ? VmNetworkAdapterCreation.EmulatedPortClass : VmNetworkAdapterCreation.PortClass;
+                using var service = WmiApi.GetVirtualSystemManagementService();
+                string? switchPath = null;
+                if (applyConnectionOptions && switchId.HasValue)
                 {
-                    input["AffectedConfiguration"] = configurationPath;
-                    input["ResourceSettings"] = new[] { portXml };
-                }),
-                path =>
+                    using var switchSearcher = new ManagementObjectSearcher(service.Scope,
+                        new ObjectQuery($"SELECT * FROM Msvm_VirtualEthernetSwitch WHERE Name = '{switchId.Value:D}'"));
+                    using var switches = switchSearcher.Get();
+                    using var targetSwitch = switches.Cast<ManagementObject>().FirstOrDefault();
+                    if (targetSwitch is null || string.IsNullOrEmpty(targetSwitch.Path?.Path))
+                        return BeforeCreation(SR.Network_SelectedSwitchNotFound, ApiErrorKind.NotFound);
+                    switchPath = targetSwitch.Path.Path;
+                }
+
+                using var portSearcher = new ManagementObjectSearcher(service.Scope,
+                    new ObjectQuery($"SELECT * FROM {portClass} WHERE InstanceID LIKE '%Default%'"));
+                using var ports = portSearcher.Get();
+                using var port = ports.Cast<ManagementObject>().FirstOrDefault();
+                if (port is null) return BeforeCreation(Properties.Resources.Error_Net_TemplateNotFound, ApiErrorKind.NotFound);
+                using var allocationSearcher = new ManagementObjectSearcher(service.Scope,
+                    new ObjectQuery($"SELECT * FROM {VmNetworkAdapterCreation.AllocationClass} WHERE InstanceID LIKE '%Default%'"));
+                using var allocations = allocationSearcher.Get();
+                using var allocation = allocations.Cast<ManagementObject>().FirstOrDefault();
+                if (allocation is null) return BeforeCreation(SR.Network_ConnectionTemplateNotFound, ApiErrorKind.NotFound);
+
+                // 两个模板都在第一次写入前准备，避免已知前置条件缺失后再创建半成品。
+                port["ElementName"] = Properties.Resources.Net_DefaultAdapterName;
+                if (normalizedMac is not null)
                 {
-                    try
+                    port["StaticMacAddress"] = true;
+                    port["Address"] = normalizedMac;
+                }
+                string portXml = port.GetText(TextFormat.CimDtd20);
+                string configurationPath = settings.Path.Path;
+                workflowStarted = true;
+                return await VmNetworkAdapterCreation.ExecuteAsync(vmId,
+                    () => WmiApi.InvokeCreationAsync(ServiceWql, "AddResourceSettings", portClass, input =>
                     {
-                        allocation["Parent"] = path;
-                        if (applyConnectionOptions)
+                        input["AffectedConfiguration"] = configurationPath;
+                        input["ResourceSettings"] = new[] { portXml };
+                    }),
+                    path =>
+                    {
+                        try
                         {
-                            allocation["EnabledState"] = (ushort)(isConnected ? 2 : 3);
-                            if (switchPath is not null)
-                                allocation["HostResource"] = new[] { switchPath };
+                            allocation["Parent"] = path;
+                            if (applyConnectionOptions)
+                            {
+                                allocation["EnabledState"] = (ushort)(isConnected ? 2 : 3);
+                                if (switchPath is not null)
+                                    allocation["HostResource"] = new[] { switchPath };
+                            }
+                            string xml = allocation.GetText(TextFormat.CimDtd20);
+                            return WmiApi.InvokeCreationAsync(ServiceWql, "AddResourceSettings", VmNetworkAdapterCreation.AllocationClass, input =>
+                            {
+                                input["AffectedConfiguration"] = configurationPath;
+                                input["ResourceSettings"] = new[] { xml };
+                            });
                         }
-                        string xml = allocation.GetText(TextFormat.CimDtd20);
-                        return WmiApi.InvokeCreationAsync(ServiceWql, "AddResourceSettings", VmNetworkAdapterCreation.AllocationClass, input =>
+                        catch (Exception ex)
                         {
-                            input["AffectedConfiguration"] = configurationPath;
-                            input["ResourceSettings"] = new[] { xml };
-                        });
-                    }
-                    catch (Exception ex)
-                    {
-                        return Task.FromResult(new WmiCreationResult(ApiResponse.Fail(ex.Message,
-                            exception: ex, kind: ApiErrorKind.OperationFailed), [], false));
-                    }
-                },
-                () => ReadCreatedNetworkResourcesAsync(vmId),
-                path => WmiApi.InvokeAsync(ServiceWql, "RemoveResourceSettings", input => input["ResourceSettings"] = new[] { path }),
-                portClass);
+                            return Task.FromResult(new WmiCreationResult(ApiResponse.Fail(ex.Message,
+                                exception: ex, kind: ApiErrorKind.OperationFailed), [], false));
+                        }
+                    },
+                    () => ReadCreatedNetworkResourcesAsync(vmId),
+                    path => WmiApi.InvokeAsync(ServiceWql, "RemoveResourceSettings", input => input["ResourceSettings"] = new[] { path }),
+                    portClass);
+            });
         }
         catch (Exception ex)
         {
@@ -146,7 +141,8 @@ public static partial class VmNetworkService
                 return new(false, null, VmNetworkAdapterCreationState.Unknown,
                     VmNetworkAdapterInitializationState.Unknown, [], ex.Message,
                     SR.Network_CreationWorkflowAborted, ApiErrorKind.OutcomeUnknown);
-            return BeforeCreation(ex.Message, ApiErrorKind.OperationFailed);
+            var failure = ApiFailure.From(ex);
+            return BeforeCreation(failure.Message, failure.Kind);
         }
     }
 

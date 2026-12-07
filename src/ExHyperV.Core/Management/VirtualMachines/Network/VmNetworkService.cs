@@ -369,26 +369,114 @@ public static partial class VmNetworkService
         return RemoveNetworkAdapterAsync(vmId, adapter.Id);
     }
 
-    internal static async Task<ApiResponse> RemoveNetworkAdapterAsync(Guid vmId, string id)
+    /// <summary>评估为虚拟机添加网络适配器的修改条件。</summary>
+    /// <param name="generation">查询得到的虚拟机代数，1 或 2。</param>
+    /// <param name="isLegacy">是否为旧版仿真网卡。</param>
+    /// <param name="hasStaticMac">是否在添加时指定静态 MAC 地址。</param>
+    /// <param name="state">查询得到的虚拟机电源状态。</param>
+    /// <returns>是否允许添加网卡、原因及需要的电源状态。</returns>
+    public static VmModificationCondition GetAddAdapterModificationCondition(
+        int generation,
+        bool isLegacy,
+        bool hasStaticMac,
+        VmState state)
     {
-        var ownership = await ValidateAdapterOwnershipAsync(vmId, id);
-        if (!ownership.Success) return ownership;
-        string escapedId = WmiApi.Escape(id);
+        if (isLegacy)
+        {
+            if (generation == 2)
+                return VmModificationCondition.Unsupported(SR.Network_Gen2LegacyAdapterUnsupported, ConditionReasonCode.RequiresGeneration1);
+            if (generation != 1)
+                return VmModificationCondition.Unsupported(SR.Network_Gen1UnconfirmedForLegacyAdapter, ConditionReasonCode.RequiresGeneration1);
+            return VmModificationCondition.PoweredOff(state);
+        }
+        if (generation is not (1 or 2))
+            return VmModificationCondition.Unsupported(SR.Storage_VmGenerationUnconfirmed);
+        if (hasStaticMac || generation == 1)
+            return VmModificationCondition.PoweredOff(state);
+        return VmModificationCondition.PoweredOffOrRunning(state);
+    }
 
-        var pathResponse = await WmiApi.QueryFirstAsync(
-            $"SELECT * FROM {PortSettingClass(id)} WHERE InstanceID = '{escapedId}'",
-            obj => obj.Path.Path);
+    /// <summary>评估移除虚拟机网络适配器的修改条件。</summary>
+    /// <param name="generation">查询得到的虚拟机代数，1 或 2。</param>
+    /// <param name="isLegacy">目标网卡是否为旧版仿真网卡。</param>
+    /// <param name="state">查询得到的虚拟机电源状态。</param>
+    /// <returns>是否允许移除网卡、原因及需要的电源状态。</returns>
+    public static VmModificationCondition GetRemoveAdapterModificationCondition(
+        int generation,
+        bool isLegacy,
+        VmState state)
+    {
+        if (isLegacy)
+        {
+            if (generation == 2)
+                return VmModificationCondition.Unsupported(SR.Network_Gen2LegacyAdapterUnsupported, ConditionReasonCode.RequiresGeneration1);
+            if (generation != 1)
+                return VmModificationCondition.Unsupported(SR.Network_Gen1UnconfirmedForLegacyAdapter, ConditionReasonCode.RequiresGeneration1);
+            return VmModificationCondition.PoweredOff(state);
+        }
+        if (generation is not (1 or 2))
+            return VmModificationCondition.Unsupported(SR.Storage_VmGenerationUnconfirmed);
+        if (generation == 1)
+            return VmModificationCondition.PoweredOff(state);
+        return VmModificationCondition.PoweredOffOrRunning(state);
+    }
 
-        if (!pathResponse.Success) return Failure(pathResponse);
-        if (!pathResponse.HasData)
-            return ApiResponse.Fail(Properties.Resources.Error_Net_AllocNotFound, kind: ApiErrorKind.NotFound);
+    /// <summary>评估网卡 VLAN、带宽、安全或硬件卸载策略字段的修改条件。</summary>
+    /// <param name="isLegacy">目标网卡是否为旧版仿真网卡。</param>
+    /// <param name="propertyName">要修改的 VmNetworkAdapter 策略属性名。</param>
+    /// <param name="state">查询得到的虚拟机电源状态。</param>
+    /// <returns>旧版网卡不支持硬件卸载与组队，其余受支持策略仅允许在关机或运行状态下修改。</returns>
+    public static VmModificationCondition GetFeatureModificationCondition(
+        bool isLegacy,
+        string propertyName,
+        VmState state)
+    {
+        bool isOffload = OffloadFields.Contains(propertyName, StringComparer.Ordinal);
+        bool isSecurity = SecurityFields.Contains(propertyName, StringComparer.Ordinal);
+        bool isVlan = VlanFields.Contains(propertyName, StringComparer.Ordinal);
+        bool isBandwidth = BandwidthFields.Contains(propertyName, StringComparer.Ordinal);
+        if (!isOffload && !isSecurity && !isVlan && !isBandwidth)
+            return VmModificationCondition.Denied(SR.Network_AdapterSettingCategoryUnsupported, ApiErrorKind.InvalidArgument, ConditionReasonCode.UnknownSetting);
+        if (isLegacy && (isOffload || propertyName == nameof(VmNetworkAdapter.TeamingAllowed)))
+            return VmModificationCondition.Unsupported(SR.Network_AdapterSettingCategoryUnsupported);
+        return VmModificationCondition.PoweredOffOrRunning(state);
+    }
 
-        var result = await WmiApi.InvokeAsync(
-            ServiceWql,
-            "RemoveResourceSettings",
-            p => p["ResourceSettings"] = new string[] { pathResponse.Data! });
+    internal static Task<ApiResponse> RemoveNetworkAdapterAsync(Guid vmId, string id)
+    {
+        if (vmId == Guid.Empty)
+            return Task.FromResult(ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument));
+        if (string.IsNullOrWhiteSpace(id))
+            return Task.FromResult(ApiResponse.Fail(SR.Network_QueriedAdapterRequired, kind: ApiErrorKind.InvalidArgument));
 
-        return result;
+        return VmSettingsWriteLock.RunAsync(vmId, async () =>
+        {
+            var ownership = await ValidateAdapterOwnershipAsync(vmId, id);
+            if (!ownership.Success) return ownership;
+
+            var vmState = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
+            if (!vmState.HasData)
+                return vmState.Success
+                    ? ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
+                    : ApiResponse.FromFailure(vmState);
+
+            var condition = GetRemoveAdapterModificationCondition(vmState.Data.Generation, IsLegacyAdapterId(id), vmState.Data.State);
+            if (!condition.CanModify) return condition.ToResponse();
+
+            string escapedId = WmiApi.Escape(id);
+            var pathResponse = await WmiApi.QueryFirstAsync(
+                $"SELECT * FROM {PortSettingClass(id)} WHERE InstanceID = '{escapedId}'",
+                obj => obj.Path.Path);
+
+            if (!pathResponse.Success) return Failure(pathResponse);
+            if (!pathResponse.HasData)
+                return ApiResponse.Fail(Properties.Resources.Error_Net_AllocNotFound, kind: ApiErrorKind.NotFound);
+
+            return await WmiApi.InvokeAsync(
+                ServiceWql,
+                "RemoveResourceSettings",
+                p => p["ResourceSettings"] = new string[] { pathResponse.Data! });
+        });
     }
 
     /// <summary>按网卡连接开关及明确的交换机 GUID 更新连接，不按交换机名称重新匹配。</summary>
@@ -623,6 +711,8 @@ public static partial class VmNetworkService
         {
             var ownership = await ValidateAdapterOwnershipAsync(vmId, id);
             if (!ownership.Success) return new(false, ownership.Error, false, false) { Failure = ApiFailure.From(ownership) };
+            var featureCheck = await ValidateAdapterFeaturesAsync(vmId, id, selection);
+            if (!featureCheck.Success) return new(false, featureCheck.Error, false, false) { Failure = ApiFailure.From(featureCheck) };
             bool securityDone = false, offloadDone = false;
             if (selection.Names.Any(SecurityFields.Contains))
             {
@@ -672,7 +762,7 @@ public static partial class VmNetworkService
     }
 
     private static ApiResponse Failure<T>(ApiResponse<T> result) =>
-        ApiResponse.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
+        ApiResponse.FromFailure(result);
 
     private static async Task<ApiResponse> ValidateAdapterOwnershipAsync(Guid vmId, string id)
     {
@@ -691,10 +781,13 @@ public static partial class VmNetworkService
         return ApiResponse.Ok();
     }
 
+    private static bool IsLegacyAdapterId(string instanceId) =>
+        (instanceId ?? "").Split('\\').Length >= 3;
+
     // 网卡 setting 所在的 WMI 类: 旧版网卡 InstanceID 3 段(Microsoft:VMGUID\DEVICEGUID\0)属 Emulated 类，
     // 两段式 Microsoft:VMGUID\DEVICEGUID 标识对应标准网卡。
     private static string PortSettingClass(string instanceId) =>
-        (instanceId ?? "").Split('\\').Length >= 3
+        IsLegacyAdapterId(instanceId)
             ? "Msvm_EmulatedEthernetPortSettingData"
             : "Msvm_SyntheticEthernetPortSettingData";
 

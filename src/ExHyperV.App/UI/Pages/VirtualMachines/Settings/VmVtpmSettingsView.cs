@@ -1,5 +1,6 @@
 
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Schema;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.Models;
@@ -24,7 +25,21 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
     private bool settings, policyTab, confirmDisable;
 
     private bool Offline => power == VmState.PoweredOff;
-    private bool CanManageKeys => generation == 2 && Offline;
+    private VmWorkspaceConditionsSnapshot EvaluateWorkspace(bool? bindAvail = null, bool? vbsAvail = null, bool? migAvail = null) =>
+        VmWorkspaceService.EvaluateConditions(new VmWorkspaceConditionInput
+        {
+            VmId = VmId,
+            State = power,
+            Generation = generation,
+            SecurityAvailable = info != null,
+            Shielded = info?.Shielded,
+            TpmEnabled = info?.TpmEnabled,
+            BindToHostTpmAvailable = bindAvail ?? info?.BindToHostTpm.HasValue,
+            VbsOptOutAvailable = vbsAvail ?? info?.VirtualizationBasedSecurityOptOut.HasValue,
+            MigratableAvailable = migAvail ?? info?.MigrationDisabled.HasValue,
+        });
+    private VmFieldConditionSnapshot KeyChangeCondition => EvaluateWorkspace().Fields[VmWorkspaceFieldKeys.VtpmManageKeys];
+    private bool CanManageKeys => KeyChangeCondition.CanModify;
     private bool CanEdit => CanManageKeys && info?.Shielded == false;
     private bool MissingKey => info is { TpmEnabled: true, HasLocalKey: false } &&
         (info.KeyProtectorConfigured == false || info.KeyReadError == null);
@@ -136,7 +151,20 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
                 return;
             }
             confirmDisable = false;
-            await RunAsync(() => ApplyAsync(VmSecurityService.SetTpmAsync(VmId, true)));
+            await RunAsync(async () =>
+            {
+                try { await ApplyAsync(VmSecurityService.SetTpmAsync(VmId, true)); }
+                catch
+                {
+                    if (!IsStopped)
+                    {
+                        Updating = true;
+                        try { toggle.IsOn = enabled; }
+                        finally { Updating = false; }
+                    }
+                    throw;
+                }
+            });
         };
 
         var header = Header(
@@ -171,9 +199,12 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
         }
 
         var bound = hosts?.FirstOrDefault(h => h.IsLocal) ?? hosts?.FirstOrDefault(h => h.IsOwner);
+        string? cleanKeyReadError = string.IsNullOrWhiteSpace(info?.KeyReadError)
+            ? null
+            : CoreMessageResolver.PresentRaw(info.KeyReadError).Summary;
         string binding = generation != 2
             ? L10n.Get("Host_Gpu_Unsupported")
-            : info?.KeyReadError ?? (bound == null ? L10n.Get("Vtpm_Unbound") : bound.IsLocal ? L10n.Format("Vtpm_CurrentHostLabel", Environment.MachineName) : bound.Name);
+            : cleanKeyReadError ?? (bound == null ? L10n.Get("Vtpm_Unbound") : bound.IsLocal ? L10n.Format("Vtpm_CurrentHostLabel", Environment.MachineName) : bound.Name);
 
         string? file = generation == 2 ? info?.GuestStateFile : null;
         string stateFileText = generation != 2
@@ -201,9 +232,20 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             if (bar.Child is Grid g)
             {
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var btn = Command(L10n.Get("Vtpm_RebindHost"), ReissueAsync);
-                Grid.SetColumn(btn, 2);
-                g.Children.Add(btn);
+                var btn = Command(L10n.Get("Vtpm_RebindHost"), ReissueAsync, CanManageKeys);
+                FrameworkElement hostElement = btn;
+                if (!CanManageKeys)
+                {
+                    var wrapper = new Border
+                    {
+                        Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                        Child = btn
+                    };
+                    ToolTipService.SetToolTip(wrapper, KeyChangeCondition.Reason ?? L10n.Get("Common_ModifyWhenOff"));
+                    hostElement = wrapper;
+                }
+                Grid.SetColumn(hostElement, 2);
+                g.Children.Add(hostElement);
             }
             panel.Children.Add(bar);
         }
@@ -226,7 +268,8 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
 
     private void BuildKeys()
     {
-        string keyLockTip = generation != 2 ? L10n.Get("Vtpm_OnlyGen2") : L10n.Get("Common_ModifyWhenOff");
+        string keyLockTip = KeyChangeCondition.Reason
+            ?? (generation != 2 ? L10n.Get("Vtpm_OnlyGen2") : L10n.Get("Common_ModifyWhenOff"));
 
         panel.Children.Add(SettingCard(
             this,
@@ -246,9 +289,22 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             disabledTooltip: CanManageKeys ? L10n.Get("Vtpm_NoPreviousKey") : keyLockTip));
 
         bool canGrant = CanManageKeys && info?.HasLocalKey == true;
+        var exportBtn = Command(L10n.Get("Vtpm_ExportCertificate"), ExportAsync, CanManageKeys);
+        var addAuthBtn = Command(L10n.Get("Vtpm_AddAuthorization"), ImportAsync, canGrant);
+        FrameworkElement WrapWithTip(Button button, string? tip)
+        {
+            if (button.IsEnabled || string.IsNullOrWhiteSpace(tip)) return button;
+            var wrapper = new Border
+            {
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Child = button
+            };
+            ToolTipService.SetToolTip(wrapper, tip);
+            return wrapper;
+        }
         var grantActions = Actions(
-            Command(L10n.Get("Vtpm_ExportCertificate"), ExportAsync, generation == 2),
-            Command(L10n.Get("Vtpm_AddAuthorization"), ImportAsync, canGrant));
+            WrapWithTip(exportBtn, keyLockTip),
+            WrapWithTip(addAuthBtn, CanManageKeys ? L10n.Get("Vtpm_MissingHostKey") : keyLockTip));
 
         var hostList = new StackPanel { Spacing = 6 };
         if (info is { HasLocalKey: false, KeyReadError: null, LocalSigningThumbprint: { } localThumb })
@@ -280,11 +336,11 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
                 revoke));
         }
 
-        if (info?.KeyReadError is { } error)
+        if (!string.IsNullOrWhiteSpace(info?.KeyReadError))
         {
             hostList.Children.Add(new TextBlock
             {
-                Text = error,
+                Text = CoreMessageResolver.PresentRaw(info.KeyReadError).Summary,
                 FontSize = 12,
                 Foreground = ThemeHelper.ThemeBrush(this, "SystemFillColorCautionBrush"),
                 TextWrapping = TextWrapping.Wrap
@@ -297,8 +353,8 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             L10n.Get("Vtpm_AuthorizationHelp"),
             grantActions,
             below: hostList.Children.Count > 0 ? hostList : null,
-            enabled: generation == 2 && Offline,
-            disabledTooltip: generation != 2 ? L10n.Get("Vtpm_OnlyGen2") : L10n.Get("Cond_PoweredOff"),
+            enabled: CanManageKeys,
+            disabledTooltip: keyLockTip,
             isHardUnsupported: generation != 2));
     }
 
@@ -373,7 +429,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             {
                 XamlRoot = XamlRoot,
                 Title = L10n.Get("Vtpm_VerifyCertificate"),
-                Content = grant.Error,
+                Content = CoreMessageResolver.ResolveError(grant),
                 PrimaryButtonText = L10n.Get("Vtpm_SelectHostXml"),
                 CloseButtonText = L10n.Get("Common_Cancel")
             };
@@ -387,36 +443,44 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
 
     private void BuildPolicy()
     {
-        var first = PolicyCard(
-            L10n.Get("Vtpm_BindPhysicalTpm"),
-            L10n.Get("Vtpm_BindPhysicalTpmHelp"),
-            VtpmPolicy.BindToHostTpm,
-            info?.BindToHostTpm);
-
-        var second = PolicyCard(
-            L10n.Get("Vtpm_DisableVbs"),
-            L10n.Get("Vtpm_DisableVbsHelp"),
-            VtpmPolicy.VirtualizationBasedSecurityOptOut,
-            info?.VirtualizationBasedSecurityOptOut);
-
-        var third = PolicyCard(
-            L10n.Get("Vtpm_DisallowMigration"),
-            L10n.Get("Vtpm_DisallowMigrationHelp"),
-            VtpmPolicy.DisableMigration,
-            info?.MigrationDisabled);
-
         var grid = new Grid { ColumnSpacing = 12, RowSpacing = 12 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        grid.Children.Add(first);
-        Grid.SetColumn(second, 1);
-        grid.Children.Add(second);
-        Grid.SetRow(third, 1);
-        Grid.SetColumnSpan(third, 2);
-        grid.Children.Add(third);
+        int row = 0;
+        int col = 0;
+        foreach (var item in UiSchemaCatalog.VtpmPoliciesSection.Items)
+        {
+            var card = PolicyCard(item);
+            bool span2 = item.Span >= 2;
+            if (span2 && col > 0)
+            {
+                row++;
+                col = 0;
+            }
+            while (grid.RowDefinitions.Count <= row)
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            Grid.SetRow(card, row);
+            Grid.SetColumn(card, col);
+            if (span2) Grid.SetColumnSpan(card, 2);
+            grid.Children.Add(card);
+
+            if (span2)
+            {
+                row++;
+                col = 0;
+            }
+            else if (col == 0)
+            {
+                col = 1;
+            }
+            else
+            {
+                row++;
+                col = 0;
+            }
+        }
         panel.Children.Add(grid);
 
         if (generation != 2)
@@ -429,41 +493,76 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
         }
     }
 
-    private Border PolicyCard(string title, string help, VtpmPolicy policy, bool? value)
+    private (VtpmPolicy Policy, bool? Value) ResolveVtpmPolicyBinding(string itemId) => itemId switch
     {
+        "bindToHostTpm" => (VtpmPolicy.BindToHostTpm, info?.BindToHostTpm),
+        "vbsOptOut" => (VtpmPolicy.VirtualizationBasedSecurityOptOut, info?.VirtualizationBasedSecurityOptOut),
+        "migrationDisabled" => (VtpmPolicy.DisableMigration, info?.MigrationDisabled),
+        _ => throw new ArgumentOutOfRangeException(nameof(itemId), itemId, null)
+    };
+
+    private Border PolicyCard(UiSchemaFieldDescriptor item)
+    {
+        string title = L10n.Get(item.TitleResxKey);
+        string help = item.HelpResxKey != null ? L10n.Get(item.HelpResxKey) : string.Empty;
+        var (policy, value) = ResolveVtpmPolicyBinding(item.Id);
+
         var toggle = Switch();
-        bool needsTpm = policy == VtpmPolicy.BindToHostTpm && info?.TpmEnabled != true;
-        bool isEnabled = CanEdit && value.HasValue && !needsTpm;
+        var workspace = EvaluateWorkspace(
+            bindAvail: policy == VtpmPolicy.BindToHostTpm ? value.HasValue : null,
+            vbsAvail: policy == VtpmPolicy.VirtualizationBasedSecurityOptOut ? value.HasValue : null,
+            migAvail: policy == VtpmPolicy.DisableMigration ? value.HasValue : null);
+        var condition = workspace.Fields[item.ConditionKey];
+        bool isEnabled = condition.CanModify;
+        bool initialValue = value == true && (policy != VtpmPolicy.BindToHostTpm || info?.TpmEnabled == true);
 
         Updating = true;
-        try { toggle.IsOn = value == true && (policy != VtpmPolicy.BindToHostTpm || info?.TpmEnabled == true); }
+        try { toggle.IsOn = initialValue; }
         finally { Updating = false; }
         toggle.IsEnabled = isEnabled;
 
-        string? disabledTip = generation != 2
-            ? L10n.Get("Vtpm_OnlyGen2")
-            : !Offline
-                ? L10n.Get("Common_ModifyWhenOff")
-                : info?.Shielded == true
-                    ? L10n.Get("Vtpm_ShieldingLock")
-                    : value == null
-                        ? L10n.Get("Vtpm_UnknownPolicy")
-                        : needsTpm
-                            ? L10n.Get("Vtpm_EnableFirst")
-                            : null;
+        string? disabledTip = isEnabled ? null : condition.Reason;
+        FrameworkElement toggleHost = toggle;
+        if (!isEnabled && !string.IsNullOrWhiteSpace(disabledTip))
+        {
+            var wrapper = new Border
+            {
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Child = toggle
+            };
+            ToolTipService.SetToolTip(wrapper, disabledTip);
+            toggleHost = wrapper;
+        }
+        else
+        {
+            ToolTipService.SetToolTip(toggle, L10n.Format("Common_ToggleLabel", title));
+        }
 
-        ToolTipService.SetToolTip(toggle, disabledTip ?? L10n.Format("Common_ToggleLabel", title));
         toggle.Toggled += async (_, _) =>
         {
             if (Updating || IsBusy || IsStopped) return;
-            await RunAsync(() => ApplyAsync(VmSecurityService.SetVtpmPolicyAsync(VmId, policy, toggle.IsOn)));
+            bool nextValue = toggle.IsOn;
+            await RunAsync(async () =>
+            {
+                try { await ApplyAsync(VmSecurityService.SetVtpmPolicyAsync(VmId, policy, nextValue)); }
+                catch
+                {
+                    if (!IsStopped)
+                    {
+                        Updating = true;
+                        try { toggle.IsOn = initialValue; }
+                        finally { Updating = false; }
+                    }
+                    throw;
+                }
+            });
         };
 
         return SettingCard(
             this,
             title,
             help,
-            toggle,
+            toggleHost,
             enabled: isEnabled,
             disabledTooltip: disabledTip);
     }

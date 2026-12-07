@@ -24,8 +24,31 @@ public static partial class VmNetworkService
         return await VmSettingsWriteLock.RunAsync(vmId, async () =>
         {
             var ownership = await ValidateAdapterOwnershipAsync(vmId, id);
-            return ownership.Success ? await ApplyCapturedFeatureAsync(id, featureClass, selection) : ownership;
+            if (!ownership.Success) return ownership;
+            var featureCheck = await ValidateAdapterFeaturesAsync(vmId, id, selection);
+            if (!featureCheck.Success) return featureCheck;
+            return await ApplyCapturedFeatureAsync(id, featureClass, selection);
         });
+    }
+
+    private static async Task<ApiResponse> ValidateAdapterFeaturesAsync(
+        Guid vmId,
+        string id,
+        SettingsSelection<VmNetworkAdapter> selection)
+    {
+        var vmState = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
+        if (!vmState.HasData)
+            return vmState.Success
+                ? ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound)
+                : ApiResponse.FromFailure(vmState);
+        bool isLegacy = IsLegacyAdapterId(id);
+        foreach (string propertyName in selection.Names)
+        {
+            var condition = GetFeatureModificationCondition(isLegacy, propertyName, vmState.Data.State);
+            if (!condition.CanModify)
+                return condition.ToResponse();
+        }
+        return ApiResponse.Ok();
     }
 
     private static Task<ApiResponse> ApplyCapturedFeatureAsync(string id, string featureClass, SettingsSelection<VmNetworkAdapter> selection)

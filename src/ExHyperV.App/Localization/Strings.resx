@@ -4209,4 +4209,8 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   </data>
   <data name="Wizard_CreateInProgressCloseBlocked" xml:space="preserve"><value>Virtual machine creation is in progress. Please wait for it to finish before closing or switching views.</value></data>
   <data name="Cpu_Cond_DynMemFoldTopology" xml:space="preserve"><value>When dynamic memory is enabled, Hyper-V folds virtual NUMA and socket topology into a single socket and single node</value></data>
+  <data name="Gpu_StateRequired" xml:space="preserve"><value>Only available when the VM is powered off or running</value></data>
+  <data name="Cp_StateRequired" xml:space="preserve"><value>Checkpoints cannot be modified while the VM is in its current state</value></data>
+  <data name="Host_Set_PathPartialFailed" xml:space="preserve"><value>Default VM path updated, but updating the default virtual hard disk path failed: {0}</value></data>
+  <data name="Host_Net_SwitchPartialFailed" xml:space="preserve"><value>Switch renamed to “{0}”, but updating its configuration failed: {1}</value></data>
 </root>

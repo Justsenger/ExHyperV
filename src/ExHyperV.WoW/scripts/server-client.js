@@ -69,6 +69,40 @@ export function getBrowserConnectionHint(serverUrl) {
   return '';
 }
 
+function attachStructuredErrorFields(error, reply, fallbackSummary = '') {
+  if (!reply || typeof reply !== 'object') {
+    error.summary = String(error.message || fallbackSummary || '').trim();
+    error.detail = '';
+    error.errorKind = '';
+    error.diagnosticCode = '';
+    error.diagnosticArgs = [];
+    error.code = undefined;
+    error.errorSource = '';
+    error.payload = reply ?? null;
+    return error;
+  }
+  const rawSummary = pickField(reply, 'error', 'Error', 'message', 'Message');
+  const rawDetail = pickField(reply, 'errorDetail', 'ErrorDetail', 'detail', 'Detail');
+  const rawKind = pickField(reply, 'errorKind', 'ErrorKind');
+  const rawDiagCode = pickField(reply, 'diagnosticCode', 'DiagnosticCode');
+  const rawDiagArgs = pickField(reply, 'diagnosticArgs', 'DiagnosticArgs');
+  const rawCode = pickField(reply, 'code', 'Code');
+  const rawSource = pickField(reply, 'errorSource', 'ErrorSource');
+  const summarySource =
+    rawSummary !== undefined && rawSummary !== null && String(rawSummary).trim() !== ''
+      ? rawSummary
+      : (error.message || fallbackSummary || '');
+  error.summary = String(summarySource).trim();
+  error.detail = rawDetail !== undefined && rawDetail !== null ? String(rawDetail) : '';
+  error.errorKind = rawKind !== undefined && rawKind !== null ? String(rawKind) : '';
+  error.diagnosticCode = rawDiagCode !== undefined && rawDiagCode !== null ? String(rawDiagCode) : '';
+  error.diagnosticArgs = Array.isArray(rawDiagArgs) ? rawDiagArgs.map((item) => String(item ?? '')) : [];
+  error.code = rawCode;
+  error.errorSource = rawSource !== undefined && rawSource !== null ? String(rawSource) : '';
+  error.payload = reply;
+  return error;
+}
+
 export function unwrapApiResponse(rawResult) {
   if (!rawResult || typeof rawResult !== 'object') return rawResult;
   const hasSuccess = pickField(rawResult, 'Success', 'success') !== undefined;
@@ -78,13 +112,18 @@ export function unwrapApiResponse(rawResult) {
   if (hasSuccess) {
     const ok = Boolean(pickField(rawResult, 'Success', 'success'));
     if (!ok) {
-      throw new Error(err || t('宿主机操作失败'));
+      const fallback = t('宿主机操作失败');
+      const error = new Error(err || fallback);
+      throw attachStructuredErrorFields(error, rawResult, fallback);
     }
     if (data !== undefined || hasData !== undefined) return data;
     return rawResult;
   }
   if (hasData !== undefined) {
-    if (!hasData && err) throw new Error(err);
+    if (!hasData && err) {
+      const error = new Error(err);
+      throw attachStructuredErrorFields(error, rawResult, err);
+    }
     return data;
   }
   return rawResult;
@@ -224,7 +263,7 @@ export function createServerClient(hooks = {}) {
       const formatted = formatHttpFailure(response.status, payload, root, `${method} ${url}`);
       const error = new Error(formatted);
       error.status = response.status;
-      error.payload = payload;
+      attachStructuredErrorFields(error, payload, formatted);
       if (response.status === 401 && !overrideBaseUrl && baseUrl) {
         const wasConnected = Boolean(serverInfo);
         clearStoredSession(root);
@@ -468,7 +507,13 @@ export function createServerClient(hooks = {}) {
     }
 
     if (reply && pickField(reply, 'success', 'Success') === false) {
-      throw new Error(pickField(reply, 'error', 'Error') || tf('调用 {0} 失败', apiId));
+      const fallback = tf('调用 {0} 失败', apiId);
+      const rawErr = pickField(reply, 'error', 'Error');
+      const msg = rawErr !== undefined && rawErr !== null && String(rawErr).trim() !== ''
+        ? String(rawErr).trim()
+        : fallback;
+      const error = new Error(msg);
+      throw attachStructuredErrorFields(error, reply, fallback);
     }
     const rawResult = reply ? pickField(reply, 'result', 'Result') ?? null : null;
     if (opts.retainResult) {

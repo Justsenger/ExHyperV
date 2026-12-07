@@ -9,8 +9,9 @@ import { loadCoreApiDocs } from './src/data/core-api-docs.mjs';
 
 const websiteRoot = path.dirname(fileURLToPath(import.meta.url));
 const exhypervWowRoot = path.resolve(websiteRoot, '../src/ExHyperV.WoW');
+const exhypervCoreContractsRoot = path.resolve(websiteRoot, '../src/ExHyperV.Core/Contracts');
 const winOnWebRoot = path.resolve(websiteRoot, '../../WinOnWeb');
-const fsAllow = [websiteRoot, exhypervWowRoot];
+const fsAllow = [websiteRoot, exhypervWowRoot, exhypervCoreContractsRoot];
 if (fs.existsSync(winOnWebRoot)) {
   fsAllow.push(winOnWebRoot);
 }

@@ -87,9 +87,16 @@ internal static partial class ApiDocument
                 File.WriteAllText(path, generated, new UTF8Encoding(false));
                 File.WriteAllText(modelPath, model, new UTF8Encoding(false));
                 File.WriteAllText(helpPath, help, new UTF8Encoding(false));
+                int fixtureCount = WriteFixtures(root);
+                var uiSchema = WriteUiSchema(root, scan);
+                Console.WriteLine($"API 文档、夹具与 UI Schema 已生成：{scan.Types.Count} 类型，{scan.Types.Sum(t => t.Members.Count)} 成员，{fixtureCount} 份夹具，{uiSchema.Sections} 分节（{uiSchema.SchemaSections} schema），{uiSchema.Items} 字段，{uiSchema.BespokeCanvases} 专用画布，示例不执行。");
+                return 0;
             }
-            else if (!File.Exists(helpPath) || File.ReadAllText(helpPath).Replace("\r\n", "\n") != help || generated != original || !File.Exists(modelPath) || File.ReadAllText(modelPath).Replace("\r\n", "\n") != model) throw new InvalidOperationException("API.md 已过期。运行 --write，检查文档差异后与源码一起保存。");
-            Console.WriteLine($"API 文档{(args[0] == "--write" ? "已生成" : "同步检查通过")}：{scan.Types.Count} 类型，{scan.Types.Sum(t => t.Members.Count)} 成员；示例不执行。");
+            if (!File.Exists(helpPath) || File.ReadAllText(helpPath).Replace("\r\n", "\n") != help || generated != original || !File.Exists(modelPath) || File.ReadAllText(modelPath).Replace("\r\n", "\n") != model)
+                throw new InvalidOperationException("API.md 已过期。运行 --write，检查文档差异后与源码一起保存。");
+            int checkedFixtures = CheckFixtures(root);
+            var checkedUiSchema = CheckUiSchema(root, scan);
+            Console.WriteLine($"API 文档、夹具与 UI Schema 同步检查通过：{scan.Types.Count} 类型，{scan.Types.Sum(t => t.Members.Count)} 成员，{checkedFixtures} 份夹具，{checkedUiSchema.Sections} 分节（{checkedUiSchema.SchemaSections} schema），{checkedUiSchema.Items} 字段，{checkedUiSchema.BespokeCanvases} 专用画布，示例不执行。");
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }

@@ -48,12 +48,17 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
             SettingsCache.Invalidate(id, VmSettingsCache.PcieSettings);
     }
 
+    protected override void OnPowerStateChanged(VmState resolvedPower, bool isActiveView) =>
+        UpdatePowerState(resolvedPower);
+
     internal void UpdatePowerState(VmState value)
     {
         observedPower = value;
         if (power == value || IsStopped || settings == null) return;
         power = value;
         if (page == Page.List) RenderList();
+        else if (page == Page.Picker && pickerAddButton != null)
+            pickerAddButton.IsEnabled = power == VmState.PoweredOff && selected.Count != 0;
     }
 
     private void BeginPage(Page next)
@@ -70,19 +75,33 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
     {
         BeginPage(Page.List);
         if (settings == null) return;
+        var powerCondition = VmModificationCondition.PoweredOff(power);
+        string? powerLockReason = powerCondition.CanModify ? null : CoreMessageResolver.ResolveConditionReason(powerCondition);
         bool empty = settings.Devices.Count == 0;
         var add = AddDeviceCard(this, T("AddDevice"), empty);
-        add.Click += async (_, _) => await RunAsync(OpenPickerAsync);
-        body.Children.Add(add);
+        add.Click += async (_, _) =>
+        {
+            if (power != VmState.PoweredOff) return;
+            await RunAsync(OpenPickerAsync);
+        };
+        body.Children.Add(WithLock(add, powerLockReason));
 
         foreach (var device in settings.Devices)
         {
             string key = device.DeviceInstanceId + "|" + device.Path;
             bool open = expanded.Contains(key);
             void Toggle() { if (!expanded.Remove(key)) expanded.Add(key); RenderList(); }
-            var disconnect = IconButton(this, "\uF60A", T("Disconnect"), () => _ = RunAsync(() => DisconnectAsync(device)), useFluentFont: true);
+            string? disconnectLock = string.IsNullOrEmpty(device.Path) || string.IsNullOrEmpty(device.DeviceInstanceId)
+                ? T("IdentityChanged")
+                : powerLockReason;
+            var disconnect = IconButton(this, "\uF60A", T("Disconnect"), () =>
+            {
+                if (power != VmState.PoweredOff) return;
+                _ = RunAsync(() => DisconnectAsync(device));
+            }, useFluentFont: true);
+            if (disconnectLock != null) ToolTipService.SetToolTip(disconnect, null);
             var actions = Actions(4,
-                WithLock(disconnect, string.IsNullOrEmpty(device.Path) || string.IsNullOrEmpty(device.DeviceInstanceId) ? T("IdentityChanged") : null),
+                WithLock(disconnect, disconnectLock),
                 ExpandButton(this, open, Toggle));
             var title = Identity(device.Name, device.ClassType);
             var headerButton = new Button
@@ -113,11 +132,12 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
         try { await LoadAsync(); }
         catch (Exception ex) when (result.Step != PcieAssignmentStep.Completed)
         {
-            ShowError(L10n.Format("SettingsView_ReadbackSuffix", result.Message, CoreMessageResolver.ResolveException(ex)));
+            var presented = CoreMessageResolver.PresentRaw(result.Message);
+            ShowError(L10n.Format("SettingsView_ReadbackSuffix", presented.Summary, CoreMessageResolver.ResolveException(ex)), null, null, presented.Detail);
             return;
         }
         if (result.Step == PcieAssignmentStep.Completed) ShowAppliedToast(F("Returned", device.Name));
-        else ShowError(result.Message);
+        else ShowError(CoreMessageResolver.PresentRaw(result.Message));
     }
 
     private Grid Details(string type, string vendor, string id, string path, IReadOnlyList<PcieIncludedDevice>? includedDevices = null)
@@ -319,12 +339,20 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
 
     private static Border WithLock(Button button, string? reason)
     {
-        var host = new Border { Child = button, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+        var host = new Border
+        {
+            Child = button,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            HorizontalAlignment = button.HorizontalAlignment,
+            VerticalAlignment = button.VerticalAlignment
+        };
         if (reason != null)
         {
+            string cleanReason = CoreMessageResolver.CleanDisplayText(reason);
             button.IsEnabled = false;
-            AutomationProperties.SetHelpText(button, reason);
-            ToolTipService.SetToolTip(host, reason);
+            AutomationProperties.SetHelpText(button, cleanReason);
+            ToolTipService.SetToolTip(host, cleanReason);
+            host.Tapped += (_, e) => e.Handled = true;
         }
         return host;
     }
@@ -339,7 +367,7 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
 
     private static bool SameId(string a, string b) => StringComparer.OrdinalIgnoreCase.Equals(a, b);
     private static TData Data<TData>(ApiResponse<TData> response) => response.HasData
-        ? response.Data! : throw new InvalidOperationException(CoreMessageResolver.ResolveError(response));
+        ? response.Data! : throw new CoreOperationException(ApiResponse.FromFailure(response));
     private static string T(string key) => L10n.Get("Pcie_" + key);
     private static string F(string key, params object?[] args) => L10n.Format("Pcie_" + key, args);
 }

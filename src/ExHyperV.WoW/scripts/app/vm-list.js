@@ -12,22 +12,41 @@ export function createVmList(appCtx) {
 
  // 'collapsed' | 'always' | 'off'
 
-  const vmGroupsState = [
-    {
-      id: 'grp-dev',
-      name: tk('开发环境'),
-      collapsed: false,
-      vmIds: appCtx.activeVms[1] ? [appCtx.activeVms[1].id] : []
+  function buildDemoVmGroups(vms) {
+    const list = Array.isArray(vms) ? vms : [];
+    const byName = new Map();
+    for (const vm of list) {
+      const gName = String(vm?.groupName || '').trim();
+      if (!gName || !vm?.id) continue;
+      if (!byName.has(gName)) byName.set(gName, []);
+      byName.get(gName).push(vm.id);
     }
-  ];
+    if (byName.size > 0) {
+      return [...byName.entries()].map(([name, vmIds], idx) => ({
+        id: `grp-fixture-${idx + 1}`,
+        name,
+        collapsed: false,
+        vmIds
+      }));
+    }
+    return [
+      {
+        id: 'grp-dev',
+        name: tk('开发环境'),
+        collapsed: false,
+        vmIds: list[1] ? [list[1].id] : []
+      }
+    ];
+  }
+
+  const vmGroupsState = buildDemoVmGroups(appCtx.activeVms);
 
   function resetDemoVmGroups() {
-    vmGroupsState.splice(0, vmGroupsState.length, {
-      id: 'grp-dev',
-      name: t('开发环境'),
-      collapsed: false,
-      vmIds: VM_ITEMS[1] ? [VM_ITEMS[1].id] : []
-    });
+    const next = buildDemoVmGroups(appCtx.activeVms?.length ? appCtx.activeVms : VM_ITEMS);
+    vmGroupsState.splice(0, vmGroupsState.length, ...next.map((g) => ({
+      ...g,
+      name: g.id === 'grp-dev' ? t('开发环境') : g.name
+    })));
   }
 
   function syncLiveVmGroups(rawGroups) {

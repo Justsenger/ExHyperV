@@ -49,8 +49,7 @@ namespace ExHyperV.Services
             if (!Enum.IsDefined(action)) return InvalidAction();
             var identity = await VmIdentity.ResolveAsync(vmName).ConfigureAwait(false);
             if (!identity.HasData)
-                return ApiResponse.Fail(identity.Error, identity.Code, identity.ErrorSource,
-                    identity.Exception, identity.ErrorKind);
+                return ApiResponse.FromFailure(identity);
             return await ExecuteControlActionAsync(identity.Data, action).ConfigureAwait(false);
         }
 

@@ -108,8 +108,12 @@ public sealed partial class VmStorageSettingsView
                 if (d.IgnoreId)
                     fix = InlineCommand(L10n.Get("Storage_DisableForce"), () => { d.IgnoreId = false; InspectParent(); }, canEditParent);
                 else if (d.ParentChain is { Status: VmDiskChainStatus.IdMismatch, Nodes.Count: 2 })
-                    fix = InlineCommand(L10n.Get("Storage_ForceConnect"), () => { d.IgnoreId = true; InspectParent(); }, canEditParent,
-                        L10n.Get("Storage_ForceConnectHelp"));
+                {
+                    string forceTip = L10n.Get("Storage_ForceConnectHelp");
+                    var forceBtn = InlineCommand(L10n.Get("Storage_ForceConnect"), () => { d.IgnoreId = true; InspectParent(); }, canEditParent,
+                        canEditParent ? forceTip : null);
+                    fix = canEditParent ? forceBtn : WrapDisabledTooltip(forceBtn, forceTip);
+                }
                 feedback.Content = ChainSummary(d.ParentChain, fix);
             }
         }

@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 5c557ede5109a180bc60cac5b058227ac00fc9661a3b2ec3d24903573b95ed9e -->
+<!-- source-sha256: dba6d452b0f2d08ed6f7202a676dddd747d14601ed4dfe71b6c30cee7b2c825a -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -677,8 +677,11 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
+| [` VmFieldConditionSnapshot `](#api-ee7c6c403b00ef3a) | ` ExHyperV.Models ` | 工作区单个设置项在当前虚拟机上下文下的修改条件快照。 |
 | [` VmInstance `](#api-bcb2ffa2f3865a82) | ` ExHyperV.Models ` | 虚拟机清单及详情的可变模型；包含配置、查询时的状态和可独立刷新的性能样本。 |
 | [` VmState `](#api-add6eece8fedcd7e) | ` ExHyperV.Models ` | 虚拟机当前的运行状态；不包含后端状态码。 |
+| [` VmWorkspaceConditionInput `](#api-3963ec1fb00a1e11) | ` ExHyperV.Models ` | 用于离线或实时评估虚拟机工作区修改条件快照的输入上下文。 |
+| [` VmWorkspaceConditionsSnapshot `](#api-744e3f5daf16054e) | ` ExHyperV.Models ` | 单台虚拟机工作区页面级修改条件快照与确定性修订摘要。 |
 | [` VmConfigurationState `](#api-4c35b7ba174517dd) | ` ExHyperV.Services ` | 一次设置操作需要的当前 VM 状态；无后台任务或进程级会话。 |
 | [` VmFeatureDiagnostics `](#api-f0d3c30afabb2deb) | ` ExHyperV.Services ` | 虚拟机特性兼容性诊断模块。 |
 | [` VmInventorySnapshot `](#api-b63adbe1d39ffbae) | ` ExHyperV.Services ` | 一次虚拟机清单视图，包含虚拟机及未完整取得的可选信息。 |
@@ -699,6 +702,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | [` VmQueryValue<T> `](#api-78b4a43e7de4c00e) | ` ExHyperV.Services ` | 带类型的字段结果；读取 Value 前必须检查 HasValue。 |
 | [` VmQueryValueState `](#api-4c2beb579a79ea91) | ` ExHyperV.Services ` | 一次读取的状态；只有 Available 的 Value 才是本次有效数据。 |
 | [` VmSettingsSnapshot<T> `](#api-6cbffda7f312d0d5) | ` ExHyperV.Services ` | 一次配置读取的值、字段状态和采集时间。 |
+| [` VmWorkspaceService `](#api-979a2ca817ce08a0) | ` ExHyperV.Services ` | 聚合虚拟机页面级修改条件快照与修订摘要的只读工作区服务。 |
 
 **基本信息**
 
@@ -9369,6 +9373,155 @@ public PerformanceSampleInfo WriteOperationsSample { get; } = new(PerformanceSam
 
 WriteOperationsPerSecond 本次采样的状态和时间，缺测时保留此前的数值。
 
+<a id="api-ee7c6c403b00ef3a"></a>
+
+### `VmFieldConditionSnapshot` record 类
+
+工作区单个设置项在当前虚拟机上下文下的修改条件快照。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | record 类 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 虚拟机 |
+| 源文件 | ` Management/VirtualMachines/Workspace/VmWorkspaceModels.cs ` |
+
+#### 成员概览
+
+**构造函数**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public VmFieldConditionSnapshot(bool Available, bool CanModify, ConditionReasonCode ReasonCode, IReadOnlyList<string> ReasonArgs, string? Reason, VmState? RequiredState, bool IsHardUnsupported) `](#api-e6e2af900f0260ba) |  |
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public bool Available { get; init; } `](#api-3372053e89c89ac4) | 当前宿主与虚拟机配置是否提供且成功读取了该设置项。 |
+| [` public bool CanModify { get; init; } `](#api-e01d3016844d58e9) | 是否允许在当前状态下修改该设置项。 |
+| [` public bool IsHardUnsupported { get; init; } `](#api-98f5a1bbbee53c67) | 是否属于属性缺失、硬件架构、代数或版本限制导致的硬不支持。 |
+| [` public string? Reason { get; init; } `](#api-73849c36893197f1) | 按当前界面语言清洗后的不可修改原因，允许修改时为 null。 |
+| [` public IReadOnlyList<string> ReasonArgs { get; init; } `](#api-f17bba878121f2c7) | 配合 ReasonCode 使用的可选格式化参数。 |
+| [` public ConditionReasonCode ReasonCode { get; init; } `](#api-8feb476997f431d5) | 语言无关的前置条件原因码，允许修改时为 None。 |
+| [` public VmState? RequiredState { get; init; } `](#api-1b90664e05c35349) | 修改前需要达到的电源状态，无电源状态要求时为 null。 |
+
+#### 详细说明
+
+```csharp
+public sealed record VmFieldConditionSnapshot(
+    bool Available,
+    bool CanModify,
+    ConditionReasonCode ReasonCode,
+    IReadOnlyList<string> ReasonArgs,
+    string? Reason,
+    VmState? RequiredState,
+    bool IsHardUnsupported)
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `Available` | 当前宿主与虚拟机配置是否提供且成功读取了该设置项。 |
+| `CanModify` | 是否允许在当前状态下修改该设置项。 |
+| `ReasonCode` | 语言无关的前置条件原因码，允许修改时为 None。 |
+| `ReasonArgs` | 配合 ReasonCode 使用的可选格式化参数。 |
+| `Reason` | 按当前界面语言清洗后的不可修改原因，允许修改时为 null。 |
+| `RequiredState` | 修改前需要达到的电源状态，无电源状态要求时为 null。 |
+| `IsHardUnsupported` | 是否属于属性缺失、硬件架构、代数或版本限制导致的硬不支持。 |
+
+#### 构造函数说明
+
+<a id="api-e6e2af900f0260ba"></a>
+
+##### 创建字段修改条件快照对象（主构造器）
+
+```csharp
+public VmFieldConditionSnapshot(bool Available, bool CanModify, ConditionReasonCode ReasonCode, IReadOnlyList<string> ReasonArgs, string? Reason, VmState? RequiredState, bool IsHardUnsupported);
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `Available` | 当前宿主与虚拟机配置是否提供且成功读取了该设置项。 |
+| `CanModify` | 是否允许在当前状态下修改该设置项。 |
+| `ReasonCode` | 语言无关的前置条件原因码，允许修改时为 None。 |
+| `ReasonArgs` | 配合 ReasonCode 使用的可选格式化参数。 |
+| `Reason` | 按当前界面语言清洗后的不可修改原因，允许修改时为 null。 |
+| `RequiredState` | 修改前需要达到的电源状态，无电源状态要求时为 null。 |
+| `IsHardUnsupported` | 是否属于属性缺失、硬件架构、代数或版本限制导致的硬不支持。 |
+
+#### 属性说明
+
+<a id="api-3372053e89c89ac4"></a>
+
+##### 是否可用（record 属性）
+
+```csharp
+public bool Available { get; init; }
+```
+
+当前宿主与虚拟机配置是否提供且成功读取了该设置项。
+
+<a id="api-e01d3016844d58e9"></a>
+
+##### 允许修改（record 属性）
+
+```csharp
+public bool CanModify { get; init; }
+```
+
+是否允许在当前状态下修改该设置项。
+
+<a id="api-98f5a1bbbee53c67"></a>
+
+##### 是否硬不支持（record 属性）
+
+```csharp
+public bool IsHardUnsupported { get; init; }
+```
+
+是否属于属性缺失、硬件架构、代数或版本限制导致的硬不支持。
+
+<a id="api-73849c36893197f1"></a>
+
+##### 不可修改原因（record 属性）
+
+```csharp
+public string? Reason { get; init; }
+```
+
+按当前界面语言清洗后的不可修改原因，允许修改时为 null。
+
+<a id="api-f17bba878121f2c7"></a>
+
+##### 原因参数（record 属性）
+
+```csharp
+public IReadOnlyList<string> ReasonArgs { get; init; }
+```
+
+配合 ReasonCode 使用的可选格式化参数。
+
+<a id="api-8feb476997f431d5"></a>
+
+##### 原因码（record 属性）
+
+```csharp
+public ConditionReasonCode ReasonCode { get; init; }
+```
+
+语言无关的前置条件原因码，允许修改时为 None。
+
+<a id="api-1b90664e05c35349"></a>
+
+##### 所需电源状态（record 属性）
+
+```csharp
+public VmState? RequiredState { get; init; }
+```
+
+修改前需要达到的电源状态，无电源状态要求时为 null。
+
 <a id="api-51ff6610dbb72a26"></a>
 
 ### `VmGpuAssignment` 类
@@ -14814,6 +14967,707 @@ public double? VirtualCapacityGiB { get; }
 ```
 
 将虚拟容量按 1024&#179; 字节换算的 GiB 数值。
+
+<a id="api-3963ec1fb00a1e11"></a>
+
+### `VmWorkspaceConditionInput` 类
+
+用于离线或实时评估虚拟机工作区修改条件快照的输入上下文。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 类 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 虚拟机 |
+| 源文件 | ` Management/VirtualMachines/Workspace/VmWorkspaceModels.cs ` |
+
+#### 成员概览
+
+**构造函数**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public VmWorkspaceConditionInput() `](#api-1462155132288498) | 创建默认的工作区条件评估输入上下文。 |
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public bool AffinityAvailable { get; set; } = true `](#api-a5c9ae04f901c2d5) | 处理器亲和性偏好配置是否可用，默认 true。 |
+| [` public bool BatteryAvailable { get; set; } `](#api-527dc911dd49affe) | 虚拟电池设备模板与开关是否可用。 |
+| [` public bool? BindToHostTpmAvailable { get; set; } `](#api-8f3e5a0f24651fbc) | 宿主是否提供可识别的物理 TPM 绑定策略属性。 |
+| [` public bool BootPciExpressAvailable { get; set; } `](#api-6ab7ba6d0e0da839) | PCIe 启动开关属性是否可用。 |
+| [` public bool CheckpointsAvailable { get; set; } = true `](#api-3cabb755dd338b38) | 检查点操作是否可用，默认 true。 |
+| [` public bool CheckpointsEnabledAvailable { get; set; } `](#api-c6bbfda2969b747d) | 检查点总开关属性是否可用。 |
+| [` public string? ConfigurationVersion { get; set; } `](#api-936b93d486870488) | 虚拟机配置版本文本，例如 12.0，未知时为 null。 |
+| [` public bool ConsoleAvailable { get; set; } `](#api-41e927a702f22092) | 基本控制台开关状态是否已成功读取且可用。 |
+| [` public bool? ConsoleEnabled { get; set; } `](#api-980b2f093cec58cc) | 基本控制台合成显示控制器当前是否已启用，未读取或未知时为 null。 |
+| [` public bool EnhancedAudioInputAvailable { get; set; } `](#api-cb7c3b888d25f1ef) | 增强会话麦克风输入偏好是否可用。 |
+| [` public bool EnhancedAudioOutputAvailable { get; set; } `](#api-fb9c32cad48ebdba) | 增强会话声音输出偏好是否可用。 |
+| [` public bool EnhancedClipboardAvailable { get; set; } `](#api-267bbaf448fae4e6) | 增强会话剪贴板共享偏好是否可用。 |
+| [` public bool FullScsiAvailable { get; set; } `](#api-883564762d6798ed) | 完整 SCSI 命令集开关属性是否可用。 |
+| [` public bool FullScsiEnabled { get; set; } `](#api-cf0efaf916430d8b) | 完整 SCSI 命令集当前是否已启用。 |
+| [` public int Generation { get; set; } = 2 `](#api-18a24417e1825fa4) | 虚拟机代数，默认为 2。 |
+| [` public bool GpuAvailable { get; set; } = true `](#api-0ffd8c83ed2be399) | GPU 分区配置是否可用，默认 true。 |
+| [` public bool? HardwareIsolationSupported { get; set; } `](#api-e33284422b7e27cc) | 宿主是否支持 SNP 或 TDX 硬件隔离，为 null 时默认按不支持处理。 |
+| [` public bool HibernationAvailable { get; set; } `](#api-1ee04c10e534023b) | 来宾休眠开关属性是否可用。 |
+| [` public bool IdentityAvailable { get; set; } = true `](#api-7ce28e4da0adcc21) | 虚拟机标识与分组操作是否可用，默认 true。 |
+| [` public bool? IsArm64Host { get; set; } `](#api-92f6a7aad0b99a32) | 宿主是否为 ARM64 处理器平台，为 null 时按本机原生架构推断。 |
+| [` public bool? IsIntelHost { get; set; } `](#api-7e67018aed216dba) | 宿主是否为 Intel 处理器平台，为 null 时按本机原生架构与厂商同步推断。 |
+| [` public bool LockOnDisconnectAvailable { get; set; } `](#api-40f69e6cffcee8ec) | 控制台断开时锁定开关属性是否可用。 |
+| [` public VmMemorySettings? MemorySettings { get; set; } `](#api-aec4e0aa183874e6) | 已读取的内存配置与支持属性集合，为 null 时内存字段全部标记为不可用。 |
+| [` public bool MetadataAvailable { get; set; } = true `](#api-8e1c0a1aa73efbbf) | 虚拟机自定义元数据操作是否可用，默认 true。 |
+| [` public bool? MigratableAvailable { get; set; } `](#api-ee3c0b73f5534fed) | 宿主是否提供可识别的迁移限制策略属性（0 或 1）。 |
+| [` public bool MmioAvailable { get; set; } = true `](#api-d7d5e244819c8565) | MMIO 内存映射空间配置是否可用，默认 true。 |
+| [` public bool NetworkAdapterIsLegacy { get; set; } `](#api-5ef052309772719d) | 当前评估的网络适配器是否为旧版仿真网卡。 |
+| [` public bool NetworkAvailable { get; set; } = true `](#api-6bbb9fdb4b2f0314) | 网络适配器配置是否可用，默认 true。 |
+| [` public bool NumLockAvailable { get; set; } `](#api-a31c953f0fac1972) | 启动 Num Lock 开关属性是否可用。 |
+| [` public bool PcieDeviceAvailable { get; set; } `](#api-8ccde0cca04653a4) | 已分配 PCIe 设备的来宾呈现模式属性是否可用。 |
+| [` public bool PcieEmulationAvailable { get; set; } `](#api-a8ef658337788f59) | PCIe 模拟开关系统属性是否可用。 |
+| [` public bool PcieEmulationEnabled { get; set; } `](#api-2d4084a210bf4b94) | PCIe 模拟当前是否已启用，已启用时不可再关闭。 |
+| [` public bool PcieTopologyAvailable { get; set; } `](#api-86eac28988754016) | PCIe 拓扑系统属性是否可用。 |
+| [` public VmProcessorSettings? ProcessorSettings { get; set; } `](#api-4bb9dbd5511c5559) | 已读取的处理器配置与支持属性集合，为 null 时处理器字段全部标记为不可用。 |
+| [` public bool ResolutionAvailable { get; set; } `](#api-dedc2ed81e84232d) | 虚拟显示分辨率设置属性是否可用。 |
+| [` public bool ResolutionKnown { get; set; } `](#api-2d0224a9e08874b6) | 当前读取到的分辨率策略是否为已知编码（2、3 或 4）。 |
+| [` public VmSecurityService.VmSecurityInfo? Security { get; set; } `](#api-3c9afae9d04e5e40) | 已读取的安全配置视图，包含安全启动、模板、TPM、加密与屏蔽标记。 |
+| [` public bool SecurityAvailable { get; set; } `](#api-2fb47bedd1a19946) | 虚拟机安全设置是否已成功读取且可用。 |
+| [` public bool SerialAvailable { get; set; } = true `](#api-d524a3caa752cb7f) | 串行端口配置是否可用，默认 true。 |
+| [` public bool? Shielded { get; set; } `](#api-718b23bb8fe4a763) | 屏蔽保护请求标记，未单独提供时回退到 Security.Shielded。 |
+| [` public VmState State { get; set; } = VmState.Unknown `](#api-1d36155e04d72383) | 当前虚拟机电源状态，默认为 Unknown。 |
+| [` public bool StorageAvailable { get; set; } = true `](#api-4e0bc7cfc9d38651) | 存储介质配置是否可用，默认 true。 |
+| [` public bool? TpmEnabled { get; set; } `](#api-6ebce501325e4ce1) | 虚拟 TPM 启用标记，未单独提供时回退到 Security.TpmEnabled。 |
+| [` public bool TurnOffOnGuestRestartAvailable { get; set; } `](#api-2a1d7dafd49acb90) | 来宾重启时关机开关属性是否可用。 |
+| [` public bool? VbsOptOut { get; set; } `](#api-841bdb06365b5101) | 禁用 VBS 策略标记，未读取或未知时为 null。 |
+| [` public bool? VbsOptOutAvailable { get; set; } `](#api-8cbf7257b7ea0ac8) | 宿主是否提供可识别的禁用 VBS 策略属性。 |
+| [` public Guid VmId { get; set; } `](#api-c91cb132c195caa7) | 目标虚拟机的稳定 GUID。 |
+
+#### 详细说明
+
+```csharp
+public sealed class VmWorkspaceConditionInput
+```
+
+调用约定：提供无参构造函数与可写属性以便通过 Server 与 MCP 网关直接进行 JSON 序列化。未提供的可选能力默认按安全关闭策略处理。
+
+#### 构造函数说明
+
+<a id="api-1462155132288498"></a>
+
+##### 创建工作区条件评估输入对象（构造器）
+
+```csharp
+public VmWorkspaceConditionInput();
+```
+
+创建默认的工作区条件评估输入上下文。
+
+#### 属性说明
+
+<a id="api-a5c9ae04f901c2d5"></a>
+
+##### 亲和性可用（属性）
+
+```csharp
+public bool AffinityAvailable { get; set; } = true;
+```
+
+处理器亲和性偏好配置是否可用，默认 true。
+
+<a id="api-527dc911dd49affe"></a>
+
+##### 虚拟电池可用（属性）
+
+```csharp
+public bool BatteryAvailable { get; set; }
+```
+
+虚拟电池设备模板与开关是否可用。
+
+<a id="api-8f3e5a0f24651fbc"></a>
+
+##### 绑定物理 TPM 策略可用（属性）
+
+```csharp
+public bool? BindToHostTpmAvailable { get; set; }
+```
+
+宿主是否提供可识别的物理 TPM 绑定策略属性。
+
+<a id="api-6ab7ba6d0e0da839"></a>
+
+##### PCIe 启动可用（属性）
+
+```csharp
+public bool BootPciExpressAvailable { get; set; }
+```
+
+PCIe 启动开关属性是否可用。
+
+<a id="api-3cabb755dd338b38"></a>
+
+##### 检查点操作可用（属性）
+
+```csharp
+public bool CheckpointsAvailable { get; set; } = true;
+```
+
+检查点操作是否可用，默认 true。
+
+<a id="api-c6bbfda2969b747d"></a>
+
+##### 检查点开关可用（属性）
+
+```csharp
+public bool CheckpointsEnabledAvailable { get; set; }
+```
+
+检查点总开关属性是否可用。
+
+<a id="api-936b93d486870488"></a>
+
+##### 配置版本（属性）
+
+```csharp
+public string? ConfigurationVersion { get; set; }
+```
+
+虚拟机配置版本文本，例如 12.0，未知时为 null。
+
+<a id="api-41e927a702f22092"></a>
+
+##### 基本控制台可用（属性）
+
+```csharp
+public bool ConsoleAvailable { get; set; }
+```
+
+基本控制台开关状态是否已成功读取且可用。
+
+<a id="api-980b2f093cec58cc"></a>
+
+##### 基本控制台已启用（属性）
+
+```csharp
+public bool? ConsoleEnabled { get; set; }
+```
+
+基本控制台合成显示控制器当前是否已启用，未读取或未知时为 null。
+
+<a id="api-cb7c3b888d25f1ef"></a>
+
+##### 增强会话麦克风可用（属性）
+
+```csharp
+public bool EnhancedAudioInputAvailable { get; set; }
+```
+
+增强会话麦克风输入偏好是否可用。
+
+<a id="api-fb9c32cad48ebdba"></a>
+
+##### 增强会话声音输出可用（属性）
+
+```csharp
+public bool EnhancedAudioOutputAvailable { get; set; }
+```
+
+增强会话声音输出偏好是否可用。
+
+<a id="api-267bbaf448fae4e6"></a>
+
+##### 增强会话剪贴板可用（属性）
+
+```csharp
+public bool EnhancedClipboardAvailable { get; set; }
+```
+
+增强会话剪贴板共享偏好是否可用。
+
+<a id="api-883564762d6798ed"></a>
+
+##### 完整 SCSI 命令集可用（属性）
+
+```csharp
+public bool FullScsiAvailable { get; set; }
+```
+
+完整 SCSI 命令集开关属性是否可用。
+
+<a id="api-cf0efaf916430d8b"></a>
+
+##### 完整 SCSI 命令集已启用（属性）
+
+```csharp
+public bool FullScsiEnabled { get; set; }
+```
+
+完整 SCSI 命令集当前是否已启用。
+
+<a id="api-18a24417e1825fa4"></a>
+
+##### 虚拟机代数（属性）
+
+```csharp
+public int Generation { get; set; } = 2;
+```
+
+虚拟机代数，默认为 2。
+
+<a id="api-0ffd8c83ed2be399"></a>
+
+##### GPU 分区可用（属性）
+
+```csharp
+public bool GpuAvailable { get; set; } = true;
+```
+
+GPU 分区配置是否可用，默认 true。
+
+<a id="api-e33284422b7e27cc"></a>
+
+##### 宿主支持硬件隔离（属性）
+
+```csharp
+public bool? HardwareIsolationSupported { get; set; }
+```
+
+宿主是否支持 SNP 或 TDX 硬件隔离，为 null 时默认按不支持处理。
+
+<a id="api-1ee04c10e534023b"></a>
+
+##### 休眠开关可用（属性）
+
+```csharp
+public bool HibernationAvailable { get; set; }
+```
+
+来宾休眠开关属性是否可用。
+
+<a id="api-7ce28e4da0adcc21"></a>
+
+##### 标识与分组可用（属性）
+
+```csharp
+public bool IdentityAvailable { get; set; } = true;
+```
+
+虚拟机标识与分组操作是否可用，默认 true。
+
+<a id="api-92f6a7aad0b99a32"></a>
+
+##### 宿主为 ARM64（属性）
+
+```csharp
+public bool? IsArm64Host { get; set; }
+```
+
+宿主是否为 ARM64 处理器平台，为 null 时按本机原生架构推断。
+
+<a id="api-7e67018aed216dba"></a>
+
+##### 宿主为 Intel（属性）
+
+```csharp
+public bool? IsIntelHost { get; set; }
+```
+
+宿主是否为 Intel 处理器平台，为 null 时按本机原生架构与厂商同步推断。
+
+<a id="api-40f69e6cffcee8ec"></a>
+
+##### 断开时锁定可用（属性）
+
+```csharp
+public bool LockOnDisconnectAvailable { get; set; }
+```
+
+控制台断开时锁定开关属性是否可用。
+
+<a id="api-aec4e0aa183874e6"></a>
+
+##### 内存配置（属性）
+
+```csharp
+public VmMemorySettings? MemorySettings { get; set; }
+```
+
+已读取的内存配置与支持属性集合，为 null 时内存字段全部标记为不可用。
+
+<a id="api-8e1c0a1aa73efbbf"></a>
+
+##### 元数据可用（属性）
+
+```csharp
+public bool MetadataAvailable { get; set; } = true;
+```
+
+虚拟机自定义元数据操作是否可用，默认 true。
+
+<a id="api-ee3c0b73f5534fed"></a>
+
+##### 迁移策略可用（属性）
+
+```csharp
+public bool? MigratableAvailable { get; set; }
+```
+
+宿主是否提供可识别的迁移限制策略属性（0 或 1）。
+
+<a id="api-d7d5e244819c8565"></a>
+
+##### MMIO 可用（属性）
+
+```csharp
+public bool MmioAvailable { get; set; } = true;
+```
+
+MMIO 内存映射空间配置是否可用，默认 true。
+
+<a id="api-5ef052309772719d"></a>
+
+##### 旧版仿真网卡（属性）
+
+```csharp
+public bool NetworkAdapterIsLegacy { get; set; }
+```
+
+当前评估的网络适配器是否为旧版仿真网卡。
+
+<a id="api-6bbb9fdb4b2f0314"></a>
+
+##### 网络适配器可用（属性）
+
+```csharp
+public bool NetworkAvailable { get; set; } = true;
+```
+
+网络适配器配置是否可用，默认 true。
+
+<a id="api-a31c953f0fac1972"></a>
+
+##### 启动 Num Lock 可用（属性）
+
+```csharp
+public bool NumLockAvailable { get; set; }
+```
+
+启动 Num Lock 开关属性是否可用。
+
+<a id="api-8ccde0cca04653a4"></a>
+
+##### PCIe 设备模式可用（属性）
+
+```csharp
+public bool PcieDeviceAvailable { get; set; }
+```
+
+已分配 PCIe 设备的来宾呈现模式属性是否可用。
+
+<a id="api-a8ef658337788f59"></a>
+
+##### PCIe 模拟可用（属性）
+
+```csharp
+public bool PcieEmulationAvailable { get; set; }
+```
+
+PCIe 模拟开关系统属性是否可用。
+
+<a id="api-2d4084a210bf4b94"></a>
+
+##### PCIe 模拟已启用（属性）
+
+```csharp
+public bool PcieEmulationEnabled { get; set; }
+```
+
+PCIe 模拟当前是否已启用，已启用时不可再关闭。
+
+<a id="api-86eac28988754016"></a>
+
+##### PCIe 拓扑可用（属性）
+
+```csharp
+public bool PcieTopologyAvailable { get; set; }
+```
+
+PCIe 拓扑系统属性是否可用。
+
+<a id="api-4bb9dbd5511c5559"></a>
+
+##### 处理器配置（属性）
+
+```csharp
+public VmProcessorSettings? ProcessorSettings { get; set; }
+```
+
+已读取的处理器配置与支持属性集合，为 null 时处理器字段全部标记为不可用。
+
+<a id="api-dedc2ed81e84232d"></a>
+
+##### 显示分辨率可用（属性）
+
+```csharp
+public bool ResolutionAvailable { get; set; }
+```
+
+虚拟显示分辨率设置属性是否可用。
+
+<a id="api-2d0224a9e08874b6"></a>
+
+##### 显示分辨率策略已知（属性）
+
+```csharp
+public bool ResolutionKnown { get; set; }
+```
+
+当前读取到的分辨率策略是否为已知编码（2、3 或 4）。
+
+<a id="api-3c9afae9d04e5e40"></a>
+
+##### 安全配置（属性）
+
+```csharp
+public VmSecurityService.VmSecurityInfo? Security { get; set; }
+```
+
+已读取的安全配置视图，包含安全启动、模板、TPM、加密与屏蔽标记。
+
+<a id="api-2fb47bedd1a19946"></a>
+
+##### 安全配置可用（属性）
+
+```csharp
+public bool SecurityAvailable { get; set; }
+```
+
+虚拟机安全设置是否已成功读取且可用。
+
+<a id="api-d524a3caa752cb7f"></a>
+
+##### 串行端口可用（属性）
+
+```csharp
+public bool SerialAvailable { get; set; } = true;
+```
+
+串行端口配置是否可用，默认 true。
+
+<a id="api-718b23bb8fe4a763"></a>
+
+##### 屏蔽保护已请求（属性）
+
+```csharp
+public bool? Shielded { get; set; }
+```
+
+屏蔽保护请求标记，未单独提供时回退到 Security.Shielded。
+
+<a id="api-1d36155e04d72383"></a>
+
+##### 电源状态（属性）
+
+```csharp
+public VmState State { get; set; } = VmState.Unknown;
+```
+
+当前虚拟机电源状态，默认为 Unknown。
+
+<a id="api-4e0bc7cfc9d38651"></a>
+
+##### 存储介质可用（属性）
+
+```csharp
+public bool StorageAvailable { get; set; } = true;
+```
+
+存储介质配置是否可用，默认 true。
+
+<a id="api-6ebce501325e4ce1"></a>
+
+##### 虚拟 TPM 已启用（属性）
+
+```csharp
+public bool? TpmEnabled { get; set; }
+```
+
+虚拟 TPM 启用标记，未单独提供时回退到 Security.TpmEnabled。
+
+<a id="api-2a1d7dafd49acb90"></a>
+
+##### 来宾重启时关机可用（属性）
+
+```csharp
+public bool TurnOffOnGuestRestartAvailable { get; set; }
+```
+
+来宾重启时关机开关属性是否可用。
+
+<a id="api-841bdb06365b5101"></a>
+
+##### 禁用 VBS 已启用（属性）
+
+```csharp
+public bool? VbsOptOut { get; set; }
+```
+
+禁用 VBS 策略标记，未读取或未知时为 null。
+
+<a id="api-8cbf7257b7ea0ac8"></a>
+
+##### 禁用 VBS 策略可用（属性）
+
+```csharp
+public bool? VbsOptOutAvailable { get; set; }
+```
+
+宿主是否提供可识别的禁用 VBS 策略属性。
+
+<a id="api-c91cb132c195caa7"></a>
+
+##### 虚拟机标识（属性）
+
+```csharp
+public Guid VmId { get; set; }
+```
+
+目标虚拟机的稳定 GUID。
+
+<a id="api-744e3f5daf16054e"></a>
+
+### `VmWorkspaceConditionsSnapshot` record 类
+
+单台虚拟机工作区页面级修改条件快照与确定性修订摘要。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | record 类 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 虚拟机 |
+| 源文件 | ` Management/VirtualMachines/Workspace/VmWorkspaceModels.cs ` |
+
+#### 成员概览
+
+**构造函数**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public VmWorkspaceConditionsSnapshot(Guid VmId, VmState State, int Generation, string ConfigurationVersion, string VmRevision, IReadOnlyDictionary<string, VmFieldConditionSnapshot> Fields) `](#api-7da4caa9c77b8e75) |  |
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public string ConfigurationVersion { get; init; } `](#api-661b939616d71021) | 虚拟机配置版本文本，例如 12.0，未知时为空字符串。 |
+| [` public IReadOnlyDictionary<string, VmFieldConditionSnapshot> Fields { get; init; } `](#api-3a3df3e6d4207e45) | 按规范化条件键索引的字段级修改条件字典。 |
+| [` public int Generation { get; init; } `](#api-f33dd79ba65a88d3) | 虚拟机代数，常见值为 1 或 2，未识别时为 0。 |
+| [` public VmState State { get; init; } `](#api-9c1822f073eb642c) | 本次评估使用的规范化虚拟机电源状态。 |
+| [` public Guid VmId { get; init; } `](#api-2eb9736513eaac73) | 目标虚拟机的稳定 GUID。 |
+| [` public string VmRevision { get; init; } `](#api-bbebab74e4b2b2a1) | 基于虚拟机状态、宿主能力与关键配置计算的 16 位小写十六进制 SHA-256 内容摘要。 |
+
+#### 详细说明
+
+```csharp
+public sealed record VmWorkspaceConditionsSnapshot(
+    Guid VmId,
+    VmState State,
+    int Generation,
+    string ConfigurationVersion,
+    string VmRevision,
+    IReadOnlyDictionary<string, VmFieldConditionSnapshot> Fields)
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `VmId` | 目标虚拟机的稳定 GUID。 |
+| `State` | 本次评估使用的规范化虚拟机电源状态。 |
+| `Generation` | 虚拟机代数，常见值为 1 或 2，未识别时为 0。 |
+| `ConfigurationVersion` | 虚拟机配置版本文本，例如 12.0，未知时为空字符串。 |
+| `VmRevision` | 基于虚拟机状态、宿主能力与关键配置计算的 16 位小写十六进制 SHA-256 内容摘要。 |
+| `Fields` | 按规范化条件键索引的字段级修改条件字典。 |
+
+#### 构造函数说明
+
+<a id="api-7da4caa9c77b8e75"></a>
+
+##### 创建工作区条件快照对象（主构造器）
+
+```csharp
+public VmWorkspaceConditionsSnapshot(Guid VmId, VmState State, int Generation, string ConfigurationVersion, string VmRevision, IReadOnlyDictionary<string, VmFieldConditionSnapshot> Fields);
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `VmId` | 目标虚拟机的稳定 GUID。 |
+| `State` | 本次评估使用的规范化虚拟机电源状态。 |
+| `Generation` | 虚拟机代数，常见值为 1 或 2，未识别时为 0。 |
+| `ConfigurationVersion` | 虚拟机配置版本文本，例如 12.0，未知时为空字符串。 |
+| `VmRevision` | 基于虚拟机状态、宿主能力与关键配置计算的 16 位小写十六进制 SHA-256 内容摘要。 |
+| `Fields` | 按规范化条件键索引的字段级修改条件字典。 |
+
+#### 属性说明
+
+<a id="api-661b939616d71021"></a>
+
+##### 配置版本（record 属性）
+
+```csharp
+public string ConfigurationVersion { get; init; }
+```
+
+虚拟机配置版本文本，例如 12.0，未知时为空字符串。
+
+<a id="api-3a3df3e6d4207e45"></a>
+
+##### 字段条件字典（record 属性）
+
+```csharp
+public IReadOnlyDictionary<string, VmFieldConditionSnapshot> Fields { get; init; }
+```
+
+按规范化条件键索引的字段级修改条件字典。
+
+<a id="api-f33dd79ba65a88d3"></a>
+
+##### 虚拟机代数（record 属性）
+
+```csharp
+public int Generation { get; init; }
+```
+
+虚拟机代数，常见值为 1 或 2，未识别时为 0。
+
+<a id="api-9c1822f073eb642c"></a>
+
+##### 电源状态（record 属性）
+
+```csharp
+public VmState State { get; init; }
+```
+
+本次评估使用的规范化虚拟机电源状态。
+
+<a id="api-2eb9736513eaac73"></a>
+
+##### 虚拟机标识（record 属性）
+
+```csharp
+public Guid VmId { get; init; }
+```
+
+目标虚拟机的稳定 GUID。
+
+<a id="api-bbebab74e4b2b2a1"></a>
+
+##### 配置修订摘要（record 属性）
+
+```csharp
+public string VmRevision { get; init; }
+```
+
+基于虚拟机状态、宿主能力与关键配置计算的 16 位小写十六进制 SHA-256 内容摘要。
 
 <a id="api-ba368a7c161ab2aa"></a>
 
@@ -28362,7 +29216,7 @@ public static VmModificationCondition GetBootOrderModificationCondition(int gene
 | `generation` | 查询得到的虚拟机代数。 |
 | `state` | 查询得到的虚拟机电源状态。 |
 
-返回：第一代要求关机；第二代提交固件启动顺序，由 VMMS 检查实际请求。
+返回：第 1 代要求关机，第 2 代仅允许在关机或运行状态下提交固件启动顺序，其余状态均拒绝。
 
 <a id="api-1d3fa5dd7f8cbaff"></a>
 
@@ -28637,11 +29491,12 @@ UserSnapshotType 不为 2 时返回 true，这是快照策略的简化开关视�
 | [` public static Task<ApiResponse> DismountHistoricalDiskAsync(Guid vmId, CheckpointNode node) `](#api-5d4dc80edb45bfde) | 移除历史磁盘挂接、删除临时盘并恢复历史磁盘名称。 |
 | [` public static async Task<ApiResponse<List<CheckpointNode>>> GetCheckpointNodesAsync(Guid vmId) `](#api-d2b683981cdae2f4) | 按稳定身份读取快照树、当前状态及历史磁盘挂接信息。 |
 | [` public static async Task<ApiResponse<bool>> GetCheckpointsEnabledAsync(Guid vmId) `](#api-8dd82bbc8517635d) | 按稳定身份读取虚拟机快照是否启用。 |
+| [` public static VmModificationCondition GetCheckpointsEnabledModificationCondition(bool available, VmState state) `](#api-f8c86b00ac4782b2) | 评估虚拟机快照开关的修改条件。 |
 | [` public static bool HasMountedHistoricalDisk(IEnumerable<CheckpointNode>? nodes) `](#api-f8d889ce1950f438) | 检查节点集合中是否存在已打开的历史磁盘挂接。 |
 | [` public static Task<ApiResponse> MergeSnapshotAsync(Guid vmId, CheckpointNode node) `](#api-83709f0cb37a6215) | 将目标历史快照向左合并到父快照并保留父快照名称与后续节点。 |
 | [` public static Task<ApiResponse> MountHistoricalDiskAsync(Guid vmId, CheckpointNode targetNode) `](#api-2c30d7dc40700cad) | 将指定历史节点的磁盘临时挂接到同一虚拟机。 |
 | [` public static Task<ApiResponse> RenameSnapshotAsync(Guid vmId, CheckpointNode node, string newName) `](#api-2e97cf51c5da604d) | 修改属于目标虚拟机的快照名称。 |
-| [` public static Task<ApiResponse> SetCheckpointsEnabledAsync(Guid vmId, bool enabled) `](#api-96de34a0b0c8f7e0) | 按稳定身份设置虚拟机是否允许使用快照。 |
+| [` public static Task<ApiResponse> SetCheckpointsEnabledAsync(Guid vmId, bool enabled) `](#api-96de34a0b0c8f7e0) | 按稳定身份设置虚拟机是否允许使用快照，仅允许在关机或运行状态下修改。 |
 
 #### 详细说明
 
@@ -28840,6 +29695,25 @@ public static async Task<ApiResponse<bool>> GetCheckpointsEnabledAsync(Guid vmId
 
 返回：成功时返回实际设置，配置缺失或查询失败返回错误，不推断为启用。
 
+<a id="api-f8c86b00ac4782b2"></a>
+
+##### 评估快照开关修改条件（方法）
+
+```csharp
+public static VmModificationCondition GetCheckpointsEnabledModificationCondition(bool available, VmState state);
+```
+
+功能归属：管理层面 / 虚拟机 / 快照。
+
+评估虚拟机快照开关的修改条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `available` | 当前宿主是否提供快照策略属性。 |
+| `state` | 查询得到的虚拟机电源状态。 |
+
+返回：属性可用且虚拟机处于关机或运行状态时允许修改，否则返回原因及需要的电源状态。
+
 <a id="api-f8d889ce1950f438"></a>
 
 ##### 检查历史磁盘挂接（方法）
@@ -28932,7 +29806,7 @@ public static Task<ApiResponse> SetCheckpointsEnabledAsync(Guid vmId, bool enabl
 
 功能归属：管理层面 / 虚拟机 / 快照。
 
-按稳定身份设置虚拟机是否允许使用快照。
+按稳定身份设置虚拟机是否允许使用快照，仅允许在关机或运行状态下修改。
 
 | 参数 | 说明 |
 | --- | --- |
@@ -29297,7 +30171,7 @@ public static readonly VmQueryField<bool> LockOnDisconnect;
 
 是否配置在控制台断开连接时锁定来宾系统。
 
-**取值说明：** `true`：断开时锁定；`false`：不自动锁定。
+**取值说明：** `true`：断开时锁定，`false`：不自动锁定。
 
 <a id="api-a83163a3d74dba4b"></a>
 
@@ -29424,12 +30298,13 @@ public Guid VmId { get; init; }
 | --- | --- |
 | [` public static Task<ApiResponse<VmConsoleState>> GetConsoleStateAsync(Guid vmId) `](#api-e8b0b9c1bf99f255) | 按稳定身份读取控制台名称、运行状态及增强会话可用性。 |
 | [` public static async Task<ApiResponse<VmConsoleFeatures>> GetEnhancedFeaturesAsync(Guid vmId) `](#api-f27888834f829413) | 从虚拟机配置文件（.vmcx）读取增强会话资源重定向偏好。 |
-| [` public static VmModificationCondition GetModificationCondition(int generation, VmState state) `](#api-8623f13ea517b354) | 评估基本控制台开关的修改条件。 |
+| [` public static VmModificationCondition GetLockOnDisconnectModificationCondition(bool available, VmState state) `](#api-cfb82e23bc9e7ece) | 评估控制台断开时锁定开关的修改条件。 |
+| [` public static VmModificationCondition GetModificationCondition(int generation, VmState state, bool shielded = false) `](#api-f3e86700c50ac903) | 评估基本控制台开关的修改条件。 |
 | [` public static async Task<ApiResponse<bool>> IsConsoleSupportEnabledAsync(Guid vmId) `](#api-0b848d91bf6c6582) | 以合成显示控制器是否存在判断基本控制台支持是否启用。 |
 | [` public static async Task<ApiResponse<bool>> IsEnhancedSessionAvailableAsync(Guid vmId) `](#api-f50d6eb23736c6d4) | 检查 Hyper-V 当前是否报告增强会话可用。 |
 | [` public static Task<ApiResponse> SetConsoleSupportAsync(Guid vmId, bool enable) `](#api-4d11e062bfef7aea) | 为已停止的第二代虚拟机添加或移除基本控制台的键盘、鼠标及显示设备。 |
 | [` public static Task<ApiResponse> SetEnhancedFeaturesAsync(Guid vmId, bool clipboard, bool audioOutput, bool audioInput) `](#api-e79a64aa6abe5531) | 将增强会话资源重定向偏好保存到虚拟机配置文件（.vmcx）的 HostOnlyItems 中。 |
-| [` public static Task<ApiResponse> SetLockOnDisconnectAsync(Guid vmId, bool enabled) `](#api-4841b4f47d6619d8) | 设置控制台断开时是否锁定来宾。 |
+| [` public static Task<ApiResponse> SetLockOnDisconnectAsync(Guid vmId, bool enabled) `](#api-4841b4f47d6619d8) | 设置控制台断开时是否锁定来宾，仅允许在关机或运行状态下修改。 |
 
 #### 详细说明
 
@@ -29475,12 +30350,31 @@ public static async Task<ApiResponse<VmConsoleFeatures>> GetEnhancedFeaturesAsyn
 
 返回：成功返回剪贴板、声音输出与麦克风开关；尚未单独配置时三项均返回 true。
 
-<a id="api-8623f13ea517b354"></a>
+<a id="api-cfb82e23bc9e7ece"></a>
+
+##### 评估断开时锁定修改条件（方法）
+
+```csharp
+public static VmModificationCondition GetLockOnDisconnectModificationCondition(bool available, VmState state);
+```
+
+功能归属：管理层面 / 虚拟机 / 控制台。
+
+评估控制台断开时锁定开关的修改条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `available` | 当前宿主是否提供此设置属性。 |
+| `state` | 查询得到的虚拟机电源状态。 |
+
+返回：属性可用且虚拟机处于关机或运行状态时允许修改，否则返回原因及需要的电源状态。
+
+<a id="api-f3e86700c50ac903"></a>
 
 ##### 评估修改条件（方法）
 
 ```csharp
-public static VmModificationCondition GetModificationCondition(int generation, VmState state);
+public static VmModificationCondition GetModificationCondition(int generation, VmState state, bool shielded = false);
 ```
 
 功能归属：管理层面 / 虚拟机 / 控制台。
@@ -29491,8 +30385,9 @@ public static VmModificationCondition GetModificationCondition(int generation, V
 | --- | --- |
 | `generation` | 查询得到的虚拟机代数。 |
 | `state` | 查询得到的虚拟机电源状态。 |
+| `shielded` | 虚拟机是否启用了受防护模式，默认 false。 |
 
-返回：第二代虚拟机关机后允许修改；不满足时返回原因。
+返回：未启用受防护模式的第 2 代虚拟机关机后允许修改，不满足时返回原因。
 
 <a id="api-0b848d91bf6c6582"></a>
 
@@ -29582,14 +30477,14 @@ public static Task<ApiResponse> SetLockOnDisconnectAsync(Guid vmId, bool enabled
 
 功能归属：管理层面 / 虚拟机 / 控制台。
 
-设置控制台断开时是否锁定来宾。
+设置控制台断开时是否锁定来宾，仅允许在关机或运行状态下修改。
 
 | 参数 | 说明 |
 | --- | --- |
 | `vmId` | 目标虚拟机的稳定 GUID。 |
 | `enabled` | true 启用，false 关闭。 |
 
-返回：配置提交结果；属性不受支持或执行条件不满足时返回失败。
+返回：配置提交结果，属性不受支持或执行条件不满足时返回失败。
 
 <a id="api-68709c8b2fa3259d"></a>
 
@@ -32808,13 +33703,14 @@ public StaleGpuPartition SelectCandidate(string candidateId);
 
 | 成员 | 说明 |
 | --- | --- |
+| [` public static VmModificationCondition GetPartitionModificationCondition(VmState state) `](#api-00b0ebcd983dc900) | 评估为虚拟机分配或移除 GPU 分区的修改条件。 |
 | [` public static async Task<ApiResponse<LinuxGpuPvBundleInfo>> InspectLinuxGpuPvBundleAsync(string bundlePath, CancellationToken cancellationToken = default) `](#api-e44289dd0bda4893) | 检查并校验本地 Linux GPU-PV 部署包压缩文件（.zip）。 |
 
 **方法**
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public async Task<ApiResponse> AssignGpuPartitionAsync(Guid vmId, HostGpuInfo gpu) `](#api-5b2aa9a823caac5e) | 为虚拟机分配所选宿主 GPU 的分区；执行前重新解析当前可分区资源。 |
+| [` public async Task<ApiResponse> AssignGpuPartitionAsync(Guid vmId, HostGpuInfo gpu) `](#api-5b2aa9a823caac5e) | 为虚拟机分配所选宿主 GPU 的分区，执行前重新解析当前可分区资源。 |
 | [` public async Task<ApiResponse<bool>> CheckVmForGpuAsync(Guid vmId) `](#api-12d4bfcddbae5680) | 检查来宾缓存控制及高位 MMIO 是否满足当前 GPU 配置要求。 |
 | [` public async Task<ApiResponse<IReadOnlyList<VmGpuAssignment>>> GetVmGpuAssignmentsAsync(Guid vmId) `](#api-49e6c19e632fcd5c) | 按稳定身份读取虚拟机 GPU 分配；查询失败不伪装为空清单。 |
 | [` public async Task<ApiResponse> OptimizeVmForGpuAsync(Guid vmId) `](#api-dd4d875bda997af8) | 配置 GPU 所需的来宾缓存控制和 MMIO 空间。 |
@@ -32848,6 +33744,24 @@ public VmGpuService(VmQueryService queryService);
 
 #### 静态方法说明
 
+<a id="api-00b0ebcd983dc900"></a>
+
+##### 评估 GPU 分区修改条件（方法）
+
+```csharp
+public static VmModificationCondition GetPartitionModificationCondition(VmState state);
+```
+
+功能归属：管理层面 / 虚拟机 / GPU。
+
+评估为虚拟机分配或移除 GPU 分区的修改条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `state` | 查询得到的虚拟机电源状态。 |
+
+返回：虚拟机处于关机或运行状态时允许分配或移除 GPU 分区，否则返回原因及需要的电源状态。
+
 <a id="api-e44289dd0bda4893"></a>
 
 ##### 校验 Linux 部署包（方法）
@@ -32879,7 +33793,7 @@ public async Task<ApiResponse> AssignGpuPartitionAsync(Guid vmId, HostGpuInfo gp
 
 功能归属：管理层面 / 虚拟机 / GPU。
 
-为虚拟机分配所选宿主 GPU 的分区；执行前重新解析当前可分区资源。
+为虚拟机分配所选宿主 GPU 的分区，执行前重新解析当前可分区资源。
 
 | 参数 | 说明 |
 | --- | --- |
@@ -35923,7 +36837,7 @@ public static readonly VmQueryField<uint> Weight;
 | 成员 | 说明 |
 | --- | --- |
 | [` public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state) `](#api-cd386fd61a002db9) | 评估一项内存设置的修改条件。 |
-| [` public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state, string? vmVersion) `](#api-cee8ccfdaa359284) | 结合虚拟机配置版本评估一项内存设置的修改条件。 |
+| [` public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state, string? vmVersion, int generation = 2, bool? isIntelHost = null) `](#api-a3ffbcfe3b3d8dc1) | 结合虚拟机配置版本、代数及宿主处理器厂商评估一项内存设置的修改条件。 |
 | [` public static async Task<ApiResponse<VmSettingsSnapshot<VmMemorySettings>>> GetVmMemorySettingsAsync(Guid vmId) `](#api-2dcebf0d06274822) | 读取虚拟机内存配置及当前主机可提供的高级内存属性。 |
 | [` public static async Task<ApiResponse> SetVmMemorySettingsAsync(Guid vmId, VmMemorySettings newSettings, IReadOnlyCollection<string> changedProperties) `](#api-4e1cb21ca1774e64) | 只应用明确选择的内存字段，并处理必要的页对齐、动态内存和 vNUMA 联动。 |
 
@@ -35955,17 +36869,17 @@ public static VmModificationCondition GetModificationCondition(VmMemorySettings 
 
 返回：是否允许修改及原因。具体取值和配置组合在提交时校验。
 
-<a id="api-cee8ccfdaa359284"></a>
+<a id="api-a3ffbcfe3b3d8dc1"></a>
 
 ##### 按虚拟机配置版本评估修改条件（方法）
 
 ```csharp
-public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state, string? vmVersion);
+public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state, string? vmVersion, int generation = 2, bool? isIntelHost = null);
 ```
 
 功能归属：管理层面 / 虚拟机 / 内存。
 
-结合虚拟机配置版本评估一项内存设置的修改条件。
+结合虚拟机配置版本、代数及宿主处理器厂商评估一项内存设置的修改条件。
 
 | 参数 | 说明 |
 | --- | --- |
@@ -35973,6 +36887,8 @@ public static VmModificationCondition GetModificationCondition(VmMemorySettings 
 | `propertyName` | 要修改的内存设置成员名。 |
 | `state` | 查询得到的虚拟机电源状态。 |
 | `vmVersion` | 查询得到的虚拟机配置版本，未知时传 null。 |
+| `generation` | 查询得到的虚拟机代数，默认 2。第 1 代不支持运行态调整静态启动内存。 |
+| `isIntelHost` | 宿主是否为 Intel 平台，传 null 时自动检测本机原生处理器厂商。 |
 
 返回：是否允许修改及原因。具体取值和配置组合在提交时校验。
 
@@ -37312,10 +38228,13 @@ public static readonly VmQueryField<bool> VmqEnabled;
 | [` public static Task<ApiResponse> ApplySecuritySettingsAsync(Guid vmId, VmNetworkAdapter adapter, IReadOnlyCollection<string> changedProperties) `](#api-b0d1378a011750c1) | 只修改本次选择的安全字段；同字段按本次值覆盖。 |
 | [` public static Task<ApiResponse> ApplyVlanSettingsAsync(Guid vmId, VmNetworkAdapter adapter, IReadOnlyCollection<string> changedProperties) `](#api-f766818e11f23553) | 只修改本次选择的VLAN字段；同字段按本次值覆盖。 |
 | [` public static Task<ApiResponse> FillDynamicIpsAsync(Guid vmId, IEnumerable<VmNetworkAdapter> adapters) `](#api-79bc16b3c4480748) | 按网卡补全来宾 IPv4 和 IPv6，宿主嗅探到的 IPv4 优先。 |
+| [` public static VmModificationCondition GetAddAdapterModificationCondition(int generation, bool isLegacy, bool hasStaticMac, VmState state) `](#api-7206904272f992b5) | 评估为虚拟机添加网络适配器的修改条件。 |
 | [` public static async Task<ApiResponse<IReadOnlyDictionary<Guid, string>>> GetAvailableSwitchesAsync() `](#api-a17cc7ba74299e78) | 读取当前宿主可用虚拟交换机的 GUID 和显示名称。 |
 | [` public static string? GetConnectionError(bool isConnected, int availableSwitchCount) `](#api-d40cf06a5ccf520f) | 在要求接通网卡时检查是否存在可选虚拟交换机。 |
+| [` public static VmModificationCondition GetFeatureModificationCondition(bool isLegacy, string propertyName, VmState state) `](#api-20e9a848b382031d) | 评估网卡 VLAN、带宽、安全或硬件卸载策略字段的修改条件。 |
 | [` public static VmModificationCondition GetMacModificationCondition(VmState state) `](#api-05d2feccb3e23166) | 评估 MAC 地址的修改条件。 |
 | [` public static Task<ApiResponse<List<VmNetworkAdapter>>> GetNetworkAdaptersAsync(Guid vmId) `](#api-15ad6562bcf53251) | 读取网卡、交换机连接及可用的 VLAN、带宽、安全和卸载设置。 |
+| [` public static VmModificationCondition GetRemoveAdapterModificationCondition(int generation, bool isLegacy, VmState state) `](#api-f044b619ff67b9ca) | 评估移除虚拟机网络适配器的修改条件。 |
 | [` public static async Task<IReadOnlyDictionary<Guid, uint>> GetSwitchIovCapacitiesAsync() `](#api-a8397e46dfbfcc03) | 返回宿主已报告的交换机 SR-IOV 容量，缺少的条目表示容量未知。 |
 | [` public static string? NormalizeStaticMac(string text) `](#api-3dd939eba46365a9) | 返回 12 位大写静态 MAC 地址，格式无效时返回 null。 |
 | [` public static Task<ApiResponse> RemoveNetworkAdapterAsync(Guid vmId, VmNetworkAdapter adapter) `](#api-e438fe21f7877f87) | 移除查询返回的虚拟机网卡及其连接资源，执行前核对网卡属于指定虚拟机。 |
@@ -37513,6 +38432,27 @@ public static Task<ApiResponse> FillDynamicIpsAsync(Guid vmId, IEnumerable<VmNet
 
 返回：全部解析完成时成功；失败时返回原因，已更新的地址保留。
 
+<a id="api-7206904272f992b5"></a>
+
+##### 评估添加网卡修改条件（方法）
+
+```csharp
+public static VmModificationCondition GetAddAdapterModificationCondition(int generation, bool isLegacy, bool hasStaticMac, VmState state);
+```
+
+功能归属：管理层面 / 虚拟机 / 网络。
+
+评估为虚拟机添加网络适配器的修改条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `generation` | 查询得到的虚拟机代数，1 或 2。 |
+| `isLegacy` | 是否为旧版仿真网卡。 |
+| `hasStaticMac` | 是否在添加时指定静态 MAC 地址。 |
+| `state` | 查询得到的虚拟机电源状态。 |
+
+返回：是否允许添加网卡、原因及需要的电源状态。
+
 <a id="api-a17cc7ba74299e78"></a>
 
 ##### 读取可用交换机（方法）
@@ -37545,6 +38485,26 @@ public static string? GetConnectionError(bool isConnected, int availableSwitchCo
 | `availableSwitchCount` | 当前可用虚拟交换机数量。 |
 
 返回：需要交换机但数量为零时返回说明，否则为 null。
+
+<a id="api-20e9a848b382031d"></a>
+
+##### 评估网卡策略修改条件（方法）
+
+```csharp
+public static VmModificationCondition GetFeatureModificationCondition(bool isLegacy, string propertyName, VmState state);
+```
+
+功能归属：管理层面 / 虚拟机 / 网络。
+
+评估网卡 VLAN、带宽、安全或硬件卸载策略字段的修改条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `isLegacy` | 目标网卡是否为旧版仿真网卡。 |
+| `propertyName` | 要修改的 VmNetworkAdapter 策略属性名。 |
+| `state` | 查询得到的虚拟机电源状态。 |
+
+返回：旧版网卡不支持硬件卸载与组队，其余受支持策略仅允许在关机或运行状态下修改。
 
 <a id="api-05d2feccb3e23166"></a>
 
@@ -37583,6 +38543,26 @@ public static Task<ApiResponse<List<VmNetworkAdapter>>> GetNetworkAdaptersAsync(
 返回：成功时包含网卡列表，可为空，虚拟机不存在或任一必要查询失败时返回失败，不用空集合代替错误。
 
 调用约定：当前连接没有某类可选功能设置时保留模型默认值；读取这些设置发生错误时仍返回失败。
+
+<a id="api-f044b619ff67b9ca"></a>
+
+##### 评估移除网卡修改条件（方法）
+
+```csharp
+public static VmModificationCondition GetRemoveAdapterModificationCondition(int generation, bool isLegacy, VmState state);
+```
+
+功能归属：管理层面 / 虚拟机 / 网络。
+
+评估移除虚拟机网络适配器的修改条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `generation` | 查询得到的虚拟机代数，1 或 2。 |
+| `isLegacy` | 目标网卡是否为旧版仿真网卡。 |
+| `state` | 查询得到的虚拟机电源状态。 |
+
+返回：是否允许移除网卡、原因及需要的电源状态。
 
 <a id="api-a8397e46dfbfcc03"></a>
 
@@ -38416,8 +39396,8 @@ public static readonly VmQueryField<ushort> Topology;
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public static VmModificationCondition GetDeviceModeModificationCondition(VmPcieDeviceSetting device, VmState state) `](#api-157fac1314066069) | 评估已分配设备的来宾呈现模式能否修改。 |
-| [` public static VmModificationCondition GetModificationCondition(VmPcieSettings settings, string propertyName, VmState state) `](#api-6c27d8492c2ee371) | 评估 PCIe 呈现配置或启动配置的修改条件。 |
+| [` public static VmModificationCondition GetDeviceModeModificationCondition(VmPcieDeviceSetting device, VmState state, int generation = 2) `](#api-5ffa09db2be82a29) | 评估已分配设备的来宾呈现模式能否修改。 |
+| [` public static VmModificationCondition GetModificationCondition(VmPcieSettings settings, string propertyName, VmState state, int generation = 2) `](#api-5d5d70bd6200972d) | 评估 PCIe 呈现配置或启动配置的修改条件。 |
 | [` public static async Task<ApiResponse<VmPcieSettings>> GetSettingsAsync(Guid vmId) `](#api-ffb021f22735ddd7) | 读取虚拟机 PCIe 模拟、拓扑和设备来宾模式等设置。 |
 | [` public static async Task<ApiResponse> SetBootPciExpressAsync(Guid vmId, bool enabled) `](#api-7cc61c2334f91566) | 在引导配置中设置指定虚拟机是否启用 PCI Express。 |
 | [` public static async Task<ApiResponse> SetDeviceModeAsync(Guid vmId, VmPcieDeviceSetting device, VmPcieGuestMode mode) `](#api-d95525daf82b485c) | 修改指定虚拟机中已查询设备的来宾模式，执行前重新核对设备归属和能力。 |
@@ -38431,12 +39411,12 @@ public static class VmPcieService
 
 #### 静态方法说明
 
-<a id="api-157fac1314066069"></a>
+<a id="api-5ffa09db2be82a29"></a>
 
 ##### 评估设备模式修改条件（方法）
 
 ```csharp
-public static VmModificationCondition GetDeviceModeModificationCondition(VmPcieDeviceSetting device, VmState state);
+public static VmModificationCondition GetDeviceModeModificationCondition(VmPcieDeviceSetting device, VmState state, int generation = 2);
 ```
 
 功能归属：管理层面 / 虚拟机 / PCIe。
@@ -38447,15 +39427,16 @@ public static VmModificationCondition GetDeviceModeModificationCondition(VmPcieD
 | --- | --- |
 | `device` | 查询得到的 PCIe 设备配置。 |
 | `state` | 查询得到的虚拟机电源状态。 |
+| `generation` | 查询得到的虚拟机代数，默认 2。 |
 
 返回：是否允许修改及原因。
 
-<a id="api-6c27d8492c2ee371"></a>
+<a id="api-5d5d70bd6200972d"></a>
 
 ##### 评估 PCIe 配置修改条件（方法）
 
 ```csharp
-public static VmModificationCondition GetModificationCondition(VmPcieSettings settings, string propertyName, VmState state);
+public static VmModificationCondition GetModificationCondition(VmPcieSettings settings, string propertyName, VmState state, int generation = 2);
 ```
 
 功能归属：管理层面 / 虚拟机 / PCIe。
@@ -38467,8 +39448,9 @@ public static VmModificationCondition GetModificationCondition(VmPcieSettings se
 | `settings` | 查询得到的 PCIe 配置。 |
 | `propertyName` | EmulationEnabled、Topology 或 BootPciExpress。 |
 | `state` | 查询得到的虚拟机电源状态。 |
+| `generation` | 查询得到的虚拟机代数，默认 2。 |
 
-返回：是否允许修改及原因；不用于设备分配或取消分配。
+返回：是否允许修改及原因，不用于设备分配或取消分配。
 
 <a id="api-ffb021f22735ddd7"></a>
 
@@ -38599,7 +39581,7 @@ public static readonly VmQueryField<bool> BatteryEnabled;
 
 虚拟机是否配置了虚拟电池组件。
 
-**取值说明：** `true`：配置了虚拟电池；`false`：未配置。
+**取值说明：** `true`：配置了虚拟电池，`false`：未配置。
 
 **缺测与错误：** 宿主未提供虚拟电池默认模板时返回 Unsupported。
 
@@ -38627,7 +39609,7 @@ public static readonly VmQueryField<bool> TurnOffOnGuestRestart;
 
 是否将来宾的重启请求处理为关闭虚拟机。
 
-**取值说明：** `true`：来宾重启时关闭虚拟机；`false`：执行重启。
+**取值说明：** `true`：来宾重启时关闭虚拟机，`false`：执行重启。
 
 <a id="api-a82fe27a02230e33"></a>
 
@@ -39146,11 +40128,13 @@ PassthroughDisk = 1
 | [` public static Task<ApiResponse> ExecuteControlActionAsync(Guid vmId, string action) `](#api-fcc28063736ec953) | 按稳定身份执行指定名称的电源动作。 |
 | [` public static async Task<ApiResponse> ExecuteControlActionAsync(string vmName, VmPowerAction action) `](#api-2347873620c306f7) | 按唯一显示名称定位虚拟机并执行类型化电源动作。 |
 | [` public static Task<ApiResponse> ExecuteControlActionAsync(string vmName, string action) `](#api-e76167868dc4f2a0) | 按唯一显示名称定位虚拟机并执行指定电源动作。 |
+| [` public static VmModificationCondition GetBatteryModificationCondition(bool available, VmState state) `](#api-08451f2ad579a297) | 评估虚拟电池开关的修改条件。 |
 | [` public static async Task<ApiResponse<VmBatteryState>> GetBatteryStateAsync(Guid vmId) `](#api-4c5dc7ef677ad796) | 读取虚拟电池设备是否可用及是否已添加到指定虚拟机。 |
 | [` public static VmModificationCondition GetHibernationModificationCondition(bool available, VmState state) `](#api-a9d0bde78d13fc13) | 评估来宾休眠开关的修改条件。 |
-| [` public static async Task<ApiResponse> SetBatteryEnabledAsync(Guid vmId, bool enabled) `](#api-0edff40740b1a340) | 添加或移除虚拟电池设备；设备已处于目标状态时不重复修改。 |
-| [` public static Task<ApiResponse> SetHibernationEnabledAsync(Guid vmId, bool enabled) `](#api-d3369256ce9e922f) | 设置来宾休眠支持；执行时核对虚拟机未运行。 |
-| [` public static Task<ApiResponse> SetTurnOffOnGuestRestartAsync(Guid vmId, bool enabled) `](#api-92c9b6f2ceeffec4) | 设置是否将来宾重启请求转换为关机。 |
+| [` public static VmModificationCondition GetTurnOffOnGuestRestartModificationCondition(bool available, VmState state) `](#api-4b03fc728a0f0159) | 评估来宾重启时关机开关的修改条件。 |
+| [` public static Task<ApiResponse> SetBatteryEnabledAsync(Guid vmId, bool enabled) `](#api-0edff40740b1a340) | 添加或移除虚拟电池设备，要求虚拟机处于关机状态，设备已处于目标状态时不重复修改。 |
+| [` public static Task<ApiResponse> SetHibernationEnabledAsync(Guid vmId, bool enabled) `](#api-d3369256ce9e922f) | 设置来宾休眠支持，执行时核对虚拟机未运行。 |
+| [` public static Task<ApiResponse> SetTurnOffOnGuestRestartAsync(Guid vmId, bool enabled) `](#api-92c9b6f2ceeffec4) | 设置是否将来宾重启请求转换为关机，仅允许在关机或运行状态下修改。 |
 
 #### 详细说明
 
@@ -39244,6 +40228,25 @@ public static Task<ApiResponse> ExecuteControlActionAsync(string vmName, string 
 
 调用约定：供只持有显示名称的调用方使用。名称先解析为 GUID；已有 GUID 时使用对应重载。
 
+<a id="api-08451f2ad579a297"></a>
+
+##### 评估虚拟电池修改条件（方法）
+
+```csharp
+public static VmModificationCondition GetBatteryModificationCondition(bool available, VmState state);
+```
+
+功能归属：管理层面 / 虚拟机 / 电源。
+
+评估虚拟电池开关的修改条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `available` | 当前宿主是否提供虚拟电池设备模板。 |
+| `state` | 查询得到的虚拟机电源状态。 |
+
+返回：是否允许修改、原因及需要的电源状态。
+
 <a id="api-4c5dc7ef677ad796"></a>
 
 ##### 读取虚拟电池状态（方法）
@@ -39258,9 +40261,9 @@ public static async Task<ApiResponse<VmBatteryState>> GetBatteryStateAsync(Guid 
 
 | 参数 | 说明 |
 | --- | --- |
-| `vmId` | 目标虚拟机的稳定 GUID；字符串形式也应使用 GUID，而非显示名称。 |
+| `vmId` | 目标虚拟机的稳定 GUID，字符串形式也应使用 GUID，而非显示名称。 |
 
-返回：有效虚拟机上缺少电池 WMI 支持时返回 Available=false；查询失败通过响应错误返回。
+返回：有效虚拟机上缺少电池 WMI 支持时返回 Available=false，查询失败通过响应错误返回。
 
 <a id="api-a9d0bde78d13fc13"></a>
 
@@ -39281,24 +40284,43 @@ public static VmModificationCondition GetHibernationModificationCondition(bool a
 
 返回：是否允许修改、原因及需要的电源状态。
 
+<a id="api-4b03fc728a0f0159"></a>
+
+##### 评估重启时关机修改条件（方法）
+
+```csharp
+public static VmModificationCondition GetTurnOffOnGuestRestartModificationCondition(bool available, VmState state);
+```
+
+功能归属：管理层面 / 虚拟机 / 电源。
+
+评估来宾重启时关机开关的修改条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `available` | 查询是否取得此设置。 |
+| `state` | 查询得到的虚拟机电源状态。 |
+
+返回：属性可用且虚拟机处于关机或运行状态时允许修改，否则返回原因及需要的电源状态。
+
 <a id="api-0edff40740b1a340"></a>
 
 ##### 设置虚拟电池（方法）
 
 ```csharp
-public static async Task<ApiResponse> SetBatteryEnabledAsync(Guid vmId, bool enabled);
+public static Task<ApiResponse> SetBatteryEnabledAsync(Guid vmId, bool enabled);
 ```
 
 功能归属：管理层面 / 虚拟机 / 电源。
 
-添加或移除虚拟电池设备；设备已处于目标状态时不重复修改。
+添加或移除虚拟电池设备，要求虚拟机处于关机状态，设备已处于目标状态时不重复修改。
 
 | 参数 | 说明 |
 | --- | --- |
-| `vmId` | 目标虚拟机的稳定 GUID；字符串形式也应使用 GUID，而非显示名称。 |
-| `enabled` | true 请求启用该功能，false 请求关闭；互锁限制由对应操作执行。 |
+| `vmId` | 目标虚拟机的稳定 GUID，字符串形式也应使用 GUID，而非显示名称。 |
+| `enabled` | true 请求启用该功能，false 请求关闭，互锁限制由对应操作执行。 |
 
-返回：修改或无需修改的成功响应；虚拟机不存在、主机不支持或底层失败时返回错误。
+返回：修改或无需修改的成功响应，虚拟机不存在、未关机、主机不支持或底层失败时返回错误。
 
 <a id="api-d3369256ce9e922f"></a>
 
@@ -39310,14 +40332,14 @@ public static Task<ApiResponse> SetHibernationEnabledAsync(Guid vmId, bool enabl
 
 功能归属：管理层面 / 虚拟机 / 电源。
 
-设置来宾休眠支持；执行时核对虚拟机未运行。
+设置来宾休眠支持，执行时核对虚拟机未运行。
 
 | 参数 | 说明 |
 | --- | --- |
 | `vmId` | 目标虚拟机的稳定 GUID。 |
 | `enabled` | true 启用，false 关闭。 |
 
-返回：配置提交结果；属性不受支持或执行条件不满足时返回失败。
+返回：配置提交结果，属性不受支持或执行条件不满足时返回失败。
 
 调用约定：设置来宾休眠许可。Windows 来宾使用休眠需要支持 S4，并具有完整型休眠文件。
 
@@ -39331,14 +40353,14 @@ public static Task<ApiResponse> SetTurnOffOnGuestRestartAsync(Guid vmId, bool en
 
 功能归属：管理层面 / 虚拟机 / 电源。
 
-设置是否将来宾重启请求转换为关机。
+设置是否将来宾重启请求转换为关机，仅允许在关机或运行状态下修改。
 
 | 参数 | 说明 |
 | --- | --- |
 | `vmId` | 目标虚拟机的稳定 GUID。 |
 | `enabled` | true 启用，false 关闭。 |
 
-返回：配置提交结果；属性不受支持或执行条件不满足时返回失败。
+返回：配置提交结果，属性不受支持或执行条件不满足时返回失败。
 
 <a id="api-a69b9ad31071d846"></a>
 
@@ -42371,9 +43393,11 @@ public static readonly VmQueryField<bool> VirtualizationBasedSecurityOptOut;
 | 成员 | 说明 |
 | --- | --- |
 | [` public static Task<ApiResponse> ExportLocalGuardianAsync(Guid vmId, string path) `](#api-10d7ebb6d3c4a8c0) | 将当前宿主的公共元数据导出为 XML，或将其签名公钥证书导出为 CER、CRT。 |
+| [` public static VmModificationCondition GetKeyChangeCondition(int generation, VmState state) `](#api-3006a23b054bece7) | 评估虚拟 TPM 密钥管理与宿主授权变更的修改条件。 |
 | [` public static VmModificationCondition GetModificationCondition(int generation, VmState state, VmSecurityInfo current, Setting setting) `](#api-62776533c41a9b91) | 评估一项安全设置的修改条件。 |
 | [` public static async Task<ApiResponse<IReadOnlyList<SecureBootTemplate>>> GetSecureBootTemplatesAsync() `](#api-438e700cde99ca50) | 读取宿主提供的安全启动模板，查询失败与成功空列表分别返回。 |
 | [` public static async Task<ApiResponse<VmSecurityInfo>> GetSecuritySettingsAsync(Guid vmId) `](#api-dbe9199815b280f4) | 读取安全启动模板、TPM、状态加密及屏蔽状态；任何必要子查询失败时返回失败。 |
+| [` public static VmModificationCondition GetVtpmPolicyModificationCondition(int generation, VmState state, VtpmPolicy policy, bool available, bool shielded, bool tpmEnabled) `](#api-c2e1f3fdba78a561) | 评估虚拟 TPM 策略开关的修改条件。 |
 | [` public static Task<ApiResponse<VmVtpmInfo>> GetVtpmStateAsync(Guid vmId) `](#api-06de16aa767eb71c) | 读取真实安全配置、宿主授权、来宾状态文件和各策略的可用性。 |
 | [` public static Task<ApiResponse> GrantHostAccessAsync(Guid vmId, string path, string? password = null, string? metadataPath = null) `](#api-fe619169736ebf5d) | 通过完整 Guardian XML 或已登记宿主的证书向现有密钥追加授权。 |
 | [` public static Task<ApiResponse> ReissueLocalKeyProtectorAsync(Guid vmId) `](#api-a843727ea3151c4c) | 用当前宿主重新签发解锁密钥。 |
@@ -42414,6 +43438,25 @@ public static Task<ApiResponse> ExportLocalGuardianAsync(Guid vmId, string path)
 | `path` | .xml 元数据或证书文件的路径。 |
 
 返回：公共证书或元数据文件的导出结果。
+
+<a id="api-3006a23b054bece7"></a>
+
+##### 评估 vTPM 密钥修改条件（方法）
+
+```csharp
+public static VmModificationCondition GetKeyChangeCondition(int generation, VmState state);
+```
+
+功能归属：管理层面 / 虚拟机 / 安全。
+
+评估虚拟 TPM 密钥管理与宿主授权变更的修改条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `generation` | 查询得到的虚拟机代数。 |
+| `state` | 查询得到的虚拟机电源状态。 |
+
+返回：第 2 代虚拟机关机后允许修改，否则返回原因及需要的电源状态。
 
 <a id="api-62776533c41a9b91"></a>
 
@@ -42467,6 +43510,29 @@ public static async Task<ApiResponse<VmSecurityInfo>> GetSecuritySettingsAsync(G
 | `vmId` | 目标虚拟机的稳定 GUID。 |
 
 返回：安全配置视图或查询失败。此模型把 null 或非 bool 的属性值折为 false，需要区分缺测与关闭时使用相应 VmSecurityFields 查询结果。
+
+<a id="api-c2e1f3fdba78a561"></a>
+
+##### 评估 vTPM 策略修改条件（方法）
+
+```csharp
+public static VmModificationCondition GetVtpmPolicyModificationCondition(int generation, VmState state, VtpmPolicy policy, bool available, bool shielded, bool tpmEnabled);
+```
+
+功能归属：管理层面 / 虚拟机 / 安全。
+
+评估虚拟 TPM 策略开关的修改条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `generation` | 查询得到的虚拟机代数。 |
+| `state` | 查询得到的虚拟机电源状态。 |
+| `policy` | 要修改的 vTPM 策略项。 |
+| `available` | 当前宿主是否提供了可识别的策略值。 |
+| `shielded` | 当前虚拟机是否启用了受防护模式。 |
+| `tpmEnabled` | 当前虚拟机是否已启用虚拟 TPM。 |
+
+返回：是否允许修改、原因及需要的电源状态。
 
 <a id="api-06de16aa767eb71c"></a>
 
@@ -44005,7 +45071,7 @@ public static readonly VmQueryField<bool> AllowFullScsiCommandSet;
 
 是否为整台虚拟机开放完整 SCSI 命令集。
 
-**取值说明：** `true`：开放完整 SCSI 命令集；`false`：不开放。
+**取值说明：** `true`：开放完整 SCSI 命令集，`false`：不开放。
 
 **适用条件：** 虚拟机级全局配置，通过虚拟机记录读取。
 
@@ -44045,6 +45111,7 @@ public static readonly VmQueryField<bool> AllowFullScsiCommandSet;
 | [` public static string? GetControllerFullError(string type, int number, IEnumerable<VmStorageAttachment> items) `](#api-36bd6baf81450e53) | 检查指定控制器是否仍有可用槽位。 |
 | [` public static IReadOnlyList<int> GetControllerNumbers(string type) `](#api-5c99c297a915c534) | 返回指定控制器类型可选择的从零开始的编号。 |
 | [` public static IReadOnlyList<string> GetControllerTypes(int generation, bool isRunning, string driveType) `](#api-02528d20642aad87) | 根据代数、运行状态和驱动类型列出允许添加的控制器类型。 |
+| [` public static VmModificationCondition GetFullScsiModificationCondition(bool available, int generation, VmState state, bool currentlyEnabled, bool? shielded = null, bool? vbsOptOut = null) `](#api-c7a8df2dc14f7f83) | 评估整台虚拟机完整 SCSI 命令集开关的修改条件。 |
 | [` public static VmModificationCondition GetMediaModificationCondition(VmStorageAttachment item, VmState state) `](#api-afa9960e4b13d955) | 评估更换存储介质路径的条件。 |
 | [` public static string? GetMediaPathError(string? newPath) `](#api-87444f817bed9ba9) | 校验介质路径是否存在；空路径按弹出介质处理。 |
 | [` public static Task<ApiResponse<IReadOnlyList<VmPassthroughCandidate>>> GetPassthroughCandidatesAsync(Guid vmId) `](#api-d3645145414b52c1) | 结合宿主清单与已实现的 VM 挂接，返回带归属和排序的物理硬盘及光驱。 |
@@ -44063,7 +45130,7 @@ public static readonly VmQueryField<bool> AllowFullScsiCommandSet;
 | [` public static Task<ApiResponse> ReconnectParentDiskAsync(Guid vmId, VmStorageAttachment drive, string newParentPath, bool ignoreIdMismatch) `](#api-65ccf6fecb4918b5) | 替换直接父盘，提交前验证整个候选链。 |
 | [` public static async Task<ApiResponse> RemoveDriveAsync(Guid vmId, VmStorageAttachment drive) `](#api-ac191a2f4bce7362) | 从指定虚拟机移除查询时选中的存储挂接和介质；不删除虚拟磁盘文件。 |
 | [` public static Task<ApiResponse> ResizeVirtualDiskAsync(Guid vmId, VmStorageAttachment drive, long newSizeGiB) `](#api-b66d6111c4e1e62c) | 按整数 GiB 调整容量。 |
-| [` public static async Task<ApiResponse> SetFullScsiCommandSetEnabledAsync(Guid vmId, bool enabled) `](#api-23305d2d162e210d) | 设置整台虚拟机是否允许完整 SCSI 命令集；此开关不属于单个存储设备。 |
+| [` public static Task<ApiResponse> SetFullScsiCommandSetEnabledAsync(Guid vmId, bool enabled) `](#api-23305d2d162e210d) | 设置整台虚拟机是否允许完整 SCSI 命令集，此开关不属于单个存储设备。 |
 | [` public static Task<ApiResponse> UpgradeVhdToVhdxAsync(Guid vmId, VmStorageAttachment drive, IProgress<int>? progress = null) `](#api-7b527ff9cdaf4698) | 生成同名 .vhdx，验证后更新当前槽位。 |
 
 #### 详细说明
@@ -44387,6 +45454,29 @@ public static IReadOnlyList<string> GetControllerTypes(int generation, bool isRu
 | `driveType` | 驱动类型 HardDisk 或 DvdDrive。 |
 
 返回：IDE 或 SCSI 类型列表；仅计算规则，不创建控制器。
+
+<a id="api-c7a8df2dc14f7f83"></a>
+
+##### 评估完整 SCSI 命令集修改条件（方法）
+
+```csharp
+public static VmModificationCondition GetFullScsiModificationCondition(bool available, int generation, VmState state, bool currentlyEnabled, bool? shielded = null, bool? vbsOptOut = null);
+```
+
+功能归属：管理层面 / 虚拟机 / 存储。
+
+评估整台虚拟机完整 SCSI 命令集开关的修改条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `available` | 当前宿主是否提供该设置属性。 |
+| `generation` | 查询得到的虚拟机代数。 |
+| `state` | 查询得到的虚拟机电源状态。 |
+| `currentlyEnabled` | 当前是否已启用完整 SCSI 命令集。 |
+| `shielded` | 第 2 代虚拟机的受防护模式标记，未读取或未知时为 null。 |
+| `vbsOptOut` | 第 2 代虚拟机的禁用 VBS 标记，未读取或未知时为 null。 |
+
+返回：是否允许修改、原因及需要的电源状态。
 
 <a id="api-afa9960e4b13d955"></a>
 
@@ -44752,19 +45842,19 @@ public static Task<ApiResponse> ResizeVirtualDiskAsync(Guid vmId, VmStorageAttac
 ##### 设置完整 SCSI 命令集（方法）
 
 ```csharp
-public static async Task<ApiResponse> SetFullScsiCommandSetEnabledAsync(Guid vmId, bool enabled);
+public static Task<ApiResponse> SetFullScsiCommandSetEnabledAsync(Guid vmId, bool enabled);
 ```
 
 功能归属：管理层面 / 虚拟机 / 存储。
 
-设置整台虚拟机是否允许完整 SCSI 命令集；此开关不属于单个存储设备。
+设置整台虚拟机是否允许完整 SCSI 命令集，此开关不属于单个存储设备。
 
 | 参数 | 说明 |
 | --- | --- |
 | `vmId` | 目标虚拟机的稳定 GUID。 |
 | `enabled` | true 启用，false 关闭。 |
 
-返回：配置提交结果；属性不受支持或执行条件不满足时返回失败。
+返回：配置提交结果，属性不受支持、未关机或安全前置条件不满足时返回失败。
 
 <a id="api-7b527ff9cdaf4698"></a>
 
@@ -45300,6 +46390,72 @@ public bool? VirtualizationBasedSecurityOptOut { get; init; }
 ```
 
 宿主报告的来宾 VBS 禁用标志，缺失时为 null。
+
+<a id="api-979a2ca817ce08a0"></a>
+
+### `VmWorkspaceService` 类
+
+聚合虚拟机页面级修改条件快照与修订摘要的只读工作区服务。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 类 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 虚拟机 |
+| 源文件 | ` Management/VirtualMachines/Workspace/VmWorkspaceService.cs ` |
+
+#### 成员概览
+
+**静态方法**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public static VmWorkspaceConditionsSnapshot EvaluateConditions(VmWorkspaceConditionInput input) `](#api-d6b04dd7ef281d2e) | 根据给定的虚拟机上下文同步评估完整的工作区字段修改条件快照与确定性 VmRevision。 |
+| [` public static async Task<ApiResponse<VmWorkspaceConditionsSnapshot>> GetConditionsSnapshotAsync(Guid vmId, CancellationToken cancellationToken = default) `](#api-5629465d773eead4) | 以纯只读 WMI 查询读取指定虚拟机的当前状态、宿主能力与设置可用性，返回页面级修改条件快照。 |
+
+#### 详细说明
+
+```csharp
+public static class VmWorkspaceService
+```
+
+调用约定：所有条件判定均直接委托给各领域服务的公开条件方法，不维护第二套业务规则，且不依赖运行时反射以兼容 NativeAOT。
+
+#### 静态方法说明
+
+<a id="api-d6b04dd7ef281d2e"></a>
+
+##### 评估工作区修改条件快照（方法）
+
+```csharp
+public static VmWorkspaceConditionsSnapshot EvaluateConditions(VmWorkspaceConditionInput input);
+```
+
+根据给定的虚拟机上下文同步评估完整的工作区字段修改条件快照与确定性 VmRevision。
+
+| 参数 | 说明 |
+| --- | --- |
+| `input` | 包含电源状态、代数、配置版本、宿主能力与各设置可用性标记的输入上下文。 |
+
+返回：包含全部规范化字段条件与 16 位小写十六进制 VmRevision 的只读快照。
+
+<a id="api-5629465d773eead4"></a>
+
+##### 读取虚拟机工作区修改条件快照（方法）
+
+```csharp
+public static async Task<ApiResponse<VmWorkspaceConditionsSnapshot>> GetConditionsSnapshotAsync(Guid vmId, CancellationToken cancellationToken = default);
+```
+
+以纯只读 WMI 查询读取指定虚拟机的当前状态、宿主能力与设置可用性，返回页面级修改条件快照。
+
+| 参数 | 说明 |
+| --- | --- |
+| `vmId` | 目标虚拟机的稳定 GUID。 |
+| `cancellationToken` | 取消令牌。 |
+
+返回：成功时返回完整的工作区条件快照。单个可选子查询失败时对应字段按安全关闭策略锁定为不可用。
 
 <a id="api-406890c926a27d9e"></a>
 

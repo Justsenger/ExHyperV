@@ -17,6 +17,9 @@ import {
   renderNpuIconSvg
 } from '../ui-design-data.js';
 import { openHostFsPicker } from '../host-fs-picker.js';
+import { isVmPoweredOff, isVmPoweredOffOrRunning, isVmRunningState } from '../vm-state.js';
+
+export { isVmPoweredOff, isVmPoweredOffOrRunning };
 
 export function createVmSettingsCore(appCtx) {
   // Helper: SettingLabel (VmSettingsView.cs lines 262-275: title on left, \uE946 32x32 info button on right)
@@ -75,19 +78,67 @@ export function createVmSettingsCore(appCtx) {
   }
 
   // 5. Render Settings Area (处理器 / 内存 / 设备[显卡、存储、网卡、PCIe] / 快照 / 高级[引导、安全、控制台、电源])
-  function isVmPoweredOff(vm) {
-    if (!vm || vm._empty) return true;
-    if (vm.running) return false;
-    const st = String(vm.state || '').trim().toLowerCase();
-    if (!st || st === 'off' || st === 'poweredoff') return true;
-    if (['running', 'paused', 'suspended', 'saved', 'starting', 'stopping', 'saving', 'pausing', 'resuming', 'resetting', 'fastsaving', 'other'].includes(st)) {
-      return false;
+  const inFlightWritesByVm = new Map();
+  const pendingAdvKeysByVm = new Map();
+
+  function beginVmWrite(vmId, advKey = null) {
+    if (!vmId) return () => {};
+    inFlightWritesByVm.set(vmId, (inFlightWritesByVm.get(vmId) || 0) + 1);
+    if (advKey) {
+      let keyMap = pendingAdvKeysByVm.get(vmId);
+      if (!keyMap) {
+        keyMap = new Map();
+        pendingAdvKeysByVm.set(vmId, keyMap);
+      }
+      keyMap.set(advKey, (keyMap.get(advKey) || 0) + 1);
     }
-    const label = String(vm.stateText || '').trim();
-    if (label && (label.includes('暂停') || label.includes('保存') || label.includes('运行') || label.startsWith('正在'))) {
-      return false;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const nextCount = (inFlightWritesByVm.get(vmId) || 0) - 1;
+      if (nextCount > 0) inFlightWritesByVm.set(vmId, nextCount);
+      else inFlightWritesByVm.delete(vmId);
+      if (advKey) {
+        const keyMap = pendingAdvKeysByVm.get(vmId);
+        if (keyMap) {
+          const nextKeyCount = (keyMap.get(advKey) || 0) - 1;
+          if (nextKeyCount > 0) keyMap.set(advKey, nextKeyCount);
+          else keyMap.delete(advKey);
+          if (keyMap.size === 0) pendingAdvKeysByVm.delete(vmId);
+        }
+      }
+    };
+  }
+
+  function hasVmWriteInFlight(vmId) {
+    if (!vmId) return inFlightWritesByVm.size > 0;
+    return (inFlightWritesByVm.get(vmId) || 0) > 0;
+  }
+
+  function getVmPendingAdvKeys(vmId) {
+    const keyMap = vmId ? pendingAdvKeysByVm.get(vmId) : null;
+    return keyMap ? new Set(keyMap.keys()) : new Set();
+  }
+
+  function isControlDisabled(el) {
+    if (!el) return true;
+    if (el.disabled === true) return true;
+    if (
+      el.classList?.contains('disabled') ||
+      el.classList?.contains('is-locked') ||
+      el.classList?.contains('is-disabled')
+    ) {
+      return true;
     }
-    return true;
+    if (typeof el.getAttribute === 'function') {
+      if (el.getAttribute('aria-disabled') === 'true') return true;
+      if (el.getAttribute('disabled') !== null) return true;
+    }
+    if (typeof el.closest === 'function') {
+      if (el.closest('.isa-card.is-disabled, .isa-card.is-arch-disabled')) return true;
+    }
+    return false;
   }
 
   function resolveHostArchLower() {
@@ -149,24 +200,65 @@ export function createVmSettingsCore(appCtx) {
     });
   }
 
+  function syncSwitchVisualState(sw, isOn) {
+    sw.classList.toggle('on', Boolean(isOn));
+    if (typeof sw.hasAttribute === 'function' ? sw.hasAttribute('aria-checked') : sw.getAttribute?.('aria-checked') !== null) {
+      sw.setAttribute('aria-checked', String(Boolean(isOn)));
+    }
+    const lbl = sw.querySelector?.('.switch-state-label');
+    if (lbl) {
+      const onTxt = sw.getAttribute('data-on-text') || t('启用');
+      const offTxt = sw.getAttribute('data-off-text') || t('关闭');
+      lbl.textContent = isOn ? onTxt : offTxt;
+    }
+  }
+
+  function rollbackAdvSetting(targetVmId, settingKey, prevValue, { syncConsole = false, sw = null } = {}) {
+    if (targetVmId && appCtx.state.advSettingsByVm?.[targetVmId]) {
+      appCtx.state.advSettingsByVm[targetVmId][settingKey] = prevValue;
+    }
+    const isStillActive = targetVmId ? appCtx.getVm()?.id === targetVmId : true;
+    if (isStillActive && appCtx.state.advSettings && settingKey in appCtx.state.advSettings) {
+      appCtx.state.advSettings[settingKey] = prevValue;
+    }
+    if (syncConsole && targetVmId) {
+      const targetAdv = appCtx.state.advSettingsByVm?.[targetVmId] || (isStillActive ? appCtx.state.advSettings : null);
+      if (targetAdv) appCtx.emitConsoleSync?.(targetVmId, structuredClone(targetAdv));
+    }
+    if (isStillActive) {
+      if (sw) syncSwitchVisualState(sw, prevValue);
+      appCtx.renderActiveWorkspace?.();
+    }
+  }
+
   function bindSettingsHostControls(host) {
     host.querySelectorAll('.winui-switch').forEach((sw) => {
       if (sw.dataset.boundSwitch || sw.dataset.customSwitch === 'true') return;
       sw.dataset.boundSwitch = 'true';
       sw.addEventListener('click', () => {
-        if (sw.classList.contains('disabled')) return;
-        sw.classList.toggle('on');
-        const isOn = sw.classList.contains('on');
-        if (sw.hasAttribute('aria-checked')) sw.setAttribute('aria-checked', String(isOn));
+        if (isControlDisabled(sw) || sw.dataset.writePending === 'true') return;
+        const prevOn = sw.classList.contains('on');
+        const isOn = !prevOn;
+        syncSwitchVisualState(sw, isOn);
         const settingKey = sw.getAttribute('data-setting-key');
-        if (settingKey && settingKey in appCtx.state.advSettings) {
-          appCtx.state.advSettings[settingKey] = isOn;
+        if (settingKey) {
+          if (!(settingKey in (appCtx.state.advSettings || {}))) {
+            syncSwitchVisualState(sw, prevOn);
+            appCtx.showNotice?.(tf('不支持的设置项：{0}', settingKey), 'error');
+            return;
+          }
           const curVm = appCtx.getVm();
-          if (curVm && !curVm._empty) {
-            if (!appCtx.state.advSettingsByVm[curVm.id]) {
-              appCtx.state.advSettingsByVm[curVm.id] = structuredClone(appCtx.state.advSettings);
+          const targetVmId = curVm && !curVm._empty ? curVm.id : '';
+          const prevVal =
+            targetVmId && appCtx.state.advSettingsByVm?.[targetVmId] && settingKey in appCtx.state.advSettingsByVm[targetVmId]
+              ? appCtx.state.advSettingsByVm[targetVmId][settingKey]
+              : appCtx.state.advSettings[settingKey];
+          appCtx.state.advSettings[settingKey] = isOn;
+          if (targetVmId) {
+            if (!appCtx.state.advSettingsByVm[targetVmId]) {
+              appCtx.state.advSettingsByVm[targetVmId] = structuredClone(appCtx.state.advSettings);
             } else {
-              appCtx.state.advSettingsByVm[curVm.id][settingKey] = isOn;
+              appCtx.state.advSettingsByVm[targetVmId][settingKey] = isOn;
             }
           }
           if (
@@ -174,64 +266,68 @@ export function createVmSettingsCore(appCtx) {
             settingKey === 'consoleAudioOutput' ||
             settingKey === 'consoleAudioInput'
           ) {
-            const syncedAdv = structuredClone(appCtx.state.advSettings);
-            if (curVm && !curVm._empty) {
-              appCtx.emitConsoleSync(curVm.id, syncedAdv);
+            const syncedAdv = structuredClone(targetVmId ? appCtx.state.advSettingsByVm[targetVmId] : appCtx.state.advSettings);
+            if (targetVmId) {
+              appCtx.emitConsoleSync?.(targetVmId, syncedAdv);
             }
-            if (appCtx.serverAdapter.isLive && curVm && !curVm._empty) {
-              appCtx.serverAdapter
-                .saveConsoleSetting(curVm.id, 'enhancedFeatures', {
-                  clipboard: syncedAdv.consoleClipboard !== false,
-                  audioOutput: syncedAdv.consoleAudioOutput !== false,
-                  audioInput: syncedAdv.consoleAudioInput !== false
+            if (appCtx.serverAdapter?.isLive && targetVmId) {
+              sw.dataset.writePending = 'true';
+              const endWrite = beginVmWrite(targetVmId, settingKey);
+              Promise.resolve()
+                .then(() =>
+                  appCtx.serverAdapter.saveConsoleSetting(targetVmId, 'enhancedFeatures', {
+                    clipboard: syncedAdv.consoleClipboard !== false,
+                    audioOutput: syncedAdv.consoleAudioOutput !== false,
+                    audioInput: syncedAdv.consoleAudioInput !== false
+                  })
+                )
+                .then(() => appCtx.showNotice?.(t('已保存至宿主机，将在下次连接或重连增强会话时生效')))
+                .catch((err) => {
+                  rollbackAdvSetting(targetVmId, settingKey, prevVal, { syncConsole: true, sw });
+                  appCtx.showNotice?.(err, 'error', { fallback: t('保存设置失败') });
                 })
-                .then(() => appCtx.showNotice(t('已保存至宿主机，将在下次连接或重连增强会话时生效')))
-                .catch((err) => {
-                  appCtx.state.advSettings[settingKey] = !isOn;
-                  if (appCtx.state.advSettingsByVm[curVm.id]) {
-                    appCtx.state.advSettingsByVm[curVm.id][settingKey] = !isOn;
-                  }
-                  appCtx.emitConsoleSync(curVm.id, appCtx.state.advSettings);
-                  appCtx.renderActiveWorkspace();
-                  appCtx.showNotice(err?.message || t('保存设置失败'), 'error');
+                .finally(() => {
+                  delete sw.dataset.writePending;
+                  endWrite();
                 });
             } else {
-              appCtx.showNotice(t('已应用，将在下次连接或重连增强会话时生效'));
+              appCtx.showNotice?.(t('已应用，将在下次连接或重连增强会话时生效'));
             }
-          } else if (appCtx.serverAdapter.isLive && curVm && !curVm._empty) {
-            let req = null;
+          } else if (appCtx.serverAdapter?.isLive && targetVmId) {
+            let invokeSave = null;
             if (settingKey === 'hibernation' || settingKey === 'turnOffOnRestart' || settingKey === 'batteryPassthrough') {
-              req = appCtx.serverAdapter.savePowerSetting(curVm.id, settingKey, isOn);
+              invokeSave = () => appCtx.serverAdapter.savePowerSetting(targetVmId, settingKey, isOn);
             } else if (settingKey === 'consoleSupport' || settingKey === 'lockOnDisconnect') {
-              req = appCtx.serverAdapter.saveConsoleSetting(curVm.id, settingKey, isOn);
+              invokeSave = () => appCtx.serverAdapter.saveConsoleSetting(targetVmId, settingKey, isOn);
             } else if (settingKey === 'numLock') {
-              req = appCtx.serverAdapter.saveCompatSetting(curVm.id, settingKey, isOn);
+              invokeSave = () => appCtx.serverAdapter.saveCompatSetting(targetVmId, settingKey, isOn);
             }
-            if (req) {
-              req
-                .then(() => appCtx.showNotice(t('已应用')))
+            if (invokeSave) {
+              sw.dataset.writePending = 'true';
+              const endWrite = beginVmWrite(targetVmId, settingKey);
+              Promise.resolve()
+                .then(invokeSave)
+                .then(() => appCtx.showNotice?.(t('已应用')))
                 .catch((err) => {
-                  appCtx.state.advSettings[settingKey] = !isOn;
-                  appCtx.renderActiveWorkspace();
-                  appCtx.showNotice(err?.message || t('保存设置失败'), 'error');
+                  rollbackAdvSetting(targetVmId, settingKey, prevVal, { sw });
+                  appCtx.showNotice?.(err, 'error', { fallback: t('保存设置失败') });
+                })
+                .finally(() => {
+                  delete sw.dataset.writePending;
+                  endWrite();
                 });
             } else {
-              appCtx.showNotice(t('已应用'));
+              rollbackAdvSetting(targetVmId, settingKey, prevVal, { sw });
+              appCtx.showNotice?.(tf('不支持的设置项：{0}', settingKey), 'error');
             }
           } else {
-            appCtx.showNotice(t('已应用'));
+            appCtx.showNotice?.(t('已应用'));
           }
         }
         const procFieldId = sw.getAttribute('data-proc-field-id');
         if (procFieldId) {
-          const procField = appCtx.getProcessorField(procFieldId);
+          const procField = appCtx.getProcessorField?.(procFieldId);
           if (procField) procField.value = isOn;
-        }
-        const lbl = sw.querySelector('.switch-state-label');
-        if (lbl) {
-          const onTxt = sw.getAttribute('data-on-text') || t('启用');
-          const offTxt = sw.getAttribute('data-off-text') || t('关闭');
-          lbl.textContent = isOn ? onTxt : offTxt;
         }
       });
     });
@@ -255,11 +351,20 @@ export function createVmSettingsCore(appCtx) {
       return;
     }
     host.innerHTML = '';
-    loader().then((mod) => {
-      if (token !== appCtx.settingsRenderToken) return;
-      renderFn(mod);
-      if (bindAfter) bindSettingsHostControls(host);
-    });
+    Promise.resolve()
+      .then(() => loader())
+      .then((mod) => {
+        if (token !== appCtx.settingsRenderToken) return;
+        renderFn(mod);
+        if (bindAfter) bindSettingsHostControls(host);
+      })
+      .catch((err) => {
+        if (token !== appCtx.settingsRenderToken) return;
+        const fallbackMsg = t('加载设置模块失败，请稍后重试');
+        const msg = String(err?.summary || err?.message || fallbackMsg).trim() || fallbackMsg;
+        host.innerHTML = `<div class="winui-floating-banner is-inline is-error" role="alert"><span class="winui-floating-banner-badge is-error"><span class="fi">&#xE711;</span></span><div class="winui-floating-banner-text">${appCtx.escapeHtmlText(msg)}</div></div>`;
+        appCtx.showNotice?.(err, 'error', { fallback: fallbackMsg });
+      });
   }
 
   function renderExtensionDevice(host, tool, renderToken, initialList = null) {
@@ -319,7 +424,7 @@ export function createVmSettingsCore(appCtx) {
       if (code === 401 || code === 403) {
         return { message: t('当前账户或此虚拟机未获极致会话授权'), severity: 'warning' };
       }
-      if (!vm?.running) {
+      if (!isVmRunningState(vm)) {
         return {
           message: isDisplayModes
             ? t('虚拟机运行并建立显示输出后可调整刷新率')
@@ -465,7 +570,7 @@ export function createVmSettingsCore(appCtx) {
       return appCtx.state.demoUsbByVm.get(vmId);
     }
     function demoList() {
-      const canChange = !!vm.running && vm.deviceGrants?.includes(tool) === true;
+      const canChange = isVmRunningState(vm) && vm.deviceGrants?.includes(tool) === true;
       if (camera) {
         appCtx.state.demoCameraActiveByVm ??= new Map();
         const activeId = appCtx.state.demoCameraActiveByVm.get(vmId) || null;
@@ -941,7 +1046,7 @@ export function createVmSettingsCore(appCtx) {
       grid.classList.add('is-busy');
       try {
         if (tool === 'display') {
-          if (!vm?.running) {
+          if (!isVmRunningState(vm)) {
             grid.replaceChildren();
             appendInlineBanner('info', t('虚拟机运行时可调整极致会话显示与传输设置'));
             return;
@@ -1121,7 +1226,7 @@ export function createVmSettingsCore(appCtx) {
           renderExtensionDevice(host, item.key, renderToken, demo ? null : list);
         }
       }
-      if (!demo && vm?.running) window.setTimeout(check, 10000);
+      if (!demo && isVmRunningState(vm)) window.setTimeout(check, 10000);
     }
     check();
   }
@@ -1445,9 +1550,14 @@ export function createVmSettingsCore(appCtx) {
   }
 
   Object.assign(appCtx, {
+    beginVmWrite,
     bindSettingsHostControls,
     ensurePageTabsTrailingHost,
+    getVmPendingAdvKeys,
+    hasVmWriteInFlight,
+    isControlDisabled,
     isVmPoweredOff,
+    isVmPoweredOffOrRunning,
     openSettingInfoFlyout,
     renderExtensionDevice,
     renderSettingLabelHtml,

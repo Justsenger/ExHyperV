@@ -238,16 +238,65 @@ public static partial class VmSecurityService
         }
     });
 
-    internal static VmModificationCondition GetKeyChangeCondition(int generation, VmState state) =>
+    /// <summary>评估虚拟 TPM 密钥管理与宿主授权变更的修改条件。</summary>
+    /// <param name="generation">查询得到的虚拟机代数。</param>
+    /// <param name="state">查询得到的虚拟机电源状态。</param>
+    /// <returns>第 2 代虚拟机关机后允许修改，否则返回原因及需要的电源状态。</returns>
+    public static VmModificationCondition GetKeyChangeCondition(int generation, VmState state) =>
         generation == 2 ? VmModificationCondition.PoweredOff(state) : VmModificationCondition.Unsupported(SR.Security_VtpmRequiresGen2);
 
+    /// <summary>评估虚拟 TPM 策略开关的修改条件。</summary>
+    /// <param name="generation">查询得到的虚拟机代数。</param>
+    /// <param name="state">查询得到的虚拟机电源状态。</param>
+    /// <param name="policy">要修改的 vTPM 策略项。</param>
+    /// <param name="available">当前宿主是否提供了可识别的策略值。</param>
+    /// <param name="shielded">当前虚拟机是否启用了受防护模式。</param>
+    /// <param name="tpmEnabled">当前虚拟机是否已启用虚拟 TPM。</param>
+    /// <returns>是否允许修改、原因及需要的电源状态。</returns>
+    public static VmModificationCondition GetVtpmPolicyModificationCondition(
+        int generation,
+        VmState state,
+        VtpmPolicy policy,
+        bool available,
+        bool shielded,
+        bool tpmEnabled)
+    {
+        if (!TryGetVtpmPolicyField(policy, out string field))
+            return VmModificationCondition.Denied(SR.Security_UnknownVtpmPolicy, ApiErrorKind.InvalidArgument, ConditionReasonCode.UnknownSetting);
+        var keyCondition = GetKeyChangeCondition(generation, state);
+        if (!keyCondition.CanModify)
+            return keyCondition;
+        if (shielded)
+            return VmModificationCondition.Denied(SR.Security_PolicyLockedByShieldedMode);
+        if (!available)
+            return VmModificationCondition.Unsupported(SR.Security_HostPolicyUnrecognized(field));
+        if (policy == VtpmPolicy.BindToHostTpm && !tpmEnabled)
+            return VmModificationCondition.Denied(SR.Security_EnableVtpmFirst);
+        return VmModificationCondition.Allowed;
+    }
+
+    private static bool TryGetVtpmPolicyField(VtpmPolicy policy, out string field)
+    {
+        field = policy switch
+        {
+            VtpmPolicy.BindToHostTpm => "BindToHostTpm",
+            VtpmPolicy.VirtualizationBasedSecurityOptOut => "VirtualizationBasedSecurityOptOut",
+            VtpmPolicy.DisableMigration => "MigratablePolicy",
+            _ => string.Empty
+        };
+        return field.Length > 0;
+    }
+
     private static Task<ApiResponse> ChangeKeyAsync(Guid vmId, Func<Task<ApiResponse>> action) =>
+        ChangeKeyAsync(vmId, _ => action());
+
+    private static Task<ApiResponse> ChangeKeyAsync(Guid vmId, Func<VmConfigurationState, Task<ApiResponse>> action) =>
         VmSettingsWriteLock.RunAsync(vmId, async () =>
         {
             var state = await VmConfigurationState.ReadAsync(vmId);
             if (!state.HasData) return Failure(state);
             var condition = GetKeyChangeCondition(state.Data.Generation, state.Data.State);
-            return condition.CanModify ? await action() : condition.ToResponse();
+            return condition.CanModify ? await action(state.Data) : condition.ToResponse();
         });
 
     /// <summary>用当前宿主重新签发解锁密钥。关机的第 2 代虚拟机在受防护模式下也可修复。</summary>
@@ -323,29 +372,30 @@ public static partial class VmSecurityService
     /// <param name="policy">要修改的 vTPM 策略项。</param>
     /// <param name="enabled">请求的开关值。</param>
     /// <returns>策略写入结果，包含电源状态、屏蔽保护或提供者能力限制。</returns>
-    public static Task<ApiResponse> SetVtpmPolicyAsync(Guid vmId, VtpmPolicy policy, bool enabled) =>
-        ChangeKeyAsync(vmId, async () =>
+    public static Task<ApiResponse> SetVtpmPolicyAsync(Guid vmId, VtpmPolicy policy, bool enabled)
+    {
+        if (!TryGetVtpmPolicyField(policy, out string field))
+            return Task.FromResult(ApiResponse.Fail(SR.Security_UnknownVtpmPolicy, kind: ApiErrorKind.InvalidArgument));
+
+        return ChangeKeyAsync(vmId, async vmState =>
         {
             using var security = ReadInstance(string.Format(SecuritySettingWql, vmId));
-            if (security["ShieldingRequested"] is true)
-                return ApiResponse.Fail(SR.Security_PolicyLockedByShieldedMode, kind: ApiErrorKind.InvalidState);
-            string field = policy switch
-            {
-                VtpmPolicy.BindToHostTpm => "BindToHostTpm",
-                VtpmPolicy.VirtualizationBasedSecurityOptOut => "VirtualizationBasedSecurityOptOut",
-                VtpmPolicy.DisableMigration => "MigratablePolicy",
-                _ => throw new ArgumentException(SR.Security_UnknownVtpmPolicy)
-            };
-            if (!security.HasProperty(field) || (policy == VtpmPolicy.DisableMigration
-                    ? security[field] is not byte migration || migration > 1 : security[field] is not bool))
-                return ApiResponse.Fail(SR.Security_HostPolicyUnrecognized(field), kind: ApiErrorKind.Unsupported);
-            if (policy == VtpmPolicy.BindToHostTpm && security["TpmEnabled"] is not true)
-                return ApiResponse.Fail(SR.Security_EnableVtpmFirst, kind: ApiErrorKind.InvalidState);
+            bool shielded = security["ShieldingRequested"] is true;
+            bool available = security.HasProperty(field) && (policy == VtpmPolicy.DisableMigration
+                ? security[field] is byte migration && migration <= 1
+                : security[field] is bool);
+            bool tpmEnabled = security["TpmEnabled"] is true;
+            var condition = GetVtpmPolicyModificationCondition(
+                vmState.Generation, vmState.State, policy, available, shielded, tpmEnabled);
+            if (!condition.CanModify)
+                return condition.ToResponse();
+
             security[field] = policy == VtpmPolicy.DisableMigration ? (byte)(enabled ? 1 : 0) : enabled;
             string xml = security.GetText(TextFormat.CimDtd20);
             var result = await WmiApi.InvokeAsync(SecurityServiceWql, "ModifySecuritySettings", p => p["SecuritySettingData"] = xml);
             return MapVtpmPolicyFailure(policy, enabled, result);
         });
+    }
 
     internal static ApiResponse MapVtpmPolicyFailure(VtpmPolicy policy, bool enabled, ApiResponse result)
     {

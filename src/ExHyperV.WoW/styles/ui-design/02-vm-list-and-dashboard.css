@@ -382,8 +382,9 @@
 }
 
 .power-drop-btn {
+  width: 36px;
   height: 36px;
-  padding: 0 8px;
+  padding: 0;
   border: none;
   border-left: 1px solid rgba(0, 0, 0, 0.15);
   border-radius: 0 8px 8px 0;
@@ -952,7 +953,9 @@ button.vm-badge:hover {
   line-height: 1.5;
   color: var(--TextFillColorPrimaryBrush);
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  line-break: strict;
+  text-align: left;
   user-select: text;
 }
 .winui-dialog-footer {

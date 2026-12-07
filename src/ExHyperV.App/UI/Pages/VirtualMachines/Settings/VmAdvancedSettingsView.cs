@@ -1,6 +1,7 @@
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
+using ExHyperV.App.UI.Schema;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.App.UI.Shared.Controls;
@@ -146,25 +147,21 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                 span2: true));
         }
 
+        void AddSchemaToggleCards(UiSchemaSectionDescriptor schemaSection)
+        {
+            foreach (var item in schemaSection.Items)
+            {
+                string title = L10n.Get(item.TitleResxKey);
+                string desc = item.HelpResxKey != null ? L10n.Get(item.HelpResxKey) : string.Empty;
+                panel.Children.Add(MakeToggleCard(title, desc, ResolveSchemaToggle(item.Id), span2: item.Span >= 2));
+            }
+        }
+
         UIElement bodyRoot = panel;
         switch (section)
         {
             case Section.Power:
-                panel.Children.Add(MakeToggleCard(
-                    L10n.Get("Advanced_AllowHibernation"),
-                    L10n.Get("Advanced_HibernationHelp"),
-                    hibernation,
-                    span2: true));
-                panel.Children.Add(MakeToggleCard(
-                    L10n.Get("Advanced_ShutdownOnRestart"),
-                    L10n.Get("Advanced_ShutdownOnRestartHelp"),
-                    turnOffOnRestart,
-                    span2: true));
-                panel.Children.Add(MakeToggleCard(
-                    L10n.Get("Advanced_BatteryPassthrough"),
-                    L10n.Get("Advanced_BatteryHelp"),
-                    battery,
-                    span2: true));
+                AddSchemaToggleCards(UiSchemaCatalog.PowerSection);
                 break;
 
             case Section.Console:
@@ -230,9 +227,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                 break;
 
             default:
-                panel.Children.Add(MakeToggleCard(L10n.Get("Advanced_AllowHibernation"), L10n.Get("Advanced_HibernationHelp"), hibernation, span2: true));
-                panel.Children.Add(MakeToggleCard(L10n.Get("Advanced_ShutdownOnRestart"), L10n.Get("Advanced_ShutdownOnRestartHelp"), turnOffOnRestart, span2: true));
-                panel.Children.Add(MakeToggleCard(L10n.Get("Advanced_BatteryPassthrough"), L10n.Get("Advanced_BatteryHelp"), battery, span2: true));
+                AddSchemaToggleCards(UiSchemaCatalog.PowerSection);
                 panel.Children.Add(MakeToggleCard(L10n.Get("Advanced_EnableConsole"), L10n.Get("Advanced_ConsoleHelp"), console, span2: true));
                 panel.Children.Add(MakeToggleCard(L10n.Get("Advanced_LockOnDisconnect"), L10n.Get("Advanced_LockOnDisconnectHelp"), lockOnDisconnect, span2: true));
                 panel.Children.Add(MakeResolutionCard());
@@ -241,11 +236,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         }
 
         if (section is Section.All or Section.Other)
-        {
-            panel.Children.Add(MakeToggleCard(L10n.Get("Pcie_Boot"), L10n.Get("Pcie_BootHelp"), bootVpci, span2: true));
-            panel.Children.Add(MakeToggleCard(L10n.Get("Pcie_FullScsi"), L10n.Get("Pcie_FullScsiHelp"), fullScsi, span2: true));
-            panel.Children.Add(MakeToggleCard(L10n.Get("Advanced_NumLock"), L10n.Get("Advanced_NumLockHelp"), numLock, span2: true));
-        }
+            AddSchemaToggleCards(UiSchemaCatalog.OtherSection);
 
         var content = new StackPanel { Margin = new Thickness(0, 4, 0, 24) };
         content.Children.Add(bodyRoot);
@@ -258,14 +249,14 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
             SaveConsolePreference(prefs => prefs.WithVmDefaultConsoleSession(VmId, mode), () => ConsoleWindow.SyncPreferredMode(VmId, mode));
         };
         console.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetConsoleSupportAsync(VmId, console.IsOn));
-        numLock.Toggled += async (_, _) => await ApplyAsync(() => VmBootService.SetBootNumLockAsync(VmId, numLock.IsOn));
         lockOnDisconnect.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetLockOnDisconnectAsync(VmId, lockOnDisconnect.IsOn));
         enhancedClipboard.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetEnhancedFeaturesAsync(VmId, enhancedClipboard.IsOn, savedEnhancedAudioOutput, savedEnhancedAudioInput));
-        hibernation.Toggled += async (_, _) => await ApplyAsync(() => VmPowerService.SetHibernationEnabledAsync(VmId, hibernation.IsOn));
-        turnOffOnRestart.Toggled += async (_, _) => await ApplyAsync(() => VmPowerService.SetTurnOffOnGuestRestartAsync(VmId, turnOffOnRestart.IsOn));
-        bootVpci.Toggled += async (_, _) => await ApplyAsync(() => VmPcieService.SetBootPciExpressAsync(VmId, bootVpci.IsOn));
-        fullScsi.Toggled += async (_, _) => await ApplyAsync(() => VmStorageService.SetFullScsiCommandSetEnabledAsync(VmId, fullScsi.IsOn));
-        battery.Toggled += async (_, _) => await ApplyAsync(() => VmPowerService.SetBatteryEnabledAsync(VmId, battery.IsOn));
+        foreach (var item in UiSchemaCatalog.PowerSection.Items.Concat(UiSchemaCatalog.OtherSection.Items))
+        {
+            string itemId = item.Id;
+            var toggle = ResolveSchemaToggle(itemId);
+            toggle.Toggled += async (_, _) => await ApplyAsync(() => WriteSchemaToggleAsync(itemId, toggle.IsOn));
+        }
         resolution.PreviewKeyDown += async (_, e) =>
         {
             if (e.Key != VirtualKey.Enter) return;
@@ -274,6 +265,28 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         };
         applyResolution.Click += async (_, _) => await SubmitResolutionAsync();
     }
+
+    private ToggleSwitch ResolveSchemaToggle(string itemId) => itemId switch
+    {
+        "hibernation" => hibernation,
+        "turnOffOnRestart" => turnOffOnRestart,
+        "batteryPassthrough" => battery,
+        "bootPciExpress" => bootVpci,
+        "fullScsi" => fullScsi,
+        "numLock" => numLock,
+        _ => throw new ArgumentOutOfRangeException(nameof(itemId), itemId, null)
+    };
+
+    private Task<ApiResponse> WriteSchemaToggleAsync(string itemId, bool isOn) => itemId switch
+    {
+        "hibernation" => VmPowerService.SetHibernationEnabledAsync(VmId, isOn),
+        "turnOffOnRestart" => VmPowerService.SetTurnOffOnGuestRestartAsync(VmId, isOn),
+        "batteryPassthrough" => VmPowerService.SetBatteryEnabledAsync(VmId, isOn),
+        "bootPciExpress" => VmPcieService.SetBootPciExpressAsync(VmId, isOn),
+        "fullScsi" => VmStorageService.SetFullScsiCommandSetEnabledAsync(VmId, isOn),
+        "numLock" => VmBootService.SetBootNumLockAsync(VmId, isOn),
+        _ => throw new ArgumentOutOfRangeException(nameof(itemId), itemId, null)
+    };
 
     private Task ApplyAsync(Func<Task<ApiResponse>> write)
     {
@@ -362,35 +375,75 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
             if (activeSection is Section.All or Section.Power)
             {
                 var hibernationValue = row.Get(VmPowerBatteryFields.EnableHibernation);
-                SetSwitch(hibernation, hibernationValue,
-                    VmPowerService.GetHibernationModificationCondition(hibernationValue.HasValue, context.State), errors);
-                SetSwitch(turnOffOnRestart, row.Get(VmPowerBatteryFields.TurnOffOnGuestRestart), true, errors);
-                SetSwitch(battery, row.Get(VmPowerBatteryFields.BatteryEnabled), true, errors);
+                var turnOffValue = row.Get(VmPowerBatteryFields.TurnOffOnGuestRestart);
+                var batteryValue = row.Get(VmPowerBatteryFields.BatteryEnabled);
+                var powerWorkspace = VmWorkspaceService.EvaluateConditions(new VmWorkspaceConditionInput
+                {
+                    VmId = VmId,
+                    State = context.State,
+                    Generation = context.Generation,
+                    HibernationAvailable = hibernationValue.HasValue,
+                    TurnOffOnGuestRestartAvailable = turnOffValue.HasValue,
+                    BatteryAvailable = batteryValue.HasValue,
+                });
+                foreach (var item in UiSchemaCatalog.PowerSection.Items)
+                {
+                    var value = item.Id switch
+                    {
+                        "hibernation" => hibernationValue,
+                        "turnOffOnRestart" => turnOffValue,
+                        "batteryPassthrough" => batteryValue,
+                        _ => throw new ArgumentOutOfRangeException(nameof(item.Id), item.Id, null)
+                    };
+                    SetSwitch(ResolveSchemaToggle(item.Id), value, powerWorkspace.Fields[item.ConditionKey], errors);
+                }
             }
 
             if (activeSection is Section.All or Section.Console)
             {
                 var consoleValue = row.Get(VmConsoleFields.BasicEnabled);
-                SetSwitch(console, consoleValue,
-                    VmConsoleSupportService.GetModificationCondition(context.Generation, context.State), errors);
                 var shielding = row.Get(VmSecurityFields.Shielded);
+                var lockOnDisconnectValue = row.Get(VmConsoleFields.LockOnDisconnect);
+                var type = row.Get(VmDisplayFields.ResolutionType);
+                var width = row.Get(VmDisplayFields.Width);
+                var height = row.Get(VmDisplayFields.Height);
+                bool hasResolution = type.HasValue && width.HasValue && height.HasValue;
+                bool knownResolution = hasResolution && type.Value is 2 or 3 or 4;
+                var enhancedClipValue = row.Get(VmConsoleFields.EnhancedClipboard);
+                var consoleWorkspace = VmWorkspaceService.EvaluateConditions(new VmWorkspaceConditionInput
+                {
+                    VmId = VmId,
+                    State = context.State,
+                    Generation = context.Generation,
+                    ConsoleAvailable = consoleValue.HasValue,
+                    ConsoleEnabled = consoleValue.HasValue ? consoleValue.Value : null,
+                    Shielded = shielding.HasValue ? shielding.Value : null,
+                    LockOnDisconnectAvailable = lockOnDisconnectValue.HasValue,
+                    ResolutionAvailable = hasResolution,
+                    ResolutionKnown = knownResolution,
+                    EnhancedClipboardAvailable = enhancedClipValue.HasValue,
+                });
+
+                SetSwitch(console, consoleValue, consoleWorkspace.Fields[VmWorkspaceFieldKeys.ConsoleBasicEnabled], errors);
                 bool consoleLockedByShield = context.Generation == 2 && (!shielding.HasValue || shielding.Value);
                 if (consoleLockedByShield)
                 {
                     if (shielding.HasValue) console.IsOn = applied[console] = false;
                     var meta = cardMeta[console];
+                    string? shieldError = string.IsNullOrWhiteSpace(shielding.Error)
+                        ? null
+                        : CoreMessageResolver.PresentRaw(shielding.Error).Summary;
+                    string? consoleError = string.IsNullOrWhiteSpace(consoleValue.Error)
+                        ? null
+                        : CoreMessageResolver.PresentRaw(consoleValue.Error).Summary;
                     ApplyCardState(meta.Label, meta.Info, console, meta.Description,
                         available: consoleValue.HasValue, editable: false,
-                        consoleValue.Error,
-                        shielding.HasValue ? L10n.Get("Advanced_ConsoleShielded") : shielding.Error);
+                        consoleError,
+                        shielding.HasValue ? L10n.Get("Advanced_ConsoleShielded") : shieldError);
                 }
 
-                SetSwitch(lockOnDisconnect, row.Get(VmConsoleFields.LockOnDisconnect), true, errors);
+                SetSwitch(lockOnDisconnect, lockOnDisconnectValue, consoleWorkspace.Fields[VmWorkspaceFieldKeys.ConsoleLockOnDisconnect], errors);
 
-                var type = row.Get(VmDisplayFields.ResolutionType);
-                var width = row.Get(VmDisplayFields.Width);
-                var height = row.Get(VmDisplayFields.Height);
-                bool hasResolution = type.HasValue && width.HasValue && height.HasValue;
                 bool consoleOff = (consoleLockedByShield && shielding.HasValue && shielding.Value)
                     || (consoleValue.HasValue && !consoleValue.Value);
                 if (hasResolution)
@@ -413,14 +466,16 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                     resolution.Text = string.Empty;
                     resolution.PlaceholderText = consoleOff ? L10n.Get("Advanced_ConsoleDisabled") : L10n.Get("Advanced_ResolutionPlaceholder");
                 }
-                bool knownResolution = hasResolution && type.Value is 2 or 3 or 4;
-                var resCondition = VmDisplaySettingsService.GetModificationCondition(context.State);
+                var resCondition = consoleWorkspace.Fields[VmWorkspaceFieldKeys.ConsoleResolution];
                 var resMeta = cardMeta[resolution];
                 bool canEditResolution = knownResolution && resCondition.CanModify;
                 applyResolution.IsEnabled = canEditResolution;
+                string? typeError = string.IsNullOrWhiteSpace(type.Error)
+                    ? null
+                    : CoreMessageResolver.PresentRaw(type.Error).Summary;
                 string? resUnavailableReason = !hasResolution
                     ? type.State == VmQueryValueState.Failed
-                        ? type.Error
+                        ? typeError
                         : consoleLockedByShield && shielding.HasValue && shielding.Value
                             ? L10n.Get("Advanced_ResolutionShielded")
                             : consoleValue.HasValue && !consoleValue.Value
@@ -433,22 +488,26 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                     resUnavailableReason,
                     resCondition.Reason);
                 if (!hasResolution && type.State == VmQueryValueState.Failed)
-                    errors.Add(L10n.Get("Advanced_ResolutionPrefix") + type.Error);
+                    errors.Add(L10n.Get("Advanced_ResolutionPrefix") + (typeError ?? L10n.Get("Common_ReadFailed")));
 
+                string? enhancedShieldError = string.IsNullOrWhiteSpace(shielding.Error)
+                    ? null
+                    : CoreMessageResolver.PresentRaw(shielding.Error).Summary;
+                var clipCondition = consoleWorkspace.Fields[VmWorkspaceFieldKeys.ConsoleEnhancedClipboard];
                 string? enhancedLockedReason = context.Generation == 1
                     ? L10n.Get("Advanced_EnhancedGen1Unsupported")
                     : consoleLockedByShield
-                        ? (shielding.HasValue ? L10n.Get("Advanced_ConsoleShielded") : shielding.Error)
+                        ? (shielding.HasValue ? L10n.Get("Advanced_ConsoleShielded") : enhancedShieldError)
                         : consoleValue.HasValue && !consoleValue.Value
                             ? L10n.Get("Advanced_EnhancedConsoleDisabled")
-                            : null;
+                            : clipCondition.CanModify ? null : clipCondition.Reason;
                 consoleEnhancedNoticeHost.Content = string.IsNullOrEmpty(enhancedLockedReason)
                     ? null
                     : DeviceWorkbench.InlineBanner(this, enhancedLockedReason, InfoBarSeverity.Warning);
                 consoleEnhancedNoticeHost.Visibility = string.IsNullOrEmpty(enhancedLockedReason)
                     ? Visibility.Collapsed
                     : Visibility.Visible;
-                SetSwitch(enhancedClipboard, row.Get(VmConsoleFields.EnhancedClipboard), enhancedLockedReason == null, errors, enhancedLockedReason);
+                SetSwitch(enhancedClipboard, enhancedClipValue, clipCondition.CanModify && enhancedLockedReason == null, errors, enhancedLockedReason);
                 savedEnhancedAudioOutput = row.Get(VmConsoleFields.EnhancedAudioOutput) is not { HasValue: true, Value: false };
                 savedEnhancedAudioInput = row.Get(VmConsoleFields.EnhancedAudioInput) is not { HasValue: true, Value: false };
                 RenderConsoleTabs();
@@ -457,33 +516,44 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
             if (activeSection is Section.All or Section.Other)
             {
                 var bootValue = row.Get(VmPcieFields.BootPciExpress);
-                if (context.Generation != 2)
-                {
-                    bootVpci.IsOn = applied[bootVpci] = false;
-                    var bootMeta = cardMeta[bootVpci];
-                    ApplyCardState(bootMeta.Label, bootMeta.Info, bootVpci, bootMeta.Description,
-                        available: true, editable: false, null,
-                        L10n.Get("Pcie_Gen2Only"));
-                }
-                else
-                {
-                    SetSwitch(bootVpci, bootValue,
-                        VmPcieService.GetModificationCondition(
-                            new VmPcieSettings { BootPciExpressAvailable = bootValue.HasValue },
-                            nameof(VmPcieSettings.BootPciExpress),
-                            context.State),
-                        errors);
-                }
                 var fullScsiValue = row.Get(VmStorageGlobalFields.AllowFullScsiCommandSet);
-                string? fullScsiLockedReason = ResolveFullScsiLockedReason(
-                    context.Generation,
-                    context.State,
-                    fullScsiValue.HasValue && fullScsiValue.Value,
-                    row.Get(VmSecurityFields.Shielded),
-                    row.Get(VmSecurityFields.VirtualizationBasedSecurityOptOut));
-                SetSwitch(fullScsi, fullScsiValue, fullScsiLockedReason == null, errors, fullScsiLockedReason);
-                SetSwitch(numLock, row.Get(VmBootGlobalFields.NumLock),
-                    VmBootService.GetNumLockModificationCondition(context.State), errors);
+                var shieldedValue = row.Get(VmSecurityFields.Shielded);
+                var vbsOptOutValue = row.Get(VmSecurityFields.VirtualizationBasedSecurityOptOut);
+                var numLockValue = row.Get(VmBootGlobalFields.NumLock);
+                var compatWorkspace = VmWorkspaceService.EvaluateConditions(new VmWorkspaceConditionInput
+                {
+                    VmId = VmId,
+                    State = context.State,
+                    Generation = context.Generation,
+                    BootPciExpressAvailable = bootValue.HasValue,
+                    FullScsiAvailable = fullScsiValue.HasValue,
+                    FullScsiEnabled = fullScsiValue.HasValue && fullScsiValue.Value,
+                    Shielded = shieldedValue.HasValue ? shieldedValue.Value : null,
+                    VbsOptOut = vbsOptOutValue.HasValue ? vbsOptOutValue.Value : null,
+                    NumLockAvailable = numLockValue.HasValue,
+                });
+                foreach (var item in UiSchemaCatalog.OtherSection.Items)
+                {
+                    var toggle = ResolveSchemaToggle(item.Id);
+                    var condition = compatWorkspace.Fields[item.ConditionKey];
+                    if (item.Id == "bootPciExpress" && context.Generation != 2)
+                    {
+                        toggle.IsOn = applied[toggle] = false;
+                        var bootMeta = cardMeta[toggle];
+                        ApplyCardState(bootMeta.Label, bootMeta.Info, toggle, bootMeta.Description,
+                            available: true, editable: false, null,
+                            condition.Reason ?? L10n.Get("Pcie_Gen2Only"));
+                        continue;
+                    }
+                    var value = item.Id switch
+                    {
+                        "bootPciExpress" => bootValue,
+                        "fullScsi" => fullScsiValue,
+                        "numLock" => numLockValue,
+                        _ => throw new ArgumentOutOfRangeException(nameof(item.Id), item.Id, null)
+                    };
+                    SetSwitch(toggle, value, condition, errors);
+                }
             }
 
             if (errors.Count > 0) ShowError(string.Join(Environment.NewLine, errors));
@@ -491,34 +561,26 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         finally { Updating = false; }
     }
 
-    private static string? ResolveFullScsiLockedReason(
-        int generation,
-        VmState state,
-        bool currentlyEnabled,
-        VmQueryValue<bool> shielded,
-        VmQueryValue<bool> vbsOptOut)
-    {
-        if (generation != 2 || currentlyEnabled) return null;
-        if (shielded.HasValue && shielded.Value)
-            return L10n.Get("Pcie_FullScsiShielded");
-        if (vbsOptOut.HasValue && !vbsOptOut.Value)
-            return state == VmState.PoweredOff
-                ? L10n.Get("Pcie_FullScsiRequiresVbsOptOut")
-                : L10n.Get("Pcie_FullScsiRequiresVbsOptOutOff");
-        return null;
-    }
+    private void SetSwitch(ToggleSwitch target, VmQueryValue<bool> value, VmFieldConditionSnapshot condition, List<string> errors)
+        => SetSwitch(target, value, condition.CanModify, errors, condition.CanModify ? null : condition.Reason);
 
     private void SetSwitch(ToggleSwitch target, VmQueryValue<bool> value, VmModificationCondition condition, List<string> errors)
-        => SetSwitch(target, value, condition.CanModify, errors, condition.CanModify ? null : condition.Reason);
+        => SetSwitch(target, value, condition.CanModify, errors, condition.CanModify ? null : CoreMessageResolver.ResolveConditionReason(condition));
 
     private void SetSwitch(ToggleSwitch target, VmQueryValue<bool> value, bool editable, List<string> errors, string? lockedReason = null)
     {
         if (value.HasValue) { target.IsOn = value.Value; applied[target] = value.Value; }
         var meta = cardMeta[target];
+        string? cleanedError = string.IsNullOrWhiteSpace(value.Error)
+            ? null
+            : CoreMessageResolver.PresentRaw(value.Error).Summary;
+        string? cleanedReason = string.IsNullOrWhiteSpace(lockedReason)
+            ? null
+            : CoreMessageResolver.CleanDisplayText(lockedReason);
         ApplyCardState(meta.Label, meta.Info, target, meta.Description,
-            available: value.HasValue, editable: editable, value.Error, lockedReason);
+            available: value.HasValue, editable: editable, cleanedError, cleanedReason);
         if (!value.HasValue && value.State is VmQueryValueState.Failed or VmQueryValueState.Unavailable or VmQueryValueState.Ambiguous)
-            errors.Add(L10n.Format("Common_LabeledValue", meta.Title, value.Error ?? L10n.Get("Common_ReadFailed")));
+            errors.Add(L10n.Format("Common_LabeledValue", meta.Title, cleanedError ?? L10n.Get("Common_ReadFailed")));
     }
 
     private Task SubmitResolutionAsync() =>
@@ -530,23 +592,32 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         var text = resolution.Text.Trim();
         if (appliedResolution is not { } previous || previous.ResolutionType is not (2 or 3 or 4)) return;
         if (string.Equals(text, appliedResolutionText, StringComparison.Ordinal)) return;
-        int type = 4, width = 0, height = 0;
-        if (!string.Equals(text, DefaultResolution, StringComparison.OrdinalIgnoreCase))
+        try
         {
-            var parts = text.Split(['x', 'X', '×', '*', ',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (parts.Length != 2 || !int.TryParse(parts[0], out width) || !int.TryParse(parts[1], out height))
-                throw new InvalidOperationException(L10n.Get("Advanced_InvalidResolution"));
-            type = 3;
+            int type = 4, width = 0, height = 0;
+            if (!string.Equals(text, DefaultResolution, StringComparison.OrdinalIgnoreCase))
+            {
+                var parts = text.Split(['x', 'X', '×', '*', ',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (parts.Length != 2 || !int.TryParse(parts[0], out width) || !int.TryParse(parts[1], out height))
+                    throw new CoreOperationException(ApiResponse.Fail(L10n.Get("Advanced_InvalidResolution"), kind: ApiErrorKind.InvalidArgument));
+                type = 3;
+            }
+            if (VmDisplaySettingsService.GetResolutionError(type, width, height) is { } error)
+                throw new CoreOperationException(ApiResponse.Fail(CoreMessageResolver.CleanDisplayText(error), kind: ApiErrorKind.InvalidArgument));
+            if (type == previous.ResolutionType && (type != 3 || (width & ~1) == previous.Width && (height & ~1) == previous.Height))
+            {
+                resolution.Text = appliedResolutionText;
+                return;
+            }
+            var result = await VmDisplaySettingsService.SetResolutionAsync(VmId, type, width, height);
+            if (result.Success) NotifyChanged();
+            else if (!IsStopped) resolution.Text = appliedResolutionText;
+            await ReloadAfterWriteAsync(result);
         }
-        if (VmDisplaySettingsService.GetResolutionError(type, width, height) is { } error)
-            throw new InvalidOperationException(error);
-        if (type == previous.ResolutionType && (type != 3 || (width & ~1) == previous.Width && (height & ~1) == previous.Height))
+        catch
         {
-            resolution.Text = appliedResolutionText;
-            return;
+            if (!IsStopped) resolution.Text = appliedResolutionText;
+            throw;
         }
-        var result = await VmDisplaySettingsService.SetResolutionAsync(VmId, type, width, height);
-        if (result.Success) NotifyChanged();
-        await ReloadAfterWriteAsync(result);
     }
 }

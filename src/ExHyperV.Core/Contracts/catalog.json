@@ -4507,6 +4507,46 @@
         "VMCX 文件"
       ],
       "group": "utilities"
+    },
+    "ExHyperV.Models.VmFieldConditionSnapshot": {
+      "title": "字段修改条件快照",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "虚拟机",
+        "查询"
+      ],
+      "group": "vm"
+    },
+    "ExHyperV.Models.VmWorkspaceConditionInput": {
+      "title": "工作区条件评估输入",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "虚拟机",
+        "查询"
+      ],
+      "group": "vm"
+    },
+    "ExHyperV.Models.VmWorkspaceConditionsSnapshot": {
+      "title": "工作区条件快照",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "虚拟机",
+        "查询"
+      ],
+      "group": "vm"
+    },
+    "ExHyperV.Services.VmWorkspaceService": {
+      "title": "虚拟机工作区条件服务",
+      "role": "entry",
+      "path": [
+        "管理层面",
+        "虚拟机",
+        "查询"
+      ],
+      "group": "vm"
     }
   },
   "members": {
@@ -18692,19 +18732,6 @@
       "group": "console",
       "readOnly": true
     },
-    "M:ExHyperV.Services.VmConsoleSupportService.GetModificationCondition(System.Int32,ExHyperV.Models.VmState)": {
-      "title": "评估修改条件",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "控制台"
-        ]
-      ],
-      "group": "console",
-      "readOnly": true
-    },
     "M:ExHyperV.Services.VmConsoleSupportService.IsConsoleSupportEnabledAsync(System.Guid)": {
       "title": "检查基本控制台是否启用",
       "paths": [
@@ -19416,19 +19443,6 @@
       "group": "vm",
       "readOnly": true
     },
-    "M:ExHyperV.Services.VmMemoryService.GetModificationCondition(ExHyperV.Models.VmMemorySettings,System.String,ExHyperV.Models.VmState,System.String)": {
-      "title": "按虚拟机配置版本评估修改条件",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "内存"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": true
-    },
     "M:ExHyperV.Services.VmMemoryService.GetModificationCondition(ExHyperV.Models.VmMemorySettings,System.String,ExHyperV.Models.VmState)": {
       "title": "评估修改条件",
       "paths": [
@@ -19860,32 +19874,6 @@
       ],
       "group": "devices",
       "readOnly": false
-    },
-    "M:ExHyperV.Services.VmPcieService.GetDeviceModeModificationCondition(ExHyperV.Models.VmPcieDeviceSetting,ExHyperV.Models.VmState)": {
-      "title": "评估设备模式修改条件",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": true
-    },
-    "M:ExHyperV.Services.VmPcieService.GetModificationCondition(ExHyperV.Models.VmPcieSettings,System.String,ExHyperV.Models.VmState)": {
-      "title": "评估 PCIe 配置修改条件",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "修改",
-          "PCIe"
-        ]
-      ],
-      "group": "devices",
-      "readOnly": true
     },
     "M:ExHyperV.Services.VmPcieService.GetSettingsAsync(System.Guid)": {
       "title": "读取 PCIe 设置",
@@ -36921,6 +36909,981 @@
       ],
       "group": "utilities",
       "readOnly": false
+    },
+    "C:ExHyperV.Models.VmFieldConditionSnapshot": {
+      "title": "创建字段修改条件快照对象",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "C:ExHyperV.Models.VmWorkspaceConditionsSnapshot": {
+      "title": "创建工作区条件快照对象",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Models.VmWorkspaceConditionInput.#ctor": {
+      "title": "创建工作区条件评估输入对象",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmCheckpointService.GetCheckpointsEnabledModificationCondition(System.Boolean,ExHyperV.Models.VmState)": {
+      "title": "评估快照开关修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "快照"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmConsoleSupportService.GetLockOnDisconnectModificationCondition(System.Boolean,ExHyperV.Models.VmState)": {
+      "title": "评估断开时锁定修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "控制台"
+        ]
+      ],
+      "group": "console",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmConsoleSupportService.GetModificationCondition(System.Int32,ExHyperV.Models.VmState,System.Boolean)": {
+      "title": "评估修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "控制台"
+        ]
+      ],
+      "group": "console",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmGpuService.GetPartitionModificationCondition(ExHyperV.Models.VmState)": {
+      "title": "评估 GPU 分区修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmMemoryService.GetModificationCondition(ExHyperV.Models.VmMemorySettings,System.String,ExHyperV.Models.VmState,System.String,System.Int32,System.Nullable{System.Boolean})": {
+      "title": "按虚拟机配置版本评估修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "内存"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmNetworkService.GetAddAdapterModificationCondition(System.Int32,System.Boolean,System.Boolean,ExHyperV.Models.VmState)": {
+      "title": "评估添加网卡修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "网络"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmNetworkService.GetFeatureModificationCondition(System.Boolean,System.String,ExHyperV.Models.VmState)": {
+      "title": "评估网卡策略修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "网络"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmNetworkService.GetRemoveAdapterModificationCondition(System.Int32,System.Boolean,ExHyperV.Models.VmState)": {
+      "title": "评估移除网卡修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "网络"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmPcieService.GetDeviceModeModificationCondition(ExHyperV.Models.VmPcieDeviceSetting,ExHyperV.Models.VmState,System.Int32)": {
+      "title": "评估设备模式修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmPcieService.GetModificationCondition(ExHyperV.Models.VmPcieSettings,System.String,ExHyperV.Models.VmState,System.Int32)": {
+      "title": "评估 PCIe 配置修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmPowerService.GetBatteryModificationCondition(System.Boolean,ExHyperV.Models.VmState)": {
+      "title": "评估虚拟电池修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "电源"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmPowerService.GetTurnOffOnGuestRestartModificationCondition(System.Boolean,ExHyperV.Models.VmState)": {
+      "title": "评估重启时关机修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "电源"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmSecurityService.GetKeyChangeCondition(System.Int32,ExHyperV.Models.VmState)": {
+      "title": "评估 vTPM 密钥修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "安全"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmSecurityService.GetVtpmPolicyModificationCondition(System.Int32,ExHyperV.Models.VmState,ExHyperV.Services.VtpmPolicy,System.Boolean,System.Boolean,System.Boolean)": {
+      "title": "评估 vTPM 策略修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "安全"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmStorageService.GetFullScsiModificationCondition(System.Boolean,System.Int32,ExHyperV.Models.VmState,System.Boolean,System.Nullable{System.Boolean},System.Nullable{System.Boolean})": {
+      "title": "评估完整 SCSI 命令集修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "存储"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmWorkspaceService.EvaluateConditions(ExHyperV.Models.VmWorkspaceConditionInput)": {
+      "title": "评估工作区修改条件快照",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmWorkspaceService.GetConditionsSnapshotAsync(System.Guid,System.Threading.CancellationToken)": {
+      "title": "读取虚拟机工作区修改条件快照",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmFieldConditionSnapshot.Available": {
+      "title": "是否可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmFieldConditionSnapshot.CanModify": {
+      "title": "允许修改",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmFieldConditionSnapshot.IsHardUnsupported": {
+      "title": "是否硬不支持",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmFieldConditionSnapshot.Reason": {
+      "title": "不可修改原因",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmFieldConditionSnapshot.ReasonArgs": {
+      "title": "原因参数",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmFieldConditionSnapshot.ReasonCode": {
+      "title": "原因码",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmFieldConditionSnapshot.RequiredState": {
+      "title": "所需电源状态",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.AffinityAvailable": {
+      "title": "亲和性可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.BatteryAvailable": {
+      "title": "虚拟电池可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.BindToHostTpmAvailable": {
+      "title": "绑定物理 TPM 策略可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.BootPciExpressAvailable": {
+      "title": "PCIe 启动可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.CheckpointsAvailable": {
+      "title": "检查点操作可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.CheckpointsEnabledAvailable": {
+      "title": "检查点开关可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.ConfigurationVersion": {
+      "title": "配置版本",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.ConsoleAvailable": {
+      "title": "基本控制台可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.ConsoleEnabled": {
+      "title": "基本控制台已启用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.EnhancedAudioInputAvailable": {
+      "title": "增强会话麦克风可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.EnhancedAudioOutputAvailable": {
+      "title": "增强会话声音输出可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.EnhancedClipboardAvailable": {
+      "title": "增强会话剪贴板可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.FullScsiAvailable": {
+      "title": "完整 SCSI 命令集可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.FullScsiEnabled": {
+      "title": "完整 SCSI 命令集已启用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.Generation": {
+      "title": "虚拟机代数",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.GpuAvailable": {
+      "title": "GPU 分区可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.HardwareIsolationSupported": {
+      "title": "宿主支持硬件隔离",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.HibernationAvailable": {
+      "title": "休眠开关可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.IdentityAvailable": {
+      "title": "标识与分组可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.IsArm64Host": {
+      "title": "宿主为 ARM64",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.IsIntelHost": {
+      "title": "宿主为 Intel",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.LockOnDisconnectAvailable": {
+      "title": "断开时锁定可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.MemorySettings": {
+      "title": "内存配置",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.MetadataAvailable": {
+      "title": "元数据可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.MigratableAvailable": {
+      "title": "迁移策略可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.MmioAvailable": {
+      "title": "MMIO 可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.NetworkAdapterIsLegacy": {
+      "title": "旧版仿真网卡",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.NetworkAvailable": {
+      "title": "网络适配器可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.NumLockAvailable": {
+      "title": "启动 Num Lock 可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.PcieDeviceAvailable": {
+      "title": "PCIe 设备模式可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.PcieEmulationAvailable": {
+      "title": "PCIe 模拟可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.PcieEmulationEnabled": {
+      "title": "PCIe 模拟已启用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.PcieTopologyAvailable": {
+      "title": "PCIe 拓扑可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.ProcessorSettings": {
+      "title": "处理器配置",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.ResolutionAvailable": {
+      "title": "显示分辨率可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.ResolutionKnown": {
+      "title": "显示分辨率策略已知",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.Security": {
+      "title": "安全配置",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.SecurityAvailable": {
+      "title": "安全配置可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.SerialAvailable": {
+      "title": "串行端口可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.Shielded": {
+      "title": "屏蔽保护已请求",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.State": {
+      "title": "电源状态",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.StorageAvailable": {
+      "title": "存储介质可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.TpmEnabled": {
+      "title": "虚拟 TPM 已启用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.TurnOffOnGuestRestartAvailable": {
+      "title": "来宾重启时关机可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.VbsOptOut": {
+      "title": "禁用 VBS 已启用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.VbsOptOutAvailable": {
+      "title": "禁用 VBS 策略可用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionInput.VmId": {
+      "title": "虚拟机标识",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionsSnapshot.ConfigurationVersion": {
+      "title": "配置版本",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionsSnapshot.Fields": {
+      "title": "字段条件字典",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionsSnapshot.Generation": {
+      "title": "虚拟机代数",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionsSnapshot.State": {
+      "title": "电源状态",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionsSnapshot.VmId": {
+      "title": "虚拟机标识",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmWorkspaceConditionsSnapshot.VmRevision": {
+      "title": "配置修订摘要",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
     }
   },
   "hostEntries": [

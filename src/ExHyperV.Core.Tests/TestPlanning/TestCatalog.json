@@ -757,6 +757,28 @@
     "order": 20
   },
   {
+    "id": "api.condition.VmWorkspaceService.EvaluateConditions",
+    "api": "VmWorkspaceService.EvaluateConditions()",
+    "group": "管理层面 / 虚拟机 / 查询",
+    "name": "同步评估工作区页面级修改条件快照与 VmRevision",
+    "expected": "全部受支持字段条件与领域服务及共享 G3 测试向量一致，VmRevision 为确定性 16 位十六进制摘要",
+    "requirements": [],
+    "recovery": [],
+    "order": 10029,
+    "operation": "验证 VmWorkspaceService.EvaluateConditions"
+  },
+  {
+    "id": "api.condition.VmWorkspaceService.GetConditionsSnapshotAsync",
+    "api": "VmWorkspaceService.GetConditionsSnapshotAsync()",
+    "group": "管理层面 / 虚拟机 / 查询",
+    "name": "空 GUID 参数校验与只读工作区条件快照边界",
+    "expected": "传入空 GUID 时返回 InvalidArgument 失败响应，不执行任何写入或宿主机修改",
+    "requirements": [],
+    "recovery": [],
+    "order": 10030,
+    "operation": "验证 VmWorkspaceService.GetConditionsSnapshotAsync"
+  },
+  {
     "id": "T-987cb5dc889f2286-1",
     "api": "VmMetadataService.ReadAsync()",
     "group": "管理层面 / 虚拟机 / 查询 / 自定义数据",
@@ -1966,6 +1988,39 @@
     "recovery": [],
     "order": 10014,
     "operation": "验证 VmNetworkService.GetMacModificationCondition"
+  },
+  {
+    "id": "api.condition.VmNetworkService.GetAddAdapterModificationCondition",
+    "api": "VmNetworkService.GetAddAdapterModificationCondition()",
+    "group": "管理层面 / 虚拟机 / 修改 / 网络",
+    "name": "配置状态、宿主能力与提交条件一致",
+    "expected": "允许条件与提交校验一致，缺少能力返回 Unsupported，所需电源状态明确",
+    "requirements": [],
+    "recovery": [],
+    "order": 10022,
+    "operation": "验证 VmNetworkService.GetAddAdapterModificationCondition"
+  },
+  {
+    "id": "api.condition.VmNetworkService.GetRemoveAdapterModificationCondition",
+    "api": "VmNetworkService.GetRemoveAdapterModificationCondition()",
+    "group": "管理层面 / 虚拟机 / 修改 / 网络",
+    "name": "配置状态、宿主能力与提交条件一致",
+    "expected": "允许条件与提交校验一致，缺少能力返回 Unsupported，所需电源状态明确",
+    "requirements": [],
+    "recovery": [],
+    "order": 10023,
+    "operation": "验证 VmNetworkService.GetRemoveAdapterModificationCondition"
+  },
+  {
+    "id": "api.condition.VmNetworkService.GetFeatureModificationCondition",
+    "api": "VmNetworkService.GetFeatureModificationCondition()",
+    "group": "管理层面 / 虚拟机 / 修改 / 网络",
+    "name": "配置状态、宿主能力与提交条件一致",
+    "expected": "允许条件与提交校验一致，缺少能力返回 Unsupported，所需电源状态明确",
+    "requirements": [],
+    "recovery": [],
+    "order": 10024,
+    "operation": "验证 VmNetworkService.GetFeatureModificationCondition"
   },
   {
     "id": "T-feb5a07dbfc23262-1",
@@ -4097,6 +4152,17 @@
     "operation": "验证 VmStorageService.GetRemovalCondition"
   },
   {
+    "id": "api.condition.VmStorageService.GetFullScsiModificationCondition",
+    "api": "VmStorageService.GetFullScsiModificationCondition()",
+    "group": "管理层面 / 虚拟机 / 修改 / 存储",
+    "name": "配置状态、宿主能力与提交条件一致",
+    "expected": "允许条件与提交校验一致，缺少能力返回 Unsupported，所需电源状态明确",
+    "requirements": [],
+    "recovery": [],
+    "order": 10019,
+    "operation": "验证 VmStorageService.GetFullScsiModificationCondition"
+  },
+  {
     "id": "C-f91ceb7e4df3e117-1",
     "api": "GpuDeploymentSession.构造()",
     "group": "管理层面 / 虚拟机 / 修改 / GPU",
@@ -4416,6 +4482,17 @@
     ],
     "order": 56,
     "operation": "提交显卡部署的选择"
+  },
+  {
+    "id": "api.condition.VmGpuService.GetPartitionModificationCondition",
+    "api": "VmGpuService.GetPartitionModificationCondition()",
+    "group": "管理层面 / 虚拟机 / 修改 / GPU",
+    "name": "配置状态、宿主能力与提交条件一致",
+    "expected": "允许条件与提交校验一致，缺少能力返回 Unsupported，所需电源状态明确",
+    "requirements": [],
+    "recovery": [],
+    "order": 10027,
+    "operation": "验证 VmGpuService.GetPartitionModificationCondition"
   },
   {
     "id": "C-d86ce7ecd05ef1df-1",
@@ -5367,6 +5444,28 @@
     "operation": "验证 VmSecurityService.GetModificationCondition"
   },
   {
+    "id": "api.condition.VmSecurityService.GetKeyChangeCondition",
+    "api": "VmSecurityService.GetKeyChangeCondition()",
+    "group": "管理层面 / 虚拟机 / 修改 / 安全",
+    "name": "配置状态、宿主能力与提交条件一致",
+    "expected": "允许条件与提交校验一致，缺少能力返回 Unsupported，所需电源状态明确",
+    "requirements": [],
+    "recovery": [],
+    "order": 10025,
+    "operation": "验证 VmSecurityService.GetKeyChangeCondition"
+  },
+  {
+    "id": "api.condition.VmSecurityService.GetVtpmPolicyModificationCondition",
+    "api": "VmSecurityService.GetVtpmPolicyModificationCondition()",
+    "group": "管理层面 / 虚拟机 / 修改 / 安全",
+    "name": "配置状态、宿主能力与提交条件一致",
+    "expected": "允许条件与提交校验一致，缺少能力返回 Unsupported，所需电源状态明确",
+    "requirements": [],
+    "recovery": [],
+    "order": 10026,
+    "operation": "验证 VmSecurityService.GetVtpmPolicyModificationCondition"
+  },
+  {
     "id": "T-1709fcff18c53f85-1",
     "api": "VmDisplaySettingsService.GetResolutionError()",
     "group": "管理层面 / 虚拟机 / 修改 / 显示",
@@ -5713,6 +5812,17 @@
     "operation": "验证 VmConsoleSupportService.GetModificationCondition"
   },
   {
+    "id": "api.condition.VmConsoleSupportService.GetLockOnDisconnectModificationCondition",
+    "api": "VmConsoleSupportService.GetLockOnDisconnectModificationCondition()",
+    "group": "管理层面 / 虚拟机 / 修改 / 控制台",
+    "name": "配置状态、宿主能力与提交条件一致",
+    "expected": "允许条件与提交校验一致，缺少能力返回 Unsupported，所需电源状态明确",
+    "requirements": [],
+    "recovery": [],
+    "order": 10020,
+    "operation": "验证 VmConsoleSupportService.GetLockOnDisconnectModificationCondition"
+  },
+  {
     "id": "C-92a2904b83c3f455-1",
     "api": "VmPowerOperationSession.构造()",
     "group": "管理层面 / 虚拟机 / 修改 / 电源",
@@ -5993,6 +6103,28 @@
     "recovery": [],
     "order": 10015,
     "operation": "验证 VmPowerService.GetHibernationModificationCondition"
+  },
+  {
+    "id": "api.condition.VmPowerService.GetBatteryModificationCondition",
+    "api": "VmPowerService.GetBatteryModificationCondition()",
+    "group": "管理层面 / 虚拟机 / 修改 / 电源",
+    "name": "配置状态、宿主能力与提交条件一致",
+    "expected": "允许条件与提交校验一致，缺少能力返回 Unsupported，所需电源状态明确",
+    "requirements": [],
+    "recovery": [],
+    "order": 10017,
+    "operation": "验证 VmPowerService.GetBatteryModificationCondition"
+  },
+  {
+    "id": "api.condition.VmPowerService.GetTurnOffOnGuestRestartModificationCondition",
+    "api": "VmPowerService.GetTurnOffOnGuestRestartModificationCondition()",
+    "group": "管理层面 / 虚拟机 / 修改 / 电源",
+    "name": "配置状态、宿主能力与提交条件一致",
+    "expected": "允许条件与提交校验一致，缺少能力返回 Unsupported，所需电源状态明确",
+    "requirements": [],
+    "recovery": [],
+    "order": 10018,
+    "operation": "验证 VmPowerService.GetTurnOffOnGuestRestartModificationCondition"
   },
   {
     "id": "T-b14757a9dfd6ac57-1",
@@ -6286,6 +6418,17 @@
     ],
     "order": 19,
     "operation": "临时挂接历史磁盘"
+  },
+  {
+    "id": "api.condition.VmCheckpointService.GetCheckpointsEnabledModificationCondition",
+    "api": "VmCheckpointService.GetCheckpointsEnabledModificationCondition()",
+    "group": "管理层面 / 虚拟机 / 修改 / 快照",
+    "name": "配置状态、宿主能力与提交条件一致",
+    "expected": "允许条件与提交校验一致，缺少能力返回 Unsupported，所需电源状态明确",
+    "requirements": [],
+    "recovery": [],
+    "order": 10021,
+    "operation": "验证 VmCheckpointService.GetCheckpointsEnabledModificationCondition"
   },
   {
     "id": "T-wininstall-user-1",

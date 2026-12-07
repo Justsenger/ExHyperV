@@ -20,7 +20,6 @@ public sealed partial class VmStorageSettingsView
 
         generation = 2;
         powerState = VmState.PoweredOff;
-        running = false;
         snapshotKnown = true;
 
         var diskSys = new VmStorageAttachment

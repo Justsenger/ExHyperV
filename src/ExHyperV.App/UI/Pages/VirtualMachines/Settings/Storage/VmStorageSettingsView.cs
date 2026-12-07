@@ -27,7 +27,6 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
     private readonly HashSet<string> expanded = [];
     private IReadOnlyList<VmStorageAttachment> attachments = [];
     private int generation;
-    private bool running;
     private VmState powerState;
     private bool snapshotKnown;
     private AddDraft? adding;
@@ -142,6 +141,18 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
     }
 
     private bool CanWrite => snapshotKnown && !IsStopped && !unresolvedChanges.ContainsKey(VmId);
+    private bool IsNotPoweredOff => powerState != VmState.PoweredOff;
+    private bool CanAddInPowerState => powerState is VmState.PoweredOff or VmState.Running;
+
+    private Task UnlockAndReloadAsync()
+    {
+        unresolvedChanges.TryRemove(VmId, out _);
+        SettingsCache.Invalidate(VmId, VmSettingsCache.StorageItems);
+        return RunAsync(LoadAsync);
+    }
+
+    private Border UnresolvedChangesBanner(string warning) =>
+        Banner(warning, InfoBarSeverity.Error, InlineCommand(L10n.Get("Action_RefreshStatus"), () => _ = UnlockAndReloadAsync()));
 
     protected override bool CanRevalidate => adding == null && editing == null && taskView == null;
 
@@ -151,7 +162,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         {
             SetHeaderTrailingAction(null);
             page.Children.Clear();
-            if (unresolvedChanges.TryGetValue(VmId, out var warning)) page.Children.Add(Banner(warning, InfoBarSeverity.Error));
+            if (unresolvedChanges.TryGetValue(VmId, out var warning)) page.Children.Add(UnresolvedChangesBanner(warning));
         }
         try
         {
@@ -167,7 +178,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             pivot.Content = null;
             pivot.Visibility = Visibility.Collapsed;
             page.Children.Clear();
-            if (unresolvedChanges.TryGetValue(VmId, out var warning)) page.Children.Add(Banner(warning, InfoBarSeverity.Error));
+            if (unresolvedChanges.TryGetValue(VmId, out var warning)) page.Children.Add(UnresolvedChangesBanner(warning));
             page.Children.Add(Banner(L10n.Get("Storage_LoadDevicesFailed") + CoreMessageResolver.ResolveException(ex), InfoBarSeverity.Error));
             SetHeaderTrailingAction(Command(L10n.Get("Storage_Rescan"), () => _ = RunAsync(LoadAsync)));
             return;
@@ -186,15 +197,14 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         attachments = snapshot.Items;
         generation = snapshot.Context.Generation;
         powerState = snapshot.Context.State;
-        running = snapshot.Context.IsRunning;
         snapshotKnown = true;
     }
 
     private static T Data<T>(ApiResponse<T> result) => result.HasData ? result.Data!
-        : throw new InvalidOperationException(Clean(CoreMessageResolver.ResolveError(result)));
+        : throw new CoreOperationException(ApiResponse.FromFailure(result));
 
     private static ApiResponse Failure<T>(ApiResponse<T> result) =>
-        ApiResponse.Fail(CoreMessageResolver.ResolveError(result), result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
+        ApiResponse.FromFailure(result);
 
     public override async Task StopAsync()
     {
@@ -266,7 +276,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         pivot.Content = null;
         page.Children.Clear();
         if (unresolvedChanges.TryGetValue(VmId, out var warning))
-            page.Children.Add(Banner(warning, InfoBarSeverity.Error));
+            page.Children.Add(UnresolvedChangesBanner(warning));
         if (taskView != null) RenderTask(taskView);
         else if (adding != null) RenderAdd(adding);
         else if (editing != null) RenderDetails(editing);
@@ -330,7 +340,10 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             Render();
             scroll.ChangeView(null, 0, null, true);
         };
-        page.Children.Add(add);
+        FrameworkElement addHost = add;
+        if (!add.IsEnabled && unresolvedChanges.TryGetValue(VmId, out var addWarning))
+            addHost = WrapDisabledTooltip(add, addWarning);
+        page.Children.Add(addHost);
 
         var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         var hoverBrush = ThemeHelper.ThemeBrush(this, "SubtleFillColorTertiaryBrush");
@@ -396,7 +409,19 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             var condition = item.HasIsoMedia ? VmStorageService.GetMediaModificationCondition(item, powerState)
                 : VmStorageService.GetRemovalCondition(item, powerState);
             media.IsEnabled = CanWrite && condition.CanModify;
-            if (!condition.CanModify) ToolTipService.SetToolTip(media, Clean(condition.Reason));
+            FrameworkElement mediaHost = media;
+            if (!media.IsEnabled)
+            {
+                string? mediaLockTip = !condition.CanModify
+                    ? CoreMessageResolver.ResolveConditionReason(condition)
+                    : unresolvedChanges.GetValueOrDefault(VmId);
+                if (!string.IsNullOrWhiteSpace(mediaLockTip))
+                {
+                    ToolTipService.SetToolTip(media, null);
+                    mediaHost = WrapDisabledTooltip(media, mediaLockTip);
+                    mediaHost.Tapped += (_, e) => e.Handled = true;
+                }
+            }
 
             void Toggle()
             {
@@ -419,7 +444,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             AutomationProperties.SetName(toggle, open ? L10n.Get("Pcie_Collapse") : L10n.Get("Pcie_Expand"));
             toggle.Click += (_, _) => Toggle();
 
-            var headerGrid = Split(WithLeading(icon, identity), Actions(6, gear, media, toggle));
+            var headerGrid = Split(WithLeading(icon, identity), Actions(6, gear, mediaHost, toggle));
             var headerHost = new Border
             {
                 Padding = new(16, 12, 16, 12),

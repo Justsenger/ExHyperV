@@ -1,4 +1,6 @@
 import { isEnglish, t, tf, tk } from './i18n.js';
+import { isVmPoweredOff, isVmPoweredOffOrRunning } from './vm-state.js';
+import { getVmFieldCondition } from './vm-conditions.js';
 
 let HOST_THREADS = 12;
 
@@ -114,14 +116,39 @@ function escapeComputeHtml(text = '') {
     .replace(/'/g, '&#39;');
 }
 
-function renderLabelHtml(key, isEn) {
+function resolveComputeFieldLock(key, vm, vmDetail = null) {
+  const m = FIELD_META[key];
+  if (!m) return { disabled: false, reason: '', tone: 'action' };
+  const cond = getVmFieldCondition(vm, vmDetail, `Processor.${key}`, () => {
+    if (!m.runtime) {
+      if (!isVmPoweredOff(vm)) {
+        return { canModify: false, reason: t('需要先关闭虚拟机') };
+      }
+      return { canModify: true, reason: '' };
+    }
+    if (!isVmPoweredOffOrRunning(vm)) {
+      return { canModify: false, reason: t('仅在虚拟机已关机或正在运行时可修改此项') };
+    }
+    return { canModify: true, reason: '' };
+  });
+  return {
+    disabled: !cond.canModify,
+    reason: cond.canModify ? '' : cond.reason,
+    tone: cond.isHardUnsupported ? 'hard' : 'action'
+  };
+}
+
+function renderLabelHtml(key, isEn, disabledReason = '', reasonTone = 'action') {
   const m = FIELD_META[key];
   const title = escapeComputeHtml(t(m.zh));
   const desc = escapeComputeHtml(t(m.descZh));
+  const safeReason = disabledReason ? escapeComputeHtml(disabledReason) : '';
+  const reasonAttrs = safeReason ? ` data-info-reason="${safeReason}" data-info-tone="${escapeComputeHtml(reasonTone || 'action')}"` : '';
+  const titleAttr = [desc, safeReason].filter(Boolean).join('\n\n');
   return `
     <div class="setting-label-grid">
       <span class="setting-label-title">${title}</span>
-      <button class="setting-info-btn" data-info-desc="${desc}" title="${desc}" type="button">
+      <button class="setting-info-btn" data-info-desc="${desc}"${reasonAttrs} title="${titleAttr}" type="button">
         <span class="fi" style="font-size:15px;">&#xE946;</span>
       </button>
     </div>
@@ -200,9 +227,9 @@ function renderCustomEnergyBarHtml(key, draft, disabled, variant, flags, thumbSt
   if (key === 'RelativeWeight' && flags.weightPresetMode) {
     const buttons = WEIGHT_TIERS.map((tier) => {
       const active = val === tier.value;
-      return `<button class="weight-tier-btn ${active ? 'active' : ''}" data-weight-tier="${tier.value}" type="button">${t(tier.zh)}</button>`;
+      return `<button class="weight-tier-btn ${active ? 'active' : ''}" data-weight-tier="${tier.value}" ${disabled ? 'disabled aria-disabled="true"' : ''} type="button">${t(tier.zh)}</button>`;
     }).join('');
-    return `<div class="weight-tier-bar ${sizeCls}" data-weight-tier-bar>${buttons}</div>`;
+    return `<div class="weight-tier-bar ${sizeCls} ${disabled ? 'is-disabled' : ''}" data-weight-tier-bar>${buttons}</div>`;
   }
   const ratio = valueToRatio(key, val).toFixed(4);
   const modeCls =
@@ -233,6 +260,7 @@ function renderCustomEnergyBarHtml(key, draft, disabled, variant, flags, thumbSt
       aria-valuemin="${FIELD_META[key].min}"
       aria-valuemax="${FIELD_META[key].max}"
       aria-valuenow="${val}"
+      aria-disabled="${disabled}"
       tabindex="${disabled ? '-1' : '0'}"
     >
       ${tooltipHtml}
@@ -297,15 +325,16 @@ function renderActionCircles(dirty, isEn, actionMode = 'winui-rect') {
   `;
 }
 
-function renderOriginalVariant(store, vmRunning, isEn) {
-  const dirty = KEYS.some((k) => store.draft[k] !== store.saved[k]);
+function renderOriginalVariant(store, vm, isEn, isSaving = false, vmDetail = null) {
   const cards = KEYS.map((key) => {
     const m = FIELD_META[key];
     const val = store.draft[key];
-    const disabled = !m.runtime && vmRunning;
+    const lock = resolveComputeFieldLock(key, vm, vmDetail);
+    const disabled = lock.disabled || isSaving;
+    const titleAttr = lock.reason ? `title="${escapeComputeHtml(lock.reason)}"` : '';
     return `
-      <div class="proc-field-card kind-editor ${disabled ? 'is-disabled' : ''}" data-compute-card="${key}">
-        ${renderLabelHtml(key, isEn)}
+      <div class="proc-field-card kind-editor ${disabled ? 'is-disabled' : ''}" data-compute-card="${key}" ${titleAttr}>
+        ${renderLabelHtml(key, isEn, lock.reason, lock.tone)}
         <div class="proc-stepper-row">
           <input type="text" class="proc-stepper-input" data-compute-input="${key}" value="${val}" ${disabled ? 'disabled' : ''} />
           <button class="proc-stepper-btn" data-compute-step="${key}" data-dir="-1" ${disabled || val <= m.min ? 'disabled' : ''} type="button">
@@ -326,15 +355,16 @@ function renderOriginalVariant(store, vmRunning, isEn) {
   `;
 }
 
-function renderEnergyGridVariant(store, flags, vmRunning, isEn, variant, thumbStyle, actionMode) {
-  const dirty = KEYS.some((k) => store.draft[k] !== store.saved[k]);
+function renderEnergyGridVariant(store, flags, vm, isEn, variant, thumbStyle, actionMode, isSaving = false, vmDetail = null) {
   const topRight = Boolean(flags.valTopRight);
 
   const cards = KEYS.map((key) => {
     const m = FIELD_META[key];
     const val = store.draft[key];
     const isDirty = val !== store.saved[key];
-    const disabled = !m.runtime && vmRunning;
+    const lock = resolveComputeFieldLock(key, vm, vmDetail);
+    const disabled = lock.disabled || isSaving;
+    const titleAttr = lock.reason ? `title="${escapeComputeHtml(lock.reason)}"` : '';
 
     const valInputHtml = `
       <div class="energy-val-group">
@@ -372,9 +402,9 @@ function renderEnergyGridVariant(store, flags, vmRunning, isEn, variant, thumbSt
 
     if (topRight) {
       return `
-        <div class="energy-card compact-head-mode ${isDirty ? 'is-dirty' : ''} ${disabled ? 'is-disabled' : ''}" data-compute-card="${key}">
+        <div class="energy-card compact-head-mode ${isDirty ? 'is-dirty' : ''} ${disabled ? 'is-disabled' : ''}" data-compute-card="${key}" ${titleAttr}>
           <div class="energy-card-head">
-            ${renderLabelHtml(key, isEn)}
+            ${renderLabelHtml(key, isEn, lock.reason, lock.tone)}
             ${valInputHtml}
           </div>
           ${renderCustomEnergyBarHtml(key, store.draft, disabled, variant, flags, thumbStyle, isEn)}
@@ -384,9 +414,9 @@ function renderEnergyGridVariant(store, flags, vmRunning, isEn, variant, thumbSt
     }
 
     return `
-      <div class="energy-card standard-mode ${isDirty ? 'is-dirty' : ''} ${disabled ? 'is-disabled' : ''}" data-compute-card="${key}">
+      <div class="energy-card standard-mode ${isDirty ? 'is-dirty' : ''} ${disabled ? 'is-disabled' : ''}" data-compute-card="${key}" ${titleAttr}>
         <div class="energy-title-row">
-          ${renderLabelHtml(key, isEn)}
+          ${renderLabelHtml(key, isEn, lock.reason, lock.tone)}
         </div>
         <div class="energy-mid-val">${valInputHtml}</div>
         ${renderCustomEnergyBarHtml(key, store.draft, disabled, variant, flags, thumbStyle, isEn)}
@@ -402,12 +432,12 @@ function renderEnergyGridVariant(store, flags, vmRunning, isEn, variant, thumbSt
   `;
 }
 
-function patchLiveIndicators(host, store, isEn, hittingKey = null) {
+function patchLiveIndicators(host, store, isEn, hittingKey = null, isSaving = false) {
   const dirty = KEYS.some((k) => store.draft[k] !== store.saved[k]);
-  const revertBtn = document.getElementById('computeRevertBtn') || host.querySelector('#computeRevertBtn');
-  const applyBtn = document.getElementById('computeApplyBtn') || host.querySelector('#computeApplyBtn');
-  if (revertBtn) revertBtn.disabled = !dirty;
-  if (applyBtn) applyBtn.disabled = !dirty;
+  const revertBtn = (typeof document !== 'undefined' ? document.getElementById('computeRevertBtn') : null) || host.querySelector('#computeRevertBtn');
+  const applyBtn = (typeof document !== 'undefined' ? document.getElementById('computeApplyBtn') : null) || host.querySelector('#computeApplyBtn');
+  if (revertBtn) revertBtn.disabled = !dirty || isSaving;
+  if (applyBtn) applyBtn.disabled = !dirty || isSaving;
   const dirtyBar = host.querySelector('#computeDirtyBar');
   if (dirtyBar) dirtyBar.classList.toggle('is-dirty', dirty);
 
@@ -436,7 +466,8 @@ function patchLiveIndicators(host, store, isEn, hittingKey = null) {
   }
 }
 
-export function renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction }) {
+export function renderComputeSection(host, opts) {
+  const { state, vm, vmDetail = null, getVm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction } = opts;
   HOST_THREADS = Math.max(1, Number(state?.hostLogicalCores || 12), Number(vm?.cores || 1));
   FIELD_META.Count.max = HOST_THREADS;
   const store = getVmStore(state, vm);
@@ -450,21 +481,22 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
     weightPresetMode: false
   };
   const isEn = isEnglish();
-  const vmRunning = Boolean(vm.running);
+  const targetVmId = vm?.id || '';
+  const isSaving = Boolean(targetVmId && state?.computeSavingByVm?.[targetVmId]);
 
   const thumbStyle = state.computeThumbStyle || 'slim-bar';
   const actionMode = state.computeActionMode || 'winui-rect';
   const dirty = KEYS.some((k) => store.draft[k] !== store.saved[k]);
 
   if (variant === 'original') {
-    host.innerHTML = renderOriginalVariant(store, vmRunning, isEn);
+    host.innerHTML = renderOriginalVariant(store, vm, isEn, isSaving, vmDetail);
   } else {
-    host.innerHTML = renderEnergyGridVariant(store, flags, vmRunning, isEn, variant, thumbStyle, actionMode);
+    host.innerHTML = renderEnergyGridVariant(store, flags, vm, isEn, variant, thumbStyle, actionMode, isSaving, vmDetail);
   }
 
   if (typeof setPageTabsTrailingAction === 'function') {
     setPageTabsTrailingAction(
-      `<button class="winui-btn" id="computeRevertBtn" ${dirty ? '' : 'disabled'} type="button">${t('撤销')}</button><button class="winui-btn accent" id="computeApplyBtn" ${dirty ? '' : 'disabled'} type="button">${t('应用')}</button>`,
+      `<button class="winui-btn" id="computeRevertBtn" ${dirty && !isSaving ? '' : 'disabled'} type="button">${t('撤销')}</button><button class="winui-btn accent" id="computeApplyBtn" ${dirty && !isSaving ? '' : 'disabled'} type="button">${t('应用')}</button>`,
       null
     );
   }
@@ -472,8 +504,7 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
   // Bind custom WinUI3-style Energy Bar + Rectangular Thumb pointer drag
   host.querySelectorAll('[data-custom-slider]').forEach((sliderEl) => {
     const key = sliderEl.getAttribute('data-custom-slider');
-    const m = FIELD_META[key];
-    const disabled = !m.runtime && vmRunning;
+    const disabled = resolveComputeFieldLock(key, vm, vmDetail).disabled || isSaving;
     if (disabled) return;
 
     const thumbEl = sliderEl.querySelector('.winui-energy-thumb');
@@ -510,7 +541,7 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
           inp.style.width = `${Math.max(1.5, String(nextVal).length + 0.4)}ch`;
         }
       }
-      patchLiveIndicators(host, store, isEn, hitting ? key : null);
+      patchLiveIndicators(host, store, isEn, hitting ? key : null, Boolean(targetVmId && state?.computeSavingByVm?.[targetVmId]));
     };
 
     sliderEl.addEventListener('pointerdown', (e) => {
@@ -540,7 +571,7 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
       try {
         sliderEl.releasePointerCapture(e.pointerId);
       } catch {}
-      patchLiveIndicators(host, store, isEn);
+      patchLiveIndicators(host, store, isEn, null, Boolean(targetVmId && state?.computeSavingByVm?.[targetVmId]));
     };
     sliderEl.addEventListener('pointerup', endDrag);
     sliderEl.addEventListener('pointercancel', endDrag);
@@ -550,6 +581,7 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
   host.querySelectorAll('[data-compute-input]').forEach((inp) => {
     inp.addEventListener('input', () => {
       const key = inp.getAttribute('data-compute-input');
+      if (resolveComputeFieldLock(key, vm, vmDetail).disabled || state?.computeSavingByVm?.[targetVmId]) return;
       const m = FIELD_META[key];
       if (!inp.classList.contains('proc-stepper-input')) {
         inp.style.width = `${Math.max(1.5, (inp.value || '').length + 0.4)}ch`;
@@ -562,23 +594,25 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
       if (sliderEl) {
         sliderEl.style.setProperty('--energy-ratio', valueToRatio(key, clamped).toFixed(4));
       }
-      patchLiveIndicators(host, store, isEn);
+      patchLiveIndicators(host, store, isEn, null, Boolean(targetVmId && state?.computeSavingByVm?.[targetVmId]));
     });
     inp.addEventListener('blur', () => {
       const key = inp.getAttribute('data-compute-input');
+      if (resolveComputeFieldLock(key, vm, vmDetail).disabled || state?.computeSavingByVm?.[targetVmId]) return;
       const m = FIELD_META[key];
       store.draft[key] = clampInt(inp.value, m.min, m.max, store.draft[key]);
-      renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction });
+      renderComputeSection(host, opts);
     });
   });
 
   // Weight tier buttons (when weightPresetMode is enabled)
   host.querySelectorAll('[data-weight-tier]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (btn.disabled || resolveComputeFieldLock('RelativeWeight', vm, vmDetail).disabled || state?.computeSavingByVm?.[targetVmId]) return;
       const nextVal = Number(btn.getAttribute('data-weight-tier'));
       if (Number.isNaN(nextVal)) return;
       store.draft.RelativeWeight = nextVal;
-      renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction });
+      renderComputeSection(host, opts);
     });
   });
 
@@ -588,46 +622,135 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
       const key = btn.getAttribute('data-compute-step');
       const dir = Number(btn.getAttribute('data-dir'));
       const m = FIELD_META[key];
-      if (!m.runtime && vmRunning) return;
+      if (btn.disabled || resolveComputeFieldLock(key, vm, vmDetail).disabled || state?.computeSavingByVm?.[targetVmId]) return;
       const step = key === 'RelativeWeight' ? 25 : key === 'Count' ? 1 : 5;
       const effectiveStep = variant === 'original' ? 1 : step;
       let nextStepVal = clampInt(store.draft[key] + dir * effectiveStep, m.min, m.max, store.draft[key]);
       if (key === 'Reservation' && nextStepVal > store.draft.Limit) nextStepVal = store.draft.Limit;
       if (key === 'Limit' && nextStepVal < store.draft.Reservation) nextStepVal = store.draft.Reservation;
       store.draft[key] = nextStepVal;
-      renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction });
+      renderComputeSection(host, opts);
     });
   });
 
-  (document.getElementById('computeRevertBtn') || host.querySelector('#computeRevertBtn'))?.addEventListener('click', () => {
+  const getBtn = (id) => (typeof document !== 'undefined' ? document.getElementById(id) : null) || host.querySelector(`#${id}`);
+
+  getBtn('computeRevertBtn')?.addEventListener('click', () => {
+    if (state?.computeSavingByVm?.[targetVmId]) return;
     store.draft = { ...store.saved };
-    renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction });
+    renderComputeSection(host, opts);
   });
 
-  (document.getElementById('computeApplyBtn') || host.querySelector('#computeApplyBtn'))?.addEventListener('click', () => {
-    if (store.draft.Count !== store.saved.Count && vmRunning) {
-      showNotice(t('请先关闭虚拟机再应用核心数更改'), 'error');
-      return;
-    }
-    if (store.draft.Reservation > store.draft.Limit) {
-      showNotice(tf('CPU 预留比例（{0}%）不能高于限制比例（{1}%）', store.draft.Reservation, store.draft.Limit), 'error');
+  const applyBtnEl = getBtn('computeApplyBtn');
+  applyBtnEl?.addEventListener('click', () => {
+    if (applyBtnEl.disabled || (targetVmId && state?.computeSavingByVm?.[targetVmId])) return;
+    if (store.draft.Count !== store.saved.Count && !isVmPoweredOff(vm)) {
+      showNotice?.(t('请先关闭虚拟机再应用核心数更改'), 'error');
       return;
     }
     const changedKeys = KEYS.filter((k) => store.draft[k] !== store.saved[k]);
-    store.saved = { ...store.draft };
-    vm.cores = store.saved.Count;
+    if (changedKeys.length === 0) return;
+    const hasRuntimeChange = changedKeys.some((k) => FIELD_META[k]?.runtime);
+    if (hasRuntimeChange && !isVmPoweredOffOrRunning(vm)) {
+      showNotice?.(t('仅在虚拟机已关机或正在运行时可修改此项'), 'error');
+      return;
+    }
+    if (store.draft.Reservation > store.draft.Limit) {
+      showNotice?.(tf('CPU 预留比例（{0}%）不能高于限制比例（{1}%）', store.draft.Reservation, store.draft.Limit), 'error');
+      return;
+    }
+
+    const prevSaved = { ...store.saved };
+    const prevDraft = { ...store.draft };
+    const prevCores = vm.cores;
+    const prevFieldValues = Array.isArray(processorFields)
+      ? processorFields.map((f) => ({ field: f, value: f.value, savedValue: f.savedValue }))
+      : [];
+    const nextValues = { ...store.draft };
+    const isStillActiveVm = () => {
+      if (typeof getVm === 'function' && getVm()?.id !== targetVmId) return false;
+      if (state.selectedVmId && targetVmId && state.selectedVmId !== targetVmId) return false;
+      return true;
+    };
+    const rollback = () => {
+      const vmStore = (targetVmId && state.computeByVm?.[targetVmId]) || store;
+      vmStore.saved = { ...prevSaved };
+      vmStore.draft = { ...prevDraft };
+      vm.cores = prevCores;
+      if (isStillActiveVm()) {
+        for (const entry of prevFieldValues) {
+          entry.field.value = entry.value;
+          entry.field.savedValue = entry.savedValue;
+        }
+        renderComputeSection(host, opts);
+      }
+    };
+
+    const savingMap = (state.computeSavingByVm ||= {});
+    if (targetVmId) savingMap[targetVmId] = true;
+    applyBtnEl.disabled = true;
+    const revEl = getBtn('computeRevertBtn');
+    if (revEl) revEl.disabled = true;
+
+    store.saved = { ...nextValues };
+    vm.cores = nextValues.Count;
     if (Array.isArray(processorFields)) {
       for (const f of processorFields) {
-        if (f.id in store.saved) f.value = String(store.saved[f.id]);
+        if (f.id in nextValues) {
+          f.value = String(nextValues[f.id]);
+          f.savedValue = String(nextValues[f.id]);
+        }
       }
     }
-    renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction });
-    const res = onApplied ? onApplied(store.saved, vm, changedKeys) : null;
-    if (!res || typeof res.then !== 'function') {
-      showNotice(t('已应用'));
+
+    let res = null;
+    try {
+      res = onApplied ? onApplied({ ...nextValues }, vm, changedKeys) : null;
+    } catch (syncErr) {
+      if (targetVmId) delete savingMap[targetVmId];
+      rollback();
+      if (!syncErr?._noticeShown) {
+        showNotice?.(syncErr || t('保存处理器配置失败'), 'error');
+      }
+      return;
     }
+
+    if (res && typeof res.then === 'function') {
+      if (isStillActiveVm()) {
+        renderComputeSection(host, opts);
+      }
+      res.then(
+        () => {
+          if (targetVmId) delete savingMap[targetVmId];
+          const vmStore = (targetVmId && state.computeByVm?.[targetVmId]) || store;
+          vmStore.saved = { ...nextValues };
+          vm.cores = nextValues.Count;
+          if (isStillActiveVm()) {
+            for (const entry of prevFieldValues) {
+              if (entry.field.id in nextValues) {
+                entry.field.value = String(nextValues[entry.field.id]);
+                entry.field.savedValue = String(nextValues[entry.field.id]);
+              }
+            }
+            renderComputeSection(host, opts);
+          }
+        },
+        (err) => {
+          if (targetVmId) delete savingMap[targetVmId];
+          rollback();
+          if (!err?._noticeShown) {
+            showNotice?.(err || t('保存处理器配置失败'), 'error');
+          }
+        }
+      );
+      return;
+    }
+
+    if (targetVmId) delete savingMap[targetVmId];
+    renderComputeSection(host, opts);
+    showNotice?.(t('已应用'));
   });
 
-  patchLiveIndicators(host, store, isEn);
-  if (onLayoutNeeded) requestAnimationFrame(onLayoutNeeded);
+  patchLiveIndicators(host, store, isEn, null, isSaving);
+  if (onLayoutNeeded && typeof requestAnimationFrame === 'function') requestAnimationFrame(onLayoutNeeded);
 }

@@ -20,10 +20,19 @@ public sealed partial class VmStorageSettingsView
     private static readonly int[] CapacityStops = [16, 32, 40, 50, 64, 80, 100, 128, 160, 200, 256, 320, 512, 768, 1024, 1536, 2048, 4096];
 
     // Core and provider messages may use punctuation from the host locale.
-    private static string Clean(string text)
+    private static string Clean(string? text) => CoreMessageResolver.CleanDisplayText(text);
+
+    private static Border WrapDisabledTooltip(FrameworkElement child, string tooltip)
     {
-        string comma = L10n.Get("Common_CommaSeparator");
-        return text.Replace("\u003b", comma).Replace("\uff1b", comma).Replace("\u00b7", " ");
+        var host = new Border
+        {
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            HorizontalAlignment = child.HorizontalAlignment,
+            VerticalAlignment = child.VerticalAlignment,
+            Child = child
+        };
+        ToolTipService.SetToolTip(host, Clean(tooltip));
+        return host;
     }
     private static bool SamePath(string? a, string? b) => string.Equals(a?.Trim() ?? "", b?.Trim() ?? "", StringComparison.OrdinalIgnoreCase);
     private static TextBlock Text(string value, double size = 14) =>
@@ -363,7 +372,7 @@ public sealed partial class VmStorageSettingsView
     private Border SlotCard(SlotDraft slot, string driveType, VmStorageAttachment? original, bool editable, Action changed)
     {
         var others = original == null ? attachments : attachments.Where(d => d.DeviceToken != original.DeviceToken).ToArray();
-        bool active = original == null && running;
+        bool active = original == null && IsNotPoweredOff;
         var type = new SettingsSegmentedPill { HorizontalAlignment = HorizontalAlignment.Stretch };
         var number = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         var location = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -426,7 +435,9 @@ public sealed partial class VmStorageSettingsView
                 number.SelectedIndex = Array.IndexOf(currentNums, slot.Number);
                 location.ItemsSource = currentLocs.Select(l => L10n.Format("Storage_LocationItem", l)).ToArray();
                 location.SelectedIndex = Array.IndexOf(currentLocs, slot.Location);
-                type.IsEnabled = number.IsEnabled = location.IsEnabled = editable && !slot.Automatic;
+                automatic.IsEnabled = editable;
+                type.SetControlEnabled(editable && !slot.Automatic);
+                number.IsEnabled = location.IsEnabled = editable && !slot.Automatic;
                 if (original == null) fieldsRow.Visibility = slot.Automatic ? Visibility.Collapsed : Visibility.Visible;
                 summary.Text = slot.Automatic && slot.Location >= 0
                     ? L10n.Format("Storage_AutoSlotSummary", slot.Type, slot.Number, slot.Location)

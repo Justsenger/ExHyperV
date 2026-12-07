@@ -3,6 +3,7 @@ using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.Models;
 using ExHyperV.Services;
+using ExHyperV.Tools;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -874,20 +875,60 @@ internal sealed partial class HostNetworkOverviewView
                     (mode == SwitchMode.Bridge && sw.SwitchKind != HyperVSwitchKind.External ? true : sw.AllowManagementOS);
                 await feedbackHost.RunHostOperationAsync(async () =>
                 {
+                    bool renamed = false;
+                    string previousName = sw.SwitchName;
+                    Exception? writeFailure = null;
+                    bool rolledBack = false;
                     activeWmiWrites++;
                     try
                     {
                         if (nameDirty)
                         {
                             await HyperVSwitchService.RenameSwitchAsync(swId, trimmedName);
+                            renamed = true;
                             PatchLocalSwitchName(sw.Id, trimmedName);
                         }
                         if (configDirty)
                             await HyperVSwitchService.UpdateSwitchConfigurationAsync(swId, mode, selectedNic, targetAllowHost);
                     }
+                    catch (Exception ex)
+                    {
+                        writeFailure = ex;
+                        if (renamed)
+                        {
+                            try
+                            {
+                                await HyperVSwitchService.RenameSwitchAsync(swId, previousName);
+                                PatchLocalSwitchName(sw.Id, previousName);
+                                rolledBack = true;
+                            }
+                            catch
+                            {
+                                // Keep patched local name until inventory refresh reconciles actual host state.
+                            }
+                        }
+                    }
                     finally
                     {
                         activeWmiWrites--;
+                    }
+                    if (writeFailure != null)
+                    {
+                        if (InventoryRefreshRequested != null)
+                        {
+                            try { await InventoryRefreshRequested.Invoke(); }
+                            catch { }
+                        }
+                        if (renamed && !rolledBack)
+                        {
+                            var presented = CoreMessageResolver.PresentException(writeFailure);
+                            string partialSummary = L10n.Format("Host_Net_SwitchPartialFailed", trimmedName, presented.Summary);
+                            string partialMessage = string.Equals(presented.Detail, presented.Summary, StringComparison.Ordinal)
+                                ? partialSummary
+                                : $"{partialSummary}\n{presented.Detail}";
+                            throw new CoreOperationException(ApiResponse.Fail(partialMessage, kind: ApiErrorKind.OperationFailed));
+                        }
+                        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(writeFailure).Throw();
                     }
                     feedbackHost.ShowSuccessToast(L10n.Get("Host_Net_SwitchSaved"));
                     drawerDeleteArmed = false;
@@ -2065,12 +2106,12 @@ internal sealed partial class HostNetworkOverviewView
             {
                 var adaptersResp = await VmNetworkService.GetNetworkAdaptersAsync(vm.VmId);
                 if (!adaptersResp.Success || adaptersResp.Data == null)
-                    throw new InvalidOperationException(adaptersResp.Error);
+                    throw new CoreOperationException(ApiResponse.FromFailure(adaptersResp));
                 var adapter = adaptersResp.Data.FirstOrDefault(ad => ad.DeviceId == port.DeviceId)
                     ?? throw new InvalidOperationException(L10n.Get("Host_Net_Unknown"));
                 adapter.IsConnected = true;
                 var res = await VmNetworkService.UpdateConnectionAsync(vm.VmId, adapter, swId);
-                if (!res.Success) throw new InvalidOperationException(res.Error);
+                if (!res.Success) throw new CoreOperationException(res);
                 PatchLocalVmAdapter(vm.VmId, port.DeviceId, connected: true, swId, sw.SwitchName);
                 PopHiddenWireKey(oldWireKey);
                 RemovePendingWire(pending, dissolveOnFailure: false);
@@ -2151,12 +2192,12 @@ internal sealed partial class HostNetworkOverviewView
         {
             var adaptersResp = await VmNetworkService.GetNetworkAdaptersAsync(vm.VmId);
             if (!adaptersResp.Success || adaptersResp.Data == null)
-                throw new InvalidOperationException(adaptersResp.Error);
+                throw new CoreOperationException(ApiResponse.FromFailure(adaptersResp));
             var adapter = adaptersResp.Data.FirstOrDefault(ad => ad.DeviceId == port.DeviceId)
                 ?? throw new InvalidOperationException(L10n.Get("Host_Net_Unknown"));
             adapter.IsConnected = false;
             var res = await VmNetworkService.UpdateConnectionAsync(vm.VmId, adapter, null);
-            if (!res.Success) throw new InvalidOperationException(res.Error);
+            if (!res.Success) throw new CoreOperationException(res);
             PatchLocalVmAdapter(vm.VmId, port.DeviceId, connected: false, null, null);
             PopHiddenWireKey(wireKey);
             pendingInventoryRefresh = true;
@@ -2317,7 +2358,7 @@ internal sealed partial class HostNetworkOverviewView
                         case NetworkWireKind.GuestAttachment when wire.To.Vm is { } vm && wire.To.Port is { } port:
                         {
                             var resp = await VmNetworkService.GetNetworkAdaptersAsync(vm.VmId);
-                            if (!resp.Success || resp.Data == null) throw new InvalidOperationException(resp.Error);
+                            if (!resp.Success || resp.Data == null) throw new CoreOperationException(ApiResponse.FromFailure(resp));
                             var adapter = resp.Data.FirstOrDefault(ad => ad.DeviceId == port.DeviceId);
                             if (adapter == null)
                             {
@@ -2327,7 +2368,7 @@ internal sealed partial class HostNetworkOverviewView
                             }
                             adapter.IsConnected = false;
                             var upd = await VmNetworkService.UpdateConnectionAsync(vm.VmId, adapter, null);
-                            if (!upd.Success) throw new InvalidOperationException(upd.Error);
+                            if (!upd.Success) throw new CoreOperationException(upd);
                             cutCount++;
                             pendingInventoryRefresh = true;
                             PatchLocalVmAdapter(vm.VmId, port.DeviceId, connected: false, null, null);

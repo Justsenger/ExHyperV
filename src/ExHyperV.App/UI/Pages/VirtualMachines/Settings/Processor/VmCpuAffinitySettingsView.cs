@@ -316,9 +316,9 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
                 },
                 L10n.Get(result.MetadataSaved ? "Affinity_PrefSaved" : "Affinity_PrefNotSaved")
             };
-            if (!string.IsNullOrWhiteSpace(result.Error)) details.Add(result.Error);
-            if (!string.IsNullOrWhiteSpace(result.CleanupError)) details.Add(L10n.Format("Affinity_Cleanup", result.CleanupError));
-            if (!string.IsNullOrWhiteSpace(result.SavedPreferenceIssue)) details.Add(result.SavedPreferenceIssue);
+            if (!string.IsNullOrWhiteSpace(result.Error)) details.Add(CoreMessageResolver.PresentRaw(result.Error).Summary);
+            if (!string.IsNullOrWhiteSpace(result.CleanupError)) details.Add(L10n.Format("Affinity_Cleanup", CoreMessageResolver.PresentRaw(result.CleanupError).Summary));
+            if (!string.IsNullOrWhiteSpace(result.SavedPreferenceIssue)) details.Add(CoreMessageResolver.PresentRaw(result.SavedPreferenceIssue).Summary);
             if (result.CurrentGroupId is { } current) details.Add(L10n.Format("Affinity_CurrentGroup", current));
             if (result.RetainedGroupId is { } retained) details.Add(L10n.Format("Affinity_RetainedGroup", retained));
             if (HasUnknownOperation(VmId)) details.Add(L10n.Get("Err_UncertainLock"));

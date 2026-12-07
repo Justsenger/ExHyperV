@@ -119,5 +119,10 @@ public sealed record VmModificationCondition
             ? Allowed
             : new(false, reason ?? Properties.Resources.Warn_VmOffRequired, ApiErrorKind.InvalidState, VmState.PoweredOff, reasonCode);
 
+    internal static VmModificationCondition PoweredOffOrRunning(VmState state)
+        => state is VmState.PoweredOff or VmState.Running
+            ? Allowed
+            : PoweredOff(state);
+
     internal ApiResponse ToResponse() => CanModify ? ApiResponse.Ok() : ApiResponse.Fail(Reason, kind: ErrorKind);
 }

@@ -561,7 +561,13 @@ namespace ExHyperV.Services
         #endregion
 
         #region GPU 分配与解绑
-        /// <summary>为虚拟机分配所选宿主 GPU 的分区；执行前重新解析当前可分区资源。</summary>
+        /// <summary>评估为虚拟机分配或移除 GPU 分区的修改条件。</summary>
+        /// <param name="state">查询得到的虚拟机电源状态。</param>
+        /// <returns>虚拟机处于关机或运行状态时允许分配或移除 GPU 分区，否则返回原因及需要的电源状态。</returns>
+        public static VmModificationCondition GetPartitionModificationCondition(VmState state)
+            => VmModificationCondition.PoweredOffOrRunning(state);
+
+        /// <summary>为虚拟机分配所选宿主 GPU 的分区，执行前重新解析当前可分区资源。</summary>
         /// <param name="vmId">目标虚拟机的稳定 GUID。</param>
         /// <param name="gpu">GetHostGpusAsync 返回的宿主 GPU，按其 PnP 设备身份重新查询。</param>
         /// <returns>添加和后续验证结果；验证失败时已创建的适配器可能保留。</returns>
@@ -605,6 +611,15 @@ namespace ExHyperV.Services
             bool ownershipUncertain = false;
             try
             {
+                var vmState = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
+                if (!vmState.HasData)
+                    return new(vmState.Success
+                        ? ApiResponse.Fail(string.Format(Properties.Resources.Error_Vm_NotFound, vmId), kind: ApiErrorKind.NotFound)
+                        : ApiResponse.FromFailure(vmState));
+                var condition = GetPartitionModificationCondition(vmState.Data.State);
+                if (!condition.CanModify)
+                    return new(condition.ToResponse());
+
                 var gpuResp = await WmiApi.QueryAsync(
                     "SELECT * FROM Msvm_PartitionableGpu",
                     obj => new { WmiPath = obj.Path.Path, Name = obj["Name"]?.ToString() ?? "" });
@@ -711,6 +726,14 @@ namespace ExHyperV.Services
         {
             HostResourceLock.AssertHeld(VmSettingsWriteLock.Resource(vmId));
             if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
+            var vmState = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
+            if (!vmState.HasData)
+                return vmState.Success
+                    ? ApiResponse.Fail(string.Format(Properties.Resources.Error_Vm_NotFound, vmId), kind: ApiErrorKind.NotFound)
+                    : ApiResponse.FromFailure(vmState);
+            var condition = GetPartitionModificationCondition(vmState.Data.State);
+            if (!condition.CanModify)
+                return condition.ToResponse();
             var current = await TryGetVmGpuAdaptersAsync(vmId, allowDisplayFallback: false);
             if (!current.Success) return ApiResponse.Fail(SR.Gpu_AssignmentsReadFailed);
             var matches = current.Adapters.Where(a => string.Equals(a.Id, adapterId, StringComparison.OrdinalIgnoreCase)).ToArray();

@@ -43,7 +43,7 @@ astro-dev-toolbar {
   /* Exact Dark Theme brushes from Assets/Styles.xaml & WinUI 3 Dark dictionary */
   --WindowMicaBg: #202020;
   --NavContentBg: #272727;
-  --VmSurfaceBrush: rgba(58, 58, 58, 0.30);     /* #4C3A3A3A */
+  --VmSurfaceBrush: rgba(58, 58, 58, 0.298);     /* #4C3A3A3A */
   --VmListBrush: rgba(255, 255, 255, 0.059);    /* #0FFFFFFF */
   --VmSummaryBrush: rgba(255, 255, 255, 0.082); /* #15FFFFFF */
   --VmCardBrush: rgba(255, 255, 255, 0.051);    /* #0DFFFFFF */
@@ -126,7 +126,7 @@ astro-dev-toolbar {
   --VmBadgeBrush: rgba(0, 0, 0, 0.020);          /* #05000000 */
   --VmDeviceBrush: rgba(0, 0, 0, 0.012);         /* #03000000 */
   --VmKvWellBrush: rgba(0, 0, 0, 0.024);         /* #06000000 */
-  --VmKvWellBorderBrush: rgba(0, 0, 0, 0.065);   /* #10000000 */
+  --VmKvWellBorderBrush: rgba(0, 0, 0, 0.0667);  /* #11000000 */
   --VmMetricUnselectedBg: rgba(128, 128, 128, 0.125);
   --VmSelectorHoverBg: rgba(136, 136, 136, 0.086);
 

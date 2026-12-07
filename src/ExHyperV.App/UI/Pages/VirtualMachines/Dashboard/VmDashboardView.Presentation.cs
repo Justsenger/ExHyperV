@@ -315,6 +315,7 @@ public sealed partial class VmDashboardView
     }, message => ShowError(message));
 
     private OsPickerFlyout? osPickerFlyout;
+    private int osPickVersion;
 
     private void OnOpenOsPicker(object sender, RoutedEventArgs e) => OpenOsPicker();
 
@@ -330,18 +331,39 @@ public sealed partial class VmDashboardView
     private async Task PersistPickedOperatingSystemAsync(string osName)
     {
         if (current == null || stopped) return;
+        var targetVm = current;
+        var vmId = targetVm.Id;
+        string previousText = OsText.Text;
+        string? previousIconName = targetVm.OsIconName;
+        int version = ++osPickVersion;
         try
         {
             ApplyOperatingSystem(osName);
-            var vmId = current.Id;
             var result = await VmMetadataService.SetAsync(vmId, VmMetadataService.OsTypeKey, osName);
-            if (!stopped && !result.Success && current?.Id == vmId)
-                ShowError(CoreMessageResolver.ResolveError(result));
+            if (!result.Success)
+            {
+                RollbackOperatingSystem(targetVm, previousIconName, previousText, version);
+                if (!stopped && current?.Id == vmId)
+                    ShowError(CoreMessageResolver.PresentError(result));
+            }
         }
         catch (Exception ex)
         {
-            if (!stopped)
-                ShowError(CoreMessageResolver.ResolveException(ex));
+            RollbackOperatingSystem(targetVm, previousIconName, previousText, version);
+            if (!stopped && current?.Id == vmId)
+                ShowError(CoreMessageResolver.PresentException(ex));
+        }
+    }
+
+    private void RollbackOperatingSystem(VmListItem targetVm, string? previousIconName, string previousText, int version)
+    {
+        if (osPickVersion != version) return;
+        targetVm.OsIconName = previousIconName;
+        if (!stopped && current?.Id == targetVm.Id)
+        {
+            string fallback = string.IsNullOrWhiteSpace(previousIconName) ? previousText : previousIconName;
+            ApplyOperatingSystem(fallback);
+            targetVm.OsIconName = previousIconName;
         }
     }
 
@@ -356,7 +378,7 @@ public sealed partial class VmDashboardView
         }
         catch (Exception exception)
         {
-            ShowError(L10n.Format("Dash_CopyGuidFailed", exception.Message));
+            ShowError(L10n.Format("Dash_CopyGuidFailed", CoreMessageResolver.ResolveException(exception)));
         }
     }
 }

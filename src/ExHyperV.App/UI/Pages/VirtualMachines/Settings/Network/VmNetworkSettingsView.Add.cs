@@ -20,13 +20,14 @@ public sealed partial class VmNetworkSettingsView
     private bool adding, addLegacy;
     private Guid? addSwitchId;
     private VmNetworkAdapter? addDraft;
-    private string? LegacyLock => generation switch
+    private string? LegacyLock
     {
-        2 => L10n.Get("Net_LegacyUnsupported"),
-        1 when power == VmState.PoweredOff => null,
-        1 => L10n.Get("Net_LegacyNeedsShutdown"),
-        _ => L10n.Get("Net_LegacyUnknownGeneration")
-    };
+        get
+        {
+            var condition = VmNetworkService.GetAddAdapterModificationCondition(generation, isLegacy: true, hasStaticMac: false, power);
+            return condition.CanModify ? null : CoreMessageResolver.ResolveConditionReason(condition);
+        }
+    }
 
     private void OpenAdd()
     {
@@ -60,9 +61,16 @@ public sealed partial class VmNetworkSettingsView
         foreach (var divider in ((StackPanel)group.Child).Children.OfType<Border>()) divider.Margin = new Thickness(0);
         page.Children.Add(group);
         var busy = new ProgressRing { Width = 18, Height = 18, IsActive = false, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
+        var addCond = VmNetworkService.GetAddAdapterModificationCondition(generation, addLegacy, form.IsStaticMac, power);
         var submit = Command(L10n.Get("Pcie_Add"), async () => await RunAsync(async () =>
         {
             if (!CanWrite) return;
+            var currentCond = VmNetworkService.GetAddAdapterModificationCondition(generation, addLegacy, form.IsStaticMac, power);
+            if (!currentCond.CanModify)
+            {
+                ShowError(CoreMessageResolver.ResolveConditionReason(currentCond));
+                return;
+            }
             string? mac = form.IsStaticMac ? RequireStaticMac(form.MacAddress) : null;
             Guid? targetSwitch = addSwitchId;
             string success = targetSwitch is Guid id ? L10n.Format("Net_AddedConnected", switches[id]) : L10n.Get("Net_AddedDisconnected");
@@ -72,14 +80,20 @@ public sealed partial class VmNetworkSettingsView
             try { result = await VmNetworkService.AddNetworkAdapterAsync(VmId, targetSwitch, targetSwitch.HasValue, mac, addLegacy); }
             finally { busy.IsActive = false; busy.Visibility = Visibility.Collapsed; }
             if (result.Success && result.DeviceId is Guid createdId) CardExpansion.ExpandNew(VmId, createdId);
+            string? cleanMainError = string.IsNullOrWhiteSpace(result.Error)
+                ? null
+                : CoreMessageResolver.PresentRaw(result.Error, result.ErrorKind).Summary;
+            string? cleanCleanupError = string.IsNullOrWhiteSpace(result.CleanupError)
+                ? null
+                : CoreMessageResolver.PresentRaw(result.CleanupError).Summary;
             string? error = result.Success ? null : string.Join(Environment.NewLine,
-                new[] { result.Error, result.CleanupError, result.RetainedDeviceIds.Count == 0 ? null :
+                new[] { cleanMainError, cleanCleanupError, result.RetainedDeviceIds.Count == 0 ? null :
                     L10n.Format("Net_RetainedAdapter", string.Join(", ", result.RetainedDeviceIds)) }.Where(s => !string.IsNullOrWhiteSpace(s)));
             bool uncertain = result.AdapterState == VmNetworkAdapterCreationState.Unknown ||
                 result.InitializationState == VmNetworkAdapterInitializationState.Unknown;
             await FinishWriteAsync(success, error, uncertain ? ApiErrorKind.OutcomeUnknown : result.ErrorKind);
             ScrollToTop();
-        }), accent: true);
+        }), accent: true, enabled: CanWrite && addCond.CanModify);
         var actions = Actions(busy, Command(L10n.Get("Pcie_Back"), BackToList), submit);
         SetHeaderTrailingAction(actions);
     }

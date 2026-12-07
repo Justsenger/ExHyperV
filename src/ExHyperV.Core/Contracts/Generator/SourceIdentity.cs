@@ -19,7 +19,15 @@ internal static partial class ApiDocument
         }
         string repository = RepositoryRoot(root);
         foreach (string input in new[] { root, Path.Combine(repository, "website/src/api") }) Visit(input);
-        files.RemoveAll(path => Path.GetFullPath(path) == Path.GetFullPath(DocumentationFile(root, "FieldHelp.json")) || Path.GetFullPath(path) == Path.GetFullPath(DocumentationFile(root, "API.md")) || Path.GetFullPath(path) == Path.GetFullPath(DocumentationFile(root, "API.json")));
+        string fixturesRoot = Path.GetFullPath(DocumentationFile(root, "Fixtures")) + Path.DirectorySeparatorChar;
+        files.RemoveAll(path =>
+        {
+            string full = Path.GetFullPath(path);
+            return full == Path.GetFullPath(DocumentationFile(root, "FieldHelp.json"))
+                || full == Path.GetFullPath(DocumentationFile(root, "API.md"))
+                || full == Path.GetFullPath(DocumentationFile(root, "API.json"))
+                || full.StartsWith(fixturesRoot, StringComparison.OrdinalIgnoreCase);
+        });
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         foreach (string file in files.OrderBy(path => Path.GetRelativePath(repository, path).Replace('\\', '/'), StringComparer.Ordinal))
         {

@@ -11,8 +11,8 @@ public static class VmPowerBatteryFields
     /// <meaning>是否将来宾的重启请求处理为关闭虚拟机。</meaning>
     /// <source>当前配置的 Msvm_VirtualSystemSettingData，读取或派生 TurnOffOnGuestRestart。</source>
     /// <references><see cref="VmPowerService"/>。</references>
-    /// <modification kind="supported" input="enabled" submission="单项提交"><see cref="VmPowerService.SetTurnOffOnGuestRestartAsync"/></modification>
-    /// <values kind="options"><c>true</c>：来宾重启时关闭虚拟机；<c>false</c>：执行重启。</values>
+    /// <modification kind="supported" input="enabled" submission="单项提交">虚拟机处于关机或运行状态时可修改。<see cref="VmPowerService.SetTurnOffOnGuestRestartAsync"/></modification>
+    /// <values kind="options"><c>true</c>：来宾重启时关闭虚拟机，<c>false</c>：执行重启。</values>
     /// </fielddoc>
     public static readonly VmQueryField<bool> TurnOffOnGuestRestart = new("PowerBattery.TurnOffOnGuestRestart", nameof(SR.Query_PowerBattery_TurnOffOnGuestRestart), nameof(SR.QueryCategory_Power), VmQueryCollection.VirtualMachine, "Settings", "TurnOffOnGuestRestart");
 
@@ -34,8 +34,8 @@ public static class VmPowerBatteryFields
     /// <source>虚拟电池默认模板与当前配置的电池组件，读取或派生 BatteryEnabled。</source>
     /// <absence>宿主未提供虚拟电池默认模板时返回 Unsupported。</absence>
     /// <references><see cref="VmPowerService"/>。</references>
-    /// <modification kind="supported" input="enabled" submission="单项提交"><see cref="VmPowerService.SetBatteryEnabledAsync"/></modification>
-    /// <values kind="options"><c>true</c>：配置了虚拟电池；<c>false</c>：未配置。</values>
+    /// <modification kind="supported" input="enabled" submission="单项提交">虚拟机未运行时可修改。<see cref="VmPowerService.SetBatteryEnabledAsync"/></modification>
+    /// <values kind="options"><c>true</c>：配置了虚拟电池，<c>false</c>：未配置。</values>
     /// </fielddoc>
     public static readonly VmQueryField<bool> BatteryEnabled = new("PowerBattery.BatteryEnabled", nameof(SR.Query_PowerBattery_BatteryEnabled), nameof(SR.QueryCategory_Power), VmQueryCollection.VirtualMachine, "Battery", "BatteryEnabled");
 

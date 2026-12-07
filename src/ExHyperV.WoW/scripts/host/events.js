@@ -1,4 +1,5 @@
 import { t, tf } from '../i18n.js';
+import { bindNoticeDetailsModal, closeNoticeDetailsModal, openNoticeDetailsModal } from '../notice-modal.js';
 import {
   UNIFIED_VM_PATH_PRESETS,
   dispatchHostMutation,
@@ -55,6 +56,7 @@ export function initHostPage(options = {}) {
   const page = document.getElementById('pageHost');
   if (!page || page.dataset.bound === 'true') return;
   page.dataset.bound = 'true';
+  bindNoticeDetailsModal();
 
   page.addEventListener('keydown', e => {
     if (e.key === 'Escape' && hostState.topoInspector) {
@@ -956,16 +958,12 @@ export function initHostPage(options = {}) {
     }
 
     if (e.target.closest('#hostNoticeDetailsBtn')) {
-      const modal = document.getElementById('vmNoticeDetailsModal');
-      const titleEl = document.getElementById('vmNoticeDetailsTitle');
-      const textEl = document.getElementById('vmNoticeDetailsText');
-      if (titleEl) titleEl.textContent = t('详细信息');
-      if (textEl) textEl.textContent = String(hostState.notice?.text || '');
-      if (modal) modal.hidden = false;
+      openNoticeDetailsModal(hostState.notice?.detail || hostState.notice?.text || '');
       return;
     }
     if (e.target.closest('#hostNoticeCloseBtn')) {
       hostState.notice = null;
+      closeNoticeDetailsModal();
       renderHostPage();
       return;
     }
@@ -1554,19 +1552,16 @@ export function initHostPage(options = {}) {
   function bindSwitchWorkspaceEvents(rootEl) {
     if (!rootEl || rootEl.dataset.swBound === 'true') return;
     rootEl.dataset.swBound = 'true';
+    bindNoticeDetailsModal();
 
     rootEl.addEventListener('click', (e) => {
       if (e.target.closest('#hostNoticeDetailsBtn')) {
-      const modal = document.getElementById('vmNoticeDetailsModal');
-      const titleEl = document.getElementById('vmNoticeDetailsTitle');
-      const textEl = document.getElementById('vmNoticeDetailsText');
-      if (titleEl) titleEl.textContent = t('详细信息');
-      if (textEl) textEl.textContent = String(hostState.notice?.text || '');
-      if (modal) modal.hidden = false;
-      return;
-    }
-    if (e.target.closest('#hostNoticeCloseBtn')) {
+        openNoticeDetailsModal(hostState.notice?.detail || hostState.notice?.text || '');
+        return;
+      }
+      if (e.target.closest('#hostNoticeCloseBtn')) {
         hostState.notice = null;
+        closeNoticeDetailsModal();
         renderHostAndNetworkPages();
         return;
       }

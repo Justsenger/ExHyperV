@@ -122,8 +122,8 @@ internal static class StorageWorkflowChecks
                     && VmStorageService.GetEditStoragePathError(hardDisk, false) == null,
                     "IDE virtual disk media changes require a non-running VM");
                 hardDisk.ControllerType = "SCSI";
-                Verify(VmStorageService.GetEditStoragePathError(hardDisk, true) == null,
-                    "SCSI disk media edits retain their existing running-state availability");
+                Verify(VmStorageService.GetEditStoragePathError(hardDisk, true) == R.Warn_VmOffRequired,
+                    "SCSI disk media edits require a powered-off VM, consistent with GetMediaModificationCondition");
                 hardDisk.DiskType = "Physical";
                 Verify(!VmStorageService.CanEditStoragePath(hardDisk)
                     && VmStorageService.GetEditStoragePathError(hardDisk, false) == R.Error_Storage_PhysicalMod,

@@ -28,9 +28,19 @@ public static partial class VmConsoleSupportService
     /// <summary>评估基本控制台开关的修改条件。</summary>
     /// <param name="generation">查询得到的虚拟机代数。</param>
     /// <param name="state">查询得到的虚拟机电源状态。</param>
-    /// <returns>第二代虚拟机关机后允许修改；不满足时返回原因。</returns>
-    public static VmModificationCondition GetModificationCondition(int generation, VmState state) => generation == 2
-        ? VmModificationCondition.PoweredOff(state) : VmModificationCondition.Unsupported();
+    /// <param name="shielded">虚拟机是否启用了受防护模式，默认 false。</param>
+    /// <returns>未启用受防护模式的第 2 代虚拟机关机后允许修改，不满足时返回原因。</returns>
+    public static VmModificationCondition GetModificationCondition(int generation, VmState state, bool shielded = false)
+    {
+        if (generation != 2)
+            return VmModificationCondition.RequiresGeneration2();
+        var power = VmModificationCondition.PoweredOff(state);
+        if (!power.CanModify)
+            return power;
+        if (shielded)
+            return VmModificationCondition.Denied(SR.Console_LockedByShieldedMode);
+        return VmModificationCondition.Allowed;
+    }
 
     /// <summary>按稳定身份读取控制台名称、运行状态及增强会话可用性。</summary>
     /// <param name="vmId">目标虚拟机的稳定 GUID。</param>
@@ -109,8 +119,12 @@ public static partial class VmConsoleSupportService
         if (enable)
         {
             var security = await VmSecurityService.GetSecuritySettingsAsync(vmId);
-            if (!security.HasData) return ApiResponse.FromFailure(security);
-            if (security.Data.Shielded) return ApiResponse.Fail(SR.Console_LockedByShieldedMode, kind: ApiErrorKind.InvalidState);
+            if (!security.HasData)
+                return security.Success
+                    ? ApiResponse.Fail(SR.Security_HyperVConfigOrServiceNotFound, kind: ApiErrorKind.NotFound)
+                    : ApiResponse.FromFailure(security);
+            var shieldedCondition = GetModificationCondition(state.Generation, state.State, security.Data.Shielded);
+            if (!shieldedCondition.CanModify) return shieldedCondition.ToResponse();
         }
         var scope = vm.Scope;
         using var settings = WmiApi.GetVmSettings(vm);

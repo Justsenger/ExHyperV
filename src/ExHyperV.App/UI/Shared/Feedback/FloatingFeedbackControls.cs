@@ -17,6 +17,8 @@ internal interface IDashboardFeedbackHost
     void ShowSuccessToast(string? text = null);
     void HideSuccessToast();
     void ShowSettingsNotice(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null);
+    void ShowSettingsNotice(string? text, InfoBarSeverity severity, Button? actionButton, string? detail) =>
+        ShowSettingsNotice(text, severity, actionButton);
     void ClearSettingsNotice();
     void SetPageTabsTrailingAction(UIElement? content) { }
 }
@@ -218,14 +220,47 @@ internal sealed partial class FloatingNoticeBanner : UserControl
     public InfoBarSeverity Severity { get; private set; } = InfoBarSeverity.Error;
     public event EventHandler? Closed;
 
-    public void Show(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null)
+    public void Show(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null, string? detail = null)
     {
         Severity = severity;
-        fullText = string.IsNullOrWhiteSpace(text) ? L10n.Get("Err_NoValidData") : text.Trim();
+        string rawSummary = string.IsNullOrWhiteSpace(text) ? L10n.Get("Err_NoValidData") : text.Trim();
+        string cleanedSummary;
+        string cleanedDetail;
 
-        string[] lines = fullText.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        explicitOverflow = lines.Length > 1 || fullText.Length > 60;
-        messageBlock.Text = lines.Length > 0 ? string.Join(" ", lines) : fullText;
+        if (!string.IsNullOrWhiteSpace(detail))
+        {
+            cleanedSummary = CoreMessageResolver.CleanDisplayText(rawSummary);
+            string formattedDetail = ExHyperV.Tools.CoreErrorPresenter.FormatWmiText(detail);
+            cleanedDetail = string.IsNullOrWhiteSpace(formattedDetail)
+                ? CoreMessageResolver.CleanDisplayText(detail)
+                : formattedDetail;
+        }
+        else if (severity == InfoBarSeverity.Error && (rawSummary.Contains("%%", StringComparison.Ordinal) || rawSummary.Contains('\n')))
+        {
+            var presented = CoreMessageResolver.PresentRaw(rawSummary);
+            cleanedSummary = presented.Summary;
+            cleanedDetail = presented.Detail;
+        }
+        else
+        {
+            cleanedSummary = CoreMessageResolver.CleanDisplayText(rawSummary);
+            cleanedDetail = cleanedSummary;
+        }
+
+        if (string.IsNullOrWhiteSpace(cleanedSummary))
+            cleanedSummary = CoreMessageResolver.CleanDisplayText(L10n.Get("Err_NoValidData"));
+        if (string.IsNullOrWhiteSpace(cleanedDetail))
+            cleanedDetail = cleanedSummary;
+
+        fullText = cleanedDetail;
+
+        string[] summaryLines = cleanedSummary.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string[] detailLines = cleanedDetail.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string singleLineSummary = summaryLines.Length > 0 ? string.Join(" ", summaryLines) : cleanedSummary;
+        explicitOverflow = !string.Equals(singleLineSummary, cleanedDetail, StringComparison.Ordinal)
+            || detailLines.Length > 1
+            || singleLineSummary.Length > 60;
+        messageBlock.Text = singleLineSummary;
 
         actionHost.Content = actionButton;
         actionHost.Visibility = actionButton != null ? Visibility.Visible : Visibility.Collapsed;
@@ -236,6 +271,9 @@ internal sealed partial class FloatingNoticeBanner : UserControl
         Visibility = Visibility.Visible;
         IsOpen = true;
     }
+
+    internal void Show(ExHyperV.Tools.PresentedError presented, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null)
+        => Show(presented.Summary, severity, actionButton, presented.Detail);
 
     public void Hide()
     {

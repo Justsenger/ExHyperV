@@ -1,4 +1,5 @@
 import { t, tf } from '../i18n.js';
+import { isVmPoweredOff } from '../vm-state.js';
 import { escapeDeviceHtml, renderDeviceStepIconHtml, withFreshVmContext } from './shared.js';
 
 // ============================================================================
@@ -167,7 +168,8 @@ export function renderPcieWorkbench(host, ctx) {
 
   const hostPool = state.hostPcieDevices;
   const devices = state.pcieDevicesByVm[vm.id];
-  const running = Boolean(vm.running);
+  const notPoweredOff = !isVmPoweredOff(vm);
+  const running = notPoweredOff;
   const mode = state.pcieMode === 'settings' ? 'list' : (state.pcieMode || 'list');
 
   setPageTabsTrailingAction?.('', null);
@@ -430,21 +432,21 @@ export function renderPcieWorkbench(host, ctx) {
             p.decisionMessage = String(st?.message ?? st?.Message ?? t('需要确认后继续')).trim();
             p.decisionRequestId = st?.requestId ?? st?.RequestId ?? null;
             if (stepName === 'ConfirmMmio') {
-              p.activeIdx = vm.running ? 0 : 1;
+              p.activeIdx = notPoweredOff ? 0 : 1;
               p.decision = 'ConfirmMmio';
               p.companions = [];
             } else if (stepName === 'ConfirmLastGpu') {
-              if (!p.mmioApproved && vm.running) p.powerSkipped = true;
+              if (!p.mmioApproved && notPoweredOff) p.powerSkipped = true;
               p.activeIdx = 2;
               p.decision = 'ConfirmLastGpu';
               p.companions = [];
             } else if (stepName === 'ConfirmOfflineDisks') {
-              if (!p.mmioApproved && vm.running) p.powerSkipped = true;
+              if (!p.mmioApproved && notPoweredOff) p.powerSkipped = true;
               p.activeIdx = 2;
               p.decision = 'ConfirmOfflineDisks';
               p.companions = [];
             } else if (stepName === 'ConfirmCompanions') {
-              if (!p.mmioApproved && vm.running) p.powerSkipped = true;
+              if (!p.mmioApproved && notPoweredOff) p.powerSkipped = true;
               p.activeIdx = 2;
               p.decision = 'ConfirmCompanions';
               p.companions = findLivePcieCompanions(hd, hostPool, p.decisionMessage);
@@ -456,7 +458,7 @@ export function renderPcieWorkbench(host, ctx) {
             rerender();
             return;
           }
-          if (!p.mmioApproved && vm.running) p.powerSkipped = true;
+          if (!p.mmioApproved && notPoweredOff) p.powerSkipped = true;
           p.activeIdx = 2;
           await p.liveSession.release().catch(() => {});
           p.liveSession = null;
@@ -551,7 +553,7 @@ export function renderPcieWorkbench(host, ctx) {
 
       if (p.activeIdx === 0 && !p.powerChecked) {
         p.powerChecked = true;
-        if (vm.running) {
+        if (notPoweredOff) {
           if (p.needsStaticConfig) {
             p.decision = 'PowerOff';
             rerender();
@@ -614,7 +616,7 @@ export function renderPcieWorkbench(host, ctx) {
         </div>
       `;
       ctx.setPageTabsTrailingAction?.(
-        `<button class="winui-btn" id="pcieFlowGpuOnlyBtn" type="button">${t('跳过')}</button><button class="winui-btn accent" id="pcieFlowContinueBtn" type="button">${vm.running ? t('关机并继续') : t('确定')}</button>`,
+        `<button class="winui-btn" id="pcieFlowGpuOnlyBtn" type="button">${t('跳过')}</button><button class="winui-btn accent" id="pcieFlowContinueBtn" type="button">${notPoweredOff ? t('关机并继续') : t('确定')}</button>`,
         null
       );
     } else if (p.decision === 'ConfirmLastGpu' || p.decision === 'ConfirmOfflineDisks' || p.decision === 'ConfirmMessage') {
@@ -733,6 +735,8 @@ export function renderPcieWorkbench(host, ctx) {
       p.decision = null;
       if (p.activeIdx === 0) {
         vm.running = false;
+        vm.state = 'PoweredOff';
+        vm.stateRaw = 'PoweredOff';
         p.activeIdx = 1;
         rerender();
         state.pcieTaskTimer = setTimeout(() => {
@@ -798,7 +802,9 @@ export function renderPcieWorkbench(host, ctx) {
     const isOtherVmRunning = (hd) => {
       if (hd.ownerKind !== 'vm' || !hd.ownerVmId || hd.ownerVmId === vm.id) return false;
       const other = vmItems.find((v) => v.id === hd.ownerVmId);
-      return Boolean(other?.running);
+      if (other) return !isVmPoweredOff(other);
+      if (hd.ownerVmState) return !isVmPoweredOff({ state: hd.ownerVmState });
+      return true;
     };
 
     if (!Array.isArray(state.pcieSelectedHostIds)) state.pcieSelectedHostIds = [];

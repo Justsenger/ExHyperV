@@ -6,12 +6,19 @@ namespace ExHyperV.Services;
 
 public static partial class VmConsoleSupportService
 {
-    /// <summary>设置控制台断开时是否锁定来宾。</summary>
+    /// <summary>评估控制台断开时锁定开关的修改条件。</summary>
+    /// <param name="available">当前宿主是否提供此设置属性。</param>
+    /// <param name="state">查询得到的虚拟机电源状态。</param>
+    /// <returns>属性可用且虚拟机处于关机或运行状态时允许修改，否则返回原因及需要的电源状态。</returns>
+    public static VmModificationCondition GetLockOnDisconnectModificationCondition(bool available, VmState state) => available
+        ? VmModificationCondition.PoweredOffOrRunning(state) : VmModificationCondition.Unsupported();
+
+    /// <summary>设置控制台断开时是否锁定来宾，仅允许在关机或运行状态下修改。</summary>
     /// <param name="vmId">目标虚拟机的稳定 GUID。</param>
     /// <param name="enabled">true 启用，false 关闭。</param>
-    /// <returns>配置提交结果；属性不受支持或执行条件不满足时返回失败。</returns>
+    /// <returns>配置提交结果，属性不受支持或执行条件不满足时返回失败。</returns>
     public static Task<ApiResponse> SetLockOnDisconnectAsync(Guid vmId, bool enabled) =>
-        VmConfigurationSwitch.SetAsync(vmId, "LockOnDisconnect", enabled);
+        VmConfigurationSwitch.SetAsync(vmId, "LockOnDisconnect", enabled, GetLockOnDisconnectModificationCondition);
 
     /// <summary>从虚拟机配置文件（.vmcx）读取增强会话资源重定向偏好。</summary>
     /// <param name="vmId">目标虚拟机的稳定 GUID。</param>

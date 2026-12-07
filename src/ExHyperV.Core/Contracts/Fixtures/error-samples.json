@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "culture": "zh-CN",
+  "fallbackCulture": "en-US",
+  "errorSamples": {
+    "wmi-battery-running": {
+      "id": "wmi-battery-running",
+      "title": "运行态移除虚拟电池 WMI 失败",
+      "rawInput": "“test”无法删除设备“Virtual Battery”: %%2147749889 (0x80041001)\r\n。(虚拟机 ID 3B92533F-BB6A-42A1-ABB2-52ED18FD7974)\r\n当虚拟机正在运行时，“test”无法删除设备“Virtual Battery”。(虚拟机 ID 3B92533F-BB6A-42A1-ABB2-52ED18FD7974)",
+      "code": 32768,
+      "errorSource": "Wmi",
+      "summary": "当虚拟机正在运行时，“test”无法删除设备“Virtual Battery”。",
+      "detail": "“test”无法删除设备“Virtual Battery”：操作失败。\n当虚拟机正在运行时，“test”无法删除设备“Virtual Battery”。",
+      "summaryEn": "Failed to apply setting in Hyper-V. Refresh to check state.",
+      "detailEn": "Failed to apply setting in Hyper-V. Refresh to check state.",
+      "diagnosticCode": "MethodFailed",
+      "errorKind": "OperationFailed"
+    },
+    "access-denied": {
+      "id": "access-denied",
+      "title": "WMI 拒绝访问",
+      "rawInput": "Access denied (0x80070005)",
+      "code": 32769,
+      "errorSource": "Wmi",
+      "summary": "权限不足，请以管理员身份运行后重试",
+      "detail": "权限不足，请以管理员身份运行后重试\nAccess denied (0x80070005)",
+      "summaryEn": "Access denied. Run as administrator and try again.",
+      "detailEn": "Access denied. Run as administrator and try again.\nAccess denied (0x80070005)",
+      "diagnosticCode": "AccessDenied",
+      "errorKind": "AccessDenied"
+    },
+    "outcome-unknown": {
+      "id": "outcome-unknown",
+      "title": "服务恢复后结果未决",
+      "rawInput": "",
+      "code": -1,
+      "errorSource": "None",
+      "summary": "Hyper-V 服务发生中断，结果尚未确认",
+      "detail": "Hyper-V 服务发生中断，结果尚未确认",
+      "summaryEn": "The Hyper-V service was interrupted and the outcome could not be confirmed.",
+      "detailEn": "The Hyper-V service was interrupted and the outcome could not be confirmed.",
+      "diagnosticCode": "VmmsRecoveredOutcomeUnknown",
+      "errorKind": "OutcomeUnknown"
+    }
+  }
+}

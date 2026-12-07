@@ -75,7 +75,7 @@ internal sealed class HostInventoryCache
         var blocked = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var (id, result) in await disks)
         {
-            if (!result.HasData) blocked[id] = CoreErrorMessageResolver.ResolveError(result);
+            if (!result.HasData) blocked[id] = CoreErrorPresenter.Present(result).Summary;
             else if (result.Data.Any(d => d.IsBoot || d.IsSystem)) blocked[id] = null;
         }
         return new(host, owners, blocked);

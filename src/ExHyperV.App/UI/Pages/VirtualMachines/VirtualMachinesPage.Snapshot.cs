@@ -1,4 +1,7 @@
 #if DEBUG
+using System.Security.Cryptography;
+using System.Text;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Localization;
 using ExHyperV.Models;
 using Microsoft.UI.Xaml;
@@ -13,9 +16,93 @@ public sealed partial class VirtualMachinesPage
 {
     private List<VmSidebarEntry>? savedDebugEntries;
     private bool seededSyntheticSidebar;
+    private string? appliedDebugFixtureId;
+
+    internal void ApplyDebugSnapshotFixtureSidebar(DebugSnapshotFixtureContext fixture)
+    {
+        savedDebugEntries = null;
+        ViewModel.Cancel();
+
+        var vmItems = new List<VmListItem>(fixture.Vms.Count);
+        var groupMap = new Dictionary<string, VmGroup>(StringComparer.Ordinal);
+        var groupList = new List<VmGroup>();
+
+        foreach (var entry in fixture.Vms)
+        {
+            string iconName = !string.IsNullOrWhiteSpace(entry.OsDisplayName)
+                ? entry.OsDisplayName
+                : entry.OsType;
+            var vmItem = new VmListItem(entry.Guid, entry.Name, entry.State, entry.Uptime)
+            {
+                OsIconName = iconName
+            };
+            vmItems.Add(vmItem);
+
+            if (!string.IsNullOrWhiteSpace(entry.GroupName))
+            {
+                if (!groupMap.TryGetValue(entry.GroupName, out var group))
+                {
+                    group = new VmGroup(
+                        CreateDeterministicFixtureGroupId(fixture.PresetId, entry.GroupName),
+                        entry.GroupName,
+                        VmGroupKind.VirtualMachines);
+                    groupMap[entry.GroupName] = group;
+                    groupList.Add(group);
+                }
+                group.VmIds.Add(entry.Guid);
+            }
+        }
+
+        bool alreadyProjected = string.Equals(appliedDebugFixtureId, fixture.PresetId, StringComparison.Ordinal)
+            && ViewModel.Items.Count == vmItems.Count
+            && ViewModel.SidebarEntries.Count == vmItems.Count + groupList.Count
+            && vmItems.All(v => ViewModel.ContainsVm(v.Id));
+
+        restoringSelection = true;
+        syncingListSelection = true;
+        try
+        {
+            if (!string.IsNullOrEmpty(SearchBox.Text))
+                SearchBox.Text = "";
+
+            if (!alreadyProjected)
+            {
+                ViewModel.ApplyDebugSnapshotFixture(vmItems, groupList, fixture.PrimaryVmId);
+                appliedDebugFixtureId = fixture.PresetId;
+            }
+            else if (ViewModel.Selected?.Id != fixture.PrimaryVmId)
+            {
+                ViewModel.Selected = ViewModel.Items.FirstOrDefault(v => v.Id == fixture.PrimaryVmId)
+                    ?? ViewModel.Items.FirstOrDefault();
+            }
+        }
+        finally
+        {
+            syncingListSelection = false;
+            restoringSelection = false;
+        }
+
+        loadedOnce = true;
+        EmptyVmView.Visibility = Visibility.Collapsed;
+        Dashboard.Visibility = Visibility.Visible;
+        SyncListSelectionToViewModel();
+        VmList.UpdateLayout();
+    }
+
+    private static Guid CreateDeterministicFixtureGroupId(string presetId, string groupName)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes($"exhyperv-fixture-group:{presetId}:{groupName}"));
+        return new Guid(hash.AsSpan(0, 16));
+    }
 
     private void EnsureSyntheticSidebarForSnapshot()
     {
+        if (DebugUiSnapshot.ActiveFixture is { } activeFixture)
+        {
+            ApplyDebugSnapshotFixtureSidebar(activeFixture);
+            return;
+        }
+
         if (savedDebugEntries != null)
         {
             ViewModel.SidebarEntries.Clear();
@@ -59,6 +146,7 @@ public sealed partial class VirtualMachinesPage
         string key = target.ToLowerInvariant();
         if (key == "vm-empty")
         {
+            appliedDebugFixtureId = null;
             if (savedDebugEntries == null)
                 savedDebugEntries = ViewModel.SidebarEntries.ToList();
             Dashboard.Stop();
@@ -73,6 +161,7 @@ public sealed partial class VirtualMachinesPage
 
         if (key == "vm-search-empty")
         {
+            appliedDebugFixtureId = null;
             if (savedDebugEntries == null)
                 savedDebugEntries = ViewModel.SidebarEntries.ToList();
             SearchBox.Text = "MacOS";
@@ -83,7 +172,7 @@ public sealed partial class VirtualMachinesPage
             return;
         }
 
-        if (ViewModel.Selected != null && Dashboard.SelectedVm == null)
+        if (DebugUiSnapshot.ActiveFixture == null && ViewModel.Selected != null && Dashboard.SelectedVm == null)
         {
             await Dashboard.SelectAsync(ViewModel.Selected);
             await Task.Delay(250);

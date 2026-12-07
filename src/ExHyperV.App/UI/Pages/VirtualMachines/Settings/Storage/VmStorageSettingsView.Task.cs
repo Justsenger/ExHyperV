@@ -64,13 +64,20 @@ public sealed partial class VmStorageSettingsView
         NotifyChanged();
         state.Success = result.Success;
         state.Finished = true;
-        state.Message = result.Success ? L10n.Get("Common_Completed") : Clean(CoreMessageResolver.ResolveError(result));
+        var presented = result.Success ? null : CoreMessageResolver.PresentError(result);
+        state.Message = result.Success ? L10n.Get("Common_Completed") : presented!.Summary;
         if (result.ErrorKind is ApiErrorKind.OutcomeUnknown or ApiErrorKind.CleanupRequired)
         {
             string reason = result.ErrorKind == ApiErrorKind.OutcomeUnknown ? L10n.Get("Storage_OutcomeUnknown") : L10n.Get("Storage_RemainingResources");
             unresolvedChanges[VmId] = L10n.Format("Storage_UnconfirmedTask", reason, state.Message);
         }
-        if (!result.Success) ShowError(unresolvedChanges.GetValueOrDefault(VmId) ?? state.Message);
+        if (!result.Success)
+        {
+            if (unresolvedChanges.TryGetValue(VmId, out var unresolvedWarning))
+                ShowError(unresolvedWarning, L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync, presented!.Detail);
+            else
+                ShowError(presented!);
+        }
         if (IsStopped) return;
 
         try { await ReadSnapshotAsync(); }
@@ -117,6 +124,8 @@ public sealed partial class VmStorageSettingsView
                 adding = null;
                 editing = null;
                 page.Children.Clear();
+                if (unresolvedChanges.TryGetValue(VmId, out var readbackWarning))
+                    page.Children.Add(UnresolvedChangesBanner(readbackWarning));
                 page.Children.Add(Banner(state.ReadbackError, InfoBarSeverity.Error));
                 pivot.Content = null;
                 pivot.Visibility = Visibility.Collapsed;

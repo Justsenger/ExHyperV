@@ -561,7 +561,7 @@ public sealed partial class VmDashboardView
         DashboardNoticeBanner.Hide();
         HideSuccessToast();
         PowerButton.Visibility = Visibility.Visible;
-        PowerMenu.Visibility = Visibility.Visible;
+        PowerMenu.Visibility = state == VmState.Running ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private T? UnwrapSettingsView<T>() where T : class =>

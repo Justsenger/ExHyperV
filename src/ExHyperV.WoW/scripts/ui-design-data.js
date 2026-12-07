@@ -1,4 +1,6 @@
 import { t, tf, tk } from './i18n.js';
+import { normalizeBinaryStorageUnitText } from './vm-conditions.js';
+import { createFixtureTransport } from './fixture-transport.js';
 export const OS_TYPES = [
   'Windows', 'Ubuntu', 'ArchLinux', 'Debian', 'CentOS', 'Kali', 'Linux', 'Android', 'ChromeOS', 'FydeOS',
   'MacOS', 'FreeBSD', 'OpenWrt', 'FnOS', 'iStoreOS', 'TrueNAS', 'Unraid', 'NixOS', 'Manjaro', 'LinuxMint',
@@ -113,7 +115,7 @@ export function formatVmSummaryConfigText(vm) {
     .filter((d) => d && d.driveType !== 'DvdDrive')
     .map((d) => {
       const cap = String(d.capacityText || d.fileSizeText || '').trim();
-      return cap && cap !== '--' ? cap : '';
+      return cap && cap !== '--' ? normalizeBinaryStorageUnitText(cap) : '';
     })
     .filter(Boolean)
     .slice(0, 3);
@@ -203,7 +205,9 @@ export function createNicAdapterState(raw = {}, idx = 0) {
   const switchName = isConnected ? String(raw.switchName || raw.subtitle || 'Default Switch') : '';
   return {
     id: raw.id || raw.key || `nic-${idx + 1}`,
+    deviceId: raw.deviceId || raw.id || raw.key || `nic-${idx + 1}`,
     name: raw.name || raw.title || (idx === 0 ? t('网络适配器') : tf('网络适配器 {0}', idx + 1)),
+    isLegacy: Boolean(raw.isLegacy),
     isConnected,
     switchName,
     macAddress: formatNicMacColon(macRaw),
@@ -241,7 +245,10 @@ export function networkItemsToVmAdapters(list = [], prevList = []) {
     return {
       ...prev,
       key: nic.id || nic.key || `net-${i}`,
+      id: nic.id || nic.key || prev.id || `net-${i}`,
+      deviceId: nic.deviceId || nic.id || nic.key || prev.deviceId || `net-${i}`,
       title: nic.name || nic.title || prev.title || t('网络适配器'),
+      isLegacy: Boolean(nic.isLegacy ?? prev.isLegacy),
       isConnected: connected,
       subtitle: connected ? (nic.switchName || nic.subtitle || t('虚拟交换机')) : t('未连接'),
       mac: macVal || prev.mac || ''
@@ -249,7 +256,7 @@ export function networkItemsToVmAdapters(list = [], prevList = []) {
   });
 }
 
-export const VM_ITEMS = [
+export const BASE_DEMO_VM_TEMPLATES = [
   {
     id: 'vm-test',
     guid: '7A9C4E12-8B3F-4D21-9E6A-0F1B2C3D4E5F',
@@ -257,6 +264,8 @@ export const VM_ITEMS = [
     name: 'test',
     osImage: '/ui-design/os/Windows.svg',
     running: false,
+    state: 'PoweredOff',
+    stateRaw: 'PoweredOff',
     stateText: tk('已关机'),
     uptime: '00:00:00',
     liveUptime: '00:18:42',
@@ -363,6 +372,8 @@ export const VM_ITEMS = [
     name: 'Windows11-ARM64',
     osImage: '/ui-design/os/Windows.svg',
     running: false,
+    state: 'PoweredOff',
+    stateRaw: 'PoweredOff',
     stateText: tk('已关机'),
     uptime: '00:00:00',
     liveUptime: '02:14:38',
@@ -463,6 +474,8 @@ export const VM_ITEMS = [
     name: 'Win7-Gen1',
     osImage: '/ui-design/os/Windows.svg',
     running: false,
+    state: 'PoweredOff',
+    stateRaw: 'PoweredOff',
     stateText: tk('已关机'),
     uptime: '00:00:00',
     liveUptime: '00:42:15',
@@ -814,8 +827,8 @@ export const INITIAL_STORAGE_ITEMS = [
   }
 ];
 
-// Keep initial VM_ITEMS storage/disks/summary strictly consistent with INITIAL_STORAGE_ITEMS from first render.
-VM_ITEMS.forEach((vm) => {
+// Keep base showcase template storage consistent before deriving fixture-backed VM_ITEMS.
+BASE_DEMO_VM_TEMPLATES.forEach((vm) => {
   if (vm.id === 'vm-test') {
     vm.storageItems = structuredClone(INITIAL_STORAGE_ITEMS);
   }
@@ -824,6 +837,35 @@ VM_ITEMS.forEach((vm) => {
     vm.configText = formatVmSummaryConfigText(vm);
   }
 });
+
+export function createDemoVmsForFixture(presetOrSearch = 'default') {
+  const transport = createFixtureTransport(presetOrSearch);
+  const vms = transport.listVms(BASE_DEMO_VM_TEMPLATES);
+  vms.forEach((vm) => {
+    if (transport.presetId === 'default' && vm.id === 'vm-test' && (!Array.isArray(vm.storageItems) || vm.storageItems.length === 0)) {
+      vm.storageItems = structuredClone(INITIAL_STORAGE_ITEMS);
+    }
+    if (Array.isArray(vm.storageItems) && vm.storageItems.length > 0) {
+      vm.disks = storageItemsToVmDisks(vm.storageItems, vm.disks);
+    }
+    vm.configText = formatVmSummaryConfigText(vm);
+  });
+  return vms;
+}
+
+export function getDemoVmDetailFromFixture(vmId, presetOrSearch = 'default') {
+  const transport = createFixtureTransport(presetOrSearch);
+  const needle = String(vmId ?? '').trim().toLowerCase();
+  const baseTemplate = BASE_DEMO_VM_TEMPLATES.find(
+    (item) =>
+      item.id === vmId ||
+      String(item.guid || '').toLowerCase() === needle ||
+      String(item.name || '').toLowerCase() === needle
+  );
+  return transport.getVmDetail(vmId, { baseTemplate });
+}
+
+export const VM_ITEMS = createDemoVmsForFixture('default');
 
 export const HOST_PHYSICAL_DISKS = [
   {

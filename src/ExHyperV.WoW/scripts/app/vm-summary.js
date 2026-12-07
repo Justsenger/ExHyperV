@@ -2,6 +2,7 @@
 import { isEnglish, t, tf } from '../i18n.js';
 import { OS_TYPES, PAGE_TABS, formatVmSummaryConfigText } from '../ui-design-data.js';
 import { openHostFsPicker } from '../host-fs-picker.js';
+import { TRANSITIONAL_STATE_KEYS, normalizeVmStateKey } from '../vm-state.js';
 
 export function createVmSummary(appCtx) {
   let vmScreenHoverEnterTimer = null;
@@ -475,12 +476,10 @@ export function createVmSummary(appCtx) {
     const powerDropBtn = document.getElementById('vmPowerDropBtn');
     const powerFlyout = document.getElementById('vmPowerFlyout');
     if (powerWrap && powerMainBtn && powerDropBtn) {
-      const rawStateLower = String(vm.state || '').toLowerCase();
-      const rawStateText = String(vm.stateText || '');
-      const isSuspendedState = !vm.running && (rawStateLower === 'suspended' || rawStateLower === 'paused' || rawStateText === '已暂停' || rawStateText === t('已暂停'));
-      const isTransitional = ['starting', 'stopping', 'saving', 'pausing', 'resuming', 'resetting', 'fastsaving', 'other'].includes(rawStateLower)
-        || /^正在/.test(rawStateText);
-      const isRunningStyle = Boolean(vm.running) || rawStateLower === 'starting' || rawStateLower === 'resuming';
+      const rawStateLower = normalizeVmStateKey(vm);
+      const isSuspendedState = !vm.running && (rawStateLower === 'suspended' || rawStateLower === 'paused');
+      const isTransitional = !rawStateLower || TRANSITIONAL_STATE_KEYS.has(rawStateLower) || rawStateLower.endsWith('critical');
+      const isRunningStyle = rawStateLower === 'running' || rawStateLower === 'starting' || rawStateLower === 'resuming' || Boolean(vm.running);
       const isPendingPower = Boolean(vm.id && appCtx.state.powerPendingByVm?.[vm.id]);
       const preferSave = String(appCtx.state.defaultPowerAction || 'Shutdown').toLowerCase() === 'save';
       powerWrap.className = `power-split-wrap ${isRunningStyle ? 'running' : 'stopped'}`;

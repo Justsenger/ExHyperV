@@ -44,6 +44,8 @@ public abstract partial class VmSettingsView : UserControl
     private bool stopped;
     private bool operationBusy;
     private bool nestedBusy;
+    private bool powerStateStale;
+    private VmState? lastNotifiedPowerState;
     private (string Title, Border Content)[] sections = [];
     private ContentControl? sectionHost;
     private ScrollViewer? sectionScroll;
@@ -68,11 +70,41 @@ public abstract partial class VmSettingsView : UserControl
         if (stopped || IsBusy) return;
         if (loaded)
         {
-            if (revisit && CanRevalidate) revisitSettings?.Invoke();
+            if (revisit && (CanRevalidate || powerStateStale))
+            {
+                bool forceReload = powerStateStale;
+                powerStateStale = false;
+                if (forceReload)
+                    _ = RunAsync(LoadAsync);
+                else
+                    revisitSettings?.Invoke();
+            }
             return;
         }
+        powerStateStale = false;
         loaded = true;
         _ = RunAsync(LoadAsync);
+    }
+
+    internal void HandlePowerStateNotification(VmState resolvedPower, bool isActiveView)
+    {
+        if (stopped) return;
+        bool changed = lastNotifiedPowerState.HasValue && lastNotifiedPowerState.Value != resolvedPower;
+        lastNotifiedPowerState = resolvedPower;
+        if (!changed) return;
+        OnPowerStateChanged(resolvedPower, isActiveView);
+    }
+
+    protected virtual void OnPowerStateChanged(VmState resolvedPower, bool isActiveView)
+    {
+        if (!loaded || stopped) return;
+        if (isActiveView && !IsBusy)
+        {
+            powerStateStale = false;
+            _ = RunAsync(LoadAsync);
+            return;
+        }
+        powerStateStale = true;
     }
 
     private protected Task PresentSettingsAsync<T>(SettingsDomain<T> domain, Action<T> apply) =>
@@ -256,7 +288,7 @@ public abstract partial class VmSettingsView : UserControl
         catch (Exception ex)
         {
             AppDiagnostics.Failure(GetType().Name, "OperationFailed", ex);
-            ShowError(CoreMessageResolver.ResolveException(ex));
+            ShowError(CoreMessageResolver.PresentException(ex));
         }
         finally
         {
@@ -275,23 +307,30 @@ public abstract partial class VmSettingsView : UserControl
         }
     }
 
-    protected void ShowError(string? text) => ShowError(text, null, null);
+    protected void ShowError(string? text) => ShowError(text, null, null, null);
 
-    protected void ShowError(string? text, string? actionLabel, Func<Task>? onAction)
+    internal void ShowError(PresentedError presented, string? actionLabel = null, Func<Task>? onAction = null) =>
+        ShowError(presented.Summary, actionLabel, onAction, presented.Detail);
+
+    protected void ShowError(string? text, string? actionLabel, Func<Task>? onAction) =>
+        ShowError(text, actionLabel, onAction, null);
+
+    protected void ShowError(string? text, string? actionLabel, Func<Task>? onAction, string? detail)
     {
-        string detail = string.IsNullOrWhiteSpace(text) ? L10n.Get("Err_NoValidData") : text;
+        string summary = string.IsNullOrWhiteSpace(text) ? L10n.Get("Err_NoValidData") : text;
+        string fullDetail = string.IsNullOrWhiteSpace(detail) ? summary : detail;
         if (stopped)
         {
-            if (!stopFailures.Contains(detail)) stopFailures.Add(detail);
+            if (!stopFailures.Contains(summary)) stopFailures.Add(summary);
             return;
         }
         AppDiagnostics.Write("UI", "SettingsErrorShown", $"view={GetType().Name} hasAction={onAction != null}", TraceEventType.Warning);
         HideAppliedToast();
         var button = CreateInfoBarActionButton(actionLabel, onAction);
         if (feedbackHost != null)
-            feedbackHost.ShowSettingsNotice(detail, InfoBarSeverity.Error, button);
+            feedbackHost.ShowSettingsNotice(summary, InfoBarSeverity.Error, button, fullDetail);
         else
-            EnsureStandaloneNotice().Show(detail, InfoBarSeverity.Error, button);
+            EnsureStandaloneNotice().Show(summary, InfoBarSeverity.Error, button, fullDetail);
     }
 
     private Button? CreateInfoBarActionButton(string? label, Func<Task>? onAction)
@@ -304,7 +343,7 @@ public abstract partial class VmSettingsView : UserControl
             button.IsEnabled = false;
             try { await onAction(); }
             catch (ActionableException ex) { ShowError(ex.Message, ex.ActionLabel, ex.OnAction); }
-            catch (Exception ex) { ShowError(CoreMessageResolver.ResolveException(ex)); }
+            catch (Exception ex) { ShowError(CoreMessageResolver.PresentException(ex)); }
             finally { button.IsEnabled = true; }
         };
         return button;
@@ -388,7 +427,7 @@ public abstract partial class VmSettingsView : UserControl
 
     protected static void RequireSuccess(ApiResponse result)
     {
-        if (!result.Success) throw new InvalidOperationException(CoreMessageResolver.ResolveError(result));
+        if (!result.Success) throw new CoreOperationException(result);
     }
 
     protected async Task ReloadAfterWriteAsync(ApiResponse result)
@@ -397,9 +436,15 @@ public abstract partial class VmSettingsView : UserControl
         catch (Exception ex) when (!result.Success)
         {
             // 离页可能取消回读，但不能让取消异常覆盖已经取得的写入失败。
-            throw new InvalidOperationException(
-                L10n.Format("SettingsView_ReadbackSuffix", CoreMessageResolver.ResolveError(result), CoreMessageResolver.ResolveException(ex)),
-                ex);
+            var writeError = CoreMessageResolver.PresentError(result);
+            var readError = CoreMessageResolver.PresentException(ex);
+            var combined = ApiResponse.Fail(
+                L10n.Format("SettingsView_ReadbackSuffix", writeError.Summary, readError.Summary),
+                result.Code,
+                result.ErrorSource,
+                ex,
+                result.ErrorKind);
+            throw new CoreOperationException(combined);
         }
         RequireSuccess(result);
         ShowAppliedToast();
@@ -411,9 +456,9 @@ public abstract partial class VmSettingsView : UserControl
         {
             await using var query = new VmQueryService();
             var result = await query.QueryAsync(new VmQueryRequest(fields, (Guid[])[VmId]), CancellationToken);
-            if (!result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(result));
+            if (!result.HasData) throw new CoreOperationException(ApiResponse.FromFailure(result));
             return result.Data!.VirtualMachines.FirstOrDefault()
-                ?? throw new InvalidOperationException(L10n.Get("SettingsView_VmNotFound"));
+                ?? throw new CoreOperationException(ApiResponse.Fail(L10n.Get("SettingsView_VmNotFound"), kind: ApiErrorKind.NotFound));
         }, CancellationToken).WaitAsync(CancellationToken);
     }
 

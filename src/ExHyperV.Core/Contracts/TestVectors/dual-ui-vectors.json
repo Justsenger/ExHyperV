@@ -1,0 +1,339 @@
+{
+  "schemaVersion": 1,
+  "description": "Shared G3 cross-language test vectors verified simultaneously by ExHyperV.Core.Tests (.NET) and website/scripts/test-architecture-gates.mjs (Node).",
+  "vmStates": [
+    { "state": "Unknown", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": false },
+    { "state": "Other", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": false },
+    { "state": "Running", "isPoweredOff": false, "isPoweredOffOrRunning": true, "isRunning": true, "isActiveOrTransitional": true },
+    { "state": "PoweredOff", "isPoweredOff": true, "isPoweredOffOrRunning": true, "isRunning": false, "isActiveOrTransitional": false },
+    { "state": "ShuttingDown", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": true },
+    { "state": "NotApplicable", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": false },
+    { "state": "Saved", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": false },
+    { "state": "InTest", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": false },
+    { "state": "Deferred", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": false },
+    { "state": "Suspended", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": false },
+    { "state": "Starting", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": true },
+    { "state": "WaitingToStart", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": true },
+    { "state": "MergingDisks", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": true },
+    { "state": "Saving", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": true },
+    { "state": "Stopping", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": true },
+    { "state": "Processing", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": true },
+    { "state": "Suspending", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": true },
+    { "state": "Resuming", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": true },
+    { "state": "FastSaved", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": false },
+    { "state": "FastSaving", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": true },
+    { "state": "ForceShuttingDown", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": true },
+    { "state": "ForceRestarting", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": true },
+    { "state": "Hibernated", "isPoweredOff": false, "isPoweredOffOrRunning": false, "isRunning": false, "isActiveOrTransitional": false }
+  ],
+  "stateMatrixFields": [
+    {
+      "id": "battery-available",
+      "fieldKey": "Power.BatteryEnabled",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "batteryAvailable": true },
+      "allowedStates": ["PoweredOff"]
+    },
+    {
+      "id": "battery-unavailable",
+      "fieldKey": "Power.BatteryEnabled",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "batteryAvailable": false },
+      "allowedStates": []
+    },
+    {
+      "id": "hibernation-available",
+      "fieldKey": "Power.EnableHibernation",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "hibernationAvailable": true },
+      "allowedStates": ["PoweredOff"]
+    },
+    {
+      "id": "hibernation-unavailable",
+      "fieldKey": "Power.EnableHibernation",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "hibernationAvailable": false },
+      "allowedStates": []
+    },
+    {
+      "id": "turnoff-restart-available",
+      "fieldKey": "Power.TurnOffOnGuestRestart",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "turnOffOnGuestRestartAvailable": true },
+      "allowedStates": ["PoweredOff", "Running"]
+    },
+    {
+      "id": "turnoff-restart-unavailable",
+      "fieldKey": "Power.TurnOffOnGuestRestart",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "turnOffOnGuestRestartAvailable": false },
+      "allowedStates": []
+    },
+    {
+      "id": "proc-count",
+      "fieldKey": "Processor.Count",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "processorSupportedProps": ["VirtualQuantity"] },
+      "allowedStates": ["PoweredOff"]
+    },
+    {
+      "id": "proc-freq-cap-v12",
+      "fieldKey": "Processor.PerfCpuFreqCapMhz",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "processorSupportedProps": ["PerfCpuFreqCapMhz"] },
+      "allowedStates": ["PoweredOff"]
+    },
+    {
+      "id": "proc-freq-cap-v9-blocked",
+      "fieldKey": "Processor.PerfCpuFreqCapMhz",
+      "context": { "generation": 2, "vmVersion": "9.0", "isIntelHost": true, "isArm64Host": false, "processorSupportedProps": ["PerfCpuFreqCapMhz"] },
+      "allowedStates": []
+    },
+    {
+      "id": "proc-freq-cap-missing",
+      "fieldKey": "Processor.PerfCpuFreqCapMhz",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "processorSupportedProps": [] },
+      "allowedStates": []
+    },
+    {
+      "id": "proc-limit-runtime",
+      "fieldKey": "Processor.Limit",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "processorSupportedProps": ["Limit"] },
+      "allowedStates": ["PoweredOff", "Running"]
+    },
+    {
+      "id": "mem-startup-gen2-static",
+      "fieldKey": "Memory.Startup",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "dynamicMemoryEnabled": false, "memorySupportedProps": ["VirtualQuantity"] },
+      "allowedStates": ["PoweredOff", "Running"]
+    },
+    {
+      "id": "mem-startup-gen1-static",
+      "fieldKey": "Memory.Startup",
+      "context": { "generation": 1, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "dynamicMemoryEnabled": false, "memorySupportedProps": ["VirtualQuantity"] },
+      "allowedStates": ["PoweredOff"]
+    },
+    {
+      "id": "mem-startup-gen2-dynamic",
+      "fieldKey": "Memory.Startup",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "dynamicMemoryEnabled": true, "memorySupportedProps": ["VirtualQuantity", "DynamicMemoryEnabled"] },
+      "allowedStates": ["PoweredOff"]
+    },
+    {
+      "id": "mem-weight-static",
+      "fieldKey": "Memory.Weight",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "dynamicMemoryEnabled": false, "memorySupportedProps": ["Weight"] },
+      "allowedStates": ["PoweredOff", "Running"]
+    },
+    {
+      "id": "mem-weight-dynamic",
+      "fieldKey": "Memory.Weight",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "dynamicMemoryEnabled": true, "memorySupportedProps": ["Weight", "DynamicMemoryEnabled"] },
+      "allowedStates": ["PoweredOff", "Running"]
+    }
+  ],
+  "scenarioFieldConditions": [
+    {
+      "id": "fullscsi-gen2-off-vbsoptout-true",
+      "fieldKey": "Compat.AllowFullScsiCommandSet",
+      "state": "PoweredOff",
+      "context": { "generation": 2, "fullScsiAvailable": true, "fullScsiEnabled": false, "shielded": false, "vbsOptOut": true },
+      "expectedCanModify": true
+    },
+    {
+      "id": "fullscsi-gen2-off-vbsoptout-false",
+      "fieldKey": "Compat.AllowFullScsiCommandSet",
+      "state": "PoweredOff",
+      "context": { "generation": 2, "fullScsiAvailable": true, "fullScsiEnabled": false, "shielded": false, "vbsOptOut": false },
+      "expectedCanModify": false
+    },
+    {
+      "id": "fullscsi-gen2-off-shielded-true",
+      "fieldKey": "Compat.AllowFullScsiCommandSet",
+      "state": "PoweredOff",
+      "context": { "generation": 2, "fullScsiAvailable": true, "fullScsiEnabled": false, "shielded": true, "vbsOptOut": true },
+      "expectedCanModify": false
+    },
+    {
+      "id": "fullscsi-gen2-off-missing-security-failclosed",
+      "fieldKey": "Compat.AllowFullScsiCommandSet",
+      "state": "PoweredOff",
+      "context": { "generation": 2, "fullScsiAvailable": true, "fullScsiEnabled": false, "shielded": null, "vbsOptOut": null },
+      "expectedCanModify": false
+    },
+    {
+      "id": "fullscsi-gen2-off-already-enabled",
+      "fieldKey": "Compat.AllowFullScsiCommandSet",
+      "state": "PoweredOff",
+      "context": { "generation": 2, "fullScsiAvailable": true, "fullScsiEnabled": true, "shielded": false, "vbsOptOut": false },
+      "expectedCanModify": true
+    },
+    {
+      "id": "fullscsi-gen2-running-already-enabled-blocked",
+      "fieldKey": "Compat.AllowFullScsiCommandSet",
+      "state": "Running",
+      "context": { "generation": 2, "fullScsiAvailable": true, "fullScsiEnabled": true, "shielded": false, "vbsOptOut": true },
+      "expectedCanModify": false
+    },
+    {
+      "id": "fullscsi-gen1-off-allowed",
+      "fieldKey": "Compat.AllowFullScsiCommandSet",
+      "state": "PoweredOff",
+      "context": { "generation": 1, "fullScsiAvailable": true, "fullScsiEnabled": false, "shielded": null, "vbsOptOut": null },
+      "expectedCanModify": true
+    },
+    {
+      "id": "fullscsi-gen1-saved-blocked",
+      "fieldKey": "Compat.AllowFullScsiCommandSet",
+      "state": "Saved",
+      "context": { "generation": 1, "fullScsiAvailable": true, "fullScsiEnabled": false, "shielded": null, "vbsOptOut": null },
+      "expectedCanModify": false
+    },
+    {
+      "id": "sgx-intel-off-enable-allowed",
+      "fieldKey": "Memory.SgxEnabled",
+      "state": "PoweredOff",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "sgxEnabled": false, "memorySupportedProps": ["SgxEnabled"] },
+      "expectedCanModify": true
+    },
+    {
+      "id": "sgx-intel-running-blocked",
+      "fieldKey": "Memory.SgxEnabled",
+      "state": "Running",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": true, "isArm64Host": false, "sgxEnabled": false, "memorySupportedProps": ["SgxEnabled"] },
+      "expectedCanModify": false
+    },
+    {
+      "id": "sgx-amd-off-enable-blocked",
+      "fieldKey": "Memory.SgxEnabled",
+      "state": "PoweredOff",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": false, "isArm64Host": false, "sgxEnabled": false, "memorySupportedProps": ["SgxEnabled"] },
+      "expectedCanModify": false
+    },
+    {
+      "id": "sgx-amd-off-escape-disable-allowed",
+      "fieldKey": "Memory.SgxEnabled",
+      "state": "PoweredOff",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": false, "isArm64Host": false, "sgxEnabled": true, "memorySupportedProps": ["SgxEnabled"] },
+      "expectedCanModify": true
+    },
+    {
+      "id": "sgx-amd-running-escape-disable-blocked",
+      "fieldKey": "Memory.SgxEnabled",
+      "state": "Running",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": false, "isArm64Host": false, "sgxEnabled": true, "memorySupportedProps": ["SgxEnabled"] },
+      "expectedCanModify": false
+    },
+    {
+      "id": "sgx-arm64-off-enable-blocked",
+      "fieldKey": "Memory.SgxEnabled",
+      "state": "PoweredOff",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": false, "isArm64Host": true, "sgxEnabled": false, "memorySupportedProps": ["SgxEnabled"] },
+      "expectedCanModify": false
+    },
+    {
+      "id": "sgx-arm64-off-escape-disable-allowed",
+      "fieldKey": "Memory.SgxEnabled",
+      "state": "PoweredOff",
+      "context": { "generation": 2, "vmVersion": "12.0", "isIntelHost": false, "isArm64Host": true, "sgxEnabled": true, "memorySupportedProps": ["SgxEnabled"] },
+      "expectedCanModify": true
+    }
+  ],
+  "errorCleaning": [
+    {
+      "id": "wmi-battery-trigger-zh",
+      "culture": "zh-CN",
+      "raw": "“test”无法删除设备“Virtual Battery”: %%2147749889 (0x80041001)\r\n。(虚拟机 ID 3B92533F-BB6A-42A1-ABB2-52ED18FD7974)\r\n当虚拟机正在运行时，“test”无法删除设备“Virtual Battery”。(虚拟机 ID 3B92533F-BB6A-42A1-ABB2-52ED18FD7974)",
+      "expectedSummary": "当虚拟机正在运行时，“test”无法删除设备“Virtual Battery”。",
+      "detailMustContain": [
+        "“test”无法删除设备“Virtual Battery”：操作失败。",
+        "当虚拟机正在运行时，“test”无法删除设备“Virtual Battery”。"
+      ],
+      "mustNotContain": [
+        "%%2147749889",
+        "0x80041001",
+        "\n。",
+        "虚拟机 ID",
+        "3B92533F-BB6A-42A1-ABB2-52ED18FD7974",
+        "\u003b",
+        "\uff1b",
+        "\u00b7"
+      ]
+    },
+    {
+      "id": "orphan-leading-punctuation-and-dedup",
+      "culture": "zh-CN",
+      "raw": "配置更新失败\n。(Virtual machine ID 11111111-2222-3333-4444-555555555555)\r\n配置更新失败。",
+      "expectedSummary": "配置更新失败。",
+      "expectedDetail": "配置更新失败。",
+      "mustNotContain": [
+        "\n。",
+        "Virtual machine ID",
+        "11111111-2222-3333-4444-555555555555"
+      ]
+    },
+    {
+      "id": "forbidden-punctuation-scrub-zh",
+      "culture": "zh-CN",
+      "raw": "第一项失败\uff1b原因 A\u003b 标签 \u00b7 B。",
+      "expectedSummary": "第一项失败，原因 A， 标签 B。",
+      "expectedDetail": "第一项失败，原因 A， 标签 B。",
+      "mustNotContain": [
+        "\u003b",
+        "\uff1b",
+        "\u00b7"
+      ]
+    },
+    {
+      "id": "single-line-wbem-placeholder-zh",
+      "culture": "zh-CN",
+      "raw": "“vm1”无法修改设备: %%2147749889 (0x80041001)。(虚拟机 ID AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE)",
+      "expectedSummary": "“vm1”无法修改设备：操作失败。",
+      "expectedDetail": "“vm1”无法修改设备：操作失败。",
+      "mustNotContain": [
+        "%%2147749889",
+        "0x80041001",
+        "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE"
+      ]
+    }
+  ],
+  "binaryStorageUnits": {
+    "fromBytes": [
+      { "bytes": 0, "maxDecimals": 2, "expected": "0 B" },
+      { "bytes": 512, "maxDecimals": 2, "expected": "512 B" },
+      { "bytes": 1024, "maxDecimals": 2, "expected": "1 KiB" },
+      { "bytes": 1536, "maxDecimals": 2, "expected": "1.5 KiB" },
+      { "bytes": 1048576, "maxDecimals": 2, "expected": "1 MiB" },
+      { "bytes": 1073741824, "maxDecimals": 2, "expected": "1 GiB" },
+      { "bytes": 1099511627776, "maxDecimals": 2, "expected": "1 TiB" }
+    ],
+    "fromGiB": [
+      { "gib": 0.5, "decimals": 1, "expected": "512 MiB" },
+      { "gib": 1, "decimals": 1, "expected": "1.0 GiB" },
+      { "gib": 128, "decimals": 1, "expected": "128.0 GiB" },
+      { "gib": 1023.9, "decimals": 1, "expected": "1023.9 GiB" },
+      { "gib": 1024, "decimals": 1, "expected": "1.0 TiB" },
+      { "gib": 1863, "decimals": 1, "expected": "1.8 TiB" },
+      { "gib": 1863.02, "decimals": 1, "expected": "1.8 TiB" },
+      { "gib": 2048, "decimals": 1, "expected": "2.0 TiB" }
+    ],
+    "normalizeText": [
+      { "input": "1863 GB", "expected": "1.8 TiB" },
+      { "input": "1863 GiB", "expected": "1.8 TiB" },
+      { "input": "1863.02 GB", "expected": "1.8 TiB" },
+      { "input": "1024 GiB", "expected": "1.0 TiB" },
+      { "input": "2048 GB", "expected": "2.0 TiB" },
+      { "input": "256 GB", "expected": "256 GiB" },
+      { "input": "512 MB", "expected": "512 MiB" },
+      { "input": "64 KB", "expected": "64 KiB" },
+      { "input": "2.5 TB", "expected": "2.5 TiB" }
+    ]
+  },
+  "umaVram": {
+    "thresholdBytes": 536870912,
+    "thresholdGiB": 0.5,
+    "cases": [
+      { "dedicatedBytes": 134217728, "expectedSharedVram": true, "zhLabel": "共享显存", "enLabel": "Shared VRAM" },
+      { "dedicatedBytes": 536870912, "expectedSharedVram": true, "zhLabel": "共享显存", "enLabel": "Shared VRAM" },
+      { "dedicatedBytes": 537919488, "expectedSharedVram": false },
+      { "dedicatedBytes": 1073741824, "expectedSharedVram": false },
+      { "dedicatedBytes": 8589934592, "expectedSharedVram": false },
+      { "dedicatedGiB": 0.25, "expectedSharedVram": true, "zhLabel": "共享显存", "enLabel": "Shared VRAM" },
+      { "dedicatedGiB": 0.5, "expectedSharedVram": true, "zhLabel": "共享显存", "enLabel": "Shared VRAM" },
+      { "dedicatedGiB": 0.51, "expectedSharedVram": false },
+      { "dedicatedGiB": 4, "expectedSharedVram": false }
+    ]
+  }
+}

@@ -108,7 +108,7 @@ public static partial class VmProcessorService
     }
 
     internal static ApiResponse ValidateProcessorChange(VmProcessorSettings current, VmProcessorSettings requested,
-        VmState state, HostCapabilities host)
+        VmState state, HostCapabilities host, string? vmVersion = null)
     {
         foreach (var property in typeof(VmProcessorSettings).GetProperties())
         {
@@ -120,6 +120,11 @@ public static partial class VmProcessorService
                 after ??= "";
             }
             if (Equals(before, after)) continue;
+            if (ProcessorProperties.TryGetValue(property.Name, out var mapping))
+            {
+                var versionCondition = VmFeatureDiagnostics.EvaluateVmVersionRequirement(mapping.NativeName, isMemory: false, vmVersion);
+                if (!versionCondition.CanModify) return versionCondition.ToResponse();
+            }
             bool allowingTurnOffNestedVirt = property.Name == nameof(VmProcessorSettings.ExposeVirtualizationExtensions)
                 && before is true
                 && after is not true;
@@ -192,8 +197,8 @@ public static partial class VmProcessorService
             if (!platformCondition.CanModify) return platformCondition;
         }
 
-        // 检查前置开关依赖（如 PEBS / IPT 依赖 PMU），若同时未关机则合并提示。
-        bool needsPowerOff = state != VmState.PoweredOff && !IsRuntimeSetting(propertyName);
+        // 检查前置开关依赖（如 PEBS / IPT 依赖 PMU），若同时未处于允许状态则合并提示。
+        bool needsPowerOff = state != VmState.PoweredOff && !(state == VmState.Running && IsRuntimeSetting(propertyName));
         if (propertyName is nameof(VmProcessorSettings.EnablePerfmonPmu)
             or nameof(VmProcessorSettings.EnablePerfmonPebs)
             or nameof(VmProcessorSettings.EnablePerfmonIpt))
@@ -225,7 +230,7 @@ public static partial class VmProcessorService
             var platform = VmFeatureDiagnostics.EvaluateProcessorPlatform(mapping.NativeName, host);
             if (!platform.CanModify) return platform;
         }
-        if (state != VmState.PoweredOff && !IsRuntimeSetting(propertyName))
+        if (state != VmState.PoweredOff && !(state == VmState.Running && IsRuntimeSetting(propertyName)))
             return VmModificationCondition.PoweredOff(state);
         return VmModificationCondition.Allowed;
     }
@@ -387,8 +392,9 @@ public static partial class VmProcessorService
                 var current = MapProcessor(procData);
                 var newSettings = MergeProcessorSelection(current, selection);
 
+                string? vmVersion = settingData["Version"]?.ToString();
                 validation = ValidateProcessorChange(current, newSettings,
-                    VmMapper.MapState(Convert.ToUInt16(vmEntry["EnabledState"])), host.Data);
+                    VmMapper.MapState(Convert.ToUInt16(vmEntry["EnabledState"])), host.Data, vmVersion);
                 if (!validation.Success) return null;
 
                 var writes = BuildProcessorWrites(current, newSettings, selection);

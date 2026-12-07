@@ -1,6 +1,8 @@
 /* VM processor, ISA capability, and CPU affinity settings view. */
 import { PROCESSOR_SECTIONS, formatVmSummaryConfigText } from '../ui-design-data.js';
 import { isEnglish, t, tf } from '../i18n.js';
+import { isVmVersionBelow } from '../vm-state.js';
+import { getVmFieldCondition } from '../vm-conditions.js';
 
 export function createVmSettingsProcessor(appCtx) {
   // Tab 1: 处理器 (VmProcessorSettingsView.cs + VmCpuAffinitySettingsView.cs)
@@ -16,18 +18,35 @@ export function createVmSettingsProcessor(appCtx) {
           mod.renderComputeSection(host, {
             state: appCtx.state,
             vm,
+            getVm: appCtx.getVm,
+            vmDetail: vm?.id ? (appCtx.getVmDetail?.(vm.id) ?? appCtx.serverAdapter?.state?.vmDetailsByVm?.[vm.id] ?? null) : null,
             processorFields: sec.fields,
             onApplied: (saved, targetVm, changedKeys) => {
-              if (appCtx.serverAdapter.isLive && vm && !vm._empty) {
+              const effectiveVm = targetVm || vm;
+              const targetId = effectiveVm && !effectiveVm._empty ? effectiveVm.id : '';
+              if (appCtx.serverAdapter.isLive && targetId) {
                 const dirtyProps = Array.isArray(changedKeys) && changedKeys.length > 0
                   ? changedKeys
                   : ['Count', 'Reservation', 'Limit', 'RelativeWeight'];
-                return appCtx.serverAdapter
-                  .saveProcessorSettings(vm.id, saved, dirtyProps)
-                  .then(() => appCtx.showNotice(t('已应用')))
-                  .catch((err) => appCtx.showNotice(err?.message || t('保存处理器配置失败'), 'error'));
+                const endWrite = appCtx.beginVmWrite?.(targetId);
+                return Promise.resolve()
+                  .then(() => appCtx.serverAdapter.saveProcessorSettings(targetId, saved, dirtyProps))
+                  .then(() => {
+                    effectiveVm.configText = formatVmSummaryConfigText(effectiveVm);
+                    appCtx.renderVmList();
+                    appCtx.renderDashboardSummary();
+                    appCtx.showNotice(t('已应用'));
+                  })
+                  .catch((err) => {
+                    appCtx.showNotice(err, 'error', { fallback: t('保存处理器配置失败') });
+                    try { if (err && typeof err === 'object') err._noticeShown = true; } catch {}
+                    throw err;
+                  })
+                  .finally(() => {
+                    endWrite?.();
+                  });
               }
-              vm.configText = formatVmSummaryConfigText(vm);
+              if (effectiveVm) effectiveVm.configText = formatVmSummaryConfigText(effectiveVm);
               appCtx.renderVmList();
               appCtx.renderDashboardSummary();
             },
@@ -154,10 +173,11 @@ export function createVmSettingsProcessor(appCtx) {
         const statusEl = host.querySelector('#affinityStatusText');
         if (statusEl) statusEl.textContent = formatAffinityStatus();
         const isDirty = isAffinityDirty();
+        const affSaving = Boolean(curVm?.id && appCtx.state._affSavingByVm?.[curVm.id]);
         const revBtn = document.getElementById('affinityRevertBtn');
         const appBtn = document.getElementById('affinityApplyBtn');
-        if (revBtn) revBtn.disabled = !isDirty;
-        if (appBtn) appBtn.disabled = reselectionRequired ? !affinityUserEdited : !isDirty;
+        if (revBtn) revBtn.disabled = !isDirty || affSaving;
+        if (appBtn) appBtn.disabled = affSaving || (reselectionRequired ? !affinityUserEdited : !isDirty);
       };
 
       const toggleTile = (idx) => {
@@ -223,26 +243,45 @@ export function createVmSettingsProcessor(appCtx) {
         syncAffinityDom();
       });
       document.getElementById('affinityApplyBtn')?.addEventListener('click', () => {
-        const prevMask = new Set(appCtx.state.savedAffinityMask);
-        const nextArr = Array.from(appCtx.state.affinityMask).sort((a, b) => a - b);
-        appCtx.state.savedAffinityMask = new Set(appCtx.state.affinityMask);
+        const targetVmId = curVm && !curVm._empty ? curVm.id : '';
+        const savingMap = (appCtx.state._affSavingByVm ||= {});
+        if (targetVmId && savingMap[targetVmId]) return;
+        const prevSavedMask = new Set(appCtx.state.savedAffinityMask);
+        const prevDraftMask = new Set(appCtx.state.affinityMask);
+        const nextArr = Array.from(prevDraftMask).sort((a, b) => a - b);
+        appCtx.state.savedAffinityMask = new Set(prevDraftMask);
         affinityUserEdited = false;
-        syncAffinityDom();
-        if (appCtx.serverAdapter.isLive && curVm && !curVm._empty) {
-          appCtx.serverAdapter
-            .saveCpuAffinity(curVm.id, nextArr)
+        const isStillOnAffinity = () =>
+          (!targetVmId || appCtx.getVm()?.id === targetVmId) &&
+          appCtx.state.navTarget === 'vm' &&
+          appCtx.state.activeTabKey === 'processor' &&
+          PROCESSOR_SECTIONS[appCtx.state.processorSectionIdx]?.kind === 'affinity';
+        if (appCtx.serverAdapter.isLive && targetVmId) {
+          savingMap[targetVmId] = true;
+          syncAffinityDom();
+          const endWrite = appCtx.beginVmWrite?.(targetVmId);
+          Promise.resolve()
+            .then(() => appCtx.serverAdapter.saveCpuAffinity(targetVmId, nextArr))
             .then(() => {
-              if (appCtx.state.affinityReselectByVm) appCtx.state.affinityReselectByVm[curVm.id] = false;
+              if (appCtx.state.affinityReselectByVm) appCtx.state.affinityReselectByVm[targetVmId] = false;
               appCtx.showNotice(t('已应用'));
             })
             .catch((err) => {
-              appCtx.state.savedAffinityMask = prevMask;
-              appCtx.state.affinityMask = new Set(prevMask);
-              syncAffinityDom();
-              appCtx.showNotice(err?.message || t('保存核心绑定失败'), 'error');
+              if (appCtx.getVm()?.id === targetVmId) {
+                appCtx.state.savedAffinityMask = prevSavedMask;
+                appCtx.state.affinityMask = new Set(prevDraftMask);
+                affinityUserEdited = true;
+              }
+              appCtx.showNotice(err, 'error', { fallback: t('保存核心绑定失败') });
+            })
+            .finally(() => {
+              delete savingMap[targetVmId];
+              endWrite?.();
+              if (isStillOnAffinity()) syncAffinityDom();
             });
           return;
         }
+        syncAffinityDom();
         appCtx.showNotice(t('已应用'));
       });
       syncAffinityDom();
@@ -279,7 +318,85 @@ export function createVmSettingsProcessor(appCtx) {
         d.migrationEnabled !== s.migrationEnabled ||
         d.migrationMode !== s.migrationMode ||
         d.cpuBrand !== s.cpuBrand;
-      const disabled = !appCtx.isVmPoweredOff(vm);
+      const vmNotOff = !appCtx.isVmPoweredOff(vm);
+      const isaSaving = Boolean(vm?.id && appCtx.state._isaSavingByVm?.[vm.id]);
+      const disabled = vmNotOff || isaSaving;
+      const isaProcStates = vm?.id ? appCtx.state.procStatesByVm?.[vm.id] : null;
+      const isaHostArch = appCtx.resolveHostArchLower();
+      const isArm64Host = isaHostArch.includes('arm');
+      const isaVmDetail = vm?.id ? (appCtx.getVmDetail?.(vm.id) ?? appCtx.serverAdapter?.state?.vmDetailsByVm?.[vm.id] ?? null) : null;
+      const evalIsaLocalLock = (fieldId, { minVmVersion = '', requiresX64 = false, isNested = false } = {}) => {
+        const obs = appCtx.resolveObservationDisabled(isaProcStates, fieldId);
+        if (obs) return { disabled: true, turnOffOnly: false, reason: obs.reason, tone: obs.tone };
+        if (minVmVersion && isVmVersionBelow(vm, minVmVersion)) {
+          return {
+            disabled: true,
+            turnOffOnly: false,
+            reason: tf('需要虚拟机配置版本 {0} 或更高', minVmVersion),
+            tone: 'hard'
+          };
+        }
+        if (isNested && isArm64Host) {
+          if (s.nested === true) {
+            return {
+              disabled: vmNotOff || isaSaving,
+              turnOffOnly: true,
+              reason: vmNotOff ? t('需要先关闭虚拟机') : t('ARM64 宿主机不支持嵌套虚拟化，仅允许关闭'),
+              tone: vmNotOff ? 'action' : 'hard'
+            };
+          }
+          return {
+            disabled: true,
+            turnOffOnly: false,
+            reason: t('ARM64 宿主机不支持嵌套虚拟化'),
+            tone: 'hard'
+          };
+        }
+        if (requiresX64 && isArm64Host) {
+          return {
+            disabled: true,
+            turnOffOnly: false,
+            reason: t('当前宿主机架构不支持'),
+            tone: 'hard'
+          };
+        }
+        if (vmNotOff) {
+          return { disabled: true, turnOffOnly: false, reason: t('需要先关闭虚拟机'), tone: 'action' };
+        }
+        if (isaSaving) {
+          return { disabled: true, turnOffOnly: false, reason: '', tone: 'action' };
+        }
+        return { disabled: false, turnOffOnly: false, reason: '', tone: 'action' };
+      };
+      const evalIsaFieldLock = (fieldId, opts = {}) => {
+        const cond = getVmFieldCondition(vm, isaVmDetail, `Processor.${fieldId}`, () => {
+          const local = evalIsaLocalLock(fieldId, opts);
+          return {
+            canModify: !local.disabled,
+            reason: local.reason,
+            isHardUnsupported: local.tone === 'hard'
+          };
+        });
+        if (cond.source === 'server') {
+          const turnOffOnly = Boolean(opts?.isNested && isArm64Host && s.nested === true && cond.canModify);
+          if (!cond.canModify) {
+            return { disabled: true, turnOffOnly: false, reason: cond.reason, tone: cond.isHardUnsupported ? 'hard' : 'action' };
+          }
+          if (turnOffOnly) {
+            return { disabled: isaSaving, turnOffOnly: true, reason: t('ARM64 宿主机不支持嵌套虚拟化，仅允许关闭'), tone: 'hard' };
+          }
+          return { disabled: isaSaving, turnOffOnly: false, reason: '', tone: 'action' };
+        }
+        return evalIsaLocalLock(fieldId, opts);
+      };
+      const nestedLock = evalIsaFieldLock('ExposeVirtualizationExtensions', { minVmVersion: '8.0', isNested: true });
+      const legacyLock = evalIsaFieldLock('CompatibilityForOlderOperatingSystemsEnabled', { requiresX64: true });
+      const migEnabledLock = evalIsaFieldLock('CompatibilityForMigrationEnabled', { requiresX64: true });
+      const migModeLock = evalIsaFieldLock('CompatibilityForMigrationMode', { minVmVersion: '10.0', requiresX64: true });
+      const migThreeLocked = migEnabledLock.disabled || migModeLock.disabled;
+      const migThreeReason = migEnabledLock.disabled ? migEnabledLock.reason : migModeLock.reason;
+      const migThreeTone = migEnabledLock.disabled ? migEnabledLock.tone : migModeLock.tone;
+      const brandLock = evalIsaFieldLock('CpuBrandString', { minVmVersion: '10.0', requiresX64: true });
       const variant = appCtx.state.isaVariant || 'grid-2x2';
       const migDesign = appCtx.state.isaMigDesign || 'three-way';
       const migTerms = appCtx.state.isaMigTerms || 'friendly';
@@ -318,164 +435,109 @@ export function createVmSettingsProcessor(appCtx) {
 
       const nestedLabel = appCtx.renderSettingLabelHtml(
         t('嵌套虚拟化'),
-        t('允许在这台虚拟机里面再运行虚拟机、容器或子系统')
+        t('允许在这台虚拟机里面再运行虚拟机、容器或子系统'),
+        nestedLock.reason,
+        nestedLock.tone
       );
       const legacyLabel = appCtx.renderSettingLabelHtml(
         legacyTitle,
-        t('屏蔽部分新款 CPU 指令，让 Windows 7 等老系统能正常安装启动（会少许降低性能）')
+        t('屏蔽部分新款 CPU 指令，让 Windows 7 等老系统能正常安装启动（会少许降低性能）'),
+        legacyLock.reason,
+        legacyLock.tone
       );
       const migDescText = t('只在需把虚拟机热迁移到不同型号 CPU 的电脑时开启。\n通用模式：只保留基础指令。\n集群模式：保留集群节点共有的指令。');
       const migLabel = appCtx.renderSettingLabelHtml(
         migTerm.cardTitle,
-        migDescText
-      );
-      const migModeLabel = appCtx.renderSettingLabelHtml(
-        migTerm.subCardTitle,
-        migDescText
+        migDescText,
+        migThreeReason,
+        migThreeTone
       );
       const brandLabel = appCtx.renderSettingLabelHtml(
         t('自定义 CPU 名称'),
-        t('修改虚拟机里显示出来的 CPU 名称，留空则显示宿主机真实型号')
+        t('修改虚拟机里显示出来的 CPU 名称，留空则显示宿主机真实型号'),
+        brandLock.reason,
+        brandLock.tone
       );
 
-      const renderTwoWayPill = (isSubDisabled, inlineWidth = false) => `
-        <div class="isa-pill-track ${inlineWidth ? 'inline-width' : ''}">
-          <button type="button" class="isa-pill-btn ${d.migrationEnabled && d.migrationMode === 'MinimumFeatureSet' ? 'active' : !d.migrationEnabled && d.migrationMode === 'MinimumFeatureSet' ? 'active-neutral' : ''}" data-isa-mode="MinimumFeatureSet" ${disabled || isSubDisabled ? 'disabled' : ''}>${migTerm.minLabel}</button>
-          <button type="button" class="isa-pill-btn ${d.migrationEnabled && d.migrationMode === 'CommonClusterFeatureSet' ? 'active' : !d.migrationEnabled && d.migrationMode === 'CommonClusterFeatureSet' ? 'active-neutral' : ''}" data-isa-mode="CommonClusterFeatureSet" ${disabled || isSubDisabled ? 'disabled' : ''}>${migTerm.clusterLabel}</button>
+      const brandPlaceholder = '';
+      const escTitle = (reason) => (reason ? `title="${appCtx.escapeHtmlText(reason)}"` : '');
+
+      const renderThreeWayPillHtml = (inlineWidth = false) => `
+        <div class="isa-pill-track cols-3" ${inlineWidth ? 'style="width:310px;flex-shrink:0;"' : ''}>
+          <button type="button" class="isa-pill-btn ${!d.migrationEnabled ? 'active' : ''}" data-isa-three="off" ${migEnabledLock.disabled ? 'disabled aria-disabled="true"' : ''}>${t('关闭')}</button>
+          <button type="button" class="isa-pill-btn ${d.migrationEnabled && d.migrationMode === 'MinimumFeatureSet' ? 'active' : ''}" data-isa-three="MinimumFeatureSet" ${migThreeLocked ? 'disabled aria-disabled="true"' : ''}>${migTerm.minLabel}</button>
+          <button type="button" class="isa-pill-btn ${d.migrationEnabled && d.migrationMode === 'CommonClusterFeatureSet' ? 'active' : ''}" data-isa-three="CommonClusterFeatureSet" ${migThreeLocked ? 'disabled aria-disabled="true"' : ''}>${migTerm.clusterLabel}</button>
         </div>
       `;
 
-      const renderMergedMigrationCard = (span2 = false) => {
-        if (migDesign === 'three-way') {
-          return `
-            <div class="isa-card ${span2 ? 'span-2' : ''} ${disabled ? 'is-disabled' : ''}">
-              <div class="isa-card-row">
-                ${migLabel}
-              </div>
-              <div class="isa-sub-full">
-                <div class="isa-pill-track cols-3">
-                  <button type="button" class="isa-pill-btn ${!d.migrationEnabled ? 'active' : ''}" data-isa-three="off" ${disabled ? 'disabled' : ''}>${t('关闭')}</button>
-                  <button type="button" class="isa-pill-btn ${d.migrationEnabled && d.migrationMode === 'MinimumFeatureSet' ? 'active' : ''}" data-isa-three="MinimumFeatureSet" ${disabled ? 'disabled' : ''}>${migTerm.minLabel}</button>
-                  <button type="button" class="isa-pill-btn ${d.migrationEnabled && d.migrationMode === 'CommonClusterFeatureSet' ? 'active' : ''}" data-isa-three="CommonClusterFeatureSet" ${disabled ? 'disabled' : ''}>${migTerm.clusterLabel}</button>
-                </div>
-              </div>
-            </div>
-          `;
-        }
-        if (migDesign === 'switch-reveal') {
-          return `
-            <div class="isa-card ${span2 ? 'span-2' : ''} ${disabled ? 'is-disabled' : ''}">
-              <div class="isa-card-row">
-                ${migLabel}
-                <div class="winui-switch ${d.migrationEnabled ? 'on' : ''}" data-bound-switch="true" data-isa-toggle="migrationEnabled">
-                  <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-                </div>
-              </div>
-              <div class="isa-sub-full">
-                ${
-                  d.migrationEnabled
-                    ? renderTwoWayPill(false)
-                    : `<div class="isa-off-banner">${t('未开启，使用宿主完整指令集')}</div>`
-                }
-              </div>
-            </div>
-          `;
-        }
-        // 'switch-pill'
+      const renderBoolPillHtml = (key, val, lockObj) => {
+        const offDis = Boolean(lockObj?.disabled);
+        const onDis = Boolean(lockObj?.disabled || (lockObj?.turnOffOnly && !val));
         return `
-          <div class="isa-card ${span2 ? 'span-2' : ''} ${disabled ? 'is-disabled' : ''}">
-            <div class="isa-card-row">
-              ${migLabel}
-              <div class="winui-switch ${d.migrationEnabled ? 'on' : ''}" data-bound-switch="true" data-isa-toggle="migrationEnabled">
-                <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-              </div>
-            </div>
-            <div class="isa-sub-full ${!d.migrationEnabled ? 'is-disabled' : ''}">
-              ${renderTwoWayPill(!d.migrationEnabled)}
-            </div>
+          <div class="isa-pill-track">
+            <button type="button" class="isa-pill-btn ${!val ? 'active' : ''}" data-isa-bool-key="${key}" data-isa-bool-val="false" ${offDis ? 'disabled aria-disabled="true"' : ''}>${t('关闭')}</button>
+            <button type="button" class="isa-pill-btn ${val ? 'active' : ''}" data-isa-bool-key="${key}" data-isa-bool-val="true" ${onDis ? 'disabled aria-disabled="true"' : ''}>${t('开启')}</button>
           </div>
         `;
       };
 
-      const brandPlaceholder = '';
-
-      const renderThreeWayPillHtml = (inlineWidth = false) => `
-        <div class="isa-pill-track cols-3" ${inlineWidth ? 'style="width:310px;flex-shrink:0;"' : ''}>
-          <button type="button" class="isa-pill-btn ${!d.migrationEnabled ? 'active' : ''}" data-isa-three="off" ${disabled ? 'disabled' : ''}>${t('关闭')}</button>
-          <button type="button" class="isa-pill-btn ${d.migrationEnabled && d.migrationMode === 'MinimumFeatureSet' ? 'active' : ''}" data-isa-three="MinimumFeatureSet" ${disabled ? 'disabled' : ''}>${migTerm.minLabel}</button>
-          <button type="button" class="isa-pill-btn ${d.migrationEnabled && d.migrationMode === 'CommonClusterFeatureSet' ? 'active' : ''}" data-isa-three="CommonClusterFeatureSet" ${disabled ? 'disabled' : ''}>${migTerm.clusterLabel}</button>
-        </div>
-      `;
-
-      const renderBoolPillHtml = (key, val) => `
-        <div class="isa-pill-track">
-          <button type="button" class="isa-pill-btn ${!val ? 'active' : ''}" data-isa-bool-key="${key}" data-isa-bool-val="false" ${disabled ? 'disabled' : ''}>${t('关闭')}</button>
-          <button type="button" class="isa-pill-btn ${val ? 'active' : ''}" data-isa-bool-key="${key}" data-isa-bool-val="true" ${disabled ? 'disabled' : ''}>${t('开启')}</button>
-        </div>
-      `;
+      const renderIsaSwitchHtml = (key, checked, lockObj) => {
+        const swDis = Boolean(lockObj?.disabled || (lockObj?.turnOffOnly && !checked));
+        return `<div class="winui-switch ${checked ? 'on' : ''}${swDis ? ' disabled is-locked' : ''}" data-bound-switch="true" data-isa-toggle="${key}"${swDis ? ' aria-disabled="true"' : ''}><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>`;
+      };
 
       let gridBodyHtml = '';
       if (variant === 'single-row-equal') {
-        // 破法 2：全部单行 68px 等高（上二半宽 + 下二通栏单行）
         gridBodyHtml = `
           <div class="isa-grid-2x2">
-            <div class="isa-card uniform-1row ${disabled ? 'is-disabled' : ''}">
+            <div class="isa-card uniform-1row ${nestedLock.disabled ? 'is-disabled' : ''}" ${escTitle(nestedLock.reason)}>
               <div class="isa-card-row">
                 ${nestedLabel}
-                <div class="winui-switch ${d.nested ? 'on' : ''}" data-bound-switch="true" data-isa-toggle="nested">
-                  <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-                </div>
+                ${renderIsaSwitchHtml('nested', d.nested, nestedLock)}
               </div>
             </div>
-            <div class="isa-card uniform-1row ${disabled ? 'is-disabled' : ''}">
+            <div class="isa-card uniform-1row ${legacyLock.disabled ? 'is-disabled' : ''}" ${escTitle(legacyLock.reason)}>
               <div class="isa-card-row">
                 ${legacyLabel}
-                <div class="winui-switch ${d.legacyOs ? 'on' : ''}" data-bound-switch="true" data-isa-toggle="legacyOs">
-                  <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-                </div>
+                ${renderIsaSwitchHtml('legacyOs', d.legacyOs, legacyLock)}
               </div>
             </div>
-            <div class="isa-card uniform-1row span-2 ${disabled ? 'is-disabled' : ''}">
+            <div class="isa-card uniform-1row span-2 ${migThreeLocked ? 'is-disabled' : ''}" ${escTitle(migThreeReason)}>
               <div class="isa-card-row">
                 ${migLabel}
                 ${renderThreeWayPillHtml(true)}
               </div>
             </div>
-            <div class="isa-card uniform-1row span-2 ${disabled ? 'is-disabled' : ''}">
+            <div class="isa-card uniform-1row span-2 ${brandLock.disabled ? 'is-disabled' : ''}" ${escTitle(brandLock.reason)}>
               <div class="isa-card-row">
                 ${brandLabel}
-                <input type="text" class="winui-textbox" id="isaBrandInput" style="width:310px;height:32px;flex-shrink:0;" value="${appCtx.escapeHtmlText(d.cpuBrand)}" placeholder="${appCtx.escapeHtmlText(brandPlaceholder)}" ${disabled ? 'disabled' : ''} />
+                <input type="text" class="winui-textbox" id="isaBrandInput" style="width:310px;height:32px;flex-shrink:0;" value="${appCtx.escapeHtmlText(d.cpuBrand)}" placeholder="${appCtx.escapeHtmlText(brandPlaceholder)}" ${brandLock.disabled ? 'disabled' : ''} />
               </div>
             </div>
           </div>
         `;
       } else if (variant === 'grid-switch-equal') {
-        // 破法 3：2×2 四宫格保留开关，强制 114px 等高（标题在上，开关居右下与底栏对齐）
         gridBodyHtml = `
           <div class="isa-grid-2x2">
-            <div class="isa-card uniform-2row ${disabled ? 'is-disabled' : ''}">
+            <div class="isa-card uniform-2row ${nestedLock.disabled ? 'is-disabled' : ''}" ${escTitle(nestedLock.reason)}>
               <div class="isa-card-row">
                 ${nestedLabel}
               </div>
               <div class="isa-card-row" style="min-height:38px;">
                 <span style="font-size:13px;color:var(--TextFillColorSecondaryBrush);">${d.nested ? t('已开启') : t('已关闭')}</span>
-                <div class="winui-switch ${d.nested ? 'on' : ''}" data-bound-switch="true" data-isa-toggle="nested">
-                  <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-                </div>
+                ${renderIsaSwitchHtml('nested', d.nested, nestedLock)}
               </div>
             </div>
-            <div class="isa-card uniform-2row ${disabled ? 'is-disabled' : ''}">
+            <div class="isa-card uniform-2row ${legacyLock.disabled ? 'is-disabled' : ''}" ${escTitle(legacyLock.reason)}>
               <div class="isa-card-row">
                 ${legacyLabel}
               </div>
               <div class="isa-card-row" style="min-height:38px;">
                 <span style="font-size:13px;color:var(--TextFillColorSecondaryBrush);">${d.legacyOs ? t('已开启') : t('已关闭')}</span>
-                <div class="winui-switch ${d.legacyOs ? 'on' : ''}" data-bound-switch="true" data-isa-toggle="legacyOs">
-                  <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-                </div>
+                ${renderIsaSwitchHtml('legacyOs', d.legacyOs, legacyLock)}
               </div>
             </div>
-            <div class="isa-card uniform-2row ${disabled ? 'is-disabled' : ''}">
+            <div class="isa-card uniform-2row ${migThreeLocked ? 'is-disabled' : ''}" ${escTitle(migThreeReason)}>
               <div class="isa-card-row">
                 ${migLabel}
               </div>
@@ -483,35 +545,34 @@ export function createVmSettingsProcessor(appCtx) {
                 ${renderThreeWayPillHtml(false)}
               </div>
             </div>
-            <div class="isa-card uniform-2row ${disabled ? 'is-disabled' : ''}">
+            <div class="isa-card uniform-2row ${brandLock.disabled ? 'is-disabled' : ''}" ${escTitle(brandLock.reason)}>
               <div class="isa-card-row">
                 ${brandLabel}
               </div>
-              <input type="text" class="winui-textbox" id="isaBrandInput" style="width:100%;height:32px;" value="${appCtx.escapeHtmlText(d.cpuBrand)}" placeholder="${appCtx.escapeHtmlText(brandPlaceholder)}" ${disabled ? 'disabled' : ''} />
+              <input type="text" class="winui-textbox" id="isaBrandInput" style="width:100%;height:32px;" value="${appCtx.escapeHtmlText(d.cpuBrand)}" placeholder="${appCtx.escapeHtmlText(brandPlaceholder)}" ${brandLock.disabled ? 'disabled' : ''} />
             </div>
           </div>
         `;
       } else {
-        // 破法 1（默认 grid-pill-equal）：2×2 四宫格统一底栏（全部 114px 等高，顶排也用 [关闭 | 开启] 胶囊）
         gridBodyHtml = `
           <div class="isa-grid-2x2">
-            <div class="isa-card uniform-2row ${disabled ? 'is-disabled' : ''}">
+            <div class="isa-card uniform-2row ${nestedLock.disabled ? 'is-disabled' : ''}" ${escTitle(nestedLock.reason)}>
               <div class="isa-card-row">
                 ${nestedLabel}
               </div>
               <div class="isa-sub-full">
-                ${renderBoolPillHtml('nested', d.nested)}
+                ${renderBoolPillHtml('nested', d.nested, nestedLock)}
               </div>
             </div>
-            <div class="isa-card uniform-2row ${disabled ? 'is-disabled' : ''}">
+            <div class="isa-card uniform-2row ${legacyLock.disabled ? 'is-disabled' : ''}" ${escTitle(legacyLock.reason)}>
               <div class="isa-card-row">
                 ${legacyLabel}
               </div>
               <div class="isa-sub-full">
-                ${renderBoolPillHtml('legacyOs', d.legacyOs)}
+                ${renderBoolPillHtml('legacyOs', d.legacyOs, legacyLock)}
               </div>
             </div>
-            <div class="isa-card uniform-2row ${disabled ? 'is-disabled' : ''}">
+            <div class="isa-card uniform-2row ${migThreeLocked ? 'is-disabled' : ''}" ${escTitle(migThreeReason)}>
               <div class="isa-card-row">
                 ${migLabel}
               </div>
@@ -519,11 +580,11 @@ export function createVmSettingsProcessor(appCtx) {
                 ${renderThreeWayPillHtml(false)}
               </div>
             </div>
-            <div class="isa-card uniform-2row ${disabled ? 'is-disabled' : ''}">
+            <div class="isa-card uniform-2row ${brandLock.disabled ? 'is-disabled' : ''}" ${escTitle(brandLock.reason)}>
               <div class="isa-card-row">
                 ${brandLabel}
               </div>
-              <input type="text" class="winui-textbox" id="isaBrandInput" style="width:100%;height:32px;" value="${appCtx.escapeHtmlText(d.cpuBrand)}" placeholder="${appCtx.escapeHtmlText(brandPlaceholder)}" ${disabled ? 'disabled' : ''} />
+              <input type="text" class="winui-textbox" id="isaBrandInput" style="width:100%;height:32px;" value="${appCtx.escapeHtmlText(d.cpuBrand)}" placeholder="${appCtx.escapeHtmlText(brandPlaceholder)}" ${brandLock.disabled ? 'disabled' : ''} />
             </div>
           </div>
         `;
@@ -535,15 +596,21 @@ export function createVmSettingsProcessor(appCtx) {
         </div>
       `;
       appCtx.setPageTabsTrailingAction(
-        `<button class="winui-btn" id="isaRevertBtn" ${dirty ? '' : 'disabled'} type="button">${t('撤销')}</button><button class="winui-btn accent" id="isaApplyBtn" ${dirty && !disabled ? '' : 'disabled'} type="button">${t('应用')}</button>`,
+        `<button class="winui-btn" id="isaRevertBtn" ${dirty && !isaSaving ? '' : 'disabled'} type="button">${t('撤销')}</button><button class="winui-btn accent" id="isaApplyBtn" ${dirty && !disabled ? '' : 'disabled'} type="button">${t('应用')}</button>`,
         null
       );
 
+      const lockByKey = { nested: nestedLock, legacyOs: legacyLock, migrationEnabled: migEnabledLock };
+
       host.querySelectorAll('[data-isa-toggle]').forEach((sw) => {
         sw.addEventListener('click', () => {
-          if (disabled) return;
+          if (disabled || appCtx.isControlDisabled?.(sw)) return;
           const key = sw.getAttribute('data-isa-toggle');
-          d[key] = !d[key];
+          const lk = lockByKey[key];
+          if (lk?.disabled) return;
+          const nextVal = !d[key];
+          if (lk?.turnOffOnly && nextVal) return;
+          d[key] = nextVal;
           renderProcessorSection(host, sec);
           appCtx.bindSettingsHostControls(host);
         });
@@ -551,9 +618,13 @@ export function createVmSettingsProcessor(appCtx) {
 
       host.querySelectorAll('[data-isa-bool-key]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          if (disabled) return;
+          if (disabled || btn.disabled) return;
           const key = btn.getAttribute('data-isa-bool-key');
-          d[key] = btn.getAttribute('data-isa-bool-val') === 'true';
+          const lk = lockByKey[key];
+          if (lk?.disabled) return;
+          const nextVal = btn.getAttribute('data-isa-bool-val') === 'true';
+          if (lk?.turnOffOnly && nextVal) return;
+          d[key] = nextVal;
           renderProcessorSection(host, sec);
           appCtx.bindSettingsHostControls(host);
         });
@@ -561,11 +632,13 @@ export function createVmSettingsProcessor(appCtx) {
 
       host.querySelectorAll('[data-isa-three]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          if (disabled) return;
+          if (disabled || btn.disabled) return;
           const val = btn.getAttribute('data-isa-three');
           if (val === 'off') {
+            if (migEnabledLock.disabled) return;
             d.migrationEnabled = false;
           } else {
+            if (migThreeLocked) return;
             d.migrationEnabled = true;
             d.migrationMode = val;
           }
@@ -576,7 +649,7 @@ export function createVmSettingsProcessor(appCtx) {
 
       host.querySelectorAll('[data-isa-mode]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          if (disabled || !d.migrationEnabled) return;
+          if (disabled || btn.disabled || migModeLock.disabled || !d.migrationEnabled) return;
           d.migrationMode = btn.getAttribute('data-isa-mode');
           renderProcessorSection(host, sec);
           appCtx.bindSettingsHostControls(host);
@@ -628,15 +701,38 @@ export function createVmSettingsProcessor(appCtx) {
           vals.CpuBrandString = d.cpuBrand || '';
         }
         if (appCtx.serverAdapter.isLive && vm && !vm._empty && changedProps.length > 0) {
-          appCtx.serverAdapter
-            .saveProcessorSettings(vm.id, vals, changedProps)
+          const targetVmId = vm.id;
+          const savingMap = (appCtx.state._isaSavingByVm ||= {});
+          if (savingMap[targetVmId]) return;
+          savingMap[targetVmId] = true;
+          const submittedDraft = { ...store.draft };
+          const revBtn = document.getElementById('isaRevertBtn');
+          const appBtn = document.getElementById('isaApplyBtn');
+          if (revBtn) revBtn.disabled = true;
+          if (appBtn) appBtn.disabled = true;
+          const endWrite = appCtx.beginVmWrite?.(targetVmId);
+          const isStillOnIsa = () =>
+            appCtx.getVm()?.id === targetVmId &&
+            appCtx.state.navTarget === 'vm' &&
+            appCtx.state.activeTabKey === 'processor' &&
+            PROCESSOR_SECTIONS[appCtx.state.processorSectionIdx] === sec;
+          Promise.resolve()
+            .then(() => appCtx.serverAdapter.saveProcessorSettings(targetVmId, vals, changedProps))
             .then(() => {
-              store.saved = { ...store.draft };
-              renderProcessorSection(host, sec);
-              appCtx.bindSettingsHostControls(host);
+              const targetStore = appCtx.state.isaByVm?.[targetVmId] || store;
+              targetStore.saved = { ...submittedDraft };
+              targetStore.draft = { ...submittedDraft };
               appCtx.showNotice(t('已应用'));
             })
-            .catch((err) => appCtx.showNotice(err?.message || t('保存指令集配置失败'), 'error'));
+            .catch((err) => appCtx.showNotice(err, 'error', { fallback: t('保存指令集配置失败') }))
+            .finally(() => {
+              delete savingMap[targetVmId];
+              endWrite?.();
+              if (isStillOnIsa()) {
+                renderProcessorSection(host, sec);
+                appCtx.bindSettingsHostControls(host);
+              }
+            });
           return;
         }
         store.saved = { ...store.draft };
@@ -756,6 +852,35 @@ export function createVmSettingsProcessor(appCtx) {
       const curVmForTopo = appCtx.getVm();
       const topoRuntimeLocked = !appCtx.isVmPoweredOff(curVmForTopo);
       const topoRunReason = topoRuntimeLocked ? t('需要先关闭虚拟机') : '';
+      const topoVmDetail = curVmForTopo?.id ? (appCtx.getVmDetail?.(curVmForTopo.id) ?? appCtx.serverAdapter?.state?.vmDetailsByVm?.[curVmForTopo.id] ?? null) : null;
+      const evalTopoCond = (propId) => getVmFieldCondition(curVmForTopo, topoVmDetail, `Processor.${propId}`, () => ({
+        canModify: !topoRuntimeLocked,
+        reason: topoRunReason
+      }));
+      const smtCond = evalTopoCond('SmtMode');
+      const socketCond = evalTopoCond('MaxNumaNodesPerSocket');
+      const numaCond = evalTopoCond('MaxProcessorsPerNumaNode');
+      const l3Cond = evalTopoCond('MaxProcessorCountPerL3');
+      const clusterCond = evalTopoCond('MaxClusterCountPerSocket');
+      const l3DistCond = evalTopoCond('L3DistributionPolicy');
+      const l3WaysCond = evalTopoCond('L3CacheWays');
+      const smtLocked = !smtCond.canModify;
+      const smtLockReason = !smtCond.canModify ? (smtCond.reason || topoRunReason) : '';
+      const smtLockTone = smtCond.isHardUnsupported ? 'hard' : 'action';
+      const socketCondLocked = !socketCond.canModify;
+      const socketCondReason = socketCondLocked ? (socketCond.reason || topoRunReason) : '';
+      const numaCondLocked = !numaCond.canModify;
+      const numaCondReason = numaCondLocked ? (numaCond.reason || topoRunReason) : '';
+      const l3CondLocked = !l3Cond.canModify;
+      const l3CondReason = l3CondLocked ? (l3Cond.reason || topoRunReason) : '';
+      const clusterLocked = !clusterCond.canModify;
+      const clusterLockReason = clusterLocked ? (clusterCond.reason || topoRunReason) : '';
+      const clusterLockTone = clusterCond.isHardUnsupported ? 'hard' : 'action';
+      const l3DistCondLocked = !l3DistCond.canModify;
+      const l3DistCondReason = l3DistCondLocked ? (l3DistCond.reason || topoRunReason) : '';
+      const waysLocked = !l3WaysCond.canModify;
+      const waysLockReason = waysLocked ? (l3WaysCond.reason || topoRunReason) : '';
+      const waysLockTone = l3WaysCond.isHardUnsupported ? 'hard' : 'action';
       if (dynamicMemOn) {
         cur.numaCount = 1;
         cur.socketCount = 1;
@@ -776,49 +901,27 @@ export function createVmSettingsProcessor(appCtx) {
       const isSecDirty = () => sec.fields.some((f) => f.value !== f.savedValue);
 
       if (appCtx.state.topologyUiMode === 'intent') {
-        const smtLabel = appCtx.renderSettingLabelHtml(
-          t('超线程'),
-          t('自动：跟随宿主机每核心线程数。\n关闭：每个虚拟核心 1 个线程。\n开启：每 2 个逻辑 CPU 组成 1 个双线程物理核心。')
-        );
-        const socketDisabled = topoRuntimeLocked || dynamicMemOn || isSingleVcpu || topoSocketSteps.length <= 1;
-        const numaDisabled = topoRuntimeLocked || dynamicMemOn || isSingleVcpu || topoNumaSteps.length <= 1;
-        const l3Disabled = topoRuntimeLocked || isSingleVcpu || vpPerNode <= 1;
-        const l3DistReason = topoRuntimeLocked
-          ? topoRunReason
+        const smtLabel = appCtx.renderSettingLabelHtml(t('超线程'), t('自动：跟随宿主机每核心线程数。\n关闭：每个虚拟核心 1 个线程。\n开启：每 2 个逻辑 CPU 组成 1 个双线程物理核心。'), smtLockReason, smtLockTone);
+        const socketDisabled = socketCondLocked || dynamicMemOn || isSingleVcpu || topoSocketSteps.length <= 1;
+        const numaDisabled = numaCondLocked || dynamicMemOn || isSingleVcpu || topoNumaSteps.length <= 1;
+        const l3Disabled = l3CondLocked || isSingleVcpu || vpPerNode <= 1;
+        const l3DistReason = l3DistCondLocked
+          ? l3DistCondReason
           : cur.l3PerNode === 0
             ? t('每节点 L3 域为自动，无需配置')
             : cur.l3PerNode === 1
               ? t('每节点 L3 域仅为 1 组，无需配置')
               : '';
-        const socketLabel = appCtx.renderSettingLabelHtml(
-          t('插槽'),
-          t('设置虚拟机呈现给操作系统的虚拟 CPU 插槽数量，每个插槽可包含一个或多个 NUMA 节点。'),
-          topoRunReason || (dynamicMemOn ? dynMemReason : isSingleVcpu ? singleVcpuReason : '')
-        );
-        const numaLabel = appCtx.renderSettingLabelHtml(
-          t('NUMA 节点'),
-          t('设置虚拟 NUMA 节点数量，合理匹配宿主机节点可降低跨节点内存访问延迟。'),
-          topoRunReason || (dynamicMemOn ? dynMemReason : isSingleVcpu ? singleVcpuReason : '')
-        );
-        const l3CountLabel = appCtx.renderSettingLabelHtml(
-          t('每节点 L3 域'),
-          t('设置每个 NUMA 节点内拆分的虚拟 L3 缓存域数量（自动表示整节点共享 1 块 L3）。'),
-          topoRunReason || (isSingleVcpu ? singleVcpuReason : vpPerNode <= 1 ? t('每个 NUMA 节点仅 1 个 vCPU，无需拆分') : '')
-        );
-        const clusterLabel = appCtx.renderSettingLabelHtml(
-          t('每插槽簇数'),
-          t('设置每个虚拟 CPU 插槽内划分的处理器簇数量（1～8，自动由 Hyper-V 默认处理）。'),
-          topoRunReason
-        );
+        const socketLabel = appCtx.renderSettingLabelHtml(t('插槽'), t('设置虚拟机呈现给操作系统的虚拟 CPU 插槽数量，每个插槽可包含一个或多个 NUMA 节点。'), socketCondReason || (dynamicMemOn ? dynMemReason : isSingleVcpu ? singleVcpuReason : ''), socketCondLocked && socketCond.isHardUnsupported ? 'hard' : 'action');
+        const numaLabel = appCtx.renderSettingLabelHtml(t('NUMA 节点'), t('设置虚拟 NUMA 节点数量，合理匹配宿主机节点可降低跨节点内存访问延迟。'), numaCondReason || (dynamicMemOn ? dynMemReason : isSingleVcpu ? singleVcpuReason : ''), numaCondLocked && numaCond.isHardUnsupported ? 'hard' : 'action');
+        const l3CountLabel = appCtx.renderSettingLabelHtml(t('每节点 L3 域'), t('设置每个 NUMA 节点内拆分的虚拟 L3 缓存域数量（自动表示整节点共享 1 块 L3）。'), l3CondReason || (isSingleVcpu ? singleVcpuReason : vpPerNode <= 1 ? t('每个 NUMA 节点仅 1 个 vCPU，无需拆分') : ''), l3CondLocked && l3Cond.isHardUnsupported ? 'hard' : 'action');
+        const clusterLabel = appCtx.renderSettingLabelHtml(t('每插槽簇数'), t('设置每个虚拟 CPU 插槽内划分的处理器簇数量（1～8，自动由 Hyper-V 默认处理）。'), clusterLockReason, clusterLockTone);
         const l3DistLabel = appCtx.renderSettingLabelHtml(
           t('L3 余数分配'),
           tf('当节点内 {0} 个核心无法被 {1} 组 L3 整除时，决定各缓存域的核心排布（当前：{2}）。', vpPerNode, cur.l3PerNode || 1, bucketArr.join(' + ')),
           l3DistReason
         );
-        const l3WaysLabel = appCtx.renderSettingLabelHtml(
-          t('L3 缓存路数'),
-          t('设置传入虚拟化引擎的 L3 缓存相联路数参数（0 为默认）。')
-        );
+        const l3WaysLabel = appCtx.renderSettingLabelHtml(t('L3 缓存路数'), t('设置传入虚拟化引擎的 L3 缓存相联路数参数（0 为默认）。'), waysLockReason, waysLockTone);
 
         const smtPills = [
           ['Inherit', t('自动')],
@@ -827,10 +930,11 @@ export function createVmSettingsProcessor(appCtx) {
         ]
           .map(
             ([val, text]) =>
-              `<button type="button" class="isa-pill-btn ${cur.smt === val ? 'active' : ''}" data-topo-smt="${val}">${text}</button>`
+              `<button type="button" class="isa-pill-btn ${cur.smt === val ? 'active' : ''}${smtLocked ? ' is-disabled' : ''}" data-topo-smt="${val}" ${smtLocked ? `disabled aria-disabled="true" title="${appCtx.escapeHtmlText(smtLockReason)}"` : ''}>${text}</button>`
           )
           .join('');
 
+        const distLocked = l3DistCondLocked || cur.l3PerNode <= 1;
         const distPills = [
           ['SmallToLarge', t('由小到大')],
           ['LargeToSmall', t('由大到小')],
@@ -839,7 +943,7 @@ export function createVmSettingsProcessor(appCtx) {
         ]
           .map(
             ([val, text]) =>
-              `<button type="button" class="isa-pill-btn ${cur.l3Dist === val ? 'active' : ''}" data-topo-dist="${val}" ${cur.l3PerNode <= 1 ? 'disabled' : ''}>${text}</button>`
+              `<button type="button" class="isa-pill-btn ${cur.l3Dist === val ? 'active' : ''}${distLocked ? ' is-disabled' : ''}" data-topo-dist="${val}" ${distLocked ? `disabled aria-disabled="true" title="${appCtx.escapeHtmlText(l3DistReason)}"` : ''}>${text}</button>`
           )
           .join('');
 
@@ -1010,7 +1114,7 @@ export function createVmSettingsProcessor(appCtx) {
         host.innerHTML = `
           <div class="proc-group-stack" style="gap:8px;">
             <div class="isa-grid-2x2" style="gap:8px;">
-              <div class="isa-card uniform-1row span-2 ${topoRuntimeLocked ? 'is-disabled' : ''}">
+              <div class="isa-card uniform-1row span-2 ${smtLocked ? 'is-disabled' : ''}">
                 <div class="isa-card-row">
                   ${smtLabel}
                   <div class="isa-pill-track cols-3" style="width:310px;flex-shrink:0;">
@@ -1052,7 +1156,7 @@ export function createVmSettingsProcessor(appCtx) {
                 ${renderTopoSliderHtml('l3', cur.l3PerNode > 1 ? cur.l3PerNode : 1, 1, Math.max(1, vpPerNode), formatTopoHint('l3', cur.l3PerNode > 1 ? cur.l3PerNode : 1), l3Disabled)}
               </div>
 
-              <div class="compute-energy-card is-top-right topo-slider-card ${topoRuntimeLocked ? 'is-disabled' : ''}">
+              <div class="compute-energy-card is-top-right topo-slider-card ${clusterLocked ? 'is-disabled' : ''}">
                 <div class="energy-card-head">
                   ${clusterLabel}
                   <div class="energy-val-inline">
@@ -1060,10 +1164,10 @@ export function createVmSettingsProcessor(appCtx) {
                     <span class="energy-num-unit" id="topoClusterUnitText">${cur.clustersPerSocket > 0 ? t('簇') : ''}</span>
                   </div>
                 </div>
-                ${renderTopoSliderHtml('cluster', cur.clustersPerSocket, 0, 8, formatTopoHint('cluster', cur.clustersPerSocket), topoRuntimeLocked)}
+                ${renderTopoSliderHtml('cluster', cur.clustersPerSocket, 0, 8, formatTopoHint('cluster', cur.clustersPerSocket), clusterLocked)}
               </div>
 
-              <div class="isa-card uniform-1row span-2 ${cur.l3PerNode <= 1 || topoRuntimeLocked ? 'is-disabled' : ''}" id="topoL3DistCard">
+              <div class="isa-card uniform-1row span-2 ${cur.l3PerNode <= 1 || l3DistCondLocked ? 'is-disabled' : ''}" id="topoL3DistCard">
                 <div class="isa-card-row">
                   ${l3DistLabel}
                   <div class="isa-pill-track cols-4" style="width:388px;flex-shrink:0;">
@@ -1072,7 +1176,7 @@ export function createVmSettingsProcessor(appCtx) {
                 </div>
               </div>
 
-              <div class="compute-energy-card is-top-right span-2 topo-slider-card ${topoRuntimeLocked ? 'is-disabled' : ''}">
+              <div class="compute-energy-card is-top-right span-2 topo-slider-card ${waysLocked ? 'is-disabled' : ''}">
                 <div class="energy-card-head">
                   ${l3WaysLabel}
                   <div class="energy-val-inline">
@@ -1080,7 +1184,7 @@ export function createVmSettingsProcessor(appCtx) {
                     <span class="energy-num-unit" id="topoWaysUnitText">${cur.l3Ways > 0 ? t('路') : ''}</span>
                   </div>
                 </div>
-                ${renderTopoSliderHtml('ways', Math.min(64, cur.l3Ways), 0, 64, formatTopoHint('ways', cur.l3Ways), topoRuntimeLocked)}
+                ${renderTopoSliderHtml('ways', Math.min(64, cur.l3Ways), 0, 64, formatTopoHint('ways', cur.l3Ways), waysLocked)}
               </div>
             </div>
 
@@ -1169,7 +1273,7 @@ export function createVmSettingsProcessor(appCtx) {
             updateSliderUi('cluster', cur.clustersPerSocket, 0, 8, formatTopoHint('cluster', cur.clustersPerSocket));
             updateSliderUi('ways', Math.min(64, cur.l3Ways), 0, 64, formatTopoHint('ways', cur.l3Ways));
             const l3Card = host.querySelector('#topoL3Card');
-            if (l3Card) l3Card.classList.toggle('is-disabled', topoRuntimeLocked || isSingleVcpu || nextVpPerNode <= 1);
+            if (l3Card) l3Card.classList.toggle('is-disabled', l3CondLocked || isSingleVcpu || nextVpPerNode <= 1);
 
             const setT = (id, val) => {
               const el = host.querySelector(`#${id}`);
@@ -1186,9 +1290,13 @@ export function createVmSettingsProcessor(appCtx) {
 
             const distCard = host.querySelector('#topoL3DistCard');
             if (distCard) {
-              distCard.classList.toggle('is-disabled', cur.l3PerNode <= 1);
+              const nextDistLocked = l3DistCondLocked || cur.l3PerNode <= 1;
+              distCard.classList.toggle('is-disabled', nextDistLocked);
               distCard.querySelectorAll('[data-topo-dist]').forEach((b) => {
-                b.disabled = cur.l3PerNode <= 1;
+                b.disabled = nextDistLocked;
+                b.classList.toggle('is-disabled', nextDistLocked);
+                if (nextDistLocked) b.setAttribute('aria-disabled', 'true');
+                else b.removeAttribute('aria-disabled');
               });
             }
 
@@ -1218,6 +1326,7 @@ export function createVmSettingsProcessor(appCtx) {
           };
 
           sliderEl.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 || sliderEl.classList.contains('is-disabled')) return;
             e.preventDefault();
             sliderEl.classList.add('is-dragging');
             sliderEl.setPointerCapture(e.pointerId);
@@ -1239,7 +1348,13 @@ export function createVmSettingsProcessor(appCtx) {
         });
 
         host.querySelectorAll('[data-topo-smt]').forEach((btn) => {
+          btn.addEventListener('keydown', (e) => {
+            if (smtLocked && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+            }
+          });
           btn.addEventListener('click', () => {
+            if (smtLocked || btn.disabled || btn.getAttribute('aria-disabled') === 'true' || btn.classList.contains('is-disabled')) return;
             cur.smt = btn.getAttribute('data-topo-smt');
             writeIntentToFields(cur);
             renderProcessorSection(host, sec);
@@ -1248,8 +1363,13 @@ export function createVmSettingsProcessor(appCtx) {
         });
 
         host.querySelectorAll('[data-topo-dist]').forEach((btn) => {
+          btn.addEventListener('keydown', (e) => {
+            if ((l3DistCondLocked || cur.l3PerNode <= 1) && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+            }
+          });
           btn.addEventListener('click', () => {
-            if (cur.l3PerNode <= 1) return;
+            if (l3DistCondLocked || cur.l3PerNode <= 1 || btn.disabled || btn.getAttribute('aria-disabled') === 'true' || btn.classList.contains('is-disabled')) return;
             cur.l3Dist = btn.getAttribute('data-topo-dist');
             writeIntentToFields(cur);
             renderProcessorSection(host, sec);
@@ -1259,6 +1379,7 @@ export function createVmSettingsProcessor(appCtx) {
 
         host.querySelectorAll('[data-topo-step]').forEach((btn) => {
           btn.addEventListener('click', () => {
+            if (topoRuntimeLocked || btn.disabled) return;
             const kind = btn.getAttribute('data-topo-step');
             const dir = Number(btn.getAttribute('data-dir'));
             if (kind === 'socket') {
@@ -1282,6 +1403,7 @@ export function createVmSettingsProcessor(appCtx) {
         });
 
         host.querySelector('#topoWaysInput')?.addEventListener('change', (e) => {
+          if (topoRuntimeLocked) return;
           cur.l3Ways = Math.max(0, Math.min(1024, parseInt(e.target.value || '0', 10) || 0));
           writeIntentToFields(cur);
           renderProcessorSection(host, sec);
@@ -1309,15 +1431,43 @@ export function createVmSettingsProcessor(appCtx) {
             }
           });
           if (appCtx.serverAdapter.isLive && curVm && !curVm._empty && changedKeys.length > 0) {
-            appCtx.serverAdapter
-              .saveProcessorSettings(curVm.id, vals, changedKeys)
+            const targetVmId = curVm.id;
+            const savingMap = (appCtx.state._procSavingByVm ||= {});
+            if (savingMap[targetVmId]) return;
+            savingMap[targetVmId] = true;
+            const revBtn = document.getElementById('procGroupRevertBtn');
+            const appBtn = document.getElementById('procGroupApplyBtn');
+            if (revBtn) revBtn.disabled = true;
+            if (appBtn) appBtn.disabled = true;
+            const submitted = Object.fromEntries(sec.fields.map((f) => [f.id, f.value]));
+            const endWrite = appCtx.beginVmWrite?.(targetVmId);
+            const isStillOnTopo = () =>
+              appCtx.getVm()?.id === targetVmId &&
+              appCtx.state.navTarget === 'vm' &&
+              appCtx.state.activeTabKey === 'processor' &&
+              PROCESSOR_SECTIONS[appCtx.state.processorSectionIdx] === sec;
+            Promise.resolve()
+              .then(() => appCtx.serverAdapter.saveProcessorSettings(targetVmId, vals, changedKeys))
               .then(() => {
-                sec.fields.forEach((f) => { f.savedValue = f.value; });
-                renderProcessorSection(host, sec);
-                appCtx.bindSettingsHostControls(host);
+                if (appCtx.getVm()?.id === targetVmId) {
+                  sec.fields.forEach((f) => {
+                    if (f.id in submitted) {
+                      f.value = submitted[f.id];
+                      f.savedValue = submitted[f.id];
+                    }
+                  });
+                }
                 appCtx.showNotice(t('已应用'));
               })
-              .catch((err) => appCtx.showNotice(err?.message || t('保存处理器配置失败'), 'error'));
+              .catch((err) => appCtx.showNotice(err, 'error', { fallback: t('保存处理器配置失败') }))
+              .finally(() => {
+                delete savingMap[targetVmId];
+                endWrite?.();
+                if (isStillOnTopo()) {
+                  renderProcessorSection(host, sec);
+                  appCtx.bindSettingsHostControls(host);
+                }
+              });
             return;
           }
           sec.fields.forEach((f) => {
@@ -1336,7 +1486,43 @@ export function createVmSettingsProcessor(appCtx) {
       sec.fields.forEach((f) => {
         if (f.savedValue === undefined) f.savedValue = f.value;
       });
+      const freqVm = appCtx.getVm();
+      const freqProcStates = freqVm?.id ? appCtx.state.procStatesByVm?.[freqVm.id] : null;
+      const freqVmOff = appCtx.isVmPoweredOff(freqVm);
+      const freqVmOffOrRunning = appCtx.isVmPoweredOffOrRunning(freqVm);
+      const freqSaving = Boolean(freqVm?.id && appCtx.state._procSavingByVm?.[freqVm.id]);
+      const freqVmDetail = freqVm?.id ? (appCtx.getVmDetail?.(freqVm.id) ?? appCtx.serverAdapter?.state?.vmDetailsByVm?.[freqVm.id] ?? null) : null;
+      const getFreqFieldLocalLock = (fieldObj) => {
+        if (!fieldObj) return { disabled: true, reason: t('当前无法读取此设置'), tone: 'action' };
+        const obs = appCtx.resolveObservationDisabled(freqProcStates, fieldObj.id);
+        if (obs) return { disabled: true, reason: obs.reason, tone: obs.tone };
+        const minVer = fieldObj.id === 'PerfCpuFreqCapMhz' ? '10.0' : '12.3';
+        if (isVmVersionBelow(freqVm, minVer)) {
+          return { disabled: true, reason: tf('需要虚拟机配置版本 {0} 或更高', minVer), tone: 'hard' };
+        }
+        if (fieldObj.id === 'PerfCpuFreqCapMhz') {
+          if (!freqVmOff) return { disabled: true, reason: t('需要先关闭虚拟机'), tone: 'action' };
+        } else if (!freqVmOffOrRunning) {
+          return { disabled: true, reason: t('仅在虚拟机已关机或正在运行时可修改此项'), tone: 'action' };
+        }
+        if (freqSaving) return { disabled: true, reason: '', tone: 'action' };
+        return { disabled: false, reason: '', tone: 'action' };
+      };
       const isSecDirty = () => sec.fields.some((f) => f.value !== f.savedValue);
+      const getFreqFieldLock = (fieldObj) => {
+        if (!fieldObj) return { disabled: true, reason: t('当前无法读取此设置'), tone: 'action' };
+        const cond = getVmFieldCondition(freqVm, freqVmDetail, `Processor.${fieldObj.id}`, () => {
+          const local = getFreqFieldLocalLock(fieldObj);
+          return { canModify: !local.disabled, reason: local.reason, isHardUnsupported: local.tone === 'hard' };
+        });
+        if (cond.source === 'server') {
+          if (!cond.canModify) {
+            return { disabled: true, reason: cond.reason, tone: cond.isHardUnsupported ? 'hard' : 'action' };
+          }
+          return { disabled: freqSaving, reason: '', tone: 'action' };
+        }
+        return getFreqFieldLocalLock(fieldObj);
+      };
       const getF = (id) => sec.fields.find((f) => f.id === id);
       const minF = getF('PerfCpuFreqMinMhz');
       const capF = getF('PerfCpuFreqCapMhz');
@@ -1344,6 +1530,9 @@ export function createVmSettingsProcessor(appCtx) {
       const eppF = getF('PerfCpuEnergyPerformancePreference');
       const winF = getF('PerfCpuAutonomousActivityWindow');
       const ignF = getF('PerfCpuIgnoreHostMaxFrequency');
+      const desLock = getFreqFieldLock(desF);
+      const eppLock = getFreqFieldLock(eppF);
+      const ignLock = getFreqFieldLock(ignF);
       const isManualTarget = (parseInt(desF?.value || '0', 10) || 0) > 0;
 
       const FREQ_MIN_MHZ = 400;
@@ -1379,6 +1568,8 @@ export function createVmSettingsProcessor(appCtx) {
       };
 
       const renderFreqSliderCard = (f, allowAuto = true) => {
+        const lock = getFreqFieldLock(f);
+        const isDis = lock.disabled;
         const maxPos = allowAuto ? FREQ_STEPS + 1 : FREQ_STEPS;
         const val = parseInt(f.value || '0', 10) || 0;
         const pos = freqToPos(val, allowAuto);
@@ -1386,10 +1577,11 @@ export function createVmSettingsProcessor(appCtx) {
         const dispVal = allowAuto && val <= 0 ? '' : String(val);
         const placeholderText = allowAuto ? t('自动') : '3500';
         const tipText = allowAuto && val <= 0 ? t('自动（不限制）') : `${val} MHz`;
+        const titleAttr = lock.reason ? `title="${appCtx.escapeHtmlText(lock.reason)}"` : '';
         return `
-          <div class="energy-card compact-head-mode" data-freq-slider-card="${f.id}">
+          <div class="energy-card compact-head-mode${isDis ? ' is-disabled' : ''}" data-freq-slider-card="${f.id}" ${titleAttr}>
             <div class="energy-card-head">
-              ${appCtx.renderSettingLabelHtml(t(f.title), t(f.desc))}
+              ${appCtx.renderSettingLabelHtml(t(f.title), t(f.desc), lock.reason, lock.tone)}
               <div class="energy-val-inline">
                 <input
                   type="text"
@@ -1399,12 +1591,13 @@ export function createVmSettingsProcessor(appCtx) {
                   value="${dispVal}"
                   placeholder="${placeholderText}"
                   style="width:${calcFreqInputWidthCh(dispVal || placeholderText)};max-width:none;"
+                  ${isDis ? 'disabled' : ''}
                 />
                 <span class="energy-num-unit" data-freq-unit="${f.id}" style="${allowAuto && val <= 0 ? 'display:none;' : ''}">MHz</span>
               </div>
             </div>
             <div
-              class="winui-energy-slider mode-fader thumb-slim-bar"
+              class="winui-energy-slider mode-fader thumb-slim-bar${isDis ? ' is-disabled' : ''}"
               data-freq-slider="${f.id}"
               data-allow-auto="${allowAuto ? '1' : '0'}"
               style="--energy-ratio:${ratio};"
@@ -1412,7 +1605,8 @@ export function createVmSettingsProcessor(appCtx) {
               aria-valuemin="0"
               aria-valuemax="${maxPos}"
               aria-valuenow="${pos}"
-              tabindex="0"
+              aria-disabled="${isDis}"
+              tabindex="${isDis ? '-1' : '0'}"
             >
               <div class="winui-energy-tooltip" data-freq-tooltip="${f.id}">${tipText}</div>
               <div class="winui-energy-track">
@@ -1435,26 +1629,33 @@ export function createVmSettingsProcessor(appCtx) {
         `;
       };
 
-      const renderStepperCard = (f, span2 = false) => `
-        <div class="isa-card uniform-1row ${span2 ? 'span-2' : ''}" data-freq-stepper="${f.id}">
-          <div class="isa-card-row">
-            ${appCtx.renderSettingLabelHtml(f.title, f.desc)}
-            <div class="isa-num-box">
-              <button type="button" class="isa-num-step" data-step-dir="-1" title="${t('减小')}">
-                <span class="fi" style="font-size:12px;">&#xE738;</span>
-              </button>
-              <input type="text" class="isa-num-input" value="${appCtx.escapeHtmlText(f.value)}" placeholder="${appCtx.escapeHtmlText(f.placeholder || '')}" />
-              <button type="button" class="isa-num-step" data-step-dir="1" title="${t('增大')}">
-                <span class="fi" style="font-size:12px;">&#xE710;</span>
-              </button>
+      const renderStepperCard = (f, span2 = false) => {
+        const lock = getFreqFieldLock(f);
+        const isDis = lock.disabled;
+        const titleAttr = lock.reason ? `title="${appCtx.escapeHtmlText(lock.reason)}"` : '';
+        return `
+          <div class="isa-card uniform-1row ${span2 ? 'span-2' : ''}${isDis ? ' is-disabled' : ''}" data-freq-stepper="${f.id}" ${titleAttr}>
+            <div class="isa-card-row">
+              ${appCtx.renderSettingLabelHtml(t(f.title), t(f.desc), lock.reason, lock.tone)}
+              <div class="isa-num-box">
+                <button type="button" class="isa-num-step" data-step-dir="-1" title="${t('减小')}" ${isDis ? 'disabled' : ''}>
+                  <span class="fi" style="font-size:12px;">&#xE738;</span>
+                </button>
+                <input type="text" class="isa-num-input" value="${appCtx.escapeHtmlText(f.value)}" placeholder="${appCtx.escapeHtmlText(t(f.placeholder || ''))}" ${isDis ? 'disabled' : ''} />
+                <button type="button" class="isa-num-step" data-step-dir="1" title="${t('增大')}" ${isDis ? 'disabled' : ''}>
+                  <span class="fi" style="font-size:12px;">&#xE710;</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      `;
+        `;
+      };
 
       const modeLabel = appCtx.renderSettingLabelHtml(
         t('调频方式'),
-        t('智能调频：随负载高低自动升降频（推荐）。\n固定频率：尽量稳定跑在指定的目标频率上。')
+        t('智能调频：随负载高低自动升降频（推荐）。\n固定频率：尽量稳定跑在指定的目标频率上。'),
+        desLock.reason,
+        desLock.tone
       );
 
       const eppVal = String(eppF.value ?? '');
@@ -1475,30 +1676,31 @@ export function createVmSettingsProcessor(appCtx) {
             ${renderFreqSliderCard(minF, true)}
             ${renderFreqSliderCard(capF, true)}
 
-            <div class="isa-card uniform-1row span-2">
+            <div class="isa-card uniform-1row span-2${desLock.disabled ? ' is-disabled' : ''}"${desLock.reason ? ` title="${appCtx.escapeHtmlText(desLock.reason)}"` : ''}>
               <div class="isa-card-row">
                 ${modeLabel}
                 <div class="isa-pill-track" style="width:310px;flex-shrink:0;">
-                  <button type="button" class="isa-pill-btn ${!isManualTarget ? 'active' : ''}" data-freq-mode="auto">${t('智能调频')}</button>
-                  <button type="button" class="isa-pill-btn ${isManualTarget ? 'active' : ''}" data-freq-mode="manual">${t('固定频率')}</button>
+                  <button type="button" class="isa-pill-btn ${!isManualTarget ? 'active' : ''}${desLock.disabled ? ' is-disabled' : ''}" data-freq-mode="auto" ${desLock.disabled ? 'disabled aria-disabled="true"' : ''}>${t('智能调频')}</button>
+                  <button type="button" class="isa-pill-btn ${isManualTarget ? 'active' : ''}${desLock.disabled ? ' is-disabled' : ''}" data-freq-mode="manual" ${desLock.disabled ? 'disabled aria-disabled="true"' : ''}>${t('固定频率')}</button>
                 </div>
               </div>
             </div>
 
             ${isManualTarget
                 ? renderFreqSliderCard(desF, false)
-                : `<div class="isa-card uniform-1row span-2">
+                : `<div class="isa-card uniform-1row span-2${eppLock.disabled ? ' is-disabled' : ''}"${eppLock.reason ? ` title="${appCtx.escapeHtmlText(eppLock.reason)}"` : ''}>
                     <div class="isa-card-row">
-                      ${appCtx.renderSettingLabelHtml(eppF.title, eppF.desc)}
+                      ${appCtx.renderSettingLabelHtml(t(eppF.title), t(eppF.desc), eppLock.reason, eppLock.tone)}
                       <div
-                        class="winui-energy-slider mode-fader thumb-slim-bar"
+                        class="winui-energy-slider mode-fader thumb-slim-bar${eppLock.disabled ? ' is-disabled' : ''}"
                         id="freqEppSlider"
                         style="--energy-ratio:${eppRatio};width:310px;flex-shrink:0;"
                         role="slider"
                         aria-valuemin="0"
                         aria-valuemax="256"
                         aria-valuenow="${eppPos}"
-                        tabindex="0"
+                        aria-disabled="${eppLock.disabled}"
+                        tabindex="${eppLock.disabled ? '-1' : '0'}"
                       >
                         <div class="winui-energy-tooltip" id="freqEppTooltip">${formatEppLabel(eppPos)}</div>
                         <div class="winui-energy-track">
@@ -1521,10 +1723,10 @@ export function createVmSettingsProcessor(appCtx) {
                   </div>
                   ${renderStepperCard(winF)}`}
 
-            <div class="isa-card uniform-1row">
+            <div class="isa-card uniform-1row${ignLock.disabled ? ' is-disabled' : ''}"${ignLock.reason ? ` title="${appCtx.escapeHtmlText(ignLock.reason)}"` : ''}>
               <div class="isa-card-row">
-                ${appCtx.renderSettingLabelHtml(ignF.title, ignF.desc)}
-                <div class="winui-switch ${ignF.value ? 'on' : ''}" data-proc-field-id="${ignF.id}">
+                ${appCtx.renderSettingLabelHtml(t(ignF.title), t(ignF.desc), ignLock.reason, ignLock.tone)}
+                <div class="winui-switch ${ignF.value ? 'on' : ''}${ignLock.disabled ? ' disabled is-locked' : ''}" data-proc-field-id="${ignF.id}"${ignLock.disabled ? ' aria-disabled="true"' : ''}>
                   <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
                 </div>
               </div>
@@ -1533,23 +1735,25 @@ export function createVmSettingsProcessor(appCtx) {
         </div>
       `;
       appCtx.setPageTabsTrailingAction(
-        `<button class="winui-btn" id="procGroupRevertBtn" ${isSecDirty() ? '' : 'disabled'} type="button">${t('撤销')}</button><button class="winui-btn accent" id="procGroupApplyBtn" ${isSecDirty() ? '' : 'disabled'} type="button">${t('应用')}</button>`,
+        `<button class="winui-btn" id="procGroupRevertBtn" ${isSecDirty() && !freqSaving ? '' : 'disabled'} type="button">${t('撤销')}</button><button class="winui-btn accent" id="procGroupApplyBtn" ${isSecDirty() && !freqSaving ? '' : 'disabled'} type="button">${t('应用')}</button>`,
         null
       );
 
       const syncDirtyBtns = () => {
         const dirty = isSecDirty();
+        const activeVmId = appCtx.getVm()?.id;
+        const saving = Boolean(activeVmId && appCtx.state._procSavingByVm?.[activeVmId]);
         const rev = document.getElementById('procGroupRevertBtn');
         const app = document.getElementById('procGroupApplyBtn');
-        if (rev) rev.disabled = !dirty;
-        if (app) app.disabled = !dirty;
+        if (rev) rev.disabled = !dirty || saving;
+        if (app) app.disabled = !dirty || saving;
       };
 
       host.querySelectorAll('[data-freq-slider]').forEach((sliderEl) => {
         const fid = sliderEl.getAttribute('data-freq-slider');
         const allowAuto = sliderEl.getAttribute('data-allow-auto') === '1';
         const fieldObj = getF(fid);
-        if (!fieldObj) return;
+        if (!fieldObj || getFreqFieldLock(fieldObj).disabled) return;
         const maxPos = allowAuto ? FREQ_STEPS + 1 : FREQ_STEPS;
         const thumbEl = sliderEl.querySelector('.winui-energy-thumb');
         let dragging = false;
@@ -1592,7 +1796,7 @@ export function createVmSettingsProcessor(appCtx) {
         };
 
         sliderEl.addEventListener('pointerdown', (e) => {
-          if (e.button !== 0) return;
+          if (e.button !== 0 || sliderEl.classList.contains('is-disabled')) return;
           e.preventDefault();
           dragging = true;
           sliderEl.classList.add('is-dragging');
@@ -1643,7 +1847,7 @@ export function createVmSettingsProcessor(appCtx) {
       });
 
       const eppSlider = host.querySelector('#freqEppSlider');
-      if (eppSlider) {
+      if (eppSlider && !eppLock.disabled) {
         const thumbEl = eppSlider.querySelector('.winui-energy-thumb');
         let dragging = false;
         let grabOffsetPx = 0;
@@ -1697,6 +1901,7 @@ export function createVmSettingsProcessor(appCtx) {
 
       host.querySelectorAll('[data-freq-mode]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          if (desLock.disabled || btn.disabled) return;
           const mode = btn.getAttribute('data-freq-mode');
           if (mode === 'auto') {
             if ((parseInt(desF.value || '0', 10) || 0) > 0) {
@@ -1714,6 +1919,7 @@ export function createVmSettingsProcessor(appCtx) {
 
       host.querySelectorAll('[data-freq-stepper]').forEach((card) => {
         const field = getF(card.getAttribute('data-freq-stepper'));
+        if (!field || getFreqFieldLock(field).disabled) return;
         const input = card.querySelector('.isa-num-input');
         input?.addEventListener('input', () => {
           field.value = input.value;
@@ -1775,15 +1981,43 @@ export function createVmSettingsProcessor(appCtx) {
           }
         });
         if (appCtx.serverAdapter.isLive && curVm && !curVm._empty && changedKeys.length > 0) {
-          appCtx.serverAdapter
-            .saveProcessorSettings(curVm.id, vals, changedKeys)
+          const targetVmId = curVm.id;
+          const savingMap = (appCtx.state._procSavingByVm ||= {});
+          if (savingMap[targetVmId]) return;
+          savingMap[targetVmId] = true;
+          const revBtn = document.getElementById('procGroupRevertBtn');
+          const appBtn = document.getElementById('procGroupApplyBtn');
+          if (revBtn) revBtn.disabled = true;
+          if (appBtn) appBtn.disabled = true;
+          const submitted = Object.fromEntries(sec.fields.map((f) => [f.id, f.value]));
+          const endWrite = appCtx.beginVmWrite?.(targetVmId);
+          const isStillOnFreq = () =>
+            appCtx.getVm()?.id === targetVmId &&
+            appCtx.state.navTarget === 'vm' &&
+            appCtx.state.activeTabKey === 'processor' &&
+            PROCESSOR_SECTIONS[appCtx.state.processorSectionIdx] === sec;
+          Promise.resolve()
+            .then(() => appCtx.serverAdapter.saveProcessorSettings(targetVmId, vals, changedKeys))
             .then(() => {
-              sec.fields.forEach((f) => { f.savedValue = f.value; });
-              renderProcessorSection(host, sec);
-              appCtx.bindSettingsHostControls(host);
+              if (appCtx.getVm()?.id === targetVmId) {
+                sec.fields.forEach((f) => {
+                  if (f.id in submitted) {
+                    f.value = submitted[f.id];
+                    f.savedValue = submitted[f.id];
+                  }
+                });
+              }
               appCtx.showNotice(t('已应用'));
             })
-            .catch((err) => appCtx.showNotice(err?.message || t('保存频率设置失败'), 'error'));
+            .catch((err) => appCtx.showNotice(err, 'error', { fallback: t('保存频率设置失败') }))
+            .finally(() => {
+              delete savingMap[targetVmId];
+              endWrite?.();
+              if (isStillOnFreq()) {
+                renderProcessorSection(host, sec);
+                appCtx.bindSettingsHostControls(host);
+              }
+            });
           return;
         }
         sec.fields.forEach((f) => {
@@ -1803,10 +2037,12 @@ export function createVmSettingsProcessor(appCtx) {
     const isSecDirty = () => sec.fields.some((f) => f.value !== f.savedValue);
     const syncSecActionBtns = () => {
       const dirty = isSecDirty();
+      const activeVmId = appCtx.getVm()?.id;
+      const saving = Boolean(activeVmId && appCtx.state._procSavingByVm?.[activeVmId]);
       const rev = document.getElementById('procGroupRevertBtn');
       const app = document.getElementById('procGroupApplyBtn');
-      if (rev) rev.disabled = !dirty;
-      if (app) app.disabled = !dirty;
+      if (rev) rev.disabled = !dirty || saving;
+      if (app) app.disabled = !dirty || saving;
     };
 
     const nonFullCount = sec.fields.filter((f) => f.kind !== 'choice').length;
@@ -1862,7 +2098,8 @@ export function createVmSettingsProcessor(appCtx) {
     const curProcStates = curProcVm?.id ? appCtx.state.procStatesByVm?.[curProcVm.id] : null;
     const hostArch = appCtx.resolveHostArchLower();
     const procVmNotOff = !appCtx.isVmPoweredOff(curProcVm);
-    const getFieldDisabledState = (f) => {
+    const curProcDetail = curProcVm?.id ? (appCtx.getVmDetail?.(curProcVm.id) ?? appCtx.serverAdapter?.state?.vmDetailsByVm?.[curProcVm.id] ?? null) : null;
+    const getLocalFieldDisabledState = (f) => {
       const obs = appCtx.resolveObservationDisabled(curProcStates, f.id);
       if (obs) return { disabled: true, tip: obs.reason, tone: obs.tone };
       if (f.id === 'ApicMode' && hostArch.includes('arm')) {
@@ -1872,19 +2109,17 @@ export function createVmSettingsProcessor(appCtx) {
         return { disabled: true, tip: t('当前宿主机架构不支持'), tone: 'hard' };
       }
       if (f.disabled) return { disabled: true, tip: f.disabledTip || '', tone: 'hard' };
-      if (procVmNotOff && f.id !== 'EnableHostResourceProtection') {
+      if (f.id === 'EnableHostResourceProtection') {
+        if (!appCtx.isVmPoweredOffOrRunning(curProcVm)) {
+          return { disabled: true, tip: t('仅在虚拟机已关机或正在运行时可修改此项'), tone: 'action' };
+        }
+      } else if (procVmNotOff) {
         return { disabled: true, tip: t('需要先关闭虚拟机'), tone: 'action' };
       }
       if (sec.titleEnShort === 'PerfMon') {
         const pmuOn = Boolean(appCtx.getProcessorField('EnablePerfmonPmu')?.value);
         if (!pmuOn && (f.id === 'EnablePerfmonPebs' || f.id === 'EnablePerfmonIpt')) {
           return { disabled: true, tip: t('需要先开启“硬件性能计数器（PMU）”'), tone: 'action' };
-        }
-      }
-      if (sec.titleEnShort === 'Freq') {
-        const desired = parseInt(appCtx.getProcessorField('PerfCpuFreqDesiredMhz')?.value || '0', 10) || 0;
-        if (desired > 0 && (f.id === 'PerfCpuEnergyPerformancePreference' || f.id === 'PerfCpuAutonomousActivityWindow')) {
-          return { disabled: true, tip: t('仅在期望频率为空或 0（自主调频）时生效'), tone: 'action' };
         }
       }
       if (sec.titleEnShort === 'Isolation') {
@@ -1896,6 +2131,31 @@ export function createVmSettingsProcessor(appCtx) {
       return { disabled: false, tip: '', tone: 'action' };
     };
 
+    const getFieldDisabledState = (f) => {
+      const cond = getVmFieldCondition(curProcVm, curProcDetail, `Processor.${f.id}`, () => {
+        const local = getLocalFieldDisabledState(f);
+        return { canModify: !local.disabled, reason: local.tip, isHardUnsupported: local.tone === 'hard' };
+      });
+      if (cond.source === 'server') {
+        if (!cond.canModify) {
+          return { disabled: true, tip: cond.reason, tone: cond.isHardUnsupported ? 'hard' : 'action' };
+        }
+        if (sec.titleEnShort === 'PerfMon') {
+          const pmuOn = Boolean(appCtx.getProcessorField('EnablePerfmonPmu')?.value);
+          if (!pmuOn && (f.id === 'EnablePerfmonPebs' || f.id === 'EnablePerfmonIpt')) {
+            return { disabled: true, tip: t('需要先开启“硬件性能计数器（PMU）”'), tone: 'action' };
+          }
+        }
+        if (sec.titleEnShort === 'Isolation') {
+          const isoOn = Boolean(appCtx.getProcessorField('HardwareIsolationExtensionsEnabled')?.value);
+          if (!isoOn && f.id === 'MaxHwIsolatedGuests') {
+            return { disabled: true, tip: t('需要先开启“硬件隔离扩展”'), tone: 'action' };
+          }
+        }
+        return { disabled: false, tip: '', tone: 'action' };
+      }
+      return getLocalFieldDisabledState(f);
+    };
     const cardsHtml = sec.fields
       .map((f, idx) => {
         const { disabled: isDis, tip: disTip, tone: disTone } = getFieldDisabledState(f);
@@ -2195,14 +2455,40 @@ export function createVmSettingsProcessor(appCtx) {
         }
       });
       if (appCtx.serverAdapter.isLive && curVm && !curVm._empty && changedKeys.length > 0) {
-        appCtx.serverAdapter
-          .saveProcessorSettings(curVm.id, vals, changedKeys)
+        const targetVmId = curVm.id;
+        const savingMap = (appCtx.state._procSavingByVm ||= {});
+        if (savingMap[targetVmId]) return;
+        savingMap[targetVmId] = true;
+        const revBtn = document.getElementById('procGroupRevertBtn');
+        const appBtn = document.getElementById('procGroupApplyBtn');
+        if (revBtn) revBtn.disabled = true;
+        if (appBtn) appBtn.disabled = true;
+        const submitted = Object.fromEntries(sec.fields.map((f) => [f.id, f.value]));
+        const endWrite = appCtx.beginVmWrite?.(targetVmId);
+        const isStillOnSec = () =>
+          appCtx.getVm()?.id === targetVmId &&
+          appCtx.state.navTarget === 'vm' &&
+          appCtx.state.activeTabKey === 'processor' &&
+          PROCESSOR_SECTIONS[appCtx.state.processorSectionIdx] === sec;
+        Promise.resolve()
+          .then(() => appCtx.serverAdapter.saveProcessorSettings(targetVmId, vals, changedKeys))
           .then(() => {
-            sec.fields.forEach((f) => { f.savedValue = f.value; });
-            syncSecActionBtns();
+            if (appCtx.getVm()?.id === targetVmId) {
+              sec.fields.forEach((f) => {
+                if (f.id in submitted) {
+                  f.value = submitted[f.id];
+                  f.savedValue = submitted[f.id];
+                }
+              });
+            }
             appCtx.showNotice(t('已应用'));
           })
-          .catch((err) => appCtx.showNotice(err?.message || t('保存处理器配置失败'), 'error'));
+          .catch((err) => appCtx.showNotice(err, 'error', { fallback: t('保存处理器配置失败') }))
+          .finally(() => {
+            delete savingMap[targetVmId];
+            endWrite?.();
+            if (isStillOnSec()) syncSecActionBtns();
+          });
         return;
       }
       sec.fields.forEach((f) => {

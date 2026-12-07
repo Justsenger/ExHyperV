@@ -4210,4 +4210,8 @@
   </data>
   <data name="Wizard_CreateInProgressCloseBlocked" xml:space="preserve"><value>正在创建虚拟机，请等待创建完成后再关闭或切换界面</value></data>
   <data name="Cpu_Cond_DynMemFoldTopology" xml:space="preserve"><value>开启动态内存时，虚拟 NUMA 与插槽拓扑会被 Hyper-V 自动折叠为单路单节点</value></data>
+  <data name="Gpu_StateRequired" xml:space="preserve"><value>仅支持在虚拟机已关机或正在运行时操作</value></data>
+  <data name="Cp_StateRequired" xml:space="preserve"><value>虚拟机当前状态不支持修改快照</value></data>
+  <data name="Host_Set_PathPartialFailed" xml:space="preserve"><value>虚拟机默认位置已更新，但虚拟硬盘默认位置更新失败：{0}</value></data>
+  <data name="Host_Net_SwitchPartialFailed" xml:space="preserve"><value>交换机已重命名为“{0}”，但更新配置失败：{1}</value></data>
 </root>

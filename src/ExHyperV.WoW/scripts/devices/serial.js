@@ -1,4 +1,6 @@
 import { t, tf } from '../i18n.js';
+import { isVmPoweredOff } from '../vm-state.js';
+import { getVmFieldCondition } from '../vm-conditions.js';
 import { escapeDeviceHtml, withFreshVmContext } from './shared.js';
 
 /* ============================================================================
@@ -79,7 +81,19 @@ export function renderSerialWorkbench(host, ctx) {
     requestAnimationFrame(() => onLayoutNeeded?.());
   };
 
-  const canModify = !vm?.running;
+  const vmDetail = ctx.vmDetail ?? (vm?.id ? (ctx.getVmDetail?.(vm.id) ?? ctx.serverAdapter?.state?.vmDetailsByVm?.[vm.id] ?? null) : null);
+  const serialCond = getVmFieldCondition(vm, vmDetail, 'Serial.Ports', () => {
+    const off = isVmPoweredOff(vm);
+    return { canModify: off, reason: off ? '' : t('需要先关闭虚拟机') };
+  });
+  const canModify = serialCond.canModify;
+  const serialLockReason = serialCond.source === 'server' && serialCond.reason
+    ? serialCond.reason
+    : (serialCond.reason || t('需要先关闭虚拟机'));
+  const serialSwitchLockTip = serialCond.source === 'server' && serialCond.reason
+    ? serialCond.reason
+    : t('关闭虚拟机后可修改');
+  const serialLockTone = serialCond.isHardUnsupported ? 'hard' : 'action';
   const ports = ctx.isLive
     ? (state.serialPortsByVm[vm.id] = (INITIAL_SERIAL_PORTS || []).map((p) => structuredClone(p)))
     : ensureSerialPortsForVm(state, vm, INITIAL_SERIAL_PORTS);
@@ -137,7 +151,8 @@ export function renderSerialWorkbench(host, ctx) {
               ${renderSettingLabelHtml(
                 t('命名管道路径'),
                 t('输入短名称会自动补全为 \\\\.\\pipe\\名称，供 PuTTY / WinDbg 连接，留空后应用可断开连接'),
-                canModify ? '' : t('需要先关闭虚拟机')
+                canModify ? '' : serialLockReason,
+                canModify ? 'action' : serialLockTone
               )}
               <input
                 type="text"
@@ -156,8 +171,8 @@ export function renderSerialWorkbench(host, ctx) {
               ${renderSettingLabelHtml(
                 t('内核调试模式'),
                 t('为 Windows 内核调试器（WinDbg）优化传输，普通串口控制台无需开启'),
-                !dbgSupported ? t('当前宿主机未提供 DebuggerMode 属性') : !canModify ? t('需要先关闭虚拟机') : (debugEditable ? '' : t('需先配置命名管道后才可开启内核调试模式')),
-                !dbgSupported ? 'hard' : 'action'
+                !dbgSupported ? t('当前宿主机未提供 DebuggerMode 属性') : !canModify ? serialLockReason : (debugEditable ? '' : t('需先配置命名管道后才可开启内核调试模式')),
+                !dbgSupported ? 'hard' : (!canModify ? serialLockTone : 'action')
               )}
               <div
                 class="winui-switch ${draft.debuggerMode ? 'on' : ''} ${debugEditable ? '' : 'disabled'}"
@@ -168,7 +183,7 @@ export function renderSerialWorkbench(host, ctx) {
                 title="${!dbgSupported
                     ? t('当前宿主机未提供 DebuggerMode 属性')
                     : !canModify
-                      ? t('关闭虚拟机后可修改')
+                      ? serialSwitchLockTip
                       : debugEditable
                         ? t('切换内核调试模式')
                         : t('需先配置命名管道后才可开启内核调试模式')}"
@@ -192,7 +207,7 @@ export function renderSerialWorkbench(host, ctx) {
       const canDbg = canModify && dbgSupported && (Boolean(norm) || Boolean(draft.debuggerMode));
       dbgSw.classList.toggle('disabled', !canDbg);
       dbgSw.closest('.isa-card')?.classList.toggle('is-disabled', !canDbg);
-      const reason = !dbgSupported ? t('当前宿主机未提供 DebuggerMode 属性') : !canModify ? t('需要先关闭虚拟机') : canDbg ? '' : t('需先配置命名管道后才可开启内核调试模式');
+      const reason = !dbgSupported ? t('当前宿主机未提供 DebuggerMode 属性') : !canModify ? serialLockReason : canDbg ? '' : t('需先配置命名管道后才可开启内核调试模式');
       const dbgInfoBtn = dbgSw.closest('.isa-card-row')?.querySelector('.setting-info-btn');
       if (dbgInfoBtn) {
         const baseDesc = dbgInfoBtn.getAttribute('data-info-desc') || '';
@@ -207,7 +222,7 @@ export function renderSerialWorkbench(host, ctx) {
       }
       dbgSw.setAttribute(
         'title',
-        !dbgSupported ? t('当前宿主机未提供 DebuggerMode 属性') : !canModify ? t('关闭虚拟机后可修改') : canDbg ? t('切换内核调试模式') : t('需先配置命名管道后才可开启内核调试模式')
+        !dbgSupported ? t('当前宿主机未提供 DebuggerMode 属性') : !canModify ? serialSwitchLockTip : canDbg ? t('切换内核调试模式') : t('需先配置命名管道后才可开启内核调试模式')
       );
     };
 
@@ -324,7 +339,7 @@ export function renderSerialWorkbench(host, ctx) {
                 data-custom-switch="true"
                 role="switch"
                 aria-checked="${isEnabled}"
-                title="${canModify ? (isEnabled ? t('关闭并清空命名管道') : t('开启默认命名管道连接')) : t('关闭虚拟机后可修改')}"
+                title="${canModify ? (isEnabled ? t('关闭并清空命名管道') : t('开启默认命名管道连接')) : escapeDeviceHtml(serialSwitchLockTip)}"
               >
                 <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
               </div>

@@ -74,8 +74,11 @@ public sealed partial class VmStorageSettingsView
                     var readback = await VmStorageService.GetVmStorageItemsAsync(VmId);
                     var next = readback.HasData ? readback.Data.SingleOrDefault(j => j.DeviceToken == item.DeviceToken) : null;
                     if (next == null || !step.Verify(selected, next))
-                        return ApiResponse.Fail(L10n.Format("Storage_AttachmentUnconfirmed", step.Label, readback.Error),
+                    {
+                        string readbackDetail = readback.HasData ? string.Empty : CoreMessageResolver.ResolveError(readback);
+                        return ApiResponse.Fail(L10n.Format("Storage_AttachmentUnconfirmed", step.Label, readbackDetail),
                             kind: ApiErrorKind.OutcomeUnknown);
+                    }
                     selected = next;
                 }
                 progress.Report((i, 100, step.Label + L10n.Get("Common_Completed")));

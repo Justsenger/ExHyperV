@@ -265,6 +265,11 @@ internal static class HostBrowseEndpoints
 
     private static IResult MapCoreFailure(ApiResponse result)
     {
+        var presented = CoreErrorPresenter.Present(result, Api.DisplayText.ResolveUiCulture());
+        string summary = string.IsNullOrWhiteSpace(presented.Summary)
+            ? Api.DisplayText.Clean(L.Get("Common_OperationFailed"))
+            : presented.Summary;
+        string detail = string.IsNullOrWhiteSpace(presented.Detail) ? summary : presented.Detail;
         int status = result.ErrorKind switch
         {
             ApiErrorKind.InvalidArgument => 400,
@@ -273,9 +278,19 @@ internal static class HostBrowseEndpoints
             ApiErrorKind.InvalidState or ApiErrorKind.Conflict => 409,
             _ => 200
         };
-        string? cleanError = result.Error == null ? null : Api.DisplayText.Clean(result.Error);
+        var payload = new
+        {
+            success = false,
+            errorKind = presented.ErrorKind,
+            error = summary,
+            errorDetail = detail,
+            diagnosticCode = presented.DiagnosticCode.ToString(),
+            diagnosticArgs = result.DiagnosticArgs,
+            code = result.Code,
+            errorSource = result.ErrorSource.ToString()
+        };
         if (status == 200)
-            return Results.Json(new { success = false, errorKind = result.ErrorKind.ToString(), error = cleanError });
-        return Results.Json(new { error = cleanError ?? L.Get("Common_OperationFailed"), errorKind = result.ErrorKind.ToString() }, statusCode: status);
+            return Results.Json(payload);
+        return Results.Json(payload, statusCode: status);
     }
 }

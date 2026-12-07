@@ -3,6 +3,7 @@ using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings.Processor;
@@ -11,6 +12,7 @@ public sealed partial class VmProcessorSettingsView
 {
     // 指令集能力「跨机迁移兼容」联动控件
     private SettingsSegmentedPill? isaMigPill;
+    private Border? isaMigPillHost;
     private Grid? isaMigLabel;
     private SettingFieldEditor? isaMigEnabledField;
     private SettingFieldEditor? isaMigModeField;
@@ -48,9 +50,16 @@ public sealed partial class VmProcessorSettingsView
             UpdateGroupActions(includePerfmon: false);
         };
 
+        isaMigPillHost = new Border
+        {
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = isaMigPill
+        };
         var migRow = CreateSingleRowCard(L10n.Get("Cpu_Migration_Title"),
             L10n.Get("Cpu_Migration_Desc"),
-            isaMigPill, span2: true, out isaMigLabel, editor: isaMigEnabledField);
+            isaMigPillHost, span2: true, out isaMigLabel, editor: isaMigEnabledField);
 
         var brandRow = Text(L10n.Get("Cpu_Brand_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.CpuBrandString))!, VmProcessorCapability.ProcessorBrand,
             L10n.Get("Cpu_Brand_Desc"));
@@ -111,11 +120,16 @@ public sealed partial class VmProcessorSettingsView
         try { isaMigPill.SelectedValue = selected; }
         finally { updatingIsaMig = false; }
 
-        bool enabled = !uncertain && isaMigEnabledField.IsFieldEnabled;
+        bool enabled = !uncertain && isaMigEnabledField.IsFieldEnabled && isaMigModeField.IsFieldEnabled;
         isaMigPill.SetControlEnabled(enabled);
         if (isaMigLabel != null) isaMigLabel.Opacity = enabled ? 1.0 : 0.45;
-        string? reason = ToolTipService.GetToolTip(isaMigEnabledField) as string;
-        ToolTipService.SetToolTip(isaMigPill, enabled ? null : reason);
+        string? enabledReason = isaMigEnabledField.IsFieldEnabled ? null : ToolTipService.GetToolTip(isaMigEnabledField) as string;
+        string? modeReason = isaMigModeField.IsFieldEnabled ? null : ToolTipService.GetToolTip(isaMigModeField) as string;
+        string? reason = !string.IsNullOrWhiteSpace(enabledReason) && !string.IsNullOrWhiteSpace(modeReason) && !string.Equals(enabledReason, modeReason, StringComparison.Ordinal)
+            ? CoreMessageResolver.CombineActionReasons(enabledReason, modeReason)
+            : enabledReason ?? modeReason;
+        ToolTipService.SetToolTip(isaMigPill, null);
+        if (isaMigPillHost != null) ToolTipService.SetToolTip(isaMigPillHost, enabled ? null : reason);
         if (isaMigLabel != null) ToolTipService.SetToolTip(isaMigLabel, enabled ? null : reason);
     }
 

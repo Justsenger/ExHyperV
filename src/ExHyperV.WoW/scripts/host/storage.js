@@ -1,4 +1,5 @@
 import { t, tf } from '../i18n.js';
+import { normalizeBinaryStorageUnitText } from '../vm-conditions.js';
 import {
   HOST_LED_OTHER_COLOR,
   HOST_SYS,
@@ -34,12 +35,12 @@ function parseStorageRateMb(rateStr) {
 
 function parseStorageSizeGb(sizeStr) {
   const cleaned = String(sizeStr || '0 GB').replaceAll(',', '').trim();
-  const m = cleaned.match(/^([\d.]+)\s*(TB|GB|GiB|MB)$/i);
+  const m = cleaned.match(/^([\d.]+)\s*(TiB|TB|GiB|GB|MiB|MB)$/i);
   if (!m) return 100;
   const val = parseFloat(m[1]) || 0;
   const unit = m[2].toUpperCase();
-  if (unit === 'TB') return val * 1024;
-  if (unit === 'MB') return val / 1024;
+  if (unit === 'TB' || unit === 'TIB') return val * 1024;
+  if (unit === 'MB' || unit === 'MIB') return val / 1024;
   return val || 100;
 }
 
@@ -1534,7 +1535,7 @@ export function renderHostStorageOverview(storageData, focusKeys, hoveredKey) {
                   <span class="host-share-model">${esc(card.disk.name)}</span>
                 </div>
                 <div class="host-share-badges">
-                  <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(card.disk.sizeText)}</span></span>
+                  <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(normalizeBinaryStorageUnitText(card.disk.sizeText))}</span></span>
                   <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(meta.shareBadge)}</span></span>
                   <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(meta.roleBadge)}</span></span>
                 </div>

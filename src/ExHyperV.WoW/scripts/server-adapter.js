@@ -7,11 +7,11 @@
 import { OS_TYPES } from './ui-design-data.js';
 import { createServerClient, pickField } from './server-client.js';
 import { getLocaleTag, t, tf, tk } from './i18n.js';
+import { RUNNING_STATES, isVmRunningState, normalizeVmState } from './vm-state.js';
+import { normalizeWorkspaceConditions } from './vm-conditions.js';
 
 const STORAGE_PROFILES_KEY = 'exhyperv.wow.remoteProfiles';
 const STORAGE_PREFS_KEY = 'exhyperv.wow.remotePrefs';
-
-const RUNNING_STATES = new Set(['Running', 'Starting', 'WaitingToStart', 'Resuming', 'Saving', 'Stopping', 'ShuttingDown', 'Suspending', 'ForceShuttingDown', 'ForceRestarting']);
 
 function mapVmStateText(state) {
   const map = {
@@ -34,10 +34,13 @@ function mapVmStateText(state) {
     ForceShuttingDown: t('正在强制关机'),
     ForceRestarting: t('正在重启'),
     Processing: t('正在处理'),
+    NotApplicable: t('不适用'),
+    InTest: t('测试中'),
+    Deferred: t('已延期'),
     Unknown: t('未知状态'),
     Other: t('其他状态')
   };
-  return map[state] || state || t('已关机');
+  return map[state] || state || t('未知状态');
 }
 
 export function resolveOsDisplay(osType) {
@@ -894,7 +897,7 @@ export function createServerAdapter(hooks = {}) {
 
   async function ensureVmQueryFields() {
     if (vmQueryFieldHandlesPromise) return vmQueryFieldHandlesPromise;
-    vmQueryFieldHandlesPromise = (async () => {
+    const pending = (async () => {
       const entries = await Promise.all(
         VM_DETAIL_QUERY_KEYS.map(async (key) => {
           try {
@@ -910,9 +913,18 @@ export function createServerAdapter(hooks = {}) {
       for (const item of entries) {
         if (item) map[item[0]] = item[1];
       }
+      if (Object.keys(map).length === 0 && VM_DETAIL_QUERY_KEYS.length > 0 && vmQueryFieldHandlesPromise === pending) {
+        vmQueryFieldHandlesPromise = null;
+      }
       return map;
-    })().catch(() => ({}));
-    return vmQueryFieldHandlesPromise;
+    })().catch(() => {
+      if (vmQueryFieldHandlesPromise === pending) {
+        vmQueryFieldHandlesPromise = null;
+      }
+      return {};
+    });
+    vmQueryFieldHandlesPromise = pending;
+    return pending;
   }
 
   async function readVmQueryFieldValues(vmId) {
@@ -1482,8 +1494,11 @@ export function createServerAdapter(hooks = {}) {
   function mapVmInstance(rawVm, existingVm) {
     const id = String(pickField(rawVm, 'Id', 'id') || '');
     const name = String(pickField(rawVm, 'Name', 'name') || id);
-    const stateStr = String(pickField(rawVm, 'State', 'state') || 'PoweredOff');
-    const isRunning = Boolean(pickField(rawVm, 'IsRunning', 'isRunning')) || RUNNING_STATES.has(stateStr);
+    const rawStateField = pickField(rawVm, 'State', 'state');
+    const rawStateTrimmed = rawStateField === null || rawStateField === undefined ? '' : String(rawStateField).trim();
+    const canonicalState = normalizeVmState(rawStateTrimmed);
+    const stateStr = rawStateTrimmed || 'Unknown';
+    const isRunning = Boolean(pickField(rawVm, 'IsRunning', 'isRunning')) || RUNNING_STATES.has(canonicalState) || isVmRunningState(canonicalState);
     const generation = Number(pickField(rawVm, 'Generation', 'generation') || 2);
     const version = String(pickField(rawVm, 'Version', 'version') || '');
     const osType = String(pickField(rawVm, 'OsType', 'osType') || 'Windows');
@@ -1553,8 +1568,9 @@ export function createServerAdapter(hooks = {}) {
       osIcon: osMeta.osIcon,
       osText: osMeta.osText,
       running: isRunning,
+      state: canonicalState,
       stateRaw: stateStr,
-      stateText: mapVmStateText(stateStr),
+      stateText: mapVmStateText(canonicalState),
       uptime: isRunning ? formatTimespanText(rawUptime) : '00:00:00',
       liveUptime: isRunning ? formatTimespanText(rawUptime) : '00:00:00',
       cores,
@@ -3596,6 +3612,8 @@ export function createServerAdapter(hooks = {}) {
         vmId,
         enabled: Boolean(value)
       });
+    } else {
+      throw new Error(tf('不支持的设置项：{0}', String(key ?? '')));
     }
     await loadVmDetails(vmId, true);
   }
@@ -3616,6 +3634,8 @@ export function createServerAdapter(hooks = {}) {
         vmId,
         enabled: Boolean(enabled)
       });
+    } else {
+      throw new Error(tf('不支持的设置项：{0}', String(key ?? '')));
     }
     await loadVmDetails(vmId, true);
   }
@@ -3679,6 +3699,8 @@ export function createServerAdapter(hooks = {}) {
           });
         }
       }
+    } else {
+      throw new Error(tf('不支持的设置项：{0}', String(key ?? '')));
     }
     await loadVmDetails(vmId, true);
   }
@@ -3699,6 +3721,8 @@ export function createServerAdapter(hooks = {}) {
         vmId,
         enable: Boolean(enabled)
       });
+    } else {
+      throw new Error(tf('不支持的设置项：{0}', String(key ?? '')));
     }
     await loadVmDetails(vmId, true);
   }
@@ -3961,11 +3985,12 @@ export function createServerAdapter(hooks = {}) {
         pcieRes,
         gpuAssignsRes,
         sbTemplates,
-        queryFieldVals
+        queryFieldVals,
+        conditionsRes
       ] = await Promise.all([
         safeCall('M:ExHyperV.Services.VmStorageService.GetVmStorageItemsAsync(System.Guid)', args, []),
         safeCall('M:ExHyperV.Services.VmBootService.GetBootOrderAsync(System.Guid)', args, []),
-        safeCall('M:ExHyperV.Services.VmBootService.GetBootNumLockAsync(System.Guid)', args, false),
+        safeCall('M:ExHyperV.Services.VmBootService.GetBootNumLockAsync(System.Guid)', args, null),
         safeCall('M:ExHyperV.Services.VmCheckpointService.GetCheckpointNodesAsync(System.Guid)', args, []),
         safeCall('M:ExHyperV.Services.VmCheckpointService.GetCheckpointsEnabledAsync(System.Guid)', args, true),
         safeCall('M:ExHyperV.Services.VmProcessorService.GetVmProcessorAsync(System.Guid)', args, null),
@@ -3991,9 +4016,11 @@ export function createServerAdapter(hooks = {}) {
         adapterState.secureBootTemplates
           ? Promise.resolve(adapterState.secureBootTemplates)
           : safeCall('M:ExHyperV.Services.VmSecurityService.GetSecureBootTemplatesAsync', {}, []),
-        readVmQueryFieldValues(vmId)
+        readVmQueryFieldValues(vmId),
+        safeCall('M:ExHyperV.Services.VmWorkspaceService.GetConditionsSnapshotAsync(System.Guid,System.Threading.CancellationToken)', args, null)
       ]);
       if (adapterState.mode !== 'live' || !client.isConnected) return null;
+      const conditions = normalizeWorkspaceConditions(conditionsRes);
       const mmioRes = unwrapMmioReply(mmioReply);
       const mmio = normalizeMmioSettings(mmioRes);
       replaceScopeHandles(`vmDetail:${vmId}`, { storageRes, bootRes, cpRes, netAdaptersRes, pcieRes, gpuAssignsRes, mmioReply, mmioRes });
@@ -4170,7 +4197,7 @@ export function createServerAdapter(hooks = {}) {
         disks,
         storageItems,
         bootEntries,
-        numLock: Boolean(numLockRes),
+        numLock: numLockRes === null || numLockRes === undefined ? null : Boolean(numLockRes),
         checkpointNodes,
         checkpointsEnabled: cpEnabledRes !== false,
         hasMountedHistoricalDisk,
@@ -4182,6 +4209,8 @@ export function createServerAdapter(hooks = {}) {
         memStates,
         mmio,
         mmioRaw: mmioRes || null,
+        conditions,
+        vmRevision: conditions?.vmRevision || '',
         affinityState: affinityRes || null,
         networkAdapters,
         sec: secRes || null,
@@ -4224,6 +4253,7 @@ export function createServerAdapter(hooks = {}) {
         if (procValues) vm.processorRaw = procValues;
         if (memValues) vm.memoryRaw = memValues;
         if (mmioRes) vm.mmioRaw = mmioRes;
+        if (detail.vmRevision) vm.vmRevision = detail.vmRevision;
         const diskSpecs = disks.slice(0, 3).map((d) => d.capacityText).filter((t) => t && t !== '--');
         const memLabel = vm.memoryGb > 0 && vm.memoryGb < 1 ? formatBytesCompact(vm.memoryGb * 1024 ** 3) : `${vm.memoryGb.toFixed(vm.memoryGb % 1 === 0 ? 0 : 1)} GB`;
   const parts = [tf('{0} 核', vm.cores), memLabel];

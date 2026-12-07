@@ -311,12 +311,19 @@ public sealed partial class VmStorageSettingsView
         var deleteBtn = DangerButton(L10n.Get("Host_Switches_Delete"),
             () => _ = UiEvent.RunAsync(() => ConfirmAndDeleteMediaAsync(d, what), message => ShowError(message)),
             canDelete);
-        if (!canDelete && !string.IsNullOrEmpty(disabledReason))
-            ToolTipService.SetToolTip(deleteBtn, disabledReason);
+        FrameworkElement deleteHost = deleteBtn;
+        if (!canDelete)
+        {
+            string? deleteTip = !string.IsNullOrEmpty(disabledReason)
+                ? disabledReason
+                : unresolvedChanges.GetValueOrDefault(VmId);
+            if (!string.IsNullOrEmpty(deleteTip))
+                deleteHost = WrapDisabledTooltip(deleteBtn, deleteTip);
+        }
         string deleteLabel = JoinVerbObject(L10n.Get("Storage_DeletePermanently"), what);
         var label = new TextBlock { Text = deleteLabel, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
         if (!canDelete) label.Opacity = 0.45;
-        rows.Add(CardRow(Split(label, deleteBtn)));
+        rows.Add(CardRow(Split(label, deleteHost)));
     }
 
     private static string JoinVerbObject(string prefix, string target) =>

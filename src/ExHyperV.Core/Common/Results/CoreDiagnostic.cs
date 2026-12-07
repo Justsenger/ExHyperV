@@ -138,7 +138,10 @@ public static class CoreErrorClassifier
     private const int HandleDiskFullHr = unchecked((int)0x80070027);
     private const int ElementNotFoundHr = unchecked((int)0x80070490);
     private const int InvalidArgHr = unchecked((int)0x80070057);
+    private const int WbemFailedHr = unchecked((int)0x80041001);
+    private const int WbemOutOfMemoryHr = unchecked((int)0x80041006);
     private static readonly Regex HexCodePattern = new(@"0[xX]([0-9A-Fa-f]{8})", RegexOptions.Compiled);
+    private static readonly Regex DecimalPlaceholderPattern = new(@"%%(\d{1,10})", RegexOptions.Compiled);
     private static readonly Regex RamTokenPattern = new(@"\bRAM\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly string[] MemoryResourceKeywords = ["memory", "内存", "paging file", "页面文件"];
     private static readonly string[] VirtualSwitchResourceKeywords =
@@ -297,10 +300,25 @@ public static class CoreErrorClassifier
         if (source == ApiErrorSource.Wmi && code is (int)ManagementStatus.InvalidParameter or (int)ManagementStatus.InvalidMethodParameters or (int)ManagementStatus.ValueOutOfRange or 4 or 6 or 32773 or 32776)
             return CoreErrorCode.InvalidParameter;
 
-        if (source == ApiErrorSource.Wmi && code is 2 or 32768)
+        if ((source == ApiErrorSource.Wmi && code is 2 or 32768)
+            || ContainsEmbeddedCode(description, exception, WbemFailedHr))
             return CoreErrorCode.MethodFailed;
 
         return CoreErrorCode.None;
+    }
+
+    private static bool ContainsEmbeddedCode(string? description, Exception? exception, int targetCode)
+    {
+        var seen = new HashSet<int>();
+        if (!string.IsNullOrWhiteSpace(description))
+            CollectHexCodes(description, seen);
+        Exception? cur = exception;
+        for (int depth = 0; depth < 6 && cur != null; depth++, cur = cur.InnerException)
+        {
+            if (cur.HResult != 0) seen.Add(cur.HResult);
+            if (!string.IsNullOrWhiteSpace(cur.Message)) CollectHexCodes(cur.Message, seen);
+        }
+        return seen.Contains(targetCode);
     }
 
     private static CoreErrorCode ClassifyEmbeddedHResults(string? description, Exception? exception, int wmiCode, ApiErrorSource source)
@@ -321,7 +339,7 @@ public static class CoreErrorClassifier
             if (IsUnavailableCode(hr, ApiErrorSource.Com))
                 return CoreErrorCode.VmmsUnavailableOrShuttingDown;
         }
-        if (seen.Contains(OutOfMemoryHr))
+        if (seen.Contains(OutOfMemoryHr) || seen.Contains(WbemOutOfMemoryHr))
             return CoreErrorCode.InsufficientMemory;
         if (seen.Contains(NoSystemResourcesHr))
         {
@@ -331,9 +349,16 @@ public static class CoreErrorClassifier
         }
         if (seen.Contains(VhdChainBrokenHr))
             return CoreErrorCode.DifferencingParentNotFound;
-        if (seen.Contains(NotSupportedHr) || seen.Contains(HvInvalidParameterHr))
+        if (seen.Contains(NotSupportedHr)
+            || seen.Contains(HvInvalidParameterHr)
+            || seen.Contains((int)ManagementStatus.NotSupported)
+            || seen.Contains((int)ManagementStatus.InvalidClass)
+            || seen.Contains((int)ManagementStatus.MethodNotImplemented)
+            || seen.Contains((int)ManagementStatus.ProviderNotCapable))
             return CoreErrorCode.Unsupported;
-        if (seen.Contains(AccessDeniedHr))
+        if (seen.Contains(AccessDeniedHr)
+            || seen.Contains((int)ManagementStatus.AccessDenied)
+            || seen.Contains((int)ManagementStatus.PrivilegeNotHeld))
             return CoreErrorCode.AccessDenied;
         if (seen.Contains(SharingViolationHr) || seen.Contains(LockViolationHr))
             return CoreErrorCode.FileInUse;
@@ -341,9 +366,15 @@ public static class CoreErrorClassifier
             return CoreErrorCode.FileNotFound;
         if (seen.Contains(DiskFullHr) || seen.Contains(HandleDiskFullHr))
             return CoreErrorCode.DiskFull;
-        if (seen.Contains(ElementNotFoundHr))
+        if (seen.Contains(ElementNotFoundHr)
+            || seen.Contains((int)ManagementStatus.NotFound)
+            || seen.Contains((int)ManagementStatus.InvalidNamespace)
+            || seen.Contains((int)ManagementStatus.InvalidObject))
             return CoreErrorCode.NotFound;
-        if (seen.Contains(InvalidArgHr))
+        if (seen.Contains(InvalidArgHr)
+            || seen.Contains((int)ManagementStatus.InvalidParameter)
+            || seen.Contains((int)ManagementStatus.InvalidMethodParameters)
+            || seen.Contains((int)ManagementStatus.ValueOutOfRange))
             return CoreErrorCode.InvalidParameter;
         return CoreErrorCode.None;
     }
@@ -354,6 +385,13 @@ public static class CoreErrorClassifier
         {
             if (uint.TryParse(match.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint value))
                 sink.Add(unchecked((int)value));
+        }
+
+        foreach (Match match in DecimalPlaceholderPattern.Matches(text))
+        {
+            if (uint.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint decValue)
+                && decValue >= 0x80000000u)
+                sink.Add(unchecked((int)decValue));
         }
     }
 

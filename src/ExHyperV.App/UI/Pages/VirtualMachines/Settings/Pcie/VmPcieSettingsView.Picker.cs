@@ -73,7 +73,7 @@ public sealed partial class VmPcieSettingsView
             pickerAddButton = Command(T("Add"), () => _ = RunFlowSegmentAsync(StartFlowAsync), accent: true);
             pickerHeaderActions = Actions(Command(T("Back"), RenderList), pickerAddButton);
         }
-        pickerAddButton.IsEnabled = selected.Count != 0;
+        pickerAddButton.IsEnabled = power == VmState.PoweredOff && selected.Count != 0;
         if (enteringPicker)
             SetHeaderTrailingAction(pickerHeaderActions);
         var add = pickerAddButton;
@@ -109,7 +109,7 @@ public sealed partial class VmPcieSettingsView
             {
                 if (check.IsChecked == true) selected.Add(d);
                 else selected.Remove(d);
-                add.IsEnabled = selected.Count != 0;
+                add.IsEnabled = power == VmState.PoweredOff && selected.Count != 0;
             };
             body.Children.Add(card);
         }

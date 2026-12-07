@@ -41,7 +41,21 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
     private VmState power;
     private VmState? powerDuringLoad;
     private bool CanWrite => loadedSnapshot && !IsStopped && !UncertainOperations.ContainsKey(VmId);
-    private string? MacLock => VmNetworkService.GetMacModificationCondition(power).CanModify ? null : L10n.Get("Net_StaticMacRequiresShutdown");
+    private string? MacLock => VmNetworkService.GetMacModificationCondition(power).CanModify
+        ? null
+        : CoreMessageResolver.ResolveConditionReason(VmNetworkService.GetMacModificationCondition(power)) ?? L10n.Get("Net_StaticMacRequiresShutdown");
+
+    private Task UnlockAndReloadAsync()
+    {
+        UncertainOperations.TryRemove(VmId, out _);
+        SettingsCache.Invalidate(VmId, VmSettingsCache.NetworkAdapters);
+        return RunAsync(LoadAsync);
+    }
+
+    protected override void OnPowerStateChanged(VmState resolvedPower, bool isActiveView)
+    {
+        UpdatePowerState(resolvedPower);
+    }
 
     public VmNetworkSettingsView(Guid vmId) : base(vmId)
     {
@@ -135,7 +149,8 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             policy = null;
             RenderList();
         }
-        if (UncertainOperations.TryGetValue(VmId, out var blocked)) ShowError(blocked);
+        if (UncertainOperations.TryGetValue(VmId, out var blocked))
+            ShowError(blocked, L10n.Get("Common_Reload"), UnlockAndReloadAsync);
         if (switches.Count > 0 && adapters.Count > 0) TrackBackground(CompleteSwitchModesAsync(adapters));
     }
 
@@ -166,7 +181,10 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             if (MacLock != null && policy.MacChanged) policy.RestoreMac();
             RenderPolicy();
         }
-        else if (running != wasRunning) RefreshListIps();
+        else
+        {
+            RenderList();
+        }
     }
 
     private async Task CompleteSwitchModesAsync(IReadOnlyList<VmNetworkAdapter> snapshot)
@@ -263,8 +281,10 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         RefreshListIps();
     }
 
-    private Button BuildAddRowCard(bool isEmpty)
+    private UIElement BuildAddRowCard(bool isEmpty)
     {
+        var addCondition = VmNetworkService.GetAddAdapterModificationCondition(generation, isLegacy: false, hasStaticMac: false, power);
+        bool canAdd = CanWrite && addCondition.CanModify;
         var rowGrid = new Grid { ColumnSpacing = 12 };
         rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -312,9 +332,19 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             CornerRadius = new(8),
             Padding = new(16, 12, 16, 12),
             MinHeight = 64,
-            IsEnabled = CanWrite
+            IsEnabled = canAdd
         };
         button.Click += (_, _) => OpenAdd();
+        if (!addCondition.CanModify && CanWrite)
+        {
+            var wrapper = new Border
+            {
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Child = button
+            };
+            ToolTipService.SetToolTip(wrapper, CoreMessageResolver.ResolveConditionReason(addCondition));
+            return wrapper;
+        }
         return button;
     }
 
@@ -327,12 +357,29 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1
         });
         var label = heading;
+        var removeCondition = VmNetworkService.GetRemoveAdapterModificationCondition(generation, adapter.IsLegacy, power);
         var configure = IconButton(this, "\uF6AA", L10n.Get("Net_ConfigurePort"), () => OpenPolicy(adapter), useFluentFont: true);
         var remove = IconButton(this, "\uF60A", L10n.Get("Net_RemoveAdapter"), async () => await RunAsync(() => RemoveAsync(adapter)), useFluentFont: true);
-        configure.IsEnabled = remove.IsEnabled = CanWrite;
+        configure.IsEnabled = CanWrite;
+        remove.IsEnabled = CanWrite && removeCondition.CanModify;
         ((FontIcon)configure.Content).FontSize = ((FontIcon)remove.Content).FontSize = 16;
         configure.Tapped += (_, e) => e.Handled = true;
         remove.Tapped += (_, e) => e.Handled = true;
+        UIElement removeHost = remove;
+        if (!removeCondition.CanModify)
+        {
+            var removeTip = CoreMessageResolver.ResolveConditionReason(removeCondition);
+            if (!string.IsNullOrWhiteSpace(removeTip))
+            {
+                var wrapper = new Border
+                {
+                    Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                    Child = remove
+                };
+                ToolTipService.SetToolTip(wrapper, removeTip);
+                removeHost = wrapper;
+            }
+        }
 
         var chevronIcon = new FontIcon
         {
@@ -347,7 +394,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"], Content = chevronIcon
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chevron, expanded ? L10n.Get("Net_CollapseDetails") : L10n.Get("Net_ExpandDetails"));
-        var actions = Actions(6, configure, remove, chevron);
+        var actions = Actions(6, configure, removeHost, chevron);
 
         var headerGrid = new Grid { ColumnSpacing = 12 };
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -521,7 +568,9 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             ShowError(detail, L10n.Get("Common_Reload"), () => RunAsync(LoadAsync));
             return;
         }
-        if (error != null) ShowError(UncertainOperations.GetValueOrDefault(VmId) ?? error);
+        if (UncertainOperations.TryGetValue(VmId, out var uncertainMessage))
+            ShowError(uncertainMessage, L10n.Get("Common_Reload"), UnlockAndReloadAsync);
+        else if (error != null) ShowError(error);
         else if (!IsStopped) ShowAppliedToast(success);
     }
 }

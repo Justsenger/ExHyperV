@@ -770,7 +770,10 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         }
         if (row.Get(VmIdentityFields.State) is { HasValue: true } status)
         {
+            bool powerChanged = state.HasValue && status.Value != state.Value;
             if (status.Value != state) runtimeVersion++;
+            if (powerChanged && current != null)
+                cache?.Settings.InvalidateVm(current.Id);
             if (status.Value == VmState.Running && state is not null and not VmState.Running)
             {
                 ClearOverviewMetricsOnStart();
@@ -957,15 +960,15 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                 }
                 else if (CurrentVmOperation())
                 {
-                    ShowError(CoreMessageResolver.ResolveError(failure));
+                    ShowError(CoreMessageResolver.PresentError(failure));
                 }
             }
             else if (session.Stage == VmPowerOperationStage.Failed && CurrentVmOperation())
             {
-                ShowError(session.Error);
+                ShowError(CoreMessageResolver.PresentRaw(session.Error));
             }
         }
-        catch (Exception ex) { if (CurrentVmOperation()) ShowError(CoreMessageResolver.ResolveException(ex)); }
+        catch (Exception ex) { if (CurrentVmOperation()) ShowError(CoreMessageResolver.PresentException(ex)); }
         finally
         {
             if (generation == powerGeneration)
@@ -973,7 +976,11 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                 activePowerVmId = null;
                 activePowerAction = null;
                 if (state != null) UpdatePowerAppearance();
-                else PowerButton.IsEnabled = true;
+                else
+                {
+                    PowerButton.IsEnabled = false;
+                    PowerMenu.IsEnabled = false;
+                }
             }
         }
     }
@@ -1074,12 +1081,15 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
 
     void IDashboardFeedbackHost.ShowSuccessToast(string? text) => ShowSuccessToast(text);
     void IDashboardFeedbackHost.HideSuccessToast() => HideSuccessToast();
-    void IDashboardFeedbackHost.ShowSettingsNotice(string? text, InfoBarSeverity severity, Button? actionButton)
+    void IDashboardFeedbackHost.ShowSettingsNotice(string? text, InfoBarSeverity severity, Button? actionButton) =>
+        ((IDashboardFeedbackHost)this).ShowSettingsNotice(text, severity, actionButton, null);
+
+    void IDashboardFeedbackHost.ShowSettingsNotice(string? text, InfoBarSeverity severity, Button? actionButton, string? detail)
     {
         HideSuccessToast();
         transientServiceBanner = false;
         activeNoticeOrigin = NoticeOrigin.Settings;
-        DashboardNoticeBanner.Show(text, severity, actionButton);
+        DashboardNoticeBanner.Show(text, severity, actionButton, detail);
     }
 
     void IDashboardFeedbackHost.ClearSettingsNotice() => ClearSettingsNotice();
@@ -1116,13 +1126,16 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         OverlaySuccessToast.Hide();
     }
 
-    private void ShowError(string? message, InfoBarSeverity severity = InfoBarSeverity.Error)
+    private void ShowError(string? message, InfoBarSeverity severity = InfoBarSeverity.Error, string? detail = null)
     {
         HideSuccessToast();
         activeNoticeOrigin = NoticeOrigin.Dashboard;
         if (severity != InfoBarSeverity.Warning) transientServiceBanner = false;
-        DashboardNoticeBanner.Show(message, severity);
+        DashboardNoticeBanner.Show(message, severity, detail: detail);
     }
+
+    private void ShowError(ExHyperV.Tools.PresentedError presented, InfoBarSeverity severity = InfoBarSeverity.Error) =>
+        ShowError(presented.Summary, severity, presented.Detail);
 
     private void ClearDashboardErrorBanner()
     {

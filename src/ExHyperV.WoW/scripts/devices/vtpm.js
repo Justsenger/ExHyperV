@@ -1,4 +1,7 @@
 import { t, tf } from '../i18n.js';
+import { isVmPoweredOff } from '../vm-state.js';
+import { getVmFieldCondition } from '../vm-conditions.js';
+import { renderSchemaToggleCardsHtml, resolveSchemaFieldCondition } from '../ui-schema-renderer.js';
 import {
   ST_PARENT_BADGE_GLYPHS,
   escapeDeviceHtml,
@@ -434,7 +437,7 @@ function buildVtpmInfobarHtml({
     return renderStorageInlineBannerHtml({
       severity: 'warning',
       text: t('虚拟机可能从其他宿主机拷贝而来，需重新绑定后才可启动'),
-      actionHtml: `<button class="winui-btn st-pinspect-fix-btn" id="vtpmRebindHostBtn" type="button">${t('重新绑定当前宿主机')}</button>`
+      actionHtml: `<button class="winui-btn st-pinspect-fix-btn" id="vtpmRebindHostBtn" type="button" ${isRunning ? `disabled title="${escapeDeviceHtml(t('需要先关闭虚拟机'))}"` : ''}>${t('重新绑定当前宿主机')}</button>`
     });
   }
   if (isShielded && (!isSettingsView || settingsTab === 'policy')) {
@@ -476,7 +479,8 @@ export function renderVtpmWorkbench(host, ctx) {
     ? ((state.vtpmByVm ||= {})[vm.id] = structuredClone(INITIAL_VTPM_BY_VM[vm.id]))
     : ensureVtpmForVm(state, vm, INITIAL_VTPM_BY_VM);
   const isLiveVtpm = Boolean(ctx.isLive && ctx.serverAdapter);
-  const rawLiveVtpm = ctx.isLive ? (ctx.serverAdapter?.state?.vmDetailsByVm?.[vm.id]?.vtpm || null) : null;
+  const vmDetail = ctx.vmDetail ?? (vm?.id ? (ctx.getVmDetail?.(vm.id) ?? ctx.serverAdapter?.state?.vmDetailsByVm?.[vm.id] ?? null) : null);
+  const rawLiveVtpm = ctx.isLive ? (vmDetail?.vtpm || null) : null;
   const rawLiveHosts = Array.isArray(rawLiveVtpm?.AuthorizedHosts ?? rawLiveVtpm?.authorizedHosts)
     ? (rawLiveVtpm.AuthorizedHosts ?? rawLiveVtpm.authorizedHosts)
     : null;
@@ -504,12 +508,23 @@ export function renderVtpmWorkbench(host, ctx) {
   ).trim();
   const adv = state.advSettings;
   const isGen1 = vm?.generation === 1 || vm?.gen === 1;
-  const isRunning = Boolean(vm?.running);
+  const isRunning = !isVmPoweredOff(vm);
   const isBusy = Boolean(state.vtpmBusy);
   const isShielded = !isGen1 && Boolean(adv.shielding);
   const isTpmEnabled = !isGen1 && Boolean(adv.tpmEnabled);
   const isEncryptEnabled = !isGen1 && Boolean(adv.encryptState);
-  const canToggleTpm = !isGen1 && !isRunning && !isShielded && !isBusy;
+  const tpmCond = getVmFieldCondition(vm, vmDetail, 'Security.Tpm', () => ({
+    canModify: !isGen1 && !isRunning && !isShielded,
+    isHardUnsupported: isGen1,
+    reason: isGen1
+      ? t('仅第 2 代虚拟机支持 vTPM')
+      : isRunning
+        ? t('关闭虚拟机后可修改')
+        : isShielded
+          ? t('已由受防护模式锁定开启')
+          : ''
+  }));
+  const canToggleTpm = tpmCond.canModify && !isBusy;
   const kpMissingWhenEnabled = isTpmEnabled && !hasLocalKey;
   const authorizedHosts = isGen1
     ? []
@@ -574,7 +589,12 @@ export function renderVtpmWorkbench(host, ctx) {
   if (state.vtpmMode === 'settings') {
     const canModifyCommon = !isGen1 && !isRunning && !isShielded && !isBusy;
     const canModifyTpmPolicies = canModifyCommon && isTpmEnabled;
-    const canResetKey = !isGen1 && !isRunning && !isBusy;
+    const manageKeysCond = getVmFieldCondition(vm, vmDetail, 'Vtpm.ManageKeys', () => ({
+      canModify: !isGen1 && !isRunning,
+      isHardUnsupported: isGen1,
+      reason: isGen1 ? t('仅第 2 代虚拟机支持') : isRunning ? t('关闭虚拟机后可修改') : ''
+    }));
+    const canResetKey = manageKeysCond.canModify && !isBusy;
     const canRestoreKey = canResetKey && Boolean(vtpm.hasPreviousKey);
     const canExportCert = !isGen1 && !isBusy;
     const canImportCert = canResetKey && Boolean(hasLocalKey);
@@ -589,67 +609,76 @@ export function renderVtpmWorkbench(host, ctx) {
     const vbsOptOutVal = readNullablePolicy('vbsOptOut', 'VirtualizationBasedSecurityOptOut', 'virtualizationBasedSecurityOptOut');
     const migratableDisabledVal = readNullablePolicy('migratableDisabled', 'MigrationDisabled', 'migrationDisabled');
     const unknownPolicyTip = t('当前宿主机未提供可识别的策略值');
+    const policyStateByKey = new Map();
+    const policyCardsHtml = renderSchemaToggleCardsHtml('vm.vtpm.policies', {
+      t,
+      renderSettingLabelHtml,
+      resolveItem(item, { title }) {
+        let rawValue = null;
+        let checked = false;
+        let fallbackReason = '';
+        let cond = null;
 
-    const policySpecs = [
-      {
-        key: 'bindHostTpm',
-        title: t('绑定宿主机物理 TPM'),
-        desc: t('将解锁密钥绑定到当前宿主机主板的物理 TPM 芯片，整机拷贝到其他宿主机将无法启动，更换主板后也无法解锁'),
-        rawValue: bindHostTpmVal,
-        checked: isTpmEnabled && bindHostTpmVal === true,
-        enabled: canModifyTpmPolicies && bindHostTpmVal !== null,
-        disabledTip: lockReason || (bindHostTpmVal === null ? unknownPolicyTip : t('需先开启 vTPM 后才可修改')),
-        reasonTone: isGen1 || bindHostTpmVal === null ? 'hard' : 'action',
-        span2: false
-      },
-      {
-        key: 'vbsOptOut',
-        title: t('禁用 VBS'),
-        desc: t('关闭虚拟机内部的基于虚拟化的安全（VBS，如内核隔离与内存完整性），仅在兼容排障时开启'),
-        rawValue: vbsOptOutVal,
-        checked: !isGen1 && vbsOptOutVal === true,
-        enabled: canModifyCommon && vbsOptOutVal !== null,
-        disabledTip: lockReason || (vbsOptOutVal === null ? unknownPolicyTip : ''),
-        reasonTone: isGen1 || vbsOptOutVal === null ? 'hard' : 'action',
-        span2: false
-      },
-      {
-        key: 'migratableDisabled',
-        title: t('禁止跨宿主机迁移'),
-        desc: t('限制此虚拟机禁止在多台 Hyper-V 宿主机之间进行实时迁移或导出受保护状态'),
-        rawValue: migratableDisabledVal,
-        checked: !isGen1 && migratableDisabledVal === true,
-        enabled: canModifyCommon && migratableDisabledVal !== null,
-        disabledTip: lockReason || (migratableDisabledVal === null ? unknownPolicyTip : ''),
-        reasonTone: isGen1 || migratableDisabledVal === null ? 'hard' : 'action',
-        span2: true
+        if (item.id === 'bindToHostTpm') {
+          rawValue = bindHostTpmVal;
+          fallbackReason = lockReason || (bindHostTpmVal === null ? unknownPolicyTip : t('需先开启 vTPM 后才可修改'));
+          cond = resolveSchemaFieldCondition(vm, vmDetail, item, () => ({
+            available: bindHostTpmVal !== null,
+            canModify: canModifyTpmPolicies && bindHostTpmVal !== null,
+            isHardUnsupported: isGen1 || bindHostTpmVal === null,
+            reason: fallbackReason
+          }));
+          checked = isTpmEnabled && bindHostTpmVal === true;
+        } else if (item.id === 'vbsOptOut') {
+          rawValue = vbsOptOutVal;
+          fallbackReason = lockReason || (vbsOptOutVal === null ? unknownPolicyTip : '');
+          cond = resolveSchemaFieldCondition(vm, vmDetail, item, () => ({
+            available: vbsOptOutVal !== null,
+            canModify: canModifyCommon && vbsOptOutVal !== null,
+            isHardUnsupported: isGen1 || vbsOptOutVal === null,
+            reason: fallbackReason
+          }));
+          checked = !isGen1 && vbsOptOutVal === true;
+        } else if (item.id === 'migrationDisabled') {
+          rawValue = migratableDisabledVal;
+          fallbackReason = lockReason || (migratableDisabledVal === null ? unknownPolicyTip : '');
+          cond = resolveSchemaFieldCondition(vm, vmDetail, item, () => ({
+            available: migratableDisabledVal !== null,
+            canModify: canModifyCommon && migratableDisabledVal !== null,
+            isHardUnsupported: isGen1 || migratableDisabledVal === null,
+            reason: fallbackReason
+          }));
+          checked = !isGen1 && migratableDisabledVal === true;
+        } else {
+          return { visible: false };
+        }
+
+        const enabled = cond.canModify && !isBusy;
+        const disabledTip = (cond.source === 'server' && cond.reason) ? cond.reason : fallbackReason;
+        policyStateByKey.set(item.wowSettingKey, { rawValue, enabled });
+
+        return {
+          checked,
+          cond,
+          busy: isBusy,
+          locked: !enabled,
+          fallbackReason: disabledTip,
+          showReasonWhenBusy: true,
+          lockedSwitchClass: 'disabled',
+          switchDisabledAttr: `aria-disabled="${!enabled}"`,
+          customAttrHtml: [
+            'data-custom-switch="true"',
+            rawValue === null ? 'data-nullable-state="null"' : '',
+            'role="switch"',
+            `tabindex="${enabled ? '0' : '-1'}"`,
+            `aria-checked="${rawValue === null ? 'mixed' : Boolean(checked)}"`,
+            `title="${escapeDeviceHtml(enabled ? tf('切换{0}', title) : disabledTip)}"`
+          ]
+            .filter(Boolean)
+            .join(' ')
+        };
       }
-    ];
-
-    const policyCardsHtml = policySpecs
-      .map(
-        (item) => `
-          <div class="isa-card uniform-1row ${item.span2 ? 'span-2' : ''} ${item.enabled ? '' : 'is-disabled'}">
-            <div class="isa-card-row">
-              ${renderSettingLabelHtml(item.title, item.desc, item.enabled ? '' : item.disabledTip, item.reasonTone)}
-              <div
-                class="winui-switch ${item.checked ? 'on' : ''} ${item.enabled ? '' : 'disabled'}"
-                data-vtpm-policy-key="${item.key}"
-                data-custom-switch="true"
-                ${item.rawValue === null ? 'data-nullable-state="null"' : ''}
-                role="switch"
-                tabindex="${item.enabled ? '0' : '-1'}"
-                aria-checked="${item.rawValue === null ? 'mixed' : Boolean(item.checked)}"
-                aria-disabled="${!item.enabled}"
-                title="${escapeDeviceHtml(item.enabled ? tf('切换{0}', item.title) : item.disabledTip)}"
-              >
-                <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-              </div>
-            </div>
-          </div>
-        `
-      )
-      .join('');
+    });
 
     const unboundLocalStripHtml =
       !isGen1 && !hasLocalKey && !keyReadError && localSigningThumbprint
@@ -1007,7 +1036,7 @@ export function renderVtpmWorkbench(host, ctx) {
       const handlePolicyToggle = async () => {
         if (state.vtpmBusy) return;
         const key = sw.getAttribute('data-vtpm-policy-key');
-        const spec = policySpecs.find((p) => p.key === key);
+        const spec = policyStateByKey.get(key);
         if (!spec || !spec.enabled || spec.rawValue === null) return;
         const nextVal = !(spec.rawValue === true);
         if (isLiveVtpm) {
@@ -1108,7 +1137,9 @@ export function renderVtpmWorkbench(host, ctx) {
   const vmgsPath = !isGen1 && guestStateFileReal ? guestStateFileReal : '';
   const vmgsText = isGen1 ? t('不适用') : vmgsPath || guestStateDesc || t('未生成');
 
-  const switchTooltip = isGen1
+  const switchTooltip = !tpmCond.canModify && tpmCond.source === 'server' && tpmCond.reason
+    ? tpmCond.reason
+    : isGen1
     ? t('仅第 2 代虚拟机支持 vTPM')
     : isRunning
       ? t('关闭虚拟机后可修改')

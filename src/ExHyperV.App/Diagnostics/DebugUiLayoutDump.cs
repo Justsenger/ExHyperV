@@ -6,6 +6,7 @@ using ExHyperV.App.UI.Shared.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
@@ -120,7 +121,7 @@ internal static class DebugUiLayoutDump
 
         var catalog = new BrushCatalog(root.ActualTheme);
         var nodes = new List<NodeEntry>(512);
-        Walk(root, root, rootBounds, contentRect, catalog, regionHint: "window", cumulativeOpacity: 1.0, depth: 0, nodes, default);
+        Walk(root, root, rootBounds, contentRect, catalog, regionHint: "window", cumulativeOpacity: 1.0, ancestorEnabled: true, depth: 0, nodes, default);
 
         if (root.XamlRoot != null)
         {
@@ -130,7 +131,7 @@ internal static class DebugUiLayoutDump
                 if (popup.Visibility != Visibility.Visible || popup.Child is not FrameworkElement popupChild) continue;
                 if (popupChild.ActualWidth < 0.5 || popupChild.ActualHeight < 0.5) continue;
                 Point fallbackOffset = new(popup.HorizontalOffset, popup.VerticalOffset);
-                Walk(popupChild, root, rootBounds, contentRect, catalog, regionHint: "overlay", cumulativeOpacity: popup.Opacity, depth: 1, nodes, fallbackOffset);
+                Walk(popupChild, root, rootBounds, contentRect, catalog, regionHint: "overlay", cumulativeOpacity: popup.Opacity, ancestorEnabled: true, depth: 1, nodes, fallbackOffset);
             }
         }
 
@@ -186,6 +187,7 @@ internal static class DebugUiLayoutDump
         BrushCatalog catalog,
         string regionHint,
         double cumulativeOpacity,
+        bool ancestorEnabled,
         int depth,
         List<NodeEntry> output,
         Point fallbackPopupOffset)
@@ -197,6 +199,8 @@ internal static class DebugUiLayoutDump
             cumulativeOpacity *= uie.Opacity;
             if (cumulativeOpacity < 0.02) return;
         }
+
+        bool nextAncestorEnabled = ancestorEnabled && (current is not Control walkCtrl || walkCtrl.IsEnabled);
 
         Rect nextClip = clipBounds;
         string region = regionHint;
@@ -217,7 +221,7 @@ internal static class DebugUiLayoutDump
                     if (fe is ScrollViewer || fe.Name is "ShellFrame" or "PageContent")
                         nextClip = visible;
 
-                    if (TryBuildNode(fe, bounds, contentFrame, region, cumulativeOpacity, depth, catalog, out var entry))
+                    if (TryBuildNode(fe, bounds, contentFrame, region, cumulativeOpacity, ancestorEnabled, depth, catalog, out var entry))
                         output.Add(entry);
                 }
                 else if (fe is ScrollViewer)
@@ -235,14 +239,14 @@ internal static class DebugUiLayoutDump
             {
                 int childCount = VisualTreeHelper.GetChildrenCount(current);
                 for (int i = 0; i < childCount; i++)
-                    Walk(VisualTreeHelper.GetChild(current, i), root, nextClip, contentFrame, catalog, region, cumulativeOpacity, depth + 1, output, fallbackPopupOffset);
+                    Walk(VisualTreeHelper.GetChild(current, i), root, nextClip, contentFrame, catalog, region, cumulativeOpacity, nextAncestorEnabled, depth + 1, output, fallbackPopupOffset);
             }
             return;
         }
 
         int count = VisualTreeHelper.GetChildrenCount(current);
         for (int i = 0; i < count; i++)
-            Walk(VisualTreeHelper.GetChild(current, i), root, nextClip, contentFrame, catalog, region, cumulativeOpacity, depth + 1, output, fallbackPopupOffset);
+            Walk(VisualTreeHelper.GetChild(current, i), root, nextClip, contentFrame, catalog, region, cumulativeOpacity, nextAncestorEnabled, depth + 1, output, fallbackPopupOffset);
     }
 
     private static bool IsAtomicControl(DependencyObject obj) =>
@@ -259,6 +263,7 @@ internal static class DebugUiLayoutDump
         Rect contentFrame,
         string region,
         double opacity,
+        bool ancestorEnabled,
         int depth,
         BrushCatalog catalog,
         out NodeEntry node)
@@ -267,6 +272,8 @@ internal static class DebugUiLayoutDump
         string typeName = fe.GetType().Name;
         string name = fe.Name ?? "";
         string autoId = AutomationProperties.GetAutomationId(fe) ?? "";
+        string? autoName = AutomationProperties.GetName(fe);
+        if (string.IsNullOrWhiteSpace(autoName)) autoName = null;
 
         // Skip internal WinUI template chrome wrappers unless they carry explicit style/identity.
         if (string.IsNullOrEmpty(name) && string.IsNullOrEmpty(autoId) &&
@@ -283,8 +290,9 @@ internal static class DebugUiLayoutDump
         double? fontSize = null;
         int? fontWeight = null;
         string? fontFamily = null, text = null, glyph = null, orientation = null, imageSource = null;
+        string? controlKind = null, label = null;
         double? spacing = null, rowSpacing = null, colSpacing = null;
-        bool? isOn = null, isEnabled = null;
+        bool? isOn = null, isChecked = null, isEnabled = null;
 
         switch (fe)
         {
@@ -335,8 +343,20 @@ internal static class DebugUiLayoutDump
                 borderThickness = b.BorderThickness;
                 cornerRadius = b.CornerRadius;
                 padding = b.Padding;
-                if (bgHex == null && borderHex == null && string.IsNullOrEmpty(name) && string.IsNullOrEmpty(autoId))
+                if (IsSegmentedPillOptionBorder(b, out TextBlock? pillOptionText))
+                {
+                    controlKind = "pill";
+                    label = pillOptionText!.Text?.Trim();
+                    if (string.IsNullOrEmpty(label)) label = null;
+                    var (_, pillFgKey, _) = catalog.Resolve(pillOptionText.Foreground, 1.0);
+                    bool optionLocallyDisabled = string.Equals(pillFgKey, "TextFillColorDisabledBrush", StringComparison.Ordinal);
+                    isEnabled = ComputeEffectiveEnabled(b, ancestorEnabled) && !optionLocallyDisabled;
+                    isChecked = bgHex != null;
+                }
+                else if (bgHex == null && borderHex == null && string.IsNullOrEmpty(name) && string.IsNullOrEmpty(autoId))
+                {
                     return false;
+                }
                 break;
 
             case StackPanel sp:
@@ -371,12 +391,16 @@ internal static class DebugUiLayoutDump
                 break;
 
             case ToggleSwitch ts:
+                controlKind = "switch";
                 isOn = ts.IsOn;
-                isEnabled = ts.IsEnabled;
+                isEnabled = ComputeEffectiveEnabled(ts, ancestorEnabled);
                 text = (ts.Header as string)?.Trim();
+                if (string.IsNullOrEmpty(text)) text = null;
+                label = text ?? autoName ?? FindEnclosingRowLabel(ts);
                 break;
 
             case TextBox tbox:
+                controlKind = "textbox";
                 text = tbox.Text;
                 if (string.IsNullOrEmpty(text)) text = tbox.PlaceholderText;
                 fontSize = Math.Round(tbox.FontSize, 2);
@@ -384,17 +408,20 @@ internal static class DebugUiLayoutDump
                 (borderHex, borderKey, customBorder) = catalog.Resolve(tbox.BorderBrush, opacity);
                 cornerRadius = tbox.CornerRadius;
                 padding = tbox.Padding;
-                isEnabled = tbox.IsEnabled;
+                isEnabled = ComputeEffectiveEnabled(tbox, ancestorEnabled);
+                label = autoName ?? FindEnclosingRowLabel(tbox) ?? (string.IsNullOrWhiteSpace(tbox.PlaceholderText) ? null : tbox.PlaceholderText.Trim());
                 break;
 
             case ComboBox cb:
+                controlKind = "combobox";
                 text = cb.SelectedItem?.ToString() ?? cb.PlaceholderText;
                 fontSize = Math.Round(cb.FontSize, 2);
                 (bgHex, bgKey, customBg) = catalog.Resolve(cb.Background, opacity);
                 (borderHex, borderKey, customBorder) = catalog.Resolve(cb.BorderBrush, opacity);
                 cornerRadius = cb.CornerRadius;
                 padding = cb.Padding;
-                isEnabled = cb.IsEnabled;
+                isEnabled = ComputeEffectiveEnabled(cb, ancestorEnabled);
+                label = autoName ?? FindEnclosingRowLabel(cb) ?? (string.IsNullOrWhiteSpace(text) ? null : text.Trim());
                 break;
 
             case Control ctrl:
@@ -406,10 +433,49 @@ internal static class DebugUiLayoutDump
                 padding = ctrl.Padding;
                 fontSize = Math.Round(ctrl.FontSize, 2);
                 fontWeight = ctrl.FontWeight.Weight;
-                isEnabled = ctrl.IsEnabled;
+                isEnabled = ComputeEffectiveEnabled(ctrl, ancestorEnabled);
                 if (ctrl is ContentControl { Content: string s } && !string.IsNullOrWhiteSpace(s))
                     text = s.Trim();
-                bool isSharedOrInteractive = ctrl is Button or Microsoft.UI.Xaml.Controls.Primitives.ToggleButton or ComboBox or Slider or CheckBox or RadioButton or ListViewItem
+                switch (ctrl)
+                {
+                    case SettingsSegmentedPill:
+                        controlKind = "pill-group";
+                        label = autoName ?? FindEnclosingRowLabel(ctrl);
+                        break;
+                    case Slider or SettingsEnergySlider:
+                        controlKind = "slider";
+                        label = autoName ?? FindEnclosingRowLabel(ctrl);
+                        break;
+                    case NumberBox or PasswordBox or AutoSuggestBox:
+                        controlKind = "textbox";
+                        label = autoName ?? FindEnclosingRowLabel(ctrl);
+                        break;
+                    case CheckBox chk:
+                        controlKind = "checkbox";
+                        isChecked = chk.IsChecked == true;
+                        label = text ?? ExtractContentText(chk) ?? autoName;
+                        break;
+                    case RadioButton rb:
+                        controlKind = "radio";
+                        isChecked = rb.IsChecked == true;
+                        label = text ?? ExtractContentText(rb) ?? autoName;
+                        break;
+                    case ToggleButton tbtn:
+                        controlKind = "button";
+                        isChecked = tbtn.IsChecked == true;
+                        label = text ?? ExtractContentText(tbtn) ?? autoName;
+                        break;
+                    case SettingInfoButton:
+                        controlKind = "info-button";
+                        label = autoName;
+                        break;
+                    case ButtonBase btnBase:
+                        controlKind = "button";
+                        label = text ?? ExtractContentText(btnBase) ?? autoName;
+                        break;
+                }
+                bool isSharedOrInteractive = controlKind != null
+                    || ctrl is SelectorItem
                     || ctrl.GetType().Namespace?.StartsWith("ExHyperV.App.UI", StringComparison.Ordinal) == true;
                 if (!isSharedOrInteractive && bgHex == null && borderHex == null && text == null && string.IsNullOrEmpty(name) && string.IsNullOrEmpty(autoId))
                     return false;
@@ -426,8 +492,6 @@ internal static class DebugUiLayoutDump
                 return false;
         }
 
-        string? autoName = AutomationProperties.GetName(fe);
-        if (string.IsNullOrWhiteSpace(autoName)) autoName = null;
         string? helpText = ExtractHelpOrTooltip(fe);
         bool isTrimmed = fe is TextBlock trimmedTb && trimmedTb.IsTextTrimmed;
 
@@ -463,9 +527,108 @@ internal static class DebugUiLayoutDump
             Spacing: spacing,
             RowSpacing: rowSpacing,
             ColSpacing: colSpacing,
+            ControlKind: controlKind,
+            Label: label,
             IsOn: isOn,
+            IsChecked: isChecked,
             IsEnabled: isEnabled);
         return true;
+    }
+
+    private static bool ComputeEffectiveEnabled(FrameworkElement fe, bool ancestorEnabled)
+    {
+        if (!ancestorEnabled) return false;
+        if (fe is Control ctrl && !ctrl.IsEnabled) return false;
+        for (DependencyObject? parent = VisualTreeHelper.GetParent(fe); parent != null; parent = VisualTreeHelper.GetParent(parent))
+        {
+            if (parent is Control parentCtrl && !parentCtrl.IsEnabled)
+                return false;
+        }
+        return true;
+    }
+
+    private static bool IsSegmentedPillOptionBorder(Border border, out TextBlock? optionText)
+    {
+        optionText = null;
+        if (border.Child is not TextBlock tb) return false;
+        if (VisualTreeHelper.GetParent(border) is not Grid buttonsGrid) return false;
+        if (VisualTreeHelper.GetParent(buttonsGrid) is not Border trackBorder) return false;
+        DependencyObject? cur = VisualTreeHelper.GetParent(trackBorder);
+        for (int hop = 0; hop < 3 && cur != null; hop++, cur = VisualTreeHelper.GetParent(cur))
+        {
+            if (cur is SettingsSegmentedPill)
+            {
+                optionText = tb;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static string? ExtractContentText(ContentControl cc)
+    {
+        if (cc.Content is string s && !string.IsNullOrWhiteSpace(s))
+            return s.Trim();
+        if (cc.Content is DependencyObject dob)
+            return FindFirstNonIconText(dob);
+        return null;
+    }
+
+    private static string? FindFirstNonIconText(DependencyObject root, DependencyObject? exclude = null)
+    {
+        if (ReferenceEquals(root, exclude) || root is SettingInfoButton)
+            return null;
+        if (root is UIElement uie && uie.Visibility != Visibility.Visible)
+            return null;
+        if (root is TextBlock tb)
+        {
+            string? raw = tb.Text?.Trim();
+            if (!string.IsNullOrEmpty(raw))
+            {
+                string? font = SimplifyFont(tb.FontFamily?.Source);
+                if (!(IsIconFont(font) && raw.Length == 1) && !(raw.Length == 1 && raw[0] >= 0xE000))
+                    return raw;
+            }
+            return null;
+        }
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            string? found = FindFirstNonIconText(VisualTreeHelper.GetChild(root, i), exclude);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static string? FindEnclosingRowLabel(FrameworkElement fe)
+    {
+        DependencyObject? child = fe;
+        for (int hop = 0; hop < 5 && child != null; hop++)
+        {
+            DependencyObject? parent = VisualTreeHelper.GetParent(child);
+            if (parent is FrameworkElement parentFe && parentFe.Name is "PageRoot" or "PageContent" or "ShellFrame")
+                break;
+            if (parent is Grid grid && grid.Children.Count >= 2 && grid.ActualHeight <= 180)
+            {
+                foreach (var sibling in grid.Children)
+                {
+                    if (ReferenceEquals(sibling, child)) continue;
+                    string? found = FindFirstNonIconText(sibling, fe);
+                    if (found != null) return found;
+                }
+            }
+            else if (parent is StackPanel sp && child is UIElement childUi)
+            {
+                int idx = sp.Children.IndexOf(childUi);
+                if (idx > 0 && sp.Children[idx - 1] is FrameworkElement prevFe && prevFe.ActualHeight <= 48)
+                {
+                    string? found = FindFirstNonIconText(prevFe, fe);
+                    if (found != null) return found;
+                }
+            }
+            child = parent;
+        }
+        return null;
     }
 
     private static string? ExtractHelpOrTooltip(FrameworkElement fe)
@@ -593,7 +756,10 @@ internal static class DebugUiLayoutDump
         double? Spacing,
         double? RowSpacing,
         double? ColSpacing,
+        string? ControlKind,
+        string? Label,
         bool? IsOn,
+        bool? IsChecked,
         bool? IsEnabled)
     {
         public void WriteTo(Utf8JsonWriter w)
@@ -632,8 +798,15 @@ internal static class DebugUiLayoutDump
             if (Spacing.HasValue) w.WriteNumber("spacing", Spacing.Value);
             if (RowSpacing.HasValue) w.WriteNumber("rowSpacing", RowSpacing.Value);
             if (ColSpacing.HasValue) w.WriteNumber("colSpacing", ColSpacing.Value);
+            if (ControlKind != null) w.WriteString("controlKind", ControlKind);
+            if (Label != null) w.WriteString("label", Label);
             if (IsOn.HasValue) w.WriteBoolean("isOn", IsOn.Value);
-            if (IsEnabled.HasValue && !IsEnabled.Value) w.WriteBoolean("disabled", true);
+            if (IsChecked.HasValue) w.WriteBoolean("isChecked", IsChecked.Value);
+            if (IsEnabled.HasValue)
+            {
+                w.WriteBoolean("isEnabled", IsEnabled.Value);
+                if (!IsEnabled.Value) w.WriteBoolean("disabled", true);
+            }
             w.WriteEndObject();
         }
     }

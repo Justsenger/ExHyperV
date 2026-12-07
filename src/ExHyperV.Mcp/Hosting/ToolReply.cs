@@ -42,16 +42,75 @@ internal static class ToolReply
 
     public static CallToolResult From(ApiResponse response)
     {
-        if (!response.Success && string.IsNullOrWhiteSpace(response.Error) && response.DiagnosticCode != CoreErrorCode.None)
-            response = response.WithError(CoreErrorMessageResolver.ResolveError(response));
-        return Result(response, !response.Success);
+        if (!response.Success)
+        {
+            var presented = CoreErrorPresenter.Present(response);
+            response = response.WithError(presented.Summary);
+            return ResultWithDetail(response, presented.Detail, failed: true);
+        }
+        return Result(response, failed: false);
     }
 
     public static CallToolResult From<T>(ApiResponse<T> response)
     {
-        if (!response.Success && string.IsNullOrWhiteSpace(response.Error) && response.DiagnosticCode != CoreErrorCode.None)
-            response = response.WithError(CoreErrorMessageResolver.ResolveError(response));
-        return Result(response, !response.Success);
+        if (!response.Success)
+        {
+            var presented = CoreErrorPresenter.Present(response);
+            response = response.WithError(presented.Summary);
+            return ResultWithDetail(response, presented.Detail, failed: true);
+        }
+        return Result(response, failed: false);
+    }
+
+    internal static object? PrepareCoreValue(object? original, out PresentedError? presented)
+    {
+        presented = null;
+        if (original == null || !ApiCodec.Failed(original))
+            return original;
+
+        if (original is ApiResponse response)
+        {
+            presented = CoreErrorPresenter.Present(response);
+            return response.WithError(presented.Summary);
+        }
+
+        var type = original.GetType();
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ApiResponse<>))
+        {
+            string error = type.GetProperty(nameof(ApiResponse.Error))?.GetValue(original) as string ?? string.Empty;
+            var errorKind = type.GetProperty(nameof(ApiResponse.ErrorKind))?.GetValue(original) is ApiErrorKind k ? k : ApiErrorKind.OperationFailed;
+            var diagCode = type.GetProperty(nameof(ApiResponse.DiagnosticCode))?.GetValue(original) is CoreErrorCode d ? d : CoreErrorCode.None;
+            var diagArgs = type.GetProperty(nameof(ApiResponse.DiagnosticArgs))?.GetValue(original) as IReadOnlyList<string> ?? Array.Empty<string>();
+            var exception = type.GetProperty(nameof(ApiResponse.Exception))?.GetValue(original) as Exception;
+            var source = type.GetProperty(nameof(ApiResponse.ErrorSource))?.GetValue(original) is ApiErrorSource s ? s : ApiErrorSource.None;
+            presented = CoreErrorPresenter.PresentDiagnostic(diagCode, diagArgs, exception, error, errorKind, source: source);
+            var withError = type.GetMethod("WithError", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            if (withError != null)
+                return withError.Invoke(original, [presented.Summary]);
+        }
+
+        return original;
+    }
+
+    private static CallToolResult ResultWithDetail(object value, string detail, bool failed)
+    {
+        JsonElement serialized = JsonSerializer.SerializeToElement(value, value.GetType(), Json);
+        if (serialized.ValueKind != JsonValueKind.Object)
+            return Result(value, failed);
+
+        var obj = System.Text.Json.Nodes.JsonObject.Create(serialized);
+        if (obj != null && !string.IsNullOrWhiteSpace(detail))
+            obj["errorDetail"] = detail;
+
+        JsonElement data = obj != null
+            ? JsonSerializer.SerializeToElement(obj, Json)
+            : serialized;
+        return new()
+        {
+            IsError = failed,
+            StructuredContent = data,
+            Content = [new TextContentBlock { Text = data.GetRawText() }]
+        };
     }
 
     public static CallToolResult Error(string message, ApiErrorKind kind = ApiErrorKind.InvalidArgument) =>
@@ -62,14 +121,24 @@ internal static class ToolReply
         var data = result.StructuredContent;
         string? Field(string name) => data is { } element ? FailureField(element, name) : null;
         bool success = result.IsError != true;
+        string? rawMessage = Field("error");
+        string? rawDetail = Field("errorDetail");
+        string? rawKind = Field("errorKind");
+        string? rawDiagnostic = Field("diagnosticCode");
+        string message = string.IsNullOrWhiteSpace(rawMessage)
+            ? CoreErrorPresenter.CleanDisplayText(L.Get("Reply_DefaultFailure"))
+            : CoreErrorPresenter.CleanDisplayText(rawMessage);
+        string? detail = string.IsNullOrWhiteSpace(rawDetail) ? message : rawDetail;
         var normalized = Result(new
         {
             success,
             data,
             error = success ? null : new
             {
-                kind = Field("errorKind") ?? "OperationFailed",
-                message = Field("error") ?? L.Get("Reply_DefaultFailure")
+                kind = string.IsNullOrWhiteSpace(rawKind) ? "OperationFailed" : rawKind,
+                message,
+                detail,
+                diagnosticCode = string.IsNullOrWhiteSpace(rawDiagnostic) ? nameof(CoreErrorCode.None) : rawDiagnostic
             }
         }, !success);
         normalized.Content = normalized.Content.Concat(result.Content.Where(block => block is not TextContentBlock)).ToList();
@@ -108,8 +177,20 @@ internal static class ToolReply
         catch (Exception error) { return Failure(error, ApiErrorKind.OperationFailed); }
     }
 
-    private static CallToolResult Failure(Exception error, ApiErrorKind kind) =>
-        From(ApiResponse.Fail(error.Message, exception: error, kind: kind));
+    private static CallToolResult Failure(Exception error, ApiErrorKind kind)
+    {
+        var response = ApiResponse.Fail(error.Message, exception: error, kind: kind);
+        if (kind == ApiErrorKind.InvalidState
+            && error.GetType() == typeof(InvalidOperationException)
+            && error.InnerException == null
+            && !string.IsNullOrWhiteSpace(error.Message)
+            && !error.Message.Contains("%%", StringComparison.Ordinal))
+        {
+            string cleaned = CoreErrorPresenter.CleanDisplayText(error.Message);
+            return ResultWithDetail(response.WithError(cleaned), cleaned, failed: true);
+        }
+        return From(response);
+    }
 
     public static void RequireAdministrator()
     {

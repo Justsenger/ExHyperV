@@ -1,4 +1,5 @@
 import { t, tf, tk } from '../i18n.js';
+import { isUmaSharedVram } from '../vm-conditions.js';
 import {
   escapeDeviceHtml,
   formatStorageFileName,
@@ -163,7 +164,6 @@ function resolveDeviceMemoryDisplay(g) {
     return { title: t('共享内存'), value: val, copy: val !== '--' ? val : '' };
   }
   const dedicatedBytes = Number(g?.dedicatedMemoryBytes ?? g?.dedicatedBytes ?? g?.memoryBytes);
-  const isUmaByBytes = Number.isFinite(dedicatedBytes) && dedicatedBytes > 0 && dedicatedBytes <= 512 * 1024 * 1024;
   const m = rawDedicated.match(/^([\d.]+)\s*(TB|TiB|GB|GiB|MB|MiB)$/i);
   let dedicatedMib = 0;
   if (m) {
@@ -171,7 +171,7 @@ function resolveDeviceMemoryDisplay(g) {
     const u = m[2].toUpperCase();
     dedicatedMib = u.startsWith('T') ? n * 1024 * 1024 : u.startsWith('G') ? n * 1024 : n;
   }
-  const isUma = isUmaByBytes || (dedicatedMib > 0 && dedicatedMib <= 512);
+  const isUma = isUmaSharedVram({ dedicatedBytes, dedicatedMiB: dedicatedMib });
   const val = isUma && rawShared && rawShared !== '--'
     ? rawShared
     : (rawDedicated && rawDedicated !== '--' ? rawDedicated : (rawShared || '--'));

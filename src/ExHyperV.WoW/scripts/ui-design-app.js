@@ -12,8 +12,13 @@ import {
   MERGED_SUBNAV_GROUPS,
   PAGE_TABS,
   PROCESSOR_SECTIONS,
-  VM_ITEMS
+  VM_ITEMS,
+  createDemoVmsForFixture
 } from './ui-design-data.js';
+import {
+  createFixtureTransport,
+  resolveFixturePresetName
+} from './fixture-transport.js';
 import {
   applyStaticI18n,
   getLangPreference,
@@ -34,6 +39,15 @@ import { createVmAddRunner } from './app/vm-add-runner.js';
 import { createVmAddView } from './app/vm-add-view.js';
 import { createAppSettings } from './app/app-settings.js';
 import { createShellSync } from './app/shell-sync.js';
+import {
+  bindNoticeDetailsModal,
+  closeNoticeDetailsModal,
+  formatNoticePayload,
+  openNoticeDetailsModal,
+  setLastNoticeFullText
+} from './notice-modal.js';
+
+export { closeNoticeDetailsModal, openNoticeDetailsModal };
 
 export function initUiDesignWorkbench() {
   const winEl = document.getElementById('winuiWindow');
@@ -41,6 +55,26 @@ export function initUiDesignWorkbench() {
   if (!winEl || winEl.dataset.bound === 'true') return;
 
   winEl.dataset.bound = 'true';
+
+  const fixtureSearch =
+    typeof window !== 'undefined' && window?.location && typeof window.location.search === 'string'
+      ? window.location.search
+      : '';
+  const activeFixturePresetId = resolveFixturePresetName(fixtureSearch);
+  const fixtureTransport = createFixtureTransport(activeFixturePresetId);
+  if (typeof window !== 'undefined') {
+    window.__exhypervFixturePreset = activeFixturePresetId;
+  }
+  const initialDemoVms =
+    activeFixturePresetId === 'default'
+      ? structuredClone(VM_ITEMS)
+      : createDemoVmsForFixture(activeFixturePresetId);
+  const initialSelectedVmId =
+    (fixtureTransport.defaultVmId && initialDemoVms.some((v) => v.id === fixtureTransport.defaultVmId)
+      ? fixtureTransport.defaultVmId
+      : '') ||
+    initialDemoVms[0]?.id ||
+    'vm-test';
 
   const DEFAULT_HOST_OVERVIEW_CANDIDATE = {
     cardStyle: 'compact-2row',
@@ -215,10 +249,15 @@ export function initUiDesignWorkbench() {
   function loadComputeMod() {
     if (computeMod) return Promise.resolve(computeMod);
     if (!computeModPromise) {
-      computeModPromise = import('./ui-design-compute.js').then((mod) => {
-        computeMod = mod;
-        return mod;
-      });
+      computeModPromise = import('./ui-design-compute.js')
+        .then((mod) => {
+          computeMod = mod;
+          return mod;
+        })
+        .catch((err) => {
+          computeModPromise = null;
+          throw err;
+        });
     }
     return computeModPromise;
   }
@@ -226,10 +265,15 @@ export function initUiDesignWorkbench() {
   function loadDevicesMod() {
     if (devicesMod) return Promise.resolve(devicesMod);
     if (!devicesModPromise) {
-      devicesModPromise = import('./ui-design-devices.js').then((mod) => {
-        devicesMod = mod;
-        return mod;
-      });
+      devicesModPromise = import('./ui-design-devices.js')
+        .then((mod) => {
+          devicesMod = mod;
+          return mod;
+        })
+        .catch((err) => {
+          devicesModPromise = null;
+          throw err;
+        });
     }
     return devicesModPromise;
   }
@@ -237,16 +281,21 @@ export function initUiDesignWorkbench() {
   function loadHostMod() {
     if (hostMod) return Promise.resolve(hostMod);
     if (!hostModPromise) {
-      hostModPromise = import('./ui-design-host.js').then((mod) => {
-        hostMod = mod;
-        mod.initHostPage({
-          onRender: () => {
-            appCtx.layoutDynamicGrids();
-            appCtx.notifyParentHostState();
-          }
+      hostModPromise = import('./ui-design-host.js')
+        .then((mod) => {
+          hostMod = mod;
+          mod.initHostPage({
+            onRender: () => {
+              appCtx.layoutDynamicGrids();
+              appCtx.notifyParentHostState();
+            }
+          });
+          return mod;
+        })
+        .catch((err) => {
+          hostModPromise = null;
+          throw err;
         });
-        return mod;
-      });
     }
     return hostModPromise;
   }
@@ -254,10 +303,15 @@ export function initUiDesignWorkbench() {
   function loadCheckpointMod() {
     if (checkpointMod) return Promise.resolve(checkpointMod);
     if (!checkpointModPromise) {
-      checkpointModPromise = import('./ui-checkpoint-designs.js').then((mod) => {
-        checkpointMod = mod;
-        return mod;
-      });
+      checkpointModPromise = import('./ui-checkpoint-designs.js')
+        .then((mod) => {
+          checkpointMod = mod;
+          return mod;
+        })
+        .catch((err) => {
+          checkpointModPromise = null;
+          throw err;
+        });
     }
     return checkpointModPromise;
   }
@@ -292,13 +346,13 @@ export function initUiDesignWorkbench() {
 
   const state = {
     navTarget: 'vm',
-    selectedVmId: VM_ITEMS[0].id,
+    selectedVmId: initialSelectedVmId,
     vmAddOpen: false,
     vmAddLevel: 'basic', // 'basic' | 'advanced'
     vmAddStep: 1, // 1: 准备安装媒介 | 2: 配置虚拟机 | 3: 创建虚拟机 | 4: 安装系统
     vmAddError: '',
     vmAddConfigExpanded: false,
-    vmAddHostArch: 'arm64', // 'arm64' | 'x64'
+    vmAddHostArch: fixtureTransport.host?.isArm64 === false ? 'x64' : 'arm64', // 'arm64' | 'x64'
     vmAddLiveOptions: null,
     vmAddLiveOptionsUrl: '',
     vmAddLiveOptionsPending: false,
@@ -586,7 +640,6 @@ export function initUiDesignWorkbench() {
     hasLoadedLiveVms: false,
     procStatesByVm: {},
     memStatesByVm: {},
-    mmioConditionByVm: {},
     affinityReselectByVm: {},
     powerPendingByVm: {},
     deletingVmIds: new Set(),
@@ -636,8 +689,10 @@ export function initUiDesignWorkbench() {
     checkpointEnabledByVm: {},
     advSettingsByVm: {},
     pcieSettingsByVm: {},
-    hostLogicalCores: 12,
-    hostCpuModel: '',
+    fixturePresetId: activeFixturePresetId,
+    demoVmDetailsByVm: {},
+    hostLogicalCores: fixtureTransport.host?.logicalCores || 12,
+    hostCpuModel: fixtureTransport.host?.cpuModel || '',
     _hydratedVmId: ''
   };
 
@@ -649,6 +704,8 @@ export function initUiDesignWorkbench() {
     osIcon: 'Windows.svg',
     osText: '--',
     running: false,
+    state: 'Unknown',
+    stateRaw: 'Unknown',
     stateText: tk('暂无虚拟机'),
     liveUptime: '00:00:00',
     cores: 0,
@@ -662,7 +719,7 @@ export function initUiDesignWorkbench() {
     _empty: true
   };
 
-  let activeVms = structuredClone(VM_ITEMS);
+  let activeVms = initialDemoVms;
 
   const demoSnapshots = {
     gpuAssignmentsByVm: structuredClone(state.gpuAssignmentsByVm),
@@ -750,10 +807,6 @@ export function initUiDesignWorkbench() {
 
   let inlineNoticeTimer = null;
 
-  let lastNoticeFullText = '';
-
-  let noticeCopyResetTimer = null;
-
   function showNotice(message, severity = 'success', options = null) {
     const toast = document.getElementById('vmSuccessToast');
     const toastTxt = document.getElementById('vmSuccessToastText');
@@ -772,15 +825,19 @@ export function initUiDesignWorkbench() {
       inlineNoticeTimer = null;
     }
 
+    const fallbackText = options && typeof options === 'object' && options.fallback ? String(options.fallback) : t('操作失败');
+    const formatted = formatNoticePayload(message, fallbackText);
     const hasAction = Boolean(options && typeof options === 'object' && options.actionLabel && typeof options.onAction === 'function');
     const useToast = severity === 'success' && mode !== 'banner' && !hasAction;
     if (useToast && toast && toastTxt) {
       if (banner) banner.hidden = true;
-      toastTxt.textContent = message;
+      closeNoticeDetailsModal();
+      toastTxt.textContent = formatted.summary;
       toast.hidden = false;
       noticeTimer = setTimeout(() => {
         toast.hidden = true;
       }, 2600);
+      if (typeof noticeTimer?.unref === 'function') noticeTimer.unref();
       return;
     }
 
@@ -792,16 +849,9 @@ export function initUiDesignWorkbench() {
       const icons = { warning: '\uF13C', info: '\uE946', success: '\uE73E', error: '\uE711' };
       bannerIcon.textContent = icons[severity] || '\uE711';
     }
-    const rawText = String(message || '').trim() || t('操作失败');
-    lastNoticeFullText = rawText;
-    const lines = rawText
-      .replace(/\r\n/g, '\n')
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const singleLineText = lines.join(' ') || rawText;
-    const explicitOverflow = lines.length > 1;
-    bannerTxt.textContent = singleLineText;
+    setLastNoticeFullText(formatted.detail || formatted.summary);
+    const explicitOverflow = formatted.hasDetails;
+    bannerTxt.textContent = formatted.summary;
 
     const dedicatedHost = document.getElementById('vmNoticeActionHost');
     const actionsHost = dedicatedHost || detailsBtn?.parentElement || banner.querySelector('.winui-floating-banner-actions');
@@ -948,7 +998,7 @@ export function initUiDesignWorkbench() {
         await serverAdapter.executeVmPower(vm.id, actionName);
       } catch (err) {
         if (rethrow) throw err;
-        showNotice(err?.message || t('电源操作失败'), 'error');
+        showNotice(err, 'error', { fallback: t('电源操作失败') });
       } finally {
         delete state.powerPendingByVm[vm.id];
         appCtx.renderDashboardSummary();
@@ -957,25 +1007,41 @@ export function initUiDesignWorkbench() {
     }
     if (actionName === 'Start' || actionName === 'Restart') {
       vm.running = true;
+      vm.saved = false;
+      vm.paused = false;
       vm.state = 'Running';
+      vm.stateRaw = 'Running';
       vm.stateText = t('运行中');
     } else if (actionName === 'Suspend') {
       vm.running = false;
+      vm.saved = false;
+      vm.paused = true;
       vm.state = 'Suspended';
+      vm.stateRaw = 'Suspended';
       vm.stateText = t('已暂停');
     } else if (actionName === 'Save') {
       vm.running = false;
+      vm.saved = true;
+      vm.paused = false;
       vm.state = 'Saved';
+      vm.stateRaw = 'Saved';
       vm.stateText = t('已保存');
     } else if (actionName === 'Stop' || actionName === 'TurnOff') {
       vm.running = false;
-      vm.state = 'Off';
+      vm.saved = false;
+      vm.paused = false;
+      vm.state = 'PoweredOff';
+      vm.stateRaw = 'PoweredOff';
       vm.stateText = t('已关机');
     } else {
       vm.running = true;
+      vm.saved = false;
+      vm.paused = false;
       vm.state = 'Running';
+      vm.stateRaw = 'Running';
       vm.stateText = t('运行中');
     }
+    appCtx.syncDemoVmDetailConditions?.(vm);
     appCtx.notifyParentHostState();
     appCtx.renderVmList();
     appCtx.renderDashboardSummary();
@@ -1005,7 +1071,7 @@ export function initUiDesignWorkbench() {
         }
         liveConn = { serverUrl: serverAdapter.client.baseUrl };
       } catch (err) {
-        showNotice(err?.message || t('申请控制台访问票据失败'), 'error');
+        showNotice(err, 'error', { fallback: t('申请控制台访问票据失败') });
         return;
       }
     }
@@ -1045,8 +1111,7 @@ export function initUiDesignWorkbench() {
   }
 
   const closeNoticeModal = () => {
-    const modal = document.getElementById('vmNoticeDetailsModal');
-    if (modal) modal.hidden = true;
+    closeNoticeDetailsModal();
   };
 
   function syncParentStateAll() {
@@ -1082,6 +1147,7 @@ export function initUiDesignWorkbench() {
     demoSnapshots,
     emitConsoleSync,
     escapeHtmlText,
+    fixtureTransport,
     getContrastOnColor,
     getRecommendedSecureBootTemplate,
     getVmAutoOpenConsole,
@@ -1090,6 +1156,8 @@ export function initUiDesignWorkbench() {
     loadComputeMod,
     loadDevicesMod,
     loadHostMod,
+    closeNoticeDetailsModal,
+    openNoticeDetailsModal,
     openVmConsole,
     persistVmConsolePrefs,
     preferredConsoleMode,
@@ -1204,34 +1272,14 @@ export function initUiDesignWorkbench() {
   document.getElementById('vmNoticeCloseBtn')?.addEventListener('click', () => {
     const banner = document.getElementById('vmNoticeBanner');
     if (banner) banner.hidden = true;
+    closeNoticeModal();
   });
 
   document.getElementById('vmNoticeDetailsBtn')?.addEventListener('click', () => {
-    const modal = document.getElementById('vmNoticeDetailsModal');
-    const bodyEl = document.getElementById('vmNoticeDetailsText');
-    const copyBtn = document.getElementById('vmNoticeCopyAllBtn');
-    if (!modal || !bodyEl || !lastNoticeFullText) return;
-    bodyEl.textContent = lastNoticeFullText;
-    if (copyBtn) copyBtn.textContent = t('复制全文');
-    modal.hidden = false;
+    openNoticeDetailsModal();
   });
 
-  document.getElementById('vmNoticeModalCloseBtn')?.addEventListener('click', closeNoticeModal);
-
-  document.getElementById('vmNoticeDetailsModal')?.addEventListener('click', (e) => {
-    if (e.target.id === 'vmNoticeDetailsModal') closeNoticeModal();
-  });
-
-  document.getElementById('vmNoticeCopyAllBtn')?.addEventListener('click', async () => {
-    if (!lastNoticeFullText) return;
-    try {
-      await navigator.clipboard?.writeText(lastNoticeFullText);
-    } catch {}
-    const copyBtn = document.getElementById('vmNoticeCopyAllBtn');
-    if (copyBtn) {
-      copyBtn.textContent = t('已复制');
-    }
-  });
+  bindNoticeDetailsModal(document);
 
   appSettings.mount();
 
@@ -1290,6 +1338,12 @@ export function initUiDesignWorkbench() {
       }
       if (targetVm && typeof msg.payload.running === 'boolean') {
         targetVm.running = msg.payload.running;
+        targetVm.saved = false;
+        targetVm.paused = false;
+        targetVm.state = msg.payload.running ? 'Running' : 'PoweredOff';
+        targetVm.stateRaw = targetVm.state;
+        targetVm.stateText = msg.payload.running ? t('运行中') : t('已关机');
+        appCtx.syncDemoVmDetailConditions?.(targetVm);
         appCtx.notifyParentHostState();
         appCtx.renderVmList();
         appCtx.renderDashboardSummary();
@@ -1380,7 +1434,10 @@ export function initUiDesignWorkbench() {
 
   appCtx.activateDemoVm(state.selectedVmId);
 
-  appCtx.ensureDemoMemoryRangeActive(appCtx.getVm());
+  const initialActiveVm = appCtx.getVm();
+  if (initialActiveVm && !initialActiveVm.fixtureConditions) {
+    appCtx.ensureDemoMemoryRangeActive(initialActiveVm);
+  }
 
   applyAccentVariables();
 

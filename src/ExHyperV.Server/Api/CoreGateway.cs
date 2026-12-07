@@ -59,7 +59,19 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
         if (request.Background) return Results.Accepted($"/api/v1/operations/{operation.Id}", new { operationId = operation.Id });
         using var registration = abort.Register(() => execution.CancelIfRunning(operation.Id));
         var result = await operation.Task;
-        return Results.Json(new { operationId = operation.Id, result.Success, result.Result, result.ErrorKind, result.Error },
+        return Results.Json(new
+            {
+                operationId = operation.Id,
+                result.Success,
+                result.Result,
+                result.ErrorKind,
+                result.Error,
+                result.ErrorDetail,
+                result.DiagnosticCode,
+                result.DiagnosticArgs,
+                result.Code,
+                result.ErrorSource
+            },
             statusCode: result.ErrorKind switch { "InvalidArgument" => 400, "AccessDenied" => 403, "NotFound" => 404,
                 "InvalidState" or "Conflict" => 409, _ => 200 });
     }

@@ -5,6 +5,7 @@ using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
+using ExHyperV.Tools;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -114,6 +115,9 @@ public sealed partial class VirtualMachinesPage : Page
     private void ShowNotice(string message) => ShowNotice(message, InfoBarSeverity.Error);
 
     private void ShowNotice(string message, InfoBarSeverity severity) => ListNoticeBanner.Show(message, severity);
+
+    private void ShowNotice(PresentedError presented, InfoBarSeverity severity = InfoBarSeverity.Error) =>
+        ListNoticeBanner.Show(presented, severity);
 
     private void SyncRightPaneVisibility()
     {
@@ -365,17 +369,33 @@ public sealed partial class VirtualMachinesPage : Page
             progress.Click += (_, _) => OpenSession(WindowsInstallCoordinator.Current(entry.Vm.Id) ?? session);
             flyout.Items.Add(progress);
         }
+        VmState? vmState = entry.Vm.PowerState;
+        bool isRunningLike = vmState is VmState.Running or VmState.Starting or VmState.Resuming;
+        bool actionablePower = vmState is VmState.Running
+            or VmState.PoweredOff
+            or VmState.Saved
+            or VmState.FastSaved
+            or VmState.Suspended
+            or VmState.Hibernated;
         var powerItem = new MenuFlyoutItem
         {
-            Text = entry.Vm.IsRunning ? L10n.Get("Host_Set_DefaultPower_Shutdown") : L10n.Get("Dash_Power_Start"),
-            Icon = new FontIcon { Glyph = "\uE7E8" }
+            Text = isRunningLike
+                ? L10n.Get("Host_Set_DefaultPower_Shutdown")
+                : vmState == VmState.Suspended
+                    ? L10n.Get("Dash_Power_Resume")
+                    : L10n.Get("Dash_Power_Start"),
+            Icon = new FontIcon { Glyph = "\uE7E8" },
+            IsEnabled = actionablePower
         };
+        if (!actionablePower)
+            ToolTipService.SetToolTip(powerItem, entry.Vm.State);
         powerItem.Click += async (_, _) => await UiEvent.RunAsync(async () =>
         {
-            var action = entry.Vm.IsRunning ? VmPowerAction.Stop : VmPowerAction.Start;
+            if (!actionablePower) return;
+            var action = vmState == VmState.Running ? VmPowerAction.Stop : VmPowerAction.Start;
             var powerResult = await VmPowerService.ExecuteControlActionAsync(entry.Vm.Id, action);
             await ViewModel.RefreshCommand.ExecuteAsync(null);
-            if (!powerResult.Success) ShowNotice(CoreMessageResolver.ResolveError(powerResult));
+            if (!powerResult.Success) ShowNotice(CoreMessageResolver.PresentError(powerResult));
         }, ShowNotice);
         flyout.Items.Add(powerItem);
 
@@ -882,11 +902,20 @@ public sealed partial class VirtualMachinesPage : Page
         }
         if (!result.Success)
         {
-            string main = string.IsNullOrWhiteSpace(result.Error) ? L10n.Get("VmList_DeleteFailed") : result.Error;
-            string message = string.IsNullOrWhiteSpace(result.CleanupError) ? main : $"{main}\n{result.CleanupError}";
-            ShowNotice(message, result.RegistrationState == VmRegistrationState.Unregistered
+            var mainPresented = string.IsNullOrWhiteSpace(result.Error)
+                ? null
+                : CoreMessageResolver.PresentRaw(result.Error);
+            var cleanupPresented = string.IsNullOrWhiteSpace(result.CleanupError)
+                ? null
+                : CoreMessageResolver.PresentRaw(result.CleanupError);
+            string main = mainPresented?.Summary ?? L10n.Get("VmList_DeleteFailed");
+            string summary = cleanupPresented == null ? main : $"{main}\n{cleanupPresented.Summary}";
+            string detail = cleanupPresented == null
+                ? (mainPresented?.Detail ?? main)
+                : $"{mainPresented?.Detail ?? main}\n{cleanupPresented.Detail}";
+            ListNoticeBanner.Show(summary, result.RegistrationState == VmRegistrationState.Unregistered
                 ? InfoBarSeverity.Warning
-                : InfoBarSeverity.Error);
+                : InfoBarSeverity.Error, detail: detail);
         }
     }
 
@@ -903,6 +932,13 @@ public sealed partial class VirtualMachinesPage : Page
         if (stopped) return;
         WindowsInstallCoordinator.Changed -= OnInstallChanged;
         WindowsInstallCoordinator.Changed += OnInstallChanged;
+#if DEBUG
+        if (ExHyperV.App.Diagnostics.DebugUiSnapshot.ActiveFixture is { } activeFixture)
+        {
+            ApplyDebugSnapshotFixtureSidebar(activeFixture);
+            return;
+        }
+#endif
         if (loadedOnce && ViewModel.HasLoadedOnce && AddVmView.Visibility == Visibility.Visible)
         {
             if (AddVmView.InstallationVm is { } installVm && WindowsInstallCoordinator.Current(installVm) is { } current)
@@ -967,6 +1003,16 @@ public sealed partial class VirtualMachinesPage : Page
 #if DEBUG
     internal async Task EnsureReadyForSnapshotAsync()
     {
+        if (ExHyperV.App.Diagnostics.DebugUiSnapshot.ActiveFixture != null)
+        {
+            ViewModel.Cancel();
+            if (ViewModel.RefreshCommand.ExecutionTask is { } activeTask)
+            {
+                try { await activeTask.WaitAsync(TimeSpan.FromSeconds(2)); }
+                catch { }
+            }
+            return;
+        }
         if (!loadedOnce)
         {
             await Task.Delay(150);
@@ -991,6 +1037,12 @@ public sealed partial class VirtualMachinesPage : Page
     {
         await EnsureReadyForSnapshotAsync();
         CloseAddVmView();
+        if (ExHyperV.App.Diagnostics.DebugUiSnapshot.ActiveFixture is { } activeFixture)
+        {
+            ApplyDebugSnapshotFixtureSidebar(activeFixture);
+            Dashboard.EnsureDebugOverviewBaseline();
+            return;
+        }
         if (ViewModel.Selected != null)
         {
             await Dashboard.SelectAsync(ViewModel.Selected);

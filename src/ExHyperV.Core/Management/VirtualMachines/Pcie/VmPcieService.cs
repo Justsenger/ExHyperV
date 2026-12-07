@@ -17,9 +17,14 @@ public static class VmPcieService
     /// <param name="settings">查询得到的 PCIe 配置。</param>
     /// <param name="propertyName">EmulationEnabled、Topology 或 BootPciExpress。</param>
     /// <param name="state">查询得到的虚拟机电源状态。</param>
-    /// <returns>是否允许修改及原因；不用于设备分配或取消分配。</returns>
-    public static VmModificationCondition GetModificationCondition(VmPcieSettings settings, string propertyName, VmState state)
+    /// <param name="generation">查询得到的虚拟机代数，默认 2。</param>
+    /// <returns>是否允许修改及原因，不用于设备分配或取消分配。</returns>
+    public static VmModificationCondition GetModificationCondition(VmPcieSettings settings, string propertyName, VmState state, int generation = 2)
     {
+        if (propertyName is not (nameof(VmPcieSettings.EmulationEnabled) or nameof(VmPcieSettings.Topology) or nameof(VmPcieSettings.BootPciExpress)))
+            return VmModificationCondition.Denied(SR.Pcie_SettingUnknown, ApiErrorKind.InvalidArgument);
+        if (generation != 2)
+            return VmModificationCondition.RequiresGeneration2();
         bool available;
         switch (propertyName)
         {
@@ -29,8 +34,7 @@ public static class VmPcieService
                 available = settings.SystemSettingsAvailable;
                 break;
             case nameof(VmPcieSettings.Topology): available = settings.SystemSettingsAvailable; break;
-            case nameof(VmPcieSettings.BootPciExpress): available = settings.BootPciExpressAvailable; break;
-            default: return VmModificationCondition.Denied(SR.Pcie_SettingUnknown, ApiErrorKind.InvalidArgument);
+            default: available = settings.BootPciExpressAvailable; break;
         }
         return available ? VmModificationCondition.PoweredOff(state)
             : VmModificationCondition.Unsupported(SR.Pcie_SettingUnavailableForVm);
@@ -39,17 +43,21 @@ public static class VmPcieService
     /// <summary>评估已分配设备的来宾呈现模式能否修改。</summary>
     /// <param name="device">查询得到的 PCIe 设备配置。</param>
     /// <param name="state">查询得到的虚拟机电源状态。</param>
+    /// <param name="generation">查询得到的虚拟机代数，默认 2。</param>
     /// <returns>是否允许修改及原因。</returns>
-    public static VmModificationCondition GetDeviceModeModificationCondition(VmPcieDeviceSetting device, VmState state)
-        => device.GuestModeAvailable ? VmModificationCondition.PoweredOff(state)
-            : VmModificationCondition.Unsupported(SR.Pcie_GuestModeModifyUnsupported);
+    public static VmModificationCondition GetDeviceModeModificationCondition(VmPcieDeviceSetting device, VmState state, int generation = 2)
+        => generation != 2 ? VmModificationCondition.RequiresGeneration2()
+            : device.GuestModeAvailable ? VmModificationCondition.PoweredOff(state)
+                : VmModificationCondition.Unsupported(SR.Pcie_GuestModeModifyUnsupported);
 
     private static async Task<ApiResponse> CheckPoweredOffAsync(Guid vmId)
     {
-        var current = await VmConfigurationState.ReadAsync(vmId);
+        var current = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
         if (!current.HasData) return current.Success
             ? ApiResponse.Fail(SR.Common_VmNotLocated, kind: ApiErrorKind.NotFound)
-            : ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
+            : ApiResponse.FromFailure(current);
+        if (current.Data.Generation != 2)
+            return VmModificationCondition.RequiresGeneration2().ToResponse();
         return VmModificationCondition.PoweredOff(current.Data.State).ToResponse();
     }
 
@@ -185,6 +193,8 @@ public static class VmPcieService
         Guid vmId, bool enableEmulation, ushort topology)
     {
         if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
+        var preflight = await CheckPoweredOffAsync(vmId).ConfigureAwait(false);
+        if (!preflight.Success) return preflight;
         async Task<ApiResponse> ApplyAsync()
         {
             // VMMS 的呈现配置 setter 拒绝活动 worker 和保存状态；这不是 DDA 分配的限制。
@@ -234,10 +244,10 @@ public static class VmPcieService
             string.Equals(item.WmiInstanceId, device.WmiInstanceId, StringComparison.OrdinalIgnoreCase));
         if (target is null) return ApiResponse.Fail(SR.Pcie_DeviceNotOwnedByVm, kind: ApiErrorKind.Conflict);
         if (!target.GuestModeAvailable) return ApiResponse.Fail(SR.Pcie_GuestModeModifyUnsupported, kind: ApiErrorKind.Unsupported);
-        var state = await VmConfigurationState.ReadAsync(vmId);
+        var state = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
         if (!state.HasData) return state.Success ? ApiResponse.Fail(SR.Common_VmNotLocated, kind: ApiErrorKind.NotFound)
-            : ApiResponse.Fail(state.Error, state.Code, state.ErrorSource, state.Exception, state.ErrorKind);
-        var condition = GetDeviceModeModificationCondition(target, state.Data.State);
+            : ApiResponse.FromFailure(state);
+        var condition = GetDeviceModeModificationCondition(target, state.Data.State, state.Data.Generation);
         if (!condition.CanModify) return condition.ToResponse();
         return await SetDeviceModeAsync(target.WmiInstanceId, mode);
     }

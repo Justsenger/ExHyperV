@@ -28,8 +28,8 @@ public static class VmConsoleFields
     /// <fielddoc>
     /// <meaning>是否配置在控制台断开连接时锁定来宾系统。</meaning>
     /// <source>当前配置的 Msvm_VirtualSystemSettingData，读取或派生 LockOnDisconnect。</source>
-    /// <modification kind="supported" input="enabled" submission="单项提交"><see cref="VmConsoleSupportService.SetLockOnDisconnectAsync"/></modification>
-    /// <values kind="options"><c>true</c>：断开时锁定；<c>false</c>：不自动锁定。</values>
+    /// <modification kind="supported" input="enabled" submission="单项提交">虚拟机处于关机或运行状态时可修改。<see cref="VmConsoleSupportService.SetLockOnDisconnectAsync"/></modification>
+    /// <values kind="options"><c>true</c>：断开时锁定，<c>false</c>：不自动锁定。</values>
     /// </fielddoc>
     public static readonly VmQueryField<bool> LockOnDisconnect = new("Console.LockOnDisconnect", nameof(SR.Query_Console_LockOnDisconnect), nameof(SR.QueryCategory_Console), VmQueryCollection.VirtualMachine, "Settings", "LockOnDisconnect");
 

@@ -715,6 +715,11 @@
 .topo-slider-card .winui-energy-slider {
   height: 22px;
 }
+.topo-slider-card.is-disabled .energy-num-input.compact-num,
+.topo-slider-card.is-disabled .energy-num-unit,
+.topo-slider-card.is-disabled .energy-val-inline {
+  color: var(--TextFillColorDisabledBrush);
+}
 .topo-canvas-head {
   display: flex;
   align-items: center;

@@ -51,7 +51,9 @@ public sealed partial class VmStorageSettingsView
         bool create = d.Source == Source.New;
         bool diff = create && !d.Dvd && d.Type == "Differencing";
         bool gen2Optical = physical && d.Dvd && generation != 1;
-        bool gen1RunningOptical = generation == 1 && running && d.Dvd;
+        bool canAddInState = CanAddInPowerState;
+        bool gen1NonOffOptical = generation == 1 && IsNotPoweredOff && d.Dvd;
+        bool gen1RunningOptical = generation == 1 && powerState == VmState.Running && d.Dvd;
         var confirm = Command(L10n.Get("Pcie_Add"), () => _ = RunAsync(() => SubmitAddAsync(d)), accent: true, enabled: false);
         void SelectDrive(bool dvd)
         {
@@ -109,8 +111,8 @@ public sealed partial class VmStorageSettingsView
             SetSlot(batchFeedback, physical && d.Selected.Count > 1 ? Banner(enoughSlots
                 ? L10n.Format("Storage_SequentialSlots", d.Selected.Count) : L10n.Get("Storage_NotEnoughSlots"),
                 enoughSlots ? InfoBarSeverity.Informational : InfoBarSeverity.Warning) : null);
-            confirm.IsEnabled = CanWrite && powerState is (VmState.PoweredOff or VmState.Running)
-                && !gen2Optical && !gen1RunningOptical
+            confirm.IsEnabled = CanWrite && canAddInState
+                && !gen2Optical && !gen1NonOffOptical
                 && d.Slot.Error == null && sizeValid && sourceValid && enoughSlots && (!physical || d.Selected.Count > 0);
         }
 
@@ -384,10 +386,10 @@ public sealed partial class VmStorageSettingsView
         page.Children.Add(GroupedCard([.. rows]));
         if (gen1RunningOptical)
             page.Children.Add(Banner(L10n.Get("Storage_OfflineGen1Dvd"), InfoBarSeverity.Warning));
-        if (powerState is not (VmState.PoweredOff or VmState.Running))
+        if (!canAddInState)
             page.Children.Add(Banner(L10n.Get("Storage_AddStateRequired"), InfoBarSeverity.Warning));
-        if (!gen2Optical && !gen1RunningOptical)
-            page.Children.Add(SlotCard(d.Slot, d.DriveType, null, true, Validate));
+        if (!gen2Optical && !gen1NonOffOptical)
+            page.Children.Add(SlotCard(d.Slot, d.DriveType, null, CanWrite && canAddInState, Validate));
         CheckSource();
     }
 
@@ -548,7 +550,7 @@ public sealed partial class VmStorageSettingsView
     private List<VmStorageSlot> PhysicalSlots(AddDraft d)
     {
         var first = new VmStorageSlot(d.Slot.Type, d.Slot.Number, d.Slot.Location);
-        var available = from type in VmStorageService.GetControllerTypes(generation, running, d.DriveType)
+        var available = from type in VmStorageService.GetControllerTypes(generation, IsNotPoweredOff, d.DriveType)
                         from number in VmStorageService.GetControllerNumbers(type)
                         from location in VmStorageService.GetAvailableLocations(type, number, attachments)
                         select new VmStorageSlot(type, number, location);
@@ -575,8 +577,9 @@ public sealed partial class VmStorageSettingsView
             IsoVolumeLabel = create && d.Dvd ? d.Label : null
         };
         await ReadSnapshotAsync();
-        var prepared = await Task.Run(() => VmStorageService.PrepareAddRequest(request, generation, running, attachments));
-        if (!prepared.Success) { Render(); throw new InvalidOperationException(Clean(prepared.Error!)); }
+        if (!CanAddInPowerState) { Render(); throw new InvalidOperationException(L10n.Get("Storage_AddStateRequired")); }
+        var prepared = await Task.Run(() => VmStorageService.PrepareAddRequest(request, generation, IsNotPoweredOff, attachments));
+        if (!prepared.Success) { Render(); throw new InvalidOperationException(CoreMessageResolver.PresentRaw(prepared.Error).Summary); }
         CancellationToken.ThrowIfCancellationRequested();
         string title = create && d.Dvd ? L10n.Get("Storage_PackAttachIso") : L10n.Get("Storage_AddDevice");
         await RunSingleAsync(title, async () =>
@@ -589,6 +592,7 @@ public sealed partial class VmStorageSettingsView
     private async Task SubmitPhysicalAsync(AddDraft d)
     {
         await ReadSnapshotAsync();
+        if (!CanAddInPowerState) { Render(); throw new InvalidOperationException(L10n.Get("Storage_AddStateRequired")); }
         var candidates = Data(await VmStorageService.GetPassthroughCandidatesAsync(VmId).WaitAsync(CancellationToken));
         if (d.Selected.Any(selected => !candidates.Any(current => current.Availability == VmPassthroughAvailability.Available &&
             (selected.Disk is { } disk ? current.Disk is { } fresh && disk.Number == fresh.Number &&
@@ -617,8 +621,8 @@ public sealed partial class VmStorageSettingsView
                 DriveType = d.DriveType, IsPhysical = true, PhysicalDisk = c.Disk, PathOrNumber = c.OpticalDrive?.PnpDeviceId,
                 ControllerType = slot.ControllerType, ControllerNumber = slot.ControllerNumber, Location = slot.Location
             };
-            var prepared = VmStorageService.PrepareAddRequest(request, generation, running, attachments);
-            if (!prepared.Success) throw new InvalidOperationException(Clean(prepared.Error!));
+            var prepared = VmStorageService.PrepareAddRequest(request, generation, IsNotPoweredOff, attachments);
+            if (!prepared.Success) throw new InvalidOperationException(CoreMessageResolver.PresentRaw(prepared.Error).Summary);
             requests.Add(prepared.Request!);
         }
         var labels = d.Selected.Select(c => c.Disk is { } disk ? L10n.Format("Storage_AttachDiskStep", disk.Number, disk.FriendlyName)

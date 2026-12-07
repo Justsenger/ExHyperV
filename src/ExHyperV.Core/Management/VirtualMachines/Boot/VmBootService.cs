@@ -64,11 +64,11 @@ public static partial class VmBootService
     /// <summary>评估启动顺序的修改条件。</summary>
     /// <param name="generation">查询得到的虚拟机代数。</param>
     /// <param name="state">查询得到的虚拟机电源状态。</param>
-    /// <returns>第一代要求关机；第二代提交固件启动顺序，由 VMMS 检查实际请求。</returns>
+    /// <returns>第 1 代要求关机，第 2 代仅允许在关机或运行状态下提交固件启动顺序，其余状态均拒绝。</returns>
     public static VmModificationCondition GetBootOrderModificationCondition(int generation, VmState state) => generation switch
     {
         1 => VmModificationCondition.PoweredOff(state),
-        2 => VmModificationCondition.Allowed,
+        2 => VmModificationCondition.PoweredOffOrRunning(state),
         _ => VmModificationCondition.Unsupported(SR.Boot_VmGenerationUnrecognized)
     };
 

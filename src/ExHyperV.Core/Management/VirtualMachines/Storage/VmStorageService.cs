@@ -553,7 +553,7 @@ namespace ExHyperV.Services
             if (!validation.Success)
                 return ApiResponse<VmStorageSlot>.Fail(validation.Error, kind: validation.ErrorKind);
             request = request with { PhysicalDisk = SnapshotPhysicalDisk(request.PhysicalDisk) };
-            var prepared = PrepareAddSource(request);
+            var prepared = PrepareAddSource(request, createIsoDirectory: false);
             if (!prepared.Success)
                 return ApiResponse<VmStorageSlot>.Fail(prepared.Error!, kind: prepared.IsError ? ApiErrorKind.OperationFailed : ApiErrorKind.InvalidArgument);
             request = prepared.Request!;
@@ -661,17 +661,12 @@ namespace ExHyperV.Services
                         return ApiResponse<VmStorageSlot>.Fail(SR.Storage_PhysicalOpticalDriveNotFound, kind: ApiErrorKind.NotFound);
                 }
 
-                if (driveType == "DvdDrive" && isNew)
-                {
-                    var isoResult = await CreateIsoFromDirectoryAsync(request.IsoSourcePath!, pathOrNumber, request.IsoVolumeLabel);
-                    if (!isoResult.Success)
-                        return ApiResponse<VmStorageSlot>.Fail(isoResult.Message, kind: ApiErrorKind.OperationFailed);
-                }
-
                 // IDE 不支持热添加设备，服务层也需要校验运行状态。
                 if (controllerType == "IDE" && isRunning)
                     return ApiResponse<VmStorageSlot>.Fail(driveType == "DvdDrive" ? Properties.Resources.Error_Storage_Gen1Dvd : Properties.Resources.Error_Storage_IdeHotAdd, kind: ApiErrorKind.InvalidState);
 
+                List<RasdInfo>? scsiCtrlList = null;
+                int scsiCount = 0;
                 if (controllerType == "SCSI")
                 {
                     var allRasdResp = await WmiApi.QueryRelatedAsync(
@@ -684,11 +679,14 @@ namespace ExHyperV.Services
                         "Msvm_VirtualSystemSettingDataComponent",
                         WmiScope.HyperV);
 
-                    var scsiCtrlList = (allRasdResp.Data ?? [])
+                    if (!allRasdResp.Success)
+                        return ApiResponse<VmStorageSlot>.Fail(allRasdResp.Error, allRasdResp.Code, allRasdResp.ErrorSource, allRasdResp.Exception, allRasdResp.ErrorKind);
+
+                    scsiCtrlList = (allRasdResp.Data ?? [])
                         .Where(r => r.ResourceType == 6)
                         .ToList();
 
-                    int scsiCount = scsiCtrlList.Count;
+                    scsiCount = scsiCtrlList.Count;
 
                     if (controllerNumber >= scsiCount)
                     {
@@ -696,7 +694,35 @@ namespace ExHyperV.Services
                             return await Fail(SR.Storage_OriginalControllerNotFound);
                         if (isRunning)
                             return ApiResponse<VmStorageSlot>.Fail(Properties.Resources.Error_Storage_ScsiHotAdd, kind: ApiErrorKind.InvalidState);
+                    }
+                }
 
+                // 在确认电源状态、槽位与控制器热添加条件后再创建 ISO 输出目录及文件，避免拒绝前产生磁盘副作用。
+                if (driveType == "DvdDrive" && isNew)
+                {
+                    try
+                    {
+                        string? directory = Path.GetDirectoryName(pathOrNumber);
+                        if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+                            Directory.CreateDirectory(directory);
+                    }
+                    catch (Exception error)
+                    {
+                        return ApiResponse<VmStorageSlot>.Fail(
+                            string.Format(Properties.Resources.Error_Storage_DirFail, error.Message),
+                            exception: error,
+                            kind: ApiErrorKind.OperationFailed);
+                    }
+
+                    var isoResult = await CreateIsoFromDirectoryAsync(request.IsoSourcePath!, pathOrNumber, request.IsoVolumeLabel);
+                    if (!isoResult.Success)
+                        return ApiResponse<VmStorageSlot>.Fail(isoResult.Message, kind: ApiErrorKind.OperationFailed);
+                }
+
+                if (controllerType == "SCSI")
+                {
+                    if (controllerNumber >= scsiCount)
+                    {
                         string? scsiErr = null;
                         for (int i = scsiCount; i <= controllerNumber; i++)
                         {
@@ -730,7 +756,7 @@ namespace ExHyperV.Services
                             }
                         }
 
-                        allRasdResp = await WmiApi.QueryRelatedAsync(
+                        var refreshedRasdResp = await WmiApi.QueryRelatedAsync(
                             settings,
                             "Msvm_ResourceAllocationSettingData",
                             obj => new RasdInfo(
@@ -740,7 +766,7 @@ namespace ExHyperV.Services
                             "Msvm_VirtualSystemSettingDataComponent",
                             WmiScope.HyperV);
 
-                        scsiCtrlList = (allRasdResp.Data ?? [])
+                        scsiCtrlList = (refreshedRasdResp.Data ?? [])
                             .Where(r => r.ResourceType == 6)
                             .ToList();
 
@@ -748,7 +774,7 @@ namespace ExHyperV.Services
                             return await Fail(scsiErr);
                     }
 
-                    if (controllerNumber >= scsiCtrlList.Count)
+                    if (controllerNumber >= scsiCtrlList!.Count)
                         return await Fail(Properties.Resources.Error_Storage_NoScsi);
                 }
 
@@ -1322,15 +1348,26 @@ namespace ExHyperV.Services
                 : (false, "", 0, 0);
         }
 
-        private static async Task<ApiResponse<VmStorageSlot>> DetachPhysicalDiskCoreAsync(Guid vmId, int diskNumber,
+        private static Task<ApiResponse<VmStorageSlot>> DetachPhysicalDiskCoreAsync(Guid vmId, int diskNumber,
             Action<VmStorageSlot, string>? beforeDetach = null)
+            => HostResourceLock.RunAsync(StorageConfigurationLock, async () =>
         {
             static ApiResponse<VmStorageSlot> Missing() => ApiResponse<VmStorageSlot>.Fail(
                 SR.Storage_PhysicalDiskAttachmentAmbiguous, kind: ApiErrorKind.NotFound);
-            static ApiResponse<VmStorageSlot> Failed<T>(ApiResponse<T> response) =>
-                ApiResponse<VmStorageSlot>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
+            static ApiResponse<VmStorageSlot> Failed<T>(ApiResponse<T> response)
+            {
+                var failure = ApiResponse<VmStorageSlot>.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
+                return response.DiagnosticCode == CoreErrorCode.None
+                    ? failure
+                    : failure.WithDiagnostic(response.DiagnosticCode, response.DiagnosticArgs.ToArray());
+            }
             using var vmObj = WmiApi.GetVmComputerSystem(vmId);
             if (vmObj == null) return Missing();
+
+            var vmState = VmMapper.MapState(Convert.ToUInt16(vmObj["EnabledState"] ?? (ushort)0));
+            var powerCondition = VmModificationCondition.PoweredOffOrRunning(vmState);
+            if (!powerCondition.CanModify)
+                return ApiResponse<VmStorageSlot>.Fail(powerCondition.Reason, kind: powerCondition.ErrorKind);
 
             using var settings = WmiApi.GetVmSettings(vmObj);
             if (settings == null) return Missing();
@@ -1389,6 +1426,18 @@ namespace ExHyperV.Services
             string ctrlType = ctrl.ResourceType == 6 ? "SCSI" : "IDE";
             int ctrlNum = ctrlList.Where(c => c.ResourceType == ctrl.ResourceType).ToList().IndexOf(ctrl);
 
+            var removalCondition = GetRemovalCondition(new VmStorageAttachment
+            {
+                ControllerType = ctrlType,
+                ControllerNumber = ctrlNum,
+                ControllerLocation = ctrlLoc,
+                DriveType = "HardDisk",
+                DiskType = "Physical",
+                DiskNumber = diskNumber
+            }, vmState);
+            if (!removalCondition.CanModify)
+                return ApiResponse<VmStorageSlot>.Fail(removalCondition.Reason, kind: removalCondition.ErrorKind);
+
             beforeDetach?.Invoke(new(ctrlType, ctrlNum, ctrlLoc), ctrl.InstanceID);
 
             var removeResult = await WmiApi.InvokeAsync(
@@ -1397,10 +1446,15 @@ namespace ExHyperV.Services
                 p => p["ResourceSettings"] = new string[] { slotRasd.ObjPath },
                 WmiScope.HyperV);
 
-            return removeResult.Success ? ApiResponse<VmStorageSlot>.Ok(new(ctrlType, ctrlNum, ctrlLoc))
-                : ApiResponse<VmStorageSlot>.Fail(removeResult.Error, removeResult.Code, removeResult.ErrorSource,
-                    removeResult.Exception, removeResult.ErrorKind);
-        }
+            if (removeResult.Success)
+                return ApiResponse<VmStorageSlot>.Ok(new(ctrlType, ctrlNum, ctrlLoc));
+
+            var failure = ApiResponse<VmStorageSlot>.Fail(removeResult.Error, removeResult.Code, removeResult.ErrorSource,
+                removeResult.Exception, removeResult.ErrorKind);
+            return removeResult.DiagnosticCode == CoreErrorCode.None
+                ? failure
+                : failure.WithDiagnostic(removeResult.DiagnosticCode, removeResult.DiagnosticArgs.ToArray());
+        });
 
         // 内部辅助数据模型
 

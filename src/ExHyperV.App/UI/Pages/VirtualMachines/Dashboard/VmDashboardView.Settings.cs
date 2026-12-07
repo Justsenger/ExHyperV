@@ -55,6 +55,7 @@ public sealed partial class VmDashboardView
         public bool IsActive { get; set; }
         public UIElement? TrailingAction { get; private set; }
         public string? NoticeText { get; private set; }
+        public string? NoticeDetail { get; private set; }
         public InfoBarSeverity NoticeSeverity { get; private set; } = InfoBarSeverity.Error;
         public Button? NoticeAction { get; private set; }
 
@@ -70,17 +71,22 @@ public sealed partial class VmDashboardView
             if (IsActive) owner.HideSuccessToast();
         }
 
-        public void ShowSettingsNotice(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null)
+        public void ShowSettingsNotice(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null) =>
+            ShowSettingsNotice(text, severity, actionButton, null);
+
+        public void ShowSettingsNotice(string? text, InfoBarSeverity severity, Button? actionButton, string? detail)
         {
             NoticeText = text;
+            NoticeDetail = detail;
             NoticeSeverity = severity;
             NoticeAction = actionButton;
-            if (IsActive) owner.ShowSettingsNotice(text, severity, actionButton);
+            if (IsActive) owner.ShowSettingsNotice(text, severity, actionButton, detail);
         }
 
         public void ClearSettingsNotice()
         {
             NoticeText = null;
+            NoticeDetail = null;
             NoticeAction = null;
             if (IsActive) owner.ClearSettingsNotice();
         }
@@ -168,7 +174,12 @@ public sealed partial class VmDashboardView
                 return;
             }
             string currentSub = targetTopKey == "devices" ? activeDeviceSubKey : activeAdvancedSubKey;
-            if (currentSub == subKey) return;
+            if (currentSub == subKey)
+            {
+                if (targetTopKey is "devices" or "advanced")
+                    SelectDeviceRow(subKey);
+                return;
+            }
             await SwitchSubPageAsync(subKey);
             return;
         }
@@ -245,8 +256,16 @@ public sealed partial class VmDashboardView
             RevertActiveSubSelection();
             return;
         }
-        if (activeTopKey == "devices" && activeDeviceSubKey == subKey) return;
-        if (activeTopKey == "advanced" && activeAdvancedSubKey == subKey) return;
+        if (activeTopKey == "devices" && activeDeviceSubKey == subKey)
+        {
+            SelectDeviceRow(subKey);
+            return;
+        }
+        if (activeTopKey == "advanced" && activeAdvancedSubKey == subKey)
+        {
+            SelectDeviceRow(subKey);
+            return;
+        }
 
         navigatingSettings = true;
         PageTabs.IsEnabled = false;
@@ -262,7 +281,11 @@ public sealed partial class VmDashboardView
                     activeDeviceSubKey = subKey;
                     SelectDeviceRow(subKey);
                 }
-                else if (activeTopKey == "advanced") activeAdvancedSubKey = subKey;
+                else if (activeTopKey == "advanced")
+                {
+                    activeAdvancedSubKey = subKey;
+                    SelectDeviceRow(subKey);
+                }
                 ActivateCachedSubView(vm, activeTopKey, subKey);
                 return;
             }
@@ -275,7 +298,11 @@ public sealed partial class VmDashboardView
                 activeDeviceSubKey = subKey;
                 SelectDeviceRow(subKey);
             }
-            else if (activeTopKey == "advanced") activeAdvancedSubKey = subKey;
+            else if (activeTopKey == "advanced")
+            {
+                activeAdvancedSubKey = subKey;
+                SelectDeviceRow(subKey);
+            }
             if (activeTopKey is "devices" or "advanced" && !IsExtensionDevice(subKey))
                 ActivateCachedSubView(vm, activeTopKey, subKey);
             else
@@ -335,6 +362,11 @@ public sealed partial class VmDashboardView
         PageTabs.Select(Array.IndexOf(topTabKeys, topKey));
         OverviewArea.Visibility = Visibility.Collapsed;
         SettingsArea.Visibility = Visibility.Visible;
+        if (topKey is "devices" or "advanced")
+        {
+            SelectDeviceRow(topKey == "devices" ? activeDeviceSubKey : activeAdvancedSubKey);
+            SettingsNavigation.UpdateLayout();
+        }
     }
 
     private CachedSubView GetOrCreateCachedSubView(VmListItem vm, string topKey, string viewKey)
@@ -429,7 +461,7 @@ public sealed partial class VmDashboardView
 
         HideSuccessToast();
         if (!string.IsNullOrWhiteSpace(slot.Feedback.NoticeText))
-            ((IDashboardFeedbackHost)this).ShowSettingsNotice(slot.Feedback.NoticeText, slot.Feedback.NoticeSeverity, slot.Feedback.NoticeAction);
+            ((IDashboardFeedbackHost)this).ShowSettingsNotice(slot.Feedback.NoticeText, slot.Feedback.NoticeSeverity, slot.Feedback.NoticeAction, slot.Feedback.NoticeDetail);
         else
             ClearSettingsNotice();
         slot.View.Preload(revisit: true);
@@ -495,18 +527,34 @@ public sealed partial class VmDashboardView
         subViewCacheTopKey = "";
     }
 
+    private Guid lastNotifiedPowerVmId;
+    private VmState? lastNotifiedPowerState;
+
     private void NotifySettingsPowerState(VmState resolvedPower)
     {
+        if (current != null)
+        {
+            if (lastNotifiedPowerVmId == current.Id && lastNotifiedPowerState.HasValue && lastNotifiedPowerState.Value != resolvedPower)
+                cache?.Settings.InvalidateVm(current.Id);
+            lastNotifiedPowerVmId = current.Id;
+            lastNotifiedPowerState = resolvedPower;
+        }
+
         if (SettingsHost.Content is VmPcieSettingsView pcie)
             pcie.UpdatePowerState(resolvedPower);
         if (SettingsHost.Content is VmNetworkSettingsView network)
             network.UpdatePowerState(resolvedPower);
+        if (SettingsHost.Content is VmCheckpointSettingsView checkpoint)
+            checkpoint.UpdatePowerState(resolvedPower);
+        if (SettingsHost.Content is VmSettingsView activeSettings)
+            activeSettings.HandlePowerStateNotification(resolvedPower, isActiveView: true);
 
         foreach (var slot in subViewCache.Values)
         {
             if (ReferenceEquals(slot.Content, SettingsHost.Content)) continue;
             if (slot.View is VmPcieSettingsView cachedPcie) cachedPcie.UpdatePowerState(resolvedPower);
             else if (slot.View is VmNetworkSettingsView cachedNetwork) cachedNetwork.UpdatePowerState(resolvedPower);
+            slot.View.HandlePowerStateNotification(resolvedPower, isActiveView: false);
         }
     }
 
@@ -732,7 +780,11 @@ public sealed partial class VmDashboardView
                 SettingsNavigation.Items.Add(item);
                 if (entry.Key == selectedKey) selectedItem = item;
             }
-            if (selectedItem != null) SettingsNavigation.SelectedItem = selectedItem;
+            if (selectedItem != null)
+            {
+                SettingsNavigation.SelectedItem = selectedItem;
+                selectedItem.IsSelected = true;
+            }
             SetSettingsNavigationVisible(true, width: 144);
         }
         finally { selectingSettings = false; }
@@ -933,4 +985,216 @@ public sealed partial class VmDashboardView
             activeSources.Remove(refreshCts);
         }
     }
+
+#if DEBUG
+    internal void SyncDebugSubNavigationSelection()
+    {
+        if (activeTopKey is not ("devices" or "advanced")) return;
+        string targetKey = activeTopKey == "devices" ? activeDeviceSubKey : activeAdvancedSubKey;
+        var targetRow = FindDeviceRow(targetKey);
+        if (targetRow == null) return;
+
+        selectingSettings = true;
+        try
+        {
+            SettingsNavigation.SelectedItem = targetRow;
+            foreach (var row in SettingsNavigation.Items.OfType<ListViewItem>())
+                row.IsSelected = ReferenceEquals(row, targetRow);
+        }
+        finally
+        {
+            selectingSettings = false;
+        }
+        SettingsNavigation.UpdateLayout();
+    }
+
+    internal async Task ApplyDebugSnapshotFixtureAsync(
+        ExHyperV.App.Diagnostics.DebugSnapshotFixtureContext fixture,
+        bool preserveFeedback = false)
+    {
+        // Stop live host WMI monitoring and active settings view first so zero host writes can trigger.
+        Stop();
+        var activeSettings = UnwrapSettingsView<VmSettingsView>();
+        if (activeSettings != null)
+        {
+            try { await activeSettings.StopAsync(); }
+            catch { }
+        }
+
+        Body.Visibility = Visibility.Visible;
+        LoadingBar.Visibility = Visibility.Collapsed;
+        SetSettingsBusy(false);
+        if (!preserveFeedback)
+        {
+            HideSuccessToast();
+            ClearSettingsNotice();
+            DashboardNoticeBanner.Hide();
+        }
+
+        VmName.Text = fixture.Name;
+        string upperGuid = fixture.PrimaryVmId.ToString("D", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant();
+        GuidText.Text = upperGuid;
+        ToolTipService.SetToolTip(VmName, upperGuid);
+
+        state = fixture.State;
+        stateVerified = true;
+        StateText.Text = VirtualMachinesPageViewModel.StateText(fixture.State);
+        UptimeText.Text = fixture.Uptime;
+        GenerationText.Text = L10n.Format("Dash_GenFormat", fixture.Generation);
+        GenerationPanel.Visibility = Visibility.Visible;
+        VersionText.Text = L10n.Format("Dash_VersionFormat", fixture.ConfigurationVersion);
+        VersionPanel.Visibility = Visibility.Visible;
+        ApplyOperatingSystem(fixture.OsDisplayName);
+        ShowVmArtwork(fixture.State == VmState.Running);
+        PowerButton.Visibility = Visibility.Visible;
+        UpdatePowerAppearance();
+
+        cpuCoreCount = fixture.ProcessorCount;
+        memStartupMiB = fixture.MemoryStartupMiB;
+        memDynamicEnabled = fixture.MemoryDynamicEnabled;
+        memAssignedMiB = fixture.MemoryAssignedMiB;
+        memUsedPercent = fixture.MemoryUsedPercent;
+        if (activeTopKey == "overview")
+        {
+            memReadingText = FormatMemoryHeaderReading();
+            RebuildOverviewRail();
+        }
+
+        if (activeSettings != null)
+            ProjectFixtureConditionsToSettingsView(activeSettings, fixture);
+
+        SyncDebugSubNavigationSelection();
+    }
+
+    private static void ProjectFixtureConditionsToSettingsView(
+        VmSettingsView view,
+        ExHyperV.App.Diagnostics.DebugSnapshotFixtureContext fixture)
+    {
+        var fields = fixture.Conditions.Fields;
+        var toggleMap = new Dictionary<string, (string Key, bool Value)>(StringComparer.Ordinal)
+        {
+            [L10n.Get("Advanced_AllowHibernation")] = (VmWorkspaceFieldKeys.PowerEnableHibernation, fixture.HibernationEnabled),
+            [L10n.Get("Advanced_ShutdownOnRestart")] = (VmWorkspaceFieldKeys.PowerTurnOffOnGuestRestart, fixture.TurnOffOnGuestRestart),
+            [L10n.Get("Advanced_BatteryPassthrough")] = (VmWorkspaceFieldKeys.PowerBatteryEnabled, fixture.BatteryEnabled),
+            [L10n.Get("Advanced_EnableConsole")] = (VmWorkspaceFieldKeys.ConsoleBasicEnabled, fixture.ConsoleBasicEnabled),
+            [L10n.Get("Advanced_LockOnDisconnect")] = (VmWorkspaceFieldKeys.ConsoleLockOnDisconnect, fixture.ConsoleLockOnDisconnect),
+            [L10n.Get("Advanced_EnhancedClipboard")] = (VmWorkspaceFieldKeys.ConsoleEnhancedClipboard, fixture.EnhancedClipboard),
+            [L10n.Get("Pcie_Boot")] = (VmWorkspaceFieldKeys.CompatBootPciExpress, fixture.BootPciExpress),
+            [L10n.Get("Pcie_FullScsi")] = (VmWorkspaceFieldKeys.CompatAllowFullScsiCommandSet, fixture.FullScsiEnabled),
+            [L10n.Get("Advanced_NumLock")] = (VmWorkspaceFieldKeys.CompatNumLock, fixture.NumLockEnabled),
+            [L10n.Get("Security_StateEncryption")] = (VmWorkspaceFieldKeys.SecurityEncryption, fixture.SecurityEncryptEnabled),
+            [L10n.Get("Security_Shielding")] = (VmWorkspaceFieldKeys.SecurityShielding, fixture.SecurityShielded),
+        };
+        string resolutionTitle = L10n.Get("Advanced_DefaultResolution");
+        string secureBootTitle = L10n.Get("Security_SecureBoot");
+
+        static string ExtractBaseDescription(SettingInfoButton info)
+        {
+            string help = Microsoft.UI.Xaml.Automation.AutomationProperties.GetHelpText(info) ?? string.Empty;
+            int split = help.IndexOf("\n\n", StringComparison.Ordinal);
+            return split >= 0 ? help[..split] : help;
+        }
+
+        void Visit(DependencyObject node)
+        {
+            if (node is Grid row && row.Children.Count >= 2 && row.Children[0] is Grid labelGrid)
+            {
+                var titleBlock = labelGrid.Children.OfType<TextBlock>().FirstOrDefault();
+                var infoBtn = labelGrid.Children.OfType<SettingInfoButton>().FirstOrDefault();
+                string? title = titleBlock?.Text;
+                if (!string.IsNullOrEmpty(title) && infoBtn != null)
+                {
+                    if (toggleMap.TryGetValue(title, out var toggleSpec)
+                        && row.Children[1] is ToggleSwitch toggle
+                        && fields.TryGetValue(toggleSpec.Key, out var toggleCond))
+                    {
+                        bool enabled = toggleCond.Available && toggleCond.CanModify;
+                        toggle.IsOn = toggleSpec.Value;
+                        toggle.IsEnabled = enabled;
+                        labelGrid.Opacity = enabled ? 1.0 : 0.55;
+                        infoBtn.SetDescription(
+                            ExtractBaseDescription(infoBtn),
+                            enabled ? null : toggleCond.Reason,
+                            isHardUnsupported: toggleCond.IsHardUnsupported);
+                        return;
+                    }
+
+                    if (string.Equals(title, resolutionTitle, StringComparison.Ordinal)
+                        && row.Children[1] is StackPanel resPanel
+                        && fields.TryGetValue(VmWorkspaceFieldKeys.ConsoleResolution, out var resCond))
+                    {
+                        bool enabled = resCond.Available && resCond.CanModify;
+                        if (FindDebugDescendant<TextBox>(resPanel) is { } resBox)
+                        {
+                            resBox.Text = fixture.ConsoleResolutionAvailable
+                                ? fixture.ConsoleResolutionType switch
+                                {
+                                    2 => L10n.Format("Advanced_MaxResolution", fixture.ConsoleResolutionWidth, fixture.ConsoleResolutionHeight),
+                                    3 => $"{fixture.ConsoleResolutionWidth} x {fixture.ConsoleResolutionHeight}",
+                                    4 => L10n.Get("Common_Default"),
+                                    _ => $"{fixture.ConsoleResolutionWidth} x {fixture.ConsoleResolutionHeight}",
+                                }
+                                : string.Empty;
+                            resBox.PlaceholderText = !fixture.ConsoleBasicEnabled
+                                ? L10n.Get("Advanced_ConsoleDisabled")
+                                : L10n.Get("Advanced_ResolutionPlaceholder");
+                            resBox.IsEnabled = enabled;
+                        }
+                        foreach (var btn in CollectButtons(resPanel))
+                            btn.IsEnabled = enabled;
+                        labelGrid.Opacity = enabled ? 1.0 : 0.55;
+                        infoBtn.SetDescription(
+                            ExtractBaseDescription(infoBtn),
+                            enabled ? null : resCond.Reason,
+                            isHardUnsupported: resCond.IsHardUnsupported);
+                        return;
+                    }
+                }
+            }
+
+            if (view is VmSecuritySettingsView && node is StackPanel secPanel)
+            {
+                var sbLabel = secPanel.Children.OfType<Grid>().FirstOrDefault(g =>
+                    g.Children.OfType<TextBlock>().Any(tb => string.Equals(tb.Text, secureBootTitle, StringComparison.Ordinal)));
+                var pill = secPanel.Children.OfType<SettingsSegmentedPill>().FirstOrDefault();
+                if (sbLabel != null && pill != null && fields.TryGetValue(VmWorkspaceFieldKeys.SecuritySecureBoot, out var sbCond))
+                {
+                    bool enabled = sbCond.Available && sbCond.CanModify;
+                    pill.SelectedValue = fixture.SecurityAvailable && fixture.SecuritySecureBootEnabled
+                        ? fixture.SecuritySecureBootTemplateId.ToLowerInvariant()
+                        : "off";
+                    pill.SetControlEnabled(enabled);
+                    sbLabel.Opacity = enabled ? 1.0 : 0.55;
+                    if (sbLabel.Children.OfType<SettingInfoButton>().FirstOrDefault() is { } sbInfo)
+                    {
+                        sbInfo.SetDescription(
+                            ExtractBaseDescription(sbInfo),
+                            enabled ? null : sbCond.Reason,
+                            isHardUnsupported: sbCond.IsHardUnsupported);
+                    }
+                }
+            }
+
+            int count = VisualTreeHelper.GetChildrenCount(node);
+            for (int i = 0; i < count; i++)
+                Visit(VisualTreeHelper.GetChild(node, i));
+        }
+
+        Visit(view);
+    }
+
+    private static List<Button> CollectButtons(DependencyObject root)
+    {
+        var result = new List<Button>();
+        void Visit(DependencyObject node)
+        {
+            if (node is Button btn) result.Add(btn);
+            int count = VisualTreeHelper.GetChildrenCount(node);
+            for (int i = 0; i < count; i++)
+                Visit(VisualTreeHelper.GetChild(node, i));
+        }
+        Visit(root);
+        return result;
+    }
+#endif
 }

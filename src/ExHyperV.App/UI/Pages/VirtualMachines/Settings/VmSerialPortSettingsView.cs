@@ -5,6 +5,7 @@ using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml;
 using static ExHyperV.App.UI.Pages.VirtualMachines.Settings.DeviceWorkbench;
 
@@ -49,7 +50,9 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         vmName = snapshot.Name;
         powerState = snapshot.Context.State;
         var condition = VmSerialPortService.GetModificationCondition(powerState);
-        lockReason = condition.CanModify ? null : condition.Reason;
+        lockReason = powerState == VmState.PoweredOff && condition.CanModify
+            ? null
+            : CoreMessageResolver.ResolveConditionReason(condition.CanModify ? VmModificationCondition.PoweredOff(powerState) : condition);
         hasLoadedData = true;
         Render();
     }
@@ -91,15 +94,32 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         Updating = true;
         try { toggle.IsOn = port.IsConnected; }
         finally { Updating = false; }
-        toggle.IsEnabled = lockReason == null;
-        ToolTipService.SetToolTip(toggle, lockReason == null
+        bool canModify = powerState == VmState.PoweredOff && lockReason == null;
+        toggle.IsEnabled = canModify;
+        ToolTipService.SetToolTip(toggle, canModify
             ? (port.IsConnected ? L10n.Get("Serial_ClearPipe") : L10n.Get("Serial_EnableDefaultPipe"))
-            : L10n.Get("Common_ModifyWhenOff"));
+            : (lockReason ?? L10n.Get("Common_ModifyWhenOff")));
         toggle.Toggled += async (_, _) =>
         {
             if (Updating || IsBusy || IsStopped) return;
+            bool previous = port.IsConnected;
+            if (!canModify)
+            {
+                Updating = true;
+                try { toggle.IsOn = previous; }
+                finally { Updating = false; }
+                return;
+            }
             string path = toggle.IsOn ? BuildDefaultPipePath(vmName, port.PortNumber) : "";
-            await ApplyAsync(() => VmSerialPortService.SetPipePathAsync(VmId, port.PortNumber, path));
+            await ApplyAsync(
+                () => VmSerialPortService.SetPipePathAsync(VmId, port.PortNumber, path),
+                rollback: () =>
+                {
+                    if (IsStopped) return;
+                    Updating = true;
+                    try { toggle.IsOn = previous; }
+                    finally { Updating = false; }
+                });
         };
 
         var header = Header(
@@ -144,7 +164,8 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
 
     private void BuildEditor(VmSerialPort port)
     {
-        bool canModify = lockReason == null;
+        bool canModify = powerState == VmState.PoweredOff && lockReason == null;
+        string offlineReason = lockReason ?? L10n.Get("Cond_PoweredOff");
         var input = new TextBox
         {
             Text = draftPipePath,
@@ -184,17 +205,23 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
             L10n.Get("Serial_PipeHelp"),
             input,
             enabled: canModify,
-            disabledTooltip: L10n.Get("Cond_PoweredOff")));
+            disabledTooltip: offlineReason));
 
+        var debugHost = new Border
+        {
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = debug
+        };
         var debugHelp = L10n.Get("Serial_DebuggerHelp");
         panel.Children.Add(SettingCard(
             this,
             L10n.Get("Serial_DebuggerMode"),
             debugHelp,
-            debug,
+            debugHost,
             out var debugInfo,
             enabled: canModify && port.DebuggerModeAvailable,
-            disabledTooltip: !port.DebuggerModeAvailable ? L10n.Get("Serial_DebuggerUnavailable") : L10n.Get("Cond_PoweredOff"),
+            disabledTooltip: !port.DebuggerModeAvailable ? L10n.Get("Serial_DebuggerUnavailable") : offlineReason,
             isHardUnsupported: !port.DebuggerModeAvailable));
 
         void Sync()
@@ -206,14 +233,16 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
             string? debugReason = !port.DebuggerModeAvailable
                 ? L10n.Get("Serial_DebuggerUnavailable")
                 : !canModify
-                    ? L10n.Get("Cond_PoweredOff")
+                    ? offlineReason
                     : !canDebug ? L10n.Get("Serial_PipeRequired") : null;
             debugInfo.SetDescription(debugHelp, debugReason, isHardUnsupported: !port.DebuggerModeAvailable);
-            ToolTipService.SetToolTip(debug, !port.DebuggerModeAvailable
+            string debugTip = !port.DebuggerModeAvailable
                 ? L10n.Get("Serial_NoDebuggerMode")
                 : !canModify
-                    ? L10n.Get("Common_ModifyWhenOff")
-                    : canDebug ? L10n.Get("Serial_ToggleDebugger") : L10n.Get("Serial_PipeRequired"));
+                    ? offlineReason
+                    : canDebug ? L10n.Get("Serial_ToggleDebugger") : L10n.Get("Serial_PipeRequired");
+            ToolTipService.SetToolTip(debug, canDebug ? debugTip : null);
+            ToolTipService.SetToolTip(debugHost, canDebug ? null : debugTip);
         }
 
         input.TextChanged += (_, _) =>
@@ -238,7 +267,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
             if (!apply.IsEnabled) return;
             if (VmSerialPortService.GetPipePathError(input.Text) is { } error)
             {
-                ShowError(error);
+                ShowError(CoreMessageResolver.PresentRaw(error));
                 return;
             }
             bool pipeChanged = PipeChanged(), debugChanged = DebugChanged();
@@ -262,14 +291,24 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         SetHeaderTrailingAction(Actions(back, apply));
     }
 
-    private Task ApplyAsync(Func<Task<ApiResponse>> write, bool closeEditor = false) => RunAsync(async () =>
+    private Task ApplyAsync(Func<Task<ApiResponse>> write, bool closeEditor = false, Action? rollback = null) => RunAsync(async () =>
     {
-        var result = await write();
+        ApiResponse result;
+        try { result = await write(); }
+        catch
+        {
+            rollback?.Invoke();
+            throw;
+        }
         SettingsCache.Invalidate(VmId, VmSettingsCache.SerialPorts);
         if (result.Success)
         {
             if (closeEditor) editing = null;
             NotifyChanged();
+        }
+        else
+        {
+            rollback?.Invoke();
         }
         await ReloadAfterWriteAsync(result);
     });

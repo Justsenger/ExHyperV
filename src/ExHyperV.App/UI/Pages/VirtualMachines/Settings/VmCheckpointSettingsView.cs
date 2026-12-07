@@ -50,9 +50,14 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         VerticalAlignment = VerticalAlignment.Bottom,
         Margin = new Thickness(0, 0, 14, 14)
     };
-    private readonly ToggleSwitch enabledToggle = new()
+    private readonly Border enabledToggleHost = new()
     {
         Visibility = Visibility.Collapsed,
+        Background = new SolidColorBrush(Colors.Transparent),
+        VerticalAlignment = VerticalAlignment.Center
+    };
+    private readonly ToggleSwitch enabledToggle = new()
+    {
         OnContent = "",
         OffContent = "",
         MinWidth = 0,
@@ -98,6 +103,15 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     private ContentDialog? dialog;
     private Border? renameEditor;
     private bool started, stopped, busy, mutating, checkpointsEnabled, syncingEnabledToggle, dragging, pinching, suppressCardClick, stateAvailable, isFullscreen, hasUserTransform;
+    private VmState powerState = VmState.Unknown;
+    private bool powerStateKnown;
+
+    private bool CanToggleCheckpointsInState => powerStateKnown && powerState is VmState.PoweredOff or VmState.Running;
+    private bool CanCreateSnapshotInState => powerStateKnown && powerState is VmState.PoweredOff or VmState.Running;
+    private bool CanApplySnapshotInState => powerStateKnown && powerState is VmState.PoweredOff or VmState.Running or VmState.Saved or VmState.Suspended;
+    private bool CanMutateSnapshotInState => powerStateKnown && powerState is VmState.PoweredOff or VmState.Running or VmState.Saved or VmState.Suspended;
+    private bool CanCleanupMountInState => powerStateKnown && powerState is VmState.PoweredOff or VmState.Running;
+    private string StateBlockedTooltip => powerStateKnown ? L10n.Get("Cp_StateRequired") : L10n.Get("VmList_StateUnavailable");
     private double zoom = 1.0;
     private uint? panPointerId;
     private Point? pointerPosition;
@@ -143,7 +157,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         fullscreenButton.Content = fullscreenIcon;
         UpdateFullscreenButtonVisual();
         fullscreenButton.Click += (_, _) => SetFullscreen(!isFullscreen);
-        bottomControls.Children.Add(enabledToggle);
+        enabledToggleHost.Child = enabledToggle;
+        bottomControls.Children.Add(enabledToggleHost);
         bottomControls.Children.Add(fullscreenButton);
         layout.Children.Add(bottomControls);
 
@@ -155,6 +170,15 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     }
 
     internal void BindFeedbackHost(IDashboardFeedbackHost host) => feedbackHost = host;
+
+    internal void UpdatePowerState(VmState value)
+    {
+        bool changed = !powerStateKnown || powerState != value;
+        powerState = value;
+        powerStateKnown = true;
+        if (!changed || stopped || !stateAvailable) return;
+        RefreshOverlays();
+    }
 
     public Task StopAsync()
     {
@@ -172,6 +196,11 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             if (syncingEnabledToggle || busy || stopped || !stateAvailable) return;
             bool target = enabledToggle.IsOn;
             if (target == checkpointsEnabled) return;
+            if (!CanToggleCheckpointsInState || PendingWrites.ContainsKey(vmId))
+            {
+                SyncEnabledToggleState();
+                return;
+            }
             operation = RunAsync(() => MutateAsync(() => VmCheckpointService.SetCheckpointsEnabledAsync(vmId, target), selected?.Id));
         };
     }
@@ -242,9 +271,16 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         {
             if (stopped && !mutating) return;
             ExHyperV.App.Diagnostics.AppDiagnostics.Failure(nameof(VmCheckpointSettingsView), "OperationFailed", ex);
-            ShowError(CoreMessageResolver.ResolveException(ex));
+            ShowError(CoreMessageResolver.PresentException(ex));
         }
-        finally { busy = false; IsEnabled = !stopped; enabledToggle.IsEnabled = stateAvailable && !stopped; interactiveHost.IsEnabled = stateAvailable && checkpointsEnabled && !stopped; BusyChanged?.Invoke(false); }
+        finally
+        {
+            busy = false;
+            IsEnabled = !stopped;
+            SyncEnabledToggleState();
+            interactiveHost.IsEnabled = stateAvailable && checkpointsEnabled && !stopped;
+            BusyChanged?.Invoke(false);
+        }
     }
 
     private async Task LoadAsync(string? selectedId = null)
@@ -252,20 +288,27 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         stateAvailable = false;
         interactiveHost.IsEnabled = false;
         var token = readCts.Token;
-        var enabled = await VmCheckpointService.GetCheckpointsEnabledAsync(vmId).WaitAsync(token);
+        var configTask = VmConfigurationState.ReadAsync(vmId).WaitAsync(token);
+        var enabledTask = VmCheckpointService.GetCheckpointsEnabledAsync(vmId).WaitAsync(token);
+        var nodesTask = VmCheckpointService.GetCheckpointNodesAsync(vmId).WaitAsync(token);
+        await Task.WhenAll(configTask, enabledTask, nodesTask).WaitAsync(token);
+        var config = await configTask;
+        var enabled = await enabledTask;
         if (!enabled.Success || !enabled.HasData)
         {
             if (stopped) return;
-            throw new InvalidOperationException(CoreMessageResolver.ResolveError(enabled));
+            throw new CoreOperationException(ApiResponse.FromFailure(enabled));
         }
-        var response = await VmCheckpointService.GetCheckpointNodesAsync(vmId).WaitAsync(token);
+        var response = await nodesTask;
         if (!response.Success || !response.HasData)
         {
             if (stopped) return;
-            throw new InvalidOperationException(CoreMessageResolver.ResolveError(response));
+            throw new CoreOperationException(ApiResponse.FromFailure(response));
         }
         if (stopped) return;
 
+        powerStateKnown = config.HasData;
+        powerState = config.HasData ? config.Data!.State : VmState.Unknown;
         checkpointsEnabled = enabled.Data;
         nodes = response.Data!;
         if (!nodes.Any(node => node.NodeType == CheckpointNodeType.Snapshot))
@@ -303,9 +346,9 @@ public sealed partial class VmCheckpointSettingsView : UserControl
                 var detail = string.Join(Environment.NewLine, new[]
                 {
                     L10n.Get("Cp_Unresolved"),
-                    result.Error,
+                    CoreMessageResolver.ResolveError(result),
                     string.Join(Environment.NewLine, result.Steps.Select(step => $"{step.Name} ({step.State}) {step.ResourceId}"))
-                });
+                }.Where(line => !string.IsNullOrWhiteSpace(line)));
                 PendingWrites[vmId] = new(detail, result.ErrorKind, mount);
             }
 
@@ -313,9 +356,18 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             if (!result.Success)
             {
                 if (!stopped) { DrawTree(); RefreshOverlays(); }
-                ShowError(CoreMessageResolver.ResolveError(result));
+                ShowError(CoreMessageResolver.PresentError(result));
                 return;
             }
+        }
+        catch
+        {
+            if (!stopped && stateAvailable)
+            {
+                DrawTree();
+                RefreshOverlays();
+            }
+            throw;
         }
         finally
         {
@@ -329,16 +381,26 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     {
         if (PendingWrites.TryGetValue(vmId, out var pending))
         {
-            enabledToggle.Visibility = Visibility.Collapsed;
+            enabledToggleHost.Visibility = Visibility.Collapsed;
             interactiveHost.Opacity = 1.0;
             pendingContent.Children.Clear();
-            pendingContent.Children.Add(new TextBlock { Text = pending.Detail, TextWrapping = TextWrapping.Wrap, FontSize = 12.5 });
+            pendingContent.Children.Add(new TextBlock { Text = CoreMessageResolver.CleanDisplayText(pending.Detail), TextWrapping = TextWrapping.Wrap, FontSize = 12.5 });
             var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             if (pending is { Kind: ApiErrorKind.CleanupRequired, Mount: { IsHistoricalDiskMounted: true } mount })
             {
-                var cleanup = new Button { Content = L10n.Get("Cp_CleanupMount") };
+                bool canCleanup = CanCleanupMountInState;
+                var cleanup = new Button { Content = L10n.Get("Cp_CleanupMount"), IsEnabled = canCleanup };
                 cleanup.Click += (_, _) => operation = RunAsync(() => RetryMountCleanupAsync(pending, mount));
-                btnRow.Children.Add(cleanup);
+                if (!canCleanup)
+                {
+                    var cleanupHost = new Border { Background = new SolidColorBrush(Colors.Transparent), Child = cleanup };
+                    ToolTipService.SetToolTip(cleanupHost, StateBlockedTooltip);
+                    btnRow.Children.Add(cleanupHost);
+                }
+                else
+                {
+                    btnRow.Children.Add(cleanup);
+                }
             }
             var recheck = new Button { Content = L10n.Get("Cp_Recheck") };
             recheck.Click += (_, _) => operation = RunAsync(() => VerifyPendingAsync(pending));
@@ -349,19 +411,37 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         }
 
         pendingBanner.Visibility = Visibility.Collapsed;
+        SyncEnabledToggleState();
+        interactiveHost.Opacity = stateAvailable && !checkpointsEnabled ? 0.42 : 1.0;
+        interactiveHost.IsEnabled = stateAvailable && checkpointsEnabled && !busy && !stopped;
+    }
+
+    private void SyncEnabledToggleState()
+    {
+        bool hasPending = PendingWrites.ContainsKey(vmId);
+        bool visible = stateAvailable && !hasPending;
+        bool canToggle = visible && !busy && !stopped && CanToggleCheckpointsInState;
         syncingEnabledToggle = true;
         try
         {
             enabledToggle.IsOn = checkpointsEnabled;
-            enabledToggle.IsEnabled = stateAvailable && !busy;
-            enabledToggle.Visibility = stateAvailable ? Visibility.Visible : Visibility.Collapsed;
+            enabledToggle.IsEnabled = canToggle;
+            enabledToggleHost.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (canToggle)
+            {
+                ToolTipService.SetToolTip(enabledToggle, L10n.Get("Dash_Tab_Checkpoints"));
+                ToolTipService.SetToolTip(enabledToggleHost, null);
+            }
+            else
+            {
+                ToolTipService.SetToolTip(enabledToggle, null);
+                ToolTipService.SetToolTip(enabledToggleHost, visible && !CanToggleCheckpointsInState ? StateBlockedTooltip : null);
+            }
         }
         finally
         {
             syncingEnabledToggle = false;
         }
-        interactiveHost.Opacity = stateAvailable && !checkpointsEnabled ? 0.42 : 1.0;
-        interactiveHost.IsEnabled = stateAvailable && checkpointsEnabled && !busy && !stopped;
     }
 
     private async Task RetryMountCleanupAsync(PendingWrite pending, CheckpointNode mount)
@@ -438,6 +518,11 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         await LoadAsync(node.Id);
         if (stopped || selected?.Id != node.Id || PendingWrites.ContainsKey(vmId)) return;
         node = selected;
+        if (action == "Cp_Restore" ? !CanApplySnapshotInState : !CanMutateSnapshotInState)
+        {
+            ShowError(StateBlockedTooltip);
+            return;
+        }
         if (action == "Cp_Merge" && !VmCheckpointService.CanMergeHistoricalNode(node, nodes)) return;
         if (action == "Cp_Delete" && !VmCheckpointService.CanMutateHistoricalNode(node, nodes)) return;
 
@@ -480,7 +565,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
 
     private void ShowRenameEditor(CheckpointNode node)
     {
-        if (busy || stopped || PendingWrites.ContainsKey(vmId) || !cardVisuals.TryGetValue(node.Id, out var card)) return;
+        if (busy || stopped || PendingWrites.ContainsKey(vmId) || !CanMutateSnapshotInState || !cardVisuals.TryGetValue(node.Id, out var card)) return;
         var input = new TextBox { Text = node.Name, Width = 168 };
         AutomationProperties.SetName(input, L10n.Get("Cp_RenameLabel"));
         var save = new Button
@@ -760,27 +845,40 @@ public sealed partial class VmCheckpointSettingsView : UserControl
 
         if (node.NodeType == CheckpointNodeType.Current)
         {
+            bool canCreate = !blockedByPending && CanCreateSnapshotInState && VmCheckpointService.CanCreateSnapshot(checkpointsEnabled, nodes);
             var createItem = new MenuFlyoutItem
             {
                 Text = L10n.Get("Cp_MenuCreate"),
                 Icon = new FontIcon { FontFamily = AppFonts.SegoeFluent, Glyph = "\uE710" },
-                IsEnabled = !blockedByPending && VmCheckpointService.CanCreateSnapshot(checkpointsEnabled, nodes)
+                IsEnabled = canCreate
             };
-            createItem.Click += (_, _) => operation = RunAsync(() =>
-                MutateAsync(() => VmCheckpointService.CreateSnapshotAsync(vmId), settleMilliseconds: 1000));
+            if (!blockedByPending && !CanCreateSnapshotInState)
+                ToolTipService.SetToolTip(createItem, StateBlockedTooltip);
+            createItem.Click += (_, _) =>
+            {
+                if (!CanCreateSnapshotInState) return;
+                operation = RunAsync(() =>
+                    MutateAsync(() => VmCheckpointService.CreateSnapshotAsync(vmId), settleMilliseconds: 1000));
+            };
             menu.Items.Add(createItem);
             return menu;
         }
 
-        bool canMutate = !blockedByPending && VmCheckpointService.CanMutateHistoricalNode(node, nodes);
-        bool canMerge = !blockedByPending && VmCheckpointService.CanMergeHistoricalNode(node, nodes);
+        bool canApply = !blockedByPending && CanApplySnapshotInState;
+        bool canRename = !blockedByPending && CanMutateSnapshotInState;
+        bool canMutateNode = VmCheckpointService.CanMutateHistoricalNode(node, nodes);
+        bool canMergeNode = VmCheckpointService.CanMergeHistoricalNode(node, nodes);
+        bool canMutate = !blockedByPending && CanMutateSnapshotInState && canMutateNode;
+        bool canMerge = !blockedByPending && CanMutateSnapshotInState && canMergeNode;
 
         var applyItem = new MenuFlyoutItem
         {
             Text = L10n.Get("Cp_MenuApply"),
             Icon = new FontIcon { FontFamily = AppFonts.SegoeFluent, Glyph = "\uE81C" },
-            IsEnabled = !blockedByPending
+            IsEnabled = canApply
         };
+        if (!blockedByPending && !CanApplySnapshotInState)
+            ToolTipService.SetToolTip(applyItem, StateBlockedTooltip);
         applyItem.Click += (_, _) => { selected = node; operation = RunAsync(() => ConfirmHistoricalChangeAsync(node, "Cp_Restore")); };
         menu.Items.Add(applyItem);
 
@@ -788,8 +886,10 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         {
             Text = L10n.Get("Cp_MenuRename"),
             Icon = new FontIcon { FontFamily = AppFonts.SegoeFluent, Glyph = "\uE70F" },
-            IsEnabled = !blockedByPending
+            IsEnabled = canRename
         };
+        if (!blockedByPending && !CanMutateSnapshotInState)
+            ToolTipService.SetToolTip(renameItem, StateBlockedTooltip);
         renameItem.Click += (_, _) => { selected = node; ShowRenameEditor(node); };
         menu.Items.Add(renameItem);
 
@@ -802,7 +902,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             IsEnabled = canMerge
         };
         if (!canMerge)
-            ToolTipService.SetToolTip(mergeItem, L10n.Get("Cp_MergeDisabledTooltip"));
+            ToolTipService.SetToolTip(mergeItem, !blockedByPending && !CanMutateSnapshotInState ? StateBlockedTooltip : L10n.Get("Cp_MergeDisabledTooltip"));
         mergeItem.Click += (_, _) => { selected = node; operation = RunAsync(() => ConfirmHistoricalChangeAsync(node, "Cp_Merge")); };
         menu.Items.Add(mergeItem);
 
@@ -813,6 +913,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 224, 83, 73)),
             IsEnabled = canMutate
         };
+        if (!blockedByPending && !CanMutateSnapshotInState)
+            ToolTipService.SetToolTip(deleteItem, StateBlockedTooltip);
         deleteItem.Click += (_, _) => { selected = node; operation = RunAsync(() => ConfirmHistoricalChangeAsync(node, "Cp_Delete")); };
         menu.Items.Add(deleteItem);
 
@@ -1163,12 +1265,19 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         return bitmap;
     }
 
-    private void ShowError(string error)
+    private void ShowError(PresentedError presented) => ShowError(presented.Summary, presented.Detail);
+
+    private void ShowError(string error, string? detail = null)
     {
-        string detail = string.IsNullOrWhiteSpace(error) ? L10n.Get("Cp_ReadWriteFailed") : error;
+        string summary = string.IsNullOrWhiteSpace(error)
+            ? L10n.Get("Cp_ReadWriteFailed")
+            : CoreMessageResolver.CleanDisplayText(error);
+        string fullDetail = string.IsNullOrWhiteSpace(detail)
+            ? summary
+            : CoreMessageResolver.CleanDisplayText(detail);
         if (stopped)
         {
-            if (!stopFailures.Contains(detail)) stopFailures.Add(detail);
+            if (!stopFailures.Contains(summary)) stopFailures.Add(summary);
             return;
         }
         Button? retryButton = null;
@@ -1179,7 +1288,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         }
         if (feedbackHost != null)
         {
-            feedbackHost.ShowSettingsNotice(detail, InfoBarSeverity.Error, retryButton);
+            feedbackHost.ShowSettingsNotice(summary, InfoBarSeverity.Error, retryButton, fullDetail);
             return;
         }
         standaloneNotice ??= new FloatingNoticeBanner
@@ -1189,7 +1298,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             Margin = new Thickness(8, 0, 8, 8)
         };
         if (!layout.Children.Contains(standaloneNotice)) layout.Children.Add(standaloneNotice);
-        standaloneNotice.Show(detail, InfoBarSeverity.Error, retryButton);
+        standaloneNotice.Show(summary, InfoBarSeverity.Error, retryButton, fullDetail);
     }
 
     private static Brush Brush(string key) => ThemeHelper.ResourceBrush(key);

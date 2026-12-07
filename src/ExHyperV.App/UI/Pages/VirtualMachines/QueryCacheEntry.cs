@@ -91,6 +91,6 @@ internal static class CacheRead
     public static async Task<T> DataAsync<T>(Task<ApiResponse<T>> read)
     {
         var result = await read.ConfigureAwait(false);
-        return result.HasData ? result.Data : throw new InvalidOperationException(CoreErrorMessageResolver.ResolveError(result));
+        return result.HasData ? result.Data : throw new CoreOperationException(ApiResponse.FromFailure(result));
     }
 }

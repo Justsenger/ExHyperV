@@ -50,6 +50,46 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private IReadOnlyList<HostGpuInfo> hostGpuCatalog = [];
     private readonly HashSet<string> selectedHostGpuIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> expandedCardKeys = new(StringComparer.OrdinalIgnoreCase);
+    private VmState powerState = VmState.Unknown;
+    private bool powerStateKnown;
+
+    private bool IsPowerStateActionable => powerStateKnown && powerState is VmState.PoweredOff or VmState.Running;
+    private bool CanMutateGpu => !unconfirmedRemovals.ContainsKey(VmId) && IsPowerStateActionable;
+
+    private string? ResolveMutationLockReason()
+    {
+        if (unconfirmedRemovals.TryGetValue(VmId, out var pending))
+            return pending.Detail;
+        if (!powerStateKnown)
+            return L10n.Get("VmList_StateUnavailable");
+        return IsPowerStateActionable ? null : L10n.Get("Gpu_StateRequired");
+    }
+
+    private Task UnlockAndReloadAsync()
+    {
+        unconfirmedRemovals.TryRemove(VmId, out _);
+        InvalidateAssignments();
+        return RunAsync(LoadAsync);
+    }
+
+    private void EnsureCanMutateGpu()
+    {
+        EnsureNoUnfinishedDeployment();
+        if (!IsPowerStateActionable)
+            throw new InvalidOperationException(ResolveMutationLockReason() ?? L10n.Get("Gpu_StateRequired"));
+    }
+
+    protected override void OnPowerStateChanged(VmState resolvedPower, bool isActiveView)
+    {
+        bool changed = !powerStateKnown || powerState != resolvedPower;
+        powerState = resolvedPower;
+        powerStateKnown = true;
+        if (!changed || closing || IsStopped) return;
+        if (overview.Visibility == Visibility.Visible)
+            RenderAssignedList();
+        else if (selection.Visibility == Visibility.Visible)
+            UpdateBeginSelectionState();
+    }
 
     public VmGpuSettingsView(Guid vmId, GpuDeviceKind deviceKind = GpuDeviceKind.Gpu) : base(vmId)
     {
@@ -130,13 +170,31 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
     protected override async Task LoadAsync()
     {
-        EnsureNoUnfinishedDeployment();
+        if (!CanReleaseWorkflow()) throw new InvalidOperationException(L10n.Get("Gpu_UnfinishedDeployment"));
         await RefreshAssignmentsAsync();
     }
 
     protected override bool CanRevalidate => !working && !closing && overview.Visibility == Visibility.Visible;
 
-    private Task RefreshAssignmentsAsync() => PresentSettingsAsync(VmSettingsCache.GpuAssignments, ApplyAssignments);
+    private async Task RefreshAssignmentsAsync()
+    {
+        var stateTask = VmConfigurationState.ReadAsync(VmId).WaitAsync(CancellationToken);
+        var assignTask = PresentSettingsAsync(VmSettingsCache.GpuAssignments, ApplyAssignments);
+        await Task.WhenAll(stateTask, assignTask);
+        var stateResult = await stateTask;
+        bool nextKnown = stateResult.HasData;
+        VmState nextPower = nextKnown ? stateResult.Data!.State : VmState.Unknown;
+        if (powerStateKnown != nextKnown || powerState != nextPower)
+        {
+            powerStateKnown = nextKnown;
+            powerState = nextPower;
+            if (!closing && !IsStopped)
+            {
+                if (overview.Visibility == Visibility.Visible) RenderAssignedList();
+                else if (selection.Visibility == Visibility.Visible) UpdateBeginSelectionState();
+            }
+        }
+    }
 
     private void InvalidateAssignments()
     {
@@ -153,10 +211,76 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             unconfirmedRemovals.TryRemove(VmId, out _);
         }
         currentAssignments = assignments.Where(a => a.DeviceKind == deviceKind).ToList();
+        RenderAssignedList();
+    }
+
+    private void RenderAssignedList()
+    {
+        if (closing || IsStopped) return;
         assignedList.Children.Clear();
+        if (unconfirmedRemovals.TryGetValue(VmId, out var pendingRemoval))
+            assignedList.Children.Add(BuildUnconfirmedRemovalBanner(pendingRemoval.Detail));
         assignedList.Children.Add(BuildAddGpuRowCard(isEmpty: currentAssignments.Count == 0));
         foreach (VmGpuAssignment gpu in currentAssignments)
             assignedList.Children.Add(BuildAssignedGpuCard(gpu));
+    }
+
+    private Border BuildUnconfirmedRemovalBanner(string detail)
+    {
+        string cleanDetail = CoreMessageResolver.CleanDisplayText(detail);
+        var (background, _, _, _) = FloatingNoticeBanner.ResolveBannerAppearance(InfoBarSeverity.Error);
+        var icon = FloatingNoticeBanner.CreateNoticeBadge(ActualTheme, InfoBarSeverity.Error);
+        var text = new TextBlock
+        {
+            Text = cleanDetail,
+            FontSize = 13,
+            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush"),
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var refreshBtn = new Button
+        {
+            Content = L10n.Get("Action_RefreshStatus"),
+            Height = 24,
+            MinHeight = 24,
+            Padding = new Thickness(10, 0, 10, 0),
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        refreshBtn.Click += (_, _) => _ = UnlockAndReloadAsync();
+
+        var lead = new Grid { ColumnSpacing = 12 };
+        lead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        lead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        lead.Children.Add(icon);
+        Grid.SetColumn(text, 1);
+        lead.Children.Add(text);
+
+        var banner = new Border
+        {
+            MinHeight = 36,
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(12, 7, 12, 7),
+            BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
+            Background = ThemeHelper.ThemeBrush(this, background),
+            Child = DeviceWorkbench.Split(lead, refreshBtn)
+        };
+        ToolTipService.SetToolTip(banner, cleanDetail);
+        return banner;
+    }
+
+    private static Border WrapDisabledTooltip(FrameworkElement child, string tooltip)
+    {
+        var host = new Border
+        {
+            Background = new SolidColorBrush(Colors.Transparent),
+            HorizontalAlignment = child.HorizontalAlignment,
+            VerticalAlignment = child.VerticalAlignment,
+            Child = child
+        };
+        ToolTipService.SetToolTip(host, CoreMessageResolver.CleanDisplayText(tooltip));
+        return host;
     }
 
     private UIElement BuildAssignedGpuCard(VmGpuAssignment gpu)
@@ -195,10 +319,13 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             VerticalAlignment = VerticalAlignment.Center
         };
 
+        bool canMutate = CanMutateGpu;
+        string? lockReason = canMutate ? null : ResolveMutationLockReason();
+
         UIElement? updateControl = null;
         if (gpu.HasDriverUpdate)
         {
-            updateControl = BuildUpdateIconButton(gpu, async () => await RunGpuOperationAsync(() => UpdateDriversAsync(gpu)));
+            updateControl = BuildUpdateIconButton(gpu, canMutate, lockReason, async () => await RunGpuOperationAsync(() => UpdateDriversAsync(gpu)));
             actions.Children.Add(updateControl);
         }
 
@@ -211,14 +338,19 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
                 FontSize = 15.5
             },
             Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["RoundIconButtonStyle"],
-            IsEnabled = !unconfirmedRemovals.ContainsKey(VmId)
+            IsEnabled = canMutate
         };
         string removeLabel = L10n.Get(IsNpu ? "Npu_Remove" : "Gpu_Remove");
-        ToolTipService.SetToolTip(removeBtn, removeLabel);
+        if (canMutate) ToolTipService.SetToolTip(removeBtn, removeLabel);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(removeBtn, removeLabel);
         removeBtn.Tapped += (_, e) => e.Handled = true;
         removeBtn.Click += async (_, _) => await RunGpuOperationAsync(() => RemoveAssignmentAsync(gpu));
-        actions.Children.Add(removeBtn);
+        FrameworkElement removeControl = !canMutate && !string.IsNullOrWhiteSpace(lockReason)
+            ? WrapDisabledTooltip(removeBtn, lockReason)
+            : removeBtn;
+        if (!ReferenceEquals(removeControl, removeBtn))
+            removeControl.Tapped += (_, e) => e.Handled = true;
+        actions.Children.Add(removeControl);
 
         var chevronIcon = new FontIcon
         {
@@ -330,7 +462,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         headerHost.Tapped += (_, e) =>
         {
             if (e.Handled
-                || IsDescendantOf(e.OriginalSource as DependencyObject, removeBtn)
+                || IsDescendantOf(e.OriginalSource as DependencyObject, removeControl)
                 || (updateControl != null && IsDescendantOf(e.OriginalSource as DependencyObject, updateControl)))
             {
                 return;
@@ -353,7 +485,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         };
     }
 
-    private UIElement BuildUpdateIconButton(VmGpuAssignment gpu, Func<Task> onClick)
+    private UIElement BuildUpdateIconButton(VmGpuAssignment gpu, bool enabled, string? lockReason, Func<Task> onClick)
     {
         var glyph = new FontIcon
         {
@@ -368,12 +500,13 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         var btn = new Button
         {
             Content = glyph,
-            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["RoundIconButtonStyle"]
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["RoundIconButtonStyle"],
+            IsEnabled = enabled
         };
         string tip = !string.IsNullOrWhiteSpace(gpu.GuestDriverVersion)
             ? L10n.Format("Gpu_UpdateDriverVersion", gpu.DriverVersion)
             : L10n.Format("Gpu_InstallDriverVersion", gpu.DriverVersion);
-        ToolTipService.SetToolTip(btn, tip);
+        if (enabled) ToolTipService.SetToolTip(btn, tip);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, tip);
         btn.Tapped += (_, e) => e.Handled = true;
         btn.Click += async (_, _) => await UiEvent.RunAsync(() => onClick());
@@ -388,10 +521,22 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 1, 1, 0),
+            Opacity = enabled ? 1.0 : 0.4,
             IsHitTestVisible = false
         };
 
-        var host = new Grid { Width = 36, Height = 36, VerticalAlignment = VerticalAlignment.Center };
+        var host = new Grid
+        {
+            Width = 36,
+            Height = 36,
+            Background = new SolidColorBrush(Colors.Transparent),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        if (!enabled && !string.IsNullOrWhiteSpace(lockReason))
+        {
+            ToolTipService.SetToolTip(host, CoreMessageResolver.CleanDisplayText(lockReason));
+            host.Tapped += (_, e) => e.Handled = true;
+        }
         host.Children.Add(btn);
         host.Children.Add(dot);
         return host;
@@ -442,7 +587,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         };
     }
 
-    private Button BuildAddGpuRowCard(bool isEmpty)
+    private UIElement BuildAddGpuRowCard(bool isEmpty)
     {
         var rowGrid = new Grid { ColumnSpacing = 12 };
         rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -478,6 +623,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         Grid.SetColumn(title, 1);
         rowGrid.Children.Add(title);
 
+        bool canMutate = CanMutateGpu;
         var button = new Button
         {
             Content = rowGrid,
@@ -491,20 +637,22 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(16, 12, 16, 12),
             MinHeight = 64,
-            IsEnabled = !unconfirmedRemovals.ContainsKey(VmId)
+            IsEnabled = canMutate
         };
         button.Click += async (_, _) =>
         {
-            if (working || closing) return;
+            if (working || closing || !CanMutateGpu) return;
             await RunAsync(ShowSelectionAsync);
             UpdateBeginSelectionState();
         };
+        if (!canMutate && ResolveMutationLockReason() is { Length: > 0 } lockReason)
+            return WrapDisabledTooltip(button, lockReason);
         return button;
     }
 
     private Task ShowSelectionAsync()
     {
-        EnsureNoUnfinishedDeployment();
+        EnsureCanMutateGpu();
         selectedHostGpuIds.Clear();
         return PresentAsync(HostInventory.TryGetGpus, () => HostInventory.GetGpusAsync(false, CancellationToken),
             ApplyHostGpus, () => !working && !closing && selection.Visibility == Visibility.Visible);
@@ -710,7 +858,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private void UpdateBeginSelectionState()
     {
         bool busy = working || closing || IsBusy;
-        bool canBegin = !busy && selectedHostGpuIds.Count > 0;
+        bool canBegin = !busy && CanMutateGpu && selectedHostGpuIds.Count > 0;
         backListBtn.IsEnabled = !busy;
         beginSelectBtn.IsEnabled = canBegin;
         beginSelectDropBtn.IsEnabled = canBegin;
@@ -719,7 +867,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
     private async Task UpdateDriversAsync(VmGpuAssignment assignment)
     {
-        EnsureNoUnfinishedDeployment();
+        EnsureCanMutateGpu();
         var catalog = await HostInventory.GetGpusAsync(true, gpuReads.Token);
         if (closing || IsStopped) return;
         var gpu = catalog.SingleOrDefault(item =>
@@ -731,16 +879,22 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private async Task RemoveAssignmentAsync(VmGpuAssignment assignment)
     {
         if (closing || IsStopped) return;
+        EnsureCanMutateGpu();
         ApiResponse result;
         try { result = await Task.Run(() => service.RemoveGpuPartitionAsync(VmId, assignment)); }
         catch (Exception ex) { result = ApiResponse.Fail(ex.Message, exception: ex); }
         bool removalOutcomeUnknown = result.ErrorKind == ApiErrorKind.OutcomeUnknown;
-        string resolvedError = result.Success ? string.Empty : CoreMessageResolver.ResolveError(result);
+        var presented = result.Success ? null : CoreMessageResolver.PresentError(result);
+        string resolvedSummary = presented?.Summary ?? string.Empty;
+        string resolvedDetail = presented?.Detail ?? string.Empty;
+        string summary = removalOutcomeUnknown
+            ? L10n.Get("Gpu_RemovalUnknown") + resolvedSummary
+            : resolvedSummary;
         string detail = removalOutcomeUnknown
-            ? L10n.Get("Gpu_RemovalUnknown") + resolvedError
-            : resolvedError;
+            ? L10n.Get("Gpu_RemovalUnknown") + resolvedDetail
+            : resolvedDetail;
         if (removalOutcomeUnknown)
-            unconfirmedRemovals[VmId] = (assignment.AdapterId, detail);
+            unconfirmedRemovals[VmId] = (assignment.AdapterId, summary);
         else
             unconfirmedRemovals.TryRemove(VmId, out _);
         InvalidateAssignments();
@@ -751,7 +905,12 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         catch (Exception ex) { refreshError = L10n.Format("Gpu_RefreshAssignmentsFailed", CoreMessageResolver.ResolveException(ex)); }
         if (!result.Success || removalOutcomeUnknown)
         {
-            Notice(string.Join(Environment.NewLine, new[] { detail, refreshError }.Where(text => !string.IsNullOrWhiteSpace(text))), InfoBarSeverity.Error);
+            string combinedSummary = string.Join(Environment.NewLine, new[] { summary, refreshError }.Where(text => !string.IsNullOrWhiteSpace(text)));
+            string combinedDetail = string.Join(Environment.NewLine, new[] { detail, refreshError }.Where(text => !string.IsNullOrWhiteSpace(text)));
+            if (removalOutcomeUnknown && !closing && !IsStopped)
+                ShowError(combinedSummary, L10n.Get("Action_RefreshStatus"), UnlockAndReloadAsync, combinedDetail);
+            else
+                Notice(combinedSummary, InfoBarSeverity.Error, combinedDetail);
             return;
         }
         string gpuName = NormalizeDeviceTitle(assignment.Name, IsNpu);
@@ -797,9 +956,21 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         {
             // The view is already leaving. Its final snapshot remains available to cleanup.
         }
+        catch (ActionableException ex)
+        {
+            if (closing && !IsStopped)
+            {
+                if (!gpuStopFailures.Contains(ex.Message)) gpuStopFailures.Add(ex.Message);
+            }
+            else
+            {
+                ShowError(ex.Message, ex.ActionLabel, ex.OnAction);
+            }
+            if (workflow != null) ApplySnapshot(workflow, workflow.GetStatus());
+        }
         catch (Exception ex)
         {
-            Notice(CoreMessageResolver.ResolveException(ex), InfoBarSeverity.Error);
+            Notice(CoreMessageResolver.PresentException(ex), InfoBarSeverity.Error);
             if (workflow != null) ApplySnapshot(workflow, workflow.GetStatus());
         }
         finally
@@ -810,17 +981,20 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         }
     }
 
-    private void Notice(string text, InfoBarSeverity severity)
+    private void Notice(PresentedError presented, InfoBarSeverity severity) =>
+        Notice(presented.Summary, severity, presented.Detail);
+
+    private void Notice(string text, InfoBarSeverity severity, string? detail = null)
     {
         if (severity == InfoBarSeverity.Error)
         {
             if (closing && !IsStopped)
             {
-                string detail = string.IsNullOrWhiteSpace(text) ? L10n.Get("Err_NoValidData") : text;
-                if (!gpuStopFailures.Contains(detail)) gpuStopFailures.Add(detail);
+                string summary = string.IsNullOrWhiteSpace(text) ? L10n.Get("Err_NoValidData") : text;
+                if (!gpuStopFailures.Contains(summary)) gpuStopFailures.Add(summary);
                 return;
             }
-            ShowError(text);
+            ShowError(text, null, null, detail);
         }
         else if (!closing && !IsStopped)
         {
@@ -957,6 +1131,8 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         await Task.Delay(200);
         for (int i = 0; i < 60 && IsBusy; i++)
             await Task.Delay(50);
+        powerState = VmState.PoweredOff;
+        powerStateKnown = true;
         await ShowSelectionAsync();
         if (hostGpuList.Children.Count > 0 && hostGpuList.Children[0] is Border firstCard)
         {

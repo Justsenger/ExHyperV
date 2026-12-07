@@ -185,7 +185,7 @@ public static partial class VmStorageService
         return PrepareAddSource(request);
     }
 
-    internal static VmStorageAddPreparation PrepareAddSource(VmStorageAddRequest request)
+    internal static VmStorageAddPreparation PrepareAddSource(VmStorageAddRequest request, bool createIsoDirectory = true)
     {
         var validation = ValidateAddRequest(request);
         if (!validation.Success) return new(null, validation.Error);
@@ -211,12 +211,15 @@ public static partial class VmStorageService
             if (string.IsNullOrWhiteSpace(request.IsoSourcePath)) return new(null, Properties.Resources.Error_Storage_IsoSource);
             if (string.IsNullOrWhiteSpace(request.IsoOutputPath)) return new(null, Properties.Resources.Error_Storage_IsoPath);
             target = request.IsoOutputPath;
-            try
+            if (createIsoDirectory)
             {
-                string? directory = Path.GetDirectoryName(target);
-                if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
+                try
+                {
+                    string? directory = Path.GetDirectoryName(target);
+                    if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
+                }
+                catch (Exception error) { return new(null, string.Format(Properties.Resources.Error_Storage_DirFail, error.Message), true); }
             }
-            catch (Exception error) { return new(null, string.Format(Properties.Resources.Error_Storage_DirFail, error.Message), true); }
             if (!Directory.Exists(request.IsoSourcePath)) return new(null, Properties.Resources.Error_Storage_SourceNoExist);
         }
         return new(request with { PathOrNumber = target });
@@ -335,14 +338,11 @@ public static partial class VmStorageService
     public static bool CanEditStoragePath(VmStorageAttachment? item) => item != null && item.DiskType != "Physical";
 
     /// <summary>检查指定设备在当前运行状态下能否更换介质路径。</summary>
-    /// <param name="item">目标存储挂接；允许 null 的规则入口会返回不允许编辑。</param>
+    /// <param name="item">目标存储挂接，允许 null 的规则入口会返回不允许编辑。</param>
     /// <param name="isRunning">虚拟机当前是否处于活动状态。</param>
-    /// <returns>限制说明；允许继续时为 null。</returns>
+    /// <returns>限制说明，允许继续时为 null。</returns>
     internal static string? GetEditStoragePathError(VmStorageAttachment item, bool isRunning)
     {
-        // The legacy picker accepts a path for a running SCSI drive. Submission uses
-        // the full power-state rule and detailed settings use InspectDiskAsync.
-        if (isRunning && item.ControllerType == "SCSI" && CanEditStoragePath(item)) return null;
         var condition = GetMediaModificationCondition(item, isRunning ? VmState.Running : VmState.PoweredOff);
         return condition.CanModify ? null : condition.Reason;
     }
@@ -364,8 +364,13 @@ public static partial class VmStorageService
         => GetCompactionTargetCondition(item) is { CanModify: false } invalid ? invalid : VmModificationCondition.PoweredOff(state);
 
     private static VmModificationCondition GetCompactionTargetCondition(VmStorageAttachment item)
-        => item.DriveType != "HardDisk" || item.DiskType != "Virtual" || string.IsNullOrWhiteSpace(item.PathOrDiskNumber)
-            ? VmModificationCondition.Unsupported(SR.Storage_VirtualDiskFileRequired) : VmModificationCondition.Allowed;
+    {
+        if (item.DriveType != "HardDisk" || item.DiskType != "Virtual" || string.IsNullOrWhiteSpace(item.PathOrDiskNumber))
+            return VmModificationCondition.Unsupported(SR.Storage_VirtualDiskFileRequired);
+        if (string.Equals(item.VhdType, "Fixed", StringComparison.OrdinalIgnoreCase))
+            return VmModificationCondition.Unsupported(SR.Storage_FixedDiskCompactUnsupported);
+        return VmModificationCondition.Allowed;
+    }
 
     /// <summary>评估移除存储挂接的条件。</summary>
     /// <param name="item">查询返回的存储挂接。</param>

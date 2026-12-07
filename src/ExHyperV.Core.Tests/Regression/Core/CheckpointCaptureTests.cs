@@ -85,17 +85,19 @@ public sealed class CheckpointCaptureTests
         Assert.IsFalse(readFail.Success);
         Assert.AreEqual(1, reattachCalls);
 
-        // 2. Non-restart (!restart, state 9=Paused) detaches GPU, apply succeeds, reattach fails -> propagates CleanupRequired
+        // 2. CIM v2 Paused (state 9) detaches GPU, saves, applies, restarts, reattach fails -> propagates CleanupRequired
         int pausedReadCount = 0;
+        var pausedActions = new List<ExHyperV.Models.VmPowerAction>();
         var offReattachFail = await VmCheckpointService.ExecuteApplySnapshotAsync(new VmCheckpointService.SnapshotApplyBackend(
             ReadState: () => Task.FromResult(ApiResponse<ushort>.Ok(++pausedReadCount == 1 ? (ushort)9 : (ushort)6)),
-            Power: _ => Task.FromResult(ApiResponse.Ok()),
+            Power: action => { pausedActions.Add(action); return Task.FromResult(ApiResponse.Ok()); },
             Apply: () => Task.FromResult(ApiResponse.Ok()),
             Delay: _ => Task.CompletedTask,
             DetachGpuPartitions: () => Task.FromResult(ApiResponse<int>.Ok(1)),
             ReattachGpuPartitions: _ => Task.FromResult(ApiResponse.Fail("reattach failed"))));
         Assert.IsFalse(offReattachFail.Success);
         Assert.AreEqual(ApiErrorKind.CleanupRequired, offReattachFail.ErrorKind);
+        CollectionAssert.AreEqual(new[] { ExHyperV.Models.VmPowerAction.Save, ExHyperV.Models.VmPowerAction.Start }, pausedActions);
 
         // 3. Running VM (state 2 -> save -> apply -> Start fails) still reattaches GPU
         int startFailReattach = 0;
@@ -111,5 +113,45 @@ public sealed class CheckpointCaptureTests
             ReattachGpuPartitions: _ => { startFailReattach++; return Task.FromResult(ApiResponse.Ok()); }));
         Assert.IsFalse(startFail.Success);
         Assert.AreEqual(1, startFailReattach);
+    }
+
+    [TestMethod]
+    [DataRow((ushort)3)]
+    [DataRow((ushort)6)]
+    [DataRow((ushort)32769)]
+    [DataRow((ushort)32779)]
+    [DataRow((ushort)32783)]
+    public async Task ExecuteApplySnapshotSkipsSaveAndRestartForOffSavedFastSavedAndHibernated(ushort stateCode)
+    {
+        int applyCalls = 0;
+        var result = await VmCheckpointService.ExecuteApplySnapshotAsync(new VmCheckpointService.SnapshotApplyBackend(
+            ReadState: () => Task.FromResult(ApiResponse<ushort>.Ok(stateCode)),
+            Power: action => throw new AssertFailedException($"Unexpected power action {action} for state {stateCode}"),
+            Apply: () => { applyCalls++; return Task.FromResult(ApiResponse.Ok()); },
+            Delay: _ => Task.CompletedTask,
+            DetachGpuPartitions: () => throw new AssertFailedException($"Unexpected GPU detach for state {stateCode}"),
+            ReattachGpuPartitions: _ => throw new AssertFailedException($"Unexpected GPU reattach for state {stateCode}")));
+        Assert.IsTrue(result.Success, result.Error);
+        Assert.AreEqual(1, applyCalls);
+    }
+
+    [TestMethod]
+    [DataRow((ushort)0)]
+    [DataRow((ushort)4)]
+    [DataRow((ushort)10)]
+    [DataRow((ushort)32772)]
+    [DataRow((ushort)32773)]
+    [DataRow((ushort)32774)]
+    [DataRow((ushort)32780)]
+    public async Task ExecuteApplySnapshotRejectsTransitionalAndUnknownStatesWithoutSaving(ushort stateCode)
+    {
+        var result = await VmCheckpointService.ExecuteApplySnapshotAsync(new VmCheckpointService.SnapshotApplyBackend(
+            ReadState: () => Task.FromResult(ApiResponse<ushort>.Ok(stateCode)),
+            Power: action => throw new AssertFailedException($"Unexpected power action {action} for state {stateCode}"),
+            Apply: () => throw new AssertFailedException($"Unexpected apply for state {stateCode}"),
+            Delay: _ => Task.CompletedTask,
+            DetachGpuPartitions: () => throw new AssertFailedException($"Unexpected GPU detach for state {stateCode}")));
+        Assert.IsFalse(result.Success);
+        Assert.AreEqual(ApiErrorKind.InvalidState, result.ErrorKind);
     }
 }

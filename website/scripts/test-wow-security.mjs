@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const websiteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const exhypervWowRoot = path.resolve(websiteRoot, '../src/ExHyperV.WoW');
+const exhypervCoreRoot = path.resolve(websiteRoot, '../src/ExHyperV.Core');
 
 async function loadVite() {
   try {
@@ -127,7 +128,7 @@ before(async () => {
     root: websiteRoot,
     cacheDir: path.join(os.tmpdir(), 'exhyperv-vite-sec-test-cache'),
     optimizeDeps: { noDiscovery: true },
-    server: { middlewareMode: true, watch: null, ws: false, fs: { allow: [websiteRoot, exhypervWowRoot] } },
+    server: { middlewareMode: true, watch: null, ws: false, fs: { allow: [websiteRoot, exhypervWowRoot, exhypervCoreRoot] } },
     appType: 'custom',
     logLevel: 'silent'
   });
@@ -822,4 +823,1024 @@ test('H.264 resolution switch resets decoder queue and worker enforces VOTE_HMAC
 
   const gpuEmbedSrc = await readFile(path.join(websiteRoot, 'src/components/docs/GpuCompatibilityEmbed.astro'), 'utf8');
   assert.ok(gpuEmbedSrc.includes(".replaceAll('<', '\\\\u003c')"), 'GpuCompatibilityEmbed must escape < in inline JSON script');
+});
+
+test('23-VmState fail-closed matrix gates isVmPoweredOff, isVmPoweredOffOrRunning, resolveVmStoragePowerState, and mapVmInstance', async () => {
+  const vmStateMod = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/vm-state.js'));
+  const settingsCoreMod = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/app/vm-settings-core.js'));
+  const storageHelpersMod = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/devices/storage-helpers.js'));
+  const { createServerAdapter } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/server-adapter.js'));
+
+  const all23States = [
+    'Unknown', 'Other', 'Running', 'PoweredOff', 'ShuttingDown', 'NotApplicable',
+    'Saved', 'InTest', 'Deferred', 'Suspended', 'Starting', 'WaitingToStart',
+    'MergingDisks', 'Saving', 'Stopping', 'Processing', 'Suspending', 'Resuming',
+    'FastSaved', 'FastSaving', 'ForceShuttingDown', 'ForceRestarting', 'Hibernated'
+  ];
+  assert.equal(all23States.length, 23);
+  assert.deepEqual([...vmStateMod.CANONICAL_VM_STATES], all23States);
+
+  for (const st of all23States) {
+    const vm = { id: `vm-${st}`, state: st, running: false };
+    const expectOff = st === 'PoweredOff';
+    const expectOffOrRun = st === 'PoweredOff' || st === 'Running';
+    assert.equal(settingsCoreMod.isVmPoweredOff(vm), expectOff, `isVmPoweredOff(${st})`);
+    assert.equal(settingsCoreMod.isVmPoweredOffOrRunning(vm), expectOffOrRun, `isVmPoweredOffOrRunning(${st})`);
+    const storageState = storageHelpersMod.resolveVmStoragePowerState(vm);
+    assert.equal(storageState === 'PoweredOff', expectOff, `resolveVmStoragePowerState(${st}) => ${storageState}`);
+    assert.equal(storageState === 'Running', st === 'Running', `resolveVmStoragePowerState Running(${st})`);
+  }
+
+  // Aliases and whitespace/separator variants
+  for (const offAlias of ['Off', 'off', 'poweredoff', 'Powered Off', 'powered_off', 'powered-off', '  PoweredOff  ']) {
+    assert.equal(settingsCoreMod.isVmPoweredOff({ state: offAlias }), true, `alias ${offAlias} should be powered off`);
+    assert.equal(settingsCoreMod.isVmPoweredOff({ stateRaw: offAlias }), true, `stateRaw alias ${offAlias} should be powered off`);
+    assert.equal(storageHelpersMod.resolveVmStoragePowerState({ stateRaw: offAlias }), 'PoweredOff');
+  }
+
+  // Fail-closed for missing, empty, unknown, Chinese-only stateText, conflicting flags, Paused, and *Critical states
+  const failClosedSamples = [
+    null,
+    undefined,
+    {},
+    { state: '' },
+    { state: null },
+    { state: undefined },
+    { state: 'Unknown' },
+    { stateRaw: 'Unknown' },
+    { stateText: '已关机' },
+    { state: 'PoweredOff', _empty: true },
+    { state: 'PoweredOff', running: true },
+    { state: 'PoweredOff', saved: true },
+    { state: 'PoweredOff', paused: true },
+    { state: 'Paused' },
+    { state: 'OffCritical' },
+    { state: 'RunningCritical' },
+    { state: 'SavedCritical' },
+    { state: '', stateRaw: 'Saved' }
+  ];
+  for (const sample of failClosedSamples) {
+    assert.equal(settingsCoreMod.isVmPoweredOff(sample), false, `must fail closed for ${JSON.stringify(sample)}`);
+    assert.notEqual(storageHelpersMod.resolveVmStoragePowerState(sample), 'PoweredOff', `storage must fail closed for ${JSON.stringify(sample)}`);
+  }
+  assert.equal(storageHelpersMod.resolveVmStoragePowerState({ state: 'Unknown' }), 'Unknown');
+  assert.equal(storageHelpersMod.resolveVmStoragePowerState({}), 'Unknown');
+  assert.equal(storageHelpersMod.resolveVmStoragePowerState({ state: 'FastSaved' }), 'Saved');
+  assert.equal(storageHelpersMod.resolveVmStoragePowerState({ state: 'Hibernated' }), 'Saved');
+  assert.equal(storageHelpersMod.resolveVmStoragePowerState({ state: 'Suspended' }), 'Paused');
+  assert.equal(settingsCoreMod.isVmPoweredOffOrRunning({ state: 'Running', running: true }), true);
+  assert.equal(settingsCoreMod.isVmPoweredOffOrRunning({ state: 'Saved', running: false }), false);
+  assert.equal(settingsCoreMod.isVmPoweredOffOrRunning({ state: 'Unknown', running: false }), false);
+
+  // Verify server-adapter mapVmInstance writes canonical vm.state alongside stateRaw and covers transitional RUNNING_STATES
+  const prevFetch = globalThis.fetch;
+  try {
+    let findCalls = 0;
+    let failFind = true;
+    globalThis.fetch = async (url, init = {}) => {
+      const u = new URL(url);
+      if (u.pathname === '/api/v1/health') return new Response(JSON.stringify({ version: '2.0.0', authRequired: false }), { status: 200 });
+      if (u.pathname === '/api/v1/server/info') return new Response(JSON.stringify({ version: '2.0.0', authenticationMode: 'loopback', toolsets: ['vm'] }), { status: 200 });
+      if (u.pathname === '/api/v1/core/call') {
+        const body = JSON.parse(init.body || '{}');
+        if (body.apiId === 'M:ExHyperV.Services.VmQueryService.#ctor') {
+          return new Response(JSON.stringify({ success: true, result: { $handle: 'hq-matrix' } }), { status: 200 });
+        }
+        if (body.apiId === 'M:ExHyperV.Services.VmQueryService.GetVmListAsync') {
+          return new Response(JSON.stringify({
+            success: true,
+            result: [
+              { Id: '11111111-1111-1111-1111-111111111111', Name: 'off-vm', State: 'Off', IsRunning: false },
+              { Id: '22222222-2222-2222-2222-222222222222', Name: 'fs-vm', State: 'FastSaving', IsRunning: false },
+              { Id: '33333333-3333-3333-3333-333333333333', Name: 'md-vm', State: 'MergingDisks', IsRunning: false },
+              { Id: '44444444-4444-4444-4444-444444444444', Name: 'pr-vm', State: 'Processing', IsRunning: false },
+              { Id: '55555555-5555-5555-5555-555555555555', Name: 'no-state-vm', IsRunning: false }
+            ]
+          }), { status: 200 });
+        }
+        if (body.apiId === 'M:ExHyperV.Services.VmQueryFields.Find(System.String)') {
+          findCalls += 1;
+          if (failFind) {
+            return new Response(JSON.stringify({ success: false, error: 'transient failure' }), { status: 200 });
+          }
+          return new Response(JSON.stringify({ success: true, result: { $handle: `fld-${findCalls}` } }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ success: true, result: null }), { status: 200 });
+      }
+      return new Response(null, { status: 204 });
+    };
+
+    const adapter = createServerAdapter({});
+    try {
+      await adapter.connectToServer({ url: 'http://127.0.0.1:5191' });
+      const byName = Object.fromEntries(adapter.state.liveVms.map((v) => [v.name, v]));
+      assert.equal(byName['off-vm'].state, 'PoweredOff');
+      assert.equal(byName['off-vm'].stateRaw, 'Off');
+      assert.equal(byName['off-vm'].running, false);
+      assert.equal(byName['fs-vm'].state, 'FastSaving');
+      assert.equal(byName['fs-vm'].running, true);
+      assert.equal(byName['md-vm'].state, 'MergingDisks');
+      assert.equal(byName['md-vm'].running, true);
+      assert.equal(byName['pr-vm'].state, 'Processing');
+      assert.equal(byName['pr-vm'].running, true);
+      assert.equal(byName['no-state-vm'].state, 'Unknown');
+      assert.equal(byName['no-state-vm'].stateRaw, 'Unknown');
+
+      // Unknown setting keys must reject explicitly instead of silently succeeding
+      await assert.rejects(() => adapter.savePowerSetting('11111111-1111-1111-1111-111111111111', 'bogusKey', true), /不支持的设置项/);
+      await assert.rejects(() => adapter.saveConsoleSetting('11111111-1111-1111-1111-111111111111', 'bogusKey', true), /不支持的设置项/);
+      await assert.rejects(() => adapter.saveCompatSetting('11111111-1111-1111-1111-111111111111', 'bogusKey', true), /不支持的设置项/);
+      await assert.rejects(() => adapter.saveSecuritySetting('11111111-1111-1111-1111-111111111111', 'bogusKey', true), /不支持的设置项/);
+
+      // vmQueryFieldHandlesPromise resets on transient failure so subsequent loadVmDetails retries
+      await adapter.loadVmDetails('11111111-1111-1111-1111-111111111111', true);
+      const callsAfterFirstFail = findCalls;
+      assert.ok(callsAfterFirstFail > 0);
+      failFind = false;
+      await adapter.loadVmDetails('11111111-1111-1111-1111-111111111111', true);
+      assert.ok(findCalls > callsAfterFirstFail, 'ensureVmQueryFields must retry after transient empty/failed result');
+    } finally {
+      await adapter.switchToDemoMode();
+    }
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('advSettings rollback, unknown key rejection, click guard, compute rollback, and cross-VM isolation', async () => {
+  const { createVmSettingsCore } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/app/vm-settings-core.js'));
+
+  let activeVmId = 'vm-a';
+  const vmA = { id: 'vm-a', name: 'VM-A', state: 'PoweredOff', running: false, cores: 4 };
+  const vmB = { id: 'vm-b', name: 'VM-B', state: 'PoweredOff', running: false, cores: 2 };
+  const notices = [];
+  let renderCalls = 0;
+  let rejectPendingSave = null;
+
+  const appCtx = {
+    winEl: makeFakeElement('win'),
+    escapeHtmlText: (s) => String(s ?? ''),
+    bindInlinePathActions: () => {},
+    emitConsoleSync: () => {},
+    renderActiveWorkspace: () => { renderCalls += 1; },
+    showNotice: (msg, severity = 'success', opts = null) => notices.push({ msg, severity, opts }),
+    getVm: () => (activeVmId === 'vm-a' ? vmA : vmB),
+    state: {
+      advSettings: { batteryPassthrough: false, hibernation: false, fakeUnknown: false },
+      advSettingsByVm: {
+        'vm-a': { batteryPassthrough: false, hibernation: false, fakeUnknown: false },
+        'vm-b': { batteryPassthrough: true, hibernation: true, fakeUnknown: false }
+      }
+    },
+    serverAdapter: {
+      isLive: true,
+      savePowerSetting: () => new Promise((_, reject) => { rejectPendingSave = reject; })
+    }
+  };
+  createVmSettingsCore(appCtx);
+
+  const mkSwitch = (key, extraClasses = [], attrs = {}, disabledAncestor = false) => {
+    const sw = makeFakeElement(`sw-${key}`);
+    sw.hasAttribute = (k) => sw.getAttribute(k) !== null;
+    sw.setAttribute('data-setting-key', key);
+    sw.setAttribute('aria-checked', 'false');
+    for (const cls of extraClasses) sw.classList.add(cls);
+    for (const [k, v] of Object.entries(attrs)) sw.setAttribute(k, v);
+    if (disabledAncestor) sw.closest = (sel) => (sel.includes('.isa-card.is-disabled') ? {} : null);
+    return sw;
+  };
+
+  // Click guard blocks .disabled, .is-locked, .is-disabled, aria-disabled="true", [disabled], and disabled ancestor card
+  const guardedSwitches = [
+    mkSwitch('batteryPassthrough', ['disabled']),
+    mkSwitch('batteryPassthrough', ['is-locked']),
+    mkSwitch('batteryPassthrough', ['is-disabled']),
+    mkSwitch('batteryPassthrough', [], { 'aria-disabled': 'true' }),
+    mkSwitch('batteryPassthrough', [], { disabled: '' }),
+    mkSwitch('batteryPassthrough', [], {}, true)
+  ];
+  const guardHost = {
+    querySelectorAll: (sel) => (sel === '.winui-switch' ? guardedSwitches : [])
+  };
+  appCtx.bindSettingsHostControls(guardHost);
+  for (const sw of guardedSwitches) {
+    sw.listeners.get('click')[0]();
+    assert.equal(sw.classList.contains('on'), false, 'disabled/locked switch must ignore click');
+  }
+  assert.equal(rejectPendingSave, null, 'disabled switch must not trigger live save');
+
+  // Unknown settingKey must roll back and show error (never fake 已应用)
+  const unknownSw = mkSwitch('fakeUnknown');
+  appCtx.bindSettingsHostControls({ querySelectorAll: (sel) => (sel === '.winui-switch' ? [unknownSw] : []) });
+  unknownSw.listeners.get('click')[0]();
+  assert.equal(appCtx.state.advSettings.fakeUnknown, false);
+  assert.equal(appCtx.state.advSettingsByVm['vm-a'].fakeUnknown, false);
+  assert.equal(unknownSw.classList.contains('on'), false);
+  assert.equal(notices.at(-1)?.severity, 'error');
+
+  // Cross-VM isolation: start write on VM A, switch active VM to VM B, reject VM A's write
+  const liveSw = mkSwitch('batteryPassthrough');
+  appCtx.bindSettingsHostControls({ querySelectorAll: (sel) => (sel === '.winui-switch' ? [liveSw] : []) });
+  liveSw.listeners.get('click')[0]();
+  assert.equal(appCtx.state.advSettingsByVm['vm-a'].batteryPassthrough, true);
+  assert.equal(appCtx.hasVmWriteInFlight('vm-a'), true);
+
+  // Switch active VM to VM B (whose batteryPassthrough is true)
+  activeVmId = 'vm-b';
+  appCtx.state.advSettings = { ...appCtx.state.advSettingsByVm['vm-b'] };
+  const rendersBeforeReject = renderCalls;
+  await new Promise((r) => setTimeout(r, 0));
+  rejectPendingSave(new Error('无法删除设备'));
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(appCtx.state.advSettingsByVm['vm-a'].batteryPassthrough, false, 'VM A cache must roll back');
+  assert.equal(appCtx.state.advSettingsByVm['vm-b'].batteryPassthrough, true, 'VM B cache must stay untouched');
+  assert.equal(appCtx.state.advSettings.batteryPassthrough, true, 'Active VM B advSettings must stay untouched');
+  assert.equal(renderCalls, rendersBeforeReject, 'Must not force-rerender VM B view on VM A write rejection');
+  assert.equal(appCtx.hasVmWriteInFlight('vm-a'), false, 'In-flight write counter must clear after rejection');
+
+  // Same-VM rollback on failure
+  activeVmId = 'vm-a';
+  appCtx.state.advSettings = { ...appCtx.state.advSettingsByVm['vm-a'] };
+  rejectPendingSave = null;
+  const sameVmSw = mkSwitch('hibernation');
+  appCtx.bindSettingsHostControls({ querySelectorAll: (sel) => (sel === '.winui-switch' ? [sameVmSw] : []) });
+  sameVmSw.listeners.get('click')[0]();
+  assert.equal(appCtx.state.advSettings.hibernation, true);
+  assert.equal(appCtx.state.advSettingsByVm['vm-a'].hibernation, true);
+  await new Promise((r) => setTimeout(r, 0));
+  rejectPendingSave(new Error('休眠保存失败'));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(appCtx.state.advSettings.hibernation, false);
+  assert.equal(appCtx.state.advSettingsByVm['vm-a'].hibernation, false);
+  assert.equal(sameVmSw.classList.contains('on'), false);
+
+  // Compute rollback, double-click prevention & cross-VM isolation
+  const prevDoc = globalThis.document;
+  try {
+    let applyBtn = makeFakeElement('computeApplyBtn');
+    let revertBtn = makeFakeElement('computeRevertBtn');
+    globalThis.document = {
+      getElementById: (id) => (id === 'computeApplyBtn' ? applyBtn : id === 'computeRevertBtn' ? revertBtn : null),
+      querySelector: () => null,
+      querySelectorAll: () => []
+    };
+    const computeHost = makeFakeElement('computeHost');
+    const sharedProcFields = [{ id: 'Count', value: '4', savedValue: '4' }];
+    const cState = {
+      selectedVmId: 'vm-a',
+      hostLogicalCores: 16,
+      computeByVm: {
+        'vm-a': {
+          saved: { Count: 4, Reservation: 0, Limit: 100, RelativeWeight: 100 },
+          draft: { Count: 8, Reservation: 0, Limit: 100, RelativeWeight: 100 }
+        },
+        'vm-b': {
+          saved: { Count: 2, Reservation: 0, Limit: 100, RelativeWeight: 100 },
+          draft: { Count: 2, Reservation: 0, Limit: 100, RelativeWeight: 100 }
+        }
+      }
+    };
+    let onAppliedCalls = 0;
+    let rejectCompute = null;
+    const renderCompute = (targetVm) => {
+      applyBtn = makeFakeElement('computeApplyBtn');
+      revertBtn = makeFakeElement('computeRevertBtn');
+      computeMod.renderComputeSection(computeHost, {
+        state: cState,
+        vm: targetVm,
+        getVm: () => (cState.selectedVmId === 'vm-a' ? vmA : vmB),
+        processorFields: sharedProcFields,
+        onApplied: () => {
+          onAppliedCalls += 1;
+          return new Promise((_, reject) => { rejectCompute = reject; });
+        },
+        showNotice: (msg, severity) => notices.push({ msg, severity })
+      });
+    };
+
+    // Same-VM compute rollback + double-click block
+    renderCompute(vmA);
+    const clickHandler = applyBtn.listeners.get('click')[0];
+    clickHandler();
+    assert.equal(onAppliedCalls, 1);
+    assert.equal(applyBtn.disabled, true, 'Apply button must be disabled while request is in flight');
+    clickHandler();
+    assert.equal(onAppliedCalls, 1, 'Double click while in flight must be ignored');
+    rejectCompute(new Error('核心数写入失败'));
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(cState.computeByVm['vm-a'].saved.Count, 4);
+    assert.equal(cState.computeByVm['vm-a'].draft.Count, 8);
+    assert.equal(vmA.cores, 4);
+    assert.equal(sharedProcFields[0].value, '4');
+    assert.equal(sharedProcFields[0].savedValue, '4');
+
+    // Cross-VM compute rollback
+    onAppliedCalls = 0;
+    renderCompute(vmA);
+    applyBtn.listeners.get('click')[0]();
+    assert.equal(onAppliedCalls, 1);
+    cState.selectedVmId = 'vm-b';
+    sharedProcFields[0].value = '2';
+    sharedProcFields[0].savedValue = '2';
+    rejectCompute(new Error('跨 VM 失败'));
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(cState.computeByVm['vm-a'].saved.Count, 4);
+    assert.equal(vmA.cores, 4);
+    assert.equal(cState.computeByVm['vm-b'].saved.Count, 2);
+    assert.equal(sharedProcFields[0].value, '2', 'Active VM B processorFields must not be overwritten by VM A rollback');
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('server-client attaches structured error fields and shared notice details modal syncs Host/VM copy, Escape, and banner close', async () => {
+  // 1. Structured error fields (camelCase and PascalCase)
+  const prevFetch = globalThis.fetch;
+  try {
+    let replyBody = null;
+    globalThis.fetch = async (url) => {
+      const u = new URL(url);
+      if (u.pathname === '/api/v1/health') return new Response(JSON.stringify({ version: '2.0', authRequired: false }), { status: 200 });
+      if (u.pathname === '/api/v1/server/info') return new Response(JSON.stringify({ version: '2.0', authenticationMode: 'loopback', toolsets: ['core', 'vm'] }), { status: 200 });
+      return new Response(JSON.stringify(replyBody), { status: 200 });
+    };
+    const client = serverClientMod.createServerClient();
+    await client.connect({ url: 'http://127.0.0.1:5191' });
+
+    replyBody = {
+      success: false,
+      error: '虚拟机运行时无法删除虚拟电池',
+      errorDetail: '第一行摘要\n第二行根因详情',
+      errorKind: 'InvalidState',
+      diagnosticCode: 'VmMustBePoweredOff',
+      diagnosticArgs: ['test', 'Running'],
+      code: '0x80041001',
+      errorSource: 'HyperV.Wmi'
+    };
+    await assert.rejects(
+      () => client.call('M:ExHyperV.Test.FailCamel'),
+      (err) => {
+        assert.equal(err.summary, '虚拟机运行时无法删除虚拟电池');
+        assert.equal(err.detail, '第一行摘要\n第二行根因详情');
+        assert.equal(err.errorKind, 'InvalidState');
+        assert.equal(err.diagnosticCode, 'VmMustBePoweredOff');
+        assert.deepEqual(err.diagnosticArgs, ['test', 'Running']);
+        assert.equal(err.code, '0x80041001');
+        assert.equal(err.errorSource, 'HyperV.Wmi');
+        assert.deepEqual(err.payload, replyBody);
+        return true;
+      }
+    );
+
+    replyBody = {
+      Success: false,
+      Error: '拒绝访问',
+      ErrorDetail: '完整堆栈详情',
+      ErrorKind: 'AccessDenied',
+      DiagnosticCode: 'AccessDenied',
+      DiagnosticArgs: ['vm-1'],
+      Code: 32769,
+      ErrorSource: 'Core'
+    };
+    await assert.rejects(
+      () => client.call('M:ExHyperV.Test.FailPascal'),
+      (err) => {
+        assert.equal(err.summary, '拒绝访问');
+        assert.equal(err.detail, '完整堆栈详情');
+        assert.equal(err.errorKind, 'AccessDenied');
+        assert.equal(err.diagnosticCode, 'AccessDenied');
+        assert.deepEqual(err.diagnosticArgs, ['vm-1']);
+        assert.equal(err.code, 32769);
+        assert.equal(err.errorSource, 'Core');
+        assert.deepEqual(err.payload, replyBody);
+        return true;
+      }
+    );
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+
+  // 2. Fallback error cleaning merges orphan leading period, scrubs forbidden punctuation, and picks root-cause line
+  const noticeMod = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/notice-modal.js'));
+  const rawWmiError =
+    '“test”无法删除设备“Virtual Battery”: %%2147749889 (0x80041001)\n' +
+    '。(虚拟机 ID 3B92533F-BB6A-42A1-ABB2-52ED18FD7974)\n' +
+    '当虚拟机正在运行时，“test”无法删除设备“Virtual Battery”；请先关机·再试。';
+  const formatted = noticeMod.formatNoticePayload(rawWmiError);
+  assert.ok(formatted.summary.startsWith('当虚拟机正在运行时'), `expected root-cause summary, got: ${formatted.summary}`);
+  assert.equal(/[\u003b\uff1b\u00b7]/.test(formatted.summary), false, 'summary must scrub forbidden punctuation');
+  assert.equal(/[\u003b\uff1b\u00b7]/.test(formatted.detail), false, 'detail must scrub forbidden punctuation');
+  assert.equal(/\n。/.test(formatted.detail), false, 'detail must merge orphan leading period');
+  assert.equal(formatted.hasDetails, true);
+
+  // 3. Shared modal between VM and Host updates lastNoticeFullText, resets copy label, closes on Escape & banner close
+  const hostStateMod = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/host/state.js'));
+  const hostEventsMod = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/host/events.js'));
+  const prevDoc = globalThis.document;
+  const prevNav = globalThis.navigator;
+  const copiedTexts = [];
+  try {
+    const els = new Map();
+    const docListeners = new Map();
+    const getEl = (id) => {
+      if (!els.has(id)) els.set(id, makeFakeElement(id));
+      return els.get(id);
+    };
+    getEl('vmNoticeDetailsModal').hidden = true;
+    globalThis.document = {
+      getElementById: getEl,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: (tag) => makeFakeElement(tag),
+      addEventListener: (type, fn) => {
+        if (!docListeners.has(type)) docListeners.set(type, []);
+        docListeners.get(type).push(fn);
+      }
+    };
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { clipboard: { writeText: async (txt) => { copiedTexts.push(txt); } } }
+    });
+
+    noticeMod.bindNoticeDetailsModal(globalThis.document, { copyResetMs: 25 });
+    // First open a VM notice error
+    noticeMod.openNoticeDetailsModal('VM 之前的错误详情');
+    assert.equal(getEl('vmNoticeDetailsModal').hidden, false);
+    assert.equal(noticeMod.getLastNoticeFullText(), 'VM 之前的错误详情');
+
+    // Now open a Host notice via Host events handler (#hostNoticeDetailsBtn)
+    hostStateMod.hostState.notice = {
+      severity: 'error',
+      text: '宿主机交换机创建失败',
+      detail: '宿主机交换机创建失败\n目标物理网卡已被其他外部交换机占用'
+    };
+    const pageHost = getEl('pageHost');
+    hostEventsMod.initHostPage({});
+    const hostClickHandler = pageHost.listeners.get('click')[0];
+    hostClickHandler({
+      target: { closest: (sel) => (sel === '#hostNoticeDetailsBtn' ? {} : null) },
+      stopPropagation() {}
+    });
+
+    assert.equal(getEl('vmNoticeDetailsModal').hidden, false);
+    assert.equal(
+      getEl('vmNoticeDetailsText').textContent,
+      '宿主机交换机创建失败\n目标物理网卡已被其他外部交换机占用'
+    );
+
+    // Click 复制全文 — must copy HOST error (not previous VM error!) and auto-reset label
+    const copyBtn = getEl('vmNoticeCopyAllBtn');
+    await copyBtn.listeners.get('click')[0]();
+    assert.equal(copiedTexts.at(-1), '宿主机交换机创建失败\n目标物理网卡已被其他外部交换机占用');
+    assert.equal(copyBtn.textContent, '已复制');
+    await new Promise((r) => setTimeout(r, 45));
+    assert.equal(copyBtn.textContent, '复制全文');
+
+    // Pressing Escape must close the details modal
+    for (const fn of docListeners.get('keydown') || []) {
+      fn({ key: 'Escape', preventDefault() {} });
+    }
+    assert.equal(getEl('vmNoticeDetailsModal').hidden, true);
+
+    // Re-open via Host notice and close via #hostNoticeCloseBtn — modal must auto-close too
+    hostClickHandler({
+      target: { closest: (sel) => (sel === '#hostNoticeDetailsBtn' ? {} : null) },
+      stopPropagation() {}
+    });
+    assert.equal(getEl('vmNoticeDetailsModal').hidden, false);
+    hostClickHandler({
+      target: { closest: (sel) => (sel === '#hostNoticeCloseBtn' ? {} : null) },
+      stopPropagation() {}
+    });
+    assert.equal(getEl('vmNoticeDetailsModal').hidden, true);
+    assert.equal(hostStateMod.hostState.notice, null);
+  } finally {
+    hostStateMod.hostState.notice = null;
+    globalThis.document = prevDoc;
+    if (prevNav === undefined) delete globalThis.navigator;
+    else Object.defineProperty(globalThis, 'navigator', { configurable: true, value: prevNav });
+  }
+});
+
+test('settings tabs enforce missing power/security/console/compat/memory/processor locks and 4s poll preserves in-flight writes', async () => {
+  const { createVmSettingsCore } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/app/vm-settings-core.js'));
+  const { createVmSettingsTabs } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/app/vm-settings-tabs.js'));
+  const { createVmSettingsProcessor } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/app/vm-settings-processor.js'));
+  const { MEMORY_SECTIONS, PROCESSOR_SECTIONS } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/ui-design-data.js'));
+
+  const prevDoc = globalThis.document;
+  try {
+    const els = new Map();
+    const getEl = (id) => {
+      if (!els.has(id)) els.set(id, makeFakeElement(id));
+      return els.get(id);
+    };
+    globalThis.document = {
+      activeElement: null,
+      getElementById: getEl,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: (tag) => makeFakeElement(tag),
+      addEventListener: () => {}
+    };
+
+    const vm = { id: 'vm-live-1', name: 'live', generation: 2, gen: 2, versionText: '版本 12.3', state: 'Running', running: true, cores: 4, memoryGb: 4 };
+    const detailMap = {
+      'vm-live-1': {
+        enableHibernation: false,
+        turnOffOnGuestRestart: false,
+        battery: { Enabled: true, Available: true },
+        sec: null,
+        vtpm: null,
+        consoleSupportEnabled: null,
+        lockOnDisconnect: null,
+        displayResolution: null,
+        pcie: { BootPciExpress: false, BootPciExpressAvailable: false },
+        allowFullScsiCommandSet: false,
+        numLock: false
+      }
+    };
+    const appCtx = {
+      winEl: makeFakeElement('win'),
+      KNOWN_SB_TEMPLATES: {},
+      escapeHtmlText: (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+      bindInlinePathActions: () => {},
+      setPageTabsTrailingAction: () => {},
+      getVmAutoOpenConsole: () => false,
+      getVmDefaultConsoleMode: () => 'RdpBasic',
+      getEffectiveVmCores: () => 4,
+      getMemoryField: (id) => MEMORY_SECTIONS.flatMap((s) => s.fields || []).find((f) => f.id === id),
+      getProcessorField: (id) => PROCESSOR_SECTIONS.flatMap((s) => s.fields || []).find((f) => f.id === id),
+      getVm: () => vm,
+      showNotice: () => {},
+      state: {
+        navTarget: 'vm',
+        activeTabKey: 'advanced',
+        advancedSubKey: 'power',
+        consoleSubTab: 'basic',
+        hostCpuModel: 'AMD Ryzen 9 7950X',
+        vmAddHostArch: 'x64',
+        advSettings: {
+          hibernation: false,
+          turnOffOnRestart: false,
+          batteryPassthrough: true,
+          consoleSupport: false,
+          lockOnDisconnect: false,
+          resolution: '默认',
+          resolutionKnown: false,
+          shielding: false,
+          vbsOptOut: null,
+          fullScsi: false,
+          numLock: false
+        },
+        advSettingsByVm: {},
+        pcieSettingsByVm: {},
+        isaByVm: { 'vm-live-1': { saved: { nested: false, legacyOs: false, migrationEnabled: false, migrationMode: 'MinimumFeatureSet', cpuBrand: '' }, draft: { nested: false, legacyOs: false, migrationEnabled: false, migrationMode: 'MinimumFeatureSet', cpuBrand: '' } } },
+        procStatesByVm: {},
+        memStatesByVm: {}
+      },
+      serverAdapter: {
+        isLive: true,
+        state: {
+          mode: 'live',
+          liveHostSnapshot: { sys: { arch: 'x64', cpu: 'AMD Ryzen 9 7950X', memoryGb: 32 } },
+          vmDetailsByVm: detailMap
+        }
+      }
+    };
+    createVmSettingsCore(appCtx);
+    createVmSettingsTabs(appCtx);
+    createVmSettingsProcessor(appCtx);
+
+    const host = makeFakeElement('vmSettingsHost');
+
+    // Power tab on Running: batteryPassthrough & hibernation locked, turnOffOnRestart editable
+    appCtx.renderPowerTab(host);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-setting-key="hibernation"/);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-setting-key="batteryPassthrough"/);
+    assert.doesNotMatch(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-setting-key="turnOffOnRestart"/);
+
+    // Power tab on Saved: all three locked
+    vm.state = 'Saved';
+    vm.running = false;
+    appCtx.renderPowerTab(host);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-setting-key="turnOffOnRestart"/);
+
+    // Power tab on PoweredOff with battery.Available === false and null reads
+    vm.state = 'PoweredOff';
+    detailMap['vm-live-1'].battery = { Enabled: false, Available: false };
+    detailMap['vm-live-1'].enableHibernation = null;
+    detailMap['vm-live-1'].turnOffOnGuestRestart = null;
+    appCtx.renderPowerTab(host);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-setting-key="batteryPassthrough"/);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-setting-key="hibernation"/);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-setting-key="turnOffOnRestart"/);
+
+    // Security tab with detail.sec == null must lock switches even when PoweredOff
+    appCtx.renderSecurityTab(host);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-security-key="encryptState"/);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-security-key="shielding"/);
+
+    // Console tab with null consoleSupportEnabled / lockOnDisconnect / resolutionKnown=false must lock
+    appCtx.renderConsoleTab(host);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-setting-key="consoleSupport"/);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-setting-key="lockOnDisconnect"/);
+    assert.match(host.innerHTML, /id="consoleResApplyBtn"[^>]*disabled/);
+
+    // Compat tab: BootPciExpressAvailable=false locks bootVpci; missing sec/vbs locks fullScsi even when PoweredOff
+    appCtx.renderCompatTab(host);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-compat-key="bootVpci"/);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-compat-key="fullScsi"/);
+
+    // Memory tab: static Weight editable on Gen2 Running; static Startup locked on Gen1 Running; SGX locked on non-Intel host
+    const dynField = appCtx.getMemoryField('DynamicMemoryEnabled');
+    const prevDyn = dynField.value;
+    dynField.value = false;
+    vm.state = 'Running';
+    vm.running = true;
+    vm.generation = 2;
+    vm.gen = 2;
+    appCtx.renderMemorySection(host, MEMORY_SECTIONS[0]);
+    assert.doesNotMatch(host.innerHTML, /data-mem-slider-input="Weight"[\s\S]{0,200}disabled/);
+    assert.doesNotMatch(host.innerHTML, /data-mem-slider-input="Startup"[\s\S]{0,200}disabled/);
+    vm.generation = 1;
+    vm.gen = 1;
+    appCtx.renderMemorySection(host, MEMORY_SECTIONS[0]);
+    assert.match(host.innerHTML, /data-mem-slider-input="Startup"[\s\S]{0,200}disabled/);
+    vm.state = 'Saved';
+    vm.running = false;
+    appCtx.renderMemorySection(host, MEMORY_SECTIONS[0]);
+    assert.match(host.innerHTML, /data-mem-slider-input="Weight"[\s\S]{0,200}disabled/);
+    dynField.value = prevDyn;
+
+    const sgxSec = MEMORY_SECTIONS.find((s) => s.titleEnShort === 'Security');
+    if (sgxSec) {
+      vm.state = 'PoweredOff';
+      vm.generation = 2;
+      vm.gen = 2;
+      const sgxF = appCtx.getMemoryField('SgxEnabled');
+      const prevSgx = sgxF.value;
+      const prevSgxSaved = sgxF.savedValue;
+      sgxF.value = false;
+      sgxF.savedValue = false;
+      appCtx.renderMemorySection(host, sgxSec);
+      assert.match(host.innerHTML, /class="winui-switch[^"]*disabled"[^>]*data-mem-field-id="SgxEnabled"/);
+      sgxF.value = prevSgx;
+      sgxF.savedValue = prevSgxSaved;
+    }
+
+    // Processor Topology smtPills & distPills disabled when Running
+    const topoSec = PROCESSOR_SECTIONS.find((s) => s.titleEnShort === 'Topology');
+    vm.state = 'Running';
+    vm.running = true;
+    appCtx.renderProcessorSection(host, topoSec);
+    assert.match(host.innerHTML, /data-topo-smt="Inherit"\s+disabled/);
+    assert.match(host.innerHTML, /data-topo-dist="SmallToLarge"\s+disabled/);
+
+    // Processor Freq: PerfCpuFreqCapMhz locked on Running, PerfCpuFreqMinMhz editable on Running and locked on Saved
+    const freqSec = PROCESSOR_SECTIONS.find((s) => s.titleEnShort === 'Freq');
+    appCtx.renderProcessorSection(host, freqSec);
+    assert.match(host.innerHTML, /data-freq-slider-input="PerfCpuFreqCapMhz"[\s\S]{0,280}disabled/);
+    assert.doesNotMatch(host.innerHTML, /data-freq-slider-input="PerfCpuFreqMinMhz"[\s\S]{0,280}disabled/);
+    vm.state = 'Saved';
+    vm.running = false;
+    appCtx.renderProcessorSection(host, freqSec);
+    assert.match(host.innerHTML, /data-freq-slider-input="PerfCpuFreqMinMhz"[\s\S]{0,280}disabled/);
+
+    // Processor ISA: ARM64 hard-locks nested virtualization when off and adds .disabled on .winui-switch
+    vm.state = 'PoweredOff';
+    vm.running = false;
+    appCtx.serverAdapter.state.liveHostSnapshot.sys.arch = 'arm64';
+    appCtx.state.isaVariant = 'single-row-equal';
+    appCtx.renderProcessorSection(host, PROCESSOR_SECTIONS[2]);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked"[^>]*data-isa-toggle="nested"/);
+
+    // runLazyHostRender surfaces load failures instead of leaving a silent blank screen
+    const lazyNotices = [];
+    appCtx.settingsRenderToken = 7;
+    appCtx.showNotice = (msg, sev) => lazyNotices.push({ msg, sev });
+    const lazyHost = makeFakeElement('lazyHost');
+    appCtx.runLazyHostRender(lazyHost, 7, null, () => Promise.reject(new Error('chunk load failed')), () => {});
+    await new Promise((r) => setTimeout(r, 10));
+    assert.match(lazyHost.innerHTML, /chunk load failed/);
+    assert.equal(lazyNotices.at(-1)?.sev, 'error');
+
+    // applyVmDetailToState preserves optimistic in-flight advSettings keys
+    const { createVmDataSync } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/app/vm-data-sync.js'));
+    appCtx.activeVms = [vm];
+    appCtx.state.selectedVmId = 'vm-live-1';
+    appCtx.state._hydratedVmId = 'vm-live-1';
+    appCtx.state.storageItemsByVm = {};
+    appCtx.state.gpuAssignmentsByVm = {};
+    appCtx.state.bootEntriesByVm = {};
+    appCtx.state.checkpointNodesByVm = {};
+    appCtx.state.checkpointEnabledByVm = {};
+    appCtx.state.serialPortsByVm = {};
+    appCtx.state.networkAdaptersByVm = {};
+    appCtx.state.pcieDevicesByVm = {};
+    appCtx.state.vtpmByVm = {};
+    appCtx.state.affinityReselectByVm = {};
+    appCtx.state.advSettings = { ...appCtx.state.advSettings, hibernation: true };
+    appCtx.state.advSettingsByVm['vm-live-1'] = { ...appCtx.state.advSettings, hibernation: true };
+    appCtx.readCachedVmConsoleFeatures = () => ({ consoleClipboard: true, consoleAudioOutput: true, consoleAudioInput: true });
+    createVmDataSync(appCtx);
+    const releaseWrite = appCtx.beginVmWrite('vm-live-1', 'hibernation');
+    appCtx.applyVmDetailToState('vm-live-1', { ...detailMap['vm-live-1'], enableHibernation: false });
+    assert.equal(appCtx.state.advSettings.hibernation, true, 'in-flight optimistic advSettings must not be clobbered by 4s poll');
+    assert.equal(appCtx.state.advSettingsByVm['vm-live-1'].hibernation, true);
+    releaseWrite();
+    appCtx.applyVmDetailToState('vm-live-1', { ...detailMap['vm-live-1'], enableHibernation: false });
+    assert.equal(appCtx.state.advSettings.hibernation, false, 'after write completes, server state should apply');
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('server conditions snapshot overrides local view gates and surfaces server reasons across settings and devices', async () => {
+  const { createVmSettingsCore } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/app/vm-settings-core.js'));
+  const { createVmSettingsTabs } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/app/vm-settings-tabs.js'));
+  const { createVmSettingsProcessor } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/app/vm-settings-processor.js'));
+  const { MEMORY_SECTIONS, PROCESSOR_SECTIONS } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/ui-design-data.js'));
+  const storageHelpersMod = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/devices/storage-helpers.js'));
+
+  const prevDoc = globalThis.document;
+  try {
+    const els = new Map();
+    const getEl = (id) => {
+      if (!els.has(id)) els.set(id, makeFakeElement(id));
+      return els.get(id);
+    };
+    globalThis.document = {
+      activeElement: null,
+      getElementById: getEl,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: (tag) => makeFakeElement(tag),
+      addEventListener: () => {}
+    };
+
+    const vm = { id: 'vm-cond-1', name: 'cond', generation: 2, gen: 2, versionText: '版本 12.3', state: 'PoweredOff', cores: 4, memoryGb: 4 };
+    const detail = {
+      enableHibernation: false,
+      turnOffOnGuestRestart: false,
+      battery: { Enabled: false, Available: true },
+      sec: { SecureBootEnabled: true, Shielded: false, EncryptEnabled: false },
+      vtpm: { TpmEnabled: true, Shielded: false, VirtualizationBasedSecurityOptOut: true, BindToHostTpm: false, MigrationDisabled: false },
+      consoleSupportEnabled: true,
+      lockOnDisconnect: false,
+      displayResolution: { ResolutionType: 4, Width: 0, Height: 0, isKnownResolution: true },
+      pcie: { BootPciExpress: false, BootPciExpressAvailable: true },
+      allowFullScsiCommandSet: false,
+      numLock: false,
+      conditions: {
+        vmId: 'vm-cond-1',
+        state: 'PoweredOff',
+        generation: 2,
+        configurationVersion: '12.3',
+        vmRevision: 'feedface12345678',
+        fields: {
+          'Power.EnableHibernation': { available: true, canModify: false, reasonCode: 'Policy', reasonArgs: [], reason: '后端锁定休眠原因', requiredState: 'PoweredOff', isHardUnsupported: false },
+          'Boot.BootOrder': { available: true, canModify: false, reasonCode: 'Policy', reasonArgs: [], reason: '后端锁定引导顺序', requiredState: 'PoweredOff', isHardUnsupported: false },
+          'Console.BasicEnabled': { available: true, canModify: false, reasonCode: 'Policy', reasonArgs: [], reason: '后端锁定控制台开关', requiredState: 'PoweredOff', isHardUnsupported: true },
+          'Compat.NumLock': { available: true, canModify: false, reasonCode: 'Policy', reasonArgs: [], reason: '后端锁定小键盘', requiredState: 'PoweredOff', isHardUnsupported: false },
+          'Security.Shielding': { available: true, canModify: false, reasonCode: 'Policy', reasonArgs: [], reason: '后端锁定受防护模式', requiredState: 'PoweredOff', isHardUnsupported: false },
+          'Mmio.Settings': { available: true, canModify: false, reasonCode: 'Policy', reasonArgs: [], reason: '后端锁定 MMIO 配置', requiredState: 'PoweredOff', isHardUnsupported: false },
+          'Processor.SmtMode': { available: true, canModify: false, reasonCode: 'Policy', reasonArgs: [], reason: '后端锁定超线程', requiredState: 'PoweredOff', isHardUnsupported: false },
+          'Serial.Ports': { available: true, canModify: false, reasonCode: 'Policy', reasonArgs: [], reason: '后端锁定串口', requiredState: 'PoweredOff', isHardUnsupported: false },
+          'Security.Tpm': { available: true, canModify: false, reasonCode: 'Policy', reasonArgs: [], reason: '后端锁定 vTPM', requiredState: 'PoweredOff', isHardUnsupported: true },
+          'Network.AddSynthetic': { available: true, canModify: false, reasonCode: 'Policy', reasonArgs: [], reason: '后端锁定添加网卡', requiredState: 'PoweredOff', isHardUnsupported: false }
+        }
+      }
+    };
+    const appCtx = {
+      winEl: makeFakeElement('win'),
+      KNOWN_SB_TEMPLATES: {},
+      escapeHtmlText: (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+      bindInlinePathActions: () => {},
+      setPageTabsTrailingAction: () => {},
+      getVmAutoOpenConsole: () => false,
+      getVmDefaultConsoleMode: () => 'RdpBasic',
+      getEffectiveVmCores: () => 4,
+      getMemoryField: (id) => MEMORY_SECTIONS.flatMap((s) => s.fields || []).find((f) => f.id === id),
+      getProcessorField: (id) => PROCESSOR_SECTIONS.flatMap((s) => s.fields || []).find((f) => f.id === id),
+      getVm: () => vm,
+      showNotice: () => {},
+      state: {
+        navTarget: 'vm',
+        activeTabKey: 'advanced',
+        advancedSubKey: 'power',
+        consoleSubTab: 'basic',
+        hostCpuModel: 'Intel Core i9',
+        vmAddHostArch: 'x64',
+        bootEntries: [{ id: 'b1', name: 'Disk', description: 'OS', glyph: '&#xEDA2;' }],
+        advSettings: {
+          hibernation: false, turnOffOnRestart: false, batteryPassthrough: false,
+          consoleSupport: true, lockOnDisconnect: false, resolution: '默认', resolutionKnown: true,
+          secureBoot: true, secureBootTemplate: 'Microsoft Windows', shielding: false, encryptState: false,
+          tpmEnabled: true, vbsOptOut: true, bindHostTpm: false, migratableDisabled: false,
+          fullScsi: false, numLock: false
+        },
+        advSettingsByVm: {},
+        pcieSettingsByVm: {},
+        procStatesByVm: {},
+        memStatesByVm: {},
+        serialPortsByVm: {},
+        vtpmByVm: {}
+      },
+      serverAdapter: {
+        isLive: true,
+        state: {
+          mode: 'live',
+          liveHostSnapshot: { sys: { arch: 'x64', cpu: 'Intel Core i9', memoryGb: 32 } },
+          vmDetailsByVm: { 'vm-cond-1': detail }
+        }
+      }
+    };
+    createVmSettingsCore(appCtx);
+    createVmSettingsTabs(appCtx);
+    createVmSettingsProcessor(appCtx);
+
+    const host = makeFakeElement('vmSettingsHost');
+
+    // PoweredOff VM would locally allow all of these, but server snapshot must win and display server reason
+    appCtx.renderPowerTab(host);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-setting-key="hibernation"/);
+    assert.ok(host.innerHTML.includes('后端锁定休眠原因'));
+
+    appCtx.renderBootTab(host);
+    assert.ok(host.innerHTML.includes('is-locked'));
+    assert.ok(host.innerHTML.includes('后端锁定引导顺序'));
+
+    appCtx.renderConsoleTab(host);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-setting-key="consoleSupport"/);
+    assert.ok(host.innerHTML.includes('后端锁定控制台开关'));
+
+    appCtx.renderCompatTab(host);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-setting-key="numLock"/);
+    assert.ok(host.innerHTML.includes('后端锁定小键盘'));
+
+    appCtx.renderSecurityTab(host);
+    assert.match(host.innerHTML, /class="winui-switch[^"]*disabled is-locked" data-security-key="shielding"/);
+    assert.ok(host.innerHTML.includes('后端锁定受防护模式'));
+
+    const mmioSec = MEMORY_SECTIONS.find((s) => s.titleEnShort === 'MMIO');
+    if (mmioSec) {
+      appCtx.renderMemorySection(host, mmioSec);
+      assert.ok(host.innerHTML.includes('后端锁定 MMIO 配置'));
+    }
+
+    const topoSec = PROCESSOR_SECTIONS.find((s) => s.titleEnShort === 'Topology');
+    appCtx.renderProcessorSection(host, topoSec);
+    assert.match(host.innerHTML, /data-topo-smt="Inherit"\s+disabled/);
+    assert.ok(host.innerHTML.includes('后端锁定超线程'));
+
+    devicesMod.renderSerialWorkbench(host, {
+      state: appCtx.state,
+      vm,
+      isLive: true,
+      serverAdapter: appCtx.serverAdapter,
+      INITIAL_SERIAL_PORTS: [{ portNumber: 1, name: 'COM 1', pipePath: '' }],
+      renderTitleFirstKvItemHtml: ({ title, stateText }) => `<div>${title}:${stateText}</div>`,
+      renderSettingLabelHtml: appCtx.renderSettingLabelHtml
+    });
+    assert.ok(host.innerHTML.includes('后端锁定串口'));
+
+    devicesMod.renderVtpmWorkbench(host, {
+      state: appCtx.state,
+      vm,
+      isLive: true,
+      serverAdapter: appCtx.serverAdapter,
+      renderTitleFirstKvItemHtml: ({ title, stateText }) => `<div>${title}:${stateText}</div>`,
+      renderSettingLabelHtml: appCtx.renderSettingLabelHtml
+    });
+    assert.ok(host.innerHTML.includes('后端锁定 vTPM'));
+
+    devicesMod.renderNetworkWorkbench(host, {
+      state: appCtx.state,
+      vm,
+      isLive: true,
+      serverAdapter: appCtx.serverAdapter,
+      renderTitleFirstKvItemHtml: ({ title, stateText }) => `<div>${title}:${stateText}</div>`,
+      renderSettingLabelHtml: appCtx.renderSettingLabelHtml
+    });
+    assert.ok(host.innerHTML.includes('后端锁定添加网卡'));
+
+    // Visual polish assertions: Demo 1,863.0 GB renders as 1.8 TiB; disabled topology CSS dims value text
+    const meta = storageHelpersMod.resolveStorageTypeMeta({
+      driveType: 'HardDisk',
+      diskType: 'Physical',
+      sizeText: '1,863.0 GB',
+      controllerType: 'SCSI',
+      controllerNumber: 0,
+      controllerLocation: 2
+    });
+    assert.equal(meta.sizeDisplay, '1.8 TiB');
+
+    const topoCss = await readFile(path.join(exhypervWowRoot, 'styles/ui-design/06-energy-slider-and-isa.css'), 'utf8');
+    assert.match(topoCss, /\.topo-slider-card\.is-disabled\s+\.energy-num-input\.compact-num[\s\S]{0,200}--TextFillColorDisabledBrush/);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('Demo mode ?fixture=saved-shielded and ?fixture=off-gen1-x64 render cleanly and wire authoritative fixture conditions', async () => {
+  const fixtureMod = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/fixture-transport.js'));
+  const vmCondMod = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/vm-conditions.js'));
+  const dataMod = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/ui-design-data.js'));
+  const { createVmDataSync } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/app/vm-data-sync.js'));
+
+  // 1. ?fixture=saved-shielded full workbench boot
+  await withWorkbench(async ({ getEl }) => {
+    globalThis.window.location.search = '?fixture=saved-shielded';
+    uiAppMod.initUiDesignWorkbench();
+    assert.equal(globalThis.window.__exhypervFixturePreset, 'saved-shielded');
+    assert.equal(getEl('vmTitleText').textContent, 'Shielded-Corp-01');
+    assert.equal(getEl('vmStateText').textContent, '已保存');
+    assert.ok(getEl('vmOverviewAltHost').innerHTML.length > 0, 'saved-shielded overview should render non-empty HTML');
+  });
+
+  // 2. ?fixture=off-gen1-x64 full workbench boot
+  await withWorkbench(async ({ getEl }) => {
+    globalThis.window.location.search = '?fixture=off-gen1-x64';
+    uiAppMod.initUiDesignWorkbench();
+    assert.equal(globalThis.window.__exhypervFixturePreset, 'off-gen1-x64');
+    assert.equal(getEl('vmTitleText').textContent, 'Legacy-ERP-Gen1');
+    assert.equal(getEl('vmStateText').textContent, '已关机');
+    assert.ok(getEl('vmOverviewAltHost').innerHTML.length > 0, 'off-gen1-x64 overview should render non-empty HTML');
+  });
+
+  // 2b. ?fixture=suspended-gen2 full workbench boot
+  await withWorkbench(async ({ getEl }) => {
+    globalThis.window.location.search = '?fixture=suspended-gen2';
+    uiAppMod.initUiDesignWorkbench();
+    assert.equal(globalThis.window.__exhypervFixturePreset, 'suspended-gen2');
+    assert.equal(getEl('vmTitleText').textContent, 'Ubuntu-Lab-Paused');
+    assert.equal(getEl('vmStateText').textContent, '已暂停');
+    assert.ok(getEl('vmOverviewAltHost').innerHTML.length > 0, 'suspended-gen2 overview should render non-empty HTML');
+  });
+
+  // 3. vm-data-sync exposes authoritative fixture detail.conditions in Demo mode and invalidates stale snapshot on state change
+  for (const [presetId, expectedState, fieldKey, expectedCanModify] of [
+    ['saved-shielded', 'Saved', 'Security.SecureBoot', false],
+    ['off-gen1-x64', 'PoweredOff', 'Network.AddLegacy', true]
+  ]) {
+    const transport = fixtureMod.createFixtureTransport(presetId);
+    const vms = dataMod.createDemoVmsForFixture(presetId);
+    const primaryVm = vms.find((v) => v.id === transport.defaultVmId) || vms[0];
+    assert.equal(primaryVm.state, expectedState);
+    const mockCtx = {
+      activeVms: vms,
+      fixtureTransport: transport,
+      EMPTY_LIVE_VM: { id: '', _empty: true },
+      demoSnapshots: {
+        advSettings: {},
+        bootEntries: [],
+        memoryFields: {},
+        processorFields: {}
+      },
+      getProcessorField: () => null,
+      state: {
+        selectedVmId: primaryVm.id,
+        fixturePresetId: presetId,
+        demoVmDetailsByVm: {},
+        storageItemsByVm: {},
+        networkAdaptersByVm: {},
+        gpuAssignmentsByVm: {},
+        serialPortsByVm: {},
+        pcieDevicesByVm: {},
+        pcieSettingsByVm: {},
+        vtpmByVm: {},
+        computeByVm: {},
+        memoryByVm: {},
+        isaByVm: {},
+        bootEntriesByVm: {},
+        checkpointNodesByVm: {},
+        checkpointEnabledByVm: {},
+        advSettingsByVm: {}
+      },
+      serverAdapter: {
+        isLive: false,
+        state: { mode: 'demo', vmDetailsByVm: {} }
+      }
+    };
+    createVmDataSync(mockCtx);
+    mockCtx.activateDemoVm(primaryVm.id);
+
+    const detail = mockCtx.getVmDetail(primaryVm.id);
+    assert.ok(detail?.conditions?.fields, `${presetId}: Demo getVmDetail must include fixture conditions`);
+    const cond = vmCondMod.getVmFieldCondition(primaryVm, detail, fieldKey);
+    assert.equal(cond.source, 'server', `${presetId}: ${fieldKey} must use authoritative fixture snapshot`);
+    assert.equal(cond.canModify, expectedCanModify, `${presetId}: ${fieldKey} canModify mismatch`);
+
+    // Simulate Demo power toggle: stale static snapshot must clear when vm.state diverges
+    primaryVm.state = expectedState === 'PoweredOff' ? 'Running' : 'PoweredOff';
+    primaryVm.running = primaryVm.state === 'Running';
+    primaryVm.saved = false;
+    primaryVm.paused = false;
+    mockCtx.syncDemoVmDetailConditions(primaryVm);
+    assert.equal(detail.conditions, null, `${presetId}: stale static conditions must clear after Demo power change`);
+    const dynamicCond = vmCondMod.getVmFieldCondition(primaryVm, detail, 'Power.BatteryEnabled');
+    assert.equal(dynamicCond.source, 'local', `${presetId}: after power change must fall back to dynamic local evaluator`);
+  }
 });

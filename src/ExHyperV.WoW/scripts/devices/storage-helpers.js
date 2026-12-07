@@ -1,5 +1,11 @@
 import { formatVmSummaryConfigText, normalizeStorageVhdMeta, parseStorageSizeGb, storageItemsToVmDisks } from '../ui-design-data.js';
 import { t, tf, tk } from '../i18n.js';
+import { isVmPoweredOff, normalizeVmStateKey } from '../vm-state.js';
+import {
+  formatBinaryBytes,
+  formatBinaryFromGiB,
+  normalizeBinaryStorageUnitText
+} from '../vm-conditions.js';
 import {
   ST_PARENT_BADGE_GLYPHS,
   escapeDeviceHtml,
@@ -217,16 +223,16 @@ export function renderUnresolvedStorageBannerHtml(state, vmId) {
 }
 
 export function resolveVmStoragePowerState(vm) {
-  const raw = String(vm?.state || '').trim().toLowerCase();
-  if (raw === 'running' || raw === '2') return 'Running';
-  if (raw === 'off' || raw === 'poweredoff' || raw === '3') return 'PoweredOff';
-  if (raw === 'saved' || raw === '6') return 'Saved';
-  if (raw === 'paused' || raw === '9') return 'Paused';
-  if (raw && raw !== 'unknown') return 'Other';
-  if (vm?.saved === true) return 'Saved';
-  if (vm?.paused === true) return 'Paused';
-  if (vm?.running === true) return 'Running';
-  return 'PoweredOff';
+  if (!vm || typeof vm !== 'object' || vm._empty) return 'Unknown';
+  const key = normalizeVmStateKey(vm);
+  if (key === 'saved' || key === 'fastsaved' || key === 'hibernated' || vm.saved === true) return 'Saved';
+  if (key === 'paused' || key === 'suspended' || vm.paused === true) return 'Paused';
+  if (key === 'running') return 'Running';
+  if (key === 'poweredoff' || key === 'off') {
+    return isVmPoweredOff(vm) ? 'PoweredOff' : 'Other';
+  }
+  if (!key || key === 'unknown') return 'Unknown';
+  return 'Other';
 }
 
 export function isVmStoragePoweredOff(vm) {
@@ -259,42 +265,17 @@ export function getStorageRemovalCondition(item, vm) {
 }
 
 export function formatStorageBytesBinary(bytes, maxDecimals = 2) {
-  const num = Number(bytes);
-  if (!Number.isFinite(num) || num <= 0) return '0 B';
-  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
-  let value = num;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  if (unit === 0) return `${Math.max(1, Math.round(value))} B`;
-  const clamped = Math.max(0, Math.min(2, Number(maxDecimals) || 0));
-  const fixed = value.toFixed(clamped);
-  const trimmed = clamped > 0 ? fixed.replace(/\.?0+$/, '') : fixed;
-  return `${trimmed} ${units[unit]}`;
+  return formatBinaryBytes(bytes, maxDecimals);
 }
 
 export function formatStorageFromGiBBinary(gib, decimals = 1) {
   const num = Number(gib);
   if (!Number.isFinite(num) || num <= 0) return t('容量未知');
-  const clamped = Math.max(0, Math.min(2, Number(decimals) || 0));
-  if (num >= 1024) return `${(num / 1024).toFixed(clamped)} TiB`;
-  if (num >= 1) return `${num.toFixed(clamped)} GiB`;
-  const mib = num * 1024;
-  if (mib >= 1 && mib < 10) return `${mib.toFixed(clamped)} MiB`;
-  return formatStorageBytesBinary(num * 1073741824, clamped);
+  return formatBinaryFromGiB(num, decimals);
 }
 
 export function toBinaryStorageUnitText(rawText) {
-  const raw = String(rawText || '').trim();
-  if (!raw || raw === '--') return raw;
-  return raw.replace(/\b(TB|GB|MB|KB)\b/g, (u) => ({
-    TB: 'TiB',
-    GB: 'GiB',
-    MB: 'MiB',
-    KB: 'KiB'
-  }[u] || u));
+  return normalizeBinaryStorageUnitText(rawText);
 }
 
 export function parseStorageSizeGiB(sizeStr) {
@@ -625,14 +606,14 @@ export function resolveStorageTypeMeta(item, items = [], { isLive = false } = {}
   const headerFileSize = hasFileBytes
     ? formatStorageBytesBinary(Number(rawFileBytes), 1)
     : rawSizeBin && rawSizeBin !== '--'
-      ? rawSizeBin
+      ? toBinaryStorageUnitText(rawSizeBin)
       : rawSizeTxt && rawSizeTxt !== '--'
         ? toBinaryStorageUnitText(rawSizeTxt)
         : '';
   const detailFileSize = hasFileBytes
     ? formatStorageBytesBinary(Number(rawFileBytes), 2)
     : rawSizeBin && rawSizeBin !== '--'
-      ? rawSizeBin
+      ? toBinaryStorageUnitText(rawSizeBin)
       : rawSizeTxt && rawSizeTxt !== '--'
         ? toBinaryStorageUnitText(rawSizeTxt)
         : '';
@@ -641,7 +622,7 @@ export function resolveStorageTypeMeta(item, items = [], { isLive = false } = {}
     : hasCapBytes
       ? formatStorageFromGiBBinary(Number(rawCapBytes) / 1073741824, 1)
       : rawCapBin && rawCapBin !== '--'
-        ? rawCapBin
+        ? toBinaryStorageUnitText(rawCapBin)
         : rawCapTxt && rawCapTxt !== '--'
           ? toBinaryStorageUnitText(rawCapTxt)
           : '';
@@ -1438,9 +1419,9 @@ export function isAddStorageConfirmDisabled({
   canWrite = true
 }) {
   if (!canWrite) return true;
-  const vmStateRaw = String(vm?.state || '').toLowerCase();
-  if (vmStateRaw === 'saved' || vmStateRaw === 'paused' || vm?.saved === true || vm?.paused === true) return true;
-  if (generation === 1 && running && effectiveDriveType === 'DvdDrive') return true;
+  const powerState = resolveVmStoragePowerState(vm);
+  if (powerState !== 'PoweredOff' && powerState !== 'Running') return true;
+  if (generation === 1 && (running || powerState === 'Running') && effectiveDriveType === 'DvdDrive') return true;
   if (!activeSlot) return true;
   if (intent === 'existing') {
     const isDisk = effectiveDriveType === 'HardDisk';
@@ -1780,7 +1761,7 @@ function renderStorageAddBodyRowsHtml({
               </div>
               <div class="dev-picker-meta-right">
                 ${tagHtml}
-                <span class="dev-status-muted">${escapeDeviceHtml(d.sizeText)}</span>
+                <span class="dev-status-muted">${escapeDeviceHtml(toBinaryStorageUnitText(d.sizeText))}</span>
               </div>
             </${tagName}>
           `;
@@ -2008,8 +1989,8 @@ export function renderStorageAddLayoutHtml({ state, f, intent, effectiveDriveTyp
     isLive,
     liveCreateParentChain
   });
-  const vmStateRaw = String(vm?.state || '').toLowerCase();
-  const isInvalidAddState = vmStateRaw === 'saved' || vmStateRaw === 'paused' || vm?.saved === true || vm?.paused === true;
+  const powerState = resolveVmStoragePowerState(vm);
+  const isInvalidAddState = powerState !== 'PoweredOff' && powerState !== 'Running';
   const addStateNoticeHtml = isInvalidAddState
     ? renderStorageInlineBannerHtml({
         severity: 'warning',

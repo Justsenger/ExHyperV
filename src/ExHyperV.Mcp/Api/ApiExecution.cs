@@ -109,8 +109,23 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
                         operation.Started = true;
                         operation.Cancellation.Token.ThrowIfCancellationRequested();
                         object? result = await action(operation);
-                        operation.FinalState = ApiCodec.Failed(result) ? "Failed" : "Completed";
-                        return ToolReply.Result(new { success = !ApiCodec.Failed(result), result = codec.Pack(result, retain: operation.RetainResult) }, ApiCodec.Failed(result));
+                        bool failed = ApiCodec.Failed(result);
+                        operation.FinalState = failed ? "Failed" : "Completed";
+                        object? prepared = ToolReply.PrepareCoreValue(result, out var presented);
+                        object? packed = codec.Pack(prepared, retain: operation.RetainResult);
+                        if (failed && presented != null)
+                        {
+                            return ToolReply.Result(new
+                            {
+                                success = false,
+                                result = packed,
+                                errorKind = presented.ErrorKind,
+                                error = presented.Summary,
+                                errorDetail = presented.Detail,
+                                diagnosticCode = presented.DiagnosticCode.ToString()
+                            }, failed: true);
+                        }
+                        return ToolReply.Result(new { success = !failed, result = packed }, failed);
                     }
                     catch (Exception error) when (error is OperationCanceledException || error is TargetInvocationException { InnerException: OperationCanceledException })
                     {

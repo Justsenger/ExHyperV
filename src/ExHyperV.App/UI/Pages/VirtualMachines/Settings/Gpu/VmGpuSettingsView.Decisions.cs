@@ -372,7 +372,7 @@ public sealed partial class VmGpuSettingsView
 
         if (!string.IsNullOrWhiteSpace(value.BundleError))
         {
-            Notice(value.BundleError, InfoBarSeverity.Error);
+            Notice(CoreMessageResolver.PresentRaw(value.BundleError), InfoBarSeverity.Error);
         }
 
         var list = new StackPanel { Spacing = 8 };

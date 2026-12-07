@@ -1,4 +1,6 @@
 import { t, tf, tk } from '../i18n.js';
+import { isVmPoweredOff, isVmPoweredOffOrRunning, isVmRunningState } from '../vm-state.js';
+import { getVmFieldCondition } from '../vm-conditions.js';
 import { createNicAdapterState, formatNicMacColon, networkItemsToVmAdapters } from '../ui-design-data.js';
 import {
   ST_PARENT_BADGE_GLYPHS,
@@ -195,15 +197,16 @@ export function ensureNetworkState(state, vm) {
   ) {
     state.nicAddForm.targetSwitch = activeSwitches[0].name;
   }
-  if (getVmGeneration(state, vm) === 2 || vm?.running) {
+  if (getVmGeneration(state, vm) === 2 || !isVmPoweredOff(vm)) {
     state.nicAddForm.isLegacy = false;
   }
   return state.networkAdaptersByVm[vm.id];
 }
 
-function renderNicAddRowCardHtml(isEmpty = false) {
+function renderNicAddRowCardHtml(isEmpty = false, { disabled = false, reason = '' } = {}) {
+  const titleAttr = disabled && reason ? ` title="${escapeDeviceHtml(reason)}"` : '';
   return `
-    <button class="dev-add-card-row ${isEmpty ? 'is-empty' : ''}" id="nicAddAdapterBtn" type="button">
+    <button class="dev-add-card-row ${isEmpty ? 'is-empty' : ''}${disabled ? ' is-disabled' : ''}" id="nicAddAdapterBtn" type="button"${disabled ? ' disabled aria-disabled="true"' : ''}${titleAttr}>
       <div class="dev-add-card-left">
         <div class="dev-add-card-badge"><span class="fi">&#xE710;</span></div>
         <div>
@@ -560,13 +563,28 @@ function buildNicSriovSecurityBannerHtml(nic) {
   });
 }
 
-function renderNicSecurityGridHtml(nic, idx, renderSettingLabelHtml) {
+function renderNicSecurityGridHtml(nic, idx, renderSettingLabelHtml, { policyLocked = false, policyLockReason = '', teamingCond = null, sriovCond = null } = {}) {
   const mon = nic.monitorMode || 'None';
   const sriov = resolveNicSriovState(nic);
+  const sriovCondLocked = sriovCond ? !sriovCond.canModify : policyLocked;
+  const sriovCondReason = sriovCond && sriovCond.source === 'server' && sriovCond.reason
+    ? sriovCond.reason
+    : (sriovCond && !sriovCond.canModify && sriovCond.reason ? sriovCond.reason : policyLockReason);
+  const sriovDisabled = sriov.disabled || sriovCondLocked;
+  const sriovReason = sriov.disabled ? sriov.reason : (sriovCondLocked ? sriovCondReason : sriov.reason);
+  const sriovTone = sriov.disabled ? sriov.tone : (sriovCondLocked ? (sriovCond?.isHardUnsupported ? 'hard' : 'action') : sriov.tone);
   const sriovSecWarnHtml = buildNicSriovSecurityBannerHtml(nic);
+  const isLegacy = Boolean(nic.isLegacy);
   const toggles = [
     { key: 'macSpoofing', title: t('允许 MAC 欺骗'), desc: t('允许虚拟机修改发出帧的源 MAC 地址，软路由、嵌套虚拟化或负载均衡场景需开启') },
-    { key: 'teamingAllowed', title: t('允许网卡组队'), desc: t('仅开启组队权限，需进入虚拟机系统内将此网卡与同一台虚拟机的其他网卡绑定聚合，不可在此选择成员') },
+    {
+      key: 'teamingAllowed',
+      title: t('允许网卡组队'),
+      desc: t('仅开启组队权限，需进入虚拟机系统内将此网卡与同一台虚拟机的其他网卡绑定聚合，不可在此选择成员'),
+      disabled: isLegacy || (teamingCond ? !teamingCond.canModify : policyLocked),
+      disabledReason: isLegacy ? t('旧版网卡不支持网卡组队') : (teamingCond && teamingCond.source === 'server' && teamingCond.reason ? teamingCond.reason : (teamingCond && !teamingCond.canModify && teamingCond.reason ? teamingCond.reason : policyLockReason)),
+      reasonTone: isLegacy || teamingCond?.isHardUnsupported ? 'hard' : 'action'
+    },
     { key: 'dhcpGuard', title: t('DHCP 防护'), desc: t('拦截来自该虚拟机的非法 DHCP 响应报文，防止局域网地址欺骗') },
     { key: 'routerGuard', title: t('路由器防护'), desc: t('拦截来自该虚拟机的非法 IPv6 路由器通告与重定向报文') }
   ];
@@ -574,24 +592,27 @@ function renderNicSecurityGridHtml(nic, idx, renderSettingLabelHtml) {
   return `
     <div class="isa-grid-2x2">
       ${toggles
-        .map((t) =>
+        .map((item) =>
           renderNicSwitchCardHtml({
-            title: t.title,
-            desc: t.desc,
+            title: item.title,
+            desc: item.desc,
+            disabled: Boolean(item.disabled || policyLocked),
+            disabledReason: item.disabled ? item.disabledReason : (policyLocked ? policyLockReason : ''),
+            reasonTone: item.reasonTone || 'action',
             idx,
-            key: t.key,
-            checked: nic[t.key],
+            key: item.key,
+            checked: nic[item.key],
             renderSettingLabelHtml
           })
         )
         .join('')}
-      <div class="isa-card uniform-1row span-2">
+      <div class="isa-card uniform-1row span-2${policyLocked ? ' is-disabled' : ''}">
         <div class="isa-card-row">
-          ${renderSettingLabelHtml(t('端口镜像'), t('将此网卡设为端口流量抓包监控的源端口或接收镜像的目标端口'))}
+          ${renderSettingLabelHtml(t('端口镜像'), t('将此网卡设为端口流量抓包监控的源端口或接收镜像的目标端口'), policyLocked ? policyLockReason : '')}
           <div class="isa-pill-track cols-3" style="min-width:240px;width:fit-content;max-width:100%;grid-template-columns:repeat(3,minmax(max-content,1fr));flex-shrink:0;">
-            <button type="button" class="isa-pill-btn ${mon === 'None' ? 'active' : ''}" data-nic-mirror-mode="${idx}:None">${t('禁用')}</button>
-            <button type="button" class="isa-pill-btn ${mon === 'Source' ? 'active' : ''}" data-nic-mirror-mode="${idx}:Source">${t('源端口')}</button>
-            <button type="button" class="isa-pill-btn ${mon === 'Destination' ? 'active' : ''}" data-nic-mirror-mode="${idx}:Destination">${t('目标端口')}</button>
+            <button type="button" class="isa-pill-btn ${mon === 'None' ? 'active' : ''}" data-nic-mirror-mode="${idx}:None"${policyLocked ? ' disabled' : ''}>${t('禁用')}</button>
+            <button type="button" class="isa-pill-btn ${mon === 'Source' ? 'active' : ''}" data-nic-mirror-mode="${idx}:Source"${policyLocked ? ' disabled' : ''}>${t('源端口')}</button>
+            <button type="button" class="isa-pill-btn ${mon === 'Destination' ? 'active' : ''}" data-nic-mirror-mode="${idx}:Destination"${policyLocked ? ' disabled' : ''}>${t('目标端口')}</button>
           </div>
         </div>
       </div>
@@ -599,12 +620,12 @@ function renderNicSecurityGridHtml(nic, idx, renderSettingLabelHtml) {
       ${renderNicSwitchCardHtml({
         title: t('SR-IOV 硬件直通'),
         desc: t('为虚拟机直通物理网卡硬件通道，启用后将绕过软交换机策略、镜像与限速'),
-        disabledReason: sriov.reason,
-        reasonTone: sriov.tone,
+        disabledReason: sriovReason,
+        reasonTone: sriovTone,
         idx,
         key: 'sriovEnabled',
         checked: nic.sriovEnabled,
-        disabled: sriov.disabled,
+        disabled: sriovDisabled,
         extraCls: 'span-2',
         renderSettingLabelHtml
       })}
@@ -744,9 +765,13 @@ function renderNicOneScreenConvergedEditorHtml(
   trailingActionsHtml = '',
   policyIconOverrides = null,
   pivotOpts = {},
-  { savedNic = null, activeSwitches = activeSwitchesCatalog } = {}
+  { savedNic = null, activeSwitches = activeSwitchesCatalog, policyLocked = false, policyLockReason = '', staticMacCond = null, teamingCond = null, sriovCond = null } = {}
 ) {
-  const macLocked = running;
+  const macLocked = staticMacCond ? !staticMacCond.canModify : running;
+  const macLockReason = staticMacCond && staticMacCond.source === 'server' && staticMacCond.reason
+    ? staticMacCond.reason
+    : (staticMacCond && !staticMacCond.canModify && staticMacCond.reason ? staticMacCond.reason : t('关闭虚拟机后可设置静态 MAC 地址'));
+  const macLockTone = staticMacCond?.isHardUnsupported ? 'hard' : 'action';
   const tab = normalizeNicPolicyTab(activePolicyTab);
   const switchList = Array.isArray(activeSwitches) ? activeSwitches : [];
   const matchedSwitch = nic.isConnected
@@ -769,8 +794,8 @@ function renderNicOneScreenConvergedEditorHtml(
     );
   }
   const switchOptionsHtml = switchOptions.join('');
-  const switchDisabled = switchOptions.length <= 1;
-  const switchReason = switchDisabled ? t('宿主机没有可用的虚拟交换机') : '';
+  const switchDisabled = policyLocked || switchOptions.length <= 1;
+  const switchReason = policyLocked ? policyLockReason : (switchOptions.length <= 1 ? t('宿主机没有可用的虚拟交换机') : '');
 
   const hasSavedReportedMac = savedNic?.hasReportedMac !== false && Boolean(formatNicMac(savedNic?.macAddress));
   const reportedDynamicMac =
@@ -820,7 +845,7 @@ function renderNicOneScreenConvergedEditorHtml(
 
           <div class="isa-card uniform-1row span-2 ${macLocked ? 'is-disabled' : ''}">
             <div class="isa-card-row">
-              ${renderSettingLabelHtml(t('静态 MAC 地址'), t('关闭时由地址池自动分配，开启后可手动指定 12 位十六进制静态 MAC 地址'), macLocked ? t('关闭虚拟机后可设置静态 MAC 地址') : '')}
+              ${renderSettingLabelHtml(t('静态 MAC 地址'), t('关闭时由地址池自动分配，开启后可手动指定 12 位十六进制静态 MAC 地址'), macLocked ? macLockReason : '', macLockTone)}
               <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
                 ${
                   nic.isStaticMac
@@ -857,7 +882,7 @@ function renderNicOneScreenConvergedEditorHtml(
   } else {
     bodyHtml = `
       <div class="nic-policy-group">
-        ${renderNicSecurityGridHtml(nic, idx, renderSettingLabelHtml)}
+        ${renderNicSecurityGridHtml(nic, idx, renderSettingLabelHtml, { policyLocked, policyLockReason, teamingCond, sriovCond })}
       </div>
     `;
   }
@@ -873,17 +898,21 @@ function renderNicOneScreenConvergedEditorHtml(
 /* ============================================================================
  * Guided Add Network Adapter View (Compact Single WinUI Card + ComboBox Switch)
  * ============================================================================ */
-function renderNicGuidedAddViewHtml(state, vm, running, renderSettingLabelHtml, adapters = []) {
+function renderNicGuidedAddViewHtml(state, vm, running, renderSettingLabelHtml, adapters = [], condOverrides = {}) {
+  const staticMacCond = condOverrides.staticMacCond || null;
+  const addLegacyCond = condOverrides.addLegacyCond || null;
   const form = state.nicAddForm;
-  const macLocked = running;
+  const macLocked = staticMacCond ? !staticMacCond.canModify : running;
   const vmGen = getVmGeneration(state, vm);
-  const canUseLegacy = vmGen === 1 && !running;
+  const canUseLegacy = addLegacyCond ? addLegacyCond.canModify : (vmGen === 1 && !running);
   const legacyTooltip =
     t('默认关闭，绝大多数系统请使用标准高速网卡。适合安装 XP 等老旧系统，或需要传统 BIOS PXE 引导的场景，不支持硬件加速。');
-  const legacyReason = vmGen !== 1 ? t('第 2 代虚拟机不支持旧版网卡') : running ? t('关闭第 1 代虚拟机后可添加旧版网卡') : '';
+  const legacyReason = !canUseLegacy ? ((addLegacyCond?.source === 'server' && addLegacyCond.reason) ? addLegacyCond.reason : (vmGen !== 1 ? t('第 2 代虚拟机不支持旧版网卡') : (addLegacyCond?.reason || t('关闭第 1 代虚拟机后可添加旧版网卡')))) : '';
+  const legacyTone = addLegacyCond?.isHardUnsupported || vmGen !== 1 ? 'hard' : 'action';
   const macTooltip =
     t('关闭时由地址池自动分配，开启后可手动指定 12 位十六进制静态 MAC 地址');
-  const macReason = macLocked ? t('关闭虚拟机后可设置静态 MAC 地址') : '';
+  const macReason = macLocked ? ((staticMacCond?.source === 'server' && staticMacCond.reason) ? staticMacCond.reason : (staticMacCond?.reason || t('关闭虚拟机后可设置静态 MAC 地址'))) : '';
+  const macTone = staticMacCond?.isHardUnsupported ? 'hard' : 'action';
   const macPlaceholder =
     form.macExample !== undefined
       ? (form.macExample || t('请输入静态 MAC 地址'))
@@ -924,7 +953,7 @@ function renderNicGuidedAddViewHtml(state, vm, running, renderSettingLabelHtml, 
 
         <div class="winui-card-row">
           <div style="${macLocked ? 'opacity:0.48;' : ''}">
-            ${renderSettingLabelHtml(t('静态 MAC 地址'), macTooltip, macReason)}
+            ${renderSettingLabelHtml(t('静态 MAC 地址'), macTooltip, macReason, macTone)}
           </div>
           <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
             ${
@@ -947,7 +976,7 @@ function renderNicGuidedAddViewHtml(state, vm, running, renderSettingLabelHtml, 
 
         <div class="winui-card-row">
           <div style="${!canUseLegacy ? 'opacity:0.48;' : ''}">
-            ${renderSettingLabelHtml(t('旧版网卡'), legacyTooltip, legacyReason, vmGen !== 1 ? 'hard' : 'action')}
+            ${renderSettingLabelHtml(t('旧版网卡'), legacyTooltip, legacyReason, legacyTone)}
           </div>
           <div
             class="winui-switch ${form.isLegacy && canUseLegacy ? 'on' : ''} ${!canUseLegacy ? 'disabled is-locked' : ''}"
@@ -966,8 +995,9 @@ function renderNicGuidedAddViewHtml(state, vm, running, renderSettingLabelHtml, 
 }
 
 function renderNicCardHeaderHtml(nic, idx, opts = {}) {
-  const { showPolicyBtn = false, readOnly = false } = opts;
+  const { showPolicyBtn = false, readOnly = false, removeDisabled = false, removeReason = '' } = opts;
   const expanded = nic.expanded === true;
+  const removeTitle = removeDisabled && removeReason ? escapeDeviceHtml(removeReason) : t('移除网卡');
 
   return `
     <div class="dev-b-head" data-nic-head-click="${idx}">
@@ -985,7 +1015,7 @@ function renderNicCardHeaderHtml(nic, idx, opts = {}) {
             ? `<button class="round-icon-btn" title="${t('配置网卡')}" data-nic-open-policy="${idx}" type="button"><span class="fi fi-fluent" style="font-size:16px;">&#xF6AA;</span></button>`
             : ''
         }
-        ${readOnly ? '' : `<button class="round-icon-btn" title="${t('移除网卡')}" data-nic-remove="${idx}" type="button">
+        ${readOnly ? '' : `<button class="round-icon-btn${removeDisabled ? ' is-disabled' : ''}" title="${removeTitle}" data-nic-remove="${idx}" type="button"${removeDisabled ? ' disabled aria-disabled="true"' : ''}>
           <span class="fi fi-fluent" style="font-size:16px;">&#xF60A;</span>
         </button>`}
         <button class="dev-b-chevron" type="button" aria-label="${expanded ? t('折叠网卡详情') : t('展开网卡详情')}" data-nic-chevron="${idx}"><span class="fi">${expanded ? '&#xE70E;' : '&#xE70D;'}</span></button>
@@ -1097,7 +1127,7 @@ function isNicPolicyDirty(saved, draft) {
 
 function validateNicPolicyConfig(target, state, vm, showNotice, rerender) {
   if (!target) return true;
-  if (!vm?.running && target.isStaticMac) {
+  if (isVmPoweredOff(vm) && target.isStaticMac) {
     const cleanMac = normalizeStaticMac(target.macAddress);
     if (!cleanMac) {
       if ((state.nicMode === 'policy' || state.nicMode === 'edit') && normalizeNicPolicyTab(state.nicPolicyTab) !== 'connection') {
@@ -1201,7 +1231,37 @@ export function renderNetworkWorkbench(host, ctx) {
   const adapters = ensureNetworkState(state, vm);
   if (!ctx.isLive) syncVmAdaptersFromNetworkState(state, vm);
   ctx.setPageTabsTrailingAction?.('', null);
-  const running = Boolean(vm.running);
+  const running = isVmRunningState(vm);
+  const poweredOff = isVmPoweredOff(vm);
+  const offOrRunning = isVmPoweredOffOrRunning(vm);
+  const vmGen = getVmGeneration(state, vm);
+  const notOff = !poweredOff;
+  const vmDetail = ctx.vmDetail ?? (vm?.id ? (ctx.getVmDetail?.(vm.id) ?? ctx.serverAdapter?.state?.vmDetailsByVm?.[vm.id] ?? null) : null);
+  const addSyntheticCond = getVmFieldCondition(vm, vmDetail, 'Network.AddSynthetic', () => ({
+    canModify: vmGen === 1 ? poweredOff : offOrRunning,
+    reason: vmGen === 1 ? t('需要先关闭虚拟机') : t('仅在虚拟机已关机或正在运行时可添加网卡')
+  }));
+  const addLegacyCond = getVmFieldCondition(vm, vmDetail, 'Network.AddLegacy', () => ({
+    canModify: vmGen === 1 && poweredOff,
+    isHardUnsupported: vmGen !== 1,
+    reason: vmGen !== 1 ? t('第 2 代虚拟机不支持旧版网卡') : (poweredOff ? '' : t('关闭第 1 代虚拟机后可添加旧版网卡'))
+  }));
+  const staticMacCond = getVmFieldCondition(vm, vmDetail, 'Network.StaticMac', () => ({
+    canModify: poweredOff,
+    reason: poweredOff ? '' : t('关闭虚拟机后可设置静态 MAC 地址')
+  }));
+  const teamingCond = getVmFieldCondition(vm, vmDetail, 'Network.TeamingAllowed', () => ({
+    canModify: offOrRunning,
+    reason: offOrRunning ? '' : t('仅在虚拟机已关机或正在运行时可修改此项')
+  }));
+  const sriovCond = getVmFieldCondition(vm, vmDetail, 'Network.SriovEnabled', () => ({
+    canModify: offOrRunning,
+    reason: offOrRunning ? '' : t('仅在虚拟机已关机或正在运行时可修改此项')
+  }));
+  const canAddNic = addSyntheticCond.canModify;
+  const addNicLockReason = !canAddNic ? ((addSyntheticCond.source === 'server' && addSyntheticCond.reason) ? addSyntheticCond.reason : (addSyntheticCond.reason || (vmGen === 1 ? t('需要先关闭虚拟机') : t('仅在虚拟机已关机或正在运行时可添加网卡')))) : '';
+  const policyLocked = !offOrRunning;
+  const policyLockReason = t('仅在虚拟机已关机或正在运行时可修改此项');
 
   const parseTrunkVlanList = (raw) => {
     const ids = new Set();
@@ -1250,7 +1310,7 @@ export function renderNetworkWorkbench(host, ctx) {
       await ctx.serverAdapter.updateNetworkConnection(vm.id, workingNic, nextConnId);
       await refreshCurrentHandle();
     }
-    if (macChanged && !vm.running) {
+    if (macChanged && isVmPoweredOff(vm)) {
       const nextMac = draftNic.isStaticMac ? formatNicMac(draftNic.macAddress) : '';
       await ctx.serverAdapter.setAdapterMacAddress(vm.id, workingNic, nextMac);
       await refreshCurrentHandle();
@@ -1336,10 +1396,10 @@ export function renderNetworkWorkbench(host, ctx) {
   // =========================================================================
   if (!isLiveReadOnly && state.nicMode === 'add') {
     ctx.setPageTabsTrailingAction?.(
-      `<button class="winui-btn" id="nicAddCancelBtn" type="button">${t('返回')}</button><button class="winui-btn accent" id="nicAddConfirmBtn" type="button">${t('添加')}</button>`,
+      `<button class="winui-btn" id="nicAddCancelBtn" type="button">${t('返回')}</button><button class="winui-btn accent" id="nicAddConfirmBtn" type="button"${canAddNic ? '' : ` disabled title="${escapeDeviceHtml(addNicLockReason)}"`}>${t('添加')}</button>`,
       null
     );
-    host.innerHTML = renderNicGuidedAddViewHtml(state, vm, running, renderSettingLabelHtml, adapters);
+    host.innerHTML = renderNicGuidedAddViewHtml(state, vm, notOff, renderSettingLabelHtml, adapters, { staticMacCond, addLegacyCond });
     bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSummary, showNotice, null, ctx);
     return;
   }
@@ -1377,31 +1437,35 @@ export function renderNetworkWorkbench(host, ctx) {
         ${renderNicOneScreenConvergedEditorHtml(
           draftNic,
           targetIdx,
-          running,
+          notOff,
           renderSettingLabelHtml,
           state.nicPolicyTab || 'connection',
           `
             <button class="winui-btn" id="nicSubviewBackBtn" type="button">${t('返回')}</button>
-            <button class="winui-btn accent" id="nicSubviewApplyBtn" type="button" ${policyDirty ? '' : 'disabled'}>${t('应用')}</button>
+            <button class="winui-btn accent" id="nicSubviewApplyBtn" type="button" ${policyDirty && !policyLocked ? '' : 'disabled'}>${t('应用')}</button>
           `,
           policyIconOverrides,
           { pivotActionStyle: state.pivotActionStyle, setPageTabsTrailingAction: ctx.setPageTabsTrailingAction },
-          { savedNic, activeSwitches }
+          { savedNic, activeSwitches, policyLocked, policyLockReason, staticMacCond, teamingCond, sriovCond }
         )}
       </div>
     `;
 
     const syncPolicyApplyBtn = () => {
       const applyBtn = document.getElementById('nicSubviewApplyBtn') || host.querySelector('#nicSubviewApplyBtn');
-      if (applyBtn) applyBtn.disabled = !isNicPolicyDirty(savedNic, draftNic);
+      if (applyBtn) applyBtn.disabled = policyLocked || !isNicPolicyDirty(savedNic, draftNic);
     };
 
     const workingAdapters = adapters.map((a, i) => (i === targetIdx ? draftNic : a));
     bindNicEvents(host, workingAdapters, state, vm, rerender, renderDashboardSummary, showNotice, syncPolicyApplyBtn, ctx);
 
     (document.getElementById('nicSubviewApplyBtn') || host.querySelector('#nicSubviewApplyBtn'))?.addEventListener('click', async () => {
+      if (policyLocked) {
+        showNotice?.(policyLockReason, 'error');
+        return;
+      }
       if (!validateNicPolicyConfig(draftNic, state, vm, showNotice, rerender)) return;
-      const appliedToast = formatNicPolicyAppliedToast(savedNic, draftNic, running);
+      const appliedToast = formatNicPolicyAppliedToast(savedNic, draftNic, notOff);
       if (ctx.isLive && ctx.serverAdapter) {
         const applyBtn = document.getElementById('nicSubviewApplyBtn') || host.querySelector('#nicSubviewApplyBtn');
         if (applyBtn) applyBtn.disabled = true;
@@ -1449,11 +1513,14 @@ export function renderNetworkWorkbench(host, ctx) {
   if (adapters.length === 0) {
     cardsHtml = isLiveReadOnly
       ? `<div class="dev-b-card"><div class="dev-b-body"><span class="host-exp-muted">${t('此虚拟机暂未配置网络适配器')}</span></div></div>`
-      : renderNicAddRowCardHtml(true);
+      : renderNicAddRowCardHtml(true, { disabled: !canAddNic, reason: addNicLockReason });
   } else {
     cardsHtml = adapters
       .map((nic, idx) => {
         const expanded = nic.expanded === true;
+        const needsOffForRemove = vmGen === 1 || Boolean(nic.isLegacy);
+        const canRemoveNic = needsOffForRemove ? poweredOff : offOrRunning;
+        const removeReason = needsOffForRemove ? t('需要先关闭虚拟机') : t('仅在虚拟机已关机或正在运行时可移除网卡');
         const bodyHtml = expanded
           ? `
             <div class="dev-b-body">
@@ -1464,7 +1531,7 @@ export function renderNetworkWorkbench(host, ctx) {
 
         return `
           <div class="dev-b-card ${expanded ? 'is-expanded' : ''}">
-            ${renderNicCardHeaderHtml(nic, idx, { showPolicyBtn: !isLiveReadOnly, readOnly: isLiveReadOnly })}
+            ${renderNicCardHeaderHtml(nic, idx, { showPolicyBtn: !isLiveReadOnly, readOnly: isLiveReadOnly, removeDisabled: !canRemoveNic, removeReason })}
             ${bodyHtml}
           </div>
         `;
@@ -1475,7 +1542,7 @@ export function renderNetworkWorkbench(host, ctx) {
   host.innerHTML = `
     <div class="dev-stack">
       <div style="display:flex;flex-direction:column;gap:10px;">
-        ${!isLiveReadOnly && adapters.length > 0 ? renderNicAddRowCardHtml(false) : ''}
+        ${!isLiveReadOnly && adapters.length > 0 ? renderNicAddRowCardHtml(false, { disabled: !canAddNic, reason: addNicLockReason }) : ''}
         ${cardsHtml}
       </div>
     </div>
@@ -1563,7 +1630,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
 
   host.querySelectorAll('[data-nic-static-mac-toggle]').forEach((sw) => {
     sw.addEventListener('click', () => {
-      if (vm?.running || sw.classList.contains('disabled')) return;
+      if (!isVmPoweredOff(vm) || sw.classList.contains('disabled') || sw.classList.contains('is-locked') || sw.getAttribute('aria-disabled') === 'true') return;
       const idx = Number(sw.getAttribute('data-nic-static-mac-toggle'));
       const target = adapters[idx];
       if (!target) return;
@@ -1821,11 +1888,11 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
 
   host.querySelectorAll('[data-nic-toggle]').forEach((sw) => {
     sw.addEventListener('click', () => {
-      if (sw.classList.contains('disabled')) return;
+      if (!isVmPoweredOffOrRunning(vm) || sw.classList.contains('disabled') || sw.classList.contains('is-locked') || sw.getAttribute('aria-disabled') === 'true') return;
       const [idxStr, key] = (sw.getAttribute('data-nic-toggle') || '').split(':');
       const target = adapters[Number(idxStr)];
       if (!target || !key) return;
-      if (target.isLegacy && key === 'sriovEnabled') {
+      if (target.isLegacy && (key === 'sriovEnabled' || key === 'teamingAllowed')) {
         return;
       }
       target[key] = !target[key];
@@ -1835,6 +1902,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
 
   host.querySelectorAll('[data-nic-mirror-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (btn.disabled || !isVmPoweredOffOrRunning(vm)) return;
       const [idxStr, mode] = (btn.getAttribute('data-nic-mirror-mode') || '').split(':');
       const target = adapters[Number(idxStr)];
       if (!target || !mode) return;
@@ -1845,9 +1913,15 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
 
   host.querySelectorAll('[data-nic-remove]').forEach((btn) => {
     btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
       const idx = Number(btn.getAttribute('data-nic-remove'));
       const target = adapters[idx];
       if (!target) return;
+      const needsOff = getVmGeneration(state, vm) === 1 || Boolean(target.isLegacy);
+      if (needsOff ? !isVmPoweredOff(vm) : !isVmPoweredOffOrRunning(vm)) {
+        showNotice?.(needsOff ? t('需要先关闭虚拟机') : t('仅在虚拟机已关机或正在运行时可移除网卡'), 'error');
+        return;
+      }
       if (ctx.isLive && ctx.serverAdapter) {
         try {
           btn.disabled = true;
@@ -1873,6 +1947,8 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
 
   // Open Guided Add Sub-view when clicking [+ 添加网卡]
   host.querySelector?.('#nicAddAdapterBtn')?.addEventListener('click', () => {
+    const curGen = getVmGeneration(state, vm);
+    if (curGen === 1 ? !isVmPoweredOff(vm) : !isVmPoweredOffOrRunning(vm)) return;
     const activeSwitches = getActiveHostSwitches(state);
     state.nicAddForm = {
       isLegacy: false,
@@ -1888,7 +1964,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
   // Guided Add Sub-view Controls
   host.querySelector?.('#nicAddLegacySwitch')?.addEventListener('click', () => {
     const vmGen = getVmGeneration(state, vm);
-    if (vmGen === 2 || vm?.running) return;
+    if (vmGen === 2 || !isVmPoweredOff(vm)) return;
     state.nicAddForm.isLegacy = !state.nicAddForm.isLegacy;
     rerender();
   });
@@ -1899,7 +1975,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
   });
 
   host.querySelector?.('#nicAddStaticMacSwitch')?.addEventListener('click', () => {
-    if (vm?.running) return;
+    if (!isVmPoweredOff(vm)) return;
     state.nicAddForm.isStaticMac = !state.nicAddForm.isStaticMac;
     rerender();
   });
@@ -1924,13 +2000,19 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
     });
 
     document.getElementById('nicAddConfirmBtn')?.addEventListener('click', async () => {
+    const curGen = getVmGeneration(state, vm);
+    const canAddNow = curGen === 1 ? isVmPoweredOff(vm) : isVmPoweredOffOrRunning(vm);
+    if (!canAddNow) {
+      showNotice?.(curGen === 1 ? t('需要先关闭虚拟机') : t('仅在虚拟机已关机或正在运行时可添加网卡'), 'error');
+      return;
+    }
     const form = state.nicAddForm || {};
     const nextNum = adapters.length + 1;
     const hexTail = (10 + nextNum).toString(16).toUpperCase().padStart(2, '0');
     const activeSwitches = getActiveHostSwitches(state);
     const isConnected = activeSwitches.length > 0 && form.targetSwitch !== '__disconnected__';
     const switchName = isConnected ? form.targetSwitch || activeSwitches[0].name : '';
-    const useStaticMac = !vm.running && Boolean(form.isStaticMac);
+    const useStaticMac = isVmPoweredOff(vm) && Boolean(form.isStaticMac);
     let macAddr = `00:15:5D:01:2A:${hexTail}`;
     if (useStaticMac) {
       const normalizedMac = normalizeStaticMac(form.staticMac);
@@ -1947,7 +2029,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
       macAddr = formatNicMac(normalizedMac);
       form.staticMac = macAddr;
     }
-    const isLegacy = getVmGeneration(state, vm) === 1 && !vm.running && Boolean(form.isLegacy);
+    const isLegacy = getVmGeneration(state, vm) === 1 && isVmPoweredOff(vm) && Boolean(form.isLegacy);
     if (ctx.isLive && ctx.serverAdapter) {
       const addBtn = document.getElementById('nicAddConfirmBtn');
       if (addBtn) addBtn.disabled = true;

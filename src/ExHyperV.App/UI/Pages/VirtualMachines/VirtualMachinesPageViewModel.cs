@@ -109,6 +109,38 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
 
     public void Cancel() => RefreshCommand.Cancel();
 
+#if DEBUG
+    internal void ApplyDebugSnapshotFixture(
+        IReadOnlyList<VmListItem> fixtureVms,
+        IReadOnlyList<VmGroup> fixtureGroups,
+        Guid primaryVmId)
+    {
+        Cancel();
+        foreach (var vm in all) vm.PropertyChanged -= OnVmPropertyChanged;
+        all = fixtureVms.ToArray();
+        groups = fixtureGroups.ToArray();
+        collapsedGroupIds.Clear();
+        hasLoadedOnce = true;
+        lastLoadSucceeded = true;
+        foreach (var vm in all) vm.PropertyChanged += OnVmPropertyChanged;
+
+        if (filter.Length > 0)
+        {
+            filter = "";
+            OnPropertyChanged(nameof(Filter));
+            OnPropertyChanged(nameof(IsFilterEmpty));
+        }
+
+        SidebarEntries.Clear();
+        Items.Clear();
+        ApplyFilter();
+        Selected = Items.FirstOrDefault(vm => vm.Id == primaryVmId) ?? Items.FirstOrDefault();
+        OnPropertyChanged(nameof(HasGroups));
+        OnPropertyChanged(nameof(IsEmptyHost));
+        OnPropertyChanged(nameof(IsSearchEmpty));
+    }
+#endif
+
     internal bool ContainsVm(Guid vmId) => all.Any(vm => vm.Id == vmId);
 
     internal void MarkUnregistered(Guid vmId) => suppressedRemovedIds.Add(vmId);

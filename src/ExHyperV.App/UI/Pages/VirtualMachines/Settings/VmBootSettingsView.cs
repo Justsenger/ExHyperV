@@ -1,8 +1,10 @@
 
+using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
+using ExHyperV.Tools;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
@@ -14,6 +16,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings;
 
 public sealed partial class VmBootSettingsView : VmSettingsView
 {
+    private readonly Border rowsHost = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
     private readonly StackPanel rowsPanel = new() { Spacing = 10, Margin = new Thickness(0, 4, 0, 24) };
     private readonly List<BootEntry> entries = [];
     private readonly List<Border> cards = [];
@@ -28,7 +31,8 @@ public sealed partial class VmBootSettingsView : VmSettingsView
 
     public VmBootSettingsView(Guid vmId) : base(vmId)
     {
-        SetBody(rowsPanel);
+        rowsHost.Child = rowsPanel;
+        SetBody(rowsHost);
     }
 
     private void RenderRows()
@@ -205,11 +209,12 @@ public sealed partial class VmBootSettingsView : VmSettingsView
                 {
                     if (from > 0 && from < entries.Count)
                     {
+                        var previous = entries.ToList();
                         var clicked = entries[from];
                         entries.RemoveAt(from);
                         entries.Insert(0, clicked);
                         RenderRows();
-                        await SubmitOrderAsync();
+                        await SubmitOrderAsync(previous);
                     }
                     else
                     {
@@ -220,11 +225,12 @@ public sealed partial class VmBootSettingsView : VmSettingsView
 
                 if (to != from && from >= 0 && from < entries.Count && to >= 0 && to < entries.Count)
                 {
+                    var previous = entries.ToList();
                     var moved = entries[from];
                     entries.RemoveAt(from);
                     entries.Insert(to, moved);
                     RenderRows();
-                    await SubmitOrderAsync();
+                    await SubmitOrderAsync(previous);
                 }
                 else
                 {
@@ -286,15 +292,33 @@ public sealed partial class VmBootSettingsView : VmSettingsView
         ResetRowTransforms();
     }
 
-    private Task SubmitOrderAsync()
+    private Task SubmitOrderAsync(List<BootEntry> previous)
     {
         var order = entries.Select(e => e.Item).ToList();
         return RunAsync(async () =>
         {
-            var result = await VmBootService.SetBootOrderAsync(VmId, order);
-            if (result.Success) NotifyChanged();
+            ApiResponse result;
+            try
+            {
+                result = await VmBootService.SetBootOrderAsync(VmId, order);
+            }
+            catch
+            {
+                RestoreEntries(previous);
+                throw;
+            }
+            if (!result.Success) RestoreEntries(previous);
+            else NotifyChanged();
             await ReloadAfterWriteAsync(result);
         });
+    }
+
+    private void RestoreEntries(List<BootEntry> previous)
+    {
+        if (IsStopped) return;
+        entries.Clear();
+        entries.AddRange(previous);
+        RenderRows();
     }
 
     protected override async Task LoadAsync()
@@ -304,7 +328,7 @@ public sealed partial class VmBootSettingsView : VmSettingsView
         await Task.WhenAll(contextTask, orderTask).WaitAsync(CancellationToken);
         var context = await contextTask;
         var result = await orderTask;
-        if (!result.HasData) throw new InvalidOperationException(result.Error);
+        if (!result.HasData) throw new CoreOperationException(ApiResponse.FromFailure(result));
         if (IsStopped) return;
         Updating = true;
         try
@@ -315,7 +339,8 @@ public sealed partial class VmBootSettingsView : VmSettingsView
             var condition = VmBootService.GetBootOrderModificationCondition(context.Generation, context.State);
             canEdit = condition.CanModify;
             RenderRows();
-            ToolTipService.SetToolTip(rowsPanel, canEdit ? null : condition.Reason);
+            ToolTipService.SetToolTip(rowsPanel, null);
+            ToolTipService.SetToolTip(rowsHost, canEdit ? null : CoreMessageResolver.ResolveConditionReason(condition));
         }
         finally { Updating = false; }
     }
