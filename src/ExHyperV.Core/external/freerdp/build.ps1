@@ -10,16 +10,11 @@ $dep=(Resolve-Path -LiteralPath $DependencyRoot).Path.Replace('\','/')
 $sourcePrefix=(Resolve-Path -LiteralPath $DependencyPrefix).Path
 $work=[IO.Path]::GetFullPath($WorkDirectory).Replace('\','/')
 if($work.StartsWith($dep,[StringComparison]::OrdinalIgnoreCase)){throw 'Use a dedicated build directory, outside the reference dependency tree.'}
-$source="$dep/upstream"
-$revision=(& git -C $source rev-parse HEAD).Trim()
+$upstream="$dep/upstream"
+$revision=(& git -C $upstream rev-parse HEAD).Trim()
 if($revision -ne '97eff6ddfbbfaa8e42a126d362686bd001ff8bdc'){throw 'Expected the pinned FreeRDP 3.32.2 source.'}
-# Apply `freerdp-vmconnect-accept-rdp.patch` for Hyper-V/xrdp enhanced-session RDP protocol fallback.
 $vmConnectPatch=Join-Path $PSScriptRoot 'patches/freerdp-vmconnect-accept-rdp.patch'
-& git -C $source apply --reverse --check $vmConnectPatch 2>$null
-if($LASTEXITCODE -ne 0){
-    & git -C $source apply $vmConnectPatch
-    if($LASTEXITCODE -ne 0){throw 'The FreeRDP VmConnect patch does not apply to the pinned source.'}
-}
+if(!(Test-Path -LiteralPath $vmConnectPatch)){throw "Missing FreeRDP patch: $vmConnectPatch"}
 $llvm="$dep/tools/llvm-mingw-20261020-ucrt-aarch64/bin"
 $cmake="$dep/tools/cmake-4.4.4-windows-arm64/bin/cmake.exe"
 $prefix="$work/prefix"
@@ -130,6 +125,14 @@ foreach($name in @('libcrypto.dll.a','libssl.dll.a')){Copy-Item -LiteralPath "$o
 Get-ChildItem -LiteralPath "$opensslSource/include/openssl" -File -Filter '*.h' | Copy-Item -Destination "$prefix/include/openssl"
 Get-ChildItem -LiteralPath "$opensslBuild/include/openssl" -File -Filter '*.h' | Copy-Item -Destination "$prefix/include/openssl"
 
+$source="$work/freerdp-source"
+if(Test-Path -LiteralPath $source){Remove-Item -LiteralPath $source -Recurse -Force}
+RunTool 'freerdp-checkout' 'git.exe' @('clone','--quiet','--shared','--no-checkout',$upstream,$source)
+RunTool 'freerdp-reset' 'git.exe' @('-C',$source,'checkout','--quiet','97eff6ddfbbfaa8e42a126d362686bd001ff8bdc')
+# Apply `freerdp-vmconnect-accept-rdp.patch` on the isolated work copy so the reference
+# dependency tree stays clean and Windows PowerShell 5.1 never aborts on check stderr.
+RunTool 'freerdp-patch' 'git.exe' @('-C',$source,'apply','--whitespace=nowarn',$vmConnectPatch)
+
 $options=@('--preset','minimal-library','-S',$source,'-B',"$work/freerdp",'-G','MinGW Makefiles',
     "-DCMAKE_TOOLCHAIN_FILE=$toolchain","-DCMAKE_INSTALL_PREFIX=$runtimePrefix","-DCMAKE_PREFIX_PATH=$prefix",'-DCMAKE_BUILD_TYPE=MinSizeRel',
     '-DCMAKE_C_FLAGS=-D__STDC_NO_THREADS__=1 -UWINPR_DEFINE_ATTR_NODISCARD -Wno-pre-c23-compat -ffunction-sections -fdata-sections',
@@ -191,7 +194,7 @@ foreach($dll in Get-ChildItem -LiteralPath $out -Filter '*.dll' -File){
         }
     }
 }
-Copy-Item -LiteralPath "$source/LICENSE" -Destination "$out/LICENSE-FreeRDP.txt"
+Copy-Item -LiteralPath "$upstream/LICENSE" -Destination "$out/LICENSE-FreeRDP.txt"
 Copy-Item -LiteralPath "$dep/openssl-openssl-3.5.9/LICENSE.txt" -Destination "$out/LICENSE-OpenSSL.txt"
 Copy-Item -LiteralPath "$dep/zlib/LICENSE" -Destination "$out/LICENSE-zlib.txt"
 Copy-Item -LiteralPath "$PSScriptRoot/LICENSE-IronRDP-MIT.txt" -Destination $out

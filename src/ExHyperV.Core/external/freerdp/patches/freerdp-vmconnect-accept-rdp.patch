@@ -1,14 +1,15 @@
 FreeRDP 3.32.2 (97eff6ddfbbfaa8e42a126d362686bd001ff8bdc) - finish a VmConnect
 enhanced session with a non-Windows guest (xrdp). mstsc already accepts the
-guest's PROTOCOL_RDP answer and then runs standard RDP security; FreeRDP did
-neither, so the connection died with 0x0002000D.
+guest's PROTOCOL_RDP/PROTOCOL_SSL answer after VMMS outer NLA and runs standard
+RDP security when PROTOCOL_RDP is selected; FreeRDP did neither, so the
+connection died with 0x0002000D.
 
 Apply from the FreeRDP source root:
 
     git apply freerdp-vmconnect-accept-rdp.patch
 
 diff --git a/libfreerdp/core/rdp.c b/libfreerdp/core/rdp.c
-index 0821f00..3572ef1 100644
+index 0821f00..9f2ff08 100644
 --- a/libfreerdp/core/rdp.c
 +++ b/libfreerdp/core/rdp.c
 @@ -1994,6 +1994,27 @@ static state_run_t rdp_recv_callback_int(WINPR_ATTR_UNUSED rdpTransport* transpo
@@ -22,7 +23,7 @@ index 0821f00..3572ef1 100644
 +				        PROTOCOL_RDP)
 +				{
 +					/* Switch to standard RDP security for the PDU stream (random
-+					 * exchange; RC4 only when the guest's crypt_level enables it). */
++					 * exchange; RC4/3DES only when the guest's crypt_level enables it). */
 +					if (!freerdp_settings_set_bool(rdp->settings, FreeRDP_UseRdpSecurityLayer,
 +					                               TRUE))
 +						return STATE_RUN_FAILED;
@@ -39,13 +40,19 @@ index 0821f00..3572ef1 100644
  				if (nego_get_state(rdp->nego) != NEGO_STATE_FINAL)
  				{
  					WLog_Print(rdp->log, WLOG_ERROR, "%s - nego_recv() fail",
-@@ -2012,6 +2033,9 @@ static state_run_t rdp_recv_callback_int(WINPR_ATTR_UNUSED rdpTransport* transpo
+@@ -2012,7 +2033,14 @@ static state_run_t rdp_recv_callback_int(WINPR_ATTR_UNUSED rdpTransport* transpo
  
  					if (rdp->settings->VmConnectMode)
  					{
+-						if (!nego_set_state(rdp->nego, NEGO_STATE_NLA))
 +						/* Hyper-V guests that are not Windows (xrdp) answer the post-NLA
-+						 * negotiation with PROTOCOL_RDP; accept it like mstsc does. */
++						 * negotiation with PROTOCOL_RDP or PROTOCOL_SSL (VMMS handles
++						 * outer transport TLS; legacy li==6 confirm omits rdpNegData). */
 +						nego_enable_rdp(rdp->nego, TRUE);
- 						if (!nego_set_state(rdp->nego, NEGO_STATE_NLA))
++						nego_enable_tls(rdp->nego, TRUE);
++						if (!nego_set_selected_protocol(rdp->nego, PROTOCOL_RDP))
++							status = STATE_RUN_FAILED;
++						else if (!nego_set_state(rdp->nego, NEGO_STATE_NLA))
  							status = STATE_RUN_FAILED;
  						else if (!nego_set_requested_protocols(rdp->nego,
+ 						                                       PROTOCOL_HYBRID | PROTOCOL_SSL))
