@@ -381,7 +381,7 @@
         { "key": "openfyde", "name": "openFyde" }
       ],
       "min_versions": 2,
-      "max_recommended_versions": 80,
+      "max_recommended_versions": 250,
       "allow_board_targets": true,
       "allow_official_cloud_archives": true,
       "policy_notes": "全量收录 FydeOS for PC（含早期历史版）、for VM（含预览版）、for You 专属机型、for SBC 单板机及 openFyde 通用构建。"

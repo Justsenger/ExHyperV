@@ -7532,6 +7532,14 @@
       "description": ""
     }
   },
+  "fydeos-pc-23-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
   "fydeos-pc-22-1": {
     "x64": {
       "image": null,
@@ -7581,6 +7589,14 @@
     }
   },
   "fydeos-pc-17-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-pc-17-0": {
     "x64": {
       "image": null,
       "build_number": null,
@@ -7714,6 +7730,20 @@
       "description": ""
     }
   },
+  "fydeos-vm-23-0-preview2": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
   "fydeos-vm-22-preview2": {
     "x64": {
       "image": null,
@@ -7730,7 +7760,7 @@
       "description": ""
     }
   },
-  "fydeos-you-fydetab-duo-fydeos": {
+  "fydeos-you-fydetab-duo": {
     "arm64": {
       "image": null,
       "build_number": null,
@@ -7738,7 +7768,63 @@
       "description": ""
     }
   },
-  "fydeos-you-surface-go": {
+  "fydeos-you-fydetab-duo-23-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-fydetab-duo-22-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-fydetab-duo-21-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-fydetab-duo-20-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-fydetab-duo-19-0-sp1": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-fydetab-duo-19-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-fydetab-duo-18-1": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-4": {
     "x64": {
       "image": null,
       "build_number": null,
@@ -7746,7 +7832,31 @@
       "description": ""
     }
   },
-  "fydeos-you-surface-go-2": {
+  "fydeos-you-surface-go-4-23-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-4-22-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-4-22-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-4-21-0": {
     "x64": {
       "image": null,
       "build_number": null,
@@ -7762,7 +7872,7 @@
       "description": ""
     }
   },
-  "fydeos-you-surface-go-4": {
+  "fydeos-you-surface-go-3-23-0": {
     "x64": {
       "image": null,
       "build_number": null,
@@ -7770,7 +7880,7 @@
       "description": ""
     }
   },
-  "fydeos-you-surface-pro-3": {
+  "fydeos-you-surface-go-3-22-1": {
     "x64": {
       "image": null,
       "build_number": null,
@@ -7778,7 +7888,7 @@
       "description": ""
     }
   },
-  "fydeos-you-surface-pro-4": {
+  "fydeos-you-surface-go-3-22-0": {
     "x64": {
       "image": null,
       "build_number": null,
@@ -7786,7 +7896,7 @@
       "description": ""
     }
   },
-  "fydeos-you-surface-pro-5": {
+  "fydeos-you-surface-go-3-21-0": {
     "x64": {
       "image": null,
       "build_number": null,
@@ -7794,7 +7904,7 @@
       "description": ""
     }
   },
-  "fydeos-you-surface-pro-6": {
+  "fydeos-you-surface-go-3-20-0": {
     "x64": {
       "image": null,
       "build_number": null,
@@ -7802,7 +7912,199 @@
       "description": ""
     }
   },
-  "fydeos-you-surface-pro-7": {
+  "fydeos-you-surface-go-3-19-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-3-18-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-2": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-2-23-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-2-22-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-2-22-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-2-21-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-2-20-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-2-19-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-2-18-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-23-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-22-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-22-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-21-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-20-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-19-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-go-18-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-8": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-8-23-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-8-22-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-8-22-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-8-21-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-8-20-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-8-19-0": {
     "x64": {
       "image": null,
       "build_number": null,
@@ -7818,7 +8120,343 @@
       "description": ""
     }
   },
-  "fydeos-you-surface-pro-8": {
+  "fydeos-you-surface-pro-7-plus-23-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-7-plus-22-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-7-plus-22-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-7-plus-21-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-7-plus-20-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-7-plus-19-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-7": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-7-23-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-7-22-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-7-22-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-7-21-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-7-20-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-7-19-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-6": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-6-23-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-6-22-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-6-22-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-6-21-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-6-20-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-6-19-0-sp1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-6-19-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-6-18-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-5-23-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-5-22-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-5-22-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-5-21-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-5-20-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-5-19-0-sp1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-5-19-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-5-18-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-4": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-4-23-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-4-22-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-4-22-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-4-21-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-4-20-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-4-19-0-sp1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-4-19-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-4-18-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-3": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-3-19-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-you-surface-pro-3-18-1": {
     "x64": {
       "image": null,
       "build_number": null,
@@ -7890,6 +8528,70 @@
       "description": ""
     }
   },
+  "fydeos-sbc-raspberry-pi-5": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-5-23-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-5-22-1": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-5-22-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-5-21-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-5-20-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-5-19-0-sp1": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-5-19-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
   "fydeos-sbc-raspberry-pi-4": {
     "arm64": {
       "image": null,
@@ -7898,7 +8600,63 @@
       "description": ""
     }
   },
-  "fydeos-sbc-raspberry-pi-5": {
+  "fydeos-sbc-raspberry-pi-4-23-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-4-22-1": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-4-22-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-4-21-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-4-20-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-4-19-0-sp1": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-4-19-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-raspberry-pi-4-18-1": {
     "arm64": {
       "image": null,
       "build_number": null,
@@ -7914,7 +8672,103 @@
       "description": ""
     }
   },
+  "fydeos-sbc-orange-pi-5-22-1": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-orange-pi-5-22-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-orange-pi-5-21-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-orange-pi-5-20-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-orange-pi-5-19-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-orange-pi-5-18-1": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
   "fydeos-sbc-radxa-rock-5": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-radxa-rock-5-22-1": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-radxa-rock-5-22-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-radxa-rock-5-21-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-radxa-rock-5-20-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-radxa-rock-5-19-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-radxa-rock-5-18-1": {
     "arm64": {
       "image": null,
       "build_number": null,
@@ -7930,7 +8784,55 @@
       "description": ""
     }
   },
+  "fydeos-sbc-khadas-edge2-22-1": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-khadas-edge2-22-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-khadas-edge2-21-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-khadas-edge2-20-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-khadas-edge2-19-0": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
   "fydeos-sbc-xpressreal-t3": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-sbc-xpressreal-t3-22-0": {
     "arm64": {
       "image": null,
       "build_number": null,
