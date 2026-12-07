@@ -2136,7 +2136,228 @@
                                                                                      },
                                                             "build_number":  null
                                                         }
-                                                    ]
+                                                    ],
+                                        "primary_ids":  [
+
+                                                        ],
+                                        "collections":  [
+                                                            {
+                                                                "key":  "fydetab-duo",
+                                                                "name":  "Fydetab Duo",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-fydetab-duo",
+                                                                                    "fydeos-you-fydetab-duo-23-0",
+                                                                                    "fydeos-you-fydetab-duo-22-0",
+                                                                                    "fydeos-you-fydetab-duo-21-0",
+                                                                                    "fydeos-you-fydetab-duo-20-0",
+                                                                                    "fydeos-you-fydetab-duo-19-0-sp1",
+                                                                                    "fydeos-you-fydetab-duo-19-0",
+                                                                                    "fydeos-you-fydetab-duo-18-1"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "surface-go-4",
+                                                                "name":  "Microsoft Surface Go 4",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-surface-go-4",
+                                                                                    "fydeos-you-surface-go-4-23-0",
+                                                                                    "fydeos-you-surface-go-4-22-1",
+                                                                                    "fydeos-you-surface-go-4-22-0",
+                                                                                    "fydeos-you-surface-go-4-21-0"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "surface-go-3",
+                                                                "name":  "Microsoft Surface Go 3",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-surface-go-3",
+                                                                                    "fydeos-you-surface-go-3-23-0",
+                                                                                    "fydeos-you-surface-go-3-22-1",
+                                                                                    "fydeos-you-surface-go-3-22-0",
+                                                                                    "fydeos-you-surface-go-3-21-0",
+                                                                                    "fydeos-you-surface-go-3-20-0",
+                                                                                    "fydeos-you-surface-go-3-19-0",
+                                                                                    "fydeos-you-surface-go-3-18-1"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "surface-go-2",
+                                                                "name":  "Microsoft Surface Go 2",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-surface-go-2",
+                                                                                    "fydeos-you-surface-go-2-23-0",
+                                                                                    "fydeos-you-surface-go-2-22-1",
+                                                                                    "fydeos-you-surface-go-2-22-0",
+                                                                                    "fydeos-you-surface-go-2-21-0",
+                                                                                    "fydeos-you-surface-go-2-20-0",
+                                                                                    "fydeos-you-surface-go-2-19-0",
+                                                                                    "fydeos-you-surface-go-2-18-1"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "surface-go",
+                                                                "name":  "Microsoft Surface Go",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-surface-go",
+                                                                                    "fydeos-you-surface-go-23-0",
+                                                                                    "fydeos-you-surface-go-22-1",
+                                                                                    "fydeos-you-surface-go-22-0",
+                                                                                    "fydeos-you-surface-go-21-0",
+                                                                                    "fydeos-you-surface-go-20-0",
+                                                                                    "fydeos-you-surface-go-19-0",
+                                                                                    "fydeos-you-surface-go-18-1"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "surface-pro-8",
+                                                                "name":  "Microsoft Surface Pro 8",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-surface-pro-8",
+                                                                                    "fydeos-you-surface-pro-8-23-0",
+                                                                                    "fydeos-you-surface-pro-8-22-1",
+                                                                                    "fydeos-you-surface-pro-8-22-0",
+                                                                                    "fydeos-you-surface-pro-8-21-0",
+                                                                                    "fydeos-you-surface-pro-8-20-0",
+                                                                                    "fydeos-you-surface-pro-8-19-0"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "surface-pro-7-plus",
+                                                                "name":  "Microsoft Surface Pro 7+",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-surface-pro-7-plus",
+                                                                                    "fydeos-you-surface-pro-7-plus-23-0",
+                                                                                    "fydeos-you-surface-pro-7-plus-22-1",
+                                                                                    "fydeos-you-surface-pro-7-plus-22-0",
+                                                                                    "fydeos-you-surface-pro-7-plus-21-0",
+                                                                                    "fydeos-you-surface-pro-7-plus-20-0",
+                                                                                    "fydeos-you-surface-pro-7-plus-19-0"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "surface-pro-7",
+                                                                "name":  "Microsoft Surface Pro 7",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-surface-pro-7",
+                                                                                    "fydeos-you-surface-pro-7-23-0",
+                                                                                    "fydeos-you-surface-pro-7-22-1",
+                                                                                    "fydeos-you-surface-pro-7-22-0",
+                                                                                    "fydeos-you-surface-pro-7-21-0",
+                                                                                    "fydeos-you-surface-pro-7-20-0",
+                                                                                    "fydeos-you-surface-pro-7-19-0"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "surface-pro-6",
+                                                                "name":  "Microsoft Surface Pro 6",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-surface-pro-6",
+                                                                                    "fydeos-you-surface-pro-6-23-0",
+                                                                                    "fydeos-you-surface-pro-6-22-1",
+                                                                                    "fydeos-you-surface-pro-6-22-0",
+                                                                                    "fydeos-you-surface-pro-6-21-0",
+                                                                                    "fydeos-you-surface-pro-6-20-0",
+                                                                                    "fydeos-you-surface-pro-6-19-0-sp1",
+                                                                                    "fydeos-you-surface-pro-6-19-0",
+                                                                                    "fydeos-you-surface-pro-6-18-1"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "surface-pro-5",
+                                                                "name":  "Microsoft Surface Pro 5",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-surface-pro-5",
+                                                                                    "fydeos-you-surface-pro-5-23-0",
+                                                                                    "fydeos-you-surface-pro-5-22-1",
+                                                                                    "fydeos-you-surface-pro-5-22-0",
+                                                                                    "fydeos-you-surface-pro-5-21-0",
+                                                                                    "fydeos-you-surface-pro-5-20-0",
+                                                                                    "fydeos-you-surface-pro-5-19-0-sp1",
+                                                                                    "fydeos-you-surface-pro-5-19-0",
+                                                                                    "fydeos-you-surface-pro-5-18-1"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "surface-pro-4",
+                                                                "name":  "Microsoft Surface Pro 4",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-surface-pro-4",
+                                                                                    "fydeos-you-surface-pro-4-23-0",
+                                                                                    "fydeos-you-surface-pro-4-22-1",
+                                                                                    "fydeos-you-surface-pro-4-22-0",
+                                                                                    "fydeos-you-surface-pro-4-21-0",
+                                                                                    "fydeos-you-surface-pro-4-20-0",
+                                                                                    "fydeos-you-surface-pro-4-19-0-sp1",
+                                                                                    "fydeos-you-surface-pro-4-19-0",
+                                                                                    "fydeos-you-surface-pro-4-18-1"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "surface-pro-3",
+                                                                "name":  "Microsoft Surface Pro 3",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-surface-pro-3",
+                                                                                    "fydeos-you-surface-pro-3-19-0",
+                                                                                    "fydeos-you-surface-pro-3-18-1"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "chromebook-pixel-2013",
+                                                                "name":  "Chromebook Pixel 2013",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-chromebook-pixel-2013"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "chromebook-pixel-2015",
+                                                                "name":  "Chromebook Pixel 2015",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-chromebook-pixel-2015"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "itnt-72-go-jumper-ezpad-go",
+                                                                "name":  "itNT 72 Go / Jumper EZPad Go",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-itnt-72-go"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "itnt-x-knote-x",
+                                                                "name":  "itNT X / KNote X",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-itnt-x"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "itnt-80-go-chuwi-ubook-11-6",
+                                                                "name":  "itNT 80 Go / Chuwi UBook 11.6",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-itnt-80-go"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "gpd-pocket-2",
+                                                                "name":  "GPD Pocket 2",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-gpd-pocket-2"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "pinebook-pro",
+                                                                "name":  "Pinebook Pro",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-pinebook-pro"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "honor-magicbook-2019",
+                                                                "name":  "HONOR MagicBook 2019",
+                                                                "version_ids":  [
+                                                                                    "fydeos-you-honor-magicbook-2019"
+                                                                                ]
+                                                            }
+                                                        ]
                                     },
                                     {
                                         "key":  "sbc",
@@ -2805,7 +3026,87 @@
                                                                                      },
                                                             "build_number":  null
                                                         }
-                                                    ]
+                                                    ],
+                                        "primary_ids":  [
+
+                                                        ],
+                                        "collections":  [
+                                                            {
+                                                                "key":  "raspberry-pi-5",
+                                                                "name":  "Raspberry Pi 5 / 500 / 500+",
+                                                                "version_ids":  [
+                                                                                    "fydeos-sbc-raspberry-pi-5",
+                                                                                    "fydeos-sbc-raspberry-pi-5-23-0",
+                                                                                    "fydeos-sbc-raspberry-pi-5-22-1",
+                                                                                    "fydeos-sbc-raspberry-pi-5-22-0",
+                                                                                    "fydeos-sbc-raspberry-pi-5-21-0",
+                                                                                    "fydeos-sbc-raspberry-pi-5-20-0",
+                                                                                    "fydeos-sbc-raspberry-pi-5-19-0-sp1",
+                                                                                    "fydeos-sbc-raspberry-pi-5-19-0"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "raspberry-pi-4",
+                                                                "name":  "Raspberry Pi 400 / Pi 4",
+                                                                "version_ids":  [
+                                                                                    "fydeos-sbc-raspberry-pi-4",
+                                                                                    "fydeos-sbc-raspberry-pi-4-23-0",
+                                                                                    "fydeos-sbc-raspberry-pi-4-22-1",
+                                                                                    "fydeos-sbc-raspberry-pi-4-22-0",
+                                                                                    "fydeos-sbc-raspberry-pi-4-21-0",
+                                                                                    "fydeos-sbc-raspberry-pi-4-20-0",
+                                                                                    "fydeos-sbc-raspberry-pi-4-19-0-sp1",
+                                                                                    "fydeos-sbc-raspberry-pi-4-19-0",
+                                                                                    "fydeos-sbc-raspberry-pi-4-18-1"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "orange-pi-5",
+                                                                "name":  "Orange Pi 5 Family",
+                                                                "version_ids":  [
+                                                                                    "fydeos-sbc-orange-pi-5",
+                                                                                    "fydeos-sbc-orange-pi-5-22-1",
+                                                                                    "fydeos-sbc-orange-pi-5-22-0",
+                                                                                    "fydeos-sbc-orange-pi-5-21-0",
+                                                                                    "fydeos-sbc-orange-pi-5-20-0",
+                                                                                    "fydeos-sbc-orange-pi-5-19-0",
+                                                                                    "fydeos-sbc-orange-pi-5-18-1"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "radxa-rock-5",
+                                                                "name":  "Radxa Rock 5 Family",
+                                                                "version_ids":  [
+                                                                                    "fydeos-sbc-radxa-rock-5",
+                                                                                    "fydeos-sbc-radxa-rock-5-22-1",
+                                                                                    "fydeos-sbc-radxa-rock-5-22-0",
+                                                                                    "fydeos-sbc-radxa-rock-5-21-0",
+                                                                                    "fydeos-sbc-radxa-rock-5-20-0",
+                                                                                    "fydeos-sbc-radxa-rock-5-19-0",
+                                                                                    "fydeos-sbc-radxa-rock-5-18-1"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "khadas-edge2",
+                                                                "name":  "Khadas Edge2",
+                                                                "version_ids":  [
+                                                                                    "fydeos-sbc-khadas-edge2",
+                                                                                    "fydeos-sbc-khadas-edge2-22-1",
+                                                                                    "fydeos-sbc-khadas-edge2-22-0",
+                                                                                    "fydeos-sbc-khadas-edge2-21-0",
+                                                                                    "fydeos-sbc-khadas-edge2-20-0",
+                                                                                    "fydeos-sbc-khadas-edge2-19-0"
+                                                                                ]
+                                                            },
+                                                            {
+                                                                "key":  "xpressreal-t3",
+                                                                "name":  "XpressReal T3",
+                                                                "version_ids":  [
+                                                                                    "fydeos-sbc-xpressreal-t3",
+                                                                                    "fydeos-sbc-xpressreal-t3-22-0"
+                                                                                ]
+                                                            }
+                                                        ]
                                     },
                                     {
                                         "key":  "openfyde",
