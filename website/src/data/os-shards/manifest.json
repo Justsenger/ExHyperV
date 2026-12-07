@@ -361,11 +361,16 @@
       "default_groups": [
         { "key": "flex", "name": "Flex" },
         { "key": "lts", "name": "LTS / LTC" },
-        { "key": "preview", "name": "Beta / Dev" }
+        { "key": "preview", "name": "Beta / Dev" },
+        { "key": "cloudready", "name": "CloudReady" },
+        { "key": "chromebook", "name": "Chromebook (x64)" },
+        { "key": "chromebook-arm64", "name": "Chromebook (ARM64)" },
+        { "key": "chromebook-x86", "name": "Chromebook (x86)" }
       ],
       "min_versions": 1,
-      "max_recommended_versions": 30,
-      "policy_notes": "全量收录 Google 官方 ChromeOS Flex 通用 x64 恢复镜像（Stable 历史版、LTS/LTC 长期支持通道、Beta/Dev 预览通道及 Archive.org 历史存档）。"
+      "max_recommended_versions": 150,
+      "allow_board_targets": true,
+      "policy_notes": "全量收录 ChromeOS Flex（含历史版与多通道）、Neverware CloudReady 前身归档、以及 Google 官方 recovery2.json 中全部 x64 / arm64 / x86 Chromebook 主板恢复镜像（排除 16 块已停服 arm32 老主板）。"
     },
     {
       "id": "fydeos",
