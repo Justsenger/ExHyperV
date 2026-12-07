@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "android",
   "os_type": "Android",
-  "checked_on": "2026-12-06",
-  "scope_note": "Bliss OS 通用 x64 FOSS 归档及 Android-x86 三个经典分支的最终 x86 与 x64 安装镜像。",
+  "checked_on": "2026-12-07",
+  "scope_note": "Bliss OS 通用 x64 FOSS/GApps/Go 归档及 Android-x86 官方 SourceForge 现存全系列可直链下载分支（含替代内核版与 1.6–5.1 经典版）。",
   "category": {
     "name": "Android",
     "icon": "Android",
@@ -123,6 +123,74 @@
             "architecture_sources": {
               "x64": "https://sourceforge.net/projects/android-x86/files/Release%207.1/",
               "x86": "https://sourceforge.net/projects/android-x86/files/Release%207.1/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Android-x86 5.1-rc1",
+            "codename": "android-x86-5-1-rc1",
+            "release_version": "5.1-rc1",
+            "release_date": "2015-10-06",
+            "lifecycle": "eol_classic",
+            "source": "https://www.android-x86.org/releases/releasenote-5-1-rc1.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86"
+            ],
+            "default_architecture": "x86",
+            "architecture_sources": {
+              "x86": "https://sourceforge.net/projects/android-x86/files/Release%205.1/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Android-x86 4.4-r5",
+            "codename": "android-x86-4-4-r5",
+            "release_version": "4.4-r5",
+            "release_date": "2016-02-06",
+            "lifecycle": "eol_classic",
+            "source": "https://www.android-x86.org/releases/releasenote-4-4-r5.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86"
+            ],
+            "default_architecture": "x86",
+            "architecture_sources": {
+              "x86": "https://sourceforge.net/projects/android-x86/files/Release%204.4/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Android-x86 2.2",
+            "codename": "android-x86-2-2",
+            "release_version": "2.2",
+            "release_date": "2011-01-14",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/android-x86/files/Release%202.2/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86"
+            ],
+            "default_architecture": "x86",
+            "architecture_sources": {
+              "x86": "https://sourceforge.net/projects/android-x86/files/Release%202.2/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Android-x86 1.6-r2",
+            "codename": "android-x86-1-6-r2",
+            "release_version": "1.6-r2",
+            "release_date": "2010-03-18",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/android-x86/files/Release%201.6-r2/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86"
+            ],
+            "default_architecture": "x86",
+            "architecture_sources": {
+              "x86": "https://sourceforge.net/projects/android-x86/files/Release%201.6-r2/"
             },
             "build_number": null
           }

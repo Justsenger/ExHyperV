@@ -7356,6 +7356,38 @@
       "description": ""
     }
   },
+  "android-x86-5-1-rc1": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "android-x86-4-4-r5": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "android-x86-2-2": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "android-x86-1-6-r2": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
   "chromeos-flex-16868-29-0": {
     "x64": {
       "image": null,

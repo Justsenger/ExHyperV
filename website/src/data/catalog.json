@@ -95,7 +95,7 @@
     },
     "Android": {
       "Bliss OS": 3,
-      "Android-x86": 3
+      "Android-x86": 7
     },
     "ChromeOS Flex": {
       "Flex": 17,
@@ -109,7 +109,7 @@
       "openFyde": 8
     }
   },
-  "total": 631,
+  "total": 635,
   "scope": "Released PC Windows product lines, official feature/LTSC/LTSB releases and documented service packs and Windows 8.1 Update; Ubuntu Desktop/Server releases and archived image revisions. No monthly KB updates, preview-only product versions, mobile/CE platforms or package revisions. Architecture options can include documented Insider builds of a released version; architecture_channels distinguishes the channel. Navigation groups Windows by Desktop, Server, PE and IoT; the Embedded category and its nineteen records and routes are deleted. Other legacy routes are retained. PE entries include the documented legacy selection and fifteen separately identified Windows 10/11 ADK base builds; this is not an exhaustive development-build inventory. Architecture choices belong to each canonical version; old architecture-qualified URLs are compatibility aliases and not separate version-directory entries. Product editions are not selectable or independently listed; former edition URLs resolve to the matching build. ARM32 architecture options and routes are excluded.",
   "ubuntu_expected_base_releases": 45,
   "ubuntu_missing_bases": {
@@ -11370,6 +11370,74 @@
                 "x86": "https://sourceforge.net/projects/android-x86/files/Release%207.1/"
               },
               "build_number": null
+            },
+            {
+              "name": "Android-x86 5.1-rc1",
+              "codename": "android-x86-5-1-rc1",
+              "release_version": "5.1-rc1",
+              "release_date": "2015-10-06",
+              "lifecycle": "eol_classic",
+              "source": "https://www.android-x86.org/releases/releasenote-5-1-rc1.html",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86"
+              ],
+              "default_architecture": "x86",
+              "architecture_sources": {
+                "x86": "https://sourceforge.net/projects/android-x86/files/Release%205.1/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Android-x86 4.4-r5",
+              "codename": "android-x86-4-4-r5",
+              "release_version": "4.4-r5",
+              "release_date": "2016-02-06",
+              "lifecycle": "eol_classic",
+              "source": "https://www.android-x86.org/releases/releasenote-4-4-r5.html",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86"
+              ],
+              "default_architecture": "x86",
+              "architecture_sources": {
+                "x86": "https://sourceforge.net/projects/android-x86/files/Release%204.4/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Android-x86 2.2",
+              "codename": "android-x86-2-2",
+              "release_version": "2.2",
+              "release_date": "2011-01-14",
+              "lifecycle": "eol_classic",
+              "source": "https://sourceforge.net/projects/android-x86/files/Release%202.2/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86"
+              ],
+              "default_architecture": "x86",
+              "architecture_sources": {
+                "x86": "https://sourceforge.net/projects/android-x86/files/Release%202.2/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Android-x86 1.6-r2",
+              "codename": "android-x86-1-6-r2",
+              "release_version": "1.6-r2",
+              "release_date": "2010-03-18",
+              "lifecycle": "eol_classic",
+              "source": "https://sourceforge.net/projects/android-x86/files/Release%201.6-r2/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86"
+              ],
+              "default_architecture": "x86",
+              "architecture_sources": {
+                "x86": "https://sourceforge.net/projects/android-x86/files/Release%201.6-r2/"
+              },
+              "build_number": null
             }
           ]
         }
@@ -12731,7 +12799,7 @@
       "architecture": "arm64"
     }
   ],
-  "route_total": 687,
+  "route_total": 691,
   "version_aliases": [
     {
       "codename": "windows-xp-tablet-pc-edition",

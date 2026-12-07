@@ -2,7 +2,7 @@
   "schema_version": 1,
   "os_id": "android",
   "os_type": "Android",
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-07",
   "upstream_indexes": [
     "https://sourceforge.net/projects/blissos-x86/files/Official/",
     "https://sourceforge.net/projects/blissos-x86/rss?path=/Official",
@@ -12,7 +12,7 @@
     "https://sourceforge.net/projects/android-x86/files/",
     "https://sourceforge.net/projects/android-x86/rss?path=/"
   ],
-  "scope_summary": "Bliss OS 通用 x64 FOSS 归档及 Android-x86 三个经典分支的最终 x86 与 x64 安装镜像。",
+  "scope_summary": "Bliss OS 通用 x64 FOSS/GApps/Go 归档及 Android-x86 官方 SourceForge 现存全系列可直链下载分支（含替代内核版与 1.6–5.1 经典版）。",
   "records": {
     "android-bliss-os-16-9-7": {
       "version_source": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/",
@@ -21,7 +21,10 @@
       ],
       "media": {
         "x64": [
-          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso/download"
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso/download",
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso/download",
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Go/Bliss-Go-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso/download",
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Go/Bliss-Go-v16.9.7-x86_64-OFFICIAL-gapps-20241012.iso/download"
         ]
       },
       "notes": "日期取所选通用 FOSS ISO 在官方 SourceForge 目录的 UTC 发布日期。经 2026-12-06 核对 SourceForge Official RSS，16.9.7 仍为 BlissOS 16 分支最新通用正式版 ISO。",
@@ -36,7 +39,10 @@
       ],
       "media": {
         "x64": [
-          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Generic/Bliss-v15.9.2-x86_64-OFFICIAL-foss-20241011.iso/download"
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Generic/Bliss-v15.9.2-x86_64-OFFICIAL-foss-20241011.iso/download",
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/Gapps/Generic/Bliss-v15.9.2-x86_64-OFFICIAL-gapps-20241012.iso/download",
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Go/Bliss-Go-v15.9.2-x86_64-OFFICIAL-foss-20241012.iso/download",
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/Gapps/Go/Bliss-Go-v15.9.2-x86_64-OFFICIAL-gapps-20241012.iso/download"
         ]
       },
       "notes": "日期取所选通用 FOSS ISO 在官方 SourceForge 目录的 UTC 发布日期。经 2026-12-06 核对 SourceForge Official RSS，15.9.2 仍为 BlissOS 15 分支最新通用正式版 ISO。",
@@ -51,7 +57,10 @@
       ],
       "media": {
         "x64": [
-          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Generic/Bliss-v14.10.3-x86_64-OFFICIAL-foss-20241012.iso/download"
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Generic/Bliss-v14.10.3-x86_64-OFFICIAL-foss-20241012.iso/download",
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/OpenGApps/Generic/Bliss-v14.10.3-x86_64-OFFICIAL-opengapps-20241012.iso/download",
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Go/Bliss-Go-v14.10.3-x86_64-OFFICIAL-foss-20241012.iso/download",
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/OpenGApps/Go/Bliss-Go-v14.10.3-x86_64-OFFICIAL-opengapps-20241012.iso/download"
         ]
       },
       "notes": "日期取所选通用 FOSS ISO 在官方 SourceForge 目录的 UTC 发布日期。经 2026-12-06 核对 SourceForge Official RSS，14.10.3 仍为 BlissOS 14 分支最新通用正式版 ISO。"
@@ -64,7 +73,8 @@
       ],
       "media": {
         "x64": [
-          "https://sourceforge.net/projects/android-x86/files/Release%209.0/android-x86_64-9.0-r2.iso/download"
+          "https://sourceforge.net/projects/android-x86/files/Release%209.0/android-x86_64-9.0-r2.iso/download",
+          "https://sourceforge.net/projects/android-x86/files/Release%209.0/android-x86_64-9.0-r2-k49.iso/download"
         ],
         "x86": [
           "https://sourceforge.net/projects/android-x86/files/Release%209.0/android-x86-9.0-r2.iso/download"
@@ -79,7 +89,8 @@
       ],
       "media": {
         "x64": [
-          "https://sourceforge.net/projects/android-x86/files/Release%208.1/android-x86_64-8.1-r6.iso/download"
+          "https://sourceforge.net/projects/android-x86/files/Release%208.1/android-x86_64-8.1-r6.iso/download",
+          "https://sourceforge.net/projects/android-x86/files/Release%208.1/android-x86_64-8.1-r6-k49.iso/download"
         ],
         "x86": [
           "https://sourceforge.net/projects/android-x86/files/Release%208.1/android-x86-8.1-r6.iso/download"
@@ -94,10 +105,56 @@
       ],
       "media": {
         "x64": [
-          "https://sourceforge.net/projects/android-x86/files/Release%207.1/android-x86_64-7.1-r5.iso/download"
+          "https://sourceforge.net/projects/android-x86/files/Release%207.1/android-x86_64-7.1-r5.iso/download",
+          "https://sourceforge.net/projects/android-x86/files/Release%207.1/android-x86_64-7.1-r5-k419.iso/download"
         ],
         "x86": [
-          "https://sourceforge.net/projects/android-x86/files/Release%207.1/android-x86-7.1-r5.iso/download"
+          "https://sourceforge.net/projects/android-x86/files/Release%207.1/android-x86-7.1-r5.iso/download",
+          "https://sourceforge.net/projects/android-x86/files/Release%207.1/android-x86-7.1-r5-k419.iso/download"
+        ]
+      }
+    },
+    "android-x86-5-1-rc1": {
+      "version_source": "https://www.android-x86.org/releases/releasenote-5-1-rc1.html",
+      "architectures": [
+        "x86"
+      ],
+      "media": {
+        "x86": [
+          "https://sourceforge.net/projects/android-x86/files/Release%205.1/android-x86-5.1-rc1.iso/download"
+        ]
+      }
+    },
+    "android-x86-4-4-r5": {
+      "version_source": "https://www.android-x86.org/releases/releasenote-4-4-r5.html",
+      "architectures": [
+        "x86"
+      ],
+      "media": {
+        "x86": [
+          "https://sourceforge.net/projects/android-x86/files/Release%204.4/android-x86-4.4-r5.iso/download"
+        ]
+      }
+    },
+    "android-x86-2-2": {
+      "version_source": "https://sourceforge.net/projects/android-x86/files/Release%202.2/",
+      "architectures": [
+        "x86"
+      ],
+      "media": {
+        "x86": [
+          "https://sourceforge.net/projects/android-x86/files/Release%202.2/android-x86-2.2-generic.iso/download"
+        ]
+      }
+    },
+    "android-x86-1-6-r2": {
+      "version_source": "https://sourceforge.net/projects/android-x86/files/Release%201.6-r2/",
+      "architectures": [
+        "x86"
+      ],
+      "media": {
+        "x86": [
+          "https://sourceforge.net/projects/android-x86/files/Release%201.6-r2/android-x86-1.6-r2.iso/download"
         ]
       }
     }
@@ -118,6 +175,14 @@
     {
       "name": "Bliss OS Surface 与 Go 专用分支",
       "reason": "硬件专用镜像。"
+    },
+    {
+      "name": "blissos-surface",
+      "reason": "Bliss OS Surface 专属版针对物理 Surface 设备定制内核与驱动，按路线一仅保留 Generic 与 Go 通用版。"
+    },
+    {
+      "name": "android-x86-osdn-retired",
+      "reason": "Android-x86 6.0-r3、4.0-r1 与 CM-x86 等仅托管于已下线的 OSDN 且 FossHub 仅提供跳转页而非直链，暂不收录无直链版本。"
     }
   ]
 }

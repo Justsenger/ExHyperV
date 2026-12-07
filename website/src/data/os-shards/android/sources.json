@@ -2,7 +2,7 @@
   "schema_version": 1,
   "os_id": "android",
   "os_type": "Android",
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-07",
   "verification_scope": "核对上游索引和文件名，通过 HEAD 探测候选入口，未完整下载或实测启动。",
   "records": {
     "android-bliss-os-16-9-7": {
@@ -34,7 +34,9 @@
           ],
           "notes": "通用 FOSS 版，使用开源应用，不含预装的 Google 应用套件。官网已将该构建归档。",
           "sha256": "735cb962ec6bd92b62eb82a812831a38d79a0dfdf12b7973d2d0f7ab001ba68e",
-          "checksum_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso.sha256/download"
+          "checksum_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso.sha256/download",
+          "variant_slot": "foss",
+          "variant_label": "FOSS 通用版"
         },
         {
           "label": "Bliss OS 官方归档下载页",
@@ -60,6 +62,95 @@
             "https://github.com/BlissRoms-x86/support/releases"
           ],
           "notes": "官网归档入口，按 BlissOS16/FOSS/Generic 路径选择 Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso。"
+        },
+        {
+          "label": "Bliss OS 官方 SourceForge (GApps 通用版)",
+          "url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Generic/",
+          "direct_download_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso",
+            "architecture": "x64",
+            "size_bytes": 2429550592
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Generic/",
+            "https://blissos.org/download.html"
+          ],
+          "notes": "通用 GApps 版，内置 Google 应用套件与服务框架。",
+          "variant_slot": "gapps",
+          "variant_label": "GApps 通用版",
+          "sha256": "17137711fb42236640ac6fe4421fcb3bd15710065fcf75c20807c018f42e3751",
+          "checksum_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso.sha256/download"
+        },
+        {
+          "label": "Bliss OS 官方 SourceForge (FOSS Go 轻量版)",
+          "url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Go/Bliss-Go-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Go/",
+          "direct_download_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Go/Bliss-Go-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "Bliss-Go-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso",
+            "architecture": "x64",
+            "size_bytes": 2303721472
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Go/",
+            "https://blissos.org/download.html"
+          ],
+          "notes": "面向低配环境的 FOSS Go 精简版，不含 Google 套件。",
+          "variant_slot": "foss-go",
+          "variant_label": "FOSS Go 轻量版"
+        },
+        {
+          "label": "Bliss OS 官方 SourceForge (GApps Go 轻量版)",
+          "url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Go/Bliss-Go-v16.9.7-x86_64-OFFICIAL-gapps-20241012.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Go/",
+          "direct_download_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Go/Bliss-Go-v16.9.7-x86_64-OFFICIAL-gapps-20241012.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "Bliss-Go-v16.9.7-x86_64-OFFICIAL-gapps-20241012.iso",
+            "architecture": "x64",
+            "size_bytes": 2381316096
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Go/",
+            "https://blissos.org/download.html"
+          ],
+          "notes": "面向低配环境的 Google Go 精简套件版。",
+          "variant_slot": "gapps-go",
+          "variant_label": "GApps Go 轻量版"
         }
       ]
     },
@@ -92,7 +183,9 @@
           ],
           "notes": "通用 FOSS 版，使用开源应用，不含预装的 Google 应用套件。官网已将该构建归档。",
           "sha256": "686d53f5f270ac2924430a88f9fb94085936a45fcff849044fade792fa39739b",
-          "checksum_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Generic/Bliss-v15.9.2-x86_64-OFFICIAL-foss-20241011.iso.sha256/download"
+          "checksum_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Generic/Bliss-v15.9.2-x86_64-OFFICIAL-foss-20241011.iso.sha256/download",
+          "variant_slot": "foss",
+          "variant_label": "FOSS 通用版"
         },
         {
           "label": "Bliss OS 官方归档下载页",
@@ -118,6 +211,95 @@
             "https://github.com/BlissRoms-x86/support/releases"
           ],
           "notes": "官网归档入口，按 BlissOS15/FOSS/Generic 路径选择 Bliss-v15.9.2-x86_64-OFFICIAL-foss-20241011.iso。"
+        },
+        {
+          "label": "Bliss OS 官方 SourceForge (GApps 通用版)",
+          "url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/Gapps/Generic/Bliss-v15.9.2-x86_64-OFFICIAL-gapps-20241012.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/Gapps/Generic/",
+          "direct_download_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/Gapps/Generic/Bliss-v15.9.2-x86_64-OFFICIAL-gapps-20241012.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "Bliss-v15.9.2-x86_64-OFFICIAL-gapps-20241012.iso",
+            "architecture": "x64",
+            "size_bytes": 2078277632
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/Gapps/Generic/",
+            "https://blissos.org/download.html"
+          ],
+          "notes": "通用 GApps 版，内置 Google 应用套件与服务框架。",
+          "variant_slot": "gapps",
+          "variant_label": "GApps 通用版",
+          "sha256": "0d95b2d15a2c5e24b5fb21d068780ee6061213b45dd7dd8550f6bafc096ec713",
+          "checksum_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/Gapps/Generic/Bliss-v15.9.2-x86_64-OFFICIAL-gapps-20241012.iso.sha256/download"
+        },
+        {
+          "label": "Bliss OS 官方 SourceForge (FOSS Go 轻量版)",
+          "url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Go/Bliss-Go-v15.9.2-x86_64-OFFICIAL-foss-20241012.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Go/",
+          "direct_download_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Go/Bliss-Go-v15.9.2-x86_64-OFFICIAL-foss-20241012.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "Bliss-Go-v15.9.2-x86_64-OFFICIAL-foss-20241012.iso",
+            "architecture": "x64",
+            "size_bytes": 2005925888
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Go/",
+            "https://blissos.org/download.html"
+          ],
+          "notes": "面向低配环境的 FOSS Go 精简版，不含 Google 套件。",
+          "variant_slot": "foss-go",
+          "variant_label": "FOSS Go 轻量版"
+        },
+        {
+          "label": "Bliss OS 官方 SourceForge (GApps Go 轻量版)",
+          "url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/Gapps/Go/Bliss-Go-v15.9.2-x86_64-OFFICIAL-gapps-20241012.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/Gapps/Go/",
+          "direct_download_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/Gapps/Go/Bliss-Go-v15.9.2-x86_64-OFFICIAL-gapps-20241012.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "Bliss-Go-v15.9.2-x86_64-OFFICIAL-gapps-20241012.iso",
+            "architecture": "x64",
+            "size_bytes": 2053111808
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/Gapps/Go/",
+            "https://blissos.org/download.html"
+          ],
+          "notes": "面向低配环境的 Google Go 精简套件版。",
+          "variant_slot": "gapps-go",
+          "variant_label": "GApps Go 轻量版"
         }
       ]
     },
@@ -148,7 +330,9 @@
             "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Generic/",
             "https://blissos.org/download.html"
           ],
-          "notes": "通用 FOSS 版，使用开源应用，不含预装的 Google 应用套件。官网已将该构建归档。"
+          "notes": "通用 FOSS 版，使用开源应用，不含预装的 Google 应用套件。官网已将该构建归档。",
+          "variant_slot": "foss",
+          "variant_label": "FOSS 通用版"
         },
         {
           "label": "Bliss OS 官方归档下载页",
@@ -174,6 +358,93 @@
             "https://github.com/BlissRoms-x86/support/releases"
           ],
           "notes": "官网归档入口，按 BlissOS14/FOSS/Generic 路径选择 Bliss-v14.10.3-x86_64-OFFICIAL-foss-20241012.iso。"
+        },
+        {
+          "label": "Bliss OS 官方 SourceForge (OpenGApps 通用版)",
+          "url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/OpenGApps/Generic/Bliss-v14.10.3-x86_64-OFFICIAL-opengapps-20241012.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/OpenGApps/Generic/",
+          "direct_download_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/OpenGApps/Generic/Bliss-v14.10.3-x86_64-OFFICIAL-opengapps-20241012.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "Bliss-v14.10.3-x86_64-OFFICIAL-opengapps-20241012.iso",
+            "architecture": "x64",
+            "size_bytes": 2087714816
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/OpenGApps/Generic/",
+            "https://blissos.org/download.html"
+          ],
+          "notes": "通用 OpenGApps 版，内置 Google 应用套件。",
+          "variant_slot": "opengapps",
+          "variant_label": "OpenGApps 通用版"
+        },
+        {
+          "label": "Bliss OS 官方 SourceForge (FOSS Go 轻量版)",
+          "url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Go/Bliss-Go-v14.10.3-x86_64-OFFICIAL-foss-20241012.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Go/",
+          "direct_download_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Go/Bliss-Go-v14.10.3-x86_64-OFFICIAL-foss-20241012.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "Bliss-Go-v14.10.3-x86_64-OFFICIAL-foss-20241012.iso",
+            "architecture": "x64",
+            "size_bytes": 2045771776
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Go/",
+            "https://blissos.org/download.html"
+          ],
+          "notes": "面向低配环境的 FOSS Go 精简版，不含 Google 套件。",
+          "variant_slot": "foss-go",
+          "variant_label": "FOSS Go 轻量版"
+        },
+        {
+          "label": "Bliss OS 官方 SourceForge (OpenGApps Go 轻量版)",
+          "url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/OpenGApps/Go/Bliss-Go-v14.10.3-x86_64-OFFICIAL-opengapps-20241012.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/OpenGApps/Go/",
+          "direct_download_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/OpenGApps/Go/Bliss-Go-v14.10.3-x86_64-OFFICIAL-opengapps-20241012.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "Bliss-Go-v14.10.3-x86_64-OFFICIAL-opengapps-20241012.iso",
+            "architecture": "x64",
+            "size_bytes": 2096103424
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/OpenGApps/Go/",
+            "https://blissos.org/download.html"
+          ],
+          "notes": "面向低配环境的 OpenGApps Go 精简套件版。",
+          "variant_slot": "opengapps-go",
+          "variant_label": "OpenGApps Go 轻量版"
         }
       ]
     },
@@ -204,7 +475,9 @@
             "https://www.android-x86.org/releases/releasenote-9-0-r2.html",
             "https://sourceforge.net/projects/android-x86/files/Release%209.0/"
           ],
-          "notes": "通用 PC 安装及试用光盘。"
+          "notes": "通用 PC 安装及试用光盘。",
+          "variant_slot": "standard",
+          "variant_label": "标准内核版"
         },
         {
           "label": "Android-x86 官方发行说明",
@@ -229,6 +502,35 @@
             "https://www.android-x86.org/releases/releasenote-9-0-r2.html"
           ],
           "notes": "按文件名选择 android-x86_64-9.0-r2.iso。"
+        },
+        {
+          "label": "Android-x86 官方 SourceForge (Kernel 4.9 兼容版)",
+          "url": "https://sourceforge.net/projects/android-x86/files/Release%209.0/android-x86_64-9.0-r2-k49.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/android-x86/files/Release%209.0/",
+          "direct_download_url": "https://sourceforge.net/projects/android-x86/files/Release%209.0/android-x86_64-9.0-r2-k49.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "android-x86_64-9.0-r2-k49.iso",
+            "architecture": "x64",
+            "size_bytes": 963641344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://www.android-x86.org/releases/releasenote-9-0-r2.html",
+            "https://sourceforge.net/projects/android-x86/files/Release%209.0/"
+          ],
+          "notes": "官方提供的 Kernel 4.9 兼容版 ISO 镜像。",
+          "variant_slot": "k49",
+          "variant_label": "Kernel 4.9 兼容版"
         }
       ],
       "x86": [
@@ -312,7 +614,9 @@
             "https://www.android-x86.org/releases/releasenote-8-1-r6.html",
             "https://sourceforge.net/projects/android-x86/files/Release%208.1/"
           ],
-          "notes": "通用 PC 安装及试用光盘。"
+          "notes": "通用 PC 安装及试用光盘。",
+          "variant_slot": "standard",
+          "variant_label": "标准内核版"
         },
         {
           "label": "Android-x86 官方发行说明",
@@ -337,6 +641,35 @@
             "https://www.android-x86.org/releases/releasenote-8-1-r6.html"
           ],
           "notes": "按文件名选择 android-x86_64-8.1-r6.iso。"
+        },
+        {
+          "label": "Android-x86 官方 SourceForge (Kernel 4.9 兼容版)",
+          "url": "https://sourceforge.net/projects/android-x86/files/Release%208.1/android-x86_64-8.1-r6-k49.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/android-x86/files/Release%208.1/",
+          "direct_download_url": "https://sourceforge.net/projects/android-x86/files/Release%208.1/android-x86_64-8.1-r6-k49.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "android-x86_64-8.1-r6-k49.iso",
+            "architecture": "x64",
+            "size_bytes": 883949568
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://www.android-x86.org/releases/releasenote-8-1-r6.html",
+            "https://sourceforge.net/projects/android-x86/files/Release%208.1/"
+          ],
+          "notes": "官方提供的 Kernel 4.9 兼容版 ISO 镜像。",
+          "variant_slot": "k49",
+          "variant_label": "Kernel 4.9 兼容版"
         }
       ],
       "x86": [
@@ -420,7 +753,9 @@
             "https://www.android-x86.org/releases/releasenote-7-1-r5.html",
             "https://sourceforge.net/projects/android-x86/files/Release%207.1/"
           ],
-          "notes": "通用 PC 安装及试用光盘。"
+          "notes": "通用 PC 安装及试用光盘。",
+          "variant_slot": "standard",
+          "variant_label": "标准内核版"
         },
         {
           "label": "Android-x86 官方发行说明",
@@ -445,6 +780,35 @@
             "https://www.android-x86.org/releases/releasenote-7-1-r5.html"
           ],
           "notes": "按文件名选择 android-x86_64-7.1-r5.iso。"
+        },
+        {
+          "label": "Android-x86 官方 SourceForge (Kernel 4.19 兼容版)",
+          "url": "https://sourceforge.net/projects/android-x86/files/Release%207.1/android-x86_64-7.1-r5-k419.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/android-x86/files/Release%207.1/",
+          "direct_download_url": "https://sourceforge.net/projects/android-x86/files/Release%207.1/android-x86_64-7.1-r5-k419.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "android-x86_64-7.1-r5-k419.iso",
+            "architecture": "x64",
+            "size_bytes": 925892608
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://www.android-x86.org/releases/releasenote-7-1-r5.html",
+            "https://sourceforge.net/projects/android-x86/files/Release%207.1/"
+          ],
+          "notes": "官方提供的 Kernel 4.19 兼容版 ISO 镜像。",
+          "variant_slot": "k419",
+          "variant_label": "Kernel 4.19 兼容版"
         }
       ],
       "x86": [
@@ -473,7 +837,9 @@
             "https://www.android-x86.org/releases/releasenote-7-1-r5.html",
             "https://sourceforge.net/projects/android-x86/files/Release%207.1/"
           ],
-          "notes": "通用 PC 安装及试用光盘。"
+          "notes": "通用 PC 安装及试用光盘。",
+          "variant_slot": "standard",
+          "variant_label": "标准内核版"
         },
         {
           "label": "Android-x86 官方发行说明",
@@ -498,6 +864,159 @@
             "https://www.android-x86.org/releases/releasenote-7-1-r5.html"
           ],
           "notes": "按文件名选择 android-x86-7.1-r5.iso。"
+        },
+        {
+          "label": "Android-x86 官方 SourceForge (Kernel 4.19 兼容版)",
+          "url": "https://sourceforge.net/projects/android-x86/files/Release%207.1/android-x86-7.1-r5-k419.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/android-x86/files/Release%207.1/",
+          "direct_download_url": "https://sourceforge.net/projects/android-x86/files/Release%207.1/android-x86-7.1-r5-k419.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "android-x86-7.1-r5-k419.iso",
+            "architecture": "x86",
+            "size_bytes": 773849088
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://www.android-x86.org/releases/releasenote-7-1-r5.html",
+            "https://sourceforge.net/projects/android-x86/files/Release%207.1/"
+          ],
+          "notes": "官方提供的 Kernel 4.19 兼容版 ISO 镜像。",
+          "variant_slot": "k419",
+          "variant_label": "Kernel 4.19 兼容版"
+        }
+      ]
+    },
+    "android-x86-5-1-rc1": {
+      "x86": [
+        {
+          "label": "Android-x86 官方 SourceForge",
+          "url": "https://sourceforge.net/projects/android-x86/files/Release%205.1/android-x86-5.1-rc1.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/android-x86/files/Release%205.1/",
+          "direct_download_url": "https://sourceforge.net/projects/android-x86/files/Release%205.1/android-x86-5.1-rc1.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "android-x86-5.1-rc1.iso",
+            "architecture": "x86",
+            "size_bytes": 375390208
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://www.android-x86.org/releases/releasenote-5-1-rc1.html",
+            "https://sourceforge.net/projects/android-x86/files/Release%205.1/"
+          ],
+          "notes": "通用 x86 PC 安装及试用光盘。"
+        }
+      ]
+    },
+    "android-x86-4-4-r5": {
+      "x86": [
+        {
+          "label": "Android-x86 官方 SourceForge",
+          "url": "https://sourceforge.net/projects/android-x86/files/Release%204.4/android-x86-4.4-r5.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/android-x86/files/Release%204.4/",
+          "direct_download_url": "https://sourceforge.net/projects/android-x86/files/Release%204.4/android-x86-4.4-r5.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "android-x86-4.4-r5.iso",
+            "architecture": "x86",
+            "size_bytes": 462422016
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://www.android-x86.org/releases/releasenote-4-4-r5.html",
+            "https://sourceforge.net/projects/android-x86/files/Release%204.4/"
+          ],
+          "notes": "通用 x86 PC 安装及试用光盘。"
+        }
+      ]
+    },
+    "android-x86-2-2": {
+      "x86": [
+        {
+          "label": "Android-x86 官方 SourceForge",
+          "url": "https://sourceforge.net/projects/android-x86/files/Release%202.2/android-x86-2.2-generic.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/android-x86/files/Release%202.2/",
+          "direct_download_url": "https://sourceforge.net/projects/android-x86/files/Release%202.2/android-x86-2.2-generic.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "android-x86-2.2-generic.iso",
+            "architecture": "x86",
+            "size_bytes": 86421504
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/android-x86/files/Release%202.2/",
+            "https://sourceforge.net/projects/android-x86/files/Release%202.2/"
+          ],
+          "notes": "通用 x86 PC 安装及试用光盘。"
+        }
+      ]
+    },
+    "android-x86-1-6-r2": {
+      "x86": [
+        {
+          "label": "Android-x86 官方 SourceForge",
+          "url": "https://sourceforge.net/projects/android-x86/files/Release%201.6-r2/android-x86-1.6-r2.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/android-x86/files/Release%201.6-r2/",
+          "direct_download_url": "https://sourceforge.net/projects/android-x86/files/Release%201.6-r2/android-x86-1.6-r2.iso/download",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "android-x86-1.6-r2.iso",
+            "architecture": "x86",
+            "size_bytes": 54661120
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-07",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/android-x86/files/Release%201.6-r2/",
+            "https://sourceforge.net/projects/android-x86/files/Release%201.6-r2/"
+          ],
+          "notes": "通用 x86 PC 安装及试用光盘。"
         }
       ]
     }
