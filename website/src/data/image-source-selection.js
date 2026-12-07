@@ -41,6 +41,12 @@ function baseSourceProvider(source) {
   if (matchDomain('blissos.org') || matchDomain('blissroms.org') || matchDomain('blissroms.com')) return { id: 'blissos', label: 'Bliss OS 官方' };
   if (matchDomain('lineageos.org')) return { id: 'lineageos', label: 'LineageOS 官方' };
   if (matchDomain('android-x86.org')) return { id: 'android-x86', label: 'Android-x86 官方' };
+  if (host === 'drive.google.com') return { id: 'google-drive', label: 'Google Drive' };
+  if (host === 'fydeos-my.sharepoint.cn') return { id: 'fydeos-sharepoint', label: 'FydeOS SharePoint' };
+  if (matchDomain('icloud.com') || matchDomain('icloud.com.cn')) return { id: 'icloud', label: 'iCloud Drive' };
+  if (matchDomain('apps.aliyunfile.com')) return { id: 'aliyunfile', label: '阿里云盘' };
+  if (matchDomain('eyun.baidu.com')) return { id: 'baidu-eyun', label: '百度企业网盘' };
+  if (matchDomain('pan.baidu.com')) return { id: 'baidu-pan', label: '百度网盘' };
   if (matchDomain('google.com') || matchDomain('chromeenterprise.google') || host === 'chromeos.google') return { id: 'google', label: 'Google 官方' };
   if (matchDomain('fydeos.io') || matchDomain('fydeos.com')) return { id: 'fydeos', label: 'FydeOS 官方' };
   if (matchDomain('openfyde.io')) return { id: 'openfyde', label: 'openFyde 官方' };
@@ -105,8 +111,8 @@ export function sourceProvider(source) {
 }
 
 export function sourceHref(source) {
-  // Keep the original file URL in the data, but open a specific reviewable page when supplied.
-  const candidate = source.source_page_url || source.url;
+  // Prefer direct file download URLs (or the item's own URL) over generic release/index pages.
+  const candidate = source.direct_download_url || source.url || source.source_page_url;
   try { return /^https?:$/.test(new URL(candidate).protocol) ? candidate : source.url; }
   catch { return source.url; }
 }

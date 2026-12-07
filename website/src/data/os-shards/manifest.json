@@ -374,11 +374,15 @@
       "default_groups": [
         { "key": "pc", "name": "for PC" },
         { "key": "vm", "name": "for VM" },
+        { "key": "you", "name": "for You" },
+        { "key": "sbc", "name": "for SBC" },
         { "key": "openfyde", "name": "openFyde" }
       ],
       "min_versions": 2,
-      "max_recommended_versions": 8,
-      "policy_notes": "收 FydeOS for PC（通用 x64）、官方虚拟化版（如有）及 openFyde 通用构建，排除树莓派/平板/Chromebook 专用镜像；无对应条目的分组可省略。"
+      "max_recommended_versions": 80,
+      "allow_board_targets": true,
+      "allow_official_cloud_archives": true,
+      "policy_notes": "全量收录 FydeOS for PC（含早期历史版）、for VM（含预览版）、for You 专属机型、for SBC 单板机及 openFyde 通用构建。"
     }
   ]
 }

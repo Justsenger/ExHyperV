@@ -11,7 +11,7 @@ const badge = source => {
 };
 // Only ship fields needed to select a link; research notes stay out of the page.
 const compact = source => ({
-  url: source.url, source_page_url: source.source_page_url, display_eligible: source.display_eligible,
+  url: source.url, direct_download_url: source.direct_download_url, source_page_url: source.source_page_url, display_eligible: source.display_eligible,
   origin_provider: source.origin_provider, kind: source.kind, match: source.match,
   media_format: source.media_format, auth_required: source.auth_required || undefined, language: source.language,
   variant_slot: source.variant_slot || undefined, variant_label: source.variant_label || undefined,

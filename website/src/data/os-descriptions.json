@@ -561,6 +561,8 @@
     "ChromeOS Flex::Flex": "{name} 是谷歌面向通用 PC 推出的云端轻量化桌面操作系统，以浏览器为核心，主打极速启动、简洁界面与自动更新。",
     "FydeOS::for PC": "{name} 是基于 Chromium OS 打造的通用 PC 轻量桌面系统，结合本地化服务优化与网页应用生态，适合轻办公体验。",
     "FydeOS::for VM": "{name} 是专为桌面虚拟化环境优化驱动与显示体验的 FydeOS 版本，便于快速体验 Chromium OS 体系。",
+    "FydeOS::for You": "{name} 是针对指定机型深度定制内核与硬件驱动的 FydeOS 版本，提供更佳的触控、电源与外设适配。",
+    "FydeOS::for SBC": "{name} 是面向指定单板计算机硬件适配优化的 FydeOS 嵌入式桌面系统版本。",
     "FydeOS::openFyde": "{name} 是基于 ChromiumOS 构建的开源社区发行版，面向开发者提供开放纯净的浏览器桌面系统环境。"
   },
   "family_templates": {

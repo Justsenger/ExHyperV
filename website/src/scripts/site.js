@@ -14,8 +14,7 @@ function hideFullName() {
 }
 
 function nameTarget(element) {
-  const info = element.closest?.('[data-name-for]');
-  return info ? document.getElementById(info.dataset.nameFor) : element.closest?.('[data-full-name]');
+  return element.closest?.('[data-full-name]');
 }
 
 function showFullName(target, pinned = false) {
@@ -42,21 +41,6 @@ function showFullName(target, pinned = false) {
   target.setAttribute('aria-describedby', popup.id);
 }
 
-function ensureNameInfoButton(source) {
-  let info = source.nextElementSibling;
-  if (info?.matches('[data-name-for]')) return info;
-  info = document.createElement('button');
-  info.className = 'name-info';
-  info.type = 'button';
-  info.dataset.nameFor = source.id;
-  info.dataset.fullNameLabel = source.dataset.fullName || '';
-  const lang = document.documentElement.dataset.preferredLanguage || 'zh-CN';
-  info.setAttribute('aria-label', translate('fullName', lang, { name: info.dataset.fullNameLabel }));
-  info.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg>';
-  source.insertAdjacentElement('afterend', info);
-  return info;
-}
-
 function measureNames() {
   cancelAnimationFrame(nameMeasureFrame);
   nameMeasureFrame = requestAnimationFrame(() => {
@@ -66,9 +50,6 @@ function measureNames() {
       const label = source.querySelector('.nav-label');
       const overflow = label.clientWidth > 0 && label.scrollWidth > label.clientWidth + 1;
       source.classList.toggle('has-name-overflow', overflow);
-      const existing = source.nextElementSibling?.matches('[data-name-for]') ? source.nextElementSibling : null;
-      if (overflow) ensureNameInfoButton(source).hidden = false;
-      else if (existing) existing.hidden = true;
     }
   });
 }
@@ -297,12 +278,7 @@ document.addEventListener('click', event => {
     measureNames();
     return;
   }
-  const info = event.target.closest('[data-name-for]');
-  if (info) {
-    const target = nameTarget(info);
-    if (fullNamePinned && target === fullNameTarget) hideFullName();
-    else showFullName(target, true);
-  } else if (!event.target.closest('#full-name-popup')) hideFullName();
+  if (!event.target.closest('#full-name-popup')) hideFullName();
 });
 
 document.addEventListener('scroll', () => {

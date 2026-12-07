@@ -43,14 +43,14 @@ test('excludes B-retired media without dropping valid language alternatives or t
   assert.equal(selectImageSources([throttled]).length, 1);
 });
 
-test('opens a specific source page while retaining the actual download file separately', () => {
+test('prefers direct file URLs while retaining source_page_url metadata', () => {
   const source = { url: 'https://example.org/original.iso', source_page_url: 'https://example.org/file/123', direct_download_url: 'https://example.org/original.iso' };
-  assert.equal(sourceHref(source), 'https://example.org/file/123');
-  assert.equal(source.url, 'https://example.org/original.iso');
+  assert.equal(sourceHref(source), 'https://example.org/original.iso');
+  assert.equal(source.source_page_url, 'https://example.org/file/123');
   for (const panels of Object.values(data.records)) for (const sources of Object.values(panels)) {
     for (const source of selectImageSources(sources)) {
       assert(/^https?:\/\//.test(sourceHref(source)));
-      if (source.source_page_url) assert.equal(sourceHref(source), source.source_page_url);
+      assert.equal(sourceHref(source), source.direct_download_url || source.url || source.source_page_url);
     }
   }
 });

@@ -1,133 +1,1064 @@
-{
-  "schema_version": 1,
-  "os_id": "fydeos",
-  "os_type": "FydeOS",
-  "checked_on": "2026-12-06",
-  "scope_note": "通用 x64 PC 当前版和两个经典版、官方 VMware x64 预览镜像及 openFyde 通用 x64 单文件发行。",
-  "category": {
-    "name": "FydeOS",
-    "icon": "FydeOS",
-    "groups": [
-      {
-        "key": "pc",
-        "name": "for PC",
-        "devices": [
-          {
-            "name": "FydeOS for PC 23.1",
-            "codename": "fydeos-pc-23-1",
-            "release_version": "23.1",
-            "release_date": "2026-10-28",
-            "lifecycle": "active",
-            "source": "https://fydeos.io/download/pc/apu/",
-            "evidence": "official-release-index",
-            "architectures": [
-              "x64"
-            ],
-            "default_architecture": "x64",
-            "architecture_sources": {
-              "x64": "https://fydeos.io/download/pc/apu/"
-            },
-            "build_number": null
-          },
-          {
-            "name": "FydeOS for PC 18.1",
-            "codename": "fydeos-pc-18-1",
-            "release_version": "18.1",
-            "release_date": "2024-07-09",
-            "lifecycle": "eol_classic",
-            "source": "https://community.fydeos.io/t/topic/23786",
-            "evidence": "official-release-index",
-            "architectures": [
-              "x64"
-            ],
-            "default_architecture": "x64",
-            "architecture_sources": {
-              "x64": "https://community.fydeos.io/t/topic/23786"
-            },
-            "build_number": null
-          },
-          {
-            "name": "FydeOS for PC 17.1",
-            "codename": "fydeos-pc-17-1",
-            "release_version": "17.1",
-            "release_date": "2023-11-17",
-            "lifecycle": "eol_classic",
-            "source": "https://community.fydeos.io/t/topic/23786",
-            "evidence": "official-release-index",
-            "architectures": [
-              "x64"
-            ],
-            "default_architecture": "x64",
-            "architecture_sources": {
-              "x64": "https://community.fydeos.io/t/topic/23786"
-            },
-            "build_number": null
-          }
-        ]
-      },
-      {
-        "key": "vm",
-        "name": "for VM",
-        "devices": [
-          {
-            "name": "FydeOS for VMware 23.1 Preview1",
-            "codename": "fydeos-vm-23-1-preview1",
-            "release_version": "23.1 Preview1",
-            "release_date": "2026-10-30",
-            "lifecycle": "active",
-            "source": "https://fydeos.io/download/vm/x86_64/",
-            "evidence": "official-release-index",
-            "architectures": [
-              "x64"
-            ],
-            "default_architecture": "x64",
-            "architecture_sources": {
-              "x64": "https://fydeos.io/download/vm/x86_64/"
-            },
-            "build_number": null
-          }
-        ]
-      },
-      {
-        "key": "openfyde",
-        "name": "openFyde",
-        "devices": [
-          {
-            "name": "openFyde r144",
-            "codename": "fydeos-openfyde-r144",
-            "release_version": "r144",
-            "release_date": "2026-03-18",
-            "lifecycle": "active",
-            "source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144",
-            "evidence": "official-release-index",
-            "architectures": [
-              "x64"
-            ],
-            "default_architecture": "x64",
-            "architecture_sources": {
-              "x64": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144"
-            },
-            "build_number": null
-          },
-          {
-            "name": "openFyde r132",
-            "codename": "fydeos-openfyde-r132",
-            "release_version": "r132",
-            "release_date": "2025-06-04",
-            "lifecycle": "eol_classic",
-            "source": "https://github.com/openFyde/overlay-amd64-openfyde/releases/tag/r132",
-            "evidence": "official-release-index",
-            "architectures": [
-              "x64"
-            ],
-            "default_architecture": "x64",
-            "architecture_sources": {
-              "x64": "https://github.com/openFyde/overlay-amd64-openfyde/releases/tag/r132"
-            },
-            "build_number": null
-          }
-        ]
-      }
-    ]
-  }
+﻿{
+    "schema_version":  1,
+    "os_id":  "fydeos",
+    "os_type":  "FydeOS",
+    "checked_on":  "2026-12-07",
+    "scope_note":  "全量收录 FydeOS for PC（v12.0-SP2 至 v23.1 存活直链与官方网盘/Archive.org 归档）、for VMware、for You 专属机型、for SBC 单板机及 openFyde 通用构建。",
+    "category":  {
+                     "name":  "FydeOS",
+                     "icon":  "FydeOS",
+                     "groups":  [
+                                    {
+                                        "key":  "pc",
+                                        "name":  "for PC",
+                                        "devices":  [
+                                                        {
+                                                            "name":  "FydeOS for PC 23.1",
+                                                            "codename":  "fydeos-pc-23-1",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-10-28",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/pc/apu/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/pc/apu/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 22.1",
+                                                            "codename":  "fydeos-pc-22-1",
+                                                            "release_version":  "22.1",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.io/t/topic/23786",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.io/t/topic/23786"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 21.0",
+                                                            "codename":  "fydeos-pc-21-0",
+                                                            "release_version":  "21.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.io/t/topic/23786",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.io/t/topic/23786"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 20.0",
+                                                            "codename":  "fydeos-pc-20-0",
+                                                            "release_version":  "20.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.io/t/topic/23786",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.io/t/topic/23786"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 19.0",
+                                                            "codename":  "fydeos-pc-19-0",
+                                                            "release_version":  "19.0",
+                                                            "release_date":  "2024-10-23",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://fydeos.io/download/pc/intel-hd/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/pc/intel-hd/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 18.1",
+                                                            "codename":  "fydeos-pc-18-1",
+                                                            "release_version":  "18.1",
+                                                            "release_date":  "2024-07-09",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.io/t/topic/23786",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.io/t/topic/23786"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 18.0-SP1",
+                                                            "codename":  "fydeos-pc-18-0-sp1",
+                                                            "release_version":  "18.0-SP1",
+                                                            "release_date":  "2024-03-28",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 17.1",
+                                                            "codename":  "fydeos-pc-17-1",
+                                                            "release_version":  "17.1",
+                                                            "release_date":  "2023-11-17",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.io/t/topic/23786",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.io/t/topic/23786"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 16.1",
+                                                            "codename":  "fydeos-pc-16-1",
+                                                            "release_version":  "16.1",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.io/t/topic/23786",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.io/t/topic/23786"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 16.0",
+                                                            "codename":  "fydeos-pc-16-0",
+                                                            "release_version":  "16.0",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.io/t/topic/23786",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.io/t/topic/23786"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 15.1",
+                                                            "codename":  "fydeos-pc-15-1",
+                                                            "release_version":  "15.1",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.com/t/topic/17572",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.com/t/topic/17572"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 15",
+                                                            "codename":  "fydeos-pc-15",
+                                                            "release_version":  "15",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.com/t/topic/17572",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.com/t/topic/17572"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 14.2-SP1",
+                                                            "codename":  "fydeos-pc-14-2-sp1",
+                                                            "release_version":  "14.2-SP1",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.com/t/topic/17572",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.com/t/topic/17572"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 14.0",
+                                                            "codename":  "fydeos-pc-14-0",
+                                                            "release_version":  "14.0",
+                                                            "release_date":  "2022-01-28",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.com/t/topic/17572",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.com/t/topic/17572"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 13.1",
+                                                            "codename":  "fydeos-pc-13-1",
+                                                            "release_version":  "13.1",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.com/t/topic/17572",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.com/t/topic/17572"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 12.2",
+                                                            "codename":  "fydeos-pc-12-2",
+                                                            "release_version":  "12.2",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.com/t/topic/17572",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.com/t/topic/17572"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 12.0-SP2",
+                                                            "codename":  "fydeos-pc-12-0-sp2",
+                                                            "release_version":  "12.0-SP2",
+                                                            "release_date":  "2021-04-16",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 4.4 Dev",
+                                                            "codename":  "fydeos-pc-4-4-dev",
+                                                            "release_version":  "4.4 Dev",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.com/t/topic/290",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.com/t/topic/290"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 4.3 Dev",
+                                                            "codename":  "fydeos-pc-4-3-dev",
+                                                            "release_version":  "4.3 Dev",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.com/t/topic/290",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.com/t/topic/290"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 4.2 Dev",
+                                                            "codename":  "fydeos-pc-4-2-dev",
+                                                            "release_version":  "4.2 Dev",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.com/t/topic/290",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.com/t/topic/290"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 4.1 Dev",
+                                                            "codename":  "fydeos-pc-4-1-dev",
+                                                            "release_version":  "4.1 Dev",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.com/t/topic/290",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.com/t/topic/290"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for PC 3.41 Dev",
+                                                            "codename":  "fydeos-pc-3-41-dev",
+                                                            "release_version":  "3.41 Dev",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://community.fydeos.com/t/topic/290",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://community.fydeos.com/t/topic/290"
+                                                                                     },
+                                                            "build_number":  null
+                                                        }
+                                                    ]
+                                    },
+                                    {
+                                        "key":  "vm",
+                                        "name":  "for VM",
+                                        "devices":  [
+                                                        {
+                                                            "name":  "FydeOS for VMware 23.1 Preview1",
+                                                            "codename":  "fydeos-vm-23-1-preview1",
+                                                            "release_version":  "23.1 Preview1",
+                                                            "release_date":  "2026-10-30",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/vm/x86_64/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64",
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/vm/x86_64/",
+                                                                                         "arm64":  "https://fydeos.io/download/vm/arm64/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for VMware 22 Preview2",
+                                                            "codename":  "fydeos-vm-22-preview2",
+                                                            "release_version":  "22 Preview2",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://archive.org/details/fyde-os-vmware-v-22-preview-2-io",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://archive.org/details/fyde-os-vmware-v-22-preview-2-io"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS for VMware 14.0 Preview1",
+                                                            "codename":  "fydeos-vm-14-0-preview1",
+                                                            "release_version":  "14.0 Preview1",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://archive.org/details/fydeos-14.0",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://archive.org/details/fydeos-14.0"
+                                                                                     },
+                                                            "build_number":  null
+                                                        }
+                                                    ]
+                                    },
+                                    {
+                                        "key":  "you",
+                                        "name":  "for You",
+                                        "devices":  [
+                                                        {
+                                                            "name":  "FydeOS Fydetab Duo (23.1)",
+                                                            "codename":  "fydeos-you-fydetab-duo-fydeos",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-10-30",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "arm64",
+                                                            "architecture_sources":  {
+                                                                                         "arm64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Microsoft Surface Go (23.1)",
+                                                            "codename":  "fydeos-you-surface-go",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-10-30",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Microsoft Surface Go 2 (23.1)",
+                                                            "codename":  "fydeos-you-surface-go-2",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-10-30",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Microsoft Surface Go 3 (23.1)",
+                                                            "codename":  "fydeos-you-surface-go-3",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-10-30",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Microsoft Surface Go 4 (23.1)",
+                                                            "codename":  "fydeos-you-surface-go-4",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-10-30",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Microsoft Surface Pro 3 (19.0-SP1)",
+                                                            "codename":  "fydeos-you-surface-pro-3",
+                                                            "release_version":  "19.0-SP1",
+                                                            "release_date":  "2024-12-31",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Microsoft Surface Pro 4 (23.1)",
+                                                            "codename":  "fydeos-you-surface-pro-4",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-10-29",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Microsoft Surface Pro 5 (23.1)",
+                                                            "codename":  "fydeos-you-surface-pro-5",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-10-29",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Microsoft Surface Pro 6 (23.1)",
+                                                            "codename":  "fydeos-you-surface-pro-6",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-10-29",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Microsoft Surface Pro 7 (23.1)",
+                                                            "codename":  "fydeos-you-surface-pro-7",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-10-29",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Microsoft Surface Pro 7+ (23.1)",
+                                                            "codename":  "fydeos-you-surface-pro-7-plus",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-10-29",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Microsoft Surface Pro 8 (23.1)",
+                                                            "codename":  "fydeos-you-surface-pro-8",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-10-29",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Chromebook Pixel 2013 (14.0)",
+                                                            "codename":  "fydeos-you-chromebook-pixel-2013",
+                                                            "release_version":  "14.0",
+                                                            "release_date":  "2022-02-09",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Chromebook Pixel 2015 (18.1)",
+                                                            "codename":  "fydeos-you-chromebook-pixel-2015",
+                                                            "release_version":  "18.1",
+                                                            "release_date":  "2024-07-09",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS itNT 72 Go / Jumper EZPad Go (15.1)",
+                                                            "codename":  "fydeos-you-itnt-72-go",
+                                                            "release_version":  "15.1",
+                                                            "release_date":  "2022-10-26",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS itNT X / KNote X (15.1)",
+                                                            "codename":  "fydeos-you-itnt-x",
+                                                            "release_version":  "15.1",
+                                                            "release_date":  "2022-10-26",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS itNT 80 Go / Chuwi UBook 11.6 (15.1)",
+                                                            "codename":  "fydeos-you-itnt-80-go",
+                                                            "release_version":  "15.1",
+                                                            "release_date":  "2022-10-26",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS GPD Pocket 2 (15.1)",
+                                                            "codename":  "fydeos-you-gpd-pocket-2",
+                                                            "release_version":  "15.1",
+                                                            "release_date":  "2022-10-26",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Pinebook Pro (14.2)",
+                                                            "codename":  "fydeos-you-pinebook-pro",
+                                                            "release_version":  "14.2",
+                                                            "release_date":  "2022-05-23",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "arm64",
+                                                            "architecture_sources":  {
+                                                                                         "arm64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS HONOR MagicBook 2019 (15.1)",
+                                                            "codename":  "fydeos-you-honor-magicbook-2019",
+                                                            "release_version":  "15.1",
+                                                            "release_date":  "2022-10-26",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://fydeos.io/download/you/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://fydeos.io/download/you/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        }
+                                                    ]
+                                    },
+                                    {
+                                        "key":  "sbc",
+                                        "name":  "for SBC",
+                                        "devices":  [
+                                                        {
+                                                            "name":  "FydeOS Raspberry Pi 400 / Pi 4 (23.1)",
+                                                            "codename":  "fydeos-sbc-raspberry-pi-4",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-11-21",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/sbc/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "arm64",
+                                                            "architecture_sources":  {
+                                                                                         "arm64":  "https://fydeos.io/download/sbc/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Raspberry Pi 5 / 500 / 500+ (23.1)",
+                                                            "codename":  "fydeos-sbc-raspberry-pi-5",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-10-30",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/sbc/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "arm64",
+                                                            "architecture_sources":  {
+                                                                                         "arm64":  "https://fydeos.io/download/sbc/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Orange Pi 5 Family (23.1)",
+                                                            "codename":  "fydeos-sbc-orange-pi-5",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-11-16",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/sbc/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "arm64",
+                                                            "architecture_sources":  {
+                                                                                         "arm64":  "https://fydeos.io/download/sbc/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Radxa Rock 5 Family (23.1)",
+                                                            "codename":  "fydeos-sbc-radxa-rock-5",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-11-16",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/sbc/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "arm64",
+                                                            "architecture_sources":  {
+                                                                                         "arm64":  "https://fydeos.io/download/sbc/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS Khadas Edge2 (23.1)",
+                                                            "codename":  "fydeos-sbc-khadas-edge2",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-11-21",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/sbc/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "arm64",
+                                                            "architecture_sources":  {
+                                                                                         "arm64":  "https://fydeos.io/download/sbc/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "FydeOS XpressReal T3 (23.1)",
+                                                            "codename":  "fydeos-sbc-xpressreal-t3",
+                                                            "release_version":  "23.1",
+                                                            "release_date":  "2026-11-16",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://fydeos.io/download/sbc/",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "arm64",
+                                                            "architecture_sources":  {
+                                                                                         "arm64":  "https://fydeos.io/download/sbc/"
+                                                                                     },
+                                                            "build_number":  null
+                                                        }
+                                                    ]
+                                    },
+                                    {
+                                        "key":  "openfyde",
+                                        "name":  "openFyde",
+                                        "devices":  [
+                                                        {
+                                                            "name":  "openFyde r144",
+                                                            "codename":  "fydeos-openfyde-r144",
+                                                            "release_version":  "r144",
+                                                            "release_date":  "2026-03-18",
+                                                            "lifecycle":  "active",
+                                                            "source":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64",
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144",
+                                                                                         "arm64":  "https://github.com/openFyde/overlay-arm64-openfyde_vmware/releases/tag/r144"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "openFyde r138",
+                                                            "codename":  "fydeos-openfyde-r138",
+                                                            "release_version":  "r138",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r138",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64",
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r138",
+                                                                                         "arm64":  "https://github.com/openFyde/overlay-arm64-openfyde_vmware/releases/tag/r138"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "openFyde r132",
+                                                            "codename":  "fydeos-openfyde-r132",
+                                                            "release_version":  "r132",
+                                                            "release_date":  "2025-06-04",
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r132",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64",
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r132",
+                                                                                         "arm64":  "https://github.com/openFyde/overlay-rpi5-openfyde/releases/tag/r132-r1"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "openFyde r126",
+                                                            "codename":  "fydeos-openfyde-r126",
+                                                            "release_version":  "r126",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r126",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64",
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r126",
+                                                                                         "arm64":  "https://github.com/openFyde/overlay-rpi5-openfyde/releases/tag/r126"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "openFyde r120",
+                                                            "codename":  "fydeos-openfyde-r120",
+                                                            "release_version":  "r120",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r120",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64",
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r120",
+                                                                                         "arm64":  "https://github.com/openFyde/overlay-rpi5-openfyde/releases/tag/r120"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "openFyde r114",
+                                                            "codename":  "fydeos-openfyde-r114",
+                                                            "release_version":  "r114",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r114-r2",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64",
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r114-r2",
+                                                                                         "arm64":  "https://github.com/openFyde/overlay-rpi5-openfyde/releases/tag/r114-r1"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "openFyde r108",
+                                                            "codename":  "fydeos-openfyde-r108",
+                                                            "release_version":  "r108",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r108",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64",
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r108",
+                                                                                         "arm64":  "https://github.com/openFyde/overlay-rpi4-openfyde/releases/tag/r108-r1"
+                                                                                     },
+                                                            "build_number":  null
+                                                        },
+                                                        {
+                                                            "name":  "openFyde r102",
+                                                            "codename":  "fydeos-openfyde-r102",
+                                                            "release_version":  "r102",
+                                                            "release_date":  null,
+                                                            "lifecycle":  "eol_classic",
+                                                            "source":  "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r102-r2",
+                                                            "evidence":  "official-release-index",
+                                                            "architectures":  [
+                                                                                  "x64",
+                                                                                  "arm64"
+                                                                              ],
+                                                            "default_architecture":  "x64",
+                                                            "architecture_sources":  {
+                                                                                         "x64":  "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r102-r2",
+                                                                                         "arm64":  "https://github.com/openFyde/overlay-rpi4-openfyde/releases/tag/r102-r1"
+                                                                                     },
+                                                            "build_number":  null
+                                                        }
+                                                    ]
+                                    }
+                                ]
+                 }
 }

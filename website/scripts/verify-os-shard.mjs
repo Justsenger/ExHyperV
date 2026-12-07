@@ -84,7 +84,6 @@ const EXTRA_BLOCKED_DOMAINS = [
   'aliyundrive.com',
   'mega.nz',
   'mediafire.com',
-  'drive.google.com',
   '1fichier.com',
   'rapidgator.net',
   'turbobit.net',
@@ -270,7 +269,8 @@ function validateCandidate(candidate, shardDef, arch, ctx, errors, warnings, opt
   }
   for (const u of allUrls) {
     const blocked = matchesExtraBlockedDomain(u);
-    if (blocked) errors.push(`${ctx}: 禁止使用个人网盘或黑名单域名 (${blocked}): ${u}`);
+    const allowBaiduArchive = shardDef.allow_official_cloud_archives && (blocked === 'pan.baidu.com' || blocked === 'yun.baidu.com');
+    if (blocked && !allowBaiduArchive) errors.push(`${ctx}: 禁止使用个人网盘或黑名单域名 (${blocked}): ${u}`);
     if (u.startsWith('http://') && !candidate.http_reason) {
       const msg = `${ctx}: 使用了明文 http:// 且未提供 http_reason: ${u}`;
       if (options.strictHttp) errors.push(msg);
@@ -278,7 +278,7 @@ function validateCandidate(candidate, shardDef, arch, ctx, errors, warnings, opt
     }
     try {
       const pathname = decodeURIComponent(new URL(u).pathname);
-      if (candidate.display_eligible !== false && EXCLUDED_TARGET_RE.test(pathname)) {
+      if (candidate.display_eligible !== false && !shardDef.allow_board_targets && EXCLUDED_TARGET_RE.test(pathname)) {
         errors.push(`${ctx}: URL 疑似包含已排除的板卡或非通用架构标识: ${u}`);
       }
     } catch {
