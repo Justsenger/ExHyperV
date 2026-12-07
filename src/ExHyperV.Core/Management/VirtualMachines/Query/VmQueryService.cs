@@ -148,7 +148,7 @@ namespace ExHyperV.Services
             internal int MeasuredCount, ValidReads;
             internal string? Error;
             internal Dictionary<string, GpuAdapterUsageData>? Adapters;
-            internal GpuAdapterUsageData Loads;
+            internal Dictionary<((uint High, uint Low) Luid, int Engine, GpuEngineCategory Kind), (string? Device, double Sum)>? EngineBuckets;
         }
 
         private const string GuidPattern = @"[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}";
@@ -1205,6 +1205,7 @@ namespace ExHyperV.Services
                     int validReads = 0;
                     bool warming = false;
                     string? error = null;
+                    Dictionary<((uint High, uint Low) Luid, int Engine, GpuEngineCategory Kind), (string? Device, double Sum)>? engineBuckets = null;
                     foreach (string name in pair.Value)
                     {
                         var counter = _gpuCounters.FirstOrDefault(item => item.InstanceName.Equals(name, StringComparison.OrdinalIgnoreCase));
@@ -1221,30 +1222,9 @@ namespace ExHyperV.Services
                             }
                             float value = counter.NextValue();
                             if (!float.IsFinite(value) || value < 0) throw new InvalidDataException("GPU 计数器返回无效值。");
-                            GpuPerformanceCounterParser.TryParseEngineInstance(name, out _, out var luid, out _, out _, out var category);
-                            switch (category)
-                            {
-                                case GpuEngineCategory.ThreeD: data.Gpu3d += value; break;
-                                case GpuEngineCategory.Copy: data.GpuCopy += value; break;
-                                case GpuEngineCategory.Encode: data.GpuEncode += value; break;
-                                case GpuEngineCategory.Decode: data.GpuDecode += value; break;
-                                case GpuEngineCategory.Compute: data.GpuCompute += value; break;
-                            }
-                            if (includePerAdapter && ResolveDeviceKey(luid) is { } devKey)
-                            {
-                                var vmAdapters = GetVmAdapters(pair.Key);
-                                var ad = vmAdapters.GetValueOrDefault(devKey);
-                                switch (category)
-                                {
-                                    case GpuEngineCategory.ThreeD: ad.Gpu3d += value; break;
-                                    case GpuEngineCategory.Copy: ad.GpuCopy += value; break;
-                                    case GpuEngineCategory.Encode: ad.GpuEncode += value; break;
-                                    case GpuEngineCategory.Decode: ad.GpuDecode += value; break;
-                                    case GpuEngineCategory.Compute: ad.GpuCompute += value; break;
-                                }
-                                vmAdapters[devKey] = ad;
-                                data.ByDeviceId = vmAdapters;
-                            }
+                            GpuPerformanceCounterParser.TryParseEngineInstance(name, out _, out var luid, out int engineIndex, out _, out var category);
+                            string? devKey = includePerAdapter ? ResolveDeviceKey(luid) : null;
+                            AddEngineBucket(ref engineBuckets, luid, engineIndex, category, devKey, value);
                             validReads++;
                         }
                         catch (Exception ex)
@@ -1266,6 +1246,17 @@ namespace ExHyperV.Services
                             : warming
                                 ? PerformanceSampleState.WarmingUp
                                 : PerformanceSampleState.Valid;
+                    if (sampleState == PerformanceSampleState.Valid && engineBuckets != null)
+                    {
+                        var totals = default(GpuAdapterUsageData);
+                        Dictionary<string, GpuAdapterUsageData>? vmAdapters = includePerAdapter ? GetVmAdapters(pair.Key) : null;
+                        AccumulateClampedEngineBuckets(engineBuckets, ref totals, vmAdapters);
+                        data.Gpu3d = totals.Gpu3d;
+                        data.GpuCopy = totals.GpuCopy;
+                        data.GpuEncode = totals.GpuEncode;
+                        data.GpuDecode = totals.GpuDecode;
+                        data.GpuCompute = totals.GpuCompute;
+                    }
                     data.Sample = new(sampleState, observedAt, sampleState == PerformanceSampleState.Failed ? error : null);
                     if (includePerAdapter && adapterBuckets.TryGetValue(pair.Key, out var perDev))
                         data.ByDeviceId = perDev;
@@ -1534,11 +1525,14 @@ namespace ExHyperV.Services
                 };
                 if (data.Sample.IsValid)
                 {
-                    data.Gpu3d = state.Loads.Gpu3d;
-                    data.GpuCopy = state.Loads.GpuCopy;
-                    data.GpuEncode = state.Loads.GpuEncode;
-                    data.GpuDecode = state.Loads.GpuDecode;
-                    data.GpuCompute = state.Loads.GpuCompute;
+                    var totals = default(GpuAdapterUsageData);
+                    if (state.EngineBuckets != null)
+                        AccumulateClampedEngineBuckets(state.EngineBuckets, ref totals, state.Adapters);
+                    data.Gpu3d = totals.Gpu3d;
+                    data.GpuCopy = totals.GpuCopy;
+                    data.GpuEncode = totals.GpuEncode;
+                    data.GpuDecode = totals.GpuDecode;
+                    data.GpuCompute = totals.GpuCompute;
                 }
                 if (state.Adapters != null)
                 {
@@ -1555,7 +1549,7 @@ namespace ExHyperV.Services
             void Visit(ReadOnlySpan<char> name, in PdhRawCounter raw, ref ulong tick)
             {
                 if (!GpuPerformanceCounterParser.TryParseProcessMemoryPid(name, out int pid) || !owners.TryGetValue(pid, out var vm)
-                    || !GpuPerformanceCounterParser.TryParseEngineInstance(name, out int parsed, out var luid, out _, out _, out var kind)
+                    || !GpuPerformanceCounterParser.TryParseEngineInstance(name, out int parsed, out var luid, out int engineIndex, out _, out var kind)
                     || parsed != pid) return;
                 var state = states[vm];
                 state.HasAnyEngine = true;
@@ -1592,19 +1586,43 @@ namespace ExHyperV.Services
                 else if (_gpuPdhBatch.TryCalculateDouble(_gpuEngineSlot.Handle, raw, entry.Raw, false, out double value, out uint error))
                 {
                     lookup[key] = entry with { Raw = raw, Generation = tick };
-                    AddLoad(ref state.Loads, kind, value);
-                    if (device != null)
-                    {
-                        var adapters = state.Adapters!;
-                        var loads = adapters.GetValueOrDefault(device);
-                        AddLoad(ref loads, kind, value);
-                        adapters[device] = loads;
-                    }
+                    AddEngineBucket(ref state.EngineBuckets, luid, engineIndex, kind, device, value);
                     state.ValidReads++;
                     return;
                 }
                 else state.Error ??= $"GPU 计数器返回无效值 (0x{error:X8})。";
                 lookup[key] = new(default, Guid.Empty, pid, null, tick);
+            }
+        }
+
+        private static void AddEngineBucket(
+            ref Dictionary<((uint High, uint Low) Luid, int Engine, GpuEngineCategory Kind), (string? Device, double Sum)>? buckets,
+            (uint High, uint Low) luid, int engineIndex, GpuEngineCategory kind, string? device, double value)
+        {
+            if (kind == GpuEngineCategory.Unknown || !double.IsFinite(value) || value < 0) return;
+            buckets ??= new();
+            var bucketKey = (luid, engineIndex, kind);
+            var existing = buckets.GetValueOrDefault(bucketKey);
+            buckets[bucketKey] = (existing.Device ?? device, existing.Sum + value);
+        }
+
+        // 单颗物理引擎的子实例切片因 PDH 采样时间片重叠可能瞬时相加超过 100%，按 (Luid, Engine, Kind) 钳制到 0..100% 后再跨物理引擎求和，
+        // 既消除单 3D 引擎 >100% 虚高，又保留多引擎/多卡并行求和可超 100% 的公开契约。
+        private static void AccumulateClampedEngineBuckets(
+            Dictionary<((uint High, uint Low) Luid, int Engine, GpuEngineCategory Kind), (string? Device, double Sum)> buckets,
+            ref GpuAdapterUsageData totals,
+            Dictionary<string, GpuAdapterUsageData>? adapters)
+        {
+            foreach (var (key, entry) in buckets)
+            {
+                double clamped = Math.Clamp(entry.Sum, 0d, 100d);
+                AddLoad(ref totals, key.Kind, clamped);
+                if (adapters != null && entry.Device != null)
+                {
+                    var ad = adapters.GetValueOrDefault(entry.Device);
+                    AddLoad(ref ad, key.Kind, clamped);
+                    adapters[entry.Device] = ad;
+                }
             }
         }
 

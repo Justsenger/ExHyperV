@@ -73,6 +73,11 @@ internal static class GpuDriverClosureResolver
         if (packagePlans.Any(plan => !plan.HostPnpExtensionsProbed))
             return Fallback("HOST_EXTENSIONS_UNPROBED", "宿主 PnP 扩展和软件组件依赖尚未完成真实探测", diagnostics);
 
+        var primaryPackageNames = packagePlans
+            .Select(plan => plan.PrimaryPackageName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         foreach (GpuDriverPackagePlan plan in packagePlans)
         {
             if (plan.Vendor == GpuDriverVendor.Unknown)
@@ -100,7 +105,8 @@ internal static class GpuDriverClosureResolver
 
             foreach (string packageName in knownPackages)
             {
-                if (packageName.Equals(rootName, StringComparison.OrdinalIgnoreCase)) continue;
+                if (packageName.Equals(rootName, StringComparison.OrdinalIgnoreCase) || primaryPackageNames.Contains(packageName))
+                    continue;
                 if (!TryGetPackageDirectory(repository, packageName, out DirectoryInfo? package, out failure, out _))
                     return Fallback("PACKAGE_INVALID", failure, diagnostics);
                 if (!WalkPackage(repository, package!, FindPrimaryInf(package!, packageName), null, null, knownPackages, selected, walkedInfs, diagnostics, out failure))
@@ -111,6 +117,11 @@ internal static class GpuDriverClosureResolver
         var emptyKnown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string packageName in GetMergedPackageNames(mergedPlan).Distinct(StringComparer.OrdinalIgnoreCase))
         {
+            // 已由 packagePlans 按精确激活节（或依赖遍历）校验并纳入闭包的包不再以 activeSection=null 全表重扫，
+            // 避免把无关 SKU 节（如笔记本专用 CopyINF=nvpcf.inf）误判为缺失依赖而触发全量回退。
+            if (selected.Contains(packageName))
+                continue;
+
             if (!TryGetPackageDirectory(repository, packageName, out DirectoryInfo? package, out string mergedFailure, out bool missingOnly))
             {
                 if (missingOnly)

@@ -3,7 +3,7 @@
   "version": "2.0.0-Alpha",
   "source": {
     "revision": null,
-    "contentSha256": "b7b172bf265f14e884993912f0653a5fd01da9ba38c3179b881b4e449f8637e7"
+    "contentSha256": "8572d56d0c351c97b585df77ad5887af6cecc175a1f2264a3dade7d95251416d"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -137289,7 +137289,7 @@
           "source": "Management/VirtualMachines/Query/VmQueryService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 1919,
+          "order": 1937,
           "signature": "public void Dispose();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Evoid\u003C/span\u003E Dispose();",
           "presentation": {
@@ -137344,7 +137344,7 @@
           "source": "Management/VirtualMachines/Query/VmQueryService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 1905,
+          "order": 1923,
           "signature": "public ValueTask DisposeAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E ValueTask DisposeAsync();",
           "presentation": {
@@ -137579,7 +137579,7 @@
           "source": "Management/VirtualMachines/Query/VmQueryService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 1955,
+          "order": 1973,
           "signature": "public async Task\u003CApiResponse\u003CVmState\u003E\u003E GetVmStateAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E\u0026gt;\u0026gt; GetVmStateAsync(Guid vmId);",
           "presentation": {
@@ -137642,7 +137642,7 @@
           "source": "Management/VirtualMachines/Query/VmQueryService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 1969,
+          "order": 1987,
           "signature": "public async Task\u003CApiResponse\u003Cbool\u003E\u003E IsVmPoweredOffAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt;\u0026gt; IsVmPoweredOffAsync(Guid vmId);",
           "presentation": {
@@ -137835,7 +137835,7 @@
           "source": "Management/VirtualMachines/Query/VmQueryService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 1641,
+          "order": 1659,
           "signature": "public async Task UpdateNetworkPerformanceAsync(IEnumerable\u003CVmInstance\u003E vms);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task UpdateNetworkPerformanceAsync(IEnumerable\u0026lt;\u003Ca href=\u0022#api-bcb2ffa2f3865a82\u0022\u003EVmInstance\u003C/a\u003E\u0026gt; vms);",
           "presentation": {

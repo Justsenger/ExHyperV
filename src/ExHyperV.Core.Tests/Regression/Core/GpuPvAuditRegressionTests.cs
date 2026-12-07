@@ -256,4 +256,136 @@ public sealed class GpuPvAuditRegressionTests
                 Directory.Delete(tempRoot, recursive: true);
         }
     }
+
+    [TestMethod]
+    public void ClosureResolver_DoesNotRewalkSelectedPrimaryPackageAcrossInactiveSkuSections()
+    {
+        string tempRepo = Path.Combine(Path.GetTempPath(), "ExHyperV-ClosureInactiveSku-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string mainPkg = "nvinsi.inf_amd64_test111111111111";
+            Directory.CreateDirectory(Path.Combine(tempRepo, mainPkg));
+            File.WriteAllText(Path.Combine(tempRepo, mainPkg, "nvinsi.inf"),
+                """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=Display
+                DriverVer=09/30/2026,32.0.16.1742
+
+                [SecDesktop.NTamd64]
+                Include=pci.inf
+
+                [SecLaptop.NTamd64]
+                CopyINF=missing_nvpcf.inf
+                """);
+
+            var plan = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Nvidia,
+                DisplayClassSubKeyName = "0001",
+                HostFileRepository = tempRepo,
+                PrimaryPackageName = mainPkg,
+                PackageNames = [mainPkg],
+                PrimaryInfSection = "SecDesktop",
+                PrimaryInfSectionExt = ".NTamd64",
+                HostPnpExtensionsProbed = true
+            };
+
+            // Merged plan references the already-selected primary package (as real nvlddmkm / Vulkan / MFT entries always do).
+            var merged = new GpuWindowsMergedPlan(
+                new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, true, false, true),
+                Array.Empty<GpuBoundFilePromotion>(),
+                new GpuNvidiaServiceSpec([
+                    new GpuRegistryValueSpec(
+                        "ImagePath",
+                        nameof(RegistryValueKind.ExpandString),
+                        StringValue: $@"\SystemRoot\System32\HostDriverStore\FileRepository\{mainPkg}\nvlddmkm.sys")
+                ]),
+                Array.Empty<GpuIntelRuntimeSpec>(),
+                Array.Empty<GpuMftRegistrationSpec>(),
+                Array.Empty<GpuVulkanManifestSpec>(),
+                Array.Empty<GpuOpenClIcdSpec>(),
+                null,
+                null);
+
+            var result = GpuDriverClosureResolver.Resolve(tempRepo, [plan], merged);
+            Assert.IsTrue(result.IsMinimal, $"Expected MinimalClosure without re-walking inactive SKU sections, got {result.ReasonCode}: {result.Reason}");
+            CollectionAssert.AreEquivalent(
+                new[] { mainPkg },
+                result.SelectedPackageDirectories.Select(Path.GetFileName).ToArray());
+            Assert.AreEqual(1, result.Diagnostics.Count(d => d.Contains("pci.inf", StringComparison.OrdinalIgnoreCase)),
+                "Primary INF active section must be walked once without duplicate diagnostics.");
+        }
+        finally
+        {
+            if (Directory.Exists(tempRepo))
+                Directory.Delete(tempRepo, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void IntelProfile_PrefersDirectLibMfxHwAndFallsBackToLoaderOnlyWhenDirectAbsent()
+    {
+        static byte[] MinimalPe(ushort machine)
+        {
+            byte[] data = new byte[0x120];
+            data[0] = (byte)'M'; data[1] = (byte)'Z';
+            BitConverter.GetBytes(0x80).CopyTo(data, 0x3C);
+            data[0x80] = (byte)'P'; data[0x81] = (byte)'E';
+            BitConverter.GetBytes(machine).CopyTo(data, 0x84);
+            BitConverter.GetBytes((ushort)0x020B).CopyTo(data, 0x98);
+            return data;
+        }
+
+        string tempRepo = Path.Combine(Path.GetTempPath(), "ExHyperV-IntelMfx-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var profile = new IntelWindowsGpuProfile();
+
+            // 1. Both direct and loader present, even if registry snapshot listed loader -> suppresses loader, emits direct.
+            string bothPkg = "iigd_dch.inf_amd64_both1111111111";
+            string bothDir = Path.Combine(tempRepo, bothPkg);
+            Directory.CreateDirectory(bothDir);
+            File.WriteAllBytes(Path.Combine(bothDir, "libmfxhw64.dll"), MinimalPe(0x8664));
+            File.WriteAllBytes(Path.Combine(bothDir, "mfx_loader_dll_hw64.dll"), MinimalPe(0x8664));
+            var bothPlan = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Intel,
+                DisplayClassSubKeyName = "0000",
+                HostFileRepository = tempRepo,
+                PrimaryPackageName = bothPkg,
+                PackageNames = [bothPkg]
+            };
+            var bothSnap = new GpuWindowsHostSnapshot(
+                [new GpuFilePromotionRule("mfx_loader_dll_hw64.dll", "libmfxhw64.dll", "System32", GpuFilePromotionMode.Overwrite, [bothPkg], UsePhysicalCopy: true)],
+                null, null, [], [], []);
+            var bothResult = profile.BuildVendorPlan(bothPlan, bothSnap);
+            Assert.IsFalse(bothResult.RegistryFileRules.Any(r => r.SourceName.Equals("mfx_loader_dll_hw64.dll", StringComparison.OrdinalIgnoreCase)));
+            var promotedDirect = bothResult.VendorFileRules.Single(r => r.TargetName == "libmfxhw64.dll" && r.TargetSubDir == "System32");
+            Assert.AreEqual("libmfxhw64.dll", promotedDirect.SourceName);
+            Assert.IsTrue(promotedDirect.UsePhysicalCopy);
+
+            // 2. Loader-only package (no direct libmfxhw64.dll) -> falls back to mfx_loader_dll_hw64.dll.
+            string shimOnlyPkg = "iigd_dch.inf_amd64_shim2222222222";
+            string shimOnlyDir = Path.Combine(tempRepo, shimOnlyPkg);
+            Directory.CreateDirectory(shimOnlyDir);
+            File.WriteAllBytes(Path.Combine(shimOnlyDir, "mfx_loader_dll_hw64.dll"), MinimalPe(0x8664));
+            var shimPlan = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Intel,
+                DisplayClassSubKeyName = "0000",
+                HostFileRepository = tempRepo,
+                PrimaryPackageName = shimOnlyPkg,
+                PackageNames = [shimOnlyPkg]
+            };
+            var shimResult = profile.BuildVendorPlan(shimPlan, GpuWindowsHostSnapshot.Empty);
+            var fallbackLoader = shimResult.VendorFileRules.Single(r => r.TargetName == "libmfxhw64.dll" && r.TargetSubDir == "System32");
+            Assert.AreEqual("mfx_loader_dll_hw64.dll", fallbackLoader.SourceName);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRepo))
+                Directory.Delete(tempRepo, recursive: true);
+        }
+    }
 }

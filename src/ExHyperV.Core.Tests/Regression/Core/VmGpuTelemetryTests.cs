@@ -162,6 +162,40 @@ public sealed class VmGpuTelemetryTests
         Assert.AreEqual(45d, byDev[@"ACPI\VEN_QCOM&DEV_0C36\0"].GpuDecode, 0.001);
     }
 
+    [TestMethod]
+    public async Task SinglePhysicalEngineSubInstancesClampTo100WhileDistinctEnginesSum()
+    {
+        var vm = new VmInstance { Id = Guid.NewGuid(), StateCode = 2, GpuName = "RTX" };
+        string[] instances =
+        [
+            "pid_88_luid_0x0_0x10_phys_0_eng_0_engtype_3D",
+            "pid_88_luid_0x0_0x10_phys_0_eng_0_engtype_3D#1",
+            "pid_88_luid_0x0_0x10_phys_0_eng_1_engtype_Copy",
+            "pid_88_luid_0x0_0x10_phys_0_eng_2_engtype_Copy"
+        ];
+        await using var query = new VmQueryService(
+            category => category == "GPU Engine",
+            _ => instances,
+            (_, _, name) => new StubCounter(name, () => name switch
+            {
+                var s when s.EndsWith("engtype_3D", StringComparison.OrdinalIgnoreCase) => 65f,
+                var s when s.EndsWith("engtype_3D#1", StringComparison.OrdinalIgnoreCase) => 48.55f,
+                var s when s.Contains("_eng_1_", StringComparison.OrdinalIgnoreCase) => 80f,
+                _ => 60f
+            }),
+            () => Task.FromResult(ApiResponse<List<VmQueryService.GpuProcessInfo>>.Ok(
+                [new(88, 1, "vmwp.exe", vm.Id.ToString(), "20200101000000.000000+000")])),
+            (_, low) => low == 0x10u ? @"PCI\VEN_10DE&DEV_1F15\0" : null);
+
+        _ = await query.SampleProjectionGpuAsync([vm], includeMemory: false, includePerAdapter: true);
+        var steady = await query.SampleProjectionGpuAsync([vm], includeMemory: false, includePerAdapter: true);
+        Assert.AreEqual(100d, steady[vm.Id].Gpu3d, 0.001);
+        Assert.AreEqual(140d, steady[vm.Id].GpuCopy, 0.001);
+        var ad = steady[vm.Id].ByDeviceId![@"PCI\VEN_10DE&DEV_1F15\0"];
+        Assert.AreEqual(100d, ad.Gpu3d, 0.001);
+        Assert.AreEqual(140d, ad.GpuCopy, 0.001);
+    }
+
     private sealed class StubCounter(string instanceName, Func<float> reader) : VmQueryService.IUsageCounter
     {
         public string InstanceName { get; } = instanceName;
