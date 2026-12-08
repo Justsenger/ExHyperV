@@ -37,6 +37,7 @@
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleFileDataObject.cs;../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleFileStream.cs;../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleFileDropHost.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleDisplayPolicy.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleTouchTracker.cs" Link="Scenarios/%(Filename)%(Extension)" />
+    <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsolePointerMovePacer.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleSessionState.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/FramePresenter.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleCompositorBoost.cs" Link="Scenarios/%(Filename)%(Extension)" />

@@ -1022,6 +1022,107 @@ public sealed class DesktopConsoleTests
         public void Dispose() => Disposed = true;
     }
 
+    [TestMethod]
+    public void PointerMovePacerCoalescesHighPollingBurstAndFlushesFinalCoordinate()
+    {
+        const long ticksPerMs = 1_000;
+        var pacer = new ConsolePointerMovePacer(TimeSpan.FromMilliseconds(8), ticksPerMs * 1_000);
+        var sent = new List<(ushort X, ushort Y, long Ms)>();
+
+        // Simulate a 1000 Hz mouse moving continuously for 20 ms (21 samples).
+        for (int ms = 0; ms <= 20; ms++)
+        {
+            ushort x = (ushort)(100 + ms * 3);
+            ushort y = (ushort)(200 + ms);
+            var action = pacer.Submit(x, y, ms * ticksPerMs, out ushort sx, out ushort sy);
+            if (action == ConsolePointerMoveAction.SendNow)
+                sent.Add((sx, sy, ms));
+            else
+                Assert.AreEqual(ConsolePointerMoveAction.Defer, action);
+        }
+
+        // Leading edge at 0 ms, then steady 8 ms cadence (8 ms, 16 ms); 17..20 ms coalesced.
+        CollectionAssert.AreEqual(
+            new[] { ((ushort)100, (ushort)200, 0L), ((ushort)124, (ushort)208, 8L), ((ushort)148, (ushort)216, 16L) },
+            sent);
+        Assert.IsTrue(pacer.HasPending);
+        Assert.AreEqual(TimeSpan.FromMilliseconds(4), pacer.RemainingDelay(20 * ticksPerMs));
+
+        // Trailing flush delivers the exact resting pixel (160, 220) once the interval finishes.
+        Assert.IsTrue(pacer.TryFlush(24 * ticksPerMs, out ushort fx, out ushort fy));
+        Assert.AreEqual(((ushort)160, (ushort)220), (fx, fy));
+        Assert.IsFalse(pacer.HasPending);
+        Assert.IsFalse(pacer.TryFlush(25 * ticksPerMs, out _, out _));
+    }
+
+    [TestMethod]
+    public void PointerMovePacerSuppressesDuplicatesAndFlushesBeforeDiscreteEvent()
+    {
+        const long ticksPerMs = 1_000;
+        var pacer = new ConsolePointerMovePacer(TimeSpan.FromMilliseconds(8), ticksPerMs * 1_000);
+
+        Assert.AreEqual(ConsolePointerMoveAction.SendNow, pacer.Submit(300, 400, 0, out ushort sx, out ushort sy));
+        Assert.AreEqual(((ushort)300, (ushort)400), (sx, sy));
+
+        // Duplicate coordinates are dropped even after the interval expires.
+        Assert.AreEqual(ConsolePointerMoveAction.Drop, pacer.Submit(300, 400, 2 * ticksPerMs, out _, out _));
+        Assert.AreEqual(ConsolePointerMoveAction.Drop, pacer.Submit(300, 400, 20 * ticksPerMs, out _, out _));
+
+        // Moving away and back to the last sent coordinate within the window clears pending.
+        Assert.AreEqual(ConsolePointerMoveAction.Defer, pacer.Submit(305, 400, 2 * ticksPerMs, out _, out _));
+        Assert.IsTrue(pacer.HasPending);
+        Assert.AreEqual(ConsolePointerMoveAction.Drop, pacer.Submit(300, 400, 3 * ticksPerMs, out _, out _));
+        Assert.IsFalse(pacer.HasPending);
+
+        // Pending drag move flushes to the exact button release coordinate before the button event.
+        Assert.AreEqual(ConsolePointerMoveAction.Defer, pacer.Submit(320, 410, 4 * ticksPerMs, out _, out _));
+        Assert.IsTrue(pacer.TryFlushForDiscreteEvent(325, 412, 5 * ticksPerMs, out ushort dx, out ushort dy));
+        Assert.AreEqual(((ushort)325, (ushort)412), (dx, dy));
+        Assert.IsFalse(pacer.HasPending);
+
+        // Without a pending move, a discrete event does not emit a redundant pure-move packet.
+        Assert.IsFalse(pacer.TryFlushForDiscreteEvent(325, 412, 6 * ticksPerMs, out _, out _));
+        Assert.IsFalse(pacer.TryFlushForDiscreteEvent(330, 415, 7 * ticksPerMs, out _, out _));
+
+        // Reset clears both pending and last-sent state so a new session delivers immediately.
+        pacer.Reset();
+        Assert.AreEqual(ConsolePointerMoveAction.SendNow, pacer.Submit(330, 415, 8 * ticksPerMs, out sx, out sy));
+        Assert.AreEqual(((ushort)330, (ushort)415), (sx, sy));
+    }
+
+    [TestMethod]
+    public void RelativePointerPacerAccumulatesHighPollingDeltasWithoutCountLoss()
+    {
+        const long ticksPerMs = 1_000;
+        var pacer = new ConsoleRelativePointerPacer(TimeSpan.FromMilliseconds(4), ticksPerMs * 1_000);
+        int totalDx = 0, totalDy = 0, packets = 0;
+
+        // Simulate an 8000 Hz mouse (8 samples per ms) for 8 ms (64 raw input packets).
+        for (int i = 0; i < 64; i++)
+        {
+            long ticks = i * (ticksPerMs / 8);
+            var action = pacer.Submit(2, -1, ticks, out short sdx, out short sdy);
+            if (action == ConsolePointerMoveAction.SendNow)
+            {
+                packets++;
+                totalDx += sdx;
+                totalDy += sdy;
+            }
+        }
+
+        while (pacer.TryFlush(12 * ticksPerMs, out short fdx, out short fdy))
+        {
+            packets++;
+            totalDx += fdx;
+            totalDy += fdy;
+        }
+
+        Assert.AreEqual(64 * 2, totalDx, "Accumulated relative X counts must be preserved without loss.");
+        Assert.AreEqual(64 * -1, totalDy, "Accumulated relative Y counts must be preserved without loss.");
+        Assert.IsTrue(packets <= 4, $"Expected 64 high-rate samples to coalesce to <= 4 packets, got {packets}.");
+        Assert.IsFalse(pacer.HasPending);
+    }
+
     private sealed class Connector : IConsoleHostExtensionConnector
     {
         public string BackendId => "External";

@@ -48,6 +48,10 @@ public sealed partial class ConsoleWindow
     private bool pointerOverSurface;
     private uint? capturedPointer;
     private ConsolePointerButton pressedButtons;
+    private readonly ConsolePointerMovePacer pointerMovePacer = new();
+    private readonly ConsoleRelativePointerPacer relativePointerPacer = new();
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? pointerMoveFlushTimer;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? relativeMoveFlushTimer;
     private readonly ConsoleTouchTracker touchTracker = new();
     private readonly DispatcherTimer touchHoldTimer = new() { Interval = TimeSpan.FromMilliseconds(ConsoleTouchTracker.DefaultHoldDelayMs) };
     private readonly DispatcherTimer relativeExitTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
@@ -505,6 +509,7 @@ public sealed partial class ConsoleWindow
 
     private void ClearFrame()
     {
+        ResetPointerPacers();
         GpuScreen.Visibility = Visibility.Collapsed;
         Screen.Visibility = Visibility.Collapsed;
         Screen.Source = null;
@@ -534,6 +539,17 @@ public sealed partial class ConsoleWindow
     private void DisposeDisplay()
     {
         closingCts.Cancel();
+        ResetPointerPacers();
+        if (pointerMoveFlushTimer != null)
+        {
+            pointerMoveFlushTimer.Tick -= OnPointerMoveFlushTick;
+            pointerMoveFlushTimer = null;
+        }
+        if (relativeMoveFlushTimer != null)
+        {
+            relativeMoveFlushTimer.Tick -= OnRelativeMoveFlushTick;
+            relativeMoveFlushTimer = null;
+        }
         touchHoldTimer.Stop();
         touchTracker.Reset();
         relativeExitTimer.Stop();
@@ -1243,8 +1259,8 @@ public sealed partial class ConsoleWindow
         }
         keyboardHook ??= new(
             WinRT.Interop.WindowNative.GetWindowHandle(this),
-            (scanCode, extended, down) => Input?.SendKey(scanCode, extended, down) ?? false,
-            () => Input?.SendPause() ?? false,
+            (scanCode, extended, down) => { FlushPendingPointerMoves(); return Input?.SendKey(scanCode, extended, down) ?? false; },
+            () => { FlushPendingPointerMoves(); return Input?.SendPause() ?? false; },
             () => DispatcherQueue.TryEnqueue(ReleaseInputAndFocusToolbar));
         keyboardHook.SetEnabled(true);
     }
@@ -1288,6 +1304,7 @@ public sealed partial class ConsoleWindow
 
     private void ForgetInput()
     {
+        ResetPointerPacers();
         touchHoldTimer.Stop();
         touchTracker.Reset();
         pendingTakeoverInputs.Clear();
@@ -1343,6 +1360,7 @@ public sealed partial class ConsoleWindow
             }
             return;
         }
+        FlushPendingPointerMoves(input);
         bool accepted = isPause ? !down || input.SendPause()
             : input.SendKey(scanCode, extended, down);
         if (!accepted && !down) Input?.ReleaseAllInputs();
@@ -1381,6 +1399,7 @@ public sealed partial class ConsoleWindow
     {
         if (closing) return;
         if (!pointerOverSurface) return;
+        FlushPendingAbsolutePointerMove();
         pointerOverSurface = false;
         hiddenCursorMouseMoves = 0;
         lastMouseClickTick = 0;
@@ -1414,7 +1433,8 @@ public sealed partial class ConsoleWindow
             pointerOverSurface = true;
             UpdateCursor();
         }
-        if (PointOnScreen(e, out var x, out var y)) Input?.SendPointer(x, y);
+        if (PointOnScreen(e, out var x, out var y) && Input is { } input)
+            SendImmediateAbsolutePointerMove(input, x, y);
     }
 
     private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
@@ -1456,7 +1476,7 @@ public sealed partial class ConsoleWindow
                 if (relativeMouseActive) { e.Handled = true; return; }
             }
         }
-        input.SendPointer(x, y);
+        SendPacedAbsolutePointerMove(input, x, y);
     }
 
     private static ConsolePointerButton PointerButton(PointerUpdateKind kind) => kind switch
@@ -1514,7 +1534,7 @@ public sealed partial class ConsoleWindow
         if (!keyboardCaptured) { keyboardCaptured = true; SyncLocks(); }
         SyncKeyboardHook();
         if (Surface.CapturePointer(e.Pointer)) capturedPointer = e.Pointer.PointerId;
-        input.SendPointer(x, y);
+        SendImmediateAbsolutePointerMove(input, x, y);
         touchHoldTimer.Stop();
         touchHoldTimer.Start();
         e.Handled = true;
@@ -1540,11 +1560,11 @@ public sealed partial class ConsoleWindow
             case ConsoleTouchMoveAction.StartLeftDrag:
                 touchHoldTimer.Stop();
                 var (sx, sy) = ClampToLiveScreen(touchTracker.StartX, touchTracker.StartY);
-                input.SendPointer(sx, sy);
+                SendImmediateAbsolutePointerMove(input, sx, sy);
                 pressedButtons |= ConsolePointerButton.Left;
                 if (input.SendPointer(sx, sy, ConsolePointerButton.Left, true))
                 {
-                    input.SendPointer(x, y);
+                    SendPacedAbsolutePointerMove(input, x, y);
                 }
                 else
                 {
@@ -1553,7 +1573,7 @@ public sealed partial class ConsoleWindow
                 }
                 break;
             case ConsoleTouchMoveAction.ContinueLeftDrag:
-                input.SendPointer(x, y);
+                SendPacedAbsolutePointerMove(input, x, y);
                 break;
         }
         e.Handled = true;
@@ -1587,6 +1607,7 @@ public sealed partial class ConsoleWindow
                     break;
                 case ConsoleTouchEndKind.ReleaseLeftDrag:
                     var (rx, ry) = ClampToLiveScreen(result.X, result.Y);
+                    FlushAbsolutePointerBeforeDiscreteEvent(input, rx, ry);
                     pressedButtons &= ~ConsolePointerButton.Left;
                     if (!input.SendPointer(rx, ry, ConsolePointerButton.Left, false))
                     {
@@ -1622,7 +1643,7 @@ public sealed partial class ConsoleWindow
 
     private void EmitTouchClick(IConsoleInput input, ushort x, ushort y, ConsolePointerButton button)
     {
-        input.SendPointer(x, y);
+        SendImmediateAbsolutePointerMove(input, x, y);
         if (!input.SendPointer(x, y, button, true))
             return;
         if (!input.SendPointer(x, y, button, false))
@@ -1701,9 +1722,17 @@ public sealed partial class ConsoleWindow
                 if (Surface.CapturePointer(e.Pointer)) capturedPointer = e.Pointer.PointerId;
             }
         }
-        bool sent = relativeMouseActive && input.SupportsRelativePointer
-            ? input.SendRelativePointer(0, 0, button, down)
-            : input.SendPointer(x, y, button, down);
+        bool sent;
+        if (relativeMouseActive && input.SupportsRelativePointer)
+        {
+            FlushPendingRelativePointerMove(input);
+            sent = input.SendRelativePointer(0, 0, button, down);
+        }
+        else
+        {
+            FlushAbsolutePointerBeforeDiscreteEvent(input, x, y);
+            sent = input.SendPointer(x, y, button, down);
+        }
         if (!sent && !down)
         {
             pressedButtons = ConsolePointerButton.None;
@@ -1762,6 +1791,10 @@ public sealed partial class ConsoleWindow
             e.Handled = true;
             return;
         }
+        if (relativeMouseActive && Input is { SupportsRelativePointer: true } relBeforeWheel)
+            FlushPendingRelativePointerMove(relBeforeWheel);
+        else if (Input is { } absBeforeWheel)
+            FlushAbsolutePointerBeforeDiscreteEvent(absBeforeWheel, x, y);
         while (delta != 0)
         {
             short step = (short)Math.Clamp(delta, -120, 120);
@@ -1826,6 +1859,9 @@ public sealed partial class ConsoleWindow
             EnsureCursorHost();
             if (relativeMouseHost?.SetActive(true, l, t, r, b) == true)
             {
+                FlushPendingAbsolutePointerMove();
+                relativeMoveFlushTimer?.Stop();
+                relativePointerPacer.Reset();
                 relativeMouseActive = true;
                 hiddenCursorMouseMoves = 0;
                 Surface.SetBlankCursor(true);
@@ -1837,6 +1873,9 @@ public sealed partial class ConsoleWindow
         }
 
         bool wasActive = relativeMouseActive;
+        if (wasActive) FlushPendingRelativePointerMove();
+        relativeMoveFlushTimer?.Stop();
+        relativePointerPacer.Reset();
         relativeMouseActive = false;
         hiddenCursorMouseMoves = 0;
         relativeMouseHost?.SetActive(false);
@@ -1896,8 +1935,160 @@ public sealed partial class ConsoleWindow
     private void OnRawMouseDelta(int dx, int dy)
     {
         if (!relativeMouseActive || closing || Input is not { SupportsRelativePointer: true } input) return;
-        short sdx = (short)Math.Clamp(dx, short.MinValue, short.MaxValue);
-        short sdy = (short)Math.Clamp(dy, short.MinValue, short.MaxValue);
-        if (sdx != 0 || sdy != 0) input.SendRelativePointer(sdx, sdy);
+        SendPacedRelativePointerMove(input, dx, dy);
+    }
+
+    private void SendImmediateAbsolutePointerMove(IConsoleInput input, ushort x, ushort y)
+    {
+        pointerMoveFlushTimer?.Stop();
+        input.SendPointer(x, y);
+        pointerMovePacer.NoteSent(x, y, System.Diagnostics.Stopwatch.GetTimestamp());
+    }
+
+    private void SendPacedAbsolutePointerMove(IConsoleInput input, ushort x, ushort y)
+    {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        switch (pointerMovePacer.Submit(x, y, now, out ushort sendX, out ushort sendY))
+        {
+            case ConsolePointerMoveAction.SendNow:
+                pointerMoveFlushTimer?.Stop();
+                input.SendPointer(sendX, sendY);
+                break;
+            case ConsolePointerMoveAction.Defer:
+                ArmPointerMoveFlushTimer(pointerMovePacer.RemainingDelay(now));
+                break;
+            case ConsolePointerMoveAction.Drop:
+                if (!pointerMovePacer.HasPending) pointerMoveFlushTimer?.Stop();
+                break;
+        }
+    }
+
+    private void FlushAbsolutePointerBeforeDiscreteEvent(IConsoleInput input, ushort x, ushort y)
+    {
+        pointerMoveFlushTimer?.Stop();
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (pointerMovePacer.TryFlushForDiscreteEvent(x, y, now, out ushort sendX, out ushort sendY))
+        {
+            var (cx, cy) = ClampToLiveScreen(sendX, sendY);
+            input.SendPointer(cx, cy);
+        }
+    }
+
+    private void FlushPendingAbsolutePointerMove(IConsoleInput? input = null)
+    {
+        pointerMoveFlushTimer?.Stop();
+        input ??= Input;
+        if (input == null || closing)
+        {
+            pointerMovePacer.Reset();
+            return;
+        }
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (pointerMovePacer.TryFlush(now, out ushort sendX, out ushort sendY))
+        {
+            var (cx, cy) = ClampToLiveScreen(sendX, sendY);
+            input.SendPointer(cx, cy);
+        }
+    }
+
+    private void SendPacedRelativePointerMove(IConsoleInput input, int dx, int dy)
+    {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        switch (relativePointerPacer.Submit(dx, dy, now, out short sendDx, out short sendDy))
+        {
+            case ConsolePointerMoveAction.SendNow:
+                if (!relativePointerPacer.HasPending) relativeMoveFlushTimer?.Stop();
+                else ArmRelativeMoveFlushTimer(relativePointerPacer.RemainingDelay(now));
+                input.SendRelativePointer(sendDx, sendDy);
+                break;
+            case ConsolePointerMoveAction.Defer:
+                ArmRelativeMoveFlushTimer(relativePointerPacer.RemainingDelay(now));
+                break;
+            case ConsolePointerMoveAction.Drop:
+                if (!relativePointerPacer.HasPending) relativeMoveFlushTimer?.Stop();
+                break;
+        }
+    }
+
+    private void FlushPendingRelativePointerMove(IConsoleInput? input = null)
+    {
+        relativeMoveFlushTimer?.Stop();
+        input ??= Input;
+        if (input is not { SupportsRelativePointer: true } || closing)
+        {
+            relativePointerPacer.Reset();
+            return;
+        }
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (relativePointerPacer.TryFlush(now, out short sendDx, out short sendDy))
+        {
+            if (!input.SendRelativePointer(sendDx, sendDy)) break;
+        }
+    }
+
+    private void FlushPendingPointerMoves(IConsoleInput? input = null)
+    {
+        if (relativeMouseActive) FlushPendingRelativePointerMove(input);
+        else FlushPendingAbsolutePointerMove(input);
+    }
+
+    private void ResetPointerPacers()
+    {
+        pointerMoveFlushTimer?.Stop();
+        pointerMovePacer.Reset();
+        relativeMoveFlushTimer?.Stop();
+        relativePointerPacer.Reset();
+    }
+
+    private void ArmPointerMoveFlushTimer(TimeSpan delay)
+    {
+        if (closing) return;
+        if (pointerMoveFlushTimer == null)
+        {
+            pointerMoveFlushTimer = DispatcherQueue.CreateTimer();
+            pointerMoveFlushTimer.IsRepeating = false;
+            pointerMoveFlushTimer.Tick += OnPointerMoveFlushTick;
+        }
+        if (!pointerMoveFlushTimer.IsRunning)
+        {
+            pointerMoveFlushTimer.Interval = delay;
+            pointerMoveFlushTimer.Start();
+        }
+    }
+
+    private void ArmRelativeMoveFlushTimer(TimeSpan delay)
+    {
+        if (closing) return;
+        if (relativeMoveFlushTimer == null)
+        {
+            relativeMoveFlushTimer = DispatcherQueue.CreateTimer();
+            relativeMoveFlushTimer.IsRepeating = false;
+            relativeMoveFlushTimer.Tick += OnRelativeMoveFlushTick;
+        }
+        if (!relativeMoveFlushTimer.IsRunning)
+        {
+            relativeMoveFlushTimer.Interval = delay;
+            relativeMoveFlushTimer.Start();
+        }
+    }
+
+    private void OnPointerMoveFlushTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        if (closing || relativeMouseActive)
+        {
+            pointerMovePacer.Reset();
+            return;
+        }
+        FlushPendingAbsolutePointerMove();
+    }
+
+    private void OnRelativeMoveFlushTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        if (closing || !relativeMouseActive)
+        {
+            relativePointerPacer.Reset();
+            return;
+        }
+        FlushPendingRelativePointerMove();
     }
 }
