@@ -538,7 +538,10 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
                 parameters.DirtyRectsCount = (uint)scratchRegions.Count;
                 parameters.DirtyRects = rects;
             }
-            hr = Present1(&parameters, 1u);
+            // Composition flip-sequential swap chains are always composited tear-free by DWM.
+            // Use syncInterval=0 so Windows 11 DRR virtual-60Hz pacing does not cap boosted 120Hz+ panels;
+            // presentation cadence is already paced by incoming guest frames via FramePresenter.
+            hr = Present1(&parameters, 0u);
             lastPresentOccluded = hr == DxgiStatusOccluded;
             if (lastPresentOccluded)
             {

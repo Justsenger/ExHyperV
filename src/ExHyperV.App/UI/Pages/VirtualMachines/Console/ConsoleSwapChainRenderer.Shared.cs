@@ -346,8 +346,13 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
 
     private int PresentFullBuffer(bool synchronize)
     {
+        _ = synchronize;
         DxgiPresentParameters parameters = default;
-        int hr = Present1(&parameters, synchronize ? 1u : 0u);
+        // Composition flip-sequential swap chains are always tear-free in DWM. Passing syncInterval=1
+        // locks WaitableObject pacing to the virtual 60 Hz base clock on Win11 DRR panels even when
+        // DCompositionBoostCompositorClock has boosted DWM to 120 Hz. Use syncInterval=0 so guest
+        // frames above 60 FPS reach the boosted compositor clock without artificial 60 FPS throttling.
+        int hr = Present1(&parameters, 0u);
         lastPresentOccluded = hr == DxgiStatusOccluded;
         fullFramesRemaining = BufferCount;
         Array.Clear(dirtyHistory);
