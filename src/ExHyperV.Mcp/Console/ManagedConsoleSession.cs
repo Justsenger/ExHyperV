@@ -21,16 +21,61 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
         bool IncludeWords,
         ConsoleOcrResult Result);
 
+    private sealed class ConnectionHolder(IConsoleConnection connection)
+    {
+        public IConsoleConnection Connection { get; } = connection;
+        public int ActiveUsers;
+        public volatile bool Retired;
+        public TaskCompletionSource? DrainTcs;
+    }
+
+    private sealed class ConnectionLease(ManagedConsoleSession owner, ConnectionHolder holder) : IDisposable
+    {
+        private int released;
+        public IConsoleConnection Connection => holder.Connection;
+        public bool IsRetired => holder.Retired;
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref released, 1) == 0)
+                owner.ReleaseConnectionLease(holder);
+        }
+    }
+
+    private sealed class GateToken
+    {
+        public volatile bool Held;
+    }
+
+    private sealed class DetachedConsoleConnection(string backendId) : IConsoleConnection
+    {
+        public string BackendId { get; } = backendId;
+        public ConsoleConnectionState State => ConsoleConnectionState.Disconnected;
+        public IConsoleVideoSource? Video => null;
+        public IConsoleInput? Input => null;
+        public IConsoleClipboard? Clipboard => null;
+        public IConsoleAudioOutput? AudioOutput => null;
+        public IConsoleAudioInput? AudioInput => null;
+        public event Action? Connected { add { } remove { } }
+        public event Action? LoginCompleted { add { } remove { } }
+        public event Action<ConsoleDisconnectInfo>? Disconnected { add { } remove { } }
+        public void Start() => throw new InvalidOperationException(L.Get("Vis_ReconnectFirst"));
+        public Task DisconnectAsync() => Task.CompletedTask;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public void Dispose() { }
+    }
+
     private const int MaxFrameHistory = 256;
     private const int MaxTraceEntries = 64;
     private const int MaxOcrCachePerFrame = 6;
     private readonly object gate = new();
     private readonly SemaphoreSlim operationGate = new(1, 1);
+    private readonly AsyncLocal<GateToken?> rollbackGateToken = new();
     private readonly List<TaskCompletionSource> waiters = [];
     private readonly Queue<FrameRecord> frameHistory = new();
     private readonly Queue<ConsoleTraceEntry> traceHistory = new();
     private readonly List<CachedOcrEntry> cachedOcrEntries = [];
-    private IConsoleConnection connection;
+    private ConnectionHolder? connectionHolder;
+    private string lastBackendId;
     private ConsoleConnectionOptions lastOptions;
     private bool connected;
     private bool loginCompleted;
@@ -62,16 +107,14 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
     private int clickTextMissStreak;
     private int unchangedInteractiveStreak;
     private string? boundCheckpointId;
-    private string? boundCheckpointName;
 
     public Guid SessionId { get; internal set; }
     public Guid VmId { get; }
-    public string BackendId { get { lock (gate) return connection.BackendId; } }
+    public string BackendId { get { lock (gate) return connectionHolder?.Connection.BackendId ?? lastBackendId; } }
     public ConsoleConnectionOptions LastOptions { get { lock (gate) return lastOptions; } }
     public DateTimeOffset CreatedAt { get; } = DateTimeOffset.UtcNow;
-    public IConsoleConnection Connection { get { lock (gate) return connection; } }
+    public IConsoleConnection Connection { get { lock (gate) return connectionHolder?.Connection ?? new DetachedConsoleConnection(lastBackendId); } }
     public string? BoundCheckpointId { get { lock (gate) return boundCheckpointId; } }
-    public string? BoundCheckpointName { get { lock (gate) return boundCheckpointName; } }
     public long LastFrameSequence { get { lock (gate) return lastFrameSequence; } }
     public bool LastFrameIsBlank { get { lock (gate) return lastFrameIsBlank; } }
     public bool IsDisconnected { get { lock (gate) return disconnected; } }
@@ -84,7 +127,8 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
     {
         VmId = vmId;
         lastOptions = options;
-        this.connection = connection;
+        lastBackendId = connection.BackendId;
+        connectionHolder = new ConnectionHolder(connection);
         AttachConnectionLocked(connection);
     }
 
@@ -94,18 +138,115 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
         return new OperationReleaser(operationGate);
     }
 
+    internal Task<IDisposable> AcquireOperationGateAsync(CancellationToken cancellationToken)
+    {
+        var token = new GateToken();
+        rollbackGateToken.Value = token;
+        return AcquireOperationGateCoreAsync(token, cancellationToken);
+    }
+
+    private async Task<IDisposable> AcquireOperationGateCoreAsync(GateToken token, CancellationToken cancellationToken)
+    {
+        await operationGate.WaitAsync(cancellationToken);
+        token.Held = true;
+        return new OperationGateReleaser(operationGate, token);
+    }
+
     private sealed class OperationReleaser(SemaphoreSlim gate) : IDisposable
     {
         private int released;
         public void Dispose() { if (Interlocked.Exchange(ref released, 1) == 0) gate.Release(); }
     }
 
-    public void BindCheckpoint(string? checkpointId, string? name = null)
+    private sealed class OperationGateReleaser(SemaphoreSlim gate, GateToken token) : IDisposable
+    {
+        private int released;
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref released, 1) == 0)
+            {
+                token.Held = false;
+                gate.Release();
+            }
+        }
+    }
+
+    private ConnectionLease? TryLeaseConnection()
     {
         lock (gate)
         {
+            if (disposed || connectionHolder is null || connectionHolder.Retired)
+                return null;
+            connectionHolder.ActiveUsers++;
+            return new ConnectionLease(this, connectionHolder);
+        }
+    }
+
+    private void ReleaseConnectionLease(ConnectionHolder holder)
+    {
+        TaskCompletionSource? drainToSignal = null;
+        lock (gate)
+        {
+            holder.ActiveUsers--;
+            if (holder.ActiveUsers == 0 && holder.Retired)
+                drainToSignal = holder.DrainTcs;
+        }
+        drainToSignal?.TrySetResult();
+    }
+
+    private ConsoleFrame? CaptureFrameSafe()
+    {
+        using var connLease = TryLeaseConnection();
+        if (connLease is null) return null;
+        try
+        {
+            return connLease.Connection.Video?.CaptureFrame();
+        }
+        catch (ObjectDisposedException)
+        {
+            return null;
+        }
+    }
+
+    private async Task RetireAndDisposeConnectionAsync(ConnectionHolder? holder)
+    {
+        if (holder is null) return;
+        Task? drainTask = null;
+        lock (gate)
+        {
+            holder.Retired = true;
+            if (ReferenceEquals(connectionHolder, holder))
+                connectionHolder = null;
+            if (holder.ActiveUsers > 0)
+            {
+                holder.DrainTcs ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
+                drainTask = holder.DrainTcs.Task;
+            }
+            SignalWaitersLocked();
+        }
+
+        try { holder.Connection.Input?.ReleaseAllInputs(); } catch { }
+        DetachConnection(holder.Connection);
+
+        if (drainTask is not null)
+        {
+            try { await drainTask.WaitAsync(TimeSpan.FromSeconds(5)); } catch { }
+        }
+
+        try { await holder.Connection.DisconnectAsync(); }
+        catch { }
+        finally
+        {
+            try { await holder.Connection.DisposeAsync(); } catch { }
+        }
+    }
+
+    public void BindCheckpoint(string? checkpointId, string? name = null)
+    {
+        _ = name;
+        lock (gate)
+        {
             boundCheckpointId = string.IsNullOrWhiteSpace(checkpointId) ? null : checkpointId.Trim();
-            boundCheckpointName = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
         }
     }
 
@@ -157,78 +298,133 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
 
     internal async Task ReconnectAsync(
         ConsoleConnectionOptions newOptions,
-        IConsoleConnection newConnection,
+        Func<IConsoleConnection> createConnection,
         int waitForFirstFrameMs,
         bool wakeOnBlank,
         CancellationToken cancellationToken)
     {
-        using var opLock = await AcquireOperationLockAsync(cancellationToken);
-        IConsoleConnection oldConnection;
+        using var opLock = rollbackGateToken.Value is { Held: true }
+            ? null
+            : await AcquireOperationLockAsync(cancellationToken);
+
+        ConnectionHolder? oldHolder;
         lock (gate)
         {
             if (disposed) throw new ObjectDisposedException(nameof(ManagedConsoleSession));
-            oldConnection = connection;
+            oldHolder = connectionHolder;
         }
 
-        try { oldConnection.Input?.ReleaseAllInputs(); } catch { }
-        DetachConnection(oldConnection);
-        try { await oldConnection.DisconnectAsync(); }
-        catch { }
-        finally
+        await RetireAndDisposeConnectionAsync(oldHolder);
+
+        IConsoleConnection newConnection;
+        try
         {
-            try { await oldConnection.DisposeAsync(); } catch { }
+            newConnection = createConnection();
+        }
+        catch
+        {
+            lock (gate)
+            {
+                connected = false;
+                loginCompleted = false;
+                disconnected = true;
+                clipboardAvailable = false;
+                audioOutputAvailable = false;
+                audioInputAvailable = false;
+                SignalWaitersLocked();
+            }
+            throw;
         }
 
+        var newHolder = new ConnectionHolder(newConnection);
+        bool wasDisposed;
         lock (gate)
         {
-            connection = newConnection;
-            lastOptions = newOptions;
-            connected = false;
-            loginCompleted = false;
-            disconnected = false;
-            lastDisconnect = null;
-            guestWidth = 0;
-            guestHeight = 0;
-            lastFrameSequence = 0;
-            lastFrameTickMs = 0;
-            evictedUpToSequence = 0;
-            lastFrameIsBlank = true;
-            lastMarks = [];
-            lastMarksFrameSequence = 0;
-            lastMarksGuestWidth = 0;
-            lastMarksGuestHeight = 0;
-            cachedOcrEntries.Clear();
-            lastImageMapping = null;
-            lastClick = null;
-            clickTextMissStreak = 0;
-            unchangedInteractiveStreak = 0;
-            lastCursor = ConsoleCursorAnalyzer.Hidden(0);
-            cursorChangeCount = 0;
-            frameHistory.Clear();
-            AttachConnectionLocked(newConnection);
-            SignalWaitersLocked();
+            wasDisposed = disposed;
+            if (wasDisposed)
+            {
+                connected = false;
+                loginCompleted = false;
+                disconnected = true;
+                SignalWaitersLocked();
+            }
+            else
+            {
+                connectionHolder = newHolder;
+                lastBackendId = newConnection.BackendId;
+                lastOptions = newOptions;
+                connected = false;
+                loginCompleted = false;
+                disconnected = false;
+                lastDisconnect = null;
+                guestWidth = 0;
+                guestHeight = 0;
+                lastFrameSequence = 0;
+                lastFrameTickMs = 0;
+                evictedUpToSequence = 0;
+                lastFrameIsBlank = true;
+                lastMarks = [];
+                lastMarksFrameSequence = 0;
+                lastMarksGuestWidth = 0;
+                lastMarksGuestHeight = 0;
+                cachedOcrEntries.Clear();
+                lastImageMapping = null;
+                lastClick = null;
+                clickTextMissStreak = 0;
+                unchangedInteractiveStreak = 0;
+                lastCursor = ConsoleCursorAnalyzer.Hidden(0);
+                cursorChangeCount = 0;
+                frameHistory.Clear();
+                AttachConnectionLocked(newConnection);
+                SignalWaitersLocked();
+            }
         }
 
-        newConnection.Start();
-        if (waitForFirstFrameMs > 0)
-            await WaitForFirstFrameAsync(waitForFirstFrameMs, wakeOnBlank, cancellationToken);
+        if (wasDisposed)
+        {
+            try { await newConnection.DisposeAsync(); } catch { }
+            throw new ObjectDisposedException(nameof(ManagedConsoleSession));
+        }
+
+        try
+        {
+            newConnection.Start();
+            if (waitForFirstFrameMs > 0)
+                await WaitForFirstFrameAsync(waitForFirstFrameMs, wakeOnBlank, cancellationToken);
+        }
+        catch
+        {
+            await RetireAndDisposeConnectionAsync(newHolder);
+            lock (gate)
+            {
+                connected = false;
+                loginCompleted = false;
+                disconnected = true;
+                clipboardAvailable = false;
+                audioOutputAvailable = false;
+                audioInputAvailable = false;
+                SignalWaitersLocked();
+            }
+            throw;
+        }
     }
 
     public ConsoleSessionSnapshot Snapshot()
     {
         lock (gate)
         {
+            var conn = connectionHolder?.Connection;
             return new ConsoleSessionSnapshot(
                 SessionId,
                 VmId,
-                connection.BackendId,
-                connection.State.ToString(),
+                conn?.BackendId ?? lastBackendId,
+                conn?.State.ToString() ?? nameof(ConsoleConnectionState.Disconnected),
                 connected && !disconnected,
                 loginCompleted,
-                connection.Video?.SupportsResize == true,
-                connection.Clipboard?.IsAvailable == true || clipboardAvailable,
-                connection.AudioOutput?.IsAvailable == true || audioOutputAvailable,
-                connection.AudioInput?.IsAvailable == true || audioInputAvailable,
+                conn?.Video?.SupportsResize == true,
+                conn?.Clipboard?.IsAvailable == true || clipboardAvailable,
+                conn?.AudioOutput?.IsAvailable == true || audioOutputAvailable,
+                conn?.AudioInput?.IsAvailable == true || audioInputAvailable,
                 guestWidth,
                 guestHeight,
                 lastFrameSequence,
@@ -245,7 +441,7 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
     {
         lock (gate)
         {
-            bool available = connection.Clipboard?.IsAvailable == true || clipboardAvailable;
+            bool available = connectionHolder?.Connection.Clipboard?.IsAvailable == true || clipboardAvailable;
             return new ConsoleClipboardSnapshot(
                 available,
                 lastClipboardText is not null, lastClipboardText,
@@ -282,9 +478,6 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
             unchangedInteractiveStreak = 0;
         }
     }
-
-    public string? RecordActionAndCheckStuck(string action, int? guestX, int? guestY, bool changed, string? note = null)
-        => RecordActionWithBreaker(action, guestX, guestY, changed, note).Warning;
 
     public (string? Warning, bool CircuitBroken) RecordActionWithBreaker(string action, int? guestX, int? guestY, bool changed, string? note = null)
     {
@@ -346,7 +539,7 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
             {
                 if (guestWidth > 0 && guestHeight > 0) return (guestWidth, guestHeight);
             }
-            using var frame = Connection.Video?.CaptureFrame();
+            using var frame = CaptureFrameSafe();
             if (frame is not null)
             {
                 RecordFrame(frame);
@@ -420,9 +613,6 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
         return found ? merged : null;
     }
 
-    public Task<bool> WaitForFirstFrameAsync(int timeoutMs, CancellationToken cancellationToken)
-        => WaitForFirstFrameAsync(timeoutMs, wakeOnBlank: true, cancellationToken);
-
     public async Task<bool> WaitForFirstFrameAsync(int timeoutMs, bool wakeOnBlank, CancellationToken cancellationToken)
     {
         long deadline = Environment.TickCount64 + Math.Max(0, timeoutMs);
@@ -437,14 +627,18 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
                 await WaitUntilAsync(() => !lastFrameIsBlank || disconnected, extraWait, cancellationToken);
         }
 
-        if (wakeOnBlank && LastFrameIsBlank && !IsDisconnected && Connection.Input is { } input)
+        if (wakeOnBlank && LastFrameIsBlank && !IsDisconnected)
         {
-            try
+            using var connLease = TryLeaseConnection();
+            if (connLease?.Connection.Input is { } input)
             {
-                input.SendPointer(1, 1, ConsolePointerButton.None, false, 0);
-                input.SendPointer(2, 2, ConsolePointerButton.None, false, 0);
+                try
+                {
+                    input.SendPointer(1, 1, ConsolePointerButton.None, false, 0);
+                    input.SendPointer(2, 2, ConsolePointerButton.None, false, 0);
+                }
+                catch { }
             }
-            catch { }
         }
 
         if (LastFrameIsBlank && !IsDisconnected)
@@ -594,10 +788,23 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
         return item.Damage.IsEmpty || (long)item.Damage.Width * item.Damage.Height >= minChangedArea;
     }
 
-    private bool RecordFrame(ConsoleFrame frame)
+    private bool RecordFrame(ConsoleFrame frame) => RecordFrameCore(frame, forceBlankScan: true);
+
+    private bool RecordFrameCore(ConsoleFrame frame, bool forceBlankScan)
     {
         long now = Environment.TickCount64;
-        bool blank = ConsoleImageEncoder.IsBlankFrame(frame);
+        bool shouldScanBlank;
+        if (forceBlankScan)
+        {
+            shouldScanBlank = true;
+        }
+        else
+        {
+            lock (gate)
+                shouldScanBlank = lastFrameIsBlank || frame.HasFullDamage || guestWidth != frame.Width || guestHeight != frame.Height;
+        }
+
+        bool blank = shouldScanBlank && ConsoleImageEncoder.IsBlankFrame(frame);
         ConsoleFrameRegion damage = frame.HasFullDamage
             ? new ConsoleFrameRegion(0, 0, frame.Width, frame.Height)
             : frame.Damage;
@@ -630,7 +837,7 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
                 frameHistory.Enqueue(new FrameRecord(frame.Sequence, now, frame.Width, frame.Height, damage, dirtyRects));
                 SignalWaitersLocked();
             }
-            else if (guestWidth == 0 && frame.Width > 0)
+            else if (forceBlankScan && guestWidth == 0 && frame.Width > 0)
             {
                 guestWidth = frame.Width;
                 guestHeight = frame.Height;
@@ -725,46 +932,7 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
         }
     }
 
-    private void OnFrameReceived(ConsoleFrame frame)
-    {
-        long now = Environment.TickCount64;
-        bool shouldScanBlank;
-        lock (gate)
-            shouldScanBlank = lastFrameIsBlank || frame.HasFullDamage || guestWidth != frame.Width || guestHeight != frame.Height;
-        bool blank = shouldScanBlank && ConsoleImageEncoder.IsBlankFrame(frame);
-        ConsoleFrameRegion damage = frame.HasFullDamage
-            ? new ConsoleFrameRegion(0, 0, frame.Width, frame.Height)
-            : frame.Damage;
-        ConsoleFrameRegion[] dirtyRects = frame.HasFullDamage
-            ? [new ConsoleFrameRegion(0, 0, frame.Width, frame.Height)]
-            : (frame.DirtyRegions is { Count: > 0 } rects ? rects.ToArray() : (damage.IsEmpty ? [] : [damage]));
-
-        lock (gate)
-        {
-            if (frame.Sequence <= lastFrameSequence) return;
-            bool sizeChanged = (guestWidth > 0 && guestWidth != frame.Width) || (guestHeight > 0 && guestHeight != frame.Height);
-            if (sizeChanged)
-            {
-                frameHistory.Clear();
-                evictedUpToSequence = Math.Max(evictedUpToSequence, frame.Sequence - 1);
-                cachedOcrEntries.Clear();
-                lastImageMapping = null;
-            }
-
-            lastFrameSequence = frame.Sequence;
-            lastFrameTickMs = now;
-            guestWidth = frame.Width;
-            guestHeight = frame.Height;
-            lastFrameIsBlank = blank;
-            while (frameHistory.Count >= MaxFrameHistory)
-            {
-                var dropped = frameHistory.Dequeue();
-                if (dropped.Sequence > evictedUpToSequence) evictedUpToSequence = dropped.Sequence;
-            }
-            frameHistory.Enqueue(new FrameRecord(frame.Sequence, now, frame.Width, frame.Height, damage, dirtyRects));
-            SignalWaitersLocked();
-        }
-    }
+    private void OnFrameReceived(ConsoleFrame frame) => RecordFrameCore(frame, forceBlankScan: false);
 
     private void OnCursorChanged(ConsoleCursor? cursor)
     {
@@ -842,23 +1010,23 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        IConsoleConnection target;
+        ConnectionHolder? target;
         lock (gate)
         {
             if (disposed) return;
             disposed = true;
             disconnected = true;
-            target = connection;
+            target = connectionHolder;
+            connectionHolder = null;
             SignalWaitersLocked();
         }
 
-        try { target.Input?.ReleaseAllInputs(); } catch { }
-        DetachConnection(target);
-
-        try { await target.DisconnectAsync(); }
+        try
+        {
+            await RetireAndDisposeConnectionAsync(target);
+        }
         finally
         {
-            await target.DisposeAsync();
             operationGate.Dispose();
         }
     }

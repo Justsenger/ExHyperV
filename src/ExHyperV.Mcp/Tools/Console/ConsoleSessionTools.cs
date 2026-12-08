@@ -80,7 +80,7 @@ public sealed class ConsoleSessionTools
         this.textOnlyVision = launch?.TextOnlyVision == true;
     }
 
-    [McpServerTool(Name = "console_connect", Title = "Connect VM Console", Destructive = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_connect", Title = "Connect VM Console", Destructive = false, OpenWorld = false)]
     [Description("Open a VM console session, wait for connection and first non-blank frame (optionally nudging pointer to wake blank screens and enabling remote cursor shape tracking). Defaults to backend=auto (tries RdpEnhanced first, falls back to RdpBasic on handshake timeout or credential lock screen), and can create a baseline checkpoint via checkpointName for console_rollback.")]
     public Task<CallToolResult> Connect(
         [Description("Target virtual machine GUID.")] Guid vmId,
@@ -107,18 +107,23 @@ public sealed class ConsoleSessionTools
         await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
         if (connectTimeoutSeconds is < 1 or > 120) throw new ArgumentException(L.Get("Con_ConnectTimeoutRange"));
         if (waitForFirstFrameMs is < 0 or > 30000) throw new ArgumentException(L.Get("Con_WaitFirstFrameRange"));
+        ConsoleGeometry.ValidateImageOptions(imageFormat, imageQuality, maxImageWidth);
 
         if (queryVmState is not null)
         {
             VmState? vmState = await queryVmState(vmId, cancellationToken);
             if (vmState is VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.FastSaved or VmState.Hibernated)
-                throw new InvalidOperationException(L.Format("Con_ConnectVmNotRunning", vmState.Value));
+                throw new InvalidOperationException(L.Format("Con_ConnectVmNotRunning", FormatVmState(vmState.Value)));
         }
 
         string? boundCpId = null;
         string? boundCpName = null;
+        bool createdCheckpoint = false;
         if (!string.IsNullOrWhiteSpace(checkpointName))
+        {
             (boundCpId, boundCpName) = await createCheckpoint(vmId, checkpointName.Trim());
+            createdCheckpoint = !string.IsNullOrWhiteSpace(boundCpId);
+        }
 
         var options = new ConsoleConnectionOptions
         {
@@ -137,7 +142,7 @@ public sealed class ConsoleSessionTools
         }
         catch (Exception ex)
         {
-            if (boundCpId is not null)
+            if (createdCheckpoint && boundCpId is not null)
             {
                 try { await deleteCheckpoint(vmId, boundCpId); }
                 catch
@@ -149,7 +154,7 @@ public sealed class ConsoleSessionTools
         }
 
         var session = outcome.Session;
-        if (boundCpId is not null) session.BindCheckpoint(boundCpId, boundCpName);
+        if (createdCheckpoint && boundCpId is not null) session.BindCheckpoint(boundCpId, boundCpName);
 
         if (isLite)
         {
@@ -157,55 +162,78 @@ public sealed class ConsoleSessionTools
             if (maxImageWidth == 1280) maxImageWidth = 1024;
         }
 
-        var (image, marks) = await CaptureSessionVisualAsync(
-            session, includeScreenshot, imageFormat, imageQuality, maxImageWidth,
-            showGrid, showMarks, includeIcons, ocrLanguage, cancellationToken, retryBlank: true);
-
-        var connectSnap = session.Snapshot();
-        bool isRdpBasic = string.Equals(session.BackendId, ConsoleService.RdpBasicBackendId, StringComparison.Ordinal);
-        bool chineseImeActive = isRdpBasic
-            && await ConsoleVisualDetector.DetectChineseImeBadgeAsync(session, ocrEngine, connectSnap, cancellationToken);
-        object? capabilities = isLite
-            ? null
-            : new
-            {
-                clipboard = session.Connection.Clipboard is not null,
-                unicode = string.Equals(session.BackendId, ConsoleService.RdpEnhancedBackendId, StringComparison.Ordinal),
-                dynamicResize = session.Connection.Video?.SupportsResize == true,
-                audioOut = session.Connection.AudioOutput?.IsAvailable == true,
-                audioIn = session.Connection.AudioInput?.IsAvailable == true,
-                imeMode = chineseImeActive ? "chinese_ime_suspected" : "standard_or_unknown",
-                serialSessionCount = serialSessions is null ? 0 : Enumerable.Count(serialSessions.List()),
-                isoDeliveryCount = isoDeliveries is null ? 0 : Enumerable.Count(isoDeliveries.List()),
-                alternateChannels = new[] { "serial", "kvp", "iso" }
-            };
-        string? guidance = isRdpBasic
-            ? isLite
-                ? (chineseImeActive ? L.Get("Con_ConnectRdpBasicLiteImeGuidance") : null)
-                : L.Format("Con_ConnectRdpBasicGuidance", chineseImeActive ? L.Get("Con_ConnectImeToggleClause") : string.Empty)
-            : null;
-
-        var payload = new
+        bool completed = false;
+        try
         {
-            session = ConsoleGeometry.DescribeSession(connectSnap, isLite),
-            requestedBackend = outcome.RequestedBackend,
-            fallbackUsed = outcome.FallbackUsed,
-            fallbackReason = outcome.FallbackReason,
-            checkpointId = boundCpId,
-            checkpointName = boundCpName,
-            textOnlyVision,
-            capabilities,
-            guidance,
-            hasImage = image is not null,
-            marks = ConsoleGeometry.DescribeMarks(marks, isLite),
-            image = ConsoleGeometry.DescribeImage(image, isLite)
-        };
-        return image is not null
-            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
-            : ToolReply.Result(payload);
+            using var lease = sessions.Use(session.SessionId);
+            var (image, marks) = await CaptureSessionVisualAsync(
+                session, includeScreenshot, imageFormat, imageQuality, maxImageWidth,
+                showGrid, showMarks, includeIcons, ocrLanguage, cancellationToken, retryBlank: true);
+
+            var connectSnap = session.Snapshot();
+            bool isRdpBasic = string.Equals(session.BackendId, ConsoleService.RdpBasicBackendId, StringComparison.Ordinal);
+            bool chineseImeActive = isRdpBasic
+                && await ConsoleVisualDetector.DetectChineseImeBadgeAsync(session, ocrEngine, connectSnap, cancellationToken);
+            object? capabilities = isLite
+                ? null
+                : new
+                {
+                    clipboard = session.Connection.Clipboard is not null,
+                    unicode = string.Equals(session.BackendId, ConsoleService.RdpEnhancedBackendId, StringComparison.Ordinal),
+                    dynamicResize = session.Connection.Video?.SupportsResize == true,
+                    audioOut = session.Connection.AudioOutput?.IsAvailable == true,
+                    audioIn = session.Connection.AudioInput?.IsAvailable == true,
+                    imeMode = chineseImeActive ? "chinese_ime_suspected" : "standard_or_unknown",
+                    serialSessionCount = serialSessions is null ? 0 : Enumerable.Count(serialSessions.List()),
+                    isoDeliveryCount = isoDeliveries is null ? 0 : Enumerable.Count(isoDeliveries.List()),
+                    alternateChannels = new[] { "serial", "kvp", "iso" }
+                };
+            string? guidance = isRdpBasic
+                ? isLite
+                    ? (chineseImeActive ? L.Get("Con_ConnectRdpBasicLiteImeGuidance") : null)
+                    : L.Format("Con_ConnectRdpBasicGuidance", chineseImeActive ? L.Get("Con_ConnectImeToggleClause") : string.Empty)
+                : null;
+
+            var payload = new
+            {
+                session = ConsoleGeometry.DescribeSession(connectSnap, isLite),
+                requestedBackend = outcome.RequestedBackend,
+                fallbackUsed = outcome.FallbackUsed,
+                fallbackReason = outcome.FallbackReason,
+                checkpointId = boundCpId,
+                checkpointName = boundCpName,
+                textOnlyVision,
+                capabilities,
+                guidance,
+                hasImage = image is not null,
+                marks = ConsoleGeometry.DescribeMarks(marks, isLite),
+                image = ConsoleGeometry.DescribeImage(image, isLite)
+            };
+            var result = image is not null
+                ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
+                : ToolReply.Result(payload);
+            completed = true;
+            return result;
+        }
+        catch (Exception ex)
+        {
+            if (!completed)
+            {
+                try { await sessions.DisconnectAsync(session.SessionId); } catch { }
+                if (createdCheckpoint && boundCpId is not null)
+                {
+                    try { await deleteCheckpoint(vmId, boundCpId); }
+                    catch
+                    {
+                        throw new InvalidOperationException(L.Format("Con_CleanupOrphanCpWarning", ex.Message, boundCpId), ex);
+                    }
+                }
+            }
+            throw;
+        }
     });
 
-    [McpServerTool(Name = "console_reconnect", Title = "Reconnect VM Console In Place", Destructive = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_reconnect", Title = "Reconnect VM Console In Place", Destructive = false, OpenWorld = false)]
     [Description("Re-establish the console transport while preserving the existing sessionId after VM reboot, display driver transition, or disconnect, optionally switching between auto, RdpBasic, and RdpEnhanced.")]
     public Task<CallToolResult> Reconnect(
         [Description("sessionId returned by console_connect.")] Guid sessionId,
@@ -229,8 +257,11 @@ public sealed class ConsoleSessionTools
         requireAdministrator();
         if (connectTimeoutSeconds is < 1 or > 120) throw new ArgumentException(L.Get("Con_ConnectTimeoutRange"));
         if (waitForFirstFrameMs is < 0 or > 30000) throw new ArgumentException(L.Get("Con_WaitFirstFrameRange"));
+        ConsoleGeometry.ValidateImageOptions(imageFormat, imageQuality, maxImageWidth);
 
         using var lease = sessions.Use(sessionId);
+        var currentSession = (ManagedConsoleSession)lease.Value;
+        await scopeGuard.DemandVmIdAsync(currentSession.VmId, cancellationToken);
         var session = await sessions.ReconnectAsync(sessionId, backend, width, height, desktopScale, connectTimeoutSeconds, waitForFirstFrameMs, cancellationToken, wakeOnBlank);
         session.RecordScreenInspection();
         var (image, marks) = await CaptureSessionVisualAsync(
@@ -266,6 +297,8 @@ public sealed class ConsoleSessionTools
         using var lease = sessions.Use(sessionId);
         var session = (ManagedConsoleSession)lease.Value;
         Guid vmId = session.VmId;
+        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
+        using var opGate = await session.AcquireOperationGateAsync(cancellationToken);
         string targetCheckpointId = !string.IsNullOrWhiteSpace(checkpointId)
             ? checkpointId.Trim()
             : session.BoundCheckpointId ?? throw new ArgumentException(L.Get("Con_NoBoundCheckpoint"));
@@ -281,7 +314,6 @@ public sealed class ConsoleSessionTools
 
         var payload = new
         {
-            success = true,
             checkpointId = targetCheckpointId,
             checkpointName = appliedName,
             session = ConsoleGeometry.DescribeSession(reconnected.Snapshot(), isLite),
@@ -318,13 +350,19 @@ public sealed class ConsoleSessionTools
         }));
     });
 
-    [McpServerTool(Name = "console_disconnect", Title = "Disconnect VM Console", Destructive = false, OpenWorld = false)]
+    [McpServerTool(Name = "console_disconnect", Title = "Disconnect VM Console", Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Release all held keyboard and mouse inputs for the session, close the console connection, and remove the session handle.")]
     public Task<CallToolResult> Disconnect(
-        [Description("sessionId returned by console_connect.")] Guid sessionId) => ToolReply.Run(async () =>
-        ToolReply.Result(new { success = await sessions.DisconnectAsync(sessionId), sessionId }));
+        [Description("sessionId returned by console_connect.")] Guid sessionId,
+        CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
+    {
+        if (scopeGuard.IsRestricted)
+            await scopeGuard.DemandVmIdAsync(sessions.Get(sessionId).VmId, cancellationToken);
+        await sessions.DisconnectAsync(sessionId);
+        return ToolReply.Result(new { disconnected = true, sessionId });
+    });
 
-    [McpServerTool(Name = "console_resize", Title = "Resize Enhanced Console Session", Destructive = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_resize", Title = "Resize Enhanced Console Session", Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Dynamically resize guest desktop width, height, and DPI scale under RdpEnhanced. RdpBasic does not support dynamic display resize.")]
     public Task<CallToolResult> Resize(
         [Description("sessionId returned by console_connect.")] Guid sessionId,
@@ -351,6 +389,7 @@ public sealed class ConsoleSessionTools
 
         using var lease = sessions.Use(sessionId);
         var session = (ManagedConsoleSession)lease.Value;
+        await scopeGuard.DemandVmIdAsync(session.VmId, cancellationToken);
         using var opLock = await session.AcquireOperationLockAsync(cancellationToken);
 
         var video = session.Connection.Video ?? throw new InvalidOperationException(L.Get("Con_NoVideoChannel"));
@@ -430,13 +469,27 @@ public sealed class ConsoleSessionTools
         return (image, marksWithImage);
     }
 
+    private static string FormatVmState(VmState state) => state switch
+    {
+        VmState.PoweredOff => L.Get("VmState_PoweredOff"),
+        VmState.Saved => L.Get("VmState_Saved"),
+        VmState.Suspended => L.Get("VmState_Suspended"),
+        VmState.FastSaved => L.Get("VmState_FastSaved"),
+        VmState.Hibernated => L.Get("VmState_Hibernated"),
+        VmState.Running => L.Get("VmState_Running"),
+        VmState.Starting => L.Get("VmState_Starting"),
+        VmState.Stopping => L.Get("VmState_Stopping"),
+        _ => L.Get("VmState_Other")
+    };
+
     private static async Task<VmState?> QueryVmStateCoreAsync(VmQueryService queryService, Guid vmId, CancellationToken cancellationToken)
     {
         try
         {
             var reply = await queryService.QueryAsync(new VmQueryRequest([VmIdentityFields.State], [vmId]), cancellationToken);
             if (!reply.HasData || reply.Data.VirtualMachines.Count == 0) return null;
-            return reply.Data.VirtualMachines[0].Get(VmIdentityFields.State)?.Value is VmState state ? state : null;
+            var cell = reply.Data.VirtualMachines[0].Get(VmIdentityFields.State);
+            return cell is { HasValue: true } ? cell.Value : null;
         }
         catch { return null; }
     }

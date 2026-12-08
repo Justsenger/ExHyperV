@@ -57,9 +57,12 @@ public sealed class McpLaunchOptions
                 var selected = args[index].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
                 if (selected.Length == 0 || selected.Any(value => !new[] { "core", "host", "vm", "devices", "console", "utilities" }.Contains(value)))
                     throw new ArgumentException(L.Get("Err_InvalidToolsets"));
-                toolsets = new(selected.Append("core"), StringComparer.Ordinal);
+                toolsets = new(selected, StringComparer.Ordinal);
             }
         }
+
+        if (profile == "vm-ops")
+            toolsets.Remove("console");
 
         string normalizedLang = L.NormalizePreference(langArg ?? Environment.GetEnvironmentVariable("EXHYPERV_MCP_LANG"));
         if (langArg is not null || Environment.GetEnvironmentVariable("EXHYPERV_MCP_LANG") is not null)
@@ -74,10 +77,14 @@ public sealed class McpLaunchOptions
                 .ToArray();
 
         if (explicitIsoRoots is { Length: 0 } || allowedIsoArg is not null && explicitIsoRoots is null)
-            throw new ArgumentException(L.Get("Iso_BlankPath"));
+            throw new ArgumentException(L.Get("Err_InvalidAllowedIsoPaths"));
 
-        string? rawVmAllowlist = vmAllowlistArg ?? Environment.GetEnvironmentVariable("EXHYPERV_MCP_VM_ALLOWLIST");
+        string? envVmAllowlist = Environment.GetEnvironmentVariable("EXHYPERV_MCP_VM_ALLOWLIST");
+        bool hasExplicitVmAllowlist = vmAllowlistArg is not null || envVmAllowlist is { Length: > 0 };
+        string? rawVmAllowlist = vmAllowlistArg ?? envVmAllowlist;
         string[]? vmAllowlist = ParseVmAllowlist(rawVmAllowlist);
+        if (hasExplicitVmAllowlist && vmAllowlist is null)
+            throw new ArgumentException(L.Get("Err_InvalidVmAllowlist"));
 
         if (transport is not ("stdio" or "http")) throw new ArgumentException(L.Get("Err_InvalidTransport"));
         if (transport == "stdio")
@@ -130,8 +137,15 @@ public sealed class McpLaunchOptions
             throw new ArgumentException(L.Get("Scope_AllowlistTooMany"));
         foreach (string entry in entries)
         {
-            if (!Guid.TryParse(entry, out _))
+            if (Guid.TryParse(entry, out var parsed))
+            {
+                if (parsed == Guid.Empty)
+                    throw new ArgumentException(L.Get("Err_InvalidVmAllowlistZeroGuid"));
+            }
+            else
+            {
                 VmScopeGuard.ValidateWildcardPattern(entry);
+            }
         }
         return entries;
     }

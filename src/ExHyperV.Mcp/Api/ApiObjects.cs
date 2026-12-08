@@ -1,4 +1,7 @@
+using ExHyperV.Mcp.Console;
 using ExHyperV.Mcp.Localization;
+using ExHyperV.Mcp.Vm;
+using ExHyperV.Models;
 using ExHyperV.Services;
 
 namespace ExHyperV.Mcp.Api;
@@ -23,6 +26,7 @@ public sealed class ApiObjects
     private bool stopping;
 
     public int Count { get { lock (gate) return entries.Count; } }
+    internal bool IsStopping { get { lock (gate) return stopping; } }
     internal int CountOf<T>() { lock (gate) return entries.Values.Count(entry => entry.Value is T); }
     internal T[] ValuesOf<T>() { lock (gate) return entries.Values.Where(entry => !entry.Releasing).Select(entry => entry.Value).OfType<T>().ToArray(); }
 
@@ -167,13 +171,15 @@ public sealed class ApiObjects
         { handle = pair.Key, type = ApiCatalog.TypeName(pair.Value.Value.GetType()), owned = pair.Value.Owned, activeCalls = pair.Value.Uses }).ToArray();
     }
 
-    public async Task<object> ReleaseAsync(Guid id)
+    public async Task<object> ReleaseAsync(Guid handle, bool allowManagedCoordinators = true)
     {
         Entry entry;
         lock (gate)
         {
-            _ = Get(id);
-            entry = entries[id];
+            _ = Get(handle);
+            entry = entries[handle];
+            if (!allowManagedCoordinators && GetDedicatedReleaseTool(entry.Value) is { } dedicatedToolName)
+                throw new InvalidOperationException(L.Format("Obj_ManagedHandleUseDedicatedTool", handle, dedicatedToolName));
             if (entry.Uses != 0) throw new InvalidOperationException(L.Get("Obj_BusyActiveCalls"));
             entry.Releasing = true;
         }
@@ -184,7 +190,10 @@ public sealed class ApiObjects
                 if (entry.Value is GpuDeploymentSession gpu)
                 {
                     var result = await gpu.CancelAsync();
-                    if (result.HasPendingCleanup || result.OutcomeUnknown)
+                    if (result.HasPendingCleanup
+                        || result.OutcomeUnknown
+                        || result.State == GpuDeploymentState.CleanupRequired
+                        || !string.IsNullOrEmpty(result.CleanupError))
                         throw new InvalidOperationException(L.Format("Obj_GpuCleanupPending", result.CleanupError ?? result.Error));
                 }
                 if (entry.Value is IAsyncDisposable asyncDisposable) await asyncDisposable.DisposeAsync();
@@ -194,14 +203,23 @@ public sealed class ApiObjects
             }
             lock (gate)
             {
-                entries.Remove(id); identities.Remove(entry.Value);
+                entries.Remove(handle); identities.Remove(entry.Value);
                 // Borrowed children are invalid once their owning parent has been released.
-                InvalidateChildren(id);
+                InvalidateChildren(handle);
             }
-            return new { success = true, handle = id };
+            return new { handle };
         }
         catch { lock (gate) entry.Releasing = false; throw; }
     }
+
+    private static string? GetDedicatedReleaseTool(object value) => value switch
+    {
+        ManagedConsoleSession => "console_disconnect",
+        ManagedSerialSession => "console_serial_disconnect",
+        ManagedTempIsoDelivery => "vm_iso_eject_files",
+        GpuDeploymentSession => "gpu_deployment_release",
+        _ => null
+    };
 
     private void InvalidateChildren(Guid parent)
     {

@@ -34,7 +34,6 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
             || $"{field.Id} {field.Name} {field.Category}".Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
         return ToolReply.Result(new
         {
-            success = true,
             total = fields.Length,
             offset,
             limit,
@@ -70,8 +69,25 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
             : requestedIds;
         var selected = queryIds
             .Select(id => VmQueryFields.Find(id) ?? throw new ArgumentException(L.Format("Vm_InvalidQueryField", id))).ToArray();
+        if (effectiveVmIds is null || effectiveVmIds.Length > 0) ToolReply.RequireAdministrator();
+        if (scopeGuard.IsRestricted && effectiveVmIds is { Length: > 0 })
+        {
+            var allowedIds = new List<Guid>(effectiveVmIds.Length);
+            foreach (Guid id in effectiveVmIds.Distinct())
+            {
+                if (id == Guid.Empty) continue;
+                try
+                {
+                    await scopeGuard.DemandVmIdAsync(id, cancellationToken);
+                    allowedIds.Add(id);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
+            effectiveVmIds = allowedIds.ToArray();
+        }
         var request = new VmQueryRequest(selected, effectiveVmIds);
-        if (request.VmIds?.Count != 0) ToolReply.RequireAdministrator();
         await queryGate.WaitAsync(cancellationToken);
         ApiResponse<VmQueryResult> response;
         try { response = await query.QueryAsync(request, cancellationToken); }
@@ -133,7 +149,7 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
     public Task<CallToolResult> MemoryGet(Guid vmId) => ToolReply.Run(async () =>
         ToolReply.From(await VmMemoryService.GetVmMemorySettingsAsync(await RequireScopedVmIdAsync(vmId))));
 
-    [McpServerTool(Name = "vm_memory_set", Title = "Update VM Memory Settings", Destructive = true, OpenWorld = false)]
+    [McpServerTool(Name = "vm_memory_set", Title = "Update VM Memory Settings", Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Update only the specified memory fields while preserving unspecified ones. Sizes are in MiB and validated by Core.")]
     public Task<CallToolResult> MemorySet(
         Guid vmId,
@@ -161,7 +177,7 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
     public Task<CallToolResult> ProcessorGet(Guid vmId) => ToolReply.Run(async () =>
         ToolReply.From(await VmProcessorService.GetVmProcessorAsync(await RequireScopedVmIdAsync(vmId))));
 
-    [McpServerTool(Name = "vm_processor_set", Title = "Update VM Processor Settings", Destructive = true, OpenWorld = false)]
+    [McpServerTool(Name = "vm_processor_set", Title = "Update VM Processor Settings", Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Update only the specified processor fields. Ratios use 0.001% units where 100000 equals 100%.")]
     public Task<CallToolResult> ProcessorSet(
         Guid vmId,
@@ -189,7 +205,7 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
     public Task<CallToolResult> Power(Guid vmId, VmPowerAction action) => ToolReply.Run(async () =>
         ToolReply.From(await VmPowerService.ExecuteControlActionAsync(await RequireScopedVmIdAsync(vmId), action)));
 
-    [McpServerTool(Name = "vm_rename", Title = "Rename Virtual Machine", Destructive = true, OpenWorld = false)]
+    [McpServerTool(Name = "vm_rename", Title = "Rename Virtual Machine", Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Locate a virtual machine by its stable GUID and rename it.")]
     public Task<CallToolResult> Rename(Guid vmId, string newName) => ToolReply.Run(async () =>
     {
@@ -197,6 +213,10 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         scopeGuard.DemandVmName(newName);
         return ToolReply.From(await VmEditService.RenameVmAsync(valid, newName));
     });
+
+    [McpServerTool(Name = "vm_creation_options", Title = "Get VM Creation Options", ReadOnly = true, OpenWorld = false)]
+    [Description("Read host default VM/VHD paths, supported configuration versions, isolation modes, and virtual switches before calling vm_create.")]
+    public static Task<CallToolResult> CreationOptions() => ToolReply.Management(async () => ToolReply.From(await VmCreateService.GetCreationOptionsAsync()));
 
     [McpServerTool(Name = "vm_create", Title = "Create Virtual Machine", Destructive = true, OpenWorld = false)]
     [Description("Create a virtual machine after checking vm_creation_options. Path is the configuration root, MemoryMiB is in MiB, DiskSizeGiB is in GiB, DiskMode is 0 (new), 1 (existing), or 2 (attach later). SwitchId takes a switch GUID or null for disconnected.")]
@@ -206,6 +226,28 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         ArgumentNullException.ThrowIfNull(parameters);
         ToolReply.RequireAdministrator();
         scopeGuard.DemandVmName(parameters.Name);
+        if (scopeGuard.IsRestricted && !string.IsNullOrWhiteSpace(parameters.Name))
+        {
+            string trimmedName = parameters.Name.Trim();
+            bool renamedAllowed = true;
+            try { scopeGuard.DemandVmName($"{trimmedName} (2)"); }
+            catch (UnauthorizedAccessException) { renamedAllowed = false; }
+
+            if (!renamedAllowed)
+            {
+                await queryGate.WaitAsync();
+                ApiResponse<VmQueryResult> existing;
+                try { existing = await query.QueryAsync(new VmQueryRequest([VmIdentityFields.Name], null)); }
+                finally { queryGate.Release(); }
+
+                if (existing.Success && existing.Data is not null
+                    && existing.Data.VirtualMachines.Any(row =>
+                        string.Equals(ReadQueryCell(row, "Identity.Name")?.ToString(), trimmedName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    throw new UnauthorizedAccessException(L.Format("Vm_CreateNameConflictAllowlist", trimmedName));
+                }
+            }
+        }
         parameters = (VmCreationParameters)LocalFilePaths.NormalizeModel(parameters, launch?.AllowedIsoPaths)!;
         var result = await VmCreateService.CreateVirtualMachineAsync(parameters);
         return ToolReply.Result(result, !result.Success);

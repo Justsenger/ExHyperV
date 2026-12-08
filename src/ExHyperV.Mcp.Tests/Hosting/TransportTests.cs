@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Tests.Fakes;
@@ -29,7 +31,7 @@ public sealed class TransportTests
         await using var client = await McpClient.CreateAsync(new StdioClientTransport(new()
         {
             Command = Exe,
-            Arguments = ["--read-only", "--toolsets", "vm"],
+            Arguments = ["--read-only", "--toolsets", "vm,core"],
             EnvironmentVariables = new Dictionary<string, string?> { ["EXHYPERV_MCP_STATE_DIRECTORY"] = directory }
         }), cancellationToken: timeout.Token);
 
@@ -161,6 +163,149 @@ public sealed class TransportTests
         finally
         {
             Environment.SetEnvironmentVariable("EXHYPERV_MCP_TOKEN", string.IsNullOrEmpty(prevToken) ? null : prevToken);
+        }
+    }
+
+    private static async Task<(int ExitCode, string Stdout, string Stderr)> RunMcpCliAsync(
+        string[] args,
+        Dictionary<string, string?>? envOverrides = null)
+    {
+        var psi = new ProcessStartInfo(Exe)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+        foreach (string arg in args)
+            psi.ArgumentList.Add(arg);
+        if (envOverrides is not null)
+        {
+            foreach (var (k, v) in envOverrides)
+            {
+                if (v is null) psi.Environment.Remove(k);
+                else psi.Environment[k] = v;
+            }
+        }
+
+        using var proc = Process.Start(psi)!;
+        var stdoutTask = proc.StandardOutput.ReadToEndAsync();
+        var stderrTask = proc.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await proc.WaitForExitAsync(timeout.Token);
+        return (proc.ExitCode, await stdoutTask, await stderrTask);
+    }
+
+    [TestMethod]
+    public async Task CliRejectsInvalidArgumentsAndLanHttpWithoutTokenWithExitCode2AndEmptyStdout()
+    {
+        string[][] invalidCases =
+        [
+            ["--unknown"],
+            ["--bogus", "--help"],
+            ["--lang", "-v"]
+        ];
+
+        foreach (string[] caseArgs in invalidCases)
+        {
+            var (exitCode, stdout, stderr) = await RunMcpCliAsync(caseArgs);
+            Assert.AreEqual(2, exitCode, $"Args [{string.Join(' ', caseArgs)}] should exit 2, stderr={stderr}");
+            Assert.AreEqual(string.Empty, stdout, $"Args [{string.Join(' ', caseArgs)}] must keep stdout empty.");
+            Assert.IsFalse(string.IsNullOrWhiteSpace(stderr), $"Args [{string.Join(' ', caseArgs)}] must report error to stderr.");
+        }
+
+        var lanResult = await RunMcpCliAsync(
+            ["--transport", "http", "--url", "http://0.0.0.0:5188"],
+            new Dictionary<string, string?> { ["EXHYPERV_MCP_TOKEN"] = null });
+        Assert.AreEqual(2, lanResult.ExitCode, lanResult.Stderr);
+        Assert.AreEqual(string.Empty, lanResult.Stdout);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(lanResult.Stderr));
+    }
+
+    [TestMethod]
+    public async Task CliUtilityCommandsVerifyContractsVersionAndApiCatalogExitZero()
+    {
+        var verify = await RunMcpCliAsync(["--verify-contracts"]);
+        Assert.AreEqual(0, verify.ExitCode, verify.Stderr);
+        Assert.AreEqual(64, verify.Stdout.Trim().Length, verify.Stdout);
+
+        string expectedVersion = typeof(ApiCatalog).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? typeof(ApiCatalog).Assembly.GetName().Version?.ToString()
+            ?? string.Empty;
+        var version = await RunMcpCliAsync(["--version"]);
+        Assert.AreEqual(0, version.ExitCode, version.Stderr);
+        Assert.Contains(expectedVersion, version.Stdout);
+
+        var catalog = await RunMcpCliAsync(["--api-catalog"]);
+        Assert.AreEqual(0, catalog.ExitCode, catalog.Stderr);
+        using var doc = JsonDocument.Parse(catalog.Stdout);
+        Assert.IsTrue(doc.RootElement.GetProperty("types").GetInt32() > 0);
+        Assert.IsTrue(doc.RootElement.GetProperty("members").GetInt32() > 0);
+        Assert.IsTrue(doc.RootElement.GetProperty("entries").GetArrayLength() > 0);
+    }
+
+    [TestMethod]
+    public async Task StdioInitializeToolsListAndCleanExitProducesEmptyStderrAndMatchesAssemblyVersion()
+    {
+        string expectedVersion = typeof(ApiCatalog).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? typeof(ApiCatalog).Assembly.GetName().Version?.ToString()
+            ?? string.Empty;
+
+        var psi = new ProcessStartInfo(Exe)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+        psi.Environment["EXHYPERV_MCP_STATE_DIRECTORY"] = directory;
+
+        using var proc = Process.Start(psi)!;
+        var stderrTask = proc.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        try
+        {
+            string initRequest = """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test-client","version":"1.0"}}}""";
+            await proc.StandardInput.WriteLineAsync(initRequest.AsMemory(), timeout.Token);
+            await proc.StandardInput.FlushAsync(timeout.Token);
+
+            string? initLine = await proc.StandardOutput.ReadLineAsync(timeout.Token);
+            Assert.IsNotNull(initLine, "Expected initialize response line on stdout.");
+            using (var initDoc = JsonDocument.Parse(initLine))
+            {
+                string serverVersion = initDoc.RootElement.GetProperty("result").GetProperty("serverInfo").GetProperty("version").GetString()!;
+                Assert.AreEqual(expectedVersion, serverVersion);
+            }
+
+            string initializedNotif = """{"jsonrpc":"2.0","method":"notifications/initialized","params":{}}""";
+            await proc.StandardInput.WriteLineAsync(initializedNotif.AsMemory(), timeout.Token);
+            string listRequest = """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""";
+            await proc.StandardInput.WriteLineAsync(listRequest.AsMemory(), timeout.Token);
+            await proc.StandardInput.FlushAsync(timeout.Token);
+
+            string? listLine = await proc.StandardOutput.ReadLineAsync(timeout.Token);
+            Assert.IsNotNull(listLine, "Expected tools/list response line on stdout.");
+            using (var listDoc = JsonDocument.Parse(listLine))
+            {
+                Assert.IsTrue(listDoc.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength() >= 60);
+            }
+
+            proc.StandardInput.Close();
+            await proc.WaitForExitAsync(timeout.Token);
+            string stderr = await stderrTask;
+            Assert.AreEqual(0, proc.ExitCode, $"Expected clean exit 0, got {proc.ExitCode}. stderr: {stderr}");
+            Assert.AreEqual(string.Empty, stderr, $"Normal stdio session must produce completely empty stderr, got: {stderr}");
+        }
+        finally
+        {
+            if (!proc.HasExited) proc.Kill(entireProcessTree: true);
         }
     }
 }

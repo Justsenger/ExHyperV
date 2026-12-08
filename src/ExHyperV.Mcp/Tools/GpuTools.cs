@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
@@ -14,17 +15,31 @@ namespace ExHyperV.Mcp.Tools;
 public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryService query, VmScopeGuard? scopeGuard = null, McpLaunchOptions? launch = null)
 {
     private readonly VmScopeGuard scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
+    private readonly ConcurrentDictionary<Guid, Guid> sessionVmIds = new();
 
     private static CallToolResult Snapshot(GpuDeploymentSnapshot status) => ToolReply.Result(status,
-        status.State is GpuDeploymentState.Failed or GpuDeploymentState.CleanupRequired);
+        status.State is GpuDeploymentState.Failed or GpuDeploymentState.CleanupRequired || status.OutcomeUnknown);
+
+    private async Task DemandSessionVmScopeAsync(Guid sessionId, GpuDeploymentSession session, CancellationToken cancellationToken)
+    {
+        if (!scopeGuard.IsRestricted) return;
+        if (sessionVmIds.TryGetValue(sessionId, out Guid vmId)
+            || (session.GetStatus().Recovery?.VmId is Guid recoveryVmId && (vmId = recoveryVmId) != Guid.Empty))
+        {
+            await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
+            return;
+        }
+        throw new UnauthorizedAccessException(L.Get("Scope_VmNotAllowed"));
+    }
 
     private Task<CallToolResult> Change(Guid sessionId, Func<GpuDeploymentSession, Task<GpuDeploymentSnapshot>> operation,
-        CancellationToken cancellationToken) => ToolReply.Run(async () =>
+        CancellationToken cancellationToken, bool linkCancellation = true) => ToolReply.Run(async () =>
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var lease = sessions.Use(sessionId);
         var session = sessions.Get(sessionId);
-        using var registration = cancellationToken.Register(session.RequestCancellation);
+        await DemandSessionVmScopeAsync(sessionId, session, cancellationToken);
+        using var registration = linkCancellation ? cancellationToken.Register(session.RequestCancellation) : default;
         return Snapshot(await operation(session));
     });
 
@@ -94,12 +109,19 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
         var name = target.Data.VirtualMachines.SingleOrDefault()?.Get(VmIdentityFields.Name);
         if (name?.HasValue != true) return ToolReply.Error(L.Get("Gpu_VmNameReadFailed"), ApiErrorKind.NotFound);
         cancellationToken.ThrowIfCancellationRequested();
-        return Snapshot(sessions.Add(new GpuDeploymentSession(vmId, name.Value!, selectedList, gpu, query, mode)));
+        var created = sessions.Add(new GpuDeploymentSession(vmId, name.Value!, selectedList, gpu, query, mode));
+        sessionVmIds[created.SessionId] = vmId;
+        return Snapshot(created);
     });
 
     [McpServerTool(Name = "gpu_deployment_status", Title = "Get GPU Deployment Status", ReadOnly = true, OpenWorld = false)]
     [Description("Read deployment session status, PendingDecision prompt, and AllowedActions.")]
-    public Task<CallToolResult> Status(Guid sessionId) => ToolReply.Run(() => Task.FromResult(Snapshot(sessions.Get(sessionId).GetStatus())));
+    public Task<CallToolResult> Status(Guid sessionId, CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
+    {
+        var session = sessions.Get(sessionId);
+        await DemandSessionVmScopeAsync(sessionId, session, cancellationToken);
+        return Snapshot(session.GetStatus());
+    });
 
     [McpServerTool(Name = "gpu_deployment_start", Title = "Start GPU Deployment", Destructive = true, OpenWorld = false)]
     [Description("Advance the Core GPU deployment state machine until a decision is required or deployment finishes.")]
@@ -126,7 +148,7 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
     public Task<CallToolResult> Back(Guid sessionId, Guid requestId, CancellationToken cancellationToken = default) =>
         Change(sessionId, session => session.SubmitDecisionAsync(new GpuBackToPartitions(requestId)), cancellationToken);
 
-    [McpServerTool(Name = "gpu_deployment_linux_bundle", Title = "Select Linux GPU-PV Bundle", Destructive = true, OpenWorld = false)]
+    [McpServerTool(Name = "gpu_deployment_linux_bundle", Title = "Select Linux GPU-PV Bundle", Destructive = true, OpenWorld = true)]
     [Description("Select online download or a local .zip bundle when waiting on SelectLinuxBundle.")]
     public Task<CallToolResult> LinuxBundle(Guid sessionId, Guid requestId, GpuLinuxBundleSource source,
         [Description("Local .zip bundle path when source is LocalFile, or null when Online.")] string? localBundlePath = null,
@@ -153,15 +175,21 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
     [McpServerTool(Name = "gpu_deployment_retry_cleanup", Title = "Retry GPU Deployment Cleanup", Destructive = true, OpenWorld = false)]
     [Description("Retry cleanup when AllowedActions includes RetryCleanup.")]
     public Task<CallToolResult> RetryCleanup(Guid sessionId, CancellationToken cancellationToken = default) =>
-        Change(sessionId, session => session.RetryCleanupAsync(), cancellationToken);
+        Change(sessionId, session => session.RetryCleanupAsync(), cancellationToken, linkCancellation: false);
 
     [McpServerTool(Name = "gpu_deployment_reconcile", Title = "Reconcile GPU Deployment State", Destructive = false, OpenWorld = false)]
     [Description("Verify live VM GPU state against the deployment journal when AllowedActions includes Reconcile.")]
     public Task<CallToolResult> Reconcile(Guid sessionId, CancellationToken cancellationToken = default) =>
-        Change(sessionId, session => session.ReconcileAsync(), cancellationToken);
+        Change(sessionId, session => session.ReconcileAsync(), cancellationToken, linkCancellation: false);
 
     [McpServerTool(Name = "gpu_deployment_release", Title = "Release GPU Deployment Session", Destructive = false, OpenWorld = false)]
     [Description("Release a finished GPU deployment session handle once cleanup state is resolved.")]
-    public Task<CallToolResult> Release(Guid sessionId) => ToolReply.Run(async () =>
-        ToolReply.Result(new { success = await sessions.ReleaseAsync(sessionId), sessionId }));
+    public Task<CallToolResult> Release(Guid sessionId, CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
+    {
+        var session = sessions.Get(sessionId);
+        await DemandSessionVmScopeAsync(sessionId, session, cancellationToken);
+        await sessions.ReleaseAsync(sessionId);
+        sessionVmIds.TryRemove(sessionId, out _);
+        return ToolReply.Result(new { released = true, sessionId });
+    });
 }

@@ -1,6 +1,10 @@
+using System.IO.Compression;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Xml.Linq;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Hosting;
+using ExHyperV.Models;
 using ExHyperV.Services;
 
 namespace ExHyperV.Mcp.Tests.Api;
@@ -34,7 +38,12 @@ public sealed class ContractTests
     [TestMethod]
     public void ReadOnlyAndToolsetFiltersRemoveWriteAndUnrelatedTools()
     {
-        var tools = ToolRegistry.Create(McpLaunchOptions.Parse(["--read-only", "--toolsets", "host"]));
+        var hostOnly = ToolRegistry.Create(McpLaunchOptions.Parse(["--toolsets", "host"]));
+        Assert.IsTrue(hostOnly.Any(tool => tool.ProtocolTool.Name == "host_hyperv_status"));
+        Assert.IsFalse(hostOnly.Any(tool => tool.ProtocolTool.Name.StartsWith("core_", StringComparison.Ordinal)),
+            "--toolsets host must never expose core_* reflection tools.");
+
+        var tools = ToolRegistry.Create(McpLaunchOptions.Parse(["--read-only", "--toolsets", "core,host"]));
         Assert.IsTrue(tools.Any(tool => tool.ProtocolTool.Name == "host_hyperv_status"));
         Assert.IsFalse(tools.Any(tool => tool.ProtocolTool.Name is "vm_power" or "gpu_deployment_start" or "core_api_call" or "core_api_set"));
         Assert.IsTrue(tools.All(tool => tool.ProtocolTool.Annotations?.ReadOnlyHint == true || ToolRegistry.IsCleanup(tool.ProtocolTool.Name)));
@@ -108,9 +117,7 @@ public sealed class ContractTests
     public void DocumentationProseDoesNotChangeExecutionPolicyOrContractFingerprint()
     {
         var original = new ApiCatalog();
-        using var stream = typeof(ApiCatalog).Assembly.GetManifestResourceStream("Core.API.json")!;
-        using var reader = new StreamReader(stream);
-        var data = System.Text.Json.Nodes.JsonNode.Parse(reader.ReadToEnd())!;
+        var data = System.Text.Json.Nodes.JsonNode.Parse(ApiCatalog.ReadResource("Core.API.json"))!;
         foreach (var type in data["types"]!.AsArray())
         {
             type!["area"] = "改写后的分类标题";
@@ -185,5 +192,88 @@ public sealed class ContractTests
         });
         var packet = (ConsoleAudioPacket)codec.Decode(argument, typeof(ConsoleAudioPacket))!;
         CollectionAssert.AreEqual(samples, packet.CopySamples());
+    }
+
+    [TestMethod]
+    public void VmOpsProfileBlocksConsoleServiceAndAllConsoleCoreMembers()
+    {
+        var catalog = new ApiCatalog();
+        var policy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--profile", "vm-ops"]));
+
+        var consoleMembers = catalog.Members.Values
+            .Where(member => catalog.Group(member) == "console")
+            .ToArray();
+        Assert.IsTrue(consoleMembers.Length > 0, "Expected console group members in ApiCatalog.");
+        Assert.IsTrue(consoleMembers.Any(m => (m as Type ?? m.DeclaringType) == typeof(ConsoleService)),
+            "ConsoleService must belong to console group.");
+
+        foreach (var member in consoleMembers)
+        {
+            string id = ApiCatalog.Id(member);
+            Assert.IsFalse(policy.Visible(member), $"vm-ops profile must hide console member {id}.");
+            Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(member), $"vm-ops profile must deny console member {id}.");
+        }
+    }
+
+    [TestMethod]
+    public void ApiValuePolicyHasIdentityCoversAllCoreIdentityTypesAndRoundTripsHandle()
+    {
+        Type[] identityTypes =
+        [
+            typeof(BootOrderItem),
+            typeof(CheckpointNode),
+            typeof(DiskPartitionInfo),
+            typeof(HostDiskInfo),
+            typeof(HostGpuInfo),
+            typeof(PcieAssignmentTarget),
+            typeof(PcieDeviceInfo),
+            typeof(SwitchUpstreamAdapter),
+            typeof(VmGpuAssignment),
+            typeof(VmGpuRepairService.StaleGpuPartition),
+            typeof(VmImportPreview),
+            typeof(VmNetworkAdapter),
+            typeof(VmPcieDeviceSetting),
+            typeof(VmQueryField),
+            typeof(VmScreenshotImage),
+            typeof(VmStorageAttachment)
+        ];
+
+        var catalog = new ApiCatalog();
+        var objects = new ApiObjects();
+        var codec = new ApiCodec(catalog, objects);
+
+        foreach (Type type in identityTypes)
+        {
+            Assert.IsTrue(ApiValuePolicy.HasIdentity(type), $"{type.FullName} must be treated as Core identity.");
+            object instance = type == typeof(VmQueryField)
+                ? VmIdentityFields.Name
+                : RuntimeHelpers.GetUninitializedObject(type);
+            var packed = JsonSerializer.SerializeToElement(codec.Pack(instance, owned: false));
+            Assert.IsTrue(packed.TryGetProperty("$handle", out var handleProp), $"{type.Name} Pack must include $handle.");
+            Assert.IsTrue(handleProp.TryGetGuid(out Guid handle) && handle != Guid.Empty, $"{type.Name} $handle must be valid GUID.");
+            object? decoded = codec.Decode(packed, type);
+            Assert.AreSame(instance, decoded, $"{type.Name} Decode via $handle must return original instance.");
+        }
+    }
+
+    [TestMethod]
+    public void EmbeddedCoreBrotliResourcesAndContractHashAreValid()
+    {
+        var assembly = typeof(ApiCatalog).Assembly;
+        foreach (string name in new[] { "Core.API.md.br", "Core.API.json.br", "Core.XML.br", "Core.Contracts.sha256" })
+        {
+            using var stream = assembly.GetManifestResourceStream(name);
+            Assert.IsNotNull(stream, $"Missing embedded resource: {name}");
+            Assert.IsTrue(stream.Length > 0, $"Embedded resource is empty: {name}");
+        }
+
+        using var xmlBr = assembly.GetManifestResourceStream("Core.XML.br")!;
+        using var brotli = new BrotliStream(xmlBr, CompressionMode.Decompress);
+        var doc = XDocument.Load(brotli);
+        Assert.AreEqual("doc", doc.Root?.Name.LocalName);
+        var vmQueryDoc = doc.Descendants("member")
+            .FirstOrDefault(m => string.Equals((string?)m.Attribute("name"), "T:ExHyperV.Services.VmQueryService", StringComparison.Ordinal));
+        Assert.IsNotNull(vmQueryDoc, "Decompressed Core.XML.br must contain real Core XML documentation members.");
+        Assert.IsFalse(string.IsNullOrWhiteSpace(vmQueryDoc.Element("summary")?.Value));
     }
 }

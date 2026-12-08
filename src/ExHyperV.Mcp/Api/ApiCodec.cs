@@ -66,9 +66,9 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         if (type == typeof(byte[]) && input.ValueKind == JsonValueKind.String)
         {
             string b64 = input.GetString()!;
-            if (b64.Length > (MaxBinaryBytes / 3 + 1) * 4) throw new ArgumentException(L.Get("Api_MaxBinaryBase64"));
+            if (b64.Length > (MaxBinaryBytes / 3 + 1) * 4) throw new ArgumentException(L.Get("Codec_InlineBinaryTooLarge"));
             byte[] decoded = input.GetBytesFromBase64();
-            if (decoded.Length > MaxBinaryBytes) throw new ArgumentException(L.Get("Api_MaxBinaryBase64"));
+            if (decoded.Length > MaxBinaryBytes) throw new ArgumentException(L.Get("Codec_InlineBinaryTooLarge"));
             return decoded;
         }
         if (type == typeof(object))
@@ -154,7 +154,7 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         foreach (var item in input.EnumerateObject())
         {
             if (item.Name == "$type") continue;
-            if (values.Count >= MaxCollectionItems) throw new ArgumentException("Object property count exceeds limit.");
+            if (values.Count >= MaxCollectionItems) throw new ArgumentException(L.Format("Codec_ObjectPropertiesTooMany", MaxCollectionItems));
             values[item.Name] = item.Value;
         }
         var constructors = type.GetConstructors().Where(ctor => ctor.GetParameters().All(parameter => parameter.HasDefaultValue || values.ContainsKey(parameter.Name!)))
@@ -284,7 +284,27 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         if (value is ReadOnlyMemory<byte> readOnly) value = readOnly.ToArray();
         if (value is Memory<byte> memory) value = memory.ToArray();
         if (value is byte[] bytes)
-            return bytes.Length <= 65536 || snapshot ? Convert.ToBase64String(bytes) : new { handle = objects.Add(bytes), length = bytes.Length, encoding = "base64", readWith = "core_binary_read" };
+        {
+            if (snapshot || !retain && bytes.Length <= 65536) return Convert.ToBase64String(bytes);
+            Guid handle = objects.Add(bytes, owned, parent);
+            return new Dictionary<string, object?>
+            {
+                ["$handle"] = handle,
+                ["length"] = bytes.Length,
+                ["encoding"] = "base64",
+                ["readWith"] = "core_binary_read"
+            };
+        }
+        if (retain && !snapshot && value is IEnumerable)
+        {
+            Guid handle = objects.Add(value, owned, parent);
+            return new Dictionary<string, object?>
+            {
+                ["$handle"] = handle,
+                ["$type"] = ApiCatalog.TypeName(type),
+                ["value"] = Pack(value, owned, depth, false, handle, false, parents)
+            };
+        }
         if (value is IDictionary dictionary && depth > 0)
         {
             var result = new Dictionary<string, object?>();

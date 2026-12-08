@@ -1,9 +1,12 @@
 using System.IO.Pipes;
 using System.Net;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Console;
 using ExHyperV.Mcp.Hosting;
+using ExHyperV.Mcp.Localization;
 using ExHyperV.Mcp.Tests.Fakes;
 using ExHyperV.Mcp.Tools;
 using ExHyperV.Mcp.Tools.Console;
@@ -12,6 +15,8 @@ using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
+using ModelContextProtocol.Server;
 
 namespace ExHyperV.Mcp.Tests.Hosting;
 
@@ -594,6 +599,329 @@ public sealed class SecurityAndRecognitionTests
             int cw = crop?.Width ?? frame.Width;
             int ch = crop?.Height ?? frame.Height;
             return Task.FromResult(new ConsoleOcrResult("en-US", ["en-US"], frame.Width, frame.Height, cx, cy, cw, ch, frame.Sequence, "OK", []));
+        }
+    }
+
+    [TestMethod]
+    public async Task VmAllowlistFailClosedAndBlocksAllCrossVmToolsAndCoreApis()
+    {
+        // Fail-closed CLI validation.
+        Assert.Throws<ArgumentException>(() => McpLaunchOptions.Parse(["--vm-allowlist", ""]));
+        Assert.Throws<ArgumentException>(() => McpLaunchOptions.Parse(["--vm-allowlist", " , ; "]));
+        Assert.Throws<ArgumentException>(() => McpLaunchOptions.Parse(["--vm-allowlist", Guid.Empty.ToString("D")]));
+
+        Guid allowedVm = Guid.NewGuid();
+        Guid blockedVm = Guid.NewGuid();
+        var launch = McpLaunchOptions.Parse(["--vm-allowlist", allowedVm.ToString("D")]);
+
+        // Core API reflection blocks for HostCpuGroupService, CoreDiagnostics, SharedBackgroundServices.
+        var catalog = new ApiCatalog();
+        var policy = new ApiPolicy(catalog, launch);
+        foreach (MemberInfo member in new MemberInfo[]
+        {
+            typeof(HostCpuGroupService).GetMethod(nameof(HostCpuGroupService.GetAllAsync))!,
+            typeof(HostCpuGroupService).GetMethod(nameof(HostCpuGroupService.GetAsync))!,
+            typeof(CoreDiagnostics).GetEvent(nameof(CoreDiagnostics.Reported))!,
+            typeof(SharedBackgroundServices).GetMethod(nameof(SharedBackgroundServices.ShutdownAsync))!
+        })
+        {
+            Assert.IsFalse(policy.Visible(member), $"{member.DeclaringType?.Name}.{member.Name}");
+            Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(member), $"{member.DeclaringType?.Name}.{member.Name}");
+        }
+
+        var guard = new VmScopeGuard(launch.VmAllowlist);
+        string scopeErr = L.Get("Scope_VmNotAllowed");
+
+        // ConsoleSessionTools.Connect
+        var consoleObjects = new ApiObjects();
+        var consoleSessions = new ConsoleSessions(consoleObjects, (_, _) => new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, false, false));
+        var suite = new ConsoleToolSuite(consoleSessions, scopeGuard: guard);
+        var deniedConsole = ToolReply.Normalize(await suite.Session.Connect(blockedVm, includeScreenshot: false));
+        Assert.AreEqual("AccessDenied", deniedConsole.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
+        Assert.AreEqual(scopeErr, deniedConsole.StructuredContent.Value.GetProperty("error").GetProperty("message").GetString());
+
+        // ConsoleSerialTools.Connect
+        var serialSessions = new SerialConsoleSessions(
+            consoleObjects,
+            _ => Task.FromResult(ApiResponse<List<VmSerialPort>>.Ok([])),
+            (_, _, _) => throw new InvalidOperationException("should not connect"));
+        var serialTools = new ConsoleSerialTools(serialSessions, static () => { }, guard);
+        var deniedSerial = ToolReply.Normalize(await serialTools.Connect(blockedVm));
+        Assert.AreEqual("AccessDenied", deniedSerial.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
+        Assert.AreEqual(scopeErr, deniedSerial.StructuredContent.Value.GetProperty("error").GetProperty("message").GetString());
+
+        // VmIsoTools.MountFiles
+        string tempRoot = TestStorage.CreatePath();
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            var deliveries = new TempIsoDeliveries(
+                consoleObjects,
+                Path.Combine(tempRoot, "iso"),
+                (_, _, _) => { },
+                _ => Task.FromResult(ApiResponse<List<VmStorageAttachment>>.Ok([])),
+                (_, _, _) => Task.FromResult(ApiResponse.Ok()),
+                (_, _) => Task.FromResult(ApiResponse<VmStorageSlot>.Fail("unused")),
+                (_, _) => Task.FromResult(ApiResponse.Ok()),
+                (_, _) => Task.FromResult((2, true)));
+            var isoTools = new VmIsoTools(deliveries, static () => { }, guard);
+            var deniedIso = ToolReply.Normalize(await isoTools.MountFiles(blockedVm, [Path.Combine(tempRoot, "a.txt")]));
+            Assert.AreEqual("AccessDenied", deniedIso.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
+            Assert.AreEqual(scopeErr, deniedIso.StructuredContent.Value.GetProperty("error").GetProperty("message").GetString());
+        }
+        finally
+        {
+            TestStorage.Delete(tempRoot);
+        }
+
+        // VmCheckpointTools
+        var cpCoord = new VmCheckpointCoordinator(
+            _ => Task.FromResult(ApiResponse<bool>.Ok(true)),
+            _ => Task.FromResult(ApiResponse<List<CheckpointNode>>.Ok([])),
+            _ => Task.FromResult(ApiResponse.Ok()),
+            (_, _, _) => Task.FromResult(ApiResponse.Ok()),
+            (_, _, _) => Task.FromResult(ApiResponse.Ok()),
+            (_, _) => Task.FromResult(ApiResponse.Ok()));
+        var cpTools = new VmCheckpointTools(cpCoord, static () => { }, guard);
+        foreach (var reply in new[]
+        {
+            ToolReply.Normalize(await cpTools.List(blockedVm)),
+            ToolReply.Normalize(await cpTools.Create(blockedVm, "cp")),
+            ToolReply.Normalize(await cpTools.Apply(blockedVm, "cp-1")),
+            ToolReply.Normalize(await cpTools.Delete(blockedVm, "cp-1"))
+        })
+        {
+            Assert.AreEqual("AccessDenied", reply.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
+            Assert.AreEqual(scopeErr, reply.StructuredContent.Value.GetProperty("error").GetProperty("message").GetString());
+        }
+
+        // VmKvpTools
+        var kvpTools = new VmKvpTools(new FakeKvpBridge(blockedVm, [], [], []), static () => { }, guard);
+        foreach (var reply in new[]
+        {
+            ToolReply.Normalize(await kvpTools.Read(blockedVm)),
+            ToolReply.Normalize(await kvpTools.Set(blockedVm, new() { ["k"] = "v" })),
+            ToolReply.Normalize(await kvpTools.Remove(blockedVm, ["k"]))
+        })
+        {
+            Assert.AreEqual("AccessDenied", reply.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
+            Assert.AreEqual(scopeErr, reply.StructuredContent.Value.GetProperty("error").GetProperty("message").GetString());
+        }
+
+        // GpuTools (Assignments & session Status scoped by VmScopeGuard)
+        using var query = new VmQueryService();
+        var gpuService = new VmGpuService(query);
+        var gpuSessions = new GpuSessions(new ApiObjects());
+        var gpuTools = new GpuTools(gpuSessions, gpuService, query, guard);
+        var deniedGpuAssign = ToolReply.Normalize(await gpuTools.Assignments(blockedVm));
+        Assert.AreEqual("AccessDenied", deniedGpuAssign.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
+
+        var dummyGpu = (HostGpuInfo)RuntimeHelpers.GetUninitializedObject(typeof(HostGpuInfo));
+        var gpuSession = new GpuDeploymentSession(blockedVm, "BlockedVM", dummyGpu, gpuService, query, GpuDeploymentMode.AddWithoutDrivers);
+        var snap = gpuSessions.Add(gpuSession);
+        var deniedGpuStatus = ToolReply.Normalize(await gpuTools.Status(snap.SessionId));
+        Assert.AreEqual("AccessDenied", deniedGpuStatus.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
+        Assert.AreEqual(scopeErr, deniedGpuStatus.StructuredContent.Value.GetProperty("error").GetProperty("message").GetString());
+    }
+
+    [TestMethod]
+    public void EveryToolClassAcceptingVmIdDeclaresVmScopeGuardConstructorParameter()
+    {
+        var toolTypes = typeof(ToolRegistry).Assembly.GetTypes()
+            .Where(t => t.GetCustomAttribute<McpServerToolTypeAttribute>() is not null)
+            .ToArray();
+        Assert.IsTrue(toolTypes.Length > 0);
+
+        foreach (Type toolType in toolTypes)
+        {
+            bool acceptsVmId = toolType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static)
+                .Where(m => m.GetCustomAttribute<McpServerToolAttribute>() is not null)
+                .Any(m => m.GetParameters().Any(p =>
+                    string.Equals(p.Name, "vmId", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(p.Name, "vmIds", StringComparison.OrdinalIgnoreCase)));
+            if (!acceptsVmId) continue;
+
+            bool hasScopeGuardCtor = toolType.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+                .Any(c => c.GetParameters().Any(p => p.ParameterType == typeof(VmScopeGuard)));
+            Assert.IsTrue(hasScopeGuardCtor, $"{toolType.Name} exposes vmId/vmIds tool parameters and must accept VmScopeGuard in its public constructor.");
+        }
+    }
+
+    [TestMethod]
+    public async Task AllowedIsoPathsBlocksEmptyPathsTrailingDotsCompactPrefixesNestedJunctionDirsAndGpuBundle()
+    {
+        string tempRoot = TestStorage.CreatePath();
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            string shareDir = Path.Combine(tempRoot, "iso");
+            string secretDir = Path.Combine(tempRoot, "secret");
+            Directory.CreateDirectory(shareDir);
+            Directory.CreateDirectory(secretDir);
+            File.WriteAllText(Path.Combine(shareDir, "allowed.txt"), "ok");
+            File.WriteAllText(Path.Combine(secretDir, "id_rsa"), "TOP_SECRET");
+
+            // Empty and whitespace Path in VmCreationParameters must throw UnauthorizedAccessException under sandbox.
+            Assert.Throws<UnauthorizedAccessException>(() =>
+                LocalFilePaths.NormalizeModel(new VmCreationParameters { Path = "" }, [shareDir]));
+            Assert.Throws<UnauthorizedAccessException>(() =>
+                LocalFilePaths.NormalizeModel(new VmCreationParameters { Path = "   " }, [shareDir]));
+
+            // Trailing dot under non-existent parent directory must throw UnauthorizedAccessException.
+            Assert.Throws<UnauthorizedAccessException>(() =>
+                LocalFilePaths.ValidateIsoSource(Path.Combine(shareDir, "newdir", "bad."), [shareDir]));
+
+            // Compact prefix sibling directory (C:\iso2\a.iso vs C:\iso) must throw UnauthorizedAccessException.
+            Assert.Throws<UnauthorizedAccessException>(() =>
+                LocalFilePaths.ValidateIsoSource(@"C:\iso2\a.iso", [@"C:\iso"]));
+
+            // Directory source containing nested mklink /J junction must NOT stage or leak secret files.
+            string nestedJunction = Path.Combine(shareDir, "nested-link");
+            using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{nestedJunction}\" \"{secretDir}\"")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            })!)
+            {
+                await mklink.WaitForExitAsync();
+                Assert.AreEqual(0, mklink.ExitCode);
+            }
+
+            try
+            {
+                bool leakedSecret = false;
+                var objects = new ApiObjects();
+                var drives = new List<VmStorageAttachment>
+                {
+                    new() { DriveType = "DvdDrive", DiskType = "Empty", ControllerType = "SCSI", ControllerNumber = 0, ControllerLocation = 1 }
+                };
+                var deliveries = new TempIsoDeliveries(
+                    objects,
+                    Path.Combine(tempRoot, "out-isos"),
+                    (stage, isoPath, _) =>
+                    {
+                        if (Directory.EnumerateFiles(stage, "id_rsa", SearchOption.AllDirectories).Any())
+                            leakedSecret = true;
+                        File.WriteAllBytes(isoPath, [1, 2, 3]);
+                    },
+                    _ => Task.FromResult(ApiResponse<List<VmStorageAttachment>>.Ok(drives.ToList())),
+                    (_, drive, path) => { drive.PathOrDiskNumber = path; drive.DiskType = string.IsNullOrEmpty(path) ? "Empty" : "Virtual"; return Task.FromResult(ApiResponse.Ok()); },
+                    (_, _) => Task.FromResult(ApiResponse<VmStorageSlot>.Fail("unused")),
+                    (_, _) => Task.FromResult(ApiResponse.Ok()),
+                    (_, _) => Task.FromResult((2, true)),
+                    allowedSourceRoots: [shareDir]);
+
+                var mounted = await deliveries.MountFilesAsync(Guid.NewGuid(), [shareDir], "DIRTEST", CancellationToken.None);
+                Assert.IsFalse(leakedSecret, "Nested junction inside a packaged directory must never leak files outside allowed roots.");
+                Assert.AreEqual(1, mounted.FileCount);
+                await deliveries.EjectAsync(mounted.DeliveryId);
+            }
+            finally
+            {
+                if (Directory.Exists(nestedJunction)) Directory.Delete(nestedJunction, recursive: false);
+            }
+
+            // GpuTools.InspectLinuxBundle rejects paths outside --allowed-iso-paths with AccessDenied.
+            using var query = new VmQueryService();
+            var gpuTools = new GpuTools(new GpuSessions(new ApiObjects()), new VmGpuService(query), query, launch: McpLaunchOptions.Parse(["--allowed-iso-paths", shareDir]));
+            var deniedBundle = ToolReply.Normalize(await gpuTools.InspectLinuxBundle(Path.Combine(secretDir, "bundle.zip")));
+            Assert.IsTrue(deniedBundle.IsError == true);
+            Assert.AreEqual("AccessDenied", deniedBundle.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
+        }
+        finally
+        {
+            TestStorage.Delete(tempRoot);
+        }
+    }
+
+    [TestMethod]
+    public async Task ReadOnlyGuardsBlockCrossProcessTaskReleaseSerialClearAndDirectManagedHandleRelease()
+    {
+        string tempRoot = TestStorage.CreatePath();
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            // 1. --read-only server_task_release refuses to delete another exited process's task file.
+            string tasksDir = Path.Combine(tempRoot, "tasks");
+            string otherTaskId;
+            using (var exitedProcessStore = new PersistentTaskStore(tasksDir))
+            {
+                var task = await exitedProcessStore.CreateTaskAsync();
+                await exitedProcessStore.SetCompletedAsync(task.TaskId, JsonSerializer.SerializeToElement(new { ok = true }));
+                otherTaskId = task.TaskId;
+            }
+
+            using var journal = new InvocationJournal(Path.Combine(tempRoot, "journal"));
+            using var readOnlyStore = new PersistentTaskStore(tasksDir);
+            var serverTools = new ServerAndHostTools(McpLaunchOptions.Parse(["--read-only"]), journal, readOnlyStore);
+            Assert.Throws<UnauthorizedAccessException>(() => serverTools.ReleaseTask(otherTaskId, verified: true));
+            Assert.IsTrue(File.Exists(Path.Combine(tasksDir, otherTaskId + ".json")));
+
+            // 2. console_serial_read(clear: true) is blocked in --read-only mode while clear: false succeeds.
+            var objects = new ApiObjects();
+            var (clientStream, vmStream) = LoopbackDuplexStream.CreatePair();
+            var serialSessions = new SerialConsoleSessions(
+                objects,
+                _ => Task.FromResult(ApiResponse<List<VmSerialPort>>.Ok([new VmSerialPort { PortNumber = 1, Name = "COM 1", PipePath = @"\\.\pipe\ro-com1" }])),
+                (_, _, _) => Task.FromResult<Stream>(clientStream));
+            var serialSession = await serialSessions.ConnectAsync(Guid.NewGuid(), 1, null, 1000, CancellationToken.None);
+            var roSerialTools = new ConsoleSerialTools(serialSessions, static () => { }, launch: McpLaunchOptions.Parse(["--read-only"]));
+            var blockedClear = ToolReply.Normalize(await roSerialTools.Read(serialSession.SerialSessionId, clear: true));
+            Assert.IsTrue(blockedClear.IsError == true);
+            Assert.AreEqual("AccessDenied", blockedClear.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
+            Assert.AreEqual(L.Get("Con_SerialClearReadOnlyBlocked"), blockedClear.StructuredContent.Value.GetProperty("error").GetProperty("message").GetString());
+
+            var allowedRead = ToolReply.Normalize(await roSerialTools.Read(serialSession.SerialSessionId, clear: false));
+            Assert.IsFalse(allowedRead.IsError == true);
+
+            // 3. core_object_release refuses to directly release ManagedConsoleSession and ManagedTempIsoDelivery handles.
+            var fakeConn = new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, false, false)
+            {
+                OnStart = c => { c.EmitConnected(); c.EmitPatternFrame(640, 480, 1); }
+            };
+            var consoleSessions = new ConsoleSessions(objects, (_, _) => fakeConn);
+            var consoleSession = await consoleSessions.ConnectAsync(new ConsoleConnectionOptions { VmId = Guid.NewGuid() }, ConsoleService.RdpBasicBackendId, 1000, CancellationToken.None);
+
+            string isoSrc = Path.Combine(tempRoot, "f.txt");
+            File.WriteAllText(isoSrc, "data");
+            var drives = new List<VmStorageAttachment>
+            {
+                new() { DriveType = "DvdDrive", DiskType = "Empty", ControllerType = "SCSI", ControllerNumber = 0, ControllerLocation = 1 }
+            };
+            var deliveries = new TempIsoDeliveries(
+                objects,
+                Path.Combine(tempRoot, "isos"),
+                (_, isoPath, _) => File.WriteAllBytes(isoPath, [1, 2, 3]),
+                _ => Task.FromResult(ApiResponse<List<VmStorageAttachment>>.Ok(drives.ToList())),
+                (_, drive, path) => { drive.PathOrDiskNumber = path; drive.DiskType = string.IsNullOrEmpty(path) ? "Empty" : "Virtual"; return Task.FromResult(ApiResponse.Ok()); },
+                (_, _) => Task.FromResult(ApiResponse<VmStorageSlot>.Fail("unused")),
+                (_, _) => Task.FromResult(ApiResponse.Ok()),
+                (_, _) => Task.FromResult((2, true)));
+            var delivery = await deliveries.MountFilesAsync(Guid.NewGuid(), [isoSrc], "ROTEST", CancellationToken.None);
+
+            var catalog = new ApiCatalog();
+            var codec = new ApiCodec(catalog, objects);
+            var apiTools = new ApiTools(catalog, objects, codec, new ApiExecution(catalog, objects, codec, NullLogger<ApiExecution>.Instance), new ApiPolicy(catalog, McpLaunchOptions.Parse([])));
+
+            var releaseConsole = ToolReply.Normalize(await apiTools.Release(consoleSession.SessionId));
+            Assert.IsTrue(releaseConsole.IsError == true);
+            Assert.Contains("console_disconnect", releaseConsole.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!);
+
+            var releaseIso = ToolReply.Normalize(await apiTools.Release(delivery.DeliveryId));
+            Assert.IsTrue(releaseIso.IsError == true);
+            Assert.Contains("vm_iso_eject_files", releaseIso.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!);
+
+            // Cleanup via dedicated coordinators succeeds.
+            await deliveries.EjectAsync(delivery.DeliveryId);
+            await consoleSessions.DisconnectAsync(consoleSession.SessionId);
+            await serialSessions.DisconnectAsync(serialSession.SerialSessionId);
+            await vmStream.DisposeAsync();
+        }
+        finally
+        {
+            TestStorage.Delete(tempRoot);
         }
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Models;
 using ExHyperV.Services;
@@ -42,6 +43,7 @@ public sealed class VmCheckpointCoordinator
     private readonly Func<Guid, CheckpointNode, string, Task<ApiResponse>> renameSnapshot;
     private readonly Func<CheckpointNode, Guid, IEnumerable<CheckpointNode>?, Task<ApiResponse>> applySnapshot;
     private readonly Func<Guid, CheckpointNode, Task<ApiResponse>> deleteSnapshot;
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> vmCreateLocks = new();
 
     public VmCheckpointCoordinator()
         : this(
@@ -73,11 +75,13 @@ public sealed class VmCheckpointCoordinator
     {
         var enabledReply = await getCheckpointsEnabled(vmId);
         if (!enabledReply.Success)
-            return ApiResponse<VmCheckpointListResult>.Fail(enabledReply.Error ?? L.Get("Cp_EnabledQueryFailed"), kind: ApiErrorKind.OperationFailed);
+            return PropagateFailure<bool, VmCheckpointListResult>(enabledReply, L.Get("Cp_EnabledQueryFailed"));
 
         var nodesReply = await getCheckpointNodes(vmId);
-        if (!nodesReply.Success || nodesReply.Data is null)
-            return ApiResponse<VmCheckpointListResult>.Fail(nodesReply.Error ?? L.Get("Cp_NodesQueryFailed"), kind: ApiErrorKind.OperationFailed);
+        if (!nodesReply.Success)
+            return PropagateFailure<List<CheckpointNode>, VmCheckpointListResult>(nodesReply, L.Get("Cp_NodesQueryFailed"));
+        if (nodesReply.Data is null)
+            return ApiResponse<VmCheckpointListResult>.Fail(L.Get("Cp_NodesQueryFailed"), kind: ApiErrorKind.OperationFailed);
 
         var nodes = nodesReply.Data.Select(DescribeNode).ToArray();
         int snapshotCount = nodesReply.Data.Count(n => n.NodeType == CheckpointNodeType.Snapshot);
@@ -85,6 +89,9 @@ public sealed class VmCheckpointCoordinator
     }
 
     public async Task<ApiResponse<VmCheckpointCreateResult>> CreateAsync(Guid vmId, string? name = null)
+        => (await CreateCoreAsync(vmId, name)).Typed;
+
+    private async Task<(ApiResponse<VmCheckpointCreateResult> Typed, ApiResponse? RawFailure)> CreateCoreAsync(Guid vmId, string? name)
     {
         if (name is not null)
         {
@@ -93,97 +100,142 @@ public sealed class VmCheckpointCoordinator
                 throw new ArgumentException(L.Get("Cp_NameLengthRange"));
         }
 
-        var beforeReply = await getCheckpointNodes(vmId);
-        var beforeIds = beforeReply.Success && beforeReply.Data is not null
-            ? new HashSet<string>(beforeReply.Data.Where(n => n.NodeType == CheckpointNodeType.Snapshot).Select(n => n.Id), StringComparer.OrdinalIgnoreCase)
-            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        var createReply = await createSnapshot(vmId);
-        if (!createReply.Success)
-            return ApiResponse<VmCheckpointCreateResult>.Fail(createReply.Error ?? L.Get("Cp_CreateFailed"), kind: ApiErrorKind.OperationFailed);
-
-        var afterReply = await getCheckpointNodes(vmId);
-        CheckpointNode? created = null;
-        if (afterReply.Success && afterReply.Data is not null)
+        var vmLock = vmCreateLocks.GetOrAdd(vmId, _ => new SemaphoreSlim(1, 1));
+        await vmLock.WaitAsync();
+        try
         {
-            created = afterReply.Data
+            var beforeReply = await getCheckpointNodes(vmId);
+            if (!beforeReply.Success)
+                return (PropagateFailure<List<CheckpointNode>, VmCheckpointCreateResult>(beforeReply, L.Get("Cp_NodesQueryFailed")),
+                    ToNonGenericFailure(beforeReply, L.Get("Cp_NodesQueryFailed")));
+
+            var beforeIds = new HashSet<string>(
+                (beforeReply.Data ?? []).Where(n => n.NodeType == CheckpointNodeType.Snapshot).Select(n => n.Id),
+                StringComparer.OrdinalIgnoreCase);
+
+            var createReply = await createSnapshot(vmId);
+            if (!createReply.Success)
+                return (PropagateFailure<VmCheckpointCreateResult>(createReply, L.Get("Cp_CreateFailed")),
+                    NormalizeRawFailure(createReply, L.Get("Cp_CreateFailed")));
+
+            var afterReply = await getCheckpointNodes(vmId);
+            if (!afterReply.Success || afterReply.Data is null)
+            {
+                var uncertainTyped = ApiResponse<VmCheckpointCreateResult>.Fail(
+                    L.Get("Con_CheckpointIdentifyUncertain"),
+                    afterReply.Code,
+                    afterReply.ErrorSource,
+                    afterReply.Exception,
+                    ApiErrorKind.OutcomeUnknown);
+                if (afterReply.DiagnosticCode != CoreErrorCode.None)
+                    uncertainTyped = uncertainTyped.WithDiagnostic(afterReply.DiagnosticCode, afterReply.DiagnosticArgs.ToArray());
+                return (uncertainTyped, ToNonGenericFailure(uncertainTyped, L.Get("Con_CheckpointIdentifyUncertain")));
+            }
+
+            var newNodes = afterReply.Data
                 .Where(n => n.NodeType == CheckpointNodeType.Snapshot && !beforeIds.Contains(n.Id))
-                .OrderByDescending(n => n.CreatedDate)
-                .FirstOrDefault()
-                ?? afterReply.Data
-                    .Where(n => n.NodeType == CheckpointNodeType.Snapshot)
-                    .OrderByDescending(n => n.CreatedDate)
-                    .FirstOrDefault();
-        }
+                .ToArray();
+            if (newNodes.Length != 1)
+            {
+                var uncertain = ApiResponse<VmCheckpointCreateResult>.Fail(
+                    L.Get("Con_CheckpointIdentifyUncertain"),
+                    kind: ApiErrorKind.OutcomeUnknown);
+                return (uncertain, ApiResponse.Fail(L.Get("Con_CheckpointIdentifyUncertain"), kind: ApiErrorKind.OutcomeUnknown));
+            }
 
-        bool renamed = false;
-        string? renameError = null;
-        if (created is not null && !string.IsNullOrEmpty(name) && !string.Equals(created.Name, name, StringComparison.Ordinal))
+            var created = newNodes[0];
+            bool renamed = false;
+            string? renameError = null;
+            if (!string.IsNullOrEmpty(name) && !string.Equals(created.Name, name, StringComparison.Ordinal))
+            {
+                var renameReply = await renameSnapshot(vmId, created, name);
+                if (renameReply.Success)
+                {
+                    created.Name = name;
+                    renamed = true;
+                }
+                else
+                {
+                    renameError = renameReply.Error ?? L.Get("Cp_RenameFailed");
+                }
+            }
+
+            return (ApiResponse<VmCheckpointCreateResult>.Ok(new(
+                vmId,
+                created.Id,
+                created.Name,
+                created.CreatedDate,
+                renamed,
+                renameError)), null);
+        }
+        finally
         {
-            var renameReply = await renameSnapshot(vmId, created, name);
-            if (renameReply.Success)
-            {
-                created.Name = name;
-                renamed = true;
-            }
-            else
-            {
-                renameError = renameReply.Error ?? L.Get("Cp_RenameFailed");
-            }
+            vmLock.Release();
         }
-
-        return ApiResponse<VmCheckpointCreateResult>.Ok(new(
-            vmId,
-            created?.Id,
-            created?.Name,
-            created?.CreatedDate,
-            renamed,
-            renameError));
     }
 
     public async Task<(string CheckpointId, string Name)> CreateRequiredAsync(Guid vmId, string? name = null)
     {
-        var result = await CreateAsync(vmId, name);
+        var (result, rawFailure) = await CreateCoreAsync(vmId, name);
         if (!result.Success || result.Data is null)
-            throw new InvalidOperationException(result.Error ?? L.Get("Cp_BaselineCreateFailed"));
+            throw new CoreOperationException(rawFailure ?? ToNonGenericFailure(result, L.Get("Cp_BaselineCreateFailed")));
         if (string.IsNullOrEmpty(result.Data.CheckpointId))
-            throw new InvalidOperationException(L.Get("Cp_BaselineNodeMissing"));
+            throw new CoreOperationException(ApiResponse.Fail(L.Get("Cp_BaselineNodeMissing"), kind: ApiErrorKind.OutcomeUnknown));
         return (result.Data.CheckpointId, result.Data.Name ?? string.Empty);
     }
 
     public async Task<ApiResponse<VmCheckpointMutationResult>> ApplyAsync(Guid vmId, string checkpointId)
+        => (await ApplyCoreAsync(vmId, checkpointId)).Typed;
+
+    private async Task<(ApiResponse<VmCheckpointMutationResult> Typed, ApiResponse? RawFailure)> ApplyCoreAsync(Guid vmId, string checkpointId)
     {
         if (string.IsNullOrWhiteSpace(checkpointId))
             throw new ArgumentException(L.Get("Cp_InvalidCheckpointId"));
 
         var nodesReply = await getCheckpointNodes(vmId);
-        if (!nodesReply.Success || nodesReply.Data is null)
-            return ApiResponse<VmCheckpointMutationResult>.Fail(nodesReply.Error ?? L.Get("Cp_NodesQueryFailed"), kind: ApiErrorKind.OperationFailed);
+        if (!nodesReply.Success)
+            return (PropagateFailure<List<CheckpointNode>, VmCheckpointMutationResult>(nodesReply, L.Get("Cp_NodesQueryFailed")),
+                ToNonGenericFailure(nodesReply, L.Get("Cp_NodesQueryFailed")));
+        if (nodesReply.Data is null)
+        {
+            var missing = ApiResponse<VmCheckpointMutationResult>.Fail(L.Get("Cp_NodesQueryFailed"), kind: ApiErrorKind.OperationFailed);
+            return (missing, ToNonGenericFailure(missing, L.Get("Cp_NodesQueryFailed")));
+        }
 
         var target = FindSnapshotNode(nodesReply.Data, checkpointId);
         var reply = await applySnapshot(target, vmId, nodesReply.Data);
         if (!reply.Success)
-            return ApiResponse<VmCheckpointMutationResult>.Fail(reply.Error ?? L.Get("Cp_ApplyFailed"), kind: ApiErrorKind.OperationFailed);
+            return (PropagateFailure<VmCheckpointMutationResult>(reply, L.Get("Cp_ApplyFailed")),
+                NormalizeRawFailure(reply, L.Get("Cp_ApplyFailed")));
 
-        return ApiResponse<VmCheckpointMutationResult>.Ok(new(vmId, target.Id, target.Name));
+        return (ApiResponse<VmCheckpointMutationResult>.Ok(new(vmId, target.Id, target.Name)), null);
     }
 
     public async Task<string> ApplyRequiredAsync(Guid vmId, string checkpointId)
     {
-        var result = await ApplyAsync(vmId, checkpointId);
+        var (result, rawFailure) = await ApplyCoreAsync(vmId, checkpointId);
         if (!result.Success || result.Data is null)
-            throw new InvalidOperationException(result.Error ?? L.Get("Cp_ApplyFailed"));
+            throw new CoreOperationException(rawFailure ?? ToNonGenericFailure(result, L.Get("Cp_ApplyFailed")));
         return result.Data.Name;
     }
 
     public async Task<ApiResponse<VmCheckpointMutationResult>> DeleteAsync(Guid vmId, string checkpointId, bool ignoreMissing = false)
+        => (await DeleteCoreAsync(vmId, checkpointId, ignoreMissing)).Typed;
+
+    private async Task<(ApiResponse<VmCheckpointMutationResult> Typed, ApiResponse? RawFailure)> DeleteCoreAsync(Guid vmId, string checkpointId, bool ignoreMissing)
     {
         if (string.IsNullOrWhiteSpace(checkpointId))
             throw new ArgumentException(L.Get("Cp_InvalidCheckpointId"));
 
         var nodesReply = await getCheckpointNodes(vmId);
-        if (!nodesReply.Success || nodesReply.Data is null)
-            return ApiResponse<VmCheckpointMutationResult>.Fail(nodesReply.Error ?? L.Get("Cp_NodesQueryFailed"), kind: ApiErrorKind.OperationFailed);
+        if (!nodesReply.Success)
+            return (PropagateFailure<List<CheckpointNode>, VmCheckpointMutationResult>(nodesReply, L.Get("Cp_NodesQueryFailed")),
+                ToNonGenericFailure(nodesReply, L.Get("Cp_NodesQueryFailed")));
+        if (nodesReply.Data is null)
+        {
+            var missing = ApiResponse<VmCheckpointMutationResult>.Fail(L.Get("Cp_NodesQueryFailed"), kind: ApiErrorKind.OperationFailed);
+            return (missing, ToNonGenericFailure(missing, L.Get("Cp_NodesQueryFailed")));
+        }
 
         string normalized = checkpointId.Trim();
         var target = nodesReply.Data.FirstOrDefault(n =>
@@ -192,23 +244,57 @@ public sealed class VmCheckpointCoordinator
         if (target is null)
         {
             if (ignoreMissing)
-                return ApiResponse<VmCheckpointMutationResult>.Ok(new(vmId, normalized, string.Empty));
+                return (ApiResponse<VmCheckpointMutationResult>.Ok(new(vmId, normalized, string.Empty)), null);
             throw new ArgumentException(L.Format("Cp_NodeNotFound", normalized));
         }
 
         var reply = await deleteSnapshot(vmId, target);
         if (!reply.Success)
-            return ApiResponse<VmCheckpointMutationResult>.Fail(reply.Error ?? L.Get("Cp_DeleteFailed"), kind: ApiErrorKind.OperationFailed);
+            return (PropagateFailure<VmCheckpointMutationResult>(reply, L.Get("Cp_DeleteFailed")),
+                NormalizeRawFailure(reply, L.Get("Cp_DeleteFailed")));
 
-        return ApiResponse<VmCheckpointMutationResult>.Ok(new(vmId, target.Id, target.Name));
+        return (ApiResponse<VmCheckpointMutationResult>.Ok(new(vmId, target.Id, target.Name)), null);
     }
 
     public async Task DeleteOrphanAsync(Guid vmId, string checkpointId)
     {
-        var result = await DeleteAsync(vmId, checkpointId, ignoreMissing: true);
+        var (result, rawFailure) = await DeleteCoreAsync(vmId, checkpointId, ignoreMissing: true);
         if (!result.Success)
-            throw new InvalidOperationException(result.Error ?? L.Get("Cp_DeleteTempFailed"));
+            throw new CoreOperationException(rawFailure ?? ToNonGenericFailure(result, L.Get("Cp_DeleteTempFailed")));
     }
+
+    private static ApiResponse<TTarget> PropagateFailure<TSource, TTarget>(ApiResponse<TSource> source, string fallbackError)
+    {
+        string error = string.IsNullOrWhiteSpace(source.Error) ? fallbackError : source.Error;
+        var kind = source.ErrorKind != ApiErrorKind.None ? source.ErrorKind : ApiErrorKind.OperationFailed;
+        var failed = ApiResponse<TTarget>.Fail(error, source.Code, source.ErrorSource, source.Exception, kind);
+        return source.DiagnosticCode == CoreErrorCode.None
+            ? failed
+            : failed.WithDiagnostic(source.DiagnosticCode, source.DiagnosticArgs.ToArray());
+    }
+
+    private static ApiResponse<TTarget> PropagateFailure<TTarget>(ApiResponse source, string fallbackError)
+    {
+        string error = string.IsNullOrWhiteSpace(source.Error) ? fallbackError : source.Error;
+        var kind = source.ErrorKind != ApiErrorKind.None ? source.ErrorKind : ApiErrorKind.OperationFailed;
+        var failed = ApiResponse<TTarget>.Fail(error, source.Code, source.ErrorSource, source.Exception, kind);
+        return source.DiagnosticCode == CoreErrorCode.None
+            ? failed
+            : failed.WithDiagnostic(source.DiagnosticCode, source.DiagnosticArgs.ToArray());
+    }
+
+    private static ApiResponse ToNonGenericFailure<T>(ApiResponse<T> failure, string fallbackError)
+    {
+        string error = string.IsNullOrWhiteSpace(failure.Error) ? fallbackError : failure.Error;
+        var kind = failure.ErrorKind != ApiErrorKind.None ? failure.ErrorKind : ApiErrorKind.OperationFailed;
+        var result = ApiResponse.Fail(error, failure.Code, failure.ErrorSource, failure.Exception, kind);
+        return failure.DiagnosticCode == CoreErrorCode.None
+            ? result
+            : result.WithDiagnostic(failure.DiagnosticCode, failure.DiagnosticArgs.ToArray());
+    }
+
+    private static ApiResponse NormalizeRawFailure(ApiResponse failure, string fallbackError)
+        => string.IsNullOrWhiteSpace(failure.Error) ? failure.WithError(fallbackError) : failure;
 
     private static CheckpointNode FindSnapshotNode(List<CheckpointNode> nodes, string checkpointId)
     {

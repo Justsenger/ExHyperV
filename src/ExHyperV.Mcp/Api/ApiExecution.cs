@@ -4,7 +4,9 @@ using System.Reflection;
 using System.Text.Json;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
+using ExHyperV.Models;
 using ExHyperV.Services;
+using ExHyperV.Tools;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
@@ -79,6 +81,7 @@ public sealed class ApiFeed(ApiCodec codec) : IDisposable
 
 public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCodec codec, ILogger<ApiExecution> logger, McpLaunchOptions? launch = null) : IHostedService
 {
+    private sealed record ByRefResult(object? Value, Dictionary<string, object?> RefArguments);
     private readonly ConcurrentDictionary<Guid, ApiOperation> operations = new();
     private readonly ConcurrentDictionary<Guid, Subscription> subscriptions = new();
     private readonly object lifecycle = new();
@@ -108,24 +111,80 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
                         entered = true;
                         operation.Started = true;
                         operation.Cancellation.Token.ThrowIfCancellationRequested();
-                        object? result = await action(operation);
-                        bool failed = ApiCodec.Failed(result);
+                        object? rawResult = await action(operation);
+                        var byRef = rawResult as ByRefResult;
+                        object? value = byRef is null ? rawResult : byRef.Value;
+                        bool failed = ApiCodec.Failed(value);
                         operation.FinalState = failed ? "Failed" : "Completed";
-                        object? prepared = ToolReply.PrepareCoreValue(result, out var presented);
-                        object? packed = codec.Pack(prepared, retain: operation.RetainResult);
-                        if (failed && presented != null)
+                        object? prepared = ToolReply.PrepareCoreValue(value, out var presented);
+                        object? packedValue = codec.Pack(prepared, retain: operation.RetainResult);
+                        Dictionary<string, object?>? refArguments = byRef?.RefArguments
+                            .ToDictionary(pair => pair.Key, pair => codec.Pack(pair.Value));
+
+                        if (failed)
                         {
-                            return ToolReply.Result(new
+                            if (value is GpuDeploymentSnapshot gpu)
                             {
-                                success = false,
-                                result = packed,
-                                errorKind = presented.ErrorKind,
-                                error = presented.Summary,
-                                errorDetail = presented.Detail,
-                                diagnosticCode = presented.DiagnosticCode.ToString()
-                            }, failed: true);
+                                string gpuKind = gpu.OutcomeUnknown
+                                    ? nameof(ApiErrorKind.OutcomeUnknown)
+                                    : gpu.State == GpuDeploymentState.CleanupRequired
+                                        ? nameof(ApiErrorKind.CleanupRequired)
+                                        : nameof(ApiErrorKind.OperationFailed);
+                                if (gpu.OutcomeUnknown)
+                                    operation.FinalState = "RequiresVerification";
+                                string rawMessage = !string.IsNullOrWhiteSpace(gpu.Error)
+                                    ? gpu.Error
+                                    : !string.IsNullOrWhiteSpace(gpu.CleanupError)
+                                        ? gpu.CleanupError
+                                        : L.Get("Reply_DefaultFailure");
+                                string cleaned = CoreErrorPresenter.CleanDisplayText(rawMessage);
+                                return refArguments is null
+                                    ? ToolReply.Result(new
+                                    {
+                                        result = packedValue,
+                                        errorKind = gpuKind,
+                                        error = cleaned,
+                                        errorDetail = cleaned,
+                                        diagnosticCode = nameof(CoreErrorCode.None)
+                                    }, failed: true)
+                                    : ToolReply.Result(new
+                                    {
+                                        result = packedValue,
+                                        refArguments,
+                                        errorKind = gpuKind,
+                                        error = cleaned,
+                                        errorDetail = cleaned,
+                                        diagnosticCode = nameof(CoreErrorCode.None)
+                                    }, failed: true);
+                            }
+                            if (presented != null)
+                            {
+                                return refArguments is null
+                                    ? ToolReply.Result(new
+                                    {
+                                        result = packedValue,
+                                        errorKind = presented.ErrorKind,
+                                        error = presented.Summary,
+                                        errorDetail = presented.Detail,
+                                        diagnosticCode = presented.DiagnosticCode.ToString()
+                                    }, failed: true)
+                                    : ToolReply.Result(new
+                                    {
+                                        result = packedValue,
+                                        refArguments,
+                                        errorKind = presented.ErrorKind,
+                                        error = presented.Summary,
+                                        errorDetail = presented.Detail,
+                                        diagnosticCode = presented.DiagnosticCode.ToString()
+                                    }, failed: true);
+                            }
+                            return refArguments is null
+                                ? ToolReply.Result(new { result = packedValue }, failed: true)
+                                : ToolReply.Result(new { result = packedValue, refArguments }, failed: true);
                         }
-                        return ToolReply.Result(new { success = !failed, result = packed }, failed);
+                        return refArguments is null
+                            ? ToolReply.Result(new { result = packedValue }, failed: false)
+                            : ToolReply.Result(new { result = packedValue, refArguments }, failed: false);
                     }
                     catch (Exception error) when (error is OperationCanceledException || error is TargetInvocationException { InnerException: OperationCanceledException })
                     {
@@ -170,17 +229,24 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         if (callGate != null) await callGate.WaitAsync(operation.Cancellation.Token);
         try
         {
-        if (targetId.HasValue && callable.Name is "Dispose" or "DisposeAsync") objects.RequireSoleUse(targetId.Value);
-        var inputs = arguments.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase)
-            : arguments.EnumerateObject().ToDictionary(item => item.Name, item => item.Value, StringComparer.OrdinalIgnoreCase);
-        var parameters = callable.GetParameters();
-        foreach (string name in inputs.Keys)
-            if (!parameters.Any(parameter => string.Equals(parameter.Name, name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException(L.Format("Exec_InvalidParamName", name));
-        object?[] values = parameters.Select(parameter => Argument(parameter, inputs, operation)).ToArray();
-        object? result = await AwaitResult(InvokeMember(callable, target, values));
-        var outputs = parameters.Select((parameter, index) => (parameter, index)).Where(item => item.parameter.ParameterType.IsByRef)
-            .ToDictionary(item => item.parameter.Name!, item => codec.Pack(values[item.index]));
-        return outputs.Count == 0 ? result : new { result = codec.Pack(result), refArguments = outputs };
+            using var gpuProgress = target is GpuDeploymentSession gpuSession &&
+                callable.Name is nameof(GpuDeploymentSession.SubmitDecisionAsync)
+                    or nameof(GpuDeploymentSession.CancelAsync)
+                    or nameof(GpuDeploymentSession.RetryCleanupAsync)
+                    or nameof(GpuDeploymentSession.ReconcileAsync)
+                ? gpuSession.AttachTransientObserver(snap => operation.Feed.Publish("progress", [snap]))
+                : null;
+            if (targetId.HasValue && callable.Name is "Dispose" or "DisposeAsync") objects.RequireSoleUse(targetId.Value);
+            var inputs = arguments.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase)
+                : arguments.EnumerateObject().ToDictionary(item => item.Name, item => item.Value, StringComparer.OrdinalIgnoreCase);
+            var parameters = callable.GetParameters();
+            foreach (string name in inputs.Keys)
+                if (!parameters.Any(parameter => string.Equals(parameter.Name, name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException(L.Format("Exec_InvalidParamName", name));
+            object?[] values = parameters.Select(parameter => Argument(parameter, inputs, operation)).ToArray();
+            object? result = await AwaitResult(InvokeMember(callable, target, values));
+            var outputs = parameters.Select((parameter, index) => (parameter, index)).Where(item => item.parameter.ParameterType.IsByRef)
+                .ToDictionary(item => item.parameter.Name!, item => values[item.index]);
+            return outputs.Count == 0 ? result : new ByRefResult(result, outputs);
         }
         finally { callGate?.Release(); }
     }
@@ -219,10 +285,17 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         if (parameter.IsOut) return type.GetElementType()!.IsValueType ? Activator.CreateInstance(type.GetElementType()!) : null;
         if (ApiCatalog.IsCallback(type))
         {
-            if (inputs.TryGetValue(parameter.Name!, out var callback) && callback.ValueKind == JsonValueKind.Null) return null;
-            if (inputs.TryGetValue(parameter.Name!, out callback) && callback.ValueKind == JsonValueKind.Object && callback.TryGetProperty("$handle", out _))
-                return codec.Decode(callback, type, operation, memberName: parameter.Name);
-            if (!inputs.ContainsKey(parameter.Name!) && parameter.HasDefaultValue && typeof(Delegate).IsAssignableFrom(type)
+            if (inputs.TryGetValue(parameter.Name!, out var callback))
+            {
+                if (callback.ValueKind == JsonValueKind.Null) return null;
+                if (callback.ValueKind != JsonValueKind.Object || callback.GetPropertyCount() != 1)
+                    throw new ArgumentException(L.Get("Codec_InvalidCallbackArg"));
+                if (callback.TryGetProperty("$handle", out _))
+                    return codec.Decode(callback, type, operation, memberName: parameter.Name);
+                if (!callback.TryGetProperty("$callback", out var enabled) || enabled.ValueKind != JsonValueKind.True)
+                    throw new ArgumentException(L.Get("Codec_InvalidCallbackArg"));
+            }
+            else if (parameter.HasDefaultValue && typeof(Delegate).IsAssignableFrom(type)
                 && type.GetMethod("Invoke")!.ReturnType != typeof(void)) return parameter.DefaultValue;
             if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IProgress<>))
                 return Activator.CreateInstance(typeof(ProgressSink<>).MakeGenericType(type.GetGenericArguments()), operation.Feed, parameter.Name!);
@@ -339,6 +412,31 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         state = operation.Task.IsCompleted ? operation.FinalState ?? "Failed" : !operation.Started ? "Queued" : operation.Decisions.IsEmpty ? "Running" : "AwaitingInput"
     }).ToArray();
 
+    public void Cancel(Guid id)
+    {
+        lock (lifecycle)
+        {
+            var operation = Get(id);
+            if (!stopCompleted)
+            {
+                try { operation.Cancellation.Cancel(); }
+                catch (ObjectDisposedException) { }
+            }
+        }
+    }
+
+    internal void CancelIfRunning(Guid id)
+    {
+        lock (lifecycle)
+        {
+            if (!stopCompleted && operations.TryGetValue(id, out var operation) && !operation.Task.IsCompleted)
+            {
+                try { operation.Cancellation.Cancel(); }
+                catch (ObjectDisposedException) { }
+            }
+        }
+    }
+
     public void Forget(Guid id)
     {
         var operation = Get(id);
@@ -378,9 +476,9 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         lock (lifecycle) stopping = true;
+        foreach (Guid id in operations.Keys.ToArray())
+            try { CancelIfRunning(id); } catch (Exception error) { logger.LogError(error, "Operation {OperationId} cancellation callback failed", id); }
         objects.RequestStop();
-        foreach (var operation in operations.Values)
-            try { if (!operation.Task.IsCompleted) operation.Cancellation.Cancel(); } catch (Exception error) { logger.LogError(error, "Operation {OperationId} cancellation callback failed", operation.Id); }
         try { await stopGate.WaitAsync(cancellationToken); }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
         try
@@ -406,8 +504,18 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
                 catch (Exception error) { logger.LogError(error, "Failed to release Core object {Handle}", id); }
             }
             if (timedOut) return;
-            foreach (var operation in operations.Values) { operation.Feed.Dispose(); operation.Cancellation.Dispose(); }
-            stopCompleted = true;
+            lock (lifecycle)
+            {
+                foreach (Guid id in operations.Keys.ToArray())
+                {
+                    if (operations.TryRemove(id, out var operation))
+                    {
+                        operation.Feed.Dispose();
+                        operation.Cancellation.Dispose();
+                    }
+                }
+                stopCompleted = true;
+            }
         }
         finally { stopGate.Release(); }
     }

@@ -14,6 +14,11 @@ internal static class Compression
                 new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }), destination);
             return;
         }
+        if (kind == "raw")
+        {
+            Write(File.ReadAllBytes(input), destination);
+            return;
+        }
         if (kind != "zip") throw new ArgumentException("Unknown resource format.", nameof(kind));
         // Rebuild an uncompressed ZIP so the Brotli window can span native DLLs.
         using var original = ZipFile.OpenRead(input);

@@ -293,6 +293,7 @@ public sealed class SerialConsoleSessions
     private readonly Func<Guid, Task<ApiResponse<List<VmSerialPort>>>> getSerialPorts;
     private readonly Func<string, int, CancellationToken, Task<Stream>> openPipe;
     private readonly object gate = new();
+    private readonly HashSet<(Guid VmId, int PortNumber)> pendingPorts = [];
 
     public SerialConsoleSessions(ApiObjects objects)
         : this(objects, VmSerialPortService.GetSerialPortsAsync, OpenNamedPipeAsync) { }
@@ -319,7 +320,8 @@ public sealed class SerialConsoleSessions
         if (portNumber is not (1 or 2)) throw new ArgumentException(L.Get("Ser_InvalidPortNumber"));
 
         // Auto-evict dead serial sessions and handle same-VM/port conflicts cleanly.
-        List<Guid> toRelease = [];
+        List<Guid> deadIds = [];
+        List<Guid> replaceIds = [];
         Guid? activeConflictId = null;
         lock (gate)
         {
@@ -327,69 +329,105 @@ public sealed class SerialConsoleSessions
             {
                 if (existing.IsDisconnected)
                 {
-                    toRelease.Add(existing.SerialSessionId);
+                    deadIds.Add(existing.SerialSessionId);
                 }
                 else if (existing.VmId == vmId && existing.PortNumber == portNumber)
                 {
-                    if (forceReplace) toRelease.Add(existing.SerialSessionId);
+                    if (forceReplace) replaceIds.Add(existing.SerialSessionId);
                     else activeConflictId = existing.SerialSessionId;
                 }
             }
         }
-        foreach (Guid deadId in toRelease)
+        foreach (Guid deadId in deadIds)
         {
             try { await objects.ReleaseAsync(deadId); } catch { }
+        }
+        foreach (Guid existingId in replaceIds)
+        {
+            // Do not swallow ReleaseAsync failures (such as Obj_BusyActiveCalls): never open a duplicate pipe while the old session is still in use.
+            await objects.ReleaseAsync(existingId);
         }
         if (activeConflictId.HasValue)
             throw new InvalidOperationException(L.Format("Ser_ConflictActive", portNumber, activeConflictId.Value));
 
+        var portKey = (vmId, portNumber);
+        bool reserved = false;
         lock (gate)
         {
+            if (objects.IsStopping)
+                throw new InvalidOperationException(L.Get("Exec_Stopping"));
             objects.RequireCapacity();
-            if (objects.CountOf<ManagedSerialSession>() >= MaxSessions)
+            if (objects.CountOf<ManagedSerialSession>() + pendingPorts.Count >= MaxSessions)
                 throw new InvalidOperationException(L.Format("Ser_MaxSessions", MaxSessions));
+            var activeConflict = objects.ValuesOf<ManagedSerialSession>()
+                .FirstOrDefault(s => !s.IsDisconnected && s.VmId == vmId && s.PortNumber == portNumber);
+            if (activeConflict is not null)
+                throw new InvalidOperationException(L.Format("Ser_ConflictActive", portNumber, activeConflict.SerialSessionId));
+            if (!pendingPorts.Add(portKey))
+                throw new InvalidOperationException(L.Format("Ser_ConflictActive", portNumber, Guid.Empty));
+            reserved = true;
         }
 
-        var portsReply = await getSerialPorts(vmId);
-        if (!portsReply.HasData)
-            throw new InvalidOperationException(portsReply.Error ?? L.Get("Ser_ReadPortsFailed"));
-        var port = portsReply.Data.FirstOrDefault(p => p.PortNumber == portNumber)
-            ?? throw new InvalidOperationException(L.Format("Ser_PortNotConfigured", portNumber));
-        if (string.IsNullOrWhiteSpace(port.PipePath))
-            throw new InvalidOperationException(L.Format("Ser_PortNoPipe", portNumber));
-        string configuredPipe = VmSerialPortService.NormalizePipePath(port.PipePath);
-
-        string pipePath;
-        if (!string.IsNullOrWhiteSpace(explicitPipePath))
-        {
-            string? err = VmSerialPortService.GetPipePathError(explicitPipePath);
-            if (err is not null) throw new ArgumentException(err);
-            string normalizedExplicit = VmSerialPortService.NormalizePipePath(explicitPipePath);
-            ValidateLocalPipePath(normalizedExplicit);
-            if (!string.Equals(normalizedExplicit, configuredPipe, StringComparison.OrdinalIgnoreCase))
-                throw new UnauthorizedAccessException(L.Get("Ser_PipeNotBoundToVm"));
-            pipePath = normalizedExplicit;
-        }
-        else
-        {
-            pipePath = configuredPipe;
-        }
-
-        Stream stream = await openPipe(pipePath, connectTimeoutMs, cancellationToken);
-        var session = new ManagedSerialSession(vmId, portNumber, pipePath, stream);
         try
         {
-            lock (gate)
+            var portsReply = await getSerialPorts(vmId);
+            if (!portsReply.HasData)
+                throw new InvalidOperationException(portsReply.Error ?? L.Get("Ser_ReadPortsFailed"));
+            var port = portsReply.Data.FirstOrDefault(p => p.PortNumber == portNumber)
+                ?? throw new InvalidOperationException(L.Format("Ser_PortNotConfigured", portNumber));
+            if (string.IsNullOrWhiteSpace(port.PipePath))
+                throw new InvalidOperationException(L.Format("Ser_PortNoPipe", portNumber));
+            string configuredPipe = VmSerialPortService.NormalizePipePath(port.PipePath);
+
+            string pipePath;
+            if (!string.IsNullOrWhiteSpace(explicitPipePath))
             {
-                objects.RequireCapacity();
-                session.SerialSessionId = objects.Add(session);
+                string? err = VmSerialPortService.GetPipePathError(explicitPipePath);
+                if (err is not null) throw new ArgumentException(err);
+                string normalizedExplicit = VmSerialPortService.NormalizePipePath(explicitPipePath);
+                ValidateLocalPipePath(normalizedExplicit);
+                if (!string.Equals(normalizedExplicit, configuredPipe, StringComparison.OrdinalIgnoreCase))
+                    throw new UnauthorizedAccessException(L.Get("Ser_PipeNotBoundToVm"));
+                pipePath = normalizedExplicit;
             }
-            return session;
+            else
+            {
+                pipePath = configuredPipe;
+            }
+
+            Stream stream = await openPipe(pipePath, connectTimeoutMs, cancellationToken);
+            var session = new ManagedSerialSession(vmId, portNumber, pipePath, stream);
+            try
+            {
+                lock (gate)
+                {
+                    if (objects.IsStopping)
+                        throw new InvalidOperationException(L.Get("Exec_Stopping"));
+                    objects.RequireCapacity();
+                    if (objects.CountOf<ManagedSerialSession>() >= MaxSessions)
+                        throw new InvalidOperationException(L.Format("Ser_MaxSessions", MaxSessions));
+                    var concurrentConflict = objects.ValuesOf<ManagedSerialSession>()
+                        .FirstOrDefault(s => !s.IsDisconnected && s.VmId == vmId && s.PortNumber == portNumber);
+                    if (concurrentConflict is not null)
+                        throw new InvalidOperationException(L.Format("Ser_ConflictActive", portNumber, concurrentConflict.SerialSessionId));
+                    session.SerialSessionId = objects.Add(session);
+                    pendingPorts.Remove(portKey);
+                    reserved = false;
+                }
+                return session;
+            }
+            catch
+            {
+                await session.DisposeAsync();
+                throw;
+            }
         }
-        catch
+        finally
         {
-            await session.DisposeAsync();
-            throw;
+            if (reserved)
+            {
+                lock (gate) pendingPorts.Remove(portKey);
+            }
         }
     }
 
@@ -464,20 +502,7 @@ public sealed class SerialConsoleSessions
     {
         // Only local named pipes (\\.\pipe\name) are allowed, preventing outbound SMB/NTLM relay.
         // Connect with Anonymous SQOS so a local pipe server cannot impersonate the elevated MCP token.
-        string normalized = VmSerialPortService.NormalizePipePath(fullPipePath);
-        int marker = normalized.IndexOf(@"\pipe\", 2, StringComparison.OrdinalIgnoreCase);
-        if (marker <= 2)
-            throw new ArgumentException(L.Format("Ser_InvalidPipePath", fullPipePath));
-        string server = normalized[2..marker];
-        string pipeName = normalized[(marker + 6)..];
-        if (server != "."
-            || string.IsNullOrWhiteSpace(pipeName)
-            || pipeName.Length > 240
-            || pipeName.Contains("..", StringComparison.Ordinal)
-            || pipeName.Contains('\\')
-            || pipeName.Contains('/')
-            || pipeName.Contains('\0'))
-            throw new ArgumentException(L.Format("Ser_InvalidPipePath", fullPipePath));
+        string pipeName = ValidateLocalPipePath(fullPipePath);
 
         var client = new NamedPipeClientStream(
             ".",

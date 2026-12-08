@@ -19,28 +19,51 @@ public interface IHyperVKvpBridge
 
 internal sealed class CoreHyperVKvpBridge : IHyperVKvpBridge
 {
+    private readonly Func<Guid, CancellationToken, Task<ApiResponse<VmKvpExchangeSnapshot>>> readAsync;
+    private readonly Func<Guid, IReadOnlyDictionary<string, string>, CancellationToken, Task<ApiResponse<int>>> setHostItemsAsync;
+    private readonly Func<Guid, IReadOnlyList<string>, CancellationToken, Task<ApiResponse<int>>> removeHostItemsAsync;
+
+    public CoreHyperVKvpBridge()
+        : this(VmKvpService.ReadAsync, VmKvpService.SetHostItemsAsync, VmKvpService.RemoveHostItemsAsync)
+    { }
+
+    internal CoreHyperVKvpBridge(
+        Func<Guid, CancellationToken, Task<ApiResponse<VmKvpExchangeSnapshot>>> readAsync,
+        Func<Guid, IReadOnlyDictionary<string, string>, CancellationToken, Task<ApiResponse<int>>> setHostItemsAsync,
+        Func<Guid, IReadOnlyList<string>, CancellationToken, Task<ApiResponse<int>>> removeHostItemsAsync)
+    {
+        this.readAsync = readAsync;
+        this.setHostItemsAsync = setHostItemsAsync;
+        this.removeHostItemsAsync = removeHostItemsAsync;
+    }
+
     public async Task<VmKvpSnapshot> ReadAsync(Guid vmId, CancellationToken cancellationToken = default)
     {
-        var response = await VmKvpService.ReadAsync(vmId, cancellationToken);
+        var response = await readAsync(vmId, cancellationToken);
         if (!response.HasData)
-            throw new CoreOperationException(ApiResponse.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind));
+            throw new CoreOperationException(ToFailure(response));
         var data = response.Data;
         return new VmKvpSnapshot(data.VmId, data.Enabled, data.Intrinsic, data.Guest, data.Host);
     }
 
     public async Task<int> SetHostItemsAsync(Guid vmId, IReadOnlyDictionary<string, string> items, CancellationToken cancellationToken = default)
     {
-        var response = await VmKvpService.SetHostItemsAsync(vmId, items, cancellationToken);
+        var response = await setHostItemsAsync(vmId, items, cancellationToken);
         if (!response.Success)
-            throw new CoreOperationException(ApiResponse.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind));
+            throw new CoreOperationException(ApiResponse.FromFailure(response));
         return response.Data;
     }
 
     public async Task<int> RemoveHostItemsAsync(Guid vmId, IReadOnlyList<string> keys, CancellationToken cancellationToken = default)
     {
-        var response = await VmKvpService.RemoveHostItemsAsync(vmId, keys, cancellationToken);
+        var response = await removeHostItemsAsync(vmId, keys, cancellationToken);
         if (!response.Success)
-            throw new CoreOperationException(ApiResponse.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind));
+            throw new CoreOperationException(ApiResponse.FromFailure(response));
         return response.Data;
     }
+
+    private static ApiResponse ToFailure<T>(ApiResponse<T> response) =>
+        !response.Success
+            ? ApiResponse.FromFailure(response)
+            : ApiResponse.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, ApiErrorKind.NotFound);
 }

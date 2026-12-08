@@ -10,18 +10,47 @@
     <RuntimeIdentifiers>win-arm64;win-x64</RuntimeIdentifiers>
     <SatelliteResourceLanguages>en;zh-Hans;zh-CN</SatelliteResourceLanguages>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <AllowedReferenceRelatedFileExtensions>.dll.config;.exe.config</AllowedReferenceRelatedFileExtensions>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(SelfContained)' == 'true'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- Keep false so conditional PublishSingleFile does not inject Microsoft.NET.ILLink.Tasks and break RestoreLockedMode=true. -->
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="../ExHyperV.Core/ExHyperV.Core.csproj" />
+    <ProjectReference Include="../ExHyperV.Core/ExHyperV.Core.csproj">
+      <AdditionalProperties Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-arm64'">ExHyperVConsoleRuntime=$(RuntimeIdentifier)</AdditionalProperties>
+    </ProjectReference>
     <PackageReference Include="ModelContextProtocol" Version="2.3.0" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.3.0" />
     <PackageReference Include="ModelContextProtocol.Extensions.Tasks" Version="2.3.0" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="../ExHyperV.Core/Contracts/API.md" LogicalName="Core.API.md" />
-    <EmbeddedResource Include="../ExHyperV.Core/Contracts/API.json" LogicalName="Core.API.json" />
+    <BrotliResource Include="../ExHyperV.Core/Contracts/API.md" LogicalName="Core.API.md.br" Kind="raw" />
+    <BrotliResource Include="../ExHyperV.Core/Contracts/API.json" LogicalName="Core.API.json.br" Kind="json" />
     <EmbeddedResource Include="Api/Contracts.sha256" LogicalName="Core.Contracts.sha256" Condition="Exists('Api/Contracts.sha256')" />
     <InternalsVisibleTo Include="ExHyperV.Mcp.Tests" />
-    <None Update="THIRD-PARTY-NOTICES.txt;licenses/**/*" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="README.md;README_zh.md;LICENSE;THIRD-PARTY-NOTICES.txt;licenses/**/*" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../ExHyperV.Core/ThirdPartyNotices/SharpZipLib.txt" Link="licenses\SharpZipLib.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../ExHyperV.Core/external/freerdp/LICENSE-IronRDP-MIT.txt" Link="licenses\LICENSE-IronRDP-MIT.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="AddCoreDocumentationBrotliResource" AfterTargets="ResolveReferences" BeforeTargets="CompressDesktopResources;CollectCompressedDesktopResources;AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_CoreDocFile Include="@(ReferenceCopyLocalPaths)" Condition="'%(Filename)%(Extension)' == 'ExHyperV.Core.xml'" />
+      <_CoreDocFile Include="@(_ResolvedProjectReferencePaths->'%(RootDir)%(Directory)ExHyperV.Core.xml')" Condition="'@(_CoreDocFile)' == '' And '%(_ResolvedProjectReferencePaths.Filename)' == 'ExHyperV.Core' And Exists('%(_ResolvedProjectReferencePaths.RootDir)%(_ResolvedProjectReferencePaths.Directory)ExHyperV.Core.xml')" />
+    </ItemGroup>
+    <Error Condition="'@(_CoreDocFile)' == ''" Text="Missing ExHyperV.Core.xml for Core.XML.br embedding." />
+    <ItemGroup>
+      <BrotliResource Include="@(_CoreDocFile)" Kind="raw" LogicalName="Core.XML.br" />
+    </ItemGroup>
+  </Target>
+  <Import Project="../../.github/build/winui-publish/CompressedResources.targets" />
 </Project>

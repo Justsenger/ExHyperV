@@ -19,8 +19,9 @@ HTTP : ExHyperV.Mcp.exe --transport http [--url http://127.0.0.1:5188]
 MCP endpoint: listen URL + /mcp. Set EXHYPERV_MCP_TOKEN (at least 32 chars) before listening on LAN.
 Management actions use the Windows token of the server process. Start HTTP mode manually and press Ctrl+C to stop.
 --lang auto|zh-CN|en selects interface and tool schema language (or set EXHYPERV_MCP_LANG).
---api-catalog exports the full Core API catalog.
---read-only restricts to read-only operations, --toolsets host,vm,devices,console,utilities selects tool groups, --profile full|computer-use|lite|vm-ops selects a preset.
+--version (-v, -V) prints the MCP version and CPU architecture, --help (-h) shows this message.
+--api-catalog exports the full Core API catalog, --contract-fingerprint prints the contract fingerprint, --verify-contracts checks it against the reviewed baseline.
+--read-only restricts to read-only operations, --toolsets core,host,vm,devices,console,utilities selects tool groups (enable core on demand for reflection tools), --profile full|computer-use|lite|vm-ops selects a preset.
 --text-only-vision omits screenshot images and emits structured marks/changedText (or set EXHYPERV_MCP_TEXT_ONLY=1).
 --allowed-iso-paths &lt;dir1,dir2&gt; restricts host directories readable by temporary ISO delivery (or set EXHYPERV_MCP_ISO_ROOTS).
 --vm-allowlist &lt;idOrPattern,...&gt; restricts accessible VMs by GUID or wildcard name (or set EXHYPERV_MCP_VM_ALLOWLIST).</value>
@@ -44,7 +45,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>--profile must be full, computer-use, lite, or vm-ops.</value>
   </data>
   <data name="Err_InvalidToolsets" xml:space="preserve">
-    <value>--toolsets accepts comma-separated values from host,vm,devices,console,utilities.</value>
+    <value>--toolsets accepts comma-separated values from core, host, vm, devices, console, utilities.</value>
   </data>
   <data name="Err_InvalidTransport" xml:space="preserve">
     <value>--transport must be stdio or http.</value>
@@ -162,12 +163,6 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Schema_RequestKeyDesc" xml:space="preserve">
     <value>Idempotency key for safe retries.</value>
   </data>
-  <data name="Schema_DataDesc" xml:space="preserve">
-    <value>Tool payload containing Core status, partial progress, and cleanup details.</value>
-  </data>
-  <data name="Schema_MissingToolOutput" xml:space="preserve">
-    <value>Tool {0} requires a registered output schema.</value>
-  </data>
   <data name="Schema_EnumNames" xml:space="preserve">
     <value>Enum names: {0}</value>
   </data>
@@ -223,16 +218,16 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Failed to instantiate collection {0}.</value>
   </data>
   <data name="Codec_ObjectOrHandleRequired" xml:space="preserve">
-    <value>{0} expects a JSON object or .</value>
+    <value>{0} expects a JSON object or $handle.</value>
   </data>
   <data name="Codec_TypeConflict" xml:space="preserve">
-    <value> conflicts with the required parameter type.</value>
+    <value>$type conflicts with the required parameter type.</value>
   </data>
   <data name="Codec_AbstractNeedsHandleOrType" xml:space="preserve">
-    <value>Pass an existing  for {0} or specify a concrete Core type via .</value>
+    <value>Pass an existing $handle for {0} or specify a concrete Core type via $type.</value>
   </data>
   <data name="Codec_NoMatchingPublicCtor" xml:space="preserve">
-    <value>Obtain {0} as a  from a public constructor or factory method.</value>
+    <value>Obtain {0} as a $handle from a public constructor or factory method.</value>
   </data>
   <data name="Codec_ComputedMismatch" xml:space="preserve">
     <value>{0}.{1} does not match the constructor arguments.</value>
@@ -2284,7 +2279,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Write public property/field (still call Core save method to persist).</value>
   </data>
   <data name="Tool_core_api_set_Param_value" xml:space="preserve">
-    <value>New JSON value or  to assign.</value>
+    <value>New JSON value or $handle to assign.</value>
   </data>
   <data name="Tool_core_operation_status_Title" xml:space="preserve">
     <value>Get Core Operation Status</value>
@@ -2425,7 +2420,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Console session {0} was already disconnected by console_disconnect. Call console_connect(vmId) to open a new session.</value>
   </data>
   <data name="Geom_FractionalRatioCoord" xml:space="preserve">
-    <value>Coordinates ({0}, {1}) appear to be 0..1 ratios in pixel mode. Pass pixel integers or set coordinateSpace="normalized" (0..1000).</value>
+    <value>Coordinates ({0}, {1}) look like 0 to 1 ratios. In normalized space use integers in 0 to 1000, for example ({2}, {3}).</value>
   </data>
   <data name="Key_SeparateModifierWarning" xml:space="preserve">
     <value>Modifier array {0} presses and releases each key separately. Use "{1}" in one string for a shortcut chord.</value>
@@ -2506,7 +2501,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Too many failed authentication attempts, retry later.</value>
   </data>
   <data name="Policy_VmScopeReflectionBlocked" xml:space="preserve">
-    <value>Direct Core reflection for VM, device, and console groups is disabled while --vm-allowlist is active. Use scoped VM and console tools instead.</value>
+    <value>Direct Core reflection for vm, devices, console, utilities, and non-read-only or cross-VM host/core APIs is disabled while --vm-allowlist is active. Use scoped VM and console tools instead.</value>
   </data>
   <data name="Codec_MaxDepthExceeded" xml:space="preserve">
     <value>JSON nesting depth cannot exceed {0}.</value>
@@ -2558,5 +2553,98 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   </data>
   <data name="Task_LockTimeout" xml:space="preserve">
     <value>Timed out waiting for the task store lock.</value>
+  </data>
+  <data name="Tool_server_task_release_Param_verified" xml:space="preserve">
+    <value>Confirm that actual resource state has been verified so an interrupted cross-process task record can be removed.</value>
+  </data>
+  <data name="Tool_vm_iso_list_Title" xml:space="preserve">
+    <value>List Active Temporary ISO Deliveries</value>
+  </data>
+  <data name="Tool_vm_iso_list_Desc" xml:space="preserve">
+    <value>List active temporary ISO deliveries tracked by this MCP server, optionally filtered by vmId.</value>
+  </data>
+  <data name="Tool_vm_iso_list_Param_vmId" xml:space="preserve">
+    <value>Optional VM GUID filter.</value>
+  </data>
+  <data name="Clip_HtmlTooLong" xml:space="preserve">
+    <value>html cannot exceed 262144 characters.</value>
+  </data>
+  <data name="Codec_ObjectPropertiesTooMany" xml:space="preserve">
+    <value>Object property count cannot exceed {0}.</value>
+  </data>
+  <data name="Codec_InlineBinaryTooLarge" xml:space="preserve">
+    <value>Inline Base64 binary argument cannot exceed 4 MiB decoded, use core_binary_create for larger payloads.</value>
+  </data>
+  <data name="Codec_InvalidCallbackArg" xml:space="preserve">
+    <value>Callback parameter must be null, a single-key $handle object, or {"$callback": true}.</value>
+  </data>
+  <data name="Codec_TypeNameTooLong" xml:space="preserve">
+    <value>Type name cannot exceed 1024 characters.</value>
+  </data>
+  <data name="Ocr_InvalidLangTag" xml:space="preserve">
+    <value>Invalid BCP-47 OCR language tag: {0}.</value>
+  </data>
+  <data name="Ocr_Unavailable" xml:space="preserve">
+    <value>Windows OCR is unavailable on this host. Install Windows.Media.Ocr and at least one OCR language pack.</value>
+  </data>
+  <data name="Task_OmittedInlineMedia" xml:space="preserve">
+    <value>[omitted {0} payload ({1} base64 chars) from disk task receipt]</value>
+  </data>
+  <data name="VmState_PoweredOff" xml:space="preserve">
+    <value>Powered Off</value>
+  </data>
+  <data name="VmState_Saved" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="VmState_Suspended" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="VmState_FastSaved" xml:space="preserve">
+    <value>Fast Saved</value>
+  </data>
+  <data name="VmState_Hibernated" xml:space="preserve">
+    <value>Hibernated</value>
+  </data>
+  <data name="VmState_Running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="VmState_Starting" xml:space="preserve">
+    <value>Starting</value>
+  </data>
+  <data name="VmState_Stopping" xml:space="preserve">
+    <value>Stopping</value>
+  </data>
+  <data name="VmState_Other" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Err_InvalidAllowedIsoPaths" xml:space="preserve">
+    <value>--allowed-iso-paths requires at least one valid host directory.</value>
+  </data>
+  <data name="Err_InvalidVmAllowlist" xml:space="preserve">
+    <value>--vm-allowlist requires at least one valid VM GUID or wildcard name pattern.</value>
+  </data>
+  <data name="Err_InvalidVmAllowlistZeroGuid" xml:space="preserve">
+    <value>--vm-allowlist cannot contain an all-zero GUID.</value>
+  </data>
+  <data name="Inp_BatchWaitIdleRange" xml:space="preserve">
+    <value>wait_idle step ms must be between 0 and 15000 ms.</value>
+  </data>
+  <data name="Task_ReadOnlyCrossProcessReleaseBlocked" xml:space="preserve">
+    <value>Read-only mode cannot remove task records created by another MCP process.</value>
+  </data>
+  <data name="Obj_ManagedHandleUseDedicatedTool" xml:space="preserve">
+    <value>Handle {0} is managed by a dedicated coordinator. Release it with {1} instead of core_object_release.</value>
+  </data>
+  <data name="Con_SerialClearReadOnlyBlocked" xml:space="preserve">
+    <value>console_serial_read(clear=true) is disabled in --read-only mode.</value>
+  </data>
+  <data name="Con_CheckpointIdentifyUncertain" xml:space="preserve">
+    <value>Snapshot creation returned without a uniquely identifiable new checkpoint. Check vm_checkpoint_list before renaming or deleting.</value>
+  </data>
+  <data name="Iso_DiskBudgetExceeded" xml:space="preserve">
+    <value>Total active temporary ISO storage exceeds the 4 GiB host limit. Eject unused deliveries first.</value>
+  </data>
+  <data name="Vm_CreateNameConflictAllowlist" xml:space="preserve">
+    <value>VM name {0} already exists and auto-renaming would leave the configured --vm-allowlist scope.</value>
   </data>
 </root>

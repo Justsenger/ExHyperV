@@ -57,6 +57,8 @@
            Text="Unsupported console architecture: $(ExHyperVConsoleRuntime)" />
     <Error Condition="'%(EmbeddedResource.Extension)' == '.zip' And !Exists('%(EmbeddedResource.FullPath)')"
            Text="Core is missing native package %(EmbeddedResource.Identity)." />
+    <Error Condition="'@(BrotliResource)' != '' And '%(BrotliResource.Extension)' == '.zip' And !Exists('%(BrotliResource.FullPath)')"
+           Text="Core is missing native package %(BrotliResource.Identity)." />
   </Target>
   <Import Project="../../.github/build/winui-publish/CompressedResources.targets" />
 </Project>

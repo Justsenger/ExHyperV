@@ -189,10 +189,12 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
           dotnet-version: '11.0.x'
+      # TODO: pin actions/download-artifact to a verified full commit SHA for v7 (no existing SHA in repo workflows).
       - uses: actions/download-artifact@v7
         with:
           name: unsigned-x64
           path: .cache/unsigned/win-x64
+      # TODO: pin actions/download-artifact to a verified full commit SHA for v7 (no existing SHA in repo workflows).
       - uses: actions/download-artifact@v7
         with:
           name: unsigned-arm64
@@ -339,6 +341,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # TODO: pin actions/download-artifact to a verified full commit SHA for v7 (no existing SHA in repo workflows).
       - uses: actions/download-artifact@v7
         with:
           name: signed-verify-${{ matrix.architecture }}
@@ -382,8 +385,61 @@ jobs:
           }
           & 'verify-extract/ExHyperV.Server/ExHyperV.Server.exe' --verify-contracts
           if ($LASTEXITCODE -ne 0) { throw "Signed Server contract check failed: $LASTEXITCODE" }
-          & 'verify-extract/ExHyperV.Mcp/ExHyperV.Mcp.exe' --verify-contracts
+
+          $mcpExtract = 'verify-extract/ExHyperV.Mcp'
+          $mcpExe = Join-Path $mcpExtract 'ExHyperV.Mcp.exe'
+          $mcpRoot = [IO.Path]::GetFullPath($mcpExtract)
+          foreach ($required in @('ExHyperV.Mcp.exe', 'README.md', 'README_zh.md', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'licenses/ModelContextProtocol.txt')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $mcpExtract $required))) {
+              throw "Signed MCP package is missing required file: $required"
+            }
+          }
+          $allowedPattern = '^(ExHyperV\.Mcp\.exe|README\.md|README_zh\.md|LICENSE|THIRD-PARTY-NOTICES\.txt|licenses/[^/]+\.txt|ThirdPartyNotices/[^/]+\.txt|(en|zh-Hans|zh-CN)/[^/]+\.resources\.dll)$'
+          $unexpected = @(Get-ChildItem -LiteralPath $mcpRoot -Recurse -File | ForEach-Object {
+            [IO.Path]::GetRelativePath($mcpRoot, $_.FullName).Replace('\', '/')
+          } | Where-Object { $_ -notmatch $allowedPattern })
+          if ($unexpected.Count -gt 0) {
+            throw "Unexpected files in signed MCP package: $($unexpected -join ', ')"
+          }
+
+          $env:EXHYPERV_MCP_TOKEN = $null
+          & $mcpExe --verify-contracts
           if ($LASTEXITCODE -ne 0) { throw "Signed MCP contract check failed: $LASTEXITCODE" }
+
+          $mcpVersion = (& $mcpExe --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0) { throw "Signed MCP --version failed: $LASTEXITCODE" }
+          if ($mcpVersion -notmatch [regex]::Escape("ExHyperV.Mcp $version") -or $mcpVersion -notmatch '\(${{ matrix.architecture }}\)') {
+            throw "Unexpected signed MCP --version output: $mcpVersion"
+          }
+
+          $mcpHelp = (& $mcpExe --help --lang zh-CN | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw "Signed MCP --help --lang zh-CN failed: $LASTEXITCODE" }
+          if ($mcpHelp -notmatch '监听地址' -or $mcpHelp -notmatch '--version') {
+            throw "Unexpected signed MCP zh-CN --help output: $mcpHelp"
+          }
+
+          $mcpCatalogJson = (& $mcpExe --api-catalog | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw "Signed MCP --api-catalog failed: $LASTEXITCODE" }
+          $mcpCatalog = $mcpCatalogJson | ConvertFrom-Json
+          if ($mcpCatalog.members -le 0) { throw 'Signed MCP --api-catalog returned zero members' }
+          $mcpDocumented = @($mcpCatalog.entries | Where-Object {
+            -not [string]::IsNullOrWhiteSpace($_.returns) -or -not [string]::IsNullOrWhiteSpace($_.details)
+          })
+          if ($mcpDocumented.Count -eq 0) {
+            throw 'Signed MCP --api-catalog has no embedded Core XML documentation comments'
+          }
+
+          $prevEap = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          try {
+            & $mcpExe --transport http --url http://0.0.0.0:5188 2>$null
+            $lanExit = $LASTEXITCODE
+          } finally {
+            $ErrorActionPreference = $prevEap
+          }
+          if ($lanExit -ne 2) {
+            throw "Expected exit code 2 for unauthenticated LAN HTTP bind, got $lanExit"
+          }
 
   release:
     name: 创建 GitHub Release
@@ -392,6 +448,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      # TODO: pin actions/download-artifact to a verified full commit SHA for v7 (no existing SHA in repo workflows).
       - uses: actions/download-artifact@v7
         with:
           name: signed-release-assets

@@ -572,7 +572,7 @@ public sealed class ConsoleInputExecutor
                 int settle = step.SettleMs ?? 180;
                 int minWait = step.MinWaitMs ?? 0;
                 int minArea = step.MinChangedArea ?? 0;
-                if (idleMs is < 0 or > 15000) throw new ArgumentException(L.Get("Geom_WaitForIdleRange"));
+                if (idleMs is < 0 or > 15000) throw new ArgumentException(L.Get("Inp_BatchWaitIdleRange"));
                 if (settle is < 40 or > 2000) throw new ArgumentException(L.Get("Geom_SettleRange"));
                 if (minWait is < 0 or > 10000) throw new ArgumentException(L.Get("Vis_MinWaitRange"));
                 if (minArea < 0) throw new ArgumentException(L.Get("Vis_MinAreaNegative"));
@@ -699,7 +699,15 @@ public sealed class ConsoleInputExecutor
         ConsoleCropRect? crop = area * 10 >= total * 6
             ? null
             : ConsoleGeometry.BuildChangedCrop(region, snap.GuestWidth, snap.GuestHeight, padding: 24);
-        var ocr = await session.RecognizeOcrAsync(ocrEngine, crop, ocrLanguage, includeWords: false, cancellationToken);
+        ConsoleOcrResult? ocr;
+        try
+        {
+            ocr = await session.RecognizeOcrAsync(ocrEngine, crop, ocrLanguage, includeWords: false, cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
         if (ocr is null || ocr.Lines.Count == 0) return null;
 
         return FormatTextList(ocr.Lines.Select(static line => line.Text), " | ", maxItems: 8, maxItemLen: 60, maxTotalLen: 260);

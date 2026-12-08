@@ -219,14 +219,18 @@ internal static class ConsoleImageEncoder
         int stepX = cropW * 1000 / Math.Max(1, guestW) < 400 ? 50 : 100;
         int stepY = cropH * 1000 / Math.Max(1, guestH) < 400 ? 50 : 100;
 
-        WindowsImageCodec.Check(GdipCreatePen1(0x30FFFFFF, 1.0f, UnitPixel, out nint lightPen));
-        WindowsImageCodec.Check(GdipCreatePen1(0x30000000, 1.0f, UnitPixel, out nint darkPen));
-        WindowsImageCodec.Check(GdipCreateSolidFill(0xA8000000, out nint labelBg));
-        WindowsImageCodec.Check(GdipCreateSolidFill(0xE6FFFFFF, out nint labelFg));
+        nint lightPen = 0;
+        nint darkPen = 0;
+        nint labelBg = 0;
+        nint labelFg = 0;
         nint fontFamily = 0;
         nint font = 0;
         try
         {
+            WindowsImageCodec.Check(GdipCreatePen1(0x30FFFFFF, 1.0f, UnitPixel, out lightPen));
+            WindowsImageCodec.Check(GdipCreatePen1(0x30000000, 1.0f, UnitPixel, out darkPen));
+            WindowsImageCodec.Check(GdipCreateSolidFill(0xA8000000, out labelBg));
+            WindowsImageCodec.Check(GdipCreateSolidFill(0xE6FFFFFF, out labelFg));
             if (GdipCreateFontFamilyFromName("Segoe UI", 0, out fontFamily) != 0)
                 GdipGetGenericFontFamilySansSerif(out fontFamily);
             if (fontFamily != 0)
@@ -262,10 +266,10 @@ internal static class ConsoleImageEncoder
         {
             if (font != 0) GdipDeleteFont(font);
             if (fontFamily != 0) GdipDeleteFontFamily(fontFamily);
-            GdipDeleteBrush(labelFg);
-            GdipDeleteBrush(labelBg);
-            GdipDeletePen(darkPen);
-            GdipDeletePen(lightPen);
+            if (labelFg != 0) GdipDeleteBrush(labelFg);
+            if (labelBg != 0) GdipDeleteBrush(labelBg);
+            if (darkPen != 0) GdipDeletePen(darkPen);
+            if (lightPen != 0) GdipDeletePen(lightPen);
         }
     }
 
@@ -278,16 +282,21 @@ internal static class ConsoleImageEncoder
         WindowsImageCodec.Check(GdipSetCompositingMode(graphics, CompositingModeSourceOver));
         WindowsImageCodec.Check(GdipSetTextRenderingHint(graphics, TextRenderingHintClearTypeGridFit));
 
-        WindowsImageCodec.Check(GdipCreatePen1(0xCCFF6A00, 1.5f, UnitPixel, out nint textBoxPen));
-        WindowsImageCodec.Check(GdipCreatePen1(0xCC00D4FF, 1.5f, UnitPixel, out nint iconBoxPen));
-        WindowsImageCodec.Check(GdipCreateSolidFill(0xDC111111, out nint tagBg));
-        WindowsImageCodec.Check(GdipCreateSolidFill(0xFFFFD166, out nint textTagFg));
-        WindowsImageCodec.Check(GdipCreateSolidFill(0xFF7CE8FF, out nint iconTagFg));
+        nint textBoxPen = 0;
+        nint iconBoxPen = 0;
+        nint tagBg = 0;
+        nint textTagFg = 0;
+        nint iconTagFg = 0;
         nint fontFamily = 0;
         nint font = 0;
         var placedTags = new List<(int X, int Y, int W, int H)>(marks.Count);
         try
         {
+            WindowsImageCodec.Check(GdipCreatePen1(0xCCFF6A00, 1.5f, UnitPixel, out textBoxPen));
+            WindowsImageCodec.Check(GdipCreatePen1(0xCC00D4FF, 1.5f, UnitPixel, out iconBoxPen));
+            WindowsImageCodec.Check(GdipCreateSolidFill(0xDC111111, out tagBg));
+            WindowsImageCodec.Check(GdipCreateSolidFill(0xFFFFD166, out textTagFg));
+            WindowsImageCodec.Check(GdipCreateSolidFill(0xFF7CE8FF, out iconTagFg));
             if (GdipCreateFontFamilyFromName("Segoe UI", 0, out fontFamily) != 0)
                 GdipGetGenericFontFamilySansSerif(out fontFamily);
             if (fontFamily != 0)
@@ -324,11 +333,11 @@ internal static class ConsoleImageEncoder
         {
             if (font != 0) GdipDeleteFont(font);
             if (fontFamily != 0) GdipDeleteFontFamily(fontFamily);
-            GdipDeleteBrush(iconTagFg);
-            GdipDeleteBrush(textTagFg);
-            GdipDeleteBrush(tagBg);
-            GdipDeletePen(iconBoxPen);
-            GdipDeletePen(textBoxPen);
+            if (iconTagFg != 0) GdipDeleteBrush(iconTagFg);
+            if (textTagFg != 0) GdipDeleteBrush(textTagFg);
+            if (tagBg != 0) GdipDeleteBrush(tagBg);
+            if (iconBoxPen != 0) GdipDeletePen(iconBoxPen);
+            if (textBoxPen != 0) GdipDeletePen(textBoxPen);
         }
     }
 
@@ -369,11 +378,13 @@ internal static class ConsoleImageEncoder
             return;
         int cx = Math.Clamp((int)Math.Round((click.X - cropX) * ((double)targetW / Math.Max(1, cropW))), 0, targetW - 1);
         int cy = Math.Clamp((int)Math.Round((click.Y - cropY) * ((double)targetH / Math.Max(1, cropH))), 0, targetH - 1);
-        WindowsImageCodec.Check(GdipSetCompositingMode(graphics, CompositingModeSourceOver));
-        WindowsImageCodec.Check(GdipCreatePen1(0xE0FF2D55, 2.0f, UnitPixel, out nint outerPen));
-        WindowsImageCodec.Check(GdipCreatePen1(0xE0FFFFFF, 1.0f, UnitPixel, out nint innerPen));
+        nint outerPen = 0;
+        nint innerPen = 0;
         try
         {
+            WindowsImageCodec.Check(GdipSetCompositingMode(graphics, CompositingModeSourceOver));
+            WindowsImageCodec.Check(GdipCreatePen1(0xE0FF2D55, 2.0f, UnitPixel, out outerPen));
+            WindowsImageCodec.Check(GdipCreatePen1(0xE0FFFFFF, 1.0f, UnitPixel, out innerPen));
             const int r = 10;
             GdipDrawLineI(graphics, outerPen, Math.Max(0, cx - r), cy, Math.Min(targetW - 1, cx + r), cy);
             GdipDrawLineI(graphics, outerPen, cx, Math.Max(0, cy - r), cx, Math.Min(targetH - 1, cy + r));
@@ -381,8 +392,8 @@ internal static class ConsoleImageEncoder
         }
         finally
         {
-            GdipDeletePen(innerPen);
-            GdipDeletePen(outerPen);
+            if (innerPen != 0) GdipDeletePen(innerPen);
+            if (outerPen != 0) GdipDeletePen(outerPen);
         }
     }
 

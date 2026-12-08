@@ -17,22 +17,47 @@ internal sealed class FakeConsoleOcrEngine : IConsoleOcrEngine
         bool includeWords = true,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(frame);
+        int cropX = 0, cropY = 0, cropW = frame.Width, cropH = frame.Height;
+        if (crop is not null)
+        {
+            if (crop.X < 0 || crop.Y < 0 || crop.Width <= 0 || crop.Height <= 0
+                || (long)crop.X + crop.Width > frame.Width || (long)crop.Y + crop.Height > frame.Height)
+            {
+                throw new ArgumentException($"Crop rectangle ({crop.X},{crop.Y},{crop.Width}x{crop.Height}) exceeds frame bounds ({frame.Width}x{frame.Height}).");
+            }
+            cropX = crop.X;
+            cropY = crop.Y;
+            cropW = crop.Width;
+            cropH = crop.Height;
+        }
+
         RecognizeCallCount++;
+        bool IntersectsCrop(ConsoleOcrLine line) =>
+            line.X < cropX + cropW
+            && line.X + Math.Max(1, line.Width) > cropX
+            && line.Y < cropY + cropH
+            && line.Y + Math.Max(1, line.Height) > cropY;
+
         if (NextLines is { Count: > 0 } custom)
         {
-            string full = string.Join(" ", custom.Select(l => l.Text));
+            var filtered = custom
+                .Where(IntersectsCrop)
+                .Select(l => includeWords ? l : l with { Words = null })
+                .ToArray();
+            string full = string.Join(" ", filtered.Select(l => l.Text));
             return Task.FromResult(new ConsoleOcrResult(
                 languageTag ?? "zh-Hans",
                 ["zh-Hans", "en-US"],
                 frame.Width,
                 frame.Height,
-                0,
-                0,
-                frame.Width,
-                frame.Height,
+                cropX,
+                cropY,
+                cropW,
+                cropH,
                 frame.Sequence,
                 full,
-                custom));
+                filtered));
         }
 
         string text = NextText;
@@ -42,18 +67,19 @@ internal sealed class FakeConsoleOcrEngine : IConsoleOcrEngine
             31, 63, 313, 125,
             188, 125,
             includeWords ? [new ConsoleOcrWord(text, 10, 10, 100, 20, 31, 63, 313, 125, 188, 125)] : null);
+        ConsoleOcrLine[] lines = IntersectsCrop(line) ? [line] : [];
         return Task.FromResult(new ConsoleOcrResult(
             languageTag ?? "en-US",
             ["en-US", "zh-Hans"],
             frame.Width,
             frame.Height,
-            0,
-            0,
-            frame.Width,
-            frame.Height,
+            cropX,
+            cropY,
+            cropW,
+            cropH,
             frame.Sequence,
-            text,
-            [line]));
+            lines.Length > 0 ? text : string.Empty,
+            lines));
     }
 }
 

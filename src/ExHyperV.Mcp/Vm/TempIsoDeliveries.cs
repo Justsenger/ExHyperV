@@ -26,7 +26,8 @@ public sealed record TempIsoDeliverySnapshot(
 public sealed class ManagedTempIsoDelivery : IAsyncDisposable
 {
     private readonly Func<ManagedTempIsoDelivery, Task> cleanup;
-    private int disposed;
+    private readonly SemaphoreSlim disposeGate = new(1, 1);
+    private bool cleaned;
 
     public Guid DeliveryId { get; internal set; }
     public Guid VmId { get; }
@@ -71,8 +72,17 @@ public sealed class ManagedTempIsoDelivery : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
-        await cleanup(this);
+        await disposeGate.WaitAsync();
+        try
+        {
+            if (cleaned) return;
+            await cleanup(this);
+            cleaned = true;
+        }
+        finally
+        {
+            disposeGate.Release();
+        }
     }
 }
 
@@ -82,6 +92,12 @@ public sealed class TempIsoDeliveries
     public const int MaxFileCount = 4096;
     public const int MaxDirectoryDepth = 32;
     public const long MaxTotalBytes = 2L * 1024 * 1024 * 1024; // 2 GiB safety limit
+    public const long MaxDiskBudgetBytes = 4L * 1024 * 1024 * 1024; // 4 GiB active + in-flight safety limit
+
+    private sealed class DiskBudgetReservation
+    {
+        public long Bytes;
+    }
 
     private readonly ApiObjects objects;
     private readonly string isoRootDirectory;
@@ -94,6 +110,8 @@ public sealed class TempIsoDeliveries
     private readonly Func<Guid, CancellationToken, Task<(int Generation, bool IsRunning)>> getVmInfo;
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> vmMountLocks = new();
     private readonly object gate = new();
+    private int inFlightDeliveries;
+    private long inFlightBytes;
 
     public TempIsoDeliveries(ApiObjects objects, VmQueryService query, IReadOnlyList<string>? allowedSourceRoots = null)
         : this(
@@ -109,14 +127,20 @@ public sealed class TempIsoDeliveries
                 var reply = await query.QueryAsync(new VmQueryRequest([VmIdentityFields.Generation, VmIdentityFields.State], [vmId]), ct);
                 if (!reply.HasData || reply.Data.VirtualMachines.Count == 0)
                     throw new InvalidOperationException(reply.Error ?? L.Get("Iso_VmNotFound"));
-                var vm = reply.Data.VirtualMachines[0];
-                int gen = vm.Get(VmIdentityFields.Generation)?.Value ?? 2;
-                var state = vm.Get(VmIdentityFields.State)?.Value;
-                bool running = state is not (null or VmState.PoweredOff or VmState.Saved or VmState.FastSaved);
-                return (gen, running);
+                return ExtractVmGenerationAndRunning(reply.Data.VirtualMachines[0]);
             },
             allowedSourceRoots)
     { }
+
+    internal static (int Generation, bool IsRunning) ExtractVmGenerationAndRunning(VmQueryRow vm)
+    {
+        var genCell = vm.Get(VmIdentityFields.Generation);
+        int gen = genCell is { HasValue: true } ? genCell.Value : 2;
+        var stateCell = vm.Get(VmIdentityFields.State);
+        VmState? state = stateCell is { HasValue: true } ? stateCell.Value : null;
+        bool running = state is not (null or VmState.PoweredOff or VmState.Saved or VmState.FastSaved);
+        return (gen, running);
+    }
 
     internal TempIsoDeliveries(
         ApiObjects objects,
@@ -138,7 +162,8 @@ public sealed class TempIsoDeliveries
         this.addDrive = addDrive;
         this.removeDrive = removeDrive;
         this.getVmInfo = getVmInfo;
-        CleanupOrphanTempFiles(isoRootDirectory);
+        LocalFilePaths.EnsurePrivateDirectory(this.isoRootDirectory);
+        CleanupOrphanTempFiles(this.isoRootDirectory);
     }
 
     private static string[]? NormalizeAllowedRoots(IReadOnlyList<string>? roots)
@@ -169,17 +194,20 @@ public sealed class TempIsoDeliveries
     {
         try
         {
-            if (!Directory.Exists(directory)) return;
+            if (!Directory.Exists(directory) || IsReparsePoint(directory)) return;
             foreach (string stageDir in Directory.EnumerateDirectories(directory, "stage-*"))
             {
+                if (IsReparsePoint(stageDir)) continue;
                 if (DateTime.UtcNow - Directory.GetCreationTimeUtc(stageDir) > TimeSpan.FromMinutes(10))
                     TryDeleteDirectory(stageDir);
             }
             foreach (string isoFile in Directory.EnumerateFiles(directory, "deliver-*.iso"))
             {
+                if (IsReparsePoint(isoFile)) continue;
                 string pidFile = isoFile + ".pid";
                 if (File.Exists(pidFile))
                 {
+                    if (IsReparsePoint(pidFile)) continue;
                     if (IsProcessSignatureAlive(File.ReadAllText(pidFile).Trim())) continue;
                 }
                 else if (DateTime.UtcNow - File.GetCreationTimeUtc(isoFile) < TimeSpan.FromMinutes(10))
@@ -187,14 +215,17 @@ public sealed class TempIsoDeliveries
                     continue;
                 }
                 TryDeleteFile(isoFile);
-                TryDeleteFile(pidFile);
+                if (!IsReparsePoint(pidFile))
+                    TryDeleteFile(pidFile);
             }
             foreach (string pidFile in Directory.EnumerateFiles(directory, "deliver-*.iso.pid"))
             {
+                if (IsReparsePoint(pidFile)) continue;
                 if (!IsProcessSignatureAlive(File.ReadAllText(pidFile).Trim()))
                 {
                     string isoFile = pidFile[..^4];
-                    TryDeleteFile(isoFile);
+                    if (!IsReparsePoint(isoFile))
+                        TryDeleteFile(isoFile);
                     TryDeleteFile(pidFile);
                 }
             }
@@ -267,192 +298,238 @@ public sealed class TempIsoDeliveries
         if (sourcePaths is null || sourcePaths.Count == 0) throw new ArgumentException(L.Get("Iso_EmptyPaths"));
         if (sourcePaths.Count > 64) throw new ArgumentException(L.Get("Iso_MaxPaths64"));
 
-        lock (gate)
-        {
-            objects.RequireCapacity();
-            if (objects.CountOf<ManagedTempIsoDelivery>() >= MaxDeliveries)
-                throw new InvalidOperationException(L.Format("Iso_MaxDeliveries", MaxDeliveries));
-        }
-
         string cleanLabel = string.IsNullOrWhiteSpace(volumeLabel) ? "EXHYPERV_AI" : volumeLabel.Trim();
         if (cleanLabel.Length > 32 || !cleanLabel.All(static c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-'))
             throw new ArgumentException(L.Get("Iso_InvalidVolumeLabel"));
-        Directory.CreateDirectory(isoRootDirectory);
-        string stagingDir = Path.Combine(isoRootDirectory, $"stage-{Guid.NewGuid():N}");
-        string isoPath = Path.Combine(isoRootDirectory, $"deliver-{Guid.NewGuid():N}.iso");
-        int fileCount = 0;
-        long totalBytes = 0;
+
+        LocalFilePaths.EnsurePrivateDirectory(isoRootDirectory);
+
+        var reservation = new DiskBudgetReservation();
+        bool slotReserved = false;
+        lock (gate)
+        {
+            objects.RequireCapacity();
+            if (objects.CountOf<ManagedTempIsoDelivery>() + inFlightDeliveries >= MaxDeliveries)
+                throw new InvalidOperationException(L.Format("Iso_MaxDeliveries", MaxDeliveries));
+            long activeBytes = objects.ValuesOf<ManagedTempIsoDelivery>().Sum(d => d.TotalBytes);
+            if (activeBytes + inFlightBytes >= MaxDiskBudgetBytes)
+                throw new InvalidOperationException(L.Get("Iso_DiskBudgetExceeded"));
+            inFlightDeliveries++;
+            slotReserved = true;
+        }
 
         try
         {
-            (fileCount, totalBytes) = await Task.Run(() =>
+            string stagingDir = Path.Combine(isoRootDirectory, $"stage-{Guid.NewGuid():N}");
+            string isoPath = Path.Combine(isoRootDirectory, $"deliver-{Guid.NewGuid():N}.iso");
+            int fileCount = 0;
+            long totalBytes = 0;
+
+            try
             {
-                int count = 0;
-                long bytes = 0;
-                Directory.CreateDirectory(stagingDir);
-                var usedRootNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-                foreach (string rawPath in sourcePaths)
+                (fileCount, totalBytes) = await Task.Run(() =>
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (string.IsNullOrWhiteSpace(rawPath))
-                        throw new ArgumentException(L.Get("Iso_BlankPath"));
-                    string full = LocalFilePaths.ValidateIsoSource(rawPath.Trim(), allowedSourceRoots);
+                    int count = 0;
+                    long bytes = 0;
+                    Directory.CreateDirectory(stagingDir);
+                    var usedRootNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-                    if (File.Exists(full))
+                    foreach (string rawPath in sourcePaths)
                     {
-                        var info = new FileInfo(full);
-                        if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
-                            throw new ArgumentException(L.Format("Iso_ReparseFileUnsupported", full));
-                        if (count + 1 > MaxFileCount)
-                            throw new ArgumentException(L.Format("Iso_MaxFilesExceeded", MaxFileCount));
-                        bytes += info.Length;
-                        if (bytes > MaxTotalBytes)
-                            throw new ArgumentException(L.Get("Iso_TotalSizeExceeded"));
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (string.IsNullOrWhiteSpace(rawPath))
+                            throw new ArgumentException(L.Get("Iso_BlankPath"));
+                        string full = LocalFilePaths.ValidateIsoSource(rawPath.Trim(), allowedSourceRoots);
 
-                        string destPath;
-                        if (usedRootNames.Add(info.Name))
+                        if (File.Exists(full))
                         {
-                            destPath = Path.Combine(stagingDir, info.Name);
+                            var info = new FileInfo(full);
+                            if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                                throw new ArgumentException(L.Format("Iso_ReparseFileUnsupported", full));
+                            if (count + 1 > MaxFileCount)
+                                throw new ArgumentException(L.Format("Iso_MaxFilesExceeded", MaxFileCount));
+                            if (bytes + info.Length > MaxTotalBytes)
+                                throw new ArgumentException(L.Get("Iso_TotalSizeExceeded"));
+
+                            string destPath;
+                            if (usedRootNames.Add(info.Name))
+                            {
+                                destPath = Path.Combine(stagingDir, info.Name);
+                            }
+                            else
+                            {
+                                int suffix = 2;
+                                string subDir;
+                                do { subDir = Path.Combine(stagingDir, $"dup-{suffix++}"); } while (File.Exists(Path.Combine(subDir, info.Name)));
+                                Directory.CreateDirectory(subDir);
+                                destPath = Path.Combine(subDir, info.Name);
+                            }
+                            CopyFileBounded(full, destPath, ref bytes, reservation, cancellationToken);
+                            count++;
+                        }
+                        else if (Directory.Exists(full))
+                        {
+                            var dirInfo = new DirectoryInfo(full);
+                            if ((dirInfo.Attributes & FileAttributes.ReparsePoint) != 0)
+                                throw new ArgumentException(L.Format("Iso_ReparseDirUnsupported", full));
+                            string targetDirName = dirInfo.Name;
+                            if (!usedRootNames.Add(targetDirName))
+                            {
+                                int suffix = 2;
+                                while (!usedRootNames.Add($"{dirInfo.Name}_{suffix}")) suffix++;
+                                targetDirName = $"{dirInfo.Name}_{suffix}";
+                            }
+                            CopyDirectoryBounded(dirInfo, Path.Combine(stagingDir, targetDirName), ref count, ref bytes, reservation, 0, cancellationToken);
                         }
                         else
                         {
-                            int suffix = 2;
-                            string subDir;
-                            do { subDir = Path.Combine(stagingDir, $"dup-{suffix++}"); } while (File.Exists(Path.Combine(subDir, info.Name)));
-                            Directory.CreateDirectory(subDir);
-                            destPath = Path.Combine(subDir, info.Name);
+                            throw new FileNotFoundException(L.Format("Iso_SourceNotFound", full), full);
                         }
-                        File.Copy(full, destPath);
-                        count++;
                     }
-                    else if (Directory.Exists(full))
-                    {
-                        var dirInfo = new DirectoryInfo(full);
-                        if ((dirInfo.Attributes & FileAttributes.ReparsePoint) != 0)
-                            throw new ArgumentException(L.Format("Iso_ReparseDirUnsupported", full));
-                        string targetDirName = dirInfo.Name;
-                        if (!usedRootNames.Add(targetDirName))
-                        {
-                            int suffix = 2;
-                            while (!usedRootNames.Add($"{dirInfo.Name}_{suffix}")) suffix++;
-                            targetDirName = $"{dirInfo.Name}_{suffix}";
-                        }
-                        CopyDirectoryBounded(dirInfo, Path.Combine(stagingDir, targetDirName), ref count, ref bytes, 0, cancellationToken);
-                    }
-                    else
-                    {
-                        throw new FileNotFoundException(L.Format("Iso_SourceNotFound", full), full);
-                    }
-                }
 
-                if (count == 0)
-                    throw new ArgumentException(L.Get("Iso_NoFilesFound"));
+                    if (count == 0)
+                        throw new ArgumentException(L.Get("Iso_NoFilesFound"));
 
-                string pidPath = isoPath + ".pid";
-                string tempPidPath = $"{pidPath}.{Guid.NewGuid():N}.tmp";
-                try
+                    string pidPath = isoPath + ".pid";
+                    string tempPidPath = $"{pidPath}.{Guid.NewGuid():N}.tmp";
+                    try
+                    {
+                        File.WriteAllText(tempPidPath, CurrentProcessSignature());
+                        File.Move(tempPidPath, pidPath, overwrite: true);
+                    }
+                    finally
+                    {
+                        TryDeleteFile(tempPidPath);
+                    }
+                    buildIso(stagingDir, isoPath, cleanLabel);
+                    return (count, bytes);
+                }, cancellationToken);
+            }
+            catch
+            {
+                TryDeleteFile(isoPath);
+                TryDeleteFile(isoPath + ".pid");
+                throw;
+            }
+            finally
+            {
+                TryDeleteDirectory(stagingDir);
+            }
+
+            // Mount into an existing empty DVD drive if available, otherwise add a new DVD drive on the best free slot.
+            // Serialize DVD mount operations per VM to avoid concurrent callers colliding on the same Empty drive.
+            bool addedDrive = false;
+            string controllerType;
+            int controllerNumber;
+            int controllerLocation;
+
+            var vmLock = vmMountLocks.GetOrAdd(vmId, _ => new SemaphoreSlim(1, 1));
+            bool lockAcquired = false;
+            try
+            {
+                await vmLock.WaitAsync(cancellationToken);
+                lockAcquired = true;
+
+                var itemsReply = await getStorage(vmId);
+                if (!itemsReply.Success)
+                    throw new CoreOperationException(ToFailureResponse(itemsReply, L.Get("Iso_StorageReadFailed")));
+                if (itemsReply.Data is null)
+                    throw new InvalidOperationException(L.Get("Iso_StorageReadFailed"));
+
+                var emptyDvd = itemsReply.Data.FirstOrDefault(item =>
+                    string.Equals(item.DriveType, "DvdDrive", StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(item.DiskType, "Empty", StringComparison.OrdinalIgnoreCase));
+
+                if (emptyDvd is not null)
                 {
-                    File.WriteAllText(tempPidPath, CurrentProcessSignature());
-                    File.Move(tempPidPath, pidPath, overwrite: true);
+                    var mountReply = await modifyDvd(vmId, emptyDvd, isoPath);
+                    if (!mountReply.Success)
+                        throw new CoreOperationException(NormalizeFailure(mountReply, L.Get("Iso_MountExistingDvdFailed")));
+                    controllerType = emptyDvd.ControllerType;
+                    controllerNumber = emptyDvd.ControllerNumber;
+                    controllerLocation = emptyDvd.ControllerLocation;
                 }
-                finally
+                else
                 {
-                    TryDeleteFile(tempPidPath);
+                    var (generation, isRunning) = await getVmInfo(vmId, cancellationToken);
+                    var plan = VmStorageService.GetBestSlot(generation, isRunning, "DvdDrive", itemsReply.Data);
+                    if (plan.Slot is not { } slot)
+                        throw new InvalidOperationException(plan.Error ?? L.Get("Iso_NoFreeDvdSlot"));
+
+                    var request = new VmStorageAddRequest
+                    {
+                        ControllerType = slot.ControllerType,
+                        ControllerNumber = slot.ControllerNumber,
+                        Location = slot.Location,
+                        DriveType = "DvdDrive",
+                        PathOrNumber = isoPath,
+                        IsPhysical = false,
+                        IsNew = false
+                    };
+                    var addReply = await addDrive(vmId, request);
+                    if (!addReply.Success)
+                        throw new CoreOperationException(ToFailureResponse(addReply, L.Get("Iso_AddDvdFailed")));
+                    addedDrive = true;
+                    controllerType = addReply.Data?.ControllerType ?? slot.ControllerType;
+                    controllerNumber = addReply.Data?.ControllerNumber ?? slot.ControllerNumber;
+                    controllerLocation = addReply.Data?.Location ?? slot.Location;
                 }
-                buildIso(stagingDir, isoPath, cleanLabel);
-                return (count, bytes);
-            }, cancellationToken);
-        }
-        catch
-        {
-            TryDeleteFile(isoPath);
-            TryDeleteFile(isoPath + ".pid");
-            throw;
+            }
+            catch (Exception ex)
+            {
+                if (ex is not CoreOperationException { Result.ErrorKind: ApiErrorKind.OutcomeUnknown })
+                {
+                    TryDeleteFile(isoPath);
+                    TryDeleteFile(isoPath + ".pid");
+                }
+                throw;
+            }
+            finally
+            {
+                if (lockAcquired)
+                    vmLock.Release();
+            }
+
+            var delivery = new ManagedTempIsoDelivery(
+                vmId, isoPath, cleanLabel,
+                controllerType, controllerNumber, controllerLocation,
+                addedDrive, fileCount, totalBytes,
+                CleanupDeliveryAsync);
+
+            try
+            {
+                lock (gate)
+                {
+                    if (objects.IsStopping)
+                        throw new InvalidOperationException(L.Get("Exec_Stopping"));
+                    Guid id = objects.Add(delivery);
+                    delivery.DeliveryId = id;
+                    inFlightDeliveries--;
+                    inFlightBytes -= reservation.Bytes;
+                    reservation.Bytes = 0;
+                    slotReserved = false;
+                }
+            }
+            catch
+            {
+                try { await delivery.DisposeAsync(); } catch { }
+                throw;
+            }
+
+            return delivery.Snapshot();
         }
         finally
         {
-            TryDeleteDirectory(stagingDir);
-        }
-
-        // Mount into an existing empty DVD drive if available, otherwise add a new DVD drive on the best free slot.
-        // Serialize DVD mount operations per VM to avoid concurrent callers colliding on the same Empty drive.
-        bool addedDrive = false;
-        string controllerType;
-        int controllerNumber;
-        int controllerLocation;
-
-        var vmLock = vmMountLocks.GetOrAdd(vmId, _ => new SemaphoreSlim(1, 1));
-        await vmLock.WaitAsync(cancellationToken);
-        try
-        {
-            var itemsReply = await getStorage(vmId);
-            if (!itemsReply.HasData)
-                throw new InvalidOperationException(itemsReply.Error ?? L.Get("Iso_StorageReadFailed"));
-
-            var emptyDvd = itemsReply.Data.FirstOrDefault(item =>
-                string.Equals(item.DriveType, "DvdDrive", StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(item.DiskType, "Empty", StringComparison.OrdinalIgnoreCase));
-
-            if (emptyDvd is not null)
+            if (slotReserved)
             {
-                var mountReply = await modifyDvd(vmId, emptyDvd, isoPath);
-                if (!mountReply.Success)
-                    throw new InvalidOperationException(mountReply.Error ?? L.Get("Iso_MountExistingDvdFailed"));
-                controllerType = emptyDvd.ControllerType;
-                controllerNumber = emptyDvd.ControllerNumber;
-                controllerLocation = emptyDvd.ControllerLocation;
-            }
-            else
-            {
-                var (generation, isRunning) = await getVmInfo(vmId, cancellationToken);
-                var plan = VmStorageService.GetBestSlot(generation, isRunning, "DvdDrive", itemsReply.Data);
-                if (plan.Slot is not { } slot)
-                    throw new InvalidOperationException(plan.Error ?? L.Get("Iso_NoFreeDvdSlot"));
-
-                var request = new VmStorageAddRequest
+                lock (gate)
                 {
-                    ControllerType = slot.ControllerType,
-                    ControllerNumber = slot.ControllerNumber,
-                    Location = slot.Location,
-                    DriveType = "DvdDrive",
-                    PathOrNumber = isoPath,
-                    IsPhysical = false,
-                    IsNew = false
-                };
-                var addReply = await addDrive(vmId, request);
-                if (!addReply.Success)
-                    throw new InvalidOperationException(addReply.Error ?? L.Get("Iso_AddDvdFailed"));
-                addedDrive = true;
-                controllerType = addReply.Data?.ControllerType ?? slot.ControllerType;
-                controllerNumber = addReply.Data?.ControllerNumber ?? slot.ControllerNumber;
-                controllerLocation = addReply.Data?.Location ?? slot.Location;
+                    inFlightDeliveries--;
+                    inFlightBytes -= reservation.Bytes;
+                    reservation.Bytes = 0;
+                }
             }
         }
-        catch
-        {
-            TryDeleteFile(isoPath);
-            TryDeleteFile(isoPath + ".pid");
-            throw;
-        }
-        finally
-        {
-            vmLock.Release();
-        }
-
-        var delivery = new ManagedTempIsoDelivery(
-            vmId, isoPath, cleanLabel,
-            controllerType, controllerNumber, controllerLocation,
-            addedDrive, fileCount, totalBytes,
-            CleanupDeliveryAsync);
-
-        Guid id;
-        lock (gate)
-        {
-            id = objects.Add(delivery);
-            delivery.DeliveryId = id;
-        }
-        return delivery.Snapshot();
     }
 
     public async Task<bool> EjectAsync(Guid deliveryId)
@@ -468,10 +545,15 @@ public sealed class TempIsoDeliveries
 
     private async Task CleanupDeliveryAsync(ManagedTempIsoDelivery delivery)
     {
+        var vmLock = vmMountLocks.GetOrAdd(delivery.VmId, _ => new SemaphoreSlim(1, 1));
+        await vmLock.WaitAsync();
         try
         {
             var itemsReply = await getStorage(delivery.VmId);
-            if (itemsReply.HasData)
+            if (!itemsReply.Success)
+                throw new CoreOperationException(ToFailureResponse(itemsReply, L.Get("Iso_StorageReadFailed")));
+
+            if (itemsReply.Data is not null)
             {
                 var match = itemsReply.Data.FirstOrDefault(item =>
                     string.Equals(item.DriveType, "DvdDrive", StringComparison.OrdinalIgnoreCase) &&
@@ -481,25 +563,82 @@ public sealed class TempIsoDeliveries
                 {
                     if (delivery.AddedDrive)
                     {
-                        var removed = await removeDrive(delivery.VmId, match);
-                        if (!removed.Success)
-                            await modifyDvd(delivery.VmId, match, string.Empty);
+                        var removeReply = await removeDrive(delivery.VmId, match);
+                        if (!removeReply.Success)
+                        {
+                            if (removeReply.ErrorKind == ApiErrorKind.OutcomeUnknown)
+                                throw new CoreOperationException(removeReply);
+
+                            var ejectReply = await modifyDvd(delivery.VmId, match, string.Empty);
+                            if (!ejectReply.Success)
+                                throw new CoreOperationException(ejectReply);
+                        }
                     }
                     else
                     {
-                        await modifyDvd(delivery.VmId, match, string.Empty);
+                        var ejectReply = await modifyDvd(delivery.VmId, match, string.Empty);
+                        if (!ejectReply.Success)
+                            throw new CoreOperationException(ejectReply);
                     }
                 }
             }
-        }
-        finally
-        {
+
             TryDeleteFile(delivery.IsoPath);
             TryDeleteFile(delivery.IsoPath + ".pid");
         }
+        finally
+        {
+            vmLock.Release();
+        }
     }
 
-    private static void CopyDirectoryBounded(DirectoryInfo source, string destination, ref int fileCount, ref long totalBytes, int depth, CancellationToken ct)
+    private void ReserveDiskBudget(long deltaBytes, DiskBudgetReservation reservation)
+    {
+        if (deltaBytes <= 0) return;
+        lock (gate)
+        {
+            long activeBytes = objects.ValuesOf<ManagedTempIsoDelivery>().Sum(d => d.TotalBytes);
+            if (activeBytes + inFlightBytes + deltaBytes > MaxDiskBudgetBytes)
+                throw new InvalidOperationException(L.Get("Iso_DiskBudgetExceeded"));
+            inFlightBytes += deltaBytes;
+            reservation.Bytes += deltaBytes;
+        }
+    }
+
+    private void CopyFileBounded(
+        string sourcePath,
+        string destinationPath,
+        ref long totalBytes,
+        DiskBudgetReservation reservation,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if ((File.GetAttributes(sourcePath) & FileAttributes.ReparsePoint) != 0)
+            throw new ArgumentException(L.Format("Iso_ReparseFileUnsupported", sourcePath));
+
+        using var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan);
+        using var output = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920);
+        byte[] buffer = new byte[81920];
+        int read;
+        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (totalBytes + read > MaxTotalBytes)
+                throw new ArgumentException(L.Get("Iso_TotalSizeExceeded"));
+            ReserveDiskBudget(read, reservation);
+            totalBytes += read;
+            output.Write(buffer, 0, read);
+        }
+    }
+
+    private void CopyDirectoryBounded(
+        DirectoryInfo source,
+        string destination,
+        ref int fileCount,
+        ref long totalBytes,
+        DiskBudgetReservation reservation,
+        int depth,
+        CancellationToken ct)
     {
         if (depth > MaxDirectoryDepth)
             throw new ArgumentException(L.Format("Iso_MaxDepthExceeded", MaxDirectoryDepth));
@@ -510,18 +649,32 @@ public sealed class TempIsoDeliveries
             if ((file.Attributes & FileAttributes.ReparsePoint) != 0) continue;
             if (fileCount + 1 > MaxFileCount)
                 throw new ArgumentException(L.Format("Iso_MaxFilesExceeded", MaxFileCount));
-            totalBytes += file.Length;
-            if (totalBytes > MaxTotalBytes)
+            if (totalBytes + file.Length > MaxTotalBytes)
                 throw new ArgumentException(L.Get("Iso_TotalSizeExceeded"));
-            File.Copy(file.FullName, Path.Combine(destination, file.Name));
+            CopyFileBounded(file.FullName, Path.Combine(destination, file.Name), ref totalBytes, reservation, ct);
             fileCount++;
         }
         foreach (var sub in source.GetDirectories())
         {
             ct.ThrowIfCancellationRequested();
             if ((sub.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-            CopyDirectoryBounded(sub, Path.Combine(destination, sub.Name), ref fileCount, ref totalBytes, depth + 1, ct);
+            CopyDirectoryBounded(sub, Path.Combine(destination, sub.Name), ref fileCount, ref totalBytes, reservation, depth + 1, ct);
         }
+    }
+
+    private static ApiResponse ToFailureResponse<T>(ApiResponse<T> reply, string fallbackError)
+    {
+        var failure = ApiResponse.FromFailure(reply);
+        return string.IsNullOrWhiteSpace(failure.Error) ? failure.WithError(fallbackError) : failure;
+    }
+
+    private static ApiResponse NormalizeFailure(ApiResponse reply, string fallbackError)
+        => string.IsNullOrWhiteSpace(reply.Error) ? reply.WithError(fallbackError) : reply;
+
+    private static bool IsReparsePoint(string path)
+    {
+        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch { return false; }
     }
 
     private static void TryDeleteFile(string path)
@@ -531,6 +684,6 @@ public sealed class TempIsoDeliveries
 
     private static void TryDeleteDirectory(string path)
     {
-        try { if (Directory.Exists(path)) Directory.Delete(path, recursive: true); } catch { }
+        try { if (Directory.Exists(path) && !IsReparsePoint(path)) Directory.Delete(path, recursive: true); } catch { }
     }
 }

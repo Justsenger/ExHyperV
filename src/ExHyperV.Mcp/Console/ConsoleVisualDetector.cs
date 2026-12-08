@@ -17,34 +17,10 @@ internal static class ConsoleVisualDetector
         int guestW = ocr.GuestWidth;
         int guestH = ocr.GuestHeight;
 
-        foreach (var line in ocr.Lines)
+        foreach (var segment in SplitOcrLineSegments(ocr))
         {
-            if (string.IsNullOrWhiteSpace(line.Text) || line.Width <= 0 || line.Height <= 0) continue;
-
-            if (line.Words is { Count: > 1 } words)
-            {
-                // Split wide horizontal gaps (e.g. "OK      Cancel" on the same row) into distinct clickable marks.
-                double gapThreshold = Math.Max(line.Height * 1.45, 24.0);
-                var cluster = new List<ConsoleOcrWord> { words[0] };
-                for (int i = 1; i < words.Count; i++)
-                {
-                    var prev = words[i - 1];
-                    var curr = words[i];
-                    int gap = curr.X - (prev.X + prev.Width);
-                    if (gap > gapThreshold)
-                    {
-                        AddWordClusterMark(marks, ref nextId, cluster, guestW, guestH);
-                        cluster.Clear();
-                    }
-                    cluster.Add(curr);
-                }
-                if (cluster.Count > 0)
-                    AddWordClusterMark(marks, ref nextId, cluster, guestW, guestH);
-            }
-            else
-            {
-                marks.Add(CreateMark(nextId++, "text", line.Text, line.X, line.Y, line.Width, line.Height, guestW, guestH));
-            }
+            if (string.IsNullOrWhiteSpace(segment.Text)) continue;
+            marks.Add(CreateMark(nextId++, "text", segment.Text, segment.X, segment.Y, segment.Width, segment.Height, guestW, guestH));
         }
 
         if (includeIcons && frameForIcons is not null && maxIcons > 0)
@@ -105,18 +81,6 @@ internal static class ConsoleVisualDetector
             NormPos(x1, guestW), NormPos(y1, guestH), NormSpan(w, guestW), NormSpan(h, guestH),
             NormPos(x1 + w / 2.0, guestW), NormPos(y1 + h / 2.0, guestH),
             cluster.ToArray());
-    }
-
-    private static void AddWordClusterMark(List<ConsoleScreenMark> marks, ref int nextId, List<ConsoleOcrWord> cluster, int guestW, int guestH)
-    {
-        int x1 = cluster.Min(w => w.X);
-        int y1 = cluster.Min(w => w.Y);
-        int x2 = cluster.Max(w => w.X + w.Width);
-        int y2 = cluster.Max(w => w.Y + w.Height);
-        int h = Math.Max(1, y2 - y1);
-        string text = JoinOcrWords(cluster, h);
-        if (string.IsNullOrWhiteSpace(text)) return;
-        marks.Add(CreateMark(nextId++, "text", text, x1, y1, Math.Max(1, x2 - x1), h, guestW, guestH));
     }
 
     internal static string JoinOcrWords(IReadOnlyList<ConsoleOcrWord> words, int lineHeight = 0)
@@ -506,7 +470,15 @@ internal static class ConsoleVisualDetector
         int cropW = Math.Clamp(snapshot.GuestWidth / 4, 240, snapshot.GuestWidth);
         int cropH = Math.Clamp(snapshot.GuestHeight / 10, 64, snapshot.GuestHeight);
         var imeCrop = new ConsoleCropRect(snapshot.GuestWidth - cropW, snapshot.GuestHeight - cropH, cropW, cropH);
-        var ocr = await session.RecognizeOcrAsync(ocrEngine, imeCrop, null, includeWords: true, cancellationToken);
+        ConsoleOcrResult? ocr;
+        try
+        {
+            ocr = await session.RecognizeOcrAsync(ocrEngine, imeCrop, null, includeWords: true, cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
         if (ocr is null) return false;
 
         return HasChineseImeBadge(SplitOcrLineSegments(ocr).Select(seg => seg.Text));

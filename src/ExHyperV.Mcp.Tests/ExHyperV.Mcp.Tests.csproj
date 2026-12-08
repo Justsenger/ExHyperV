@@ -9,12 +9,9 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="System.Drawing.Common" Version="10.0.7" />
+    <ProjectReference Include="../ExHyperV.Core/ExHyperV.Core.csproj">
+      <AdditionalProperties Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-arm64'">ExHyperVConsoleRuntime=$(RuntimeIdentifier)</AdditionalProperties>
+    </ProjectReference>
     <ProjectReference Include="../ExHyperV.Mcp/ExHyperV.Mcp.csproj" />
   </ItemGroup>
-  <Target Name="CopyCoreApiDocumentation" AfterTargets="Build">
-    <ItemGroup>
-      <_McpAssembly Include="@(ReferenceCopyLocalPaths)" Condition="'%(Filename)' == 'ExHyperV.Mcp'" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_McpAssembly->'%(RootDir)%(Directory)ExHyperV.Core.xml')" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
-  </Target>
 </Project>

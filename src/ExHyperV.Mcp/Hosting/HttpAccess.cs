@@ -4,6 +4,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using ExHyperV.Mcp.Localization;
 using Microsoft.AspNetCore.Http;
 
@@ -14,6 +16,10 @@ internal static class HttpAccess
     private const int AuthFailureLimitPerWindow = 20;
     private const int AuthFailureWindowSeconds = 60;
     private const int MaxTrackedClientBuckets = 1024;
+    private static readonly JsonSerializerOptions ErrorJsonOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
 
     private sealed class FailureBucket
     {
@@ -142,27 +148,23 @@ internal static class HttpAccess
         return normalized.ToString();
     }
 
-    private static bool IsRateLimited(string clientKey)
-    {
-        if (!AuthFailureBuckets.TryGetValue(clientKey, out var bucket)) return false;
-        long now = Environment.TickCount64;
-        long cutoff = now - AuthFailureWindowSeconds * 1000L;
-        lock (bucket.Gate)
-        {
-            while (bucket.TimestampsMs.Count > 0 && bucket.TimestampsMs.Peek() < cutoff)
-                bucket.TimestampsMs.Dequeue();
-            return bucket.TimestampsMs.Count >= AuthFailureLimitPerWindow;
-        }
-    }
+    private static bool IsRateLimited(string clientKey) =>
+        AuthFailureBuckets.TryGetValue(clientKey, out var bucket)
+        && IsBucketLocked(bucket, Environment.TickCount64 - AuthFailureWindowSeconds * 1000L);
 
     private static bool IsBucketLocked(FailureBucket bucket, long cutoff)
     {
         lock (bucket.Gate)
         {
-            while (bucket.TimestampsMs.Count > 0 && bucket.TimestampsMs.Peek() < cutoff)
-                bucket.TimestampsMs.Dequeue();
+            PruneExpiredFailuresLocked(bucket, cutoff);
             return bucket.TimestampsMs.Count >= AuthFailureLimitPerWindow;
         }
+    }
+
+    private static void PruneExpiredFailuresLocked(FailureBucket bucket, long cutoff)
+    {
+        while (bucket.TimestampsMs.Count > 0 && bucket.TimestampsMs.Peek() < cutoff)
+            bucket.TimestampsMs.Dequeue();
     }
 
     private static void RecordAuthFailure(string clientKey)
@@ -194,8 +196,7 @@ internal static class HttpAccess
         lock (bucket.Gate)
         {
             bucket.LastSeenMs = now;
-            while (bucket.TimestampsMs.Count > 0 && bucket.TimestampsMs.Peek() < cutoff)
-                bucket.TimestampsMs.Dequeue();
+            PruneExpiredFailuresLocked(bucket, cutoff);
             bucket.TimestampsMs.Enqueue(now);
         }
     }
@@ -204,6 +205,6 @@ internal static class HttpAccess
     {
         context.Response.StatusCode = status;
         ApplySecurityHeaders(context.Response);
-        return context.Response.WriteAsJsonAsync(new { error = message }, context.RequestAborted);
+        return context.Response.WriteAsJsonAsync(new { error = message }, ErrorJsonOptions, context.RequestAborted);
     }
 }

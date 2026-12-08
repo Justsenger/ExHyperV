@@ -13,19 +13,21 @@ public sealed class ConsoleSerialTools
     private readonly SerialConsoleSessions sessions;
     private readonly Action requireAdministrator;
     private readonly VmScopeGuard scopeGuard;
+    private readonly bool readOnly;
 
-    public ConsoleSerialTools(SerialConsoleSessions sessions, VmScopeGuard scopeGuard)
-        : this(sessions, ToolReply.RequireAdministrator, scopeGuard)
+    public ConsoleSerialTools(SerialConsoleSessions sessions, VmScopeGuard scopeGuard, McpLaunchOptions? launch = null)
+        : this(sessions, ToolReply.RequireAdministrator, scopeGuard, launch)
     { }
 
-    internal ConsoleSerialTools(SerialConsoleSessions sessions, Action requireAdministrator, VmScopeGuard? scopeGuard = null)
+    internal ConsoleSerialTools(SerialConsoleSessions sessions, Action requireAdministrator, VmScopeGuard? scopeGuard = null, McpLaunchOptions? launch = null)
     {
         this.sessions = sessions;
         this.requireAdministrator = requireAdministrator;
         this.scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
+        this.readOnly = launch?.ReadOnly == true;
     }
 
-    [McpServerTool(Name = "console_serial_connect", Title = "Connect VM Serial Console", Destructive = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_serial_connect", Title = "Connect VM Serial Console", Destructive = false, OpenWorld = false)]
     [Description("Connect directly to a Hyper-V VM COM1 or COM2 named-pipe serial console (reading pipe configuration automatically from Core) for zero-vision-token, 100% character-exact interaction with Linux, cloud-init, UEFI Shell, or Windows EMS.")]
     public Task<CallToolResult> Connect(
         [Description("Target virtual machine GUID.")] Guid vmId,
@@ -41,12 +43,26 @@ public sealed class ConsoleSerialTools
             throw new ArgumentException(L.Get("Ser_ConnectTimeoutRange"));
 
         var session = await sessions.ConnectAsync(vmId, portNumber, pipePath, connectTimeoutMs, cancellationToken, forceReplace);
-        await Task.Delay(80, cancellationToken);
-        return ToolReply.Result(new
+        bool succeeded = false;
+        try
         {
-            session = session.Snapshot(),
-            initialText = session.Read(8192, clear: false, stripAnsi: true)
-        });
+            using var lease = sessions.Use(session.SerialSessionId);
+            await Task.Delay(80, cancellationToken);
+            var result = ToolReply.Result(new
+            {
+                session = session.Snapshot(),
+                initialText = session.Read(8192, clear: false, stripAnsi: true)
+            });
+            succeeded = true;
+            return result;
+        }
+        finally
+        {
+            if (!succeeded)
+            {
+                try { await sessions.DisconnectAsync(session.SerialSessionId); } catch { }
+            }
+        }
     });
 
     [McpServerTool(Name = "console_serial_send", Title = "Send Command or Key to Serial Console", Destructive = true, OpenWorld = false)]
@@ -79,6 +95,7 @@ public sealed class ConsoleSerialTools
 
         using var lease = sessions.Use(serialSessionId);
         var session = (ManagedSerialSession)lease.Value;
+        await scopeGuard.DemandVmIdAsync(session.VmId, cancellationToken);
         long beforeChars = session.TotalCharsReceived;
         if (hasSpecial)
             await session.SendSpecialKeyAsync(specialKey!, cancellationToken);
@@ -112,16 +129,19 @@ public sealed class ConsoleSerialTools
         [Description("serialSessionId returned by console_serial_connect.")] Guid serialSessionId,
         [Description("Maximum characters to return (64 to 131072), default 16384.")] int maxChars = 16384,
         [Description("Clear the buffer after reading, default false.")] bool clear = false,
-        [Description("Strip ANSI terminal escape sequences, default true.")] bool stripAnsi = true) => ToolReply.Run(() =>
+        [Description("Strip ANSI terminal escape sequences, default true.")] bool stripAnsi = true,
+        CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
+        if (clear && readOnly) throw new UnauthorizedAccessException(L.Get("Con_SerialClearReadOnlyBlocked"));
         if (maxChars is < 64 or > 131072) throw new ArgumentException(L.Get("Ser_MaxCharsRange"));
         using var lease = sessions.Use(serialSessionId);
         var session = (ManagedSerialSession)lease.Value;
-        return Task.FromResult(ToolReply.Result(new
+        await scopeGuard.DemandVmIdAsync(session.VmId, cancellationToken);
+        return ToolReply.Result(new
         {
             text = session.Read(maxChars, clear, stripAnsi),
             session = session.Snapshot()
-        }));
+        });
     });
 
     [McpServerTool(Name = "console_serial_wait", Title = "Wait for Serial Console Text", ReadOnly = true, OpenWorld = false)]
@@ -138,6 +158,7 @@ public sealed class ConsoleSerialTools
 
         using var lease = sessions.Use(serialSessionId);
         var session = (ManagedSerialSession)lease.Value;
+        await scopeGuard.DemandVmIdAsync(session.VmId, cancellationToken);
         var (matched, text) = await session.WaitForTextAsync(untilText, null, timeoutMs, stripAnsi, cancellationToken);
         return ToolReply.Result(new
         {
@@ -148,9 +169,15 @@ public sealed class ConsoleSerialTools
         });
     });
 
-    [McpServerTool(Name = "console_serial_disconnect", Title = "Disconnect VM Serial Console", Destructive = false, OpenWorld = false)]
+    [McpServerTool(Name = "console_serial_disconnect", Title = "Disconnect VM Serial Console", Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Close the VM serial named-pipe session and release its handle.")]
     public Task<CallToolResult> Disconnect(
-        [Description("serialSessionId returned by console_serial_connect.")] Guid serialSessionId) => ToolReply.Run(async () =>
-        ToolReply.Result(new { success = await sessions.DisconnectAsync(serialSessionId), serialSessionId }));
+        [Description("serialSessionId returned by console_serial_connect.")] Guid serialSessionId,
+        CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
+    {
+        if (scopeGuard.IsRestricted)
+            await scopeGuard.DemandVmIdAsync(sessions.Get(serialSessionId).VmId, cancellationToken);
+        await sessions.DisconnectAsync(serialSessionId);
+        return ToolReply.Result(new { disconnected = true, serialSessionId });
+    });
 }

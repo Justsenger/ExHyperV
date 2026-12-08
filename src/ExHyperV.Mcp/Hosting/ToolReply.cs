@@ -1,8 +1,12 @@
+using System.Reflection;
 using System.Security.Principal;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Localization;
+using ExHyperV.Services;
 using ExHyperV.Tools;
 using ModelContextProtocol.Protocol;
 
@@ -12,12 +16,15 @@ internal static class ToolReply
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         Converters = { new JsonStringEnumConverter(), new ExceptionConverter() }
     };
 
-    public static CallToolResult Result(object value, bool failed = false)
+    public static CallToolResult Result(object? value, bool failed = false)
     {
-        JsonElement data = JsonSerializer.SerializeToElement(value, value.GetType(), Json);
+        JsonElement data = value is null
+            ? JsonSerializer.SerializeToElement<object?>(null, Json)
+            : JsonSerializer.SerializeToElement(value, value.GetType(), Json);
         return new()
         {
             IsError = failed,
@@ -45,10 +52,13 @@ internal static class ToolReply
         if (!response.Success)
         {
             var presented = CoreErrorPresenter.Present(response);
-            response = response.WithError(presented.Summary);
-            return ResultWithDetail(response, presented.Detail, failed: true);
+            return FailurePayload(presented, response.ErrorKind, response.DiagnosticCode, response.Exception,
+                response.Steps, response.RequiresRestart, response.RestartReasons,
+                response.Code, response.ErrorSource, response.DiagnosticArgs);
         }
-        return Result(response, failed: false);
+        if (response.Steps.Count == 0 && !response.RequiresRestart && response.RestartReasons.Count == 0)
+            return Result(null, failed: false);
+        return Result(new { response.RequiresRestart, response.RestartReasons, response.Steps }, failed: false);
     }
 
     public static CallToolResult From<T>(ApiResponse<T> response)
@@ -56,11 +66,20 @@ internal static class ToolReply
         if (!response.Success)
         {
             var presented = CoreErrorPresenter.Present(response);
-            response = response.WithError(presented.Summary);
-            return ResultWithDetail(response, presented.Detail, failed: true);
+            return FailurePayload(presented, response.ErrorKind, response.DiagnosticCode, response.Exception,
+                code: response.Code, errorSource: response.ErrorSource, diagnosticArgs: response.DiagnosticArgs);
         }
-        return Result(response, failed: false);
+        return Result(response.Data, failed: false);
     }
+
+    public static CallToolResult FromDeletion(VmDeletionResult result) =>
+        Result(result, !result.Success);
+
+    public static CallToolResult From(VmDeletionResult result) =>
+        Result(result, !result.Success);
+
+    public static CallToolResult From(VmCreationResult result) =>
+        Result(result, !result.Success);
 
     internal static object? PrepareCoreValue(object? original, out PresentedError? presented)
     {
@@ -92,25 +111,68 @@ internal static class ToolReply
         return original;
     }
 
-    private static CallToolResult ResultWithDetail(object value, string detail, bool failed)
+    private static CallToolResult FailurePayload(
+        PresentedError presented,
+        ApiErrorKind errorKind,
+        CoreErrorCode diagnosticCode,
+        Exception? exception,
+        IReadOnlyList<OperationStepResult>? steps = null,
+        bool requiresRestart = false,
+        IReadOnlyList<RestartReason>? restartReasons = null,
+        int code = 0,
+        ApiErrorSource errorSource = ApiErrorSource.None,
+        IReadOnlyList<string>? diagnosticArgs = null)
     {
-        JsonElement serialized = JsonSerializer.SerializeToElement(value, value.GetType(), Json);
-        if (serialized.ValueKind != JsonValueKind.Object)
-            return Result(value, failed);
+        string resolvedKind = errorKind is ApiErrorKind.None or ApiErrorKind.Unspecified
+            && !string.IsNullOrWhiteSpace(presented.ErrorKind)
+            ? presented.ErrorKind
+            : errorKind.ToString();
+        CoreErrorCode resolvedDiagnostic = diagnosticCode == CoreErrorCode.None
+            ? presented.DiagnosticCode
+            : diagnosticCode;
 
-        var obj = System.Text.Json.Nodes.JsonObject.Create(serialized);
-        if (obj != null && !string.IsNullOrWhiteSpace(detail))
-            obj["errorDetail"] = detail;
+        var obj = new JsonObject
+        {
+            ["error"] = presented.Summary,
+            ["errorDetail"] = presented.Detail,
+            ["errorKind"] = resolvedKind,
+            ["diagnosticCode"] = resolvedDiagnostic.ToString()
+        };
+        if (code is not (0 or -1))
+            obj["code"] = code;
+        if (errorSource != ApiErrorSource.None)
+            obj["errorSource"] = errorSource.ToString();
+        if (diagnosticArgs is { Count: > 0 })
+            obj["diagnosticArgs"] = JsonSerializer.SerializeToNode(diagnosticArgs, Json);
+        if (steps is { Count: > 0 })
+            obj["steps"] = JsonSerializer.SerializeToNode(steps, Json);
+        if (requiresRestart)
+            obj["requiresRestart"] = true;
+        if (restartReasons is { Count: > 0 })
+            obj["restartReasons"] = JsonSerializer.SerializeToNode(restartReasons, Json);
+        if (HasCoreExceptionProperties(exception))
+            obj["exception"] = JsonSerializer.SerializeToNode(ApiExceptionDetails.Capture(exception!), Json);
 
-        JsonElement data = obj != null
-            ? JsonSerializer.SerializeToElement(obj, Json)
-            : serialized;
+        JsonElement data = JsonSerializer.SerializeToElement(obj, Json);
         return new()
         {
-            IsError = failed,
+            IsError = true,
             StructuredContent = data,
             Content = [new TextContentBlock { Text = data.GetRawText() }]
         };
+    }
+
+    private static bool HasCoreExceptionProperties(Exception? exception)
+    {
+        for (Type? type = exception?.GetType(); type != null && type.Assembly == ApiCatalog.Core; type = type.BaseType)
+        {
+            foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            {
+                if (property.GetMethod?.IsPublic == true && property.GetIndexParameters().Length == 0)
+                    return true;
+            }
+        }
+        return false;
     }
 
     public static CallToolResult Error(string message, ApiErrorKind kind = ApiErrorKind.InvalidArgument) =>
@@ -118,49 +180,311 @@ internal static class ToolReply
 
     internal static CallToolResult Normalize(CallToolResult result)
     {
-        var data = result.StructuredContent;
-        string? Field(string name) => data is { } element ? FailureField(element, name) : null;
+        var rawData = result.StructuredContent;
         bool success = result.IsError != true;
-        string? rawMessage = Field("error");
-        string? rawDetail = Field("errorDetail");
-        string? rawKind = Field("errorKind");
-        string? rawDiagnostic = Field("diagnosticCode");
-        string message = string.IsNullOrWhiteSpace(rawMessage)
-            ? CoreErrorPresenter.CleanDisplayText(L.Get("Reply_DefaultFailure"))
-            : CoreErrorPresenter.CleanDisplayText(rawMessage);
-        string? detail = string.IsNullOrWhiteSpace(rawDetail) ? message : rawDetail;
+        JsonElement? data = success ? rawData : CleanFailureData(rawData);
+        JsonObject? error = null;
+        if (!success)
+        {
+            string? Field(string name) => rawData is { } element ? FailureField(element, name) : null;
+            string? rawMessage = Field("error");
+            string? rawDetail = Field("errorDetail");
+            string? rawKind = Field("errorKind");
+            string? rawDiagnostic = Field("diagnosticCode");
+            int? rawCode = rawData is { } codeElem ? FailureIntField(codeElem, "code") : null;
+            string? rawSource = Field("errorSource");
+            string[]? rawDiagArgs = rawData is { } argsElem ? FailureStringArrayField(argsElem, "diagnosticArgs") : null;
+
+            string message = string.IsNullOrWhiteSpace(rawMessage)
+                ? CoreErrorPresenter.CleanDisplayText(L.Get("Reply_DefaultFailure"))
+                : CoreErrorPresenter.CleanDisplayText(rawMessage);
+            string detail = string.IsNullOrWhiteSpace(rawDetail) ? message : rawDetail;
+
+            error = new JsonObject
+            {
+                ["kind"] = string.IsNullOrWhiteSpace(rawKind) ? "OperationFailed" : rawKind,
+                ["message"] = message,
+                ["detail"] = detail,
+                ["diagnosticCode"] = string.IsNullOrWhiteSpace(rawDiagnostic) ? nameof(CoreErrorCode.None) : rawDiagnostic
+            };
+            if (rawCode is int c && c != 0 && c != -1)
+                error["code"] = c;
+            if (!string.IsNullOrWhiteSpace(rawSource) && !rawSource.Equals(nameof(ApiErrorSource.None), StringComparison.OrdinalIgnoreCase))
+                error["errorSource"] = rawSource;
+            if (rawDiagArgs is { Length: > 0 })
+                error["diagnosticArgs"] = JsonSerializer.SerializeToNode(rawDiagArgs, Json);
+        }
+
         var normalized = Result(new
         {
             success,
             data,
-            error = success ? null : new
-            {
-                kind = string.IsNullOrWhiteSpace(rawKind) ? "OperationFailed" : rawKind,
-                message,
-                detail,
-                diagnosticCode = string.IsNullOrWhiteSpace(rawDiagnostic) ? nameof(CoreErrorCode.None) : rawDiagnostic
-            }
+            error
         }, !success);
         normalized.Content = normalized.Content.Concat(result.Content.Where(block => block is not TextContentBlock)).ToList();
         return normalized;
     }
 
+    private static JsonElement? CleanFailureData(JsonElement? rawData)
+    {
+        if (rawData is not { ValueKind: JsonValueKind.Object } obj)
+            return rawData;
+        var clone = JsonObject.Create(obj);
+        if (clone is null) return rawData;
+
+        bool changed = false;
+        bool hasErrorDetail = obj.TryGetProperty("errorDetail", out _);
+        bool hasErrorEnvelope = hasErrorDetail
+            || obj.TryGetProperty("errorKind", out _)
+            || obj.TryGetProperty("diagnosticCode", out _);
+        if (hasErrorEnvelope)
+        {
+            changed |= clone.Remove("error");
+            changed |= clone.Remove("errorDetail");
+            changed |= clone.Remove("errorKind");
+            changed |= clone.Remove("diagnosticCode");
+            if (hasErrorDetail)
+            {
+                changed |= clone.Remove("code");
+                changed |= clone.Remove("errorSource");
+                changed |= clone.Remove("diagnosticArgs");
+            }
+        }
+
+        if (obj.TryGetProperty("response", out var responseElem) && responseElem.ValueKind == JsonValueKind.Object)
+        {
+            JsonElement? cleanedResponse = CleanFailureData(responseElem);
+            if (cleanedResponse is null)
+            {
+                clone.Remove("response");
+                changed = true;
+            }
+            else if (!JsonElement.DeepEquals(responseElem, cleanedResponse.Value))
+            {
+                clone["response"] = JsonNode.Parse(cleanedResponse.Value.GetRawText());
+                changed = true;
+            }
+        }
+
+        if (!changed) return rawData;
+        return clone.Count == 0 ? null : JsonSerializer.SerializeToElement(clone, Json);
+    }
+
     internal static string? FailureField(JsonElement data, string name, int depth = 0)
+    {
+        if (name.Equals("errorKind", StringComparison.OrdinalIgnoreCase))
+        {
+            if (HasOutcomeUnknown(data, depth))
+                return nameof(ApiErrorKind.OutcomeUnknown);
+            if (FindSpecificErrorKind(data, depth) is { } specificKind)
+                return specificKind;
+            if (FindStringField(data, "state", depth) is { } state
+                && state.Equals(nameof(ApiErrorKind.CleanupRequired), StringComparison.OrdinalIgnoreCase))
+                return nameof(ApiErrorKind.CleanupRequired);
+            return FindStringField(data, "errorKind", depth);
+        }
+
+        if (name.Equals("error", StringComparison.OrdinalIgnoreCase))
+            return FindErrorMessage(data, depth) ?? FindStringField(data, "cleanupError", depth);
+
+        if (name.Equals("diagnosticCode", StringComparison.OrdinalIgnoreCase))
+            return FindStringFieldOrInFailure(data, "diagnosticCode", null, depth);
+
+        if (name.Equals("errorSource", StringComparison.OrdinalIgnoreCase))
+            return FindStringFieldOrInFailure(data, "errorSource", "source", depth);
+
+        return FindStringField(data, name, depth);
+    }
+
+    private static bool IsNestedContainer(string propertyName) =>
+        propertyName.Equals("result", StringComparison.OrdinalIgnoreCase)
+        || propertyName.Equals("response", StringComparison.OrdinalIgnoreCase)
+        || propertyName.Equals("data", StringComparison.OrdinalIgnoreCase);
+
+    private static bool HasOutcomeUnknown(JsonElement data, int depth)
+    {
+        if (depth > 8 || data.ValueKind != JsonValueKind.Object) return false;
+        foreach (var property in data.EnumerateObject())
+        {
+            if (property.Name.Equals("outcomeUnknown", StringComparison.OrdinalIgnoreCase)
+                && property.Value.ValueKind == JsonValueKind.True)
+                return true;
+        }
+        foreach (var property in data.EnumerateObject())
+        {
+            if (IsNestedContainer(property.Name) && HasOutcomeUnknown(property.Value, depth + 1))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool IsSpecificKind(string? kind) =>
+        !string.IsNullOrWhiteSpace(kind)
+        && !kind.Equals(nameof(ApiErrorKind.None), StringComparison.OrdinalIgnoreCase)
+        && !kind.Equals(nameof(ApiErrorKind.Unspecified), StringComparison.OrdinalIgnoreCase);
+
+    private static string? FindSpecificErrorKind(JsonElement data, int depth)
     {
         if (depth > 8 || data.ValueKind != JsonValueKind.Object) return null;
         foreach (var property in data.EnumerateObject())
         {
-            if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && property.Value.ValueKind == JsonValueKind.String)
+            if (property.Name.Equals("errorKind", StringComparison.OrdinalIgnoreCase)
+                && property.Value.ValueKind == JsonValueKind.String
+                && property.Value.GetString() is { } kind
+                && IsSpecificKind(kind))
+                return kind;
+        }
+        foreach (var property in data.EnumerateObject())
+        {
+            if (property.Name.Equals("failure", StringComparison.OrdinalIgnoreCase)
+                && property.Value.ValueKind == JsonValueKind.Object)
+            {
+                if (FindDirectString(property.Value, "kind") is { } failureKind && IsSpecificKind(failureKind))
+                    return failureKind;
+                if (FindDirectString(property.Value, "errorKind") is { } altKind && IsSpecificKind(altKind))
+                    return altKind;
+            }
+        }
+        foreach (var property in data.EnumerateObject())
+        {
+            if (IsNestedContainer(property.Name) && FindSpecificErrorKind(property.Value, depth + 1) is { } nested)
+                return nested;
+        }
+        return null;
+    }
+
+    private static string? FindErrorMessage(JsonElement data, int depth)
+    {
+        if (depth > 8 || data.ValueKind != JsonValueKind.Object) return null;
+        foreach (var property in data.EnumerateObject())
+        {
+            if (property.Name.Equals("error", StringComparison.OrdinalIgnoreCase)
+                && property.Value.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(property.Value.GetString()))
                 return property.Value.GetString();
         }
         foreach (var property in data.EnumerateObject())
         {
-            if (property.Name.Equals("result", StringComparison.OrdinalIgnoreCase)
-                || property.Name.Equals("response", StringComparison.OrdinalIgnoreCase)
-                || property.Name.Equals("data", StringComparison.OrdinalIgnoreCase))
+            if (property.Name.Equals("failure", StringComparison.OrdinalIgnoreCase)
+                && property.Value.ValueKind == JsonValueKind.Object)
             {
-                if (FailureField(property.Value, name, depth + 1) is { } found) return found;
+                if (FindDirectString(property.Value, "message") is { } msg && !string.IsNullOrWhiteSpace(msg))
+                    return msg;
+                if (FindDirectString(property.Value, "error") is { } err && !string.IsNullOrWhiteSpace(err))
+                    return err;
             }
+        }
+        foreach (var property in data.EnumerateObject())
+        {
+            if (IsNestedContainer(property.Name) && FindErrorMessage(property.Value, depth + 1) is { } nested)
+                return nested;
+        }
+        return null;
+    }
+
+    private static string? FindStringFieldOrInFailure(JsonElement data, string primary, string? failureAlias, int depth)
+    {
+        if (depth > 8 || data.ValueKind != JsonValueKind.Object) return null;
+        if (FindDirectString(data, primary) is { } direct && !string.IsNullOrWhiteSpace(direct))
+            return direct;
+        foreach (var property in data.EnumerateObject())
+        {
+            if (property.Name.Equals("failure", StringComparison.OrdinalIgnoreCase)
+                && property.Value.ValueKind == JsonValueKind.Object)
+            {
+                if (FindDirectString(property.Value, primary) is { } val && !string.IsNullOrWhiteSpace(val))
+                    return val;
+                if (failureAlias is not null && FindDirectString(property.Value, failureAlias) is { } aliasVal && !string.IsNullOrWhiteSpace(aliasVal))
+                    return aliasVal;
+            }
+        }
+        foreach (var property in data.EnumerateObject())
+        {
+            if (IsNestedContainer(property.Name) && FindStringFieldOrInFailure(property.Value, primary, failureAlias, depth + 1) is { } nested)
+                return nested;
+        }
+        return null;
+    }
+
+    private static string? FindStringField(JsonElement data, string name, int depth)
+    {
+        if (depth > 8 || data.ValueKind != JsonValueKind.Object) return null;
+        if (FindDirectString(data, name) is { } found)
+            return found;
+        foreach (var property in data.EnumerateObject())
+        {
+            if (IsNestedContainer(property.Name) && FindStringField(property.Value, name, depth + 1) is { } nested)
+                return nested;
+        }
+        return null;
+    }
+
+    private static string? FindDirectString(JsonElement obj, string name)
+    {
+        foreach (var property in obj.EnumerateObject())
+        {
+            if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && property.Value.ValueKind == JsonValueKind.String)
+                return property.Value.GetString();
+        }
+        return null;
+    }
+
+    private static int? FailureIntField(JsonElement data, string name, int depth = 0)
+    {
+        if (depth > 8 || data.ValueKind != JsonValueKind.Object) return null;
+        foreach (var property in data.EnumerateObject())
+        {
+            if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+                && property.Value.ValueKind == JsonValueKind.Number
+                && property.Value.TryGetInt32(out int value)
+                && value is not (0 or -1))
+                return value;
+        }
+        foreach (var property in data.EnumerateObject())
+        {
+            if (property.Name.Equals("failure", StringComparison.OrdinalIgnoreCase)
+                && property.Value.ValueKind == JsonValueKind.Object
+                && FailureIntField(property.Value, name, depth + 1) is { } failureCode)
+                return failureCode;
+        }
+        foreach (var property in data.EnumerateObject())
+        {
+            if (IsNestedContainer(property.Name) && FailureIntField(property.Value, name, depth + 1) is { } nested)
+                return nested;
+        }
+        return null;
+    }
+
+    private static string[]? FailureStringArrayField(JsonElement data, string name, int depth = 0)
+    {
+        if (depth > 8 || data.ValueKind != JsonValueKind.Object) return null;
+        foreach (var property in data.EnumerateObject())
+        {
+            if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+                && property.Value.ValueKind == JsonValueKind.Array)
+            {
+                var list = new List<string>();
+                foreach (var item in property.Value.EnumerateArray())
+                {
+                    string? text = item.ValueKind == JsonValueKind.String ? item.GetString() : item.ToString();
+                    if (!string.IsNullOrWhiteSpace(text))
+                        list.Add(text);
+                }
+                if (list.Count > 0)
+                    return list.ToArray();
+            }
+        }
+        foreach (var property in data.EnumerateObject())
+        {
+            if (property.Name.Equals("failure", StringComparison.OrdinalIgnoreCase)
+                && property.Value.ValueKind == JsonValueKind.Object
+                && FailureStringArrayField(property.Value, name, depth + 1) is { } failureArgs)
+                return failureArgs;
+        }
+        foreach (var property in data.EnumerateObject())
+        {
+            if (IsNestedContainer(property.Name) && FailureStringArrayField(property.Value, name, depth + 1) is { } nested)
+                return nested;
         }
         return null;
     }
@@ -179,16 +503,17 @@ internal static class ToolReply
 
     private static CallToolResult Failure(Exception error, ApiErrorKind kind)
     {
-        var response = ApiResponse.Fail(error.Message, exception: error, kind: kind);
-        if (kind == ApiErrorKind.InvalidState
-            && error.GetType() == typeof(InvalidOperationException)
-            && error.InnerException == null
+        if (error is not CoreOperationException
+            && error is not System.Runtime.InteropServices.ExternalException
+            && !string.Equals(error.GetType().FullName, "System.Management.ManagementException", StringComparison.Ordinal)
+            && error.InnerException is null
             && !string.IsNullOrWhiteSpace(error.Message)
             && !error.Message.Contains("%%", StringComparison.Ordinal))
         {
             string cleaned = CoreErrorPresenter.CleanDisplayText(error.Message);
-            return ResultWithDetail(response.WithError(cleaned), cleaned, failed: true);
+            return FailurePayload(new PresentedError(cleaned, cleaned, CoreErrorCode.None, kind.ToString()), kind, CoreErrorCode.None, error);
         }
+        var response = ApiResponse.Fail(error.Message, exception: error, kind: kind);
         return From(response);
     }
 

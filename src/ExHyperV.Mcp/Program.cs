@@ -1,5 +1,8 @@
 // Hosting pattern adapted from the official MCP C# QuickstartWeatherServer.
 // Source and license are recorded in THIRD-PARTY-NOTICES.txt.
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.Encodings.Web;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Console;
 using ExHyperV.Mcp.Hosting;
@@ -17,37 +20,49 @@ using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Extensions.Tasks;
 using SysConsole = System.Console;
 
-SysConsole.OutputEncoding = System.Text.Encoding.UTF8;
+try { SysConsole.OutputEncoding = new System.Text.UTF8Encoding(false); } catch (IOException) { }
 L.TryApplyEarlyFromArgs(args);
 
-if (args.Contains("--help", StringComparer.Ordinal))
+if (TryParseUtilityCommand(args, out string? utilityCommand, out string? utilityError))
 {
-    SysConsole.WriteLine(L.Get("Cli_Help"));
-    return;
-}
-
-if (args.Contains("--contract-fingerprint", StringComparer.Ordinal) || args.Contains("--verify-contracts", StringComparer.Ordinal))
-{
-    var catalog = new ApiCatalog();
-    SysConsole.WriteLine(catalog.ContractFingerprint);
-    if (args.Contains("--verify-contracts", StringComparer.Ordinal) && !catalog.ContractReviewed)
+    switch (utilityCommand)
     {
-        SysConsole.Error.WriteLine(L.Get("Cli_ContractChanged"));
-        Environment.ExitCode = 1;
+        case "help":
+            SysConsole.WriteLine(L.Get("Cli_Help"));
+            return;
+        case "version":
+            SysConsole.WriteLine($"ExHyperV.Mcp {GetInformationalVersion()} ({RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()})");
+            return;
+        case "contract-fingerprint":
+        case "verify-contracts":
+            {
+                var catalog = new ApiCatalog();
+                SysConsole.WriteLine(catalog.ContractFingerprint);
+                if (utilityCommand == "verify-contracts" && !catalog.ContractReviewed)
+                {
+                    SysConsole.Error.WriteLine(L.Get("Cli_ContractChanged"));
+                    Environment.ExitCode = 1;
+                }
+                return;
+            }
+        case "api-catalog":
+            {
+                var catalog = new ApiCatalog();
+                SysConsole.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    types = catalog.Types.Count,
+                    members = catalog.Members.Count,
+                    coverage = catalog.Coverage(),
+                    entries = catalog.Members.Values.Select(member => catalog.Describe(member))
+                }, new System.Text.Json.JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+                return;
+            }
     }
-    return;
 }
-
-if (args.Contains("--api-catalog", StringComparer.Ordinal))
+else if (utilityError is not null)
 {
-    var catalog = new ApiCatalog();
-    SysConsole.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
-    {
-        types = catalog.Types.Count,
-        members = catalog.Members.Count,
-        coverage = catalog.Coverage(),
-        entries = catalog.Members.Values.Select(member => catalog.Describe(member))
-    }));
+    SysConsole.Error.WriteLine(utilityError);
+    Environment.ExitCode = 2;
     return;
 }
 
@@ -59,6 +74,7 @@ catch (ArgumentException error)
     Environment.ExitCode = 2;
     return;
 }
+Environment.SetEnvironmentVariable("EXHYPERV_MCP_TOKEN", null);
 
 if (launch.Transport == "http")
 {
@@ -76,7 +92,19 @@ if (launch.Transport == "http")
     });
     ConfigureServices(builder, launch);
     var app = builder.Build();
-    app.Use((context, next) => HttpAccess.InvokeAsync(context, next, launch));
+    app.Lifetime.ApplicationStopping.Register(() =>
+    {
+        app.Services.GetRequiredService<ApiObjects>().RequestStop();
+    });
+    app.Use(async (context, next) =>
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+            context.RequestAborted, app.Lifetime.ApplicationStopping);
+        var originalAborted = context.RequestAborted;
+        context.RequestAborted = linked.Token;
+        try { await HttpAccess.InvokeAsync(context, next, launch); }
+        finally { context.RequestAborted = originalAborted; }
+    });
     app.MapMcp("/mcp");
     SysConsole.Error.WriteLine(L.Format("Cli_HttpListening", launch.Url.GetLeftPart(UriPartial.Authority), launch.Authentication, L.CurrentLanguageCode));
     await app.RunAsync();
@@ -95,6 +123,12 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
     builder.Logging.ClearProviders();
     builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
     builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
+    if (launch.Transport != "http")
+    {
+        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        builder.Logging.AddFilter("Microsoft.Hosting.Lifetime", LogLevel.Warning);
+        builder.Logging.AddFilter("ModelContextProtocol", LogLevel.Warning);
+    }
     builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromMinutes(2));
 
     // Hosting & Persistence
@@ -109,12 +143,24 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
     builder.Services.AddSingleton<ApiObjects>();
     builder.Services.AddSingleton<ApiCodec>();
     builder.Services.AddSingleton<ApiExecution>();
-    builder.Services.AddHostedService(provider =>
+    // Register ApiExecution before Kestrel/transport hosted services so transports stop and drain requests first.
+    var executionHostDescriptor = ServiceDescriptor.Singleton<IHostedService>(provider =>
     {
         // Resolve the factory singleton so the host owns and disposes the task-store lock.
         provider.GetRequiredService<PersistentTaskStore>();
         return provider.GetRequiredService<ApiExecution>();
     });
+    int firstHostedService = -1;
+    for (int i = 0; i < builder.Services.Count; i++)
+    {
+        if (builder.Services[i].ServiceType == typeof(IHostedService))
+        {
+            firstHostedService = i;
+            break;
+        }
+    }
+    if (firstHostedService >= 0) builder.Services.Insert(firstHostedService, executionHostDescriptor);
+    else builder.Services.Add(executionHostDescriptor);
 
     // VM & Console Domain Services
     builder.Services.AddSingleton<VmQueryService>();
@@ -150,10 +196,122 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
 
     var mcp = builder.Services.AddMcpServer(options =>
     {
-        options.ServerInfo = new() { Name = "ExHyperV", Version = "2.0.0-Alpha" };
+        options.ServerInfo = new() { Name = "ExHyperV", Version = GetInformationalVersion() };
         options.ServerInstructions = L.Get(launch.IsLite ? "Server_Instructions_Lite" : "Server_Instructions");
     }).WithTools(ToolRegistry.Create(launch)).WithResources(CoreResources.Create()).WithPrompts(McpPrompts.Create()).WithTasks(taskStore);
 
     if (launch.Transport == "http") mcp.WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless);
     else mcp.WithStdioServerTransport();
+}
+
+static string GetInformationalVersion() =>
+    typeof(ApiCatalog).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+    ?? typeof(ApiCatalog).Assembly.GetName().Version?.ToString()
+    ?? "unknown";
+
+static bool TryParseUtilityCommand(string[] args, out string? command, out string? error)
+{
+    command = null;
+    error = null;
+    string? langArg = null;
+    bool sawNonUtilityArg = false;
+    string? firstNonUtilityArg = null;
+
+    for (int i = 0; i < args.Length; i++)
+    {
+        string arg = args[i];
+        if (arg == "--lang")
+        {
+            if (++i >= args.Length)
+            {
+                error = L.Format("Err_MissingArgValue", arg);
+                return false;
+            }
+            langArg = args[i];
+            continue;
+        }
+
+        if (arg is "--help" or "-h")
+        {
+            if (command is not null && command != "help")
+            {
+                error = L.Format("Err_UnknownArg", arg);
+                return false;
+            }
+            command = "help";
+            continue;
+        }
+
+        if (arg is "--version" or "-v" or "-V")
+        {
+            if (command is not null && command != "version")
+            {
+                error = L.Format("Err_UnknownArg", arg);
+                return false;
+            }
+            command = "version";
+            continue;
+        }
+
+        if (arg == "--contract-fingerprint")
+        {
+            if (command is not null && command is not ("contract-fingerprint" or "verify-contracts"))
+            {
+                error = L.Format("Err_UnknownArg", arg);
+                return false;
+            }
+            command ??= "contract-fingerprint";
+            continue;
+        }
+
+        if (arg == "--verify-contracts")
+        {
+            if (command is not null && command is not ("contract-fingerprint" or "verify-contracts"))
+            {
+                error = L.Format("Err_UnknownArg", arg);
+                return false;
+            }
+            command = "verify-contracts";
+            continue;
+        }
+
+        if (arg == "--api-catalog")
+        {
+            if (command is not null && command != "api-catalog")
+            {
+                error = L.Format("Err_UnknownArg", arg);
+                return false;
+            }
+            command = "api-catalog";
+            continue;
+        }
+
+        sawNonUtilityArg = true;
+        firstNonUtilityArg ??= arg;
+        if (arg is "--transport" or "--url" or "--toolsets" or "--profile" or "--allowed-iso-paths" or "--vm-allowlist")
+        {
+            if (i + 1 < args.Length) i++;
+        }
+    }
+
+    if (command is null)
+        return false;
+
+    if (sawNonUtilityArg)
+    {
+        error = L.Format("Err_UnknownArg", firstNonUtilityArg);
+        return false;
+    }
+
+    if (langArg is not null)
+    {
+        try { L.Apply(langArg); }
+        catch (ArgumentException ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    return true;
 }

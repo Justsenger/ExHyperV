@@ -1,3 +1,4 @@
+using System.Reflection;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Tests.Fakes;
@@ -259,5 +260,149 @@ public sealed class VmKvpAndIsoToolsTests
         {
             TestStorage.Delete(tempRoot);
         }
+    }
+
+    [TestMethod]
+    public async Task TempIsoPreservesFilesOnMountOutcomeUnknownAndRetriesEjectSafelyAfterRemoveDriveOutcomeUnknown()
+    {
+        string tempRoot = TestStorage.CreatePath();
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            string srcFile = Path.Combine(tempRoot, "payload.txt");
+            File.WriteAllText(srcFile, "hello");
+            string isoDir1 = Path.Combine(tempRoot, "isos-mount-unknown");
+            string? capturedIsoPath = null;
+
+            // 1. Mount OutcomeUnknown preserves .iso and .pid on disk.
+            var mountUnknownDeliveries = new TempIsoDeliveries(
+                new ApiObjects(),
+                isoDir1,
+                (_, isoPath, _) => { capturedIsoPath = isoPath; File.WriteAllBytes(isoPath, [1, 2, 3]); },
+                _ => Task.FromResult(ApiResponse<List<VmStorageAttachment>>.Ok([new() { DriveType = "DvdDrive", DiskType = "Empty", ControllerType = "SCSI", ControllerNumber = 0, ControllerLocation = 1 }])),
+                (_, _, _) => Task.FromResult(ApiResponse.Fail("Mount status unknown", kind: ApiErrorKind.OutcomeUnknown)),
+                (_, _) => Task.FromResult(ApiResponse<VmStorageSlot>.Fail("unused")),
+                (_, _) => Task.FromResult(ApiResponse.Ok()),
+                (_, _) => Task.FromResult((2, true)));
+
+            var ex = await Assert.ThrowsAsync<CoreOperationException>(() =>
+                mountUnknownDeliveries.MountFilesAsync(Guid.NewGuid(), [srcFile], "UNK1", CancellationToken.None));
+            Assert.AreEqual(ApiErrorKind.OutcomeUnknown, ex.Result.ErrorKind);
+            Assert.IsNotNull(capturedIsoPath);
+            Assert.IsTrue(File.Exists(capturedIsoPath), "Mount OutcomeUnknown must preserve .iso file.");
+            Assert.IsTrue(File.Exists(capturedIsoPath + ".pid"), "Mount OutcomeUnknown must preserve .pid marker.");
+
+            // 2. Eject where AddedDrive=true and removeDrive returns OutcomeUnknown:
+            //    must NOT call modifyDvd, must NOT delete .iso/.pid, must retain handle, and subsequent retry succeeds!
+            string isoDir2 = Path.Combine(tempRoot, "isos-eject-unknown");
+            var objects = new ApiObjects();
+            var drives = new List<VmStorageAttachment>();
+            bool modifyDvdCalled = false;
+            int removeAttempts = 0;
+
+            var ejectDeliveries = new TempIsoDeliveries(
+                objects,
+                isoDir2,
+                (_, isoPath, _) => File.WriteAllBytes(isoPath, [4, 5, 6]),
+                _ => Task.FromResult(ApiResponse<List<VmStorageAttachment>>.Ok(drives.ToList())),
+                (_, _, _) => { modifyDvdCalled = true; return Task.FromResult(ApiResponse.Ok()); },
+                (_, req) =>
+                {
+                    drives.Add(new VmStorageAttachment
+                    {
+                        DriveType = req.DriveType,
+                        DiskType = "Virtual",
+                        ControllerType = req.ControllerType,
+                        ControllerNumber = req.ControllerNumber,
+                        ControllerLocation = req.Location,
+                        PathOrDiskNumber = req.PathOrNumber ?? string.Empty
+                    });
+                    return Task.FromResult(ApiResponse<VmStorageSlot>.Ok(new VmStorageSlot(req.ControllerType, req.ControllerNumber, req.Location)));
+                },
+                (_, drive) =>
+                {
+                    if (++removeAttempts == 1)
+                        return Task.FromResult(ApiResponse.Fail("Remove drive status unknown", kind: ApiErrorKind.OutcomeUnknown));
+                    drives.Remove(drive);
+                    return Task.FromResult(ApiResponse.Ok());
+                },
+                (_, _) => Task.FromResult((2, true)));
+
+            var snap = await ejectDeliveries.MountFilesAsync(Guid.NewGuid(), [srcFile], "EJECTUNK", CancellationToken.None);
+            Assert.IsTrue(snap.AddedDrive);
+
+            var ejectEx = await Assert.ThrowsAsync<CoreOperationException>(() => ejectDeliveries.EjectAsync(snap.DeliveryId));
+            Assert.AreEqual(ApiErrorKind.OutcomeUnknown, ejectEx.Result.ErrorKind);
+            Assert.IsFalse(modifyDvdCalled, "removeDrive OutcomeUnknown must NOT fall through to modifyDvd.");
+            Assert.IsTrue(File.Exists(snap.IsoPath), "removeDrive OutcomeUnknown must keep .iso file.");
+            Assert.IsTrue(File.Exists(snap.IsoPath + ".pid"), "removeDrive OutcomeUnknown must keep .pid file.");
+            Assert.AreEqual(1, objects.Count, "Delivery handle must remain registered for retry.");
+
+            // Retry succeeds and deletes files + handle.
+            Assert.IsTrue(await ejectDeliveries.EjectAsync(snap.DeliveryId));
+            Assert.IsFalse(modifyDvdCalled);
+            Assert.IsFalse(File.Exists(snap.IsoPath));
+            Assert.IsFalse(File.Exists(snap.IsoPath + ".pid"));
+            Assert.AreEqual(0, objects.Count);
+
+            // 3. Missing Generation cell in VmQueryRow falls back to generation 2.
+            var missingGenCell = (VmQueryValue)Activator.CreateInstance(
+                typeof(VmQueryValue<int>),
+                BindingFlags.Instance | BindingFlags.NonPublic,
+                null,
+                [VmQueryValueState.Unavailable, 0, DateTimeOffset.UtcNow, null],
+                null)!;
+            var missingStateCell = (VmQueryValue)Activator.CreateInstance(
+                typeof(VmQueryValue<VmState>),
+                BindingFlags.Instance | BindingFlags.NonPublic,
+                null,
+                [VmQueryValueState.NotApplicable, VmState.Running, DateTimeOffset.UtcNow, null],
+                null)!;
+            var rowCtor = typeof(VmQueryRow).GetConstructor(
+                BindingFlags.Instance | BindingFlags.NonPublic,
+                null,
+                [typeof(string), typeof(IDictionary<string, VmQueryValue>), typeof(IDictionary<VmQueryCollection, VmQueryCollectionResult>)],
+                null)!;
+            var row = (VmQueryRow)rowCtor.Invoke([Guid.NewGuid().ToString("D"), new Dictionary<string, VmQueryValue>
+            {
+                [VmIdentityFields.Generation.Id] = missingGenCell,
+                [VmIdentityFields.State.Id] = missingStateCell
+            }, null]);
+            var (gen, isRunning) = TempIsoDeliveries.ExtractVmGenerationAndRunning(row);
+            Assert.AreEqual(2, gen);
+            Assert.IsFalse(isRunning);
+        }
+        finally
+        {
+            TestStorage.Delete(tempRoot);
+        }
+    }
+
+    [TestMethod]
+    public async Task CoreHyperVKvpBridgePropagatesDiagnosticCodeArgsAndErrorKind()
+    {
+        Guid vmId = Guid.NewGuid();
+        var bridge = new CoreHyperVKvpBridge(
+            (_, _) => Task.FromResult(ApiResponse<VmKvpExchangeSnapshot>.Fail("Read failed", 32768, ApiErrorSource.Wmi, kind: ApiErrorKind.OutcomeUnknown)
+                .WithDiagnostic(CoreErrorCode.MethodFailed, "ReadArg1", "ReadArg2")),
+            (_, _, _) => Task.FromResult(ApiResponse<int>.Fail("Set failed", 32769, ApiErrorSource.Wmi, kind: ApiErrorKind.AccessDenied)
+                .WithDiagnostic(CoreErrorCode.AccessDenied, "SetArg")),
+            (_, _, _) => Task.FromResult(ApiResponse<int>.Fail("Remove failed", 32770, ApiErrorSource.Wmi, kind: ApiErrorKind.InvalidState)
+                .WithDiagnostic(CoreErrorCode.InvalidState, "RemArg")));
+
+        var readEx = await Assert.ThrowsAsync<CoreOperationException>(() => bridge.ReadAsync(vmId));
+        Assert.AreEqual(ApiErrorKind.OutcomeUnknown, readEx.Result.ErrorKind);
+        Assert.AreEqual(CoreErrorCode.MethodFailed, readEx.Result.DiagnosticCode);
+        CollectionAssert.AreEqual(new[] { "ReadArg1", "ReadArg2" }, readEx.Result.DiagnosticArgs.ToArray());
+
+        var setEx = await Assert.ThrowsAsync<CoreOperationException>(() => bridge.SetHostItemsAsync(vmId, new Dictionary<string, string> { ["a"] = "b" }));
+        Assert.AreEqual(ApiErrorKind.AccessDenied, setEx.Result.ErrorKind);
+        Assert.AreEqual(CoreErrorCode.AccessDenied, setEx.Result.DiagnosticCode);
+        CollectionAssert.AreEqual(new[] { "SetArg" }, setEx.Result.DiagnosticArgs.ToArray());
+
+        var remEx = await Assert.ThrowsAsync<CoreOperationException>(() => bridge.RemoveHostItemsAsync(vmId, ["a"]));
+        Assert.AreEqual(ApiErrorKind.InvalidState, remEx.Result.ErrorKind);
+        Assert.AreEqual(CoreErrorCode.InvalidState, remEx.Result.DiagnosticCode);
+        CollectionAssert.AreEqual(new[] { "RemArg" }, remEx.Result.DiagnosticArgs.ToArray());
     }
 }

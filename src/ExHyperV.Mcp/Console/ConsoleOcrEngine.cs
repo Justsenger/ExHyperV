@@ -96,7 +96,7 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
         {
             string trimmedLang = languageTag.Trim();
             if (trimmedLang.Length > 64 || !trimmedLang.All(static c => char.IsAsciiLetterOrDigit(c) || c == '-'))
-                throw new ArgumentException(L.Format("Ocr_LangNotInstalled", languageTag, string.Empty));
+                throw new ArgumentException(L.Format("Ocr_InvalidLangTag", languageTag));
         }
 
         // Downscale oversized (>4096px) frames for OcrEngine limits.
@@ -138,6 +138,7 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
         int bitmapW = ocrW + padPx * 2;
         int bitmapH = ocrH + padPx * 2;
         int byteCount = checked(bitmapW * bitmapH * 4);
+        cancellationToken.ThrowIfCancellationRequested();
         byte[] packed = ArrayPool<byte>.Shared.Rent(byteCount);
         try
         {
@@ -203,13 +204,14 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
         {
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 return RecognizePacked(packed, byteCount, guestW, guestH, cropX, cropY, cropW, cropH, bitmapW, bitmapH, padPx, scaleBackX, scaleBackY, sequence, languageTag, includeWords, cancellationToken);
             }
             finally
             {
                 ArrayPool<byte>.Shared.Return(packed);
             }
-        }, cancellationToken);
+        }, CancellationToken.None);
     }
 
     private static unsafe ConsoleOcrResult RecognizePacked(
@@ -225,57 +227,68 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
         bool includeWords,
         CancellationToken cancellationToken)
     {
-        EnsureWinRtInitialized();
-
-        nint ocrStatics = GetActivationFactory("Windows.Media.Ocr.OcrEngine", IidOcrEngineStatics);
         try
         {
-            uint maxDim = GetMaxImageDimension(ocrStatics);
-            if (ocrW > maxDim || ocrH > maxDim)
-                throw new ArgumentException(L.Format("Ocr_MaxDimExceeded", maxDim));
+            EnsureWinRtInitialized();
 
-            string[] availableLanguages = GetAvailableLanguages(ocrStatics);
-            nint engine = CreateEngine(ocrStatics, languageTag, availableLanguages);
-            if (engine == 0)
-            {
-                string installed = availableLanguages.Length == 0 ? L.Get("Ocr_NoInstalledPacks") : string.Join(", ", availableLanguages);
-                throw new InvalidOperationException(L.Format("Ocr_InitFailed", installed));
-            }
-
+            nint ocrStatics = GetActivationFactory("Windows.Media.Ocr.OcrEngine", IidOcrEngineStatics);
             try
             {
-                string usedLanguage = GetEngineLanguageTag(engine);
-                nint bitmap = CreateSoftwareBitmap(bgra, bgraLength, ocrW, ocrH);
-                bool completed = false;
+                uint maxDim = GetMaxImageDimension(ocrStatics);
+                if (ocrW > maxDim || ocrH > maxDim)
+                    throw new ArgumentException(L.Format("Ocr_MaxDimExceeded", maxDim));
+
+                string[] availableLanguages = GetAvailableLanguages(ocrStatics);
+                nint engine = CreateEngine(ocrStatics, languageTag, availableLanguages);
+                if (engine == 0)
+                {
+                    string installed = availableLanguages.Length == 0 ? L.Get("Ocr_NoInstalledPacks") : string.Join(", ", availableLanguages);
+                    throw new InvalidOperationException(L.Format("Ocr_InitFailed", installed));
+                }
+
                 try
                 {
-                    nint asyncOp = StartRecognizeAsync(engine, bitmap);
+                    string usedLanguage = GetEngineLanguageTag(engine);
+                    nint bitmap = CreateSoftwareBitmap(bgra, bgraLength, ocrW, ocrH);
+                    bool completed = false;
                     try
                     {
-                        WaitAsyncOperation(asyncOp, cancellationToken);
-                        completed = true;
-                        nint ocrResult = GetAsyncResult(asyncOp);
+                        nint asyncOp = StartRecognizeAsync(engine, bitmap);
                         try
                         {
-                            return ReadOcrResult(ocrResult, usedLanguage, availableLanguages, guestW, guestH, cropX, cropY, cropW, cropH, padPx, scaleBackX, scaleBackY, sequence, includeWords);
+                            WaitAsyncOperation(asyncOp, cancellationToken);
+                            completed = true;
+                            nint ocrResult = GetAsyncResult(asyncOp);
+                            try
+                            {
+                                return ReadOcrResult(ocrResult, usedLanguage, availableLanguages, guestW, guestH, cropX, cropY, cropW, cropH, padPx, scaleBackX, scaleBackY, sequence, includeWords);
+                            }
+                            finally { Release(ocrResult); }
                         }
-                        finally { Release(ocrResult); }
+                        finally
+                        {
+                            if (completed) TryClose(asyncOp);
+                            Release(asyncOp);
+                        }
                     }
                     finally
                     {
-                        if (completed) TryClose(asyncOp);
-                        Release(asyncOp);
+                        if (completed) TryClose(bitmap);
+                        Release(bitmap);
                     }
                 }
-                finally
-                {
-                    if (completed) TryClose(bitmap);
-                    Release(bitmap);
-                }
+                finally { Release(engine); }
             }
-            finally { Release(engine); }
+            finally { Release(ocrStatics); }
         }
-        finally { Release(ocrStatics); }
+        catch (COMException ex) when (ex.HResult is unchecked((int)0x80040154) or unchecked((int)0x80040111))
+        {
+            throw new NotSupportedException(L.Get("Ocr_Unavailable"), ex);
+        }
+        catch (DllNotFoundException ex)
+        {
+            throw new NotSupportedException(L.Get("Ocr_Unavailable"), ex);
+        }
     }
 
     private static unsafe ConsoleOcrResult ReadOcrResult(
@@ -451,10 +464,12 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
 
     private static unsafe nint CreateLanguage(string tag)
     {
-        nint factory = GetActivationFactory("Windows.Globalization.Language", IidLanguageFactory);
-        nint hTag = CreateHString(tag);
+        nint factory = 0;
+        nint hTag = 0;
         try
         {
+            factory = GetActivationFactory("Windows.Globalization.Language", IidLanguageFactory);
+            hTag = CreateHString(tag);
             var fn = (delegate* unmanaged[Stdcall]<nint, nint, nint*, int>)GetSlot(factory, 6);
             nint lang = 0;
             CheckHr(fn(factory, hTag, &lang));
@@ -477,11 +492,13 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
 
     private static unsafe nint CreateSoftwareBitmap(byte[] bgra, int bgraLength, int width, int height)
     {
-        nint cryptoStatics = GetActivationFactory("Windows.Security.Cryptography.CryptographicBuffer", IidCryptographicBufferStatics);
-        nint bitmapStatics = GetActivationFactory("Windows.Graphics.Imaging.SoftwareBitmap", IidSoftwareBitmapStatics);
+        nint cryptoStatics = 0;
+        nint bitmapStatics = 0;
         nint buffer = 0;
         try
         {
+            cryptoStatics = GetActivationFactory("Windows.Security.Cryptography.CryptographicBuffer", IidCryptographicBufferStatics);
+            bitmapStatics = GetActivationFactory("Windows.Graphics.Imaging.SoftwareBitmap", IidSoftwareBitmapStatics);
             var createBuf = (delegate* unmanaged[Stdcall]<nint, uint, byte*, nint*, int>)GetSlot(cryptoStatics, 9);
             fixed (byte* ptr = bgra)
                 CheckHr(createBuf(cryptoStatics, (uint)bgraLength, ptr, &buffer));

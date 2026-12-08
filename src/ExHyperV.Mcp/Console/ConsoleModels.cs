@@ -153,6 +153,19 @@ internal static class ConsoleGeometry
         IReadOnlyList<ConsoleScreenMark>? marks = null) =>
         new(format, quality, maxWidth == 0 ? null : maxWidth, crop, showGrid, marks);
 
+    public static void ValidateImageOptions(string format, int quality, int maxWidth)
+    {
+        string normalized = (format ?? "jpeg").Trim().ToLowerInvariant();
+        if (normalized is not ("jpeg" or "jpg" or "png"))
+            throw new ArgumentException(L.Get("Err_ImageFormatInvalid"));
+        if (quality is < 10 or > 100)
+            throw new ArgumentException(L.Get("Err_JpegQualityRange"));
+        if (maxWidth < 0)
+            throw new ArgumentException(L.Get("Err_MaxWidthNegative"));
+        if (maxWidth is > 0 and < 16)
+            throw new ArgumentException(L.Get("Err_MaxWidthTooSmall"));
+    }
+
     public static ConsoleCropRect? ParseCrop(int? x, int? y, int? width, int? height)
     {
         bool any = x.HasValue || y.HasValue || width.HasValue || height.HasValue;

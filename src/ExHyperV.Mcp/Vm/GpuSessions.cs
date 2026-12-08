@@ -31,7 +31,10 @@ public sealed class GpuSessions(ApiObjects objects)
     {
         var status = Get(id).GetStatus();
         if (status.State is not (GpuDeploymentState.Completed or GpuDeploymentState.Failed or GpuDeploymentState.Cancelled)
-            || status.HasPendingCleanup || status.OutcomeUnknown)
+            || status.State == GpuDeploymentState.CleanupRequired
+            || status.HasPendingCleanup
+            || status.OutcomeUnknown
+            || !string.IsNullOrEmpty(status.CleanupError))
             throw new InvalidOperationException(L.Get("Gpu_ReleasePending"));
         await objects.ReleaseAsync(id);
         return true;

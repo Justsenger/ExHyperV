@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ExHyperV.Mcp.Api;
@@ -13,8 +14,53 @@ using ModelContextProtocol.Server;
 namespace ExHyperV.Mcp.Tools;
 
 [McpServerToolType]
-public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec codec, ApiExecution execution, ApiPolicy policy)
+public sealed class ApiTools
 {
+    private readonly ApiCatalog catalog;
+    private readonly ApiObjects objects;
+    private readonly ApiCodec codec;
+    private readonly ApiExecution execution;
+    private readonly ApiPolicy policy;
+    private readonly Action requireAdministrator;
+
+    public ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec codec, ApiExecution execution, ApiPolicy policy)
+        : this(catalog, objects, codec, execution, policy, ToolReply.RequireAdministrator)
+    { }
+
+    internal ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec codec, ApiExecution execution, ApiPolicy policy, Action requireAdministrator)
+    {
+        this.catalog = catalog;
+        this.objects = objects;
+        this.codec = codec;
+        this.execution = execution;
+        this.policy = policy;
+        this.requireAdministrator = requireAdministrator;
+    }
+    private static readonly JsonSerializerOptions RelaxedJson = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    private static bool IsUnprivilegedReadOnlyMethod(MemberInfo member) => member is MethodInfo { IsStatic: true } method && (
+        (method.DeclaringType == typeof(ConsoleService) && method.Name == nameof(ConsoleService.GetBackends))
+        || (method.DeclaringType == typeof(HostSystemInfoService) && method.Name == nameof(HostSystemInfoService.GetSystemInfoAsync))
+        || (method.DeclaringType == typeof(VmMemoryService) && method.Name == nameof(VmMemoryService.GetModificationCondition))
+        || (method.DeclaringType == typeof(VmStorageService) && method.Name == nameof(VmStorageService.GetBestSlot))
+        || (method.DeclaringType == typeof(VmGpuService) && method.Name == nameof(VmGpuService.InspectLinuxGpuPvBundleAsync)));
+
+    private bool RequiresAdministratorForGet(MemberInfo member)
+    {
+        if (catalog.Group(member) is not ("host" or "vm" or "devices" or "console" or "utilities"))
+            return false;
+        bool isStaticMember = member switch
+        {
+            PropertyInfo property => property.GetMethod?.IsStatic == true,
+            FieldInfo field => field.IsStatic && !field.IsLiteral,
+            _ => false
+        };
+        return isStaticMember || (member.DeclaringType != null && ApiValuePolicy.HasIdentity(member.DeclaringType));
+    }
+
     [McpServerTool(Name = "core_api_coverage", Title = "Inspect Core API Coverage", ReadOnly = true, OpenWorld = false)]
     [Description("Return Core build identity, public type and member counts, and transport signature gaps.")]
     public CallToolResult Coverage() => ToolReply.Result(catalog.Coverage());
@@ -34,7 +80,7 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
             || kind.Equals("Method", StringComparison.OrdinalIgnoreCase) && member is MethodBase
             || member.MemberType.ToString().Equals(kind, StringComparison.OrdinalIgnoreCase))
             .Select(member => catalog.Describe(member, detail: false))
-            .Where(item => string.IsNullOrWhiteSpace(search) || JsonSerializer.Serialize(item, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }).Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
+            .Where(item => string.IsNullOrWhiteSpace(search) || JsonSerializer.Serialize(item, RelaxedJson).Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
         return ToolReply.Result(new
         {
             total = items.Length,
@@ -75,11 +121,13 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
     {
         var member = catalog.Find(apiId);
         policy.Demand(member);
-        if (member is MethodInfo && catalog.Group(member) is "host" or "vm" or "devices" or "console" or "utilities") ToolReply.RequireAdministrator();
+        if (member is MethodBase && catalog.Group(member) is "host" or "vm" or "devices" or "console" or "utilities"
+            && !IsUnprivilegedReadOnlyMethod(member))
+            requireAdministrator();
         JsonElement inputs = (arguments ?? default).CloneOrDefault();
         var operation = execution.Start(current => execution.InvokeAsync(apiId, inputs, target, typeArguments, methodArguments, current), retainResult || member is ConstructorInfo, apiId);
         if (background) return ToolReply.Result(new { accepted = true, operationId = operation.Id });
-        using var cancellation = cancellationToken.Register(operation.Cancellation.Cancel);
+        using var cancellation = cancellationToken.Register(() => execution.CancelIfRunning(operation.Id));
         CallToolResult result = await operation.Task;
         // Keep the operation ID even for a synchronous call: progress and callbacks remain inspectable.
         return ToolReply.Result(new { operationId = operation.Id, response = result.StructuredContent }, result.IsError == true);
@@ -101,6 +149,8 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
     {
         var definition = catalog.Find(apiId);
         policy.Demand(definition);
+        if (RequiresAdministratorForGet(definition))
+            requireAdministrator();
         objects.RequireCapacity();
         using var lease = target.HasValue ? objects.Use(target.Value) : null;
         object? instance = lease?.Value;
@@ -119,7 +169,7 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
                 FieldInfo field => field.GetValue(instance),
                 _ => throw new ArgumentException(L.Get("Api_NotReadableMember"))
             };
-            return ToolReply.Result(new { success = true, value = codec.Pack(result, owned: false, parent: target) });
+            return ToolReply.Result(new { value = codec.Pack(result, owned: false, parent: target) });
         }
         finally
         {
@@ -135,7 +185,7 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
     public Task<CallToolResult> Set(string apiId, JsonElement value, Guid? target = null, JsonElement? arguments = null, string[]? typeArguments = null,
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
-        ToolReply.RequireAdministrator();
+        requireAdministrator();
         var definition = catalog.Find(apiId);
         policy.Demand(definition, write: true);
         objects.RequireCapacity();
@@ -153,7 +203,7 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
                 case FieldInfo { IsLiteral: false, IsInitOnly: false } field: field.SetValue(instance, codec.Decode(value, field.FieldType, tempOp, memberName: field.Name)); break;
                 default: throw new ArgumentException(L.Get("Api_ReadOnlyMember"));
             }
-            return ToolReply.Result(new { success = true });
+            return ToolReply.Result(null);
         }
         finally
         {
@@ -179,12 +229,12 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
     [McpServerTool(Name = "core_operation_cancel", Title = "Cancel Core Operation", Destructive = true, OpenWorld = false)]
     [Description("Signal the operation CancellationToken and pending callbacks, then check core_operation_status for final outcome.")]
     public Task<CallToolResult> Cancel(Guid operationId) => ToolReply.Run(() =>
-    { execution.Get(operationId).Cancellation.Cancel(); return Task.FromResult(ToolReply.Result(new { cancellationRequested = true, operationId })); });
+    { execution.Cancel(operationId); return Task.FromResult(ToolReply.Result(new { cancellationRequested = true, operationId })); });
 
     [McpServerTool(Name = "core_callback_reply", Title = "Reply to Core Callback", Destructive = true, OpenWorld = true)]
     [Description("Submit a response value matching pendingCallbacks.returnType after consulting the user.")]
     public Task<CallToolResult> Reply(Guid operationId, Guid requestId, JsonElement value) => ToolReply.Run(() =>
-    { execution.Reply(operationId, requestId, value); return Task.FromResult(ToolReply.Result(new { success = true })); });
+    { execution.Reply(operationId, requestId, value); return Task.FromResult(ToolReply.Result(new { operationId, requestId })); });
 
     [McpServerTool(Name = "core_callback_prompt", Title = "Elicit User Confirmation for Core Callback", Destructive = true, OpenWorld = true)]
     [Description("Forward a pending boolean Core callback to MCP clients supporting form elicitation.")]
@@ -195,7 +245,7 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
             return ToolReply.Result(new { operationId, requestId, state = "AwaitingInput", replyWith = "core_callback_reply", decision.Arguments });
         var answer = await server.ElicitAsync(new ElicitRequestParams
         {
-            Message = decision.Name + "\n" + JsonSerializer.Serialize(decision.Arguments),
+            Message = decision.Name + "\n" + JsonSerializer.Serialize(decision.Arguments, RelaxedJson),
             RequestedSchema = new ElicitRequestParams.RequestSchema
             {
                 Properties = new Dictionary<string, ElicitRequestParams.PrimitiveSchemaDefinition>
@@ -212,7 +262,7 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
     [McpServerTool(Name = "core_operation_release", Title = "Release Finished Operation Record", Destructive = false, OpenWorld = false)]
     [Description("Remove a finished operation record. Retained Core object handles are still released separately via core_object_release.")]
     public Task<CallToolResult> Forget(Guid operationId) => ToolReply.Run(() =>
-    { execution.Forget(operationId); return Task.FromResult(ToolReply.Result(new { success = true })); });
+    { execution.Forget(operationId); return Task.FromResult(ToolReply.Result(new { operationId })); });
 
     [McpServerTool(Name = "core_objects", Title = "List Retained Core Objects", ReadOnly = true, OpenWorld = false)]
     [Description("List retained object handles, CLR types, ownership flags, and active call counts in this process.")]
@@ -220,7 +270,7 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
 
     [McpServerTool(Name = "core_object_release", Title = "Release Core Object Handle", Destructive = true, OpenWorld = true)]
     [Description("Dispose an owned Core object handle and invalidate borrowed child handles once active calls finish.")]
-    public Task<CallToolResult> Release(Guid handle) => ToolReply.Run(async () => ToolReply.Result(await objects.ReleaseAsync(handle)));
+    public Task<CallToolResult> Release(Guid handle) => ToolReply.Run(async () => ToolReply.Result(await objects.ReleaseAsync(handle, allowManagedCoordinators: false)));
 
     [McpServerTool(Name = "core_event_subscribe", Title = "Subscribe to Core Event", Destructive = false, OpenWorld = false)]
     [Description("Subscribe to a public Core event and return subscriptionId.")]
@@ -228,6 +278,7 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
     {
         if (catalog.Find(apiId) is not EventInfo evt) throw new ArgumentException(L.Get("Api_EventExpected"));
         policy.Demand(evt);
+        requireAdministrator();
         Guid id = execution.Subscribe(evt, target);
         return Task.FromResult(ToolReply.Result(new { subscriptionId = id }));
     });
@@ -239,7 +290,7 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
     [McpServerTool(Name = "core_event_unsubscribe", Title = "Unsubscribe Core Event", Destructive = false, OpenWorld = false)]
     [Description("Detach the event handler and dispose any unconsumed frame leases in the subscription queue.")]
     public Task<CallToolResult> Unsubscribe(Guid subscriptionId) => ToolReply.Run(() =>
-    { execution.Unsubscribe(subscriptionId); return Task.FromResult(ToolReply.Result(new { success = true })); });
+    { execution.Unsubscribe(subscriptionId); return Task.FromResult(ToolReply.Result(new { subscriptionId })); });
 
     [McpServerTool(Name = "core_binary_create", Title = "Create Binary Buffer Handle", Destructive = false, OpenWorld = false)]
     [Description("Store Base64 bytes in-process and return a byte[] or MemoryStream handle for binary API parameters.")]

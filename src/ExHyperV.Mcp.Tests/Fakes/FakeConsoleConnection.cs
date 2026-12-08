@@ -201,19 +201,21 @@ internal sealed class FakeConsoleConnection :
 
     public bool SendKey(ushort scanCode, bool extended, bool down)
     {
+        if (State != ConsoleConnectionState.Connected) return false;
         KeyBatches.Add([new ConsoleKeyEvent(scanCode, extended, down)]);
         return true;
     }
 
     public bool SendUnicodeKey(ushort unicodeCode, bool down)
     {
-        if (BackendId != ConsoleService.RdpEnhancedBackendId || unicodeCode == 0) return false;
+        if (State != ConsoleConnectionState.Connected || BackendId != ConsoleService.RdpEnhancedBackendId || unicodeCode == 0) return false;
         UnicodeEvents.Add((unicodeCode, down));
         return true;
     }
 
     public bool SendKeys(IReadOnlyList<ConsoleKeyEvent> events)
     {
+        if (State != ConsoleConnectionState.Connected) return false;
         if (events.Count is < 1 or > 128) return false;
         if (RejectNextSendKeys > 0) { RejectNextSendKeys--; return false; }
         KeyBatches.Add(events.ToArray());
@@ -226,6 +228,7 @@ internal sealed class FakeConsoleConnection :
 
     public bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0)
     {
+        if (State != ConsoleConnectionState.Connected) return false;
         PointerEvents.Add((x, y, button, down, wheel));
         OnPointer?.Invoke(this, x, y, button, down, wheel);
         return true;
@@ -233,6 +236,7 @@ internal sealed class FakeConsoleConnection :
 
     public bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left)
     {
+        if (State != ConsoleConnectionState.Connected) return false;
         Clicks.Add((x, y, button));
         return true;
     }

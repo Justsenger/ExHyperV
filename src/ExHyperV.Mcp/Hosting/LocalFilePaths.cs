@@ -20,6 +20,7 @@ internal static class LocalFilePaths
     internal static string ValidateIsoSource(string path, IReadOnlyList<string>? roots)
     {
         string full = Normalize(path);
+        CheckRawTrailingDotOrSpace(path);
         if (roots is { Count: > 0 } && !roots.Any(root =>
         {
             string relative = Path.GetRelativePath(root, full);
@@ -31,6 +32,18 @@ internal static class LocalFilePaths
         // Inspect ancestors before the leaf so checking attributes never follows a rejected junction.
         CheckComponents(full);
         return full;
+    }
+
+    private static void CheckRawTrailingDotOrSpace(string rawPath)
+    {
+        // Path.GetFullPath silently trims trailing dots/spaces on the final segment on Windows,
+        // so inspect the caller-supplied segments before normalization hides them.
+        foreach (string segment in rawPath[3..].Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (segment is "." or "..") continue;
+            if (segment.EndsWith('.') || segment.EndsWith(' '))
+                throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", rawPath));
+        }
     }
 
     internal static void EnsurePrivateDirectory(string directory)
@@ -58,14 +71,15 @@ internal static class LocalFilePaths
         security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
         using var identity = WindowsIdentity.GetCurrent();
         var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+        bool isAdministrator = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         var principals = new HashSet<SecurityIdentifier>
         {
             administrators,
             new(WellKnownSidType.LocalSystemSid, null)
         };
-        if (new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+        if (isAdministrator)
             security.SetOwner(administrators);
-        if (identity.User is not null)
+        else if (identity.User is not null)
             principals.Add(identity.User);
         foreach (var sid in principals)
         {
@@ -85,10 +99,10 @@ internal static class LocalFilePaths
         switch (decoded)
         {
             case VmCreationParameters creation:
-                if (!string.IsNullOrWhiteSpace(creation.Path))
-                    creation.Path = hasSandbox
-                        ? ValidateIsoSource(creation.Path, allowedIsoRoots)
-                        : Normalize(creation.Path);
+                if (hasSandbox)
+                    creation.Path = ValidateIsoSource(creation.Path, allowedIsoRoots);
+                else if (!string.IsNullOrWhiteSpace(creation.Path))
+                    creation.Path = Normalize(creation.Path);
                 if (!string.IsNullOrEmpty(creation.IsoPath))
                     creation.IsoPath = hasSandbox
                         ? ValidateIsoSource(creation.IsoPath, allowedIsoRoots)
@@ -182,12 +196,6 @@ internal static class LocalFilePaths
         if (decoded is not string path)
             return decoded;
 
-        if (owner == typeof(WindowsUnattendedInstallService) && paramName == "isoPath")
-            return allowedIsoRoots is { Count: > 0 } ? ValidateIsoSource(path, allowedIsoRoots) : Normalize(path);
-
-        if (owner == typeof(VmGpuService) && method == nameof(VmGpuService.InspectLinuxGpuPvBundleAsync))
-            return allowedIsoRoots is { Count: > 0 } ? ValidateIsoSource(path, allowedIsoRoots) : Normalize(path);
-
         if (IsRequiredLocalPath(owner, method, paramName))
             return allowedIsoRoots is { Count: > 0 } ? ValidateIsoSource(path, allowedIsoRoots) : Normalize(path);
 
@@ -197,12 +205,29 @@ internal static class LocalFilePaths
         return decoded;
     }
 
+    internal static bool IsBlockedByIsoSandbox(MemberInfo member)
+    {
+        Type? owner = member as Type ?? member.DeclaringType;
+        if (owner == typeof(IsoBuilderService)
+            || owner == typeof(ExHyperV.Vmcx.VmcxDocument)
+            || owner == typeof(ExHyperV.Vmcx.VmcxEditSession)
+            || owner == typeof(VmImportService)
+            || owner == typeof(VmExportService)
+            || owner == typeof(VmExportPackagingService)
+            || owner == typeof(WindowsUnattendedInstallService))
+            return true;
+        return member is MethodBase callable && callable.GetParameters().Any(IsUnrestrictedHostPathParameter);
+    }
+
     internal static bool IsUnrestrictedHostPathParameter(ParameterInfo parameter)
     {
         var owner = parameter.Member.DeclaringType;
         string method = parameter.Member.Name;
         string? paramName = parameter.Name;
         if (owner == typeof(VmStorageService) && method == nameof(VmStorageService.GetVirtualDiskSizesAsync) && paramName == "paths")
+            return true;
+        if (owner == typeof(VmStorageService) && method is nameof(VmStorageService.AddDriveAsync) or nameof(VmStorageService.PrepareAddRequest)
+            && parameter.ParameterType == typeof(VmStorageAddRequest))
             return true;
         if (parameter.ParameterType != typeof(string))
             return false;
@@ -211,6 +236,8 @@ internal static class LocalFilePaths
 
     private static bool IsRequiredLocalPath(Type? owner, string method, string? paramName) =>
         (owner == typeof(WindowsInstallationMedia) && method == nameof(WindowsInstallationMedia.ProbeAsync) && paramName == "isoPath")
+        || (owner == typeof(WindowsUnattendedInstallService) && paramName == "isoPath")
+        || (owner == typeof(VmGpuService) && method == nameof(VmGpuService.InspectLinuxGpuPvBundleAsync) && paramName == "bundlePath")
         || (owner == typeof(ExHyperV.Vmcx.VmcxDocument) && method == nameof(ExHyperV.Vmcx.VmcxDocument.Read))
         || (owner == typeof(HostDiskService) && method is nameof(HostDiskService.MountDiskImageAsync)
             or nameof(HostDiskService.MountVhdxAsync)
@@ -243,13 +270,24 @@ internal static class LocalFilePaths
 
     private static void CheckComponents(string path)
     {
-        int start = Path.GetPathRoot(path)!.Length;
+        int rootLength = Path.GetPathRoot(path)!.Length;
+
+        int start = rootLength;
         while (start < path.Length)
         {
             int end = path.IndexOf(Path.DirectorySeparatorChar, start);
             string component = end < 0 ? path : path[..end];
             if (component.EndsWith('.') || component.EndsWith(' '))
                 throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", component));
+            if (end < 0) break;
+            start = end + 1;
+        }
+
+        start = rootLength;
+        while (start < path.Length)
+        {
+            int end = path.IndexOf(Path.DirectorySeparatorChar, start);
+            string component = end < 0 ? path : path[..end];
             try
             {
                 if ((File.GetAttributes(component) & FileAttributes.ReparsePoint) != 0)

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -52,9 +53,7 @@ public sealed class ApiCatalog
 
     internal ApiCatalog(string guide, string metadata)
     {
-        string xml = Path.ChangeExtension(Core.Location, ".xml");
-        comments = File.Exists(xml) ? XDocument.Load(xml).Descendants("member")
-            .ToDictionary(node => (string)node.Attribute("name")!, node => node) : [];
+        comments = LoadComments();
         Guide = guide;
         using var model = JsonDocument.Parse(metadata);
         if (model.RootElement.GetProperty("schemaVersion").GetInt32() != 1)
@@ -88,12 +87,49 @@ public sealed class ApiCatalog
         Members = members;
     }
 
-    private static string ReadResource(string name)
+    internal static string ReadResource(string name)
     {
-        using var stream = typeof(ApiCatalog).Assembly.GetManifestResourceStream(name)
+        var assembly = typeof(ApiCatalog).Assembly;
+        if (assembly.GetManifestResourceStream(name + ".br") is { } packed)
+        {
+            using (packed)
+            using (var decompressed = new BrotliStream(packed, CompressionMode.Decompress))
+            using (var packedReader = new StreamReader(decompressed, Encoding.UTF8))
+                return packedReader.ReadToEnd();
+        }
+        using var stream = assembly.GetManifestResourceStream(name)
             ?? throw new InvalidDataException($"Missing API resource: {name}");
-        using var reader = new StreamReader(stream);
+        using var reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
+    }
+
+    private static Dictionary<string, XElement> LoadComments()
+    {
+        XDocument? document = null;
+        var assembly = typeof(ApiCatalog).Assembly;
+        if (assembly.GetManifestResourceStream("Core.XML.br") is { } packed)
+        {
+            using (packed)
+            using (var decompressed = new BrotliStream(packed, CompressionMode.Decompress))
+                document = XDocument.Load(decompressed);
+        }
+        else if (assembly.GetManifestResourceStream("Core.XML") is { } plain)
+        {
+            using (plain)
+                document = XDocument.Load(plain);
+        }
+        else
+        {
+#pragma warning disable IL3000
+            string? xml = !string.IsNullOrEmpty(Core.Location) ? Path.ChangeExtension(Core.Location, ".xml") : null;
+#pragma warning restore IL3000
+            if (string.IsNullOrEmpty(xml) || !File.Exists(xml))
+                xml = Path.Combine(AppContext.BaseDirectory, "ExHyperV.Core.xml");
+            if (File.Exists(xml))
+                document = XDocument.Load(xml);
+        }
+        return document?.Descendants("member")
+            .ToDictionary(node => (string)node.Attribute("name")!, node => node) ?? [];
     }
 
     public MemberInfo Find(string id) => Members.TryGetValue(id, out var member) ? member
@@ -110,24 +146,38 @@ public sealed class ApiCatalog
 
     public bool IsReadOnly(MemberInfo member) => readOnlyMembers.Contains(Id(member)) && !ApiValuePolicy.IsHelper(member);
 
+    private const int MaxTypeNameLength = 1024;
+    private const int MaxTypeDepth = 16;
+
     public Type ResolveType(string name)
     {
+        ArgumentNullException.ThrowIfNull(name);
+        if (name.Length > MaxTypeNameLength)
+            throw new ArgumentException(L.Get("Codec_TypeNameTooLong"));
+        return ResolveType(name, 0);
+    }
+
+    private Type ResolveType(string name, int depth)
+    {
+        if (depth > MaxTypeDepth)
+            throw new ArgumentException(L.Format("Codec_MaxDepthExceeded", MaxTypeDepth));
         if (Types.TryGetValue(name, out var type)) return type;
-        if (name.EndsWith("[]", StringComparison.Ordinal)) return ResolveType(name[..^2]).MakeArrayType();
+        if (name.EndsWith("[]", StringComparison.Ordinal)) return ResolveType(name[..^2], depth + 1).MakeArrayType();
         int bracket = name.IndexOf('[');
         if (bracket > 0 && name.EndsWith(']'))
         {
-            Type definition = ResolveType(name[..bracket]);
+            Type definition = ResolveType(name[..bracket], depth + 1);
             var arguments = new List<string>();
-            int depth = 0, start = bracket + 1;
+            int nesting = 0, start = bracket + 1;
             for (int i = start; i < name.Length - 1; i++)
             {
-                if (name[i] == '[') depth++;
-                else if (name[i] == ']') depth--;
-                else if (name[i] == ',' && depth == 0) { arguments.Add(name[start..i].Trim()); start = i + 1; }
+                if (name[i] == '[') nesting++;
+                else if (name[i] == ']') { if (--nesting < 0) throw new ArgumentException(L.Format("Api_InvalidTypeName", name)); }
+                else if (name[i] == ',' && nesting == 0) { arguments.Add(name[start..i].Trim()); start = i + 1; }
             }
+            if (nesting != 0) throw new ArgumentException(L.Format("Api_InvalidTypeName", name));
             arguments.Add(name[start..^1].Trim());
-            return definition.MakeGenericType(arguments.Select(ResolveType).ToArray());
+            return definition.MakeGenericType(arguments.Select(argument => ResolveType(argument, depth + 1)).ToArray());
         }
         return name switch
         {
@@ -154,11 +204,11 @@ public sealed class ApiCatalog
         {
             Type? closed = target?.GetType();
             if (closed?.IsGenericType == true && closed.GetGenericTypeDefinition() == declaring) { }
-            else closed = declaring.MakeGenericType((typeArguments ?? []).Select(ResolveType).ToArray());
+            else closed = declaring.MakeGenericType((typeArguments ?? []).Select(name => ResolveType(name)).ToArray());
             member = closed.GetMembers(PublicMembers).Single(item => item.MetadataToken == member.MetadataToken && item.Module == member.Module);
         }
         if (member is MethodInfo { IsGenericMethodDefinition: true } method)
-            return method.MakeGenericMethod((methodArguments ?? []).Select(ResolveType).ToArray());
+            return method.MakeGenericMethod((methodArguments ?? []).Select(name => ResolveType(name)).ToArray());
         return member;
     }
 

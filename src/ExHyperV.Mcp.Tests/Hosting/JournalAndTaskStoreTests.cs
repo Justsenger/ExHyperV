@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Tests.Fakes;
 using ExHyperV.Tools;
@@ -183,10 +185,11 @@ public sealed class JournalAndTaskStoreTests
         Assert.AreEqual("image", inMemory.Result!.Value.GetProperty("content")[0].GetProperty("type").GetString());
         Assert.AreEqual(largeBase64.Length, inMemory.Result!.Value.GetProperty("content")[0].GetProperty("data").GetString()!.Length);
 
-        // On-disk JSON replaces oversized inline base64 with compact placeholder text.
+        // On-disk JSON replaces oversized inline base64 with compact localized placeholder text.
         string diskText = File.ReadAllText(Path.Combine(directory, task.TaskId + ".json"));
         Assert.IsFalse(diskText.Contains(largeBase64, StringComparison.Ordinal));
-        Assert.Contains("omitted image payload", diskText);
+        string expectedPlaceholder = ExHyperV.Mcp.Localization.L.Format("Task_OmittedInlineMedia", "image", largeBase64.Length);
+        Assert.Contains(expectedPlaceholder, diskText);
     }
 
     [TestMethod]
@@ -212,5 +215,80 @@ public sealed class JournalAndTaskStoreTests
         var tailPage = JsonSerializer.SerializeToElement(journal.List(offset: Math.Max(0, total - 50), limit: 100));
         var entries = tailPage.GetProperty("entries").EnumerateArray().ToList();
         Assert.IsTrue(entries.Any(e => e.GetProperty("Tool").GetString() == "test_tool"));
+    }
+
+    [TestMethod]
+    public async Task CorruptedReceiptsAndOutcomeUnknownRequireVerifiedTrueToForgetOrRelease()
+    {
+        // 1. InvocationJournal: 0-byte, truncated JSON, and OutcomeUnknown receipts all require verified=true.
+        using var journal = new InvocationJournal(directory);
+        Directory.CreateDirectory(directory);
+
+        string zeroId = Guid.NewGuid().ToString("N");
+        File.WriteAllText(Path.Combine(directory, zeroId + ".json"), string.Empty);
+        Assert.Throws<InvalidOperationException>(() => journal.Forget(zeroId, verified: false));
+        journal.Forget(zeroId, verified: true);
+        Assert.IsFalse(File.Exists(Path.Combine(directory, zeroId + ".json")));
+
+        string truncId = Guid.NewGuid().ToString("N");
+        File.WriteAllText(Path.Combine(directory, truncId + ".json"), "{\"Id\":\"broken");
+        Assert.Throws<InvalidOperationException>(() => journal.Forget(truncId, verified: false));
+        journal.Forget(truncId, verified: true);
+        Assert.IsFalse(File.Exists(Path.Combine(directory, truncId + ".json")));
+
+        await journal.RunAsync("unk-key", "test_tool", JsonDocument.Parse("{}").RootElement,
+            () => Task.FromResult(ToolReply.Error("uncertain", ApiErrorKind.OutcomeUnknown)));
+        var unkEntry = JsonSerializer.SerializeToElement(journal.List()).GetProperty("entries")[0];
+        string unkId = unkEntry.GetProperty("Id").GetString()!;
+        Assert.AreEqual("RequiresVerification", unkEntry.GetProperty("State").GetString());
+        Assert.Throws<InvalidOperationException>(() => journal.Forget(unkId, verified: false));
+        journal.Forget(unkId, verified: true);
+
+        // 2. PersistentTaskStore: 0-byte and truncated .json task files require verified=true.
+        string taskDir = Path.Combine(directory, "tasks");
+        using var store = new PersistentTaskStore(taskDir);
+        string fakeOwner = Guid.NewGuid().ToString("N");
+
+        string zeroTaskId = $"{fakeOwner}-{Guid.NewGuid():N}";
+        File.WriteAllText(Path.Combine(taskDir, zeroTaskId + ".json"), string.Empty);
+        Assert.Throws<InvalidOperationException>(() => store.Release(zeroTaskId, verified: false));
+        store.Release(zeroTaskId, verified: true);
+        Assert.IsFalse(File.Exists(Path.Combine(taskDir, zeroTaskId + ".json")));
+
+        string truncTaskId = $"{fakeOwner}-{Guid.NewGuid():N}";
+        File.WriteAllText(Path.Combine(taskDir, truncTaskId + ".json"), "{\"TaskId\":\"truncated");
+        Assert.Throws<InvalidOperationException>(() => store.Release(truncTaskId, verified: false));
+        store.Release(truncTaskId, verified: true);
+        Assert.IsFalse(File.Exists(Path.Combine(taskDir, truncTaskId + ".json")));
+    }
+
+    [TestMethod]
+    public async Task TaskStoreUsesLocalizedChineseOmittedMediaPlaceholderUnderZhCn()
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
+            using var store = new PersistentTaskStore(directory);
+            var task = await store.CreateTaskAsync();
+            string largeBase64 = new('B', PersistentTaskStore.MaxPersistedInlineMediaChars + 512);
+            var payload = JsonSerializer.SerializeToElement(new
+            {
+                content = new object[]
+                {
+                    new { type = "image", mimeType = "image/png", data = largeBase64 }
+                }
+            });
+            await store.SetCompletedAsync(task.TaskId, payload);
+
+            string diskText = File.ReadAllText(Path.Combine(directory, task.TaskId + ".json"));
+            Assert.IsFalse(diskText.Contains("omitted image payload", StringComparison.OrdinalIgnoreCase), diskText);
+            Assert.IsTrue(Regex.IsMatch(diskText, @"[\u4E00-\u9FFF]"), $"Expected Chinese placeholder on disk: {diskText}");
+            Assert.IsFalse(Regex.IsMatch(diskText, @"\\u[4-9a-fA-F][0-9a-fA-F]{3}"), $"Disk JSON must keep UTF-8 Chinese unescaped: {diskText}");
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 }

@@ -46,48 +46,21 @@ public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
     }
 
     private bool IsBlockedByIsoSandbox(MemberInfo member)
-    {
-        if (launch.AllowedIsoPaths is not { Count: > 0 }) return false;
-        Type? owner = member as Type ?? member.DeclaringType;
-        return owner == typeof(IsoBuilderService)
-            || owner == typeof(ExHyperV.Vmcx.VmcxDocument)
-            || owner == typeof(ExHyperV.Vmcx.VmcxEditSession)
-            || owner == typeof(VmImportService)
-            || owner == typeof(VmExportService)
-            || owner == typeof(VmExportPackagingService)
-            || owner == typeof(VmSecurityService) && member.Name is nameof(VmSecurityService.ExportLocalGuardianAsync)
-                or nameof(VmSecurityService.GrantHostAccessAsync)
-            || owner == typeof(VmStorageService) && (member.Name is nameof(VmStorageService.ModifyDvdDrivePathAsync)
-                or nameof(VmStorageService.ModifyHardDrivePathAsync)
-                or nameof(VmStorageService.AddDriveAsync)
-                or nameof(VmStorageService.PrepareAddRequest)
-                or nameof(VmStorageService.ReconnectParentDiskAsync)
-                or nameof(VmStorageService.InspectDifferencingChainAsync)
-                or nameof(VmStorageService.ExportDifferencingDiskAsync)
-                or nameof(VmStorageService.MergeDifferencingDiskAsync)
-                or nameof(VmStorageService.GetVirtualDiskSizesAsync)
-                or nameof(VmStorageService.GetMediaPathError)
-                || member.Name == nameof(VmStorageService.CompactDiskAsync)
-                    && member is MethodBase compactMethod
-                    && compactMethod.GetParameters().FirstOrDefault()?.ParameterType == typeof(string))
-            || owner == typeof(HostDiskService) && member.Name is nameof(HostDiskService.MountDiskImageAsync)
-                or nameof(HostDiskService.MountVhdxAsync)
-                or nameof(HostDiskService.DismountVhdxAsync)
-                or nameof(HostDiskService.SetDefaultVirtualHardDiskPathAsync)
-            || owner == typeof(HyperVHostSettingsService) && member.Name == nameof(HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync)
-            || owner == typeof(WindowsInstallationMedia) && member.Name == nameof(WindowsInstallationMedia.ProbeAsync);
-    }
+        => launch.AllowedIsoPaths is { Count: > 0 } && LocalFilePaths.IsBlockedByIsoSandbox(member);
 
     private bool IsBlockedByVmScope(MemberInfo member, string group, bool write = false)
     {
         Type? owner = member as Type ?? member.DeclaringType;
         if (owner == typeof(VmGroupService)
+            || owner == typeof(HostCpuGroupService)
+            || owner == typeof(ExHyperV.Tools.CoreDiagnostics)
+            || owner == typeof(SharedBackgroundServices)
             || owner == typeof(HostSystemInfoService) && member.Name == nameof(HostSystemInfoService.TryReadVmMemoryNodePlacements)
             || owner == typeof(HyperVSwitchService) && member.Name is nameof(HyperVSwitchService.GetNetworkInfoAsync)
                 or nameof(HyperVSwitchService.GetFullSwitchNetworkStateAsync))
             return true;
         if (group is "vm" or "devices" or "console" or "utilities") return true;
-        if (group == "host" && (write || !catalog.ContractReviewed || !catalog.IsReadOnly(member)))
+        if (group is "host" or "core" && (write || !catalog.ContractReviewed || !catalog.IsReadOnly(member)))
             return true;
         return false;
     }
@@ -104,8 +77,23 @@ internal static class ApiValuePolicy
 
     internal static bool HasIdentity(Type type) => Identities.GetOrAdd(type, static candidate =>
         typeof(IDisposable).IsAssignableFrom(candidate) || typeof(IAsyncDisposable).IsAssignableFrom(candidate)
-        || typeof(Delegate).IsAssignableFrom(candidate) || candidate == typeof(VmImportPreview)
+        || typeof(Delegate).IsAssignableFrom(candidate)
+        || candidate == typeof(BootOrderItem)
+        || candidate == typeof(CheckpointNode)
+        || candidate == typeof(DiskPartitionInfo)
+        || candidate == typeof(HostDiskInfo)
+        || candidate == typeof(HostGpuInfo)
+        || candidate == typeof(PcieAssignmentTarget)
+        || candidate == typeof(PcieDeviceInfo)
+        || candidate == typeof(SwitchUpstreamAdapter)
+        || candidate == typeof(VmGpuAssignment)
+        || candidate == typeof(VmGpuRepairService.StaleGpuPartition)
+        || candidate == typeof(VmImportPreview)
+        || candidate == typeof(VmNetworkAdapter)
+        || candidate == typeof(VmPcieDeviceSetting)
+        || typeof(VmQueryField).IsAssignableFrom(candidate)
         || candidate == typeof(VmScreenshotImage)
+        || candidate == typeof(VmStorageAttachment)
         || candidate.Name.EndsWith("Session", StringComparison.Ordinal) || candidate.Name.EndsWith("Service", StringComparison.Ordinal)
         || candidate.GetInterfaces().Any(contract => contract.Assembly == ApiCatalog.Core
             && contract.GetMethods().Any(method => !method.IsSpecialName)));

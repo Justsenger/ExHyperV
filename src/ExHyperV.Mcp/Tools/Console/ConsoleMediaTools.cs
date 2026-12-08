@@ -101,7 +101,7 @@ public sealed class ConsoleMediaTools
         });
     });
 
-    [McpServerTool(Name = "console_clipboard_set", Title = "Write VM Clipboard Text", Destructive = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_clipboard_set", Title = "Write VM Clipboard Text", Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Write plain text (and optional HTML Format payload) into the VM clipboard under RdpEnhanced without modifying the host system clipboard.")]
     public Task<CallToolResult> ClipboardSet(
         [Description("sessionId returned by console_connect.")] Guid sessionId,
@@ -110,8 +110,9 @@ public sealed class ConsoleMediaTools
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         requireAdministrator();
-        if (text is null || text.Length > 4 * 1024 * 1024 || html is { Length: > 4 * 1024 * 1024 })
-            throw new ArgumentException(L.Get("Clip_MaxLengthRange"));
+        if (text is null) throw new ArgumentException(L.Get("Clip_TextNull"));
+        if (text.Length > 262144) throw new ArgumentException(L.Get("Clip_TextTooLong"));
+        if (html is { Length: > 262144 }) throw new ArgumentException(L.Get("Clip_HtmlTooLong"));
         using var lease = sessions.Use(sessionId);
         var session = (ManagedConsoleSession)lease.Value;
         using var opLock = await session.AcquireOperationLockAsync(cancellationToken);

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Localization;
@@ -15,9 +16,14 @@ public sealed class CoreResources(ApiCatalog catalog)
     [Description("Core API usage guide, field descriptions, and examples for this build.")]
     public string Guide() => catalog.Guide;
 
+    private static readonly JsonSerializerOptions CoverageJson = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     [McpServerResource(UriTemplate = "exhyperv://core/coverage", Name = "core_coverage", Title = "Core API Coverage", MimeType = "application/json")]
     [Description("Core version, public type and member counts, and transport signature coverage.")]
-    public string Coverage() => JsonSerializer.Serialize(catalog.Coverage());
+    public string Coverage() => JsonSerializer.Serialize(catalog.Coverage(), CoverageJson);
 
     public static IReadOnlyList<McpServerResource> Create()
     {

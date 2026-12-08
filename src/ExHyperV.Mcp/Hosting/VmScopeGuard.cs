@@ -19,7 +19,6 @@ public sealed class VmScopeGuard
     private readonly Func<Guid, CancellationToken, Task<string?>> resolveVmName;
 
     public bool IsRestricted { get; }
-    public int RuleCount => allowedIds.Count + allowedNamePatterns.Length;
 
     public VmScopeGuard(McpLaunchOptions launch, VmQueryService queryService)
         : this(launch.VmAllowlist, (vmId, ct) => QueryVmNameCoreAsync(queryService, vmId, ct))

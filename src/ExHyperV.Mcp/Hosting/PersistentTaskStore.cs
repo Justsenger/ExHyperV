@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ExHyperV.Mcp.Localization;
@@ -13,16 +14,23 @@ namespace ExHyperV.Mcp.Hosting;
 // A restarted process reports interrupted work for reconciliation instead of replaying writes.
 public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
 {
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     private readonly string directory;
     private readonly string instance = Guid.NewGuid().ToString("N");
     private readonly object gate = new();
+    private readonly object disposeSync = new();
     private readonly Dictionary<string, McpTaskInfo> tasks = [];
     private readonly FileStream ownerLock;
     private readonly Mutex diskGate;
     internal const int MaxDiskTasks = 1024;
     internal const int MaxPersistedInlineMediaChars = 65536;
     private static readonly TimeSpan DiskGateTimeout = TimeSpan.FromSeconds(15);
-    private int disposed;
+    private int activeDiskGateUsers;
+    private bool disposing;
     public event Action<InputResponseReceivedEventArgs>? InputResponseReceived;
 
     public PersistentTaskStore() : this(Path.Combine(InvocationJournal.StateDirectory, "tasks")) { }
@@ -61,7 +69,35 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
         return security;
     }
 
-    private void AcquireDiskGate(CancellationToken cancellationToken)
+    private readonly struct DiskGateScope(PersistentTaskStore owner) : IDisposable
+    {
+        public void Dispose() => owner.ReleaseDiskGateScope();
+    }
+
+    private DiskGateScope AcquireDiskGateScope(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (disposeSync)
+        {
+            ObjectDisposedException.ThrowIf(disposing, this);
+            activeDiskGateUsers++;
+        }
+
+        bool acquired = false;
+        try
+        {
+            AcquireDiskGateCore(cancellationToken);
+            acquired = true;
+            return new DiskGateScope(this);
+        }
+        finally
+        {
+            if (!acquired)
+                DecrementDiskGateUsers();
+        }
+    }
+
+    private void AcquireDiskGateCore(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (cancellationToken.CanBeCanceled)
@@ -92,44 +128,85 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
         if (!acquired) throw new TimeoutException(L.Get("Task_LockTimeout"));
     }
 
-    public Task<McpTaskInfo> CreateTaskAsync(CancellationToken cancellationToken = default)
+    private void ReleaseDiskGateScope()
     {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
-        AcquireDiskGate(cancellationToken);
         try
         {
-            lock (gate)
-            {
-                SweepForCreation();
-                if (tasks.Count >= 256) throw new InvalidOperationException(L.Get("Task_MaxTasks"));
-                var now = DateTimeOffset.UtcNow;
-                var info = new McpTaskInfo(instance + "-" + Guid.NewGuid().ToString("N"), McpTaskStatus.Working, now, now, TimeToLive: TimeSpan.FromHours(24), PollIntervalMs: 1000);
-                Save(info);
-                tasks.Add(info.TaskId, info);
-                return Task.FromResult(info);
-            }
+            diskGate.ReleaseMutex();
         }
         finally
         {
-            diskGate.ReleaseMutex();
+            DecrementDiskGateUsers();
+        }
+    }
+
+    private void DecrementDiskGateUsers()
+    {
+        lock (disposeSync)
+        {
+            activeDiskGateUsers--;
+            if (disposing && activeDiskGateUsers == 0)
+                Monitor.PulseAll(disposeSync);
+        }
+    }
+
+    public Task<McpTaskInfo> CreateTaskAsync(CancellationToken cancellationToken = default)
+    {
+        using var diskLock = AcquireDiskGateScope(cancellationToken);
+        lock (gate)
+        {
+            SweepForCreation();
+            if (tasks.Count >= 256) throw new InvalidOperationException(L.Get("Task_MaxTasks"));
+            var now = DateTimeOffset.UtcNow;
+            var info = new McpTaskInfo(instance + "-" + Guid.NewGuid().ToString("N"), McpTaskStatus.Working, now, now, TimeToLive: TimeSpan.FromHours(24), PollIntervalMs: 1000);
+            Save(info);
+            tasks.Add(info.TaskId, info);
+            return Task.FromResult(info);
         }
     }
 
     public Task<McpTaskInfo?> GetTaskAsync(string taskId, CancellationToken cancellationToken = default)
     {
+        ValidateId(taskId);
         lock (gate)
         {
-            ValidateId(taskId);
-            if (tasks.TryGetValue(taskId, out var info)) return Task.FromResult<McpTaskInfo?>(info);
+            if (tasks.TryGetValue(taskId, out var memInfo)) return Task.FromResult<McpTaskInfo?>(memInfo);
+        }
+
+        using var diskLock = AcquireDiskGateScope(cancellationToken);
+        lock (gate)
+        {
+            if (tasks.TryGetValue(taskId, out var memInfo)) return Task.FromResult<McpTaskInfo?>(memInfo);
             string file = FileName(taskId);
             if (!File.Exists(file)) return Task.FromResult<McpTaskInfo?>(null);
-            info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(file))!;
             // Another live server owns its execution and input waiters.
             if (OwnerAlive(taskId[..32])) throw new InvalidOperationException(L.Get("Task_OwnedByAnotherProcess"));
+
+            McpTaskInfo? info;
+            try
+            {
+                info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(file), Json);
+            }
+            catch (JsonException)
+            {
+                info = null;
+            }
+
+            if (info is null)
+            {
+                var fileTime = new DateTimeOffset(File.GetLastWriteTimeUtc(file), TimeSpan.Zero);
+                return Task.FromResult<McpTaskInfo?>(new McpTaskInfo(
+                    taskId,
+                    McpTaskStatus.Failed,
+                    fileTime,
+                    fileTime,
+                    Error: JsonSerializer.SerializeToElement(new { code = -32603, message = L.Get("Task_OwnerExited") }, Json)));
+            }
+
             if (!Terminal(info.Status)) info = info with
             {
                 Status = McpTaskStatus.Failed, InputRequests = null,
-                Error = JsonSerializer.SerializeToElement(new { code = -32603, message = L.Get("Task_OwnerExited") })
+                Error = JsonSerializer.SerializeToElement(new { code = -32603, message = L.Get("Task_OwnerExited") }, Json)
             };
             return Task.FromResult<McpTaskInfo?>(info);
         }
@@ -167,30 +244,56 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
         return Task.CompletedTask;
     }
 
-    public void Release(string taskId, bool verified = false)
+    public void Release(string taskId, bool verified = false, bool readOnlyMode = false)
     {
+        ValidateId(taskId);
+        using var diskLock = AcquireDiskGateScope(CancellationToken.None);
         lock (gate)
         {
-            ValidateId(taskId);
             if (tasks.TryGetValue(taskId, out var info))
             {
                 if (!Terminal(info.Status)) throw new InvalidOperationException(L.Get("Task_StillActive"));
-                File.Delete(FileName(taskId)); tasks.Remove(taskId);
+                string ownedFile = FileName(taskId);
+                if (File.Exists(ownedFile)) File.Delete(ownedFile);
+                tasks.Remove(taskId);
                 return;
             }
-            if (!File.Exists(FileName(taskId))) return;
+            if (readOnlyMode && !taskId.StartsWith(instance + "-", StringComparison.OrdinalIgnoreCase))
+                throw new UnauthorizedAccessException(L.Get("Task_ReadOnlyCrossProcessReleaseBlocked"));
+            string file = FileName(taskId);
+            if (!File.Exists(file)) return;
             if (OwnerAlive(taskId[..32])) throw new InvalidOperationException(L.Get("Task_ReleaseOwnerProcess"));
-            info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(FileName(taskId)))!;
-            if (!Terminal(info.Status) && !verified) throw new InvalidOperationException(L.Get("Task_InterruptedKeepReceipt"));
-            File.Delete(FileName(taskId));
+            McpTaskInfo? diskInfo;
+            bool corrupted = false;
+            try
+            {
+                diskInfo = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(file), Json);
+                if (diskInfo is null) corrupted = true;
+            }
+            catch (JsonException)
+            {
+                diskInfo = null;
+                corrupted = true;
+            }
+
+            if (corrupted)
+            {
+                if (!verified) throw new InvalidOperationException(L.Get("Task_InterruptedKeepReceipt"));
+            }
+            else if (!Terminal(diskInfo!.Status) && !verified)
+            {
+                throw new InvalidOperationException(L.Get("Task_InterruptedKeepReceipt"));
+            }
+            File.Delete(file);
         }
     }
 
     private bool Update(string id, Func<McpTaskInfo, McpTaskInfo> update)
     {
+        ValidateId(id);
+        using var diskLock = AcquireDiskGateScope(CancellationToken.None);
         lock (gate)
         {
-            ValidateId(id);
             if (!tasks.TryGetValue(id, out var current) || Terminal(current.Status)) return false;
             var next = update(current) with { LastUpdatedAt = DateTimeOffset.UtcNow };
             Save(next); tasks[id] = next; return true;
@@ -205,7 +308,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
         try
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            { JsonSerializer.Serialize(stream, diskCopy); stream.Flush(flushToDisk: true); }
+            { JsonSerializer.Serialize(stream, diskCopy, Json); stream.Flush(flushToDisk: true); }
             File.Move(temporary, file, overwrite: true);
         }
         finally
@@ -253,13 +356,13 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
                     arr[i] = new JsonObject
                     {
                         ["type"] = "text",
-                        ["text"] = $"[omitted {mediaKind} payload ({rawData.Length} base64 chars) from disk task receipt]"
+                        ["text"] = L.Format("Task_OmittedInlineMedia", mediaKind, rawData.Length)
                     };
                 }
             }
         }
 
-        return info with { Result = JsonSerializer.SerializeToElement(cloned) };
+        return info with { Result = JsonSerializer.SerializeToElement(cloned, Json) };
     }
 
     private void SweepForCreation()
@@ -274,8 +377,31 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
             try
             {
                 string file = receipt.FullName;
-                var info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(file));
-                if (info is null || info.TaskId.Length < 32 || !OwnerAlive(info.TaskId[..32]))
+                string fileId = Path.GetFileNameWithoutExtension(receipt.Name);
+                McpTaskInfo? info = null;
+                bool corrupted = false;
+                try
+                {
+                    info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(file), Json);
+                    if (info is null) corrupted = true;
+                }
+                catch (JsonException)
+                {
+                    corrupted = true;
+                }
+
+                if (corrupted)
+                {
+                    string? ownerId = fileId.Length >= 32 && Guid.TryParseExact(fileId[..32], "N", out _) ? fileId[..32] : null;
+                    if (ownerId is null || !OwnerAlive(ownerId))
+                    {
+                        File.Delete(file);
+                        count--;
+                    }
+                    continue;
+                }
+
+                if (info!.TaskId.Length < 32 || !OwnerAlive(info.TaskId[..32]))
                 {
                     File.Delete(file);
                     count--;
@@ -291,7 +417,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
             string id = Path.GetFileNameWithoutExtension(receipt.Name);
             if (id.Length != 65 || (!tasks.ContainsKey(id) && OwnerAlive(id[..32]))) continue;
             McpTaskInfo? info;
-            try { info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(receipt.FullName)); }
+            try { info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(receipt.FullName), Json); }
             catch (JsonException) { continue; }
             if (info?.TaskId != id || !Terminal(info.Status)) continue;
             File.Delete(receipt.FullName);
@@ -305,8 +431,16 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
     {
         string file = Path.Combine(directory, id + ".lock");
         if (!File.Exists(file)) return false;
-        try { using var probe = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None); return false; }
+        try
+        {
+            using (var probe = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+            }
+            try { File.Delete(file); } catch { }
+            return false;
+        }
         catch (IOException) { return true; }
+        catch (UnauthorizedAccessException) { return true; }
     }
 
     private static bool Terminal(McpTaskStatus status) => status is McpTaskStatus.Completed or McpTaskStatus.Failed or McpTaskStatus.Cancelled;
@@ -319,7 +453,13 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+        lock (disposeSync)
+        {
+            if (disposing) return;
+            disposing = true;
+            while (activeDiskGateUsers > 0)
+                Monitor.Wait(disposeSync);
+        }
         diskGate.Dispose();
         ownerLock.Dispose();
         try { File.Delete(Path.Combine(directory, instance + ".lock")); } catch { }

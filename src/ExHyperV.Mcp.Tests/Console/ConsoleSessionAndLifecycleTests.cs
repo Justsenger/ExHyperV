@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Console;
 using ExHyperV.Mcp.Hosting;
@@ -294,7 +295,10 @@ public sealed class ConsoleSessionAndLifecycleTests
 
         var afterDisconnect = ToolReply.Normalize(await suite.Vision.Screenshot(sessionId));
         Assert.IsTrue(afterDisconnect.IsError);
-        Assert.Contains("console_disconnect", afterDisconnect.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!);
+        string msg = afterDisconnect.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!;
+        Assert.Contains("console_disconnect", msg);
+        Assert.Contains(sessionId.ToString("D"), msg);
+        Assert.IsFalse(msg.Contains("{0}", StringComparison.Ordinal), msg);
     }
 
     [TestMethod]
@@ -389,8 +393,8 @@ public sealed class ConsoleSessionAndLifecycleTests
         {
             NextLines =
             [
-                new ConsoleOcrLine("\u4E2D", 1400, 860, 20, 20, 875, 972, 12, 22, 875, 972, null),
-                new ConsoleOcrLine("\u62FC", 1435, 860, 20, 20, 897, 972, 12, 22, 897, 972, null)
+                new ConsoleOcrLine("\u4E2D", 1120, 770, 20, 20, 875, 972, 16, 25, 883, 985, null),
+                new ConsoleOcrLine("\u62FC", 1148, 770, 20, 20, 897, 972, 16, 25, 905, 985, null)
             ]
         };
         var fullBasicSuite = new ConsoleToolSuite(new ConsoleSessions(basicObjects, (_, _) => basic), imeOcr);
@@ -471,5 +475,109 @@ public sealed class ConsoleSessionAndLifecycleTests
         await suite.Session.Disconnect(rollingSessionId);
         foreach (Guid id in extraIds)
             await suite.Session.Disconnect(id);
+    }
+
+    [TestMethod]
+    public async Task HostWithoutOcrGracefullyDegradesAcrossConnectMouseKeyTypeAndBatch()
+    {
+        Exception[] ocrFailures =
+        [
+            new COMException("Class not registered", unchecked((int)0x80040154)),
+            new InvalidOperationException("Windows.Media.Ocr engine unavailable")
+        ];
+
+        foreach (Exception failure in ocrFailures)
+        {
+            var objects = new ApiObjects();
+            long seq = 1;
+            var fake = new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false)
+            {
+                OnStart = c => { c.EmitConnected(); c.EmitPatternFrame(1280, 800, seq++); },
+                OnPointer = (c, _, _, btn, down, _) =>
+                {
+                    if (btn == ConsolePointerButton.Left && !down)
+                        c.EmitDeltaFrame(1280, 800, seq++, new ConsoleFrameRegion(100, 100, 80, 80));
+                }
+            };
+            var sessions = new ConsoleSessions(objects, (_, _) => fake);
+            var suite = new ConsoleToolSuite(sessions, new FailingOcrEngine(failure));
+
+            var conn = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpBasicBackendId, showMarks: false));
+            Assert.IsFalse(conn.IsError == true, $"Connect failed under {failure.GetType().Name}: {conn.StructuredContent?.GetRawText()}");
+            Guid sessionId = conn.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
+
+            var mouse = ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", x: 120, y: 120, coordinateSpace: "guest"));
+            Assert.IsFalse(mouse.IsError == true, $"Mouse failed under {failure.GetType().Name}: {mouse.StructuredContent?.GetRawText()}");
+
+            var key = ToolReply.Normalize(await suite.Input.Key(sessionId, keys: ["Enter"]));
+            Assert.IsFalse(key.IsError == true, $"Key failed under {failure.GetType().Name}: {key.StructuredContent?.GetRawText()}");
+
+            var type = ToolReply.Normalize(await suite.Input.Type(sessionId, "hello"));
+            Assert.IsFalse(type.IsError == true, $"Type failed under {failure.GetType().Name}: {type.StructuredContent?.GetRawText()}");
+
+            var batch = ToolReply.Normalize(await suite.Input.Batch(sessionId,
+            [
+                new ConsoleBatchStep { Op = "click", X = 120, Y = 120, CoordinateSpace = "guest" },
+                new ConsoleBatchStep { Op = "key", Keys = ["Tab"] },
+                new ConsoleBatchStep { Op = "type", Text = "ok" }
+            ], includeScreenshot: false));
+            Assert.IsFalse(batch.IsError == true, $"Batch failed under {failure.GetType().Name}: {batch.StructuredContent?.GetRawText()}");
+
+            Assert.IsFalse(ToolReply.Normalize(await suite.Session.Disconnect(sessionId)).IsError == true);
+            Assert.AreEqual(0, objects.Count, $"Session leaked under {failure.GetType().Name}.");
+        }
+    }
+
+    [TestMethod]
+    public async Task ReconnectCancellationDuringFirstFrameWaitDoesNotDoubleDispose()
+    {
+        var objects = new ApiObjects();
+        var first = new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false)
+        {
+            OnStart = c => { c.EmitConnected(); c.EmitPatternFrame(800, 600, 1); }
+        };
+        var hangingSecond = new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false);
+        int call = 0;
+        var sessions = new ConsoleSessions(objects, (_, _) => Interlocked.Increment(ref call) == 1 ? first : hangingSecond);
+
+        var session = await sessions.ConnectAsync(new ConsoleConnectionOptions { VmId = Guid.NewGuid() }, ConsoleService.RdpBasicBackendId, 1000, CancellationToken.None);
+        using var cts = new CancellationTokenSource(80);
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            sessions.ReconnectAsync(session.SessionId, ConsoleService.RdpBasicBackendId, null, null, null, null, 5000, cts.Token));
+
+        Assert.AreEqual(1, first.DisposeCount, "Old connection must be disposed exactly once.");
+        await sessions.DisconnectAsync(session.SessionId);
+        Assert.AreEqual(1, hangingSecond.DisposeCount, "Second connection must be disposed exactly once without double-dispose.");
+        Assert.AreEqual(0, objects.Count);
+    }
+
+    [TestMethod]
+    public async Task ConnectWithFallbackCancellationDuringLockscreenWaitDoesNotLeakSession()
+    {
+        var objects = new ApiObjects();
+        var lockscreenEnhanced = new FakeConsoleConnection(ConsoleService.RdpEnhancedBackendId, supportsResize: true, clipboardAvailable: false)
+        {
+            EmitLoginOnConnect = false,
+            OnStart = c => { c.EmitConnected(); c.EmitPatternFrame(1280, 800, 1); }
+        };
+        var sessions = new ConsoleSessions(objects, (_, _) => lockscreenEnhanced);
+
+        using var cts = new CancellationTokenSource(120);
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            sessions.ConnectWithFallbackAsync(new ConsoleConnectionOptions { VmId = Guid.NewGuid() }, "auto", 2000, wakeOnBlank: false, cts.Token));
+
+        Assert.AreEqual(0, objects.Count, "Cancelling during lockscreen wait must never leak a session handle.");
+        Assert.AreEqual(1, lockscreenEnhanced.DisposeCount, "Enhanced probe connection must be disposed cleanly on cancellation.");
+    }
+
+    private sealed class FailingOcrEngine(Exception failure) : IConsoleOcrEngine
+    {
+        public Task<ConsoleOcrResult> RecognizeAsync(
+            ConsoleFrame frame,
+            ConsoleCropRect? crop = null,
+            string? languageTag = null,
+            bool includeWords = true,
+            CancellationToken cancellationToken = default)
+            => Task.FromException<ConsoleOcrResult>(failure);
     }
 }

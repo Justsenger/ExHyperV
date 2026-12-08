@@ -50,9 +50,11 @@ public sealed class ConsoleSessions
         var probeOptions = options with { ConnectTimeout = probeTimeout };
         int minProbeWait = (int)probeTimeout.TotalMilliseconds + 1500;
         int probeFrameMs = waitForFirstFrameMs > 0 ? Math.Max(minProbeWait, Math.Min(waitForFirstFrameMs, 6000)) : minProbeWait;
+
+        ManagedConsoleSession? enhanced = null;
         try
         {
-            var enhanced = await ConnectCoreAsync(probeOptions, ConsoleService.RdpEnhancedBackendId, probeFrameMs, wakeOnBlank, requireConnected: true, cancellationToken);
+            enhanced = await StartSessionAsync(probeOptions, ConsoleService.RdpEnhancedBackendId, probeFrameMs, wakeOnBlank, requireConnected: true, cancellationToken);
             // Smart lockscreen fallback: if Enhanced connected to an RDP credential prompt without completing logon or clipboard,
             // fall back cleanly to RdpBasic so an already-logged-in physical desktop remains immediately controllable.
             var snap = enhanced.Snapshot();
@@ -62,16 +64,39 @@ public sealed class ConsoleSessions
                 snap = enhanced.Snapshot();
                 if (!snap.LoginCompleted && !snap.ClipboardAvailable)
                 {
-                    await DisconnectAsync(enhanced.SessionId);
+                    await enhanced.DisposeAsync();
+                    enhanced = null;
                     throw new InvalidOperationException(L.Get("Con_LockScreenFallback"));
                 }
             }
-            return new ConsoleConnectOutcome(enhanced, "auto", FallbackUsed: false, FallbackReason: null);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (enhanced is not null)
+            {
+                try { await enhanced.DisposeAsync(); } catch { }
+                enhanced = null;
+            }
             var basic = await ConnectCoreAsync(options, ConsoleService.RdpBasicBackendId, waitForFirstFrameMs, wakeOnBlank, requireConnected: waitForFirstFrameMs > 0, cancellationToken);
             return new ConsoleConnectOutcome(basic, "auto", FallbackUsed: true, FallbackReason: ex.Message);
+        }
+        catch
+        {
+            if (enhanced is not null)
+            {
+                try { await enhanced.DisposeAsync(); } catch { }
+            }
+            throw;
+        }
+
+        try
+        {
+            return new ConsoleConnectOutcome(PublishSession(enhanced), "auto", FallbackUsed: false, FallbackReason: null);
+        }
+        catch
+        {
+            try { await enhanced.DisposeAsync(); } catch { }
+            throw;
         }
     }
 
@@ -100,6 +125,26 @@ public sealed class ConsoleSessions
         bool requireConnected,
         CancellationToken cancellationToken)
     {
+        var session = await StartSessionAsync(options, backendId, waitForFirstFrameMs, wakeOnBlank, requireConnected, cancellationToken);
+        try
+        {
+            return PublishSession(session);
+        }
+        catch
+        {
+            try { await session.DisposeAsync(); } catch { }
+            throw;
+        }
+    }
+
+    private async Task<ManagedConsoleSession> StartSessionAsync(
+        ConsoleConnectionOptions options,
+        string backendId,
+        int waitForFirstFrameMs,
+        bool wakeOnBlank,
+        bool requireConnected,
+        CancellationToken cancellationToken)
+    {
         await EvictDisconnectedSessionsIfFullAsync();
         lock (gate)
         {
@@ -108,7 +153,7 @@ public sealed class ConsoleSessions
                 throw new InvalidOperationException(L.Format("Con_MaxSessions", MaxSessions));
         }
 
-        // Start and verify connection BEFORE publishing into ApiObjects so failed starts never leak handles under concurrency.
+        // Start and verify connection BEFORE publishing into ApiObjects so failed starts or cancellations never leak handles.
         var effectiveOptions = options with { HostCursor = true };
         var connection = connectionFactory(effectiveOptions, backendId);
         var session = new ManagedConsoleSession(effectiveOptions.VmId, effectiveOptions, connection);
@@ -129,13 +174,6 @@ public sealed class ConsoleSessions
             if (requireConnected && !snapshot.Connected)
                 throw new TimeoutException(L.Format("Con_ConnectTimedOut", waitForFirstFrameMs, backendId));
 
-            lock (gate)
-            {
-                objects.RequireCapacity();
-                if (objects.CountOf<ManagedConsoleSession>() >= MaxSessions)
-                    throw new InvalidOperationException(L.Format("Con_MaxSessions", MaxSessions));
-                session.SessionId = objects.Add(session);
-            }
             return session;
         }
         catch
@@ -143,6 +181,18 @@ public sealed class ConsoleSessions
             try { await session.DisposeAsync(); } catch { }
             throw;
         }
+    }
+
+    private ManagedConsoleSession PublishSession(ManagedConsoleSession session)
+    {
+        lock (gate)
+        {
+            objects.RequireCapacity();
+            if (objects.CountOf<ManagedConsoleSession>() >= MaxSessions)
+                throw new InvalidOperationException(L.Format("Con_MaxSessions", MaxSessions));
+            session.SessionId = objects.Add(session);
+        }
+        return session;
     }
 
     public async Task<ManagedConsoleSession> ReconnectAsync(
@@ -206,20 +256,12 @@ public sealed class ConsoleSessions
         bool wakeOnBlank,
         CancellationToken cancellationToken)
     {
-        var nextConnection = connectionFactory(nextOptions, nextBackend);
-        bool adopted = false;
-        try
-        {
-            await session.ReconnectAsync(nextOptions, nextConnection, waitForFirstFrameMs, wakeOnBlank, cancellationToken);
-            adopted = true;
-        }
-        finally
-        {
-            if (!adopted)
-            {
-                try { await nextConnection.DisposeAsync(); } catch { }
-            }
-        }
+        await session.ReconnectAsync(
+            nextOptions,
+            () => connectionFactory(nextOptions, nextBackend),
+            waitForFirstFrameMs,
+            wakeOnBlank,
+            cancellationToken);
 
         var snapshot = session.Snapshot();
         if (session.IsDisconnected)
@@ -242,7 +284,7 @@ public sealed class ConsoleSessions
         }
         catch (ArgumentException) when (WasClosed(sessionId))
         {
-            throw new ArgumentException(L.Get("Con_SessionAlreadyClosed"));
+            throw new ArgumentException(L.Format("Con_SessionAlreadyClosed", sessionId));
         }
     }
 
@@ -255,7 +297,7 @@ public sealed class ConsoleSessions
         }
         catch (ArgumentException) when (WasClosed(sessionId))
         {
-            throw new ArgumentException(L.Get("Con_SessionAlreadyClosed"));
+            throw new ArgumentException(L.Format("Con_SessionAlreadyClosed", sessionId));
         }
         if (lease.Value is not ManagedConsoleSession)
         {

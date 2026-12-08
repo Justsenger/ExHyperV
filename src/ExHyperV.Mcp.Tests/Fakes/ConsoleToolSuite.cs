@@ -25,7 +25,8 @@ internal sealed class ConsoleToolSuite
         SerialConsoleSessions? serialSessions = null,
         TempIsoDeliveries? isoDeliveries = null,
         McpLaunchOptions? launch = null,
-        Func<Guid, CancellationToken, Task<VmState?>>? queryVmState = null)
+        Func<Guid, CancellationToken, Task<VmState?>>? queryVmState = null,
+        VmScopeGuard? scopeGuard = null)
     {
         var engine = ocr ?? new FakeConsoleOcrEngine();
         var executor = new ConsoleInputExecutor(engine, sendCad ?? (_ => Task.FromResult(ApiResponse.Ok())));
@@ -41,7 +42,8 @@ internal sealed class ConsoleToolSuite
             serialSessions,
             isoDeliveries,
             launch,
-            queryVmState);
+            queryVmState,
+            scopeGuard);
         Vision = new ConsoleVisionTools(sessions, engine, executor, noopAdmin, queryHostVmDiagnostic, launch);
         Input = new ConsoleInputTools(sessions, executor, engine, noopAdmin, launch);
         Media = new ConsoleMediaTools(sessions, noopAdmin);

@@ -1,7 +1,11 @@
+using System.Reflection;
+using System.Text.Json;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Console;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Tests.Fakes;
+using ExHyperV.Mcp.Tools.Console;
+using ExHyperV.Models;
 using ExHyperV.Services;
 using ModelContextProtocol.Protocol;
 
@@ -257,14 +261,18 @@ public sealed class ConsoleVisionAndWaitTests
         Assert.IsFalse(ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", markId: firstMarkId, allowStaleMark: true)).IsError == true);
 
         // 3b. In lite profile, stale mark error omits non-existent allowStaleMark hint.
+        var liteFake = new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false)
+        {
+            OnStart = conn => { conn.EmitConnected(); conn.EmitPatternFrame(1000, 500, 1); }
+        };
         var liteSuite = new ConsoleToolSuite(
-            new ConsoleSessions(new ApiObjects(), (_, _) => fake),
+            new ConsoleSessions(new ApiObjects(), (_, _) => liteFake),
             fakeOcr,
             launch: McpLaunchOptions.Parse(["--profile", "lite"]));
         var liteConn = ToolReply.Normalize(await liteSuite.Session.Connect(Guid.NewGuid(), showMarks: true));
         Guid liteSessionId = liteConn.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
         long liteSeq = liteConn.StructuredContent!.Value.GetProperty("data").GetProperty("image").GetProperty("frameSequence").GetInt64();
-        fake.EmitDeltaFrame(1000, 500, liteSeq + 1, new ConsoleFrameRegion(mx, my, 80, 40));
+        liteFake.EmitDeltaFrame(1000, 500, liteSeq + 1, new ConsoleFrameRegion(mx, my, 80, 40));
         var liteStale = ToolReply.Normalize(await liteSuite.Input.Mouse(liteSessionId, "click", markId: 1));
         Assert.IsTrue(liteStale.IsError);
         Assert.IsFalse(liteStale.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!.Contains("allowStaleMark", StringComparison.Ordinal));
@@ -410,5 +418,57 @@ public sealed class ConsoleVisionAndWaitTests
         Assert.AreEqual("Ready", waitWithFrame.StructuredContent!.Value.GetProperty("data").GetProperty("ocrText").GetString());
 
         await suite.Session.Disconnect(sessionId);
+    }
+
+    [TestMethod]
+    public void FormatHostDiagnosticOutputsNullForUnavailableAndNotApplicableCells()
+    {
+        static VmQueryValue MakeMissingCell<T>(VmQueryValueState state, T defaultValue) =>
+            (VmQueryValue)Activator.CreateInstance(
+                typeof(VmQueryValue<T>),
+                BindingFlags.Instance | BindingFlags.NonPublic,
+                null,
+                [state, defaultValue, DateTimeOffset.UtcNow, null],
+                null)!;
+
+        var rowCtor = typeof(VmQueryRow).GetConstructor(
+            BindingFlags.Instance | BindingFlags.NonPublic,
+            null,
+            [typeof(string), typeof(IDictionary<string, VmQueryValue>), typeof(IDictionary<VmQueryCollection, VmQueryCollectionResult>)],
+            null)!;
+        var row = (VmQueryRow)rowCtor.Invoke([Guid.NewGuid().ToString("D"), new Dictionary<string, VmQueryValue>
+        {
+            [VmIdentityFields.State.Id] = MakeMissingCell(VmQueryValueState.Unavailable, VmState.Running),
+            [VmIdentityFields.Uptime.Id] = MakeMissingCell(VmQueryValueState.NotApplicable, TimeSpan.Zero),
+            [VmProcessorFields.UsagePercent.Id] = MakeMissingCell(VmQueryValueState.Unavailable, 0.0)
+        }, null]);
+
+        var formatted = JsonSerializer.SerializeToElement(ConsoleVisionTools.FormatHostDiagnostic(row));
+        Assert.AreEqual(JsonValueKind.Null, formatted.GetProperty("vmState").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, formatted.GetProperty("uptime").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, formatted.GetProperty("cpuUsagePercent").ValueKind);
+    }
+
+    [TestMethod]
+    public async Task FakeConsoleOcrEngineValidatesCropFiltersLinesAndHonorsIncludeWords()
+    {
+        using var frame = new ConsoleFrame(400, 200, 400 * 4, new byte[400 * 200 * 4], 1);
+        var engine = new FakeConsoleOcrEngine
+        {
+            NextLines =
+            [
+                new ConsoleOcrLine("Inside", 120, 60, 50, 20, 300, 300, 125, 100, 362, 350,
+                    [new ConsoleOcrWord("Inside", 120, 60, 50, 20, 300, 300, 125, 100, 362, 350)]),
+                new ConsoleOcrLine("Outside", 10, 10, 40, 20, 25, 50, 100, 100, 75, 100,
+                    [new ConsoleOcrWord("Outside", 10, 10, 40, 20, 25, 50, 100, 100, 75, 100)])
+            ]
+        };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => engine.RecognizeAsync(frame, new ConsoleCropRect(350, 0, 100, 50)));
+        var cropped = await engine.RecognizeAsync(frame, new ConsoleCropRect(100, 50, 150, 100), includeWords: false);
+        Assert.AreEqual((100, 50, 150, 100), (cropped.CropX, cropped.CropY, cropped.CropWidth, cropped.CropHeight));
+        Assert.AreEqual(1, cropped.Lines.Count);
+        Assert.AreEqual("Inside", cropped.Lines[0].Text);
+        Assert.IsNull(cropped.Lines[0].Words);
     }
 }

@@ -61,7 +61,7 @@ public sealed class VmKvpTools
         });
     });
 
-    [McpServerTool(Name = "vm_kvp_set", Title = "Write VM KVP Host Items", Destructive = true, OpenWorld = false)]
+    [McpServerTool(Name = "vm_kvp_set", Title = "Write VM KVP Host Items", Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Create or update host-to-guest KVP entries without networking (readable in Windows at HKLM\\SOFTWARE\\Microsoft\\Virtual Machine\\External and in Linux at /var/lib/hyperv/.kvp_pool_0).")]
     public Task<CallToolResult> Set(
         [Description("Target virtual machine GUID.")] Guid vmId,
@@ -84,14 +84,13 @@ public sealed class VmKvpTools
         int updatedCount = await bridge.SetHostItemsAsync(vmId, items, cancellationToken);
         return ToolReply.Result(new
         {
-            success = true,
             vmId,
             updatedCount,
             keys = items.Keys.ToArray()
         });
     });
 
-    [McpServerTool(Name = "vm_kvp_remove", Title = "Remove VM KVP Host Items", Destructive = false, OpenWorld = false)]
+    [McpServerTool(Name = "vm_kvp_remove", Title = "Remove VM KVP Host Items", Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Remove host-side KVP entries previously written to the VM via vm_kvp_set.")]
     public Task<CallToolResult> Remove(
         [Description("Target virtual machine GUID.")] Guid vmId,
@@ -112,7 +111,6 @@ public sealed class VmKvpTools
         int removedCount = await bridge.RemoveHostItemsAsync(vmId, keys, cancellationToken);
         return ToolReply.Result(new
         {
-            success = true,
             vmId,
             removedCount
         });

@@ -26,19 +26,19 @@ public sealed class ToolRegistryTests
         Assert.IsFalse(consoleOnly.Any(tool => tool.ProtocolTool.Name is "vm_power" or "host_gpus" or "vm_iso_mount_files" or "vm_kvp_read" or "vm_checkpoint_create"));
 
         var readOnlyConsole = ToolRegistry.Create(McpLaunchOptions.Parse(["--read-only", "--toolsets", "console"]));
-        foreach (string allowed in new[] { "console_sessions", "console_trace", "console_screenshot", "console_ocr", "console_wait", "console_clipboard_get", "console_audio_capture", "console_disconnect", "console_serial_read", "console_serial_wait", "console_serial_disconnect" })
+        foreach (string allowed in new[] { "console_sessions", "console_trace", "console_screenshot", "console_ocr", "console_wait", "console_clipboard_get", "console_audio_capture", "console_serial_read", "console_serial_wait" })
             Assert.IsTrue(readOnlyConsole.Any(tool => tool.ProtocolTool.Name == allowed), allowed);
-        foreach (string blocked in new[] { "console_connect", "console_reconnect", "console_rollback", "console_batch", "console_capture_scroll", "console_click_text", "console_resize", "console_mouse", "console_key", "console_type", "console_clipboard_set", "console_audio_send", "console_serial_connect", "console_serial_send" })
+        foreach (string blocked in new[] { "console_connect", "console_disconnect", "console_reconnect", "console_rollback", "console_batch", "console_capture_scroll", "console_click_text", "console_resize", "console_mouse", "console_key", "console_type", "console_clipboard_set", "console_audio_send", "console_serial_connect", "console_serial_disconnect", "console_serial_send" })
             Assert.IsFalse(readOnlyConsole.Any(tool => tool.ProtocolTool.Name == blocked), blocked);
 
         var vmOnly = ToolRegistry.Create(McpLaunchOptions.Parse(["--toolsets", "vm"]));
-        foreach (string name in new[] { "vm_iso_mount_files", "vm_iso_eject_files", "vm_checkpoint_list", "vm_checkpoint_create", "vm_checkpoint_apply", "vm_checkpoint_delete", "vm_kvp_read", "vm_kvp_set", "vm_kvp_remove" })
+        foreach (string name in new[] { "vm_iso_mount_files", "vm_iso_list", "vm_iso_eject_files", "vm_checkpoint_list", "vm_checkpoint_create", "vm_checkpoint_apply", "vm_checkpoint_delete", "vm_kvp_read", "vm_kvp_set", "vm_kvp_remove" })
             Assert.IsTrue(vmOnly.Any(tool => tool.ProtocolTool.Name == name), name);
 
         var readOnlyVm = ToolRegistry.Create(McpLaunchOptions.Parse(["--read-only", "--toolsets", "vm"]));
-        foreach (string allowed in new[] { "vm_iso_eject_files", "vm_checkpoint_list", "vm_kvp_read" })
+        foreach (string allowed in new[] { "vm_iso_list", "vm_checkpoint_list", "vm_kvp_read" })
             Assert.IsTrue(readOnlyVm.Any(tool => tool.ProtocolTool.Name == allowed), allowed);
-        foreach (string blocked in new[] { "vm_iso_mount_files", "vm_checkpoint_create", "vm_checkpoint_apply", "vm_checkpoint_delete", "vm_kvp_set", "vm_kvp_remove" })
+        foreach (string blocked in new[] { "vm_iso_mount_files", "vm_iso_eject_files", "vm_checkpoint_create", "vm_checkpoint_apply", "vm_checkpoint_delete", "vm_kvp_set", "vm_kvp_remove" })
             Assert.IsFalse(readOnlyVm.Any(tool => tool.ProtocolTool.Name == blocked), blocked);
     }
 
@@ -260,5 +260,87 @@ public sealed class ToolRegistryTests
             .GetProperty("steps").GetProperty("items").GetProperty("properties").GetProperty("op").GetProperty("enum")
             .EnumerateArray().Select(e => e.GetString()).ToArray();
         Assert.IsTrue(opEnum.Contains("screenshot", StringComparer.Ordinal), "console_batch op enum must include screenshot.");
+    }
+
+    private static readonly HashSet<string> IndependentReadOnlyCleanupWhitelist = new(StringComparer.Ordinal)
+    {
+        "core_operation_release",
+        "core_object_release",
+        "core_operation_cancel",
+        "server_task_release"
+    };
+
+    [TestMethod]
+    public void ReadOnlyMatrixGateExcludesAllMutationsExceptIndependentCleanupWhitelist()
+    {
+        var allTools = ToolRegistry.Create(McpLaunchOptions.Parse([]));
+        var readOnlyTools = ToolRegistry.Create(McpLaunchOptions.Parse(["--read-only"]));
+        var readOnlyNames = readOnlyTools.Select(t => t.ProtocolTool.Name).ToHashSet(StringComparer.Ordinal);
+
+        foreach (string blocked in new[] { "vm_iso_eject_files", "console_disconnect", "console_serial_disconnect" })
+            Assert.IsFalse(readOnlyNames.Contains(blocked), $"--read-only must block {blocked}.");
+
+        foreach (var tool in readOnlyTools)
+        {
+            string name = tool.ProtocolTool.Name;
+            bool isReadOnly = tool.ProtocolTool.Annotations?.ReadOnlyHint == true;
+            Assert.IsTrue(isReadOnly || IndependentReadOnlyCleanupWhitelist.Contains(name),
+                $"--read-only exposed non-read-only tool outside minimal cleanup whitelist: {name}");
+        }
+
+        foreach (var tool in allTools)
+        {
+            string name = tool.ProtocolTool.Name;
+            bool isReadOnly = tool.ProtocolTool.Annotations?.ReadOnlyHint == true;
+            if (!isReadOnly && !IndependentReadOnlyCleanupWhitelist.Contains(name))
+                Assert.IsFalse(readOnlyNames.Contains(name), $"Non-read-only tool {name} leaked into --read-only.");
+        }
+    }
+
+    [TestMethod]
+    public void DomainToolsetsWithoutReadOnlyNeverExposeCoreWriteTools()
+    {
+        string[] forbiddenCoreTools = ["core_api_call", "core_api_set", "core_event_subscribe", "core_callback_reply"];
+        foreach (string toolset in new[] { "host", "vm", "console", "devices" })
+        {
+            var tools = ToolRegistry.Create(McpLaunchOptions.Parse(["--toolsets", toolset]));
+            var names = tools.Select(t => t.ProtocolTool.Name).ToHashSet(StringComparer.Ordinal);
+            foreach (string forbidden in forbiddenCoreTools)
+                Assert.IsFalse(names.Contains(forbidden), $"--toolsets {toolset} must never expose {forbidden}.");
+            Assert.IsFalse(names.Any(n => n.StartsWith("core_", StringComparison.Ordinal)),
+                $"--toolsets {toolset} must not implicitly include core_* tools.");
+        }
+    }
+
+    [TestMethod]
+    public void ToolAnnotationsOutputSchemaAndListSizeBudgetAreEnforced()
+    {
+        var allTools = ToolRegistry.Create(McpLaunchOptions.Parse([]));
+        var byName = allTools.ToDictionary(t => t.ProtocolTool.Name, StringComparer.Ordinal);
+
+        Assert.AreEqual(true, byName["vm_kvp_remove"].ProtocolTool.Annotations?.DestructiveHint);
+        Assert.AreEqual(true, byName["gpu_deployment_linux_bundle"].ProtocolTool.Annotations?.OpenWorldHint);
+        Assert.AreEqual(false, byName["console_connect"].ProtocolTool.Annotations?.DestructiveHint);
+
+        foreach (var tool in allTools)
+        {
+            string name = tool.ProtocolTool.Name;
+            Assert.IsNull(tool.ProtocolTool.Annotations?.Title, $"{name}.Annotations.Title must be null to avoid duplicate title metadata.");
+            Assert.IsTrue(tool.ProtocolTool.OutputSchema.HasValue, $"{name} missing OutputSchema.");
+            var schema = tool.ProtocolTool.OutputSchema.Value;
+            Assert.AreEqual("object", schema.GetProperty("type").GetString(), name);
+            var required = schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToArray();
+            CollectionAssert.AreEquivalent(new[] { "success", "data", "error" }, required, name);
+            var props = schema.GetProperty("properties");
+            Assert.IsTrue(props.TryGetProperty("success", out _), name);
+            Assert.IsTrue(props.TryGetProperty("data", out _), name);
+            Assert.IsTrue(props.TryGetProperty("error", out _), name);
+        }
+
+        int fullToolsBytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(allTools.Select(t => t.ProtocolTool)).Length;
+        var liteTools = ToolRegistry.Create(McpLaunchOptions.Parse(["--profile", "lite"]));
+        int liteToolsBytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(liteTools.Select(t => t.ProtocolTool)).Length;
+        Assert.IsTrue(fullToolsBytes < 220_000, $"Full tools/list payload exceeded budget: {fullToolsBytes} bytes.");
+        Assert.IsTrue(liteToolsBytes < 28_000, $"Lite tools/list payload exceeded budget: {liteToolsBytes} bytes.");
     }
 }

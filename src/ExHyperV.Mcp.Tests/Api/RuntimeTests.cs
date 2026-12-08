@@ -1,8 +1,11 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Hosting;
+using ExHyperV.Mcp.Localization;
 using ExHyperV.Mcp.Tools;
+using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -297,6 +300,141 @@ public sealed class RuntimeTests
         var op = new ApiOperation { Feed = feed };
         await execution.InvokeAsync(ApiCatalog.Id(disposeMethod), default, frameHandle, null, null, op);
         Assert.AreEqual(0, objects.Count);
+    }
+
+    [TestMethod]
+    public async Task FailedCallbackReplyRollsBackAcquiredHandleLeases()
+    {
+        var (objects, _, execution) = Runtime();
+        var resource = new Resource();
+        Guid handle = objects.Add(resource);
+
+        var callbackReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Guid requestId = Guid.NewGuid();
+        var operation = execution.Start(async op =>
+        {
+            op.Decisions[requestId] = new ApiCallback(typeof(object[]), new(TaskCreationOptions.RunContinuationsAsynchronously), "Confirm", []);
+            callbackReady.SetResult();
+            await finish.Task;
+            return null;
+        });
+
+        await callbackReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Element 0 acquires handle into operation.Held; element 1 fails to resolve $type -> Reply must roll back handle lease!
+        var badReplyPayload = JsonSerializer.SerializeToElement(new object[]
+        {
+            new Dictionary<string, Guid> { ["$handle"] = handle },
+            new Dictionary<string, string> { ["$type"] = "ExHyperV.NonExistentType" }
+        });
+        Assert.Throws<ArgumentException>(() => execution.Reply(operation.Id, requestId, badReplyPayload));
+
+        // If the acquired lease leaked, ReleaseAsync would fail with Obj_BusyActiveCalls.
+        await objects.ReleaseAsync(handle);
+        Assert.AreEqual(1, resource.DisposeCount);
+
+        finish.SetResult();
+        await operation.Task;
+        execution.Forget(operation.Id);
+    }
+
+    [TestMethod]
+    public async Task CodecAndCatalogRejectInvalidCallbackFlagOverlongTypeNameAndOversizedBase64()
+    {
+        var catalog = new ApiCatalog();
+        var objects = new ApiObjects();
+        var codec = new ApiCodec(catalog, objects);
+        var execution = new ApiExecution(catalog, objects, codec, NullLogger<ApiExecution>.Instance);
+
+        // 1. Illegal {"$callback": false} must throw ArgumentException.
+        var createVm = typeof(VmCreateService).GetMethod(nameof(VmCreateService.CreateVirtualMachineAsync))!;
+        using var feed = new ApiFeed(codec);
+        var op = new ApiOperation { Feed = feed };
+        var badCallbackArgs = JsonSerializer.SerializeToElement(new
+        {
+            parameters = new { Name = "TestVM" },
+            progress = new Dictionary<string, bool> { ["$callback"] = false }
+        });
+        await Assert.ThrowsAsync<ArgumentException>(() => execution.InvokeAsync(ApiCatalog.Id(createVm), badCallbackArgs, null, null, null, op));
+
+        // 2. Type name longer than 1024 characters must throw ArgumentException.
+        Assert.Throws<ArgumentException>(() => catalog.ResolveType(new string('A', 1025)));
+
+        // 3. 5 MiB Base64 inline payload must fail citing 4 MiB, NOT 16 MiB.
+        var fiveMiB = JsonSerializer.SerializeToElement(Convert.ToBase64String(new byte[5 * 1024 * 1024]));
+        var ex = Assert.Throws<ArgumentException>(() => codec.Decode(fiveMiB, typeof(byte[])));
+        Assert.Contains("4 MiB", ex.Message);
+        Assert.IsFalse(ex.Message.Contains("16 MiB", StringComparison.Ordinal), ex.Message);
+    }
+
+    [TestMethod]
+    public async Task ConcurrentCancelAndForgetNeverThrowsObjectDisposedException()
+    {
+        var (_, _, execution) = Runtime();
+        for (int i = 0; i < 40; i++)
+        {
+            var op = execution.Start(_ => Task.FromResult<object?>("done"));
+            await op.Task;
+            var t1 = Task.Run(() =>
+            {
+                try { execution.Cancel(op.Id); }
+                catch (ArgumentException) { }
+            });
+            var t2 = Task.Run(() =>
+            {
+                try { execution.Forget(op.Id); }
+                catch (ArgumentException) { }
+            });
+            await Task.WhenAll(t1, t2);
+        }
+    }
+
+    [TestMethod]
+    public async Task ApiObjectsRefusesReleaseOfGpuDeploymentSessionInCleanupRequiredState()
+    {
+        var objects = new ApiObjects();
+        var dummyGpu = (HostGpuInfo)RuntimeHelpers.GetUninitializedObject(typeof(HostGpuInfo));
+        using var query = new VmQueryService();
+        var gpuService = new VmGpuService(query);
+        var session = new GpuDeploymentSession(Guid.NewGuid(), "TestVM", dummyGpu, gpuService, query, GpuDeploymentMode.AddWithoutDrivers);
+
+        typeof(GpuDeploymentSession).GetField("state", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(session, GpuDeploymentState.CleanupRequired);
+        typeof(GpuDeploymentSession).GetMethod("Publish", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(session, [null]);
+        Assert.AreEqual(GpuDeploymentState.CleanupRequired, session.GetStatus().State);
+
+        Guid handle = objects.Add(session);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => objects.ReleaseAsync(handle));
+        Assert.AreSame(session, objects.Get(handle));
+    }
+
+    [TestMethod]
+    public async Task ApiToolsNonAdminBlocksPrivilegedConstructorAndAllowsUnprivilegedReadOnlyQuery()
+    {
+        var catalog = new ApiCatalog();
+        var objects = new ApiObjects();
+        var codec = new ApiCodec(catalog, objects);
+        var execution = new ApiExecution(catalog, objects, codec, NullLogger<ApiExecution>.Instance);
+        var policy = new ApiPolicy(catalog, McpLaunchOptions.Parse([]));
+        var nonAdminTools = new ApiTools(
+            catalog,
+            objects,
+            codec,
+            execution,
+            policy,
+            () => throw new UnauthorizedAccessException(L.Get("Reply_RequireAdmin")));
+
+        var gpuCtor = typeof(GpuDeploymentSession).GetConstructors()[0];
+        var denied = ToolReply.Normalize(await nonAdminTools.Call(ApiCatalog.Id(gpuCtor), background: false));
+        Assert.IsTrue(denied.IsError == true);
+        Assert.AreEqual("AccessDenied", denied.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
+
+        var getBackends = typeof(ConsoleService).GetMethod(nameof(ConsoleService.GetBackends))!;
+        var allowed = ToolReply.Normalize(await nonAdminTools.Query(ApiCatalog.Id(getBackends), background: false));
+        Assert.IsFalse(allowed.IsError == true, allowed.StructuredContent?.GetRawText());
+        Assert.IsTrue(allowed.StructuredContent!.Value.GetProperty("success").GetBoolean());
     }
 
     public sealed class Resource : IDisposable

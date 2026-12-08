@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using ExHyperV.Infrastructure.Interop;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Hosting;
@@ -222,7 +223,7 @@ public sealed class LocalizationTests
     public void SourceFilesContainZeroHardcodedCjkAndZeroCoreCompileStealing()
     {
         string? repoRoot = FindRepoRoot();
-        if (repoRoot is null) return;
+        Assert.IsNotNull(repoRoot, "Failed to locate ExHyperV repository root.");
 
         string mcpDir = Path.Combine(repoRoot, "src", "ExHyperV.Mcp");
         string csprojText = File.ReadAllText(Path.Combine(mcpDir, "ExHyperV.Mcp.csproj"));
@@ -250,6 +251,33 @@ public sealed class LocalizationTests
         Assert.Contains("监听地址", cnHelp);
         AssertNoForbiddenPunctuation(enHelp, "CLI Help (en)");
         AssertNoForbiddenPunctuation(cnHelp, "CLI Help (zh-CN)");
+        Assert.Contains("--version", enHelp);
+        Assert.Contains("--version", cnHelp);
+    }
+
+    [TestMethod]
+    public async Task CliVersionPrintsVersionAndArchitecture()
+    {
+        foreach (string flag in new[] { "--version", "-v" })
+        {
+            var psi = new ProcessStartInfo(Exe)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
+                StandardErrorEncoding = System.Text.Encoding.UTF8
+            };
+            psi.ArgumentList.Add(flag);
+            using var proc = Process.Start(psi)!;
+            string stdout = await proc.StandardOutput.ReadToEndAsync();
+            string stderr = await proc.StandardError.ReadToEndAsync();
+            await proc.WaitForExitAsync();
+            Assert.AreEqual(0, proc.ExitCode, stderr);
+            Assert.Contains("ExHyperV.Mcp ", stdout);
+            Assert.IsTrue(stdout.Contains("(arm64)", StringComparison.Ordinal) || stdout.Contains("(x64)", StringComparison.Ordinal), stdout);
+        }
     }
 
     private static async Task<string> RunHelpAsync(string lang)
@@ -291,5 +319,176 @@ public sealed class LocalizationTests
             dir = dir.Parent;
         }
         return null;
+    }
+
+    private static Dictionary<string, string> LoadResxEntries(string path)
+    {
+        var doc = XDocument.Load(path);
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var data in doc.Root!.Elements("data"))
+        {
+            string name = (string)data.Attribute("name")!;
+            string value = data.Element("value")?.Value ?? string.Empty;
+            map[name] = value;
+        }
+        return map;
+    }
+
+    private static int[] ExtractPlaceholderIndices(string value)
+    {
+        string unescaped = value.Replace("{{", string.Empty, StringComparison.Ordinal).Replace("}}", string.Empty, StringComparison.Ordinal);
+        return Regex.Matches(unescaped, @"\{(\d+)(?:,[^}:]+)?(?::[^}]+)?\}", RegexOptions.CultureInvariant)
+            .Select(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture))
+            .Distinct()
+            .OrderBy(i => i)
+            .ToArray();
+    }
+
+    [TestMethod]
+    public void ResxFilesAreSymmetricNonEmptyPlaceholderMatchedAndPunctuationClean()
+    {
+        string? repoRoot = FindRepoRoot();
+        Assert.IsNotNull(repoRoot, "Failed to locate ExHyperV repository root.");
+
+        var en = LoadResxEntries(Path.Combine(repoRoot, "src", "ExHyperV.Mcp", "Localization", "Strings.resx"));
+        var zh = LoadResxEntries(Path.Combine(repoRoot, "src", "ExHyperV.Mcp", "Localization", "Strings.zh-CN.resx"));
+
+        Assert.IsTrue(en.Count > 100, $"Expected > 100 resource keys, got {en.Count}.");
+        string[] onlyInEn = en.Keys.Except(zh.Keys, StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal).ToArray();
+        string[] onlyInZh = zh.Keys.Except(en.Keys, StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal).ToArray();
+        Assert.AreEqual(0, onlyInEn.Length, $"Keys missing in Strings.zh-CN.resx: {string.Join(", ", onlyInEn)}");
+        Assert.AreEqual(0, onlyInZh.Length, $"Extra keys only in Strings.zh-CN.resx: {string.Join(", ", onlyInZh)}");
+
+        var halfwidthChineseParen = new Regex(@"\([^()\r\n]*[\u4E00-\u9FFF][^()\r\n]*\)", RegexOptions.CultureInvariant);
+
+        foreach (string key in en.Keys.OrderBy(k => k, StringComparer.Ordinal))
+        {
+            string enVal = en[key];
+            string zhVal = zh[key];
+            Assert.IsFalse(string.IsNullOrWhiteSpace(enVal), $"Strings.resx key '{key}' is empty.");
+            Assert.IsFalse(string.IsNullOrWhiteSpace(zhVal), $"Strings.zh-CN.resx key '{key}' is empty.");
+
+            AssertNoForbiddenPunctuation(enVal, $"Strings.resx[{key}]");
+            AssertNoForbiddenPunctuation(zhVal, $"Strings.zh-CN.resx[{key}]");
+
+            CollectionAssert.AreEqual(
+                ExtractPlaceholderIndices(enVal),
+                ExtractPlaceholderIndices(zhVal),
+                $"Placeholder mismatch between EN and zh-CN for key '{key}'.");
+
+            Assert.IsFalse(enVal.Contains("  ", StringComparison.Ordinal), $"Strings.resx[{key}] contains broken double space: {enVal}");
+            Assert.IsFalse(zhVal.Contains("  ", StringComparison.Ordinal), $"Strings.zh-CN.resx[{key}] contains broken double space: {zhVal}");
+            Assert.IsFalse(zhVal.Contains(" 。", StringComparison.Ordinal) || zhVal.Contains("\n。", StringComparison.Ordinal),
+                $"Strings.zh-CN.resx[{key}] contains broken sentence punctuation: {zhVal}");
+            Assert.IsFalse(halfwidthChineseParen.IsMatch(zhVal),
+                $"Strings.zh-CN.resx[{key}] contains halfwidth Chinese parentheses: {zhVal}");
+        }
+    }
+
+    [TestMethod]
+    public void ZhCnLocalizesEveryToolTitleDescriptionParameterPromptAndResource()
+    {
+        var cjkRegex = new Regex(@"[\u4E00-\u9FFF]", RegexOptions.CultureInvariant);
+        using var _ = WithCulture("zh-CN");
+
+        var tools = ToolRegistry.Create(new McpLaunchOptions());
+        Assert.IsTrue(tools.Count >= 60);
+
+        bool checkedTaskReleaseVerified = false;
+        foreach (var tool in tools)
+        {
+            string name = tool.ProtocolTool.Name;
+            string title = tool.ProtocolTool.Title ?? string.Empty;
+            string desc = tool.ProtocolTool.Description ?? string.Empty;
+            Assert.IsTrue(cjkRegex.IsMatch(title), $"zh-CN tool {name}.Title not localized: {title}");
+            Assert.IsTrue(cjkRegex.IsMatch(desc), $"zh-CN tool {name}.Description not localized: {desc}");
+
+            if (tool.ProtocolTool.InputSchema.TryGetProperty("properties", out var props))
+            {
+                foreach (var prop in props.EnumerateObject())
+                {
+                    string pDesc = prop.Value.GetProperty("description").GetString() ?? string.Empty;
+                    Assert.IsTrue(cjkRegex.IsMatch(pDesc), $"zh-CN param {name}.{prop.Name} not localized: {pDesc}");
+                    if (name == "server_task_release" && prop.Name == "verified")
+                        checkedTaskReleaseVerified = true;
+
+                    if (name == "console_batch" && prop.Name == "steps"
+                        && prop.Value.TryGetProperty("items", out var itemsEl)
+                        && itemsEl.TryGetProperty("properties", out var stepProps))
+                    {
+                        foreach (var sp in stepProps.EnumerateObject())
+                        {
+                            string sDesc = sp.Value.GetProperty("description").GetString() ?? string.Empty;
+                            Assert.IsTrue(cjkRegex.IsMatch(sDesc), $"zh-CN console_batch.steps.{sp.Name} not localized: {sDesc}");
+                        }
+                    }
+                }
+            }
+        }
+        Assert.IsTrue(checkedTaskReleaseVerified, "Expected to verify server_task_release.verified parameter localization.");
+
+        var prompts = McpPrompts.Create();
+        Assert.AreEqual(4, prompts.Count);
+        foreach (var p in prompts)
+        {
+            string pDesc = p.ProtocolPrompt.Description ?? string.Empty;
+            Assert.IsTrue(cjkRegex.IsMatch(pDesc), $"zh-CN Prompt {p.ProtocolPrompt.Name} description not localized: {pDesc}");
+            if (p.ProtocolPrompt.Arguments is { Count: > 0 } pArgs)
+            {
+                foreach (var arg in pArgs)
+                    Assert.IsTrue(cjkRegex.IsMatch(arg.Description ?? string.Empty), $"zh-CN Prompt {p.ProtocolPrompt.Name}.{arg.Name} arg not localized.");
+            }
+        }
+        Assert.IsTrue(cjkRegex.IsMatch(McpPrompts.ComputerUseWorkflow("TestVM").Text));
+
+        var resources = CoreResources.Create();
+        Assert.AreEqual(2, resources.Count);
+        foreach (var r in resources)
+        {
+            Assert.IsTrue(cjkRegex.IsMatch(r.ProtocolResource?.Title ?? string.Empty), $"zh-CN Resource title not localized: {r.ProtocolResource?.Title}");
+            Assert.IsTrue(cjkRegex.IsMatch(r.ProtocolResource?.Description ?? string.Empty), $"zh-CN Resource description not localized: {r.ProtocolResource?.Description}");
+        }
+    }
+
+    [TestMethod]
+    public void CliHelpContainsAllFlagsAndCoreGroupAndLGetNeverCallsFormatKeys()
+    {
+        string? repoRoot = FindRepoRoot();
+        Assert.IsNotNull(repoRoot, "Failed to locate ExHyperV repository root.");
+
+        string[] requiredFlags =
+        [
+            "--transport", "--url", "--toolsets", "--profile", "--read-only",
+            "--text-only-vision", "--allowed-iso-paths", "--vm-allowlist", "--lang",
+            "--help", "--version", "--verify-contracts", "--contract-fingerprint", "--api-catalog",
+            "core"
+        ];
+
+        foreach (string culture in new[] { "en-US", "zh-CN" })
+        {
+            using var _ = WithCulture(culture);
+            string help = L.Get("Cli_Help");
+            foreach (string token in requiredFlags)
+                Assert.Contains(token, help, $"Cli_Help ({culture}) missing expected token '{token}'.");
+        }
+
+        var en = LoadResxEntries(Path.Combine(repoRoot, "src", "ExHyperV.Mcp", "Localization", "Strings.resx"));
+        var lGetCallRegex = new Regex(@"\bL\.Get\(\s*""([^""]+)""\s*\)", RegexOptions.CultureInvariant);
+        string mcpDir = Path.Combine(repoRoot, "src", "ExHyperV.Mcp");
+
+        foreach (string csFile in Directory.EnumerateFiles(mcpDir, "*.cs", SearchOption.AllDirectories))
+        {
+            if (csFile.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
+                || csFile.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+                continue;
+            string text = File.ReadAllText(csFile);
+            foreach (Match match in lGetCallRegex.Matches(text))
+            {
+                string key = match.Groups[1].Value;
+                Assert.IsTrue(en.TryGetValue(key, out string? value), $"L.Get(\"{key}\") in {Path.GetRelativePath(repoRoot, csFile)} references missing resource key.");
+                Assert.AreEqual(0, ExtractPlaceholderIndices(value!).Length,
+                    $"L.Get(\"{key}\") in {Path.GetRelativePath(repoRoot, csFile)} calls a format key with placeholders; use L.Format instead.");
+            }
+        }
     }
 }

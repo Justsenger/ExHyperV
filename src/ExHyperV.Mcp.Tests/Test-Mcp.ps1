@@ -15,14 +15,14 @@ if (!$msbuild) { throw '请安装 VS 2026 MSBuild 和 .NET 11 SDK。' }
 $artifacts = Join-Path $repo ".cache/mcp/tests/$Runtime"
 New-Item -ItemType Directory -Path $artifacts -Force | Out-Null
 & $msbuild (Join-Path $PSScriptRoot 'ExHyperV.Mcp.Tests.csproj') /restore /t:Build /nologo /nr:false `
-    /p:Configuration=Release "/p:RuntimeIdentifier=$Runtime" /p:RestoreLockedMode=true `
+    /p:Configuration=Release "/p:RuntimeIdentifier=$Runtime" "/p:ExHyperVConsoleRuntime=$Runtime" /p:RestoreLockedMode=true `
     /p:UseArtifactsOutput=true "/p:ArtifactsPath=$artifacts" "/flp:logfile=$artifacts/build.log;verbosity=normal" '/clp:ErrorsOnly;Summary'
 if ($LASTEXITCODE -ne 0) { throw "MCP 测试构建失败：$LASTEXITCODE" }
 $test = Join-Path $artifacts "bin/ExHyperV.Mcp.Tests/release_$Runtime/ExHyperV.Mcp.Tests.exe"
 $env:TESTINGPLATFORM_TELEMETRY_OPTOUT = '1'
 $results = Join-Path $artifacts 'results'
 New-Item -ItemType Directory -Path $results -Force | Out-Null
-$arguments = @('--progress', 'off', '--no-ansi', '--minimum-expected-tests', '27', '--zero-tests-policy', 'strict', '--results-directory', $results)
+$arguments = @('--progress', 'off', '--no-ansi', '--minimum-expected-tests', '125', '--zero-tests-policy', 'strict', '--results-directory', $results)
 # Windows PowerShell represents native stderr as ErrorRecord when redirecting it.
 # Preserve output from both streams and let the test process decide success.
 function Invoke-McpTests([string[]]$TestArguments, [string]$Log) {

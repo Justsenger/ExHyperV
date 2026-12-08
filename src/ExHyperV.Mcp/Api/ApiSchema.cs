@@ -67,6 +67,25 @@ internal static class ApiSchema
         if (dictionary != null) return new() { ["type"] = "object", ["additionalProperties"] = depth < 5 ? Type(dictionary.GetGenericArguments()[1], input, depth + 1, path) : new JsonObject() };
         var enumerable = type.GetInterfaces().Append(type).FirstOrDefault(item => item.IsGenericType && item.GetGenericTypeDefinition() == typeof(IEnumerable<>));
         if (type.IsArray || enumerable != null) return new() { ["type"] = "array", ["items"] = depth < 5 ? Type(type.IsArray ? type.GetElementType()! : enumerable!.GetGenericArguments()[0], input, depth + 1, path) : new JsonObject() };
+        if (input && (type.IsAbstract || type.IsInterface))
+            return new()
+            {
+                ["anyOf"] = new JsonArray(
+                    Handle(),
+                    new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject
+                        {
+                            ["$type"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["description"] = L.Get("Schema_ConcreteCoreType")
+                            }
+                        },
+                        ["required"] = new JsonArray("$type")
+                    })
+            };
         path ??= [];
         if (depth >= 5 || !path.Add(type)) return new() { ["type"] = "object", ["description"] = ApiCatalog.TypeName(type) };
         try

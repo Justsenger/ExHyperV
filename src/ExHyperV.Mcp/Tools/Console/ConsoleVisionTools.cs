@@ -378,7 +378,7 @@ public sealed class ConsoleVisionTools
             : ToolReply.Result(payload);
     });
 
-    [McpServerTool(Name = "console_capture_scroll", Title = "Auto-Scroll and Extract Full Page Text", Destructive = true, OpenWorld = false)]
+    [McpServerTool(Name = "console_capture_scroll", Title = "Auto-Scroll and Extract Full Page Text", Destructive = false, OpenWorld = false)]
     [Description("Automatically scroll down or up across multiple screens in one call, running offline host OCR, filtering out stationary sidebars or taskbars, and deduplicating overlapping page lines to read long settings pages, lists, or logs without multi-turn screenshots.")]
     public Task<CallToolResult> CaptureScroll(
         [Description("sessionId returned by console_connect.")] Guid sessionId,
@@ -462,14 +462,21 @@ public sealed class ConsoleVisionTools
                 new VmQueryRequest([VmIdentityFields.State, VmIdentityFields.Uptime, VmProcessorFields.UsagePercent], [vmId]),
                 cancellationToken);
             if (!reply.HasData || reply.Data.VirtualMachines.Count == 0) return null;
-            var vm = reply.Data.VirtualMachines[0];
-            return new
-            {
-                vmState = vm.Get(VmIdentityFields.State)?.Value.ToString(),
-                uptime = vm.Get(VmIdentityFields.Uptime)?.Value.ToString(),
-                cpuUsagePercent = vm.Get(VmProcessorFields.UsagePercent)?.Value
-            };
+            return FormatHostDiagnostic(reply.Data.VirtualMachines[0]);
         }
         catch { return null; }
+    }
+
+    internal static object FormatHostDiagnostic(VmQueryRow vm)
+    {
+        var stateCell = vm.Get(VmIdentityFields.State);
+        var uptimeCell = vm.Get(VmIdentityFields.Uptime);
+        var cpuCell = vm.Get(VmProcessorFields.UsagePercent);
+        return new
+        {
+            vmState = stateCell is { HasValue: true } ? stateCell.Value.ToString() : null,
+            uptime = uptimeCell is { HasValue: true } ? uptimeCell.Value.ToString() : null,
+            cpuUsagePercent = cpuCell is { HasValue: true } ? (double?)cpuCell.Value : null
+        };
     }
 }

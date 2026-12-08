@@ -36,7 +36,7 @@ public sealed class VmCheckpointTools
 
         var reply = await coordinator.ListAsync(vmId);
         if (!reply.Success || reply.Data is null)
-            return ToolReply.Error(reply.Error ?? L.Get("Cp_NodesQueryFailed"), ApiErrorKind.OperationFailed);
+            return reply.Success ? ToolReply.Error(L.Get("Cp_NodesQueryFailed"), ApiErrorKind.OperationFailed) : ToolReply.From(reply);
 
         return ToolReply.Result(new
         {
@@ -59,11 +59,10 @@ public sealed class VmCheckpointTools
 
         var reply = await coordinator.CreateAsync(vmId, name);
         if (!reply.Success || reply.Data is null)
-            return ToolReply.Error(reply.Error ?? L.Get("Cp_CreateFailed"), ApiErrorKind.OperationFailed);
+            return reply.Success ? ToolReply.Error(L.Get("Cp_CreateFailed"), ApiErrorKind.OperationFailed) : ToolReply.From(reply);
 
         return ToolReply.Result(new
         {
-            success = true,
             vmId = reply.Data.VmId,
             checkpointId = reply.Data.CheckpointId,
             name = reply.Data.Name,
@@ -85,11 +84,10 @@ public sealed class VmCheckpointTools
 
         var reply = await coordinator.ApplyAsync(vmId, checkpointId);
         if (!reply.Success || reply.Data is null)
-            return ToolReply.Error(reply.Error ?? L.Get("Cp_ApplyFailed"), ApiErrorKind.OperationFailed);
+            return reply.Success ? ToolReply.Error(L.Get("Cp_ApplyFailed"), ApiErrorKind.OperationFailed) : ToolReply.From(reply);
 
         return ToolReply.Result(new
         {
-            success = true,
             vmId = reply.Data.VmId,
             checkpointId = reply.Data.CheckpointId,
             name = reply.Data.Name
@@ -108,11 +106,10 @@ public sealed class VmCheckpointTools
 
         var reply = await coordinator.DeleteAsync(vmId, checkpointId);
         if (!reply.Success || reply.Data is null)
-            return ToolReply.Error(reply.Error ?? L.Get("Cp_DeleteFailed"), ApiErrorKind.OperationFailed);
+            return reply.Success ? ToolReply.Error(L.Get("Cp_DeleteFailed"), ApiErrorKind.OperationFailed) : ToolReply.From(reply);
 
         return ToolReply.Result(new
         {
-            success = true,
             vmId = reply.Data.VmId,
             checkpointId = reply.Data.CheckpointId,
             name = reply.Data.Name

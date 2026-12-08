@@ -215,7 +215,7 @@ public sealed class ConsoleMediaAndSerialTests
             objects,
             _ => Task.FromResult(ApiResponse<List<VmSerialPort>>.Ok([new VmSerialPort { PortNumber = 1, Name = "COM 1", PipePath = @"\\attacker.invalid\pipe\relay" }])),
             SerialConsoleSessions.OpenNamedPipeAsync);
-        await Assert.ThrowsAsync<ArgumentException>(() =>
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             realPipeSessions.ConnectAsync(vmId, 1, null, 500, CancellationToken.None));
 
         var consoleSessions = new ConsoleSessions(objects, (_, _) => new FakeConsoleConnection(ConsoleService.RdpEnhancedBackendId, true, true));
@@ -225,5 +225,34 @@ public sealed class ConsoleMediaAndSerialTests
         Assert.IsTrue(audioReply.IsError);
         string errMsg = audioReply.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!;
         Assert.IsFalse(errMsg.Contains("Base-64", StringComparison.OrdinalIgnoreCase), errMsg);
+    }
+
+    [TestMethod]
+    public async Task ClipboardSetValidatesNullAndOversizedTextOrHtmlWithoutMentioningMaxLength()
+    {
+        var objects = new ApiObjects();
+        var enhanced = new FakeConsoleConnection(ConsoleService.RdpEnhancedBackendId, supportsResize: true, clipboardAvailable: true)
+        {
+            OnStart = c => { c.EmitConnected(); c.EmitPatternFrame(640, 480, 1); }
+        };
+        var suite = new ConsoleToolSuite(new ConsoleSessions(objects, (_, _) => enhanced));
+        var conn = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpEnhancedBackendId, includeScreenshot: false));
+        Guid sessionId = conn.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
+
+        foreach (var reply in new[]
+        {
+            ToolReply.Normalize(await suite.Media.ClipboardSet(sessionId, null!)),
+            ToolReply.Normalize(await suite.Media.ClipboardSet(sessionId, new string('a', 262145))),
+            ToolReply.Normalize(await suite.Media.ClipboardSet(sessionId, "ok", html: new string('b', 262145)))
+        })
+        {
+            Assert.IsTrue(reply.IsError == true);
+            var err = reply.StructuredContent!.Value.GetProperty("error");
+            Assert.AreEqual("InvalidArgument", err.GetProperty("kind").GetString());
+            string msg = err.GetProperty("message").GetString()!;
+            Assert.IsFalse(msg.Contains("maxLength", StringComparison.OrdinalIgnoreCase), $"ClipboardSet error must not mention maxLength: {msg}");
+        }
+
+        await suite.Session.Disconnect(sessionId);
     }
 }

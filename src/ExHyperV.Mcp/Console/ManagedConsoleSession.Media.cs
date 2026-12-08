@@ -18,7 +18,7 @@ public sealed partial class ManagedConsoleSession
 
     public EncodedConsoleImage? CaptureImage(ConsoleImageOptions? options = null)
     {
-        using var frame = Connection.Video?.CaptureFrame();
+        using var frame = CaptureFrameSafe();
         if (frame is null) return null;
         bool isBlank = RecordFrame(frame);
         var encoded = ConsoleImageEncoder.Encode(frame, options, precomputedIsBlank: isBlank);
@@ -48,7 +48,7 @@ public sealed partial class ManagedConsoleSession
         bool showLastClick,
         CancellationToken cancellationToken)
     {
-        using var frame = Connection.Video?.CaptureFrame();
+        using var frame = CaptureFrameSafe();
         if (frame is null) return (null, null);
         bool isBlank = RecordFrame(frame);
 
@@ -76,7 +76,7 @@ public sealed partial class ManagedConsoleSession
         string? ocrLanguage,
         CancellationToken cancellationToken)
     {
-        using var frame = Connection.Video?.CaptureFrame();
+        using var frame = CaptureFrameSafe();
         if (frame is null) return null;
         RecordFrame(frame);
         var marks = await ExtractMarksAndRecordAsync(frame, ocrEngine, crop, includeIcons, ocrLanguage, cancellationToken);
@@ -114,7 +114,7 @@ public sealed partial class ManagedConsoleSession
         bool includeWords = true,
         CancellationToken cancellationToken = default)
     {
-        using var frame = Connection.Video?.CaptureFrame();
+        using var frame = CaptureFrameSafe();
         if (frame is null) return null;
         RecordFrame(frame);
         return await RecognizeOcrOnFrameAsync(frame, ocrEngine, crop, languageTag, includeWords, cancellationToken);
@@ -162,7 +162,8 @@ public sealed partial class ManagedConsoleSession
 
     public async Task<CapturedConsoleAudio> CaptureAudioAsync(int durationMs, bool downsample, CancellationToken cancellationToken)
     {
-        var audioOut = Connection.AudioOutput
+        using var connLease = TryLeaseConnection();
+        var audioOut = connLease?.Connection.AudioOutput
             ?? throw new InvalidOperationException(L.Get("Audio_OutUnsupported"));
         if (!audioOut.IsAvailable)
             throw new InvalidOperationException(L.Get("Audio_OutNotReady"));
@@ -185,7 +186,7 @@ public sealed partial class ManagedConsoleSession
         audioOut.AudioReceived += Handler;
         try
         {
-            await WaitUntilAsync(() => disconnected, durationMs, cancellationToken);
+            await WaitUntilAsync(() => disconnected || connLease.IsRetired, durationMs, cancellationToken);
         }
         finally
         {
@@ -203,7 +204,8 @@ public sealed partial class ManagedConsoleSession
         int srcChannels,
         CancellationToken cancellationToken)
     {
-        var audioIn = Connection.AudioInput
+        using var connLease = TryLeaseConnection();
+        var audioIn = connLease?.Connection.AudioInput
             ?? throw new NotSupportedException(L.Get("Audio_InUnsupported"));
         if (!audioIn.IsAvailable || audioIn.Format is not { } targetFormat)
             throw new InvalidOperationException(L.Get("Audio_InNotReady"));
@@ -218,7 +220,7 @@ public sealed partial class ManagedConsoleSession
         for (int offset = 0; offset < converted.Length; offset += chunkBytes)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (IsDisconnected) break;
+            if (IsDisconnected || connLease.IsRetired) break;
             int len = Math.Min(chunkBytes, converted.Length - offset);
             len -= len % bytesPerFrame;
             if (len <= 0) break;

@@ -387,8 +387,8 @@ public sealed class ConsoleInputAndBatchTests
         // whereas English mode ("英" + "拼") produces no false positive warning.
         fakeOcr.NextLines =
         [
-            new ConsoleOcrLine("\u4E2D", 1400, 860, 20, 20, 875, 972, 12, 22, 875, 972, null),
-            new ConsoleOcrLine("\u62FC", 1435, 860, 20, 20, 897, 972, 12, 22, 897, 972, null)
+            new ConsoleOcrLine("\u4E2D", 1120, 770, 20, 20, 875, 972, 16, 25, 883, 985, null),
+            new ConsoleOcrLine("\u62FC", 1148, 770, 20, 20, 897, 972, 16, 25, 905, 985, null)
         ];
         fake.EmitPatternFrame(1280, 800, frameSeq++);
         var imeWarnReply = ToolReply.Normalize(await suite.Input.Type(sessionId, "ExHyperV MCP 2026"));
@@ -399,8 +399,8 @@ public sealed class ConsoleInputAndBatchTests
 
         fakeOcr.NextLines =
         [
-            new ConsoleOcrLine("\u82F1", 1400, 860, 20, 20, 875, 972, 12, 22, 875, 972, null),
-            new ConsoleOcrLine("\u62FC", 1435, 860, 20, 20, 897, 972, 12, 22, 897, 972, null)
+            new ConsoleOcrLine("\u82F1", 1120, 770, 20, 20, 875, 972, 16, 25, 883, 985, null),
+            new ConsoleOcrLine("\u62FC", 1148, 770, 20, 20, 897, 972, 16, 25, 905, 985, null)
         ];
         _ = Task.Run(async () =>
         {
