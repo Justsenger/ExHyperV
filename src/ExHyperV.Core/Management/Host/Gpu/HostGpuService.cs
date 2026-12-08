@@ -31,23 +31,27 @@ public static partial class HostGpuService
             var pciInitTask = pciInfoProvider.EnsureInitializedAsync();
 
             // 设备列表 + 完整 InstanceId + 厂商 + 驱动版本：走原生 CfgMgr 的"在位"枚举(Win32Api.GetPresentDisplayAndComputeAdapters)。
-            //    覆盖 Display（GPU-PV）与 ComputeAccelerator（NPU-PV，仅纳入已在 Msvm_PartitionableGpu 暴露的设备）。
-            var adaptersTask = Task.Run(() => Win32Api.GetPresentDisplayAndComputeAdapters());
-            var memoryInfoTask = Task.Run(DxgiGpuMemory.ReadAdapterMemoryInfo);
+            // 覆盖 Display（GPU / vGPU）与 ComputeAccelerator（NPU / vNPU）；可分区能力由 IsPartitionable 单独标识。
+            var adapters = await Task.Run(() => Win32Api.GetPresentDisplayAndComputeAdapters());
+            var knownAdapters = adapters.Select(a => (a.InstanceId, a.Name, a.IsComputeAccelerator)).ToList();
+            var memoryInfoTask = Task.Run(() => DxgiGpuMemory.ReadAdapterMemoryInfo(knownAdapters));
             var partRespTask = WmiApi.QueryAsync(
                 "SELECT Name FROM Msvm_PartitionableGpu",
                 obj => obj["Name"]?.ToString() ?? "");
 
-            await Task.WhenAll(pciInitTask, adaptersTask, memoryInfoTask, partRespTask);
-            var adapters = await adaptersTask;
+            await Task.WhenAll(pciInitTask, memoryInfoTask, partRespTask);
             var memoryInfo = await memoryInfoTask;
             var partResp = await partRespTask;
 
-            if (!partResp.Success) throw new InvalidOperationException(partResp.Error, partResp.Exception);
+            // 未安装 Hyper-V 或管理服务不可用时，仍保留宿主已检测到的 GPU / NPU 清单，仅将 IsPartitionable 标记为 false。
+            if (!partResp.Success)
+            {
+                CoreDiagnostics.Report("PartitionableGpuQueryUnavailable", details: partResp.Error);
+            }
 
             // 同一块显卡在部分驱动（如 Intel Iris Xe / Arc）下会同时暴露裸 SR-IOV 接口与 \GPUPARAV 半虚拟化接口；
             // 消费级平台未启用硬件 SR-IOV VF 时裸接口开机报 0x80070032，始终优先选用 \GPUPARAV 接口。
-            var partitionableByNormalizedId = partResp.HasData
+            var partitionableByNormalizedId = partResp.Success && partResp.HasData
                 ? GpuDeviceId.IndexPartitionablePool(partResp.Data)
                 : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -57,9 +61,6 @@ public static partial class HostGpuService
                 if (string.IsNullOrEmpty(name)) continue;
                 string normalizedId = NormalizeDeviceId(instanceId);
                 partitionableByNormalizedId.TryGetValue(normalizedId, out var partitionablePath);
-
-                // ComputeAccelerator（如 NPU）仅在 Hyper-V 实际暴露为可分区资源（NPU-PV）时纳入清单，避免普通非可分区加速设备污染显卡列表。
-                if (isComputeAccelerator && string.IsNullOrEmpty(partitionablePath)) continue;
 
                 string vendor = pciInfoProvider.GetVendorFromInstanceId(instanceId, manu);
                 string chipVendor = string.IsNullOrWhiteSpace(manu)

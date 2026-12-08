@@ -70,7 +70,7 @@ export function buildHostMemoryBreakdown() {
     const validNodeIndices = new Set(effectiveRawNodes.map((n) => n.nodeIdx));
     const defaultNodeIdx = effectiveRawNodes[0].nodeIdx;
     const totalGbAll = Number(effectiveRawNodes.reduce((s, n) => s + n.totalGb, 0).toFixed(1));
-    const liveNodeLabel = String(HOST_SYS.memSpec || '').trim() || t('系统内存池');
+    const liveNodeLabel = String(HOST_SYS.memSpec || '').trim() || t('系统内存');
 
     const liveRunning = [...(hostState.liveVms || []).filter((v) => v.running)]
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
@@ -208,7 +208,7 @@ export function buildHostMemoryBreakdown() {
   const numaCount = Math.max(1, Math.min(8, Number(hostState.mockNumaCount) || 1));
   const mockSocketCount = Math.max(1, Math.min(2, Number(hostState.mockSocketCount) || 1));
   const mockThreadCount = Math.max(numaCount, Number(hostState.mockThreads) || HOST_SYS.threads || 12);
-  const singleNodeLabel = getMockMemHardwareSpec(mockSocketCount, numaCount, mockThreadCount) || t('系统内存池');
+  const singleNodeLabel = getMockMemHardwareSpec(mockSocketCount, numaCount, mockThreadCount) || t('系统内存');
   const vmCount = Math.max(1, Number(hostState.mockVmCount) || HOST_SYS.runningVmCount || 2);
   const vmsBase = Array.from({ length: vmCount }, (_, i) => {
     const name = getMockVmName(i);

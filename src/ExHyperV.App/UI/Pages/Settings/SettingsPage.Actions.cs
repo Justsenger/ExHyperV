@@ -41,13 +41,18 @@ public sealed partial class SettingsPage
         actions.Children.Add(LogActionButton("Settings_ClearLogs", ClearLogsAsync));
         LogsSection.Children.Add(Card("Settings_LogManagement", "Settings_LogHelp", actions));
 
-        var location = new WrapPanel { Spacing = 8 };
+        var location = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            VerticalAlignment = VerticalAlignment.Center
+        };
         var path = new TextBlock
         {
             Text = @"%LocalAppData%\ExHyperV",
             FontFamily = new FontFamily("Consolas"),
             FontSize = 13,
-            Margin = new(0, 7, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
             Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
             IsTextSelectionEnabled = true
         };

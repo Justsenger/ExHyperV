@@ -83,10 +83,12 @@
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             IsHitTestVisible="False" Visibility="{x:Bind ViewModel.IsFilterEmpty, Mode=OneWay}" />
                     </Grid>
-                    <Button x:Name="AddVmButton" Grid.Column="1" Width="24" Height="24" Padding="0" CornerRadius="4"
-                            VerticalAlignment="Center" Click="OnAddVmClick">
-                        <FontIcon Glyph="&#xE710;" FontSize="12" />
-                    </Button>
+                    <Border x:Name="AddVmButtonHost" Grid.Column="1" Background="Transparent" VerticalAlignment="Center">
+                        <Button x:Name="AddVmButton" Width="24" Height="24" Padding="0" CornerRadius="4"
+                                VerticalAlignment="Center" Click="OnAddVmClick">
+                            <FontIcon Glyph="&#xE710;" FontSize="12" />
+                        </Button>
+                    </Border>
                 </Grid>
                 <ListView x:Name="VmList" Grid.Row="1" Margin="4,0,4,4"
                     ItemsSource="{x:Bind ViewModel.SidebarEntries, Mode=OneWay}"

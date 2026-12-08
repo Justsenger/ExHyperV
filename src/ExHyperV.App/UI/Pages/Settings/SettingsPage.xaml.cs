@@ -134,18 +134,30 @@ public sealed partial class SettingsPage : Page
         editor.HorizontalAlignment = HorizontalAlignment.Right;
         Grid.SetColumn(editor, 1);
         // Stack the editor under its label when translated text would overlap.
-        label.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
-        editor.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
-        double singleLineWidth = label.DesiredSize.Width + editor.DesiredSize.Width + grid.ColumnSpacing;
-        grid.SizeChanged += (_, e) =>
+        double MeasureSingleLineWidth()
         {
-            bool stacked = e.NewSize.Width < singleLineWidth;
+            label.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+            editor.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+            return label.DesiredSize.Width + editor.DesiredSize.Width + grid.ColumnSpacing;
+        }
+        double singleLineWidth = MeasureSingleLineWidth();
+        void UpdateRowLayout(double availableWidth)
+        {
+            if (availableWidth <= 0) return;
+            bool stacked = availableWidth < singleLineWidth;
             Grid.SetColumn(editor, stacked ? 0 : 1);
             Grid.SetRow(editor, stacked ? 1 : 0);
             Grid.SetColumnSpan(label, stacked ? 2 : 1);
             Grid.SetColumnSpan(editor, stacked ? 2 : 1);
+            grid.RowSpacing = stacked ? 10 : 0;
             editor.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        }
+        grid.Loaded += (_, _) =>
+        {
+            singleLineWidth = MeasureSingleLineWidth();
+            UpdateRowLayout(grid.ActualWidth);
         };
+        grid.SizeChanged += (_, e) => UpdateRowLayout(e.NewSize.Width);
         return grid;
     }
 

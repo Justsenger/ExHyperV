@@ -365,7 +365,7 @@ public sealed partial class VmAddView : UserControl
         {
             RefreshControls();
             ActionButton("Wizard_Back", () => { CancelProbe(); notice.Hide(); step = 1; Render(); });
-            ActionButton("Wizard_Next", () => Run(CreateAsync), true).IsEnabled = !loadingOptions;
+            ActionButton("Wizard_Next", () => Run(CreateAsync), true).IsEnabled = !loadingOptions && optionsLoaded;
         }
         if (step == 3)
         {

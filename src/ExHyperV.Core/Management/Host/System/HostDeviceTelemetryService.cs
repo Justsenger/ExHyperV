@@ -54,6 +54,7 @@ public sealed class HostDeviceTelemetryService : IDisposable
     private readonly Dictionary<string, RawSample> diskWrite = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, RawSample> gpuEngineBaselines = new(StringComparer.OrdinalIgnoreCase);
     private readonly GpuEngineOccurrences gpuOccurrences = new();
+    private readonly D3dkmtTelemetryReader d3dkmtFallback = new();
     private readonly List<string> staleKeys = [];
     private ulong generation;
     private readonly record struct RawSample(PdhRawCounter Raw, ulong Generation, double? Value, bool Invalid, int DiskNumber);
@@ -110,6 +111,13 @@ public sealed class HostDeviceTelemetryService : IDisposable
         ReadMemory(gpuAdapterSharedSlot, 1);
         ReadMemory(gpuLocalMemSlot, 2);
         ReadMemory(gpuAdapterCommittedSlot, 3);
+
+        // GPU-PV / NPU-PV 半虚拟化适配器与部分 ComputeOnly NPU 不会出现在 PDH 计数器中，使用 WDDM D3DKMTQueryStatistics 补采。
+        var pdhCoveredDevices = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in gpuReadings) pdhCoveredDevices.Add(r.Device);
+        foreach (var k in memory.Keys) pdhCoveredDevices.Add(k);
+        d3dkmtFallback.ReadMissingAdapters(pdhCoveredDevices, gpuReadings, memory);
+
         return (frequency, disks, GroupGpuReadings(gpuReadings, memory));
 
         void ReadDisk(PdhCounterSlot slot, Dictionary<string, RawSample> baselines)
@@ -215,6 +223,7 @@ public sealed class HostDeviceTelemetryService : IDisposable
         diskWrite.Clear();
         gpuEngineBaselines.Clear();
         gpuOccurrences.Clear();
+        d3dkmtFallback.Reset();
     }
 
     internal static Dictionary<string, HostGpuActivity> GroupGpuReadings(

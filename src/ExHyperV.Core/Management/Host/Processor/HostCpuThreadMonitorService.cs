@@ -16,6 +16,8 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
     private const string LogicalProcessorCategory = "Hyper-V Hypervisor Logical Processor";
     private const string RootVirtualProcessorCategory = "Hyper-V Hypervisor Root Virtual Processor";
     private const string TotalRunTimeCounter = "% Total Run Time";
+    private const string ProcessorInfoCategory = "Processor Information";
+    private const string ProcessorTimeCounter = "% Processor Time";
 
     internal sealed class CounterHandle(Func<float> sample, Action release) : IDisposable
     {
@@ -54,6 +56,7 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
     private readonly Dictionary<int, PerformanceSampleInfo> _lpCounterFailures = new();
     private PerformanceSampleInfo? _lpCategoryIssue;
     private bool _hasRootVpCategory;
+    private bool _usingOsProcessorFallback;
 
     private IReadOnlyList<VmProcessDescriptor> _virtualMachines = [];
     private bool _vmSnapshotValid;
@@ -485,8 +488,18 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
         {
             lock (_gate)
             {
-                _vmSnapshotValid = false;
-                _vmSnapshotError = ex.Message;
+                // 非 Hyper-V 宿主或来宾虚拟机内可能未安装 Hyper-V WMI；允许纯系统逻辑处理器计数器继续工作。
+                if (_schedulerType == HyperVSchedulerType.Unknown && _trace == null)
+                {
+                    _virtualMachines = [];
+                    _vmSnapshotValid = true;
+                    _vmSnapshotError = null;
+                }
+                else
+                {
+                    _vmSnapshotValid = false;
+                    _vmSnapshotError = ex.Message;
+                }
             }
         }
     }
@@ -496,9 +509,96 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
         lock (_gate)
         {
             if (Volatile.Read(ref _stopping) != 0) return;
-            _lpCategoryIssue = RefreshCategoryLocked(LogicalProcessorCategory, _lpCounters, _warmingLp, _lpCounterFailures, isRootVp: false);
-            var rootIssue = RefreshCategoryLocked(RootVirtualProcessorCategory, _rootVpCounters, _warmingRootVp, null, isRootVp: true);
-            _hasRootVpCategory = rootIssue == null && _rootVpCounters.Count > 0;
+
+            if (_usingOsProcessorFallback)
+            {
+                _lpCategoryIssue = RefreshOsProcessorFallbackLocked();
+                _hasRootVpCategory = false;
+                return;
+            }
+
+            var hvIssue = RefreshCategoryLocked(LogicalProcessorCategory, _lpCounters, _warmingLp, _lpCounterFailures, isRootVp: false);
+            if (_lpCounters.Count > 0)
+            {
+                _lpCategoryIssue = hvIssue;
+                var rootIssue = RefreshCategoryLocked(RootVirtualProcessorCategory, _rootVpCounters, _warmingRootVp, null, isRootVp: true);
+                _hasRootVpCategory = rootIssue == null && _rootVpCounters.Count > 0;
+                return;
+            }
+
+            // 当 Hyper-V 监控程序未运行（如未启用 Hyper-V 或运行在未开启嵌套虚拟化的虚拟机内）时，
+            // Hyper-V Hypervisor Logical Processor 类别缺失或无实例，回退至标准 Windows Processor Information 计数器。
+            var fallbackIssue = RefreshOsProcessorFallbackLocked();
+            if (_lpCounters.Count > 0)
+            {
+                _usingOsProcessorFallback = true;
+                _lpCategoryIssue = null;
+                _hasRootVpCategory = false;
+                foreach (var c in _rootVpCounters.Values) c.Dispose();
+                _rootVpCounters.Clear();
+                _warmingRootVp.Clear();
+                return;
+            }
+
+            _lpCategoryIssue = hvIssue ?? fallbackIssue;
+            _hasRootVpCategory = false;
+        }
+    }
+
+    private PerformanceSampleInfo? RefreshOsProcessorFallbackLocked()
+    {
+        var now = _backend.UtcNow();
+        try
+        {
+            var instances = _backend.EnumerateCounterInstances(ProcessorInfoCategory);
+            var instanceSet = new HashSet<string>(instances, StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<int>();
+
+            foreach (var topo in _topology)
+            {
+                string key = $"{topo.ProcessorGroup},{topo.GroupProcessorIndex}";
+                if (!instanceSet.Contains(key)) continue;
+
+                int lp = topo.LogicalProcessorIndex;
+                seen.Add(lp);
+                if (_lpCounters.ContainsKey(lp)) continue;
+
+                CounterHandle? handle = null;
+                try
+                {
+                    handle = _backend.CreateCounter(ProcessorInfoCategory, ProcessorTimeCounter, key);
+                    _ = handle.NextValue();
+                    if (Volatile.Read(ref _stopping) != 0) return null;
+                    _lpCounters[lp] = handle;
+                    _warmingLp.Add(lp);
+                    _lpCounterFailures.Remove(lp);
+                    handle = null;
+                }
+                catch (Exception ex)
+                {
+                    _lpCounterFailures[lp] = new PerformanceSampleInfo(PerformanceSampleState.Failed, now, ex.Message);
+                }
+                finally
+                {
+                    handle?.Dispose();
+                }
+            }
+
+            foreach (int stale in _lpCounters.Keys.Where(lp => !seen.Contains(lp)).ToArray())
+            {
+                if (_lpCounters.Remove(stale, out var dead)) dead.Dispose();
+                _warmingLp.Remove(stale);
+                _lpCounterFailures.Remove(stale);
+            }
+
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return new PerformanceSampleInfo(
+                ex is NotSupportedException ? PerformanceSampleState.Unsupported : PerformanceSampleState.Failed,
+                now,
+                ex.Message);
         }
     }
 

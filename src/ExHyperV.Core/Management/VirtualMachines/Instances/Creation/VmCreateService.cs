@@ -195,6 +195,19 @@ namespace ExHyperV.Services
             if (GetCreationError(p) is string error)
                 return new(false, null, null, VmRegistrationState.Unregistered, [], error) { RequestedName = p.Name };
 
+            var hvStatus = await HyperVHostService.GetHyperVDiagnosticsAsync().ConfigureAwait(false);
+            if (!hvStatus.IsReady)
+            {
+                string hvError = string.IsNullOrWhiteSpace(hvStatus.StatusText)
+                    ? Properties.Resources.HostPageViewModel_HypervisorInactive
+                    : hvStatus.StatusText;
+                return new(false, null, null, VmRegistrationState.Unregistered, [], hvError)
+                {
+                    RequestedName = p.Name,
+                    ErrorKind = ApiErrorKind.Unsupported
+                };
+            }
+
             if (p.IsolationType == "OpenHCL")
             {
                 var permissionResult = await Task.Run(() =>

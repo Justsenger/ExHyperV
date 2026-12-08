@@ -1915,7 +1915,7 @@ export const EN_DICT = Object.freeze({
   "精确事件采样（PEBS）": "Precise event sampling (PEBS)",
   "系统": "System",
   "系统不支持": "Not supported by system",
-  "系统内存池": "System memory pool",
+  "系统内存": "System memory",
   "系统图标已同步到宿主机元数据": "OS icon synced to host metadata",
   "系统安装已接近完成，请打开控制台使用设置的账户首次登录": "OS installation is nearly complete. Open the console to sign in for the first time with your configured account.",
   "系统已准备就绪": "System is ready",

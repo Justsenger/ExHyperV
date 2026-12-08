@@ -37,7 +37,7 @@ public sealed partial class VmAddView
     private static readonly Guid UefiCaTemplateId = new("272e7447-90a4-4563-a4b9-8e4ab00526ce");
     private FrameworkElement firmwareRow = null!, diffField = null!, modeField = null!, fixedField = null!;
     private string osType = "Windows", createError = "", creationName = "";
-    private bool allowInstall, templateEdited, memoryEdited, populating, hostIsolation, loadingOptions;
+    private bool allowInstall, templateEdited, memoryEdited, populating, hostIsolation, loadingOptions, optionsLoaded;
     private int opening;
     private int Generation => generation.SelectedValue is 1 ? 1 : 2;
     private bool IsIso => Path.GetExtension(mediaPath).Equals(".iso", StringComparison.OrdinalIgnoreCase);
@@ -153,6 +153,7 @@ public sealed partial class VmAddView
         opening++;
         populating = true;
         loadingOptions = true;
+        optionsLoaded = false;
         templateEdited = false;
         memoryEdited = false;
         pathBox.Text = DefaultVmDirectory;
@@ -238,6 +239,7 @@ public sealed partial class VmAddView
         if (token.IsCancellationRequested || request != opening || step > 2) return;
         if (options.HasData)
         {
+            optionsLoaded = true;
             var opts = options.Data;
             foreach (var v in opts.Versions) versions.Items.Add(v);
             versions.SelectedItem = opts.Versions.FirstOrDefault(v => Version.TryParse(v, out var ver) && ver.Major < 200) ?? opts.Versions.FirstOrDefault();
@@ -338,9 +340,16 @@ public sealed partial class VmAddView
             var result = await VmCreateService.CreateVirtualMachineAsync(template, creationProgress);
             partialCreation |= result.VmId.HasValue || result.OutcomeUnknown;
             if (!result.Success || result.VmId is not { } vm)
-                throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.Error)
+            {
+                allowInstall = false;
+                receipt = null;
+                progressPercent = 100;
+                creationMessage = "";
+                createError = string.IsNullOrWhiteSpace(result.Error)
                     ? T("VmAdd_CreateFailed")
-                    : CoreMessageResolver.PresentRaw(result.Error).Summary);
+                    : CoreMessageResolver.PresentRaw(result.Error, result.ErrorKind).Summary;
+                return;
+            }
             creationName = result.ActualName ?? template.Name;
             SetStep3Progress(94, T("Wizard_StageFinalize"));
             var metadata = await VmMetadataService.SetAsync(vm, VmMetadataService.OsTypeKey, osType);

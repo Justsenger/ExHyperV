@@ -8,9 +8,14 @@ internal sealed record DxgiAdapterMemoryInfo(ulong? DedicatedVideoMemory, ulong?
 /// <summary>读取 DXGI DedicatedVideoMemory 与 SharedSystemMemory；D3DKMT 仅用于把适配器 LUID 精确关联到 PnP 实例。</summary>
 internal static class DxgiGpuMemory
 {
-    internal static unsafe IReadOnlyDictionary<string, DxgiAdapterMemoryInfo> ReadAdapterMemoryInfo()
+    internal static IReadOnlyDictionary<string, DxgiAdapterMemoryInfo> ReadAdapterMemoryInfo()
+        => ReadAdapterMemoryInfo(knownAdapters: null);
+
+    internal static unsafe IReadOnlyDictionary<string, DxgiAdapterMemoryInfo> ReadAdapterMemoryInfo(
+        IReadOnlyList<(string InstanceId, string Name, bool IsComputeAccelerator)>? knownAdapters)
     {
         var readings = new List<(string InstanceId, ulong Dedicated, ulong Shared)>();
+        var unmatchedParavirtDisplay = new List<(uint High, uint Low, string Description, ulong Dedicated, ulong Shared)>();
         nint factory = 0;
         try
         {
@@ -24,7 +29,7 @@ internal static class DxgiGpuMemory
                 try
                 {
                     int result = enumerate(factory, index, &adapter);
-                    if (result == unchecked((int)0x887A0002)) return MergeAdapterReadings(readings); // DXGI_ERROR_NOT_FOUND
+                    if (result == unchecked((int)0x887A0002)) break; // DXGI_ERROR_NOT_FOUND
                     Marshal.ThrowExceptionForHR(result);
                     if (adapter == 0) throw new InvalidDataException(SR.Infra_DxgiAdapterInvalid);
                     var getDescription = (delegate* unmanaged[Stdcall]<nint, AdapterDescription*, int>)(*(nint**)adapter)[10];
@@ -36,13 +41,48 @@ internal static class DxgiGpuMemory
                         continue;
                     }
                     if ((description.Flags & 3) != 0) continue; // REMOTE / SOFTWARE，不冒充物理显卡
+                    uint high = unchecked((uint)description.AdapterLuid.High);
+                    uint low = description.AdapterLuid.Low;
                     string? instanceId = ReadInstanceId(description.AdapterLuid);
                     if (instanceId != null)
+                    {
                         readings.Add((instanceId, (ulong)description.DedicatedVideoMemory, (ulong)description.SharedSystemMemory));
+                    }
+                    else if (knownAdapters is { Count: > 0 } && D3dkmtTelemetryReader.IsParavirtualizedAdapter(high, low))
+                    {
+                        string descText = new string(description.Description, 0, 128).TrimEnd('\0');
+                        unmatchedParavirtDisplay.Add((high, low, descText,
+                            (ulong)description.DedicatedVideoMemory, (ulong)description.SharedSystemMemory));
+                    }
                 }
                 finally { Release(adapter); }
             }
-            throw new InvalidDataException(SR.Infra_DxgiAdapterLimitExceeded);
+
+            // ComputeOnly（如 NPU / MCDM）不在 DXGI 枚举中，补充通过 D3DKMTEnumAdapters3 读取真实共享内存上限。
+            var wddmAdapters = D3dkmtTelemetryReader.EnumerateWddmAdapters();
+            var unmatchedParavirtCompute = new List<WddmAdapterSnapshot>();
+            foreach (var wddm in wddmAdapters)
+            {
+                if (!wddm.IsComputeOnly) continue;
+                if (wddm.SharedSystemMemory is null && wddm.DedicatedVideoMemory is null) continue;
+                if (!string.IsNullOrWhiteSpace(wddm.InstanceId))
+                {
+                    readings.Add((wddm.InstanceId, wddm.DedicatedVideoMemory ?? 0UL, wddm.SharedSystemMemory ?? 0UL));
+                }
+                else if (wddm.IsParavirtualized && knownAdapters is { Count: > 0 })
+                {
+                    unmatchedParavirtCompute.Add(wddm);
+                }
+            }
+
+            if (knownAdapters is { Count: > 0 } && (unmatchedParavirtDisplay.Count > 0 || unmatchedParavirtCompute.Count > 0))
+            {
+                var matchedIds = new HashSet<string>(readings.Select(r => r.InstanceId), StringComparer.OrdinalIgnoreCase);
+                foreach (var matched in MatchParavirtualizedMemory(knownAdapters, matchedIds, unmatchedParavirtDisplay, unmatchedParavirtCompute))
+                    readings.Add(matched);
+            }
+
+            return MergeAdapterReadings(readings);
         }
         catch (Exception error)
         {
@@ -52,6 +92,171 @@ internal static class DxgiGpuMemory
         }
         finally { Release(factory); }
     }
+
+    internal static IReadOnlyList<(string InstanceId, ulong Dedicated, ulong Shared)> MatchParavirtualizedMemory(
+        IReadOnlyList<(string InstanceId, string Name, bool IsComputeAccelerator)> knownAdapters,
+        IReadOnlySet<string> alreadyMatchedIds,
+        IReadOnlyList<(uint High, uint Low, string Description, ulong Dedicated, ulong Shared)> unmatchedParavirtDisplay,
+        IReadOnlyList<WddmAdapterSnapshot> unmatchedParavirtCompute)
+    {
+        var resolved = new List<(string InstanceId, ulong Dedicated, ulong Shared)>();
+        var taken = new HashSet<string>(alreadyMatchedIds, StringComparer.OrdinalIgnoreCase);
+
+        // 1) Display paravirtualized adapters (GPU-PV): prefer exact FriendlyName == DXGI Description, else 1-to-1 VEN_1414&DEV_008E.
+        var remainingDisplay = new List<(uint High, uint Low, string Description, ulong Dedicated, ulong Shared)>();
+        foreach (var item in unmatchedParavirtDisplay)
+        {
+            var exact = knownAdapters.Where(a => !a.IsComputeAccelerator && !taken.Contains(a.InstanceId)
+                && !string.IsNullOrWhiteSpace(item.Description)
+                && string.Equals(a.Name, item.Description, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (exact.Count == 1)
+            {
+                taken.Add(exact[0].InstanceId);
+                resolved.Add((exact[0].InstanceId, item.Dedicated, item.Shared));
+            }
+            else
+            {
+                remainingDisplay.Add(item);
+            }
+        }
+
+        if (remainingDisplay.Count == 1)
+        {
+            var pvDisplayCandidates = knownAdapters.Where(a => !a.IsComputeAccelerator && !taken.Contains(a.InstanceId)
+                && IsMicrosoftParavirtDisplay(a.InstanceId)).ToList();
+            if (pvDisplayCandidates.Count == 1)
+            {
+                taken.Add(pvDisplayCandidates[0].InstanceId);
+                resolved.Add((pvDisplayCandidates[0].InstanceId, remainingDisplay[0].Dedicated, remainingDisplay[0].Shared));
+            }
+        }
+
+        // 2) ComputeOnly paravirtualized adapters (NPU-PV): 1-to-1 match against present ComputeAccelerator (prefer VEN_1414&DEV_008A).
+        if (unmatchedParavirtCompute.Count == 1)
+        {
+            var computeCandidates = knownAdapters.Where(a => a.IsComputeAccelerator && !taken.Contains(a.InstanceId)).ToList();
+            var pvComputeCandidates = computeCandidates.Where(a => IsMicrosoftParavirtCompute(a.InstanceId)).ToList();
+            var target = pvComputeCandidates.Count == 1 ? pvComputeCandidates[0]
+                : computeCandidates.Count == 1 ? computeCandidates[0]
+                : default;
+            if (!string.IsNullOrWhiteSpace(target.InstanceId))
+            {
+                taken.Add(target.InstanceId);
+                resolved.Add((target.InstanceId,
+                    unmatchedParavirtCompute[0].DedicatedVideoMemory ?? 0UL,
+                    unmatchedParavirtCompute[0].SharedSystemMemory ?? 0UL));
+            }
+        }
+
+        return resolved;
+    }
+
+    /// <summary>返回需要通过 D3DKMTQueryStatistics 补充实时遥测的半虚拟化与 ComputeOnly 适配器 LUID 映射。</summary>
+    internal static unsafe IReadOnlyList<(string InstanceId, uint High, uint Low, bool IsComputeOnly)> ResolveParavirtualizedAndComputeLuids(
+        IReadOnlyList<(string InstanceId, string Name, bool IsComputeAccelerator)> knownAdapters)
+    {
+        var results = new List<(string InstanceId, uint High, uint Low, bool IsComputeOnly)>();
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // Read DXGI descriptions for non-software Display adapters so paravirtualized Display LUIDs match by exact name.
+        var dxgiDescByLuid = new Dictionary<(uint High, uint Low), string>();
+        nint factory = 0;
+        try
+        {
+            var iid = new Guid("770aae78-f26f-4dba-a829-253c83d1b387");
+            if (Native.CreateDXGIFactory1(ref iid, out factory) >= 0 && factory != 0)
+            {
+                var enumerate = (delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)(*(nint**)factory)[12];
+                for (uint index = 0; index < 64; index++)
+                {
+                    nint adapter = 0;
+                    try
+                    {
+                        if (enumerate(factory, index, &adapter) < 0 || adapter == 0) break;
+                        var getDesc = (delegate* unmanaged[Stdcall]<nint, AdapterDescription*, int>)(*(nint**)adapter)[10];
+                        AdapterDescription desc = default;
+                        if (getDesc(adapter, &desc) >= 0 && (desc.Flags & 3) == 0)
+                        {
+                            dxgiDescByLuid[(unchecked((uint)desc.AdapterLuid.High), desc.AdapterLuid.Low)] =
+                                new string(desc.Description, 0, 128).TrimEnd('\0');
+                        }
+                    }
+                    finally { Release(adapter); }
+                }
+            }
+        }
+        catch { }
+        finally { Release(factory); }
+
+        var wddm = D3dkmtTelemetryReader.EnumerateWddmAdapters();
+        var unmatchedPvDisplay = new List<WddmAdapterSnapshot>();
+        var unmatchedPvCompute = new List<WddmAdapterSnapshot>();
+
+        foreach (var item in wddm)
+        {
+            if (!item.IsParavirtualized && !item.IsComputeOnly) continue;
+            if (!string.IsNullOrWhiteSpace(item.InstanceId))
+            {
+                taken.Add(item.InstanceId);
+                results.Add((item.InstanceId, item.LuidHigh, item.LuidLow, item.IsComputeOnly));
+            }
+            else if (item.IsParavirtualized)
+            {
+                if (item.IsComputeOnly) unmatchedPvCompute.Add(item);
+                else unmatchedPvDisplay.Add(item);
+            }
+        }
+
+        // Match paravirtualized Display LUIDs.
+        var leftoverDisplay = new List<WddmAdapterSnapshot>();
+        foreach (var item in unmatchedPvDisplay)
+        {
+            if (dxgiDescByLuid.TryGetValue((item.LuidHigh, item.LuidLow), out var desc) && !string.IsNullOrWhiteSpace(desc))
+            {
+                var exact = knownAdapters.Where(a => !a.IsComputeAccelerator && !taken.Contains(a.InstanceId)
+                    && string.Equals(a.Name, desc, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (exact.Count == 1)
+                {
+                    taken.Add(exact[0].InstanceId);
+                    results.Add((exact[0].InstanceId, item.LuidHigh, item.LuidLow, false));
+                    continue;
+                }
+            }
+            leftoverDisplay.Add(item);
+        }
+
+        if (leftoverDisplay.Count == 1)
+        {
+            var pvDisplay = knownAdapters.Where(a => !a.IsComputeAccelerator && !taken.Contains(a.InstanceId)
+                && IsMicrosoftParavirtDisplay(a.InstanceId)).ToList();
+            if (pvDisplay.Count == 1)
+            {
+                taken.Add(pvDisplay[0].InstanceId);
+                results.Add((pvDisplay[0].InstanceId, leftoverDisplay[0].LuidHigh, leftoverDisplay[0].LuidLow, false));
+            }
+        }
+
+        // Match paravirtualized ComputeOnly (NPU-PV) LUID.
+        if (unmatchedPvCompute.Count == 1)
+        {
+            var computeAll = knownAdapters.Where(a => a.IsComputeAccelerator && !taken.Contains(a.InstanceId)).ToList();
+            var pvCompute = computeAll.Where(a => IsMicrosoftParavirtCompute(a.InstanceId)).ToList();
+            var target = pvCompute.Count == 1 ? pvCompute[0] : computeAll.Count == 1 ? computeAll[0] : default;
+            if (!string.IsNullOrWhiteSpace(target.InstanceId))
+            {
+                taken.Add(target.InstanceId);
+                results.Add((target.InstanceId, unmatchedPvCompute[0].LuidHigh, unmatchedPvCompute[0].LuidLow, true));
+            }
+        }
+
+        return results;
+    }
+
+    private static bool IsMicrosoftParavirtDisplay(string instanceId) =>
+        instanceId.Contains("VEN_1414&DEV_008E", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsMicrosoftParavirtCompute(string instanceId) =>
+        instanceId.Contains("VEN_1414&DEV_008A", StringComparison.OrdinalIgnoreCase);
 
     internal static IReadOnlyDictionary<string, DxgiAdapterMemoryInfo> MergeAdapterReadings(
         IEnumerable<(string InstanceId, ulong Dedicated, ulong Shared)> readings)

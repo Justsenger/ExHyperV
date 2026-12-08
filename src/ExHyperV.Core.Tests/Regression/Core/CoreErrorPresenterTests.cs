@@ -96,6 +96,18 @@ public sealed class CoreErrorPresenterTests
         Assert.IsFalse(presented.Detail.Contains("Virtual machine ID", StringComparison.OrdinalIgnoreCase));
     }
 
+    [TestMethod]
+    public void Presenter_PreservesInvalidOperationExceptionMessageInsteadOfPowerStateError()
+    {
+        var zh = CultureInfo.GetCultureInfo("zh-CN");
+        var ex = new InvalidOperationException("虚拟机监控程序未运行");
+        var presented = CoreErrorPresenter.PresentException(ex, culture: zh);
+
+        Assert.AreEqual("虚拟机监控程序未运行", presented.Summary);
+        Assert.AreNotEqual(CoreErrorCode.InvalidState, presented.DiagnosticCode);
+        AssertNoForbiddenPunctuation(presented.Summary);
+    }
+
     private static void AssertNoForbiddenPunctuation(string text)
     {
         Assert.IsFalse(text.Contains(';'), $"Found ASCII semicolon in: {text}");

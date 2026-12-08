@@ -331,6 +331,57 @@ public sealed class HostCpuThreadMonitorTests
 
     [TestMethod]
     [TestCategory("OperationQuery")]
+    public async Task UnknownSchedulerWithoutHyperVLogicalProcessors_FallsBackToOsProcessorInformation()
+    {
+        var released = new ConcurrentBag<string>();
+        var baseTime = new DateTimeOffset(2026, 4, 1, 0, 0, 0, TimeSpan.Zero);
+        int step = 0;
+
+        var backend = new HostCpuThreadMonitorService.Backend(
+            ReadSchedulerType: () => HyperVSchedulerType.Unknown,
+            ReadTopology: () =>
+            [
+                new(0, 0, 0, CpuCoreType.Performance),
+                new(1, 0, 1, CpuCoreType.Performance)
+            ],
+            StartKernelTrace: _ => (null, 0, null),
+            SnapshotProcesses: () => new ProcessThreadSnapshot(new Dictionary<int, ProcessSnapshotItem>(), new Dictionary<int, int>()),
+            TryReadVmTokenOwner: _ => null,
+            ReadVirtualMachines: _ => Task.FromException<IReadOnlyList<VmProcessDescriptor>?>(new InvalidOperationException("Hyper-V WMI unavailable")),
+            EnumerateCounterInstances: cat => cat switch
+            {
+                "Hyper-V Hypervisor Logical Processor" => [],
+                "Processor Information" => ["0,0", "0,1", "_Total"],
+                _ => []
+            },
+            CreateCounter: (cat, _, inst) =>
+            {
+                float val = inst == "0,0" ? 37.5f : 12.5f;
+                return new HostCpuThreadMonitorService.CounterHandle(() => val, () => released.Add($"{cat}:{inst}"));
+            },
+            Delay: async (_, ct) => await Task.Delay(25, ct),
+            UtcNow: () => baseTime.AddSeconds(Interlocked.Increment(ref step)));
+
+        await using var monitor = new HostCpuThreadMonitorService(backend);
+        await monitor.WaitForInitialSnapshotAsync(CancellationToken.None);
+
+        var warming = monitor.GetThreadUsage();
+        Assert.AreEqual(PerformanceSampleState.WarmingUp, warming.Threads[0].Sample.State);
+
+        var valid = monitor.GetThreadUsage();
+        Assert.IsTrue(valid.Sample.IsValid);
+        Assert.HasCount(2, valid.Threads);
+        Assert.AreEqual(37.5f, valid.Threads[0].TotalUsagePercent, 0.05f);
+        Assert.AreEqual(37.5f, valid.Threads[0].HostUsagePercent!.Value, 0.05f);
+        Assert.AreEqual(12.5f, valid.Threads[1].TotalUsagePercent, 0.05f);
+        Assert.AreEqual(12.5f, valid.Threads[1].HostUsagePercent!.Value, 0.05f);
+
+        await monitor.DisposeAsync();
+        Assert.HasCount(2, released);
+    }
+
+    [TestMethod]
+    [TestCategory("OperationQuery")]
     public async Task SampleAsync_RejectsOutOfRangeDuration()
     {
         await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() =>

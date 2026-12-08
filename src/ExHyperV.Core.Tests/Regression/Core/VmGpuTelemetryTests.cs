@@ -196,6 +196,43 @@ public sealed class VmGpuTelemetryTests
         Assert.AreEqual(140d, ad.GpuCopy, 0.001);
     }
 
+    [TestMethod]
+    public void ParavirtualizedDisplayAndComputeAdaptersResolveMemoryAndNodeCategories()
+    {
+        const string vgpuId = @"PCI\VEN_1414&DEV_008E&SUBSYS_00000000&REV_00\5&66D2321&0&0";
+        const string vnpuId = @"PCI\VEN_1414&DEV_008A&SUBSYS_00000000&REV_00\5&1A5E2E41&0&0";
+        var known = new List<(string InstanceId, string Name, bool IsComputeAccelerator)>
+        {
+            (vgpuId, "Qualcomm(R) Adreno(TM) X1-85 GPU", false),
+            (vnpuId, "Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Hexagon(TM) NPU", true)
+        };
+        var unmatchedDisplay = new List<(uint High, uint Low, string Description, ulong Dedicated, ulong Shared)>
+        {
+            (0u, 0x718Eu, "Qualcomm(R) Adreno(TM) X1-85 GPU", 128UL * 1024 * 1024, 7987UL * 1024 * 1024)
+        };
+        var unmatchedCompute = new List<WddmAdapterSnapshot>
+        {
+            new(0u, 0x716Au, null, IsParavirtualized: true, IsComputeOnly: true, 0UL, 7987UL * 1024 * 1024)
+        };
+
+        var matched = DxgiGpuMemory.MatchParavirtualizedMemory(
+            known,
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            unmatchedDisplay,
+            unmatchedCompute);
+
+        var merged = DxgiGpuMemory.MergeAdapterReadings(matched);
+        Assert.AreEqual(128UL * 1024 * 1024, merged[vgpuId].DedicatedVideoMemory);
+        Assert.AreEqual(7987UL * 1024 * 1024, merged[vgpuId].SharedSystemMemory);
+        Assert.AreEqual(0UL, merged[vnpuId].DedicatedVideoMemory);
+        Assert.AreEqual(7987UL * 1024 * 1024, merged[vnpuId].SharedSystemMemory);
+
+        Assert.AreEqual((int)GpuEngineCategory.ThreeD, D3dkmtTelemetryReader.MapNodeCategory(1, "", isComputeOnly: false));
+        Assert.AreEqual((int)GpuEngineCategory.Decode, D3dkmtTelemetryReader.MapNodeCategory(4, "", isComputeOnly: false));
+        Assert.AreEqual((int)GpuEngineCategory.Compute, D3dkmtTelemetryReader.MapNodeCategory(0, "Compute", isComputeOnly: false));
+        Assert.AreEqual((int)GpuEngineCategory.Compute, D3dkmtTelemetryReader.MapNodeCategory(0, "", isComputeOnly: true));
+    }
+
     private sealed class StubCounter(string instanceName, Func<float> reader) : VmQueryService.IUsageCounter
     {
         public string InstanceName { get; } = instanceName;

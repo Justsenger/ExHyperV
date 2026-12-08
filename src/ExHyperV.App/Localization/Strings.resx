@@ -3942,7 +3942,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Host_Cpu_SocketLabel" xml:space="preserve"><value>CPU {0}</value></data>
   <data name="Host_Cpu_NumaLabel" xml:space="preserve"><value>NUMA {0}</value></data>
   <data name="Host_Cpu_IdleLabel" xml:space="preserve"><value>Idle</value></data>
-  <data name="Host_Mem_SingleNodeFallback" xml:space="preserve"><value>System memory pool</value></data>
+  <data name="Host_Mem_SingleNodeFallback" xml:space="preserve"><value>System memory</value></data>
   <data name="Host_Mem_RemoteBadge" xml:space="preserve"><value>Remote</value></data>
   <data name="Host_Mem_ModeAllocated" xml:space="preserve"><value>Allocated</value></data>
   <data name="Host_Mem_SystemTag" xml:space="preserve"><value>System</value></data>

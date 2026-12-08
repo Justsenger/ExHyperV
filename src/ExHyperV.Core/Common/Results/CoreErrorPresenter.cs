@@ -209,7 +209,7 @@ internal static class CoreErrorPresenter
             }
 
             bool preserveCallerSpecificText = source == ApiErrorSource.None
-                && exception == null
+                && (exception == null || exception is InvalidOperationException or NotSupportedException or ArgumentException)
                 && !string.IsNullOrWhiteSpace(rawError)
                 && !EmbeddedCodeTokenPattern.IsMatch(rawError)
                 && effectiveCode is CoreErrorCode.InvalidState
@@ -544,7 +544,7 @@ internal static class CoreErrorPresenter
         UnauthorizedAccessException => ApiErrorKind.AccessDenied,
         NotSupportedException => ApiErrorKind.Unsupported,
         ArgumentException or FormatException or OverflowException => ApiErrorKind.InvalidArgument,
-        InvalidOperationException => ApiErrorKind.InvalidState,
+        InvalidOperationException => ApiErrorKind.OperationFailed,
         _ => ApiErrorKind.OperationFailed
     };
 

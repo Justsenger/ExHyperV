@@ -3943,7 +3943,7 @@
   <data name="Host_Cpu_SocketLabel" xml:space="preserve"><value>CPU {0}</value></data>
   <data name="Host_Cpu_NumaLabel" xml:space="preserve"><value>NUMA {0}</value></data>
   <data name="Host_Cpu_IdleLabel" xml:space="preserve"><value>空闲</value></data>
-  <data name="Host_Mem_SingleNodeFallback" xml:space="preserve"><value>系统内存池</value></data>
+  <data name="Host_Mem_SingleNodeFallback" xml:space="preserve"><value>系统内存</value></data>
   <data name="Host_Mem_RemoteBadge" xml:space="preserve"><value>跨节点</value></data>
   <data name="Host_Mem_ModeAllocated" xml:space="preserve"><value>已分配</value></data>
   <data name="Host_Mem_SystemTag" xml:space="preserve"><value>系统</value></data>
