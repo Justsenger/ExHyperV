@@ -23,13 +23,18 @@ internal static class DxgiGpuMemory
             Marshal.ThrowExceptionForHR(Native.CreateDXGIFactory1(ref iid, out factory));
             if (factory == 0) throw new InvalidDataException(SR.Infra_DxgiFactoryInvalid);
             var enumerate = (delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)(*(nint**)factory)[12];
+            bool reachedEnumerationEnd = false;
             for (uint index = 0; index < 256; index++)
             {
                 nint adapter = 0;
                 try
                 {
                     int result = enumerate(factory, index, &adapter);
-                    if (result == unchecked((int)0x887A0002)) break; // DXGI_ERROR_NOT_FOUND
+                    if (result == unchecked((int)0x887A0002)) // DXGI_ERROR_NOT_FOUND
+                    {
+                        reachedEnumerationEnd = true;
+                        break;
+                    }
                     Marshal.ThrowExceptionForHR(result);
                     if (adapter == 0) throw new InvalidDataException(SR.Infra_DxgiAdapterInvalid);
                     var getDescription = (delegate* unmanaged[Stdcall]<nint, AdapterDescription*, int>)(*(nint**)adapter)[10];
@@ -57,6 +62,7 @@ internal static class DxgiGpuMemory
                 }
                 finally { Release(adapter); }
             }
+            if (!reachedEnumerationEnd) throw new InvalidDataException(SR.Infra_DxgiAdapterLimitExceeded);
 
             // ComputeOnly（如 NPU / MCDM）不在 DXGI 枚举中，补充通过 D3DKMTEnumAdapters3 读取真实共享内存上限。
             var wddmAdapters = D3dkmtTelemetryReader.EnumerateWddmAdapters();
