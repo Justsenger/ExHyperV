@@ -19,6 +19,8 @@ internal sealed class ConsoleIpcHostConnector(ConsoleIpcClient client) : IConsol
         (await client.InspectForConnectionAsync(vmId, Subject.Value, token).ConfigureAwait(false)).Snapshot;
     public IReadOnlyList<ConsoleDisplayMode> GetModes(Guid vmId) => client.Inspect(vmId, Subject.Value).Modes;
     public bool AllowsFallback(Guid vmId, string targetBackend) => client.AllowsFallback(vmId, targetBackend, Subject.Value);
+    public Task<bool> AllowsFallbackAsync(Guid vmId, string targetBackend, CancellationToken token) =>
+        client.AllowsFallbackAsync(vmId, targetBackend, Subject.Value, token);
     public IConsoleConnection Connect(ConsoleConnectionOptions options) => client.Session(options, client.Inspect(options.VmId, Subject.Value, wait: true, fresh: true));
     public async Task<IConsoleConnection> ConnectAsync(ConsoleConnectionOptions options, CancellationToken token) =>
         client.Session(options, await client.InspectForConnectionAsync(options.VmId, Subject.Value, token).ConfigureAwait(false));

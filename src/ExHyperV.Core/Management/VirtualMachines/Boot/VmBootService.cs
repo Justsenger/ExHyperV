@@ -348,7 +348,7 @@ public static partial class VmBootService
     {
         if (vmId == Guid.Empty)
             return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
-        return await Task.Run(async () =>
+        return await VmSettingsWriteLock.RunAsync(vmId, () => Task.Run(async () =>
         {
             try
             {
@@ -371,7 +371,7 @@ public static partial class VmBootService
                 return result;
             }
             catch (Exception ex) { return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed); }
-        });
+        }));
     }
 
     // ── 业务逻辑 ────────────────────────────────────────────────

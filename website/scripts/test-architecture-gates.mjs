@@ -1486,3 +1486,49 @@ test('G5-1: WoW visibilitychange sync, scroll selectors, and host/VM edit protec
     hostPageMod.resetHostToDemo();
   }
 });
+
+test('G5-2: WoW console tabs, telemetry WS generation, and VM device sessions enforce stale cleanup', async () => {
+  const sharedMod = await import(pathToFileURL(path.join(wowScriptsRoot, 'devices', 'shared.js')).href);
+  let gpuReleased = 0;
+  let pcieReleased = 0;
+  let trailingClears = 0;
+  const gpuTimer = setTimeout(() => {}, 60000);
+  const pcieTimer = setTimeout(() => {}, 60000);
+  const state = {
+    gpuDeployTimer: gpuTimer,
+    gpuBundleInspectTimer: null,
+    pcieTaskTimer: pcieTimer,
+    gpuLiveSession: { release: async () => { gpuReleased++; } },
+    gpuMode: 'deploying',
+    pcieMode: 'assigning',
+    pcieProgress: { liveSession: { release: async () => { pcieReleased++; } } },
+    pcieSelectedHostIds: ['PCI\\VEN_10DE']
+  };
+  sharedMod.cleanupVmDeviceSessions(state, (label, fn) => {
+    if (label === '' && fn === null) trailingClears++;
+  });
+  await Promise.resolve();
+  assert.equal(gpuReleased, 1);
+  assert.equal(pcieReleased, 1);
+  assert.equal(trailingClears, 1);
+  assert.equal(state.gpuLiveSession, null);
+  assert.equal(state.pcieProgress, null);
+  assert.equal(state.gpuMode, 'list');
+  assert.equal(state.pcieMode, 'list');
+  assert.deepEqual(state.pcieSelectedHostIds, []);
+
+  const vmListSrc = fs.readFileSync(path.join(wowScriptsRoot, 'app', 'vm-list.js'), 'utf8');
+  assert.ok(vmListSrc.includes('cleanupVmDeviceSessions(appCtx.state, appCtx.setPageTabsTrailingAction)'),
+    'vm-list.js must release GPU/PCIe workflow sessions when switching VMs');
+
+  const serverAdapterSrc = fs.readFileSync(path.join(wowScriptsRoot, 'server-adapter.js'), 'utf8');
+  assert.ok(serverAdapterSrc.includes('let telemetryGeneration = 0;'), 'server-adapter.js missing telemetryGeneration counter');
+  assert.ok(serverAdapterSrc.includes('gen !== telemetryGeneration'), 'syncTelemetrySubscription must discard superseded WebSocket');
+  assert.ok(serverAdapterSrc.includes('adapterState.telemetrySocket !== sock'), 'telemetry WS listeners must reject stale sockets');
+
+  const consoleSrc = fs.readFileSync(path.join(wowScriptsRoot, 'ui-design-console.js'), 'utf8');
+  assert.ok(consoleSrc.includes('const isMicStillActive = () =>'), 'startSessionMicrophone missing active guard');
+  assert.ok(consoleSrc.includes('consoleState.activeVmId !== session.id'), 'startSessionConnecting must guard against inactive tab');
+  assert.ok(consoleSrc.includes("const hadPending = Boolean(s.ws || s.connectTimer || s.liveStreamActive || s.connState === 'connecting');"),
+    'openTab must close inactive sessions unconditionally including pending resolveLiveConnection');
+});

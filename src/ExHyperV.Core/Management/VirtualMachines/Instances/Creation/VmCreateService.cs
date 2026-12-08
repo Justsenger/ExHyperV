@@ -274,11 +274,7 @@ namespace ExHyperV.Services
 
                 // 新建磁盘：VhdPath 存的是文件夹（手选目录，或默认的 VM 目录），vhdx 文件名恒取最终 VM 名。
                 // 磁盘路径随冲突避让后的名称解析；已有磁盘始终按调用方指定的路径挂接。
-                if (p.DiskMode == 0)
-                {
-                    effectiveVhdPath = p.GetDiskPath(finalVmName)!;
-                }
-                else if (p.DiskMode == 1 && p.CreateDifferencingDisk)
+                if (p.DiskMode == 0 || (p.DiskMode == 1 && p.CreateDifferencingDisk))
                 {
                     string diskFolder = p.GetNewDiskDirectory(finalVmName);
                     if (VmCreationDirectory.TryCreateLeaf(diskFolder))

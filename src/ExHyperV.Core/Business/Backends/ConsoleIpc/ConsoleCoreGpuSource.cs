@@ -36,7 +36,7 @@ internal sealed class ConsoleCoreGpuSource : IConsoleGpuSource
         internal Delivery(NativeBinderDelegate binder)
         {
             (take, requestCpu, close) = binder(() => Available?.Invoke());
-            mutexGuard = new KeyedMutexGuard(requestCpu);
+            mutexGuard = new KeyedMutexGuard(() => Volatile.Read(ref disposed) == 0 ? requestCpu() : 0UL);
         }
 
         public ConsoleGpuFrame? TakeLatest()
@@ -49,8 +49,7 @@ internal sealed class ConsoleCoreGpuSource : IConsoleGpuSource
             var frame = new ConsoleGpuFrame(f.Adapter, f.Epoch, slot, f.Sequence, width, height, f.Handle, f.ReadKey, f.ReturnKey);
             if (f.ReadKey != f.ReturnKey && !f.Handle.IsInvalid && !f.Handle.IsClosed && mutexGuard.TryRetain())
             {
-                frame.SetDisposeFallback(() =>
-                    mutexGuard.ReturnIfUnclaimedAndRelease(f.Adapter, f.Epoch, slot, frame.Texture, f.ReadKey, f.ReturnKey));
+                frame.SetDisposeFallback(() => mutexGuard.ReturnIfUnclaimedAndRelease(frame));
             }
             return frame;
         }
@@ -69,8 +68,9 @@ internal sealed class ConsoleCoreGpuSource : IConsoleGpuSource
 
     // Ensures a handed-out KeyedMutex slot is returned to ReturnKey if a consumer disposes
     // ConsoleGpuFrame before performing AcquireSync(ReadKey) -> ReleaseSync(ReturnKey).
-    private sealed unsafe class KeyedMutexGuard(Func<ulong> fallbackRequestCpu)
+    internal sealed unsafe class KeyedMutexGuard(Func<ulong> fallbackRequestCpu)
     {
+        private const int KeyedMutexReturnWaitMs = 16;
         private static readonly Guid IidID3D11Device1 = new("a04bfb29-08ef-43d6-a49c-a9bdbdcbe686");
         private static readonly Guid IidID3D11Texture2D = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
         private static readonly Guid IidIDXGIKeyedMutex = new("9d8e1289-d7b3-465f-8126-250e349af85d");
@@ -92,22 +92,16 @@ internal sealed class ConsoleCoreGpuSource : IConsoleGpuSource
             }
         }
 
-        internal void ReturnIfUnclaimedAndRelease(
-            long adapterLuid,
-            ulong epoch,
-            int slot,
-            SafeFileHandle textureHandle,
-            ulong readKey,
-            ulong returnKey)
+        internal void ReturnIfUnclaimedAndRelease(ConsoleGpuFrame frame)
         {
             bool fallbackToCpu = false;
             try
             {
-                if (!textureHandle.IsInvalid && !textureHandle.IsClosed && readKey != returnKey)
+                if (!frame.IsSlotReturned && !frame.Texture.IsInvalid && !frame.Texture.IsClosed && frame.ReadKey != frame.ReturnKey)
                 {
                     lock (gate)
                     {
-                        if (!TryReturnSlotLocked(adapterLuid, epoch, slot, textureHandle, readKey, returnKey))
+                        if (!TryReturnSlotLocked(frame.AdapterLuid, frame.Epoch, frame.Slot, frame.Texture, frame.ReadKey, frame.ReturnKey))
                             fallbackToCpu = true;
                     }
                 }
@@ -156,16 +150,16 @@ internal sealed class ConsoleCoreGpuSource : IConsoleGpuSource
                 cachedSlots[slot] = entry;
             }
 
-            // 0 ms probe: succeeds ONLY if the consumer never acquired ReadKey!
-            int acquireHr = ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(entry.Mutex, 8))(entry.Mutex, readKey, 0);
+            // Consumer never marked ReleaseSync(ReturnKey). Wait up to 16ms for producer GPU completion
+            // before handing the slot back to ReturnKey; any remaining timeout/abandonment falls back to CPU.
+            int acquireHr = ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(entry.Mutex, 8))(entry.Mutex, readKey, KeyedMutexReturnWaitMs);
             if (acquireHr == 0)
             {
                 int releaseHr = ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(entry.Mutex, 9))(entry.Mutex, returnKey);
                 return releaseHr >= 0;
             }
 
-            // 0x102 (WAIT_TIMEOUT) means the consumer already acquired ReadKey and released ReturnKey (or producer moved on).
-            return acquireHr == 0x102;
+            return false;
         }
 
         private bool EnsureDeviceLocked(long adapterLuid)

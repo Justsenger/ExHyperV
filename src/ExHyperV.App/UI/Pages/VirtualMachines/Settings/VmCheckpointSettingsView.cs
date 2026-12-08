@@ -216,7 +216,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         SetFullscreen(false);
         CloseRenameEditor();
         dialog?.Hide();
-        await Task.WhenAll(operation, silentOperation);
+        await operation;
+        await UiEvent.WaitBoundedAsync(silentOperation, UiEvent.ShutdownDrainTimeout, "Checkpoints.SilentOperation");
         if (stopFailures.Count == 0) return;
 
         string failure = string.Join(Environment.NewLine, stopFailures);

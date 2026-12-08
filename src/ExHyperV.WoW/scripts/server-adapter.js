@@ -723,6 +723,7 @@ export function createServerAdapter(hooks = {}) {
   let lastVisibilityResumeAt = 0;
   let telemetryPausedByVisibility = false;
   let desiredTelemetryArgs = null;
+  let telemetryGeneration = 0;
   let visibilityHandler = null;
   const FAST_POLL_MS = 4000;
   const SLOW_POLL_MS = 16000;
@@ -1026,6 +1027,7 @@ export function createServerAdapter(hooks = {}) {
   }
 
   function closeTelemetrySocket() {
+    telemetryGeneration++;
     if (adapterState.telemetryRetryTimer) {
       clearTimeout(adapterState.telemetryRetryTimer);
       adapterState.telemetryRetryTimer = null;
@@ -3034,21 +3036,22 @@ export function createServerAdapter(hooks = {}) {
     }
 
     closeTelemetrySocket();
+    const gen = ++telemetryGeneration;
     try {
       const sock = await client.openWebSocket('telemetry');
-      if (adapterState.mode !== 'live') {
-        sock.close();
+      if (gen !== telemetryGeneration || adapterState.mode !== 'live' || !client.isConnected) {
+        try { sock.close(); } catch {}
         return;
       }
       adapterState.telemetrySocket = sock;
       adapterState.telemetryKey = nextKey;
       sock.addEventListener('open', () => {
-        if (adapterState.mode === 'live' && sock.readyState === 1) {
+        if (adapterState.telemetrySocket === sock && adapterState.mode === 'live' && sock.readyState === 1) {
           sock.send(nextKey);
         }
       });
       sock.addEventListener('message', (ev) => {
-        if (typeof ev.data !== 'string') return;
+        if (adapterState.telemetrySocket !== sock || typeof ev.data !== 'string') return;
         try {
           applyTelemetryPacket(JSON.parse(ev.data));
         } catch {}

@@ -343,12 +343,14 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         await CloseSettings();
         stopped = true;
         Stop();
-        await Task.WhenAll(work.Concat(settingsWork).ToArray());
-        if (sharedQuery is { } query)
-        {
-            sharedQuery = null;
-            await query.DisposeAsync();
-        }
+        var drainTask = Task.WhenAll(work.Concat(settingsWork).ToArray());
+        var query = sharedQuery;
+        sharedQuery = null;
+        await UiEvent.WaitBoundedAsync(drainTask, UiEvent.ShutdownDrainTimeout, nameof(VmDashboardView));
+        if (drainTask.IsCompleted)
+            await UiEvent.DisposeAsyncBounded(query, $"{nameof(VmDashboardView)}.VmQuery");
+        else
+            UiEvent.DisposeAfter(drainTask, query);
         telemetryHistory.Clear();
     }
 
@@ -492,8 +494,17 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             long started = Stopwatch.GetTimestamp();
             if (displayedConfiguration == null)
             {
-                await using var initialQuery = new VmQueryService();
-                var first = await Task.Run(() => initialQuery.QueryAsync(new VmQueryRequest(FirstSampleFields, (Guid[])[id]), token), token);
+                var initialQuery = new VmQueryService();
+                var initialTask = Task.Run(() => initialQuery.QueryAsync(new VmQueryRequest(FirstSampleFields, (Guid[])[id]), token), token);
+                ApiResponse<VmQueryResult> first;
+                try
+                {
+                    first = await initialTask.WaitAsync(token);
+                }
+                finally
+                {
+                    UiEvent.DisposeAfter(initialTask, initialQuery);
+                }
                 token.ThrowIfCancellationRequested();
                 if (first.HasData && first.Data!.VirtualMachines.FirstOrDefault() is { } basic)
                 {
@@ -558,12 +569,14 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     if (diskSizeTargets.Length > 0)
                         lastDiskFileSizePoll = queryStarted;
                 }
-                var (metrics, diskSizes) = await Task.Run(async () =>
+                var sampleTask = Task.Run(async () =>
                 {
                     var sampleResult = await query.QueryAsync(new VmQueryRequest(fields, (Guid[])[id]), token);
                     var observedSizes = diskSizeTargets.Length > 0 ? ReadDiskFileSizes(diskSizeTargets) : null;
                     return (sampleResult, observedSizes);
                 }, token);
+                using var sampleCancelReg = token.Register(() => UiEvent.ObserveFault(sampleTask, "DashboardSample"));
+                var (metrics, diskSizes) = await sampleTask.WaitAsync(token);
                 var queryElapsed = Stopwatch.GetElapsedTime(queryStarted);
                 token.ThrowIfCancellationRequested();
                 if (diskSizes is { Count: > 0 } && current?.Id == id)
@@ -699,7 +712,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         {
             warmupSubscription?.Dispose();
             source.Cancel();
-            try { await Task.WhenAll(previewWork, detailWork); }
+            try { await UiEvent.WaitBoundedAsync(Task.WhenAll(previewWork, detailWork), UiEvent.ShutdownDrainTimeout, "Dashboard.DetailDrain"); }
             finally
             {
                 if (acquired) queryGate.Release();
@@ -722,8 +735,17 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             if (cache != null) row = await cache.LoadDetailsAsync(id, token);
             else
             {
-                await using var query = new VmQueryService();
-                var response = await Task.Run(() => query.QueryAsync(new VmQueryRequest(ConfigurationFields, (Guid[])[id]), token), token);
+                var query = new VmQueryService();
+                var responseTask = Task.Run(() => query.QueryAsync(new VmQueryRequest(ConfigurationFields, (Guid[])[id]), token), token);
+                ApiResponse<VmQueryResult> response;
+                try
+                {
+                    response = await responseTask.WaitAsync(token);
+                }
+                finally
+                {
+                    UiEvent.DisposeAfter(responseTask, query);
+                }
                 if (!response.HasData) throw new InvalidOperationException(
                     response.Success ? L10n.Get("Dash_ReadVmError") : CoreMessageResolver.ResolveError(response));
                 row = response.Data!.VirtualMachines.FirstOrDefault()
@@ -839,7 +861,17 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         try
         {
             int expectedRev = cache?.GetRevision(id) ?? 0;
-            var result = await Task.Run(() => query.QueryAsync(new VmQueryRequest(ConfigurationFields, (Guid[])[id]), token), token);
+            var queryTask = Task.Run(() => query.QueryAsync(new VmQueryRequest(ConfigurationFields, (Guid[])[id]), token), token);
+            ApiResponse<VmQueryResult> result;
+            try
+            {
+                result = await queryTask.WaitAsync(token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                UiEvent.ObserveFault(queryTask, "DashboardRevalidate");
+                throw;
+            }
             token.ThrowIfCancellationRequested();
             if (stopped || !IsLoaded || current?.Id != id || !result.HasData) return;
             if (result.Data!.VirtualMachines.FirstOrDefault() is not { } row) return;

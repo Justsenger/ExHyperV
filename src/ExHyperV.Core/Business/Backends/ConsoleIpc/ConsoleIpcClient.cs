@@ -258,13 +258,26 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
         return modes;
     }
 
-    internal bool AllowsFallback(Guid vm, string backend, string subject)
+    internal bool AllowsFallback(Guid vm, string backend, string subject) =>
+        Task.Run(() => AllowsFallbackAsync(vm, backend, subject)).GetAwaiter().GetResult();
+
+    internal async Task<bool> AllowsFallbackAsync(Guid vm, string backend, string subject, CancellationToken token = default)
     {
         ConsoleIpcChannel? pipe;
         lock (gate) pipe = control;
         if (pipe == null || backend != "RdpEnhanced") return false;
-        using var r = pipe.Call(IpcMessage.AllowsFallback, 0, w => { Target(w, vm, subject); w.Text(backend); }).GetAwaiter().GetResult();
-        return r.Flag();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(2));
+        try
+        {
+            using var r = await pipe.Call(IpcMessage.AllowsFallback, 0, w => { Target(w, vm, subject); w.Text(backend); }, deadline.Token)
+                .ConfigureAwait(false);
+            return r.Flag();
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            return false;
+        }
     }
 
     internal ConsoleIpcSession Session(ConsoleConnectionOptions options, IpcAccess access)

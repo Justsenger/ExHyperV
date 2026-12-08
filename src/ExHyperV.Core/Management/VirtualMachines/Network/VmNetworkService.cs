@@ -488,85 +488,90 @@ public static partial class VmNetworkService
         Guid vmId, VmNetworkAdapter adapter, Guid? switchId)
     {
         ArgumentNullException.ThrowIfNull(adapter);
+        if (vmId == Guid.Empty)
+            return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         bool isConnected = adapter.IsConnected;
         string adapterId = adapter.Id;
         if (isConnected && (switchId is null || switchId == Guid.Empty))
             return ApiResponse.Fail(SR.Network_ConnectTargetSwitchGuidRequired, kind: ApiErrorKind.InvalidArgument);
-        var ownership = await ValidateAdapterOwnershipAsync(vmId, adapterId);
-        if (!ownership.Success)
-            return ownership;
-        string? switchPath = null;
-        if (isConnected)
+        return await VmSettingsWriteLock.RunAsync(vmId, async () =>
         {
-            var selected = await WmiApi.QueryFirstAsync(
-                $"SELECT * FROM Msvm_VirtualEthernetSwitch WHERE Name = '{switchId:D}'", obj => obj.Path.Path);
-            if (!selected.Success) return Failure(selected);
-            if (!selected.HasData || string.IsNullOrEmpty(selected.Data))
-                return ApiResponse.Fail(SR.Network_SelectedSwitchNotFound, kind: ApiErrorKind.NotFound);
-            switchPath = selected.Data;
-        }
-
-        string escapedId = WmiApi.Escape(adapterId);
-
-        var portState = await WmiApi.QueryFirstAsync(
-            $"SELECT * FROM {PortSettingClass(adapterId)} WHERE InstanceID = '{escapedId}'",
-            port =>
+            var ownership = await ValidateAdapterOwnershipAsync(vmId, adapterId);
+            if (!ownership.Success)
+                return ownership;
+            string? switchPath = null;
+            if (isConnected)
             {
-                using var allocation = port.GetRelated("Msvm_EthernetPortAllocationSettingData")
-                    .Cast<ManagementObject>().FirstOrDefault();
-                if (allocation == null) return (PortPath: port.Path.Path, AllocXml: (string?)null);
+                var selected = await WmiApi.QueryFirstAsync(
+                    $"SELECT * FROM Msvm_VirtualEthernetSwitch WHERE Name = '{switchId:D}'", obj => obj.Path.Path);
+                if (!selected.Success) return Failure(selected);
+                if (!selected.HasData || string.IsNullOrEmpty(selected.Data))
+                    return ApiResponse.Fail(SR.Network_SelectedSwitchNotFound, kind: ApiErrorKind.NotFound);
+                switchPath = selected.Data;
+            }
 
-                allocation["EnabledState"] = (ushort)(isConnected ? 2 : 3);
+            string escapedId = WmiApi.Escape(adapterId);
 
-                if (isConnected) allocation["HostResource"] = new[] { switchPath! };
+            var portState = await WmiApi.QueryFirstAsync(
+                $"SELECT * FROM {PortSettingClass(adapterId)} WHERE InstanceID = '{escapedId}'",
+                port =>
+                {
+                    using var allocation = port.GetRelated("Msvm_EthernetPortAllocationSettingData")
+                        .Cast<ManagementObject>().FirstOrDefault();
+                    if (allocation == null) return (PortPath: port.Path.Path, AllocXml: (string?)null);
 
-                return (PortPath: port.Path.Path, AllocXml: (string?)allocation.GetText(TextFormat.CimDtd20));
+                    allocation["EnabledState"] = (ushort)(isConnected ? 2 : 3);
+
+                    if (isConnected) allocation["HostResource"] = new[] { switchPath! };
+
+                    return (PortPath: port.Path.Path, AllocXml: (string?)allocation.GetText(TextFormat.CimDtd20));
+                });
+
+            if (!portState.Success) return Failure(portState);
+            if (!portState.HasData || string.IsNullOrEmpty(portState.Data.PortPath))
+                return ApiResponse.Fail(Properties.Resources.Error_Net_AllocNotFound, kind: ApiErrorKind.NotFound);
+
+            if (!string.IsNullOrEmpty(portState.Data.AllocXml))
+            {
+                return await WmiApi.InvokeAsync(
+                    ServiceWql,
+                    "ModifyResourceSettings",
+                    p => p["ResourceSettings"] = new string[] { portState.Data.AllocXml! });
+            }
+
+            if (!isConnected) return ApiResponse.Ok();
+
+            string? settingsPath = await Task.Run(() =>
+            {
+                using var vm = WmiApi.GetVmComputerSystem(vmId);
+                using var settings = vm is null ? null : WmiApi.GetVmSettings(vm);
+                return settings?.Path?.Path;
             });
+            if (string.IsNullOrEmpty(settingsPath))
+                return ApiResponse.Fail(SR.Network_VmConfigReadFailed, kind: ApiErrorKind.OperationFailed);
 
-        if (!portState.Success) return Failure(portState);
-        if (!portState.HasData || string.IsNullOrEmpty(portState.Data.PortPath))
-            return ApiResponse.Fail(Properties.Resources.Error_Net_AllocNotFound, kind: ApiErrorKind.NotFound);
+            var templateXml = await WmiApi.QueryFirstAsync(
+                $"SELECT * FROM {VmNetworkAdapterCreation.AllocationClass} WHERE InstanceID LIKE '%Default%'",
+                allocation =>
+                {
+                    allocation["Parent"] = portState.Data.PortPath;
+                    allocation["EnabledState"] = (ushort)2;
+                    allocation["HostResource"] = new[] { switchPath! };
+                    return allocation.GetText(TextFormat.CimDtd20);
+                });
+            if (!templateXml.Success) return Failure(templateXml);
+            if (!templateXml.HasData || string.IsNullOrEmpty(templateXml.Data))
+                return ApiResponse.Fail(SR.Network_ConnectionTemplateNotFound, kind: ApiErrorKind.NotFound);
 
-        if (!string.IsNullOrEmpty(portState.Data.AllocXml))
-        {
             return await WmiApi.InvokeAsync(
                 ServiceWql,
-                "ModifyResourceSettings",
-                p => p["ResourceSettings"] = new string[] { portState.Data.AllocXml! });
-        }
-
-        if (!isConnected) return ApiResponse.Ok();
-
-        string? settingsPath = await Task.Run(() =>
-        {
-            using var vm = WmiApi.GetVmComputerSystem(vmId);
-            using var settings = vm is null ? null : WmiApi.GetVmSettings(vm);
-            return settings?.Path?.Path;
+                "AddResourceSettings",
+                p =>
+                {
+                    p["AffectedConfiguration"] = settingsPath;
+                    p["ResourceSettings"] = new string[] { templateXml.Data! };
+                });
         });
-        if (string.IsNullOrEmpty(settingsPath))
-            return ApiResponse.Fail(SR.Network_VmConfigReadFailed, kind: ApiErrorKind.OperationFailed);
-
-        var templateXml = await WmiApi.QueryFirstAsync(
-            $"SELECT * FROM {VmNetworkAdapterCreation.AllocationClass} WHERE InstanceID LIKE '%Default%'",
-            allocation =>
-            {
-                allocation["Parent"] = portState.Data.PortPath;
-                allocation["EnabledState"] = (ushort)2;
-                allocation["HostResource"] = new[] { switchPath! };
-                return allocation.GetText(TextFormat.CimDtd20);
-            });
-        if (!templateXml.Success) return Failure(templateXml);
-        if (!templateXml.HasData || string.IsNullOrEmpty(templateXml.Data))
-            return ApiResponse.Fail(SR.Network_ConnectionTemplateNotFound, kind: ApiErrorKind.NotFound);
-
-        return await WmiApi.InvokeAsync(
-            ServiceWql,
-            "AddResourceSettings",
-            p =>
-            {
-                p["AffectedConfiguration"] = settingsPath;
-                p["ResourceSettings"] = new string[] { templateXml.Data! };
-            });
     }
 
     /// <summary>在要求接通网卡时检查是否存在可选虚拟交换机。</summary>
@@ -606,37 +611,41 @@ public static partial class VmNetworkService
         Guid vmId, VmNetworkAdapter adapter, string newMac)
     {
         ArgumentNullException.ThrowIfNull(adapter);
-        var ownership = await ValidateAdapterOwnershipAsync(vmId, adapter.Id);
-        if (!ownership.Success)
-            return ownership;
+        if (vmId == Guid.Empty)
+            return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         string? norm = string.IsNullOrWhiteSpace(newMac) ? string.Empty : VmNetworkService.NormalizeStaticMac(newMac);
         if (norm == null)
             return ApiResponse.Fail(Properties.Resources.Error_Net_MacInvalid, kind: ApiErrorKind.InvalidArgument);
+        string adapterId = adapter.Id;
+        return await VmSettingsWriteLock.RunAsync(vmId, async () =>
+        {
+            var ownership = await ValidateAdapterOwnershipAsync(vmId, adapterId);
+            if (!ownership.Success)
+                return ownership;
 
-        var state = await WmiApi.QueryFirstAsync(
-            $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
-            obj => VmMapper.MapState(Convert.ToUInt16(obj["EnabledState"])));
-        if (!state.Success) return Failure(state);
-        if (!state.HasData)
-            return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
-        var condition = GetMacModificationCondition(state.Data);
-        if (!condition.CanModify) return condition.ToResponse();
+            var state = await WmiApi.QueryFirstAsync(
+                $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
+                obj => VmMapper.MapState(Convert.ToUInt16(obj["EnabledState"])));
+            if (!state.Success) return Failure(state);
+            if (!state.HasData)
+                return ApiResponse.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound);
+            var condition = GetMacModificationCondition(state.Data);
+            if (!condition.CanModify) return condition.ToResponse();
 
-        bool toStatic = norm.Length == 12;
-        string safeId = adapter.Id.Replace(@"\", @"\\").Replace("'", "\\'");
+            bool toStatic = norm.Length == 12;
+            string safeId = adapterId.Replace(@"\", @"\\").Replace("'", "\\'");
 
-        // 按网卡类型派发到对应 setting 类(旧版=Emulated、合成=Synthetic;段数判断见 PortSettingClass)，一次定位、错误即真因。
-        var result = await WmiApi.WithObjectAsync(
-            wql: $"SELECT * FROM {PortSettingClass(adapter.Id)} WHERE InstanceID = '{safeId}'",
-            modifier: obj =>
-            {
-                obj["StaticMacAddress"] = toStatic;
-                if (toStatic) obj["Address"] = norm;
-            },
-            submitMethod: "ModifyResourceSettings", submitParamName: "ResourceSettings",
-            wrapInArray: true, serviceWql: ServiceWql);
-
-        return result;
+            // 按网卡类型派发到对应 setting 类(旧版=Emulated、合成=Synthetic;段数判断见 PortSettingClass)，一次定位、错误即真因。
+            return await WmiApi.WithObjectAsync(
+                wql: $"SELECT * FROM {PortSettingClass(adapterId)} WHERE InstanceID = '{safeId}'",
+                modifier: obj =>
+                {
+                    obj["StaticMacAddress"] = toStatic;
+                    if (toStatic) obj["Address"] = norm;
+                },
+                submitMethod: "ModifyResourceSettings", submitParamName: "ResourceSettings",
+                wrapInArray: true, serviceWql: ServiceWql);
+        });
     }
 
     /// <summary>只修改本次选择的VLAN字段；同字段按本次值覆盖。</summary>

@@ -599,4 +599,80 @@ public sealed class VmStorageMaintenanceTests
         Assert.AreSame(rawVbsOff, VmSecurityService.MapVtpmPolicyFailure(VtpmPolicy.VirtualizationBasedSecurityOptOut, true, rawVbsOff));
         Assert.AreSame(rawVbsOff, VmSecurityService.MapVtpmPolicyFailure(VtpmPolicy.BindToHostTpm, false, rawVbsOff));
     }
+
+    [TestMethod]
+    public async Task RemoveSelectedDriveCoreAsync_StalePassthroughSkipsHostDiskRestoreAndLiveMismatchAborts()
+    {
+        Guid vmId = Guid.NewGuid();
+        var controller = new VmStorageResourceIdentity("ctrl-scsi", "Msvm_ResourceAllocationSettingData.InstanceID=\"ctrl-scsi\"", 6, "cfg", "0", "Microsoft:Hyper-V:Synthetic SCSI Controller", []);
+        var slot = new VmStorageResourceIdentity("slot-phys", "Msvm_ResourceAllocationSettingData.InstanceID=\"slot-phys\"", 17, "ctrl-scsi", "0", "Microsoft:Hyper-V:Physical Disk Drive", ["Msvm_DiskDrive.DeviceID=\"\\\\\\\\.\\\\PHYSICALDRIVE2\""]);
+
+        // 1. Stale passthrough (PhysicalDisk == null, IsPassthroughStale == true): removes slot without touching host Disk 2.
+        var staleSelection = new VmStorageSelection(vmId, controller, slot, [], physicalDisk: null);
+        var staleDrive = new VmStorageAttachment
+        {
+            DriveType = "HardDisk",
+            DiskType = "Physical",
+            ControllerType = "SCSI",
+            DiskNumber = 2,
+            IsPassthroughStale = true
+        };
+        staleDrive.AttachSelection(staleSelection);
+
+        var removedPaths = new List<string>();
+        bool inventoryRemoved = false;
+        var staleResult = await HostDiskService.WithDiskLockAsync(2, () =>
+            RemoveSelectedDriveCoreAsync(
+                vmId,
+                staleDrive,
+                _ => throw new AssertFailedException("Stale passthrough must not inspect replacement host disk."),
+                () => Task.FromResult(ApiResponse<int>.Ok(3)), // PoweredOff
+                () => Task.FromResult(ApiResponse<List<VmStorageAttachment>>.Ok(inventoryRemoved ? [] : [staleDrive])),
+                path =>
+                {
+                    removedPaths.Add(path);
+                    inventoryRemoved = true;
+                    return Task.FromResult(ApiResponse.Ok());
+                },
+                (_, _) => throw new AssertFailedException("Stale passthrough must not clear ReadOnly on replacement host disk."),
+                (_, _) => throw new AssertFailedException("Stale passthrough must not bring replacement host disk Online.")));
+
+        Assert.IsTrue(staleResult.Success, staleResult.Error);
+        CollectionAssert.AreEqual(new[] { slot.ObjectPath }, removedPaths);
+
+        // 2. Live passthrough where host disk identity changed before removal -> Conflict before touching VM or disk.
+        var originalSnapshot = new HostDiskSnapshot(2, "UID-ORIG", "SER-ORIG", 64L * GiB, true, true, false, false);
+        var replacementSnapshot = new HostDiskSnapshot(2, "UID-OTHER", "SER-OTHER", 64L * GiB, false, false, false, false);
+        var liveSelection = new VmStorageSelection(vmId, controller, slot, [], physicalDisk: originalSnapshot);
+        var liveDrive = new VmStorageAttachment
+        {
+            DriveType = "HardDisk",
+            DiskType = "Physical",
+            ControllerType = "SCSI",
+            DiskNumber = 2,
+            IsPassthroughStale = false
+        };
+        liveDrive.AttachSelection(liveSelection);
+
+        var mismatchResult = await HostDiskService.WithDiskLockAsync(2, () =>
+            RemoveSelectedDriveCoreAsync(
+                vmId,
+                liveDrive,
+                _ => Task.FromResult(ApiResponse<HostDiskSnapshot>.Ok(replacementSnapshot)),
+                () => throw new AssertFailedException("Identity mismatch must abort before querying VM state."),
+                () => Task.FromResult(ApiResponse<List<VmStorageAttachment>>.Ok([liveDrive])),
+                _ => throw new AssertFailedException("Identity mismatch must not remove VM storage."),
+                (_, _) => Task.FromResult(ApiResponse.Ok()),
+                (_, _) => Task.FromResult(ApiResponse.Ok())));
+
+        Assert.IsFalse(mismatchResult.Success);
+        Assert.AreEqual(ApiErrorKind.Conflict, mismatchResult.ErrorKind);
+
+        // Static gate: BuildStorageItems must guard host osDiskMap metadata binding with !driveItem.IsPassthroughStale.
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "ExHyperV.Core"))) dir = dir.Parent;
+        Assert.IsNotNull(dir);
+        string storageSrc = File.ReadAllText(Path.Combine(dir.FullName, "src", "ExHyperV.Core", "Management", "VirtualMachines", "Storage", "VmStorageService.cs"));
+        Assert.Contains("!driveItem.IsPassthroughStale && osDiskMap != null", storageSrc);
+    }
 }

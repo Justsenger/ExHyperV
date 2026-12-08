@@ -195,7 +195,7 @@ public static class VmPcieService
         if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         var preflight = await CheckPoweredOffAsync(vmId).ConfigureAwait(false);
         if (!preflight.Success) return preflight;
-        async Task<ApiResponse> ApplyAsync()
+        Task<ApiResponse> ApplyAsync() => VmSettingsWriteLock.RunAsync(vmId, async () =>
         {
             // VMMS 的呈现配置 setter 拒绝活动 worker 和保存状态；这不是 DDA 分配的限制。
             var condition = await CheckPoweredOffAsync(vmId);
@@ -221,7 +221,7 @@ public static class VmPcieService
                 submitParamName: "ComponentSettings",
                 wrapInArray: true,
                 serviceWql: VsmsWql);
-        }
+        });
 
         return await HostAzureFeatureSetService.RunTemporarilyEnabledAsync(ApplyAsync);
     }
@@ -237,44 +237,50 @@ public static class VmPcieService
         if (vmId == Guid.Empty || device == null || !Enum.IsDefined(mode)) return ApiResponse.Fail(SR.Pcie_VmDeviceOrGuestModeInvalid, kind: ApiErrorKind.InvalidArgument);
         if (string.IsNullOrEmpty(device.WmiInstanceId))
             return ApiResponse.Fail(SR.Pcie_QueriedDeviceRequired, kind: ApiErrorKind.InvalidArgument);
+        string requestedId = device.WmiInstanceId;
 
-        var current = await GetSettingsAsync(vmId);
-        if (!current.Success) return ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
-        var target = current.Data?.Devices.FirstOrDefault(item =>
-            string.Equals(item.WmiInstanceId, device.WmiInstanceId, StringComparison.OrdinalIgnoreCase));
-        if (target is null) return ApiResponse.Fail(SR.Pcie_DeviceNotOwnedByVm, kind: ApiErrorKind.Conflict);
-        if (!target.GuestModeAvailable) return ApiResponse.Fail(SR.Pcie_GuestModeModifyUnsupported, kind: ApiErrorKind.Unsupported);
-        var state = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
-        if (!state.HasData) return state.Success ? ApiResponse.Fail(SR.Common_VmNotLocated, kind: ApiErrorKind.NotFound)
-            : ApiResponse.FromFailure(state);
-        var condition = GetDeviceModeModificationCondition(target, state.Data.State, state.Data.Generation);
-        if (!condition.CanModify) return condition.ToResponse();
-        return await SetDeviceModeAsync(target.WmiInstanceId, mode);
-    }
-
-    /// <summary>按内部设备实例标识修改 PCIe 设备的来宾模式。</summary>
-    /// <param name="instanceId">目标设备的 WMI 实例标识。</param>
-    /// <param name="mode">要配置的来宾设备模式，使用 VmPcieGuestMode 枚举值。</param>
-    /// <returns>WMI 修改结果；无效实例、状态限制或底层拒绝时失败。</returns>
-    internal static async Task<ApiResponse> SetDeviceModeAsync(
-        string instanceId, VmPcieGuestMode mode)
-    {
-        async Task<ApiResponse> ApplyAsync()
+        Task<ApiResponse> ApplyAsync() => VmSettingsWriteLock.RunAsync(vmId, async () =>
         {
-            string escapedId = WmiApi.Escape(instanceId);
-            return await WmiApi.WithObjectAsync(
-                $"SELECT * FROM Msvm_PciExpressSettingData WHERE InstanceID = '{escapedId}'",
-                obj => obj["GuestPciExpressMode"] = (byte)mode,
-                submitMethod: "ModifyResourceSettings",
-                submitParamName: "ResourceSettings",
-                wrapInArray: true,
-                serviceWql: VsmsWql);
-        }
+            var current = await GetSettingsAsync(vmId);
+            if (!current.Success) return ApiResponse.Fail(current.Error, current.Code, current.ErrorSource, current.Exception, current.ErrorKind);
+            var target = current.Data?.Devices.FirstOrDefault(item =>
+                string.Equals(item.WmiInstanceId, requestedId, StringComparison.OrdinalIgnoreCase));
+            if (target is null) return ApiResponse.Fail(SR.Pcie_DeviceNotOwnedByVm, kind: ApiErrorKind.Conflict);
+            if (!target.GuestModeAvailable) return ApiResponse.Fail(SR.Pcie_GuestModeModifyUnsupported, kind: ApiErrorKind.Unsupported);
+            var state = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
+            if (!state.HasData) return state.Success ? ApiResponse.Fail(SR.Common_VmNotLocated, kind: ApiErrorKind.NotFound)
+                : ApiResponse.FromFailure(state);
+            var condition = GetDeviceModeModificationCondition(target, state.Data.State, state.Data.Generation);
+            if (!condition.CanModify) return condition.ToResponse();
+            return await ModifyDeviceModeCoreAsync(target.WmiInstanceId, mode);
+        });
 
-        // 半虚拟化不依赖 AzureFeatureSet；只有标准 PCIe 仿真需要。
+        // 半虚拟化不依赖 AzureFeatureSet；只有标准 PCIe 仿真需要（先取宿主锁，再取 VM 写锁）。
         return mode == VmPcieGuestMode.Emulated
             ? await HostAzureFeatureSetService.RunTemporarilyEnabledAsync(ApplyAsync)
             : await ApplyAsync();
+    }
+
+    internal static Task<ApiResponse> SetDeviceModeAsync(
+        string instanceId, VmPcieGuestMode mode)
+    {
+        Task<ApiResponse> ApplyAsync() => ModifyDeviceModeCoreAsync(instanceId, mode);
+        return mode == VmPcieGuestMode.Emulated
+            ? HostAzureFeatureSetService.RunTemporarilyEnabledAsync(ApplyAsync)
+            : ApplyAsync();
+    }
+
+    private static Task<ApiResponse> ModifyDeviceModeCoreAsync(
+        string instanceId, VmPcieGuestMode mode)
+    {
+        string escapedId = WmiApi.Escape(instanceId);
+        return WmiApi.WithObjectAsync(
+            $"SELECT * FROM Msvm_PciExpressSettingData WHERE InstanceID = '{escapedId}'",
+            obj => obj["GuestPciExpressMode"] = (byte)mode,
+            submitMethod: "ModifyResourceSettings",
+            submitParamName: "ResourceSettings",
+            wrapInArray: true,
+            serviceWql: VsmsWql);
     }
 
     /// <summary>在引导配置中设置指定虚拟机是否启用 PCI Express。</summary>
@@ -290,15 +296,18 @@ public static class VmPcieService
     public static async Task<ApiResponse> SetBootPciExpressAsync(Guid vmId, bool enabled)
     {
         if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
-        var condition = await CheckPoweredOffAsync(vmId);
-        if (!condition.Success) return condition;
-        return await WmiApi.WithObjectAsync(
-            $"SELECT * FROM Msvm_VirtualSystemSettingData " +
-            $"WHERE {VmIdentity.SettingsPredicate(vmId)}",
-            obj => obj["BootPciExpress"] = enabled,
-            submitMethod: "ModifySystemSettings",
-            submitParamName: "SystemSettings",
-            serviceWql: VsmsWql);
+        return await VmSettingsWriteLock.RunAsync(vmId, async () =>
+        {
+            var condition = await CheckPoweredOffAsync(vmId);
+            if (!condition.Success) return condition;
+            return await WmiApi.WithObjectAsync(
+                $"SELECT * FROM Msvm_VirtualSystemSettingData " +
+                $"WHERE {VmIdentity.SettingsPredicate(vmId)}",
+                obj => obj["BootPciExpress"] = enabled,
+                submitMethod: "ModifySystemSettings",
+                submitParamName: "SystemSettings",
+                serviceWql: VsmsWql);
+        });
     }
 
     private static Task<ApiResponse<string>> GetVssdInstanceIdAsync(Guid vmId)

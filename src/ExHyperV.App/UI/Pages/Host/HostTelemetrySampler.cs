@@ -1,7 +1,9 @@
 
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
+using ExHyperV.Tools;
 
 namespace ExHyperV.App.UI.Pages.Host;
 
@@ -155,7 +157,15 @@ internal sealed class HostTelemetrySampler
         if (settingsTask != null) tasks.Add(settingsTask);
         if (numaTask != null) tasks.Add(numaTask);
 
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+        try
+        {
+            await Task.WhenAll(tasks).WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            UiEvent.ObserveAll(tasks, nameof(HostTelemetrySampler));
+            throw;
+        }
         cancellationToken.ThrowIfCancellationRequested();
 
         var sysInfo = sysTask != null ? await sysTask : null;
@@ -425,10 +435,17 @@ internal sealed class HostTelemetrySampler
             }
 
             VmQueryService? ownedQuery = reusableQuery == null ? new VmQueryService() : null;
-            await using var ownedScope = ownedQuery;
             var query = reusableQuery ?? ownedQuery!;
-            var res = await query.QueryAsync(new VmQueryRequest(fields.ToArray()), cancellationToken)
-                .ConfigureAwait(false);
+            Task<ApiResponse<VmQueryResult>> queryTask = query.QueryAsync(new VmQueryRequest(fields.ToArray()), cancellationToken);
+            ApiResponse<VmQueryResult> res;
+            try
+            {
+                res = await queryTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                UiEvent.DisposeAfter(queryTask, ownedQuery);
+            }
             if (!res.HasData)
             {
                 if (scope.IncludeVmNetwork) throw new InvalidOperationException(CoreMessageResolver.ResolveError(res));

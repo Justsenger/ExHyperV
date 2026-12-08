@@ -147,15 +147,23 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         inventoryCts?.Cancel();
         processorCts?.Cancel();
         deviceCts?.Cancel();
-        await Task.WhenAll(pendingOperations.Append(processorTask).Append(deviceTask).Append(inventoryTask).ToArray());
-        deviceTelemetry?.Dispose();
+        var drainTask = Task.WhenAll(pendingOperations.Append(processorTask).Append(deviceTask).Append(inventoryTask).ToArray());
+        var dev = deviceTelemetry;
         deviceTelemetry = null;
-        networkTelemetry?.Dispose();
+        var net = networkTelemetry;
         networkTelemetry = null;
-        if (hostVmQuery is { } vmQuery)
+        var vmQuery = hostVmQuery;
+        hostVmQuery = null;
+        await UiEvent.WaitBoundedAsync(drainTask, UiEvent.ShutdownDrainTimeout, nameof(HostPage));
+        if (deviceTask.IsCompleted)
         {
-            hostVmQuery = null;
-            await vmQuery.DisposeAsync();
+            dev?.Dispose();
+            net?.Dispose();
+            await UiEvent.DisposeAsyncBounded(vmQuery, $"{nameof(HostPage)}.VmQuery");
+        }
+        else
+        {
+            UiEvent.DisposeAfter(deviceTask, dev, net, vmQuery);
         }
     }
 
@@ -410,7 +418,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
                 if (showProgress && (RequiredSlicesForActiveView() & ~inventory.LoadedSlices) != HostInventorySlices.None)
                     LoadingBar.Visibility = Visibility.Visible;
                 var baseSnapshot = inventory;
-                var updated = await Task.Run(() => sampler.LoadSlicesAsync(baseSnapshot, remaining, token), token);
+                var updated = await Task.Run(() => sampler.LoadSlicesAsync(baseSnapshot, remaining, token), token).WaitAsync(token);
                 token.ThrowIfCancellationRequested();
                 if (!pageActive || stopping) return;
                 inventory = updated;
@@ -694,21 +702,43 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
     private async Task SampleProcessorLoopAsync(CancellationToken token)
     {
-        await using var cpu = await Task.Run(() => new HostCpuThreadMonitorService(), token);
-        var warmup = Stopwatch.StartNew();
-        do
+        var cpuTask = Task.Run(() => new HostCpuThreadMonitorService(), token);
+        HostCpuThreadMonitorService? cpu = null;
+        Task? sampleTask = null;
+        try
         {
-            var sample = await Task.Run(() => HostTelemetrySampler.SampleProcessorAndMemory(cpu), token);
-            token.ThrowIfCancellationRequested();
-            if (!stopping) overviewView.ApplyProcessorAndMemory(sample);
-            if (sample.CpuReport?.Sample.State == ExHyperV.Models.PerformanceSampleState.WarmingUp &&
-                warmup.Elapsed < SampleInterval)
+            cpu = await cpuTask.WaitAsync(token);
+            var warmup = Stopwatch.StartNew();
+            do
             {
-                await Task.Delay(150, token);
-                continue;
+                var currentSampleTask = Task.Run(() => HostTelemetrySampler.SampleProcessorAndMemory(cpu), token);
+                sampleTask = currentSampleTask;
+                var sample = await currentSampleTask.WaitAsync(token);
+                token.ThrowIfCancellationRequested();
+                if (!stopping) overviewView.ApplyProcessorAndMemory(sample);
+                if (sample.CpuReport?.Sample.State == ExHyperV.Models.PerformanceSampleState.WarmingUp &&
+                    warmup.Elapsed < SampleInterval)
+                {
+                    await Task.Delay(150, token);
+                    continue;
+                }
+                await WaitHostIntervalOrWakeAsync(isProcessor: true, token);
+            } while (!token.IsCancellationRequested);
+        }
+        finally
+        {
+            if (cpu != null)
+            {
+                if (sampleTask == null || sampleTask.IsCompleted)
+                    await UiEvent.DisposeAsyncBounded(cpu, "HostCpu");
+                else
+                    UiEvent.DisposeAfter(sampleTask, cpu);
             }
-            await WaitHostIntervalOrWakeAsync(isProcessor: true, token);
-        } while (!token.IsCancellationRequested);
+            else if (!cpuTask.IsCompleted)
+            {
+                UiEvent.DisposeResultAfter(cpuTask);
+            }
+        }
     }
 
     private async Task SampleDeviceLoopAsync(CancellationToken token)
@@ -726,7 +756,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
                 {
                     bool forced = Interlocked.Exchange(ref forceNextVmRefresh, 0) != 0;
                     bool refreshVms = forced || (tick++ % 2 == 0);
-                    var sample = await Task.Run(() => HostTelemetrySampler.SampleDevicesAsync(currentInv, devices, network, scope, refreshVms, token, vmQuery), token);
+                    var sample = await Task.Run(() => HostTelemetrySampler.SampleDevicesAsync(currentInv, devices, network, scope, refreshVms, token, vmQuery), token).WaitAsync(token);
                     token.ThrowIfCancellationRequested();
                     if (!stopping && ReferenceEquals(currentInv, inventory))
                     {

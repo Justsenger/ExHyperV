@@ -204,8 +204,7 @@ public sealed partial class VmAddView : UserControl
                 throw new InvalidOperationException(T("Wizard_CreateInProgressCloseBlocked"));
         }
         Deactivate();
-        try { await Task.WhenAll(probeTask, loadTask, livePreviewTask); }
-        catch { }
+        await UiEvent.WaitBoundedAsync(Task.WhenAll(probeTask, loadTask, livePreviewTask), UiEvent.ShutdownDrainTimeout, nameof(VmAddView));
     }
 
     private void CancelLoadOptions()

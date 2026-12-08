@@ -66,33 +66,35 @@ public static class VmDisplaySettingsService
         if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
         if (GetResolutionError(resolutionType, width, height) is string error) return ApiResponse.Fail(error, kind: ApiErrorKind.InvalidArgument);
 
-        var state = await VmConfigurationState.ReadAsync(vmId);
-        if (!state.HasData) return ApiResponse.Fail(state.Success ? Properties.Resources.Error_Net_VmNotFound : state.Error,
-            state.Code, state.ErrorSource, state.Exception, state.Success ? ApiErrorKind.NotFound : state.ErrorKind);
-        var condition = GetModificationCondition(state.Data!.State);
+        return await VmSettingsWriteLock.RunAsync(vmId, async () =>
+        {
+            var state = await VmConfigurationState.ReadAsync(vmId);
+            if (!state.HasData) return ApiResponse.Fail(state.Success ? Properties.Resources.Error_Net_VmNotFound : state.Error,
+                state.Code, state.ErrorSource, state.Exception, state.Success ? ApiErrorKind.NotFound : state.ErrorKind);
+            var condition = GetModificationCondition(state.Data!.State);
             if (!condition.CanModify) return condition.ToResponse();
 
-        var xmlResp = await WmiApi.QueryFirstAsync(
-            $"SELECT * FROM Msvm_SyntheticDisplayControllerSettingData WHERE InstanceID LIKE 'Microsoft:{vmId:D}%'",
-            ctrl =>
-            {
-                ctrl["ResolutionType"] = (byte)resolutionType;   // UInt8
-                if (resolutionType == 3)
+            var xmlResp = await WmiApi.QueryFirstAsync(
+                $"SELECT * FROM Msvm_SyntheticDisplayControllerSettingData WHERE InstanceID LIKE 'Microsoft:{vmId:D}%'",
+                ctrl =>
                 {
-                    // Set-VMVideo 要求宽高为偶数，向下取偶以免"必须是偶数"报错
-                    ctrl["HorizontalResolution"] = (ushort)(width & ~1);   // UInt16
-                    ctrl["VerticalResolution"] = (ushort)(height & ~1);    // UInt16
-                }
-                return ctrl.GetText(TextFormat.CimDtd20);
-            });
-        if (!xmlResp.HasData || string.IsNullOrEmpty(xmlResp.Data))
-            return ApiResponse.Fail(xmlResp.Success ? Properties.Resources.Error_Video_NoController : xmlResp.Error,
-                xmlResp.Code, xmlResp.ErrorSource, xmlResp.Exception, xmlResp.Success ? ApiErrorKind.NotFound : xmlResp.ErrorKind);
+                    ctrl["ResolutionType"] = (byte)resolutionType;   // UInt8
+                    if (resolutionType == 3)
+                    {
+                        // Set-VMVideo 要求宽高为偶数，向下取偶以免"必须是偶数"报错
+                        ctrl["HorizontalResolution"] = (ushort)(width & ~1);   // UInt16
+                        ctrl["VerticalResolution"] = (ushort)(height & ~1);    // UInt16
+                    }
+                    return ctrl.GetText(TextFormat.CimDtd20);
+                });
+            if (!xmlResp.HasData || string.IsNullOrEmpty(xmlResp.Data))
+                return ApiResponse.Fail(xmlResp.Success ? Properties.Resources.Error_Video_NoController : xmlResp.Error,
+                    xmlResp.Code, xmlResp.ErrorSource, xmlResp.Exception, xmlResp.Success ? ApiErrorKind.NotFound : xmlResp.ErrorKind);
 
-        var result = await WmiApi.InvokeAsync(
-            ServiceWql, "ModifyResourceSettings",
-            p => p["ResourceSettings"] = new string[] { xmlResp.Data! });
-        return result;
+            return await WmiApi.InvokeAsync(
+                ServiceWql, "ModifyResourceSettings",
+                p => p["ResourceSettings"] = new string[] { xmlResp.Data! });
+        });
     }
 
     internal static async Task<(bool Success, int ResolutionType, int Width, int Height)> GetResolutionAsync(string vmName)

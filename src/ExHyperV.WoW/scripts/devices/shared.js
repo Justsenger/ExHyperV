@@ -207,3 +207,49 @@ export function renderStorageInlineBannerHtml({ severity = 'info', text, title =
     </div>
   `;
 }
+
+/** Releases active VM-scoped GPU/PCIe device workflow sessions and resets transient UI state when switching VMs. */
+export function cleanupVmDeviceSessions(state, setPageTabsTrailingAction) {
+  if (!state) return;
+  if (state.gpuDeployTimer) {
+    clearTimeout(state.gpuDeployTimer);
+    state.gpuDeployTimer = null;
+  }
+  if (state.gpuBundleInspectTimer) {
+    clearTimeout(state.gpuBundleInspectTimer);
+    state.gpuBundleInspectTimer = null;
+  }
+  if (state.pcieTaskTimer) {
+    clearTimeout(state.pcieTaskTimer);
+    state.pcieTaskTimer = null;
+  }
+  const gpuSession = state.gpuLiveSession;
+  state.gpuLiveSession = null;
+  if (gpuSession && typeof gpuSession.release === 'function') {
+    void Promise.resolve(gpuSession.release()).catch(() => {});
+  }
+  state.gpuMode = 'list';
+  state.gpuDeployTargetOs = null;
+  state.gpuDeployPendingFinish = null;
+  state.gpuDeployProgressPct = null;
+  state.gpuDeployProgressPhase = null;
+  state.gpuDeployBundleError = '';
+  state.gpuDeployFailedStepIdx = -1;
+  state.gpuDeployLiveSnap = null;
+  state.gpuDeployLiveSteps = null;
+  state.gpuDeployLivePartitions = null;
+  state._gpuLastSnapRevision = null;
+  state._gpuLastNoticeSig = '';
+  state._gpuLastBundleErrSig = '';
+
+  const pcieSession = state.pcieProgress?.liveSession;
+  if (pcieSession && typeof pcieSession.release === 'function') {
+    void Promise.resolve(pcieSession.release()).catch(() => {});
+  }
+  state.pcieMode = 'list';
+  state.pcieProgress = null;
+  state.pcieSelectedHostIds = [];
+  if (typeof setPageTabsTrailingAction === 'function') {
+    setPageTabsTrailingAction('', null);
+  }
+}

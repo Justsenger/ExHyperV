@@ -239,7 +239,7 @@ namespace ExHyperV.Services
                                     if (dNum != -1)
                                     {
                                         driveItem.PathOrDiskNumber = $"PhysicalDisk{dNum}";
-                                        if (osDiskMap != null && osDiskMap.TryGetValue(dNum, out var hostInfo))
+                                        if (!driveItem.IsPassthroughStale && osDiskMap != null && osDiskMap.TryGetValue(dNum, out var hostInfo))
                                         {
                                             driveItem.DiskModel = hostInfo.Model;
                                             driveItem.SerialNumber = hostInfo.SerialNumber;
@@ -276,6 +276,7 @@ namespace ExHyperV.Services
                         : [];
                     HostDiskSnapshot? physicalIdentity = null;
                     if (driveItem.DiskType == "Physical" && driveItem.DriveType == "HardDisk" &&
+                        !driveItem.IsPassthroughStale &&
                         osDiskMap != null && osDiskMap.TryGetValue(driveItem.DiskNumber, out var physical))
                     {
                         physicalIdentity = physical.Identity;
@@ -1136,24 +1137,56 @@ namespace ExHyperV.Services
         private static Task<ApiResponse> RemoveDriveCoreAsync(Guid vmId, VmStorageAttachment drive)
             => WithStorageConfigurationLock(() => RemoveSelectedDriveAsync(vmId, drive));
 
-        private static async Task<ApiResponse> RemoveSelectedDriveAsync(Guid vmId, VmStorageAttachment drive)
+        private static Task<ApiResponse> RemoveSelectedDriveAsync(Guid vmId, VmStorageAttachment drive) =>
+            RemoveSelectedDriveCoreAsync(
+                vmId,
+                drive,
+                HostDiskService.ReadDiskSnapshotAsync,
+                () => WmiApi.QueryFirstAsync(
+                    $"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
+                    obj => Convert.ToInt32(obj["EnabledState"] ?? 0),
+                    WmiScope.HyperV),
+                () => GetVmStorageItemsAsync(vmId),
+                path => WmiApi.InvokeAsync(
+                    "SELECT * FROM Msvm_VirtualSystemManagementService",
+                    "RemoveResourceSettings",
+                    p => p["ResourceSettings"] = new[] { path },
+                    WmiScope.HyperV),
+                HostDiskService.SetDiskReadOnlyCoreAsync,
+                HostDiskService.SetDiskOfflineStatusCoreAsync);
+
+        internal static async Task<ApiResponse> RemoveSelectedDriveCoreAsync(
+            Guid vmId,
+            VmStorageAttachment drive,
+            Func<int, Task<ApiResponse<HostDiskSnapshot>>> readDiskSnapshot,
+            Func<Task<ApiResponse<int>>> readVmState,
+            Func<Task<ApiResponse<List<VmStorageAttachment>>>> readStorageItems,
+            Func<string, Task<ApiResponse>> removeResource,
+            Func<int, bool, Task<ApiResponse>> setDiskReadOnly,
+            Func<int, bool, Task<ApiResponse>> setDiskOffline)
         {
             if (drive.Selection is not { IsValid: true } selection || selection.VmId != vmId)
                 return ApiResponse.Fail(SR.Storage_AttachmentIdentityIncomplete, kind: ApiErrorKind.InvalidArgument);
             HostDiskSnapshot? originalDisk = null;
+            bool stalePassthrough = drive.DiskType == "Physical" && drive.DriveType == "HardDisk" && drive.IsPassthroughStale;
             if (drive.DiskType == "Physical" && drive.DriveType == "HardDisk" && drive.DiskNumber >= 0)
             {
                 HostResourceLock.AssertHeld(HostDiskResource.Disk(drive.DiskNumber));
-                var snapshot = await HostDiskService.ReadDiskSnapshotAsync(drive.DiskNumber);
-                if (!snapshot.HasData || !snapshot.Data!.SameDevice(snapshot.Data) ||
-                    selection.PhysicalDisk?.SameDevice(snapshot.Data) != true)
-                    return ApiResponse.Fail(SR.Storage_PhysicalDiskIdentityUnconfirmed, kind: ApiErrorKind.Conflict);
-                originalDisk = snapshot.Data;
+                if (stalePassthrough)
+                {
+                    if (selection.PhysicalDisk != null)
+                        return ApiResponse.Fail(SR.Storage_PhysicalDiskIdentityUnconfirmed, kind: ApiErrorKind.Conflict);
+                }
+                else
+                {
+                    var snapshot = await readDiskSnapshot(drive.DiskNumber);
+                    if (!snapshot.HasData || !snapshot.Data!.SameDevice(snapshot.Data) ||
+                        selection.PhysicalDisk?.SameDevice(snapshot.Data) != true)
+                        return ApiResponse.Fail(SR.Storage_PhysicalDiskIdentityUnconfirmed, kind: ApiErrorKind.Conflict);
+                    originalDisk = snapshot.Data;
+                }
             }
-            var vmResp = await WmiApi.QueryFirstAsync(
-                $"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
-                obj => Convert.ToInt32(obj["EnabledState"] ?? 0),
-                WmiScope.HyperV);
+            var vmResp = await readVmState();
 
             if (!vmResp.HasData)
                 return ApiResponse.Fail(string.Format(Properties.Resources.Error_Vm_NotFound, vmId), kind: ApiErrorKind.NotFound);
@@ -1161,33 +1194,27 @@ namespace ExHyperV.Services
             var removalCondition = GetRemovalCondition(drive, VmMapper.MapState(checked((ushort)vmResp.Data)));
             if (!removalCondition.CanModify) return removalCondition.ToResponse();
 
-            var removal = await VmStorageRemoval.ExecuteAsync(selection,
-                () => GetVmStorageItemsAsync(vmId),
-                path => WmiApi.InvokeAsync(
-                    "SELECT * FROM Msvm_VirtualSystemManagementService",
-                    "RemoveResourceSettings",
-                    p => p["ResourceSettings"] = new[] { path },
-                    WmiScope.HyperV));
+            var removal = await VmStorageRemoval.ExecuteAsync(selection, readStorageItems, removeResource);
             if (!removal.Success) return removal;
 
-            // 仅物理硬盘直通才需把主机盘还原上线；物理光驱(DvdDrive)也是 DiskType=="Physical" 但无关联磁盘号(默认 0)，
-            // 不加 DriveType 限定会误把主机磁盘 0 上线。
-            if (drive.DiskType == "Physical" && drive.DriveType == "HardDisk" && drive.DiskNumber > -1)
+            // 仅已核验身份的非失效物理硬盘直通才需把主机盘还原上线；失效直通盘不碰宿主同号替代盘属性，
+            // 物理光驱(DvdDrive)也是 DiskType=="Physical" 但无关联磁盘号(默认 0)，不加 DriveType 限定会误把主机磁盘 0 上线。
+            if (drive.DiskType == "Physical" && drive.DriveType == "HardDisk" && drive.DiskNumber > -1 && originalDisk != null)
             {
                 await Task.Delay(500);
                 // Hyper-V 挂 pass-through 物理盘会把主机盘置为只读(独占保护)；拿回主机后必须清掉，
                 // 否则主机看到的是只读盘、无法写(对齐 GPU 直通拿回 VmGpuService 的处理)。
-                var latest = await HostDiskService.ReadDiskSnapshotAsync(drive.DiskNumber);
-                if (!latest.HasData || originalDisk?.SameDevice(latest.Data!) != true)
+                var latest = await readDiskSnapshot(drive.DiskNumber);
+                if (!latest.HasData || originalDisk.SameDevice(latest.Data!) != true)
                     return ApiResponse.Fail(SR.Storage_DiskIdentityChangedUnmodified, kind: ApiErrorKind.CleanupRequired);
-                var writable = await HostDiskService.SetDiskReadOnlyCoreAsync(drive.DiskNumber, false);
+                var writable = await setDiskReadOnly(drive.DiskNumber, false);
                 if (!writable.Success) return ApiResponse.Fail(writable.Error, writable.Code,
                     writable.ErrorSource, writable.Exception,
                     writable.ErrorKind == ApiErrorKind.OutcomeUnknown ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired);
-                latest = await HostDiskService.ReadDiskSnapshotAsync(drive.DiskNumber);
-                if (!latest.HasData || originalDisk?.SameDevice(latest.Data!) != true)
+                latest = await readDiskSnapshot(drive.DiskNumber);
+                if (!latest.HasData || originalDisk.SameDevice(latest.Data!) != true)
                     return ApiResponse.Fail(SR.Storage_DiskIdentityChangedStayedOffline, kind: ApiErrorKind.CleanupRequired);
-                var online = await HostDiskService.SetDiskOfflineStatusCoreAsync(drive.DiskNumber, false);
+                var online = await setDiskOffline(drive.DiskNumber, false);
                 if (!online.Success) return ApiResponse.Fail(online.Error, online.Code,
                     online.ErrorSource, online.Exception,
                     online.ErrorKind == ApiErrorKind.OutcomeUnknown ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired);

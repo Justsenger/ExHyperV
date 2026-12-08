@@ -2,6 +2,7 @@
 import { t, tf, tk } from '../i18n.js';
 import { VM_ITEMS } from '../ui-design-data.js';
 import { openHostFsPicker } from '../host-fs-picker.js';
+import { cleanupVmDeviceSessions } from '../devices/shared.js';
 
 export function createVmList(appCtx) {
   let renamingVmId = null;
@@ -801,6 +802,7 @@ export function createVmList(appCtx) {
         const vm = appCtx.activeVms.find((item) => item.id === vmId);
         if (!vm) return;
         if (appCtx.state.selectedVmId !== vmId) {
+          cleanupVmDeviceSessions(appCtx.state, appCtx.setPageTabsTrailingAction);
           appCtx.state.vmAddOpen = false;
           appCtx.syncVmAddVisibility();
           appCtx.state.selectedVmId = vmId;
@@ -818,13 +820,13 @@ export function createVmList(appCtx) {
           appCtx.showNotice(t('正在创建虚拟机，请等待创建完成后再关闭或切换界面'), 'warning');
           return;
         }
+        cleanupVmDeviceSessions(appCtx.state, appCtx.setPageTabsTrailingAction);
         appCtx.state.vmAddOpen = false;
         appCtx.syncVmAddVisibility();
         appCtx.state.selectedVmId = el.getAttribute('data-vm-id');
         appCtx.state.selectedGpuIdx = 0;
         appCtx.state.selectedDiskIdx = 0;
         appCtx.state.selectedNetIdx = 0;
-        appCtx.state.gpuMode = 'list';
         appCtx.state.storageMode = 'list';
         appCtx.state.storageInlineEditIdx = null;
         appCtx.state.nicMode = 'list';

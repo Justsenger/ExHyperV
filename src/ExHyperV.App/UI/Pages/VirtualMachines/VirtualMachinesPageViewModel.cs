@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
+using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
 
@@ -174,11 +175,9 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
         Cancel();
         var queryToDispose = Interlocked.Exchange(ref sharedQuery, null);
         if (queryToDispose != null)
-        {
-            try { await queryToDispose.DisposeAsync().ConfigureAwait(false); }
-            catch (Exception) { }
-        }
-        refreshGate.Dispose();
+            await UiEvent.DisposeAsyncBounded(queryToDispose, nameof(VirtualMachinesPageViewModel));
+        if (!RefreshCommand.IsRunning)
+            refreshGate.Dispose();
     }
 
     internal void SetSidebarRebuildDeferred(bool defer)
@@ -239,7 +238,16 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
                 }
             }, cancellationToken);
             var groupTask = SafeReadGroupsAsync();
-            await Task.WhenAll(responseTask, groupTask);
+            try
+            {
+                await Task.WhenAll(responseTask, groupTask).WaitAsync(cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                UiEvent.ObserveFault(responseTask, nameof(VirtualMachinesPageViewModel));
+                UiEvent.ObserveFault(groupTask, nameof(VirtualMachinesPageViewModel));
+                throw;
+            }
             var response = await responseTask;
             var groupSnapshot = await groupTask;
             cancellationToken.ThrowIfCancellationRequested();

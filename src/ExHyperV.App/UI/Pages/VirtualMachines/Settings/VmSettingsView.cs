@@ -341,7 +341,7 @@ public abstract partial class VmSettingsView : UserControl
         stopped = true;
         cancellation.Cancel();
         await running;
-        await Task.WhenAll(backgroundReads.ToArray());
+        await UiEvent.WaitBoundedAsync(Task.WhenAll(backgroundReads.ToArray()), UiEvent.ShutdownDrainTimeout, "Settings.BackgroundReads");
         if (stopFailures.Count == 0)
         {
             SetHeaderTrailingAction(null);

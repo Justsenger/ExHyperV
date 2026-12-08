@@ -545,7 +545,12 @@ namespace ExHyperV.Services
         internal static Task<ApiResponse> DismountVhdxCoreAsync(string imagePath, int? expectedDiskNumber)
             => DismountImageCoreAsync(imagePath, expectedDiskNumber, true);
 
-        private static Task<ApiResponse> DismountImageCoreAsync(string imagePath, int? expectedDiskNumber, bool hyperV) => Task.Run(async () =>
+        internal static async Task<ApiResponse> DismountImageWithReadAsync(
+            string imagePath,
+            int? expectedDiskNumber,
+            Func<string, Task<ApiResponse<ImageState>>> readImage,
+            Func<int, Func<Task<ApiResponse>>, Task<ApiResponse>> withDiskLock,
+            Func<ImageState, Task<ApiResponse>> detach)
         {
             HostResourceLock.AssertHeld(HostDiskResource.Image(imagePath));
             if (expectedDiskNumber.HasValue)
@@ -553,13 +558,30 @@ namespace ExHyperV.Services
             try
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
-                var before = await ReadImageAsync(imagePath);
+                var before = await readImage(imagePath);
                 if (!before.Success) return ApiResponse.Fail(before.Error, before.Code, before.ErrorSource, before.Exception, before.ErrorKind);
                 if (!before.HasData || !before.Data!.Attached) return ApiResponse.Ok();
                 if (before.Data.Number != expectedDiskNumber)
+                {
+                    if (!expectedDiskNumber.HasValue && before.Data.Number is int discoveredNumber)
+                        return await withDiskLock(discoveredNumber, () =>
+                            DismountImageWithReadAsync(imagePath, discoveredNumber, readImage, withDiskLock, detach));
                     return ApiResponse.Fail(SR.HostStorage_MountedDiskNumberChanged,
                         kind: ApiErrorKind.CleanupRequired);
-                string attachedPath = before.Data.ImagePath ?? imagePath;
+                }
+                return await detach(before.Data);
+            }
+            catch (Exception ex)
+            {
+                return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.CleanupRequired);
+            }
+        }
+
+        private static Task<ApiResponse> DismountImageCoreAsync(string imagePath, int? expectedDiskNumber, bool hyperV) => Task.Run(() =>
+            DismountImageWithReadAsync(imagePath, expectedDiskNumber, ReadImageAsync,
+                (number, next) => WithDiskLockAsync(number, next), async state =>
+            {
+                string attachedPath = state.ImagePath ?? imagePath;
                 HostResourceLock.AssertHeld(HostDiskResource.Image(attachedPath));
                 if (!hyperV)
                 {
@@ -589,12 +611,7 @@ namespace ExHyperV.Services
                 return after.Success && (!after.HasData || !after.Data!.Attached) ? ApiResponse.Ok()
                     : ApiResponse.Fail(after.Success ? SR.HostStorage_MountPersistsAfterUnmount : after.Error,
                         kind: ApiErrorKind.CleanupRequired);
-            }
-            catch (Exception ex)
-            {
-                return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.CleanupRequired);
-            }
-        });
+            }));
 
         internal static Task<ApiResponse<HostDiskSnapshot>> ReadDiskSnapshotAsync(int diskNumber)
             => WmiApi.QueryFirstCimAsync(

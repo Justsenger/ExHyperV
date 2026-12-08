@@ -218,8 +218,10 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         nint texture = slot.Texture, mutex = slot.Mutex;
         try
         {
-            return ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(mutex, 8))(mutex, frame.ReadKey, KeyedMutexAcquireTimeoutMs) == 0 &&
+            bool returned = ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(mutex, 8))(mutex, frame.ReadKey, KeyedMutexAcquireTimeoutMs) == 0 &&
                 ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(mutex, 9))(mutex, frame.ReturnKey) == 0;
+            if (returned) frame.MarkSlotReturned();
+            return returned;
         }
         finally { Release(ref mutex); Release(ref texture); }
     }
@@ -298,7 +300,11 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         if (hr == 0x80) return DxgiErrorDeviceReset;
         if (hr < 0) return hr;
         try { CopyResource(destination, slot.Texture); }
-        finally { hr = ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(slot.Mutex, 9))(slot.Mutex, frame.ReturnKey); }
+        finally
+        {
+            hr = ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(slot.Mutex, 9))(slot.Mutex, frame.ReturnKey);
+            if (hr == 0) frame.MarkSlotReturned();
+        }
         return hr;
     }
 

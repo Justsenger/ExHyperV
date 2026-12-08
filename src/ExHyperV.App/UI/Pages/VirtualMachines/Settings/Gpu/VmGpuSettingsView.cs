@@ -180,7 +180,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     {
         var stateTask = VmConfigurationState.ReadAsync(VmId).WaitAsync(CancellationToken);
         var assignTask = PresentSettingsAsync(VmSettingsCache.GpuAssignments, ApplyAssignments);
-        await Task.WhenAll(stateTask, assignTask);
+        await Task.WhenAll(stateTask, assignTask).WaitAsync(CancellationToken);
         var stateResult = await stateTask;
         bool nextKnown = stateResult.HasData;
         VmState nextPower = nextKnown ? stateResult.Data!.State : VmState.Unknown;

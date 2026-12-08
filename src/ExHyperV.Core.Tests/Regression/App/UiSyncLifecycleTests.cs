@@ -75,10 +75,20 @@ public sealed class UiSyncLifecycleTests
         string vmPage = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "VirtualMachinesPage.xaml.cs"));
         string vmVm = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "VirtualMachinesPageViewModel.cs"));
         string hostPage = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "Host", "HostPage.xaml.cs"));
+        string hostSampler = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "Host", "HostTelemetrySampler.cs"));
         string dashboard = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "Dashboard", "VmDashboardView.xaml.cs"));
+        string dashboardSettings = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "Dashboard", "VmDashboardView.Settings.cs"));
+        string vmInfoCache = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "VmInfoCache.cs"));
+        string vmAddView = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "VmAddView.cs"));
         string settingsBase = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "Settings", "VmSettingsView.cs"));
         string pcieView = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "Settings", "Pcie", "VmPcieSettingsView.cs"));
         string checkpointView = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "Settings", "VmCheckpointSettingsView.cs"));
+        string gpuView = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "Settings", "Gpu", "VmGpuSettingsView.cs"));
+        string consoleWindow = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "Console", "ConsoleWindow.xaml.cs"));
+        string consoleConnection = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "Console", "ConsoleWindow.Connection.cs"));
+        string consoleCatalog = File.ReadAllText(Path.Combine(appRoot, "UI", "Shared", "ConsoleHost", "ConsoleExtensionCatalog.cs"));
+        string consoleConnector = File.ReadAllText(Path.Combine(appRoot, "UI", "Shared", "ConsoleHost", "ConsoleIpcHostConnector.cs"));
+        string coreClient = File.ReadAllText(Path.Combine(FindSrcRoot(), "ExHyperV.Core", "Business", "Backends", "ConsoleIpc", "ConsoleIpcClient.cs"));
 
         // Window focus & visibility notifications with cooldown
         Assert.Contains("NotifyWindowFocused()", mainWindow);
@@ -104,5 +114,34 @@ public sealed class UiSyncLifecycleTests
         Assert.Contains("TimeSpan.FromSeconds(30)", pcieView);
         Assert.Contains("isContextMenuOpen", checkpointView);
         Assert.Contains("PendingWrites.ContainsKey(vmId)", checkpointView);
+
+        // Bounded WMI/Query cancellation (.WaitAsync) + bounded StopAsync drains + async console IPC
+        Assert.Contains("Task.WhenAll(tasks).WaitAsync(cancellationToken)", hostSampler);
+        Assert.Contains("queryTask.WaitAsync(cancellationToken)", hostSampler);
+        Assert.Contains("sampler.LoadSlicesAsync(baseSnapshot, remaining, token), token).WaitAsync(token)", hostPage);
+        Assert.Contains("currentSampleTask.WaitAsync(token)", hostPage);
+        Assert.Contains("SampleDevicesAsync(currentInv, devices, network, scope, refreshVms, token, vmQuery), token).WaitAsync(token)", hostPage);
+        Assert.Contains("UiEvent.WaitBoundedAsync(", hostPage);
+        Assert.Contains("UiEvent.WaitBoundedAsync(", dashboard);
+        Assert.Contains("initialTask.WaitAsync(token)", dashboard);
+        Assert.Contains("sampleTask.WaitAsync(token)", dashboard);
+        Assert.Contains("responseTask.WaitAsync(token)", dashboard);
+        Assert.Contains("queryTask.WaitAsync(token)", dashboard);
+        Assert.Contains("queryTask.WaitAsync(token)", dashboardSettings);
+        Assert.Contains("queryTask.WaitAsync(token)", vmInfoCache);
+        Assert.Contains("Task.WhenAll(responseTask, groupTask).WaitAsync(cancellationToken)", vmVm);
+        Assert.Contains("UiEvent.WaitBoundedAsync(", vmPage);
+        Assert.Contains("UiEvent.WaitBoundedAsync(", vmAddView);
+        Assert.Contains("UiEvent.WaitBoundedAsync(", settingsBase);
+        Assert.Contains("UiEvent.WaitBoundedAsync(", checkpointView);
+        Assert.Contains("Task.WhenAll(stateTask, assignTask).WaitAsync(CancellationToken)", gpuView);
+        Assert.Contains("UiEvent.WaitBoundedAsync(", consoleWindow);
+        Assert.Contains("UiEvent.WaitBoundedAsync(", consoleConnection);
+        Assert.Contains("queryTask.WaitAsync(token)", consoleConnection);
+        Assert.DoesNotContain("Catalog.AllowsFallback(", consoleConnection);
+        Assert.Contains("Catalog.AllowsFallbackAsync(", consoleConnection);
+        Assert.Contains("AllowsFallbackAsync(", consoleCatalog);
+        Assert.Contains("AllowsFallbackAsync(", consoleConnector);
+        Assert.Contains("AllowsFallbackAsync(", coreClient);
     }
 }

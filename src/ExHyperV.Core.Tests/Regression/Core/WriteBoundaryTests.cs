@@ -360,4 +360,78 @@ public sealed class WriteBoundaryTests
 
         public void Dispose() { }
     }
+
+    [TestMethod]
+    public async Task VmSettingsMutationsAndCheckpointOpsAcquireWriteLockAndPreserveOrder()
+    {
+        string coreRoot = FindCoreRoot();
+
+        AssertLockInMethod(Path.Combine(coreRoot, "Management", "VirtualMachines", "Boot", "VmBootService.cs"),
+            "SetBootNumLockAsync(Guid vmId", "VmSettingsWriteLock.RunAsync");
+        AssertLockInMethod(Path.Combine(coreRoot, "Management", "VirtualMachines", "Display", "VmDisplaySettingsService.cs"),
+            "SetResolutionAsync(Guid vmId", "VmSettingsWriteLock.RunAsync");
+
+        string networkPath = Path.Combine(coreRoot, "Management", "VirtualMachines", "Network", "VmNetworkService.cs");
+        AssertLockInMethod(networkPath, "public static async Task<ApiResponse> UpdateConnectionAsync(", "VmSettingsWriteLock.RunAsync");
+        AssertLockInMethod(networkPath, "public static async Task<ApiResponse> SetMacAddressAsync(", "VmSettingsWriteLock.RunAsync");
+
+        string pciePath = Path.Combine(coreRoot, "Management", "VirtualMachines", "Pcie", "VmPcieService.cs");
+        AssertLockInMethod(pciePath, "public static async Task<ApiResponse> SetSystemSettingsAsync(", "VmSettingsWriteLock.RunAsync");
+        AssertLockInMethod(pciePath, "public static async Task<ApiResponse> SetDeviceModeAsync(", "VmSettingsWriteLock.RunAsync");
+        AssertLockInMethod(pciePath, "public static async Task<ApiResponse> SetBootPciExpressAsync(", "VmSettingsWriteLock.RunAsync");
+
+        string cpPath = Path.Combine(coreRoot, "Management", "VirtualMachines", "Checkpoints", "VmCheckpointService.cs");
+        AssertLockInMethod(cpPath, "MountHistoricalDiskAsync(", "RunLockedCheckpointOperationAsync");
+        AssertLockInMethod(cpPath, "DismountHistoricalDiskAsync(", "RunLockedCheckpointOperationAsync");
+        AssertLockInMethod(cpPath, "RenameSnapshotAsync(", "RunLockedCheckpointOperationAsync");
+        AssertLockInMethod(cpPath, "DeleteSnapshotAsync(", "RunLockedCheckpointOperationAsync");
+        AssertLockInMethod(cpPath, "MergeSnapshotAsync(", "RunLockedCheckpointOperationAsync");
+        AssertLockInMethod(cpPath, "ApplySnapshotAsync(", "VmSettingsWriteLock.RunAsync");
+
+        // HostResourceLock enforces strictly ascending resource acquisition (e.g. disk:image:* before vm:settings:*).
+        string tempImage = Path.Combine(Path.GetTempPath(), $"exhyperv-order-{Guid.NewGuid():N}.vhdx");
+        File.WriteAllBytes(tempImage, []);
+        try
+        {
+            string lower = HostDiskResource.Image(tempImage);
+            string higher = VmSettingsWriteLock.Resource(Guid.NewGuid());
+            Assert.IsLessThan(0, StringComparer.Ordinal.Compare(lower, higher));
+
+            await HostResourceLock.RunAsync(lower, async () =>
+            {
+                await HostResourceLock.RunAsync(higher, async () =>
+                {
+                    await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+                        HostResourceLock.RunAsync(lower, () => Task.FromResult(true)));
+                    return true;
+                });
+                return true;
+            });
+        }
+        finally
+        {
+            if (File.Exists(tempImage)) File.Delete(tempImage);
+        }
+
+        static void AssertLockInMethod(string filePath, string signatureStart, string expectedToken)
+        {
+            string src = File.ReadAllText(filePath);
+            int start = src.IndexOf(signatureStart, StringComparison.Ordinal);
+            Assert.IsGreaterThanOrEqualTo(0, start, $"Missing {signatureStart} in {filePath}");
+            string tail = src.Substring(start, Math.Min(1500, src.Length - start));
+            Assert.Contains(expectedToken, tail, $"{filePath} -> {signatureStart} missing {expectedToken}");
+        }
+
+        static string FindCoreRoot()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null)
+            {
+                string candidate = Path.Combine(dir.FullName, "src", "ExHyperV.Core");
+                if (Directory.Exists(candidate)) return candidate;
+                dir = dir.Parent;
+            }
+            throw new DirectoryNotFoundException("ExHyperV.Core source directory not found.");
+        }
+    }
 }

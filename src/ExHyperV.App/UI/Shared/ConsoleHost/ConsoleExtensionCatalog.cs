@@ -22,6 +22,8 @@ internal interface IConsoleHostExtensionConnector
 
     // A connector must positively confirm the same guest session and equivalent rights.
     bool AllowsFallback(Guid vmId, string targetBackend) => false;
+    Task<bool> AllowsFallbackAsync(Guid vmId, string targetBackend, CancellationToken token) =>
+        Task.FromResult(AllowsFallback(vmId, targetBackend));
 }
 
 internal sealed class ConsoleExtensionCatalog
@@ -83,6 +85,15 @@ internal sealed class ConsoleExtensionCatalog
     internal bool AllowsFallback(Guid vmId, string targetBackend)
     {
         try { return connector?.AllowsFallback(vmId, targetBackend) == true; }
+        catch (Exception) { return false; }
+    }
+
+    internal async Task<bool> AllowsFallbackAsync(Guid vmId, string targetBackend, CancellationToken token)
+    {
+        var provider = connector;
+        if (provider == null) return false;
+        try { return await provider.AllowsFallbackAsync(vmId, targetBackend, token).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception) { return false; }
     }
 

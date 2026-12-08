@@ -172,11 +172,11 @@ public sealed partial class ConsoleWindow : Window
         if (fullscreen) AppWindow.SetPresenter(windowed);
         AppWindow.Hide();
         pollLifetime?.Cancel();
-        await switchWork;
+        await UiEvent.WaitBoundedAsync(switchWork, UiEvent.ShutdownDrainTimeout, "Console.Switch");
         await StopMonitoringAsync();
-        await externalMuteSave;
+        await UiEvent.WaitBoundedAsync(externalMuteSave, UiEvent.ShutdownDrainTimeout, "Console.MuteSave");
         AppWindow.Closing -= OnClosing;
-        await dropWork;
+        await UiEvent.WaitBoundedAsync(dropWork, UiEvent.ShutdownDrainTimeout, "Console.Drop");
         Close();
     }
 

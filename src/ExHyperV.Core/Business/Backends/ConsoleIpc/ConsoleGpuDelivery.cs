@@ -37,6 +37,7 @@ internal sealed record ConsoleGpuFrame(long AdapterLuid, ulong Epoch, int Slot, 
     private IConsoleGpuLeaseToken? completion;
     private Action? disposeFallback;
     internal bool IsLeased { get; private set; }
+    internal bool IsSlotReturned { get; private set; }
     internal void SetLease(ConsoleGpuMailbox source)
     {
         completion = source.RetainCompletion(Sequence);
@@ -44,6 +45,7 @@ internal sealed record ConsoleGpuFrame(long AdapterLuid, ulong Epoch, int Slot, 
         IsLeased = true;
     }
 
+    internal void MarkSlotReturned() => IsSlotReturned = true;
     internal void SetDisposeFallback(Action fallback) => disposeFallback = fallback;
 
     internal bool MarkReadSubmitted() => mailbox == null || mailbox.MarkInFlight(Sequence);

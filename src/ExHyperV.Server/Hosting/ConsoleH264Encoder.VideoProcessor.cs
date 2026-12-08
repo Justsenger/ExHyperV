@@ -134,6 +134,7 @@ internal sealed unsafe partial class ConsoleH264Encoder
             {
                 acquired = false;
                 if (((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(mutex, 9))(mutex, sharedInput!.ReturnKey) != 0) return false;
+                sharedInput.MarkSlotReturned();
             }
             if (!WrapSurface(target, index, allocated, out sample)) { processorStatus = "EncodedSurfaceUnavailable"; return false; }
             processorStatus = "VideoProcessorBlt";
@@ -141,7 +142,8 @@ internal sealed unsafe partial class ConsoleH264Encoder
         }
         finally
         {
-            if (acquired) ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(mutex, 9))(mutex, sharedInput!.ReturnKey);
+            if (acquired && ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(mutex, 9))(mutex, sharedInput!.ReturnKey) == 0)
+                sharedInput.MarkSlotReturned();
             ReleaseCom(ref mutex); ReleaseCom(ref inputView); ReleaseCom(ref outputView);
             ReleaseCom(ref target); ReleaseCom(ref dxgi); ReleaseCom(ref buffer); ReleaseCom(ref allocated);
         }

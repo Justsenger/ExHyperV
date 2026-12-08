@@ -236,7 +236,10 @@ public static partial class VmImportService
         if (session.IsRealized)
             return GetImportResult(session, false, SR.VmImport_SessionAlreadySucceeded);
         if (session.OperationStateUnknown)
-            return GetImportResult(session, false, SR.VmImport_PreviousNativeOperationUnconfirmed);
+            return GetImportResult(session, false, SR.VmImport_PreviousNativeOperationUnconfirmed) with
+            {
+                Failure = new(ApiErrorKind.OutcomeUnknown, -1, ApiErrorSource.None, SR.VmImport_PreviousNativeOperationUnconfirmed)
+            };
         if (!string.IsNullOrWhiteSpace(session.PlannedSystemPath)
             || session.CleanupState is VmImportCleanupState.Failed or VmImportCleanupState.Deferred)
             return GetImportResult(session, false, SR.VmImport_PreviousCleanupPending);
@@ -343,7 +346,10 @@ public static partial class VmImportService
                 else RefreshRetainedImportPaths(session);
             }
             catch (Exception cleanupError) { session.RecordCleanupFailure(cleanupError); }
-            return GetImportResult(session, false, ex.Message) with { Failure = ApiFailure.From(ex), ArchiveFailure = (ex as VmImportArchiveException)?.ToFailure() };
+            var failure = ApiFailure.From(ex);
+            if (session.OperationStateUnknown && failure.Kind != ApiErrorKind.OutcomeUnknown)
+                failure = failure with { Kind = ApiErrorKind.OutcomeUnknown };
+            return GetImportResult(session, false, ex.Message) with { Failure = failure, ArchiveFailure = (ex as VmImportArchiveException)?.ToFailure() };
         }
     }
 

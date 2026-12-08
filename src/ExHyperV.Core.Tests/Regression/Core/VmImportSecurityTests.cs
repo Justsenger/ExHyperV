@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using ExHyperV.Models;
 using ExHyperV.Services;
+using ExHyperV.Tools;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ExHyperV.Core.Tests;
@@ -294,6 +295,36 @@ public sealed class VmImportSecurityTests
             string viaJunctionVhdx = Path.Combine(externalJunctionDir, "victim.vhdx");
             await Assert.ThrowsExactlyAsync<IOException>(() =>
                 InvokeAddDiskChainAsync(inPlaceSession, viaJunctionVhdx, new(), new()));
+        }
+        finally
+        {
+            SafeDeleteTree(workspace);
+        }
+    }
+
+    [TestMethod]
+    public async Task ImportAsync_BlockedUnknownSessionPreservesOutcomeUnknownFailureKind()
+    {
+        string workspace = Path.Combine(Path.GetTempPath(), "ExHyperV-ImportUnknown-" + Guid.NewGuid().ToString("N"));
+        string sourceRoot = Path.Combine(workspace, "import-folder");
+        Directory.CreateDirectory(sourceRoot);
+        try
+        {
+            await using var session = CreateTestSession(VmImportSourceKind.Folder, VmImportPlacementMode.HostDirectories, sourceRoot);
+            session.CleanupGuard.BlockUnknown();
+            Assert.IsTrue(session.OperationStateUnknown);
+
+            var result = await VmImportService.ImportAsync(session, new VmImportOptions(VmImportGuidMode.Preserve));
+            Assert.IsFalse(result.Success);
+            Assert.IsTrue(result.OperationStateUnknown);
+            Assert.IsNotNull(result.Failure);
+            Assert.AreEqual(ApiErrorKind.OutcomeUnknown, result.Failure.Kind);
+
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "ExHyperV.Core"))) dir = dir.Parent;
+            Assert.IsNotNull(dir);
+            string importSrc = File.ReadAllText(Path.Combine(dir.FullName, "src", "ExHyperV.Core", "Management", "VirtualMachines", "Instances", "Import", "VmImportService.cs"));
+            Assert.Contains("if (session.OperationStateUnknown && failure.Kind != ApiErrorKind.OutcomeUnknown)", importSrc);
         }
         finally
         {

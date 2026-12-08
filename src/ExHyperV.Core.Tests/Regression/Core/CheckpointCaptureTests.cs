@@ -1,3 +1,4 @@
+using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -153,5 +154,128 @@ public sealed class CheckpointCaptureTests
             DetachGpuPartitions: () => throw new AssertFailedException($"Unexpected GPU detach for state {stateCode}")));
         Assert.IsFalse(result.Success);
         Assert.AreEqual(ApiErrorKind.InvalidState, result.ErrorKind);
+    }
+
+    [TestMethod]
+    public async Task ExecuteApplySnapshot_ReleasesWriteLockBeforeStartAndReacquiresForGpu()
+    {
+        var events = new List<string>();
+        int lockDepth = 0;
+        ushort state = 2; // Running
+
+        var result = await VmCheckpointService.ExecuteApplySnapshotAsync(new VmCheckpointService.SnapshotApplyBackend(
+            ReadState: () =>
+            {
+                events.Add($"ReadState:{state}:{lockDepth}");
+                return Task.FromResult(ApiResponse<ushort>.Ok(state));
+            },
+            Power: action =>
+            {
+                events.Add($"Power:{action}:{lockDepth}");
+                if (action == VmPowerAction.Save) state = 6; // Saved
+                else if (action == VmPowerAction.Start) state = 2; // Running
+                return Task.FromResult(ApiResponse.Ok());
+            },
+            Apply: () =>
+            {
+                events.Add($"Apply:{lockDepth}");
+                return Task.FromResult(ApiResponse.Ok());
+            },
+            Delay: _ => Task.CompletedTask,
+            DetachGpuPartitions: () =>
+            {
+                events.Add($"DetachGpu:{lockDepth}");
+                return Task.FromResult(ApiResponse<int>.Ok(1));
+            },
+            ReattachGpuPartitions: skipIfAlreadyAttached =>
+            {
+                events.Add($"ReattachGpu:{skipIfAlreadyAttached}:{lockDepth}");
+                return Task.FromResult(ApiResponse.Ok());
+            },
+            WithWriteLock: async action =>
+            {
+                Assert.AreEqual(0, lockDepth, "VmSettingsWriteLock must not be re-entered.");
+                lockDepth++;
+                events.Add($"LockEnter:{lockDepth}");
+                try { return await action(); }
+                finally
+                {
+                    lockDepth--;
+                    events.Add($"LockExit:{lockDepth}");
+                }
+            },
+            PrepareBeforeApply: _ =>
+            {
+                events.Add($"Prepare:{lockDepth}");
+                return Task.FromResult(ApiResponse.Ok());
+            }));
+
+        Assert.IsTrue(result.Success, result.Error);
+        Assert.AreEqual(0, lockDepth);
+        CollectionAssert.AreEqual(new[]
+        {
+            "LockEnter:1",
+            "Prepare:1",
+            "ReadState:2:1",
+            "DetachGpu:1",
+            "Power:Save:1",
+            "ReadState:6:1",
+            "Apply:1",
+            "LockExit:0",
+            "ReadState:6:0",
+            "Power:Start:0",
+            "LockEnter:1",
+            "ReattachGpu:True:1",
+            "LockExit:0"
+        }, events);
+    }
+
+    [TestMethod]
+    public async Task ExecuteApplySnapshot_RealHostLocksPermitStartToAcquireHostLockBetweenPhases()
+    {
+        Guid vmId = Guid.NewGuid();
+        ushort state = 2; // Running
+
+        var result = await VmCheckpointService.ExecuteApplySnapshotAsync(new VmCheckpointService.SnapshotApplyBackend(
+            ReadState: () => Task.FromResult(ApiResponse<ushort>.Ok(state)),
+            Power: async action =>
+            {
+                if (action == VmPowerAction.Save)
+                {
+                    HostResourceLock.AssertHeld(VmSettingsWriteLock.Resource(vmId));
+                    state = 6;
+                    return ApiResponse.Ok();
+                }
+
+                if (action == VmPowerAction.Start)
+                {
+                    // Must succeed: VmSettingsWriteLock was released before Start so lower-order "host:*" locks can be acquired.
+                    return await HostResourceLock.RunAsync("host:azure-feature-set", () =>
+                    {
+                        state = 2;
+                        return Task.FromResult(ApiResponse.Ok());
+                    });
+                }
+                return ApiResponse.Ok();
+            },
+            Apply: () =>
+            {
+                HostResourceLock.AssertHeld(VmSettingsWriteLock.Resource(vmId));
+                return Task.FromResult(ApiResponse.Ok());
+            },
+            Delay: _ => Task.CompletedTask,
+            DetachGpuPartitions: () =>
+            {
+                HostResourceLock.AssertHeld(VmSettingsWriteLock.Resource(vmId));
+                return Task.FromResult(ApiResponse<int>.Ok(1));
+            },
+            ReattachGpuPartitions: _ =>
+            {
+                HostResourceLock.AssertHeld(VmSettingsWriteLock.Resource(vmId));
+                return Task.FromResult(ApiResponse.Ok());
+            },
+            WithWriteLock: action => VmSettingsWriteLock.RunAsync(vmId, action)));
+
+        Assert.IsTrue(result.Success, result.Error);
     }
 }

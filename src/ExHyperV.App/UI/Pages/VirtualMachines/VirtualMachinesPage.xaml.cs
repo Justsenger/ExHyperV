@@ -1165,9 +1165,9 @@ public sealed partial class VirtualMachinesPage : Page
         UpdateSidebarRebuildDeferral();
         silentSyncCts?.Cancel();
         ViewModel.Cancel();
-        try { await silentSyncTask; }
+        try { await UiEvent.WaitBoundedAsync(silentSyncTask, UiEvent.ShutdownDrainTimeout, "VmPage.SilentSync"); }
         catch (OperationCanceledException) { }
-        await (ViewModel.RefreshCommand.ExecutionTask ?? Task.CompletedTask);
+        await UiEvent.WaitBoundedAsync(ViewModel.RefreshCommand.ExecutionTask, UiEvent.ShutdownDrainTimeout, "VmPage.Refresh");
         await ViewModel.DisposeAsync();
         Dashboard.Stop();
     }

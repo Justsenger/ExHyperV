@@ -537,8 +537,24 @@ export function createConsoleController({
         throw new Error(t('WebAudio 不可用'));
       }
       const audioCtx = new AudioCtx();
+      session._micStream = stream;
+      session._micContext = audioCtx;
+      const isMicStillActive = () =>
+        session.micEnabled &&
+        session.ws === ws &&
+        session.connectToken === token &&
+        session.connState === 'connected' &&
+        consoleState.isOpen &&
+        sessions.has(session.id) &&
+        session.capabilities?.audioInputAvailable &&
+        canControlMicrophone(session);
       if (audioCtx.state === 'suspended') {
         await audioCtx.resume();
+      }
+      if (!isMicStillActive()) {
+        stopSessionMicHardware(session);
+        render();
+        return;
       }
       const source = audioCtx.createMediaStreamSource(stream);
       const inputChannels = Math.max(1, Math.min(2, source.channelCount || 1));
@@ -553,6 +569,20 @@ export function createConsoleController({
         });
       } catch {
         workletNode = null;
+      }
+      if (!isMicStillActive()) {
+        if (workletNode) {
+          try {
+            workletNode.port.postMessage('stop');
+            workletNode.port.onmessage = null;
+            workletNode.disconnect();
+          } catch {}
+        }
+        try { source.disconnect(); } catch {}
+        try { silentGain.disconnect(); } catch {}
+        stopSessionMicHardware(session);
+        render();
+        return;
       }
 
       if (workletNode) {
@@ -1140,7 +1170,12 @@ export function createConsoleController({
     Promise.resolve(session.closing)
       .then(() => token === session.connectToken ? resolveLiveConnection(session) : null)
       .then((conn) => {
-        if (token !== session.connectToken || !consoleState.isOpen || !sessions.has(session.id)) return;
+        if (
+          token !== session.connectToken ||
+          !consoleState.isOpen ||
+          !sessions.has(session.id) ||
+          consoleState.activeVmId !== session.id
+        ) return;
         const consoleOff = isConsoleDisabled(session.vm, session.adv);
         if (!session.vm.running) {
           session.connState = 'stopped';
@@ -1855,9 +1890,9 @@ export function createConsoleController({
     const wasDifferentTab = consoleState.activeVmId !== null && consoleState.activeVmId !== id;
     sessions.forEach((s) => {
       if (s.id !== id) {
-        stopSessionMicrophone(s);
-        if (s.ws || s.connectTimer || s.liveStreamActive) {
-          closeSessionSocket(s);
+        const hadPending = Boolean(s.ws || s.connectTimer || s.liveStreamActive || s.connState === 'connecting');
+        closeSessionSocket(s);
+        if (hadPending) {
           s.control = null;
           if (s.connState === 'connecting' || (s.liveMode && s.connState === 'connected')) {
             s.connState = s.vm.running ? 'disconnected' : 'stopped';

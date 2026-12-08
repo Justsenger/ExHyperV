@@ -158,4 +158,71 @@ public sealed class StorageCreationOwnershipTests
             _ => Task.CompletedTask);
         Assert.AreEqual(ApiErrorKind.OutcomeUnknown, result.ErrorKind);
     }
+
+    [TestMethod]
+    public async Task DismountImageWithReadAsync_DiscoveredNumberAcquiresDiskLockAndChangedNumberFailsCleanupRequired()
+    {
+        string imagePath = Path.Combine(Path.GetTempPath(), $"exhyperv-dismount-{Guid.NewGuid():N}.vhdx");
+        File.WriteAllBytes(imagePath, []);
+        try
+        {
+            // 1. expectedDiskNumber == null discovers disk 7 -> acquires disk lock 7 -> re-reads 7 -> detaches cleanly.
+            var events = new List<string>();
+            int reads = 0;
+            var okResult = await HostDiskService.WithImageLockAsync(imagePath, () =>
+                HostDiskService.DismountImageWithReadAsync(
+                    imagePath,
+                    expectedDiskNumber: null,
+                    readImage: _ =>
+                    {
+                        reads++;
+                        return Task.FromResult(ApiResponse<HostDiskService.ImageState>.Ok(new(true, 7, imagePath)));
+                    },
+                    withDiskLock: async (number, action) =>
+                    {
+                        events.Add($"lock:{number}");
+                        return await HostDiskService.WithDiskLockAsync(number, action);
+                    },
+                    detach: state =>
+                    {
+                        HostResourceLock.AssertHeld(HostDiskResource.Disk(7));
+                        events.Add($"detach:{state.Number}");
+                        return Task.FromResult(ApiResponse.Ok());
+                    }));
+
+            Assert.IsTrue(okResult.Success, okResult.Error);
+            Assert.AreEqual(2, reads);
+            CollectionAssert.AreEqual(new[] { "lock:7", "detach:7" }, events);
+
+            // 2. expectedDiskNumber == null discovers disk 7 -> inside lock re-reads 9 -> fails CleanupRequired without detaching.
+            reads = 0;
+            var raceResult = await HostDiskService.WithImageLockAsync(imagePath, () =>
+                HostDiskService.DismountImageWithReadAsync(
+                    imagePath,
+                    expectedDiskNumber: null,
+                    readImage: _ => Task.FromResult(ApiResponse<HostDiskService.ImageState>.Ok(new(true, ++reads == 1 ? 7 : 9, imagePath))),
+                    withDiskLock: (number, action) => HostDiskService.WithDiskLockAsync(number, action),
+                    detach: _ => throw new AssertFailedException("Changed disk number inside lock must not detach.")));
+
+            Assert.IsFalse(raceResult.Success);
+            Assert.AreEqual(ApiErrorKind.CleanupRequired, raceResult.ErrorKind);
+
+            // 3. expectedDiskNumber == 7 already known, read reports 9 -> fails CleanupRequired immediately.
+            var mismatchResult = await HostResourceLock.RunAsync(
+                new[] { HostDiskResource.Image(imagePath), HostDiskResource.Disk(7) },
+                () => HostDiskService.DismountImageWithReadAsync(
+                    imagePath,
+                    expectedDiskNumber: 7,
+                    readImage: _ => Task.FromResult(ApiResponse<HostDiskService.ImageState>.Ok(new(true, 9, imagePath))),
+                    withDiskLock: (_, _) => throw new AssertFailedException("Known mismatch must not re-acquire disk lock."),
+                    detach: _ => throw new AssertFailedException("Known mismatch must not detach.")));
+
+            Assert.IsFalse(mismatchResult.Success);
+            Assert.AreEqual(ApiErrorKind.CleanupRequired, mismatchResult.ErrorKind);
+        }
+        finally
+        {
+            if (File.Exists(imagePath)) File.Delete(imagePath);
+        }
+    }
 }

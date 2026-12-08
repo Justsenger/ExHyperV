@@ -1,3 +1,4 @@
+using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -155,6 +156,49 @@ public sealed class VmCreationOwnershipTests
                 || !Path.GetFileName(fullRoot).StartsWith("ExHyperV-creation-ownership-", StringComparison.Ordinal))
                 throw new InvalidOperationException("拒绝清理临时测试目录以外的路径。");
             if (Directory.Exists(fullRoot)) Directory.Delete(fullRoot, true);
+        }
+    }
+
+    [TestMethod]
+    public void StoreNewDisksWithVmCreatesAndOwnsDiskDirectoryForCleanDisk()
+    {
+        using var fixture = new DirectoryFixture();
+        var parameters = new VmCreationParameters
+        {
+            Name = "CleanVm",
+            Path = fixture.Root,
+            StoreNewDisksWithVm = true,
+            DiskMode = 0
+        };
+
+        string vmDir = Path.Combine(fixture.Root, parameters.Name);
+        Directory.CreateDirectory(vmDir);
+        string diskDir = parameters.GetNewDiskDirectory(parameters.Name);
+        Assert.AreEqual(Path.Combine(vmDir, "Virtual Hard Disks"), diskDir);
+        Assert.IsFalse(Directory.Exists(diskDir));
+
+        Assert.IsTrue(VmCreationDirectory.TryCreateLeaf(diskDir));
+        Assert.IsTrue(Directory.Exists(diskDir));
+        Assert.IsFalse(VmCreationDirectory.TryCreateLeaf(diskDir), "Existing disk directory must not be claimed as newly created.");
+
+        string srcRoot = FindSrcRoot();
+        string createSrc = File.ReadAllText(Path.Combine(srcRoot, "ExHyperV.Core", "Management", "VirtualMachines", "Instances", "Creation", "VmCreateService.cs"));
+        Assert.Contains("if (p.DiskMode == 0 || (p.DiskMode == 1 && p.CreateDifferencingDisk))", createSrc);
+        int idx = createSrc.IndexOf("if (p.DiskMode == 0 || (p.DiskMode == 1 && p.CreateDifferencingDisk))", StringComparison.Ordinal);
+        string block = createSrc.Substring(idx, Math.Min(350, createSrc.Length - idx));
+        Assert.Contains("VmCreationDirectory.TryCreateLeaf(diskFolder)", block);
+        Assert.Contains("ownedVhdDirectoryPath = diskFolder;", block);
+
+        static string FindSrcRoot()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null)
+            {
+                string candidate = Path.Combine(dir.FullName, "src");
+                if (Directory.Exists(Path.Combine(candidate, "ExHyperV.Core"))) return candidate;
+                dir = dir.Parent;
+            }
+            throw new DirectoryNotFoundException("src directory not found.");
         }
     }
 }
