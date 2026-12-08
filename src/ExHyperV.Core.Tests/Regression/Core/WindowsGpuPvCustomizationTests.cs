@@ -2871,8 +2871,9 @@ public sealed class WindowsGpuPvCustomizationTests
         Assert.AreEqual(8, recNv240.LegacyFrameIntervalMs);
         Assert.AreEqual(2, recNv240.ImageQuality);
         Assert.IsFalse(recNv240.PreferHardwareAvcEncode);
+        Assert.IsTrue(recNv240.DisableSoftwareMftEncode);
 
-        // High-refresh (240 Hz) + 6 vCPU + Intel iGPU -> SW AVC444, Q=2, 120 Hz (beats QSV's ~60Hz cap!).
+        // High-refresh (240 Hz) + 6 vCPU + Intel iGPU -> SW AVC444 (built-in AvcSoftWareEncoder), Q=2, 120 Hz (beats QSV's ~60Hz cap!).
         var recIntel6Core240 = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
             new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
                 GuestBuildNumber: 26300,
@@ -2883,6 +2884,7 @@ public sealed class WindowsGpuPvCustomizationTests
         Assert.AreEqual(120, recIntel6Core240.TargetRefreshRateHz);
         Assert.AreEqual(2, recIntel6Core240.ImageQuality);
         Assert.IsFalse(recIntel6Core240.PreferHardwareAvcEncode);
+        Assert.IsTrue(recIntel6Core240.DisableSoftwareMftEncode);
 
         // Never auto-enable HW AVC encode across any vendor/OS/vCPU combination (Win10 QSV 30Hz lock, Win11 NVENC purple blocks, unverified AMD).
         foreach (int guestBuild in new[] { 19041, 26300 })
@@ -2898,6 +2900,7 @@ public sealed class WindowsGpuPvCustomizationTests
                     HasHardwareAvcEncoderMft: true,
                     HasNvidiaDisplayGpu: vendor == GpuDriverVendor.Nvidia));
             Assert.IsFalse(recLow.PreferHardwareAvcEncode, $"Must not auto-enable HW encode for {vendor} build={guestBuild} vCPU={lowVcpu}");
+            Assert.IsTrue(recLow.DisableSoftwareMftEncode, $"Must enable rdpcorets built-in AvcSoftWareEncoder for build={guestBuild} vCPU={lowVcpu}");
             Assert.AreEqual(60, recLow.TargetRefreshRateHz);
             Assert.AreEqual(16, recLow.LegacyFrameIntervalMs);
             Assert.AreEqual(lowVcpu <= 2 ? 3 : 2, recLow.ImageQuality);
@@ -2912,6 +2915,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 PrimaryDisplayVendor: GpuDriverVendor.Intel,
                 HasHardwareAvcEncoderMft: true));
         Assert.IsFalse(recIntel60.PreferHardwareAvcEncode);
+        Assert.IsTrue(recIntel60.DisableSoftwareMftEncode);
         Assert.AreEqual(60, recIntel60.TargetRefreshRateHz);
         Assert.AreEqual(2, recIntel60.ImageQuality);
 
@@ -2923,8 +2927,38 @@ public sealed class WindowsGpuPvCustomizationTests
                 PrimaryDisplayVendor: GpuDriverVendor.Intel,
                 HasHardwareAvcEncoderMft: true));
         Assert.IsFalse(recUnknownCpu.PreferHardwareAvcEncode);
+        Assert.IsTrue(recUnknownCpu.DisableSoftwareMftEncode);
         Assert.AreEqual(60, recUnknownCpu.TargetRefreshRateHz);
         Assert.AreEqual(2, recUnknownCpu.ImageQuality);
+
+        // Built-in rdpcorets.dll AvcSoftWareEncoder gate (DisableSoftwareMFTEncode=1):
+        // Build < 17763 (0x4563) already defaults to mode=0 (AvcSoftWareEncoder); Build >= 17763 switched default to mode=3 (mfh264enc.dll).
+        foreach (int? build in new int?[] { null, 14393, 17134, 17762, 17763, 19041, 19045, 22631, 26100, 26300, 28000 })
+        {
+            Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.ShouldDisableSoftwareMftEncode(preferHardwareAvcEncode: true, build));
+            bool expectedSwGate = build.HasValue && build.Value >= 17763;
+            Assert.AreEqual(expectedSwGate, GpuWindowsPlanMergerAndExecutor.ShouldDisableSoftwareMftEncode(preferHardwareAvcEncode: false, build));
+        }
+
+        var recWin10Legacy1803 = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: 17134,
+                HostDisplayRefreshRateHz: 120,
+                VmProcessorCount: 6,
+                PrimaryDisplayVendor: GpuDriverVendor.Nvidia,
+                HasHardwareAvcEncoderMft: true,
+                HasNvidiaDisplayGpu: true));
+        Assert.IsFalse(recWin10Legacy1803.DisableSoftwareMftEncode);
+
+        var recUnknownGuestBuild = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: null,
+                HostDisplayRefreshRateHz: 120,
+                VmProcessorCount: 6,
+                PrimaryDisplayVendor: GpuDriverVendor.Nvidia,
+                HasHardwareAvcEncoderMft: true,
+                HasNvidiaDisplayGpu: true));
+        Assert.IsFalse(recUnknownGuestBuild.DisableSoftwareMftEncode);
 
         // Refresh rate divisor/native mapping for 75, 90, 120, 144, 165, 180, 200, 360 Hz + headless(null).
         var hzExpected = new (int? HostHz, int ExpectedHz, int ExpectedMs)[]
@@ -3020,6 +3054,9 @@ public sealed class WindowsGpuPvCustomizationTests
                 Assert.AreEqual(1, ts.GetValue("AVC444ModePreferred"));
                 Assert.AreEqual(2, ts.GetValue("ImageQuality"));
                 Assert.IsNull(ts.GetValue("AVCHardwareEncodePreferred"));
+                using var h264_26 = soft26.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!;
+                Assert.AreEqual(1, h264_26.GetValue("DisableSoftwareMFTEncode"));
+                Assert.AreEqual(RegistryValueKind.DWord, h264_26.GetValueKind("DisableSoftwareMFTEncode"));
 
                 foreach (string cs in new[] { "ControlSet001", "ControlSet002" })
                 {
@@ -3030,7 +3067,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 Assert.IsNull(sys26.OpenSubKey("ControlSet003"), "Must not create ghost ControlSet003 when absent in hive.");
             }
 
-            // Case 2: Win11 26H2 + 4 vCPU + 240 Hz + Intel iGPU -> stays SW (no AVCHardwareEncodePreferred=1), DisplayRefreshRate=60.
+            // Case 2: Win11 26H2 + 4 vCPU + 240 Hz + Intel iGPU -> stays SW (built-in AvcSoftWareEncoder), DisplayRefreshRate=60.
             using (var softIntel4 = Registry.CurrentUser.CreateSubKey(scratch + @"\SOFTINTEL4"))
             using (var sysIntel4 = Registry.CurrentUser.CreateSubKey(scratch + @"\SYSINTEL4"))
             {
@@ -3046,11 +3083,13 @@ public sealed class WindowsGpuPvCustomizationTests
                 using var ts = softIntel4.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!;
                 Assert.IsNull(ts.GetValue("AVCHardwareEncodePreferred"));
                 Assert.AreEqual(2, ts.GetValue("ImageQuality"));
+                using var h264_intel4 = softIntel4.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!;
+                Assert.AreEqual(1, h264_intel4.GetValue("DisableSoftwareMFTEncode"));
                 using var ws = sysIntel4.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!;
                 Assert.AreEqual(60, ws.GetValue("DisplayRefreshRate"));
             }
 
-            // Case 3: Windows 10 (Build 19045) + 6 vCPU + 144 Hz -> DWMFRAMEINTERVAL = 8 ms fallback.
+            // Case 3: Windows 10 (Build 19045) + 6 vCPU + 144 Hz -> DWMFRAMEINTERVAL = 8 ms fallback + DisableSoftwareMFTEncode = 1 (since 19045 >= 17763).
             using (var softLegacy = Registry.CurrentUser.CreateSubKey(scratch + @"\SOFT10"))
             using (var sysLegacy = Registry.CurrentUser.CreateSubKey(scratch + @"\SYS10"))
             {
@@ -3065,7 +3104,13 @@ public sealed class WindowsGpuPvCustomizationTests
                 var rec = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
                     new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
                         build, 144, 6, GpuDriverVendor.Nvidia, true, HasNvidiaDisplayGpu: true));
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(softLegacy, kernelBase + @"\SOFT10", rec);
                 GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sysLegacy, kernelBase + @"\SYS10", rec);
+                using var ts = softLegacy.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!;
+                Assert.AreEqual(2, ts.GetValue("ImageQuality"));
+                Assert.IsNull(ts.GetValue("AVCHardwareEncodePreferred"));
+                using var h264_10 = softLegacy.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!;
+                Assert.AreEqual(1, h264_10.GetValue("DisableSoftwareMFTEncode"));
                 using var ws = sysLegacy.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!;
                 Assert.IsNull(ws.GetValue("DisplayRefreshRate"));
                 Assert.AreEqual(8, ws.GetValue("DWMFRAMEINTERVAL"));
@@ -3082,6 +3127,8 @@ public sealed class WindowsGpuPvCustomizationTests
                     ts.SetValue("ImageQuality", 3, RegistryValueKind.DWord);
                     ts.SetValue("AVCHardwareEncodePreferred", 1, RegistryValueKind.DWord);
                 }
+                using (var h264Seed = softUser.CreateSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding"))
+                    h264Seed.SetValue("DisableSoftwareMFTEncode", 0, RegistryValueKind.DWord);
                 using (var sel = sysUser.CreateSubKey("Select"))
                     sel.SetValue("Current", 1, RegistryValueKind.DWord);
                 using (var ws = sysUser.CreateSubKey(@"ControlSet001\Control\Terminal Server\WinStations"))
@@ -3098,6 +3145,9 @@ public sealed class WindowsGpuPvCustomizationTests
                 Assert.AreEqual(1, tsAfter.GetValue("AVC444ModePreferred"));
                 Assert.AreEqual(2, tsAfter.GetValue("ImageQuality"));
                 Assert.IsNull(tsAfter.GetValue("AVCHardwareEncodePreferred"));
+                using var h264After = softUser.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!;
+                Assert.AreEqual(1, h264After.GetValue("DisableSoftwareMFTEncode"));
+                Assert.AreEqual(RegistryValueKind.DWord, h264After.GetValueKind("DisableSoftwareMFTEncode"));
                 Assert.IsNull(softUser.OpenSubKey(@"ExHyperV\GpuPv\EnhancedSession"));
 
                 using var wsAfter = sysUser.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!;
@@ -3197,6 +3247,11 @@ public sealed class WindowsGpuPvCustomizationTests
                     tsEdit.SetValue("AVC444ModePreferred", 0, RegistryValueKind.DWord);
                     tsEdit.SetValue("AVCHardwareEncodePreferred", 1, RegistryValueKind.DWord);
                 }
+                using (var h264Edit = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding", writable: true)!)
+                {
+                    h264Edit.SetValue("DisableSoftwareMFTEncode", "0", RegistryValueKind.String);
+                    h264Edit.SetValue("UnrelatedPolicy", 7, RegistryValueKind.DWord);
+                }
                 using (var wsEdit = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations", writable: true)!)
                 {
                     wsEdit.SetValue("DisplayRefreshRate", 90, RegistryValueKind.DWord);
@@ -3212,6 +3267,12 @@ public sealed class WindowsGpuPvCustomizationTests
                     Assert.AreEqual(RegistryValueKind.DWord, ts.GetValueKind("ImageQuality"));
                     Assert.AreEqual(1, ts.GetValue("AVC444ModePreferred"));
                     Assert.IsNull(ts.GetValue("AVCHardwareEncodePreferred"));
+                }
+                using (var h264 = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!)
+                {
+                    Assert.AreEqual(1, h264.GetValue("DisableSoftwareMFTEncode"));
+                    Assert.AreEqual(RegistryValueKind.DWord, h264.GetValueKind("DisableSoftwareMFTEncode"));
+                    Assert.AreEqual(7, h264.GetValue("UnrelatedPolicy"));
                 }
                 using (var ws = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
                 {
@@ -3254,6 +3315,60 @@ public sealed class WindowsGpuPvCustomizationTests
                     Assert.IsNull(ws.GetValue("DisplayRefreshRate"), "DisplayRefreshRate should be removed on Win10.");
                     Assert.AreEqual(16, ws.GetValue("DWMFRAMEINTERVAL"));
                 }
+            }
+
+            // C) AvcSoftWareEncoder (DisableSoftwareMFTEncode) boundary:
+            // - Never relies on external RdpAvenc.dll; gated strictly on !PreferHardwareAvcEncode && GuestBuild >= 17763.
+            // - Never leaves stale DisableSoftwareMFTEncode active when switching to HW encode, pre-17763 builds, or unknown build.
+            using (var softBoundary = Registry.CurrentUser.CreateSubKey(scratch + @"\SOFTBOUND"))
+            {
+                string softMount = kernelBase + @"\SOFTBOUND";
+
+                // 1) Pre-17763 (Win10 1803 Build 17134) with H264Encoding subkey absent -> stays unset without creating empty subkey.
+                var rec17134 = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        17134, 120, 6, GpuDriverVendor.Nvidia, true, HasNvidiaDisplayGpu: true));
+                Assert.IsFalse(rec17134.DisableSoftwareMftEncode);
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(softBoundary, softMount, rec17134);
+                Assert.IsNull(softBoundary.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding"),
+                    "Must not create an empty H264Encoding subkey when DisableSoftwareMftEncode is false.");
+
+                // 2) Upgrade to 19045 (>= 17763) -> enables built-in rdpcorets.dll AvcSoftWareEncoder via DisableSoftwareMFTEncode=1.
+                var rec19045 = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        19045, 120, 6, GpuDriverVendor.Intel, true));
+                Assert.IsTrue(rec19045.DisableSoftwareMftEncode);
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(softBoundary, softMount, rec19045);
+                using (var h264 = softBoundary.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!)
+                    Assert.AreEqual(1, h264.GetValue("DisableSoftwareMFTEncode"));
+
+                // 3) Explicit HW-encode recommendation boundary (even if DisableSoftwareMftEncode is defensively set true) ->
+                // writes AVCHardwareEncodePreferred=1 and deletes DisableSoftwareMFTEncode (InitializeHelper priority guard).
+                var recHwOverride = rec19045 with { PreferHardwareAvcEncode = true, DisableSoftwareMftEncode = true };
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(softBoundary, softMount, recHwOverride);
+                using (var ts = softBoundary.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!)
+                    Assert.AreEqual(1, ts.GetValue("AVCHardwareEncodePreferred"));
+                using (var h264 = softBoundary.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!)
+                    Assert.IsNull(h264.GetValue("DisableSoftwareMFTEncode"), "Must clear DisableSoftwareMFTEncode when HW encode is preferred.");
+
+                // 4) Switch back to 26300 SW baseline -> removes AVCHardwareEncodePreferred and re-enables DisableSoftwareMFTEncode=1.
+                var rec26300 = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        26300, 120, 6, GpuDriverVendor.Nvidia, true, HasNvidiaDisplayGpu: true));
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(softBoundary, softMount, rec26300);
+                using (var ts = softBoundary.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!)
+                    Assert.IsNull(ts.GetValue("AVCHardwareEncodePreferred"));
+                using (var h264 = softBoundary.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!)
+                    Assert.AreEqual(1, h264.GetValue("DisableSoftwareMFTEncode"));
+
+                // 5) Unknown build (null) on existing H264Encoding key -> explicitly deletes stale DisableSoftwareMFTEncode.
+                var recNullBuild = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        null, 120, 6, GpuDriverVendor.Nvidia, true, HasNvidiaDisplayGpu: true));
+                Assert.IsFalse(recNullBuild.DisableSoftwareMftEncode);
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(softBoundary, softMount, recNullBuild);
+                using (var h264 = softBoundary.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!)
+                    Assert.IsNull(h264.GetValue("DisableSoftwareMFTEncode"), "Unknown build must clear stale DisableSoftwareMFTEncode.");
             }
         }
         finally
@@ -3439,6 +3554,7 @@ public sealed class WindowsGpuPvCustomizationTests
         Assert.AreEqual(120, surfaceRec.TargetRefreshRateHz);
         Assert.AreEqual(2, surfaceRec.ImageQuality);
         Assert.IsFalse(surfaceRec.PreferHardwareAvcEncode);
+        Assert.IsTrue(surfaceRec.DisableSoftwareMftEncode);
     }
 
     [TestMethod]

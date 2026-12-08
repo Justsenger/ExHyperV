@@ -1277,6 +1277,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
         (plan.VgpuMetadataSpecs?.Count ?? 0) > 0;
 
     internal const int DisplayRefreshRateMinWindowsBuild = 26100;
+    internal const int SoftwareMftEncoderDefaultMinWindowsBuild = 17763;
     internal const int StandardRefreshRateHz = 60;
     internal const int MaxSweetSpotRefreshRateHz = 125;
     internal const int HighRefreshSweetSpotHz = 120;
@@ -1287,6 +1288,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
         new Guid("34363248-0000-0010-8000-00AA00389B71").ToByteArray();
 
     private const string TerminalServicesPolicySubKey = @"Policies\Microsoft\Windows NT\Terminal Services";
+    private const string TerminalServicesH264EncodingSubKey = @"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding";
     private const string WindowsCurrentVersionSubKey = @"Microsoft\Windows NT\CurrentVersion";
 
     /// <summary>按宿主/虚拟机/显卡/来宾系统环境推导增强会话（RDP）策略所需的输入参数。</summary>
@@ -1308,7 +1310,8 @@ internal static class GpuWindowsPlanMergerAndExecutor
         bool PreferAvc444,
         bool EnumerateHardwareBeforeSoftware,
         string Summary,
-        bool GuestBuildKnown = true);
+        bool GuestBuildKnown = true,
+        bool DisableSoftwareMftEncode = false);
 
     /// <summary>
     /// 结合 Hyper-V 虚拟处理器数量与处理器资源百分比上限（单位 0.001%，100000 表示 100%），
@@ -1360,20 +1363,33 @@ internal static class GpuWindowsPlanMergerAndExecutor
     /// 推导跨系统、跨显卡普适且零回退风险的增强会话（RDP）基线参数。
     /// </summary>
     /// <remarks>
-    /// 跨系统×跨硬件实机压测与第三步编码器链路定位结论（Win10 Build 19041.928 与 Win11 Build 26300.9974；RTX 2060 R617.42 与 Intel Iris Xe 32.0.101.6876；2/4/6 vCPU）：
+    /// 跨系统×跨硬件实机压测与反汇编定位结论（Win10 19041、Win11 26300 x64 与 Win11 28000 ARM64，RTX 2060 / Iris Xe / Adreno X1-85，2/4/6/8/12 vCPU）：
     /// 1. 硬件编码（AVCHardwareEncodePreferred=1）在不同系统与显卡间存在系统级编码管线缺陷且无法无副作用归一化：
-    ///    - Win11：rdpcorets!AvcEncoder::EncodeMFT 采用 MF_EVENT_FLAG_NO_WAIT + Sleep(10) 轮询，所有硬编均撞 ~60 Hz 天花板；
-    ///      NVENC 单 MFT 复用 LTR 模式下还会因 GPU Shader CSC 与关键帧 Chroma 取消触发 11.9–13.8 dB 紫色宏块。
+    ///    - Win11：rdpcorets!AvcEncoder::EncodeMFT 采用 MF_EVENT_FLAG_NO_WAIT + Sleep(10) 轮询，所有硬编均撞 ~60 Hz（0.5 ms 定时器 ~70-75 Hz）天花板，
+    ///      NVENC 单 MFT 复用 LTR 模式下还会因 GPU Shader CSC 与关键帧 Chroma 取消触发参考帧残影/紫色宏块。
     ///    - Win10：rdpcorets!FindBestFitEncoder 在 MFTEnumEx 返回多条硬件编码器记录时回落到无 LUID 的盲目 CoCreateInstance，
-    ///      导致 Intel QuickSync 频繁触发 Event 170 硬→软回退、死锁 ~30.6 FPS（P50 31.5–32.4 ms），2 核下甚至 0x11/0x12 断连。
-    ///    - AMD 等未实测显卡与多代驱动风险更高。
+    ///      导致 Intel QuickSync 频繁触发 Event 170 硬→软回退、死锁 ~30.6 FPS，2 核下甚至 0x11/0x12 断连。
+    ///    - Qualcomm Adreno X1-85 受驱动内核双锁阻断，AMD 待实卡审计。
     ///    因此离线自动部署始终清除残留的 AVCHardwareEncodePreferred，统一采用跨平台最稳定的软件 AVC444 编码基线。
-    /// 2. ImageQuality=1（无损）在 Win10/Win11、软编/硬编下均不可用（软编跌至 0.33–2.0 FPS，硬编直接崩溃断连），
-    ///    故永不自动写入 ImageQuality=1；常规场景用 ImageQuality=2（高画质），2 核低配用 ImageQuality=3（中画质）。
-    /// 3. 刷新率按来宾系统版本分流：Build 26100 及以上写 DisplayRefreshRate（Hz），更早版本（如 Win10 19041，实测会忽略 DisplayRefreshRate）
-    ///    回退 DWMFRAMEINTERVAL（ms）。仅当宿主机为高刷屏（高于 65 Hz）且虚拟机具备 6 核及以上时解锁高刷（最高 120 Hz 甜点，避免 240 Hz 倒退）；
+    /// 2. Build >= 17763 软件编码器切换至 rdpcorets.dll 内置 AvcSoftWareEncoder（H264Encoding\DisableSoftwareMFTEncode=1）：
+    ///    - rdpcorets!GetDefaultSoftwareEncoderMode 证实 Build &lt; 17763（0x4563）默认即为 mode=0（rdpcorets.dll 内置 AvcSoftWareEncoder，无外部 DLL 依赖），
+    ///      Build >= 17763 才将默认改为 mode=3（mfh264enc.dll）。rdpcorets!SendLoadAvenc 加载的是 RdpIdd（WUDFHost.exe）侧 RdpAvenc.dll，与 TermService 软编无关，
+    ///      且 TermService 初始化探测仍固定 CoCreateInstance(CLSID_CMSH264EncoderMFT)，因此进程模块列表仍会出现 mfh264enc.dll。
+    ///    - 轻/中动态场景（如 2560x1600 UFO、1080p testufo）下 AvcSoftWareEncoder 编码耗时与高分帧率收益显著且 4:4:4 画质无退化，
+    ///      超高分辨率大面积剧烈变化（如 ARM64 3K 拖大窗口或 1080p 全屏高熵滚动）下与 mfh264enc.dll 接近。
+    ///    - rdpcorets!AvcCompressor::InitializeHelper 中 DisableSoftwareMFTEncode=1 优先级高于 AVCHardwareEncodePreferred，
+    ///      因此仅在关闭硬编且确认来宾 Build >= 17763 时写入，切换策略或关闭时必须显式清理该键。
+    /// 3. ImageQuality=1（无损）在 Win10/Win11、软编/硬编下均不可用（软编跌至 0.33-2.0 FPS，硬编直接崩溃断连），
+    ///    故永不自动写入 ImageQuality=1，常规场景用 ImageQuality=2（高画质），2 核低配用 ImageQuality=3（中画质）。
+    /// 4. 刷新率按来宾系统版本分流：Build 26100 及以上写 DisplayRefreshRate（Hz），更早版本（如 Win10 19041，实测会忽略 DisplayRefreshRate）
+    ///    回退 DWMFRAMEINTERVAL（ms）。仅当宿主机为高刷屏（高于 65 Hz）且虚拟机具备 6 核及以上时解锁高刷（最高 120 Hz 甜点，避免 240 Hz 倒退），
     ///    4 核及以下、60 Hz 屏或未知配置保守锁定 60 Hz。
     /// </remarks>
+    internal static bool ShouldDisableSoftwareMftEncode(bool preferHardwareAvcEncode, int? guestBuildNumber) =>
+        !preferHardwareAvcEncode &&
+        guestBuildNumber.HasValue &&
+        guestBuildNumber.Value >= SoftwareMftEncoderDefaultMinWindowsBuild;
+
     internal static EnhancedSessionPolicyRecommendation RecommendEnhancedSessionPolicy(
         EnhancedSessionRecommendationInput input)
     {
@@ -1382,6 +1398,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
 
         // 跨 Win10/Win11 与多显卡实测表明硬编行为不可普适外推，自动同步路径永不静默开启硬件编码。
         const bool preferHardwareAvcEncode = false;
+        bool disableSoftwareMftEncode = ShouldDisableSoftwareMftEncode(preferHardwareAvcEncode, input.GuestBuildNumber);
 
         bool hasHighRefreshCpuHeadroom = input.VmProcessorCount.HasValue &&
                                          input.VmProcessorCount.Value > LowCpuVmThreshold;
@@ -1395,7 +1412,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
         // Build < 26100 回退 DWMFRAMEINTERVAL（毫秒）：60Hz->16ms(62.5Hz), 75Hz->13ms, 90Hz->11ms, 100Hz->10ms, 120Hz->8ms(125Hz)。
         int legacyFrameIntervalMs = Math.Clamp((int)Math.Floor(1000.0 / targetRefreshRateHz), 8, 16);
 
-        // 2 核纯软编场景改用 ImageQuality=3（中画质）换取额外 CPU/帧率裕量；其余场景均采用 ImageQuality=2（高画质，Profile 2048）。
+        // 2 核纯软编场景改用 ImageQuality=3（中画质）换取额外 CPU/帧率裕量，其余场景均采用 ImageQuality=2（高画质，Profile 2048）。
         int imageQuality = isVeryLowCpuVm ? 3 : 2;
 
         string refreshDesc = useDisplayRefreshRateKey
@@ -1405,7 +1422,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
         string vcpuDesc = input.VmProcessorCount.HasValue ? input.VmProcessorCount.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Unknown";
         string buildDesc = input.GuestBuildNumber.HasValue ? input.GuestBuildNumber.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Unknown";
         string summary =
-            $"增强会话自适应策略：{refreshDesc}, ImageQuality={imageQuality}, AVC444=1, HWEncode=0 " +
+            $"增强会话自适应策略：{refreshDesc}, ImageQuality={imageQuality}, AVC444=1, HWEncode=0, DisableSwMFT={(disableSoftwareMftEncode ? 1 : 0)} " +
             $"(HostDisplay={hostHzDesc}, VMvCPU={vcpuDesc}, PrimaryGpu={input.PrimaryDisplayVendor}, HwAvcMft={(input.HasHardwareAvcEncoderMft ? 1 : 0)}, GuestBuild={buildDesc})";
 
         return new EnhancedSessionPolicyRecommendation(
@@ -1417,7 +1434,8 @@ internal static class GpuWindowsPlanMergerAndExecutor
             PreferAvc444: true,
             EnumerateHardwareBeforeSoftware: true,
             Summary: summary,
-            GuestBuildKnown: input.GuestBuildNumber.HasValue);
+            GuestBuildKnown: input.GuestBuildNumber.HasValue,
+            DisableSoftwareMftEncode: disableSoftwareMftEncode);
     }
 
     private static int ComputeTargetRefreshRateHz(
@@ -1476,7 +1494,8 @@ internal static class GpuWindowsPlanMergerAndExecutor
 
     /// <summary>
     /// 按设备自适应推荐结果为部署了显示 GPU 的 Windows 来宾强制写入增强会话（RDP）最优软件策略，
-    /// 并清理可能干扰软编基线的冲突旧键（如残留的 AVCHardwareEncodePreferred）。
+    /// 并在关闭硬编且 Build >= 17763 时启用 rdpcorets.dll 内置 AvcSoftWareEncoder（DisableSoftwareMFTEncode=1），
+    /// 同时清理可能干扰策略边界的冲突旧键（如残留的 AVCHardwareEncodePreferred 或反向切换时的 DisableSoftwareMFTEncode）。
     /// </summary>
     internal static void ApplyEnhancedSessionSoftwarePolicies(
         RegistryKey mountedSoftwareRoot,
@@ -1504,6 +1523,29 @@ internal static class GpuWindowsPlanMergerAndExecutor
             tsPolicyKey,
             "AVCHardwareEncodePreferred",
             recommendation.PreferHardwareAvcEncode ? 1 : null);
+
+        // DisableSoftwareMFTEncode=1 在 rdpcorets!AvcCompressor::InitializeHelper 中优先级高于 AVCHardwareEncodePreferred，
+        // 仅在关闭硬编且策略明确要求启用内置 AvcSoftWareEncoder 时写入，其余情形显式清除而不创建多余空子键。
+        bool disableSoftwareMftEncode =
+            !recommendation.PreferHardwareAvcEncode &&
+            recommendation.DisableSoftwareMftEncode;
+        if (disableSoftwareMftEncode)
+        {
+            using var h264Key = SafeOfflineRegistry.CreateVerifiedSubKey(
+                mountedSoftwareRoot,
+                mountKeyName,
+                TerminalServicesH264EncodingSubKey);
+            h264Key.SetValue("DisableSoftwareMFTEncode", 1, RegistryValueKind.DWord);
+        }
+        else
+        {
+            using var h264Key = SafeOfflineRegistry.OpenVerifiedSubKey(
+                mountedSoftwareRoot,
+                mountKeyName,
+                TerminalServicesH264EncodingSubKey,
+                writable: true);
+            h264Key?.DeleteValue("DisableSoftwareMFTEncode", throwOnMissingValue: false);
+        }
     }
 
     /// <summary>
