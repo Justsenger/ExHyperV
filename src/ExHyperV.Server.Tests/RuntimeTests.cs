@@ -1,6 +1,10 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
+using ExHyperV.Models;
 using ExHyperV.Server.Api;
 using ExHyperV.Server.Hosting;
+using ExHyperV.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ExHyperV.Server.Tests;
@@ -114,6 +118,33 @@ public sealed class RuntimeTests
         resource.Fail = false;
         await objects.ReleaseAsync(handle);
         Assert.AreEqual(0, objects.Count);
+    }
+
+    [TestMethod]
+    [DataRow(GpuDeploymentState.CleanupRequired, null)]
+    [DataRow(GpuDeploymentState.Failed, "Cleanup failed.")]
+    public async Task ApiObjectsRefusesReleaseOfGpuDeploymentSessionInCleanupRequiredState(
+        GpuDeploymentState state, string? cleanupError)
+    {
+        var objects = new ApiObjects();
+        var dummyGpu = (HostGpuInfo)RuntimeHelpers.GetUninitializedObject(typeof(HostGpuInfo));
+        using var query = new VmQueryService();
+        var gpuService = new VmGpuService(query);
+        var session = new GpuDeploymentSession(Guid.NewGuid(), "TestVM", dummyGpu, gpuService, query, GpuDeploymentMode.AddWithoutDrivers);
+
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(GpuDeploymentSession).GetField("state", flags)!.SetValue(session, state);
+        typeof(GpuDeploymentSession).GetField("cleanupError", flags)!.SetValue(session, cleanupError);
+        typeof(GpuDeploymentSession).GetMethod("Publish", flags)!.Invoke(session, [null]);
+        var status = session.GetStatus();
+        Assert.AreEqual(state, status.State);
+        Assert.AreEqual(cleanupError, status.CleanupError);
+        Assert.IsFalse(status.HasPendingCleanup);
+        Assert.IsFalse(status.OutcomeUnknown);
+
+        Guid handle = objects.Add(session);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => objects.ReleaseAsync(handle));
+        Assert.AreSame(session, objects.Get(handle));
     }
 
     [TestMethod]

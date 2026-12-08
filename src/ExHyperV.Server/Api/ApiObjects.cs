@@ -1,3 +1,4 @@
+using ExHyperV.Models;
 using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 
@@ -215,8 +216,11 @@ internal sealed class ApiObjects
                 if (entry.Value is GpuDeploymentSession gpu)
                 {
                     var result = await gpu.CancelAsync();
-                    if (result.HasPendingCleanup || result.OutcomeUnknown)
-                        throw new InvalidOperationException(L.Format("Objects_GpuCleanupPending", result.CleanupError ?? result.Error));
+                    if (result.HasPendingCleanup
+                        || result.OutcomeUnknown
+                        || result.State == GpuDeploymentState.CleanupRequired
+                        || !string.IsNullOrEmpty(result.CleanupError))
+                        throw new InvalidOperationException(L.Format("Objects_GpuCleanupPending", result.CleanupError ?? result.Error ?? result.State.ToString()));
                 }
                 if (entry.Value is IAsyncDisposable asyncDisposable) await asyncDisposable.DisposeAsync();
                 else if (entry.Value is IDisposable disposable) disposable.Dispose();

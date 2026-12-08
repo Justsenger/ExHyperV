@@ -3,7 +3,7 @@
   "version": "2.0.0-Alpha",
   "source": {
     "revision": null,
-    "contentSha256": "4065d577935a501c4cbde4390ea1c21856f0bb03dd9267716ef98defea5326c9"
+    "contentSha256": "e5c413b575f858323719e281f7f1799b2acedcfa4fdd720a3db042c27b9a85b0"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -73308,7 +73308,7 @@
           "source": "Management/Host/Storage/HostDiskService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 668,
+          "order": 685,
           "signature": "public static async Task\u003CApiResponse\u003Cchar\u003E\u003E AssignPartitionDriveLetterAsync(HostPartitionReference partition, char driveLetter);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Echar\u003C/span\u003E\u0026gt;\u0026gt; AssignPartitionDriveLetterAsync(\u003Ca href=\u0022#api-7c77af8af6b14c8a\u0022\u003EHostPartitionReference\u003C/a\u003E partition, \u003Cspan class=\u0022keyword\u0022\u003Echar\u003C/span\u003E driveLetter);",
           "presentation": {
@@ -73902,7 +73902,7 @@
           "source": "Management/Host/Storage/HostDiskService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 705,
+          "order": 722,
           "signature": "public static async Task\u003CApiResponse\u003E RemovePartitionAccessPathAsync(HostPartitionReference partition, char driveLetter);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; RemovePartitionAccessPathAsync(\u003Ca href=\u0022#api-7c77af8af6b14c8a\u0022\u003EHostPartitionReference\u003C/a\u003E partition, \u003Cspan class=\u0022keyword\u0022\u003Echar\u003C/span\u003E driveLetter);",
           "presentation": {
@@ -95539,7 +95539,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 205,
+          "order": 207,
           "signature": "public static Task\u003CApiResponse\u003E CreateSnapshotAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; CreateSnapshotAsync(Guid vmId);",
           "presentation": {
@@ -95608,7 +95608,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 214,
+          "order": 216,
           "signature": "public static Task\u003CApiResponse\u003E DeleteSnapshotAsync(Guid vmId, CheckpointNode node);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; DeleteSnapshotAsync(Guid vmId, \u003Ca href=\u0022#api-5893c160d1cd3377\u0022\u003ECheckpointNode\u003C/a\u003E node);",
           "presentation": {
@@ -95823,7 +95823,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1053,
+          "order": 1112,
           "signature": "public static async Task\u003CApiResponse\u003Cbool\u003E\u003E GetCheckpointsEnabledAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt;\u0026gt; GetCheckpointsEnabledAsync(Guid vmId);",
           "presentation": {
@@ -95887,7 +95887,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1068,
+          "order": 1127,
           "signature": "public static VmModificationCondition GetCheckpointsEnabledModificationCondition(bool available, VmState state);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-93e367f9b5bd2a37\u0022\u003EVmModificationCondition\u003C/a\u003E GetCheckpointsEnabledModificationCondition(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E available, \u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E state);",
           "presentation": {
@@ -96021,7 +96021,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 222,
+          "order": 224,
           "signature": "public static Task\u003CApiResponse\u003E MergeSnapshotAsync(Guid vmId, CheckpointNode node);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; MergeSnapshotAsync(Guid vmId, \u003Ca href=\u0022#api-5893c160d1cd3377\u0022\u003ECheckpointNode\u003C/a\u003E node);",
           "presentation": {
@@ -96245,7 +96245,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1075,
+          "order": 1134,
           "signature": "public static Task\u003CApiResponse\u003E SetCheckpointsEnabledAsync(Guid vmId, bool enabled);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; SetCheckpointsEnabledAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E enabled);",
           "presentation": {
@@ -98791,7 +98791,7 @@
           "source": "Management/VirtualMachines/Instances/Creation/VmCreateService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 188,
+          "order": 204,
           "signature": "public static async Task\u003CVmCreationResult\u003E CreateVirtualMachineAsync(VmCreationParameters p, IProgress\u003CVmCreationProgress\u003E? progress = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-3b4fb39ed87dbfa4\u0022\u003EVmCreationResult\u003C/a\u003E\u0026gt; CreateVirtualMachineAsync(\u003Ca href=\u0022#api-20add229729c5226\u0022\u003EVmCreationParameters\u003C/a\u003E p, IProgress\u0026lt;\u003Ca href=\u0022#api-639b24ef9ecffc46\u0022\u003EVmCreationProgress\u003C/a\u003E\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -98868,7 +98868,7 @@
           "source": "Management/VirtualMachines/Instances/Creation/VmCreateService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 129,
+          "order": 145,
           "signature": "public static string? GetCreationError(VmCreationParameters p);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? GetCreationError(\u003Ca href=\u0022#api-20add229729c5226\u0022\u003EVmCreationParameters\u003C/a\u003E p);",
           "presentation": {
@@ -100844,7 +100844,7 @@
           "source": "Management/VirtualMachines/Instances/Deletion/VmDeleteService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 171,
+          "order": 170,
           "signature": "public static Task\u003CVmDeletionResult\u003E PurgeVmAsync(string vmName, Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Ca href=\u0022#api-ca976d50d35e3e64\u0022\u003EVmDeletionResult\u003C/a\u003E\u0026gt; PurgeVmAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E vmName, Guid vmId);",
           "presentation": {
@@ -115713,7 +115713,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 356,
+          "order": 362,
           "signature": "public static async Task\u003CApiResponse\u003E PrepareBatchImportAsync(VmImportBatchSession batch, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; PrepareBatchImportAsync(\u003Ca href=\u0022#api-89518e59536dbfc5\u0022\u003EVmImportBatchSession\u003C/a\u003E batch, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -126945,7 +126945,7 @@
           "source": "Management/VirtualMachines/Network/VmNetworkService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 656,
+          "order": 665,
           "signature": "public static Task\u003CApiResponse\u003E ApplyBandwidthSettingsAsync(Guid vmId, VmNetworkAdapter adapter, IReadOnlyCollection\u003Cstring\u003E changedProperties);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ApplyBandwidthSettingsAsync(Guid vmId, \u003Ca href=\u0022#api-0e0adcb5bf4c592f\u0022\u003EVmNetworkAdapter\u003C/a\u003E adapter, IReadOnlyCollection\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; changedProperties);",
           "presentation": {
@@ -127019,7 +127019,7 @@
           "source": "Management/VirtualMachines/Network/VmNetworkService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 674,
+          "order": 683,
           "signature": "public static Task\u003CApiResponse\u003E ApplyOffloadSettingsAsync(Guid vmId, VmNetworkAdapter adapter, IReadOnlyCollection\u003Cstring\u003E changedProperties);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ApplyOffloadSettingsAsync(Guid vmId, \u003Ca href=\u0022#api-0e0adcb5bf4c592f\u0022\u003EVmNetworkAdapter\u003C/a\u003E adapter, IReadOnlyCollection\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; changedProperties);",
           "presentation": {
@@ -127093,7 +127093,7 @@
           "source": "Management/VirtualMachines/Network/VmNetworkService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 682,
+          "order": 691,
           "signature": "public static async Task\u003CApiResponse\u003E ApplySecurityAndOffloadSettingsAsync(Guid vmId, VmNetworkAdapter adapter, IReadOnlyCollection\u003Cstring\u003E changedProperties);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; ApplySecurityAndOffloadSettingsAsync(Guid vmId, \u003Ca href=\u0022#api-0e0adcb5bf4c592f\u0022\u003EVmNetworkAdapter\u003C/a\u003E adapter, IReadOnlyCollection\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; changedProperties);",
           "presentation": {
@@ -127167,7 +127167,7 @@
           "source": "Management/VirtualMachines/Network/VmNetworkService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 694,
+          "order": 703,
           "signature": "public static async Task\u003CVmNetworkSettingsApplyResult\u003E ApplySecurityAndOffloadSettingsWithResultAsync(Guid vmId, VmNetworkAdapter adapter, IReadOnlyCollection\u003Cstring\u003E changedProperties);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-d1f57570480ce4e9\u0022\u003EVmNetworkSettingsApplyResult\u003C/a\u003E\u0026gt; ApplySecurityAndOffloadSettingsWithResultAsync(Guid vmId, \u003Ca href=\u0022#api-0e0adcb5bf4c592f\u0022\u003EVmNetworkAdapter\u003C/a\u003E adapter, IReadOnlyCollection\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; changedProperties);",
           "presentation": {
@@ -127241,7 +127241,7 @@
           "source": "Management/VirtualMachines/Network/VmNetworkService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 665,
+          "order": 674,
           "signature": "public static Task\u003CApiResponse\u003E ApplySecuritySettingsAsync(Guid vmId, VmNetworkAdapter adapter, IReadOnlyCollection\u003Cstring\u003E changedProperties);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ApplySecuritySettingsAsync(Guid vmId, \u003Ca href=\u0022#api-0e0adcb5bf4c592f\u0022\u003EVmNetworkAdapter\u003C/a\u003E adapter, IReadOnlyCollection\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; changedProperties);",
           "presentation": {
@@ -127315,7 +127315,7 @@
           "source": "Management/VirtualMachines/Network/VmNetworkService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 647,
+          "order": 656,
           "signature": "public static Task\u003CApiResponse\u003E ApplyVlanSettingsAsync(Guid vmId, VmNetworkAdapter adapter, IReadOnlyCollection\u003Cstring\u003E changedProperties);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ApplyVlanSettingsAsync(Guid vmId, \u003Ca href=\u0022#api-0e0adcb5bf4c592f\u0022\u003EVmNetworkAdapter\u003C/a\u003E adapter, IReadOnlyCollection\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; changedProperties);",
           "presentation": {
@@ -127596,7 +127596,7 @@
           "source": "Management/VirtualMachines/Network/VmNetworkService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 576,
+          "order": 581,
           "signature": "public static string? GetConnectionError(bool isConnected, int availableSwitchCount);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? GetConnectionError(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E isConnected, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E availableSwitchCount);",
           "presentation": {
@@ -127736,7 +127736,7 @@
           "source": "Management/VirtualMachines/Network/VmNetworkService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 598,
+          "order": 603,
           "signature": "public static VmModificationCondition GetMacModificationCondition(VmState state);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-93e367f9b5bd2a37\u0022\u003EVmModificationCondition\u003C/a\u003E GetMacModificationCondition(\u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E state);",
           "presentation": {
@@ -128135,7 +128135,7 @@
           "source": "Management/VirtualMachines/Network/VmNetworkService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 605,
+          "order": 610,
           "signature": "public static async Task\u003CApiResponse\u003E SetMacAddressAsync(Guid vmId, VmNetworkAdapter adapter, string newMac);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; SetMacAddressAsync(Guid vmId, \u003Ca href=\u0022#api-0e0adcb5bf4c592f\u0022\u003EVmNetworkAdapter\u003C/a\u003E adapter, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E newMac);",
           "presentation": {
@@ -131193,7 +131193,7 @@
           "source": "Management/VirtualMachines/Pcie/VmPcieService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 290,
+          "order": 296,
           "signature": "public static async Task\u003CApiResponse\u003E SetBootPciExpressAsync(Guid vmId, bool enabled);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; SetBootPciExpressAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E enabled);",
           "presentation": {
@@ -152520,7 +152520,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 519,
+          "order": 520,
           "signature": "public static Task\u003CApiResponse\u003CVmStorageSlot\u003E\u003E AddDriveAsync(Guid vmId, VmStorageAddRequest request);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-cc76a9e383bed2e6\u0022\u003EVmStorageSlot\u003C/a\u003E\u0026gt;\u0026gt; AddDriveAsync(Guid vmId, \u003Ca href=\u0022#api-889fbbb37ca39d32\u0022\u003EVmStorageAddRequest\u003C/a\u003E request);",
           "presentation": {
@@ -152660,7 +152660,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 365,
+          "order": 366,
           "signature": "public static async Task\u003CApiResponse\u003E CompactDiskAsync(Guid vmId, VmStorageAttachment drive);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; CompactDiskAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive);",
           "presentation": {
@@ -152730,7 +152730,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 391,
+          "order": 392,
           "signature": "public static async Task\u003CApiResponse\u003E CompactDiskAsync(string vhdPath);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; CompactDiskAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E vhdPath);",
           "presentation": {
@@ -152943,7 +152943,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1306,
+          "order": 1333,
           "signature": "public static async Task\u003CApiResponse\u003CVmStorageSlot\u003E\u003E DetachPhysicalDiskAsync(Guid vmId, HostDiskInfo disk);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-cc76a9e383bed2e6\u0022\u003EVmStorageSlot\u003C/a\u003E\u0026gt;\u0026gt; DetachPhysicalDiskAsync(Guid vmId, \u003Ca href=\u0022#api-4999a42e73dce6e6\u0022\u003EHostDiskInfo\u003C/a\u003E disk);",
           "presentation": {
@@ -154094,7 +154094,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 442,
+          "order": 443,
           "signature": "public static Task\u003CIReadOnlyDictionary\u003Cstring, long\u003E\u003E GetVirtualDiskSizesAsync(IEnumerable\u003Cstring\u003E paths);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;IReadOnlyDictionary\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E\u0026gt;\u0026gt; GetVirtualDiskSizesAsync(IEnumerable\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; paths);",
           "presentation": {
@@ -154596,7 +154596,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1204,
+          "order": 1231,
           "signature": "public static Task\u003CApiResponse\u003E ModifyDvdDrivePathAsync(Guid vmId, VmStorageAttachment drive, string newIsoPath);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ModifyDvdDrivePathAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E newIsoPath);",
           "presentation": {
@@ -154670,7 +154670,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1213,
+          "order": 1240,
           "signature": "public static Task\u003CApiResponse\u003E ModifyHardDrivePathAsync(Guid vmId, VmStorageAttachment drive, string newPath);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ModifyHardDrivePathAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E newPath);",
           "presentation": {
@@ -154902,7 +154902,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1113,
+          "order": 1114,
           "signature": "public static async Task\u003CApiResponse\u003E RemoveDriveAsync(Guid vmId, VmStorageAttachment drive);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; RemoveDriveAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive);",
           "presentation": {
