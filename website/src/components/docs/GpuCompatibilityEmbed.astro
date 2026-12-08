@@ -109,7 +109,7 @@ function mergeKnownIssues(baseRows: CompatRow[], issues: KnownGpuIssue[]): Compa
 }
 
 const rows = mergeKnownIssues(data.rows as CompatRow[], knownIssues);
-const checkCommand = 'irm https://exhyperv.com/check.ps1 | iex';
+const checkCommand = 'irm https://check.exhyperv.com | iex';
 
 const modelCounts = new Map<string, number>();
 for (const row of rows) {

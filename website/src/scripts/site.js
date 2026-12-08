@@ -1,5 +1,6 @@
 import { initializeLocalization } from './localization.js';
 import { translate } from '../data/interface-text.js';
+import { ensureSidebarHydrated } from './sidebar-hydration.js';
 
 const motions = new WeakMap();
 let fullNameTarget;
@@ -147,6 +148,69 @@ function initializeVersionOptions() {
   }
 }
 
+function syncActiveVersion(list, selected) {
+  let matchedLink = null;
+  for (const link of list.querySelectorAll('a[data-version]')) {
+    const active = Boolean(selected) && link.dataset.version === selected;
+    link.classList.toggle('router-link-active', active);
+    link.classList.toggle('router-link-exact-active', active);
+    if (active) {
+      link.setAttribute('aria-current', 'page');
+      matchedLink = link;
+    } else {
+      link.removeAttribute('aria-current');
+    }
+  }
+  if (matchedLink) reveal(matchedLink, false);
+  return matchedLink;
+}
+
+function applyVersionFilter(list, rawQuery) {
+  const query = rawQuery.trim().toLowerCase();
+  let firstMatch;
+  for (const familyRow of list.children) {
+    const subcategories = familyRow.querySelector('.system-subcategories');
+    if (!subcategories) continue;
+    const familyMatches = familyRow.dataset.family.toLowerCase().includes(query);
+    let familyMatched = false;
+    for (const groupRow of subcategories.children) {
+      const groupMatches = familyMatches || groupRow.dataset.groupName.toLowerCase().includes(query);
+      let matched = false;
+      for (const link of groupRow.querySelectorAll('a[data-version]')) {
+        const item = link.closest('li');
+        const searchable = `${link.dataset.fullName} ${link.dataset.architecture || ''}`.toLowerCase();
+        item.hidden = !groupMatches && !searchable.includes(query);
+        matched ||= !item.hidden;
+        if (!item.hidden && !firstMatch) firstMatch = link;
+      }
+      for (const collection of groupRow.querySelectorAll('[data-collection]')) {
+        collection.hidden = ![...collection.querySelectorAll('a[data-version]')].some(link => !link.closest('li').hidden);
+      }
+      groupRow.hidden = !matched;
+      familyMatched ||= matched;
+    }
+    familyRow.hidden = !familyMatched;
+  }
+  if (query && firstMatch) reveal(firstMatch);
+  measureNames();
+}
+
+function hydrateSidebarAndSync(sidebar) {
+  return ensureSidebarHydrated(sidebar).then(updated => {
+    if (!updated || !sidebar.isConnected) return false;
+    const list = sidebar.querySelector('#version-categories');
+    const content = document.querySelector('#wiki-content');
+    const selected = content?.dataset.navigationVersion || content?.dataset.version;
+    const searchInput = sidebar.querySelector('#version-search');
+    if (list) {
+      syncActiveVersion(list, selected);
+      if (searchInput?.value.trim()) applyVersionFilter(list, searchInput.value);
+    }
+    measureNames();
+    return true;
+  }).catch(() => false);
+}
+
 function initialize() {
   initializeLocalization();
   initializeVersionOptions();
@@ -174,52 +238,42 @@ function initialize() {
   }
   if (!sidebar) return;
   const list = sidebar.querySelector('#version-categories');
+  const searchInput = sidebar.querySelector('#version-search');
   if (!sidebar.dataset.bound) {
     sidebar.dataset.bound = 'true';
-    list.addEventListener('click', event => {
+    list.addEventListener('click', async event => {
       const header = event.target.closest('.collapsible-header');
       if (!header) return;
       const row = header.parentElement;
+      if (row.querySelector(':scope > [data-lazy-family], :scope > [data-lazy-group], :scope > [data-lazy-collection]')) {
+        await hydrateSidebarAndSync(sidebar);
+      }
       if (row.classList.contains('active')) disclosure(row, false);
       else openRow(row);
     });
-    sidebar.querySelector('#version-search').addEventListener('input', event => {
-      const query = event.target.value.trim().toLowerCase();
-      let firstMatch;
-      for (const familyRow of list.children) {
-        const familyMatches = familyRow.dataset.family.toLowerCase().includes(query);
-        let familyMatched = false;
-        for (const groupRow of familyRow.querySelector('.system-subcategories').children) {
-          const groupMatches = familyMatches || groupRow.dataset.groupName.toLowerCase().includes(query);
-          let matched = false;
-          for (const link of groupRow.querySelectorAll('a[data-version]')) {
-            const item = link.closest('li');
-            const searchable = `${link.dataset.fullName} ${link.dataset.architecture || ''}`.toLowerCase();
-            item.hidden = !groupMatches && !searchable.includes(query);
-            matched ||= !item.hidden;
-            if (!item.hidden && !firstMatch) firstMatch = link;
-          }
-          for (const collection of groupRow.querySelectorAll('[data-collection]')) {
-            collection.hidden = ![...collection.querySelectorAll('a[data-version]')].some(link => !link.closest('li').hidden);
-          }
-          groupRow.hidden = !matched;
-          familyMatched ||= matched;
-        }
-        familyRow.hidden = !familyMatched;
+    searchInput.addEventListener('focus', () => {
+      if (sidebar.querySelector('[data-lazy-family], [data-lazy-group], [data-lazy-collection]')) hydrateSidebarAndSync(sidebar);
+    });
+    searchInput.addEventListener('input', () => {
+      const query = searchInput.value;
+      if (query.trim() && sidebar.querySelector('[data-lazy-family], [data-lazy-group], [data-lazy-collection]')) {
+        hydrateSidebarAndSync(sidebar);
       }
-      if (query && firstMatch) reveal(firstMatch);
-      measureNames();
+      applyVersionFilter(list, query);
     });
     new ResizeObserver(measureNames).observe(sidebar.querySelector('.sidebar'));
   }
   const content = document.querySelector('#wiki-content');
   const selected = content.dataset.navigationVersion || content.dataset.version;
-  for (const link of list.querySelectorAll('a[data-version]')) {
-    const active = link.dataset.version === selected;
-    link.classList.toggle('router-link-active', active);
-    link.classList.toggle('router-link-exact-active', active);
-    if (active) { link.setAttribute('aria-current', 'page'); reveal(link, false); }
-    else link.removeAttribute('aria-current');
+  const activeMatched = syncActiveVersion(list, selected);
+  if (sidebar.querySelector('[data-lazy-family], [data-lazy-group], [data-lazy-collection]')) {
+    if (selected && !activeMatched) {
+      hydrateSidebarAndSync(sidebar);
+    } else if (!sidebar.dataset.idleHydrateScheduled) {
+      sidebar.dataset.idleHydrateScheduled = 'true';
+      const schedule = window.requestIdleCallback || (cb => setTimeout(cb, 120));
+      schedule(() => hydrateSidebarAndSync(sidebar));
+    }
   }
   closeSidebar();
   if (!selected && matchMedia('(max-width: 999px)').matches) {
@@ -256,12 +310,15 @@ document.addEventListener('pointerout', event => {
 document.addEventListener('focusin', event => { const target = nameTarget(event.target); if (target) showFullName(target); });
 document.addEventListener('focusout', event => { if (!fullNamePinned && !nameTarget(event.relatedTarget || {})) hideFullName(); });
 
-document.addEventListener('click', event => {
+document.addEventListener('click', async event => {
   const familyEntry = event.target.closest('[data-open-family]');
   if (familyEntry) {
     const sidebar = document.querySelector('#slide-out');
+    if (!sidebar) return;
+    await hydrateSidebarAndSync(sidebar);
     const family = [...sidebar.querySelectorAll('#version-categories > li')]
       .find(row => row.dataset.family === familyEntry.dataset.openFamily);
+    if (!family) return;
     const search = sidebar.querySelector('#version-search');
     search.value = '';
     search.dispatchEvent(new Event('input', { bubbles: true }));

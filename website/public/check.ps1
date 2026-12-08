@@ -1,5 +1,5 @@
 # ExHyperV GPU Capability Check (Pure PowerShell + Native Windows DLLs, Zero Dependencies)
-# Source: https://exhyperv.com/check.ps1
+# Source: https://check.exhyperv.com
 # Supports Windows 10 / 11 / Server (x64 & ARM64)
 
 param(

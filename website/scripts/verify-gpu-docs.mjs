@@ -127,7 +127,7 @@ test('built docs pages expose GPU requirements, sidebar research sub-routes, and
 
   const gpuHtml = await readFile(path.join(websiteRoot, 'dist/docs/gpu/index.html'), 'utf8');
   assert(gpuHtml.includes('data-docs-gpu-compat'));
-  assert(gpuHtml.includes('check.ps1'));
+  assert(gpuHtml.includes('https://check.exhyperv.com'));
   assert(!gpuHtml.includes('href="/docs/gpu-driver-research/"'), 'Research archive link must be omitted from /docs/gpu/');
   assert(!gpuHtml.includes('data-filter-group="vendor"'), 'Vendor filter tabs must be omitted from /docs/gpu/');
 

@@ -5,7 +5,8 @@
   "compatibility_date": "2026-12-02",
   "routes": [
     { "pattern": "api.exhyperv.com", "custom_domain": true },
-    { "pattern": "demo.exhyperv.com", "custom_domain": true }
+    { "pattern": "demo.exhyperv.com", "custom_domain": true },
+    { "pattern": "check.exhyperv.com", "custom_domain": true }
   ],
   "observability": {
     "enabled": true,

@@ -3,6 +3,58 @@ import { translate, translateGpuSignal } from '../data/interface-text.js';
 import { selectImageSources, sourceHref, sourceFormatTag } from '../data/image-source-selection.js';
 
 const cachedSourceOptions = new WeakMap();
+const categoryPayloadCache = new Map();
+let sourceRenderSeq = 0;
+
+function loadCategoryPayload(categoryId) {
+  if (!categoryId) return Promise.resolve(null);
+  if (!categoryPayloadCache.has(categoryId)) {
+    const promise = fetch(`/api/os/${encodeURIComponent(categoryId)}.json`)
+      .then(response => (response.ok ? response.json() : null))
+      .catch(() => {
+        categoryPayloadCache.delete(categoryId);
+        return null;
+      });
+    categoryPayloadCache.set(categoryId, promise);
+  }
+  return categoryPayloadCache.get(categoryId);
+}
+
+function renderSourceRow(row, candidateSources, mirrorLanguage, uiLanguage, rootDoc) {
+  const list = row.querySelector('.sources-list');
+  const template = row.querySelector('[data-image-source-template]');
+  if (!list || !template) return;
+
+  const sources = selectImageSources(candidateSources, { language: mirrorLanguage, uiLanguage });
+  const fragment = rootDoc.createDocumentFragment();
+  for (const source of sources) {
+    const item = template.content.cloneNode(true);
+    const link = item.querySelector('a');
+    link.href = sourceHref(source);
+    link.dataset.sourceProvider = source.provider;
+    link.dataset.sourceMatch = source.match;
+    link.dataset.sourceStatus = source.verification?.status || 'not_checked';
+    link.dataset.sourceLanguage = source.language;
+    if (source.media_format) link.dataset.sourceFormat = source.media_format;
+    if (source.auth_required) link.dataset.sourceAuth = 'true';
+    if (source.language !== 'und') link.hreflang = source.language;
+    const labelEl = item.querySelector('[data-source-label]') || item.querySelector('span');
+    labelEl.textContent = source.displayLabel + (source.match === 'search_candidate' ? ` ${translate('searchSuffix', uiLanguage)}` : '');
+    const badgeEl = item.querySelector('[data-source-badge]');
+    if (badgeEl) {
+      const formatTag = String(source.media_format || '').toUpperCase() === 'INSTALLER'
+        ? translate('installerFormat', uiLanguage)
+        : sourceFormatTag(source);
+      const tag = source.auth_required ? translate('authRequired', uiLanguage) : formatTag;
+      badgeEl.textContent = tag;
+      badgeEl.hidden = !tag;
+    }
+    fragment.append(item);
+  }
+  list.replaceChildren(fragment);
+  row.hidden = sources.length === 0;
+  row.dataset.sourceLocalized = '1';
+}
 
 export function savedPreference() {
   try { return normalizeLanguagePreference(localStorage.getItem(languageStorageKey)); } catch { return 'auto'; }
@@ -26,43 +78,67 @@ function readVars(element) {
   try { return JSON.parse(raw); } catch { return undefined; }
 }
 
+function fromApiSource(item) {
+  const mapped = {
+    url: item.url || item.href,
+    direct_download_url: item.directUrl || (item.url && item.href !== item.url ? item.href : undefined),
+    source_page_url: item.sourcePageUrl,
+    origin_provider: item.originProvider,
+    kind: item.kind,
+    match: item.match,
+    media_format: item.mediaFormat,
+    media_role: item.mediaRole,
+    auth_required: item.authRequired,
+    language: item.language,
+    variant_slot: item.variantSlot,
+    variant_label: item.variantLabel,
+    declared_file: item.fileName ? { name: item.fileName } : undefined,
+    verification: item.verification ? { status: item.verification.status, checked_on: item.verification.checkedOn } : undefined,
+  };
+  if (item.variants?.length) {
+    mapped.variants = item.variants.map(variant => fromApiSource({ ...item, ...variant, variants: undefined }));
+  }
+  return mapped;
+}
+
 function updateSources(mirrorLanguage, uiLanguage = mirrorLanguage, rootDoc = document) {
+  const isDefaultBuildLocale = normalizeLanguage(mirrorLanguage) === 'zh-CN' && interfaceLanguage(uiLanguage) === 'zh-CN';
+  const renderToken = String(++sourceRenderSeq);
+
   for (const row of rootDoc.querySelectorAll('[data-image-sources]')) {
-    if (!cachedSourceOptions.has(row)) {
-      const options = row.querySelector('[data-image-source-options]');
-      try { cachedSourceOptions.set(row, JSON.parse(options?.textContent || '[]')); } catch { cachedSourceOptions.set(row, []); }
+    row.dataset.sourceRenderToken = renderToken;
+
+    if (cachedSourceOptions.has(row)) {
+      renderSourceRow(row, cachedSourceOptions.get(row), mirrorLanguage, uiLanguage, rootDoc);
+      continue;
     }
-    const sources = selectImageSources(cachedSourceOptions.get(row), { language: mirrorLanguage, uiLanguage });
-    const list = row.querySelector('.sources-list');
-    const template = row.querySelector('[data-image-source-template]');
-    if (!list || !template) continue;
-    const fragment = rootDoc.createDocumentFragment();
-    for (const source of sources) {
-      const item = template.content.cloneNode(true);
-      const link = item.querySelector('a');
-      link.href = sourceHref(source);
-      link.dataset.sourceProvider = source.provider;
-      link.dataset.sourceMatch = source.match;
-      link.dataset.sourceStatus = source.verification?.status || 'not_checked';
-      link.dataset.sourceLanguage = source.language;
-      if (source.media_format) link.dataset.sourceFormat = source.media_format;
-      if (source.auth_required) link.dataset.sourceAuth = 'true';
-      if (source.language !== 'und') link.hreflang = source.language;
-      const labelEl = item.querySelector('[data-source-label]') || item.querySelector('span');
-      labelEl.textContent = source.displayLabel + (source.match === 'search_candidate' ? ` ${translate('searchSuffix', uiLanguage)}` : '');
-      const badgeEl = item.querySelector('[data-source-badge]');
-      if (badgeEl) {
-        const formatTag = String(source.media_format || '').toUpperCase() === 'INSTALLER'
-          ? translate('installerFormat', uiLanguage)
-          : sourceFormatTag(source);
-        const tag = source.auth_required ? translate('authRequired', uiLanguage) : formatTag;
-        badgeEl.textContent = tag;
-        badgeEl.hidden = !tag;
-      }
-      fragment.append(item);
+
+    const inlineOptions = row.querySelector('[data-image-source-options]');
+    if (inlineOptions) {
+      let parsed = [];
+      try { parsed = JSON.parse(inlineOptions.textContent || '[]'); } catch { parsed = []; }
+      cachedSourceOptions.set(row, parsed);
+      renderSourceRow(row, parsed, mirrorLanguage, uiLanguage, rootDoc);
+      continue;
     }
-    list.replaceChildren(fragment);
-    row.hidden = sources.length === 0;
+
+    if (isDefaultBuildLocale && !row.dataset.sourceLocalized) {
+      continue;
+    }
+
+    const categoryId = row.dataset.osCategory;
+    const versionId = row.dataset.osVersion;
+    const arch = row.dataset.osArch || 'default';
+    if (!categoryId || !versionId) continue;
+
+    loadCategoryPayload(categoryId).then(payload => {
+      if (!payload || !row.isConnected || row.dataset.sourceRenderToken !== renderToken) return;
+      const versionEntry = (payload.versions || []).find(item => item.id === versionId);
+      const rawSources = versionEntry?.panels?.[arch]?.sources || [];
+      const candidates = rawSources.map(fromApiSource);
+      cachedSourceOptions.set(row, candidates);
+      renderSourceRow(row, candidates, mirrorLanguage, uiLanguage, rootDoc);
+    });
   }
 }
 

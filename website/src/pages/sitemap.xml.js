@@ -34,7 +34,6 @@ export async function GET({ site }) {
   const paths = [
     ...new Set([
       '/',
-      '/desktop/',
       ...docPaths,
       ...apiPaths,
       '/os/',

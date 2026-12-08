@@ -6,7 +6,9 @@ import '../styles/os-design-lab.css';
 import previews from '../data/system-previews.json';
 import imageSources from '../data/image-sources.json';
 import { getHyperVProfile } from '../data/os-hyperv-profiles.js';
+import { getCategoryId } from '../data/os-api.js';
 const { version, selectedArchitecture = '' } = Astro.props;
+const categoryId = getCategoryId(version.familyIcon || version.icon, version.family);
 const architectures: string[] = version.architectures || [];
 const current = architectures.includes(selectedArchitecture) ? selectedArchitecture : version.default_architecture || architectures[0] || 'default';
 const content = previews[version.codename];
@@ -72,7 +74,7 @@ const baseProfile = getHyperVProfile(version, current);
             {content[architecture].description && <p class="version-description">{content[architecture].description}</p>}
           </div>
           <div class="gallery-sources">
-            <ImageSources sources={panelSources} />
+            <ImageSources sources={panelSources} categoryId={categoryId} versionId={version.codename} architecture={architecture} />
           </div>
         </div>
       </div>;

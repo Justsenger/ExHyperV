@@ -3,7 +3,7 @@
   "version": "2.0.0-Alpha",
   "source": {
     "revision": null,
-    "contentSha256": "67a391d2077e8a1a5aa116d9e495ae9567aaf0cb2cebf010e4b66dbe13d8fe78"
+    "contentSha256": "4065d577935a501c4cbde4390ea1c21856f0bb03dd9267716ef98defea5326c9"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -71262,7 +71262,7 @@
           "source": "Management/Host/Processor/HostCpuThreadMonitorService.cs",
           "kind": "\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 68,
+          "order": 71,
           "signature": "public HostCpuThreadMonitorService();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-1a01cd68ca73d9db\u0022\u003EHostCpuThreadMonitorService\u003C/a\u003E();",
           "presentation": {
@@ -71319,7 +71319,7 @@
           "source": "Management/Host/Processor/HostCpuThreadMonitorService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 630,
+          "order": 730,
           "signature": "public void Dispose();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Evoid\u003C/span\u003E Dispose();",
           "presentation": {
@@ -71376,7 +71376,7 @@
           "source": "Management/Host/Processor/HostCpuThreadMonitorService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 633,
+          "order": 733,
           "signature": "public ValueTask DisposeAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E ValueTask DisposeAsync();",
           "presentation": {
@@ -71433,7 +71433,7 @@
           "source": "Management/Host/Processor/HostCpuThreadMonitorService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 171,
+          "order": 174,
           "signature": "public HostCpuThreadReport GetThreadUsage();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-b68a3c52cb41b509\u0022\u003EHostCpuThreadReport\u003C/a\u003E GetThreadUsage();",
           "presentation": {
@@ -71500,7 +71500,7 @@
           "source": "Management/Host/Processor/HostCpuThreadMonitorService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 151,
+          "order": 154,
           "signature": "public static async Task\u003CHostCpuThreadReport\u003E SampleAsync(TimeSpan duration, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-b68a3c52cb41b509\u0022\u003EHostCpuThreadReport\u003C/a\u003E\u0026gt; SampleAsync(TimeSpan duration, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -71616,7 +71616,7 @@
           "source": "Management/Host/System/HostDeviceTelemetryService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 276,
+          "order": 285,
           "signature": "public void Dispose();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Evoid\u003C/span\u003E Dispose();",
           "presentation": {
@@ -71673,7 +71673,7 @@
           "source": "Management/Host/System/HostDeviceTelemetryService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 66,
+          "order": 67,
           "signature": "public (double? CpuGHz, IReadOnlyDictionary\u003Cint, HostDiskActivity\u003E Disks, IReadOnlyDictionary\u003Cstring, HostGpuActivity\u003E Gpus) Read(IReadOnlyCollection\u003Cint\u003E diskNumbers);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E (\u003Cspan class=\u0022keyword\u0022\u003Edouble\u003C/span\u003E? CpuGHz, IReadOnlyDictionary\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E, \u003Ca href=\u0022#api-1dbae22381fe2cda\u0022\u003EHostDiskActivity\u003C/a\u003E\u0026gt; Disks, IReadOnlyDictionary\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E, \u003Ca href=\u0022#api-578b881883fc969a\u0022\u003EHostGpuActivity\u003C/a\u003E\u0026gt; Gpus) Read(IReadOnlyCollection\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E\u0026gt; diskNumbers);",
           "presentation": {
@@ -71746,7 +71746,7 @@
           "source": "Management/Host/System/HostDeviceTelemetryService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 258,
+          "order": 267,
           "signature": "public static IReadOnlyDictionary\u003CGuid, HostAdapterAddress\u003E ReadAdapterAddresses();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E IReadOnlyDictionary\u0026lt;Guid, \u003Ca href=\u0022#api-cf4bd5ffb7a2e5ec\u0022\u003EHostAdapterAddress\u003C/a\u003E\u0026gt; ReadAdapterAddresses();",
           "presentation": {
@@ -74994,7 +74994,7 @@
           "source": "Management/Host/Gpu/HostGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 100,
+          "order": 101,
           "signature": "public static bool IsGpuPartitioningVersionSupported(int? buildNumber = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsGpuPartitioningVersionSupported(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E? buildNumber = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {

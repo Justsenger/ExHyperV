@@ -117,4 +117,14 @@ pnpm verify
 pnpm pages:prepare
 ```
 
+## 7. 图鉴静态 API 与客户端契约兼容性
+
+网站构建会自动从 `catalog.json`、`image-sources.json` 与 `os-hyperv-profiles.js` 同步导出主站静态接口（位于 `website/src/pages/api/os/`）：
+
+- `/api/os/index.json`：全量轻量目录、Hyper-V 推荐代数/模板参数与别名映射；
+- `/api/os/<category>.json`：按 27 个分类拆分的各版本/架构精选源与候选源明细；
+- `/api/os/navigation.json`：供 `/os/` 侧栏折叠分支按需水合使用的紧凑分类导航树。
+
+后续维护图鉴数据或升级构建脚本时，上述导出字段（保持 `"schemaVersion": 1`）只允许向下兼容增量扩展，不得随意删除或破坏既有键名；`pnpm verify` 中的 `verify-build.mjs` 与 `test-os-api.mjs` 会同步校验这些接口及 `/os/` 页面瘦身不变量。
+
 推送到 `main` 后，建议确认 GitHub Actions `官网构建` Workflow（含 `build` 与 `deploy-pages` 两个 Job）全部变为绿色完成状态，并在线上页面抽检验证生效，防止因先前的 Core API 文档过期或其它构建步骤失败导致线上官网停留在旧缓存版本。

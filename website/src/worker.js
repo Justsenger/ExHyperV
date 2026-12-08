@@ -6,6 +6,7 @@ const LINUX_GPUPV_CANONICAL_ORIGIN = 'https://api.exhyperv.com';
 const PUBLIC_SITE_ORIGIN = 'https://exhyperv.com';
 const DEMO_SITE_HOST = 'demo.exhyperv.com';
 const API_SITE_HOST = 'api.exhyperv.com';
+const CHECK_SITE_HOST = 'check.exhyperv.com';
 const ALLOWED_API_ORIGINS = new Set([
   'https://exhyperv.com',
   'https://www.exhyperv.com',
@@ -1359,7 +1360,6 @@ function withApiCors(request, response, allowMethods, allowHeaders = '') {
 
 function shouldRedirectDemoPathToMain(pathname) {
   return (
-    pathname === '/check.ps1' ||
     pathname === '/os' ||
     pathname.startsWith('/os/') ||
     pathname === '/docs' ||
@@ -1372,11 +1372,37 @@ function shouldRedirectDemoPathToMain(pathname) {
   );
 }
 
+async function handleCheckHost(request, env, url) {
+  if (url.pathname !== '/' && url.pathname !== '/check.ps1') {
+    return new Response('Not Found\n', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  if (!env.ASSETS) {
+    return new Response('Not Found\n', { status: 404 });
+  }
+  const assetUrl = new URL('/check.ps1', url.origin);
+  const resp = await env.ASSETS.fetch(new Request(assetUrl, { method: request.method }));
+  if (!resp.ok) return resp;
+  const headers = new Headers(resp.headers);
+  headers.set('Content-Type', 'text/plain; charset=utf-8');
+  headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  return new Response(request.method === 'HEAD' ? null : resp.body, {
+    status: resp.status,
+    headers,
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const host = url.hostname.toLowerCase();
     try {
+      if (host === CHECK_SITE_HOST) {
+        return await handleCheckHost(request, env, url);
+      }
       if (url.pathname === '/api/gpu-compat.json') {
         if (request.method === 'OPTIONS') {
           return withApiCors(request, new Response(null, { status: 204, headers: { Allow: 'GET, HEAD, OPTIONS' } }), 'GET, HEAD, OPTIONS');
@@ -1414,6 +1440,9 @@ export default {
       if (host === DEMO_SITE_HOST) {
         if (url.pathname === '/') {
           return Response.redirect(`https://${DEMO_SITE_HOST}/desktop/`, 302);
+        }
+        if (url.pathname === '/check.ps1') {
+          return Response.redirect(`https://${CHECK_SITE_HOST}/`, 302);
         }
         if (shouldRedirectDemoPathToMain(url.pathname)) {
           return Response.redirect(`${PUBLIC_SITE_ORIGIN}${url.pathname}${url.search}`, 302);

@@ -110,6 +110,14 @@ const osMain = osHome.match(/<main\b[^>]*>([\s\S]*?)<\/main>/);
 assert(osMain && osMain[1].trim() === '', 'OS home must stay empty until a system is selected');
 const sidebarFamilies = [...osHome.matchAll(/data-family="([^"]+)"/g)];
 assert.deepEqual(sidebarFamilies.map(entry => entry[1]), catalog.categories.map(category => category.name), 'OS home sidebar must expose each available system family');
+assert.equal((osHome.match(/data-lazy-family=/g) || []).length, catalog.categories.length, 'OS home collapsed families must lazy-hydrate');
+const osApiIndex = JSON.parse(await readFile(path.join(root, 'dist/api/os/index.json'), 'utf8'));
+assert.equal(osApiIndex.totalVersions, catalog.total, 'OS API index version count mismatch');
+assert.equal(osApiIndex.categories.length, catalog.categories.length, 'OS API index category count mismatch');
+await access(path.join(root, 'dist/api/os/navigation.json'));
+for (const category of osApiIndex.categories) {
+  await access(path.join(root, 'dist/api/os', `${category.id}.json`));
+}
 const docs = await readFile(path.join(root, 'dist/docs/index.html'), 'utf8');
 assert(docs.includes('href="/docs/api/"'), 'Docs sidebar must include native Core API entry');
 assert(docs.includes('href="/docs/gpu/"') && !docs.includes('href="/docs/gpu-driver-research/"'), 'Docs sidebar must link to GPU driver docs and omit hidden research archive entry');
@@ -120,7 +128,8 @@ const docsApiConn = await readFile(path.join(root, 'dist/docs/api/business/conne
 assert(docsApiOverview.includes('data-core-api-page="overview"') && docsApiOverview.includes('VmQueryService'), 'Core API overview must render inside Starlight');
 assert(docsApiVmBasic.includes('data-core-api-page="vm/basic"') && docsApiConn.includes('data-core-api-page="business/connection"'), 'Core API capability pages must render inside Starlight');
 const gpuDocs = await readFile(path.join(root, 'dist/docs/gpu/index.html'), 'utf8');
-assert(gpuDocs.includes('data-docs-gpu-compat') && gpuDocs.includes('check.ps1'), 'GPU docs page must render GPU-PV support table');
+assert(gpuDocs.includes('data-docs-gpu-compat') && gpuDocs.includes('https://check.exhyperv.com'), 'GPU docs page must render GPU-PV support table and check.exhyperv.com command');
+await access(path.join(root, 'dist/check.ps1'));
 const gpuResearch = await readFile(path.join(root, 'dist/docs/gpu-driver-research/index.html'), 'utf8');
 const gpuNvidia = await readFile(path.join(root, 'dist/docs/gpu-driver-research/nvidia/index.html'), 'utf8');
 assert(gpuResearch.includes('data-docs-gpu-research') && gpuNvidia.includes('id="nvidia-geforce"'), 'GPU research pages must render overview and vendor anchors');
@@ -132,8 +141,10 @@ const notFoundHtml = await readFile(path.join(root, 'dist/404.html'), 'utf8');
 assert(notFoundHtml.includes('data-i18n="notFoundTitle"') && notFoundHtml.includes('content="noindex"'), '404 page must render localized message with noindex');
 await access(path.join(root, 'dist/robots.txt'));
 const sitemapXml = await readFile(path.join(root, 'dist/sitemap.xml'), 'utf8');
-assert(sitemapXml.includes('<loc>https://exhyperv.com/</loc>') && sitemapXml.includes('<loc>https://exhyperv.com/desktop/</loc>'), 'Sitemap must include canonical public routes');
+assert(sitemapXml.includes('<loc>https://exhyperv.com/</loc>') && sitemapXml.includes('<loc>https://exhyperv.com/os/</loc>'), 'Sitemap must include canonical public routes');
+assert(!sitemapXml.includes('<loc>https://exhyperv.com/desktop/</loc>'), 'Main site sitemap must not list demo.exhyperv.com /desktop/ route');
 assert(home.includes('property="og:title"') && home.includes('rel="canonical" href="https://exhyperv.com/"'), 'Homepage must include OpenGraph and canonical metadata');
+assert(home.includes('href="https://demo.exhyperv.com/desktop/"'), 'Homepage must link directly to demo.exhyperv.com/desktop/');
 for (const name of [
   'Comfortaa-OFL.txt',
   'Resource-Han-Rounded-OFL.txt',

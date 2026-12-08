@@ -265,4 +265,34 @@ test('Worker enforces API CORS allowlist and splits api/demo host routing', asyn
   const demoDocs = await workerMod.fetch(new Request('https://demo.exhyperv.com/docs/gpu/'), env);
   assert.equal(demoDocs.status, 302);
   assert.equal(demoDocs.headers.get('Location'), 'https://exhyperv.com/docs/gpu/');
+
+  const demoCheck = await workerMod.fetch(new Request('https://demo.exhyperv.com/check.ps1'), env);
+  assert.equal(demoCheck.status, 302);
+  assert.equal(demoCheck.headers.get('Location'), 'https://check.exhyperv.com/');
+
+  const checkEnv = {
+    ASSETS: {
+      async fetch(req) {
+        assert.equal(new URL(req.url).pathname, '/check.ps1');
+        return new Response('# ExHyperV GPU Probe\nWrite-Host ok\n', {
+          status: 200,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      },
+    },
+  };
+  const checkRoot = await workerMod.fetch(new Request('https://check.exhyperv.com/'), checkEnv);
+  assert.equal(checkRoot.status, 200);
+  assert.equal(checkRoot.headers.get('Content-Type'), 'text/plain; charset=utf-8');
+  assert.match(await checkRoot.text(), /ExHyperV GPU Probe/);
+
+  const checkHead = await workerMod.fetch(new Request('https://check.exhyperv.com/', { method: 'HEAD' }), checkEnv);
+  assert.equal(checkHead.status, 200);
+  assert.equal(checkHead.headers.get('Content-Type'), 'text/plain; charset=utf-8');
+
+  const checkPost = await workerMod.fetch(new Request('https://check.exhyperv.com/', { method: 'POST' }), checkEnv);
+  assert.equal(checkPost.status, 405);
+
+  const checkMissing = await workerMod.fetch(new Request('https://check.exhyperv.com/other'), checkEnv);
+  assert.equal(checkMissing.status, 404);
 });
