@@ -8,3 +8,9 @@
 - 远程仓库：`https://github.com/Justsenger/Dev`（目录 `ExHyperV/`）
 
 请先读取 `../Dev/ExHyperV/AGENTS.md`、`../Dev/ExHyperV/.agents/rules/`、`../Dev/ExHyperV/design/` 与 `../Dev/ExHyperV/docs/` 中的架构约束、设计图与界面规范后再开展工作。若当前环境无法访问该私有仓库，请向用户说明并确认边界，切勿臆测设计约定。
+
+## 官网系统图鉴维护与直链标准
+
+涉及官网 `/os/` 全部 `27` 个系统分类的镜像扩充、历史版本挖掘、直链校验、坏链替换与发布上线前检查，请直接阅读主仓自包含规范（不依赖私有陪伴仓或特定工具环境）：
+
+- [website/docs/os-catalog-maintenance.md](website/docs/os-catalog-maintenance.md)
