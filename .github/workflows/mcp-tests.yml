@@ -2,9 +2,29 @@ name: MCP 验证
 
 on:
   push:
-    paths: ['src/ExHyperV.Core/**', 'src/ExHyperV.Mcp/**', 'src/ExHyperV.Mcp.Tests/**', '.github/build/winui-publish/**', '.github/workflows/mcp-tests.yml', 'global.json']
+    paths:
+      - 'src/ExHyperV.Core/**'
+      - 'src/ExHyperV.Mcp/**'
+      - 'src/ExHyperV.Mcp.Tests/**'
+      - '.github/build/winui-publish/**'
+      - '.github/workflows/mcp-tests.yml'
+      - 'global.json'
+      - '**/Directory.Build.*'
+      - '**/Directory.Packages.props'
+      - '**/NuGet.Config'
+      - '**/nuget.config'
   pull_request:
-    paths: ['src/ExHyperV.Core/**', 'src/ExHyperV.Mcp/**', 'src/ExHyperV.Mcp.Tests/**', '.github/build/winui-publish/**', '.github/workflows/mcp-tests.yml', 'global.json']
+    paths:
+      - 'src/ExHyperV.Core/**'
+      - 'src/ExHyperV.Mcp/**'
+      - 'src/ExHyperV.Mcp.Tests/**'
+      - '.github/build/winui-publish/**'
+      - '.github/workflows/mcp-tests.yml'
+      - 'global.json'
+      - '**/Directory.Build.*'
+      - '**/Directory.Packages.props'
+      - '**/NuGet.Config'
+      - '**/nuget.config'
   workflow_dispatch:
 
 permissions:

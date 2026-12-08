@@ -10,6 +10,11 @@ on:
       - '.github/workflows/website.yml'
       - '**/Directory.Build.*'
       - '**/global.json'
+      - 'src/ExHyperV.App/Assets/Styles.xaml'
+      - 'src/ExHyperV.App/Localization/**'
+      - 'src/ExHyperV.App/UI/**'
+      - 'src/ExHyperV.Server/Localization/**'
+      - 'src/ExHyperV.Mcp/Localization/**'
   pull_request:
     branches: ['main', '2.0.0']
     paths:
@@ -19,6 +24,11 @@ on:
       - '.github/workflows/website.yml'
       - '**/Directory.Build.*'
       - '**/global.json'
+      - 'src/ExHyperV.App/Assets/Styles.xaml'
+      - 'src/ExHyperV.App/Localization/**'
+      - 'src/ExHyperV.App/UI/**'
+      - 'src/ExHyperV.Server/Localization/**'
+      - 'src/ExHyperV.Mcp/Localization/**'
   workflow_dispatch:
     inputs:
       deploy:

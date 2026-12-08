@@ -13,6 +13,14 @@ on:
       - '**/Directory.Packages.props'
       - '**/NuGet.Config'
       - '**/nuget.config'
+      - 'src/ExHyperV.App/**'
+      - '.github/workflows/**'
+      - '.github/setup/**'
+      - '.github/build/**'
+      - '**/*.csproj'
+      - '**/packages.lock.json'
+      - '**/*.ps1'
+      - '**/*.targets'
   push:
     paths:
       - 'src/ExHyperV.Core/**'
@@ -25,6 +33,14 @@ on:
       - '**/Directory.Packages.props'
       - '**/NuGet.Config'
       - '**/nuget.config'
+      - 'src/ExHyperV.App/**'
+      - '.github/workflows/**'
+      - '.github/setup/**'
+      - '.github/build/**'
+      - '**/*.csproj'
+      - '**/packages.lock.json'
+      - '**/*.ps1'
+      - '**/*.targets'
   workflow_dispatch:
 
 permissions:

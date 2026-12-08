@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
@@ -220,6 +221,159 @@ public sealed class ArchitectureTests
                         $"Job '{jobName}' in {Path.GetFileName(workflow)} combines external PAT secret with contents: write");
             }
         }
+    }
+
+    [TestMethod]
+    public void GitHubWorkflows_PathFiltersCoverCrossProjectBuildAndTestInputs()
+    {
+        Assert.IsTrue(MatchesGitHubPath("docs/*.md", "docs/README.md"));
+        Assert.IsFalse(MatchesGitHubPath("docs/*.md", "docs/guides/README.md"));
+        Assert.IsTrue(MatchesGitHubPath("docs/**", "docs/guides/setup/README.md"));
+        Assert.IsTrue(MatchesGitHubPath("docs/**/*.md", "docs/README.md"));
+        Assert.IsTrue(MatchesGitHubPath("**/NuGet.Config", "NuGet.Config"));
+        Assert.IsTrue(MatchesGitHubPath("*.jsx?", "page.js"));
+        Assert.IsTrue(MatchesGitHubPath("*.jsx?", "page.jsx"));
+        Assert.IsFalse(MatchesGitHubPath("*.jsx?", "page.jsz"));
+
+        string root = FindRepositoryRoot();
+        const string styles = "src/ExHyperV.App/Assets/Styles.xaml";
+        const string appStrings = "src/ExHyperV.App/Localization/Strings.resx";
+        string[] coreScanInputs =
+        [
+            styles,
+            appStrings,
+            "src/ExHyperV.App/UI/Shell/MainWindow.xaml",
+            ".github/workflows/website.yml",
+            ".github/setup/Build-Installer.ps1",
+            ".github/build/winui-publish/CompressedResources.targets",
+            "src/ExHyperV.Server/ExHyperV.Server.csproj",
+            "src/ExHyperV.Server/packages.lock.json",
+            "src/ExHyperV.Mcp/Build.ps1"
+        ];
+        string[] websiteInputs =
+        [
+            styles,
+            appStrings,
+            "src/ExHyperV.App/Localization/Strings.zh-CN.resx",
+            "src/ExHyperV.App/UI/Schema/UiSchemaCatalog.g.cs",
+            "src/ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleWindow.xaml",
+            "src/ExHyperV.Server/Localization/Strings.resx",
+            "src/ExHyperV.Server/Localization/Strings.zh-CN.resx",
+            "src/ExHyperV.Mcp/Localization/Strings.resx",
+            "src/ExHyperV.Mcp/Localization/Strings.zh-CN.resx",
+            "src/ExHyperV.Core/Contracts/Tokens.json",
+            "src/ExHyperV.WoW/scripts/console-wire.js"
+        ];
+        // Probe the shared MSBuild and restore configuration names at both directory depths.
+        string[] sharedBuildInputs =
+        [
+            "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props", "NuGet.Config", "nuget.config",
+            "src/Directory.Build.props", "src/Directory.Build.targets", "src/Directory.Packages.props",
+            "src/NuGet.Config", "src/nuget.config"
+        ];
+
+        AssertWorkflowCoverage("core-tests.yml", coreScanInputs.Concat(ReadCrossProjectIncludes(
+            "src/ExHyperV.Core.Tests/ExHyperV.Core.Tests.csproj", "Compile")));
+        AssertWorkflowCoverage("website.yml", websiteInputs);
+        AssertWorkflowCoverage("server-tests.yml", sharedBuildInputs.Concat(ReadCrossProjectIncludes(
+            "src/ExHyperV.Server.Tests/ExHyperV.Server.Tests.csproj", "Compile", "None")));
+        AssertWorkflowCoverage("mcp-tests.yml", sharedBuildInputs);
+
+        IEnumerable<string> ReadCrossProjectIncludes(string projectFile, params string[] itemTypes)
+        {
+            string projectPath = Path.Combine(root, projectFile);
+            string projectDirectory = Path.GetDirectoryName(projectPath)!;
+            return XDocument.Load(projectPath).Descendants()
+                .Where(item => itemTypes.Contains(item.Name.LocalName, StringComparer.Ordinal))
+                .SelectMany(item => ((string?)item.Attribute("Include") ?? "")
+                    .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                .Select(include => include.Replace('\\', '/'))
+                .Where(include => include.StartsWith("../", StringComparison.Ordinal))
+                .Select(include => Path.GetRelativePath(root, Path.GetFullPath(include, projectDirectory)).Replace('\\', '/'));
+        }
+
+        void AssertWorkflowCoverage(string workflow, IEnumerable<string> inputs)
+        {
+            string yaml = File.ReadAllText(Path.Combine(root, ".github", "workflows", workflow)).ReplaceLineEndings("\n");
+            string[] push = ReadWorkflowPaths(yaml, workflow, "push");
+            string[] pullRequest = ReadWorkflowPaths(yaml, workflow, "pull_request");
+            Assert.IsTrue(push.ToHashSet(StringComparer.Ordinal).SetEquals(pullRequest),
+                $"{workflow} must use the same path filters for push and pull_request.");
+
+            foreach (string input in inputs.Distinct(StringComparer.Ordinal))
+            {
+                Assert.IsTrue(IsIncluded(push, input), $"{workflow} push.paths does not cover '{input}'.");
+                Assert.IsTrue(IsIncluded(pullRequest, input), $"{workflow} pull_request.paths does not cover '{input}'.");
+            }
+        }
+
+        static bool IsIncluded(string[] patterns, string input)
+        {
+            // The last matching pattern determines inclusion when exclusions are present.
+            string? lastMatch = patterns.LastOrDefault(pattern =>
+                MatchesGitHubPath(pattern.StartsWith('!') ? pattern[1..] : pattern, input));
+            return lastMatch != null && !lastMatch.StartsWith('!');
+        }
+    }
+
+    private static string[] ReadWorkflowPaths(string yaml, string workflow, string eventName)
+    {
+        // Scope this reader to the trigger mapping and the two path-list forms used by these workflows.
+        string triggers = Regex.Match(yaml, @"(?m)^on: *(?:#[^\n]*)?\n(?<body>(?:[ \t][^\n]*\n?| *\n|#[^\n]*\n?)*)")
+            .Groups["body"].Value;
+        string eventBody = Regex.Match(triggers, $@"(?m)^  {eventName}: *(?:#[^\n]*)?\n(?<body>(?: {{4}}[^\n]*\n?| *\n| *#[^\n]*\n?)*)")
+            .Groups["body"].Value;
+        var paths = Regex.Match(eventBody, @"(?m)^    paths: *(?<value>[^\n]*)");
+        string context = $"{workflow} on.{eventName}.paths";
+        Assert.IsTrue(paths.Success, $"Missing {context}.");
+
+        const string scalar = """'(?<single>(?:[^'\n]|'')+)'|"(?<double>[^"\n]+)"|(?<plain>[^,\s#\[\]'"]+)""";
+        string value = paths.Groups["value"].Value.TrimEnd();
+        if (value.StartsWith('['))
+        {
+            var inline = Regex.Match(value, $@"^\[ *(?<items>(?:{scalar})(?: *, *(?:{scalar}))*) *,? *\] *(?:#.*)?$");
+            Assert.IsTrue(inline.Success, $"Expected an inline path list in {context}.");
+            return Regex.Matches(inline.Groups["items"].Value,
+                $@"(?:^|,) *(?:{scalar})").Select(ReadScalar).ToArray();
+        }
+
+        Assert.IsTrue(value.Length == 0 || value.StartsWith('#'), $"Expected a path list in {context}.");
+        string[] list = eventBody[(paths.Index + paths.Length)..].Split('\n')
+            .Where(line => !string.IsNullOrWhiteSpace(line) && !line.TrimStart().StartsWith('#'))
+            .TakeWhile(line => line.StartsWith("      ", StringComparison.Ordinal))
+            .Select(line =>
+            {
+                var item = Regex.Match(line, $@"^      - +(?:{scalar}) *(?:#.*)?$");
+                Assert.IsTrue(item.Success, $"Invalid path list item in {context}: {line}");
+                return ReadScalar(item);
+            })
+            .ToArray();
+        Assert.IsTrue(list.Length > 0, $"Expected at least one path filter in {context}.");
+        return list;
+
+        static string ReadScalar(Match item) => item.Groups["single"].Success
+            ? item.Groups["single"].Value.Replace("''", "'")
+            : item.Groups["double"].Success ? item.Groups["double"].Value : item.Groups["plain"].Value;
+    }
+
+    private static bool MatchesGitHubPath(string pattern, string path)
+    {
+        // GitHub's ? and + repeat the preceding character or character class.
+        string expression = Regex.Replace(pattern, """\*\*/|\*\*|\*|(?<atom>\\.|(\[[a-zA-Z0-9-]+\])|.)(?<repeat>[?+]?)""", token =>
+        {
+            string atom = token.Groups["atom"].Value;
+            return token.Value switch
+            {
+                "**/" => "(?:[^/]+/)*",
+                "**" => ".*",
+                "*" => "[^/]*",
+                _ => (atom.StartsWith('[') && atom.Length > 1
+                    ? atom
+                    : Regex.Escape(atom.StartsWith('\\') && atom.Length > 1 ? atom[1..] : atom))
+                    + token.Groups["repeat"].Value
+            };
+        });
+        return Regex.IsMatch(path, $@"\A{expression}\z", RegexOptions.CultureInvariant | RegexOptions.Singleline);
     }
 
     private static string FindRepositoryRoot()

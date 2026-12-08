@@ -2,9 +2,33 @@ name: Server 验证
 
 on:
   push:
-    paths: ['src/ExHyperV.Core/**', 'src/ExHyperV.Server/**', 'src/ExHyperV.Server.Tests/**', '.github/workflows/server-tests.yml', 'global.json']
+    paths:
+      - 'src/ExHyperV.Core/**'
+      - 'src/ExHyperV.Server/**'
+      - 'src/ExHyperV.Server.Tests/**'
+      - '.github/workflows/server-tests.yml'
+      - 'global.json'
+      - 'src/ExHyperV.WoW/scripts/console-wire.js'
+      - 'src/ExHyperV.Core.Tests/Regression/App/ConsoleIpcTestPeer.cs'
+      - 'src/ExHyperV.Core.Tests/Regression/App/ConsoleIpcTestTexture.cs'
+      - '**/Directory.Build.*'
+      - '**/Directory.Packages.props'
+      - '**/NuGet.Config'
+      - '**/nuget.config'
   pull_request:
-    paths: ['src/ExHyperV.Core/**', 'src/ExHyperV.Server/**', 'src/ExHyperV.Server.Tests/**', '.github/workflows/server-tests.yml', 'global.json']
+    paths:
+      - 'src/ExHyperV.Core/**'
+      - 'src/ExHyperV.Server/**'
+      - 'src/ExHyperV.Server.Tests/**'
+      - '.github/workflows/server-tests.yml'
+      - 'global.json'
+      - 'src/ExHyperV.WoW/scripts/console-wire.js'
+      - 'src/ExHyperV.Core.Tests/Regression/App/ConsoleIpcTestPeer.cs'
+      - 'src/ExHyperV.Core.Tests/Regression/App/ConsoleIpcTestTexture.cs'
+      - '**/Directory.Build.*'
+      - '**/Directory.Packages.props'
+      - '**/NuGet.Config'
+      - '**/nuget.config'
   workflow_dispatch:
 
 permissions:
