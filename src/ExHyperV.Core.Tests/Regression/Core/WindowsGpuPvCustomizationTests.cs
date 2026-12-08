@@ -3278,6 +3278,185 @@ public sealed class WindowsGpuPvCustomizationTests
     }
 
     [TestMethod]
+    public void HostDisplayRefreshRate_DrrAwareDisplayConfigAndWmiSelection()
+    {
+        // 1) Verify exact Win32 CCD struct sizes and key field offsets (wingdi.h without QDC_VIRTUAL_MODE_AWARE).
+        Assert.AreEqual(72, Marshal.SizeOf<NativeMethods.DISPLAYCONFIG_PATH_INFO>());
+        Assert.AreEqual(64, Marshal.SizeOf<NativeMethods.DISPLAYCONFIG_MODE_INFO>());
+        Assert.AreEqual(48, Marshal.SizeOf<NativeMethods.DISPLAYCONFIG_VIDEO_SIGNAL_INFO>());
+        Assert.AreEqual(16, Marshal.OffsetOf<NativeMethods.DISPLAYCONFIG_VIDEO_SIGNAL_INFO>(nameof(NativeMethods.DISPLAYCONFIG_VIDEO_SIGNAL_INFO.vSyncFreq)).ToInt32());
+        Assert.AreEqual(16, Marshal.OffsetOf<NativeMethods.DISPLAYCONFIG_MODE_INFO>(nameof(NativeMethods.DISPLAYCONFIG_MODE_INFO.targetMode)).ToInt32());
+
+        // 2) Surface Pro 11 DRR (60-120 Hz): pathFlags=0x11 (ACTIVE|BOOST), pathRefresh=60.00 Hz, target vSyncFreq=120.00 Hz -> 120 Hz.
+        var drrModes = new[]
+        {
+            new NativeMethods.DISPLAYCONFIG_MODE_INFO { infoType = 1u }, // SOURCE mode at index 0
+            new NativeMethods.DISPLAYCONFIG_MODE_INFO
+            {
+                infoType = 2u, // TARGET mode at index 1
+                targetMode = new NativeMethods.DISPLAYCONFIG_TARGET_MODE
+                {
+                    targetVideoSignalInfo = new NativeMethods.DISPLAYCONFIG_VIDEO_SIGNAL_INFO
+                    {
+                        vSyncFreq = new NativeMethods.DISPLAYCONFIG_RATIONAL { Numerator = 120_000, Denominator = 1_000 }
+                    }
+                }
+            }
+        };
+        var drrPaths = new[]
+        {
+            new NativeMethods.DISPLAYCONFIG_PATH_INFO
+            {
+                flags = 0x11u, // DISPLAYCONFIG_PATH_ACTIVE | DISPLAYCONFIG_PATH_BOOST_REFRESH_RATE
+                targetInfo = new NativeMethods.DISPLAYCONFIG_PATH_TARGET_INFO
+                {
+                    modeInfoIdx = 1u,
+                    refreshRate = new NativeMethods.DISPLAYCONFIG_RATIONAL { Numerator = 60_000, Denominator = 1_000 }
+                }
+            }
+        };
+        Assert.AreEqual(120, Win32Api.ComputeMaxRefreshRateFromDisplayConfig(drrPaths, drrModes));
+
+        // 3) True 60 Hz panel (59.94 Hz fractional) with an inactive 240 Hz path -> rounds cleanly to 60 Hz and ignores inactive path.
+        var true60Modes = new[]
+        {
+            new NativeMethods.DISPLAYCONFIG_MODE_INFO
+            {
+                infoType = 2u,
+                targetMode = new NativeMethods.DISPLAYCONFIG_TARGET_MODE
+                {
+                    targetVideoSignalInfo = new NativeMethods.DISPLAYCONFIG_VIDEO_SIGNAL_INFO
+                    {
+                        vSyncFreq = new NativeMethods.DISPLAYCONFIG_RATIONAL { Numerator = 59_940, Denominator = 1_000 }
+                    }
+                }
+            },
+            new NativeMethods.DISPLAYCONFIG_MODE_INFO
+            {
+                infoType = 2u,
+                targetMode = new NativeMethods.DISPLAYCONFIG_TARGET_MODE
+                {
+                    targetVideoSignalInfo = new NativeMethods.DISPLAYCONFIG_VIDEO_SIGNAL_INFO
+                    {
+                        vSyncFreq = new NativeMethods.DISPLAYCONFIG_RATIONAL { Numerator = 240_000, Denominator = 1_000 }
+                    }
+                }
+            }
+        };
+        var true60Paths = new[]
+        {
+            new NativeMethods.DISPLAYCONFIG_PATH_INFO
+            {
+                flags = 0x01u,
+                targetInfo = new NativeMethods.DISPLAYCONFIG_PATH_TARGET_INFO
+                {
+                    modeInfoIdx = 0u,
+                    refreshRate = new NativeMethods.DISPLAYCONFIG_RATIONAL { Numerator = 59_940, Denominator = 1_000 }
+                }
+            },
+            new NativeMethods.DISPLAYCONFIG_PATH_INFO
+            {
+                flags = 0x00u, // inactive
+                targetInfo = new NativeMethods.DISPLAYCONFIG_PATH_TARGET_INFO
+                {
+                    modeInfoIdx = 1u,
+                    refreshRate = new NativeMethods.DISPLAYCONFIG_RATIONAL { Numerator = 240_000, Denominator = 1_000 }
+                }
+            }
+        };
+        Assert.AreEqual(60, Win32Api.ComputeMaxRefreshRateFromDisplayConfig(true60Paths, true60Modes));
+
+        // 4) Multi-monitor (60 Hz + 143.998 Hz DRR) & invalid modeIdx / zero denominator / RDP 32 Hz filtering.
+        var multiModes = new[]
+        {
+            new NativeMethods.DISPLAYCONFIG_MODE_INFO
+            {
+                infoType = 2u,
+                targetMode = new NativeMethods.DISPLAYCONFIG_TARGET_MODE
+                {
+                    targetVideoSignalInfo = new NativeMethods.DISPLAYCONFIG_VIDEO_SIGNAL_INFO
+                    {
+                        vSyncFreq = new NativeMethods.DISPLAYCONFIG_RATIONAL { Numerator = 143_998, Denominator = 1_000 }
+                    }
+                }
+            }
+        };
+        var multiPaths = new[]
+        {
+            new NativeMethods.DISPLAYCONFIG_PATH_INFO
+            {
+                flags = 0x01u,
+                targetInfo = new NativeMethods.DISPLAYCONFIG_PATH_TARGET_INFO
+                {
+                    modeInfoIdx = 0xFFFFFFFFu, // invalid index -> falls back to path refreshRate (60 Hz)
+                    refreshRate = new NativeMethods.DISPLAYCONFIG_RATIONAL { Numerator = 60_000, Denominator = 1_000 }
+                }
+            },
+            new NativeMethods.DISPLAYCONFIG_PATH_INFO
+            {
+                flags = 0x11u,
+                targetInfo = new NativeMethods.DISPLAYCONFIG_PATH_TARGET_INFO
+                {
+                    modeInfoIdx = 0u,
+                    refreshRate = new NativeMethods.DISPLAYCONFIG_RATIONAL { Numerator = 72_000, Denominator = 1_000 }
+                }
+            }
+        };
+        Assert.AreEqual(144, Win32Api.ComputeMaxRefreshRateFromDisplayConfig(multiPaths, multiModes));
+
+        var rdpAndInvalidPaths = new[]
+        {
+            new NativeMethods.DISPLAYCONFIG_PATH_INFO
+            {
+                flags = 0x01u,
+                targetInfo = new NativeMethods.DISPLAYCONFIG_PATH_TARGET_INFO
+                {
+                    modeInfoIdx = 99u, // out of range
+                    refreshRate = new NativeMethods.DISPLAYCONFIG_RATIONAL { Numerator = 32_000, Denominator = 1_000 } // RDP 32 Hz filtered
+                }
+            },
+            new NativeMethods.DISPLAYCONFIG_PATH_INFO
+            {
+                flags = 0x01u,
+                targetInfo = new NativeMethods.DISPLAYCONFIG_PATH_TARGET_INFO
+                {
+                    modeInfoIdx = 0xFFFFFFFFu,
+                    refreshRate = new NativeMethods.DISPLAYCONFIG_RATIONAL { Numerator = 120_000, Denominator = 0 } // div-by-zero guarded
+                }
+            }
+        };
+        Assert.IsNull(Win32Api.ComputeMaxRefreshRateFromDisplayConfig(rdpAndInvalidPaths, ReadOnlySpan<NativeMethods.DISPLAYCONFIG_MODE_INFO>.Empty));
+
+        // 5) WMI fallback samples: Surface DRR (60, 120) -> 120; RTX 2060 (240, 60) -> 240; pure 60 Hz -> 60;
+        //    RDP 32 Hz adapter skipped; 0xFFFFFFFF overflow guarded; Session 0 MaxRefreshRate-only supported.
+        Assert.AreEqual(120, Win32Api.SelectMaxRefreshRateFromWmiSamples(new (ulong?, ulong?)[] { (60, 120) }));
+        Assert.AreEqual(240, Win32Api.SelectMaxRefreshRateFromWmiSamples(new (ulong?, ulong?)[] { (null, null), (240, 60) }));
+        Assert.AreEqual(60, Win32Api.SelectMaxRefreshRateFromWmiSamples(new (ulong?, ulong?)[] { (60, 60) }));
+        Assert.AreEqual(60, Win32Api.SelectMaxRefreshRateFromWmiSamples(new (ulong?, ulong?)[] { (32, 120), (60, 60) }));
+        Assert.AreEqual(120, Win32Api.SelectMaxRefreshRateFromWmiSamples(new (ulong?, ulong?)[] { (uint.MaxValue, uint.MaxValue), (60, 120) }));
+        Assert.AreEqual(120, Win32Api.SelectMaxRefreshRateFromWmiSamples(new (ulong?, ulong?)[] { (null, 120) }));
+        Assert.IsNull(Win32Api.SelectMaxRefreshRateFromWmiSamples(new (ulong?, ulong?)[] { (32, 120), (0, 0), (null, null) }));
+
+        // 6) End-to-end live probe sanity on current host (must not throw; if present must be in [48, 1000]).
+        int? liveHz = Win32Api.TryGetHostMaxDisplayRefreshRateHz();
+        if (liveHz.HasValue)
+            Assert.IsTrue(liveHz.Value is >= Win32Api.MinValidDisplayRefreshRateHz and <= Win32Api.MaxValidDisplayRefreshRateHz, $"Unexpected liveHz={liveHz}");
+
+        // 7) Verify Surface Pro 11 12-vCPU Win11 28000 recommendation with DRR-detected 120 Hz produces DisplayRefreshRate=120.
+        var surfaceRec = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: 28000,
+                HostDisplayRefreshRateHz: 120,
+                VmProcessorCount: 12,
+                PrimaryDisplayVendor: GpuDriverVendor.Qualcomm,
+                HasHardwareAvcEncoderMft: true));
+        Assert.IsTrue(surfaceRec.UseDisplayRefreshRateKey);
+        Assert.AreEqual(120, surfaceRec.TargetRefreshRateHz);
+        Assert.AreEqual(2, surfaceRec.ImageQuality);
+        Assert.IsFalse(surfaceRec.PreferHardwareAvcEncode);
+    }
+
+    [TestMethod]
     public void ScheduleVgpuMetadataOnce_CompilesAndEmitsNvidiaNativePresentDirectiveWhenRequested()
     {
         byte[] binary = VmGpuService.CompileVgpuMetaOnceServiceBinary();

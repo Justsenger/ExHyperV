@@ -527,22 +527,209 @@ internal static class Win32Api
     /// <param name="handle">由调用方拥有、适合 CloseHandle 释放的句柄；不得用于套接字或借用句柄。</param>
     public static bool CloseHandle(nint handle) => NativeMethods.CloseHandle(handle);
 
+    internal const int MinValidDisplayRefreshRateHz = 48;
+    internal const int MaxValidDisplayRefreshRateHz = 1000;
+
     /// <summary>
-    /// 查询宿主机当前已连接桌面显示器中的最高刷新率（Hz）。
-    /// 优先通过 <c>EnumDisplayDevicesW</c> + <c>EnumDisplaySettingsW</c> 读取实时桌面模式，
-    /// 若运行在 Session 0 / 无交互桌面环境中未枚举到活动显示器，则回退查询 WMI <c>Win32_VideoController.CurrentRefreshRate</c>。
-    /// 仅采信 48–1000 Hz 的有效刷新率（过滤远程桌面虚拟适配器常见的 32 Hz 占位值），无法识别时返回 <see langword="null"/>。
+    /// 查询宿主机当前已连接桌面显示器中的最高刷新率（Hz），兼容 Windows 11 动态刷新率（DRR，如 60–120 Hz）。
+    /// 探测优先级：
+    /// 1. <c>QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS | QDC_VIRTUAL_REFRESH_RATE_AWARE)</c> 读取各活动路径的真实物理目标刷新率
+    ///    （取 <c>targetVideoSignalInfo.vSyncFreq</c> 与 <c>path.targetInfo.refreshRate</c> 的较大值并四舍五入），避免被 DRR 静止态 60 Hz 误导；
+    /// 2. 回退 <c>EnumDisplayDevicesW</c> + <c>EnumDisplaySettingsExW</c>，在活动显示器当前分辨率与色深下扫描支持的最高刷新率；
+    /// 3. 在 Session 0 / 无交互桌面环境中回退查询 WMI <c>Win32_VideoController</c>（综合参考 <c>CurrentRefreshRate</c> 与 <c>MaxRefreshRate</c>）。
+    /// 全链路仅采信 48–1000 Hz 有效刷新率（过滤远程桌面虚拟适配器常见的 32 Hz 占位值），无法识别时返回 <see langword="null"/>。
     /// </summary>
     internal static int? TryGetHostMaxDisplayRefreshRateHz()
+    {
+        int? ccdHz = TryGetMaxRefreshRateFromQueryDisplayConfig();
+        if (ccdHz.HasValue)
+            return ccdHz;
+
+        int? gdiHz = TryGetMaxRefreshRateFromEnumDisplaySettings();
+        if (gdiHz.HasValue)
+            return gdiHz;
+
+        return TryGetMaxRefreshRateFromWmi();
+    }
+
+    internal static bool TryRoundValidRefreshRateHz(uint numerator, uint denominator, out int hz)
+    {
+        hz = 0;
+        if (numerator == 0 || denominator == 0)
+            return false;
+
+        double raw = (double)numerator / denominator;
+        if (!double.IsFinite(raw))
+            return false;
+
+        int rounded = (int)Math.Round(raw, MidpointRounding.AwayFromZero);
+        if (rounded is < MinValidDisplayRefreshRateHz or > MaxValidDisplayRefreshRateHz)
+            return false;
+
+        hz = rounded;
+        return true;
+    }
+
+    /// <summary>
+    /// 从未启用 <c>QDC_VIRTUAL_MODE_AWARE</c> 的 CCD 路径与模式数组中提取所有活动显示路径的最高物理刷新率（Hz）。
+    /// </summary>
+    internal static int? ComputeMaxRefreshRateFromDisplayConfig(
+        ReadOnlySpan<NativeMethods.DISPLAYCONFIG_PATH_INFO> paths,
+        ReadOnlySpan<NativeMethods.DISPLAYCONFIG_MODE_INFO> modes)
+    {
+        const uint DisplayConfigPathActive = 0x00000001u;
+        const uint DisplayConfigModeInfoTypeTarget = 2u;
+        const uint DisplayConfigPathModeIdxInvalid = 0xFFFFFFFFu;
+
+        int maxHz = 0;
+        for (int i = 0; i < paths.Length; i++)
+        {
+            ref readonly var path = ref paths[i];
+            if ((path.flags & DisplayConfigPathActive) == 0)
+                continue;
+
+            if (TryRoundValidRefreshRateHz(path.targetInfo.refreshRate.Numerator, path.targetInfo.refreshRate.Denominator, out int pathHz) &&
+                pathHz > maxHz)
+            {
+                maxHz = pathHz;
+            }
+
+            uint targetModeIdx = path.targetInfo.modeInfoIdx;
+            if (targetModeIdx != DisplayConfigPathModeIdxInvalid && targetModeIdx < (uint)modes.Length)
+            {
+                ref readonly var mode = ref modes[(int)targetModeIdx];
+                if (mode.infoType == DisplayConfigModeInfoTypeTarget &&
+                    TryRoundValidRefreshRateHz(
+                        mode.targetMode.targetVideoSignalInfo.vSyncFreq.Numerator,
+                        mode.targetMode.targetVideoSignalInfo.vSyncFreq.Denominator,
+                        out int targetVSyncHz) &&
+                    targetVSyncHz > maxHz)
+                {
+                    maxHz = targetVSyncHz;
+                }
+            }
+        }
+
+        return maxHz > 0 ? maxHz : null;
+    }
+
+    internal static int? SelectMaxRefreshRateFromWmiSamples(IEnumerable<(ulong? CurrentRefreshRate, ulong? MaxRefreshRate)> samples)
+    {
+        int activeMaxHz = 0;
+        int fallbackMaxOnlyHz = 0;
+        foreach (var (cur, max) in samples)
+        {
+            if (cur.HasValue)
+            {
+                // 明确存在 CurrentRefreshRate 但低于 48 Hz（如 RDP 虚拟显示适配器 32 Hz）或超出上限时跳过整个适配器，防止污染峰值。
+                if (cur.Value is < (ulong)MinValidDisplayRefreshRateHz or > (ulong)MaxValidDisplayRefreshRateHz)
+                    continue;
+
+                int candidate = (int)cur.Value;
+                if (max.HasValue &&
+                    max.Value is >= (ulong)MinValidDisplayRefreshRateHz and <= (ulong)MaxValidDisplayRefreshRateHz &&
+                    (int)max.Value > candidate)
+                {
+                    candidate = (int)max.Value;
+                }
+
+                if (candidate > activeMaxHz)
+                    activeMaxHz = candidate;
+            }
+            else if (max.HasValue &&
+                     max.Value is >= (ulong)MinValidDisplayRefreshRateHz and <= (ulong)MaxValidDisplayRefreshRateHz &&
+                     (int)max.Value > fallbackMaxOnlyHz)
+            {
+                fallbackMaxOnlyHz = (int)max.Value;
+            }
+        }
+
+        if (activeMaxHz > 0)
+            return activeMaxHz;
+        return fallbackMaxOnlyHz > 0 ? fallbackMaxOnlyHz : null;
+    }
+
+    private static int? TryGetMaxRefreshRateFromQueryDisplayConfig()
+    {
+        const uint QdcOnlyActivePaths = 0x00000002u;
+        const uint QdcVirtualRefreshRateAware = 0x00000040u;
+        const int ErrorSuccess = 0;
+        const int ErrorInvalidParameter = 87;
+        const int ErrorInsufficientBuffer = 122;
+
+        // 优先启用 QDC_VIRTUAL_REFRESH_RATE_AWARE（0x42），但绝不混用 QDC_VIRTUAL_MODE_AWARE（0x10），
+        // 以保持 targetInfo.modeInfoIdx 为普通 32 位索引并能读到 DRR 真实物理峰值 vSyncFreq；
+        // 若旧版 Windows 不支持 0x40 返回 ERROR_INVALID_PARAMETER，再自动回退纯 QDC_ONLY_ACTIVE_PATHS（0x02）。
+        uint[] flagCandidates = { QdcOnlyActivePaths | QdcVirtualRefreshRateAware, QdcOnlyActivePaths };
+        foreach (uint flags in flagCandidates)
+        {
+            try
+            {
+                bool unsupportedFlags = false;
+                for (int attempt = 0; attempt < 4; attempt++)
+                {
+                    int sizeRc = NativeMethods.GetDisplayConfigBufferSizes(flags, out uint pathCount, out uint modeCount);
+                    if (sizeRc == ErrorInvalidParameter)
+                    {
+                        unsupportedFlags = true;
+                        break;
+                    }
+                    if (sizeRc != ErrorSuccess || pathCount == 0)
+                        break;
+
+                    var paths = new NativeMethods.DISPLAYCONFIG_PATH_INFO[pathCount];
+                    var modes = new NativeMethods.DISPLAYCONFIG_MODE_INFO[Math.Max(modeCount, 1u)];
+                    uint actualPathCount = pathCount;
+                    uint actualModeCount = modeCount;
+                    int queryRc = NativeMethods.QueryDisplayConfig(
+                        flags,
+                        ref actualPathCount,
+                        paths,
+                        ref actualModeCount,
+                        modes,
+                        nint.Zero);
+
+                    if (queryRc == ErrorInsufficientBuffer)
+                        continue;
+                    if (queryRc == ErrorInvalidParameter)
+                    {
+                        unsupportedFlags = true;
+                        break;
+                    }
+                    if (queryRc != ErrorSuccess)
+                        break;
+
+                    int validPaths = (int)Math.Min(actualPathCount, (uint)paths.Length);
+                    int validModes = (int)Math.Min(actualModeCount, (uint)modes.Length);
+                    return ComputeMaxRefreshRateFromDisplayConfig(
+                        paths.AsSpan(0, validPaths),
+                        modes.AsSpan(0, validModes));
+                }
+
+                if (!unsupportedFlags)
+                    return null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    private static int? TryGetMaxRefreshRateFromEnumDisplaySettings()
     {
         const uint DisplayDeviceAttachedToDesktop = 0x00000001u;
         const uint DisplayDeviceMirroringDriver = 0x00000008u;
         const int EnumCurrentSettings = -1;
+        const int MaxDisplayModesToScan = 4096;
 
         int maxHz = 0;
         try
         {
             uint ddSize = (uint)Marshal.SizeOf<NativeMethods.DISPLAY_DEVICEW>();
+            short dmSize = (short)Marshal.SizeOf<NativeMethods.DEVMODEW>();
             var dd = new NativeMethods.DISPLAY_DEVICEW { cb = ddSize };
             for (uint devIndex = 0; NativeMethods.EnumDisplayDevicesW(null, devIndex, ref dd, 0); devIndex++)
             {
@@ -550,12 +737,32 @@ internal static class Win32Api
                     (dd.StateFlags & DisplayDeviceMirroringDriver) == 0 &&
                     !string.IsNullOrWhiteSpace(dd.DeviceName))
                 {
-                    var dm = new NativeMethods.DEVMODEW { dmSize = (short)Marshal.SizeOf<NativeMethods.DEVMODEW>() };
-                    if (NativeMethods.EnumDisplaySettingsW(dd.DeviceName, EnumCurrentSettings, ref dm) &&
-                        dm.dmDisplayFrequency is >= 48 and <= 1000 &&
-                        dm.dmDisplayFrequency > maxHz)
+                    var currentDm = new NativeMethods.DEVMODEW { dmSize = dmSize };
+                    if (NativeMethods.EnumDisplaySettingsExW(dd.DeviceName, EnumCurrentSettings, ref currentDm, 0) &&
+                        currentDm.dmDisplayFrequency is >= MinValidDisplayRefreshRateHz and <= MaxValidDisplayRefreshRateHz)
                     {
-                        maxHz = dm.dmDisplayFrequency;
+                        if (currentDm.dmDisplayFrequency > maxHz)
+                            maxHz = currentDm.dmDisplayFrequency;
+
+                        // 在当前活动分辨率与色深下枚举该显示器支持的全部有效刷新率模式，避免 DRR 静止态只暴露 60 Hz。
+                        if (currentDm.dmPelsWidth > 0 && currentDm.dmPelsHeight > 0)
+                        {
+                            for (int modeIndex = 0; modeIndex < MaxDisplayModesToScan; modeIndex++)
+                            {
+                                var modeDm = new NativeMethods.DEVMODEW { dmSize = dmSize };
+                                if (!NativeMethods.EnumDisplaySettingsExW(dd.DeviceName, modeIndex, ref modeDm, 0))
+                                    break;
+
+                                if (modeDm.dmPelsWidth == currentDm.dmPelsWidth &&
+                                    modeDm.dmPelsHeight == currentDm.dmPelsHeight &&
+                                    (currentDm.dmBitsPerPel == 0 || modeDm.dmBitsPerPel == currentDm.dmBitsPerPel) &&
+                                    modeDm.dmDisplayFrequency is >= MinValidDisplayRefreshRateHz and <= MaxValidDisplayRefreshRateHz &&
+                                    modeDm.dmDisplayFrequency > maxHz)
+                                {
+                                    maxHz = modeDm.dmDisplayFrequency;
+                                }
+                            }
+                        }
                     }
                 }
                 dd = new NativeMethods.DISPLAY_DEVICEW { cb = ddSize };
@@ -563,34 +770,48 @@ internal static class Win32Api
         }
         catch { }
 
-        if (maxHz > 0)
-            return maxHz;
+        return maxHz > 0 ? maxHz : null;
+    }
 
+    private static int? TryGetMaxRefreshRateFromWmi()
+    {
         try
         {
+            var samples = new List<(ulong? CurrentRefreshRate, ulong? MaxRefreshRate)>();
             using var searcher = new System.Management.ManagementObjectSearcher(
                 @"root\cimv2",
-                "SELECT CurrentRefreshRate FROM Win32_VideoController WHERE CurrentRefreshRate IS NOT NULL");
+                "SELECT CurrentRefreshRate, MaxRefreshRate FROM Win32_VideoController WHERE CurrentRefreshRate IS NOT NULL OR MaxRefreshRate IS NOT NULL");
             using var collection = searcher.Get();
             foreach (System.Management.ManagementObject obj in collection)
             {
                 using (obj)
                 {
-                    try
-                    {
-                        object? raw = obj["CurrentRefreshRate"];
-                        if (raw == null) continue;
-                        ulong hz = Convert.ToUInt64(raw, System.Globalization.CultureInfo.InvariantCulture);
-                        if (hz is >= 48 and <= 1000 && (int)hz > maxHz)
-                            maxHz = (int)hz;
-                    }
-                    catch { }
+                    ulong? cur = TryReadWmiUInt64(obj, "CurrentRefreshRate");
+                    ulong? max = TryReadWmiUInt64(obj, "MaxRefreshRate");
+                    if (cur.HasValue || max.HasValue)
+                        samples.Add((cur, max));
                 }
             }
+            return SelectMaxRefreshRateFromWmiSamples(samples);
         }
-        catch { }
+        catch
+        {
+            return null;
+        }
+    }
 
-        return maxHz > 0 ? maxHz : null;
+    private static ulong? TryReadWmiUInt64(System.Management.ManagementObject obj, string propertyName)
+    {
+        try
+        {
+            object? raw = obj[propertyName];
+            if (raw == null) return null;
+            return Convert.ToUInt64(raw, System.Globalization.CultureInfo.InvariantCulture);
+        }
+        catch
+        {
+            return null;
+        }
     }
 }
 
@@ -760,10 +981,105 @@ internal static class NativeMethods
         public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct LUID
+    {
+        public uint LowPart;
+        public int HighPart;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAYCONFIG_RATIONAL
+    {
+        public uint Numerator;
+        public uint Denominator;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAYCONFIG_2DREGION
+    {
+        public uint cx;
+        public uint cy;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAYCONFIG_PATH_SOURCE_INFO
+    {
+        public LUID adapterId;
+        public uint id;
+        public uint modeInfoIdx;
+        public uint statusFlags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAYCONFIG_PATH_TARGET_INFO
+    {
+        public LUID adapterId;
+        public uint id;
+        public uint modeInfoIdx;
+        public uint outputTechnology;
+        public uint rotation;
+        public uint scaling;
+        public DISPLAYCONFIG_RATIONAL refreshRate;
+        public uint scanLineOrdering;
+        public int targetAvailable;
+        public uint statusFlags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAYCONFIG_PATH_INFO
+    {
+        public DISPLAYCONFIG_PATH_SOURCE_INFO sourceInfo;
+        public DISPLAYCONFIG_PATH_TARGET_INFO targetInfo;
+        public uint flags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAYCONFIG_VIDEO_SIGNAL_INFO
+    {
+        public ulong pixelRate;
+        public DISPLAYCONFIG_RATIONAL hSyncFreq;
+        public DISPLAYCONFIG_RATIONAL vSyncFreq;
+        public DISPLAYCONFIG_2DREGION activeSize;
+        public DISPLAYCONFIG_2DREGION totalSize;
+        public uint videoStandard;
+        public uint scanLineOrdering;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAYCONFIG_TARGET_MODE
+    {
+        public DISPLAYCONFIG_VIDEO_SIGNAL_INFO targetVideoSignalInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAYCONFIG_MODE_INFO
+    {
+        public uint infoType;
+        public uint id;
+        public LUID adapterId;
+        public DISPLAYCONFIG_TARGET_MODE targetMode;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "GetDisplayConfigBufferSizes", ExactSpelling = true)]
+    public static extern int GetDisplayConfigBufferSizes(
+        uint flags,
+        out uint numPathArrayElements,
+        out uint numModeInfoArrayElements);
+
+    [DllImport("user32.dll", EntryPoint = "QueryDisplayConfig", ExactSpelling = true)]
+    public static extern int QueryDisplayConfig(
+        uint flags,
+        ref uint numPathArrayElements,
+        [Out] DISPLAYCONFIG_PATH_INFO[] pathArray,
+        ref uint numModeInfoArrayElements,
+        [Out] DISPLAYCONFIG_MODE_INFO[] modeInfoArray,
+        nint currentTopologyId);
+
     [DllImport("user32.dll", EntryPoint = "EnumDisplayDevicesW", ExactSpelling = true, CharSet = CharSet.Unicode)]
     public static extern bool EnumDisplayDevicesW(string? lpDevice, uint iDevNum, ref DISPLAY_DEVICEW lpDisplayDevice, uint dwFlags);
 
-    [DllImport("user32.dll", EntryPoint = "EnumDisplaySettingsW", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    public static extern bool EnumDisplaySettingsW(string? lpszDeviceName, int iModeNum, ref DEVMODEW lpDevMode);
+    [DllImport("user32.dll", EntryPoint = "EnumDisplaySettingsExW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    public static extern bool EnumDisplaySettingsExW(string? lpszDeviceName, int iModeNum, ref DEVMODEW lpDevMode, uint dwFlags);
     #endregion
 }
