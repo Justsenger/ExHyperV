@@ -31,24 +31,34 @@ internal static class OwnedFileOperations
         if (file.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error(), source);
         RequireSingleLink(file);
         if (HostDiskResource.Image(file) != identity) throw new IOException("File identity changed: " + source);
-        byte[] info;
-        int informationClass;
         if (destination == null)
         {
-            informationClass = 4; // FileDispositionInfo
-            info = [1];
+            if (!SetFileInformationByHandle(file, 4 /* FileDispositionInfo */, [1], 1))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), source);
+            return;
         }
-        else
-        {
-            VmPurgeFileSafety.EnsureNoReparse(Path.GetDirectoryName(destination)!);
-            informationClass = allowOpenReaders ? 22 : 3; // FileRenameInfoEx or FileRenameInfo
-            byte[] name = Encoding.Unicode.GetBytes(Path.GetFullPath(destination));
-            int lengthOffset = IntPtr.Size * 2;
-            info = new byte[lengthOffset + 4 + name.Length + 2];
-            info[0] = (byte)((replaceExisting ? 1 : 0) | (allowOpenReaders ? 2 : 0));
-            BitConverter.GetBytes(name.Length).CopyTo(info, lengthOffset);
-            name.CopyTo(info, lengthOffset + 4);
-        }
+        Rename(file, source, destination, replaceExisting, allowOpenReaders);
+    }
+
+    internal static void MoveDirectory(string source, string identity, string destination)
+    {
+        using var directory = HostDiskResource.PinDirectory(source);
+        if (HostDiskResource.Image(directory) != identity)
+            throw new IOException("Directory identity changed: " + source);
+        VmPurgeFileSafety.EnsureNoReparseAncestors(destination);
+        Rename(directory, source, destination, replaceExisting: false, allowOpenReaders: false);
+    }
+
+    private static void Rename(SafeFileHandle file, string source, string destination, bool replaceExisting, bool allowOpenReaders)
+    {
+        VmPurgeFileSafety.EnsureNoReparse(Path.GetDirectoryName(destination)!);
+        int informationClass = allowOpenReaders ? 22 : 3; // FileRenameInfoEx or FileRenameInfo
+        byte[] name = Encoding.Unicode.GetBytes(Path.GetFullPath(destination));
+        int lengthOffset = IntPtr.Size * 2;
+        byte[] info = new byte[lengthOffset + 4 + name.Length + 2];
+        info[0] = (byte)((replaceExisting ? 1 : 0) | (allowOpenReaders ? 2 : 0));
+        BitConverter.GetBytes(name.Length).CopyTo(info, lengthOffset);
+        name.CopyTo(info, lengthOffset + 4);
         if (!SetFileInformationByHandle(file, informationClass, info, (uint)info.Length))
             throw new Win32Exception(Marshal.GetLastWin32Error(), source);
     }

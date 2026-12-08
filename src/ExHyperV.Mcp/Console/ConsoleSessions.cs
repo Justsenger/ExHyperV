@@ -1,4 +1,5 @@
 using ExHyperV.Mcp.Api;
+using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Services;
 
@@ -9,19 +10,21 @@ public sealed class ConsoleSessions
     public const int MaxSessions = 16;
 
     private readonly ApiObjects objects;
+    internal VmScopeGuard ScopeGuard { get; }
     private readonly Func<ConsoleConnectionOptions, string, IConsoleConnection> connectionFactory;
     private readonly object gate = new();
     private readonly HashSet<Guid> closedSessionIds = [];
     private readonly Queue<Guid> closedSessionOrder = new();
 
-    public ConsoleSessions(ApiObjects objects)
-        : this(objects, ConsoleService.CreateConnection)
+    public ConsoleSessions(ApiObjects objects, VmScopeGuard? scopeGuard = null)
+        : this(objects, ConsoleService.CreateConnection, scopeGuard)
     { }
 
-    internal ConsoleSessions(ApiObjects objects, Func<ConsoleConnectionOptions, string, IConsoleConnection> connectionFactory)
+    internal ConsoleSessions(ApiObjects objects, Func<ConsoleConnectionOptions, string, IConsoleConnection> connectionFactory, VmScopeGuard? scopeGuard = null)
     {
         this.objects = objects;
         this.connectionFactory = connectionFactory;
+        ScopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
     }
 
     public Task<ManagedConsoleSession> ConnectAsync(
@@ -206,8 +209,22 @@ public sealed class ConsoleSessions
         CancellationToken cancellationToken,
         bool wakeOnBlank = true)
     {
-        using var lease = Use(sessionId);
-        var session = (ManagedConsoleSession)lease.Value;
+        using var lease = await UseAsync(sessionId, cancellationToken);
+        return await ReconnectAsync((ManagedConsoleSession)lease.Value, backendId, width, height, desktopScale,
+            connectTimeoutSeconds, waitForFirstFrameMs, cancellationToken, wakeOnBlank);
+    }
+
+    internal async Task<ManagedConsoleSession> ReconnectAsync(
+        ManagedConsoleSession session,
+        string? backendId,
+        int? width,
+        int? height,
+        uint? desktopScale,
+        int? connectTimeoutSeconds,
+        int waitForFirstFrameMs,
+        CancellationToken cancellationToken,
+        bool wakeOnBlank)
+    {
         var prev = session.LastOptions;
         var nextOptions = prev with
         {
@@ -310,12 +327,33 @@ public sealed class ConsoleSessions
     public ConsoleSessionSnapshot[] List() =>
         objects.ValuesOf<ManagedConsoleSession>().Select(session => session.Snapshot()).OrderBy(item => item.CreatedAt).ToArray();
 
-    public async Task<bool> DisconnectAsync(Guid sessionId)
+    internal async Task<ApiObjects.Lease> UseAsync(Guid sessionId, CancellationToken cancellationToken, VmScopeGuard? scopeGuard = null)
     {
-        _ = Get(sessionId);
-        await objects.ReleaseAsync(sessionId);
-        MarkClosed(sessionId);
+        var lease = Use(sessionId);
+        try
+        {
+            await (scopeGuard ?? ScopeGuard).DemandVmIdAsync(((ManagedConsoleSession)lease.Value).VmId, cancellationToken);
+            return lease;
+        }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
+    }
+
+    public async Task<bool> DisconnectAsync(Guid sessionId, CancellationToken cancellationToken = default, VmScopeGuard? scopeGuard = null)
+    {
+        var session = Get(sessionId);
+        await (scopeGuard ?? ScopeGuard).DemandVmIdAsync(session.VmId, cancellationToken);
+        await ReleaseSessionAsync(session);
         return true;
+    }
+
+    internal async Task ReleaseSessionAsync(ManagedConsoleSession session)
+    {
+        await objects.ReleaseAsync(session.SessionId);
+        MarkClosed(session.SessionId);
     }
 
     private bool WasClosed(Guid sessionId)

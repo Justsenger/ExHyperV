@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -158,6 +159,119 @@ public sealed class GatewayTests
         var handle = JsonSerializer.SerializeToElement(result.Result).GetProperty("$handle").GetGuid();
         CollectionAssert.AreEqual(new byte[] { 1, 2 }, ((ConsoleAudioPacket)objects.Get(handle)).CopySamples());
         await execution.StopAsync(CancellationToken.None);
+    }
+
+    [TestMethod]
+    public async Task ClosingFrameScopeRejectsNewBinaryGetsAndCancelsBlockedReads()
+    {
+        await using var host = await SocketHost.Start();
+        var objects = host.App.Services.GetRequiredService<ApiObjects>();
+        var gateway = host.App.Services.GetRequiredService<CoreGateway>();
+        var scope = new FrameScope();
+        var frame = new ConsoleFrame(256, 256, 1024, new byte[256 * 1024], 1);
+        Assert.IsTrue(objects.TryAddFrames([frame], out var frames, scope));
+        var raw = await gateway.Access(Pixels(frames[0]), false, CancellationToken.None);
+        Guid id = JsonSerializer.SerializeToElement(raw).GetProperty("value").GetProperty("$handle").GetGuid();
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var output = new BlockedOutput();
+        var writing = new DefaultHttpContext { RequestAborted = timeout.Token };
+        writing.Response.Body = output;
+        var queued = new DefaultHttpContext { RequestAborted = timeout.Token };
+        using (var retained = objects.Use(id))
+        {
+            var send = gateway.SendBinary(id, writing);
+            await output.Entered.Task.WaitAsync(timeout.Token);
+            var waiting = gateway.SendBinary(id, queued);
+            Assert.IsFalse(waiting.IsCompleted);
+            objects.CloseFrameScope(scope);
+
+            using var response = await host.Http.GetAsync($"binaries/{id}", timeout.Token);
+            Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Throws<ArgumentException>(() => objects.Get(frames[0]));
+            await Task.WhenAll(send, waiting).WaitAsync(timeout.Token);
+            Assert.AreEqual(StatusCodes.Status404NotFound, writing.Response.StatusCode);
+            Assert.AreEqual(StatusCodes.Status404NotFound, queued.Response.StatusCode);
+            Assert.AreEqual(0L, output.Length);
+            Assert.AreEqual(256 * 1024, ((byte[])retained.Value).Length);
+        }
+        Assert.AreEqual(0, objects.Count);
+    }
+
+    [TestMethod, DataRow(false), DataRow(true)]
+    public async Task ConcurrentPixelCopiesReserveCapacityBeforeReadingPixels(bool exhaustSlots)
+    {
+        var catalog = new ApiCatalog();
+        var policy = new ApiPolicy(catalog, LaunchOptions.Parse(["--toolsets", "console"]));
+        var objects = new ApiObjects();
+        var codec = new ApiCodec(catalog, objects, policy);
+        var execution = new ApiExecution(catalog, objects, codec, Microsoft.Extensions.Logging.Abstractions.NullLogger<ApiExecution>.Instance);
+        var gateway = new CoreGateway(catalog, policy, objects, codec, execution);
+        const int length = 128 * 1024;
+        using var slowPixels = new BlockedPixels(length);
+        using var first = new ConsoleFrame(256, 128, 1024, slowPixels.Pixels, 1);
+        using var second = new ConsoleFrame(256, 128, 1024, new byte[length], 2);
+        Guid a = objects.Add(first, owned: false), b = objects.Add(second, owned: false);
+        if (exhaustSlots)
+        {
+            while (objects.Count < 4095) objects.Add(new object());
+        }
+        else
+        {
+            // Two source frames and one copy fit in the byte budget.
+            objects.Add(new SizedBuffer(128L * 1024 * 1024 - 3 * length));
+        }
+
+        var copy = Task.Run(() => gateway.Access(Pixels(a), false, CancellationToken.None));
+        try
+        {
+            await slowPixels.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => gateway.Access(Pixels(b), false, CancellationToken.None));
+        }
+        finally { slowPixels.Resume.Set(); }
+        var result = await copy.WaitAsync(TimeSpan.FromSeconds(5));
+        var value = JsonSerializer.SerializeToElement(result).GetProperty("value");
+        Assert.AreEqual(length, value.GetProperty("length").GetInt32());
+        if (exhaustSlots) Assert.AreEqual(4096, objects.Count);
+        else objects.RequireCapacity();
+        await objects.ReleaseAsync(value.GetProperty("$handle").GetGuid());
+        var recovered = await gateway.Access(Pixels(b), false, CancellationToken.None);
+        Assert.AreEqual(length, JsonSerializer.SerializeToElement(recovered).GetProperty("value").GetProperty("length").GetInt32());
+    }
+
+    private static AccessRequest Pixels(Guid id) =>
+        new(ApiCatalog.Id(typeof(ConsoleFrame).GetProperty(nameof(ConsoleFrame.Pixels))!), id, default, default, null);
+
+    private sealed class SizedBuffer(long length) : MemoryStream
+    {
+        public override long Length => length;
+    }
+
+    private sealed class BlockedPixels(int length) : MemoryManager<byte>
+    {
+        private readonly byte[] data = new byte[length];
+        internal readonly TaskCompletionSource Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal readonly ManualResetEventSlim Resume = new();
+        internal ReadOnlyMemory<byte> Pixels => CreateMemory(length);
+        public override Span<byte> GetSpan()
+        {
+            Entered.TrySetResult();
+            if (!Resume.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            return data;
+        }
+        public override MemoryHandle Pin(int elementIndex = 0) => throw new NotSupportedException();
+        public override void Unpin() { }
+        protected override void Dispose(bool disposing) { if (disposing) Resume.Dispose(); }
+    }
+
+    private sealed class BlockedOutput : MemoryStream
+    {
+        internal readonly TaskCompletionSource Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Entered.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
     }
 
     private sealed class VideoSource : IConsoleVideoSource

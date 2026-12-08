@@ -96,7 +96,7 @@ public sealed class ConsoleInputTools
             if (maxImageWidth == 1280) maxImageWidth = 1024;
         }
 
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
         using var opLock = await session.AcquireOperationLockAsync(cancellationToken);
 
@@ -219,7 +219,7 @@ public sealed class ConsoleInputTools
             if (maxImageWidth == 1280) maxImageWidth = 1024;
         }
 
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
         using var opLock = await session.AcquireOperationLockAsync(cancellationToken);
 
@@ -302,7 +302,7 @@ public sealed class ConsoleInputTools
             if (maxImageWidth == 1280) maxImageWidth = 1024;
         }
 
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
         using var opLock = await session.AcquireOperationLockAsync(cancellationToken);
 
@@ -393,7 +393,7 @@ public sealed class ConsoleInputTools
             if (maxImageWidth == 1280) maxImageWidth = 1024;
         }
 
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
         using var opLock = await session.AcquireOperationLockAsync(cancellationToken);
 
@@ -534,7 +534,7 @@ public sealed class ConsoleInputTools
                 throw new ArgumentException(L.Format("Inp_InvalidBatchOp", i, steps[i]?.Op));
         }
 
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
         using var opLock = await session.AcquireOperationLockAsync(cancellationToken);
 

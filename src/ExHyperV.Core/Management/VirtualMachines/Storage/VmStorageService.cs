@@ -1314,7 +1314,8 @@ namespace ExHyperV.Services
                     if (!string.IsNullOrEmpty(targetDir) && !Directory.Exists(targetDir))
                         Directory.CreateDirectory(targetDir);
 
-                    IsoBuilderService.BuildUdfIso(sourceDirectory, targetIsoPath, finalVolumeLabel);
+                    IsoBuilderService.BuildUdfIso([new IsoDirectorySource(sourceDirectory, string.Empty)],
+                        targetIsoPath, finalVolumeLabel, null, forceUdfOnly: false, allowOverwrite: false);
                     return (true, string.Empty);
                 }
                 catch (Exception ex)

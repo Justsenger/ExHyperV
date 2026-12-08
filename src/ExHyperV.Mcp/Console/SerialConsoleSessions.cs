@@ -4,6 +4,7 @@ using System.IO.Pipes;
 using System.Text;
 using System.Text.RegularExpressions;
 using ExHyperV.Mcp.Api;
+using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Models;
 using ExHyperV.Services;
@@ -448,9 +449,25 @@ public sealed class SerialConsoleSessions
     public SerialSessionSnapshot[] List() =>
         objects.ValuesOf<ManagedSerialSession>().Select(s => s.Snapshot()).OrderBy(s => s.CreatedAt).ToArray();
 
-    public async Task<bool> DisconnectAsync(Guid id)
+    internal async Task<ApiObjects.Lease> UseAsync(Guid id, VmScopeGuard scopeGuard, CancellationToken cancellationToken)
     {
-        _ = Get(id);
+        var lease = Use(id);
+        try
+        {
+            await scopeGuard.DemandVmIdAsync(((ManagedSerialSession)lease.Value).VmId, cancellationToken);
+            return lease;
+        }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
+    }
+
+    public async Task<bool> DisconnectAsync(Guid id, VmScopeGuard? scopeGuard = null, CancellationToken cancellationToken = default)
+    {
+        var session = Get(id);
+        if (scopeGuard is not null) await scopeGuard.DemandVmIdAsync(session.VmId, cancellationToken);
         await objects.ReleaseAsync(id);
         return true;
     }

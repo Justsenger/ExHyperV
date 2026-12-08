@@ -6,10 +6,50 @@ param(
     [switch]$ReuseBuiltDependencies
 )
 $ErrorActionPreference='Stop'
-$dep=(Resolve-Path -LiteralPath $DependencyRoot).Path.Replace('\','/')
-$sourcePrefix=(Resolve-Path -LiteralPath $DependencyPrefix).Path
-$work=[IO.Path]::GetFullPath($WorkDirectory).Replace('\','/')
-if($work.StartsWith($dep,[StringComparison]::OrdinalIgnoreCase)){throw 'Use a dedicated build directory, outside the reference dependency tree.'}
+function Get-NormalizedPath([string]$Path) {
+    $providerPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+    return [IO.Path]::GetFullPath($providerPath).Replace('\', '/')
+}
+function Test-PathOverlap([string]$First, [string]$Second) {
+    $firstTree = $First.TrimEnd('/') + '/'
+    $secondTree = $Second.TrimEnd('/') + '/'
+    return $firstTree.StartsWith($secondTree, [StringComparison]::OrdinalIgnoreCase) -or
+        $secondTree.StartsWith($firstTree, [StringComparison]::OrdinalIgnoreCase)
+}
+function Assert-NoReparsePoint([string]$Path) {
+    # A junction or symlink can make two lexically separate paths share a tree.
+    while ($Path) {
+        if ((Test-Path -LiteralPath $Path) -and
+            ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "FreeRDP build paths cannot traverse a reparse point: $Path"
+        }
+        $Path = Split-Path -LiteralPath $Path
+    }
+}
+
+$dep=Get-NormalizedPath (Resolve-Path -LiteralPath $DependencyRoot).Path
+$sourcePrefix=Get-NormalizedPath (Resolve-Path -LiteralPath $DependencyPrefix).Path
+$work=Get-NormalizedPath $WorkDirectory
+$prefix=Get-NormalizedPath "$work/prefix"
+$source=Get-NormalizedPath "$work/freerdp-source"
+$build=Get-NormalizedPath "$work/freerdp"
+$out=Get-NormalizedPath (Join-Path $work ('package-'+[Guid]::NewGuid().ToString('N')))
+$opensslSource=Get-NormalizedPath "$work/openssl-source"
+$opensslBuild=Get-NormalizedPath "$work/openssl-build"
+$bridge=Get-NormalizedPath "$work/bridge"
+$checks=Get-NormalizedPath "$work/checks"
+$buildPaths=@($work, $prefix, $source, $build, $out, $opensslSource, $opensslBuild, $bridge, $checks)
+foreach ($referencePath in @($dep, $sourcePrefix)) {
+    Assert-NoReparsePoint $referencePath
+    foreach ($buildPath in $buildPaths) {
+        if (Test-PathOverlap $buildPath $referencePath) {
+            throw "Use a dedicated build directory separate from the dependency root and prefix: $buildPath overlaps $referencePath"
+        }
+    }
+}
+foreach ($buildPath in $buildPaths) {
+    Assert-NoReparsePoint $buildPath
+}
 $upstream="$dep/upstream"
 $revision=(& git -C $upstream rev-parse HEAD).Trim()
 if($revision -ne '97eff6ddfbbfaa8e42a126d362686bd001ff8bdc'){throw 'Expected the pinned FreeRDP 3.32.2 source.'}
@@ -17,7 +57,6 @@ $vmConnectPatch=Join-Path $PSScriptRoot 'patches/freerdp-vmconnect-accept-rdp.pa
 if(!(Test-Path -LiteralPath $vmConnectPatch)){throw "Missing FreeRDP patch: $vmConnectPatch"}
 $llvm="$dep/tools/llvm-mingw-20261020-ucrt-aarch64/bin"
 $cmake="$dep/tools/cmake-4.4.4-windows-arm64/bin/cmake.exe"
-$prefix="$work/prefix"
 # Runtime defaults must describe the distributable application, not a developer's
 # staging directory. Actual files are installed only under $work below.
 $runtimePrefix='C:/Program Files/ExHyperV/console-native'
@@ -52,8 +91,6 @@ function Build-Dependencies {
 # Rebuild OpenSSL rather than copying DLLs containing the supplier's local prefix.
 # Relative source/compiler names also keep buildinf's embedded CFLAGS portable;
 # putting an absolute -ffile-prefix-map argument there would disclose it again.
-$opensslSource="$work/openssl-source"
-$opensslBuild="$work/openssl-build"
 if(!(Test-Path -LiteralPath $opensslSource)){Copy-Item -LiteralPath "$dep/openssl-openssl-3.5.9" -Destination $opensslSource -Recurse}
 @'
 my %targets = (
@@ -125,15 +162,17 @@ foreach($name in @('libcrypto.dll.a','libssl.dll.a')){Copy-Item -LiteralPath "$o
 Get-ChildItem -LiteralPath "$opensslSource/include/openssl" -File -Filter '*.h' | Copy-Item -Destination "$prefix/include/openssl"
 Get-ChildItem -LiteralPath "$opensslBuild/include/openssl" -File -Filter '*.h' | Copy-Item -Destination "$prefix/include/openssl"
 
-$source="$work/freerdp-source"
-if(Test-Path -LiteralPath $source){Remove-Item -LiteralPath $source -Recurse -Force}
+if(Test-Path -LiteralPath $source){
+    Assert-NoReparsePoint $source
+    Remove-Item -LiteralPath $source -Recurse -Force
+}
 RunTool 'freerdp-checkout' 'git.exe' @('clone','--quiet','--shared','--no-checkout',$upstream,$source)
 RunTool 'freerdp-reset' 'git.exe' @('-C',$source,'checkout','--quiet','97eff6ddfbbfaa8e42a126d362686bd001ff8bdc')
 # Apply `freerdp-vmconnect-accept-rdp.patch` on the isolated work copy so the reference
 # dependency tree stays clean and Windows PowerShell 5.1 never aborts on check stderr.
 RunTool 'freerdp-patch' 'git.exe' @('-C',$source,'apply','--whitespace=nowarn',$vmConnectPatch)
 
-$options=@('--preset','minimal-library','-S',$source,'-B',"$work/freerdp",'-G','MinGW Makefiles',
+$options=@('--preset','minimal-library','-S',$source,'-B',$build,'-G','MinGW Makefiles',
     "-DCMAKE_TOOLCHAIN_FILE=$toolchain","-DCMAKE_INSTALL_PREFIX=$runtimePrefix","-DCMAKE_PREFIX_PATH=$prefix",'-DCMAKE_BUILD_TYPE=MinSizeRel',
     '-DCMAKE_C_FLAGS=-D__STDC_NO_THREADS__=1 -UWINPR_DEFINE_ATTR_NODISCARD -Wno-pre-c23-compat -ffunction-sections -fdata-sections',
     '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--gc-sections','-DCMAKE_POLICY_VERSION_MINIMUM=3.5',
@@ -147,8 +186,8 @@ foreach($channel in Get-ChildItem -LiteralPath "$source/channels" -Directory){if
     $options+="-DCHANNEL_$($channel.Name.ToUpperInvariant())_SERVER=OFF"
 }}
 Run 'freerdp-configure' $options
-Run 'freerdp-build' @('--build',"$work/freerdp",'-j',[string][Math]::Max(4,[Environment]::ProcessorCount))
-Run 'freerdp-install' @('--install',"$work/freerdp",'--prefix',$prefix)
+Run 'freerdp-build' @('--build',$build,'-j',[string][Math]::Max(4,[Environment]::ProcessorCount))
+Run 'freerdp-install' @('--install',$build,'--prefix',$prefix)
 }
 
 # A bridge-only rebuild is valid when all stripped dependency DLLs still match
@@ -162,11 +201,10 @@ if($ReuseBuiltDependencies){
         try { $previousHashes=$reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
     } finally { $archive.Dispose() }
 } else { Build-Dependencies }
-Run 'bridge-configure' @('-S',$PSScriptRoot,'-B',"$work/bridge",'-G','MinGW Makefiles',"-DCMAKE_TOOLCHAIN_FILE=$toolchain","-DCMAKE_PREFIX_PATH=$prefix",'-DCMAKE_BUILD_TYPE=MinSizeRel','-DCMAKE_C_FLAGS=-ffunction-sections -fdata-sections','-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--gc-sections')
-Run 'bridge-build' @('--build',"$work/bridge",'-j',[string][Math]::Max(4,[Environment]::ProcessorCount))
-$out=Join-Path $work ('package-'+[Guid]::NewGuid().ToString('N'))
+Run 'bridge-configure' @('-S',$PSScriptRoot,'-B',$bridge,'-G','MinGW Makefiles',"-DCMAKE_TOOLCHAIN_FILE=$toolchain","-DCMAKE_PREFIX_PATH=$prefix",'-DCMAKE_BUILD_TYPE=MinSizeRel','-DCMAKE_C_FLAGS=-ffunction-sections -fdata-sections','-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--gc-sections')
+Run 'bridge-build' @('--build',$bridge,'-j',[string][Math]::Max(4,[Environment]::ProcessorCount))
 New-Item -ItemType Directory -Force $out | Out-Null
-Copy-Item -LiteralPath "$work/bridge/ExHyperV.FreeRdp.dll" -Destination $out
+Copy-Item -LiteralPath "$bridge/ExHyperV.FreeRdp.dll" -Destination $out
 $queue=[Collections.Generic.Queue[string]]::new();$queue.Enqueue((Join-Path $out 'ExHyperV.FreeRdp.dll'))
 $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 while($queue.Count){
@@ -190,7 +228,7 @@ foreach($dll in Get-ChildItem -LiteralPath $out -Filter '*.dll' -File){
     foreach($encoding in @([Text.Encoding]::GetEncoding(28591),[Text.Encoding]::Unicode,[Text.Encoding]::BigEndianUnicode)){
         $text=$encoding.GetString($bytes)
         foreach($privateRoot in $privateRoots){
-            if($text.IndexOf($privateRoot,[StringComparison]::OrdinalIgnoreCase) -ge 0){throw "Development path remains in $($dll.Name); package not written."}
+            if($text.IndexOf($privateRoot,[StringComparison]::OrdinalIgnoreCase) -ge 0){throw "Development path remains in $($dll.Name). Package not written."}
         }
     }
 }
@@ -208,8 +246,8 @@ if($ReuseBuiltDependencies){
     }
 }
 [IO.File]::WriteAllText("$out/sha256.json",($hashes|ConvertTo-Json))
-$checks="$work/checks";New-Item -ItemType Directory -Force $checks | Out-Null
-Copy-Item -LiteralPath "$work/bridge/ExHyperV.FreeRdpChecks.exe" -Destination $checks
+New-Item -ItemType Directory -Force $checks | Out-Null
+Copy-Item -LiteralPath "$bridge/ExHyperV.FreeRdpChecks.exe" -Destination $checks
 Get-ChildItem -LiteralPath $out -Filter '*.dll' | Copy-Item -Destination $checks
 RunTool 'selftest' "$checks/ExHyperV.FreeRdpChecks.exe" @()
 $zip=Join-Path $PSScriptRoot "runtimes/win-$Architecture/console-native.zip"

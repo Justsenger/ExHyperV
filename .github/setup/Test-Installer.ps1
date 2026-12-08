@@ -11,10 +11,16 @@ param(
 
     [switch]$VerifyLaunch,
 
-    [switch]$RequireValidSignatures
+    [switch]$RequireValidSignatures,
+
+    [string]$ExpectedCertificateThumbprint
 )
 
 $ErrorActionPreference = "Stop"
+if ($ExpectedCertificateThumbprint -and $ExpectedCertificateThumbprint -notmatch '\A[0-9a-fA-F]{40}\z') {
+    throw "ExpectedCertificateThumbprint must be a 40-character hexadecimal thumbprint"
+}
+$checkSignatures = $RequireValidSignatures -or $ExpectedCertificateThumbprint
 $installer = (Resolve-Path -LiteralPath $InstallerPath).Path
 $installDirectory = Join-Path $env:ProgramFiles "ExHyperV"
 $installedExe = Join-Path $installDirectory "ExHyperV.exe"
@@ -50,9 +56,12 @@ function Assert-ShortcutTarget([string]$path) {
 
 function Assert-ValidSignature([string]$path, [string]$description) {
     Assert-Exists $path $description
-    $signature = Get-AuthenticodeSignature -FilePath $path
+    $signature = Get-AuthenticodeSignature -LiteralPath $path
     if ($signature.Status -ne "Valid") {
         throw "$description does not have a valid Authenticode signature: $($signature.Status)"
+    }
+    if ($ExpectedCertificateThumbprint -and $signature.SignerCertificate.Thumbprint -ne $ExpectedCertificateThumbprint) {
+        throw "$description was signed with an unexpected certificate"
     }
 }
 
@@ -107,12 +116,12 @@ if ((Test-Path -LiteralPath $installDirectory) -or (Get-UninstallEntries).Count 
     (Test-Path -LiteralPath $startMenuShortcut) -or (Test-Path -LiteralPath $desktopShortcut)) {
     throw "Run this test in a clean Windows account. An existing ExHyperV installation or shortcut was found."
 }
-if ($RequireValidSignatures) {
+if ($checkSignatures) {
     Assert-ValidSignature $installer "Installer"
 }
 if ($PortablePath) {
     $portable = (Resolve-Path -LiteralPath $PortablePath).Path
-    if ($RequireValidSignatures) { Assert-ValidSignature $portable "Portable application" }
+    if ($checkSignatures) { Assert-ValidSignature $portable "Portable application" }
     if ($VerifyLaunch) { Assert-ApplicationWindow $portable -Portable }
 }
 
@@ -122,11 +131,11 @@ try {
     if ($ExpectedApplicationHash -and (Get-FileHash -LiteralPath $installedExe).Hash -ne $ExpectedApplicationHash) {
         throw "The installed executable differs from the NativeAOT publish output"
     }
-    if ($VerifyLaunch) { Assert-ApplicationWindow $installedExe }
-    if ($RequireValidSignatures) {
+    if ($checkSignatures) {
         Assert-ValidSignature $installedExe "Installed application"
         Assert-ValidSignature $uninstaller "Uninstaller"
     }
+    if ($VerifyLaunch) { Assert-ApplicationWindow $installedExe }
     Assert-ShortcutTarget $startMenuShortcut
     if (Test-Path -LiteralPath $desktopShortcut) {
         throw "The desktop shortcut was created even though it was disabled"
@@ -145,7 +154,8 @@ try {
         throw "The in-place upgrade created duplicate uninstall entries"
     }
 
-    Assert-Exists $uninstaller "Uninstaller"
+    if ($checkSignatures) { Assert-ValidSignature $uninstaller "Uninstaller" }
+    else { Assert-Exists $uninstaller "Uninstaller" }
     Invoke-Process $uninstaller '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
     if ((Test-Path -LiteralPath $installDirectory) -or
         (Test-Path -LiteralPath $startMenuShortcut) -or
@@ -156,7 +166,17 @@ try {
 }
 finally {
     if (Test-Path -LiteralPath $uninstaller) {
-        Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait | Out-Null
+        $canRunCleanup = $true
+        if ($checkSignatures) {
+            try { Assert-ValidSignature $uninstaller "Uninstaller" }
+            catch {
+                $canRunCleanup = $false
+                Write-Warning $_.Exception.Message
+            }
+        }
+        if ($canRunCleanup) {
+            Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait | Out-Null
+        }
     }
 }
 

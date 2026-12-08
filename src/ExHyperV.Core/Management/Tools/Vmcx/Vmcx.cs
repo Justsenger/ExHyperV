@@ -1,3 +1,4 @@
+using ExHyperV.Services;
 using ExHyperV.Tools;
 // VMCX 配置工具：文档模型、编辑流程及 VmDataStore 原生接口。
 using ExHyperV.Vmcx.Internal;
@@ -46,6 +47,7 @@ namespace ExHyperV.Vmcx
     {
         internal const long MaximumLength = 256L * 1024 * 1024;
         internal Guid Identity { get; } = Guid.NewGuid();
+        internal string SourceFileIdentity { get; }
         /// <summary>源文件绝对路径。</summary>
         /// <fielddoc><meaning>读取的 VMCX 配置文件在宿主上的完整路径。</meaning><values kind="format">Windows 文件路径，扩展名为 <c>.vmcx</c>。</values></fielddoc>
         public string FilePath { get; }
@@ -60,10 +62,12 @@ namespace ExHyperV.Vmcx
         /// <summary>合成根节点，可用于访问顶层容器。</summary>
         public VmcxEntry Root => Entries[0];
 
-        private VmcxDocument(string path, string hash, long length, VmcxStore source)
+        private VmcxDocument(string path, string hash, long length, string sourceFileIdentity,
+            Func<Guid, List<VmcxEntry>> readEntries)
         {
             FilePath = path; SourceSha256 = hash; SourceLength = length;
-            Entries = source.ReadEntries(Identity).AsReadOnly();
+            SourceFileIdentity = sourceFileIdentity;
+            Entries = readEntries(Identity).AsReadOnly();
             if (!Entries.Any(n => n.Path == "/configuration" && n.IsContainer))
                 throw new InvalidDataException(SR.Vmcx_ConfigurationContainerMissing);
         }
@@ -83,23 +87,31 @@ namespace ExHyperV.Vmcx
             return ReadVerified(full);
         }
         internal static VmcxDocument ReadVerified(string path)
+            => ReadVerified(path, static (snapshot, owner) =>
+            {
+                using var apartment = new VmcxStore.Apartment();
+                using var native = VmcxStore.Open(snapshot);
+                using var locked = native.BeginWrite();
+                return native.ReadEntries(owner);
+            });
+
+        internal static VmcxDocument ReadVerified(string path, Func<string, Guid, List<VmcxEntry>> readEntries)
         {
-            long length = new FileInfo(path).Length;
+            using var source = VmcxFileIO.OpenSource(path);
+            string identity = HostDiskResource.Image(source.SafeFileHandle);
+            long length = source.Length;
             if (length > MaximumLength) throw new NotSupportedException(SR.Vmcx_FileExceeds256Mib);
-            string hash = VmcxFileIO.HashFile(path);
+            string hash = VmcxFileIO.HashFile(source);
             string copy = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".vmcx");
+            var snapshot = File.Open(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             try
             {
-                File.Copy(path, copy);
-                // File.Copy 会继承只读属性；只调整副本，保证 DLL 可恢复副本且结束后能清理。
-                File.SetAttributes(copy, File.GetAttributes(copy) & ~FileAttributes.ReadOnly);
-                if (VmcxFileIO.HashFile(copy) != hash || VmcxFileIO.HashFile(path) != hash)
+                using (snapshot) source.CopyTo(snapshot);
+                if (VmcxFileIO.HashFile(copy) != hash)
                     throw new IOException(SR.Vmcx_FileChangedDuringRead);
-                using var apartment = new VmcxStore.Apartment();
-                using var native = VmcxStore.Open(copy);
-                using var locked = native.BeginWrite();
-                var result = new VmcxDocument(path, hash, length, native);
-                if (VmcxFileIO.HashFile(path) != hash) throw new IOException(SR.Vmcx_FileChangedDuringRead);
+                var result = new VmcxDocument(path, hash, length, identity, owner => readEntries(copy, owner));
+                if (VmcxFileIO.HashFile(source) != hash) throw new IOException(SR.Vmcx_FileChangedDuringRead);
+                VmcxFileIO.VerifyPathIdentity(path, identity, SR.Vmcx_FileChangedDuringRead);
                 return result;
             }
             finally { if (File.Exists(copy)) File.Delete(copy); }
@@ -255,11 +267,13 @@ namespace ExHyperV.Vmcx
             var issues = Validate();
             ended = true;
             if (issues.Count != 0) throw new InvalidDataException(SR.Vmcx_ValidationFailedPrefix + string.Join(SR.Common_CommaSeparator, issues));
-            if (!string.Equals(VmcxFileIO.HashFile(document.FilePath), document.SourceSha256, StringComparison.Ordinal))
-                throw new IOException(SR.Vmcx_SourceChangedReviewRequired);
             bool changed = nodes.Count != document.Entries.Count || nodes.Values.Any(n => n.Original is null
                 || n.Key != n.Original.Key || n.Selector != n.Original.IsSelector || n.Value?.Text != n.Original.Value?.Text);
-            if (!changed) return new(document.FilePath, false, null, document.SourceSha256, document.SourceSha256);
+            if (!changed)
+            {
+                using var guard = VmcxFileIO.OpenVerifiedSource(document);
+                return new(document.FilePath, false, null, document.SourceSha256, document.SourceSha256);
+            }
             return VmcxNativeEditor.Commit(document, Snapshot());
         }
         private VmcxEntry Add(VmcxEntry parent, string key, VmcxValue? value, bool selector)
@@ -1305,6 +1319,8 @@ namespace ExHyperV.Vmcx.Internal
     {
         internal static VmcxEditResult Commit(VmcxDocument document, IReadOnlyList<VmcxEntry> entries)
         {
+            // Keep the source pinned while the native store opens and locks it for writing.
+            using var guard = VmcxFileIO.OpenVerifiedSource(document);
             using var apartment = new VmcxStore.Apartment();
             using var prepared = VmcxStore.CreateTransient();
             using var preparedLock = prepared.BeginWrite();
@@ -1313,15 +1329,20 @@ namespace ExHyperV.Vmcx.Internal
 
             string path = document.FilePath;
             string? backup = null;
+            VmcxFileIO.VerifyPathIdentity(path, document.SourceFileIdentity, SR.Vmcx_SourceChangedReloadRequired);
+            if (VmcxFileIO.HashFile(guard) != document.SourceSha256)
+                throw new IOException(SR.Vmcx_SourceChangedReloadRequired);
             try
             {
-                // 防止路径在原生句柄打开之前被替换；写入互斥由 DLL 的文件锁负责。
-                using var guard = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                if (VmcxFileIO.HashFile(path) != document.SourceSha256) throw new IOException(SR.Vmcx_SourceChangedReloadRequired);
-                backup = path + "." + Guid.NewGuid().ToString("N") + ".bak";
-                File.Copy(path, backup);
-                if (VmcxFileIO.HashFile(backup) != document.SourceSha256 || VmcxFileIO.HashFile(path) != document.SourceSha256)
+                string backupPath = path + "." + Guid.NewGuid().ToString("N") + ".bak";
+                using (var backupStream = File.Open(backupPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    backup = backupPath;
+                    guard.CopyTo(backupStream);
+                }
+                if (VmcxFileIO.HashFile(backup) != document.SourceSha256 || VmcxFileIO.HashFile(guard) != document.SourceSha256)
                     throw new IOException(SR.Vmcx_SourceChangedDuringBackup);
+                VmcxFileIO.VerifyPathIdentity(path, document.SourceFileIdentity, SR.Vmcx_SourceChangedDuringBackup);
                 using (var target = VmcxStore.Open(path))
                 using (var targetLock = target.BeginWrite())
                 {
@@ -1343,7 +1364,11 @@ namespace ExHyperV.Vmcx.Internal
             catch (Exception error)
             {
                 bool intact = false; string? stateError = null;
-                try { intact = VmcxFileIO.HashFile(path) == document.SourceSha256; }
+                try
+                {
+                    VmcxFileIO.VerifyPathIdentity(path, document.SourceFileIdentity, SR.Vmcx_SourceChangedReloadRequired);
+                    intact = VmcxFileIO.HashFile(guard) == document.SourceSha256;
+                }
                 catch (Exception checkError) { stateError = checkError.Message; }
                 throw new VmcxEditException(error, backup, intact, stateError);
             }
@@ -1511,10 +1536,46 @@ namespace ExHyperV.Vmcx.Internal
 #nullable restore
     internal static class VmcxFileIO
     {
+        internal static FileStream OpenSource(string path)
+        {
+            VmPurgeFileSafety.EnsureNoReparseAncestors(path);
+            // Repeated hashes must read the file again when another handle can write to it.
+            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 1);
+        }
+
+        internal static FileStream OpenVerifiedSource(VmcxDocument document)
+        {
+            string path = document.FilePath;
+            var stream = OpenSource(path);
+            try
+            {
+                if (HostDiskResource.Image(stream.SafeFileHandle) != document.SourceFileIdentity
+                    || HashFile(stream) != document.SourceSha256)
+                    throw new IOException(SR.Vmcx_SourceChangedReviewRequired);
+                VerifyPathIdentity(path, document.SourceFileIdentity, SR.Vmcx_SourceChangedReloadRequired);
+                return stream;
+            }
+            catch { stream.Dispose(); throw; }
+        }
+
+        internal static void VerifyPathIdentity(string path, string identity, string error)
+        {
+            VmPurgeFileSafety.EnsureNoReparseAncestors(path);
+            if (HostDiskResource.Image(path) != identity) throw new IOException(error);
+        }
+
+        internal static string HashFile(FileStream stream)
+        {
+            stream.Position = 0;
+            string hash = Convert.ToHexString(SHA256.HashData(stream));
+            stream.Position = 0;
+            return hash;
+        }
+
         internal static string HashFile(string path)
         {
             using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return Convert.ToHexString(SHA256.HashData(stream));
+            return HashFile(stream);
         }
     }
 

@@ -32,6 +32,21 @@ public sealed class IsoStreamTests
     }
 
     [TestMethod]
+    public void CreateNewImageKeepsDestinationCreatedDuringImageWrite()
+    {
+        InDirectory(path =>
+        {
+            byte[] sentinel = [42, 24];
+            var stream = new ImageStream([1, 2, 3, 4]);
+            Assert.ThrowsExactly<System.ComponentModel.Win32Exception>(() =>
+                IsoBuilderService.WriteOwnedImageStream(stream.Read, path, 4, 1, null, CancellationToken.None,
+                    (_, _) => File.WriteAllBytes(path, sentinel), allowOverwrite: false));
+            CollectionAssert.AreEqual(sentinel, File.ReadAllBytes(path));
+            Assert.HasCount(1, Directory.GetFiles(Path.GetDirectoryName(path)!));
+        });
+    }
+
+    [TestMethod]
     public void PrematureEndFailsAndReleasesOutput()
     {
         InDirectory(path =>

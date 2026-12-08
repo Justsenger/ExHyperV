@@ -12,6 +12,7 @@ internal sealed class ImportArchiveContext
     internal long? MaxEntryBytes { get; }
     internal long? MaxTotalBytes { get; }
     internal string TemporaryDirectory { get; }
+    internal (string Path, string Identity, string Sha256)? PreviewSource { get; set; }
 
     internal ImportArchiveContext(VmImportArchiveOptions options)
     {

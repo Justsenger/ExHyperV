@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using ExHyperV.App;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
@@ -12,6 +14,70 @@ namespace ExHyperV.Core.Tests;
 [TestClass, TestCategory("Regression")]
 public sealed class DesktopConsoleTests
 {
+    [TestMethod]
+    public unsafe void WaveHeaderStaysOwnedUntilUnprepareSucceeds()
+    {
+        nint header = (nint)NativeMemory.AllocZeroed(32);
+        nint unplugged = (nint)NativeMemory.AllocZeroed(32);
+        nint original = header;
+        try
+        {
+            Assert.IsFalse(ConsoleWaveBuffers.TryReleaseHeader(ref header, 33));
+            Assert.IsFalse(ConsoleWaveBuffers.DriverReleased(33));
+            Assert.AreEqual(original, header);
+            Assert.IsTrue(ConsoleWaveBuffers.TryReleaseHeader(ref header, 0));
+            Assert.AreEqual((nint)0, header);
+            Assert.IsTrue(ConsoleWaveBuffers.TryReleaseHeader(ref unplugged, 6));
+            Assert.AreEqual((nint)0, unplugged);
+        }
+        finally
+        {
+            NativeMemory.Free((void*)header);
+            NativeMemory.Free((void*)unplugged);
+        }
+    }
+
+    [TestMethod]
+    public unsafe void ReadbackReleasesBothReferencesAfterRenderWorkerStops()
+    {
+        using var worker = new ConsoleRenderWorker();
+        var renderGate = new Lock();
+        var gateHandle = GCHandle.Alloc(renderGate);
+        nint* vtable = stackalloc nint[3];
+        vtable[2] = (nint)(delegate* unmanaged[Stdcall]<nint, uint>)&OnReadbackRelease;
+        nint* context = stackalloc nint[] { (nint)vtable, GCHandle.ToIntPtr(gateHandle), 0, 0 };
+        nint* texture = stackalloc nint[] { (nint)vtable, GCHandle.ToIntPtr(gateHandle), 0, 0 };
+        try
+        {
+            using var readback = new ConsoleSwapChainRenderer.Readback((nint)context, (nint)texture, 1, 1, renderGate,
+                () => throw new InvalidOperationException("A disposed readback must skip mapping."));
+            worker.Dispose();
+
+            readback.Dispose();
+            readback.Dispose();
+
+            Assert.AreEqual((nint)1, context[2]);
+            Assert.AreEqual((nint)1, texture[2]);
+            Assert.AreEqual((nint)1, context[3]);
+            Assert.AreEqual((nint)1, texture[3]);
+            Assert.IsNull(readback.Read());
+        }
+        finally
+        {
+            gateHandle.Free();
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static unsafe uint OnReadbackRelease(nint instance)
+    {
+        nint* reference = (nint*)instance;
+        var gate = (Lock)GCHandle.FromIntPtr(reference[1]).Target!;
+        reference[2]++;
+        reference[3] = gate.IsHeldByCurrentThread ? 1 : 0;
+        return 0;
+    }
+
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]

@@ -54,7 +54,7 @@ namespace ExHyperV.Services
             Action<int>? progressPercent,
             bool forceUdfOnly,
             CancellationToken cancellationToken = default,
-            Action<string, string>? onTemporaryCreated = null, bool allowStaging = true)
+            Action<string, string>? onTemporaryCreated = null, bool allowStaging = true, bool allowOverwrite = true)
         {
             if (sources == null || sources.Count == 0)
                 throw new ArgumentException(SR.Iso_SourceDirectoryRequired, nameof(sources));
@@ -99,7 +99,7 @@ namespace ExHyperV.Services
                 int blockSize = result.GetInt32(10);
                 int totalBlocks = result.GetInt32(9);
                 WriteOwnedImageStream(stream.Read, targetIsoPath,
-                    blockSize, totalBlocks, progressPercent, cancellationToken, onTemporaryCreated);
+                    blockSize, totalBlocks, progressPercent, cancellationToken, onTemporaryCreated, allowOverwrite);
             }
             finally
             {
@@ -210,15 +210,15 @@ namespace ExHyperV.Services
         internal static void WriteImageStream(
             Func<byte[], int, int> read, string path, int blockSize, int totalBlocks,
             Action<int>? progressPercent, CancellationToken cancellationToken)
-            => WriteOwnedImageStream(read, path, blockSize, totalBlocks, progressPercent, cancellationToken, null);
+            => WriteOwnedImageStream(read, path, blockSize, totalBlocks, progressPercent, cancellationToken, null, allowOverwrite: true);
 
-        private static void WriteOwnedImageStream(
+        internal static void WriteOwnedImageStream(
             Func<byte[], int, int> read,
             string path,
             int blockSize,
             int totalBlocks,
             Action<int>? progressPercent,
-            CancellationToken cancellationToken, Action<string, string>? onTemporaryCreated)
+            CancellationToken cancellationToken, Action<string, string>? onTemporaryCreated, bool allowOverwrite)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blockSize);
             ArgumentOutOfRangeException.ThrowIfNegative(totalBlocks);
@@ -264,7 +264,7 @@ namespace ExHyperV.Services
                     }
                 }
                 cancellationToken.ThrowIfCancellationRequested();
-                OwnedFileOperations.MoveOrDelete(temporary, temporaryIdentity, destination, replaceExisting: true);
+                OwnedFileOperations.MoveOrDelete(temporary, temporaryIdentity, destination, replaceExisting: allowOverwrite);
                 temporaryIdentity = null;
             }
             finally { if (temporaryIdentity != null) OwnedFileOperations.MoveOrDelete(temporary, temporaryIdentity, null); }

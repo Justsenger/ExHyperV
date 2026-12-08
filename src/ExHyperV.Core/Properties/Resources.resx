@@ -1085,7 +1085,7 @@ The existing NAT switch is: '{0}'</value>
     <value>Source folder required for ISO creation.</value>
   </data>
   <data name="Error_Storage_IsoPath" xml:space="preserve">
-    <value>Save path required for ISO creation.</value>
+    <value>Specify an absolute path ending in .iso.</value>
   </data>
   <data name="Error_Storage_DirFail" xml:space="preserve">
     <value>Failed to create directory: {0}</value>

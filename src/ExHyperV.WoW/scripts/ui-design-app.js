@@ -51,6 +51,66 @@ import {
 
 export { closeNoticeDetailsModal, openNoticeDetailsModal };
 
+export async function handleConsolePowerMessage(message, { activeVms, appCtx, serverAdapter, executePowerCommand, updateDemoVmPower, renderActiveWorkspace }) {
+  const { from, payload } = message;
+  if (from !== 'host' || !payload || typeof payload !== 'object') return;
+
+  const reply = (result) => {
+    if (payload.requestId) {
+      appCtx.emitHostAppEvent('exhyperv:console-power-reply', {
+        cid: payload.cid,
+        requestId: payload.requestId,
+        ...result
+      });
+    }
+  };
+
+  const targetVm = payload.id && activeVms.find((vm) => vm.id === payload.id);
+  if (!targetVm || targetVm._empty) {
+    reply({ ok: false, errorKind: 'NotFound', error: t('找不到目标虚拟机') });
+    return;
+  }
+
+  if (serverAdapter.isLive && payload.action) {
+    try {
+      await executePowerCommand(targetVm, payload.action, {
+        rethrow: true,
+        skipTurnOffConfirm: true,
+        skipAutoOpenConsole: true
+      });
+      reply({ ok: true, running: Boolean(targetVm.running) });
+    } catch (err) {
+      reply({
+        ok: false,
+        error: err?.message || t('虚拟机电源操作失败'),
+        errorKind: err?.errorKind ?? err?.ErrorKind ?? null,
+        diagnosticCode: err?.diagnosticCode ?? err?.DiagnosticCode ?? null,
+        canEscalate: typeof err?.canEscalate === 'boolean' ? err.canEscalate : undefined
+      });
+    }
+    return;
+  }
+
+  reply({ ok: true, mode: 'demo' });
+  if (typeof payload.running === 'boolean') {
+    if (typeof updateDemoVmPower === 'function') {
+      updateDemoVmPower(targetVm, payload.running ? 'Start' : 'Stop');
+    } else {
+      targetVm.running = payload.running;
+      targetVm.saved = false;
+      targetVm.paused = false;
+      targetVm.state = payload.running ? 'Running' : 'PoweredOff';
+      targetVm.stateRaw = targetVm.state;
+      targetVm.stateText = payload.running ? tk('运行中') : tk('已关机');
+      appCtx.syncDemoVmDetailConditions?.(targetVm);
+      appCtx.notifyParentHostState();
+      appCtx.renderVmList();
+      appCtx.renderDashboardSummary();
+      renderActiveWorkspace();
+    }
+  }
+}
+
 export function initUiDesignWorkbench() {
   const winEl = document.getElementById('winuiWindow');
 
@@ -1350,51 +1410,13 @@ export function initUiDesignWorkbench() {
   window.addEventListener('exhyperv:wow-message', (event) => {
     const msg = event.detail;
     if (!msg || typeof msg !== 'object') return;
-    if ((msg.channel === 'exhyperv:console-power' || msg.channel === 'exhyperv:console-need-ticket') && msg.from !== 'host') return;
+    if (msg.channel === 'exhyperv:console-need-ticket' && msg.from !== 'host') return;
     if (msg.channel === 'exhyperv:host-candidate') {
       appCtx.applyHostCandidatePayload(msg.payload);
     } else if (msg.channel === 'exhyperv:gpu-candidate') {
       appCtx.applyGpuCandidateData(msg.payload);
-    } else if (msg.channel === 'exhyperv:console-power' && msg.payload && typeof msg.payload === 'object') {
-      const targetVm = activeVms.find((v) => v.id === msg.payload.id) || appCtx.getVm();
-      if (serverAdapter.isLive && msg.payload.action && targetVm && !targetVm._empty) {
-        executePowerCommand(targetVm, msg.payload.action, { rethrow: true, skipTurnOffConfirm: true, skipAutoOpenConsole: true })
-          .then(() => {
-            if (msg.payload.requestId) {
-              appCtx.emitHostAppEvent('exhyperv:console-power-reply', {
-                cid: msg.payload.cid,
-                requestId: msg.payload.requestId,
-                ok: true,
-                running: Boolean(targetVm.running)
-              });
-            }
-          })
-          .catch((err) => {
-            if (msg.payload.requestId) {
-              appCtx.emitHostAppEvent('exhyperv:console-power-reply', {
-                cid: msg.payload.cid,
-                requestId: msg.payload.requestId,
-                ok: false,
-                error: err?.message || t('虚拟机电源操作失败'),
-                errorKind: err?.errorKind ?? err?.ErrorKind ?? null,
-                diagnosticCode: err?.diagnosticCode ?? err?.DiagnosticCode ?? null,
-                canEscalate: typeof err?.canEscalate === 'boolean' ? err.canEscalate : undefined
-              });
-            }
-          });
-        return;
-      }
-      if (msg.payload.requestId) {
-        appCtx.emitHostAppEvent('exhyperv:console-power-reply', {
-          cid: msg.payload.cid,
-          requestId: msg.payload.requestId,
-          ok: true,
-          mode: 'demo'
-        });
-      }
-      if (targetVm && !targetVm._empty && typeof msg.payload.running === 'boolean') {
-        updateDemoVmPower(targetVm, msg.payload.running ? 'Start' : 'Stop');
-      }
+    } else if (msg.channel === 'exhyperv:console-power') {
+      void handleConsolePowerMessage(msg, { activeVms, appCtx, serverAdapter, executePowerCommand, updateDemoVmPower, renderActiveWorkspace });
     } else if (msg.channel === 'exhyperv:console-need-ticket' && msg.payload && typeof msg.payload === 'object') {
       if (serverAdapter.isLive) {
         serverAdapter

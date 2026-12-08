@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using ZipArchive = ExHyperV.Tools.CoreZipArchive;
 using ZipArchiveEntry = ExHyperV.Tools.CoreZipArchive.CoreZipEntry;
 using System.Management;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -95,6 +96,12 @@ public static partial class VmImportService
         VmImportPlacementMode placementMode,
         IProgress<(int Current, int Total)>? progress = null,
         CancellationToken cancellationToken = default)
+        => await PreparePreviewsCoreAsync(sourcePath, archiveOptions, placementMode, VmcxMetadata.ReadSnapshot, progress, cancellationToken);
+
+    internal static async Task<VmImportPreparationResult> PreparePreviewsCoreAsync(
+        string sourcePath, VmImportArchiveOptions archiveOptions, VmImportPlacementMode placementMode,
+        Func<string, List<VmcxNode>> readSnapshot, IProgress<(int Current, int Total)>? progress,
+        CancellationToken cancellationToken)
     {
         VmImportBatchSession? batch = null;
         try
@@ -122,8 +129,16 @@ public static partial class VmImportService
                 ArchiveContext = kind == VmImportSourceKind.Zip ? new ImportArchiveContext(archiveOptions) : null
             };
 
+            string? zipPath = kind == VmImportSourceKind.Zip ? Path.GetFullPath(sourcePath) : null;
+            using var archiveSource = zipPath != null ? OpenImportReadGuard(zipPath) : null;
+            if (archiveSource != null)
+            {
+                batch.ArchiveContext!.PreviewSource = (
+                    zipPath!, HostDiskResource.Image(archiveSource.SafeFileHandle),
+                    await HashZipSourceAsync(archiveSource, cancellationToken));
+            }
             IReadOnlyList<SourceLayout> layouts = kind == VmImportSourceKind.Zip
-                ? await PrepareZipLayoutsAsync(sourcePath, batch, cancellationToken)
+                ? await PrepareZipLayoutsAsync(archiveSource!, batch, cancellationToken)
                 : PrepareFolderLayouts(sourcePath);
 
             var sessions = new List<VmImportSession>(layouts.Count);
@@ -132,11 +147,10 @@ public static partial class VmImportService
                 cancellationToken.ThrowIfCancellationRequested();
                 progress?.Report((index + 1, layouts.Count));
                 VmImportSession session = await PrepareSessionAsync(
-                    sourcePath,
-                    kind,
-                    placementMode,
+                    batch,
                     layouts[index],
-                    batch.ArchiveContext,
+                    archiveSource,
+                    readSnapshot,
                     cancellationToken);
                 sessions.Add(session);
                 batch.VirtualMachines = sessions.AsReadOnly();
@@ -158,14 +172,17 @@ public static partial class VmImportService
     }
 
     private static async Task<VmImportSession> PrepareSessionAsync(
-        string sourcePath,
-        VmImportSourceKind kind,
-        VmImportPlacementMode placementMode,
+        VmImportBatchSession batch,
         SourceLayout layout,
-        ImportArchiveContext? archiveContext,
+        FileStream? archiveSource,
+        Func<string, List<VmcxNode>> readSnapshot,
         CancellationToken cancellationToken)
     {
-        VmcxPreviewData data = await ReadVmcxPreviewAsync(layout.MainConfigurationPath, cancellationToken);
+        using var previewGuard = archiveSource != null ? OpenImportReadGuard(layout.MainConfigurationPath) : null;
+        if (previewGuard != null && HostDiskResource.Image(previewGuard.SafeFileHandle)
+            != batch.OwnedPathIdentities[layout.MainConfigurationPath].Identity)
+            throw new IOException(SR.VmImport_ZipStagingCommitFailed);
+        VmcxPreviewData data = await ReadVmcxPreviewAsync(layout.MainConfigurationPath, readSnapshot, cancellationToken);
         Guid originalGuid = data.Guid != Guid.Empty
             ? data.Guid
             : TryReadGuidFromConfigurationName(layout.MainConfigurationPath);
@@ -183,9 +200,9 @@ public static partial class VmImportService
         };
         var session = new VmImportSession
         {
-            SourcePath = sourcePath,
-            SourceKind = kind,
-            PlacementMode = placementMode,
+            SourcePath = batch.SourcePath,
+            SourceKind = batch.SourceKind,
+            PlacementMode = batch.PlacementMode,
             SourceRoot = layout.SourceRoot,
             MainConfigurationPath = layout.MainConfigurationPath,
             SnapshotFolder = layout.SnapshotFolder,
@@ -194,11 +211,11 @@ public static partial class VmImportService
             ZipRootPrefix = layout.ZipRootPrefix,
             MainConfigurationEntry = layout.MainConfigurationEntry,
             ArchiveEntries = layout.ArchiveEntries,
-            ArchiveContext = archiveContext,
+            ArchiveContext = batch.ArchiveContext,
             Preview = preview
         };
 
-        await PopulateDiskPreviewsAsync(session, data.Disks, cancellationToken);
+        await PopulateDiskPreviewsAsync(session, data.Disks, archiveSource, cancellationToken);
 
         return session;
     }
@@ -248,10 +265,18 @@ public static partial class VmImportService
         if (GetPreviewError([session.Preview]) is string previewError)
             return GetImportResult(session, false, previewError);
 
+        FileStream? verifiedSource;
+        try
+        {
+            verifiedSource = session.SourceKind == VmImportSourceKind.Zip
+                ? await OpenVerifiedImportZipAsync(session.ArchiveContext, cancellationToken) : null;
+        }
+        catch (Exception ex) { return GetImportResult(session, false, ex.Message) with { Failure = ApiFailure.From(ex) }; }
+        using var archiveSource = verifiedSource;
+
         try { await ConfigureImportOptionsAsync(session, options, cancellationToken); }
         catch (Exception ex) { return GetImportResult(session, false, ex.Message) with { Failure = ApiFailure.From(ex) }; }
 
-        var createdPaths = session.OwnedCreatedPaths;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -261,17 +286,20 @@ public static partial class VmImportService
             {
                 foreach (string root in new[] { session.TargetConfigurationRoot, session.TargetDiskRoot }
                              .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(path => path.Length))
-                    CreateOwnedTargetDirectory(root, createdPaths);
+                    CreateOwnedTargetDirectory(root, session.OwnedCreatedPaths, session.OwnedPathIdentities);
             }
             if (session.SourceKind == VmImportSourceKind.Zip && !session.ArchiveFullyExtracted)
             {
-                await ExtractArchiveToTargetStagingAsync(session, progress, cancellationToken);
+                await ExtractArchiveToTargetStagingAsync(session, archiveSource!, progress, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
-                CommitZipStaging(session, createdPaths);
+                VerifyZipSourcePath(session.ArchiveContext!);
+                CommitZipStaging(session);
                 session.ArchiveFullyExtracted = true;
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+            // The verified archive handle denies writes and deletion through realization.
+            if (archiveSource != null) VerifyZipSourcePath(session.ArchiveContext!);
             await CreatePlannedSystemAsync(session, cancellationToken);
             await ImportSnapshotDefinitionsAsync(session, cancellationToken);
             await ApplyImportNetworksAsync(session, cancellationToken);
@@ -287,7 +315,7 @@ public static partial class VmImportService
                     throw new DirectoryNotFoundException(SR.VmImport_ZipStagingCommitFailed);
 
                 await MovePlannedDataRootsAsync(session, configRoot, cancellationToken);
-                await CopyAndRelinkDisksAsync(session, diskRoot, createdPaths, progress, cancellationToken);
+                await CopyAndRelinkDisksAsync(session, diskRoot, progress, cancellationToken);
             }
             else
             {
@@ -313,6 +341,7 @@ public static partial class VmImportService
 
             progress?.Report(88);
             cancellationToken.ThrowIfCancellationRequested();
+            if (archiveSource != null) VerifyZipSourcePath(session.ArchiveContext!);
             await InvokeObservedImportMethodAsync(session, "RealizePlannedSystem",
                 input => input["PlannedSystem"] = session.PlannedSystemPath,
                 "ResultingSystem", "Msvm_ComputerSystem", path =>
@@ -320,6 +349,7 @@ public static partial class VmImportService
                     session.IsRealized = true;
                     session.PlannedSystemPath = string.Empty;
                     session.OwnedCreatedPaths.Clear();
+                    session.OwnedPathIdentities.Clear();
                     if (!string.IsNullOrWhiteSpace(path))
                     {
                         using var realized = new ManagementObject(path);
@@ -406,17 +436,19 @@ public static partial class VmImportService
     }
 
     private static async Task<IReadOnlyList<SourceLayout>> PrepareZipLayoutsAsync(
-        string archivePath,
+        FileStream archiveSource,
         VmImportBatchSession batch,
         CancellationToken cancellationToken)
     {
         var context = batch.ArchiveContext ?? throw new InvalidOperationException(SR.VmImport_ZipReadOptionsMissing);
-        using var archive = ZipArchive.OpenRead(archivePath, context);
+        using var archive = new ZipArchive(archiveSource, context.Password, context, leaveOpen: true);
         var entries = ValidateArchiveEntries(archive);
         string temp = Path.Combine(context.TemporaryDirectory, "ExHyperV-Import-" + Guid.NewGuid().ToString("N"));
         // 在首次写文件前记录所有者，预览失败时仍能返回清理与重试入口。
         batch.TemporaryRoot = temp;
-        Directory.CreateDirectory(temp);
+        CreateOwnedImportDirectory(temp, batch.OwnedCreatedPaths, batch.OwnedPathIdentities);
+        if (!batch.OwnedPathIdentities.ContainsKey(temp))
+            throw new IOException(SR.VmImport_ZipStagingCommitFailed);
         IReadOnlyDictionary<string, long> entryIndex = entries
             .Where(entry => !string.IsNullOrEmpty(entry.Name))
             .ToDictionary(
@@ -437,7 +469,7 @@ public static partial class VmImportService
         foreach (var entry in candidates)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await ExtractEntryAsync(entry, temp, cancellationToken);
+            await ExtractEntryAsync(entry, temp, batch.OwnedCreatedPaths, batch.OwnedPathIdentities, cancellationToken);
         }
 
         var layouts = new List<SourceLayout>(candidates.Length);
@@ -464,12 +496,13 @@ public static partial class VmImportService
 
     private static Task<VmcxPreviewData> ReadVmcxPreviewAsync(
         string configurationPath,
+        Func<string, List<VmcxNode>> readSnapshot,
         CancellationToken cancellationToken)
     {
         return Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            List<VmcxNode> nodes = VmcxMetadata.ReadSnapshot(configurationPath);
+            List<VmcxNode> nodes = readSnapshot(configurationPath);
             IReadOnlyDictionary<string, string> hostOnlyItems = VmcxMetadata.ReadHostOnlyItems(nodes);
             hostOnlyItems.TryGetValue(VmMetadataService.OsTypeKey, out string? osType);
             Dictionary<string, VmcxNode> values = nodes
@@ -563,13 +596,16 @@ public static partial class VmImportService
     private static async Task PopulateDiskPreviewsAsync(
         VmImportSession session,
         IReadOnlyList<VmcxDiskReference> references,
+        FileStream? archiveSource,
         CancellationToken cancellationToken)
     {
         if (references.Count == 0) return;
 
         if (session.SourceKind == VmImportSourceKind.Zip)
         {
-            using ZipArchive archive = ZipArchive.OpenRead(session.SourcePath, session.ArchiveContext!);
+            archiveSource!.Position = 0;
+            var context = session.ArchiveContext!;
+            using var archive = new ZipArchive(archiveSource, context.Password, context, leaveOpen: true);
             Dictionary<string, ZipArchiveEntry> entries = ValidateArchiveEntries(archive)
                 .Where(entry => !string.IsNullOrEmpty(entry.Name))
                 .ToDictionary(
@@ -912,7 +948,6 @@ public static partial class VmImportService
     private static async Task CopyAndRelinkDisksAsync(
         VmImportSession session,
         string diskRoot,
-        List<string> createdPaths,
         IProgress<int>? progress,
         CancellationToken cancellationToken)
     {
@@ -968,11 +1003,8 @@ public static partial class VmImportService
             if (string.Equals(pair.Key, pair.Value, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            CreateImportDiskDirectories(Path.GetDirectoryName(pair.Value)!, diskRoot, createdPaths);
             await using var input = OpenVerifiedSourceDiskForCopy(session, pair.Key, buffer.Length);
-            await using var output = new FileStream(pair.Value, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                buffer.Length, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            createdPaths.Add(pair.Value);
+            await using var output = CreateOwnedImportFile(pair.Value, buffer.Length, session.OwnedCreatedPaths, session.OwnedPathIdentities);
             int read;
             while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
             {
@@ -1247,8 +1279,68 @@ public static partial class VmImportService
         return false;
     }
 
-    private static async Task ExtractArchiveToTargetStagingAsync(
+    private static FileStream OpenImportReadGuard(string path)
+    {
+        VmPurgeFileSafety.EnsureNoReparseAncestors(path);
+        var handle = OpenImportHandleNoReparse(path, directory: false, asyncSequential: true);
+        try
+        {
+            if (!GetImportFileInformationByHandle(handle, out var info))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            if ((info.FileAttributes & ((uint)FileAttributes.ReparsePoint | (uint)FileAttributes.Directory)) != 0)
+                throw new IOException(SR.Vm_ConfigCleanupReparsePointSkipped(path));
+            VmPurgeFileSafety.EnsureNoReparse(path);
+            return new FileStream(handle, FileAccess.Read, 81920, isAsync: true);
+        }
+        catch { handle.Dispose(); throw; }
+    }
+
+    private static async Task<string> HashZipSourceAsync(FileStream source, CancellationToken cancellationToken)
+    {
+        byte[] digest = await SHA256.HashDataAsync(source, cancellationToken);
+        source.Position = 0;
+        return Convert.ToHexString(digest);
+    }
+
+    private static async Task<FileStream> OpenVerifiedImportZipAsync(
+        ImportArchiveContext? context, CancellationToken cancellationToken)
+    {
+        if (context?.PreviewSource is not { } expected) throw ZipSourceConflict();
+        FileStream? source = null;
+        try
+        {
+            source = OpenImportReadGuard(expected.Path);
+            if (HostDiskResource.Image(source.SafeFileHandle) != expected.Identity
+                || await HashZipSourceAsync(source, cancellationToken) != expected.Sha256)
+                throw ZipSourceConflict();
+            return source;
+        }
+        catch (Exception error)
+        {
+            source?.Dispose();
+            if (error is IOException or Win32Exception) throw ZipSourceConflict(error);
+            throw;
+        }
+    }
+
+    private static void VerifyZipSourcePath(ImportArchiveContext context)
+    {
+        var expected = context.PreviewSource!.Value;
+        try
+        {
+            using var current = OpenImportReadGuard(expected.Path);
+            if (HostDiskResource.Image(current.SafeFileHandle) != expected.Identity) throw ZipSourceConflict();
+        }
+        catch (Exception error) when (error is IOException or Win32Exception)
+        { throw ZipSourceConflict(error); }
+    }
+
+    private static CoreOperationException ZipSourceConflict(Exception? error = null)
+        => new(ApiResponse.Fail(SR.VmImport_ZipSourceChanged, exception: error, kind: ApiErrorKind.Conflict));
+
+    internal static async Task ExtractArchiveToTargetStagingAsync(
         VmImportSession session,
+        FileStream archiveSource,
         IProgress<int>? progress,
         CancellationToken cancellationToken)
     {
@@ -1270,90 +1362,80 @@ public static partial class VmImportService
                      configStaging,
                      diskStaging
                  }.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            VmPurgeFileSafety.EnsureNoReparseAncestors(path);
             EnsureTargetAbsent(path);
+        }
 
         session.ConfigurationStagingRoot = configStaging;
         session.DiskStagingRoot = diskStaging;
-        try
+        var context = session.ArchiveContext!;
+        using var archive = new ZipArchive(archiveSource, context.Password, context, leaveOpen: true);
+        var entries = ValidateArchiveEntries(archive)
+            .Where(entry => !string.IsNullOrEmpty(entry.Name))
+            .Where(entry => IsArchiveEntryForSession(session, NormalizeEntryName(entry.FullName)))
+            .ToList();
+        if (!entries.Any(entry => string.Equals(
+                NormalizeEntryName(entry.FullName),
+                session.MainConfigurationEntry,
+                StringComparison.OrdinalIgnoreCase)))
         {
-            using var archive = ZipArchive.OpenRead(session.SourcePath, session.ArchiveContext!);
-            var entries = ValidateArchiveEntries(archive)
-                .Where(entry => !string.IsNullOrEmpty(entry.Name))
-                .Where(entry => IsArchiveEntryForSession(session, NormalizeEntryName(entry.FullName)))
-                .ToList();
-            if (!entries.Any(entry => string.Equals(
-                    NormalizeEntryName(entry.FullName),
-                    session.MainConfigurationEntry,
-                    StringComparison.OrdinalIgnoreCase)))
-            {
-                throw new InvalidDataException(SR.VmImport_ZipPrimaryConfigNotFound);
-            }
+            throw new InvalidDataException(SR.VmImport_ZipPrimaryConfigNotFound);
+        }
 
-            EnsureZipTargetSpace(session, entries, configStaging, diskStaging);
-            session.ArchiveContext!.CheckRemaining(entries.Sum(entry => entry.Length));
-            Directory.CreateDirectory(configStaging);
-            if (!string.Equals(configStaging, diskStaging, StringComparison.OrdinalIgnoreCase))
-                Directory.CreateDirectory(diskStaging);
+        EnsureZipTargetSpace(session, entries, configStaging, diskStaging);
+        context.CheckRemaining(entries.Sum(entry => entry.Length));
+        CreateOwnedImportDirectory(configStaging, session.OwnedCreatedPaths, session.OwnedPathIdentities);
+        if (!string.Equals(configStaging, diskStaging, StringComparison.OrdinalIgnoreCase))
+            CreateOwnedImportDirectory(diskStaging, session.OwnedCreatedPaths, session.OwnedPathIdentities);
+        if (!session.OwnedPathIdentities.ContainsKey(configStaging) || !session.OwnedPathIdentities.ContainsKey(diskStaging))
+            throw new IOException(SR.VmImport_ZipStagingCommitFailed);
 
-            long total = entries.Sum(entry => entry.Length);
-            long done = 0;
-            int lastReportedProgress = -1;
-            byte[] buffer = new byte[1024 * 1024];
-            var extracted = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (ZipArchiveEntry entry in entries)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                string entryName = NormalizeEntryName(entry.FullName);
-                string relative = GetSessionArchiveRelativePath(session, entryName);
-                bool isDisk = IsVirtualDiskEntry(relative);
-                if (isDisk)
-                    relative = TrimVirtualHardDiskDirectory(relative);
-                string target = SafeDestination(isDisk ? diskStaging : configStaging, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                await using var output = new FileStream(
-                    target,
-                    FileMode.CreateNew,
-                    FileAccess.Write,
-                    FileShare.None,
-                    buffer.Length,
-                    FileOptions.Asynchronous | FileOptions.SequentialScan);
-                await CopyArchiveEntryWithValidationAsync(
-                    entry,
-                    output,
-                    buffer,
-                    bytesCopied =>
+        long total = entries.Sum(entry => entry.Length);
+        long done = 0;
+        int lastReportedProgress = -1;
+        byte[] buffer = new byte[1024 * 1024];
+        var extracted = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (ZipArchiveEntry entry in entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string entryName = NormalizeEntryName(entry.FullName);
+            string relative = GetSessionArchiveRelativePath(session, entryName);
+            bool isDisk = IsVirtualDiskEntry(relative);
+            if (isDisk)
+                relative = TrimVirtualHardDiskDirectory(relative);
+            string target = SafeDestination(isDisk ? diskStaging : configStaging, relative);
+            await using var output = CreateOwnedImportFile(target, buffer.Length, session.OwnedCreatedPaths,
+                session.OwnedPathIdentities, isDisk ? diskStaging : configStaging);
+            await CopyArchiveEntryWithValidationAsync(
+                entry,
+                output,
+                buffer,
+                bytesCopied =>
+                {
+                    done += bytesCopied;
+                    int currentProgress = 2 + (int)Math.Min(
+                        78,
+                        total == 0 ? 78 : done * 78 / total);
+                    if (currentProgress != lastReportedProgress)
                     {
-                        done += bytesCopied;
-                        int currentProgress = 2 + (int)Math.Min(
-                            78,
-                            total == 0 ? 78 : done * 78 / total);
-                        if (currentProgress != lastReportedProgress)
-                        {
-                            lastReportedProgress = currentProgress;
-                            progress?.Report(currentProgress);
-                        }
-                    },
-                    cancellationToken);
+                        lastReportedProgress = currentProgress;
+                        progress?.Report(currentProgress);
+                    }
+                },
+                cancellationToken);
 
-                extracted[entryName] = target;
-            }
+            extracted[entryName] = target;
+        }
 
-            progress?.Report(80);
-            session.ExtractedArchivePaths = extracted;
-            session.SourceRoot = configStaging;
-            session.MainConfigurationPath = extracted[session.MainConfigurationEntry];
-            session.SnapshotFolder = configStaging;
-        }
-        catch
-        {
-            TryDeleteImportStaging(session);
-            throw;
-        }
+        progress?.Report(80);
+        session.ExtractedArchivePaths = extracted;
+        session.SourceRoot = configStaging;
+        session.MainConfigurationPath = extracted[session.MainConfigurationEntry];
+        session.SnapshotFolder = configStaging;
     }
 
-    private static void CommitZipStaging(
-        VmImportSession session,
-        ICollection<string> createdPaths)
+    internal static void CommitZipStaging(VmImportSession session)
     {
         string configStaging = session.ConfigurationStagingRoot
             ?? throw new InvalidOperationException(SR.VmImport_ZipConfigStagingNotFound);
@@ -1370,15 +1452,40 @@ public static partial class VmImportService
                 !string.Equals(item.Staging, parent, StringComparison.OrdinalIgnoreCase) && IsWithin(item.Staging, parent)))
             .ToArray();
 
-        foreach (var move in moves) EnsureTargetAbsent(move.Target);
         foreach (var move in moves)
         {
-            var stagedPaths = Directory.EnumerateFileSystemEntries(move.Staging, "*", SearchOption.AllDirectories)
-                .Select(path => Path.Combine(move.Target, Path.GetRelativePath(move.Staging, path))).ToArray();
-            try { Directory.Move(move.Staging, move.Target); }
-            catch (IOException) when (!IsImportPathMissing(move.Target)) { throw ImportTargetConflict(move.Target); }
-            createdPaths.Add(move.Target);
-            foreach (string path in stagedPaths) createdPaths.Add(path);
+            var owned = session.OwnedPathIdentities;
+            var stagingPaths = owned.Where(pair => IsSameOrWithin(pair.Key, move.Staging)).ToArray();
+            if (!owned.TryGetValue(move.Staging, out var directory) || !directory.Directory)
+                throw new IOException(SR.VmImport_ZipStagingCommitFailed);
+            var stagedFiles = VmPurgeFileSafety.EnumerateFilesNoReparse(move.Staging);
+            if (stagedFiles.Count != stagingPaths.Count(pair => !pair.Value.Directory)
+                || stagedFiles.Any(path => !owned.TryGetValue(path, out var file) || file.Directory
+                    || HostDiskResource.Image(path) != file.Identity))
+                throw new IOException(SR.VmImport_ZipStagingCommitFailed);
+            foreach (var (path, entry) in stagingPaths)
+                if (entry.Directory) VerifyOwnedImportDirectory(path, owned);
+            VmPurgeFileSafety.EnsureNoReparseAncestors(move.Target);
+            EnsureTargetAbsent(move.Target);
+            try { OwnedFileOperations.MoveDirectory(move.Staging, directory.Identity, move.Target); }
+            catch (Win32Exception error) when (error.NativeErrorCode is 80 or 183 || !IsImportPathMissing(move.Target))
+            {
+                throw ImportTargetConflict(move.Target);
+            }
+            catch (IOException) when (!IsImportPathMissing(move.Target))
+            {
+                throw ImportTargetConflict(move.Target);
+            }
+            foreach (var pair in stagingPaths)
+            {
+                string relative = Path.GetRelativePath(move.Staging, pair.Key);
+                string committedPath = relative == "." ? move.Target : Path.Combine(move.Target, relative);
+                owned.Remove(pair.Key);
+                owned[committedPath] = pair.Value;
+                session.OwnedCreatedPaths.Remove(pair.Key);
+                session.OwnedCreatedPaths.Add(committedPath);
+            }
+            VmPurgeFileSafety.EnsureNoReparse(move.Target);
         }
 
         var committed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1504,7 +1611,7 @@ public static partial class VmImportService
         foreach (var entry in archive.Entries)
         {
             string name = NormalizeEntryName(entry.FullName);
-            if (Path.IsPathRooted(name) || name.Split('/').Any(part => part == ".."))
+            if (Path.IsPathRooted(name) || name.Contains(':') || name.Split('/').Any(part => part == ".."))
                 throw new InvalidDataException(SR.VmImport_ZipUnsafePath(entry.FullName));
             if (!seen.Add(name)) throw new InvalidDataException(SR.VmImport_ZipDuplicatePath(entry.FullName));
             result.Add(entry);
@@ -1512,12 +1619,11 @@ public static partial class VmImportService
         return result;
     }
 
-    private static async Task ExtractEntryAsync(ZipArchiveEntry entry, string root, CancellationToken cancellationToken)
+    private static async Task ExtractEntryAsync(ZipArchiveEntry entry, string root,
+        ICollection<string> paths, Dictionary<string, VmImportOwnedPath> owned, CancellationToken cancellationToken)
     {
         string destination = SafeDestination(root, NormalizeEntryName(entry.FullName));
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        await using var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-            81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using var target = CreateOwnedImportFile(destination, 81920, paths, owned, root);
         byte[] buffer = new byte[81920];
         await CopyArchiveEntryWithValidationAsync(
             entry,
@@ -2025,18 +2131,18 @@ public static partial class VmImportService
         new(ApiResponse.Fail(SR.VmImport_TargetAlreadyExists(path), kind: ApiErrorKind.Conflict));
 
     internal static void CreateOwnedTargetDirectory(string path, ICollection<string> createdPaths)
+        => CreateOwnedTargetDirectory(path, createdPaths, null);
+
+    private static void CreateOwnedTargetDirectory(string path, ICollection<string> createdPaths,
+        IDictionary<string, VmImportOwnedPath>? identities)
     {
         path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-        if (Path.GetDirectoryName(path) is string parent) Directory.CreateDirectory(parent);
+        VmPurgeFileSafety.EnsureNoReparseAncestors(path);
+        if (Path.GetDirectoryName(path) is string parent) VmPurgeFileSafety.CreateDirectoryNoReparse(parent);
         if (!TryCreateImportDirectory(path)) throw ImportTargetConflict(path);
+        VmPurgeFileSafety.EnsureNoReparse(path);
         createdPaths.Add(path);
-    }
-
-    private static void CreateImportDiskDirectories(string path, string diskRoot, ICollection<string> createdPaths)
-    {
-        if (!IsWithin(path, diskRoot)) return;
-        CreateImportDiskDirectories(Path.GetDirectoryName(path)!, diskRoot, createdPaths);
-        if (TryCreateImportDirectory(path)) createdPaths.Add(path);
+        identities?.Add(path, new(HostDiskResource.DirectoryIdentity(path), Directory: true));
     }
 
     private static bool TryCreateImportDirectory(string path)
@@ -2054,16 +2160,63 @@ public static partial class VmImportService
         throw new Win32Exception(error);
     }
 
-    internal static async Task<IReadOnlyList<string>> CleanupCreatedPathsAsync(IEnumerable<string> paths)
+    private static void CreateOwnedImportDirectory(string directory, ICollection<string> paths,
+        IDictionary<string, VmImportOwnedPath> owned)
+        => VmPurgeFileSafety.CreateDirectoryNoReparse(directory, path =>
+        {
+            paths.Add(path);
+            owned.Add(path, new(HostDiskResource.DirectoryIdentity(path), Directory: true));
+        });
+
+    private static void VerifyOwnedImportDirectory(string directory, IDictionary<string, VmImportOwnedPath> owned)
+    {
+        if (!owned.TryGetValue(directory, out var expected) || !expected.Directory
+            || HostDiskResource.DirectoryIdentity(directory) != expected.Identity)
+            throw new IOException(SR.VmImport_ZipStagingCommitFailed);
+    }
+
+    private static FileStream CreateOwnedImportFile(string path, int bufferSize, ICollection<string> paths,
+        IDictionary<string, VmImportOwnedPath> owned, string? stagingRoot = null)
+    {
+        string directory = Path.GetDirectoryName(path)!;
+        if (stagingRoot != null) VerifyOwnedImportDirectory(stagingRoot, owned);
+        CreateOwnedImportDirectory(directory, paths, owned);
+        if (stagingRoot != null) VerifyOwnedImportDirectory(directory, owned);
+        VmPurgeFileSafety.EnsureNoReparseAncestors(path);
+        var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+            bufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        try
+        {
+            paths.Add(path);
+            owned.Add(path, new(HostDiskResource.Image(stream.SafeFileHandle), Directory: false));
+            return stream;
+        }
+        catch { stream.Dispose(); throw; }
+    }
+
+    internal static Task<IReadOnlyList<string>> CleanupCreatedPathsAsync(IEnumerable<string> paths)
+        => CleanupCreatedPathsAsync(paths, null);
+
+    internal static async Task<IReadOnlyList<string>> CleanupCreatedPathsAsync(IEnumerable<string> paths,
+        IDictionary<string, VmImportOwnedPath>? identities)
     {
         var remaining = new List<string>();
         foreach (string path in paths.Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(x => x.Length))
         {
             bool removed = false;
+            bool aborted = false;
             for (int attempt = 0; attempt < 6; attempt++)
             {
                 try
                 {
+                    if (identities != null && identities.TryGetValue(path, out var expected))
+                    {
+                        VmPurgeFileSafety.DeleteOwnedPath(path, expected.Identity, expected.Directory);
+                        identities.Remove(path);
+                        removed = true;
+                        break;
+                    }
+                    VmPurgeFileSafety.EnsureNoReparse(path);
                     var attributes = File.GetAttributes(path);
                     if ((attributes & FileAttributes.Directory) != 0) Directory.Delete(path, recursive: false);
                     else File.Delete(path);
@@ -2071,15 +2224,28 @@ public static partial class VmImportService
                     removed = true;
                     break;
                 }
-                catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+                catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException
+                    or Win32Exception { NativeErrorCode: 2 or 3 })
                 {
-                    removed = true;
+                    if (IsImportPathMissing(path))
+                    {
+                        identities?.Remove(path);
+                        removed = true;
+                    }
                     break;
                 }
-                catch (Exception diagnosticError) { CoreDiagnostics.Report("ImportCleanupAttemptFailed", error: diagnosticError); }
-                if (attempt < 5) await Task.Delay(250);
+                catch (Win32Exception error) when (identities != null && attempt < 5 && error.NativeErrorCode is 32 or 33)
+                {
+                    await Task.Delay(250);
+                }
+                catch (Exception error)
+                {
+                    CoreDiagnostics.Report("ImportCleanupAttemptFailed", error: error);
+                    if (identities != null) { aborted = true; break; }
+                    if (attempt < 5) await Task.Delay(250);
+                }
             }
-            if (!removed) remaining.Add(path);
+            if (!removed || aborted) remaining.Add(path);
         }
         return remaining.AsReadOnly();
     }
@@ -2119,13 +2285,18 @@ public static partial class VmImportService
         session.PlannedSystemPath = string.Empty;
         if (!session.IsRealized)
         {
-            var remaining = await CleanupCreatedPathsAsync(session.OwnedCreatedPaths);
+            var remaining = await CleanupCreatedPathsAsync(session.OwnedCreatedPaths, session.OwnedPathIdentities);
             session.OwnedCreatedPaths.Clear();
             session.OwnedCreatedPaths.AddRange(remaining);
         }
-        else session.OwnedCreatedPaths.Clear();
-        TryDeleteImportStaging(session);
-        if (session.OwnsTemporaryRoot && TryDeleteTemporaryRoot(session.TemporaryRoot)) session.TemporaryRoot = null;
+        else
+        {
+            session.OwnedCreatedPaths.Clear();
+            session.OwnedPathIdentities.Clear();
+        }
+        if (session.ConfigurationStagingRoot is string config && IsImportPathMissing(config)) session.ConfigurationStagingRoot = null;
+        if (session.DiskStagingRoot is string disk && IsImportPathMissing(disk)) session.DiskStagingRoot = null;
+        if (session.OwnsTemporaryRoot && session.TemporaryRoot is string temp && IsImportPathMissing(temp)) session.TemporaryRoot = null;
         RefreshRetainedImportPaths(session);
         // 共享解压根由批次持有，不属于单机会话释放范围。
         bool failed = session.OwnedCreatedPaths.Count > 0 || session.ConfigurationStagingRoot != null
@@ -2147,7 +2318,7 @@ public static partial class VmImportService
     {
         session.RetainedPaths = Array.AsReadOnly(new[] { session.TemporaryRoot,
                 session.ConfigurationStagingRoot, session.DiskStagingRoot }
-            .Concat(session.IsRealized ? [] : session.OwnedCreatedPaths)
+            .Concat(session.IsRealized ? Enumerable.Empty<string>() : session.OwnedCreatedPaths)
             .Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => path!)
             .Where(path => !IsImportPathMissing(path))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
@@ -2160,26 +2331,14 @@ public static partial class VmImportService
 
     internal static bool IsImportPathMissing(string path)
     {
-        try { File.GetAttributes(path); return false; }
-        catch (FileNotFoundException) { return true; }
-        catch (DirectoryNotFoundException) { return true; }
-        catch { return false; }
-    }
-
-    internal static void TryDeleteImportStaging(VmImportSession session)
-    {
-        if (TryDeleteTemporaryRoot(session.ConfigurationStagingRoot)) session.ConfigurationStagingRoot = null;
-        if (TryDeleteTemporaryRoot(session.DiskStagingRoot)) session.DiskStagingRoot = null;
-    }
-
-    internal static bool TryDeleteTemporaryRoot(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path)) return true;
         try
         {
-            if (Directory.Exists(path)) Directory.Delete(path, true);
-            return IsImportPathMissing(path);
+            VmPurgeFileSafety.EnsureNoReparseAncestors(path);
+            File.GetAttributes(path);
+            return false;
         }
+        catch (FileNotFoundException) { return true; }
+        catch (DirectoryNotFoundException) { return true; }
         catch { return false; }
     }
 

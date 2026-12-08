@@ -274,6 +274,15 @@ public static partial class VmStorageService
         if (newIso && !string.IsNullOrWhiteSpace(request.PathOrNumber)
             && !string.Equals(request.PathOrNumber, request.IsoOutputPath, StringComparison.OrdinalIgnoreCase))
             return Invalid(SR.Storage_NewIsoPathConflict);
+        if (newIso && !string.IsNullOrWhiteSpace(request.IsoOutputPath))
+        {
+            string target = request.IsoOutputPath;
+            if (!Path.IsPathFullyQualified(target)
+                || !Path.GetExtension(target).Equals(".iso", StringComparison.OrdinalIgnoreCase)
+                || target.AsSpan(Path.GetPathRoot(target)!.Length).Contains(':'))
+                return Invalid(Properties.Resources.Error_Storage_IsoPath);
+            if (File.Exists(target)) return Invalid(Properties.Resources.Error_Storage_FileExists);
+        }
         return ApiResponse.Ok();
     }
 

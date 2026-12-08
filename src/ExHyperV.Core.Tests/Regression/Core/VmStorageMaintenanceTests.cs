@@ -522,6 +522,30 @@ public sealed class VmStorageMaintenanceTests
     }
 
     [TestMethod]
+    public void NewDvdRejectsExistingFilesAndInvalidIsoOutputPaths()
+    {
+        string root = Directory.CreateTempSubdirectory("ExHyperV-Dvd-").FullName;
+        try
+        {
+            byte[] sentinel = [1, 2, 3];
+            string existingIso = Path.Combine(root, "existing.iso");
+            string existingText = Path.Combine(root, "existing.txt");
+            File.WriteAllBytes(existingIso, sentinel);
+            File.WriteAllBytes(existingText, sentinel);
+            var request = new VmStorageAddRequest { DriveType = "DvdDrive", IsNew = true, IsoSourcePath = root };
+
+            Assert.AreEqual(Resources.Error_Storage_FileExists,
+                PrepareAddSource(request with { IsoOutputPath = existingIso }).Error);
+            foreach (string invalid in new[] { existingText, "relative.iso", existingText + ":alternate.iso" })
+                Assert.AreEqual(Resources.Error_Storage_IsoPath, PrepareAddSource(request with { IsoOutputPath = invalid }).Error);
+            Assert.IsTrue(PrepareAddSource(request with { IsoOutputPath = Path.Combine(root, "new.ISO") }).Success);
+            CollectionAssert.AreEqual(sentinel, File.ReadAllBytes(existingIso));
+            CollectionAssert.AreEqual(sentinel, File.ReadAllBytes(existingText));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [TestMethod]
     public void PurgeFileSafetyDeletesNestedEmptyDirectoriesButRetainsRemainingFiles()
     {
         string tempRoot = Directory.CreateTempSubdirectory("ExHyperV-EmptyTree-").FullName;

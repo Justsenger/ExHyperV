@@ -55,7 +55,8 @@ internal sealed class ConsoleIpcChannel : IDisposable
         ulong session,
         Action<BinaryWriter>? payload,
         CancellationToken token = default,
-        SafeHandle? transferredLocalHandle = null)
+        SafeHandle? transferredLocalHandle = null,
+        Func<Func<ValueTask>, ValueTask>? admitWrite = null)
     {
         ulong id = checked((ulong)Interlocked.Increment(ref serial));
         var request = new Pending(type, session, new(TaskCreationOptions.RunContinuationsAsynchronously));
@@ -79,12 +80,18 @@ internal sealed class ConsoleIpcChannel : IDisposable
             await writer.WaitAsync(deadline.Token).ConfigureAwait(false);
             try
             {
-                mayHaveSent = true;
-                await stream.WriteAsync(encoded, deadline.Token).ConfigureAwait(false);
+                await (admitWrite == null ? Send() : admitWrite(Send)).ConfigureAwait(false);
+
+                ValueTask Send()
+                {
+                    deadline.Token.ThrowIfCancellationRequested();
+                    mayHaveSent = true;
+                    return stream.WriteAsync(encoded, deadline.Token);
+                }
             }
             catch
             {
-                Dispose();
+                if (mayHaveSent) Dispose();
                 throw;
             }
             finally
@@ -101,7 +108,7 @@ internal sealed class ConsoleIpcChannel : IDisposable
             }
             return reader;
         }
-        catch (OperationCanceledException) { Dispose(); throw; }
+        catch (OperationCanceledException) { if (mayHaveSent || admitWrite == null) Dispose(); throw; }
         finally
         {
             if (handlePinned) transferredLocalHandle!.DangerousRelease();

@@ -490,6 +490,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Iso_SourceNotFound" xml:space="preserve">
     <value>找不到宿主机文件或目录：{0}</value>
   </data>
+  <data name="Iso_SourceOpenFailed" xml:space="preserve">
+    <value>无法安全打开宿主机文件或目录：{0}</value>
+  </data>
   <data name="Iso_NoFilesFound" xml:space="preserve">
     <value>提供的路径下没有可写入光盘的文件。</value>
   </data>
@@ -2553,6 +2556,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="Local_StatePathReparse" xml:space="preserve">
     <value>状态路径不能是重解析点。</value>
+  </data>
+  <data name="Local_StateInsecureOwnerOrAcl" xml:space="preserve">
+    <value>状态目录的所有者不受信任，或目录向不受信任的账户授予了写入权限。</value>
   </data>
   <data name="Task_LockTimeout" xml:space="preserve">
     <value>等待任务存储锁超时。</value>

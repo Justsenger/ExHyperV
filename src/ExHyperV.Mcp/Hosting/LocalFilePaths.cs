@@ -1,9 +1,12 @@
+using System.ComponentModel;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Models;
 using ExHyperV.Services;
+using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Mcp.Hosting;
 
@@ -19,19 +22,170 @@ internal static class LocalFilePaths
 
     internal static string ValidateIsoSource(string path, IReadOnlyList<string>? roots)
     {
-        string full = Normalize(path);
-        CheckRawTrailingDotOrSpace(path);
-        if (roots is { Count: > 0 } && !roots.Any(root =>
-        {
-            string relative = Path.GetRelativePath(root, full);
-            return !Path.IsPathRooted(relative) && relative != ".."
-                && !relative.StartsWith(@"..\", StringComparison.Ordinal);
-        }))
-            throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", path));
-
+        string full = NormalizeIsoSource(path, roots);
         // Inspect ancestors before the leaf so checking attributes never follows a rejected junction.
         CheckComponents(full);
         return full;
+    }
+
+    private static string NormalizeIsoSource(string path, IReadOnlyList<string>? roots)
+    {
+        string full = Normalize(path);
+        CheckRawTrailingDotOrSpace(path);
+        if (roots is { Count: > 0 } && !roots.Any(root => IsWithinRoot(full, Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase)))
+            throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", path));
+        return full;
+    }
+
+    private static bool IsWithinRoot(string full, string root, StringComparison comparison)
+    {
+        root = Path.TrimEndingDirectorySeparator(root);
+        return Path.TrimEndingDirectorySeparator(full).Equals(root, comparison)
+            || full.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + '\\', comparison);
+    }
+
+    internal static IsoSource OpenIsoSource(string path, IReadOnlyList<string>? roots)
+    {
+        string full = Path.TrimEndingDirectorySeparator(NormalizeIsoSource(path, roots));
+        var source = OpenIsoPath(full);
+        try
+        {
+            if (roots is null || roots.Count == 0) return source;
+            foreach (string root in roots.Select(Path.GetFullPath).Where(root => IsWithinRoot(full, root, StringComparison.OrdinalIgnoreCase)))
+            {
+                using var allowed = OpenIsoPath(Path.TrimEndingDirectorySeparator(Normalize(root)));
+                if (IsWithinRoot(source.Path, allowed.Path, StringComparison.Ordinal)) return source;
+            }
+            throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", path));
+        }
+        catch
+        {
+            source.Dispose();
+            throw;
+        }
+    }
+
+    private static IsoSource OpenIsoPath(string full)
+    {
+        var components = new Stack<string>();
+        for (string? component = full; component is not null; component = Path.GetDirectoryName(component))
+            components.Push(component);
+
+        IsoSource? parent = null;
+        try
+        {
+            foreach (string component in components)
+                parent = IsoSource.Open(component, parent, ownParent: true, skipReparsePoint: false)!;
+            return parent!;
+        }
+        catch
+        {
+            parent?.Dispose();
+            throw;
+        }
+    }
+
+    internal sealed class IsoSource : IDisposable
+    {
+        private const uint GenericRead = 0x80000000;
+        private const uint OpenReparsePoint = 0x00200000;
+        private const uint BackupSemantics = 0x02000000;
+        private const int FileAttributeTagInfo = 9;
+        private readonly SafeFileHandle handle;
+        private readonly IsoSource? ownedParent;
+
+        private IsoSource(SafeFileHandle handle, string path, bool isDirectory, IsoSource? ownedParent)
+        {
+            this.handle = handle;
+            this.ownedParent = ownedParent;
+            Path = path;
+            IsDirectory = isDirectory;
+        }
+
+        internal string Path { get; }
+        internal bool IsDirectory { get; }
+
+        internal static IsoSource? Open(string path, IsoSource? parent, bool ownParent, bool skipReparsePoint)
+        {
+            // Keep directory handles open without delete sharing to block renames during traversal.
+            SafeFileHandle? handle = CreateFileW(@"\\?\" + path, GenericRead, FileShare.Read, 0, FileMode.Open, OpenReparsePoint | BackupSemantics, 0);
+            try
+            {
+                if (handle.IsInvalid)
+                {
+                    int error = Marshal.GetLastWin32Error();
+                    if (error is 2 or 3) throw new FileNotFoundException(L.Format("Iso_SourceNotFound", path), path);
+                    throw new IOException(L.Format("Iso_SourceOpenFailed", path), new Win32Exception(error));
+                }
+
+                if (!GetFileInformationByHandleEx(handle, FileAttributeTagInfo, out var info, 8))
+                    throw new IOException(L.Format("Iso_SourceOpenFailed", path), new Win32Exception(Marshal.GetLastWin32Error()));
+                if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    if (skipReparsePoint) return null;
+                    throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", path));
+                }
+
+                var buffer = new char[512];
+                uint length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, 0);
+                if (length >= buffer.Length)
+                {
+                    buffer = new char[checked((int)length)];
+                    length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, 0);
+                }
+                if (length == 0 || length >= buffer.Length)
+                    throw new IOException(L.Format("Iso_SourceOpenFailed", path), new Win32Exception(Marshal.GetLastWin32Error()));
+
+                string final = new(buffer, 0, (int)length);
+                if (!final.Equals(@"\\?\" + path, StringComparison.OrdinalIgnoreCase)
+                    || parent is not null && !string.Equals(System.IO.Path.GetDirectoryName(final[4..]), parent.Path, StringComparison.Ordinal))
+                    throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", path));
+
+                var source = new IsoSource(handle, final[4..], (info.Attributes & FileAttributes.Directory) != 0, ownParent ? parent : null);
+                handle = null; // Ownership transferred to source.
+                return source;
+            }
+            finally
+            {
+                handle?.Dispose();
+            }
+        }
+
+        internal IsoSource? OpenChild(string name)
+        {
+            string path = System.IO.Path.Combine(Path, name);
+            CheckRawTrailingDotOrSpace(path);
+            return Open(path, this, ownParent: false, skipReparsePoint: true);
+        }
+
+        internal FileStream OpenRead() => new(handle, FileAccess.Read, 81920, isAsync: false);
+
+        public void Dispose()
+        {
+            handle.Dispose();
+            ownedParent?.Dispose();
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct AttributeTagInfo
+        {
+            public FileAttributes Attributes;
+            public uint ReparseTag;
+        }
+
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+        private static extern SafeFileHandle CreateFileW(string path, uint access, FileShare share, nint security,
+            FileMode creationDisposition, uint flags, nint template);
+
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass, out AttributeTagInfo info, uint size);
+
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+        private static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, [Out] char[] path, uint length, uint flags);
     }
 
     private static void CheckRawTrailingDotOrSpace(string rawPath)
@@ -60,9 +214,23 @@ internal static class LocalFilePaths
             catch (DirectoryNotFoundException) { }
         }
 
-        FileSystemAclExtensions.CreateDirectory(CreatePrivateDirectorySecurity(), full);
+        if (!Directory.Exists(full))
+            FileSystemAclExtensions.CreateDirectory(CreatePrivateDirectorySecurity(), full);
         if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0)
             throw new UnauthorizedAccessException(L.Get("Local_StatePathReparse"));
+
+        var acl = new DirectoryInfo(full).GetAccessControl(AccessControlSections.Owner | AccessControlSections.Access);
+        using var identity = WindowsIdentity.GetCurrent();
+        bool Trusted(SecurityIdentifier? sid) => sid is not null && (sid == identity.User
+            || sid.IsWellKnown(WellKnownSidType.LocalSystemSid) || sid.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid));
+        const FileSystemRights writeRights = FileSystemRights.Write | FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles
+            | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership;
+        if (!Trusted((SecurityIdentifier?)acl.GetOwner(typeof(SecurityIdentifier)))
+            || new RawSecurityDescriptor(acl.GetSecurityDescriptorBinaryForm(), 0).DiscretionaryAcl is null
+            || acl.GetAccessRules(true, true, typeof(SecurityIdentifier)).OfType<FileSystemAccessRule>().Any(rule =>
+                rule.AccessControlType == AccessControlType.Allow && !Trusted((SecurityIdentifier)rule.IdentityReference)
+                && (rule.FileSystemRights & writeRights) != 0))
+            throw new UnauthorizedAccessException(L.Get("Local_StateInsecureOwnerOrAcl"));
     }
 
     internal static DirectorySecurity CreatePrivateDirectorySecurity()

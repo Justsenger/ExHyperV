@@ -435,7 +435,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         internal ConsoleFrame? Read()
         {
             using var guard = renderGate.EnterScope();
-            if (stalled()) return null;
+            if (ctx == 0 || stalled()) return null;
             D3D11MappedSubresource mapped;
             int hr = ((delegate* unmanaged[Stdcall]<nint, nint, uint, uint, uint, D3D11MappedSubresource*, int>)Slot(ctx, 14))(
                 ctx, texture, 0, 1, 0x100000, &mapped); // READ, DO_NOT_WAIT
@@ -452,6 +452,11 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
             finally { ((delegate* unmanaged[Stdcall]<nint, nint, uint, void>)Slot(ctx, 15))(ctx, texture, 0); }
         }
 
-        public void Dispose() { Release(ref texture); Release(ref ctx); }
+        public void Dispose()
+        {
+            using var guard = renderGate.EnterScope();
+            Release(ref texture);
+            Release(ref ctx);
+        }
     }
 }

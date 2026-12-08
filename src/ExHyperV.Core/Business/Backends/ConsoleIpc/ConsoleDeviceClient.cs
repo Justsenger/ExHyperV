@@ -25,7 +25,7 @@ internal static class ConsoleDeviceClient
 
     internal static async Task<ConsoleDeviceList> Call(Guid vm, string subject, int role,
         IpcMessage operation, string? selection, CancellationToken token, FileStream? media = null,
-        ConsoleIpcDiscovery? discovery = null)
+        ConsoleIpcDiscovery? discovery = null, Func<Func<ValueTask>, ValueTask>? admitWrite = null)
     {
         bool query = operation is IpcMessage.CameraSources or IpcMessage.UsbDevices or IpcMessage.DisplayModes or IpcMessage.TransportModes;
         bool fromFile = operation == IpcMessage.CameraStartFile;
@@ -47,6 +47,7 @@ internal static class ConsoleDeviceClient
                 fromFile && (pipe.Features & 16) == 0 || operation is >= IpcMessage.TransportModes and <= IpcMessage.DisplayRefresh && (pipe.Features & 8) == 0)
                 throw new InvalidOperationException(SR.Console_DeviceOperationsUnsupported);
 
+            token.ThrowIfCancellationRequested();
             SafeFileHandle? transferredMedia = fromFile ? DuplicateReadOnlyFileHandle(media!.SafeFileHandle) : null;
             using var result = await pipe.Call(operation, 0, w =>
             {
@@ -59,7 +60,7 @@ internal static class ConsoleDeviceClient
                     w.Write((ulong)transferredMedia!.DangerousGetHandle());
                 }
                 else if (!query) w.Text(selection);
-            }, token, transferredMedia).ConfigureAwait(false);
+            }, token, transferredMedia, admitWrite).ConfigureAwait(false);
             bool editable = result.Flag();
             var items = new ConsoleDeviceItem[result.Count(256)];
             for (int i = 0; i < items.Length; i++)

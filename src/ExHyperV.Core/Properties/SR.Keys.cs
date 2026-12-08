@@ -2971,6 +2971,7 @@ internal static partial class SR
     internal static string VmImport_ZipPrimaryConfigNotFound => Get(nameof(VmImport_ZipPrimaryConfigNotFound));
     /// <summary>缺少 ZIP 读取选项。</summary>
     internal static string VmImport_ZipReadOptionsMissing => Get(nameof(VmImport_ZipReadOptionsMissing));
+    internal static string VmImport_ZipSourceChanged => Get(nameof(VmImport_ZipSourceChanged));
     /// <summary>ZIP 来源只能导入主机目录。</summary>
     internal static string VmImport_ZipRequiresHostDirectory => Get(nameof(VmImport_ZipRequiresHostDirectory));
     /// <summary>ZIP 导入暂存目录未能提交到目标位置。</summary>

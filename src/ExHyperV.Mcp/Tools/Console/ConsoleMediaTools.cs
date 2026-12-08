@@ -45,7 +45,7 @@ public sealed class ConsoleMediaTools
         if (fmt is not ("text" or "html" or "image"))
             throw new ArgumentException(L.Get("Clip_InvalidFormat"));
 
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
         if (session.Connection.Clipboard is null)
             return ToolReply.Error(L.Get("Clip_UnsupportedBackend"), ApiErrorKind.Unsupported);
@@ -113,7 +113,7 @@ public sealed class ConsoleMediaTools
         if (text is null) throw new ArgumentException(L.Get("Clip_TextNull"));
         if (text.Length > 262144) throw new ArgumentException(L.Get("Clip_TextTooLong"));
         if (html is { Length: > 262144 }) throw new ArgumentException(L.Get("Clip_HtmlTooLong"));
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
         using var opLock = await session.AcquireOperationLockAsync(cancellationToken);
         ConsoleInputExecutor.ExecuteClipboardSet(session, text, html);
@@ -132,7 +132,7 @@ public sealed class ConsoleMediaTools
         if (durationMs is < 200 or > 10000)
             throw new ArgumentException(L.Get("Audio_DurationRange"));
 
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
         var audioOut = session.Connection.AudioOutput;
         if (audioOut is null)
@@ -197,7 +197,7 @@ public sealed class ConsoleMediaTools
             pcm16 = ConsoleAudioEncoder.GenerateTonePcm16(freq, toneDurationMs, sampleRate, channels);
         }
 
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
         using var opLock = await session.AcquireOperationLockAsync(cancellationToken);
 

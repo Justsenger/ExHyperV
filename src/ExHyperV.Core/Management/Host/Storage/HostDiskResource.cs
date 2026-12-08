@@ -36,9 +36,18 @@ internal static class HostDiskResource
     }
 
     internal static SafeFileHandle PinDirectory(string path)
+        => OpenDirectory(path, 0x10080 /* DELETE | READ_ATTRIBUTES */, 1);
+
+    internal static string DirectoryIdentity(string path)
+    {
+        using var handle = OpenDirectory(path, 0x80 /* READ_ATTRIBUTES */, 7);
+        return Image(handle);
+    }
+
+    private static SafeFileHandle OpenDirectory(string path, uint access, uint share)
     {
         VmPurgeFileSafety.EnsureNoReparse(path);
-        var handle = CreateFileW(path, 0x10080 /* DELETE | READ_ATTRIBUTES */, 1, 0, 3,
+        var handle = CreateFileW(path, access, share, 0, 3,
             0x02200000 /* BACKUP_SEMANTICS | OPEN_REPARSE_POINT */, 0);
         try
         {

@@ -68,7 +68,8 @@ public static partial class VmImportService
                 // 失败清理不得触及来源文件；目录相同或互为祖先都不是复制目标。
                 if (IsSameOrWithin(target, session.SourceRoot) || IsSameOrWithin(session.SourceRoot, target))
                     throw new ArgumentException(SR.VmImport_CopyTargetOverlapsSourceDirectory);
-                if (session.SourceKind == VmImportSourceKind.Zip && IsWithin(session.SourcePath, target))
+                if (session.SourceKind == VmImportSourceKind.Zip
+                    && IsWithin(session.ArchiveContext?.PreviewSource?.Path ?? session.SourcePath, target))
                     throw new ArgumentException(SR.VmImport_TargetDirectoryContainsSourceZip);
             }
         }
@@ -99,6 +100,11 @@ public static partial class VmImportService
     {
         options = SnapshotOptions(session.PlacementMode, options);
         cancellationToken.ThrowIfCancellationRequested();
+        if (session.SourceKind == VmImportSourceKind.Zip)
+        {
+            if (options.ConfigurationDirectory is string config) VmPurgeFileSafety.EnsureNoReparseAncestors(config);
+            if (options.DiskDirectory is string disk) VmPurgeFileSafety.EnsureNoReparseAncestors(disk);
+        }
         string vmPath = string.Empty, diskPath = string.Empty;
         if (session.PlacementMode == VmImportPlacementMode.HostDirectories &&
             (options.ConfigurationDirectory == null || options.DiskDirectory == null))
@@ -113,7 +119,10 @@ public static partial class VmImportService
         var plan = BuildImportPlan(session, options, vmPath, diskPath, used, switches.Keys.ToHashSet());
         if (session.PlacementMode == VmImportPlacementMode.HostDirectories)
             foreach (string path in new[] { plan.ConfigurationRoot, plan.DiskRoot }.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                VmPurgeFileSafety.EnsureNoReparseAncestors(path);
                 EnsureTargetAbsent(path);
+            }
         cancellationToken.ThrowIfCancellationRequested();
         session.TargetName = plan.Name;
         session.TargetConfigurationRoot = plan.ConfigurationRoot;

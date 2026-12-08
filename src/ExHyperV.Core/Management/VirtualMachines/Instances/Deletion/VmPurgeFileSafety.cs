@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
 using ExHyperV.Tools;
 
 namespace ExHyperV.Services;
@@ -135,7 +137,7 @@ internal static class VmPurgeFileSafety
         return files;
     }
 
-    internal static void CreateDirectoryNoReparse(string directory)
+    internal static void CreateDirectoryNoReparse(string directory, Action<string>? onCreated = null)
     {
         string full = Path.GetFullPath(directory);
         EnsureNoReparseAncestors(full);
@@ -157,11 +159,44 @@ internal static class VmPurgeFileSafety
             }
             catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
             {
-                Directory.CreateDirectory(current);
-                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                bool created = false;
+                if (onCreated == null) Directory.CreateDirectory(current);
+                else
+                {
+                    created = CreateDirectoryW(current, 0);
+                    if (!created)
+                    {
+                        int code = Marshal.GetLastWin32Error();
+                        if (code != 183 /* ERROR_ALREADY_EXISTS */) throw new Win32Exception(code, current);
+                    }
+                }
+                FileAttributes attributes = File.GetAttributes(current);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
                     throw ReparseRejected(current);
+                if ((attributes & FileAttributes.Directory) == 0)
+                    throw new IOException(SR.VmDelete_RestoreTargetUnsafe(current));
+                if (created) onCreated!(current);
             }
         }
+    }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateDirectoryW(string path, nint security);
+
+    internal static void DeleteOwnedPath(string path, string identity, bool directory)
+    {
+        EnsureNoReparse(path);
+        if (!directory)
+        {
+            OwnedFileOperations.MoveOrDelete(path, identity, null);
+            return;
+        }
+        using var handle = HostDiskResource.PinDirectory(path);
+        if (HostDiskResource.Image(handle) != identity)
+            throw new IOException(SR.Vm_PurgeFileIdentityChangedRetained);
+        OwnedFileOperations.DeleteEmptyDirectory(handle);
     }
 
     internal static async Task CopyFileNoReparseAsync(string sourcePath, string targetPath)

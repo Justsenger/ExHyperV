@@ -6,6 +6,9 @@ namespace ExHyperV.Server.Api;
 
 internal sealed class FrameScope
 {
+    private readonly CancellationTokenSource stop = new();
+    internal CancellationToken Token => stop.Token;
+    internal void Cancel() => _ = stop.CancelAsync();
     internal Task? CapacityAvailable { get; set; }
 }
 
@@ -29,6 +32,10 @@ internal sealed class ApiObjects
     private readonly Dictionary<object, Guid> identities = new(ReferenceEqualityComparer.Instance);
     private long sequence;
     private bool stopping;
+    private int reservedSlots;
+    private long reservedBytes;
+    private const int MaxObjects = 4096;
+    private const long MaxBinaryBytes = 128L * 1024 * 1024;
     private TaskCompletionSource? capacityChanged;
 
     public int Count { get { lock (gate) return entries.Count; } }
@@ -37,12 +44,58 @@ internal sealed class ApiObjects
     // so cleanup receipts remain reachable even when a single result exceeds the budget.
     public void RequireCapacity(long additionalBytes = 0)
     {
+        lock (gate) CheckCapacity(1, additionalBytes);
+    }
+
+    private void CheckCapacity(int slots, long bytes)
+    {
+        if (stopping) throw new InvalidOperationException(L.Get("Common_ServerStopping"));
+        if (entries.Count + reservedSlots + slots > MaxObjects) throw new InvalidOperationException(L.Get("Objects_MaxCount"));
+        if (RetainedBytes() + reservedBytes + bytes > MaxBinaryBytes)
+            throw new InvalidOperationException(L.Get("Objects_MaxBinaryBuffer"));
+    }
+
+    internal BinaryReservation ReserveBinary(long byteLength)
+    {
         lock (gate)
         {
-            if (stopping) throw new InvalidOperationException(L.Get("Common_ServerStopping"));
-            if (entries.Count >= 4096) throw new InvalidOperationException(L.Get("Objects_MaxCount"));
-            long bytes = entries.Values.Sum(entry => RetainedBytes(entry.Value));
-            if (bytes + additionalBytes > 128L * 1024 * 1024) throw new InvalidOperationException(L.Get("Objects_MaxBinaryBuffer"));
+            CheckCapacity(1, byteLength);
+            var reservation = new BinaryReservation(this, byteLength);
+            reservedSlots++;
+            reservedBytes += byteLength;
+            return reservation;
+        }
+    }
+
+    internal sealed class BinaryReservation(ApiObjects owner, long byteLength) : IDisposable
+    {
+        private bool released;
+
+        internal Guid Commit(byte[] buffer, bool owned, Guid? parent, CancellationToken token)
+        {
+            lock (owner.gate)
+            {
+                token.ThrowIfCancellationRequested();
+                if (released || buffer.LongLength != byteLength) throw new InvalidOperationException();
+                // Calls that already returned from Core may register cleanup receipts while the copy runs.
+                owner.CheckCapacity(0, 0);
+                if (parent is Guid id) _ = owner.Get(id);
+                var handle = owner.Add(buffer, owned, parent);
+                if (parent is Guid parentId) owner.entries[handle].FrameScope = owner.entries[parentId].FrameScope;
+                Release();
+                return handle;
+            }
+        }
+
+        public void Dispose() { lock (owner.gate) Release(); }
+
+        private void Release()
+        {
+            if (released) return;
+            released = true;
+            owner.reservedSlots--;
+            owner.reservedBytes -= byteLength;
+            owner.SignalCapacity();
         }
     }
 
@@ -52,8 +105,9 @@ internal sealed class ApiObjects
         lock (gate)
         {
             ids = [];
-            if (stopping || entries.Count + frames.Length > 4096 ||
-                entries.Values.Sum(e => RetainedBytes(e.Value)) + frames.Sum(f => (long)f.ByteLength) > 128L * 1024 * 1024)
+            if (scope?.Token.IsCancellationRequested == true) return false;
+            if (stopping || entries.Count + reservedSlots + frames.Length > MaxObjects ||
+                RetainedBytes() + reservedBytes + frames.Sum(f => (long)f.ByteLength) > MaxBinaryBytes)
             {
                 if (scope != null) scope.CapacityAvailable = (capacityChanged ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
                 return false;
@@ -67,18 +121,21 @@ internal sealed class ApiObjects
     internal void CloseFrameScope(FrameScope scope)
     {
         lock (gate)
+        {
+            scope.Cancel();
             foreach (var (id, entry) in entries.Where(pair => pair.Value.FrameScope == scope).ToArray())
             {
                 entry.ScopeClosed = true;
-                if (entry.Uses == 0 && !entry.Releasing) ReleaseFrame(id, entry);
+                if (entries.ContainsKey(id) && entry.Uses == 0 && !entry.Releasing) ReleaseScoped(id, entry);
             }
+        }
     }
 
-    private void ReleaseFrame(Guid id, Entry entry)
+    private void ReleaseScoped(Guid id, Entry entry)
     {
         entries.Remove(id);
         identities.Remove(entry.Value);
-        ((ConsoleFrame)entry.Value).Dispose();
+        if (entry.Value is ConsoleFrame frame) frame.Dispose();
         InvalidateChildren(id);
         SignalCapacity();
     }
@@ -98,6 +155,7 @@ internal sealed class ApiObjects
                 byte[] buffer => buffer.LongLength,
                 MemoryStream stream => stream.Length,
                 ConsoleFrame frame => frame.ByteLength,
+                ConsoleAudioPacket packet => packet.Samples.Length,
                 ExHyperV.Models.VmScreenshotImage image => image.Stride > 0
                     ? (long)image.Stride * image.Height
                     : (long)image.Width * image.Height * 2L,
@@ -106,6 +164,8 @@ internal sealed class ApiObjects
         }
         catch (ObjectDisposedException) { return 0; }
     }
+
+    private long RetainedBytes() => entries.Values.Sum(entry => RetainedBytes(entry.Value));
 
     internal void RequestStop()
     {
@@ -145,7 +205,7 @@ internal sealed class ApiObjects
     public object Get(Guid id)
     {
         lock (gate)
-            return entries.TryGetValue(id, out var entry) && !entry.Releasing ? entry.Value
+            return entries.TryGetValue(id, out var entry) && !entry.Releasing && !entry.ScopeClosed ? entry.Value
                 : throw new ArgumentException(L.Get("Objects_InvalidHandle"));
     }
 
@@ -177,7 +237,7 @@ internal sealed class ApiObjects
         lock (gate)
         {
             foreach (Guid id in held)
-                if (entries.TryGetValue(id, out var entry) && --entry.Uses == 0 && entry.ScopeClosed) ReleaseFrame(id, entry);
+                if (entries.TryGetValue(id, out var entry) && --entry.Uses == 0 && entry.ScopeClosed) ReleaseScoped(id, entry);
             held.Clear();
         }
     }
@@ -187,7 +247,18 @@ internal sealed class ApiObjects
         private readonly ApiObjects owner;
         private readonly HashSet<Guid> held = [];
         public object Value { get; }
-        internal Lease(ApiObjects owner, Guid id) { this.owner = owner; owner.Acquire(id, held); Value = owner.Get(id); }
+        internal CancellationToken ScopeToken { get; }
+        internal Lease(ApiObjects owner, Guid id)
+        {
+            this.owner = owner;
+            lock (owner.gate)
+            {
+                owner.Acquire(id, held);
+                var entry = owner.entries[id];
+                Value = entry.Value;
+                ScopeToken = entry.FrameScope?.Token ?? default;
+            }
+        }
         public void Dispose() { owner.Return(held); }
     }
     public Lease Use(Guid id) => new(this, id);

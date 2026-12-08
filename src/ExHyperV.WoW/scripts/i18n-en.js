@@ -2038,6 +2038,7 @@ export const EN_DICT = Object.freeze({
   "虚拟机未运行": "Virtual machine is not running",
   "虚拟机未运行时无其他电源操作": "No other power actions available while the VM is stopped",
   "虚拟机电源操作失败": "VM power action failed",
+  "找不到目标虚拟机": "The target VM could not be found",
   "虚拟机监控程序与 Hyper-V 管理服务均运行正常": "The hypervisor and Hyper-V Management service are running normally",
   "虚拟机监控程序未运行。启用 Hyper-V 可配置所需的 Windows 功能和引导设置。": "The hypervisor is not running. Enable Hyper-V to configure the required Windows features and boot settings.",
   "虚拟机运行时可调整极致会话显示与传输设置": "Extreme session display and transfer settings are available while the virtual machine is running",

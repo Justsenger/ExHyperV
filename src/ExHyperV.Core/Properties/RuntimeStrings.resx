@@ -4464,6 +4464,9 @@ Restore failed: </value>
   <data name="VmImport_ZipRequiresHostDirectory" xml:space="preserve">
     <value>ZIP sources can only be imported into a host directory.</value>
   </data>
+  <data name="VmImport_ZipSourceChanged" xml:space="preserve">
+    <value>The source ZIP changed after preview. Prepare a new preview before importing.</value>
+  </data>
   <data name="VmImport_ZipStagingCommitFailed" xml:space="preserve">
     <value>Failed to commit the ZIP import staging directory to the target location.</value>
   </data>

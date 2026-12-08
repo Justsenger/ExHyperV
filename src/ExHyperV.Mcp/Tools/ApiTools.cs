@@ -294,15 +294,16 @@ public sealed class ApiTools
 
     [McpServerTool(Name = "core_binary_create", Title = "Create Binary Buffer Handle", Destructive = false, OpenWorld = false)]
     [Description("Store Base64 bytes in-process and return a byte[] or MemoryStream handle for binary API parameters.")]
-    public Task<CallToolResult> BinaryCreate(string base64, bool stream = false) => ToolReply.Run(() =>
+    public Task<CallToolResult> BinaryCreate(string base64, bool stream = false, CancellationToken cancellationToken = default) => ToolReply.Run(() =>
     {
-        objects.RequireCapacity();
+        cancellationToken.ThrowIfCancellationRequested();
         if (base64.Length > 16 * 1024 * 1024) throw new ArgumentException(L.Get("Api_MaxBinaryBase64"));
-        objects.RequireCapacity((long)base64.Length * 3 / 4);
+        using var reservation = objects.ReserveCapacity((long)base64.Length * 3 / 4);
+        cancellationToken.ThrowIfCancellationRequested();
         byte[] bytes = Convert.FromBase64String(base64);
         object value = bytes;
-        if (stream) { var buffer = new MemoryStream(); buffer.Write(bytes); buffer.Position = 0; value = buffer; }
-        return Task.FromResult(ToolReply.Result(new { handle = objects.Add(value), length = bytes.Length }));
+        if (stream) { var buffer = new MemoryStream(bytes.Length); buffer.Write(bytes); buffer.Position = 0; value = buffer; }
+        return Task.FromResult(ToolReply.Result(new { handle = reservation.Commit(value, cancellationToken), length = bytes.Length }));
     });
 
     [McpServerTool(Name = "core_binary_read", Title = "Read Binary Handle Chunk", ReadOnly = true, OpenWorld = false)]

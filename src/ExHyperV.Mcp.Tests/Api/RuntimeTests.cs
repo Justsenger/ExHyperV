@@ -25,6 +25,61 @@ public sealed class RuntimeTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ConcurrentBinaryCreateRespectsCapacityAndFailedDecodeReleasesReservation(bool limitByObjectCount)
+    {
+        const int payloadBytes = 3 * 1024 * 1024;
+        const long binaryBudget = 128L * 1024 * 1024;
+        var catalog = new ApiCatalog();
+        var objects = new ApiObjects();
+        var codec = new ApiCodec(catalog, objects);
+        var execution = new ApiExecution(catalog, objects, codec, NullLogger<ApiExecution>.Instance);
+        var tools = new ApiTools(catalog, objects, codec, execution, new ApiPolicy(catalog, McpLaunchOptions.Parse([])));
+        using var retained = new SizedMemoryStream(binaryBudget - payloadBytes);
+        if (limitByObjectCount)
+        {
+            for (int i = 0; i < 4095; i++) objects.Add(new object());
+        }
+        else
+        {
+            objects.Add(retained, owned: false);
+        }
+
+        string limitError = L.Get(limitByObjectCount ? "Obj_MaxObjects" : "Obj_MaxBinaryBuffer");
+        string base64 = new('A', payloadBytes / 3 * 4);
+        using (objects.ReserveCapacity(payloadBytes))
+        {
+            var blocked = ToolReply.Normalize(await tools.BinaryCreate(base64));
+            Assert.AreEqual(limitError, blocked.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString());
+        }
+
+        var malformed = await tools.BinaryCreate(new string('!', base64.Length));
+        Assert.IsTrue(malformed.IsError == true);
+
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<CallToolResult> CreateAsync(bool stream) => Task.Run(async () =>
+        {
+            await start.Task;
+            return ToolReply.Normalize(await tools.BinaryCreate(base64, stream));
+        });
+        var first = CreateAsync(stream: false);
+        var second = CreateAsync(stream: true);
+        start.SetResult();
+        var results = await Task.WhenAll(first, second);
+        var admitted = results.Single(result => result.IsError != true);
+        var denied = results.Single(result => result.IsError == true);
+        Assert.AreEqual(payloadBytes, admitted.StructuredContent!.Value.GetProperty("data").GetProperty("length").GetInt32());
+        Assert.AreEqual(limitError, denied.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString());
+        Assert.AreEqual(limitByObjectCount ? 4096 : 2, objects.Count);
+    }
+
+    private sealed class SizedMemoryStream(long length) : MemoryStream
+    {
+        public override long Length => length;
+    }
+
+    [TestMethod]
     public async Task ConsoleImagePreservesBgraAlphaAndSkipsRowPadding()
     {
         var catalog = new ApiCatalog();

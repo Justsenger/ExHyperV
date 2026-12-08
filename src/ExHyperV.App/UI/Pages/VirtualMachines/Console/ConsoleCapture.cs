@@ -172,13 +172,14 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
                 var header = (WaveHeader*)NativeMemory.AllocZeroed((nuint)sizeof(WaveHeader) + (nuint)bufferBytes);
                 header->Data = (nint)(header + 1);
                 header->Length = (uint)bufferBytes;
-                headers[i] = (nint)header;
-
-                if (waveInPrepareHeader(device, header, (uint)sizeof(WaveHeader)) != 0 ||
-                    waveInAddBuffer(device, header, (uint)sizeof(WaveHeader)) != 0)
+                if (waveInPrepareHeader(device, header, (uint)sizeof(WaveHeader)) != 0)
                 {
+                    NativeMemory.Free(header);
                     return false;
                 }
+                headers[i] = (nint)header;
+
+                if (waveInAddBuffer(device, header, (uint)sizeof(WaveHeader)) != 0) return false;
             }
 
             if (waveInStart(device) != 0) return false;
@@ -192,28 +193,7 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
         {
             if (started == null)
             {
-                if (device != 0)
-                {
-                    waveInReset(device);
-                    for (int i = 0; i < BufferCount; i++)
-                    {
-                        if (headers[i] != 0)
-                        {
-                            waveInUnprepareHeader(device, (WaveHeader*)headers[i], (uint)sizeof(WaveHeader));
-                            NativeMemory.Free((void*)headers[i]);
-                        }
-                    }
-                    waveInClose(device);
-                }
-                else
-                {
-                    for (int i = 0; i < BufferCount; i++)
-                    {
-                        if (headers[i] != 0) NativeMemory.Free((void*)headers[i]);
-                    }
-                }
-                stopEvent.Dispose();
-                bufferEvent.Dispose();
+                ReleaseBuffers(device, headers, bufferEvent, stopEvent);
             }
         }
     }
@@ -315,29 +295,38 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
                 _ = Task.Run(() =>
                 {
                     thread.Join();
-                    ReleaseBuffers();
+                    ReleaseBuffers(device, headers, bufferEvent, stopEvent);
                 });
                 return;
             }
-            ReleaseBuffers();
+            ReleaseBuffers(device, headers, bufferEvent, stopEvent);
+        }
+    }
+
+    private static void ReleaseBuffers(nint device, nint[] headers, AutoResetEvent bufferEvent, ManualResetEventSlim stopEvent)
+    {
+        stopEvent.Dispose();
+        if (device == 0)
+        {
+            bufferEvent.Dispose();
+            return;
         }
 
-        private void ReleaseBuffers()
+        ConsoleWaveBuffers.FinishCleanup(() =>
         {
-            waveInReset(device);
+            _ = waveInReset(device);
+            bool allReleased = true;
             for (int i = 0; i < headers.Length; i++)
             {
-                if (headers[i] != 0)
-                {
-                    waveInUnprepareHeader(device, (WaveHeader*)headers[i], (uint)sizeof(WaveHeader));
-                    NativeMemory.Free((void*)headers[i]);
-                    headers[i] = 0;
-                }
+                if (headers[i] == 0) continue;
+                uint result = waveInUnprepareHeader(device, (WaveHeader*)headers[i], (uint)sizeof(WaveHeader));
+                allReleased &= ConsoleWaveBuffers.TryReleaseHeader(ref headers[i], result);
             }
-            waveInClose(device);
-            stopEvent.Dispose();
+            if (!allReleased || !ConsoleWaveBuffers.DriverReleased(waveInClose(device))) return false;
+            // WinMM can still signal the callback event until the device closes.
             bufferEvent.Dispose();
-        }
+            return true;
+        });
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 2)]

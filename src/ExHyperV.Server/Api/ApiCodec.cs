@@ -208,6 +208,14 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
     public object? Pack(object? value, bool owned = true, int depth = 8, bool retain = false, Guid? parent = null) =>
         Pack(value, owned, depth, retain, parent, false, new(ReferenceEqualityComparer.Instance));
 
+    internal object PackBinary(byte[] bytes, bool owned, Guid? parent, bool retain = false,
+        ApiObjects.BinaryReservation? reservation = null, CancellationToken token = default)
+    {
+        if (!retain && bytes.Length <= 65536) return Convert.ToBase64String(bytes);
+        Guid handle = reservation?.Commit(bytes, owned, parent, token) ?? objects.Add(bytes, owned, parent);
+        return new Dictionary<string, object?> { ["$handle"] = handle, ["length"] = bytes.Length, ["href"] = $"/api/v1/binaries/{handle}" };
+    }
+
     internal bool TryTransferPacket(object?[] packet, out object?[] arguments, FrameScope? scope = null)
     {
         arguments = packet;
@@ -237,11 +245,7 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
         if (value is ReadOnlyMemory<byte> readOnly) value = readOnly.ToArray();
         if (value is Memory<byte> memory) value = memory.ToArray();
         if (value is byte[] bytes)
-        {
-            if (snapshot || !retain && bytes.Length <= 65536) return Convert.ToBase64String(bytes);
-            Guid handle = objects.Add(bytes, owned, parent);
-            return new Dictionary<string, object?> { ["$handle"] = handle, ["length"] = bytes.Length, ["href"] = $"/api/v1/binaries/{handle}" };
-        }
+            return snapshot ? Convert.ToBase64String(bytes) : PackBinary(bytes, owned, parent, retain);
         if (retain && !snapshot && value is IEnumerable)
         {
             Guid handle = objects.Add(value, owned, parent);

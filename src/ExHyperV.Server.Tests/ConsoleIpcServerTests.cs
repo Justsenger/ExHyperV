@@ -115,6 +115,10 @@ public sealed partial class ConsoleFanoutTests
         long gen2 = relinquished.GetProperty("generation").GetInt64();
         Assert.IsGreaterThan(gen1, gen2);
 
+        await ws.Send(new { type = "takeControl", generation = gen1 });
+        await ws.Json("error");
+        Assert.AreEqual(0, Volatile.Read(ref peer.TakeControlRequests));
+
         // Web viewer requests takeControl -> Server forwards TakeControl RPC upstream and restores control.
         await ws.Send(new { type = "takeControl", generation = gen2 });
         var reclaimed = await ws.Json("control");

@@ -13,7 +13,7 @@ internal sealed unsafe partial class ConsolePlayback : IDisposable
     private readonly DispatcherQueue dispatcher;
     private readonly Action changed;
     private readonly Action<string> notify;
-    private readonly Queue<nint> playing = new();
+    private Queue<nint> playing = new();
     private ConsoleAudioFormat? format;
     private nint device;
     private int enqueued, playingBytes;
@@ -66,8 +66,6 @@ internal sealed unsafe partial class ConsolePlayback : IDisposable
         if (muted) Reset();
     }
 
-    private const uint WaverrStillPlaying = 33;
-
     private void Play(ConsoleAudioPacket packet)
     {
         if (format != packet.Format)
@@ -84,7 +82,7 @@ internal sealed unsafe partial class ConsolePlayback : IDisposable
             Check(waveOutOpen(out device, uint.MaxValue, &descriptor, 0, 0, 0));
             format = packet.Format;
         }
-        Reclaim();
+        playingBytes -= Reclaim(device, playing);
         int length = packet.Samples.Length;
         int quarterSecond = format.SampleRate * format.Channels * (format.SampleFormat == ConsoleAudioSampleFormat.Float32LittleEndian ? 4 : 2) / 4;
         if (length == 0 || playingBytes > quarterSecond) return;
@@ -94,42 +92,43 @@ internal sealed unsafe partial class ConsolePlayback : IDisposable
         packet.Samples.CopyTo(new Span<byte>(header + 1, length));
         uint result = waveOutPrepareHeader(device, header, (uint)sizeof(WaveHeader));
         if (result != 0) { NativeMemory.Free(header); Check(result); }
-        uint writeResult = waveOutWrite(device, header, (uint)sizeof(WaveHeader));
-        if (writeResult != 0)
-        {
-            _ = waveOutUnprepareHeader(device, header, (uint)sizeof(WaveHeader));
-            NativeMemory.Free(header);
-            Check(writeResult);
-        }
+        // Reset owns the prepared header even if waveOutWrite fails.
         playing.Enqueue((nint)header);
         playingBytes += length;
+        Check(waveOutWrite(device, header, (uint)sizeof(WaveHeader)));
     }
 
-    private void Reclaim(bool force = false)
+    private static int Reclaim(nint device, Queue<nint> headers)
     {
-        while (playing.TryPeek(out var address))
+        int releasedBytes = 0;
+        while (headers.TryPeek(out var address))
         {
             var header = (WaveHeader*)address;
+            int length = (int)header->Length;
             uint result = waveOutUnprepareHeader(device, header, (uint)sizeof(WaveHeader));
-            // WAVERR_STILLPLAYING means the active device still owns this header.
-            // Any other error (such as unplugged device / invalid handle) or forced Reset() must free native memory.
-            if (!force && result == WaverrStillPlaying) break;
-            playing.Dequeue();
-            playingBytes -= (int)header->Length;
-            NativeMemory.Free(header);
+            if (!ConsoleWaveBuffers.TryReleaseHeader(ref address, result)) break;
+            headers.Dequeue();
+            releasedBytes += length;
         }
+        return releasedBytes;
     }
 
     private void Reset()
     {
         if (device == 0) return;
         nint currentDevice = device;
-        _ = waveOutReset(currentDevice);
-        Reclaim(force: true);
-        _ = waveOutClose(currentDevice);
+        var headers = playing;
         device = 0;
         format = null;
+        playing = new();
         playingBytes = 0;
+
+        ConsoleWaveBuffers.FinishCleanup(() =>
+        {
+            _ = waveOutReset(currentDevice);
+            Reclaim(currentDevice, headers);
+            return headers.Count == 0 && ConsoleWaveBuffers.DriverReleased(waveOutClose(currentDevice));
+        });
     }
 
     private static void Check(uint result)

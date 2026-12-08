@@ -82,6 +82,8 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
         policy.Demand(definition, write);
         objects.RequireCapacity();
         using var lease = request.TargetObjectId is Guid id ? objects.Use(id) : null;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation, lease?.ScopeToken ?? default);
+        cancellation = stop.Token;
         object? target = lease?.Value;
         var member = catalog.Close(definition, request.TypeArguments, null, target);
         var gate = request.TargetObjectId is Guid targetId ? objects.Calls(targetId) : null;
@@ -103,10 +105,15 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
                 }
                 return new { success = true };
             }
+            if (member is PropertyInfo property)
+            {
+                if (property.DeclaringType == typeof(ConsoleFrame) && property.Name == nameof(ConsoleFrame.Pixels) && target is ConsoleFrame frame)
+                    return new { value = CopyBinary(frame.ByteLength, frame.CopyPixels) };
+                if (property.DeclaringType == typeof(ConsoleAudioPacket) && property.Name == nameof(ConsoleAudioPacket.Samples) && target is ConsoleAudioPacket audio)
+                    return new { value = CopyBinary(audio.Samples.Length, audio.CopySamples) };
+            }
             object? value = member switch
             {
-                PropertyInfo { DeclaringType: var type, Name: nameof(ConsoleFrame.Pixels) } when type == typeof(ConsoleFrame) && target is ConsoleFrame f => f.CopyPixels(),
-                PropertyInfo { DeclaringType: var type, Name: nameof(ConsoleAudioPacket.Samples) } when type == typeof(ConsoleAudioPacket) && target is ConsoleAudioPacket p => p.CopySamples(),
                 PropertyInfo { GetMethod.IsPublic: true } p => ApiCodec.IsSecretMemberName(p.Name) ? ApiCodec.Redacted : p.GetValue(target, Indices(p)),
                 FieldInfo f => ApiCodec.IsSecretMemberName(f.Name) ? ApiCodec.Redacted : f.GetValue(target),
                 _ => throw new ArgumentException(L.Get("Gateway_MemberNotReadable"))
@@ -114,6 +121,15 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
             return new { value = codec.Pack(value, owned: false, parent: request.TargetObjectId) };
         }
         finally { objects.Return(held); gate?.Release(); }
+
+        object CopyBinary(int length, Func<byte[]> copy)
+        {
+            using var reservation = objects.ReserveBinary(length);
+            cancellation.ThrowIfCancellationRequested();
+            byte[] bytes = copy();
+            cancellation.ThrowIfCancellationRequested();
+            return codec.PackBinary(bytes, owned: false, request.TargetObjectId, reservation: reservation, token: cancellation);
+        }
     }
 
     internal object Subscribe(SubscribeRequest request)
@@ -126,10 +142,27 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
     internal async Task SendBinary(Guid id, HttpContext context)
     {
         using var lease = objects.Use(id);
-        var gate = objects.Calls(id);
-        await gate.WaitAsync(context.RequestAborted);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lease.ScopeToken);
+        try { await WriteBinary(lease, objects.Calls(id), context, stop.Token); }
+        catch (OperationCanceledException) when (lease.ScopeToken.IsCancellationRequested && !context.RequestAborted.IsCancellationRequested)
+        {
+            if (context.Response.HasStarted) context.Abort();
+            else
+            {
+                context.Response.ContentLength = null;
+                context.Response.ContentType = null;
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+            }
+        }
+    }
+
+    private static async Task WriteBinary(ApiObjects.Lease lease, SemaphoreSlim gate, HttpContext context, CancellationToken token)
+    {
+        await gate.WaitAsync(token);
         try
         {
+            lease.ScopeToken.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
             if (lease.Value is Stream { CanRead: true, CanSeek: true } stream)
             {
                 long previous = stream.Position;
@@ -138,7 +171,8 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
                     stream.Position = 0;
                     context.Response.ContentType = "application/octet-stream";
                     context.Response.ContentLength = stream.Length;
-                    await stream.CopyToAsync(context.Response.Body, context.RequestAborted);
+                    lease.ScopeToken.ThrowIfCancellationRequested();
+                    await stream.CopyToAsync(context.Response.Body, token);
                 }
                 finally { stream.Position = previous; }
                 return;
@@ -152,7 +186,9 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
             };
             context.Response.ContentType = mediaType;
             context.Response.ContentLength = bytes.LongLength;
-            await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+            lease.ScopeToken.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
+            await context.Response.Body.WriteAsync(bytes, token);
         }
         finally { gate.Release(); }
     }

@@ -9,6 +9,42 @@ namespace ExHyperV.Core.Tests;
 public sealed class WriteBoundaryTests
 {
     [TestMethod]
+    public async Task PurgeRetainsParentOfForeignDiskUnderMsvmDiskDriveDirectory()
+    {
+        string root = Directory.CreateTempSubdirectory("ExHyperV-PurgeDisk-").FullName;
+        try
+        {
+            const string relativeParent = @"..\parent.vhdx";
+            string parent = Path.Combine(root, "parent.vhdx");
+            string childDir = Directory.CreateDirectory(Path.Combine(root, "Msvm_DiskDrive_Store")).FullName;
+            string foreignChild = Path.Combine(childDir, "child.avhdx");
+            File.WriteAllBytes(parent, VmImportSecurityTests.BuildSyntheticVhdx());
+            File.WriteAllBytes(foreignChild, VmImportSecurityTests.BuildSyntheticVhdx(relativeParent));
+            const string wmiDisk = @"\\host\root\virtualization\v2:Msvm_DiskDrive.DeviceID=""device-id""";
+            const string relativeWmiDisk = @"Msvm_DiskDrive.DeviceID=""device-id""";
+            const string unknown = "unknown-Msvm_DiskDrive-reference";
+            Assert.IsFalse(VmDeleteService.IsPotentialFileBackedDiskPath(wmiDisk));
+            Assert.IsFalse(VmDeleteService.IsPotentialFileBackedDiskPath(relativeWmiDisk));
+
+            Task<ApiResponse<string?>> ReadParent(string disk)
+                => Task.FromResult(ApiResponse<string?>.Ok(disk == foreignChild ? relativeParent : null));
+
+            var plan = await VmPurgeDiskProtection.EvaluateAsync([parent],
+                new[] { foreignChild, wmiDisk }.Where(VmDeleteService.IsPotentialFileBackedDiskPath),
+                ReadParent, VmPurgeDiskProtection.IdentifyFile);
+            Assert.HasCount(0, plan.Deletable);
+            CollectionAssert.AreEqual(new[] { parent }, plan.Shared.ToArray());
+
+            var uncertain = await VmPurgeDiskProtection.EvaluateAsync([parent],
+                new[] { unknown }.Where(VmDeleteService.IsPotentialFileBackedDiskPath),
+                ReadParent, VmPurgeDiskProtection.IdentifyFile);
+            Assert.HasCount(0, uncertain.Deletable);
+            CollectionAssert.AreEqual(new[] { parent }, uncertain.Uncertain.ToArray());
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [TestMethod]
     public async Task PendingAndCancelledPowerRequestsRemainUnknown()
     {
         var pending = new TaskCompletionSource<ApiResponse>(TaskCreationOptions.RunContinuationsAsynchronously);

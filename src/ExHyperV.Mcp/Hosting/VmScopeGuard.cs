@@ -120,16 +120,26 @@ public sealed class VmScopeGuard
         if (!IsRestricted) return;
         if (vmId == Guid.Empty)
             throw new ArgumentException(L.Get("Err_InvalidVmGuid"));
-        if (allowedIds.Contains(vmId)) return;
+        if (!await IsVmAllowedAsync(vmId, cancellationToken))
+            throw new UnauthorizedAccessException(L.Get("Scope_VmNotAllowed"));
+    }
 
-        if (allowedNamePatterns.Length > 0)
-        {
-            string? name = await resolveVmName(vmId, cancellationToken);
-            if (!string.IsNullOrWhiteSpace(name) && IsVmAllowed(vmId, name))
-                return;
-        }
+    internal async Task<bool> IsVmAllowedAsync(Guid vmId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (IsVmAllowed(vmId, null)) return true;
+        if (vmId == Guid.Empty || allowedNamePatterns.Length == 0) return false;
+        string? name = await resolveVmName(vmId, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return IsVmAllowed(vmId, name);
+    }
 
-        throw new UnauthorizedAccessException(L.Get("Scope_VmNotAllowed"));
+    internal async Task<HashSet<Guid>> AllowedVmIdsAsync(IEnumerable<Guid> vmIds, CancellationToken cancellationToken)
+    {
+        var allowed = new HashSet<Guid>();
+        foreach (Guid vmId in vmIds.Distinct())
+            if (await IsVmAllowedAsync(vmId, cancellationToken)) allowed.Add(vmId);
+        return allowed;
     }
 
     public void DemandVmName(string? vmName)

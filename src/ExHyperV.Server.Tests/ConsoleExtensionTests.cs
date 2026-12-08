@@ -1,8 +1,10 @@
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.WebSockets;
 using System.Text.Json;
 using ExHyperV.ConsoleIpc;
+using ExHyperV.ConsoleIpc.Tests;
 using ExHyperV.Server.Hosting;
 using ExHyperV.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -105,6 +107,191 @@ public sealed partial class ConsoleFanoutTests
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         while (!condition()) await Task.Delay(10, timeout.Token);
+    }
+
+    [TestMethod, DataRow(false), DataRow(true)]
+    public async Task DedicatedTerminationDropsPoppedFrameAndFlushesDisconnected(bool controlRevoked)
+    {
+        using var ipc = new ConsoleIpcTestPeer(false);
+        using var client = new ConsoleIpcClient(ipc, 2);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var options = new ConsoleConnectionOptions { VmId = vm, HostCursor = true };
+        var grant = new SocketAuthorization(null, "root", vm, "console", "External", ConsoleRights.Watch | ConsoleRights.AudioOutput, 1, null, null);
+        await using var connection = client.Session(options, client.Inspect(vm, grant.Subject, wait: true));
+        var source = new ConsoleSource(connection, new());
+        var cursorQueued = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cursorBlocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var disconnected = new TaskCompletionSource<ConsoleDisconnectInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var terminal = new TaskCompletionSource<uint>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int binaryWrites = 0;
+        using var webSocket = new WaitingSocket();
+        using var active = new ActiveSocket(timeout.Cancel);
+        var peer = new SocketPeer(webSocket, timeout, active, async (data, type, token) =>
+        {
+            if (type == WebSocketMessageType.Binary)
+            {
+                Interlocked.Increment(ref binaryWrites);
+                return;
+            }
+            using var json = JsonDocument.Parse(data);
+            var msg = json.RootElement;
+            if (msg.GetProperty("type").GetString() == "cursor")
+            {
+                cursorBlocked.TrySetResult();
+                await resume.Task.WaitAsync(token);
+            }
+            if (msg.TryGetProperty("state", out var state) && state.GetString() == "Disconnected")
+                terminal.TrySetResult(msg.GetProperty("errorCode").GetUInt32());
+        });
+        var viewer = new ConsoleSocket(peer, source, new(options, "External", "bgra"), grant);
+        viewer.Attach();
+        var group = source.Subscribe(viewer, "bgra");
+        connection.Video!.CursorChanged += _ => cursorQueued.TrySetResult();
+        connection.Disconnected += info => disconnected.TrySetResult(info);
+        source.Start();
+
+        var survivorConsole = new FakeConsole();
+        var survivorSource = new ConsoleSource(survivorConsole, new());
+        using var survivorSocket = new WaitingSocket();
+        using var survivorStop = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+        using var survivorActive = new ActiveSocket(survivorStop.Cancel);
+        var survivorPeer = new SocketPeer(survivorSocket, survivorStop, survivorActive, (_, _, _) => ValueTask.CompletedTask);
+        var survivor = new ConsoleSocket(survivorPeer, survivorSource, new(options, "RdpBasic", "bgra"), grant);
+        survivor.Attach();
+        survivorSource.Start();
+        var keepReceiving = survivor.Run();
+        Task? run = null;
+        try
+        {
+            survivorConsole.Emit(1);
+            await WaitUntil(() => survivorActive.DeliveredFrames == 1);
+            await ipc.Started.Task.WaitAsync(timeout.Token);
+            await ipc.Push(IpcMessage.AudioAvailability, w => { w.Write(false); w.Write(true); });
+            await ipc.Push(IpcMessage.AudioOutput, w =>
+            {
+                w.Write(48000); w.Write(1); w.Write((int)ConsoleAudioSampleFormat.Signed16LittleEndian);
+                w.Write(1L); w.Write(0L); w.Write(2); w.Write((ushort)0);
+            });
+            await ipc.Push(IpcMessage.CursorShape, w => w.Write(false));
+            await cursorQueued.Task.WaitAsync(timeout.Token);
+            using var frame = new ConsoleFrame(1, 1, 4, new byte[4], 1);
+            using var packet = ConsoleWire.Regions(frame, true);
+            viewer.Offer(group, packet, 1, standalone: true, h264: false);
+            run = viewer.Run();
+            await cursorBlocked.Task.WaitAsync(timeout.Token);
+
+            if (controlRevoked)
+                await ipc.Push(IpcMessage.ControlChanged, w => { w.Write(false); w.Write(false); w.Write(6UL); });
+            else
+                await ipc.Push(IpcMessage.SessionDisconnected, w => { w.Write(77u); w.Text(null); });
+            var info = await disconnected.Task.WaitAsync(timeout.Token);
+            Assert.AreEqual(controlRevoked ? IpcFailure.Denied : 77u, info.ErrorCode);
+            resume.SetResult();
+            Assert.AreEqual(info.ErrorCode, await terminal.Task.WaitAsync(timeout.Token));
+            await run.WaitAsync(timeout.Token);
+            Assert.AreEqual(0L, active.DeliveredFrames);
+            Assert.AreEqual(0, binaryWrites);
+
+            survivorConsole.Emit(2);
+            await WaitUntil(() => survivorActive.DeliveredFrames == 2);
+        }
+        finally
+        {
+            resume.TrySetResult();
+            webSocket.Abort();
+            survivorSocket.Abort();
+            try { await Task.WhenAll(run ?? Task.CompletedTask, keepReceiving).WaitAsync(TimeSpan.FromSeconds(5)); }
+            finally
+            {
+                await viewer.Detach();
+                await survivor.Detach();
+                source.Close();
+                survivorSource.Close();
+            }
+        }
+    }
+
+    private sealed class WaitingSocket : WebSocket
+    {
+        private readonly TaskCompletionSource closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override WebSocketCloseStatus? CloseStatus => null;
+        public override string? CloseStatusDescription => null;
+        public override WebSocketState State => closed.Task.IsCompleted ? WebSocketState.Closed : WebSocketState.Open;
+        public override string? SubProtocol => null;
+        public override void Abort() => closed.TrySetResult();
+        public override void Dispose() => Abort();
+        public override Task CloseAsync(WebSocketCloseStatus status, string? description, CancellationToken token) => CloseOutputAsync(status, description, token);
+        public override Task CloseOutputAsync(WebSocketCloseStatus status, string? description, CancellationToken token)
+        {
+            Abort();
+            return Task.CompletedTask;
+        }
+        public override async Task<WebSocketReceiveResult> ReceiveAsync(ArraySegment<byte> buffer, CancellationToken token)
+        {
+            await closed.Task.WaitAsync(token);
+            return new(0, WebSocketMessageType.Close, true);
+        }
+        public override Task SendAsync(ArraySegment<byte> buffer, WebSocketMessageType type, bool end, CancellationToken token) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class SplitIpcProvider(ConsoleIpcServerProvider owner, ConsoleIpcServerProvider spectator) : IConsoleExtensionProvider
+    {
+        internal string? SpectatorSubject;
+        public string BackendId => "External";
+        public ExtensionAccess Inspect(Guid vm, SocketAuthorization viewer) =>
+            (viewer.Subject == SpectatorSubject ? spectator : owner).Inspect(vm, viewer);
+        public IConsoleConnection Connect(ConsoleConnectionOptions options, ExtensionAccess access) =>
+            (access.Ipc!.Subject == SpectatorSubject ? spectator : owner).Connect(options, access);
+    }
+
+    [TestMethod]
+    public async Task ReadOnlyUpstreamConnectionCannotRelinquishAnotherConnectionsHolder()
+    {
+        using var holderPeer = new ConsoleIpcTestPeer(false);
+        using var watcherPeer = new ConsoleIpcTestPeer(false) { Control = new(true, false, 5) };
+        using var holderProvider = new ConsoleIpcServerProvider(holderPeer);
+        using var watcherProvider = new ConsoleIpcServerProvider(watcherPeer);
+        var provider = new SplitIpcProvider(holderProvider, watcherProvider);
+        await using var host = await SocketHost.Start(configure: services =>
+        {
+            services.AddSingleton<IConsoleExtensionProvider>(provider);
+            services.AddSingleton<IConsoleSessionFactory>(new FakeConsole());
+        }, root: Root);
+        var owner = await Login(host);
+        var watcher = await Login(host);
+        provider.SpectatorSubject = watcher.SessionId.ToString("N");
+        using var a = await Connect(host, owner, "External", "bgra", "Watch", "Control");
+        JsonElement control;
+        do { control = await a.Json("control"); } while (!control.GetProperty("hasControl").GetBoolean());
+        long generation = control.GetProperty("generation").GetInt64();
+        await a.Send(new { type = "key", generation, inputSequence = 1, scanCode = 30, down = true });
+        Assert.AreEqual((ushort)30, await ReadKey(true));
+
+        string ticket = await Ticket(host, watcher, "External", "Watch");
+        using var b = await host.Connect($"v2/console/{vm}?backend=External&hostCursor=true&frameEncoding=bgra&ticket={ticket}");
+        do { control = await b.Json("state"); } while (control.GetProperty("state").GetString() != "Connected");
+        control = await b.Json("control");
+        Assert.IsFalse(control.GetProperty("hasControl").GetBoolean());
+        Assert.AreEqual(generation, control.GetProperty("generation").GetInt64());
+
+        await a.Send(new { type = "key", generation, inputSequence = 2, scanCode = 31, down = true });
+        Assert.AreEqual((ushort)31, await ReadKey(true));
+        await a.Close();
+        CollectionAssert.AreEquivalent(new ushort[] { 30, 31 }, new[] { await ReadKey(false), await ReadKey(false) });
+        await b.Close();
+
+        async Task<ushort> ReadKey(bool down)
+        {
+            using var key = await holderPeer.Receive(IpcMessage.InputKey).WaitAsync(a.Timeout);
+            Assert.AreEqual(5UL, key.ReadUInt64());
+            _ = key.ReadUInt64();
+            ushort scan = key.ReadUInt16();
+            Assert.IsFalse(key.Flag());
+            Assert.AreEqual(down, key.Flag());
+            return scan;
+        }
     }
 
     [TestMethod]

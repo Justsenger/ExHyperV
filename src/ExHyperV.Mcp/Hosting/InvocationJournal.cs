@@ -303,6 +303,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
     public void Forget(string id, bool verified = false)
     {
         if (id.Length is not (32 or 64) || !id.All(char.IsAsciiHexDigit)) throw new ArgumentException(L.Get("Journal_InvalidReceiptId"));
+        id = id.ToLowerInvariant();
         using (AcquireDiskGateScope())
         {
             lock (gate)
@@ -312,6 +313,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                 if (operations.TryGetValue(id, out var pending) && !pending.IsCompleted)
                     throw new InvalidOperationException(L.Get("Journal_CoreOpStillRunning"));
                 string file = Path.Combine(directory, id + ".json");
+                if (Directory.Exists(directory)) LocalFilePaths.EnsurePrivateDirectory(directory);
                 Receipt? receipt = null;
                 bool corrupted = false;
                 try
@@ -346,6 +348,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
     private IEnumerable<Receipt> ReadAll()
     {
         if (!Directory.Exists(directory)) yield break;
+        LocalFilePaths.EnsurePrivateDirectory(directory);
         foreach (string file in Directory.EnumerateFiles(directory, "*.json"))
         {
             Receipt? parsed = null;

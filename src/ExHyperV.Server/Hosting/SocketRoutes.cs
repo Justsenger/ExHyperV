@@ -120,20 +120,29 @@ internal sealed class SocketPeer(WebSocket socket, CancellationTokenSource lifet
     internal void Stop() => lifetime.Cancel();
     internal Task Send(object message) => Write(JsonSerializer.SerializeToUtf8Bytes(message, Json), WebSocketMessageType.Text);
     internal Task Error(string message) => Send(new { type = "error", error = DisplayText.Clean(message) });
+    internal ValueTask AdmitCommand(Func<ValueTask> write) => active == null ? write() : active.Deliver(write, video: false);
 
-    internal async Task Write(ReadOnlyMemory<byte> data, WebSocketMessageType type)
+    internal async Task Write(ReadOnlyMemory<byte> data, WebSocketMessageType type, ConsoleSource? mediaSource = null)
     {
         await writer.WaitAsync(Token);
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
+            if (mediaSource == null) await SendToTransport(default);
+            else await mediaSource.DeliverMedia(SendToTransport);
+        }
+        catch (OperationCanceledException) when (mediaSource?.MediaStopped == true && !Token.IsCancellationRequested) { }
+        catch { Stop(); throw; }
+        finally { writer.Release(); }
+
+        async ValueTask SendToTransport(CancellationToken mediaStop)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token, mediaStop);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            timeout.Token.ThrowIfCancellationRequested();
             if (active == null) await socket.SendAsync(data, type, true, timeout.Token);
             else await active.Deliver(() => send!(data, type, timeout.Token),
                 type == WebSocketMessageType.Binary && data.Length > 2 && data.Span[2] is 1 or 3 or 4);
         }
-        catch { Stop(); throw; }
-        finally { writer.Release(); }
     }
 
     internal async Task Close(WebSocketCloseStatus status, string message)

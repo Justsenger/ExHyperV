@@ -226,6 +226,51 @@ public sealed class SecurityTests
         finally { await authedApp.StopAsync(); }
     }
 
+    [TestMethod, DataRow(false), DataRow(true)]
+    public async Task PasswordChangeCannotCommitAfterCallerIsRevokedOrExpires(bool expires)
+    {
+        const string original = "current password";
+        var store = new PasswordStore(directory);
+        store.Save(PasswordHash.Create(original));
+        var clock = new Clock();
+        var verified = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
+        var auth = new Authentication(LaunchOptions.Parse(["--state-dir", directory]), Root, clock, (hash, supplied) =>
+        {
+            bool valid = hash.Verify(supplied);
+            verified.SetResult();
+            if (!resume.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            return valid;
+        });
+        var login = auth.Login(new(null, Root, "client"), "local");
+        var caller = auth.Principal(login.SessionId);
+        string path = Path.Combine(directory, "auth.json");
+        byte[] saved = File.ReadAllBytes(path);
+        var change = Task.Run(() => auth.ChangePasswordAsync(caller, new("replacement password", original), "local"));
+        try
+        {
+            await verified.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            if (expires) clock.Advance(TimeSpan.FromHours(24));
+            else Assert.IsTrue(await auth.RevokeAsync(login.SessionId));
+        }
+        finally { resume.Set(); }
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => change);
+        CollectionAssert.AreEqual(saved, File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
+    public async Task PasswordChangeRejectsStaleRootVersionBeforeSaving()
+    {
+        var auth = new Authentication(LaunchOptions.Parse(["--state-dir", directory]), Root, new Clock());
+        var caller = auth.Principal(null);
+        await auth.SetPasswordAsync("current password");
+        string path = Path.Combine(directory, "auth.json");
+        byte[] saved = File.ReadAllBytes(path);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            auth.ChangePasswordAsync(caller, new("replacement password"), "local"));
+        CollectionAssert.AreEqual(saved, File.ReadAllBytes(path));
+    }
+
     [TestMethod]
     public void UnclassifiedCatalogMembersFailClosedAcrossToolsets()
     {

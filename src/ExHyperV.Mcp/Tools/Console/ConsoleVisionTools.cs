@@ -93,7 +93,7 @@ public sealed class ConsoleVisionTools
             if (maxWidth == 1280) maxWidth = 1024;
         }
 
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
         long baseline = sinceSequence ?? session.LastFrameSequence;
         if (waitForIdleMs > 0)
@@ -171,7 +171,7 @@ public sealed class ConsoleVisionTools
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         ConsoleCropRect? crop = ConsoleGeometry.ParseCrop(cropX, cropY, cropWidth, cropHeight);
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
         if (session.IsDisconnected)
             return ToolReply.Error(L.Get("Vis_ReconnectFirst"), ApiErrorKind.InvalidState);
@@ -254,7 +254,7 @@ public sealed class ConsoleVisionTools
             }
         }
 
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
         long baseline = sinceSequence ?? session.LastFrameSequence;
         var sw = Stopwatch.StartNew();
@@ -401,7 +401,7 @@ public sealed class ConsoleVisionTools
         if (settleDelayMs is < 100 or > 3000) throw new ArgumentException(L.Get("Vis_SettleDelayRange"));
         ConsoleCropRect? ocrCrop = ConsoleGeometry.ParseCrop(cropX, cropY, cropWidth, cropHeight);
 
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
         using var opLock = await session.AcquireOperationLockAsync(cancellationToken);
 

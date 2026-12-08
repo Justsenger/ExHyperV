@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.RegularExpressions;
 using ExHyperV.Tools;
 
 namespace ExHyperV.Services;
@@ -531,13 +532,15 @@ public static class VmDeleteService
         return (true, string.Empty);
     }
 
-    private static bool IsPotentialFileBackedDiskPath(string? path)
-        => !string.IsNullOrWhiteSpace(path) && path.IndexOf("Msvm_DiskDrive", StringComparison.OrdinalIgnoreCase) < 0;
+    private static readonly Regex DiskDriveObjectPath = new(
+        """\A(?:(?:\\\\[^\\/:]+\\)?root\\virtualization\\v2:)?Msvm_DiskDrive\.[a-z_]\w*="(?:[^"\\]|\\.)*"(?:,[a-z_]\w*="(?:[^"\\]|\\.)*")*\z""",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+
+    internal static bool IsPotentialFileBackedDiskPath(string? path)
+        => !string.IsNullOrWhiteSpace(path) && !DiskDriveObjectPath.IsMatch(path);
 
     private static bool IsFileBackedDiskPath(string? path)
-        => !string.IsNullOrWhiteSpace(path)
-           && path.IndexOf("Msvm_DiskDrive", StringComparison.OrdinalIgnoreCase) < 0
-           && Path.IsPathFullyQualified(path);
+        => IsPotentialFileBackedDiskPath(path) && Path.IsPathFullyQualified(path!);
 
     private static string NormalizePath(string path)
         => Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);

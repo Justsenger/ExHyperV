@@ -37,7 +37,7 @@ public sealed class ConsoleSessionAndLifecycleTests
         Assert.AreEqual(2, data.GetProperty("image").GetProperty("frameSequence").GetInt64());
         Assert.AreEqual(0, fake.ActiveFrameLeases, "帧租约在编码后应立即释放。");
 
-        var listed = ToolReply.Normalize(suite.Session.ListSessions());
+        var listed = ToolReply.Normalize(await suite.Session.ListSessions());
         var sessionList = listed.StructuredContent!.Value.GetProperty("data").GetProperty("sessions");
         Assert.AreEqual(1, sessionList.GetArrayLength());
         Assert.AreEqual(sessionId, sessionList[0].GetProperty("sessionId").GetGuid());

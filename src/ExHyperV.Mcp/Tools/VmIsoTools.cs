@@ -61,31 +61,9 @@ public sealed class VmIsoTools
         if (!scopeGuard.IsRestricted)
             return ToolReply.Result(new { total = all.Length, deliveries = all });
 
-        var allowedCache = new Dictionary<Guid, bool>();
-        var scoped = new List<TempIsoDeliverySnapshot>(all.Length);
-        foreach (var item in all)
-        {
-            if (!allowedCache.TryGetValue(item.VmId, out bool allowed))
-            {
-                allowed = scopeGuard.IsVmAllowed(item.VmId, null);
-                if (!allowed)
-                {
-                    try
-                    {
-                        await scopeGuard.DemandVmIdAsync(item.VmId, cancellationToken);
-                        allowed = true;
-                    }
-                    catch (UnauthorizedAccessException)
-                    {
-                        allowed = false;
-                    }
-                }
-                allowedCache[item.VmId] = allowed;
-            }
-            if (allowed) scoped.Add(item);
-        }
-
-        return ToolReply.Result(new { total = scoped.Count, deliveries = scoped.ToArray() });
+        var allowed = await scopeGuard.AllowedVmIdsAsync(all.Select(d => d.VmId), cancellationToken);
+        var scoped = all.Where(d => allowed.Contains(d.VmId)).ToArray();
+        return ToolReply.Result(new { total = scoped.Length, deliveries = scoped });
     });
 
     [McpServerTool(Name = "vm_iso_eject_files", Title = "Eject and Clean Up Temporary ISO", Destructive = false, OpenWorld = false)]
@@ -95,10 +73,7 @@ public sealed class VmIsoTools
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         requireAdministrator();
-        var existing = deliveries.List().FirstOrDefault(d => d.DeliveryId == deliveryId);
-        if (existing is not null)
-            await scopeGuard.DemandVmIdAsync(existing.VmId, cancellationToken);
-        await deliveries.EjectAsync(deliveryId);
+        await deliveries.EjectAsync(deliveryId, scopeGuard, cancellationToken);
         return ToolReply.Result(new { ejected = true, deliveryId });
     });
 }

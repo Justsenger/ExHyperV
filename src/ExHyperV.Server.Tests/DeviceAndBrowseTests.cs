@@ -6,7 +6,10 @@ using System.Text.Json;
 using System.Threading.Channels;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.Server.Hosting;
+using ExHyperV.Services;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Server.Tests;
 
@@ -109,6 +112,161 @@ public sealed class DeviceAndBrowseTests
         finally
         {
             TestStorage.Delete(Path.GetDirectoryName(tempHostVideo)!);
+        }
+    }
+
+    [TestMethod, DataRow(false), DataRow(true)]
+    public async Task AuthorizedCameraUploadCannotCallIpcAfterRevocation(bool revokeExtension)
+    {
+        using var peer = new DeviceIpcPeer();
+        using var localProvider = new ConsoleIpcServerProvider(peer);
+        using var permission = new CancellationTokenSource();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var host = await SocketHost.Start(args: ["--toolsets", "console,devices"], configure: services =>
+        {
+            services.AddSingleton<ConsoleIpcDiscovery>(peer);
+            services.AddSingleton<IConsoleSessionFactory>(new FakeConsole());
+            services.AddSingleton<IConsoleExtensionProvider>(new DeviceAccessProvider(localProvider, permission.Token));
+        }, root: Root, map: app => app.Use(async (context, next) =>
+        {
+            if (context.Request.Path.Value?.EndsWith("camera/startFile", StringComparison.Ordinal) != true)
+            {
+                await next(context);
+                return;
+            }
+            context.Request.Body = new PausedUpload(context.Request.Body, entered, resume.Task, timeout.Token);
+            try { await next(context); }
+            finally { finished.TrySetResult(); }
+        }));
+        var auth = host.App.Services.GetRequiredService<Authentication>();
+        var login = auth.Login(new(null, Root, "upload"), "local");
+        host.Http.DefaultRequestHeaders.Authorization = new("Bearer", login.Token);
+        using var multipart = new MultipartFormDataContent();
+        multipart.Add(new ByteArrayContent([1, 2, 3, 4]), "file", "upload.mp4");
+        var upload = host.Http.PostAsync($"vms/{Guid.NewGuid()}/console/devices/camera/startFile", multipart, timeout.Token);
+        Task<bool>? revoked = null;
+        try
+        {
+            await entered.Task.WaitAsync(timeout.Token);
+            if (revokeExtension) permission.Cancel();
+            else revoked = auth.RevokeAsync(login.SessionId);
+        }
+        finally { resume.TrySetResult(); }
+
+        try
+        {
+            using var response = await upload;
+            Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+        catch (HttpRequestException) when (!timeout.IsCancellationRequested)
+        {
+            // Multipart cancellation can abort the HTTP transport before a response is written.
+        }
+        if (revoked != null) Assert.IsTrue(await revoked.WaitAsync(timeout.Token));
+        await finished.Task.WaitAsync(timeout.Token);
+        Assert.IsEmpty(peer.CameraFileCalls);
+        Assert.IsEmpty(auth.Subscribers(login.SessionId));
+    }
+
+    [TestMethod, DataRow("mapped"), DataRow("unc"), DataRow("resolved-drive")]
+    public async Task BrowseAndCameraRejectNetworkPaths(string scenario)
+    {
+        using var peer = new DeviceIpcPeer();
+        var resolver = new NetworkPathResolver(scenario);
+        string path = TestStorage.CreatePath();
+        Directory.CreateDirectory(path);
+        try
+        {
+            string file = Path.Combine(path, "clip.mp4");
+            await File.WriteAllBytesAsync(file, [1, 2, 3, 4]);
+            await using var host = await SocketHost.Start(args: ["--toolsets", "console,host,devices"], configure: services =>
+            {
+                services.AddSingleton<ConsoleIpcDiscovery>(peer);
+                services.AddSingleton<IConsoleSessionFactory>(new FakeConsole());
+                services.AddSingleton<LocalPathResolver>(resolver);
+            }, root: Root);
+            host.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
+            using var browse = await host.Http.GetAsync($"host/fs?path={Uri.EscapeDataString(path)}");
+            Assert.AreEqual(HttpStatusCode.Forbidden, browse.StatusCode);
+            using var camera = await host.Http.PostAsJsonAsync($"vms/{Guid.NewGuid()}/console/devices/camera/startFile", new { path = file });
+            Assert.AreEqual(HttpStatusCode.Forbidden, camera.StatusCode);
+            Assert.IsEmpty(peer.CameraFileCalls);
+            Assert.AreEqual(scenario == "mapped" ? 0 : 2, resolver.ResolvedHandles);
+        }
+        finally { TestStorage.Delete(path); }
+    }
+
+    [TestMethod]
+    public async Task HostBrowseSortsSmallFoldersAndLimitsScansBeforeFiltering()
+    {
+        string path = TestStorage.CreatePath();
+        Directory.CreateDirectory(path);
+        try
+        {
+            await using var host = await SocketHost.Start(args: ["--toolsets", "host"], root: Root);
+            host.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
+            foreach (string name in new[] { "zulu", "Alpha", "bravo" }) Directory.CreateDirectory(Path.Combine(path, name));
+            string request = $"host/fs?path={Uri.EscapeDataString(path)}&kind=dir";
+            var small = await host.Http.GetFromJsonAsync<JsonElement>(request);
+            Assert.IsFalse(small.GetProperty("truncated").GetBoolean());
+            CollectionAssert.AreEqual(new[] { "Alpha", "bravo", "zulu" },
+                small.GetProperty("entries").EnumerateArray().Select(entry => entry.GetProperty("name").GetString()).ToArray());
+
+            string files = Path.Combine(path, "Alpha");
+            for (int i = 0; i <= HostBrowseEndpoints.MaxDirectoryScanEntries; i++)
+                File.WriteAllText(Path.Combine(files, $"{i:D5}.txt"), "");
+            var large = await host.Http.GetFromJsonAsync<JsonElement>($"host/fs?path={Uri.EscapeDataString(files)}&ext=mp4");
+            Assert.IsTrue(large.GetProperty("truncated").GetBoolean());
+            Assert.AreEqual(0, large.GetProperty("entries").GetArrayLength());
+        }
+        finally { TestStorage.Delete(path); }
+    }
+
+    private sealed class DeviceAccessProvider(ConsoleIpcServerProvider inner, CancellationToken permission) : IConsoleExtensionProvider
+    {
+        public string BackendId => inner.BackendId;
+        public ExtensionAccess Inspect(Guid vm, SocketAuthorization viewer) => inner.Inspect(vm, viewer) with { Revoked = permission };
+        public IConsoleConnection Connect(ConsoleConnectionOptions options, ExtensionAccess access) => inner.Connect(options, access);
+    }
+
+    private sealed class PausedUpload(Stream inner, TaskCompletionSource entered, Task resume, CancellationToken timeout) : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken token) =>
+            ReadAsync(buffer.AsMemory(offset, count), token).AsTask();
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
+        {
+            entered.TrySetResult();
+            await resume.WaitAsync(timeout);
+            token.ThrowIfCancellationRequested();
+            return await inner.ReadAsync(buffer, token);
+        }
+    }
+
+    private sealed class NetworkPathResolver(string scenario) : LocalPathResolver
+    {
+        private readonly string networkRoot = Path.GetPathRoot(Environment.SystemDirectory) == @"Z:\" ? @"Y:\" : @"Z:\";
+        internal int ResolvedHandles;
+        internal override DriveType GetDriveType(string root) =>
+            scenario == "mapped" || scenario == "resolved-drive" && root == networkRoot ? DriveType.Network : DriveType.Fixed;
+
+        internal override string Resolve(SafeFileHandle handle)
+        {
+            Assert.IsFalse(handle.IsInvalid);
+            Interlocked.Increment(ref ResolvedHandles);
+            return scenario == "unc" ? @"\\?\UNC\mock\share\clip.mp4" : @"\\?\" + networkRoot + "clip.mp4";
         }
     }
 

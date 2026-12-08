@@ -25,11 +25,63 @@ internal static class ConsoleDeviceEndpoints
 
     private static StateTempDirectory CameraTemp(LaunchOptions options) => new(options.StateDirectory, "tmp-camera", credential: false);
 
+    private sealed class DeviceRequest : IDisposable
+    {
+        private readonly Authentication auth;
+        private readonly SocketAuthorization grant;
+        private readonly CancellationToken requestAborted, accessRevoked;
+        private readonly CancellationTokenSource stop;
+        private readonly ActiveSocket active;
+        internal bool CanChange { get; }
+        internal CancellationToken Token => stop.Token;
+
+        internal DeviceRequest(Authentication auth, SocketAuthorization grant, bool canChange,
+            CancellationToken requestAborted, CancellationToken accessRevoked)
+        {
+            this.auth = auth;
+            this.grant = grant;
+            this.requestAborted = requestAborted;
+            this.accessRevoked = accessRevoked;
+            CanChange = canChange;
+            stop = CancellationTokenSource.CreateLinkedTokenSource(requestAborted, accessRevoked);
+            active = new(() =>
+            {
+                try { stop.Cancel(false); }
+                catch (ObjectDisposedException) { }
+            });
+            if (grant.LoginExpiresAt is { } expiry)
+                stop.CancelAfter(TimeSpan.FromTicks(Math.Max(0, auth.Remaining(expiry).Ticks)));
+            try { auth.Register(grant, active); }
+            catch { stop.Dispose(); throw; }
+        }
+
+        internal async Task<ConsoleDeviceList> Call(Guid vm, IpcMessage operation, string? id,
+            ConsoleIpcDiscovery? discovery, FileStream? file = null)
+        {
+            Token.ThrowIfCancellationRequested();
+            var result = await ConsoleDeviceClient.Call(vm, grant.Subject, 2, operation, id, Token, file, discovery, AdmitWrite);
+            return result with { CanChange = result.CanChange && CanChange };
+        }
+
+        private ValueTask AdmitWrite(Func<ValueTask> write) => auth.Deliver(grant, Token, () =>
+        {
+            requestAborted.ThrowIfCancellationRequested();
+            accessRevoked.ThrowIfCancellationRequested();
+            return write();
+        });
+
+        public void Dispose()
+        {
+            auth.Unregister(active);
+            stop.Dispose();
+        }
+    }
+
     internal static void Map(RouteGroupBuilder api, LaunchOptions options)
     {
         const string path = "/vms/{vmId:guid}/console/devices/";
 
-        async Task<(SocketAuthorization Grant, bool CanChange)> AuthorizeAsync(Guid vmId, HttpContext context, ConsoleDirectory directory, IpcMessage operation)
+        async Task<DeviceRequest> AuthorizeAsync(Guid vmId, HttpContext context, ConsoleDirectory directory, IpcMessage operation)
         {
             var grant = (SocketAuthorization)context.Items[HttpAccess.SessionKey]!;
             bool query = operation is IpcMessage.CameraSources or IpcMessage.UsbDevices or IpcMessage.DisplayModes or IpcMessage.TransportModes;
@@ -44,23 +96,31 @@ internal static class ConsoleDeviceEndpoints
             var required = ChangeRight(operation);
             bool canChange = !options.ReadOnly && rights.HasFlag(required);
             if (!query && !canChange) throw new UnauthorizedAccessException();
-            return (grant, canChange);
+            return new(context.RequestServices.GetRequiredService<Authentication>(), grant, canChange,
+                context.RequestAborted, access.Revoked);
         }
 
-        async Task<ConsoleDeviceList> Device(Guid vmId, HttpContext context, ConsoleDirectory directory,
-            IpcMessage operation, string? id)
+        async Task<ConsoleDeviceList> Authorized(Guid vmId, HttpContext context, ConsoleDirectory directory,
+            IpcMessage operation, Func<DeviceRequest, Task<ConsoleDeviceList>> run)
         {
-            var (grant, canChange) = await AuthorizeAsync(vmId, context, directory, operation);
+            using var request = await AuthorizeAsync(vmId, context, directory, operation);
+            try { return await run(request); }
+            catch (OperationCanceledException) when (request.Token.IsCancellationRequested && !context.RequestAborted.IsCancellationRequested)
+            { throw new UnauthorizedAccessException(L.Get("Device_Unauthorized")); }
+        }
+
+        Task<ConsoleDeviceList> Device(Guid vmId, HttpContext context, ConsoleDirectory directory,
+            IpcMessage operation, string? id) => Authorized(vmId, context, directory, operation, request =>
+        {
             var cameraTemp = operation == IpcMessage.CameraStop ? CameraTemp(options) : null;
             cameraTemp?.Prune();
             var discovery = context.RequestServices.GetService<ConsoleIpcDiscovery>();
-            var result = await ConsoleDeviceClient.Call(vmId, grant.Subject, 2, operation, id, context.RequestAborted, discovery: discovery);
-            return result with { CanChange = result.CanChange && canChange };
-        }
+            return request.Call(vmId, operation, id, discovery);
+        });
 
-        async Task<ConsoleDeviceList> StartCameraFile(Guid vmId, HttpContext context, ConsoleDirectory directory)
+        async Task<ConsoleDeviceList> StartCameraFile(Guid vmId, HttpContext context, DeviceRequest request)
         {
-            var (grant, canChange) = await AuthorizeAsync(vmId, context, directory, IpcMessage.CameraStartFile);
+            var resolver = context.RequestServices.GetService<LocalPathResolver>() ?? LocalPathResolver.Default;
             string mediaPath;
             bool uploadedTemp = false;
             if (context.Request.HasFormContentType)
@@ -73,7 +133,7 @@ internal static class ConsoleDeviceEndpoints
                 {
                     MultipartBodyLengthLimit = maxMultipartBodyBytes
                 }));
-                var form = await context.Request.ReadFormAsync(context.RequestAborted);
+                var form = await context.Request.ReadFormAsync(request.Token);
                 var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
                 if (file == null || file.Length <= 0 || file.Length > MaxCameraFileBytes)
                     throw new ArgumentException(L.Get("Device_CameraInvalidFile"));
@@ -87,7 +147,7 @@ internal static class ConsoleDeviceEndpoints
                 try
                 {
                     await using (created.Stream)
-                        await file.CopyToAsync(created.Stream, context.RequestAborted);
+                        await file.CopyToAsync(created.Stream, request.Token);
                 }
                 catch
                 {
@@ -98,29 +158,31 @@ internal static class ConsoleDeviceEndpoints
             else
             {
                 CameraFilePathRequest? body = null;
-                try { body = await JsonSerializer.DeserializeAsync<CameraFilePathRequest>(context.Request.Body, new JsonSerializerOptions(JsonSerializerDefaults.Web), context.RequestAborted); }
+                try { body = await JsonSerializer.DeserializeAsync<CameraFilePathRequest>(context.Request.Body, new JsonSerializerOptions(JsonSerializerDefaults.Web), request.Token); }
                 catch (JsonException) { throw new ArgumentException(L.Get("Device_CameraPathRequired")); }
                 string rawPath = (body?.Path ?? string.Empty).Trim();
                 if (string.IsNullOrWhiteSpace(rawPath))
                     throw new ArgumentException(L.Get("Device_CameraPathRequired"));
-                mediaPath = LocalFilePaths.Normalize(rawPath);
+                mediaPath = LocalFilePaths.Normalize(rawPath, resolver);
                 string ext = Path.GetExtension(mediaPath);
                 if (!AllowedCameraExtensions.Contains(ext))
                     throw new ArgumentException(L.Get("Device_CameraUnsupportedExt"));
-                if (!File.Exists(mediaPath))
-                    throw new KeyNotFoundException(L.Get("Device_CameraFileNotFound"));
             }
 
             try
             {
+                request.Token.ThrowIfCancellationRequested();
                 using var stream = uploadedTemp
                     ? CameraTemp(options).OpenRead(mediaPath)
                     : new FileStream(mediaPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                if (!uploadedTemp) resolver.RequireLocal(stream.SafeFileHandle, mediaPath);
                 var discovery = context.RequestServices.GetService<ConsoleIpcDiscovery>();
-                var result = await ConsoleDeviceClient.Call(vmId, grant.Subject, 2, IpcMessage.CameraStartFile, null, context.RequestAborted, stream, discovery);
+                var result = await request.Call(vmId, IpcMessage.CameraStartFile, null, discovery, stream);
                 if (uploadedTemp) CameraTemp(options).Prune(mediaPath);
-                return result with { CanChange = result.CanChange && canChange };
+                return result;
             }
+            catch (IOException error) when (!uploadedTemp && error is FileNotFoundException or DirectoryNotFoundException)
+            { throw new KeyNotFoundException(L.Get("Device_CameraFileNotFound")); }
             catch
             {
                 if (uploadedTemp) { try { CameraTemp(options).TryDelete(mediaPath); } catch { } }
@@ -138,6 +200,6 @@ internal static class ConsoleDeviceEndpoints
             api.MapPost(path + route, (Guid vmId, Selection selection, HttpContext ctx, ConsoleDirectory directory) =>
                 Device(vmId, ctx, directory, op, selection.Id));
         api.MapPost(path + "camera/startFile", (Guid vmId, HttpContext ctx, ConsoleDirectory directory) =>
-            StartCameraFile(vmId, ctx, directory));
+            Authorized(vmId, ctx, directory, IpcMessage.CameraStartFile, request => StartCameraFile(vmId, ctx, request)));
     }
 }

@@ -1176,7 +1176,7 @@ public sealed partial class ConsoleWindow
         }
         finally
         {
-            await worker.InvokeAsync<object?>(() => { readback.Dispose(); return null; });
+            readback.Dispose();
         }
     }
 

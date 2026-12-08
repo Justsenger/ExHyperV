@@ -182,7 +182,7 @@ public sealed class ConsoleMediaAndSerialTests
         // console_sessions exposes serialSessions too!
         var consoleSessions = new ConsoleSessions(objects, (_, _) => new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, false, false));
         var suite = new ConsoleToolSuite(consoleSessions, serialSessions: serialSessions);
-        var listed = ToolReply.Normalize(suite.Session.ListSessions());
+        var listed = ToolReply.Normalize(await suite.Session.ListSessions());
         Assert.AreEqual(1, listed.StructuredContent!.Value.GetProperty("data").GetProperty("serialSessions").GetArrayLength());
 
         await serialTools.Disconnect(sId2);

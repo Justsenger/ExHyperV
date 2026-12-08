@@ -490,6 +490,9 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Iso_SourceNotFound" xml:space="preserve">
     <value>Host file or directory not found: {0}</value>
   </data>
+  <data name="Iso_SourceOpenFailed" xml:space="preserve">
+    <value>Could not safely open the host file or directory: {0}</value>
+  </data>
   <data name="Iso_NoFilesFound" xml:space="preserve">
     <value>No regular files were found under the specified paths.</value>
   </data>
@@ -2553,6 +2556,9 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   </data>
   <data name="Local_StatePathReparse" xml:space="preserve">
     <value>State path cannot be a reparse point.</value>
+  </data>
+  <data name="Local_StateInsecureOwnerOrAcl" xml:space="preserve">
+    <value>The state directory has an untrusted owner or grants write access to an untrusted account.</value>
   </data>
   <data name="Task_LockTimeout" xml:space="preserve">
     <value>Timed out waiting for the task store lock.</value>

@@ -230,8 +230,24 @@ public sealed class VmKvpAndIsoToolsTests
                 allowedSourceRoots: [dirA, dirB]);
             var junctionTools = new VmIsoTools(junctionDeliveries, static () => { });
 
-            // A directory junction inside dirA pointing to secretDir must NOT bypass allowedSourceRoots.
+            // A verified source pins the directory that would have to move before a junction could replace it.
             string junctionPath = Path.Combine(dirA, "escaped-junction");
+            string movedPath = Path.Combine(dirA, "original-source");
+            Directory.CreateDirectory(junctionPath);
+            string viaJunctionFile = Path.Combine(junctionPath, "id_rsa");
+            File.WriteAllText(viaJunctionFile, "inside source");
+            using (var verified = LocalFilePaths.OpenIsoSource(viaJunctionFile, [dirA]))
+            {
+                try { Directory.Move(junctionPath, movedPath); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                Assert.IsFalse(Directory.Exists(movedPath));
+                using var input = new StreamReader(verified.OpenRead());
+                Assert.AreEqual("inside source", input.ReadToEnd());
+            }
+
+            // After releasing the handles, replace the directory and submit the same source path again.
+            Directory.Move(junctionPath, movedPath);
             using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{junctionPath}\" \"{secretDir}\"")
             {
                 CreateNoWindow = true,
@@ -245,9 +261,9 @@ public sealed class VmKvpAndIsoToolsTests
             }
             try
             {
-                string viaJunctionFile = Path.Combine(junctionPath, "id_rsa");
                 Assert.IsTrue(File.Exists(viaJunctionFile));
                 var junctionDenied = ToolReply.Normalize(await junctionTools.MountFiles(vmId, [viaJunctionFile]));
+                Assert.AreEqual("AccessDenied", junctionDenied.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
                 Assert.IsFalse(packagedSecret, "严禁将白名单外通过联接引入的机密文件拷入暂存目录。");
                 Assert.IsTrue(junctionDenied.IsError, "通过目录联接穿越白名单沙箱的文件必须被拒绝打包。");
             }

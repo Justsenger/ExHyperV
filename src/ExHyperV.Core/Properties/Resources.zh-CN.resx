@@ -1085,7 +1085,7 @@
     <value>创建 ISO 时必须指定源文件夹</value>
   </data>
   <data name="Error_Storage_IsoPath" xml:space="preserve">
-    <value>创建 ISO 时必须指定保存路径</value>
+    <value>请指定以 .iso 结尾的绝对路径</value>
   </data>
   <data name="Error_Storage_DirFail" xml:space="preserve">
     <value>无法创建输出目录: {0}</value>

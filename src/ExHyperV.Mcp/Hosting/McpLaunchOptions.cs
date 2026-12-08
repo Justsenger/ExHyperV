@@ -41,6 +41,10 @@ public sealed class McpLaunchOptions
             if (name is not ("--transport" or "--url" or "--toolsets" or "--profile" or "--allowed-iso-paths" or "--vm-allowlist" or "--lang"))
                 throw new ArgumentException(L.Format("Err_UnknownArg", name));
             if (++index >= args.Length) throw new ArgumentException(L.Format("Err_MissingArgValue", name));
+            if (args[index] is "--read-only" or "--text-only-vision" or "--transport" or "--url" or "--toolsets"
+                or "--profile" or "--allowed-iso-paths" or "--vm-allowlist" or "--lang" or "--verify-contracts"
+                or "--contract-fingerprint" or "--api-catalog" or "--version" or "-v" or "--help" or "-h")
+                throw new ArgumentException(L.Format("Err_MissingArgValue", name));
             if (name == "--transport") transport = args[index].ToLowerInvariant();
             else if (name == "--url") url = args[index];
             else if (name == "--allowed-iso-paths") allowedIsoArg = args[index];

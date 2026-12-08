@@ -1,12 +1,14 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
+using ExHyperV.Vmcx;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ExHyperV.Core.Tests;
@@ -15,11 +17,141 @@ namespace ExHyperV.Core.Tests;
 [TestCategory("Regression")]
 public sealed class VmImportSecurityTests
 {
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ZipChangesAfterPreviewAreRejectedBeforeImport(bool replaceWithIdenticalCopy)
+    {
+        string workspace = Directory.CreateTempSubdirectory("ExHyperV-ImportBinding-").FullName;
+        try
+        {
+            string zip = Path.Combine(workspace, "source.zip");
+            CreateImportZip(zip, "previewed");
+            var prepared = await PrepareZipPreviewAsync(zip, workspace);
+            await using var batch = prepared.Batch!;
+            Assert.IsTrue(prepared.Result.Success, prepared.Result.Error);
+            var session = batch.VirtualMachines.Single();
+            string identity = HostDiskResource.Image(zip);
+
+            if (replaceWithIdenticalCopy)
+            {
+                string original = Path.Combine(workspace, "original.zip");
+                File.Move(zip, original);
+                File.Copy(original, zip);
+                Assert.AreNotEqual(identity, HostDiskResource.Image(zip));
+                CollectionAssert.AreEqual(File.ReadAllBytes(original), File.ReadAllBytes(zip));
+            }
+            else
+            {
+                string modified = Path.Combine(workspace, "modified.zip");
+                CreateImportZip(modified, "changed");
+                File.WriteAllBytes(zip, File.ReadAllBytes(modified));
+                Assert.AreEqual(identity, HostDiskResource.Image(zip));
+            }
+
+            string target = Path.Combine(workspace, "target");
+            var result = await VmImportService.ImportAsync(session, new(VmImportGuidMode.GenerateNew)
+            {
+                ConfigurationDirectory = target,
+                DiskDirectory = target
+            });
+
+            Assert.IsFalse(result.Success);
+            Assert.AreEqual(ApiErrorKind.Conflict, result.Failure?.Kind);
+            Assert.IsFalse(session.ImportStarted);
+            Assert.IsFalse(Directory.Exists(target));
+            Assert.HasCount(0, Directory.GetFileSystemEntries(workspace, "*.importing-*"));
+        }
+        finally { Directory.Delete(workspace, recursive: true); }
+    }
+
+    [TestMethod]
+    public async Task ZipStagingRejectsJunctionAncestorsAndRollbackPreservesUnknownFiles()
+    {
+        string workspace = Directory.CreateTempSubdirectory("ExHyperV-ImportRollback-").FullName;
+        string junction = Path.Combine(workspace, "junction");
+        string target = Path.Combine(workspace, "imported");
+        string diskTarget = Path.Combine(target, "Disks");
+        bool diskTargetIsJunction = false;
+        try
+        {
+            string external = Directory.CreateDirectory(Path.Combine(workspace, "external")).FullName;
+            string externalSentinel = Path.Combine(external, "disk.vhdx");
+            File.WriteAllText(externalSentinel, "outside staging");
+            CreateJunction(junction, external);
+            string zip = Path.Combine(workspace, "source.zip");
+            CreateImportZip(zip, "previewed");
+            var prepared = await PrepareZipPreviewAsync(zip, workspace);
+            await using var batch = prepared.Batch!;
+            Assert.IsTrue(prepared.Result.Success, prepared.Result.Error);
+            var session = batch.VirtualMachines.Single();
+
+            session.TargetConfigurationRoot = Path.Combine(junction, "imported");
+            session.TargetDiskRoot = session.TargetConfigurationRoot;
+            using (var source = File.OpenRead(zip))
+                await Assert.ThrowsExactlyAsync<IOException>(() =>
+                    VmImportService.ExtractArchiveToTargetStagingAsync(session, source, null, CancellationToken.None));
+            CollectionAssert.AreEqual(new[] { externalSentinel }, Directory.GetFileSystemEntries(external));
+            Assert.AreEqual("outside staging", File.ReadAllText(externalSentinel));
+
+            session.TargetConfigurationRoot = target;
+            session.TargetDiskRoot = diskTarget;
+            using (var source = File.OpenRead(zip))
+                await VmImportService.ExtractArchiveToTargetStagingAsync(session, source, null, CancellationToken.None);
+            VmImportService.CommitZipStaging(session);
+
+            string trackedConfig = session.MainConfigurationPath;
+            string original = Path.Combine(workspace, "original.vmcx");
+            File.Move(trackedConfig, original);
+            File.WriteAllText(trackedConfig, "replacement at tracked path");
+            string unknown = Path.Combine(target, "unknown.txt");
+            File.WriteAllText(unknown, "untracked");
+            string originalDisks = Path.Combine(workspace, "original-disks");
+            Directory.Move(diskTarget, originalDisks);
+            CreateJunction(diskTarget, external);
+            diskTargetIsJunction = true;
+
+            await session.DisposeAsync();
+            Assert.AreEqual(VmImportCleanupState.Failed, session.CleanupState);
+            Assert.IsFalse(File.Exists(Path.Combine(target, "metadata.txt")));
+            Assert.IsTrue(File.GetAttributes(diskTarget).HasFlag(FileAttributes.ReparsePoint));
+            Assert.AreEqual("previewed", File.ReadAllText(Path.Combine(originalDisks, "disk.vhdx")));
+            Assert.AreEqual("replacement at tracked path", File.ReadAllText(trackedConfig));
+            Assert.AreEqual("previewed", File.ReadAllText(original));
+            Assert.AreEqual("untracked", File.ReadAllText(unknown));
+            Assert.AreEqual("outside staging", File.ReadAllText(externalSentinel));
+        }
+        finally
+        {
+            if (Directory.Exists(junction)) Directory.Delete(junction, recursive: false);
+            if (diskTargetIsJunction) Directory.Delete(diskTarget, recursive: false);
+            Directory.Delete(workspace, recursive: true);
+        }
+    }
+
+    private static Task<VmImportPreparationResult> PrepareZipPreviewAsync(string zip, string workspace)
+        => VmImportService.PreparePreviewsCoreAsync(zip, new() { TemporaryDirectory = workspace },
+            VmImportPlacementMode.HostDirectories,
+            // The archive and staging are real. The fixture substitutes the native VMCX parser.
+            path => [new VmcxNode { Path = "/configuration/properties/name", IsValue = true,
+                Type = "String", Value = File.ReadAllText(path) }], null, CancellationToken.None);
+
+    private static void CreateImportZip(string path, string contents)
+    {
+        using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
+        using (var configuration = new StreamWriter(archive.CreateEntry($"Virtual Machines/{Guid.NewGuid():D}.vmcx").Open()))
+            configuration.Write(contents);
+        using (var disk = new StreamWriter(archive.CreateEntry("Virtual Hard Disks/disk.vhdx").Open()))
+            disk.Write(contents);
+        using var metadata = new StreamWriter(archive.CreateEntry("metadata.txt").Open());
+        metadata.Write(contents);
+    }
+
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CreateHardLinkW(string lpFileName, string lpExistingFileName, nint lpSecurityAttributes);
 
-    private static byte[] BuildSyntheticVhdx(string? parentRelativePath = null)
+    internal static byte[] BuildSyntheticVhdx(string? parentRelativePath = null)
     {
         // Minimal 320 KiB layout matching ReadVhdxMetadataAsync:
         // [0..8): "vhdxfile"

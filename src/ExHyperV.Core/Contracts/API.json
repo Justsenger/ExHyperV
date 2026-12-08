@@ -3,7 +3,7 @@
   "version": "2.0.0-Alpha",
   "source": {
     "revision": null,
-    "contentSha256": "e5c413b575f858323719e281f7f1799b2acedcfa4fdd720a3db042c27b9a85b0"
+    "contentSha256": "96026630d4b7394bb4ab6d46fc0309f49d8d7d200cce38173f22f3be121cf108"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -65826,7 +65826,7 @@
           "source": "Management/VirtualMachines/Processor/CpuAffinityService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 227,
+          "order": 235,
           "signature": "public static async Task\u003CStartupApplyStatus\u003E ApplySavedAffinityAfterStartAsync(Guid vmId, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-f8d0e17de2ab6736\u0022\u003EStartupApplyStatus\u003C/a\u003E\u0026gt; ApplySavedAffinityAfterStartAsync(Guid vmId, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -65896,7 +65896,7 @@
           "source": "Management/VirtualMachines/Processor/CpuAffinityService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 279,
+          "order": 287,
           "signature": "public static async Task\u003CList\u003Cint\u003E\u003E GetCpuAffinityAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;List\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E\u0026gt;\u0026gt; GetCpuAffinityAsync(Guid vmId);",
           "presentation": {
@@ -65960,7 +65960,7 @@
           "source": "Management/VirtualMachines/Processor/CpuAffinityService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 301,
+          "order": 309,
           "signature": "public static async Task\u003CApiResponse\u003CAffinityState\u003E\u003E ReadStateAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-47fadfc26c8a17d2\u0022\u003EAffinityState\u003C/a\u003E\u0026gt;\u0026gt; ReadStateAsync(Guid vmId);",
           "presentation": {
@@ -73308,7 +73308,7 @@
           "source": "Management/Host/Storage/HostDiskService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 685,
+          "order": 701,
           "signature": "public static async Task\u003CApiResponse\u003Cchar\u003E\u003E AssignPartitionDriveLetterAsync(HostPartitionReference partition, char driveLetter);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Echar\u003C/span\u003E\u0026gt;\u0026gt; AssignPartitionDriveLetterAsync(\u003Ca href=\u0022#api-7c77af8af6b14c8a\u0022\u003EHostPartitionReference\u003C/a\u003E partition, \u003Cspan class=\u0022keyword\u0022\u003Echar\u003C/span\u003E driveLetter);",
           "presentation": {
@@ -73386,7 +73386,7 @@
           "source": "Management/Host/Storage/HostDiskService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 524,
+          "order": 540,
           "signature": "public static async Task\u003CApiResponse\u003E DismountVhdxAsync(string imagePath);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; DismountVhdxAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E imagePath);",
           "presentation": {
@@ -73746,7 +73746,7 @@
           "source": "Management/Host/Storage/HostDiskService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 303,
+          "order": 319,
           "signature": "public static Task\u003CHostDiskMountLease\u003E MountDiskImageAsync(string imagePath, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Ca href=\u0022#api-f899a0c126136eb7\u0022\u003EHostDiskMountLease\u003C/a\u003E\u0026gt; MountDiskImageAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E imagePath, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -73822,7 +73822,7 @@
           "source": "Management/Host/Storage/HostDiskService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 331,
+          "order": 347,
           "signature": "public static Task\u003CHostDiskMountLease\u003E MountVhdxAsync(string imagePath, bool readOnly = false, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Ca href=\u0022#api-f899a0c126136eb7\u0022\u003EHostDiskMountLease\u003C/a\u003E\u0026gt; MountVhdxAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E imagePath, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E readOnly = \u003Cspan class=\u0022keyword\u0022\u003Efalse\u003C/span\u003E, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -73902,7 +73902,7 @@
           "source": "Management/Host/Storage/HostDiskService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 722,
+          "order": 738,
           "signature": "public static async Task\u003CApiResponse\u003E RemovePartitionAccessPathAsync(HostPartitionReference partition, char driveLetter);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; RemovePartitionAccessPathAsync(\u003Ca href=\u0022#api-7c77af8af6b14c8a\u0022\u003EHostPartitionReference\u003C/a\u003E partition, \u003Cspan class=\u0022keyword\u0022\u003Echar\u003C/span\u003E driveLetter);",
           "presentation": {
@@ -74133,7 +74133,7 @@
           "source": "Management/Host/Storage/HostDiskService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 278,
+          "order": 281,
           "signature": "public static async Task\u003CApiResponse\u003E SetDiskReadOnlyAsync(HostDiskReference disk, bool isReadOnly);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; SetDiskReadOnlyAsync(\u003Ca href=\u0022#api-b7abecd5b9d2180e\u0022\u003EHostDiskReference\u003C/a\u003E disk, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E isReadOnly);",
           "presentation": {
@@ -76592,7 +76592,7 @@
           "source": "Management/Host/Pcie/HostPcieService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 847,
+          "order": 849,
           "signature": "public static Task\u003CApiResponse\u003E ExecutePCIeOperationAsync(PcieAssignmentTarget target, PcieAssignmentTarget current, string instanceId, string path, IProgress\u003Cstring\u003E? progress = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ExecutePCIeOperationAsync(\u003Ca href=\u0022#api-dbd5c750f9191760\u0022\u003EPcieAssignmentTarget\u003C/a\u003E target, \u003Ca href=\u0022#api-dbd5c750f9191760\u0022\u003EPcieAssignmentTarget\u003C/a\u003E current, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E instanceId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E path, IProgress\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -76684,7 +76684,7 @@
           "source": "Management/Host/Pcie/HostPcieService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 242,
+          "order": 244,
           "signature": "public static async Task\u003CApiResponse\u003CList\u003CControllerDisk\u003E\u003E\u003E GetControllerDisksAsync(string controllerInstanceId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;List\u0026lt;\u003Ca href=\u0022#api-300a4de29fad713b\u0022\u003EControllerDisk\u003C/a\u003E\u0026gt;\u0026gt;\u0026gt; GetControllerDisksAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E controllerInstanceId);",
           "presentation": {
@@ -76757,7 +76757,7 @@
           "source": "Management/Host/Pcie/HostPcieService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 311,
+          "order": 313,
           "signature": "public static Task\u003CApiResponse\u003CPcieHostInfo\u003E\u003E GetPCIeInfoAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-8c62d8d2a672175b\u0022\u003EPcieHostInfo\u003C/a\u003E\u0026gt;\u0026gt; GetPCIeInfoAsync();",
           "presentation": {
@@ -95823,7 +95823,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1112,
+          "order": 1118,
           "signature": "public static async Task\u003CApiResponse\u003Cbool\u003E\u003E GetCheckpointsEnabledAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt;\u0026gt; GetCheckpointsEnabledAsync(Guid vmId);",
           "presentation": {
@@ -95887,7 +95887,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1127,
+          "order": 1133,
           "signature": "public static VmModificationCondition GetCheckpointsEnabledModificationCondition(bool available, VmState state);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-93e367f9b5bd2a37\u0022\u003EVmModificationCondition\u003C/a\u003E GetCheckpointsEnabledModificationCondition(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E available, \u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E state);",
           "presentation": {
@@ -96245,7 +96245,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1134,
+          "order": 1140,
           "signature": "public static Task\u003CApiResponse\u003E SetCheckpointsEnabledAsync(Guid vmId, bool enabled);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; SetCheckpointsEnabledAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E enabled);",
           "presentation": {
@@ -100706,7 +100706,7 @@
           "source": "Management/VirtualMachines/Instances/Deletion/VmDeleteService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 74,
+          "order": 75,
           "signature": "public static Task\u003CVmDeletionResult\u003E DeleteVmAsync(string vmName, Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Ca href=\u0022#api-ca976d50d35e3e64\u0022\u003EVmDeletionResult\u003C/a\u003E\u0026gt; DeleteVmAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E vmName, Guid vmId);",
           "presentation": {
@@ -100779,7 +100779,7 @@
           "source": "Management/VirtualMachines/Instances/Deletion/VmDeleteService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 39,
+          "order": 40,
           "signature": "public static async Task\u003CApiResponse\u003CPurgePreview\u003E\u003E PreviewPurgeAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-a806775d80fa93ae\u0022\u003EPurgePreview\u003C/a\u003E\u0026gt;\u0026gt; PreviewPurgeAsync(Guid vmId);",
           "presentation": {
@@ -100844,7 +100844,7 @@
           "source": "Management/VirtualMachines/Instances/Deletion/VmDeleteService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 170,
+          "order": 171,
           "signature": "public static Task\u003CVmDeletionResult\u003E PurgeVmAsync(string vmName, Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Ca href=\u0022#api-ca976d50d35e3e64\u0022\u003EVmDeletionResult\u003C/a\u003E\u0026gt; PurgeVmAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E vmName, Guid vmId);",
           "presentation": {
@@ -100951,7 +100951,7 @@
           "source": "Management/VirtualMachines/Instances/Deletion/VmDeleteService.cs",
           "kind": "\u4E3B\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 15,
+          "order": 16,
           "signature": "public PurgePreview(string? ConfigDirectory, bool DeletesConfigDirectory, List\u003Cstring\u003E ConfigFiles, List\u003Cstring\u003E DiskFiles);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-a806775d80fa93ae\u0022\u003EPurgePreview\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? ConfigDirectory, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E DeletesConfigDirectory, List\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; ConfigFiles, List\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; DiskFiles);",
           "presentation": {
@@ -101008,7 +101008,7 @@
           "source": "Management/VirtualMachines/Instances/Deletion/VmDeleteService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 16,
+          "order": 17,
           "signature": "public string? ConfigDirectory { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? ConfigDirectory { get; init; }",
           "presentation": {
@@ -101065,7 +101065,7 @@
           "source": "Management/VirtualMachines/Instances/Deletion/VmDeleteService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 18,
+          "order": 19,
           "signature": "public List\u003Cstring\u003E ConfigFiles { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E List\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; ConfigFiles { get; init; }",
           "presentation": {
@@ -101122,7 +101122,7 @@
           "source": "Management/VirtualMachines/Instances/Deletion/VmDeleteService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 17,
+          "order": 18,
           "signature": "public bool DeletesConfigDirectory { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E DeletesConfigDirectory { get; init; }",
           "presentation": {
@@ -101179,7 +101179,7 @@
           "source": "Management/VirtualMachines/Instances/Deletion/VmDeleteService.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 24,
+          "order": 25,
           "signature": "public IReadOnlyList\u003Cstring\u003E DiskDependencyIssues { get; init; } = Array.Empty\u003Cstring\u003E();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; DiskDependencyIssues { get; init; } = Array.Empty\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt;();",
           "presentation": {
@@ -101236,7 +101236,7 @@
           "source": "Management/VirtualMachines/Instances/Deletion/VmDeleteService.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 19,
+          "order": 20,
           "signature": "public List\u003Cstring\u003E DiskFiles { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E List\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; DiskFiles { get; init; }",
           "presentation": {
@@ -101293,7 +101293,7 @@
           "source": "Management/VirtualMachines/Instances/Deletion/VmDeleteService.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 22,
+          "order": 23,
           "signature": "public IReadOnlyList\u003Cstring\u003E RetainedDiskFiles { get; init; } = Array.Empty\u003Cstring\u003E();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; RetainedDiskFiles { get; init; } = Array.Empty\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt;();",
           "presentation": {
@@ -113860,7 +113860,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 118,
+          "order": 123,
           "signature": "public ValueTask DisposeAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E ValueTask DisposeAsync();",
           "presentation": {
@@ -113917,7 +113917,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 114,
+          "order": 119,
           "signature": "public string? CleanupError { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? CleanupError { get; }",
           "presentation": {
@@ -113974,7 +113974,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 110,
+          "order": 115,
           "signature": "public VmImportCleanupState CleanupState { get; } = VmImportCleanupState.Pending;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-919fbe6209ea2900\u0022\u003EVmImportCleanupState\u003C/a\u003E CleanupState { get; } = \u003Ca href=\u0022#api-919fbe6209ea2900\u0022\u003EVmImportCleanupState\u003C/a\u003E.Pending;",
           "presentation": {
@@ -114033,7 +114033,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 104,
+          "order": 107,
           "signature": "public required VmImportPlacementMode PlacementMode { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E required \u003Ca href=\u0022#api-6d79ba6e0fb88a01\u0022\u003EVmImportPlacementMode\u003C/a\u003E PlacementMode { get; init; }",
           "presentation": {
@@ -114092,7 +114092,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 112,
+          "order": 117,
           "signature": "public IReadOnlyList\u003Cstring\u003E RetainedPaths { get; } = [];",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; RetainedPaths { get; } = [];",
           "presentation": {
@@ -114149,7 +114149,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 102,
+          "order": 105,
           "signature": "public required VmImportSourceKind SourceKind { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E required \u003Ca href=\u0022#api-e60536341907c3b7\u0022\u003EVmImportSourceKind\u003C/a\u003E SourceKind { get; init; }",
           "presentation": {
@@ -114208,7 +114208,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 100,
+          "order": 103,
           "signature": "public required string SourcePath { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E required \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E SourcePath { get; init; }",
           "presentation": {
@@ -114265,7 +114265,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 106,
+          "order": 109,
           "signature": "public IReadOnlyList\u003CVmImportSession\u003E VirtualMachines { get; } = [];",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-eeb2c99295cf89c9\u0022\u003EVmImportSession\u003C/a\u003E\u0026gt; VirtualMachines { get; } = [];",
           "presentation": {
@@ -115564,7 +115564,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 26,
+          "order": 27,
           "signature": "public static string? GetPreviewError(IEnumerable\u003CVmImportPreview\u003E previews);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? GetPreviewError(IEnumerable\u0026lt;\u003Ca href=\u0022#api-db92ad11e50deda7\u0022\u003EVmImportPreview\u003C/a\u003E\u0026gt; previews);",
           "presentation": {
@@ -115628,7 +115628,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 221,
+          "order": 238,
           "signature": "public static async Task\u003CVmImportResult\u003E ImportAsync(VmImportSession session, VmImportOptions options, IProgress\u003Cint\u003E? progress = null, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-8e5a833b3845c549\u0022\u003EVmImportResult\u003C/a\u003E\u0026gt; ImportAsync(\u003Ca href=\u0022#api-eeb2c99295cf89c9\u0022\u003EVmImportSession\u003C/a\u003E session, \u003Ca href=\u0022#api-7dca25c06b2f128b\u0022\u003EVmImportOptions\u003C/a\u003E options, IProgress\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -115713,7 +115713,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 362,
+          "order": 386,
           "signature": "public static async Task\u003CApiResponse\u003E PrepareBatchImportAsync(VmImportBatchSession batch, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; PrepareBatchImportAsync(\u003Ca href=\u0022#api-89518e59536dbfc5\u0022\u003EVmImportBatchSession\u003C/a\u003E batch, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -115783,7 +115783,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 77,
+          "order": 78,
           "signature": "public static Task\u003CVmImportPreparationResult\u003E PreparePreviewsAsync(string sourcePath, VmImportPlacementMode placementMode, IProgress\u003C(int Current, int Total)\u003E? progress = null, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Ca href=\u0022#api-3a7a2c1f20362d6e\u0022\u003EVmImportPreparationResult\u003C/a\u003E\u0026gt; PreparePreviewsAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E sourcePath, \u003Ca href=\u0022#api-6d79ba6e0fb88a01\u0022\u003EVmImportPlacementMode\u003C/a\u003E placementMode, IProgress\u0026lt;(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Current, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Total)\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -115861,7 +115861,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 92,
+          "order": 93,
           "signature": "public static async Task\u003CVmImportPreparationResult\u003E PreparePreviewsAsync(string sourcePath, VmImportArchiveOptions archiveOptions, VmImportPlacementMode placementMode, IProgress\u003C(int Current, int Total)\u003E? progress = null, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-3a7a2c1f20362d6e\u0022\u003EVmImportPreparationResult\u003C/a\u003E\u0026gt; PreparePreviewsAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E sourcePath, \u003Ca href=\u0022#api-c111a8996844ae5b\u0022\u003EVmImportArchiveOptions\u003C/a\u003E archiveOptions, \u003Ca href=\u0022#api-6d79ba6e0fb88a01\u0022\u003EVmImportPlacementMode\u003C/a\u003E placementMode, IProgress\u0026lt;(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Current, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Total)\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -115979,7 +115979,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 68,
+          "order": 71,
           "signature": "public ValueTask DisposeAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E ValueTask DisposeAsync();",
           "presentation": {
@@ -116036,7 +116036,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 61,
+          "order": 64,
           "signature": "public string? CleanupError { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? CleanupError { get; }",
           "presentation": {
@@ -116093,7 +116093,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 57,
+          "order": 60,
           "signature": "public VmImportCleanupState CleanupState { get; } = VmImportCleanupState.Pending;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-919fbe6209ea2900\u0022\u003EVmImportCleanupState\u003C/a\u003E CleanupState { get; } = \u003Ca href=\u0022#api-919fbe6209ea2900\u0022\u003EVmImportCleanupState\u003C/a\u003E.Pending;",
           "presentation": {
@@ -116152,7 +116152,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 48,
+          "order": 50,
           "signature": "public bool IsRealized { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsRealized { get; }",
           "presentation": {
@@ -116209,7 +116209,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 64,
+          "order": 67,
           "signature": "public bool OperationStateUnknown { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E OperationStateUnknown { get; }",
           "presentation": {
@@ -116266,7 +116266,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 19,
+          "order": 21,
           "signature": "public required VmImportPlacementMode PlacementMode { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E required \u003Ca href=\u0022#api-6d79ba6e0fb88a01\u0022\u003EVmImportPlacementMode\u003C/a\u003E PlacementMode { get; init; }",
           "presentation": {
@@ -116325,7 +116325,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 30,
+          "order": 32,
           "signature": "public VmImportPreview Preview { get; } = new();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-db92ad11e50deda7\u0022\u003EVmImportPreview\u003C/a\u003E Preview { get; } = \u003Cspan class=\u0022keyword\u0022\u003Enew\u003C/span\u003E();",
           "presentation": {
@@ -116384,7 +116384,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 50,
+          "order": 52,
           "signature": "public int RemovedMissingGroupCount { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E RemovedMissingGroupCount { get; }",
           "presentation": {
@@ -116441,7 +116441,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 59,
+          "order": 62,
           "signature": "public IReadOnlyList\u003Cstring\u003E RetainedPaths { get; } = [];",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; RetainedPaths { get; } = [];",
           "presentation": {
@@ -116498,7 +116498,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 17,
+          "order": 19,
           "signature": "public required VmImportSourceKind SourceKind { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E required \u003Ca href=\u0022#api-e60536341907c3b7\u0022\u003EVmImportSourceKind\u003C/a\u003E SourceKind { get; init; }",
           "presentation": {
@@ -116557,7 +116557,7 @@
           "source": "Management/VirtualMachines/Instances/Import/VmImportSession.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 15,
+          "order": 17,
           "signature": "public required string SourcePath { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E required \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E SourcePath { get; init; }",
           "presentation": {
@@ -152596,7 +152596,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.Planning.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 338,
+          "order": 347,
           "signature": "public static bool CanEditStoragePath(VmStorageAttachment? item);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E CanEditStoragePath(\u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E? item);",
           "presentation": {
@@ -152799,7 +152799,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.Maintenance.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 229,
+          "order": 233,
           "signature": "public static Task\u003CApiResponse\u003E ConvertVirtualDiskTypeAsync(Guid vmId, VmStorageAttachment drive, string targetVhdType);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ConvertVirtualDiskTypeAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E targetVhdType);",
           "presentation": {
@@ -152873,7 +152873,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.Maintenance.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 493,
+          "order": 497,
           "signature": "public static Task\u003CApiResponse\u003E DeleteAttachedMediaFileAsync(Guid vmId, VmStorageAttachment drive);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; DeleteAttachedMediaFileAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive);",
           "presentation": {
@@ -152943,7 +152943,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1333,
+          "order": 1332,
           "signature": "public static async Task\u003CApiResponse\u003CVmStorageSlot\u003E\u003E DetachPhysicalDiskAsync(Guid vmId, HostDiskInfo disk);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-cc76a9e383bed2e6\u0022\u003EVmStorageSlot\u003C/a\u003E\u0026gt;\u0026gt; DetachPhysicalDiskAsync(Guid vmId, \u003Ca href=\u0022#api-4999a42e73dce6e6\u0022\u003EHostDiskInfo\u003C/a\u003E disk);",
           "presentation": {
@@ -153014,7 +153014,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.Maintenance.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 355,
+          "order": 359,
           "signature": "public static Task\u003CApiResponse\u003E ExportDifferencingDiskAsync(Guid vmId, VmStorageAttachment drive, string destinationPath, IProgress\u003C(int StepIndex, int Percent, string Message)\u003E? progress = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ExportDifferencingDiskAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E destinationPath, IProgress\u0026lt;(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E StepIndex, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Percent, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Message)\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -153385,7 +153385,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.Planning.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 363,
+          "order": 372,
           "signature": "public static VmModificationCondition GetCompactionCondition(VmStorageAttachment item, VmState state);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-93e367f9b5bd2a37\u0022\u003EVmModificationCondition\u003C/a\u003E GetCompactionCondition(\u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E item, \u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E state);",
           "presentation": {
@@ -153747,7 +153747,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.Planning.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 354,
+          "order": 363,
           "signature": "public static VmModificationCondition GetMediaModificationCondition(VmStorageAttachment item, VmState state);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-93e367f9b5bd2a37\u0022\u003EVmModificationCondition\u003C/a\u003E GetMediaModificationCondition(\u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E item, \u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E state);",
           "presentation": {
@@ -153819,7 +153819,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.Planning.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 386,
+          "order": 395,
           "signature": "public static string? GetMediaPathError(string? newPath);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? GetMediaPathError(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? newPath);",
           "presentation": {
@@ -153946,7 +153946,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.Planning.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 379,
+          "order": 388,
           "signature": "public static VmModificationCondition GetRemovalCondition(VmStorageAttachment item, VmState state);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-93e367f9b5bd2a37\u0022\u003EVmModificationCondition\u003C/a\u003E GetRemovalCondition(\u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E item, \u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E state);",
           "presentation": {
@@ -154365,7 +154365,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.Maintenance.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 77,
+          "order": 81,
           "signature": "public static Task\u003CApiResponse\u003CVmResizeSafety\u003E\u003E InspectResizeSafetyAsync(Guid vmId, VmStorageAttachment drive);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-6253982a4eaa2e64\u0022\u003EVmResizeSafety\u003C/a\u003E\u0026gt;\u0026gt; InspectResizeSafetyAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive);",
           "presentation": {
@@ -154436,7 +154436,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.Maintenance.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 378,
+          "order": 382,
           "signature": "public static Task\u003CApiResponse\u003E MergeDifferencingDiskAsync(Guid vmId, VmStorageAttachment drive, string targetAncestorPath, IProgress\u003C(int StepIndex, int Percent, string Message)\u003E? progress = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; MergeDifferencingDiskAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E targetAncestorPath, IProgress\u0026lt;(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E StepIndex, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Percent, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Message)\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -154596,7 +154596,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1231,
+          "order": 1229,
           "signature": "public static Task\u003CApiResponse\u003E ModifyDvdDrivePathAsync(Guid vmId, VmStorageAttachment drive, string newIsoPath);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ModifyDvdDrivePathAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E newIsoPath);",
           "presentation": {
@@ -154670,7 +154670,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 1240,
+          "order": 1238,
           "signature": "public static Task\u003CApiResponse\u003E ModifyHardDrivePathAsync(Guid vmId, VmStorageAttachment drive, string newPath);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ModifyHardDrivePathAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E newPath);",
           "presentation": {
@@ -154824,7 +154824,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.Maintenance.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 319,
+          "order": 323,
           "signature": "public static Task\u003CApiResponse\u003E ReconnectParentDiskAsync(Guid vmId, VmStorageAttachment drive, string newParentPath, bool ignoreIdMismatch);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ReconnectParentDiskAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E newParentPath, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E ignoreIdMismatch);",
           "presentation": {
@@ -154977,7 +154977,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.Maintenance.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 167,
+          "order": 171,
           "signature": "public static Task\u003CApiResponse\u003E ResizeVirtualDiskAsync(Guid vmId, VmStorageAttachment drive, long newSizeGiB);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ResizeVirtualDiskAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E newSizeGiB);",
           "presentation": {
@@ -155119,7 +155119,7 @@
           "source": "Management/VirtualMachines/Storage/VmStorageService.Maintenance.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 245,
+          "order": 249,
           "signature": "public static Task\u003CApiResponse\u003E UpgradeVhdToVhdxAsync(Guid vmId, VmStorageAttachment drive, IProgress\u003Cint\u003E? progress = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; UpgradeVhdToVhdxAsync(Guid vmId, \u003Ca href=\u0022#api-5f84f3e0c5a86728\u0022\u003EVmStorageAttachment\u003C/a\u003E drive, IProgress\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -169549,7 +169549,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 600,
+          "order": 614,
           "signature": "public string DeviceType { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E DeviceType { get; }",
           "presentation": {
@@ -169604,7 +169604,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 598,
+          "order": 612,
           "signature": "public string Instance { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Instance { get; }",
           "presentation": {
@@ -169659,7 +169659,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 602,
+          "order": 616,
           "signature": "public string Name { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Name { get; }",
           "presentation": {
@@ -169714,7 +169714,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 596,
+          "order": 610,
           "signature": "public int Number { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Number { get; }",
           "presentation": {
@@ -169802,7 +169802,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 586,
+          "order": 600,
           "signature": "GpuPartition = 2",
           "signatureHtml": "GpuPartition = \u003Cspan class=\u0022literal\u0022\u003E2\u003C/span\u003E",
           "presentation": {
@@ -169859,7 +169859,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 582,
+          "order": 596,
           "signature": "NetworkAdapter = 0",
           "signatureHtml": "NetworkAdapter = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E",
           "presentation": {
@@ -169916,7 +169916,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 588,
+          "order": 602,
           "signature": "PcieDevice = 3",
           "signatureHtml": "PcieDevice = \u003Cspan class=\u0022literal\u0022\u003E3\u003C/span\u003E",
           "presentation": {
@@ -169973,7 +169973,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 584,
+          "order": 598,
           "signature": "ScsiController = 1",
           "signatureHtml": "ScsiController = \u003Cspan class=\u0022literal\u0022\u003E1\u003C/span\u003E",
           "presentation": {
@@ -170063,7 +170063,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 121,
+          "order": 133,
           "signature": "public VmcxEditSession BeginEdit();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-0dd8fc721201a6a9\u0022\u003EVmcxEditSession\u003C/a\u003E BeginEdit();",
           "presentation": {
@@ -170120,7 +170120,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 110,
+          "order": 122,
           "signature": "public IReadOnlyList\u003CVmcxEntry\u003E Find(string path);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E\u0026gt; Find(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E path);",
           "presentation": {
@@ -170182,7 +170182,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 114,
+          "order": 126,
           "signature": "public IReadOnlyList\u003CVmcxEntry\u003E GetChildren(VmcxEntry parent);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E\u0026gt; GetChildren(\u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E parent);",
           "presentation": {
@@ -170246,7 +170246,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 127,
+          "order": 139,
           "signature": "public IReadOnlyList\u003CVmcxDevice\u003E GetDevices();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-a52eae53275a8dfa\u0022\u003EVmcxDevice\u003C/a\u003E\u0026gt; GetDevices();",
           "presentation": {
@@ -170303,7 +170303,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 77,
+          "order": 81,
           "signature": "public static VmcxDocument Read(string path);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-bf0a3c9cc5591d9f\u0022\u003EVmcxDocument\u003C/a\u003E Read(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E path);",
           "presentation": {
@@ -170367,7 +170367,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 124,
+          "order": 136,
           "signature": "public IReadOnlyList\u003Cstring\u003E Validate();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; Validate();",
           "presentation": {
@@ -170422,7 +170422,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 59,
+          "order": 61,
           "signature": "public IReadOnlyList\u003CVmcxEntry\u003E Entries { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E\u0026gt; Entries { get; }",
           "presentation": {
@@ -170479,7 +170479,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 51,
+          "order": 53,
           "signature": "public string FilePath { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E FilePath { get; }",
           "presentation": {
@@ -170534,7 +170534,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 61,
+          "order": 63,
           "signature": "public VmcxEntry Root { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E Root { get; }",
           "presentation": {
@@ -170591,7 +170591,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 57,
+          "order": 59,
           "signature": "public long SourceLength { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E SourceLength { get; }",
           "presentation": {
@@ -170646,7 +170646,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 54,
+          "order": 56,
           "signature": "public string SourceSha256 { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E SourceSha256 { get; }",
           "presentation": {
@@ -170734,7 +170734,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 630,
+          "order": 644,
           "signature": "public string? BackupPath { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? BackupPath { get; }",
           "presentation": {
@@ -170789,7 +170789,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 634,
+          "order": 648,
           "signature": "public bool OriginalIntact { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E OriginalIntact { get; }",
           "presentation": {
@@ -170844,7 +170844,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 638,
+          "order": 652,
           "signature": "public IReadOnlyList\u003Cstring\u003E RecoveryPaths { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; RecoveryPaths { get; }",
           "presentation": {
@@ -170899,7 +170899,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 636,
+          "order": 650,
           "signature": "public string? RestoreError { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? RestoreError { get; }",
           "presentation": {
@@ -170954,7 +170954,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 632,
+          "order": 646,
           "signature": "public bool TargetWasModified { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E TargetWasModified { get; }",
           "presentation": {
@@ -171042,7 +171042,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 616,
+          "order": 630,
           "signature": "public string? BackupPath { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? BackupPath { get; }",
           "presentation": {
@@ -171097,7 +171097,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 614,
+          "order": 628,
           "signature": "public bool Changed { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E Changed { get; }",
           "presentation": {
@@ -171152,7 +171152,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 612,
+          "order": 626,
           "signature": "public string FilePath { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E FilePath { get; }",
           "presentation": {
@@ -171207,7 +171207,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 618,
+          "order": 632,
           "signature": "public string OriginalSha256 { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E OriginalSha256 { get; }",
           "presentation": {
@@ -171262,7 +171262,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 620,
+          "order": 634,
           "signature": "public string ResultSha256 { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ResultSha256 { get; }",
           "presentation": {
@@ -171350,7 +171350,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 204,
+          "order": 216,
           "signature": "public VmcxEntry AddContainer(VmcxEntry parent, string key);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E AddContainer(\u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E parent, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E key);",
           "presentation": {
@@ -171418,7 +171418,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 321,
+          "order": 335,
           "signature": "public Guid AddDevice(VmcxDeviceKind kind, string? hostResource = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Guid AddDevice(\u003Ca href=\u0022#api-70be9275005910c6\u0022\u003EVmcxDeviceKind\u003C/a\u003E kind, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? hostResource = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -171484,7 +171484,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 408,
+          "order": 422,
           "signature": "public VmcxEntry AddScsiDrive(Guid scsiInstance, string mediaPath, bool optical = false, int controller = 0);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E AddScsiDrive(Guid scsiInstance, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E mediaPath, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E optical = \u003Cspan class=\u0022keyword\u0022\u003Efalse\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E controller = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E);",
           "presentation": {
@@ -171558,7 +171558,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 211,
+          "order": 223,
           "signature": "public VmcxEntry AddValue(VmcxEntry parent, string key, VmcxValue value, bool isSelector = false);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E AddValue(\u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E parent, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E key, \u003Ca href=\u0022#api-727cf80a4878b3e2\u0022\u003EVmcxValue\u003C/a\u003E value, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E isSelector = \u003Cspan class=\u0022keyword\u0022\u003Efalse\u003C/span\u003E);",
           "presentation": {
@@ -171636,7 +171636,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 252,
+          "order": 264,
           "signature": "public VmcxEditResult Commit();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-955a4f3832150289\u0022\u003EVmcxEditResult\u003C/a\u003E Commit();",
           "presentation": {
@@ -171695,7 +171695,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 180,
+          "order": 192,
           "signature": "public IReadOnlyList\u003CVmcxEntry\u003E Find(string path);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E\u0026gt; Find(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E path);",
           "presentation": {
@@ -171757,7 +171757,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 184,
+          "order": 196,
           "signature": "public IReadOnlyList\u003CVmcxEntry\u003E GetChildren(VmcxEntry parent);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E\u0026gt; GetChildren(\u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E parent);",
           "presentation": {
@@ -171821,7 +171821,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 314,
+          "order": 328,
           "signature": "public IReadOnlyList\u003CVmcxDevice\u003E GetDevices();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-a52eae53275a8dfa\u0022\u003EVmcxDevice\u003C/a\u003E\u0026gt; GetDevices();",
           "presentation": {
@@ -171878,7 +171878,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 380,
+          "order": 394,
           "signature": "public void RemoveDevice(Guid instance);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Evoid\u003C/span\u003E RemoveDevice(Guid instance);",
           "presentation": {
@@ -171938,7 +171938,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 222,
+          "order": 234,
           "signature": "public void RemoveSubtree(VmcxEntry entry);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Evoid\u003C/span\u003E RemoveSubtree(\u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E entry);",
           "presentation": {
@@ -172000,7 +172000,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 234,
+          "order": 246,
           "signature": "public void Rename(VmcxEntry entry, string key);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Evoid\u003C/span\u003E Rename(\u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E entry, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E key);",
           "presentation": {
@@ -172066,7 +172066,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 193,
+          "order": 205,
           "signature": "public void SetValue(VmcxEntry entry, VmcxValue value);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Evoid\u003C/span\u003E SetValue(\u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E entry, \u003Ca href=\u0022#api-727cf80a4878b3e2\u0022\u003EVmcxValue\u003C/a\u003E value);",
           "presentation": {
@@ -172134,7 +172134,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 244,
+          "order": 256,
           "signature": "public IReadOnlyList\u003Cstring\u003E Validate();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; Validate();",
           "presentation": {
@@ -172189,7 +172189,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 176,
+          "order": 188,
           "signature": "public IReadOnlyList\u003CVmcxEntry\u003E Entries { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-d80d4fe6c5be0ca7\u0022\u003EVmcxEntry\u003C/a\u003E\u0026gt; Entries { get; }",
           "presentation": {
@@ -172279,7 +172279,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 456,
+          "order": 470,
           "signature": "public int Id { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Id { get; }",
           "presentation": {
@@ -172334,7 +172334,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 469,
+          "order": 483,
           "signature": "public bool IsContainer { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsContainer { get; }",
           "presentation": {
@@ -172389,7 +172389,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 471,
+          "order": 485,
           "signature": "public bool IsSelector { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsSelector { get; }",
           "presentation": {
@@ -172444,7 +172444,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 461,
+          "order": 475,
           "signature": "public string Key { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Key { get; }",
           "presentation": {
@@ -172499,7 +172499,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 459,
+          "order": 473,
           "signature": "public int? ParentId { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E? ParentId { get; }",
           "presentation": {
@@ -172554,7 +172554,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 464,
+          "order": 478,
           "signature": "public string Path { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Path { get; }",
           "presentation": {
@@ -172609,7 +172609,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 467,
+          "order": 481,
           "signature": "public VmcxValue? Value { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-727cf80a4878b3e2\u0022\u003EVmcxValue\u003C/a\u003E? Value { get; }",
           "presentation": {
@@ -172699,7 +172699,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5B57\u6BB5",
           "group": "\u5B57\u6BB5\u4E0E\u5E38\u91CF",
-          "order": 649,
+          "order": 663,
           "signature": "public int HResultCode;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E HResultCode;",
           "presentation": {
@@ -172754,7 +172754,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 653,
+          "order": 667,
           "signature": "public VmcxException(string msg, int hr);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-3156373219b7a844\u0022\u003EVmcxException\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E msg, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E hr);",
           "presentation": {
@@ -172851,7 +172851,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 538,
+          "order": 552,
           "signature": "public static VmcxValue Boolean(bool value);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-727cf80a4878b3e2\u0022\u003EVmcxValue\u003C/a\u003E Boolean(\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E value);",
           "presentation": {
@@ -172913,7 +172913,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 518,
+          "order": 532,
           "signature": "public static VmcxValue Double(double value);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-727cf80a4878b3e2\u0022\u003EVmcxValue\u003C/a\u003E Double(\u003Cspan class=\u0022keyword\u0022\u003Edouble\u003C/span\u003E value);",
           "presentation": {
@@ -172975,7 +172975,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 557,
+          "order": 571,
           "signature": "public bool GetBoolean();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E GetBoolean();",
           "presentation": {
@@ -173030,7 +173030,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 548,
+          "order": 562,
           "signature": "public double GetDouble();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Edouble\u003C/span\u003E GetDouble();",
           "presentation": {
@@ -173085,7 +173085,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 542,
+          "order": 556,
           "signature": "public long GetInteger();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E GetInteger();",
           "presentation": {
@@ -173140,7 +173140,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 554,
+          "order": 568,
           "signature": "public byte[] GetRaw();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebyte\u003C/span\u003E[] GetRaw();",
           "presentation": {
@@ -173195,7 +173195,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 551,
+          "order": 565,
           "signature": "public string GetString();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E GetString();",
           "presentation": {
@@ -173250,7 +173250,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 545,
+          "order": 559,
           "signature": "public ulong GetUnsignedInteger();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E GetUnsignedInteger();",
           "presentation": {
@@ -173305,7 +173305,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 509,
+          "order": 523,
           "signature": "public static VmcxValue Integer(long value);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-727cf80a4878b3e2\u0022\u003EVmcxValue\u003C/a\u003E Integer(\u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E value);",
           "presentation": {
@@ -173367,7 +173367,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 534,
+          "order": 548,
           "signature": "public static VmcxValue Raw(ReadOnlySpan\u003Cbyte\u003E value);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-727cf80a4878b3e2\u0022\u003EVmcxValue\u003C/a\u003E Raw(ReadOnlySpan\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebyte\u003C/span\u003E\u0026gt; value);",
           "presentation": {
@@ -173429,7 +173429,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 525,
+          "order": 539,
           "signature": "public static VmcxValue String(string value);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-727cf80a4878b3e2\u0022\u003EVmcxValue\u003C/a\u003E String(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E value);",
           "presentation": {
@@ -173491,7 +173491,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 513,
+          "order": 527,
           "signature": "public static VmcxValue UnsignedInteger(ulong value);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-727cf80a4878b3e2\u0022\u003EVmcxValue\u003C/a\u003E UnsignedInteger(\u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E value);",
           "presentation": {
@@ -173553,7 +173553,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 503,
+          "order": 517,
           "signature": "public string Text { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Text { get; }",
           "presentation": {
@@ -173608,7 +173608,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 500,
+          "order": 514,
           "signature": "public VmcxValueType Type { get; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-1dcabda321eccb67\u0022\u003EVmcxValueType\u003C/a\u003E Type { get; }",
           "presentation": {
@@ -173698,7 +173698,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 492,
+          "order": 506,
           "signature": "Boolean = 8",
           "signatureHtml": "Boolean = \u003Cspan class=\u0022literal\u0022\u003E8\u003C/span\u003E",
           "presentation": {
@@ -173755,7 +173755,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 486,
+          "order": 500,
           "signature": "Double = 5",
           "signatureHtml": "Double = \u003Cspan class=\u0022literal\u0022\u003E5\u003C/span\u003E",
           "presentation": {
@@ -173812,7 +173812,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 482,
+          "order": 496,
           "signature": "Integer = 3",
           "signatureHtml": "Integer = \u003Cspan class=\u0022literal\u0022\u003E3\u003C/span\u003E",
           "presentation": {
@@ -173869,7 +173869,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 490,
+          "order": 504,
           "signature": "Raw = 7",
           "signatureHtml": "Raw = \u003Cspan class=\u0022literal\u0022\u003E7\u003C/span\u003E",
           "presentation": {
@@ -173926,7 +173926,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 488,
+          "order": 502,
           "signature": "String = 6",
           "signatureHtml": "String = \u003Cspan class=\u0022literal\u0022\u003E6\u003C/span\u003E",
           "presentation": {
@@ -173983,7 +173983,7 @@
           "source": "Management/Tools/Vmcx/Vmcx.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 484,
+          "order": 498,
           "signature": "UnsignedInteger = 4",
           "signatureHtml": "UnsignedInteger = \u003Cspan class=\u0022literal\u0022\u003E4\u003C/span\u003E",
           "presentation": {

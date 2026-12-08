@@ -45,6 +45,7 @@
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleSwapChainRenderer.Shared.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleSwapChainRenderer.Scaling.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleRenderWorker.cs" Link="Scenarios/%(Filename)%(Extension)" />
+    <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleWaveBuffers.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleSessionLifetime.cs" Link="Scenarios/ConsoleSessionLifetime.cs" />
     <Compile Include="../ExHyperV.App/UI/Shell/SingleInstanceCoordinator.cs" Link="Scenarios/SingleInstanceCoordinator.cs" />
     <Compile Remove="Diagnostics/**;Tools/**" />

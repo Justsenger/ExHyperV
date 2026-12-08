@@ -57,6 +57,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
     private bool Has(ConsoleCapabilities flag) => capabilities.HasFlag(flag);
     public event Action? Connected;
     internal event Action? InputReadinessChanged;
+    internal event Action? ViewEnded;
     internal event Action? GpuDeliveryAvailable;
     internal bool HasGpuUpgrade { get { lock (gate) return gpuUpgradeAvailable; } }
     internal bool AllowsDesktopInput(ConsoleCapabilities capability, ulong generation)
@@ -109,7 +110,11 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
         return token.CanBeCanceled ? inflight.WaitAsync(token) : inflight;
     }
 
-    private async Task<bool> TakeControlCoreAsync(bool waitForUploadChannel)
+    internal Task<bool> TakeControlAsync(CancellationToken token, Func<Func<ValueTask>, ValueTask> admitWrite) =>
+        TakeControlCoreAsync(waitForUploadChannel: true, token, admitWrite);
+
+    private async Task<bool> TakeControlCoreAsync(bool waitForUploadChannel, CancellationToken token = default,
+        Func<Func<ValueTask>, ValueTask>? admitWrite = null)
     {
         try
         {
@@ -131,9 +136,21 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
             {
                 if ((channel.Features & ConsoleIpcWire.DynamicControl) == 0)
                     return false;
+                // The viewer is checked at admission. A request already written must drain on the shared channel.
                 using var callTimeout = CancellationTokenSource.CreateLinkedTokenSource(SessionGrant);
                 callTimeout.CancelAfter(TimeSpan.FromSeconds(2));
-                using var reply = await channel.Call(IpcMessage.TakeControl, id, null, callTimeout.Token).ConfigureAwait(false);
+                Func<Func<ValueTask>, ValueTask>? writeGate = null;
+                if (admitWrite is { } admit)
+                    writeGate = write => admit(() =>
+                    {
+                        lock (gate)
+                        {
+                            if (!CanTakeControl) throw new OperationCanceledException();
+                            return write();
+                        }
+                    });
+                using var reply = await channel.Call(IpcMessage.TakeControl, id, null, callTimeout.Token,
+                    admitWrite: writeGate).ConfigureAwait(false);
                 bool accepted = reply.Flag();
                 ulong grantedGeneration = reply.ReadUInt64();
                 if (reply.BaseStream.Position != reply.BaseStream.Length)
@@ -155,7 +172,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
             {
                 OnReady();
                 if (readyTcs.Task.IsCompleted) return true;
-                using var waitTimeout = CancellationTokenSource.CreateLinkedTokenSource(SessionGrant);
+                using var waitTimeout = CancellationTokenSource.CreateLinkedTokenSource(SessionGrant, token);
                 waitTimeout.CancelAfter(TimeSpan.FromMilliseconds(800));
                 await readyTcs.Task.WaitAsync(waitTimeout.Token).ConfigureAwait(false);
                 return IsReady();
@@ -175,7 +192,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
         }
         finally
         {
-            lock (gate) pendingTakeControl = null;
+            if (admitWrite == null) lock (gate) pendingTakeControl = null;
         }
     }
     public event Action? LoginCompleted;
@@ -246,6 +263,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
         catch (Exception) { end = new(IpcFailure.Unavailable, "EXT-001"); }
         finally
         {
+            Raise(ViewEnded);
             channel?.Dispose();
             // A cancelled call may finish before the reader exits its last callback.
             if (channel != null)
@@ -405,7 +423,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
                 break;
             case IpcMessage.SessionLoginCompleted: Raise(LoginCompleted); break;
             case IpcMessage.SessionDisconnected:
-                lock (gate) { remoteEnd = new(r.ReadUInt32(), r.SafeReason()); pipe?.Dispose(); }
+                EndView(new(r.ReadUInt32(), r.SafeReason()));
                 break;
             case IpcMessage.ControlChanged:
                 var next = ConsoleIpcClient.ReadControl(r);
@@ -419,8 +437,8 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
                         ClearExtendedClipboardStateLocked();
                     }
                     control = next;
-                    if (!next.CanView) { remoteEnd = new(IpcFailure.Denied, "EXT-403"); pipe?.Dispose(); }
                 }
+                if (!next.CanView) EndView(new(IpcFailure.Denied, "EXT-403"));
                 controlChanged(next);
                 Raise(InputReadinessChanged);
                 break;
@@ -433,6 +451,20 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
                 break;
             default: ChannelPush(packet.Type, r); break;
         }
+    }
+
+    private void EndView(ConsoleDisconnectInfo info)
+    {
+        ConsoleIpcChannel? channel;
+        lock (gate)
+        {
+            remoteEnd = info;
+            control = new(false, false, control.Generation);
+            state = ConsoleConnectionState.Disconnecting;
+            channel = pipe;
+        }
+        Raise(ViewEnded);
+        channel?.Dispose();
     }
 
     private void Attach(IpcMessage type, IpcReader r)

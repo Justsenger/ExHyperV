@@ -19,6 +19,60 @@ const vmCondMod = await import(pathToFileURL(path.join(wowScriptsRoot, 'vm-condi
 const noticeMod = await import(pathToFileURL(path.join(wowScriptsRoot, 'notice-modal.js')).href);
 const storageHelpersMod = await import(pathToFileURL(path.join(wowScriptsRoot, 'devices', 'storage-helpers.js')).href);
 const { EN_DICT } = await import(pathToFileURL(path.join(wowScriptsRoot, 'i18n-en.js')).href);
+const { handleConsolePowerMessage } = await import(pathToFileURL(path.join(wowScriptsRoot, 'ui-design-app.js')).href);
+
+test('a stale console tab cannot send a power command to the selected VM', async () => {
+  const vmA = { id: 'vm-a', running: true };
+  const vmB = { id: 'vm-b', running: true };
+  const activeVms = [vmA, vmB];
+  let selectedVm = vmA;
+  const replies = [];
+  const powerCalls = [];
+  const context = {
+    activeVms,
+    appCtx: {
+      getVm: () => selectedVm,
+      emitHostAppEvent: (channel, payload) => replies.push({ channel, payload })
+    },
+    serverAdapter: { isLive: true },
+    executePowerCommand: async (vm, action) => {
+      powerCalls.push({ id: vm.id, action });
+      vm.running = false;
+    }
+  };
+  const message = {
+    from: 'host',
+    channel: 'exhyperv:console-power',
+    payload: { id: vmA.id, action: 'stop', running: false, cid: 'console-a', requestId: 'power-1' }
+  };
+
+  activeVms.shift();
+  selectedVm = vmB;
+  await handleConsolePowerMessage(message, context);
+
+  assert.deepEqual(powerCalls, []);
+  assert.equal(vmB.running, true);
+  assert.deepEqual(replies, [{
+    channel: 'exhyperv:console-power-reply',
+    payload: {
+      cid: 'console-a', requestId: 'power-1', ok: false, errorKind: 'NotFound', error: '找不到目标虚拟机'
+    }
+  }]);
+  assert.match(EN_DICT['找不到目标虚拟机'], /^[^;；·]+$/);
+
+  await handleConsolePowerMessage({ ...message, payload: { ...message.payload, id: '' } }, context);
+  assert.equal(replies.at(-1).payload.errorKind, 'NotFound');
+  assert.deepEqual(powerCalls, []);
+
+  await handleConsolePowerMessage({
+    ...message, payload: { ...message.payload, id: vmB.id, cid: 'console-b', requestId: 'power-2' }
+  }, context);
+  assert.deepEqual(powerCalls, [{ id: vmB.id, action: 'stop' }]);
+  assert.deepEqual(replies.at(-1), {
+    channel: 'exhyperv:console-power-reply',
+    payload: { cid: 'console-b', requestId: 'power-2', ok: true, running: false }
+  });
+});
 
 function walkFiles(dir, predicate = () => true, out = []) {
   if (!fs.existsSync(dir)) return out;

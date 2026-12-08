@@ -21,9 +21,6 @@ internal sealed class CoreZipArchive : IDisposable
     private string? password;
     internal IReadOnlyList<CoreZipEntry> Entries { get; }
 
-    internal static CoreZipArchive OpenRead(string path, ImportArchiveContext context)
-        => new(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read), context.Password, context);
-
     internal CoreZipArchive(Stream source, string? password, ImportArchiveContext? context = null, bool leaveOpen = false)
     {
         this.source = source;

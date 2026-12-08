@@ -337,51 +337,42 @@ public sealed class TempIsoDeliveries
                         cancellationToken.ThrowIfCancellationRequested();
                         if (string.IsNullOrWhiteSpace(rawPath))
                             throw new ArgumentException(L.Get("Iso_BlankPath"));
-                        string full = LocalFilePaths.ValidateIsoSource(rawPath.Trim(), allowedSourceRoots);
+                        using var source = LocalFilePaths.OpenIsoSource(rawPath.Trim(), allowedSourceRoots);
 
-                        if (File.Exists(full))
+                        if (!source.IsDirectory)
                         {
-                            var info = new FileInfo(full);
-                            if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
-                                throw new ArgumentException(L.Format("Iso_ReparseFileUnsupported", full));
+                            string name = Path.GetFileName(source.Path);
                             if (count + 1 > MaxFileCount)
                                 throw new ArgumentException(L.Format("Iso_MaxFilesExceeded", MaxFileCount));
-                            if (bytes + info.Length > MaxTotalBytes)
-                                throw new ArgumentException(L.Get("Iso_TotalSizeExceeded"));
 
                             string destPath;
-                            if (usedRootNames.Add(info.Name))
+                            if (usedRootNames.Add(name))
                             {
-                                destPath = Path.Combine(stagingDir, info.Name);
+                                destPath = Path.Combine(stagingDir, name);
                             }
                             else
                             {
                                 int suffix = 2;
                                 string subDir;
-                                do { subDir = Path.Combine(stagingDir, $"dup-{suffix++}"); } while (File.Exists(Path.Combine(subDir, info.Name)));
+                                do { subDir = Path.Combine(stagingDir, $"dup-{suffix++}"); } while (File.Exists(Path.Combine(subDir, name)));
                                 Directory.CreateDirectory(subDir);
-                                destPath = Path.Combine(subDir, info.Name);
+                                destPath = Path.Combine(subDir, name);
                             }
-                            CopyFileBounded(full, destPath, ref bytes, reservation, cancellationToken);
+                            CopyFileBounded(source, destPath, ref bytes, reservation, cancellationToken);
                             count++;
-                        }
-                        else if (Directory.Exists(full))
-                        {
-                            var dirInfo = new DirectoryInfo(full);
-                            if ((dirInfo.Attributes & FileAttributes.ReparsePoint) != 0)
-                                throw new ArgumentException(L.Format("Iso_ReparseDirUnsupported", full));
-                            string targetDirName = dirInfo.Name;
-                            if (!usedRootNames.Add(targetDirName))
-                            {
-                                int suffix = 2;
-                                while (!usedRootNames.Add($"{dirInfo.Name}_{suffix}")) suffix++;
-                                targetDirName = $"{dirInfo.Name}_{suffix}";
-                            }
-                            CopyDirectoryBounded(dirInfo, Path.Combine(stagingDir, targetDirName), ref count, ref bytes, reservation, 0, cancellationToken);
                         }
                         else
                         {
-                            throw new FileNotFoundException(L.Format("Iso_SourceNotFound", full), full);
+                            string name = Path.GetFileName(source.Path);
+                            if (name.Length == 0) name = source.Path[..1]; // The drive letter names a volume root in staging.
+                            string targetDirName = name;
+                            if (!usedRootNames.Add(targetDirName))
+                            {
+                                int suffix = 2;
+                                while (!usedRootNames.Add($"{name}_{suffix}")) suffix++;
+                                targetDirName = $"{name}_{suffix}";
+                            }
+                            CopyDirectoryBounded(source, Path.Combine(stagingDir, targetDirName), ref count, ref bytes, reservation, 0, cancellationToken);
                         }
                     }
 
@@ -541,10 +532,11 @@ public sealed class TempIsoDeliveries
         }
     }
 
-    public async Task<bool> EjectAsync(Guid deliveryId)
+    public async Task<bool> EjectAsync(Guid deliveryId, VmScopeGuard? scopeGuard = null, CancellationToken cancellationToken = default)
     {
-        if (objects.Get(deliveryId) is not ManagedTempIsoDelivery)
+        if (objects.Get(deliveryId) is not ManagedTempIsoDelivery delivery)
             throw new ArgumentException(L.Get("Iso_InvalidDeliveryId"));
+        if (scopeGuard is not null) await scopeGuard.DemandVmIdAsync(delivery.VmId, cancellationToken);
         await objects.ReleaseAsync(deliveryId);
         return true;
     }
@@ -603,17 +595,16 @@ public sealed class TempIsoDeliveries
     }
 
     private void CopyFileBounded(
-        string sourcePath,
+        LocalFilePaths.IsoSource source,
         string destinationPath,
         ref long totalBytes,
         DiskBudgetReservation reservation,
         CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if ((File.GetAttributes(sourcePath) & FileAttributes.ReparsePoint) != 0)
-            throw new ArgumentException(L.Format("Iso_ReparseFileUnsupported", sourcePath));
-
-        using var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan);
+        using var input = source.OpenRead();
+        if (totalBytes + input.Length > MaxTotalBytes)
+            throw new ArgumentException(L.Get("Iso_TotalSizeExceeded"));
         using var output = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920);
         byte[] buffer = new byte[81920];
         int read;
@@ -629,7 +620,7 @@ public sealed class TempIsoDeliveries
     }
 
     private void CopyDirectoryBounded(
-        DirectoryInfo source,
+        LocalFilePaths.IsoSource source,
         string destination,
         ref int fileCount,
         ref long totalBytes,
@@ -640,22 +631,24 @@ public sealed class TempIsoDeliveries
         if (depth > MaxDirectoryDepth)
             throw new ArgumentException(L.Format("Iso_MaxDepthExceeded", MaxDirectoryDepth));
         Directory.CreateDirectory(destination);
-        foreach (var file in source.GetFiles())
+        foreach (var entry in new DirectoryInfo(source.Path).EnumerateFileSystemInfos())
         {
             ct.ThrowIfCancellationRequested();
-            if ((file.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-            if (fileCount + 1 > MaxFileCount)
-                throw new ArgumentException(L.Format("Iso_MaxFilesExceeded", MaxFileCount));
-            if (totalBytes + file.Length > MaxTotalBytes)
-                throw new ArgumentException(L.Get("Iso_TotalSizeExceeded"));
-            CopyFileBounded(file.FullName, Path.Combine(destination, file.Name), ref totalBytes, reservation, ct);
-            fileCount++;
-        }
-        foreach (var sub in source.GetDirectories())
-        {
-            ct.ThrowIfCancellationRequested();
-            if ((sub.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-            CopyDirectoryBounded(sub, Path.Combine(destination, sub.Name), ref fileCount, ref totalBytes, reservation, depth + 1, ct);
+            if ((entry.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+            using var child = source.OpenChild(entry.Name);
+            if (child is null) continue;
+            string target = Path.Combine(destination, entry.Name);
+            if (child.IsDirectory)
+            {
+                CopyDirectoryBounded(child, target, ref fileCount, ref totalBytes, reservation, depth + 1, ct);
+            }
+            else
+            {
+                if (fileCount + 1 > MaxFileCount)
+                    throw new ArgumentException(L.Format("Iso_MaxFilesExceeded", MaxFileCount));
+                CopyFileBounded(child, target, ref totalBytes, reservation, ct);
+                fileCount++;
+            }
         }
     }
 

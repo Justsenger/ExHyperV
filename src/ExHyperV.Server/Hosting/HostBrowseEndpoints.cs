@@ -9,12 +9,14 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ExHyperV.Server.Hosting;
 
 internal static class HostBrowseEndpoints
 {
     private const int MaxDirectoryEntries = 500;
+    internal const int MaxDirectoryScanEntries = 1024;
     private const int MaxGuardianXmlBytes = 512 * 1024;
     private static readonly HashSet<string> HiddenSystemFolders = new(StringComparer.OrdinalIgnoreCase)
         { "$RECYCLE.BIN", "System Volume Information" };
@@ -46,6 +48,9 @@ internal static class HostBrowseEndpoints
     private static object ListHostFileSystem(LaunchOptions options, HttpContext context, string? path, string? kind, string? ext)
     {
         RequireSession(context, options, "host", write: false);
+        var resolver = context.RequestServices.GetService<LocalPathResolver>() ?? LocalPathResolver.Default;
+        var token = context.RequestAborted;
+        token.ThrowIfCancellationRequested();
         string mode = string.IsNullOrWhiteSpace(kind) ? "any" : kind.Trim().ToLowerInvariant();
         if (mode is not ("any" or "dir" or "file"))
             throw new ArgumentException(L.Get("Browse_InvalidKind"));
@@ -61,7 +66,7 @@ internal static class HostBrowseEndpoints
         if (string.IsNullOrWhiteSpace(path))
         {
             var drives = DriveInfo.GetDrives()
-                .Where(d => d.IsReady)
+                .Where(d => LocalPathResolver.IsLocal(resolver.GetDriveType(d.Name)) && d.IsReady)
                 .Select(d => new
                 {
                     name = string.IsNullOrWhiteSpace(d.VolumeLabel) ? d.Name.TrimEnd('\\') : $"{d.VolumeLabel} ({d.Name.TrimEnd('\\')})",
@@ -85,53 +90,49 @@ internal static class HostBrowseEndpoints
             };
         }
 
-        string normalized = LocalFilePaths.Normalize(path.Trim());
-        var info = new DirectoryInfo(normalized);
-        if (!info.Exists)
-            throw new KeyNotFoundException(L.Format("Browse_DirNotFound", normalized));
-
-        string parentPath = info.Parent?.FullName ?? string.Empty;
+        string normalized = LocalFilePaths.Normalize(path.Trim(), resolver);
+        string parentPath = Directory.GetParent(normalized)?.FullName ?? string.Empty;
         var entries = new List<object>();
         bool truncated = false;
-        var enumOpts = new EnumerationOptions { IgnoreInaccessible = true, ReturnSpecialDirectories = false };
+        var enumOpts = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 };
 
         try
         {
-            foreach (var dir in info.EnumerateDirectories("*", enumOpts).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
+            using var handle = resolver.OpenDirectory(normalized);
+            var info = new DirectoryInfo(resolver.RequireLocal(handle, normalized));
+            var candidates = new List<FileSystemInfo>();
+            using (var scan = info.EnumerateFileSystemInfos("*", enumOpts).GetEnumerator())
             {
-                if (HiddenSystemFolders.Contains(dir.Name)) continue;
-                if (entries.Count >= MaxDirectoryEntries) { truncated = true; break; }
-                entries.Add(new
+                int scanned = 0;
+                while (scan.MoveNext())
                 {
-                    name = dir.Name,
-                    fullPath = dir.FullName,
-                    isDirectory = true,
-                    kind = "directory",
-                    driveType = (string?)null,
-                    sizeBytes = (long?)null,
-                    freeBytes = (long?)null,
-                    lastWriteTimeUtc = new DateTimeOffset(dir.LastWriteTimeUtc, TimeSpan.Zero)
-                });
+                    token.ThrowIfCancellationRequested();
+                    if (scanned >= MaxDirectoryScanEntries) { truncated = true; break; }
+                    scanned++;
+                    var item = scan.Current;
+                    if ((item.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
+                    if (item is DirectoryInfo && HiddenSystemFolders.Contains(item.Name)) continue;
+                    if (item is FileInfo && (mode == "dir" || allowedExts is { Count: > 0 } && !allowedExts.Contains(item.Extension))) continue;
+                    candidates.Add(item);
+                }
             }
 
-            if (!truncated && mode != "dir")
+            foreach (var item in candidates.OrderBy(item => item is FileInfo).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
             {
-                foreach (var file in info.EnumerateFiles("*", enumOpts).OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
+                token.ThrowIfCancellationRequested();
+                if (entries.Count >= MaxDirectoryEntries) { truncated = true; break; }
+                bool isDirectory = item is DirectoryInfo;
+                entries.Add(new
                 {
-                    if (allowedExts is { Count: > 0 } && !allowedExts.Contains(file.Extension)) continue;
-                    if (entries.Count >= MaxDirectoryEntries) { truncated = true; break; }
-                    entries.Add(new
-                    {
-                        name = file.Name,
-                        fullPath = file.FullName,
-                        isDirectory = false,
-                        kind = "file",
-                        driveType = (string?)null,
-                        sizeBytes = (long?)SafeDriveMetric(() => file.Length),
-                        freeBytes = (long?)null,
-                        lastWriteTimeUtc = new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero)
-                    });
-                }
+                    name = item.Name,
+                    fullPath = Path.Combine(normalized, item.Name),
+                    isDirectory,
+                    kind = isDirectory ? "directory" : "file",
+                    driveType = (string?)null,
+                    sizeBytes = item is FileInfo file ? SafeDriveMetric(() => file.Length) : null,
+                    freeBytes = (long?)null,
+                    lastWriteTimeUtc = new DateTimeOffset(item.LastWriteTimeUtc, TimeSpan.Zero)
+                });
             }
         }
         catch (UnauthorizedAccessException)
@@ -149,7 +150,7 @@ internal static class HostBrowseEndpoints
 
         return new
         {
-            currentPath = info.FullName,
+            currentPath = normalized,
             parentPath,
             truncated,
             entries
@@ -210,8 +211,9 @@ internal static class HostBrowseEndpoints
 
         if (body == null) throw new ArgumentException(L.Get("Browse_CertOrPathRequired"));
 
+        var resolver = context.RequestServices.GetService<LocalPathResolver>() ?? LocalPathResolver.Default;
         string? normalizedMetadataPath = !string.IsNullOrWhiteSpace(body.MetadataPath)
-            ? LocalFilePaths.Normalize(body.MetadataPath.Trim())
+            ? LocalFilePaths.Normalize(body.MetadataPath.Trim(), resolver)
             : null;
 
         string? tempPath = null;
@@ -241,7 +243,7 @@ internal static class HostBrowseEndpoints
         }
         else if (!string.IsNullOrWhiteSpace(body.HostPath))
         {
-            effectivePath = LocalFilePaths.Normalize(body.HostPath.Trim());
+            effectivePath = LocalFilePaths.Normalize(body.HostPath.Trim(), resolver);
         }
         else
         {
@@ -250,6 +252,10 @@ internal static class HostBrowseEndpoints
 
         try
         {
+            using var hostFile = tempPath == null ? OpenGuardian(effectivePath) : null;
+            using var metadata = normalizedMetadataPath != null ? OpenGuardian(normalizedMetadataPath) : null;
+            if (hostFile != null) effectivePath = resolver.RequireLocal(hostFile.SafeFileHandle, effectivePath);
+            if (metadata != null) normalizedMetadataPath = resolver.RequireLocal(metadata.SafeFileHandle, normalizedMetadataPath!);
             var result = await VmSecurityService.GrantHostAccessAsync(vmId, effectivePath, body.Password, normalizedMetadataPath);
             if (!result.Success) return MapCoreFailure(result);
             return Results.Ok(new { success = true });
@@ -261,6 +267,13 @@ internal static class HostBrowseEndpoints
                 try { VtpmTemp(options).TryDelete(tempPath); } catch { }
             }
         }
+    }
+
+    private static FileStream OpenGuardian(string path)
+    {
+        try { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
+        catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        { throw new KeyNotFoundException(L.Get("Browse_CertOrLocalPathRequired")); }
     }
 
     private static IResult MapCoreFailure(ApiResponse result)

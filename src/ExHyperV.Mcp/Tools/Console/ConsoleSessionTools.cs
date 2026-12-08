@@ -75,7 +75,7 @@ public sealed class ConsoleSessionTools
         this.serialSessions = serialSessions;
         this.isoDeliveries = isoDeliveries;
         this.queryVmState = queryVmState;
-        this.scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
+        this.scopeGuard = scopeGuard ?? sessions.ScopeGuard;
         this.isLite = launch?.IsLite == true;
         this.textOnlyVision = launch?.TextOnlyVision == true;
     }
@@ -165,7 +165,7 @@ public sealed class ConsoleSessionTools
         bool completed = false;
         try
         {
-            using var lease = sessions.Use(session.SessionId);
+            using var lease = await sessions.UseAsync(session.SessionId, cancellationToken, scopeGuard);
             var (image, marks) = await CaptureSessionVisualAsync(
                 session, includeScreenshot, imageFormat, imageQuality, maxImageWidth,
                 showGrid, showMarks, includeIcons, ocrLanguage, cancellationToken, retryBlank: true);
@@ -219,7 +219,7 @@ public sealed class ConsoleSessionTools
         {
             if (!completed)
             {
-                try { await sessions.DisconnectAsync(session.SessionId); } catch { }
+                try { await sessions.ReleaseSessionAsync(session); } catch { }
                 if (createdCheckpoint && boundCpId is not null)
                 {
                     try { await deleteCheckpoint(vmId, boundCpId); }
@@ -259,10 +259,8 @@ public sealed class ConsoleSessionTools
         if (waitForFirstFrameMs is < 0 or > 30000) throw new ArgumentException(L.Get("Con_WaitFirstFrameRange"));
         ConsoleGeometry.ValidateImageOptions(imageFormat, imageQuality, maxImageWidth);
 
-        using var lease = sessions.Use(sessionId);
-        var currentSession = (ManagedConsoleSession)lease.Value;
-        await scopeGuard.DemandVmIdAsync(currentSession.VmId, cancellationToken);
-        var session = await sessions.ReconnectAsync(sessionId, backend, width, height, desktopScale, connectTimeoutSeconds, waitForFirstFrameMs, cancellationToken, wakeOnBlank);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken, scopeGuard);
+        var session = await sessions.ReconnectAsync((ManagedConsoleSession)lease.Value, backend, width, height, desktopScale, connectTimeoutSeconds, waitForFirstFrameMs, cancellationToken, wakeOnBlank);
         session.RecordScreenInspection();
         var (image, marks) = await CaptureSessionVisualAsync(
             session, includeScreenshot, imageFormat, imageQuality, maxImageWidth,
@@ -294,17 +292,16 @@ public sealed class ConsoleSessionTools
         requireAdministrator();
         if (waitForFirstFrameMs is < 0 or > 30000) throw new ArgumentException(L.Get("Con_WaitFirstFrameRange"));
 
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken, scopeGuard);
         var session = (ManagedConsoleSession)lease.Value;
         Guid vmId = session.VmId;
-        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
         using var opGate = await session.AcquireOperationGateAsync(cancellationToken);
         string targetCheckpointId = !string.IsNullOrWhiteSpace(checkpointId)
             ? checkpointId.Trim()
             : session.BoundCheckpointId ?? throw new ArgumentException(L.Get("Con_NoBoundCheckpoint"));
 
         string appliedName = await applyCheckpoint(vmId, targetCheckpointId);
-        var reconnected = await sessions.ReconnectAsync(sessionId, backend, null, null, null, null, waitForFirstFrameMs, cancellationToken, wakeOnBlank: true);
+        var reconnected = await sessions.ReconnectAsync(session, backend, null, null, null, null, waitForFirstFrameMs, cancellationToken, wakeOnBlank: true);
         reconnected.RecordScreenInspection();
         int quality = isLite ? 75 : 85;
         int maxWidth = isLite ? 1024 : 1280;
@@ -328,26 +325,37 @@ public sealed class ConsoleSessionTools
 
     [McpServerTool(Name = "console_sessions", Title = "List Active Console and Media Sessions", ReadOnly = true, OpenWorld = false)]
     [Description("List active video console sessions, COM serial console sessions, and temporary ISO deliveries in this MCP process so handles can be recovered after context compaction.")]
-    public CallToolResult ListSessions() => ToolReply.Result(new
+    public Task<CallToolResult> ListSessions(CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
-        sessions = sessions.List(),
-        serialSessions = serialSessions?.List() ?? [],
-        isoDeliveries = isoDeliveries?.List() ?? []
+        var video = sessions.List();
+        var serial = serialSessions?.List() ?? [];
+        var iso = isoDeliveries?.List() ?? [];
+        if (scopeGuard.IsRestricted)
+        {
+            var allowed = await scopeGuard.AllowedVmIdsAsync(
+                video.Select(s => s.VmId).Concat(serial.Select(s => s.VmId)).Concat(iso.Select(d => d.VmId)), cancellationToken);
+            video = video.Where(s => allowed.Contains(s.VmId)).ToArray();
+            serial = serial.Where(s => allowed.Contains(s.VmId)).ToArray();
+            iso = iso.Where(d => allowed.Contains(d.VmId)).ToArray();
+        }
+
+        return ToolReply.Result(new { sessions = video, serialSessions = serial, isoDeliveries = iso });
     });
 
     [McpServerTool(Name = "console_trace", Title = "Inspect Console Action Trace", ReadOnly = true, OpenWorld = false)]
     [Description("Read recent in-memory action trace entries for a console session (timestamp, action, coordinates, visual change flag, and frame sequence) without disk writes.")]
     public Task<CallToolResult> Trace(
         [Description("sessionId returned by console_connect.")] Guid sessionId,
-        [Description("Maximum recent trace entries to return (1 to 64), default 20.")] int limit = 20) => ToolReply.Run(() =>
+        [Description("Maximum recent trace entries to return (1 to 64), default 20.")] int limit = 20,
+        CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken, scopeGuard);
         var session = (ManagedConsoleSession)lease.Value;
-        return Task.FromResult(ToolReply.Result(new
+        return ToolReply.Result(new
         {
             session = session.Snapshot(),
             entries = session.GetTrace(limit)
-        }));
+        });
     });
 
     [McpServerTool(Name = "console_disconnect", Title = "Disconnect VM Console", Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -356,9 +364,7 @@ public sealed class ConsoleSessionTools
         [Description("sessionId returned by console_connect.")] Guid sessionId,
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
-        if (scopeGuard.IsRestricted)
-            await scopeGuard.DemandVmIdAsync(sessions.Get(sessionId).VmId, cancellationToken);
-        await sessions.DisconnectAsync(sessionId);
+        await sessions.DisconnectAsync(sessionId, cancellationToken, scopeGuard);
         return ToolReply.Result(new { disconnected = true, sessionId });
     });
 
@@ -387,9 +393,8 @@ public sealed class ConsoleSessionTools
         if (waitForChangeMs is < 0 or > 15000)
             throw new ArgumentException(L.Get("Con_WaitChange15sRange"));
 
-        using var lease = sessions.Use(sessionId);
+        using var lease = await sessions.UseAsync(sessionId, cancellationToken, scopeGuard);
         var session = (ManagedConsoleSession)lease.Value;
-        await scopeGuard.DemandVmIdAsync(session.VmId, cancellationToken);
         using var opLock = await session.AcquireOperationLockAsync(cancellationToken);
 
         var video = session.Connection.Video ?? throw new InvalidOperationException(L.Get("Con_NoVideoChannel"));

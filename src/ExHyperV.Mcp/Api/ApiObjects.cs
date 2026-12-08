@@ -22,6 +22,10 @@ public sealed class ApiObjects
     private readonly object gate = new();
     private readonly Dictionary<Guid, Entry> entries = [];
     private readonly Dictionary<object, Guid> identities = new(ReferenceEqualityComparer.Instance);
+    private const int MaxObjects = 4096;
+    private const long MaxBinaryBytes = 128L * 1024 * 1024;
+    private int reservedObjects;
+    private long reservedBytes;
     private long sequence;
     private bool stopping;
 
@@ -34,12 +38,57 @@ public sealed class ApiObjects
     // so cleanup receipts remain reachable even when a single result exceeds the budget.
     public void RequireCapacity(long additionalBytes = 0)
     {
+        lock (gate) RequireCapacityLocked(additionalBytes);
+    }
+
+    private void RequireCapacityLocked(long additionalBytes)
+    {
+        if (stopping) throw new InvalidOperationException(L.Get("Exec_Stopping"));
+        if (entries.Count + reservedObjects >= MaxObjects) throw new InvalidOperationException(L.Get("Obj_MaxObjects"));
+        long bytes = entries.Values.Sum(entry => RetainedBytes(entry.Value));
+        if (bytes + reservedBytes + additionalBytes > MaxBinaryBytes) throw new InvalidOperationException(L.Get("Obj_MaxBinaryBuffer"));
+    }
+
+    internal CapacityReservation ReserveCapacity(long bytes)
+    {
         lock (gate)
         {
-            if (stopping) throw new InvalidOperationException(L.Get("Exec_Stopping"));
-            if (entries.Count >= 4096) throw new InvalidOperationException(L.Get("Obj_MaxObjects"));
-            long bytes = entries.Values.Sum(entry => RetainedBytes(entry.Value));
-            if (bytes + additionalBytes > 128L * 1024 * 1024) throw new InvalidOperationException(L.Get("Obj_MaxBinaryBuffer"));
+            RequireCapacityLocked(bytes);
+            var reservation = new CapacityReservation(this, bytes);
+            reservedObjects++;
+            reservedBytes += bytes;
+            return reservation;
+        }
+    }
+
+    internal sealed class CapacityReservation(ApiObjects owner, long bytes) : IDisposable
+    {
+        private bool active = true;
+
+        internal Guid Commit(object value, CancellationToken cancellationToken)
+        {
+            lock (owner.gate)
+            {
+                if (!active) throw new ObjectDisposedException(nameof(CapacityReservation));
+                ReleaseLocked();
+                cancellationToken.ThrowIfCancellationRequested();
+                // Core results may have been registered since reservation, so check again at insertion.
+                owner.RequireCapacityLocked(RetainedBytes(value));
+                return owner.Add(value);
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (owner.gate)
+                if (active) ReleaseLocked();
+        }
+
+        private void ReleaseLocked()
+        {
+            active = false;
+            owner.reservedObjects--;
+            owner.reservedBytes -= bytes;
         }
     }
 
@@ -49,8 +98,8 @@ public sealed class ApiObjects
         lock (gate)
         {
             ids = [];
-            if (stopping || entries.Count + frames.Length > 4096 ||
-                entries.Values.Sum(e => RetainedBytes(e.Value)) + frames.Sum(f => (long)f.ByteLength) > 128L * 1024 * 1024)
+            if (stopping || entries.Count + reservedObjects + frames.Length > MaxObjects ||
+                entries.Values.Sum(e => RetainedBytes(e.Value)) + reservedBytes + frames.Sum(f => (long)f.ByteLength) > MaxBinaryBytes)
                 return false;
             ids = frames.Select(frame => Add(frame)).ToArray();
             return true;

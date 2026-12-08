@@ -1,18 +1,26 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using ExHyperV.Models;
 using ExHyperV.Server.Localization;
 using ExHyperV.Services;
+using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Server.Hosting;
 
 internal static class LocalFilePaths
 {
-    internal static string Normalize(string path)
+    internal static string Normalize(string path) => Normalize(path, LocalPathResolver.Default);
+
+    internal static string Normalize(string path, LocalPathResolver resolver)
     {
         if (string.IsNullOrEmpty(path) || path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1] != ':'
             || path[2] is not ('\\' or '/') || path.IndexOf(':', 2) >= 0)
             throw new UnauthorizedAccessException(L.Format("Path_LocalDriveOnly", path));
-        return Path.GetFullPath(path);
+        string fullPath = Path.GetFullPath(path);
+        if (resolver.GetDriveType(Path.GetPathRoot(fullPath)!) == DriveType.Network)
+            throw new UnauthorizedAccessException(L.Format("Path_LocalDriveOnly", path));
+        return fullPath;
     }
 
     internal static object? NormalizeModel(object? decoded)
@@ -161,4 +169,76 @@ internal static class LocalFilePaths
             throw new UnauthorizedAccessException(L.Format("Path_LocalDriveOnly", name));
         }
     }
+}
+
+internal class LocalPathResolver
+{
+    internal static LocalPathResolver Default { get; } = new();
+    private const string ExtendedPrefix = @"\\?\";
+
+    internal string RequireLocal(SafeFileHandle handle, string originalPath)
+    {
+        string? path = Resolve(handle);
+        if (path != null && path.StartsWith(ExtendedPrefix, StringComparison.Ordinal))
+        {
+            string relative = path[ExtendedPrefix.Length..];
+            string? root = null;
+            if (relative.Length >= 3 && char.IsAsciiLetter(relative[0]) && relative[1] == ':' && relative[2] == '\\')
+                root = relative[..3];
+            else if (relative.StartsWith("Volume{", StringComparison.OrdinalIgnoreCase))
+            {
+                int separator = relative.IndexOf('\\');
+                if (separator > 6 && Guid.TryParse(relative.AsSpan(6, separator - 6), out _))
+                    root = path[..(ExtendedPrefix.Length + separator + 1)];
+            }
+            if (root != null && IsLocal(GetDriveType(root))) return path;
+        }
+        throw new UnauthorizedAccessException(L.Format("Path_LocalDriveOnly", originalPath));
+    }
+
+    internal static bool IsLocal(DriveType driveType) =>
+        driveType is DriveType.Fixed or DriveType.Removable or DriveType.CDRom or DriveType.Ram;
+
+    internal virtual DriveType GetDriveType(string root) => GetDriveTypeW(root);
+
+    internal SafeFileHandle OpenDirectory(string path)
+    {
+        const uint backupSemantics = 0x02000000;
+        var handle = CreateFileW(path, 0, FileShare.ReadWrite, 0, FileMode.Open, backupSemantics, 0);
+        if (!handle.IsInvalid) return handle;
+        int error = Marshal.GetLastWin32Error();
+        handle.Dispose();
+        if (error is 2 or 3 or 267) throw new DirectoryNotFoundException();
+        if (error == 5) throw new UnauthorizedAccessException();
+        Marshal.ThrowExceptionForHR(unchecked((int)(0x80070000u | (uint)error)));
+        throw new IOException();
+    }
+
+    internal virtual string? Resolve(SafeFileHandle handle) => Resolve(handle, 0) ?? Resolve(handle, 1);
+
+    private static string? Resolve(SafeFileHandle handle, uint volumeName)
+    {
+        var buffer = new StringBuilder(512);
+        uint length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, volumeName);
+        if (length > 32768) return null;
+        if (length >= buffer.Capacity)
+        {
+            buffer.EnsureCapacity((int)length + 1);
+            length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, volumeName);
+        }
+        return length > 0 && length < buffer.Capacity ? buffer.ToString() : null;
+    }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern DriveType GetDriveTypeW(string rootPathName);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern SafeFileHandle CreateFileW(string path, uint access, FileShare share, nint security,
+        FileMode creation, uint flags, nint template);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, StringBuilder path, uint length, uint flags);
 }

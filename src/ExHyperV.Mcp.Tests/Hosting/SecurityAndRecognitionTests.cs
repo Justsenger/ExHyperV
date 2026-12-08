@@ -16,6 +16,7 @@ using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 namespace ExHyperV.Mcp.Tests.Hosting;
@@ -23,6 +24,104 @@ namespace ExHyperV.Mcp.Tests.Hosting;
 [TestClass]
 public sealed class SecurityAndRecognitionTests
 {
+    [TestMethod]
+    [DataRow("--allowed-iso-paths")]
+    [DataRow("--vm-allowlist")]
+    public void ValueOptionsDoNotConsumeReadOnlySwitch(string option)
+    {
+        var error = Assert.Throws<ArgumentException>(() => McpLaunchOptions.Parse([option, "--read-only"]));
+        Assert.AreEqual(L.Format("Err_MissingArgValue", option), error.Message);
+
+        var launch = McpLaunchOptions.Parse(["--allowed-iso-paths", @".\iso-share", "--vm-allowlist", "lab-*", "--read-only"]);
+        Assert.IsTrue(launch.ReadOnly);
+        Assert.AreEqual(Path.GetFullPath(@".\iso-share"), launch.AllowedIsoPaths!.Single());
+        Assert.AreEqual("lab-*", launch.VmAllowlist!.Single());
+    }
+
+    [TestMethod]
+    public async Task ExistingConsoleSerialAndIsoHandlesAreDeniedAfterVmRename()
+    {
+        var vmId = Guid.NewGuid();
+        string vmName = "lab-guest";
+        var guard = new VmScopeGuard(["lab-*"], (id, _) => Task.FromResult<string?>(id == vmId ? vmName : null));
+        var objects = new ApiObjects();
+        var connection = new FakeConsoleConnection(ConsoleService.RdpEnhancedBackendId, true, true)
+        {
+            OnStart = conn => { conn.EmitConnected(); conn.EmitPatternFrame(16, 8, 1); }
+        };
+        var video = new ConsoleSessions(objects, (_, _) => connection, guard);
+        var (host, guest) = LoopbackDuplexStream.CreatePair();
+        await using var hostPipe = host;
+        await using var guestPipe = guest;
+        var serial = new SerialConsoleSessions(objects,
+            _ => Task.FromResult(ApiResponse<List<VmSerialPort>>.Ok([new() { PortNumber = 1, PipePath = @"\\.\pipe\scope-test" }])),
+            (_, _, _) => Task.FromResult<Stream>(hostPipe));
+        var serialTools = new ConsoleSerialTools(serial, static () => { }, guard);
+        string directory = TestStorage.CreatePath();
+        Guid? sessionId = null, serialId = null, deliveryId = null;
+        try
+        {
+            var deliveries = new TempIsoDeliveries(objects, directory,
+                (_, _, _) => throw new InvalidOperationException(),
+                _ => throw new InvalidOperationException(), (_, _, _) => throw new InvalidOperationException(),
+                (_, _) => throw new InvalidOperationException(), (_, _) => throw new InvalidOperationException(),
+                (_, _) => throw new InvalidOperationException());
+            var isoTools = new VmIsoTools(deliveries, static () => { }, guard);
+            var suite = new ConsoleToolSuite(video, serialSessions: serial, isoDeliveries: deliveries);
+
+            var videoSession = await video.ConnectAsync(new ConsoleConnectionOptions { VmId = vmId },
+                ConsoleService.RdpEnhancedBackendId, 1000, CancellationToken.None);
+            sessionId = videoSession.SessionId;
+            var serialSession = await serial.ConnectAsync(vmId, 1, null, 1000, CancellationToken.None);
+            serialId = serialSession.SerialSessionId;
+            int ejections = 0;
+            var delivery = new ManagedTempIsoDelivery(vmId, Path.Combine(directory, "test.iso"), "TEST", "SCSI",
+                0, 1, false, 1, 1, _ => { ejections++; return Task.CompletedTask; });
+            delivery.DeliveryId = objects.Add(delivery);
+            deliveryId = delivery.DeliveryId;
+
+            static JsonElement Data(CallToolResult reply) => ToolReply.Normalize(reply).StructuredContent!.Value.GetProperty("data");
+            var listed = Data(await suite.Session.ListSessions());
+            foreach (string list in new[] { "sessions", "serialSessions", "isoDeliveries" })
+                Assert.AreEqual(1, listed.GetProperty(list).GetArrayLength());
+            Assert.IsFalse((await suite.Session.Trace(sessionId.Value)).IsError == true);
+            Assert.IsFalse((await serialTools.Read(serialId.Value)).IsError == true);
+
+            vmName = "renamed-guest";
+            foreach (var reply in new[]
+            {
+                await suite.Session.Trace(sessionId.Value),
+                await suite.Vision.Screenshot(sessionId.Value),
+                await suite.Media.ClipboardGet(sessionId.Value),
+                await suite.Input.Key(sessionId.Value, ["Enter"]),
+                await suite.Session.Disconnect(sessionId.Value),
+                await serialTools.Read(serialId.Value),
+                await serialTools.Send(serialId.Value, "test", waitMs: 0),
+                await serialTools.Disconnect(serialId.Value),
+                await isoTools.EjectFiles(deliveryId.Value)
+            })
+            {
+                var error = ToolReply.Normalize(reply).StructuredContent!.Value.GetProperty("error");
+                Assert.AreEqual("AccessDenied", error.GetProperty("kind").GetString());
+                Assert.AreEqual(L.Get("Scope_VmNotAllowed"), error.GetProperty("message").GetString());
+            }
+
+            listed = Data(await suite.Session.ListSessions());
+            foreach (string list in new[] { "sessions", "serialSessions", "isoDeliveries" })
+                Assert.AreEqual(0, listed.GetProperty(list).GetArrayLength());
+            Assert.AreEqual(0, Data(await isoTools.ListDeliveries()).GetProperty("total").GetInt32());
+            Assert.AreEqual(0, ejections);
+            Assert.AreEqual(3, objects.Count);
+        }
+        finally
+        {
+            if (deliveryId.HasValue) await objects.ReleaseAsync(deliveryId.Value);
+            if (serialId.HasValue) await serial.DisconnectAsync(serialId.Value);
+            if (sessionId.HasValue) await objects.ReleaseAsync(sessionId.Value);
+            TestStorage.Delete(directory);
+        }
+    }
+
     [TestMethod]
     public async Task HttpAccessBlocksNetworkAttacksEnforcesSecurityHeadersAndRateLimits()
     {

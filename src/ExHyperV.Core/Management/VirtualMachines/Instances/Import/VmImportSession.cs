@@ -2,6 +2,8 @@ using ExHyperV.Models;
 
 namespace ExHyperV.Services;
 
+internal readonly record struct VmImportOwnedPath(string Identity, bool Directory);
+
 /// <summary>单台虚拟机的导入工作状态；由预览入口创建，使用后必须异步释放。</summary>
 public sealed class VmImportSession : IAsyncDisposable
 {
@@ -53,6 +55,7 @@ public sealed class VmImportSession : IAsyncDisposable
     internal bool GenerateNewGuid { get; set; }
 
     internal List<string> OwnedCreatedPaths { get; } = [];
+    internal Dictionary<string, VmImportOwnedPath> OwnedPathIdentities { get; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>工作资源的当前清理状态；DisposeAsync 后也可读取。</summary>
     public VmImportCleanupState CleanupState { get; internal set; } = VmImportCleanupState.Pending;
     /// <summary>仍由会话持有或未确认删除的文件、目录；不包括已导入的虚拟机业务文件。</summary>
@@ -105,6 +108,8 @@ public sealed class VmImportBatchSession : IAsyncDisposable
     /// <summary>预览中识别到的单机导入会话，按识别顺序排列。</summary>
     public IReadOnlyList<VmImportSession> VirtualMachines { get; internal set; } = [];
     internal string? TemporaryRoot { get; set; }
+    internal List<string> OwnedCreatedPaths { get; } = [];
+    internal Dictionary<string, VmImportOwnedPath> OwnedPathIdentities { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>批次工作资源当前的清理状态。</summary>
     public VmImportCleanupState CleanupState { get; private set; } = VmImportCleanupState.Pending;
@@ -129,7 +134,8 @@ public sealed class VmImportBatchSession : IAsyncDisposable
     {
         var paths = RetainedPaths.Concat(VirtualMachines.SelectMany(session => session.RetainedPaths))
             .Concat(VirtualMachines.SelectMany(session => session.IsRealized
-                ? Enumerable.Empty<string>() : session.OwnedCreatedPaths)).ToList();
+                ? Enumerable.Empty<string>() : session.OwnedCreatedPaths))
+            .Concat(OwnedCreatedPaths).ToList();
         if (TemporaryRoot != null) paths.Add(TemporaryRoot);
         foreach (var session in VirtualMachines)
         {
@@ -168,10 +174,14 @@ public sealed class VmImportBatchSession : IAsyncDisposable
         {
             if (TemporaryRoot != null) paths.Add(TemporaryRoot);
         }
-        else if (TemporaryRoot != null)
+        else
         {
-            if (VmImportService.TryDeleteTemporaryRoot(TemporaryRoot)) TemporaryRoot = null;
-            else paths.Add(TemporaryRoot);
+            var remaining = await VmImportService.CleanupCreatedPathsAsync(OwnedCreatedPaths, OwnedPathIdentities);
+            OwnedCreatedPaths.Clear();
+            OwnedCreatedPaths.AddRange(remaining);
+            if (TemporaryRoot != null && VmImportService.IsImportPathMissing(TemporaryRoot)) TemporaryRoot = null;
+            if (TemporaryRoot != null) paths.Add(TemporaryRoot);
+            paths.AddRange(OwnedCreatedPaths);
         }
         foreach (var session in VirtualMachines) VmImportService.RefreshRetainedImportPaths(session);
         RetainedPaths = Array.AsReadOnly(paths.Where(path => !VmImportService.IsImportPathMissing(path))

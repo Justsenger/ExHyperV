@@ -53,9 +53,10 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
         else keysDown.Remove((key.ScanCode, key.Extended));
     }
 
-    internal bool Has(ConsoleRights right) => !peer.Token.IsCancellationRequested && grant.Rights.HasFlag(right);
+    internal bool Has(ConsoleRights right) => !source.MediaStopped && !peer.Token.IsCancellationRequested && grant.Rights.HasFlag(right);
     internal bool BackendAcceptsInput => connection is not ExHyperV.ConsoleIpc.ConsoleIpcSession external || external.CanAcceptInput;
     internal bool BackendCanTakeInput => connection is not ExHyperV.ConsoleIpc.ConsoleIpcSession external || external.CanAcceptInput || external.CanTakeControl;
+    internal ValueTask AdmitCommand(Func<ValueTask> write) => peer.AdmitCommand(write);
     internal void ClearTrackedInputs() { keysDown.Clear(); buttonsDown.Clear(); }
     internal bool NeedsKey { get { lock (gate) return needsKey; } }
     private static string Choose(string encoding) => encoding == "h264" && !ConsoleH264Encoder.IsAvailable ? "deflate" : encoding;
@@ -76,8 +77,9 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
         source.Controller.Join(this);
         Bind(true);
         group = source.Subscribe(this, activeEncoding);
-        if (connection.State == ConsoleConnectionState.Connected) Connected();
+        if (source.DisconnectInfo is { } end) Disconnected(end);
         else if (source.IsDead) Disconnected(source.DisconnectInfo ?? new(0, null));
+        else if (connection.State == ConsoleConnectionState.Connected) Connected();
         if (V2 && connection.Video is IConsoleCursorStateSource { CursorState: { } cursor }) CursorState(cursor);
     }
 
@@ -141,7 +143,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     {
         lock (gate)
         {
-            if (stopped || peer.Token.IsCancellationRequested || group != sender) return;
+            if (stopped || source.MediaStopped || peer.Token.IsCancellationRequested || group != sender) return;
             if (idle && pending != null) return;
             if (pending != null || packet.Length > MaxVideoBytes || h264 && needsKey)
             {
@@ -236,10 +238,14 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
             {
                 if (disconnectQueued) return;
                 disconnectQueued = true;
+                pending?.Dispose();
+                pending = null;
+                while (sound.TryDequeue(out var packet)) packet.Dispose();
+                audioBytes = 0;
             }
             if (value is State state) value = new { type = "state", state = state.StateName, state.ErrorCode, state.Error };
             var json = JsonSerializer.SerializeToUtf8Bytes(value, SocketPeer.Json);
-            if (controls.Count >= 32 || json.Length > MaxControlBytes - controlBytes)
+            if (!terminal && (controls.Count >= 32 || json.Length > MaxControlBytes - controlBytes))
             {
                 Array.Clear(json);
                 peer.Stop();
@@ -275,7 +281,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     {
         lock (gate)
         {
-            if (stopped || audio.Samples.Length > ConsolePayload.MaxAudioPacketBytes) return;
+            if (stopped || source.MediaStopped || audio.Samples.Length > ConsolePayload.MaxAudioPacketBytes) return;
             var packet = ConsoleWire.Audio(audio);
             while (sound.Count >= 8 || audioBytes + packet.Length > MaxAudioBytes)
             {
@@ -297,8 +303,9 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     }
     private void RecheckControl()
     {
-        if (connection is ExHyperV.ConsoleIpc.ConsoleIpcSession { State: ConsoleConnectionState.Connected, HasControl: false })
-            source.Controller.UpstreamRelinquished();
+        if (connection is ExHyperV.ConsoleIpc.ConsoleIpcSession
+            { State: ConsoleConnectionState.Connected or ConsoleConnectionState.Disconnecting, HasControl: false })
+            source.Controller.UpstreamRelinquished(this);
         else
             source.Controller.Report(this);
     }
@@ -341,7 +348,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
             {
                 if (sendCursor) await peer.Send(ConsoleWire.Cursor(cursor));
                 if (position != null) await peer.Send(new { type = "cursorState", state = position });
-                if (frame != null) await peer.Write(frame.Data, WebSocketMessageType.Binary);
+                if (frame != null) await peer.Write(frame.Data, WebSocketMessageType.Binary, source);
             }
             for (int i = 0; i < 8; i++)
             {
@@ -351,7 +358,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
                     if (!sound.TryDequeue(out packet)) break;
                     audioBytes -= (int)packet.Length;
                 }
-                using (packet) await peer.Write(packet.Data, WebSocketMessageType.Binary);
+                using (packet) await peer.Write(packet.Data, WebSocketMessageType.Binary, source);
             }
         }
     }
@@ -423,13 +430,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
         long generation = V2 ? msg.GetProperty("generation").GetInt64() : 0;
         if (V2 && type == "takeControl")
         {
-            if (!Has(ConsoleRights.Control)) throw new UnauthorizedAccessException(L.Get("Console_CannotTakeControl"));
-            if (connection is ExHyperV.ConsoleIpc.ConsoleIpcSession external && !external.CanAcceptInput)
-            {
-                if (!await external.TakeControlAsync(peer.Token))
-                    throw new UnauthorizedAccessException(L.Get("Console_CannotTakeControl"));
-            }
-            source.Controller.Take(this, generation);
+            await source.Controller.Take(this, generation, peer.Token);
             return;
         }
         long order = V2 ? msg.GetProperty("inputSequence").GetInt64() : 0;

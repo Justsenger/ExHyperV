@@ -208,25 +208,21 @@ internal sealed class Authentication
 
     internal async Task SetPasswordAsync(string value)
     {
-        var sockets = RotatePassword(value);
+        var hash = PasswordHash.Create(value);
+        ActiveSocket[] sockets;
+        lock (gate) sockets = SavePassword(hash);
         await Task.WhenAll(sockets.Select(socket => socket.Revoke()));
     }
 
-    private ActiveSocket[] RotatePassword(string value)
+    // The caller holds gate across validation and rotation.
+    private ActiveSocket[] SavePassword(PasswordHash hash)
     {
-        var hash = PasswordHash.Create(value);
-        ActiveSocket[] sockets;
-        lock (gate)
-        {
-            store.Save(hash);
-            password = hash;
-            sessions.Clear();
-            tickets.Clear();
-            version++;
-            sockets = active.Keys.ToArray();
-        }
-        foreach (var socket in sockets) _ = socket.Revoke();
-        return sockets;
+        store.Save(hash);
+        password = hash;
+        sessions.Clear();
+        tickets.Clear();
+        version++;
+        return active.Keys.ToArray();
     }
 
     internal void SetPassword(string value) => SetPasswordAsync(value).GetAwaiter().GetResult();
@@ -240,12 +236,21 @@ internal sealed class Authentication
         ActiveSocket[] sockets;
         try
         {
+            PasswordHash? snapshot = null;
             if (caller.Subject != "root")
             {
-                bool verified = Verify(clientKey, request.CurrentPassword, request.Token, out var snapshot);
-                lock (gate) FinishAttempt(clientKey, verified && snapshot == password);
+                bool verified = Verify(clientKey, request.CurrentPassword, request.Token, out snapshot);
+                lock (gate) FinishAttempt(clientKey, verified);
             }
-            sockets = RotatePassword(request.Password);
+            var hash = PasswordHash.Create(request.Password);
+            lock (gate)
+            {
+                Prune();
+                if (version != caller.Version || caller.Subject != "root" &&
+                    (caller.SessionId is not Guid id || !sessions.ContainsKey(id) || snapshot != password))
+                    throw new UnauthorizedAccessException(L.Get("Http_InvalidCredential"));
+                sockets = SavePassword(hash);
+            }
         }
         finally { loginSlots.Release(); }
         await Task.WhenAll(sockets.Select(socket => socket.Revoke()));
@@ -298,6 +303,17 @@ internal sealed class Authentication
     internal void Register(SocketAuthorization grant, ActiveSocket socket)
     {
         lock (gate) { Prune(); Validate(grant); active.Add(socket, grant); }
+    }
+
+    internal ValueTask Deliver(SocketAuthorization grant, CancellationToken token, Func<ValueTask> write)
+    {
+        lock (gate)
+        {
+            Prune();
+            Validate(grant);
+            token.ThrowIfCancellationRequested();
+            return write();
+        }
     }
 
     internal void Unregister(ActiveSocket socket)

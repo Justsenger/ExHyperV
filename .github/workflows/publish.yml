@@ -353,7 +353,12 @@ jobs:
           }
       - name: Verify signed desktop launch, shortcuts, upgrade and uninstall
         shell: pwsh
+        env:
+          CERTUM_CERTIFICATE_SHA1: ${{ secrets.CERTUM_CERTIFICATE_SHA1 }}
         run: |
+          if ($env:CERTUM_CERTIFICATE_SHA1 -notmatch '\A[0-9a-fA-F]{40}\z') {
+            throw "CERTUM_CERTIFICATE_SHA1 is missing or invalid"
+          }
           $version = '${{ needs.prepare.outputs.version }}'
           $arch = '${{ matrix.architecture }}'
           $base = "verify-assets/ExHyperV_V$version"
@@ -361,11 +366,17 @@ jobs:
           $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch 'dotnet' }) -join ';'
           $hash = (Get-Content 'verify-assets/application.sha256' -Raw).Trim()
           ./.github/setup/Test-Installer.ps1 -ExpectedVersion $version -VerifyLaunch -RequireValidSignatures `
+            -ExpectedCertificateThumbprint $env:CERTUM_CERTIFICATE_SHA1 `
             -ExpectedApplicationHash $hash `
             -InstallerPath "${base}_Setup_${arch}.exe" -PortablePath "${base}_${arch}.exe"
       - name: Verify signed ExHyperV.Server & ExHyperV.Mcp packages
         shell: pwsh
+        env:
+          CERTUM_CERTIFICATE_SHA1: ${{ secrets.CERTUM_CERTIFICATE_SHA1 }}
         run: |
+          if ($env:CERTUM_CERTIFICATE_SHA1 -notmatch '\A[0-9a-fA-F]{40}\z') {
+            throw "CERTUM_CERTIFICATE_SHA1 is missing or invalid"
+          }
           $version = '${{ needs.prepare.outputs.version }}'
           $runtime = 'win-${{ matrix.architecture }}'
           $env:DOTNET_ROOT = $env:DOTNET_ROOT_ARM64 = $env:DOTNET_ROOT_X64 = Join-Path $env:RUNNER_TEMP 'missing-dotnet'
@@ -376,8 +387,11 @@ jobs:
             $targets = @(Get-ChildItem -LiteralPath $extract -Recurse -File | Where-Object { $_.Name -like 'ExHyperV.*' -and $_.Extension -iin @('.exe', '.dll') })
             if ($targets.Count -eq 0) { throw "No ExHyperV binaries found in $extract" }
             foreach ($file in $targets) {
-              $sig = Get-AuthenticodeSignature -FilePath $file.FullName
+              $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
               if ($sig.Status -ne 'Valid') { throw "Invalid signature on $($file.FullName): $($sig.Status)" }
+              if ($sig.SignerCertificate.Thumbprint -ne $env:CERTUM_CERTIFICATE_SHA1) {
+                throw "Unexpected signing certificate on $($file.FullName)"
+              }
             }
           }
           & 'verify-extract/ExHyperV.Server/ExHyperV.Server.exe' --verify-contracts

@@ -133,20 +133,22 @@ internal sealed class ConsoleController
     private ConsoleSocket? holder;
     private static long nextGeneration;
     private long generation, lastInput;
-    private bool resetFailed;
+    private IConsoleConnection? resetFailed;
+    private bool takePending;
     private readonly HashSet<ConsoleSocket> viewers = [];
 
-    internal bool ResetPending { get { lock (gate) return resetFailed; } }
+    internal bool ResetPending { get { lock (gate) return resetFailed != null; } }
     internal bool IsHolder(ConsoleSocket viewer) { lock (gate) return holder == viewer; }
 
     internal void Join(ConsoleSocket viewer)
     {
         lock (gate)
         {
-            if (resetFailed && viewers.Count == 0 && viewer.Has(ConsoleRights.Control))
-                resetFailed = viewer.Connection.Input?.ReleaseAllInputs() != true;
+            if (resetFailed != null && viewers.Count == 0 && viewer.Has(ConsoleRights.Control)
+                && viewer.Connection.Input?.ReleaseAllInputs() == true)
+                resetFailed = null;
             viewers.Add(viewer);
-            if (holder == null && !resetFailed && viewer.Has(ConsoleRights.Control)) Assign(viewer);
+            if (holder == null && resetFailed == null && viewer.Has(ConsoleRights.Control)) Assign(viewer);
             else viewer.ControlState(false, generation);
         }
     }
@@ -156,9 +158,9 @@ internal sealed class ConsoleController
     {
         lock (gate)
         {
-            if (!resetFailed || holder != null || !viewers.Contains(viewer) || !viewer.Has(ConsoleRights.Control)) return;
+            if (resetFailed == null || holder != null || !viewers.Contains(viewer) || !viewer.Has(ConsoleRights.Control)) return;
             if (viewer.Connection.Input?.ReleaseAllInputs() != true) return;
-            resetFailed = false;
+            resetFailed = null;
             Assign(viewer);
         }
     }
@@ -178,37 +180,68 @@ internal sealed class ConsoleController
         lastInput = 0;
         if (old != null)
         {
-            resetFailed = true;
-            resetFailed = !old.ReleaseHeld();
+            resetFailed = old.Connection;
+            if (old.ReleaseHeld()) resetFailed = null;
         }
-        if (!resetFailed) holder = next;
+        if (resetFailed == null) holder = next;
         foreach (var viewer in viewers) viewer.ControlState(holder == viewer, generation);
     }
-    internal void UpstreamRelinquished()
+    internal void UpstreamRelinquished(ConsoleSocket origin)
     {
         lock (gate)
         {
-            if (holder == null && !resetFailed)
+            if (!ReferenceEquals(holder?.Connection, origin.Connection) && !ReferenceEquals(resetFailed, origin.Connection))
             {
-                foreach (var viewer in viewers) viewer.ControlState(false, generation);
+                if (viewers.Contains(origin)) origin.ControlState(false, generation);
                 return;
             }
             holder?.ClearTrackedInputs();
             holder = null;
-            resetFailed = false;
+            resetFailed = null;
             generation = Interlocked.Increment(ref nextGeneration);
             lastInput = 0;
             foreach (var viewer in viewers) viewer.ControlState(false, generation);
         }
     }
-    internal void Take(ConsoleSocket viewer, long expected)
+    private void DemandTake(ConsoleSocket viewer, long expected)
+    {
+        if (!viewers.Contains(viewer) || !viewer.Has(ConsoleRights.Control) || !viewer.BackendCanTakeInput
+            || resetFailed != null || expected != generation)
+            throw new UnauthorizedAccessException(L.Get("Console_CannotTakeControl"));
+    }
+
+    internal async Task Take(ConsoleSocket viewer, long expected, CancellationToken token)
     {
         lock (gate)
         {
-            if (!viewers.Contains(viewer) || !viewer.Has(ConsoleRights.Control) || !viewer.BackendAcceptsInput || resetFailed || expected != generation)
-                throw new UnauthorizedAccessException(L.Get("Console_CannotTakeControl"));
-            if (holder != viewer) Assign(viewer);
+            DemandTake(viewer, expected);
+            if (takePending) throw new UnauthorizedAccessException(L.Get("Console_CannotTakeControl"));
+            takePending = true;
         }
+        try
+        {
+            if (viewer.Connection is ExHyperV.ConsoleIpc.ConsoleIpcSession external && !viewer.BackendAcceptsInput
+                && !await external.TakeControlAsync(token, AdmitTake))
+                throw new UnauthorizedAccessException(L.Get("Console_CannotTakeControl"));
+            await AdmitTake(() =>
+            {
+                if (!viewer.BackendAcceptsInput)
+                    throw new UnauthorizedAccessException(L.Get("Console_CannotTakeControl"));
+                if (holder != viewer) Assign(viewer);
+                return ValueTask.CompletedTask;
+            });
+        }
+        finally { lock (gate) takePending = false; }
+
+        ValueTask AdmitTake(Func<ValueTask> action) => viewer.AdmitCommand(() =>
+        {
+            lock (gate)
+            {
+                DemandTake(viewer, expected);
+                token.ThrowIfCancellationRequested();
+                return action();
+            }
+        });
     }
     internal void Report(ConsoleSocket viewer)
     {
@@ -233,9 +266,12 @@ internal sealed class ConsoleSource
     internal IConsoleConnection Connection => connection;
     internal ConsoleController Controller => controller;
     internal int Users;
-    private bool started, hasDisconnected;
+    private bool started;
     private ConsoleDisconnectInfo? disconnectInfo;
     private readonly object gate = new();
+    private readonly object mediaGate = new();
+    private readonly CancellationTokenSource mediaStop = new();
+    internal bool MediaStopped => mediaStop.IsCancellationRequested;
     // All remaining codec parameters are fixed by ConsoleH264Encoder for the current frame size.
     private readonly Dictionary<(string Encoding, bool Regions), ConsoleMediaGroup> groups = [];
 
@@ -244,15 +280,13 @@ internal sealed class ConsoleSource
         this.connection = connection;
         this.controller = controller;
         connection.Disconnected += OnDisconnected;
+        if (connection is ExHyperV.ConsoleIpc.ConsoleIpcSession external) external.ViewEnded += StopMedia;
     }
 
     private void OnDisconnected(ConsoleDisconnectInfo info)
     {
-        lock (gate)
-        {
-            hasDisconnected = true;
-            disconnectInfo = info;
-        }
+        StopMedia();
+        lock (gate) disconnectInfo = info;
     }
 
     internal bool IsDead
@@ -260,7 +294,7 @@ internal sealed class ConsoleSource
         get
         {
             lock (gate)
-                return started && (hasDisconnected || connection.State is ConsoleConnectionState.Disconnected or ConsoleConnectionState.Disconnecting);
+                return started && (MediaStopped || connection.State is ConsoleConnectionState.Disconnected or ConsoleConnectionState.Disconnecting);
         }
     }
 
@@ -269,7 +303,24 @@ internal sealed class ConsoleSource
         get { lock (gate) return disconnectInfo; }
     }
 
-    internal void Close() => connection.Disconnected -= OnDisconnected;
+    internal ValueTask DeliverMedia(Func<CancellationToken, ValueTask> write)
+    {
+        // Seal all viewers at the source's transport handoff while the socket can still send its terminal state.
+        lock (mediaGate)
+            return MediaStopped ? ValueTask.CompletedTask : write(mediaStop.Token);
+    }
+
+    private void StopMedia()
+    {
+        lock (mediaGate) mediaStop.Cancel();
+    }
+
+    internal void Close()
+    {
+        StopMedia();
+        connection.Disconnected -= OnDisconnected;
+        if (connection is ExHyperV.ConsoleIpc.ConsoleIpcSession external) external.ViewEnded -= StopMedia;
+    }
 
     private Action<ConsoleCursor?>? cursorListeners;
     private ConsoleCursor? lastCursor;

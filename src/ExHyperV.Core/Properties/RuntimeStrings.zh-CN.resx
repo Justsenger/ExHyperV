@@ -4464,6 +4464,9 @@
   <data name="VmImport_ZipRequiresHostDirectory" xml:space="preserve">
     <value>ZIP 来源只能导入主机目录。</value>
   </data>
+  <data name="VmImport_ZipSourceChanged" xml:space="preserve">
+    <value>源 ZIP 在预览后已更改。请重新生成预览后再导入。</value>
+  </data>
   <data name="VmImport_ZipStagingCommitFailed" xml:space="preserve">
     <value>ZIP 导入暂存目录未能提交到目标位置。</value>
   </data>

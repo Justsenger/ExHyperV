@@ -46,7 +46,7 @@ public sealed class ConsoleSerialTools
         bool succeeded = false;
         try
         {
-            using var lease = sessions.Use(session.SerialSessionId);
+            using var lease = await sessions.UseAsync(session.SerialSessionId, scopeGuard, cancellationToken);
             await Task.Delay(80, cancellationToken);
             var result = ToolReply.Result(new
             {
@@ -93,9 +93,8 @@ public sealed class ConsoleSerialTools
         int effectiveWait = waitMs ?? (!string.IsNullOrEmpty(waitForText) ? 5000 : 200);
         if (effectiveWait is < 0 or > 30000) throw new ArgumentException(L.Get("Inp_WaitMs30sRange"));
 
-        using var lease = sessions.Use(serialSessionId);
+        using var lease = await sessions.UseAsync(serialSessionId, scopeGuard, cancellationToken);
         var session = (ManagedSerialSession)lease.Value;
-        await scopeGuard.DemandVmIdAsync(session.VmId, cancellationToken);
         long beforeChars = session.TotalCharsReceived;
         if (hasSpecial)
             await session.SendSpecialKeyAsync(specialKey!, cancellationToken);
@@ -134,9 +133,8 @@ public sealed class ConsoleSerialTools
     {
         if (clear && readOnly) throw new UnauthorizedAccessException(L.Get("Con_SerialClearReadOnlyBlocked"));
         if (maxChars is < 64 or > 131072) throw new ArgumentException(L.Get("Ser_MaxCharsRange"));
-        using var lease = sessions.Use(serialSessionId);
+        using var lease = await sessions.UseAsync(serialSessionId, scopeGuard, cancellationToken);
         var session = (ManagedSerialSession)lease.Value;
-        await scopeGuard.DemandVmIdAsync(session.VmId, cancellationToken);
         return ToolReply.Result(new
         {
             text = session.Read(maxChars, clear, stripAnsi),
@@ -156,9 +154,8 @@ public sealed class ConsoleSerialTools
         if (string.IsNullOrEmpty(untilText)) throw new ArgumentException(L.Get("Ser_UntilTextRequired"));
         if (timeoutMs is < 100 or > 60000) throw new ArgumentException(L.Get("Vis_Timeout60sRange"));
 
-        using var lease = sessions.Use(serialSessionId);
+        using var lease = await sessions.UseAsync(serialSessionId, scopeGuard, cancellationToken);
         var session = (ManagedSerialSession)lease.Value;
-        await scopeGuard.DemandVmIdAsync(session.VmId, cancellationToken);
         var (matched, text) = await session.WaitForTextAsync(untilText, null, timeoutMs, stripAnsi, cancellationToken);
         return ToolReply.Result(new
         {
@@ -175,9 +172,7 @@ public sealed class ConsoleSerialTools
         [Description("serialSessionId returned by console_serial_connect.")] Guid serialSessionId,
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
-        if (scopeGuard.IsRestricted)
-            await scopeGuard.DemandVmIdAsync(sessions.Get(serialSessionId).VmId, cancellationToken);
-        await sessions.DisconnectAsync(serialSessionId);
+        await sessions.DisconnectAsync(serialSessionId, scopeGuard, cancellationToken);
         return ToolReply.Result(new { disconnected = true, serialSessionId });
     });
 }

@@ -1,7 +1,10 @@
 using System.Globalization;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ExHyperV.Mcp.Hosting;
+using ExHyperV.Mcp.Localization;
 using ExHyperV.Mcp.Tests.Fakes;
 using ExHyperV.Tools;
 using ModelContextProtocol.Extensions.Tasks;
@@ -19,6 +22,51 @@ public sealed class JournalAndTaskStoreTests
 
     [TestCleanup]
     public void Cleanup() => TestStorage.Delete(directory);
+
+    [TestMethod]
+    public void StateReadersRejectDirectoryWritableByBuiltinUsers()
+    {
+        var acl = LocalFilePaths.CreatePrivateDirectorySecurity();
+        acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
+            FileSystemRights.Write, AccessControlType.Allow));
+        FileSystemAclExtensions.CreateDirectory(acl, directory);
+
+        using var journal = new InvocationJournal(directory);
+        string message = L.Get("Local_StateInsecureOwnerOrAcl");
+        Assert.AreEqual(message, Assert.Throws<UnauthorizedAccessException>(() => journal.List()).Message);
+        Assert.AreEqual(message, Assert.Throws<UnauthorizedAccessException>(() => journal.Forget(Guid.NewGuid().ToString("N"), verified: true)).Message);
+        Assert.AreEqual(message, Assert.Throws<UnauthorizedAccessException>(() => new PersistentTaskStore(directory).Dispose()).Message);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task UppercaseReceiptIdCannotForgetRunningRequest(bool keyed)
+    {
+        using var journal = new InvocationJournal(directory);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var run = journal.RunAsync(keyed ? "explicit-key" : null, "test", JsonSerializer.SerializeToElement(new { }), () =>
+        {
+            entered.SetResult();
+            return resume.Task;
+        });
+
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            string file = Directory.GetFiles(directory, "*.json").Single();
+            string id = Path.GetFileNameWithoutExtension(file);
+            var error = Assert.Throws<InvalidOperationException>(() => journal.Forget(id.ToUpperInvariant(), verified: true));
+            Assert.AreEqual(L.Get("Journal_StillRunning"), error.Message);
+            Assert.IsTrue(File.Exists(file));
+        }
+        finally
+        {
+            resume.SetResult(ToolReply.Result(new { success = true }));
+            await run;
+        }
+    }
 
     [TestMethod]
     public async Task RestartAtDiskLimitPreservesActiveReceiptsAndEvictsOldestCompleted()
@@ -354,7 +402,7 @@ public sealed class JournalAndTaskStoreTests
     {
         // 1. InvocationJournal: 0-byte, truncated JSON, and OutcomeUnknown receipts all require verified=true.
         using var journal = new InvocationJournal(directory);
-        Directory.CreateDirectory(directory);
+        LocalFilePaths.EnsurePrivateDirectory(directory);
 
         string zeroId = Guid.NewGuid().ToString("N");
         File.WriteAllText(Path.Combine(directory, zeroId + ".json"), string.Empty);
