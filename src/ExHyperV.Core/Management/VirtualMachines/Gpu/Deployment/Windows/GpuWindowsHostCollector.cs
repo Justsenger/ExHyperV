@@ -434,6 +434,10 @@ internal static class GpuWindowsHostCollector
                 .Concat(spec.CategoryGuids)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
+            string[] mergedAdapterClassCategories = existing.AdapterClassCategoryGuids
+                .Concat(spec.AdapterClassCategoryGuids)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
 
             specsByKey[key] = new GpuMftRegistrationSpec(
                 existing.View,
@@ -450,7 +454,8 @@ internal static class GpuWindowsHostCollector
                 existing.OutputTypes is { Length: > 0 } ? existing.OutputTypes : spec.OutputTypes,
                 mergedCategories,
                 existing.IsEncoder || spec.IsEncoder,
-                existing.IsDecoder || spec.IsDecoder);
+                existing.IsDecoder || spec.IsDecoder,
+                mergedAdapterClassCategories);
         }
 
         using (var machine64 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
@@ -480,14 +485,97 @@ internal static class GpuWindowsHostCollector
                 var hkr64 = new List<GpuMftRegistrationSpec>();
                 CollectMftsFromAdapterClassKey(adapterKey, @"Classes\CLSID", @"MediaFoundation\Transforms", GpuRegistryView.Native64, packagePlan, hkr64);
                 foreach (var item in hkr64) AddOrMergeMft(item);
+                MergeAdapterClassCategories(adapterKey, @"MediaFoundation\Transforms", GpuRegistryView.Native64, specsByKey);
 
                 var hkr32 = new List<GpuMftRegistrationSpec>();
                 CollectMftsFromAdapterClassKey(adapterKey, @"Classes\WOW6432Node\CLSID", @"WOW6432Node\MediaFoundation\Transforms", GpuRegistryView.Wow64X86, packagePlan, hkr32);
                 foreach (var item in hkr32) AddOrMergeMft(item);
+                MergeAdapterClassCategories(adapterKey, @"WOW6432Node\MediaFoundation\Transforms", GpuRegistryView.Wow64X86, specsByKey);
             }
         }
 
         return specsByKey.Values.ToArray();
+    }
+
+    internal static void MergeAdapterClassCategories(
+        RegistryKey adapterKey,
+        string transformsSubPath,
+        GpuRegistryView view,
+        IDictionary<string, GpuMftRegistrationSpec> specsByKey)
+    {
+        if (specsByKey.Count == 0)
+            return;
+
+        using var categoriesRoot = adapterKey.OpenSubKey($@"{transformsSubPath}\Categories", writable: false);
+        if (categoriesRoot == null)
+            return;
+
+        string[] categorySubKeys = categoriesRoot.GetSubKeyNames()
+            .Where(IsCanonicalGuidString)
+            .ToArray();
+        if (categorySubKeys.Length == 0)
+            return;
+
+        foreach (string key in specsByKey.Keys.ToArray())
+        {
+            GpuMftRegistrationSpec existing = specsByKey[key];
+            if (existing.View != view)
+                continue;
+
+            string? canonicalBraceClsid = NormalizeBraceClsid(existing.Clsid);
+            if (canonicalBraceClsid == null)
+                continue;
+            string bareClsid = canonicalBraceClsid.Trim('{', '}');
+
+            var foundCategories = new List<string>();
+            foreach (string catName in categorySubKeys)
+            {
+                try
+                {
+                    string canonicalCat = NormalizeBraceClsid(catName)!;
+                    using var catKey = categoriesRoot.OpenSubKey(catName, writable: false);
+                    if (catKey == null) continue;
+                    using var member = catKey.OpenSubKey(canonicalBraceClsid, writable: false)
+                        ?? catKey.OpenSubKey(bareClsid, writable: false);
+                    if (member != null && !existing.HasAdapterClassCategoryFor(canonicalCat))
+                        foundCategories.Add(canonicalCat);
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+                {
+                    // Skip inaccessible unrelated category subkey.
+                }
+            }
+
+            if (foundCategories.Count == 0)
+                continue;
+
+            string[] mergedCategories = existing.CategoryGuids
+                .Concat(foundCategories)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            string[] mergedAdapterCategories = existing.AdapterClassCategoryGuids
+                .Concat(foundCategories)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            specsByKey[key] = new GpuMftRegistrationSpec(
+                existing.View,
+                existing.Clsid,
+                existing.FriendlyName,
+                existing.PackageName,
+                existing.PackageRelativeDllPath,
+                existing.GuestDllPath,
+                existing.BinaryArchitecture,
+                existing.ThreadingModel,
+                existing.MftFlags,
+                existing.Attributes,
+                existing.InputTypes,
+                existing.OutputTypes,
+                mergedCategories,
+                existing.IsEncoder || foundCategories.Contains(VideoEncoderCategoryGuid, StringComparer.OrdinalIgnoreCase),
+                existing.IsDecoder || foundCategories.Contains(VideoDecoderCategoryGuid, StringComparer.OrdinalIgnoreCase),
+                mergedAdapterCategories);
+        }
     }
 
     internal static void CollectMftsFromSoftwareRoot(
@@ -502,7 +590,7 @@ internal static class GpuWindowsHostCollector
 
         using var transformsKey = classesRoot.OpenSubKey(@"MediaFoundation\Transforms", writable: false);
         using var clsidRoot = classesRoot.OpenSubKey("CLSID", writable: false);
-        CollectMftsFromTransformAndClsidKeys(transformsKey, clsidRoot, view, packagePlan, destination);
+        CollectMftsFromTransformAndClsidKeys(transformsKey, clsidRoot, view, packagePlan, destination, fromAdapterClassKey: false);
     }
 
     internal static void CollectMftsFromAdapterClassKey(
@@ -515,7 +603,7 @@ internal static class GpuWindowsHostCollector
     {
         using var transformsKey = adapterKey.OpenSubKey(transformsSubPath, writable: false);
         using var clsidRoot = adapterKey.OpenSubKey(clsidSubPath, writable: false);
-        CollectMftsFromTransformAndClsidKeys(transformsKey, clsidRoot, view, packagePlan, destination);
+        CollectMftsFromTransformAndClsidKeys(transformsKey, clsidRoot, view, packagePlan, destination, fromAdapterClassKey: true);
     }
 
     private static void CollectMftsFromTransformAndClsidKeys(
@@ -523,7 +611,8 @@ internal static class GpuWindowsHostCollector
         RegistryKey? clsidRoot,
         GpuRegistryView view,
         GpuDriverPackagePlan packagePlan,
-        List<GpuMftRegistrationSpec> destination)
+        List<GpuMftRegistrationSpec> destination,
+        bool fromAdapterClassKey)
     {
         if (transformsKey == null || clsidRoot == null) return;
 
@@ -606,7 +695,8 @@ internal static class GpuWindowsHostCollector
                     outputTypes,
                     matchedCategories,
                     isEncoder,
-                    isDecoder));
+                    isDecoder,
+                    adapterClassCategoryGuids: fromAdapterClassKey ? matchedCategories : null));
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
             {

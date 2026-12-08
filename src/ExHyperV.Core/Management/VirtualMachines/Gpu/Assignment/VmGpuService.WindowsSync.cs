@@ -540,7 +540,8 @@ namespace ExHyperV.Services
                                         softMountKey,
                                         mergedPlan,
                                         ngxFilesVerifiedInGuest,
-                                        drsDirectoryPreparedInGuest);
+                                        drsDirectoryPreparedInGuest,
+                                        guestBuildNumber);
                                 }
                                 if (hasDisplayGpu)
                                 {

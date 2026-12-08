@@ -475,6 +475,7 @@ internal sealed class GpuMftRegistrationSpec
     private readonly byte[]? _inputTypes;
     private readonly byte[]? _outputTypes;
     private readonly string[] _categoryGuids;
+    private readonly string[] _adapterClassCategoryGuids;
 
     internal GpuMftRegistrationSpec(
         GpuRegistryView view,
@@ -491,7 +492,8 @@ internal sealed class GpuMftRegistrationSpec
         byte[]? outputTypes,
         IEnumerable<string> categoryGuids,
         bool isEncoder,
-        bool isDecoder)
+        bool isDecoder,
+        IEnumerable<string>? adapterClassCategoryGuids = null)
     {
         View = view;
         Clsid = clsid;
@@ -506,6 +508,14 @@ internal sealed class GpuMftRegistrationSpec
         _inputTypes = inputTypes?.ToArray();
         _outputTypes = outputTypes?.ToArray();
         _categoryGuids = categoryGuids.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray();
+        _adapterClassCategoryGuids = adapterClassCategoryGuids == null
+            ? Array.Empty<string>()
+            : adapterClassCategoryGuids
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Select(NormalizeCategoryGuid)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
         IsEncoder = isEncoder;
         IsDecoder = isDecoder;
     }
@@ -523,8 +533,23 @@ internal sealed class GpuMftRegistrationSpec
     internal byte[]? InputTypes => _inputTypes?.ToArray();
     internal byte[]? OutputTypes => _outputTypes?.ToArray();
     internal IReadOnlyList<string> CategoryGuids => _categoryGuids;
+    internal IReadOnlyList<string> AdapterClassCategoryGuids => _adapterClassCategoryGuids;
+    internal bool HasAdapterClassCategory => _adapterClassCategoryGuids.Length > 0;
     internal bool IsEncoder { get; }
     internal bool IsDecoder { get; }
+
+    internal bool HasAdapterClassCategoryFor(string categoryGuid)
+    {
+        if (_adapterClassCategoryGuids.Length == 0 || string.IsNullOrWhiteSpace(categoryGuid))
+            return false;
+        string normalized = NormalizeCategoryGuid(categoryGuid);
+        return _adapterClassCategoryGuids.Contains(normalized, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string NormalizeCategoryGuid(string value) =>
+        Guid.TryParse(value.Trim(), out Guid g)
+            ? g.ToString("B").ToUpperInvariant()
+            : value.Trim();
 }
 
 internal sealed record GpuVulkanManifestSpec(

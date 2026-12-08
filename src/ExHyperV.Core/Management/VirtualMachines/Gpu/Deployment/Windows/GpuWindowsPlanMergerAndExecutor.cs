@@ -132,6 +132,32 @@ internal static class GpuWindowsPlanMergerAndExecutor
                         throw new InvalidOperationException(
                             SR.Gpu_DriverPackageMftClsidConflict(mft.View,mft.Clsid,existingMft.GuestDllPath,mft.GuestDllPath));
                     }
+
+                    string[] mergedCategories = existingMft.CategoryGuids
+                        .Concat(mft.CategoryGuids)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToArray();
+                    string[] mergedAdapterClassCategories = existingMft.AdapterClassCategoryGuids
+                        .Concat(mft.AdapterClassCategoryGuids)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToArray();
+                    mftByViewAndClsid[key] = new GpuMftRegistrationSpec(
+                        existingMft.View,
+                        existingMft.Clsid,
+                        string.IsNullOrWhiteSpace(existingMft.FriendlyName) ? mft.FriendlyName : existingMft.FriendlyName,
+                        existingMft.PackageName,
+                        existingMft.PackageRelativeDllPath,
+                        existingMft.GuestDllPath,
+                        existingMft.BinaryArchitecture,
+                        existingMft.ThreadingModel ?? mft.ThreadingModel,
+                        existingMft.MftFlags ?? mft.MftFlags,
+                        existingMft.Attributes is { Length: > 0 } ? existingMft.Attributes : mft.Attributes,
+                        existingMft.InputTypes is { Length: > 0 } ? existingMft.InputTypes : mft.InputTypes,
+                        existingMft.OutputTypes is { Length: > 0 } ? existingMft.OutputTypes : mft.OutputTypes,
+                        mergedCategories,
+                        existingMft.IsEncoder || mft.IsEncoder,
+                        existingMft.IsDecoder || mft.IsDecoder,
+                        mergedAdapterClassCategories);
                 }
                 else
                 {
@@ -1104,8 +1130,17 @@ internal static class GpuWindowsPlanMergerAndExecutor
         string mountKeyName,
         GpuWindowsMergedPlan plan,
         bool ngxFilesVerifiedInGuest,
-        bool drsDirectoryPreparedInGuest = true)
+        bool drsDirectoryPreparedInGuest = true,
+        int? guestBuildNumber = null)
     {
+        // Win10（Build < 22000）的旧版 MFTEnumEx 不会按 CLSID 对 DisplayClass 与 SOFTWARE\Classes 去重，
+        // 若宿主 DisplayClass\MediaFoundation\Transforms\Categories 已声明同分类索引，开机时 dxgkrnl!CopyRegistryKeys
+        // 会自动将其镜像至客体 DisplayClass，此时仅保留 SOFTWARE\Classes 下的 CLSID 与 Transforms 元数据（供 CoCreateInstance/MFTGetInfo），
+        // 跳过（并清理升级残留的）重复 Categories 索引键，Win11（>= 22000）及 Build 未知路径保持零改动。
+        bool skipAdapterClassDuplicateCategories =
+            guestBuildNumber.HasValue &&
+            guestBuildNumber.Value < Win11MinWindowsBuild;
+
         // 1. Media Foundation Hardware MFTs (physical Classes vs Classes\Wow6432Node — NEVER Wow6432Node\Classes!).
         //    COM CLSID keys use braced {GUID}, whereas MediaFoundation\Transforms and Categories use bare GUIDs without braces.
         foreach (GpuMftRegistrationSpec mft in plan.MftSpecs)
@@ -1154,10 +1189,34 @@ internal static class GpuWindowsPlanMergerAndExecutor
             foreach (string categoryGuid in mft.CategoryGuids)
             {
                 string bareCategory = Guid.Parse(categoryGuid).ToString("D");
+                string categorySubPath = $@"{classesPrefix}\MediaFoundation\Transforms\Categories\{bareCategory}";
+                if (skipAdapterClassDuplicateCategories &&
+                    mft.HasAdapterClassCategory &&
+                    mft.HasAdapterClassCategoryFor(categoryGuid))
+                {
+                    foreach (string duplicateMemberName in new[] { bareClsid, bracedClsid })
+                    {
+                        using var existingMember = SafeOfflineRegistry.OpenVerifiedSubKey(
+                            mountedSoftwareRoot,
+                            mountKeyName,
+                            $@"{categorySubPath}\{duplicateMemberName}",
+                            writable: false);
+                        if (existingMember == null)
+                            continue;
+                        using var categoryKey = SafeOfflineRegistry.OpenVerifiedSubKey(
+                            mountedSoftwareRoot,
+                            mountKeyName,
+                            categorySubPath,
+                            writable: true);
+                        categoryKey?.DeleteSubKeyTree(duplicateMemberName, throwOnMissingSubKey: false);
+                    }
+                    continue;
+                }
+
                 using var memberKey = SafeOfflineRegistry.CreateVerifiedSubKey(
                     mountedSoftwareRoot,
                     mountKeyName,
-                    $@"{classesPrefix}\MediaFoundation\Transforms\Categories\{bareCategory}\{bareClsid}");
+                    $@"{categorySubPath}\{bareClsid}");
             }
         }
 
@@ -1276,8 +1335,11 @@ internal static class GpuWindowsPlanMergerAndExecutor
         plan.IntelRuntimeSpecs.Count > 0 ||
         (plan.VgpuMetadataSpecs?.Count ?? 0) > 0;
 
+    internal const int Win11MinWindowsBuild = 22000;
     internal const int DisplayRefreshRateMinWindowsBuild = 26100;
     internal const int SoftwareMftEncoderDefaultMinWindowsBuild = 17763;
+    internal const int SafeHwEnc444PerfThresholdMs = 250;
+    internal const int SafeHwEncConsecFramesForFallback = 30;
     internal const int StandardRefreshRateHz = 60;
     internal const int MaxSweetSpotRefreshRateHz = 125;
     internal const int HighRefreshSweetSpotHz = 120;
@@ -1311,11 +1373,14 @@ internal static class GpuWindowsPlanMergerAndExecutor
         bool EnumerateHardwareBeforeSoftware,
         string Summary,
         bool GuestBuildKnown = true,
-        bool DisableSoftwareMftEncode = false);
+        bool DisableSoftwareMftEncode = false,
+        bool DisableChromaForHwEncode = false,
+        int? HwEnc444PerfThresholdMs = null,
+        int? NumLowPerfConsecFramesForFallback = null);
 
     /// <summary>
     /// 结合 Hyper-V 虚拟处理器数量与处理器资源百分比上限（单位 0.001%，100000 表示 100%），
-    /// 计算用于推导软件编码负载能力的等效 vCPU 核数。
+    /// 计算用于推导编码与刷新率负载能力的等效 vCPU 核数。
     /// </summary>
     internal static int? ComputeEffectiveVmProcessorCount(int? rawProcessorCount, ulong? processorLimitRaw = null)
     {
@@ -1359,31 +1424,26 @@ internal static class GpuWindowsPlanMergerAndExecutor
     }
 
     /// <summary>
-    /// 结合宿主机显示器刷新率、目标虚拟机 vCPU 数量与来宾 Windows Build 号，
-    /// 推导跨系统、跨显卡普适且零回退风险的增强会话（RDP）基线参数。
+    /// 结合宿主机显示器刷新率、目标虚拟机 vCPU 数量、来宾 Windows Build 号与可用硬件 AVC 编码器能力，
+    /// 推导跨系统、零厂商白名单的增强会话（RDP）策略参数。
     /// </summary>
     /// <remarks>
-    /// 跨系统×跨硬件实机压测与反汇编定位结论（Win10 19041、Win11 26300 x64 与 Win11 28000 ARM64，RTX 2060 / Iris Xe / Adreno X1-85，2/4/6/8/12 vCPU）：
-    /// 1. 硬件编码（AVCHardwareEncodePreferred=1）在不同系统与显卡间存在系统级编码管线缺陷且无法无副作用归一化：
-    ///    - Win11：rdpcorets!AvcEncoder::EncodeMFT 采用 MF_EVENT_FLAG_NO_WAIT + Sleep(10) 轮询，所有硬编均撞 ~60 Hz（0.5 ms 定时器 ~70-75 Hz）天花板，
-    ///      NVENC 单 MFT 复用 LTR 模式下还会因 GPU Shader CSC 与关键帧 Chroma 取消触发参考帧残影/紫色宏块。
-    ///    - Win10：rdpcorets!FindBestFitEncoder 在 MFTEnumEx 返回多条硬件编码器记录时回落到无 LUID 的盲目 CoCreateInstance，
-    ///      导致 Intel QuickSync 频繁触发 Event 170 硬→软回退、死锁 ~30.6 FPS，2 核下甚至 0x11/0x12 断连。
-    ///    - Qualcomm Adreno X1-85 受驱动内核双锁阻断，AMD 待实卡审计。
-    ///    因此离线自动部署始终清除残留的 AVCHardwareEncodePreferred，统一采用跨平台最稳定的软件 AVC444 编码基线。
-    /// 2. Build >= 17763 软件编码器切换至 rdpcorets.dll 内置 AvcSoftWareEncoder（H264Encoding\DisableSoftwareMFTEncode=1）：
-    ///    - rdpcorets!GetDefaultSoftwareEncoderMode 证实 Build &lt; 17763（0x4563）默认即为 mode=0（rdpcorets.dll 内置 AvcSoftWareEncoder，无外部 DLL 依赖），
-    ///      Build >= 17763 才将默认改为 mode=3（mfh264enc.dll）。rdpcorets!SendLoadAvenc 加载的是 RdpIdd（WUDFHost.exe）侧 RdpAvenc.dll，与 TermService 软编无关，
-    ///      且 TermService 初始化探测仍固定 CoCreateInstance(CLSID_CMSH264EncoderMFT)，因此进程模块列表仍会出现 mfh264enc.dll。
-    ///    - 轻/中动态场景（如 2560x1600 UFO、1080p testufo）下 AvcSoftWareEncoder 编码耗时与高分帧率收益显著且 4:4:4 画质无退化，
-    ///      超高分辨率大面积剧烈变化（如 ARM64 3K 拖大窗口或 1080p 全屏高熵滚动）下与 mfh264enc.dll 接近。
-    ///    - rdpcorets!AvcCompressor::InitializeHelper 中 DisableSoftwareMFTEncode=1 优先级高于 AVCHardwareEncodePreferred，
-    ///      因此仅在关闭硬编且确认来宾 Build >= 17763 时写入，切换策略或关闭时必须显式清理该键。
-    /// 3. ImageQuality=1（无损）在 Win10/Win11、软编/硬编下均不可用（软编跌至 0.33-2.0 FPS，硬编直接崩溃断连），
-    ///    故永不自动写入 ImageQuality=1，常规场景用 ImageQuality=2（高画质），2 核低配用 ImageQuality=3（中画质）。
-    /// 4. 刷新率按来宾系统版本分流：Build 26100 及以上写 DisplayRefreshRate（Hz），更早版本（如 Win10 19041，实测会忽略 DisplayRefreshRate）
-    ///    回退 DWMFRAMEINTERVAL（ms）。仅当宿主机为高刷屏（高于 65 Hz）且虚拟机具备 6 核及以上时解锁高刷（最高 120 Hz 甜点，避免 240 Hz 倒退），
-    ///    4 核及以下、60 Hz 屏或未知配置保守锁定 60 Hz。
+    /// 跨系统与实机压测及反汇编定位结论（Win10 19041、Win11 26300 x64 与 Win11 28000 ARM64，RTX 2060 / Iris Xe / Adreno X1-85）：
+    /// 1. 存在可用硬件 AVC 编码器 MFT（HasHardwareAvcEncoderMft=true，且已经过 VendorProfile 过滤已知故障编码 MFT）时，
+    ///    在 Win10 与 Win11 统一启用安全单路硬件编码组合：
+    ///    - AVCHardwareEncodePreferred=1、bEnumerateHWBeforeSW=1、AVC444ModePreferred=1，配合 H264Encoding\DisableChroma=1，
+    ///      规避 NVENC 单 MFT 复用 2 槽 LTR 双流（Luma+Chroma）触发的紫色宏块与残影，同时保留 AVC444 路径的 GPU D3D11 Shader 色彩转换（CSC），
+    ///      避免纯 AVC420 模式下的高开销 CPU 色彩转换瓶颈。
+    ///    - 同步写入 HwEnc444PerfThresholdinMilliSec=250 与 NumLowPerfConsecFramesForFallback=30，
+    ///      消除 Intel QuickSync 在默认阈值下误触发 Event 170 硬件到软件回退的问题。
+    ///    - Win10（Build &lt; 22000）配合 ApplySoftwareHivePlan 的通用 HasAdapterClassCategory 分类去重，消除旧版 MFTEnumEx 重复计数对 FindBestFitEncoder 的干扰。
+    ///    - 严格删除 H264Encoding\DisableSoftwareMFTEncode（该键在 rdpcorets!AvcCompressor::InitializeHelper 中优先级高于 AVCHardwareEncodePreferred，
+    ///      同时为 1 会覆盖硬件编码导致其失效）。
+    /// 2. 无可用硬件 AVC 编码器 MFT（如高通 Adreno 8380 已被过滤故障编码 MFT，或无硬编 MFT 的显卡）时，
+    ///    关闭硬编（删除 AVCHardwareEncodePreferred）并清理硬编专属子键（DisableChroma、HwEnc444PerfThresholdinMilliSec、NumLowPerfConsecFramesForFallback），
+    ///    以保留完整 4:4:4 软件画质，并在 GuestBuild &gt;= 17763 时写入 DisableSoftwareMFTEncode=1 切换至 rdpcorets.dll 内置 AvcSoftWareEncoder（mode=0）兜底。
+    /// 3. ImageQuality=1（无损）在 Win10/Win11、软编/硬编下均不可用，永不自动写入，常规场景用 ImageQuality=2（高画质），2 核低配用 ImageQuality=3（中画质）。
+    /// 4. 刷新率按来宾系统版本分流：Build 26100 及以上写 DisplayRefreshRate（Hz），更早版本回退 DWMFRAMEINTERVAL（ms）。
     /// </remarks>
     internal static bool ShouldDisableSoftwareMftEncode(bool preferHardwareAvcEncode, int? guestBuildNumber) =>
         !preferHardwareAvcEncode &&
@@ -1396,9 +1456,12 @@ internal static class GpuWindowsPlanMergerAndExecutor
         bool useDisplayRefreshRateKey = input.GuestBuildNumber.HasValue &&
                                         input.GuestBuildNumber.Value >= DisplayRefreshRateMinWindowsBuild;
 
-        // 跨 Win10/Win11 与多显卡实测表明硬编行为不可普适外推，自动同步路径永不静默开启硬件编码。
-        const bool preferHardwareAvcEncode = false;
+        // 零厂商白名单：直接依据合并计划中是否保留可用原生 64 位硬件 AVC 编码器 MFT 决定硬编或软编兜底。
+        bool preferHardwareAvcEncode = input.HasHardwareAvcEncoderMft;
         bool disableSoftwareMftEncode = ShouldDisableSoftwareMftEncode(preferHardwareAvcEncode, input.GuestBuildNumber);
+        bool disableChromaForHwEncode = preferHardwareAvcEncode;
+        int? hwEnc444PerfThresholdMs = preferHardwareAvcEncode ? SafeHwEnc444PerfThresholdMs : null;
+        int? numLowPerfConsecFramesForFallback = preferHardwareAvcEncode ? SafeHwEncConsecFramesForFallback : null;
 
         bool hasHighRefreshCpuHeadroom = input.VmProcessorCount.HasValue &&
                                          input.VmProcessorCount.Value > LowCpuVmThreshold;
@@ -1412,7 +1475,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
         // Build < 26100 回退 DWMFRAMEINTERVAL（毫秒）：60Hz->16ms(62.5Hz), 75Hz->13ms, 90Hz->11ms, 100Hz->10ms, 120Hz->8ms(125Hz)。
         int legacyFrameIntervalMs = Math.Clamp((int)Math.Floor(1000.0 / targetRefreshRateHz), 8, 16);
 
-        // 2 核纯软编场景改用 ImageQuality=3（中画质）换取额外 CPU/帧率裕量，其余场景均采用 ImageQuality=2（高画质，Profile 2048）。
+        // 2 核低配场景改用 ImageQuality=3（中画质）换取额外 CPU/帧率裕量，其余场景均采用 ImageQuality=2（高画质，Profile 2048）。
         int imageQuality = isVeryLowCpuVm ? 3 : 2;
 
         string refreshDesc = useDisplayRefreshRateKey
@@ -1421,8 +1484,11 @@ internal static class GpuWindowsPlanMergerAndExecutor
         string hostHzDesc = input.HostDisplayRefreshRateHz.HasValue ? $"{input.HostDisplayRefreshRateHz.Value}Hz" : "Unknown";
         string vcpuDesc = input.VmProcessorCount.HasValue ? input.VmProcessorCount.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Unknown";
         string buildDesc = input.GuestBuildNumber.HasValue ? input.GuestBuildNumber.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Unknown";
+        string encodeDesc = preferHardwareAvcEncode
+            ? $"HWEncode=1, DisableChroma=1, HwPerfMs={SafeHwEnc444PerfThresholdMs}, FallbackFrames={SafeHwEncConsecFramesForFallback}, DisableSwMFT=0"
+            : $"HWEncode=0, DisableSwMFT={(disableSoftwareMftEncode ? 1 : 0)}";
         string summary =
-            $"增强会话自适应策略：{refreshDesc}, ImageQuality={imageQuality}, AVC444=1, HWEncode=0, DisableSwMFT={(disableSoftwareMftEncode ? 1 : 0)} " +
+            $"增强会话自适应策略：{refreshDesc}, ImageQuality={imageQuality}, AVC444=1, {encodeDesc} " +
             $"(HostDisplay={hostHzDesc}, VMvCPU={vcpuDesc}, PrimaryGpu={input.PrimaryDisplayVendor}, HwAvcMft={(input.HasHardwareAvcEncoderMft ? 1 : 0)}, GuestBuild={buildDesc})";
 
         return new EnhancedSessionPolicyRecommendation(
@@ -1435,14 +1501,17 @@ internal static class GpuWindowsPlanMergerAndExecutor
             EnumerateHardwareBeforeSoftware: true,
             Summary: summary,
             GuestBuildKnown: input.GuestBuildNumber.HasValue,
-            DisableSoftwareMftEncode: disableSoftwareMftEncode);
+            DisableSoftwareMftEncode: disableSoftwareMftEncode,
+            DisableChromaForHwEncode: disableChromaForHwEncode,
+            HwEnc444PerfThresholdMs: hwEnc444PerfThresholdMs,
+            NumLowPerfConsecFramesForFallback: numLowPerfConsecFramesForFallback);
     }
 
     private static int ComputeTargetRefreshRateHz(
         int? hostDisplayRefreshRateHz,
         bool hasHighRefreshCpuHeadroom)
     {
-        // 4 核及以下、未知核心数、60 Hz 屏或无头宿主均保守锁定 60 Hz，避免高刷软编抢占 CPU。
+        // 4 核及以下、未知核心数、60 Hz 屏或无头宿主均保守锁定 60 Hz，避免高刷编码抢占过多 CPU。
         if (!hasHighRefreshCpuHeadroom || !hostDisplayRefreshRateHz.HasValue || hostDisplayRefreshRateHz.Value <= 65)
             return StandardRefreshRateHz;
 
@@ -1493,9 +1562,9 @@ internal static class GpuWindowsPlanMergerAndExecutor
     }
 
     /// <summary>
-    /// 按设备自适应推荐结果为部署了显示 GPU 的 Windows 来宾强制写入增强会话（RDP）最优软件策略，
-    /// 并在关闭硬编且 Build >= 17763 时启用 rdpcorets.dll 内置 AvcSoftWareEncoder（DisableSoftwareMFTEncode=1），
-    /// 同时清理可能干扰策略边界的冲突旧键（如残留的 AVCHardwareEncodePreferred 或反向切换时的 DisableSoftwareMFTEncode）。
+    /// 按设备自适应推荐结果为部署了显示 GPU 的 Windows 来宾强制写入增强会话（RDP）软件策略，
+    /// 严格维护硬编专属参数与软编内置 AvcSoftWareEncoder（DisableSoftwareMFTEncode=1）的互斥边界，
+    /// 并显式清理反向切换时的残留旧键。
     /// </summary>
     internal static void ApplyEnhancedSessionSoftwarePolicies(
         RegistryKey mountedSoftwareRoot,
@@ -1524,18 +1593,32 @@ internal static class GpuWindowsPlanMergerAndExecutor
             "AVCHardwareEncodePreferred",
             recommendation.PreferHardwareAvcEncode ? 1 : null);
 
-        // DisableSoftwareMFTEncode=1 在 rdpcorets!AvcCompressor::InitializeHelper 中优先级高于 AVCHardwareEncodePreferred，
-        // 仅在关闭硬编且策略明确要求启用内置 AvcSoftWareEncoder 时写入，其余情形显式清除而不创建多余空子键。
-        bool disableSoftwareMftEncode =
-            !recommendation.PreferHardwareAvcEncode &&
-            recommendation.DisableSoftwareMftEncode;
-        if (disableSoftwareMftEncode)
+        // 严格互斥边界：
+        // - 开启硬编时：写入 DisableChroma / HwEnc444PerfThresholdinMilliSec / NumLowPerfConsecFramesForFallback，
+        //   并始终显式删除 DisableSoftwareMFTEncode（后者在 rdpcorets!AvcCompressor::InitializeHelper 中优先级更高，会覆盖硬编）。
+        // - 软编兜底时：显式清理上述三项硬编专属子键以保留完整 4:4:4 清晰度，仅当策略要求启用内置 AvcSoftWareEncoder 时写入 DisableSoftwareMFTEncode=1。
+        bool preferHardware = recommendation.PreferHardwareAvcEncode;
+        int? disableSoftwareMftValue = !preferHardware && recommendation.DisableSoftwareMftEncode ? 1 : null;
+        int? disableChromaValue = preferHardware && recommendation.DisableChromaForHwEncode ? 1 : null;
+        int? perfThresholdValue = preferHardware ? recommendation.HwEnc444PerfThresholdMs : null;
+        int? fallbackFramesValue = preferHardware ? recommendation.NumLowPerfConsecFramesForFallback : null;
+
+        bool needH264SubKey =
+            disableSoftwareMftValue.HasValue ||
+            disableChromaValue.HasValue ||
+            perfThresholdValue.HasValue ||
+            fallbackFramesValue.HasValue;
+
+        if (needH264SubKey)
         {
             using var h264Key = SafeOfflineRegistry.CreateVerifiedSubKey(
                 mountedSoftwareRoot,
                 mountKeyName,
                 TerminalServicesH264EncodingSubKey);
-            h264Key.SetValue("DisableSoftwareMFTEncode", 1, RegistryValueKind.DWord);
+            SetOrDeleteDwordPolicy(h264Key, "DisableSoftwareMFTEncode", disableSoftwareMftValue);
+            SetOrDeleteDwordPolicy(h264Key, "DisableChroma", disableChromaValue);
+            SetOrDeleteDwordPolicy(h264Key, "HwEnc444PerfThresholdinMilliSec", perfThresholdValue);
+            SetOrDeleteDwordPolicy(h264Key, "NumLowPerfConsecFramesForFallback", fallbackFramesValue);
         }
         else
         {
@@ -1544,7 +1627,13 @@ internal static class GpuWindowsPlanMergerAndExecutor
                 mountKeyName,
                 TerminalServicesH264EncodingSubKey,
                 writable: true);
-            h264Key?.DeleteValue("DisableSoftwareMFTEncode", throwOnMissingValue: false);
+            if (h264Key != null)
+            {
+                h264Key.DeleteValue("DisableSoftwareMFTEncode", throwOnMissingValue: false);
+                h264Key.DeleteValue("DisableChroma", throwOnMissingValue: false);
+                h264Key.DeleteValue("HwEnc444PerfThresholdinMilliSec", throwOnMissingValue: false);
+                h264Key.DeleteValue("NumLowPerfConsecFramesForFallback", throwOnMissingValue: false);
+            }
         }
     }
 
