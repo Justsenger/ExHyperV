@@ -816,7 +816,7 @@ public sealed partial class ConsoleWindow
             var select = new Button { Content = content, Padding = new Thickness(6, 3, 6, 3), Background = current ? SelectedFill : null,
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
             Tip(select, target.Name);
-            select.Click += (_, _) => { flyout.Hide(); switchWork = SwitchAsync(target); };
+            select.Click += (_, _) => { flyout.Hide(); RequestSwitch(target); };
             grid.Children.Add(select);
             if (!open)
             {

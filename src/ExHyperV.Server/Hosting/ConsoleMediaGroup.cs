@@ -55,8 +55,14 @@ internal sealed class ConsoleMediaGroup
     }
     private void GpuAvailable()
     {
-        lock (gate) { if (closed || cpuFallback) return; gpuReady = true; wake.Writer.TryWrite(true); }
+        lock (gate)
+        {
+            if (closed || cpuFallback) return;
+            QueueGpu();
+        }
     }
+
+    private void QueueGpu() { gpuReady = true; wake.Writer.TryWrite(true); }
 
     internal ConsoleMediaGroup(IConsoleVideoSource? video, string encoding, bool regions)
     {
@@ -71,46 +77,81 @@ internal sealed class ConsoleMediaGroup
         if (video != null) video.FrameReceived += Frame;
     }
 
-    internal void Join(ConsoleSocket viewer)
+    internal bool Join(ConsoleSocket viewer)
     {
+        bool notifyFallback, requestFrame;
         lock (gate)
         {
             viewers.Add(viewer);
-            if (failed) viewer.EncodingChanged(this, "deflate");
-            if (worker != null) Refresh();
+            notifyFallback = failed;
+            requestFrame = worker != null;
         }
+        if (notifyFallback) viewer.EncodingChanged(this, "deflate");
+        return requestFrame;
     }
-    internal void Start() { lock (gate) worker ??= Task.Run(Pump); }
+    internal void Start() { lock (gate) if (!closed) worker ??= Task.Run(Pump); }
     internal bool Leave(ConsoleSocket viewer) { lock (gate) { viewers.Remove(viewer); return viewers.Count == 0; } }
     internal async Task Stop()
     {
-        lock (gate) { closed = true; pending?.Dispose(); pending = null; }
-        if (video != null) video.FrameReceived -= Frame;
-        stop.Cancel();
-        try { if (worker != null) await worker; }
-        finally { if (gpu != null) { gpu.Available -= GpuAvailable; gpu.Dispose(); } encoder?.Dispose(); stop.Dispose(); }
+        ConsoleFrame? discarded;
+        Task? running;
+        lock (gate) { closed = true; discarded = pending; pending = null; running = worker; }
+        try
+        {
+            stop.Cancel();
+            try { if (video != null) video.FrameReceived -= Frame; }
+            finally { discarded?.Dispose(); }
+        }
+        finally
+        {
+            try { if (running != null) await running; }
+            finally { if (gpu != null) { gpu.Available -= GpuAvailable; gpu.Dispose(); } encoder?.Dispose(); stop.Dispose(); }
+        }
     }
     private void Frame(ConsoleFrame frame)
     {
+        ConsoleFrame? discarded;
         lock (gate)
         {
             if (closed || gpu != null && !cpuFallback) return;
-            if (pending != null) { refresh = true; pending.Dispose(); }
-            pending = frame.Retain();
-            wake.Writer.TryWrite(true);
+            discarded = QueueFrame(frame);
         }
+        discarded?.Dispose();
     }
+    private ConsoleFrame? QueueFrame(ConsoleFrame frame)
+    {
+        var discarded = pending;
+        if (discarded != null) refresh = true;
+        pending = frame.Retain();
+        wake.Writer.TryWrite(true);
+        return discarded;
+    }
+
     internal bool Refresh()
     {
+        IConsoleVideoSource? source;
+        IConsoleGpuDelivery? delivery;
+        bool fallback;
         lock (gate)
         {
-            if (gpu != null && !cpuFallback) { refresh = true; GpuAvailable(); return true; }
-            using var captured = video?.CaptureFrame();
-            if (captured == null) return false;
-            refresh = true;
-            Frame(captured);
-            return true;
+            if (closed) return false;
+            source = video;
+            delivery = gpu;
+            fallback = cpuFallback;
+            if (delivery != null && !fallback) { refresh = true; QueueGpu(); return true; }
         }
+        using var captured = source?.CaptureFrame();
+        if (captured == null) return false;
+        ConsoleFrame? discarded = null;
+        lock (gate)
+        {
+            if (closed || source != video || delivery != gpu || fallback != cpuFallback) return false;
+            refresh = true;
+            if (pending == null || pending.Sequence <= captured.Sequence) discarded = QueueFrame(captured);
+            else wake.Writer.TryWrite(true);
+        }
+        discarded?.Dispose();
+        return true;
     }
     private async Task Pump()
     {
@@ -175,7 +216,9 @@ internal sealed class ConsoleMediaGroup
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception)
         {
-            lock (gate) foreach (var viewer in viewers) viewer.MediaFailed();
+            ConsoleSocket[] targets;
+            lock (gate) targets = viewers.ToArray();
+            foreach (var viewer in targets) viewer.MediaFailed();
         }
     }
 
@@ -293,7 +336,7 @@ internal sealed class ConsoleMediaGroup
                 }
                 return;
             }
-            failed = true;
+            lock (gate) failed = true;
             encoder?.Dispose(); encoder = null;
             foreach (var viewer in targets) viewer.EncodingChanged(this, "deflate");
             force = true;

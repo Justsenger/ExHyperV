@@ -29,7 +29,9 @@ internal sealed class LoginResources(Authentication auth, ApiCatalog catalog, Ap
 
     private readonly object gate = new();
     private readonly Dictionary<(string Subject, long Version), Resources> sessions = [];
+    private readonly Dictionary<Resources, Task> retiring = [];
     private bool stopping;
+    internal TimeSpan LogoutStopTimeout { get; init; } = TimeSpan.FromSeconds(15);
 
     internal Resources For(SocketAuthorization grant)
     {
@@ -42,30 +44,60 @@ internal sealed class LoginResources(Authentication auth, ApiCatalog catalog, Ap
             bool isInitial = grant.SessionId == null && grant.Version == 1;
             if (isInitial) resources.Initialize(initialObjects, initialExecution, initialGateway);
             else resources.Initialize();
-            resources.Lifetime = new(() => _ = Task.Run(async () =>
-            {
-                bool hostStopping;
-                lock (gate) hostStopping = stopping;
-                try
-                {
-                    if (!(isInitial && hostStopping))
-                    {
-                        using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-                        await resources.Execution.StopAsync(stopTimeout.Token);
-                    }
-                }
-                finally
-                {
-                    lock (gate) sessions.Remove(id);
-                    resources.Expiry?.Dispose();
-                    auth.Unregister(resources.Lifetime);
-                }
-            }));
+            resources.Lifetime = new(() => _ = Task.Run(() => RevokeAsync(id, resources, isInitial)));
             auth.Register(grant, resources.Lifetime);
             sessions.Add(id, resources);
             if (grant.LoginExpiresAt is { } until) resources.Expiry = new Timer(_ => _ = resources.Lifetime.Revoke(), null,
                 TimeSpan.FromTicks(Math.Max(0, auth.Remaining(until).Ticks)), Timeout.InfiniteTimeSpan);
             return resources;
+        }
+    }
+
+    private async Task RevokeAsync((string Subject, long Version) id, Resources resources, bool isInitial)
+    {
+        try
+        {
+            bool hostStopping;
+            lock (gate) hostStopping = stopping;
+            // The shared execution has its own hosted stop when the server is shutting down.
+            if (isInitial && hostStopping) return;
+
+            Task executionStop = Task.Run(() => StopExecutionAsync(resources.Execution));
+            try { await executionStop.WaitAsync(LogoutStopTimeout); }
+            catch (TimeoutException)
+            {
+                if (!executionStop.IsCompleted)
+                {
+                    var retired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    lock (gate) retiring.Add(resources, retired.Task);
+                    _ = FinishRetirementAsync(resources, executionStop, retired);
+                }
+            }
+        }
+        finally
+        {
+            resources.Expiry?.Dispose();
+            auth.Unregister(resources.Lifetime);
+            lock (gate) sessions.Remove(id);
+        }
+    }
+
+    private async Task StopExecutionAsync(ApiExecution execution)
+    {
+        try { await execution.StopAsync(CancellationToken.None); }
+        catch (Exception error) { logger.LogError(error, "Login execution cleanup failed"); }
+    }
+
+    private async Task FinishRetirementAsync(Resources resources, Task executionStop, TaskCompletionSource retired)
+    {
+        try { await executionStop; }
+        finally
+        {
+            lock (gate)
+            {
+                retiring.Remove(resources);
+                retired.SetResult();
+            }
         }
     }
 
@@ -94,13 +126,15 @@ internal sealed class LoginResources(Authentication auth, ApiCatalog catalog, Ap
 
     internal void BeginStop()
     {
-        initialExecution.BeginStop();
+        Resources[] active;
         lock (gate)
         {
             stopping = true;
-            foreach (var r in sessions.Values)
-                if (!ReferenceEquals(r.Execution, initialExecution)) r.Execution.BeginStop();
+            active = sessions.Values.ToArray();
         }
+        initialExecution.BeginStop();
+        foreach (var r in active)
+            if (!ReferenceEquals(r.Execution, initialExecution)) r.Execution.BeginStop();
     }
 
     public Task StartAsync(CancellationToken token) => Task.CompletedTask;
@@ -109,5 +143,8 @@ internal sealed class LoginResources(Authentication auth, ApiCatalog catalog, Ap
         ActiveSocket[] lifetimes;
         lock (gate) { stopping = true; lifetimes = sessions.Values.Select(s => s.Lifetime).ToArray(); }
         await Task.WhenAll(lifetimes.Select(s => s.Revoke())).WaitAsync(token);
+        Task[] pending;
+        lock (gate) pending = retiring.Values.ToArray();
+        await Task.WhenAll(pending).WaitAsync(token);
     }
 }

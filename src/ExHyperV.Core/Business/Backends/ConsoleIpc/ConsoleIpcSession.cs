@@ -346,19 +346,25 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
             if (changed) Raise(InputReadinessChanged);
             return;
         }
+        if (packet.Type == IpcMessage.GpuDeliveryUnavailable)
+        {
+            ConsoleIpcGpuDelivery? unavailable;
+            lock (gate)
+            {
+                if (packet.Session == 0 || packet.Session != session) throw new IpcFailure(IpcFailure.Incompatible);
+                ulong id = r.ReadUInt64();
+                if ((pipe!.Features & ConsoleIpcWire.DirectGpuLease) == 0 || id == 0 || r.BaseStream.Position != r.BaseStream.Length)
+                    throw new IpcFailure(IpcFailure.Incompatible);
+                deliveries.TryGetValue(id, out unavailable);
+            }
+            unavailable?.MarkUnavailable();
+            return;
+        }
         lock (gate)
         {
             if (packet.Session == 0 || packet.Session != session) throw new IpcFailure(IpcFailure.Incompatible);
             if (packet.Type == IpcMessage.SpeakerRingAttach) { AttachDirectSpeakers(r); return; }
             if (packet.Type == IpcMessage.GpuLeaseAttach) { AttachGpuLease(r); return; }
-            if (packet.Type == IpcMessage.GpuDeliveryUnavailable)
-            {
-                ulong id = r.ReadUInt64();
-                if ((pipe!.Features & ConsoleIpcWire.DirectGpuLease) == 0 || id == 0 || r.BaseStream.Position != r.BaseStream.Length)
-                    throw new IpcFailure(IpcFailure.Incompatible);
-                if (deliveries.TryGetValue(id, out var unavailable)) unavailable.MarkUnavailable();
-                return;
-            }
             if (packet.Type == IpcMessage.GpuSignalStreamAttach)
             {
                 if ((pipe!.Features & (2 | ConsoleIpcWire.DirectGpuSignals)) != (2 | ConsoleIpcWire.DirectGpuSignals))

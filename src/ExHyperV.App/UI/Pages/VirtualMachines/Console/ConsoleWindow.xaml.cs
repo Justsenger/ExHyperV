@@ -32,6 +32,7 @@ public sealed partial class ConsoleWindow : Window
     private readonly CancellationTokenSource closingCts = new();
     private readonly CancellationToken closingToken;
     private volatile bool closing;
+    private bool closed;
     private bool active, fullscreen, updatingFullscreen, updatingWindowSize, pinned = true, manualWindowSize, verifyFit, viewportReady, compositorBoostHeld;
     private double layoutScale;
     private RectInt32[] interactiveRects = [];
@@ -93,54 +94,92 @@ public sealed partial class ConsoleWindow : Window
 
     internal static void Open(VmListItem target)
     {
-        if (exiting) return;
-        if (WindowsByVm.TryGetValue(target.Id, out var existing))
+        if (OpenOrGetCloseWork(target) is not { } pendingClose) return;
+        _ = UiEvent.RunAsync(async () =>
         {
-            if (existing.closing || existing.vm.Id != target.Id)
+            Task? waitFor = pendingClose;
+            while (waitFor != null)
             {
-                _ = UiEvent.RunAsync(async () =>
-                {
-                    await (existing.closeWork ?? existing.switchWork);
-                    Open(target);
-                });
+                await waitFor;
+                waitFor = OpenOrGetCloseWork(target);
             }
-            else
+        });
+    }
+
+    private static Task? OpenOrGetCloseWork(VmListItem target)
+    {
+        while (!exiting)
+        {
+            if (!WindowsByVm.TryGetValue(target.Id, out var existing))
             {
-                if (existing.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p)
-                    p.Restore();
-                existing.Activate();
+                long requestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (target.IsRunning && PreferredMode(target.Id) == ConsoleSessionMode.External)
+                    _ = Catalog.Inspect(target.Id);
+                var window = new ConsoleWindow(target) { connectRequestedAt = requestedAt };
+                WindowsByVm.Add(target.Id, window);
+                window.Activate();
+                window.BeginMonitoring();
+                return null;
             }
-            return;
+            if (existing.closed || existing.closeWork is { IsCompleted: true } || existing.vm.Id != target.Id)
+            {
+                WindowsByVm.Remove(target.Id);
+                continue;
+            }
+            if (existing.closing)
+            {
+                // A reentrant activation can arrive before RequestClose publishes its task.
+                return existing.closeWork;
+            }
+
+            if (existing.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p)
+                p.Restore();
+            existing.Activate();
+            return null;
         }
-        long requestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
-        if (target.IsRunning && PreferredMode(target.Id) == ConsoleSessionMode.External)
-            _ = Catalog.Inspect(target.Id);
-        var window = new ConsoleWindow(target) { connectRequestedAt = requestedAt };
-        WindowsByVm.Add(target.Id, window);
-        window.Activate();
-        window.BeginMonitoring();
+        return null;
+    }
+
+    private void RequestSwitch(VmListItem target)
+    {
+        if (switchWork.IsCompleted)
+            switchWork = SwitchAsync(target);
     }
 
     private async Task SwitchAsync(VmListItem target)
     {
-        if (closing || !switchWork.IsCompleted) return;
+        if (closing || exiting) return;
+        var previous = vm;
         if (WindowsByVm.ContainsKey(target.Id)) { Open(target); return; }
-        connectRequestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        long requestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         ++powerGeneration;
         busyPower = false;
         activePowerAction = null;
         confirmation?.Hide();
-        var previous = vm.Id;
-        WindowsByVm.Add(target.Id, this);
-        vm = target;
         Switcher.IsEnabled = false;
         SetView(View.Connecting);
         await StopMonitoringAsync();
+        if (closing || exiting) return;
         await externalMuteSave;
-        WindowsByVm.Remove(previous);
-        if (closing) return;
+        if (closing || exiting) return;
+
+        // Another window can claim the target while this window drains its previous session.
+        bool switched = WindowsByVm.TryAdd(target.Id, this);
+        if (switched)
+        {
+            vm = target;
+            RemoveVmMapping(previous.Id);
+            connectRequestedAt = requestedAt;
+        }
         Switcher.IsEnabled = true;
         BeginMonitoring();
+        if (!switched) Open(target);
+    }
+
+    private void RemoveVmMapping(Guid id)
+    {
+        if (WindowsByVm.TryGetValue(id, out var owner) && ReferenceEquals(owner, this))
+            WindowsByVm.Remove(id);
     }
 
     internal static Task CloseAllAsync()
@@ -182,8 +221,10 @@ public sealed partial class ConsoleWindow : Window
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
+        closing = true;
+        closed = true;
+        RemoveVmMapping(vm.Id);
         fileDropHost?.Dispose();
-        WindowsByVm.Remove(vm.Id);
         Appearance.Changed -= OnAppearance;
         L10n.LanguageChanged -= OnLanguage;
         theme.Changed -= OnSystemTheme;

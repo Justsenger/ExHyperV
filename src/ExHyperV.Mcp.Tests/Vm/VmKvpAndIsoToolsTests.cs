@@ -291,6 +291,7 @@ public sealed class VmKvpAndIsoToolsTests
             Assert.IsNotNull(capturedIsoPath);
             Assert.IsTrue(File.Exists(capturedIsoPath), "Mount OutcomeUnknown must preserve .iso file.");
             Assert.IsTrue(File.Exists(capturedIsoPath + ".pid"), "Mount OutcomeUnknown must preserve .pid marker.");
+            Assert.IsTrue(File.Exists(capturedIsoPath + ".outcome-unknown"));
 
             // 2. Eject where AddedDrive=true and removeDrive returns OutcomeUnknown:
             //    must NOT call modifyDvd, must NOT delete .iso/.pid, must retain handle, and subsequent retry succeeds!
@@ -330,12 +331,14 @@ public sealed class VmKvpAndIsoToolsTests
 
             var snap = await ejectDeliveries.MountFilesAsync(Guid.NewGuid(), [srcFile], "EJECTUNK", CancellationToken.None);
             Assert.IsTrue(snap.AddedDrive);
+            Assert.IsFalse(File.Exists(snap.IsoPath + ".outcome-unknown"));
 
             var ejectEx = await Assert.ThrowsAsync<CoreOperationException>(() => ejectDeliveries.EjectAsync(snap.DeliveryId));
             Assert.AreEqual(ApiErrorKind.OutcomeUnknown, ejectEx.Result.ErrorKind);
             Assert.IsFalse(modifyDvdCalled, "removeDrive OutcomeUnknown must NOT fall through to modifyDvd.");
             Assert.IsTrue(File.Exists(snap.IsoPath), "removeDrive OutcomeUnknown must keep .iso file.");
             Assert.IsTrue(File.Exists(snap.IsoPath + ".pid"), "removeDrive OutcomeUnknown must keep .pid file.");
+            Assert.IsTrue(File.Exists(snap.IsoPath + ".outcome-unknown"));
             Assert.AreEqual(1, objects.Count, "Delivery handle must remain registered for retry.");
 
             // Retry succeeds and deletes files + handle.
@@ -343,6 +346,7 @@ public sealed class VmKvpAndIsoToolsTests
             Assert.IsFalse(modifyDvdCalled);
             Assert.IsFalse(File.Exists(snap.IsoPath));
             Assert.IsFalse(File.Exists(snap.IsoPath + ".pid"));
+            Assert.IsFalse(File.Exists(snap.IsoPath + ".outcome-unknown"));
             Assert.AreEqual(0, objects.Count);
 
             // 3. Missing Generation cell in VmQueryRow falls back to generation 2.
@@ -371,6 +375,92 @@ public sealed class VmKvpAndIsoToolsTests
             var (gen, isRunning) = TempIsoDeliveries.ExtractVmGenerationAndRunning(row);
             Assert.AreEqual(2, gen);
             Assert.IsFalse(isRunning);
+        }
+        finally
+        {
+            TestStorage.Delete(tempRoot);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task TempIsoRestartRetainsUnknownMountAndSweepsOnlyVerifiedOrphans(bool storageVerified)
+    {
+        string tempRoot = TestStorage.CreatePath();
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            string source = Path.Combine(tempRoot, "payload.txt");
+            File.WriteAllText(source, "hello");
+            string isoDir = Path.Combine(tempRoot, "isos");
+            string? unknownPath = null;
+            var vmId = Guid.NewGuid();
+            var objects = new ApiObjects();
+            var first = new TempIsoDeliveries(objects, isoDir,
+                (_, path, _) => File.WriteAllBytes(path, [1, 2, 3]),
+                _ => Task.FromResult(ApiResponse<List<VmStorageAttachment>>.Ok([])),
+                (_, _, _) => throw new AssertFailedException(),
+                (_, request) =>
+                {
+                    unknownPath = request.PathOrNumber;
+                    return Task.FromResult(ApiResponse<VmStorageSlot>.Fail("Mount status unknown", kind: ApiErrorKind.OutcomeUnknown));
+                },
+                (_, _) => throw new AssertFailedException(),
+                (_, _) => Task.FromResult((2, true)));
+
+            var error = await Assert.ThrowsAsync<CoreOperationException>(() =>
+                first.MountFilesAsync(vmId, [source], "UNKNOWN", CancellationToken.None));
+            Assert.AreEqual(ApiErrorKind.OutcomeUnknown, error.Result.ErrorKind);
+            Assert.IsNotNull(unknownPath);
+            string marker = unknownPath + ".outcome-unknown";
+            Assert.IsTrue(File.Exists(unknownPath));
+            Assert.IsTrue(File.Exists(unknownPath + ".pid"));
+            Assert.AreEqual(vmId.ToString("D"), File.ReadAllText(marker));
+            Assert.AreEqual(0, objects.Count);
+
+            string exitedOwner = $"{Environment.ProcessId}:1";
+            File.WriteAllText(unknownPath + ".pid", exitedOwner);
+            string orphan = Path.Combine(isoDir, $"deliver-{Guid.NewGuid():N}.iso");
+            File.WriteAllBytes(orphan, [4, 5, 6]);
+            File.WriteAllText(orphan + ".pid", exitedOwner);
+            string mounted = Path.Combine(isoDir, $"deliver-{Guid.NewGuid():N}.iso");
+            File.WriteAllBytes(mounted, [7, 8, 9]);
+            File.WriteAllText(mounted + ".pid", exitedOwner);
+
+            var now = DateTimeOffset.UtcNow;
+            var cell = typeof(VmQueryValue<string>).GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single();
+            var row = typeof(VmQueryRow).GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single();
+            var dvd = (VmQueryRow)row.Invoke(["dvd", new Dictionary<string, VmQueryValue>
+            {
+                [VmStorageFields.DriveType.Id] = (VmQueryValue)cell.Invoke([VmQueryValueState.Available, "DvdDrive", now, null]),
+                [VmStorageFields.Path.Id] = (VmQueryValue)cell.Invoke([VmQueryValueState.Available, mounted, now, null])
+            }, null]);
+            var vm = (VmQueryRow)row.Invoke([vmId.ToString("D"), new Dictionary<string, VmQueryValue>(),
+                new Dictionary<VmQueryCollection, VmQueryCollectionResult>
+                {
+                    [VmQueryCollection.Storage] = new(VmQueryValueState.Available, [dvd], null, now)
+                }]);
+            var inventory = storageVerified
+                ? ApiResponse<VmQueryResult>.Ok(new([vm], [], now, now, []))
+                : ApiResponse<VmQueryResult>.Fail("Storage could not be verified");
+
+            _ = new TempIsoDeliveries(new ApiObjects(), isoDir,
+                (_, _, _) => throw new AssertFailedException(),
+                _ => throw new AssertFailedException(),
+                (_, _, _) => throw new AssertFailedException(),
+                (_, _) => throw new AssertFailedException(),
+                (_, _) => throw new AssertFailedException(),
+                (_, _) => throw new AssertFailedException(),
+                getHostStorage: _ => Task.FromResult(inventory));
+
+            Assert.IsTrue(File.Exists(unknownPath));
+            Assert.IsTrue(File.Exists(unknownPath + ".pid"));
+            Assert.IsTrue(File.Exists(marker));
+            Assert.AreEqual(!storageVerified, File.Exists(orphan));
+            Assert.AreEqual(!storageVerified, File.Exists(orphan + ".pid"));
+            Assert.IsTrue(File.Exists(mounted));
+            Assert.IsTrue(File.Exists(mounted + ".pid"));
         }
         finally
         {

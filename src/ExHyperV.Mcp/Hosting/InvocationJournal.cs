@@ -5,15 +5,17 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using ExHyperV.Mcp.Localization;
+using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.Protocol;
 
 namespace ExHyperV.Mcp.Hosting;
 
 // Persist identifiers and outcomes, never request arguments, passwords or full result payloads.
-public sealed class InvocationJournal : IDisposable
+public sealed class InvocationJournal : IHostedService, IDisposable
 {
     public sealed record Receipt(string Id, string Fingerprint, string Tool, string State, DateTimeOffset StartedAt,
-        DateTimeOffset? EndedAt = null, Guid? OperationId = null, string? ApiId = null, IReadOnlyDictionary<string, string>? ResourceIds = null);
+        DateTimeOffset? EndedAt = null, Guid? OperationId = null, string? ApiId = null, IReadOnlyDictionary<string, string>? ResourceIds = null,
+        string? OwnerProcess = null);
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -25,9 +27,11 @@ public sealed class InvocationJournal : IDisposable
     private readonly object gate = new();
     private readonly object disposeSync = new();
     private readonly Mutex diskGate;
-    private readonly Dictionary<string, (string Fingerprint, Lazy<Task<CallToolResult>> Result)> running = [];
+    private readonly Dictionary<string, (string Fingerprint, Task<CallToolResult> Result)> running = [];
     private readonly Dictionary<string, Task> operations = [];
     private int activeDiskGateUsers;
+    private int disposeRequested;
+    private bool draining;
     private bool disposing;
 
     internal static string StateDirectory => Environment.GetEnvironmentVariable("EXHYPERV_MCP_STATE_DIRECTORY")
@@ -63,11 +67,11 @@ public sealed class InvocationJournal : IDisposable
         public void Dispose() => owner.ReleaseDiskGateScope();
     }
 
-    private DiskGateScope AcquireDiskGateScope()
+    private DiskGateScope AcquireDiskGateScope(bool finishing = false)
     {
         lock (disposeSync)
         {
-            ObjectDisposedException.ThrowIf(disposing, this);
+            ObjectDisposedException.ThrowIf(disposing || !finishing && Volatile.Read(ref disposeRequested) != 0, this);
             activeDiskGateUsers++;
         }
 
@@ -121,66 +125,60 @@ public sealed class InvocationJournal : IDisposable
         string id = key == null ? Guid.NewGuid().ToString("N") : Hash(key);
         string fingerprint = Hash(tool + "\n" + Canonical(arguments));
 
-        Lazy<Task<CallToolResult>>? existing = null;
         lock (gate)
         {
+            if (draining) throw new InvalidOperationException(L.Get("Exec_Stopping"));
             if (running.TryGetValue(id, out var previous))
             {
                 if (previous.Fingerprint != fingerprint) throw new ArgumentException(L.Get("Journal_KeyParamMismatch"));
-                existing = previous.Result;
+                return previous.Result;
             }
         }
-        if (existing is not null)
-            return existing.Value;
 
-        Lazy<Task<CallToolResult>> taskToRun;
+        var completion = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        string file = Path.Combine(directory, id + ".json");
+        Receipt receipt;
         using (AcquireDiskGateScope())
         {
             lock (gate)
             {
+                if (draining) throw new InvalidOperationException(L.Get("Exec_Stopping"));
                 if (running.TryGetValue(id, out var previous))
                 {
                     if (previous.Fingerprint != fingerprint) throw new ArgumentException(L.Get("Journal_KeyParamMismatch"));
-                    taskToRun = previous.Result;
+                    return previous.Result;
                 }
-                else
+                LocalFilePaths.EnsurePrivateDirectory(directory);
+                if (File.Exists(file))
+                    throw new InvalidOperationException(L.Get("Journal_KeyAlreadyExecuted"));
+                Prune();
+                if (Directory.EnumerateFiles(directory, "*.json").Take(1024).Count() >= 1024)
                 {
-                    LocalFilePaths.EnsurePrivateDirectory(directory);
-                    string file = Path.Combine(directory, id + ".json");
-                    if (File.Exists(file))
-                        throw new InvalidOperationException(L.Get("Journal_KeyAlreadyExecuted"));
-                    Prune();
+                    EvictFinishedAnonymousReceipts(64);
                     if (Directory.EnumerateFiles(directory, "*.json").Take(1024).Count() >= 1024)
-                    {
-                        EvictFinishedAnonymousReceipts(64);
-                        if (Directory.EnumerateFiles(directory, "*.json").Take(1024).Count() >= 1024)
-                            throw new InvalidOperationException(L.Get("Journal_MaxReceipts"));
-                    }
-                    string? apiId = arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("apiId", out var api) ? api.GetString() : null;
-                    var receipt = new Receipt(id, fingerprint, tool, "Running", DateTimeOffset.UtcNow, ApiId: apiId, ResourceIds: ResourceIds(arguments));
-                    Write(file, receipt, overwrite: false);
-                    bool isAnonymous = key is null;
-                    taskToRun = new Lazy<Task<CallToolResult>>(() => Execute(receipt, file, isAnonymous, action, operationResult), LazyThreadSafetyMode.ExecutionAndPublication);
-                    running.Add(id, (fingerprint, taskToRun));
+                        throw new InvalidOperationException(L.Get("Journal_MaxReceipts"));
                 }
+                string? apiId = arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("apiId", out var api) ? api.GetString() : null;
+                receipt = new Receipt(id, fingerprint, tool, "Running", DateTimeOffset.UtcNow, ApiId: apiId,
+                    ResourceIds: ResourceIds(arguments), OwnerProcess: ProcessSignature.Current);
+                Write(file, receipt, overwrite: false);
+                running.Add(id, (fingerprint, completion.Task));
             }
         }
 
-        // Trigger the Lazy outside gate and diskGate so synchronous prefixes of action never run under global locks.
-        return taskToRun.Value;
+        _ = Execute(receipt, file, key is null, action, operationResult, completion);
+        return completion.Task;
     }
 
-    private async Task<CallToolResult> Execute(Receipt receipt, string file, bool isAnonymous, Func<Task<CallToolResult>> action, Func<Guid, Task<CallToolResult>>? operationResult)
+    private async Task Execute(Receipt receipt, string file, bool isAnonymous, Func<Task<CallToolResult>> action,
+        Func<Guid, Task<CallToolResult>>? operationResult, TaskCompletionSource<CallToolResult> completion)
     {
-        CallToolResult result;
-        Guid? operation;
-        bool accepted;
         try
         {
-            result = await action();
+            var result = await action();
             var data = result.StructuredContent;
-            operation = data is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("operationId", out var id) && id.TryGetGuid(out var parsed) ? parsed : null;
-            accepted = operation.HasValue && data is { ValueKind: JsonValueKind.Object } obj && obj.TryGetProperty("accepted", out var flag) && flag.ValueKind == JsonValueKind.True;
+            Guid? operation = data is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("operationId", out var id) && id.TryGetGuid(out var parsed) ? parsed : null;
+            bool accepted = operation.HasValue && data is { ValueKind: JsonValueKind.Object } obj && obj.TryGetProperty("accepted", out var flag) && flag.ValueKind == JsonValueKind.True;
             string state;
             if (accepted)
             {
@@ -196,95 +194,75 @@ public sealed class InvocationJournal : IDisposable
                 state = "Completed";
             }
 
-            using (AcquireDiskGateScope())
+            Task<CallToolResult>? pending = null;
+            if (accepted && operation is Guid operationId && operationResult != null)
+            {
+                try { pending = operationResult(operationId); }
+                catch { /* Preserve the Accepted receipt if the operation is no longer available. */ }
+            }
+            var updated = receipt with
+            {
+                State = state, EndedAt = DateTimeOffset.UtcNow, OperationId = operation,
+                OwnerProcess = accepted && pending is null ? null : receipt.OwnerProcess
+            };
+            TaskCompletionSource? tracked = pending is null ? null : new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using (AcquireDiskGateScope(finishing: true))
             {
                 lock (gate)
                 {
-                    Write(file, receipt with { State = state, EndedAt = DateTimeOffset.UtcNow, OperationId = operation }, overwrite: true);
-                    if (isAnonymous && !(accepted && operation.HasValue && operationResult != null))
-                        running.Remove(receipt.Id);
+                    if (!TryUpdate(file, receipt, updated))
+                        throw new InvalidOperationException(L.Get("Journal_KeyAlreadyExecuted"));
+                    if (tracked != null) operations.Add(receipt.Id, tracked.Task);
+                    else if (isAnonymous) running.Remove(receipt.Id);
+                    completion.SetResult(result);
                 }
             }
+            if (tracked != null) _ = TrackOperation(updated, file, isAnonymous, pending!, tracked);
         }
-        catch
+        catch (Exception error)
         {
             try
             {
-                using (AcquireDiskGateScope())
-                {
-                    lock (gate)
-                    {
-                        Write(file, receipt with { State = "RequiresVerification", EndedAt = DateTimeOffset.UtcNow }, overwrite: true);
-                        running.Remove(receipt.Id);
-                    }
-                }
+                using (AcquireDiskGateScope(finishing: true))
+                    TryUpdate(file, receipt, receipt with { State = "RequiresVerification", EndedAt = DateTimeOffset.UtcNow });
             }
-            catch
+            catch { /* Preserve the original invocation error. */ }
+            lock (gate)
             {
-                lock (gate) running.Remove(receipt.Id);
-            }
-            throw;
-        }
-
-        if (accepted && operation.HasValue && operationResult != null)
-        {
-            Task<CallToolResult>? pending = null;
-            try
-            {
-                pending = operationResult(operation.Value);
-            }
-            catch (Exception ex) when (ex is KeyNotFoundException or ArgumentException)
-            {
-                // Operation already finished and was released; preserve the durable Accepted receipt without overwriting it.
-                if (isAnonymous)
-                {
-                    lock (gate) running.Remove(receipt.Id);
-                }
-            }
-            catch
-            {
-                if (isAnonymous)
-                {
-                    lock (gate) running.Remove(receipt.Id);
-                }
-            }
-
-            if (pending is not null)
-            {
-                lock (gate) operations[receipt.Id] = pending;
-                _ = TrackOperation(receipt, file, isAnonymous, operation.Value, pending);
+                running.Remove(receipt.Id);
+                if (error is OperationCanceledException cancelled) completion.TrySetCanceled(cancelled.CancellationToken);
+                else completion.TrySetException(error);
             }
         }
-
-        return result;
     }
 
-    private async Task TrackOperation(Receipt receipt, string file, bool isAnonymous, Guid id, Task<CallToolResult> pending)
+    private async Task TrackOperation(Receipt receipt, string file, bool isAnonymous, Task<CallToolResult> pending, TaskCompletionSource tracked)
     {
         try
         {
-            var result = await pending;
-            using (AcquireDiskGateScope())
+            string state;
+            try { state = (await pending).IsError == true ? "RequiresVerification" : "Completed"; }
+            catch { state = "RequiresVerification"; }
+            using (AcquireDiskGateScope(finishing: true))
             {
                 lock (gate)
                 {
-                    if (File.Exists(file))
-                        Write(file, receipt with { State = result.IsError == true ? "RequiresVerification" : "Completed",
-                            EndedAt = DateTimeOffset.UtcNow, OperationId = id }, overwrite: true);
+                    TryUpdate(file, receipt, receipt with { State = state, EndedAt = DateTimeOffset.UtcNow });
+                    FinishTracking();
                 }
             }
         }
         catch { /* The durable Accepted receipt remains available for reconciliation. */ }
         finally
         {
-            if (isAnonymous)
-            {
-                lock (gate)
-                {
-                    running.Remove(receipt.Id);
-                    operations.Remove(receipt.Id);
-                }
-            }
+            lock (gate) FinishTracking();
+        }
+
+        void FinishTracking()
+        {
+            if (!tracked.TrySetResult()) return;
+            if (isAnonymous) running.Remove(receipt.Id);
+            operations.Remove(receipt.Id);
         }
     }
 
@@ -329,7 +307,7 @@ public sealed class InvocationJournal : IDisposable
         {
             lock (gate)
             {
-                if (running.TryGetValue(id, out var entry) && (!entry.Result.IsValueCreated || !entry.Result.Value.IsCompleted))
+                if (running.TryGetValue(id, out var entry) && !entry.Result.IsCompleted)
                     throw new InvalidOperationException(L.Get("Journal_StillRunning"));
                 if (operations.TryGetValue(id, out var pending) && !pending.IsCompleted)
                     throw new InvalidOperationException(L.Get("Journal_CoreOpStillRunning"));
@@ -346,6 +324,8 @@ public sealed class InvocationJournal : IDisposable
                     corrupted = true;
                 }
 
+                if (receipt is { State: "Running" or "Accepted", OwnerProcess: { } owner } && ProcessSignature.IsAlive(owner))
+                    throw new InvalidOperationException(L.Get("Journal_StillRunning"));
                 if (corrupted)
                 {
                     if (!verified)
@@ -398,7 +378,7 @@ public sealed class InvocationJournal : IDisposable
         {
             string fileId = Path.GetFileNameWithoutExtension(file);
             if (fileId.Length != 32 || !fileId.All(char.IsAsciiHexDigit)) continue;
-            if (running.TryGetValue(fileId, out var run) && (!run.Result.IsValueCreated || !run.Result.Value.IsCompleted)) continue;
+            if (running.TryGetValue(fileId, out var run) && !run.Result.IsCompleted) continue;
             if (operations.TryGetValue(fileId, out var op) && !op.IsCompleted) continue;
 
             Receipt? parsed = null;
@@ -455,6 +435,19 @@ public sealed class InvocationJournal : IDisposable
         }
     }
 
+    // The caller holds diskGate through the comparison and replacement.
+    private static bool TryUpdate(string file, Receipt expected, Receipt next)
+    {
+        if (!File.Exists(file)) return false;
+        var current = JsonSerializer.Deserialize<Receipt>(File.ReadAllText(file), Json);
+        if (current is null || current.Id != expected.Id || current.Fingerprint != expected.Fingerprint ||
+            current.StartedAt != expected.StartedAt || current.OwnerProcess != expected.OwnerProcess ||
+            current.State != expected.State || current.OperationId != expected.OperationId)
+            return false;
+        Write(file, next);
+        return true;
+    }
+
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
     private static string Canonical(JsonElement value, int depth = 0)
     {
@@ -468,8 +461,41 @@ public sealed class InvocationJournal : IDisposable
         };
     }
 
+    public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task StopAsync(CancellationToken cancellationToken) => DrainAsync(cancellationToken);
+
+    internal async Task DrainAsync(CancellationToken cancellationToken)
+    {
+        lock (gate) draining = true;
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            Task[] pending;
+            lock (gate)
+                pending = running.Values.Select(entry => (Task)entry.Result).Concat(operations.Values)
+                    .Where(task => !task.IsCompleted).ToArray();
+            if (pending.Length == 0) return;
+            // A running invocation can register an accepted Core operation before it completes.
+            try
+            {
+                await Task.WhenAll(pending.Select(ObserveCompletion)).WaitAsync(cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
+        }
+    }
+
+    private static async Task ObserveCompletion(Task task) =>
+        await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref disposeRequested, 1) != 0) return;
+        _ = DisposeAfterDrainAsync();
+    }
+
+    private async Task DisposeAfterDrainAsync()
+    {
+        // A host deadline bounds StopAsync. Admitted work still owns its receipt until it finishes.
+        await DrainAsync(CancellationToken.None);
         lock (disposeSync)
         {
             if (disposing) return;

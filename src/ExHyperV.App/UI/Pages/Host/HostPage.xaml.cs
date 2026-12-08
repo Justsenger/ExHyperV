@@ -43,6 +43,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     private CancellationTokenSource? deviceCts;
     private Task processorTask = Task.CompletedTask;
     private Task deviceTask = Task.CompletedTask;
+    private Task activeDeviceSampleTask = Task.CompletedTask;
     private bool pageActive;
     private bool windowVisible = true;
     private bool stopping;
@@ -147,7 +148,8 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         inventoryCts?.Cancel();
         processorCts?.Cancel();
         deviceCts?.Cancel();
-        var drainTask = Task.WhenAll(pendingOperations.Append(processorTask).Append(deviceTask).Append(inventoryTask).ToArray());
+        var deviceDrain = Task.WhenAll(deviceTask, activeDeviceSampleTask);
+        var drainTask = Task.WhenAll(pendingOperations.Append(processorTask).Append(deviceDrain).Append(inventoryTask).ToArray());
         var dev = deviceTelemetry;
         deviceTelemetry = null;
         var net = networkTelemetry;
@@ -155,7 +157,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         var vmQuery = hostVmQuery;
         hostVmQuery = null;
         await UiEvent.WaitBoundedAsync(drainTask, UiEvent.ShutdownDrainTimeout, nameof(HostPage));
-        if (deviceTask.IsCompleted)
+        if (deviceDrain.IsCompleted)
         {
             dev?.Dispose();
             net?.Dispose();
@@ -163,7 +165,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         }
         else
         {
-            UiEvent.DisposeAfter(deviceTask, dev, net, vmQuery);
+            UiEvent.DisposeAfter(deviceDrain, dev, net, vmQuery);
         }
     }
 
@@ -687,6 +689,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             // Leaving device/overview telemetry ends this sampling loop.
+            UiEvent.ObserveFault(activeDeviceSampleTask, nameof(HostPage));
         }
         catch (Exception ex)
         {
@@ -743,6 +746,10 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
     private async Task SampleDeviceLoopAsync(CancellationToken token)
     {
+        // Cancellation can end the previous loop while its sample still owns the services.
+        await activeDeviceSampleTask.WaitAsync(token).ConfigureAwait(
+            ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        token.ThrowIfCancellationRequested();
         var devices = deviceTelemetry ??= new HostDeviceTelemetryService();
         var network = networkTelemetry ??= new HostNetworkTelemetryService();
         var vmQuery = hostVmQuery ??= new VmQueryService();
@@ -756,7 +763,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
                 {
                     bool forced = Interlocked.Exchange(ref forceNextVmRefresh, 0) != 0;
                     bool refreshVms = forced || (tick++ % 2 == 0);
-                    var sample = await Task.Run(() => HostTelemetrySampler.SampleDevicesAsync(currentInv, devices, network, scope, refreshVms, token, vmQuery), token).WaitAsync(token);
+                    var sample = await StartDeviceSample(() => HostTelemetrySampler.SampleDevicesAsync(currentInv, devices, network, scope, refreshVms, token, vmQuery), token).WaitAsync(token);
                     token.ThrowIfCancellationRequested();
                     if (!stopping && ReferenceEquals(currentInv, inventory))
                     {
@@ -767,6 +774,13 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
             }
             await WaitHostIntervalOrWakeAsync(isProcessor: false, token);
         }
+    }
+
+    private Task<HostLiveSample> StartDeviceSample(Func<Task<HostLiveSample>> sample, CancellationToken token)
+    {
+        var work = Task.Run(sample, token);
+        activeDeviceSampleTask = work;
+        return work;
     }
 
     private void RefreshChildThemes()

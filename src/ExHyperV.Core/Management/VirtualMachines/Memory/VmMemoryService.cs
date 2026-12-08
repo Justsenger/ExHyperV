@@ -466,12 +466,9 @@ public static class VmMemoryService
             steps.Add(OperationStepResult.From("Memory", result));
             if (!result.Success)
             {
-                var recovered = await RecoverFromVmmsCrashAsync(vmId, beforeSnapshot, selection, result, numaDisabled, steps);
-                if (recovered != null) return recovered;
-                if (result.ErrorKind != ApiErrorKind.OutcomeUnknown && isVmRunning && result.DiagnosticCode == CoreErrorCode.MethodFailed
-                    && selection.Contains(nameof(VmMemorySettings.Startup)) && !plan.Data.Target.DynamicMemoryEnabled)
-                    result = result.WithDiagnostic(CoreErrorCode.RuntimeMemoryResizeFailed);
-                return MemoryWriteFailure(result, numaDisabled).WithSteps(steps);
+                bool runtimeResize = isVmRunning && selection.Contains(nameof(VmMemorySettings.Startup))
+                    && !plan.Data.Target.DynamicMemoryEnabled;
+                return await CompleteMemoryWriteFailureAsync(vmId, beforeSnapshot, selection, result, numaDisabled, steps, runtimeResize);
             }
             if (dynamicChanged && !isVmRunning && !plan.Data.Target.DynamicMemoryEnabled)
             {
@@ -489,32 +486,35 @@ public static class VmMemoryService
         catch (Exception ex)
         {
             var failure = ex is CoreOperationException operation ? operation.Result : WmiJobWaiter.FromException(ex, submitted: beforeSnapshot != null);
-            if (beforeSnapshot != null)
-            {
-                var recovered = await RecoverFromVmmsCrashAsync(vmId, beforeSnapshot, selection, failure, numaDisabled, steps);
-                if (recovered != null) return recovered;
-            }
-            return MemoryWriteFailure(failure, numaDisabled).WithSteps(steps);
+            return beforeSnapshot != null
+                ? await CompleteMemoryWriteFailureAsync(vmId, beforeSnapshot, selection, failure, numaDisabled, steps)
+                : MemoryWriteFailure(failure, numaDisabled).WithSteps(steps);
         }
     }
 
-    private static async Task<ApiResponse?> RecoverFromVmmsCrashAsync(
+    internal static async Task<ApiResponse> CompleteMemoryWriteFailureAsync(
         Guid vmId,
         VmMemorySettings before,
         SettingsSelection<VmMemorySettings> selection,
         ApiResponse failure,
         bool numaDisabled,
-        List<OperationStepResult> steps)
+        List<OperationStepResult> steps,
+        bool runtimeResize = false,
+        VmmsServiceRecovery.Backend? recoveryBackend = null,
+        Func<Guid, Task<ApiResponse<VmSettingsSnapshot<VmMemorySettings>>>>? readMemory = null,
+        Func<Guid, bool, Task<ApiResponse>>? setVirtualNuma = null)
     {
         bool isCxl = selection.Contains(nameof(VmMemorySettings.CxlEnabled));
-        bool suspectCrash = isCxl
-            || failure.ErrorKind == ApiErrorKind.OutcomeUnknown
-            || failure.DiagnosticCode == CoreErrorCode.VmmsUnavailableOrShuttingDown
+        bool serviceInterrupted = failure.DiagnosticCode == CoreErrorCode.VmmsUnavailableOrShuttingDown
             || CoreErrorClassifier.IsServiceUnavailable(failure.Code, failure.ErrorSource, failure.Exception);
-        if (!suspectCrash) return null;
+        bool outcomeUnknown = failure.ErrorKind == ApiErrorKind.OutcomeUnknown;
+        if (!isCxl && !outcomeUnknown && !serviceInterrupted)
+            return UnrecoveredFailure();
 
-        var recovery = await VmmsServiceRecovery.TryRecoverIfStoppedAsync(recoverWhenAlreadyRunning: true).ConfigureAwait(false);
-        if (!recovery.Attempted) return null;
+        // A job timeout alone can leave the original VMMS job running.
+        var recovery = await VmmsServiceRecovery.TryRecoverIfStoppedAsync(
+            recoverWhenAlreadyRunning: !outcomeUnknown || serviceInterrupted, backend: recoveryBackend).ConfigureAwait(false);
+        if (!recovery.Attempted) return UnrecoveredFailure();
 
         steps.Add(OperationStepResult.From("RecoverVmms",
             recovery.Recovered ? ApiResponse.Ok() : ApiResponse.Fail(recovery.Error ?? SR.Common_VmmsStartFailed)));
@@ -528,7 +528,7 @@ public static class VmMemoryService
                 numaDisabled).WithSteps(steps);
         }
 
-        var readBack = await GetVmMemorySettingsAsync(vmId).ConfigureAwait(false);
+        var readBack = await (readMemory ?? GetVmMemorySettingsAsync)(vmId).ConfigureAwait(false);
         if (readBack.HasData)
         {
             bool unchanged = true;
@@ -547,7 +547,7 @@ public static class VmMemoryService
                 bool vnumaRestored = true;
                 if (numaDisabled)
                 {
-                    var numaOn = await SetVirtualNumaEnabledAsync(vmId, true).ConfigureAwait(false);
+                    var numaOn = await (setVirtualNuma ?? SetVirtualNumaEnabledAsync)(vmId, true).ConfigureAwait(false);
                     steps.Add(OperationStepResult.From("RestoreVirtualNuma", numaOn));
                     vnumaRestored = numaOn.Success;
                 }
@@ -585,6 +585,13 @@ public static class VmMemoryService
             failure.Code, failure.ErrorSource, failure.Exception, ApiErrorKind.OutcomeUnknown)
             .WithDiagnostic(CoreErrorCode.VmmsRecoveredOutcomeUnknown),
             numaDisabled).WithSteps(steps);
+
+        ApiResponse UnrecoveredFailure()
+        {
+            var result = runtimeResize && !outcomeUnknown && failure.DiagnosticCode == CoreErrorCode.MethodFailed
+                ? failure.WithDiagnostic(CoreErrorCode.RuntimeMemoryResizeFailed) : failure;
+            return MemoryWriteFailure(result, numaDisabled).WithSteps(steps);
+        }
     }
 
     internal static VmMemorySettings MergeMemorySelection(VmMemorySettings current, SettingsSelection<VmMemorySettings> selection)

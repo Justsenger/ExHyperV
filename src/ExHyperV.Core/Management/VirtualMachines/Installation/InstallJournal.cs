@@ -56,9 +56,13 @@ internal sealed class InstallJournal
     public bool AttachRequested { get; set; }
     public string DiskSelection { get; set; } = "";
     public InstallBootOrder? Boot { get; set; }
+    [JsonInclude]
+    internal bool BootOrderPending { get; set; }
     public WindowsInstallPhase Phase { get; set; }
     public bool ColdBootStarted { get; set; }
     public bool PowerOnConfirmed { get; set; }
+    [JsonInclude]
+    internal bool PowerOnRejected { get; set; }
     public bool GuestReady { get; set; }
     public bool ExitRequested { get; set; }
     public bool AutoLogonEnabled { get; init; }

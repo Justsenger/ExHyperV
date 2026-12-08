@@ -25,14 +25,15 @@ public sealed partial class VmStorageSettingsView
     }
 
     private Task RunSingleAsync(string title, Func<Task<ApiResponse>> write, string? returnDevice = null, bool openList = false)
-        => RunStorageTaskAsync(title, [title], _ => write(), returnDevice, openList);
+        => RunStorageTaskAsync(title, [title], (_, _) => write(), returnDevice, openList);
 
     private async Task RunStorageTaskAsync(string title, string[] steps,
-        Func<IProgress<(int StepIndex, int Percent, string Message)>, Task<ApiResponse>> write,
+        Func<IProgress<(int StepIndex, int Percent, string Message)>, CancellationToken, Task<ApiResponse>> write,
         string? returnDevice = null, bool openList = false, DetailDraft? inlineEdit = null)
     {
         if (!CanWrite) return;
-        CancellationToken.ThrowIfCancellationRequested();
+        var ct = CancellationToken;
+        ct.ThrowIfCancellationRequested();
         draftProbe.Cancel();
         editing?.Cancel();
         var state = new StorageTask(title, steps, returnDevice);
@@ -57,7 +58,8 @@ public sealed partial class VmStorageSettingsView
         });
         ApiResponse result;
         // Once submitted, the base view waits for the real result even if navigation cancels its read token.
-        try { result = await Task.Run(() => write(progress)); }
+        try { result = await Task.Run(() => write(progress, ct)); }
+        catch (OperationCanceledException ex) when (ct.IsCancellationRequested && ex.CancellationToken == ct) { return; }
         catch (Exception ex) { result = ApiResponse.Fail(CoreMessageResolver.ResolveException(ex), exception: ex, kind: ApiErrorKind.OutcomeUnknown); }
 
         SettingsCache.Invalidate(VmId, VmSettingsCache.StorageItems);

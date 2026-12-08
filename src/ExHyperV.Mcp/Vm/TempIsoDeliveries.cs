@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
+using System.Text;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
@@ -93,6 +92,7 @@ public sealed class TempIsoDeliveries
     public const int MaxDirectoryDepth = 32;
     public const long MaxTotalBytes = 2L * 1024 * 1024 * 1024; // 2 GiB safety limit
     public const long MaxDiskBudgetBytes = 4L * 1024 * 1024 * 1024; // 4 GiB active + in-flight safety limit
+    private const string OutcomeMarker = ".outcome-unknown";
 
     private sealed class DiskBudgetReservation
     {
@@ -129,7 +129,8 @@ public sealed class TempIsoDeliveries
                     throw new InvalidOperationException(reply.Error ?? L.Get("Iso_VmNotFound"));
                 return ExtractVmGenerationAndRunning(reply.Data.VirtualMachines[0]);
             },
-            allowedSourceRoots)
+            allowedSourceRoots,
+            ct => query.QueryAsync(new VmQueryRequest([VmStorageFields.DriveType, VmStorageFields.Path]), ct))
     { }
 
     internal static (int Generation, bool IsRunning) ExtractVmGenerationAndRunning(VmQueryRow vm)
@@ -151,10 +152,11 @@ public sealed class TempIsoDeliveries
         Func<Guid, VmStorageAddRequest, Task<ApiResponse<VmStorageSlot>>> addDrive,
         Func<Guid, VmStorageAttachment, Task<ApiResponse>> removeDrive,
         Func<Guid, CancellationToken, Task<(int Generation, bool IsRunning)>> getVmInfo,
-        IReadOnlyList<string>? allowedSourceRoots = null)
+        IReadOnlyList<string>? allowedSourceRoots = null,
+        Func<CancellationToken, Task<ApiResponse<VmQueryResult>>>? getHostStorage = null)
     {
         this.objects = objects;
-        this.isoRootDirectory = isoRootDirectory;
+        this.isoRootDirectory = Path.GetFullPath(isoRootDirectory);
         this.allowedSourceRoots = NormalizeAllowedRoots(allowedSourceRoots);
         this.buildIso = buildIso;
         this.getStorage = getStorage;
@@ -163,7 +165,7 @@ public sealed class TempIsoDeliveries
         this.removeDrive = removeDrive;
         this.getVmInfo = getVmInfo;
         LocalFilePaths.EnsurePrivateDirectory(this.isoRootDirectory);
-        CleanupOrphanTempFiles(this.isoRootDirectory);
+        CleanupOrphanTempFiles(this.isoRootDirectory, getHostStorage);
     }
 
     private static string[]? NormalizeAllowedRoots(IReadOnlyList<string>? roots)
@@ -177,20 +179,7 @@ public sealed class TempIsoDeliveries
         return list.Length == 0 ? null : list;
     }
 
-    private static string CurrentProcessSignature()
-    {
-        try
-        {
-            using var current = Process.GetCurrentProcess();
-            return $"{Environment.ProcessId}:{current.StartTime.ToUniversalTime().Ticks}";
-        }
-        catch
-        {
-            return Environment.ProcessId.ToString();
-        }
-    }
-
-    private static void CleanupOrphanTempFiles(string directory)
+    private static void CleanupOrphanTempFiles(string directory, Func<CancellationToken, Task<ApiResponse<VmQueryResult>>>? getHostStorage)
     {
         try
         {
@@ -201,9 +190,10 @@ public sealed class TempIsoDeliveries
                 if (DateTime.UtcNow - Directory.GetCreationTimeUtc(stageDir) > TimeSpan.FromMinutes(10))
                     TryDeleteDirectory(stageDir);
             }
+            var mountedPaths = new Lazy<HashSet<string>?>(() => ReadMountedIsoPaths(getHostStorage));
             foreach (string isoFile in Directory.EnumerateFiles(directory, "deliver-*.iso"))
             {
-                if (IsReparsePoint(isoFile)) continue;
+                if (IsReparsePoint(isoFile) || HasOutcomeMarker(isoFile)) continue;
                 string pidFile = isoFile + ".pid";
                 if (File.Exists(pidFile))
                 {
@@ -214,70 +204,78 @@ public sealed class TempIsoDeliveries
                 {
                     continue;
                 }
-                TryDeleteFile(isoFile);
-                if (!IsReparsePoint(pidFile))
-                    TryDeleteFile(pidFile);
+                if (mountedPaths.Value is not { } verifiedPaths || verifiedPaths.Contains(isoFile)) continue;
+                // Recheck the marker after the inventory read, which can take time.
+                if (!HasOutcomeMarker(isoFile)) DeleteDeliveryFiles(isoFile);
             }
             foreach (string pidFile in Directory.EnumerateFiles(directory, "deliver-*.iso.pid"))
             {
-                if (IsReparsePoint(pidFile)) continue;
+                string isoFile = pidFile[..^4];
+                if (IsReparsePoint(pidFile) || Path.Exists(isoFile) || HasOutcomeMarker(isoFile)) continue;
                 if (!IsProcessSignatureAlive(File.ReadAllText(pidFile).Trim()))
-                {
-                    string isoFile = pidFile[..^4];
-                    if (!IsReparsePoint(isoFile))
-                        TryDeleteFile(isoFile);
                     TryDeleteFile(pidFile);
-                }
             }
         }
         catch { }
     }
 
-    private const uint ProcessQueryLimitedInformation = 0x1000u;
-    private const uint StillActive = 259u;
-    private const int ErrorAccessDenied = 5;
-
-    internal static bool IsProcessSignatureAlive(string content)
+    private static HashSet<string>? ReadMountedIsoPaths(Func<CancellationToken, Task<ApiResponse<VmQueryResult>>>? getHostStorage)
     {
-        if (string.IsNullOrWhiteSpace(content)) return false;
-        string[] parts = content.Split(':', 2);
-        if (!int.TryParse(parts[0], out int pid) || pid <= 0) return false;
-        nint handle = OpenProcess(ProcessQueryLimitedInformation, false, (uint)pid);
-        if (handle == 0)
-            return Marshal.GetLastWin32Error() == ErrorAccessDenied;
+        if (getHostStorage == null) return null;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var response = getHostStorage(timeout.Token).WaitAsync(timeout.Token).GetAwaiter().GetResult();
+        if (!response.HasData) return null;
 
-        try
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var vm in response.Data.VirtualMachines)
         {
-            if (GetExitCodeProcess(handle, out uint exitCode) && exitCode != StillActive)
-                return false;
-            if (parts.Length == 2 && long.TryParse(parts[1], out long expectedTicks))
+            var storage = vm.GetCollection(VmQueryCollection.Storage);
+            if (storage.State != VmQueryValueState.Available) return null;
+            foreach (var drive in storage.Rows)
             {
-                if (!GetProcessTimes(handle, out long creationFileTime, out _, out _, out _))
-                    return Marshal.GetLastWin32Error() == ErrorAccessDenied;
-                return DateTime.FromFileTimeUtc(creationFileTime).Ticks == expectedTicks;
+                var type = drive.Get(VmStorageFields.DriveType);
+                if (!type.HasValue || string.IsNullOrEmpty(type.Value)) return null;
+                if (!string.Equals(type.Value, "DvdDrive", StringComparison.OrdinalIgnoreCase)) continue;
+                var path = drive.Get(VmStorageFields.Path);
+                if (!path.HasValue || path.Value == null) return null;
+                if (path.Value.Length != 0)
+                {
+                    if (!Path.IsPathFullyQualified(path.Value)) return null;
+                    paths.Add(Path.GetFullPath(path.Value));
+                }
             }
-            return true;
         }
-        finally
-        {
-            CloseHandle(handle);
-        }
+        return paths;
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
-    private static extern nint OpenProcess(uint dwDesiredAccess, [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle, uint dwProcessId);
+    private static bool HasOutcomeMarker(string isoPath)
+    {
+        try
+        {
+            // Even an unreadable or partially written marker calls for reconciliation.
+            _ = File.GetAttributes(isoPath + OutcomeMarker);
+            return true;
+        }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+    }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetExitCodeProcess(nint hProcess, out uint lpExitCode);
+    private static void MarkUnconfirmed(string isoPath, Guid vmId)
+    {
+        if (HasOutcomeMarker(isoPath)) return;
+        using var marker = new FileStream(isoPath + OutcomeMarker, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+        marker.Write(Encoding.UTF8.GetBytes(vmId.ToString("D")));
+        marker.Flush(flushToDisk: true);
+    }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetProcessTimes(nint hProcess, out long lpCreationTime, out long lpExitTime, out long lpKernelTime, out long lpUserTime);
+    private static void DeleteDeliveryFiles(string isoPath)
+    {
+        File.Delete(isoPath);
+        File.Delete(isoPath + ".pid");
+        File.Delete(isoPath + OutcomeMarker);
+    }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CloseHandle(nint hObject);
+    internal static bool IsProcessSignatureAlive(string content) => ProcessSignature.IsAlive(content);
 
     private static string DefaultIsoDirectory()
     {
@@ -394,7 +392,7 @@ public sealed class TempIsoDeliveries
                     string tempPidPath = $"{pidPath}.{Guid.NewGuid():N}.tmp";
                     try
                     {
-                        File.WriteAllText(tempPidPath, CurrentProcessSignature());
+                        File.WriteAllText(tempPidPath, ProcessSignature.Current);
                         File.Move(tempPidPath, pidPath, overwrite: true);
                     }
                     finally
@@ -425,6 +423,7 @@ public sealed class TempIsoDeliveries
 
             var vmLock = vmMountLocks.GetOrAdd(vmId, _ => new SemaphoreSlim(1, 1));
             bool lockAcquired = false;
+            bool preserveIso = false;
             try
             {
                 await vmLock.WaitAsync(cancellationToken);
@@ -442,9 +441,14 @@ public sealed class TempIsoDeliveries
 
                 if (emptyDvd is not null)
                 {
+                    MarkUnconfirmed(isoPath, vmId);
+                    preserveIso = true;
                     var mountReply = await modifyDvd(vmId, emptyDvd, isoPath);
                     if (!mountReply.Success)
+                    {
+                        preserveIso = mountReply.ErrorKind is ApiErrorKind.OutcomeUnknown or ApiErrorKind.CleanupRequired;
                         throw new CoreOperationException(NormalizeFailure(mountReply, L.Get("Iso_MountExistingDvdFailed")));
+                    }
                     controllerType = emptyDvd.ControllerType;
                     controllerNumber = emptyDvd.ControllerNumber;
                     controllerLocation = emptyDvd.ControllerLocation;
@@ -466,21 +470,26 @@ public sealed class TempIsoDeliveries
                         IsPhysical = false,
                         IsNew = false
                     };
+                    MarkUnconfirmed(isoPath, vmId);
+                    preserveIso = true;
                     var addReply = await addDrive(vmId, request);
                     if (!addReply.Success)
+                    {
+                        preserveIso = addReply.ErrorKind is ApiErrorKind.OutcomeUnknown or ApiErrorKind.CleanupRequired;
                         throw new CoreOperationException(ToFailureResponse(addReply, L.Get("Iso_AddDvdFailed")));
+                    }
                     addedDrive = true;
                     controllerType = addReply.Data?.ControllerType ?? slot.ControllerType;
                     controllerNumber = addReply.Data?.ControllerNumber ?? slot.ControllerNumber;
                     controllerLocation = addReply.Data?.Location ?? slot.Location;
                 }
+                TryDeleteFile(isoPath + OutcomeMarker);
             }
-            catch (Exception ex)
+            catch
             {
-                if (ex is not CoreOperationException { Result.ErrorKind: ApiErrorKind.OutcomeUnknown })
+                if (!preserveIso)
                 {
-                    TryDeleteFile(isoPath);
-                    TryDeleteFile(isoPath + ".pid");
+                    try { DeleteDeliveryFiles(isoPath); } catch { }
                 }
                 throw;
             }
@@ -549,42 +558,30 @@ public sealed class TempIsoDeliveries
         await vmLock.WaitAsync();
         try
         {
+            MarkUnconfirmed(delivery.IsoPath, delivery.VmId);
             var itemsReply = await getStorage(delivery.VmId);
             if (!itemsReply.Success)
                 throw new CoreOperationException(ToFailureResponse(itemsReply, L.Get("Iso_StorageReadFailed")));
+            if (itemsReply.Data is null)
+                throw new InvalidOperationException(L.Get("Iso_StorageReadFailed"));
 
-            if (itemsReply.Data is not null)
+            var match = itemsReply.Data.FirstOrDefault(item =>
+                string.Equals(item.DriveType, "DvdDrive", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(item.PathOrDiskNumber, delivery.IsoPath, StringComparison.OrdinalIgnoreCase));
+            if (match is not null)
             {
-                var match = itemsReply.Data.FirstOrDefault(item =>
-                    string.Equals(item.DriveType, "DvdDrive", StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals(item.PathOrDiskNumber, delivery.IsoPath, StringComparison.OrdinalIgnoreCase));
-
-                if (match is not null)
+                var removeReply = delivery.AddedDrive ? await removeDrive(delivery.VmId, match) : null;
+                if (removeReply is { Success: false, ErrorKind: ApiErrorKind.OutcomeUnknown })
+                    throw new CoreOperationException(removeReply);
+                if (removeReply is not { Success: true })
                 {
-                    if (delivery.AddedDrive)
-                    {
-                        var removeReply = await removeDrive(delivery.VmId, match);
-                        if (!removeReply.Success)
-                        {
-                            if (removeReply.ErrorKind == ApiErrorKind.OutcomeUnknown)
-                                throw new CoreOperationException(removeReply);
-
-                            var ejectReply = await modifyDvd(delivery.VmId, match, string.Empty);
-                            if (!ejectReply.Success)
-                                throw new CoreOperationException(ejectReply);
-                        }
-                    }
-                    else
-                    {
-                        var ejectReply = await modifyDvd(delivery.VmId, match, string.Empty);
-                        if (!ejectReply.Success)
-                            throw new CoreOperationException(ejectReply);
-                    }
+                    var ejectReply = await modifyDvd(delivery.VmId, match, string.Empty);
+                    if (!ejectReply.Success)
+                        throw new CoreOperationException(ejectReply);
                 }
             }
 
-            TryDeleteFile(delivery.IsoPath);
-            TryDeleteFile(delivery.IsoPath + ".pid");
+            DeleteDeliveryFiles(delivery.IsoPath);
         }
         finally
         {

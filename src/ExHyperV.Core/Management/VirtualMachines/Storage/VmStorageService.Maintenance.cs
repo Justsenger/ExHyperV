@@ -9,7 +9,7 @@ public static partial class VmStorageService
     private const string VmManagement = "SELECT * FROM Msvm_VirtualSystemManagementService";
     // The dependency inventory spans all local VMs. Acquire this after the image
     // and physical-device identities, including in add, detach and media edits.
-    private const string StorageConfigurationLock = "vm:storage-configuration";
+    internal const string StorageConfigurationLock = "vm:storage-configuration";
     private static ApiResponse Denied(string message) => ApiResponse.Fail(
         string.IsNullOrWhiteSpace(message) ? SR.Storage_DeviceMaintenanceUnsupported : message, kind: ApiErrorKind.InvalidState);
     private static ApiResponse Conflict(string message) => ApiResponse.Fail(message, kind: ApiErrorKind.Conflict);
@@ -20,7 +20,7 @@ public static partial class VmStorageService
 
     private sealed record MaintenanceTarget(VmStorageAttachment Drive, VmDiskInspection Access, VmDiskChainInspection? Chain);
 
-    private static async Task<ApiResponse> WithStorageConfigurationLock(Func<Task<ApiResponse>> action)
+    internal static async Task<ApiResponse> WithStorageConfigurationLock(Func<Task<ApiResponse>> action)
     {
         try { return await HostResourceLock.RunAsync(StorageConfigurationLock, action); }
         catch (Exception ex) { return Failure(ex); }
@@ -28,12 +28,16 @@ public static partial class VmStorageService
 
     private static async Task<ApiResponse> WithMaintenance(Guid vmId, VmStorageAttachment drive,
         Func<MaintenanceTarget, Task<ApiResponse>> execute, bool includeChain = false,
-        string? replacement = null, bool ignoreMismatch = false, bool slotOnly = false)
+        string? replacement = null, bool ignoreMismatch = false, bool slotOnly = false, bool requireFileToken = false)
     {
         try
         {
             string? token = drive?.SelectionToken;
             string? fileToken = drive?.MediaFileToken;
+            if (vmId == Guid.Empty || string.IsNullOrWhiteSpace(token))
+                return Invalid(SR.Storage_VmAndAttachmentRequired);
+            if (requireFileToken && string.IsNullOrWhiteSpace(fileToken))
+                return Conflict(SR.Storage_MediaFileReplacedSinceQuery);
             var selected = await CurrentDrive(vmId, token).ConfigureAwait(false);
             if (!slotOnly && selected.DiskType != "Virtual") return Denied(SR.Storage_FileMediaOnlyOperation);
             string path = selected.PathOrDiskNumber;
@@ -506,7 +510,7 @@ public static partial class VmStorageService
                 if (await IsHostMounted(path)) throw new IOException(SR.Storage_FileMountedOnHost);
                 OwnedFileOperations.MoveOrDelete(path, id, null);
             });
-        });
+        }, requireFileToken: true);
 
     internal static async Task<ApiResponse> DetachAndDelete(string path, Func<Task<ApiResponse>> detach, Func<Task> delete)
     {

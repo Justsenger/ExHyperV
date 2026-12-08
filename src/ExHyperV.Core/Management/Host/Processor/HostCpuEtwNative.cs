@@ -547,11 +547,16 @@ internal static unsafe class HostCpuEtwNative
 
     internal sealed class RealTimeKernelThreadTrace : IKernelThreadTrace
     {
+        internal delegate uint StartSession(out ulong session, string name, IntPtr properties);
+        internal delegate uint StopSession(ulong session, string name, IntPtr properties);
+
         private readonly string _sessionName;
         private readonly int _lpCount;
         private readonly long _qpcFrequency;
         private readonly object _syncRoot = new();
         private readonly object _controlLock = new();
+        private readonly StartSession _startSession;
+        private readonly StopSession _stopSession;
 
         private ulong _sessionHandle;
         private ulong _traceHandle = InvalidTraceHandle;
@@ -575,16 +580,18 @@ internal static unsafe class HostCpuEtwNative
 
         private int _processTopologyDirty = 1;
         private int _buffersProcessed;
-        private volatile bool _stopping;
         private int _disposed;
         private volatile string? _consumerFailure;
         private uint _previousEventsLost, _previousBuffersLost;
 
-        private RealTimeKernelThreadTrace(string sessionName, int lpCount, long qpcFrequency)
+        internal RealTimeKernelThreadTrace(string sessionName, int lpCount, long qpcFrequency,
+            StartSession startSession, StopSession stopSession)
         {
             _sessionName = sessionName;
             _lpCount = Math.Max(1, lpCount);
             _qpcFrequency = Math.Max(1L, qpcFrequency);
+            _startSession = startSession;
+            _stopSession = stopSession;
             _currentTid = new uint[_lpCount];
             _lastSwitchQpc = new long[_lpCount];
             _lpInitialized = new bool[_lpCount];
@@ -594,6 +601,8 @@ internal static unsafe class HostCpuEtwNative
         }
 
         public bool ProcessTopologyDirty => Volatile.Read(ref _processTopologyDirty) != 0;
+
+        internal bool IsStopping => Volatile.Read(ref _disposed) != 0;
 
         public void ClearProcessTopologyDirty() => Interlocked.Exchange(ref _processTopologyDirty, 0);
 
@@ -617,7 +626,10 @@ internal static unsafe class HostCpuEtwNative
         {
             int lpCount = Math.Max(1, processorCount);
             string sessionName = $"ExHyperV.CpuTrace.{Environment.ProcessId}.{Guid.NewGuid():N}";
-            var instance = new RealTimeKernelThreadTrace(sessionName, lpCount, QueryQpcFrequency());
+            EnsureProcessExitHookRegistered();
+            CleanupOrphanedTraceSessions();
+            var instance = new RealTimeKernelThreadTrace(sessionName, lpCount, QueryQpcFrequency(), Native.StartTraceW,
+                (session, name, properties) => Native.ControlTraceW(session, name, properties, EventTraceControlStop));
             try
             {
                 instance.Initialize();
@@ -630,11 +642,18 @@ internal static unsafe class HostCpuEtwNative
             }
         }
 
-        private void Initialize()
+        internal void Initialize()
         {
-            EnsureProcessExitHookRegistered();
-            CleanupOrphanedTraceSessions();
+            lock (_controlLock)
+            {
+                ObjectDisposedException.ThrowIf(IsStopping, this);
+                ActiveTraces[this] = 0;
+                InitializeUnderControlLock();
+            }
+        }
 
+        private void InitializeUnderControlLock()
+        {
             int structSize = sizeof(EVENT_TRACE_PROPERTIES);
             int nameBytes = (_sessionName.Length + 2) * sizeof(char);
             _propertiesSize = structSize + nameBytes;
@@ -657,13 +676,12 @@ internal static unsafe class HostCpuEtwNative
                 Buffer.MemoryCopy(namePtr, (byte*)_propertiesPtr + structSize, nameBytes, _sessionName.Length * sizeof(char));
             }
 
-            ActiveTraces[this] = 0;
-            uint rc = Native.StartTraceW(out _sessionHandle, _sessionName, _propertiesPtr);
+            ObjectDisposedException.ThrowIf(IsStopping, this);
+            uint rc = _startSession(out ulong session, _sessionName, _propertiesPtr);
             if (rc != 0)
-            {
-                ActiveTraces.TryRemove(this, out _);
                 throw new Win32Exception(checked((int)rc));
-            }
+            _sessionHandle = session;
+            ObjectDisposedException.ThrowIf(IsStopping, this);
 
             _loggerNamePtr = Marshal.StringToHGlobalUni(_sessionName);
             EVENT_TRACE_LOGFILEW logfile = default;
@@ -672,6 +690,7 @@ internal static unsafe class HostCpuEtwNative
             logfile.BufferCallback = Marshal.GetFunctionPointerForDelegate(_bufferCallback);
             logfile.EventRecordCallback = Marshal.GetFunctionPointerForDelegate(_eventCallback);
 
+            ObjectDisposedException.ThrowIf(IsStopping, this);
             _traceHandle = Native.OpenTraceW(ref logfile);
             if (_traceHandle == InvalidTraceHandle)
                 throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -683,6 +702,7 @@ internal static unsafe class HostCpuEtwNative
                 for (int i = 0; i < _lpCount; i++) _lastSwitchQpc[i] = startQpc;
             }
 
+            ObjectDisposedException.ThrowIf(IsStopping, this);
             _consumerThread = new Thread(RunProcessTrace)
             {
                 IsBackground = true,
@@ -698,7 +718,7 @@ internal static unsafe class HostCpuEtwNative
                 ulong handle = _traceHandle;
                 if (handle == InvalidTraceHandle) return;
                 uint result = Native.ProcessTrace(&handle, 1, IntPtr.Zero, IntPtr.Zero);
-                if (!_stopping) _consumerFailure = $"ProcessTrace exited ({result}).";
+                if (!IsStopping) _consumerFailure = $"ProcessTrace exited ({result}).";
             }
             catch (Exception ex)
             {
@@ -706,11 +726,11 @@ internal static unsafe class HostCpuEtwNative
             }
         }
 
-        private uint OnBuffer(EVENT_TRACE_LOGFILEW* logfile) => _stopping ? 0u : 1u;
+        private uint OnBuffer(EVENT_TRACE_LOGFILEW* logfile) => IsStopping ? 0u : 1u;
 
         private void OnEventRecord(EVENT_RECORD* record)
         {
-            if (_stopping || record == null) return;
+            if (IsStopping || record == null) return;
             Interlocked.Increment(ref _buffersProcessed);
 
             ref readonly EVENT_HEADER header = ref record->EventHeader;
@@ -918,10 +938,7 @@ internal static unsafe class HostCpuEtwNative
 
         private void DisposeCore(bool fromFinalizer)
         {
-            _stopping = true;
             if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-
-            ActiveTraces.TryRemove(this, out _);
 
             uint stopResult = 0, closeResult = 0;
             IntPtr propsPtrToFree;
@@ -933,10 +950,11 @@ internal static unsafe class HostCpuEtwNative
                 {
                     try
                     {
-                        stopResult = Native.ControlTraceW(session, _sessionName, propsPtrToFree, EventTraceControlStop);
+                        stopResult = _stopSession(session, _sessionName, propsPtrToFree);
                     }
                     catch { }
                 }
+                ActiveTraces.TryRemove(this, out _);
             }
 
             ulong trace = Interlocked.Exchange(ref _traceHandle, InvalidTraceHandle);

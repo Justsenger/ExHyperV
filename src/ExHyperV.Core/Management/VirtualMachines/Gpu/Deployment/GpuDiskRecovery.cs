@@ -127,30 +127,43 @@ internal static class GpuDiskRecovery
         var original = await HostDiskService.ReadImageAsync(path);
         if (!original.Success) throw new CoreOperationException(Failure(original));
         if (original.HasData && original.Data.Attached) return _ => { };
+
+        Task<ApiResponse<HostDiskService.ImageState>> ReadVerifiedImageAsync() => HostDiskResource.Image(path) == identity
+            ? HostDiskService.ReadImageAsync(path)
+            : Task.FromResult(ApiResponse<HostDiskService.ImageState>.Fail(SR.Gpu_ImageFileIdentityChanged, kind: ApiErrorKind.Conflict));
+        return RegisterImageMount(journal, path, identity, ReadVerifiedImageAsync, () => EnsureOffAsync(vmId),
+            number => HostDiskService.DismountVhdxCoreAsync(path, number));
+    }
+
+    internal static Action<HostDiskMountResult> RegisterImageMount(GpuRecoveryJournal journal, string path, string identity,
+        Func<Task<ApiResponse<HostDiskService.ImageState>>> readImage, Func<Task<ApiResponse>> ensureOff,
+        Func<int, Task<ApiResponse>> dismount)
+    {
         HostDiskMountResult? mounted = null;
-        WmiOperationReceipt? attach = null;
-        int opStartIndex = journal.OperationCount;
         async Task<ApiResponse<bool>> Inspect()
         {
-            if (HostDiskResource.Image(path) != identity) return Fail(Conflict(SR.Gpu_ImageFileIdentityChanged));
-            var now = await HostDiskService.ReadImageAsync(path);
-            return now.Success ? ApiResponse<bool>.Ok(!now.HasData || !now.Data.Attached) : Fail(Failure(now));
+            var now = await readImage();
+            if (!now.Success) return Fail(Failure(now));
+            if (!now.HasData || !now.Data.Attached) return ApiResponse<bool>.Ok(true);
+            if (mounted is not { CreatedByCall: true, IsMounted: true })
+                return Fail(Conflict(SR.Gpu_MountUnconfirmedCannotClaim));
+            if (!mounted.DiskNumber.HasValue || !now.Data.Number.HasValue)
+                return Fail(Conflict(SR.Gpu_MountedDiskIdentityMissing));
+            if (now.Data.Number != mounted.DiskNumber)
+                return Fail(Conflict(SR.Gpu_MountedImageIdentityChanged));
+            return ApiResponse<bool>.Ok(false);
         }
         journal.Register("ImageMount", identity, new Dictionary<string, string> { ["ImagePath"] = path, ["OriginallyMounted"] = "False" }, Inspect,
             async () =>
             {
-                var off = await EnsureOffAsync(vmId);
+                var off = await ensureOff();
                 if (!off.Success) return off;
                 var check = await Inspect();
                 if (!check.HasData) return Failure(check);
                 if (check.Data) return ApiResponse.Ok();
-                if (mounted?.CreatedByCall != true && attach?.Result?.Success != true)
-                    return Conflict(SR.Gpu_MountUnconfirmedCannotClaim);
-                var now = await HostDiskService.ReadImageAsync(path);
-                if (!now.HasData || now.Data.Number is not int number) return Conflict(SR.Gpu_MountedDiskIdentityMissing);
-                return await HostDiskService.DismountVhdxCoreAsync(path, number);
+                return await dismount(mounted!.DiskNumber!.Value);
             });
-        return result => { mounted = result; attach = journal.LastOperationSince("AttachVirtualHardDisk", opStartIndex); };
+        return result => mounted = result;
     }
 
     internal static GpuRecoveryWork? OfflineHive(

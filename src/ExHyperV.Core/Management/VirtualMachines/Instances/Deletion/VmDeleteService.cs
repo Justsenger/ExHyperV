@@ -200,27 +200,9 @@ public static class VmDeleteService
             {
                 try
                 {
-                    var result = await HostResourceLock.RunAsync(candidate.Identity, async () =>
-                    {
-                        // 注销后所有仍在册配置都是外部使用者；重新检查可发现等待期间的新引用。
-                        var foreign = await ReadRegisteredDiskPathsAsync();
-                        if (!foreign.HasData)
-                            return ApiResponse.Fail(foreign.Error, kind: ApiErrorKind.CleanupRequired);
-                        var latest = await VmPurgeDiskProtection.EvaluateAsync(new[] { candidate.Path }, foreign.Data,
-                            HostVirtualDiskMetadata.ReadParentPathAsync, VmPurgeDiskProtection.IdentifyFile);
-                        if (latest.Uncertain.Count != 0 || latest.Issues.Count != 0)
-                            return ApiResponse.Fail(string.Join(Environment.NewLine, latest.Issues.DefaultIfEmpty(SR.VmDelete_DiskDependenciesUnconfirmed)),
-                                kind: ApiErrorKind.CleanupRequired);
-                        if (latest.Shared.Count != 0)
-                        {
-                            retained.Add(candidate.Path);
-                            return ApiResponse.Ok();
-                        }
-                        if (latest.Deletable.Count == 0) return ApiResponse.Ok(); // 文件已不存在。
-                        if (latest.Deletable[0].Identity != candidate.Identity)
-                            return ApiResponse.Fail(SR.VmDelete_DiskFileReplacedRetained, kind: ApiErrorKind.Conflict);
-                        return await VmPurgeFileSafety.DeleteFileAsync(candidate);
-                    });
+                    var result = await DeletePurgeDiskAsync(candidate, retained, ReadRegisteredDiskPathsAsync,
+                        HostVirtualDiskMetadata.ReadParentPathAsync, VmPurgeDiskProtection.IdentifyFile,
+                        VmPurgeFileSafety.DeleteFileAsync);
                     if (!result.Success)
                     {
                         retained.Add(candidate.Path);
@@ -297,6 +279,31 @@ public static class VmDeleteService
         try { onUnregistered(); }
         catch (Exception error) { CoreDiagnostics.Report("DeleteObserverFailed", error: error); }
     }
+
+    internal static Task<ApiResponse> DeletePurgeDiskAsync(VmPurgeDiskFile candidate, ISet<string> retained,
+        Func<Task<ApiResponse<List<string>>>> readRegisteredDiskPaths, Func<string, Task<ApiResponse<string?>>> readParent,
+        Func<string, ApiResponse<string>> identify, Func<VmPurgeDiskFile, Task<ApiResponse>> deleteFile) =>
+        HostResourceLock.RunAsync(candidate.Identity, () =>
+            HostResourceLock.RunAsync(VmStorageService.StorageConfigurationLock, async () =>
+            {
+                // 注销后所有仍在册配置都是外部使用者；重新检查可发现等待期间的新引用。
+                var foreign = await readRegisteredDiskPaths();
+                if (!foreign.HasData)
+                    return ApiResponse.Fail(foreign.Error, kind: ApiErrorKind.CleanupRequired);
+                var latest = await VmPurgeDiskProtection.EvaluateAsync([candidate.Path], foreign.Data, readParent, identify);
+                if (latest.Uncertain.Count != 0 || latest.Issues.Count != 0)
+                    return ApiResponse.Fail(string.Join(Environment.NewLine, latest.Issues.DefaultIfEmpty(SR.VmDelete_DiskDependenciesUnconfirmed)),
+                        kind: ApiErrorKind.CleanupRequired);
+                if (latest.Shared.Count != 0)
+                {
+                    retained.Add(candidate.Path);
+                    return ApiResponse.Ok();
+                }
+                if (latest.Deletable.Count == 0) return ApiResponse.Ok(); // 文件已不存在。
+                if (latest.Deletable[0].Identity != candidate.Identity)
+                    return ApiResponse.Fail(SR.VmDelete_DiskFileReplacedRetained, kind: ApiErrorKind.Conflict);
+                return await deleteFile(candidate);
+            }));
 
     internal static async Task<ApiResponse<List<string>>> ReadRegisteredDiskPathsAsync()
     {

@@ -12,6 +12,77 @@ namespace ExHyperV.Server.Tests;
 [TestClass]
 public sealed class ConsoleMediaWorkflowTests
 {
+    [TestMethod]
+    public async Task RefreshCompletesWhileGpuAvailabilityReentersTheMediaGroup()
+    {
+        const int iterations = 100;
+        var deadline = TimeSpan.FromSeconds(5);
+        var ipcGate = new object();
+        using var phases = new Barrier(2);
+        var console = new FakeConsole();
+        var group = new ConsoleMediaGroup(console, "bgra", false);
+        var gpuAvailable = typeof(ConsoleMediaGroup)
+            .GetMethod("GpuAvailable", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .CreateDelegate<Action>(group);
+        console.Capture = () =>
+        {
+            Assert.IsTrue(phases.SignalAndWait(deadline));
+            // Bound the simulated IPC wait so the test can unwind even with the old lock order.
+            if (!Monitor.TryEnter(ipcGate, deadline)) throw new TimeoutException();
+            try { return console.DesktopFrame(1, 1, 4, new byte[4], 1, 0, new(0, 0, 1, 1), true); }
+            finally { Monitor.Exit(ipcGate); }
+        };
+
+        var refresh = Task.Factory.StartNew(() =>
+        {
+            for (int i = 0; i < iterations; i++)
+            {
+                Assert.IsTrue(phases.SignalAndWait(deadline));
+                Assert.IsTrue(group.Refresh());
+                Assert.IsTrue(phases.SignalAndWait(deadline));
+            }
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        var notify = Task.Factory.StartNew(() =>
+        {
+            for (int i = 0; i < iterations; i++)
+            {
+                lock (ipcGate)
+                {
+                    Assert.IsTrue(phases.SignalAndWait(deadline));
+                    Assert.IsTrue(phases.SignalAndWait(deadline));
+                    gpuAvailable();
+                }
+                Assert.IsTrue(phases.SignalAndWait(deadline));
+            }
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+        try { await Task.WhenAll(refresh, notify).WaitAsync(TimeSpan.FromSeconds(15)); }
+        finally { await group.Stop(); }
+        Assert.AreEqual(0, console.LiveFrames);
+    }
+
+    [TestMethod]
+    public async Task ClosingMediaGroupDiscardsCaptureInFlight()
+    {
+        var console = new FakeConsole();
+        var group = new ConsoleMediaGroup(console, "bgra", false);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var deadline = TimeSpan.FromSeconds(5);
+        console.Capture = () =>
+        {
+            entered.SetResult();
+            release.Task.WaitAsync(deadline).GetAwaiter().GetResult();
+            return console.DesktopFrame(1, 1, 4, new byte[4], 1, 0, new(0, 0, 1, 1), true);
+        };
+        var refresh = Task.Run(group.Refresh);
+        await entered.Task.WaitAsync(deadline);
+        try { await Task.Run(group.Stop).WaitAsync(deadline); }
+        finally { release.TrySetResult(); }
+        Assert.IsFalse(await refresh.WaitAsync(deadline));
+        Assert.AreEqual(0, console.LiveFrames);
+    }
+
     private static Task<SocketHost> Start(FakeConsole console) =>
         SocketHost.Start(configure: services => services.AddSingleton<IConsoleSessionFactory>(console));
 

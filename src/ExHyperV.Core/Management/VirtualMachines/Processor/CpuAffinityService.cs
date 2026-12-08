@@ -146,7 +146,7 @@ namespace ExHyperV.Services
                 bool actionStarted = false;
                 try
                 {
-                    return await HostResourceLock.RunAsync(HcsResource, async () =>
+                    var locked = await RunClassicAffinitySaveAsync(vmId, async () =>
                     {
                         actionStarted = true;
                         var environmentBefore = await AffinityPreference.ReadEnvironmentAsync(AffinityEnvironmentReader.ReadHcsAsync).ConfigureAwait(false);
@@ -176,6 +176,10 @@ namespace ExHyperV.Services
                             SavedPreferenceIssue = saved.Success ? assessment.Issue : SR.Processor_SelectionSaveUnconfirmed
                         };
                     }).ConfigureAwait(false);
+                    if (locked.HasData) return locked.Data;
+                    if (actionStarted && locked.Exception is { } error && error is not AbandonedMutexException)
+                        return Failed(ApiResponse.Fail(error.Message, exception: error, kind: ApiErrorKind.OutcomeUnknown));
+                    return Failed(ApiResponse.FromFailure(locked));
                 }
                 catch (AbandonedMutexException ex)
                 {
@@ -204,6 +208,10 @@ namespace ExHyperV.Services
                 return Failed(ExceptionResult(error, rootStarted));
             }
         }
+
+        internal static Task<ApiResponse<SaveResult>> RunClassicAffinitySaveAsync(Guid vmId, Func<Task<SaveResult>> save) =>
+            HostResourceLock.RunAsync(HcsResource, () => VmSettingsWriteLock.RunAsync(vmId,
+                async () => ApiResponse<SaveResult>.Ok(await save().ConfigureAwait(false))));
 
         internal static async Task<SaveResult> SaveAsync(List<int> coreIndices, bool isVmRunning,
             HyperVSchedulerType scheduler, Func<Task<bool>> apply, Func<string, Task<bool>> persistMetadata)

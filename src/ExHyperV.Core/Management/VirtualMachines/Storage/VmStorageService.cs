@@ -1151,9 +1151,7 @@ namespace ExHyperV.Services
                     "SELECT * FROM Msvm_VirtualSystemManagementService",
                     "RemoveResourceSettings",
                     p => p["ResourceSettings"] = new[] { path },
-                    WmiScope.HyperV),
-                HostDiskService.SetDiskReadOnlyCoreAsync,
-                HostDiskService.SetDiskOfflineStatusCoreAsync);
+                    WmiScope.HyperV));
 
         internal static async Task<ApiResponse> RemoveSelectedDriveCoreAsync(
             Guid vmId,
@@ -1162,8 +1160,8 @@ namespace ExHyperV.Services
             Func<Task<ApiResponse<int>>> readVmState,
             Func<Task<ApiResponse<List<VmStorageAttachment>>>> readStorageItems,
             Func<string, Task<ApiResponse>> removeResource,
-            Func<int, bool, Task<ApiResponse>> setDiskReadOnly,
-            Func<int, bool, Task<ApiResponse>> setDiskOffline)
+            Func<HostDiskSnapshot, bool, Task<ApiResponse>>? setDiskReadOnly = null,
+            Func<HostDiskSnapshot, bool, Task<ApiResponse>>? setDiskOffline = null)
         {
             if (drive.Selection is not { IsValid: true } selection || selection.VmId != vmId)
                 return ApiResponse.Fail(SR.Storage_AttachmentIdentityIncomplete, kind: ApiErrorKind.InvalidArgument);
@@ -1207,14 +1205,14 @@ namespace ExHyperV.Services
                 var latest = await readDiskSnapshot(drive.DiskNumber);
                 if (!latest.HasData || originalDisk.SameDevice(latest.Data!) != true)
                     return ApiResponse.Fail(SR.Storage_DiskIdentityChangedUnmodified, kind: ApiErrorKind.CleanupRequired);
-                var writable = await setDiskReadOnly(drive.DiskNumber, false);
+                var writable = await (setDiskReadOnly ?? HostDiskService.SetDiskReadOnlyCoreAsync)(originalDisk, false);
                 if (!writable.Success) return ApiResponse.Fail(writable.Error, writable.Code,
                     writable.ErrorSource, writable.Exception,
                     writable.ErrorKind == ApiErrorKind.OutcomeUnknown ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired);
                 latest = await readDiskSnapshot(drive.DiskNumber);
                 if (!latest.HasData || originalDisk.SameDevice(latest.Data!) != true)
                     return ApiResponse.Fail(SR.Storage_DiskIdentityChangedStayedOffline, kind: ApiErrorKind.CleanupRequired);
-                var online = await setDiskOffline(drive.DiskNumber, false);
+                var online = await (setDiskOffline ?? HostDiskService.SetDiskOfflineStatusCoreAsync)(originalDisk, false);
                 if (!online.Success) return ApiResponse.Fail(online.Error, online.Code,
                     online.ErrorSource, online.Exception,
                     online.ErrorKind == ApiErrorKind.OutcomeUnknown ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired);

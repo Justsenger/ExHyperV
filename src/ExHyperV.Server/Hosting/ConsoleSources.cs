@@ -312,16 +312,19 @@ internal sealed class ConsoleSource
 
     internal ConsoleMediaGroup Subscribe(ConsoleSocket viewer, string encoding)
     {
+        ConsoleMediaGroup group;
+        bool refresh;
         lock (gate)
         {
             var key = (encoding, viewer.V2 && encoding != "h264");
-            if (!groups.TryGetValue(key, out var group))
+            if (!groups.TryGetValue(key, out group!))
                 groups.Add(key, group = new(connection.Video, encoding, key.Item2));
             viewer.SetGroup(group);
-            group.Join(viewer);
+            refresh = group.Join(viewer);
             if (started) group.Start();
-            return group;
         }
+        if (refresh) group.Refresh();
+        return group;
     }
 
     internal async Task Unsubscribe(ConsoleSocket viewer, ConsoleMediaGroup group)

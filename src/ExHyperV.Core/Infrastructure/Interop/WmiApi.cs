@@ -317,7 +317,40 @@ internal static partial class WmiApi
         string scope = WmiScope.HyperV,
         WmiContext? ctx = null,
         CancellationToken cancellationToken = default,
-        Func<ManagementObject, ApiResponse>? validateTarget = null)
+        Func<ManagementObject, ApiResponse>? validateTarget = null) =>
+        InvokeWithValidationAsync(wql, methodName, setParams, scope, ctx, cancellationToken, validateTarget, null);
+
+    internal static Task<ApiResponse> InvokeWithTargetPropertiesAsync(string wql, string methodName,
+        Action<ManagementBaseObject>? setParams, string scope, Func<Func<string, object?>, ApiResponse> validateTarget) =>
+        InvokeWithValidationAsync(wql, methodName, setParams, scope, null, default,
+            obj => validateTarget(name => obj[name]), validateTarget);
+
+    internal sealed record InvokeSubstitution(Func<string, object?> ReadProperty, Func<Task<ApiResponse>> Invoke);
+    private static readonly AsyncLocal<Func<string, string, string, InvokeSubstitution>?> InvokeSource = new();
+
+    internal static IDisposable UseInvokeSource(Func<string, string, string, InvokeSubstitution> source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var previous = InvokeSource.Value;
+        InvokeSource.Value = source;
+        return new InvokeSourceScope(previous);
+    }
+
+    private sealed class InvokeSourceScope(Func<string, string, string, InvokeSubstitution>? previous) : IDisposable
+    {
+        private bool disposed;
+        void IDisposable.Dispose()
+        {
+            if (disposed) return;
+            InvokeSource.Value = previous;
+            disposed = true;
+        }
+    }
+
+    private static Task<ApiResponse> InvokeWithValidationAsync(
+        string wql, string methodName, Action<ManagementBaseObject>? setParams, string scope,
+        WmiContext? ctx, CancellationToken cancellationToken, Func<ManagementObject, ApiResponse>? validateTarget,
+        Func<Func<string, object?>, ApiResponse>? validateProperties)
     {
         ctx ??= WmiContext.Local;
         var operation = WmiOperationCapture.Start(methodName, wql, scope, ctx);
@@ -334,6 +367,16 @@ internal static partial class WmiApi
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (InvokeSource.Value is { } source)
+                {
+                    // The substitute stands in for the provider target and its invocation.
+                    // The same pre-submission gate still decides whether either target is called.
+                    if (validateTarget != null && validateProperties == null)
+                        throw new InvalidOperationException("The substituted WMI target only supports property validation.");
+                    var substituted = source(wql, methodName, scope);
+                    return await ValidateAndInvokeAsync(
+                        validateProperties == null ? null : () => validateProperties(substituted.ReadProperty), substituted.Invoke);
+                }
                 var ms = WmiConnectionCache.GetManagementScope(scope, ctx);
 
                 using var searcher = new ManagementObjectSearcher(ms, new ObjectQuery(wql));
@@ -343,17 +386,19 @@ internal static partial class WmiApi
                 if (target is null)
                     return ApiResponse.Fail($"WMI object not found: {wql}");
 
-                if (validateTarget is not null)
-                {
-                    var validation = validateTarget(target);
-                    if (!validation.Success) return validation;
-                }
-                invocationStarted = true;
-                return await InvokeOnObjectAsync(target, methodName, setParams, scope, ctx, cancellationToken, operation: operation);
+                return await ValidateAndInvokeAsync(validateTarget == null ? null : () => validateTarget(target),
+                    () => InvokeOnObjectAsync(target, methodName, setParams, scope, ctx, cancellationToken, operation: operation));
             }
             catch (Exception ex)
             {
                 return WmiJobWaiter.FromException(ex, invocationStarted);
+            }
+
+            Task<ApiResponse> ValidateAndInvokeAsync(Func<ApiResponse>? validate, Func<Task<ApiResponse>> invoke)
+            {
+                if (validate?.Invoke() is { Success: false } failure) return Task.FromResult(failure);
+                invocationStarted = true;
+                return invoke();
             }
         });
     }
@@ -830,6 +875,12 @@ internal static partial class WmiApi
         string scope = WmiScope.HyperV,
         WmiContext? ctx = null)
     {
+        if (QuerySource.Value?.Invoke(wql, scope) is { } substituted)
+        {
+            var failure = substituted.Failure;
+            return Task.FromResult(failure is null ? ApiResponse<T>.Empty()
+                : ApiResponse<T>.Fail(failure.Message, failure.Code, failure.Source, kind: failure.Kind));
+        }
         ctx ??= WmiContext.Local;
         return Task.Run(async () =>
         {

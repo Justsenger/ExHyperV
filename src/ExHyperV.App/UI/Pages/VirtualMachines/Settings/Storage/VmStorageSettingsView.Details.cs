@@ -176,7 +176,7 @@ public sealed partial class VmStorageSettingsView
                     L10n.Get("Storage_UpgradeVhdxFormat"),
                     L10n.Get("Storage_UpgradeVhdxHelp"),
                     Command(L10n.Get("Storage_ConvertFormat"), () => _ = RunAsync(() => RunStorageTaskAsync(L10n.Get("Storage_UpgradeVhdx"), [L10n.Get("Storage_ConvertAndSwitch")],
-                        p => VmStorageService.UpgradeVhdToVhdxAsync(VmId, d.Item, new UpgradeProgress(p)), d.Item.DeviceToken)),
+                        (p, _) => VmStorageService.UpgradeVhdToVhdxAsync(VmId, d.Item, new UpgradeProgress(p)), d.Item.DeviceToken)),
                         enabled: canUpgrade),
                     canUpgrade,
                     canUpgrade ? null : disabledReason));

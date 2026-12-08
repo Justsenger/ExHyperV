@@ -431,7 +431,8 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
             if (stopping) return;
             stopping = true;
         }
-        objects.RequestStop();
+        try { objects.RequestStop(); }
+        catch (Exception error) { logger.LogError(error, "Core resource cancellation failed during execution cleanup"); }
         foreach (Guid id in operations.Keys)
             try { CancelIfRunning(id); } catch (Exception error) { logger.LogError(error, "{Message}", L.Format("Exec_LogCancelCallbackFailed", id)); }
     }
@@ -450,6 +451,10 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
                 string running = string.Join(", ", operations.Values.Where(item => !item.Task.IsCompleted).Select(item => item.Id));
                 logger.LogWarning("{Message}", L.Format("Exec_LogStopTimeoutOperations", running));
                 return;
+            }
+            catch (Exception error)
+            {
+                logger.LogError(error, "A Core operation failed during execution cleanup");
             }
             foreach (Guid id in subscriptions.Keys) try { Unsubscribe(id); } catch (Exception error) { logger.LogError(error, "{Message}", L.Get("Exec_LogSubscriptionCleanupFailed")); }
             try { await objects.WaitForIdleAsync(cancellationToken); }

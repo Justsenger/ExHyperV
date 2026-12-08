@@ -718,9 +718,9 @@ public static class VmCheckpointService
             backend.WithWriteLock != null ? backend.WithWriteLock(action) : action();
         static bool IsReadyForApply(ushort code) => code is 3 or 6 or 32769 or 32779 or 32783;
 
-        async Task TryRestoreDetachedGpusAsync(bool skipIfAlreadyAttached, bool resumeIfSaved)
+        async Task<ApiResponse?> TryRestoreDetachedGpusAsync(bool skipIfAlreadyAttached, bool resumeIfSaved)
         {
-            if (detachedGpuCount <= 0 || backend.ReattachGpuPartitions == null) return;
+            if (detachedGpuCount <= 0 || backend.ReattachGpuPartitions == null) return null;
             if (resumeIfSaved)
             {
                 await backend.Delay(1500);
@@ -728,17 +728,19 @@ public static class VmCheckpointService
                 for (int attempt = 0; attempt < 3; attempt++)
                 {
                     var stateNow = await backend.ReadState();
-                    if (!stateNow.HasData) return;
+                    if (!stateNow.HasData) return null;
                     if (!IsReadyForApply(stateNow.Data)) { startedBack = true; break; }
                     var resumed = await backend.Power(VmPowerAction.Start);
                     steps.Add(OperationStepResult.From("RestoreStart", resumed));
+                    if (resumed.ErrorKind == ApiErrorKind.OutcomeUnknown) return resumed;
                     if (resumed.Success) { startedBack = true; break; }
                     await backend.Delay(1000);
                 }
-                if (!startedBack) return;
+                if (!startedBack) return null;
             }
             var reattached = await RunWriteLocked(() => backend.ReattachGpuPartitions(skipIfAlreadyAttached));
             steps.Add(OperationStepResult.From("ReattachGpuPartitions", reattached));
+            return null;
         }
 
         // Phase 1 holds VmSettingsWriteLock across pre-apply dismount, GPU detach, Save, and Apply.
@@ -772,6 +774,7 @@ public static class VmCheckpointService
                     stage = "Save";
                     var saved = await backend.Power(VmPowerAction.Save);
                     steps.Add(OperationStepResult.From(stage, saved));
+                    if (saved.ErrorKind == ApiErrorKind.OutcomeUnknown) return saved.WithSteps(steps);
                     if (!saved.Success)
                     {
                         if (detachedGpuCount > 0 && backend.ReattachGpuPartitions != null)
@@ -811,6 +814,7 @@ public static class VmCheckpointService
                 stage = "Apply";
                 var applied = await backend.Apply();
                 steps.Add(OperationStepResult.From(stage, applied));
+                if (applied.ErrorKind == ApiErrorKind.OutcomeUnknown) return applied.WithSteps(steps);
                 if (!applied.Success)
                 {
                     if (restart && detachedGpuCount > 0 && backend.ReattachGpuPartitions != null)
@@ -848,15 +852,16 @@ public static class VmCheckpointService
             }
         });
 
-        if (!needStart)
+        if (!phase1Result.Success || !needStart)
             return phase1Result;
 
         try
         {
             if (!applySucceeded)
             {
-                await TryRestoreDetachedGpusAsync(skipIfAlreadyAttached: false, resumeIfSaved: true);
-                return applyFailureResult!.WithSteps(steps);
+                stage = "RestoreStart";
+                var unknown = await TryRestoreDetachedGpusAsync(skipIfAlreadyAttached: false, resumeIfSaved: true);
+                return (unknown ?? applyFailureResult!).WithSteps(steps);
             }
 
             stage = "StateBeforeRestart";
@@ -876,6 +881,7 @@ public static class VmCheckpointService
                     stage = "Start";
                     var started = await backend.Power(VmPowerAction.Start);
                     steps.Add(OperationStepResult.From(stage, started));
+                    if (started.ErrorKind == ApiErrorKind.OutcomeUnknown) return started.WithSteps(steps);
                     if (!started.Success)
                     {
                         await TryRestoreDetachedGpusAsync(skipIfAlreadyAttached: true, resumeIfSaved: false);
@@ -904,7 +910,7 @@ public static class VmCheckpointService
         catch (Exception ex)
         {
             // 写入期间抛异常时不能推定请求没有提交，只读与等待阶段失败不重放此前步骤。
-            return Finish(WmiJobWaiter.FromException(ex, stage is "Save" or "Apply" or "Start" or "DetachGpuPartitions" or "ReattachGpuPartitions"), stage);
+            return Finish(WmiJobWaiter.FromException(ex, stage is "Save" or "Apply" or "Start" or "RestoreStart" or "DetachGpuPartitions" or "ReattachGpuPartitions"), stage);
         }
     }
 

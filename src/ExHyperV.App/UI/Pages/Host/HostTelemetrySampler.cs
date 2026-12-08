@@ -440,7 +440,10 @@ internal sealed class HostTelemetrySampler
             ApiResponse<VmQueryResult> res;
             try
             {
-                res = await queryTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+                // A reusable query remains owned by the tracked sample until the read finishes.
+                res = reusableQuery == null
+                    ? await queryTask.WaitAsync(cancellationToken).ConfigureAwait(false)
+                    : await queryTask.ConfigureAwait(false);
             }
             finally
             {

@@ -264,9 +264,10 @@ public static class ToolRegistry
                     CancellationToken innerToken = hasExplicitKey
                         ? request.Services?.GetService<IHostApplicationLifetime>()?.ApplicationStopping ?? CancellationToken.None
                         : cancellationToken;
+                    var execution = request.Services?.GetService<ApiExecution>();
                     var runTask = request.Services!.GetRequiredService<InvocationJournal>().RunAsync(key, protocol.Name,
                         JsonSerializer.SerializeToElement(args), async () => await inner.InvokeAsync(request, innerToken),
-                        id => request.Services!.GetRequiredService<ApiExecution>().Get(id).Task);
+                        execution == null ? null : id => execution.Get(id).Task);
                     return hasExplicitKey ? await runTask.WaitAsync(cancellationToken) : await runTask;
                 }
                 catch (Exception ex) when (TryBuildFriendlyBindingException(ex) is { } friendly)

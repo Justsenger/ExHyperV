@@ -55,9 +55,11 @@ public static partial class HostDiskService
         => expected.Matches(current) ? ApiResponse.Ok() :
             ApiResponse.Fail(SR.HostStorage_SelectedPartitionIdentityChanged, kind: ApiErrorKind.Conflict);
 
-    private static HostDiskReference ReadDiskReference(ManagementObject obj) => new(
-        Convert.ToInt32(obj["Number"]), obj["UniqueId"]?.ToString() ?? "",
-        obj["SerialNumber"]?.ToString()?.Trim() ?? "", Convert.ToInt64(obj["Size"]));
+    private static HostDiskReference ReadDiskReference(ManagementObject obj) => ReadDiskReferenceProperties(name => obj[name]);
+
+    private static HostDiskReference ReadDiskReferenceProperties(Func<string, object?> readProperty) => new(
+        Convert.ToInt32(readProperty("Number")), readProperty("UniqueId")?.ToString() ?? "",
+        readProperty("SerialNumber")?.ToString()?.Trim() ?? "", Convert.ToInt64(readProperty("Size")));
 
     private static HostPartitionReference ReadPartitionReference(HostDiskReference disk, ManagementObject obj)
     {

@@ -68,8 +68,8 @@ namespace ExHyperV.Services
             if (leavingHost && originals.Any(IsCritical))
                 return ApiResponse.Fail(SR.Pcie_ControllerHasSystemOrBootDisk, kind: ApiErrorKind.InvalidState);
             // 审批只覆盖预览时列出的联机盘，不能把后来恢复联机的盘悄悄加入。
-            if (expected != null && originals.Any(d => !d.IsOffline &&
-                    (!offlineApproved || !expected.Any(e => e.Number == d.Number && !e.IsOffline))))
+            if (leavingHost && originals.Any(d => !d.IsOffline &&
+                    (expected == null || !offlineApproved || !expected.Any(e => e.Number == d.Number && !e.IsOffline))))
                 return ApiResponse.Fail(SR.Pcie_OfflineDisksChanged, kind: ApiErrorKind.Conflict);
 
             if (validateAssignment != null)
@@ -84,7 +84,7 @@ namespace ExHyperV.Services
             ApiResponse outcome = ApiResponse.Ok();
             try
             {
-                if (expected != null)
+                if (leavingHost)
                 {
                     foreach (var disk in originals.Where(d => !d.IsOffline))
                     {
@@ -103,6 +103,8 @@ namespace ExHyperV.Services
                     read = await backend.Read(instanceId);
                     if (!read.HasData) outcome = ReadFailure(read);
                     else if (!SameDisks(originals, read.Data!) || (leavingHost && read.Data!.Any(IsCritical))) outcome = Changed();
+                    else if (leavingHost && read.Data.Any(d => !d.IsOffline))
+                        outcome = ApiResponse.Fail(SR.Pcie_OfflineDisksChanged, kind: ApiErrorKind.Conflict);
                     else
                     {
                         transferStarted = true;
@@ -880,11 +882,21 @@ namespace ExHyperV.Services
             if (!valid.Success) return valid;
             if (string.IsNullOrWhiteSpace(instanceId) || string.IsNullOrWhiteSpace(path))
                 return ApiResponse.Fail(SR.Pcie_DevicePnpIdAndLocationRequired, kind: ApiErrorKind.InvalidArgument);
+            bool transferRequired = !string.Equals(targetKey, currentKey, StringComparison.OrdinalIgnoreCase);
             return await PcieControllerDiskOperation.ExecuteAsync(instanceId, expectedDisks, offlineApproved,
                 currentKey == HostKey && targetKey != HostKey,
-                () => ExecutePCIeOperationCoreAsync(targetKey, currentKey, instanceId, path, progress),
+                () => RunVmTransferAsync(targetKey, currentKey,
+                    () => ExecutePCIeOperationCoreAsync(targetKey, currentKey, instanceId, path, progress)),
                 ControllerDiskBackend, () => ValidateAssignmentAsync(currentKey, instanceId, path),
-                !string.Equals(targetKey, currentKey, StringComparison.OrdinalIgnoreCase));
+                transferRequired);
+        }
+
+        internal static Task<ApiResponse> RunVmTransferAsync(string targetKey, string currentKey, Func<Task<ApiResponse>> transfer)
+        {
+            var vmLockKeys = new[] { targetKey, currentKey }
+                .Select(key => Guid.TryParse(key, out var id) ? id : Guid.Empty)
+                .Where(id => id != Guid.Empty).Distinct().Select(VmSettingsWriteLock.Resource).ToArray();
+            return vmLockKeys.Length == 0 ? transfer() : HostResourceLock.RunAsync(vmLockKeys, transfer);
         }
 
         private static async Task<ApiResponse> ValidateAssignmentAsync(string currentKey, string instanceId, string path)

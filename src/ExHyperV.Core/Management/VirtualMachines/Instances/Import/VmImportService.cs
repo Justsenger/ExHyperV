@@ -257,6 +257,12 @@ public static partial class VmImportService
             cancellationToken.ThrowIfCancellationRequested();
             session.ImportStarted = true;
             progress?.Report(2);
+            if (session.PlacementMode == VmImportPlacementMode.HostDirectories && session.SourceKind != VmImportSourceKind.Zip)
+            {
+                foreach (string root in new[] { session.TargetConfigurationRoot, session.TargetDiskRoot }
+                             .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(path => path.Length))
+                    CreateOwnedTargetDirectory(root, createdPaths);
+            }
             if (session.SourceKind == VmImportSourceKind.Zip && !session.ArchiveFullyExtracted)
             {
                 await ExtractArchiveToTargetStagingAsync(session, progress, cancellationToken);
@@ -277,19 +283,7 @@ public static partial class VmImportService
                 if (string.IsNullOrWhiteSpace(configRoot) || string.IsNullOrWhiteSpace(diskRoot))
                     throw new InvalidOperationException(SR.VmImport_VmTargetDirectoryNotReady);
 
-                if (session.SourceKind != VmImportSourceKind.Zip)
-                {
-                    foreach (string root in new[] { configRoot, diskRoot }
-                                 .Distinct(StringComparer.OrdinalIgnoreCase))
-                        EnsureTargetAbsent(root);
-                    foreach (string root in new[] { configRoot, diskRoot }
-                                 .Distinct(StringComparer.OrdinalIgnoreCase))
-                    {
-                        Directory.CreateDirectory(root);
-                        createdPaths.Add(root);
-                    }
-                }
-                else if (!Directory.Exists(configRoot) || !Directory.Exists(diskRoot))
+                if (session.SourceKind == VmImportSourceKind.Zip && (!Directory.Exists(configRoot) || !Directory.Exists(diskRoot)))
                     throw new DirectoryNotFoundException(SR.VmImport_ZipStagingCommitFailed);
 
                 await MovePlannedDataRootsAsync(session, configRoot, cancellationToken);
@@ -974,10 +968,11 @@ public static partial class VmImportService
             if (string.Equals(pair.Key, pair.Value, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            Directory.CreateDirectory(Path.GetDirectoryName(pair.Value)!);
+            CreateImportDiskDirectories(Path.GetDirectoryName(pair.Value)!, diskRoot, createdPaths);
             await using var input = OpenVerifiedSourceDiskForCopy(session, pair.Key, buffer.Length);
             await using var output = new FileStream(pair.Value, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                 buffer.Length, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            createdPaths.Add(pair.Value);
             int read;
             while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
             {
@@ -987,7 +982,6 @@ public static partial class VmImportService
                 int span = 80 - start;
                 progress?.Report(start + (int)Math.Min(span, total == 0 ? span : copied * span / total));
             }
-            createdPaths.Add(pair.Value);
         }
         progress?.Report(80);
 
@@ -1376,11 +1370,15 @@ public static partial class VmImportService
                 !string.Equals(item.Staging, parent, StringComparison.OrdinalIgnoreCase) && IsWithin(item.Staging, parent)))
             .ToArray();
 
-        foreach (var move in moves) PrepareTargetForDirectoryMove(move.Target);
+        foreach (var move in moves) EnsureTargetAbsent(move.Target);
         foreach (var move in moves)
         {
-            Directory.Move(move.Staging, move.Target);
+            var stagedPaths = Directory.EnumerateFileSystemEntries(move.Staging, "*", SearchOption.AllDirectories)
+                .Select(path => Path.Combine(move.Target, Path.GetRelativePath(move.Staging, path))).ToArray();
+            try { Directory.Move(move.Staging, move.Target); }
+            catch (IOException) when (!IsImportPathMissing(move.Target)) { throw ImportTargetConflict(move.Target); }
             createdPaths.Add(move.Target);
+            foreach (string path in stagedPaths) createdPaths.Add(path);
         }
 
         var committed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1401,13 +1399,6 @@ public static partial class VmImportService
         session.SnapshotFolder = session.TargetConfigurationRoot;
         session.ConfigurationStagingRoot = null;
         session.DiskStagingRoot = null;
-    }
-
-    private static void PrepareTargetForDirectoryMove(string path)
-    {
-        EnsureTargetAbsent(path);
-        if (Directory.Exists(path))
-            Directory.Delete(path, recursive: false);
     }
 
     private static bool IsArchiveEntryForSession(VmImportSession session, string entryName)
@@ -2027,27 +2018,43 @@ public static partial class VmImportService
 
     private static void EnsureTargetAbsent(string path)
     {
-        if (TargetHasConflict(path))
-            throw new IOException(SR.VmImport_TargetAlreadyExists(path));
+        if (!IsImportPathMissing(path)) throw ImportTargetConflict(path);
     }
 
-    private static bool TargetHasConflict(string path)
+    private static CoreOperationException ImportTargetConflict(string path) =>
+        new(ApiResponse.Fail(SR.VmImport_TargetAlreadyExists(path), kind: ApiErrorKind.Conflict));
+
+    internal static void CreateOwnedTargetDirectory(string path, ICollection<string> createdPaths)
     {
-        if (File.Exists(path)) return true;
-        if (!Directory.Exists(path)) return false;
-        try
-        {
-            // 失败导入可能只留下一个空目录；它不包含可覆盖的数据，可以安全复用。
-            return Directory.EnumerateFileSystemEntries(path).Any();
-        }
-        catch
-        {
-            // 无法枚举就按有内容处理，保持不覆盖原则。
-            return true;
-        }
+        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (Path.GetDirectoryName(path) is string parent) Directory.CreateDirectory(parent);
+        if (!TryCreateImportDirectory(path)) throw ImportTargetConflict(path);
+        createdPaths.Add(path);
     }
 
-    private static async Task<IReadOnlyList<string>> CleanupCreatedPathsAsync(IEnumerable<string> paths)
+    private static void CreateImportDiskDirectories(string path, string diskRoot, ICollection<string> createdPaths)
+    {
+        if (!IsWithin(path, diskRoot)) return;
+        CreateImportDiskDirectories(Path.GetDirectoryName(path)!, diskRoot, createdPaths);
+        if (TryCreateImportDirectory(path)) createdPaths.Add(path);
+    }
+
+    private static bool TryCreateImportDirectory(string path)
+    {
+        const int LegacyDirectoryPathLimit = 248;
+        const int ErrorFileExists = 80;
+        const int ErrorAlreadyExists = 183;
+        string nativePath = path;
+        if (path.Length >= LegacyDirectoryPathLimit && !path.StartsWith(@"\\?\", StringComparison.Ordinal)
+            && !path.StartsWith(@"\\.\", StringComparison.Ordinal))
+            nativePath = path.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + path[2..] : @"\\?\" + path;
+        if (CreateImportDirectoryW(nativePath, 0)) return true;
+        int error = Marshal.GetLastWin32Error();
+        if (error is ErrorFileExists or ErrorAlreadyExists) return false;
+        throw new Win32Exception(error);
+    }
+
+    internal static async Task<IReadOnlyList<string>> CleanupCreatedPathsAsync(IEnumerable<string> paths)
     {
         var remaining = new List<string>();
         foreach (string path in paths.Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(x => x.Length))
@@ -2057,10 +2064,17 @@ public static partial class VmImportService
             {
                 try
                 {
-                    if (File.Exists(path)) File.Delete(path);
-                    else if (Directory.Exists(path)) Directory.Delete(path, true);
-                    removed = IsImportPathMissing(path);
-                    if (removed) break;
+                    var attributes = File.GetAttributes(path);
+                    if ((attributes & FileAttributes.Directory) != 0) Directory.Delete(path, recursive: false);
+                    else File.Delete(path);
+                    // A subsequent importer may claim the path as soon as our delete succeeds.
+                    removed = true;
+                    break;
+                }
+                catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    removed = true;
+                    break;
                 }
                 catch (Exception diagnosticError) { CoreDiagnostics.Report("ImportCleanupAttemptFailed", error: diagnosticError); }
                 if (attempt < 5) await Task.Delay(250);
@@ -2337,6 +2351,10 @@ public static partial class VmImportService
             return raw[4..];
         return Path.GetFullPath(raw);
     }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", EntryPoint = "CreateDirectoryW", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateImportDirectoryW(string path, nint securityAttributes);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
     private static extern SafeFileHandle CreateImportFileW(string lpFileName, uint dwDesiredAccess, FileShare dwShareMode, nint lpSecurityAttributes, FileMode dwCreationDisposition, uint dwFlagsAndAttributes, nint hTemplateFile);

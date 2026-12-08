@@ -165,6 +165,138 @@ public sealed class JournalAndTaskStoreTests
     }
 
     [TestMethod]
+    public async Task SharedJournalRejectsVerifiedForgetWhileReceiptOwnerIsAlive()
+    {
+        using var owner = new InvocationJournal(directory);
+        using var other = new InvocationJournal(directory);
+        var finish = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var args = JsonSerializer.SerializeToElement(new { value = 1 });
+        var invocation = owner.RunAsync("live-owner", "test", args, () => finish.Task);
+        try
+        {
+            string file = Directory.GetFiles(directory, "*.json").Single();
+            string id = Path.GetFileNameWithoutExtension(file);
+            string original = File.ReadAllText(file);
+            var receipt = JsonSerializer.Deserialize<InvocationJournal.Receipt>(original)!;
+            Assert.AreEqual("Running", receipt.State);
+            Assert.Throws<InvalidOperationException>(() => other.Forget(id, verified: true));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => other.RunAsync("live-owner", "test", args,
+                () => throw new AssertFailedException("The other journal replayed the request")));
+            Assert.AreEqual(original, File.ReadAllText(file));
+            Assert.AreEqual(ProcessSignature.Current, receipt.OwnerProcess);
+        }
+        finally
+        {
+            finish.TrySetResult(ToolReply.Result(new { success = true }));
+            await invocation.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void SharedJournalCanForgetVerifiedReceiptWithExitedOrLegacyOwner(bool legacy)
+    {
+        using var journal = new InvocationJournal(directory);
+        Directory.CreateDirectory(directory);
+        string id = Guid.NewGuid().ToString("N");
+        string file = Path.Combine(directory, id + ".json");
+        // A different creation time models an exited owner whose PID was reused.
+        var receipt = new InvocationJournal.Receipt(id, "fingerprint", "test", "Running", DateTimeOffset.UtcNow,
+            OwnerProcess: legacy ? null : $"{Environment.ProcessId}:1");
+        var json = new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
+        File.WriteAllText(file, JsonSerializer.Serialize(receipt, json));
+        Assert.Throws<InvalidOperationException>(() => journal.Forget(id));
+        journal.Forget(id, verified: true);
+        Assert.IsFalse(File.Exists(file));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task InvocationCannotOverwriteReplacementRunningReceipt(bool actionFailed)
+    {
+        using var journal = new InvocationJournal(directory);
+        var finish = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var invocation = journal.RunAsync("replaced", "test", default, () => finish.Task);
+        try
+        {
+            string file = Directory.GetFiles(directory, "*.json").Single();
+            var original = JsonSerializer.Deserialize<InvocationJournal.Receipt>(File.ReadAllText(file))!;
+            string replacement = JsonSerializer.Serialize(original with { OwnerProcess = "4" });
+            File.WriteAllText(file, replacement);
+            if (actionFailed) finish.SetException(new InvalidOperationException("Invocation failed"));
+            else finish.SetResult(ToolReply.Result(new { success = true }));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => invocation.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.AreEqual(replacement, File.ReadAllText(file));
+        }
+        finally
+        {
+            finish.TrySetResult(ToolReply.Result(new { success = true }));
+            await journal.DrainAsync(CancellationToken.None);
+        }
+    }
+
+    [TestMethod]
+    public async Task JournalDrainWaitsForRunningInvocationAndAcceptedOperationReceipt()
+    {
+        using var journal = new InvocationJournal(directory);
+        var accept = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var accepted = ToolReply.Result(new { accepted = true, operationId = Guid.NewGuid() });
+        var completed = ToolReply.Result(new { success = true });
+        var deadline = TimeSpan.FromSeconds(5);
+        var invocation = journal.RunAsync("drain", "test", default, () => accept.Task, _ => finish.Task);
+        var drain = journal.DrainAsync(CancellationToken.None);
+        try
+        {
+            Assert.IsFalse(drain.IsCompleted);
+            accept.SetResult(accepted);
+            await invocation.WaitAsync(deadline);
+            string file = Directory.GetFiles(directory, "*.json").Single();
+            Assert.AreEqual("Accepted", JsonSerializer.Deserialize<InvocationJournal.Receipt>(File.ReadAllText(file))!.State);
+            await Assert.ThrowsAsync<TimeoutException>(() => drain.WaitAsync(TimeSpan.FromMilliseconds(100)));
+
+            finish.SetResult(completed);
+            await drain.WaitAsync(deadline);
+            Assert.AreEqual("Completed", JsonSerializer.Deserialize<InvocationJournal.Receipt>(File.ReadAllText(file))!.State);
+        }
+        finally
+        {
+            accept.TrySetResult(accepted);
+            finish.TrySetResult(completed);
+            await drain.WaitAsync(deadline);
+        }
+    }
+
+    [TestMethod]
+    public async Task JournalDisposalAfterShutdownDeadlineAllowsAdmittedReceiptToFinish()
+    {
+        using var journal = new InvocationJournal(directory);
+        using var other = new InvocationJournal(directory);
+        var finish = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completed = ToolReply.Result(new { success = true });
+        var deadline = TimeSpan.FromSeconds(5);
+        var invocation = journal.RunAsync("late-stop", "test", default, () => finish.Task);
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+            await journal.StopAsync(timeout.Token).WaitAsync(deadline);
+            Assert.IsFalse(invocation.IsCompleted);
+            journal.Dispose();
+            finish.SetResult(completed);
+            await invocation.WaitAsync(deadline);
+            var row = JsonSerializer.SerializeToElement(other.List()).GetProperty("entries")[0];
+            Assert.AreEqual("Completed", row.GetProperty("State").GetString());
+        }
+        finally
+        {
+            finish.TrySetResult(completed);
+            await journal.DrainAsync(CancellationToken.None).WaitAsync(deadline);
+        }
+    }
+
+    [TestMethod]
     public async Task TaskStoreTrimsOversizedInlineMediaOnDiskWhilePreservingMemoryCopy()
     {
         using var store = new PersistentTaskStore(directory);

@@ -120,7 +120,8 @@ public sealed class DiskSettingsReaderTests
         }
     }
 
-    private static void WriteMinimalVhdx(string path, long virtualSize, bool hasParent, bool isFixed, string? relativeParent, string? absoluteParent)
+    internal static void WriteMinimalVhdx(string path, long virtualSize, bool hasParent, bool isFixed,
+        string? relativeParent, string? absoluteParent, Guid? dataWriteGuid = null, Guid? parentLinkage = null)
     {
         int metaOffset = 1024 * 1024;
         int metaSize = 65536;
@@ -128,7 +129,7 @@ public sealed class DiskSettingsReaderTests
         "vhdxfile"u8.CopyTo(data.AsSpan(0));
 
         WriteVhdxHeader(data.AsSpan(65536, 4096), sequence: 1);
-        WriteVhdxHeader(data.AsSpan(131072, 4096), sequence: 2);
+        WriteVhdxHeader(data.AsSpan(131072, 4096), sequence: 2, dataWriteGuid: dataWriteGuid);
 
         var region = data.AsSpan(192 * 1024, 65536);
         "regi"u8.CopyTo(region);
@@ -166,6 +167,7 @@ public sealed class DiskSettingsReaderTests
             var pairs = new List<(string Key, string Val)>();
             if (!string.IsNullOrEmpty(relativeParent)) pairs.Add(("relative_path", relativeParent));
             if (!string.IsNullOrEmpty(absoluteParent)) pairs.Add(("absolute_win32_path", absoluteParent));
+            if (parentLinkage is Guid linkage) pairs.Add(("parent_linkage", linkage.ToString("B")));
             int locStart = nextData;
             new Guid("b04aefb7-d19e-4a81-b789-25b8e9445913").TryWriteBytes(meta[locStart..]);
             BinaryPrimitives.WriteUInt16LittleEndian(meta[(locStart + 18)..], (ushort)pairs.Count);
@@ -189,18 +191,19 @@ public sealed class DiskSettingsReaderTests
         File.WriteAllBytes(path, data);
     }
 
-    private static void WriteVhdxHeader(Span<byte> header, ulong sequence)
+    private static void WriteVhdxHeader(Span<byte> header, ulong sequence, Guid? dataWriteGuid = null)
     {
         "head"u8.CopyTo(header);
         BinaryPrimitives.WriteUInt64LittleEndian(header[8..], sequence);
         Guid.NewGuid().TryWriteBytes(header[16..]);
-        Guid.NewGuid().TryWriteBytes(header[32..]);
+        (dataWriteGuid ?? Guid.NewGuid()).TryWriteBytes(header[32..]);
         BinaryPrimitives.WriteUInt16LittleEndian(header[66..], 1);
         BinaryPrimitives.WriteUInt32LittleEndian(header[68..], 1024 * 1024);
         BinaryPrimitives.WriteUInt32LittleEndian(header[4..], ComputeCrc32c(header));
     }
 
-    private static void WriteMinimalVhd(string path, long virtualSize, uint diskType, string? relativeParent, string? absoluteParent)
+    internal static void WriteMinimalVhd(string path, long virtualSize, uint diskType, string? relativeParent,
+        string? absoluteParent, Guid? uniqueId = null, Guid? parentUniqueId = null)
     {
         byte[] relBytes = string.IsNullOrEmpty(relativeParent) ? [] : Encoding.Unicode.GetBytes(relativeParent);
         byte[] absBytes = string.IsNullOrEmpty(absoluteParent) ? [] : Encoding.Unicode.GetBytes(absoluteParent);
@@ -218,6 +221,7 @@ public sealed class DiskSettingsReaderTests
         BinaryPrimitives.WriteUInt64BigEndian(footer[40..], (ulong)virtualSize);
         BinaryPrimitives.WriteUInt64BigEndian(footer[48..], (ulong)virtualSize);
         BinaryPrimitives.WriteUInt32BigEndian(footer[60..], diskType);
+        if (uniqueId is Guid id) id.TryWriteBytes(footer[68..], bigEndian: true, out _);
         BinaryPrimitives.WriteUInt32BigEndian(footer[64..], ComputeVhdChecksum(footer, 64));
 
         if (diskType == 4)
@@ -228,6 +232,7 @@ public sealed class DiskSettingsReaderTests
             BinaryPrimitives.WriteUInt64BigEndian(dyn[8..], ulong.MaxValue);
             BinaryPrimitives.WriteUInt64BigEndian(dyn[16..], 1536);
             BinaryPrimitives.WriteUInt32BigEndian(dyn[24..], 0x00010000);
+            if (parentUniqueId is Guid parentId) parentId.TryWriteBytes(dyn[40..], bigEndian: true, out _);
             if (relBytes.Length > 0)
             {
                 relBytes.CopyTo(data.AsSpan(loc1Offset));

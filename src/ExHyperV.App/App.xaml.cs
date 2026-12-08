@@ -1,4 +1,5 @@
 
+using System.Runtime.InteropServices;
 using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
@@ -141,21 +142,25 @@ public partial class App : Microsoft.UI.Xaml.Application
     internal void Shutdown()
     {
         if (Interlocked.Exchange(ref shutdownRequested, 1) != 0) return;
-        ReleaseSingleInstance();
         var watchdog = new Thread(() =>
         {
             Thread.Sleep(2500);
-            AppDiagnostics.Shutdown();
-            Environment.Exit(0);
+            // Bypass ProcessExit handlers if normal shutdown is stuck flushing diagnostics.
+            TerminateProcess((nint)(-1), 0); // -1 is the current process pseudohandle.
         })
         {
             IsBackground = true,
             Name = "ExHyperV shutdown guard"
         };
         watchdog.Start();
+        ReleaseSingleInstance();
         WindowsInstallCoordinator.Shutdown();
         try { ipcClient.Dispose(); } catch (Exception) { }
         try { SharedBackgroundServices.ShutdownAsync().GetAwaiter().GetResult(); } catch (Exception) { }
         try { Exit(); } catch (Exception) { }
     }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [LibraryImport("kernel32.dll")]
+    private static partial int TerminateProcess(nint process, uint exitCode);
 }

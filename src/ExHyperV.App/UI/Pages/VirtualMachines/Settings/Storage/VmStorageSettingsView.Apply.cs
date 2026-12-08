@@ -1,5 +1,6 @@
 
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
@@ -53,9 +54,19 @@ public sealed partial class VmStorageSettingsView
             steps.Add(new(L10n.Get("Storage_MoveSlot"), drive => VmStorageService.ModifyDriveSlotAsync(VmId, drive,
                 slot.ControllerType, slot.ControllerNumber, slot.Location)));
         }
-        await RunStorageTaskAsync(L10n.Get("Storage_ApplyDeviceSettings"), steps.Select(s => s.Label).ToArray(), async progress =>
+        await RunStorageTaskAsync(L10n.Get("Storage_ApplyDeviceSettings"), steps.Select(s => s.Label).ToArray(), async (progress, ct) =>
         {
-            var inventory = await VmStorageService.GetVmStorageItemsAsync(VmId);
+            ct.ThrowIfCancellationRequested();
+            var inventoryTask = VmStorageService.GetVmStorageItemsAsync(VmId);
+            ApiResponse<List<VmStorageAttachment>> inventory;
+            try { inventory = await inventoryTask.WaitAsync(ct); }
+            catch (OperationCanceledException ex)
+            {
+                UiEvent.ObserveFault(inventoryTask, nameof(ApplyDetailsAsync));
+                ct.ThrowIfCancellationRequested();
+                return ApiResponse.Fail(CoreMessageResolver.ResolveException(ex), exception: ex, kind: ApiErrorKind.OperationFailed);
+            }
+            ct.ThrowIfCancellationRequested();
             if (!inventory.HasData) return Failure(inventory);
             var selected = inventory.Data.SingleOrDefault(i => i.DeviceToken == item.DeviceToken);
             if (selected == null || selected.SelectionToken != item.SelectionToken || !SameFile(item, selected) ||
@@ -67,6 +78,7 @@ public sealed partial class VmStorageSettingsView
             {
                 var step = steps[i];
                 progress.Report((i, -1, step.Label));
+                if (i == 0) ct.ThrowIfCancellationRequested();
                 var result = await step.Write(selected);
                 if (!result.Success) return result;
                 if (step.Verify != null)

@@ -105,9 +105,8 @@ public static class WindowsUnattendedInstallService
                         throw new InvalidOperationException("Attachment inventory changed.");
                     var order = Data(await VmBootService.GetBootOrderAsync(vm));
                     journal.Boot = VmBootService.PlanInstallBoot(order, target.Path, system.Path, journal.IsoPath);
-                    journal.Save();
-                    if (!(await VmBootService.ApplyInstallBootAsync(vm, order, journal.Boot)).Success)
-                        throw new InvalidOperationException("Boot configuration failed.");
+                    await ApplyInstallBootAndRecordAsync(journal,
+                        () => VmBootService.ApplyInstallBootAsync(vm, order, journal.Boot), j => j.Save());
                     var readback = Data(await VmBootService.GetBootOrderAsync(vm));
                     var verified = VmBootService.PlanInstallBoot(readback, target.Path, system.Path, journal.IsoPath);
                     if (!verified.Original.SequenceEqual(journal.Boot.Installed)) throw new InvalidOperationException("Boot order changed.");
@@ -129,6 +128,7 @@ public static class WindowsUnattendedInstallService
                     var powerOn = await WmiApi.InvokeAsync($"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vm)}",
                         "RequestStateChange", p => p["RequestedState"] = (ushort)2);
                     journal.PowerOnConfirmed = powerOn.Success;
+                    journal.PowerOnRejected = !powerOn.Success && powerOn.ErrorKind != ApiErrorKind.OutcomeUnknown;
                     journal.LastError = powerOn.Success ? null : NormalizeInstallError(powerOn.Error);
                     journal.Phase = powerOn.Success ? Waiting(journal) : WindowsInstallPhase.OutcomeUnknown;
                     journal.Save();
@@ -147,9 +147,9 @@ public static class WindowsUnattendedInstallService
                     }
                 }
             }
-            catch (Exception error) when (journal.ColdBootStarted)
+            catch (Exception error) when (journal.ColdBootStarted || journal.BootOrderPending)
             {
-                // Submission is durable even when the power or keyboard call fails. Observe only.
+                // A pending firmware or power submission can still be using the installation media.
                 if (string.IsNullOrWhiteSpace(journal.LastError))
                     journal.LastError = NormalizeInstallError(error.Message);
                 journal.Save();
@@ -203,6 +203,20 @@ public static class WindowsUnattendedInstallService
     private static bool Terminal(WindowsInstallPhase phase) => phase is WindowsInstallPhase.Completed or WindowsInstallPhase.Exited;
     private static bool SamePath(string a, string b) => string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
     private static T Data<T>(ApiResponse<T> result) => result.HasData ? result.Data : throw new InvalidOperationException("Hyper-V inventory unavailable.");
+
+    internal static async Task ApplyInstallBootAndRecordAsync(InstallJournal journal, Func<Task<ApiResponse>> apply,
+        Action<InstallJournal> persist)
+    {
+        journal.BootOrderPending = true;
+        journal.Phase = WindowsInstallPhase.OutcomeUnknown;
+        persist(journal);
+        var result = await apply();
+        OperationOutcomeUnknownException.ThrowIfUnknown(result);
+        journal.BootOrderPending = false;
+        journal.Phase = WindowsInstallPhase.Preparing;
+        if (!result.Success) throw new InvalidOperationException("Boot configuration failed.");
+        persist(journal);
+    }
 
     private static async Task<InstallDvd?> FindAnswer(InstallJournal j)
     {
@@ -486,7 +500,11 @@ public static class WindowsUnattendedInstallService
                 var kvp = await WmiApi.QueryFirstAsync($"SELECT GuestExchangeItems FROM Msvm_KvpExchangeComponent WHERE SystemName = '{vm:D}'",
                     o => o["GuestExchangeItems"] as string[] ?? []);
                 return kvp.HasData && GuestReady(kvp.Data!, token);
-            }, j => j.Save(), Cleanup);
+            }, j => j.Save(), Cleanup, async () =>
+            {
+                var state = await VmConfigurationState.ReadAsync(vm);
+                return state.HasData && state.Data.IsPoweredOff;
+            });
         if (!string.IsNullOrWhiteSpace(observedFailure) && !journal.GuestReady && !journal.ExitRequested &&
             journal.Phase is WindowsInstallPhase.WaitingForGuest or WindowsInstallPhase.WaitingForFirstManualLogon)
         {
@@ -499,12 +517,23 @@ public static class WindowsUnattendedInstallService
     });
 
     internal static async Task<WindowsInstallStatus> RecoverAsync(InstallJournal j, bool exit,
-        Func<Guid, Task<bool>> ready, Action<InstallJournal> persist, Func<InstallJournal, Task> cleanup)
+        Func<Guid, Task<bool>> ready, Action<InstallJournal> persist, Func<InstallJournal, Task> cleanup,
+        Func<Task<bool>>? isPoweredOff = null)
     {
         if (Terminal(j.Phase)) return j.Status;
+        bool wasExitRequested = j.ExitRequested;
+        if (j.BootOrderPending)
+        {
+            j.ExitRequested |= exit;
+            return KeepOutcomeUnknown();
+        }
         j.ExitRequested |= exit || !j.ColdBootStarted;
-        if (!j.ExitRequested && !j.GuestReady)
+        bool unconfirmedBoot = j.ColdBootStarted && !j.PowerOnConfirmed;
+        if ((!j.ExitRequested || unconfirmedBoot) && !j.GuestReady)
             j.GuestReady = await ready(j.RunToken);
+        if (j.ExitRequested && unconfirmedBoot && !j.GuestReady &&
+            !(j.PowerOnRejected && isPoweredOff != null && await isPoweredOff()))
+            return KeepOutcomeUnknown();
         if (j.GuestReady) j.LastError = null;
         if (j.ExitRequested || j.GuestReady)
         {
@@ -513,6 +542,14 @@ public static class WindowsUnattendedInstallService
             await cleanup(j);
         }
         return j.Status;
+
+        WindowsInstallStatus KeepOutcomeUnknown()
+        {
+            bool changed = j.Phase != WindowsInstallPhase.OutcomeUnknown || wasExitRequested != j.ExitRequested;
+            j.Phase = WindowsInstallPhase.OutcomeUnknown;
+            if (changed) persist(j);
+            return j.Status;
+        }
     }
 
     private static string? NormalizeInstallError(string? message)

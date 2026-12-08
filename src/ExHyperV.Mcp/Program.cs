@@ -92,10 +92,6 @@ if (launch.Transport == "http")
     });
     ConfigureServices(builder, launch);
     var app = builder.Build();
-    app.Lifetime.ApplicationStopping.Register(() =>
-    {
-        app.Services.GetRequiredService<ApiObjects>().RequestStop();
-    });
     app.Use(async (context, next) =>
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(
@@ -143,13 +139,16 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
     builder.Services.AddSingleton<ApiObjects>();
     builder.Services.AddSingleton<ApiCodec>();
     builder.Services.AddSingleton<ApiExecution>();
-    // Register ApiExecution before Kestrel/transport hosted services so transports stop and drain requests first.
+    // Stop transports first, then drain durable receipts before releasing Core objects.
     var executionHostDescriptor = ServiceDescriptor.Singleton<IHostedService>(provider =>
     {
         // Resolve the factory singleton so the host owns and disposes the task-store lock.
         provider.GetRequiredService<PersistentTaskStore>();
-        return provider.GetRequiredService<ApiExecution>();
+        var execution = provider.GetRequiredService<ApiExecution>();
+        provider.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(execution.BeginStop);
+        return execution;
     });
+    var journalHostDescriptor = ServiceDescriptor.Singleton<IHostedService>(provider => provider.GetRequiredService<InvocationJournal>());
     int firstHostedService = -1;
     for (int i = 0; i < builder.Services.Count; i++)
     {
@@ -159,8 +158,9 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
             break;
         }
     }
-    if (firstHostedService >= 0) builder.Services.Insert(firstHostedService, executionHostDescriptor);
-    else builder.Services.Add(executionHostDescriptor);
+    if (firstHostedService < 0) firstHostedService = builder.Services.Count;
+    builder.Services.Insert(firstHostedService, executionHostDescriptor);
+    builder.Services.Insert(firstHostedService + 1, journalHostDescriptor);
 
     // VM & Console Domain Services
     builder.Services.AddSingleton<VmQueryService>();

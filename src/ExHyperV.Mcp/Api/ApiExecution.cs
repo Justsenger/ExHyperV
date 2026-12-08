@@ -473,12 +473,22 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
     }
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-    public async Task StopAsync(CancellationToken cancellationToken)
+    internal void BeginStop()
     {
-        lock (lifecycle) stopping = true;
+        lock (lifecycle)
+        {
+            if (stopping) return;
+            stopping = true;
+        }
         foreach (Guid id in operations.Keys.ToArray())
             try { CancelIfRunning(id); } catch (Exception error) { logger.LogError(error, "Operation {OperationId} cancellation callback failed", id); }
-        objects.RequestStop();
+        try { objects.RequestStop(); }
+        catch (Exception error) { logger.LogError(error, "Core resource cancellation failed during shutdown"); }
+    }
+
+    public async Task StopAsync(CancellationToken cancellationToken)
+    {
+        BeginStop();
         try { await stopGate.WaitAsync(cancellationToken); }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
         try

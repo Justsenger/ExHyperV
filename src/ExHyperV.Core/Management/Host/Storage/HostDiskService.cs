@@ -267,6 +267,9 @@ namespace ExHyperV.Services
                 isOffline ? "Offline" : "Online", scope: WmiScope.Storage);
         }
 
+        internal static Task<ApiResponse> SetDiskOfflineStatusCoreAsync(HostDiskSnapshot expected, bool isOffline)
+            => InvokeDiskMethodAsync(expected, isOffline ? "Offline" : "Online");
+
         // 仅供已自行核对控制器磁盘归属的 Core 流程使用，不作为公开的编号修改入口。
         internal static Task<ApiResponse> SetDiskOfflineStatusAsync(int diskNumber, bool isOffline)
             => WithDiskLockAsync(diskNumber, () => SetDiskOfflineStatusCoreAsync(diskNumber, isOffline));
@@ -293,6 +296,19 @@ namespace ExHyperV.Services
             HostResourceLock.AssertHeld(HostDiskResource.Disk(diskNumber));
             return await WmiApi.InvokeAsync($"SELECT * FROM MSFT_Disk WHERE Number = {diskNumber}",
                 "SetAttributes", p => p["IsReadOnly"] = isReadOnly, WmiScope.Storage);
+        }
+
+        internal static Task<ApiResponse> SetDiskReadOnlyCoreAsync(HostDiskSnapshot expected, bool isReadOnly)
+            => InvokeDiskMethodAsync(expected, "SetAttributes", p => p["IsReadOnly"] = isReadOnly);
+
+        private static Task<ApiResponse> InvokeDiskMethodAsync(HostDiskSnapshot expected, string method,
+            Action<ManagementBaseObject>? setParams = null)
+        {
+            HostResourceLock.AssertHeld(HostDiskResource.Disk(expected.Number));
+            var reference = new HostDiskReference(expected.Number, expected.UniqueId, expected.SerialNumber, expected.SizeBytes);
+            return WmiApi.InvokeWithTargetPropertiesAsync($"SELECT * FROM MSFT_Disk WHERE Number = {expected.Number}",
+                method, setParams, WmiScope.Storage,
+                validateTarget: readProperty => ValidateDiskReference(reference, ReadDiskReferenceProperties(readProperty)));
         }
 
         /// <summary>挂载宿主磁盘映像，并取得独占使用期。</summary>

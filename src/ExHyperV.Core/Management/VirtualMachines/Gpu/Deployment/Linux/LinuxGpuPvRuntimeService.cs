@@ -738,7 +738,16 @@ internal static class LinuxGpuPvRuntimeService
         string fullIsoPath = Path.GetFullPath(isoPath);
         EnsureHyperVReadAccess(fullIsoPath);
 
-        var itemsResponse = await VmStorageService.GetVmStorageItemsAsync(vmId).ConfigureAwait(false);
+        await MountIsoCoreAsync(vmId, fullIsoPath, VmStorageService.GetVmStorageItemsAsync,
+            VmStorageService.ModifyDvdDrivePathAsync).ConfigureAwait(false);
+    }
+
+    internal static async Task MountIsoCoreAsync(Guid vmId, string fullIsoPath,
+        Func<Guid, Task<ApiResponse<List<VmStorageAttachment>>>> readStorage,
+        Func<Guid, VmStorageAttachment, string, Task<ApiResponse>> changeMedia)
+    {
+        var itemsResponse = await readStorage(vmId).ConfigureAwait(false);
+        OperationOutcomeUnknownException.ThrowIfUnknown(itemsResponse);
         if (!itemsResponse.HasData)
             throw new InvalidOperationException(itemsResponse.Error, itemsResponse.Exception);
 
@@ -757,7 +766,8 @@ internal static class LinuxGpuPvRuntimeService
         {
             if (string.Equals(Path.GetFullPath(existingGpupvDvd.PathOrDiskNumber), fullIsoPath, StringComparison.OrdinalIgnoreCase))
                 return;
-            var swapExisting = await VmStorageService.ModifyDvdDrivePathAsync(vmId, existingGpupvDvd, fullIsoPath).ConfigureAwait(false);
+            var swapExisting = await changeMedia(vmId, existingGpupvDvd, fullIsoPath).ConfigureAwait(false);
+            OperationOutcomeUnknownException.ThrowIfUnknown(swapExisting);
             if (!swapExisting.Success)
                 throw new InvalidOperationException(swapExisting.Error, swapExisting.Exception);
             return;
@@ -767,7 +777,8 @@ internal static class LinuxGpuPvRuntimeService
         var emptyDvd = virtualDvds.FirstOrDefault(d => string.IsNullOrWhiteSpace(d.PathOrDiskNumber));
         if (emptyDvd != null)
         {
-            var insertResult = await VmStorageService.ModifyDvdDrivePathAsync(vmId, emptyDvd, fullIsoPath).ConfigureAwait(false);
+            var insertResult = await changeMedia(vmId, emptyDvd, fullIsoPath).ConfigureAwait(false);
+            OperationOutcomeUnknownException.ThrowIfUnknown(insertResult);
             if (!insertResult.Success)
                 throw new InvalidOperationException(insertResult.Error, insertResult.Exception);
             return;
@@ -775,6 +786,7 @@ internal static class LinuxGpuPvRuntimeService
 
         // 3. 其次尝试新挂载一个虚拟光驱。
         var configState = await VmConfigurationState.ReadAsync(vmId).ConfigureAwait(false);
+        OperationOutcomeUnknownException.ThrowIfUnknown(configState);
         if (!configState.HasData)
             throw new InvalidOperationException(configState.Error, configState.Exception);
 
@@ -793,6 +805,7 @@ internal static class LinuxGpuPvRuntimeService
                 DriveType = "DvdDrive",
                 PathOrNumber = fullIsoPath
             }).ConfigureAwait(false);
+            OperationOutcomeUnknownException.ThrowIfUnknown(addResult);
             if (!addResult.Success)
                 throw new InvalidOperationException(addResult.Error, addResult.Exception);
             return;
@@ -801,7 +814,8 @@ internal static class LinuxGpuPvRuntimeService
         // 4. 若无空闲槽位但存在现有虚拟光驱，回退替换首个虚拟光驱介质。
         if (virtualDvds.Count > 0)
         {
-            var replaceResult = await VmStorageService.ModifyDvdDrivePathAsync(vmId, virtualDvds[0], fullIsoPath).ConfigureAwait(false);
+            var replaceResult = await changeMedia(vmId, virtualDvds[0], fullIsoPath).ConfigureAwait(false);
+            OperationOutcomeUnknownException.ThrowIfUnknown(replaceResult);
             if (!replaceResult.Success)
                 throw new InvalidOperationException(replaceResult.Error, replaceResult.Exception);
             return;

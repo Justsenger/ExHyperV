@@ -173,6 +173,67 @@ public sealed class RuntimeTests
     }
 
     [TestMethod]
+    public async Task LogoutTimeoutKeepsSessionCleanupInHostDrain()
+    {
+        string directory = TestStorage.CreatePath();
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var deadline = TimeSpan.FromSeconds(5);
+        Task? shutdown = null;
+        try
+        {
+            var options = LaunchOptions.Parse(["--state-dir", directory]);
+            string token = new('x', 32);
+            var authentication = new Authentication(options, token, TimeProvider.System);
+            var login = authentication.Login(new(null, token, "client"), "local");
+            var catalog = new ApiCatalog();
+            var policy = new ApiPolicy(catalog, options);
+            var initialObjects = new ApiObjects();
+            var logger = NullLogger<ApiExecution>.Instance;
+            var codec = new ApiCodec(catalog, initialObjects, policy);
+            var execution = new ApiExecution(catalog, initialObjects, codec, logger);
+            var gateway = new CoreGateway(catalog, policy, initialObjects, codec, execution);
+            var sessions = new LoginResources(authentication, catalog, policy, logger, initialObjects, execution, gateway)
+            {
+                LogoutStopTimeout = TimeSpan.FromMilliseconds(100)
+            };
+            var resources = sessions.For(authentication.Principal(login.SessionId));
+            var resource = new Resource();
+            var console = new FakeConsole();
+            Guid handle = resources.Objects.Add(resource);
+            resources.Objects.Add(console);
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var operation = resources.Execution.Start(async _ =>
+            {
+                using var lease = resources.Objects.Use(handle);
+                started.SetResult();
+                await finish.Task;
+                return null;
+            });
+
+            await started.Task.WaitAsync(deadline);
+            Assert.IsTrue(await authentication.RevokeAsync(login.SessionId).WaitAsync(deadline));
+            Assert.IsTrue(resources.Lifetime.Revoke().IsCompletedSuccessfully);
+            Assert.IsFalse(operation.Task.IsCompleted);
+            Assert.AreEqual(0, resource.DisposeCount);
+            Assert.AreEqual(0, console.Disposals);
+
+            shutdown = sessions.StopAsync(CancellationToken.None);
+            Assert.IsFalse(shutdown.IsCompleted);
+            finish.SetResult();
+            await shutdown.WaitAsync(deadline);
+            Assert.AreEqual(1, resource.DisposeCount);
+            Assert.AreEqual(1, console.Disposals);
+            Assert.AreEqual(0, resources.Objects.Count);
+        }
+        finally
+        {
+            finish.TrySetResult();
+            if (shutdown != null) await shutdown.WaitAsync(deadline);
+            TestStorage.Delete(directory);
+        }
+    }
+
+    [TestMethod]
     public async Task CancellationHasItsOwnTerminalState()
     {
         var (_, _, execution) = Runtime();

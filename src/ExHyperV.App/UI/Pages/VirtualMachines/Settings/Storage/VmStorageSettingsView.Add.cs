@@ -627,10 +627,11 @@ public sealed partial class VmStorageSettingsView
         }
         var labels = d.Selected.Select(c => c.Disk is { } disk ? L10n.Format("Storage_AttachDiskStep", disk.Number, disk.FriendlyName)
             : L10n.Format("Storage_AttachDvdStep", c.OpticalDrive!.Drive)).ToArray();
-        await RunStorageTaskAsync(L10n.Get("Storage_AddPhysicalDevice"), labels, async progress =>
+        await RunStorageTaskAsync(L10n.Get("Storage_AddPhysicalDevice"), labels, async (progress, ct) =>
         {
             for (int i = 0; i < requests.Count; i++)
             {
+                if (i == 0) ct.ThrowIfCancellationRequested();
                 progress.Report((i, -1, labels[i]));
                 var result = await VmStorageService.AddDriveAsync(VmId, requests[i]);
                 if (!result.Success) return Failure(result);

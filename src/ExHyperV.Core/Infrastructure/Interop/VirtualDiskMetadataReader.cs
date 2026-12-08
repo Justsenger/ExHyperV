@@ -10,8 +10,13 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
 {
     private const int MaximumInformationSize = 1024 * 1024;
     private static readonly Guid MicrosoftVendor = new("EC984AEC-A0F9-47E9-901F-71415A66345B");
+    private readonly Func<string, SafeFileHandle>? _openDisk;
     private InformationBuffer? _buffer;
     private bool _disposed;
+
+    internal VirtualDiskMetadataReader() { }
+
+    internal VirtualDiskMetadataReader(Func<string, SafeFileHandle> openDisk) => _openDisk = openDisk;
 
     internal (string Format, long Capacity, string Type) ReadGeometry(string path)
     {
@@ -25,7 +30,7 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode is 5 or 32 or 33)
         {
-            if (VirtualDiskLinkage.TryReadBinaryMetadata(path, out var meta))
+            if (VirtualDiskLinkage.TryReadBinaryMetadata(path, out var meta, resolveParent: false))
                 return (meta.Format, meta.VirtualCapacityBytes, meta.Type);
             throw;
         }
@@ -182,6 +187,7 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
         if (!Path.IsPathFullyQualified(imagePath))
             throw new ArgumentException(SR.Vhd_FullPathRequired, nameof(imagePath));
+        if (_openDisk != null) return _openDisk(imagePath);
 
         var storage = new VirtualStorageType { VendorId = MicrosoftVendor };
         var parameters = new OpenParameters { Version = 2, GetInfoOnly = 1, ReadOnly = 1 };

@@ -16,7 +16,6 @@ internal sealed class GpuRecoveryJournal
     private bool untrackedUnknown;
     private Func<Func<Task<ApiResponse>>, Task<ApiResponse>> recoveryScope = action => action();
     internal void SetScope(Func<Func<Task<ApiResponse>>, Task<ApiResponse>> scope) => recoveryScope = scope;
-    internal int OperationCount { get { lock (operations) return operations.Count; } }
     internal Guid Id { get; } = Guid.NewGuid();
     internal DateTimeOffset StartedAtUtc { get; } = DateTimeOffset.UtcNow;
     internal bool HasRecords { get { lock (operations) lock (cleanup) return operations.Count != 0 || cleanup.Count != 0 || untrackedUnknown; } }
@@ -55,19 +54,6 @@ internal sealed class GpuRecoveryJournal
             finally { current.Value = previous; }
         }
 
-    }
-
-    internal WmiOperationReceipt? LastOperationSince(string method, int startIndex)
-    {
-        lock (operations)
-        {
-            for (int i = operations.Count - 1; i >= Math.Max(0, startIndex); i--)
-            {
-                if (operations[i].Receipt.Method == method)
-                    return operations[i].Receipt;
-            }
-            return null;
-        }
     }
 
     internal GpuRecoveryWork Register(string kind, string resource,
