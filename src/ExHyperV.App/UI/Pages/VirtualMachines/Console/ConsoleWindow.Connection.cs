@@ -665,6 +665,7 @@ public sealed partial class ConsoleWindow
         if (session == null) return sessions.Drained;
         StopInput();
         connection = null;
+        SyncCompositorBoost();
         detachSessionEvents?.Invoke();
         detachSessionEvents = null;
         sessionState.Clear();
@@ -697,6 +698,7 @@ public sealed partial class ConsoleWindow
         if (closing) return;
         view = value;
         if (!keepSurface) { ClearFrame(); Surface.ResetCursor(); }
+        SyncCompositorBoost();
         Render();
     }
 

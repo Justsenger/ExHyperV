@@ -10,6 +10,9 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     Func<(float X, float Y)> compositionScale, Action<string, string> log, Action? onLateReadCompleted = null) : IDisposable
 {
     private const int BufferCount = 3;
+    // Exceeds two 60 Hz VBlank intervals (33.33 ms) so normal 60 Hz scanout does not spuriously
+    // time out while still unblocking quickly if DWM pauses signaling an occluded swap chain.
+    private const uint PresentLatencyWaitTimeoutMs = 40;
     private const int DriverHardware = 1;
     private const int DriverWarp = 5;
     private const uint CreateDeviceBgraSupport = 0x20;
@@ -603,7 +606,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     private int WaitForPresent()
     {
-        uint result = frameLatencyHandle == 0 ? 0 : WaitForSingleObject(frameLatencyHandle, 16);
+        uint result = frameLatencyHandle == 0 ? 0 : WaitForSingleObject(frameLatencyHandle, PresentLatencyWaitTimeoutMs);
         if (result == 0)
         {
             if (latencyTimeoutStarted is long started)

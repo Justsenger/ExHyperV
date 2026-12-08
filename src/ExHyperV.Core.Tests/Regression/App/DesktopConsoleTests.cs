@@ -853,6 +853,46 @@ public sealed class DesktopConsoleTests
             tracker.End(5, null, null, canceled: true));
     }
 
+    [TestMethod]
+    public void CompositorBoostRefCountsActiveConsolesAndHandlesFailures()
+    {
+        List<bool> calls = [];
+        List<string> logs = [];
+        int count = 0;
+        bool boosted = false;
+        int Invoke(bool enable) { calls.Add(enable); return 0; }
+
+        Assert.IsTrue(ConsoleCompositorBoost.AcquireCore(Invoke, ref count, ref boosted, (e, d) => logs.Add($"{e}:{d}")));
+        Assert.IsTrue(ConsoleCompositorBoost.AcquireCore(Invoke, ref count, ref boosted, (e, d) => logs.Add($"{e}:{d}")));
+        Assert.AreEqual(2, count);
+        Assert.IsTrue(boosted);
+        CollectionAssert.AreEqual(new[] { true }, calls);
+
+        ConsoleCompositorBoost.ReleaseCore(Invoke, ref count, ref boosted, (e, d) => logs.Add($"{e}:{d}"));
+        Assert.AreEqual(1, count);
+        Assert.IsTrue(boosted);
+        CollectionAssert.AreEqual(new[] { true }, calls);
+
+        ConsoleCompositorBoost.ReleaseCore(Invoke, ref count, ref boosted, (e, d) => logs.Add($"{e}:{d}"));
+        ConsoleCompositorBoost.ReleaseCore(Invoke, ref count, ref boosted, (e, d) => logs.Add($"{e}:{d}"));
+        Assert.AreEqual(0, count);
+        Assert.IsFalse(boosted);
+        CollectionAssert.AreEqual(new[] { true, false }, calls);
+
+        // Failure on native boost must leave state unboosted and count zero so later acquires retry cleanly.
+        int failCount = 0;
+        bool failBoosted = false;
+        Assert.IsFalse(ConsoleCompositorBoost.AcquireCore(_ => unchecked((int)0x80004005), ref failCount, ref failBoosted));
+        Assert.AreEqual(0, failCount);
+        Assert.IsFalse(failBoosted);
+
+        // Unsupported OS (null delegate) cleanly no-ops.
+        Assert.IsFalse(ConsoleCompositorBoost.AcquireCore(null, ref failCount, ref failBoosted));
+        ConsoleCompositorBoost.ReleaseCore(null, ref failCount, ref failBoosted);
+        Assert.AreEqual(0, failCount);
+        Assert.IsFalse(failBoosted);
+    }
+
     private sealed class DelayedConnection : IConsoleConnection
     {
         internal readonly TaskCompletionSource Disconnecting = new(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -32,7 +32,7 @@ public sealed partial class ConsoleWindow : Window
     private readonly CancellationTokenSource closingCts = new();
     private readonly CancellationToken closingToken;
     private volatile bool closing;
-    private bool active, fullscreen, updatingFullscreen, updatingWindowSize, pinned = true, manualWindowSize, verifyFit, viewportReady;
+    private bool active, fullscreen, updatingFullscreen, updatingWindowSize, pinned = true, manualWindowSize, verifyFit, viewportReady, compositorBoostHeld;
     private double layoutScale;
     private RectInt32[] interactiveRects = [];
     private readonly List<PendingAutoResize> pendingAutoResizes = [];
@@ -161,6 +161,7 @@ public sealed partial class ConsoleWindow : Window
     {
         closing = true;
         closingCts.Cancel();
+        SyncCompositorBoost();
         Volatile.Write(ref fpsTracking, 0);
         fpsTimer.Stop();
         ++powerGeneration;
@@ -191,6 +192,7 @@ public sealed partial class ConsoleWindow : Window
         Root.ActualThemeChanged -= OnActualTheme;
         if (Root.XamlRoot is { } root) root.Changed -= OnRootChanged;
         GpuScreen.CompositionScaleChanged -= OnGpuScreenScaleChanged;
+        ReleaseCompositorBoost();
         DisposeDisplay();
         closingCts.Dispose();
         capsuleTimer.Stop();
@@ -295,6 +297,7 @@ public sealed partial class ConsoleWindow : Window
         bool stateChanged = kind != lastPresenterKind || state != lastPresenterState;
         lastPresenterKind = kind;
         lastPresenterState = state;
+        SyncCompositorBoost();
         if (updatingFullscreen && SupportsDynamicExternalDisplay) return;
         if (args.DidSizeChange && !updatingFullscreen && !closing && viewportReady)
             StretchSwapChainForClientSize(sender.ClientSize.Width, sender.ClientSize.Height);
@@ -517,6 +520,32 @@ public sealed partial class ConsoleWindow : Window
 
     private void OnLanguage(object? sender, EventArgs e) { Localize(); Render(); }
 
+    private void SyncCompositorBoost()
+    {
+        bool shouldBoost = !closing &&
+            view is View.Connected or View.WaitingForFrame &&
+            connection != null &&
+            (fullscreen || windowed.State != OverlappedPresenterState.Minimized);
+        if (shouldBoost == compositorBoostHeld) return;
+        if (shouldBoost)
+        {
+            compositorBoostHeld = ConsoleCompositorBoost.Acquire(
+                (name, detail) => Diagnostics.AppDiagnostics.Write("Console", name, detail));
+        }
+        else
+        {
+            ReleaseCompositorBoost();
+        }
+    }
+
+    private void ReleaseCompositorBoost()
+    {
+        if (!compositorBoostHeld) return;
+        compositorBoostHeld = false;
+        ConsoleCompositorBoost.Release(
+            (name, detail) => Diagnostics.AppDiagnostics.Write("Console", name, detail));
+    }
+
     private void OnActivated(object sender, WindowActivatedEventArgs args)
     {
         active = args.WindowActivationState != WindowActivationState.Deactivated;
@@ -584,6 +613,7 @@ public sealed partial class ConsoleWindow : Window
         {
             updatingFullscreen = false;
         }
+        SyncCompositorBoost();
         if (!value && (UsesGuestDesktopScale || zoom == 0) && !manualWindowSize)
         {
             FitWindowToAspect();

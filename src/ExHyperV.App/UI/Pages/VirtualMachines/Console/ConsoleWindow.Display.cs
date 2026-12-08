@@ -343,7 +343,7 @@ public sealed partial class ConsoleWindow
         gpuRenderer ??= CreateRenderer();
         if (!gpuRenderer.IsDisabled && gpuRenderer.TryPresent(frame, damage, dipWidth, dipHeight))
         {
-            RecordPresentedFrame();
+            if (!gpuRenderer.IsPresentPending) RecordPresentedFrame();
             NotifyResizeFrameActivity();
             if (!renderUiSwapChain)
             {
@@ -390,7 +390,7 @@ public sealed partial class ConsoleWindow
                 lastGpuAdapterByVm[vmId] = frame.AdapterLuid;
             }
         }
-        RecordPresentedFrame();
+        if (!gpuRenderer.IsPresentPending) RecordPresentedFrame();
         NotifyResizeFrameActivity();
         if (!renderUiSwapChain)
         {
