@@ -10,6 +10,11 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     Func<(float X, float Y)> compositionScale, Action<string, string> log, Action? onLateReadCompleted = null) : IDisposable
 {
     private const int BufferCount = 3;
+    // With a triple-buffered composition swap chain, MaximumFrameLatency=1 stalls foreground MPO
+    // Independent Flip on Windows 11 DRR displays to the virtual 60 Hz scanout retirement (~16.67 ms)
+    // even when DCompositionBoostCompositorClock boosts DWM to 120 Hz and Present1 uses syncInterval=0.
+    // Using 2 allows full 120 Hz+ scanout while preserving backpressure for occluded swap chains.
+    private const uint MaxFrameLatency = 2;
     // Exceeds two 60 Hz VBlank intervals (33.33 ms) so normal 60 Hz scanout does not spuriously
     // time out while still unblocking quickly if DWM pauses signaling an occluded swap chain.
     private const uint PresentLatencyWaitTimeoutMs = 40;
@@ -412,7 +417,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
             if ((desc.Flags & FrameLatencyWaitableObject) != 0)
             {
                 // IDXGISwapChain2 in dxgi1_3.h: SetMaximumFrameLatency, GetFrameLatencyWaitableObject.
-                hr = ((delegate* unmanaged[Stdcall]<nint, uint, int>)Slot(chain2, 31))(chain2, 1);
+                hr = ((delegate* unmanaged[Stdcall]<nint, uint, int>)Slot(chain2, 31))(chain2, MaxFrameLatency);
                 if (hr < 0) return hr;
                 frameLatencyHandle = ((delegate* unmanaged[Stdcall]<nint, nint>)Slot(chain2, 33))(chain2);
                 if (frameLatencyHandle == 0) return unchecked((int)0x80004005);

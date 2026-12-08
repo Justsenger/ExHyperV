@@ -329,4 +329,29 @@ public sealed class DesktopConsoleGraphicsTests
                 if (obj != 0) Marshal.Release(obj);
         }
     }
+
+    [TestMethod]
+    public unsafe void WaitableCompositionSwapChainAllowsTwoInFlightFramesForDrrBoost()
+    {
+        uint maxLatency = 0;
+        using var renderer = new ConsoleSwapChainRenderer(chain =>
+        {
+            if (chain != 0)
+            {
+                nint sc2 = Interface(chain, "a8be2ac4-199f-4946-b331-79599fb98de7");
+                try
+                {
+                    uint value = 0;
+                    Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, uint*, int>)Slot(sc2, 32))(sc2, &value));
+                    maxLatency = value;
+                }
+                finally { Marshal.Release(sc2); }
+            }
+            return 0;
+        }, () => (1f, 1f), (_, _) => { });
+
+        using var frame = new ConsoleFrame(8, 8, 32, new byte[8 * 8 * 4], 1);
+        Assert.IsTrue(renderer.TryPresent(frame, ConsoleFrameDamage.FullFrame, 8, 8));
+        Assert.AreEqual(2u, maxLatency, "Waitable triple-buffered swap chain must use MaximumFrameLatency=2 so Win11 DRR foreground MPO is not capped to virtual 60Hz.");
+    }
 }
