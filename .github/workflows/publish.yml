@@ -434,6 +434,7 @@ jobs:
           try {
             & $mcpExe --transport http --url http://0.0.0.0:5188 2>$null
             $lanExit = $LASTEXITCODE
+            $global:LASTEXITCODE = 0
           } finally {
             $ErrorActionPreference = $prevEap
           }
