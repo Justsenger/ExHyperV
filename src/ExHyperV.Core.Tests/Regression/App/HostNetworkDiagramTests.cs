@@ -6,6 +6,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace ExHyperV.Core.Tests;
 
 [TestClass]
+[TestCategory("Regression")]
 public sealed class HostNetworkDiagramTests
 {
     private static SwitchUpstreamAdapter Nic(string name, uint metric, bool up = true) =>

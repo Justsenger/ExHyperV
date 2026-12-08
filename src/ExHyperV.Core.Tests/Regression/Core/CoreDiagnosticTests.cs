@@ -9,6 +9,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace ExHyperV.Core.Tests.Regression.Core;
 
 [TestClass]
+[TestCategory("Regression")]
 public class CoreDiagnosticTests
 {
     [TestMethod]
@@ -183,6 +184,70 @@ public class CoreDiagnosticTests
         var missingFreq = VmProcessorService.GetModificationCondition(settings, nameof(VmProcessorSettings.PerfCpuFreqCapMhz), VmState.PoweredOff, intelHost);
         Assert.IsFalse(missingFreq.CanModify);
         Assert.AreEqual(ConditionReasonCode.HostSettingMissing, missingFreq.ReasonCode);
+    }
+
+    [TestMethod]
+    [DataRow("Intel", true, false, false)]
+    [DataRow("ARM64", false, true, false)]
+    [DataRow("AMD", false, false, true)]
+    public void ProcessorConditions_EnforceAmdPlatformGateForL3AndClusterSettings(
+        string platform, bool isIntel, bool isArm64, bool canModify)
+    {
+        const VmState state = VmState.PoweredOff;
+        const string vmVersion = "12.0";
+        var host = new VmProcessorService.HostCapabilities(IsIntel: isIntel, IsArm64: isArm64, HardwareIsolationSupported: false);
+        var current = new VmProcessorSettings
+        {
+            Count = 4,
+            SupportedProps = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "MaxProcessorCountPerL3",
+                "MaxClusterCountPerSocket",
+                "L3ProcessorDistributionPolicy"
+            }
+        };
+        (string Property, Action<VmProcessorSettings> Apply)[] changes =
+        [
+            (nameof(VmProcessorSettings.MaxProcessorCountPerL3), settings => settings.MaxProcessorCountPerL3 = 4u),
+            (nameof(VmProcessorSettings.MaxClusterCountPerSocket), settings => settings.MaxClusterCountPerSocket = 2u),
+            (nameof(VmProcessorSettings.L3DistributionPolicy), settings => settings.L3DistributionPolicy = L3DistributionPolicy.LargeToSmall)
+        ];
+        var workspace = VmWorkspaceService.EvaluateConditions(new VmWorkspaceConditionInput
+        {
+            State = state,
+            ConfigurationVersion = vmVersion,
+            IsIntelHost = host.IsIntel,
+            IsArm64Host = host.IsArm64,
+            HardwareIsolationSupported = host.HardwareIsolationSupported,
+            ProcessorSettings = current
+        });
+
+        var expectedError = canModify ? ApiErrorKind.None : ApiErrorKind.Unsupported;
+        var combined = new VmProcessorSettings { Count = current.Count };
+        foreach (var (property, apply) in changes)
+        {
+            string context = $"{platform}: {property}";
+            var condition = VmProcessorService.GetModificationCondition(current, property, state, host, vmVersion);
+            Assert.AreEqual(canModify, condition.CanModify, context);
+            Assert.AreEqual(expectedError, condition.ErrorKind, context);
+
+            var requested = new VmProcessorSettings { Count = current.Count };
+            apply(requested);
+            var validation = VmProcessorService.ValidateProcessorChange(current, requested, state, host, vmVersion);
+            Assert.AreEqual(canModify, validation.Success, context);
+            Assert.AreEqual(expectedError, validation.ErrorKind, context);
+            apply(combined);
+
+            var field = workspace.Fields[$"Processor.{property}"];
+            Assert.IsTrue(field.Available, context);
+            Assert.AreEqual(canModify, field.CanModify, context);
+            Assert.AreEqual(!canModify, field.IsHardUnsupported, context);
+            if (canModify) Assert.IsNull(field.Reason, context);
+        }
+
+        var combinedValidation = VmProcessorService.ValidateProcessorChange(current, combined, state, host, vmVersion);
+        Assert.AreEqual(canModify, combinedValidation.Success, platform);
+        Assert.AreEqual(expectedError, combinedValidation.ErrorKind, platform);
     }
 
     [TestMethod]

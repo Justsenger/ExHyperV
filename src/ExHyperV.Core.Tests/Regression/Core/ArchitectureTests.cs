@@ -17,6 +17,39 @@ namespace ExHyperV.Core.Tests;
 public sealed class ArchitectureTests
 {
     [TestMethod]
+    public void AllTestClassesHaveValidSuiteCategoryAndMethodPlacement()
+    {
+        const BindingFlags declaredMethods = BindingFlags.DeclaredOnly | BindingFlags.Instance
+            | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        foreach (var type in typeof(ArchitectureTests).Assembly.GetTypes())
+        {
+            bool isTestClass = type.IsDefined(typeof(TestClassAttribute), inherit: false);
+            var firstTestMethod = type.GetMethods(declaredMethods)
+                .FirstOrDefault(method => method.IsDefined(typeof(TestMethodAttribute), inherit: false));
+            if (firstTestMethod is null)
+            {
+                Assert.IsFalse(isTestClass, $"{type.FullName} has [TestClass] but no [TestMethod].");
+                continue;
+            }
+
+            Assert.IsTrue(isTestClass, $"{type.FullName}.{firstTestMethod.Name} requires [TestClass] on its declaring type.");
+
+            var categories = type.GetCustomAttributes<TestCategoryAttribute>(inherit: false)
+                .SelectMany(attribute => attribute.TestCategories)
+                .ToHashSet(StringComparer.Ordinal);
+            bool isWindowsIntegration = type == typeof(WindowsIntegrationTests)
+                || type == typeof(WmiInteropTests)
+                || type == typeof(DesktopConsoleGraphicsTests);
+            string requiredCategory = isWindowsIntegration ? "WindowsIntegration" : "Regression";
+            string otherSuiteCategory = isWindowsIntegration ? "Regression" : "WindowsIntegration";
+            Assert.IsTrue(categories.Contains(requiredCategory),
+                $"{type.FullName} must declare [TestCategory(\"{requiredCategory}\")].");
+            Assert.IsFalse(categories.Contains(otherSuiteCategory),
+                $"{type.FullName} must not declare [TestCategory(\"{otherSuiteCategory}\")].");
+        }
+    }
+
+    [TestMethod]
     public void Core_DoesNotReferenceDesktopUiAssemblies()
     {
         string[] forbidden = ["ExHyperV", "ExHyperV.App", "Wpf.Ui", "Wpf.Ui.Tray", "Wpf.Ui.Abstractions",

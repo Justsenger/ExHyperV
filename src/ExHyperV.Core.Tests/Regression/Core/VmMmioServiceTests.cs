@@ -5,6 +5,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace ExHyperV.Core.Tests.Regression.Core;
 
 [TestClass]
+[TestCategory("Regression")]
 public class VmMmioServiceTests
 {
     [TestMethod]

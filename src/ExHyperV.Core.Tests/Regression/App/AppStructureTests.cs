@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -191,7 +192,7 @@ public sealed class AppStructureTests
     public void ChineseUiCopyComesFromResources()
     {
         string root = FindAppDirectory();
-        char[] fullwidthPunctuation = ['，', '。', '、', '：', '！', '？', '（', '）', '「', '」', '【', '】'];
+        char[] fullwidthPunctuation = ['，', '。', '、', '：', '！', '？', '（', '）', '「', '」', '【', '】', '；', '·'];
         static bool ContainsChinese(string text) => text.Any(ch => ch is >= '\u3400' and <= '\u9fff');
         foreach (string file in SourceFiles(Path.Combine(root, "UI"), "*.cs")
             .Concat(SourceFiles(Path.Combine(root, "Localization"), "*.cs")))
@@ -202,15 +203,24 @@ public sealed class AppStructureTests
                 token.Parent is LiteralExpressionSyntax or InterpolatedStringTextSyntax))
             {
                 Assert.IsFalse(ContainsChinese(token.ValueText), $"{file}: {token.Text}");
+                // The sanitizer consumes these characters as inputs to replacement.
+                if (token.IsKind(SyntaxKind.CharacterLiteralToken) && token.ValueText is ("；" or "·")
+                    && Path.GetFileName(file) == "HostEnvironmentView.cs"
+                    && token.Parent?.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault()?.Identifier.ValueText == "SanitizeDiagnosticText")
+                    continue;
                 Assert.IsTrue(token.ValueText.IndexOfAny(fullwidthPunctuation) < 0, $"{file}: {token.Text}");
             }
         }
-        foreach (string file in SourceFiles(Path.Combine(root, "UI"), "*.xaml"))
+        foreach (string file in SourceFiles(Path.Combine(root, "UI"), "*.xaml")
+            .Concat(SourceFiles(Path.Combine(root, "Localization"), "*.xaml")))
         {
             var elements = XDocument.Load(file).Descendants().ToArray();
             foreach (string text in elements.Attributes().Select(a => a.Value)
                 .Concat(elements.Nodes().OfType<XText>().Select(t => t.Value)))
+            {
                 Assert.IsFalse(ContainsChinese(text), $"{file}: {text}");
+                Assert.IsTrue(text.IndexOfAny(fullwidthPunctuation) < 0, $"{file}: {text}");
+            }
         }
     }
 }

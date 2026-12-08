@@ -7,7 +7,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ExHyperV.Core.Tests;
 
-[TestClass]
 public sealed class PowerAndDisplayChecks
 {
     internal static async Task RunAsync(string api, ApiCaseContext c)
