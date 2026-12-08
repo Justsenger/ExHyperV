@@ -132,6 +132,28 @@ public sealed partial class ConsoleFileClipboardTests
     }
 
     [TestMethod]
+    public void LocalSelectionAllowsDeleteAndRenameWhilePinnedAndStillBlocksWriters()
+    {
+        using var root = new TestFolder();
+        byte[] payload = [10, 20, 30, 40, 50, 60];
+        string original = Path.Combine(root.Path, "USBProxy.exe");
+        string renamed = Path.Combine(root.Path, "USBProxy_moved.exe");
+        File.WriteAllBytes(original, payload);
+
+        using var files = ConsoleLocalFiles.Capture([original], default);
+        Assert.ThrowsExactly<IOException>(() => File.OpenWrite(original));
+
+        File.Move(original, renamed);
+        Assert.IsFalse(File.Exists(original));
+        Assert.IsTrue(File.Exists(renamed));
+        CollectionAssert.AreEqual(payload, files.Read(0, 2, 0, (uint)payload.Length));
+
+        File.Delete(renamed);
+        Assert.IsFalse(File.Exists(renamed));
+        CollectionAssert.AreEqual(payload, files.Read(0, 2, 0, (uint)payload.Length));
+    }
+
+    [TestMethod]
     public async Task HostResponsesRequireTheAdvertisedRevisionAndMatchingAck()
     {
         using var root = new TestFolder();
@@ -236,6 +258,48 @@ public sealed partial class ConsoleFileClipboardTests
         backend.Emit(14, [13, 42], StreamId(range), 1);
         CollectionAssert.AreEqual(new byte[] { 13, 42 }, await transfer);
     }
+
+    [TestMethod]
+    public async Task ShellStreamCopyToReturnsSuccessAtEofWithoutEmptyWrites()
+    {
+        var backend = new ConsoleConnectionChecks.FakeBackend { ConnectOnRun = true };
+        await using var connection = await Open(backend);
+        var remote = Receive(connection, backend, 1);
+        var transfer = Task.Run(() => CopyToMemoryViaDataObject(remote));
+        byte[] size = await NextPacket(backend, 13);
+        Assert.AreEqual(1u, BinaryPrimitives.ReadUInt32LittleEndian(size.AsSpan(12)));
+        backend.Emit(14, BitConverter.GetBytes(3L), StreamId(size), 1);
+        byte[] range = await NextPacket(backend, 13);
+        Assert.AreEqual(2u, BinaryPrimitives.ReadUInt32LittleEndian(range.AsSpan(12)));
+        backend.Emit(14, [7, 8, 9], StreamId(range), 1);
+        var (hr, read, written, bytes) = await transfer;
+        Assert.AreEqual(0, hr);
+        Assert.AreEqual(3ul, read);
+        Assert.AreEqual(3ul, written);
+        CollectionAssert.AreEqual(new byte[] { 7, 8, 9 }, bytes);
+    }
+
+    private static unsafe (int Hr, ulong Read, ulong Written, byte[] Bytes) CopyToMemoryViaDataObject(ConsoleRemoteFiles remote)
+    {
+        var source = new ConsoleFileStream(remote, 0);
+        Marshal.ThrowExceptionForHR(CreateStreamOnHGlobal(0, 1, out nint dest));
+        try
+        {
+            ulong read, written;
+            int hr = source.CopyTo(dest, ulong.MaxValue, &read, &written);
+            var managedDest = ComInterfaceMarshaller<IShellStream>.ConvertToManaged((void*)dest)!;
+            Assert.AreEqual(0, managedDest.Seek(0, 0, null));
+            byte[] buffer = new byte[written];
+            uint got = 0;
+            fixed (byte* p = buffer)
+                _ = managedDest.Read(p, (uint)buffer.Length, &got);
+            return (hr, read, written, buffer[..(int)got]);
+        }
+        finally { Marshal.Release(dest); }
+    }
+
+    [LibraryImport("ole32.dll")]
+    private static partial int CreateStreamOnHGlobal(nint hGlobal, int deleteOnRelease, out nint stream);
 
     [TestMethod]
     public async Task ConsoleIpcExtendedClipboardStreams64BitEpochFilesAndRejectsSliceGaps()

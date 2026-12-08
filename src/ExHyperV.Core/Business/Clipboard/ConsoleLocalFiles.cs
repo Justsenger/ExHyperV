@@ -43,7 +43,10 @@ internal sealed partial class ConsoleLocalFiles : IDisposable
         if (entries.Count >= ConsoleFileDescriptor.MaxFiles) throw new InvalidDataException("Too many clipboard files.");
         // OPEN_REPARSE_POINT prevents following the last component. Check the final handle path
         // too, since an ancestor might otherwise redirect enumeration to another tree.
-        var handle = CreateFileW(path, 0x80000000, 1, 0, 3, 0x02200000, 0);
+        // Share READ|DELETE (5) so Explorer delete, recycle, rename, and move on the host are never
+        // blocked by a pinned clipboard handle while still preventing concurrent writers from
+        // mutating the captured file length mid-transfer.
+        var handle = CreateFileW(path, 0x80000000, 5, 0, 3, 0x02200000, 0);
         try
         {
             if (handle.IsInvalid) throw new Win32Exception(Marshal.GetLastPInvokeError());

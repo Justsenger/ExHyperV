@@ -152,10 +152,12 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         }
     }
 
-    internal Task<bool> DropAsync(string[] paths, Func<bool> focusForPaste)
+    internal async Task<bool> DropAsync(string[] paths, Func<bool> focusForPaste)
     {
         observedSequence = GetClipboardSequenceNumber();
-        return SendFilesAsync(paths, ++revision, focusForPaste);
+        bool ok = await SendFilesAsync(paths, ++revision, focusForPaste);
+        AppDiagnostics.Write("Clipboard", "HostDropFiles", $"count={paths.Length} ok={ok} seq={observedSequence}");
+        return ok;
     }
 
     private async Task<bool> SendFilesAsync(string[] paths, long version, Func<bool>? focusForPaste = null)
@@ -176,9 +178,14 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
             fingerprint = null;
             bool ok = await fileChannel.AnnounceAsync(selection, current.Token);
             if (!ok || disposed || version != revision || !fileChannel.IsCurrent(selection))
+            {
+                if (ok && fileChannel.IsCurrent(selection)) fileChannel.RevokeFiles();
                 return false;
-            return focusForPaste == null ||
-                (focusForPaste() && await fileChannel.PasteIfCurrentAsync(selection, current.Token));
+            }
+            if (focusForPaste == null) return true;
+            bool pasted = focusForPaste() && await fileChannel.PasteIfCurrentAsync(selection, current.Token);
+            if (!pasted && fileChannel.IsCurrent(selection)) fileChannel.RevokeFiles();
+            return pasted;
         }
         catch (OperationCanceledException) when (current.IsCancellationRequested) { return false; }
         finally { if (capture == current) capture = null; }

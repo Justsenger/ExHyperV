@@ -116,11 +116,14 @@ internal sealed unsafe partial class ConsoleFileStream(ConsoleRemoteFiles files,
                 int hr = Read(p, (uint)Math.Min(count, (ulong)buffer.Length), &got);
                 if (read != null) *read += got;
                 if (hr < 0) return hr;
-                int writeHr = write(destination, p, got, &sent);
-                if (written != null) *written += sent;
-                if (writeHr < 0) return writeHr;
-                if (sent != got) return unchecked((int)0x8003001d);
-                if (hr == 1) return 1;
+                if (got > 0)
+                {
+                    int writeHr = write(destination, p, got, &sent);
+                    if (written != null) *written += sent;
+                    if (writeHr < 0) return writeHr;
+                    if (sent != got) return unchecked((int)0x8003001d);
+                }
+                if (hr == 1) return 0;
                 count -= got;
             }
         }
