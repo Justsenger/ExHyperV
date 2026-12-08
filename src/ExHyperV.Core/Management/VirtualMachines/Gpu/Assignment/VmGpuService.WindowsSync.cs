@@ -478,9 +478,84 @@ namespace ExHyperV.Services
                         }
                     }
 
-                    if (GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(mergedPlan))
+                    bool hasDisplayGpu = packagePlans.Any(plan => !plan.IsComputeAccelerator);
+                    bool needNvidiaNativePresent = mergedPlan.NvidiaDrsSpec != null && drsDirectoryPreparedInGuest;
+                    int? guestBuildNumber = null;
+                    GpuWindowsPlanMergerAndExecutor.EnhancedSessionPolicyRecommendation? enhancedSessionRecommendation = null;
+
+                    int? hostDisplayRefreshRateHz = null;
+                    int? vmProcessorCount = null;
+                    GpuDriverVendor primaryDisplayVendor = GpuDriverVendor.Unknown;
+                    bool hasNvidiaDisplayGpu = false;
+                    bool hasHardwareAvcEncoderMft = false;
+                    if (hasDisplayGpu)
                     {
+                        var displayPlans = packagePlans.Where(plan => !plan.IsComputeAccelerator).ToArray();
+                        hasNvidiaDisplayGpu = displayPlans.Any(plan => plan.Vendor == GpuDriverVendor.Nvidia);
+                        primaryDisplayVendor = hasNvidiaDisplayGpu
+                            ? GpuDriverVendor.Nvidia
+                            : displayPlans[0].Vendor;
+                        hasHardwareAvcEncoderMft = GpuWindowsPlanMergerAndExecutor.HasHardwareAvcEncoderMft(mergedPlan);
+                        hostDisplayRefreshRateHz = Win32Api.TryGetHostMaxDisplayRefreshRateHz();
+                        try
+                        {
+                            var procResp = VmProcessorService.GetVmProcessorAsync(vmId).GetAwaiter().GetResult();
+                            if (procResp.HasData && procResp.Data.Values.Count > 0)
+                                vmProcessorCount = procResp.Data.Values.Count;
+                        }
+                        catch { }
+                    }
+
+                    bool hasSoftwareWork = GpuWindowsPlanMergerAndExecutor.HasSoftwareCustomizations(mergedPlan) || hasDisplayGpu;
+                    bool hasSystemWork = GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(mergedPlan) || hasDisplayGpu || needNvidiaNativePresent;
+                    if (hasSoftwareWork || hasSystemWork)
                         Log(Properties.Resources.Msg_Gpu_InjectingReg);
+
+                    // 先挂载 SOFTWARE Hive，在同一次挂载内读取来宾 Build 号，再结合宿主机刷新率、虚拟机 vCPU 与显卡能力推导自适应增强会话策略。
+                    if (hasSoftwareWork)
+                    {
+                        string softwareHiveFile = Path.Combine(guestRoot, "Windows", "System32", "Config", "SOFTWARE");
+                        string softMountKey = $"ExHyperVOfflineSoftware_{Guid.NewGuid():N}";
+                        ApplyOptionalRegistryEnhancement(
+                            context,
+                            softwareHiveFile,
+                            softMountKey,
+                            offlineSoftware =>
+                            {
+                                guestBuildNumber = GpuWindowsPlanMergerAndExecutor.TryReadGuestWindowsBuildNumber(
+                                    offlineSoftware,
+                                    softMountKey);
+                                if (GpuWindowsPlanMergerAndExecutor.HasSoftwareCustomizations(mergedPlan))
+                                {
+                                    GpuWindowsPlanMergerAndExecutor.ApplySoftwareHivePlan(
+                                        offlineSoftware,
+                                        softMountKey,
+                                        mergedPlan,
+                                        ngxFilesVerifiedInGuest,
+                                        drsDirectoryPreparedInGuest);
+                                }
+                                if (hasDisplayGpu)
+                                {
+                                    enhancedSessionRecommendation = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                                        new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                                            GuestBuildNumber: guestBuildNumber,
+                                            HostDisplayRefreshRateHz: hostDisplayRefreshRateHz,
+                                            VmProcessorCount: vmProcessorCount,
+                                            PrimaryDisplayVendor: primaryDisplayVendor,
+                                            HasHardwareAvcEncoderMft: hasHardwareAvcEncoderMft,
+                                            HasNvidiaDisplayGpu: hasNvidiaDisplayGpu));
+                                    Log($"[GPU RDP] {enhancedSessionRecommendation.Summary}");
+                                    GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(
+                                        offlineSoftware,
+                                        softMountKey,
+                                        enhancedSessionRecommendation);
+                                }
+                            },
+                            onStuckHive: stuckHives.Add);
+                    }
+
+                    if (hasSystemWork)
+                    {
                         string systemHiveFile = Path.Combine(guestRoot, "Windows", "System32", "Config", "SYSTEM");
                         string sysMountKey = $"ExHyperVOfflineSystem_{Guid.NewGuid():N}";
                         int updatedVgpuSlots = 0;
@@ -490,33 +565,42 @@ namespace ExHyperV.Services
                             sysMountKey,
                             offlineSystem =>
                             {
-                                updatedVgpuSlots = GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(
-                                    offlineSystem,
-                                    sysMountKey,
-                                    mergedPlan,
-                                    warn => linkWarnings.Enqueue(warn));
+                                if (GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(mergedPlan))
+                                {
+                                    updatedVgpuSlots = GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(
+                                        offlineSystem,
+                                        sysMountKey,
+                                        mergedPlan,
+                                        warn => linkWarnings.Enqueue(warn));
+                                }
+                                if (hasDisplayGpu)
+                                {
+                                    enhancedSessionRecommendation ??= GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                                        new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                                            GuestBuildNumber: guestBuildNumber,
+                                            HostDisplayRefreshRateHz: hostDisplayRefreshRateHz,
+                                            VmProcessorCount: vmProcessorCount,
+                                            PrimaryDisplayVendor: primaryDisplayVendor,
+                                            HasHardwareAvcEncoderMft: hasHardwareAvcEncoderMft,
+                                            HasNvidiaDisplayGpu: hasNvidiaDisplayGpu));
+                                    GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(
+                                        offlineSystem,
+                                        sysMountKey,
+                                        enhancedSessionRecommendation);
+                                }
                                 IReadOnlyList<GpuVgpuDriverMetadataSpec> vgpuSpecs =
                                     mergedPlan.VgpuMetadataSpecs ?? Array.Empty<GpuVgpuDriverMetadataSpec>();
-                                if (vgpuSpecs.Count > 0)
-                                    ScheduleVgpuMetadataOnce(volume, offlineSystem, sysMountKey, vgpuSpecs, updatedVgpuSlots);
+                                if (vgpuSpecs.Count > 0 || needNvidiaNativePresent)
+                                {
+                                    ScheduleVgpuMetadataOnce(
+                                        volume,
+                                        offlineSystem,
+                                        sysMountKey,
+                                        vgpuSpecs,
+                                        updatedVgpuSlots,
+                                        ensureNvidiaNativePresent: needNvidiaNativePresent);
+                                }
                             },
-                            onStuckHive: stuckHives.Add);
-                    }
-
-                    if (GpuWindowsPlanMergerAndExecutor.HasSoftwareCustomizations(mergedPlan))
-                    {
-                        string softwareHiveFile = Path.Combine(guestRoot, "Windows", "System32", "Config", "SOFTWARE");
-                        string softMountKey = $"ExHyperVOfflineSoftware_{Guid.NewGuid():N}";
-                        ApplyOptionalRegistryEnhancement(
-                            context,
-                            softwareHiveFile,
-                            softMountKey,
-                            offlineSoftware => GpuWindowsPlanMergerAndExecutor.ApplySoftwareHivePlan(
-                                offlineSoftware,
-                                softMountKey,
-                                mergedPlan,
-                                ngxFilesVerifiedInGuest,
-                                drsDirectoryPreparedInGuest),
                             onStuckHive: stuckHives.Add);
                     }
                 });

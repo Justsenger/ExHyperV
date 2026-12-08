@@ -1276,6 +1276,246 @@ internal static class GpuWindowsPlanMergerAndExecutor
         plan.IntelRuntimeSpecs.Count > 0 ||
         (plan.VgpuMetadataSpecs?.Count ?? 0) > 0;
 
+    internal const int DisplayRefreshRateMinWindowsBuild = 26100;
+    internal const int StandardRefreshRateHz = 60;
+    internal const int MaxSweetSpotRefreshRateHz = 125;
+    internal const int HighRefreshSweetSpotHz = 120;
+    internal const int LowCpuVmThreshold = 4;
+    internal const int VeryLowCpuVmThreshold = 2;
+
+    private static readonly byte[] MfVideoFormatH264Bytes =
+        new Guid("34363248-0000-0010-8000-00AA00389B71").ToByteArray();
+
+    private const string TerminalServicesPolicySubKey = @"Policies\Microsoft\Windows NT\Terminal Services";
+    private const string WindowsCurrentVersionSubKey = @"Microsoft\Windows NT\CurrentVersion";
+
+    /// <summary>按宿主/虚拟机/显卡/来宾系统环境推导增强会话（RDP）策略所需的输入参数。</summary>
+    internal sealed record EnhancedSessionRecommendationInput(
+        int? GuestBuildNumber,
+        int? HostDisplayRefreshRateHz,
+        int? VmProcessorCount,
+        GpuDriverVendor PrimaryDisplayVendor,
+        bool HasHardwareAvcEncoderMft,
+        bool HasNvidiaDisplayGpu = false);
+
+    /// <summary>根据设备能力自动推导出的增强会话（RDP）离线策略推荐结果。</summary>
+    internal sealed record EnhancedSessionPolicyRecommendation(
+        bool UseDisplayRefreshRateKey,
+        int TargetRefreshRateHz,
+        int LegacyFrameIntervalMs,
+        int ImageQuality,
+        bool PreferHardwareAvcEncode,
+        bool PreferAvc444,
+        bool EnumerateHardwareBeforeSoftware,
+        string Summary);
+
+    /// <summary>检查当前合并后的 Windows 驱动部署计划中是否包含原生 64 位硬件 H.264/AVC 编码器 MFT。</summary>
+    internal static bool HasHardwareAvcEncoderMft(GpuWindowsMergedPlan plan)
+    {
+        foreach (GpuMftRegistrationSpec spec in plan.MftSpecs)
+        {
+            if (spec.View != GpuRegistryView.Native64 || !spec.IsEncoder)
+                continue;
+            if (ContainsByteSequence(spec.OutputTypes, MfVideoFormatH264Bytes))
+                return true;
+            string probe = $"{spec.FriendlyName} {spec.GuestDllPath} {spec.PackageRelativeDllPath}";
+            bool mentionsH264 = probe.Contains("h264", StringComparison.OrdinalIgnoreCase) ||
+                                probe.Contains("h.264", StringComparison.OrdinalIgnoreCase) ||
+                                probe.Contains("avc", StringComparison.OrdinalIgnoreCase);
+            bool mentionsOther = probe.Contains("hevc", StringComparison.OrdinalIgnoreCase) ||
+                                 probe.Contains("h265", StringComparison.OrdinalIgnoreCase) ||
+                                 probe.Contains("h.265", StringComparison.OrdinalIgnoreCase) ||
+                                 probe.Contains("av1", StringComparison.OrdinalIgnoreCase) ||
+                                 probe.Contains("vp9", StringComparison.OrdinalIgnoreCase);
+            if (mentionsH264 && !mentionsOther)
+                return true;
+        }
+        return false;
+    }
+
+    private static bool ContainsByteSequence(byte[]? buffer, byte[] pattern)
+    {
+        if (buffer == null || buffer.Length < pattern.Length || pattern.Length == 0)
+            return false;
+        return buffer.AsSpan().IndexOf(pattern) >= 0;
+    }
+
+    /// <summary>
+    /// 结合宿主机显示器刷新率、目标虚拟机 vCPU 数量与来宾 Windows Build 号，
+    /// 推导跨系统、跨显卡普适且零回退风险的增强会话（RDP）基线参数。
+    /// </summary>
+    /// <remarks>
+    /// 跨系统×跨硬件实机压测与第三步编码器链路定位结论（Win10 Build 19041.928 与 Win11 Build 26300.9974；RTX 2060 R617.42 与 Intel Iris Xe 32.0.101.6876；2/4/6 vCPU）：
+    /// 1. 硬件编码（AVCHardwareEncodePreferred=1）在不同系统与显卡间存在系统级编码管线缺陷且无法无副作用归一化：
+    ///    - Win11：rdpcorets!AvcEncoder::EncodeMFT 采用 MF_EVENT_FLAG_NO_WAIT + Sleep(10) 轮询，所有硬编均撞 ~60 Hz 天花板；
+    ///      NVENC 单 MFT 复用 LTR 模式下还会因 GPU Shader CSC 与关键帧 Chroma 取消触发 11.9–13.8 dB 紫色宏块。
+    ///    - Win10：rdpcorets!FindBestFitEncoder 在 MFTEnumEx 返回多条硬件编码器记录时回落到无 LUID 的盲目 CoCreateInstance，
+    ///      导致 Intel QuickSync 频繁触发 Event 170 硬→软回退、死锁 ~30.6 FPS（P50 31.5–32.4 ms），2 核下甚至 0x11/0x12 断连。
+    ///    - AMD 等未实测显卡与多代驱动风险更高。
+    ///    因此离线自动部署绝不静默写入 AVCHardwareEncodePreferred，统一采用跨平台最稳定的软件 AVC444 编码基线（用户若已在来宾手动配置则完整保留）。
+    /// 2. ImageQuality=1（无损）在 Win10/Win11、软编/硬编下均不可用（软编跌至 0.33–2.0 FPS，硬编直接崩溃断连），
+    ///    故永不自动写入 ImageQuality=1；常规场景用 ImageQuality=2（高画质），2 核低配用 ImageQuality=3（中画质）。
+    /// 3. 刷新率按来宾系统版本分流：Build 26100 及以上写 DisplayRefreshRate（Hz），更早版本（如 Win10 19041，实测会忽略 DisplayRefreshRate）
+    ///    回退 DWMFRAMEINTERVAL（ms）。仅当宿主机为高刷屏（高于 65 Hz）且虚拟机具备 6 核及以上时解锁高刷（最高 120 Hz 甜点，避免 240 Hz 倒退）；
+    ///    4 核及以下、60 Hz 屏或未知配置保守锁定 60 Hz。
+    /// </remarks>
+    internal static EnhancedSessionPolicyRecommendation RecommendEnhancedSessionPolicy(
+        EnhancedSessionRecommendationInput input)
+    {
+        bool useDisplayRefreshRateKey = input.GuestBuildNumber.HasValue &&
+                                        input.GuestBuildNumber.Value >= DisplayRefreshRateMinWindowsBuild;
+
+        // 跨 Win10/Win11 与多显卡实测表明硬编行为不可普适外推，自动同步路径永不静默开启硬件编码。
+        const bool preferHardwareAvcEncode = false;
+
+        bool hasHighRefreshCpuHeadroom = input.VmProcessorCount.HasValue &&
+                                         input.VmProcessorCount.Value > LowCpuVmThreshold;
+        bool isVeryLowCpuVm = input.VmProcessorCount.HasValue &&
+                              input.VmProcessorCount.Value <= VeryLowCpuVmThreshold;
+
+        int targetRefreshRateHz = ComputeTargetRefreshRateHz(
+            input.HostDisplayRefreshRateHz,
+            hasHighRefreshCpuHeadroom);
+
+        // Build < 26100 回退 DWMFRAMEINTERVAL（毫秒）：60Hz->16ms(62.5Hz), 75Hz->13ms, 90Hz->11ms, 100Hz->10ms, 120Hz->8ms(125Hz)。
+        int legacyFrameIntervalMs = Math.Clamp((int)Math.Floor(1000.0 / targetRefreshRateHz), 8, 16);
+
+        // 2 核纯软编场景改用 ImageQuality=3（中画质）换取额外 CPU/帧率裕量；其余场景均采用 ImageQuality=2（高画质，Profile 2048）。
+        int imageQuality = isVeryLowCpuVm ? 3 : 2;
+
+        string refreshDesc = useDisplayRefreshRateKey
+            ? $"DisplayRefreshRate={targetRefreshRateHz}Hz"
+            : $"DWMFRAMEINTERVAL={legacyFrameIntervalMs}ms (target={targetRefreshRateHz}Hz)";
+        string hostHzDesc = input.HostDisplayRefreshRateHz.HasValue ? $"{input.HostDisplayRefreshRateHz.Value}Hz" : "Unknown";
+        string vcpuDesc = input.VmProcessorCount.HasValue ? input.VmProcessorCount.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Unknown";
+        string buildDesc = input.GuestBuildNumber.HasValue ? input.GuestBuildNumber.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Unknown";
+        string summary =
+            $"增强会话自适应策略：{refreshDesc}, ImageQuality={imageQuality}, AVC444=1, HWEncode=0 " +
+            $"(HostDisplay={hostHzDesc}, VMvCPU={vcpuDesc}, PrimaryGpu={input.PrimaryDisplayVendor}, HwAvcMft={(input.HasHardwareAvcEncoderMft ? 1 : 0)}, GuestBuild={buildDesc})";
+
+        return new EnhancedSessionPolicyRecommendation(
+            UseDisplayRefreshRateKey: useDisplayRefreshRateKey,
+            TargetRefreshRateHz: targetRefreshRateHz,
+            LegacyFrameIntervalMs: legacyFrameIntervalMs,
+            ImageQuality: imageQuality,
+            PreferHardwareAvcEncode: preferHardwareAvcEncode,
+            PreferAvc444: true,
+            EnumerateHardwareBeforeSoftware: true,
+            Summary: summary);
+    }
+
+    private static int ComputeTargetRefreshRateHz(
+        int? hostDisplayRefreshRateHz,
+        bool hasHighRefreshCpuHeadroom)
+    {
+        // 4 核及以下、未知核心数、60 Hz 屏或无头宿主均保守锁定 60 Hz，避免高刷软编抢占 CPU。
+        if (!hasHighRefreshCpuHeadroom || !hostDisplayRefreshRateHz.HasValue || hostDisplayRefreshRateHz.Value <= 65)
+            return StandardRefreshRateHz;
+
+        int hostHz = hostDisplayRefreshRateHz.Value;
+        if (hostHz <= MaxSweetSpotRefreshRateHz)
+            return hostHz;
+
+        // 高于 125 Hz 的高刷屏（144/165/180/200/240/360/480 Hz）：优先匹配 [90, 125] 内的最大整数分频，消除拍频抖动。
+        for (int divisor = 2; divisor <= 8; divisor++)
+        {
+            if (hostHz % divisor != 0)
+                continue;
+            int candidate = hostHz / divisor;
+            if (candidate is >= 90 and <= MaxSweetSpotRefreshRateHz)
+                return candidate;
+        }
+
+        return HighRefreshSweetSpotHz;
+    }
+
+    /// <summary>
+    /// 从已挂载的离线 SOFTWARE Hive 读取来宾 Windows Build 号（如 19041 / 22631 / 26100 / 26300 / 28000）。
+    /// </summary>
+    internal static int? TryReadGuestWindowsBuildNumber(RegistryKey mountedSoftwareRoot, string mountKeyName)
+    {
+        using var cvKey = SafeOfflineRegistry.OpenVerifiedSubKey(
+            mountedSoftwareRoot,
+            mountKeyName,
+            WindowsCurrentVersionSubKey,
+            writable: false);
+        if (cvKey == null)
+            return null;
+
+        foreach (string valueName in new[] { "CurrentBuildNumber", "CurrentBuild" })
+        {
+            object? raw = cvKey.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (raw is int intBuild && intBuild > 0)
+                return intBuild;
+            if (raw is string strBuild &&
+                int.TryParse(strBuild.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int parsed) &&
+                parsed > 0)
+            {
+                return parsed;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// 按设备自适应推荐结果为部署了显示 GPU 的 Windows 来宾写入增强会话（RDP）软件策略（仅在键值为空时写入，绝不覆盖用户已有配置）。
+    /// </summary>
+    internal static void ApplyEnhancedSessionSoftwarePolicies(
+        RegistryKey mountedSoftwareRoot,
+        string mountKeyName,
+        EnhancedSessionPolicyRecommendation recommendation)
+    {
+        using var tsPolicyKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+            mountedSoftwareRoot,
+            mountKeyName,
+            TerminalServicesPolicySubKey);
+
+        if (recommendation.EnumerateHardwareBeforeSoftware)
+            SetDwordIfAbsent(tsPolicyKey, "bEnumerateHWBeforeSW", 1);
+        if (recommendation.PreferAvc444)
+            SetDwordIfAbsent(tsPolicyKey, "AVC444ModePreferred", 1);
+        SetDwordIfAbsent(tsPolicyKey, "ImageQuality", recommendation.ImageQuality);
+        if (recommendation.PreferHardwareAvcEncode)
+            SetDwordIfAbsent(tsPolicyKey, "AVCHardwareEncodePreferred", 1);
+    }
+
+    /// <summary>
+    /// 按设备自适应推荐结果为部署了显示 GPU 的 Windows 来宾解除增强会话默认 32 Hz 刷新率上限（仅当用户未配置刷新率键值时写入）。
+    /// </summary>
+    internal static void ApplyEnhancedSessionSystemPolicies(
+        RegistryKey mountedSystemRoot,
+        string mountKeyName,
+        EnhancedSessionPolicyRecommendation recommendation)
+    {
+        IReadOnlyCollection<string> controlSets = GetOfflineControlSetNames(mountedSystemRoot, mountKeyName);
+        foreach (string cs in controlSets)
+        {
+            using var winStationsKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                mountedSystemRoot,
+                mountKeyName,
+                $@"{cs}\Control\Terminal Server\WinStations");
+
+            // 若用户已手动配置 DisplayRefreshRate 或 DWMFRAMEINTERVAL 中任意一项，尊重现有配置。
+            if (winStationsKey.GetValue("DisplayRefreshRate") != null ||
+                winStationsKey.GetValue("DWMFRAMEINTERVAL") != null)
+            {
+                continue;
+            }
+
+            if (recommendation.UseDisplayRefreshRateKey)
+                winStationsKey.SetValue("DisplayRefreshRate", recommendation.TargetRefreshRateHz, RegistryValueKind.DWord);
+            else
+                winStationsKey.SetValue("DWMFRAMEINTERVAL", recommendation.LegacyFrameIntervalMs, RegistryValueKind.DWord);
+        }
+    }
+
+    private static void SetDwordIfAbsent(RegistryKey key, string valueName, int value)
+    {
+        if (key.GetValue(valueName) == null)
+            key.SetValue(valueName, value, RegistryValueKind.DWord);
+    }
+
     private static IReadOnlyCollection<string> GetOfflineControlSetNames(RegistryKey mountedSystemRoot, string mountKeyName)
     {
         var controlSets = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

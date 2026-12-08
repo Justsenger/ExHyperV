@@ -526,6 +526,67 @@ internal static class Win32Api
     /// <returns>CloseHandle 原生结果。</returns>
     /// <param name="handle">由调用方拥有、适合 CloseHandle 释放的句柄；不得用于套接字或借用句柄。</param>
     public static bool CloseHandle(nint handle) => NativeMethods.CloseHandle(handle);
+
+    /// <summary>
+    /// 查询宿主机当前已连接桌面显示器中的最高刷新率（Hz）。
+    /// 优先通过 <c>EnumDisplayDevicesW</c> + <c>EnumDisplaySettingsW</c> 读取实时桌面模式，
+    /// 若运行在 Session 0 / 无交互桌面环境中未枚举到活动显示器，则回退查询 WMI <c>Win32_VideoController.CurrentRefreshRate</c>。
+    /// 仅采信 48–1000 Hz 的有效刷新率（过滤远程桌面虚拟适配器常见的 32 Hz 占位值），无法识别时返回 <see langword="null"/>。
+    /// </summary>
+    internal static int? TryGetHostMaxDisplayRefreshRateHz()
+    {
+        const uint DisplayDeviceAttachedToDesktop = 0x00000001u;
+        const uint DisplayDeviceMirroringDriver = 0x00000008u;
+        const int EnumCurrentSettings = -1;
+
+        int maxHz = 0;
+        try
+        {
+            var dd = new NativeMethods.DISPLAY_DEVICEW { cb = (uint)Marshal.SizeOf<NativeMethods.DISPLAY_DEVICEW>() };
+            for (uint devIndex = 0; NativeMethods.EnumDisplayDevicesW(null, devIndex, ref dd, 0); devIndex++)
+            {
+                if ((dd.StateFlags & DisplayDeviceAttachedToDesktop) != 0 &&
+                    (dd.StateFlags & DisplayDeviceMirroringDriver) == 0 &&
+                    !string.IsNullOrWhiteSpace(dd.DeviceName))
+                {
+                    var dm = new NativeMethods.DEVMODEW { dmSize = (short)Marshal.SizeOf<NativeMethods.DEVMODEW>() };
+                    if (NativeMethods.EnumDisplaySettingsW(dd.DeviceName, EnumCurrentSettings, ref dm) &&
+                        dm.dmDisplayFrequency is >= 48 and <= 1000 &&
+                        dm.dmDisplayFrequency > maxHz)
+                    {
+                        maxHz = dm.dmDisplayFrequency;
+                    }
+                }
+                dd.cb = (uint)Marshal.SizeOf<NativeMethods.DISPLAY_DEVICEW>();
+            }
+        }
+        catch { }
+
+        if (maxHz > 0)
+            return maxHz;
+
+        try
+        {
+            using var searcher = new System.Management.ManagementObjectSearcher(
+                @"root\cimv2",
+                "SELECT CurrentRefreshRate FROM Win32_VideoController WHERE CurrentRefreshRate IS NOT NULL");
+            using var collection = searcher.Get();
+            foreach (System.Management.ManagementObject obj in collection)
+            {
+                using (obj)
+                {
+                    object? raw = obj["CurrentRefreshRate"];
+                    if (raw == null) continue;
+                    int hz = Convert.ToInt32(raw);
+                    if (hz is >= 48 and <= 1000 && hz > maxHz)
+                        maxHz = hz;
+                }
+            }
+        }
+        catch { }
+
+        return maxHz > 0 ? maxHz : null;
+    }
 }
 
 /// <summary>Windows PnP 枚举得到的设备信息，除 PCI 设备外也可能包含其他设备节点。</summary>
@@ -667,5 +728,37 @@ internal static class NativeMethods
     public static extern nint GetCurrentProcess();
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool CloseHandle(nint hObject);
+    #endregion
+
+    #region user32
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct DISPLAY_DEVICEW
+    {
+        public uint cb;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceString;
+        public uint StateFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceID;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct DEVMODEW
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+        public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+        public int dmFields, dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+        public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+        public short dmLogPixels;
+        public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+        public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "EnumDisplayDevicesW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    public static extern bool EnumDisplayDevicesW(string? lpDevice, uint iDevNum, ref DISPLAY_DEVICEW lpDisplayDevice, uint dwFlags);
+
+    [DllImport("user32.dll", EntryPoint = "EnumDisplaySettingsW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    public static extern bool EnumDisplaySettingsW(string? lpszDeviceName, int iModeNum, ref DEVMODEW lpDevMode);
     #endregion
 }

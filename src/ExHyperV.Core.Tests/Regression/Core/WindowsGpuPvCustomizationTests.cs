@@ -2853,6 +2853,368 @@ public sealed class WindowsGpuPvCustomizationTests
         }
     }
 
+    [TestMethod]
+    public void EnhancedSessionPolicies_AdaptToDisplayRefreshRate_VmCpu_GpuVendor_AndGuestBuild()
+    {
+        // 1) Recommendation matrix across device combinations.
+        // High-refresh (240 Hz) + 6 vCPU + NVIDIA -> SW AVC444, Q=2, DisplayRefreshRate=120 (exact 1/2 divisor).
+        var recNv240 = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: 26300,
+                HostDisplayRefreshRateHz: 240,
+                VmProcessorCount: 6,
+                PrimaryDisplayVendor: GpuDriverVendor.Nvidia,
+                HasHardwareAvcEncoderMft: true,
+                HasNvidiaDisplayGpu: true));
+        Assert.IsTrue(recNv240.UseDisplayRefreshRateKey);
+        Assert.AreEqual(120, recNv240.TargetRefreshRateHz);
+        Assert.AreEqual(8, recNv240.LegacyFrameIntervalMs);
+        Assert.AreEqual(2, recNv240.ImageQuality);
+        Assert.IsFalse(recNv240.PreferHardwareAvcEncode);
+
+        // High-refresh (240 Hz) + 6 vCPU + Intel iGPU -> SW AVC444, Q=2, 120 Hz (beats QSV's ~60Hz cap!).
+        var recIntel6Core240 = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: 26300,
+                HostDisplayRefreshRateHz: 240,
+                VmProcessorCount: 6,
+                PrimaryDisplayVendor: GpuDriverVendor.Intel,
+                HasHardwareAvcEncoderMft: true));
+        Assert.AreEqual(120, recIntel6Core240.TargetRefreshRateHz);
+        Assert.AreEqual(2, recIntel6Core240.ImageQuality);
+        Assert.IsFalse(recIntel6Core240.PreferHardwareAvcEncode);
+
+        // Never auto-enable HW AVC encode across any vendor/OS/vCPU combination (Win10 QSV 30Hz lock, Win11 NVENC purple blocks, unverified AMD).
+        foreach (int guestBuild in new[] { 19041, 26300 })
+        foreach (var vendor in new[] { GpuDriverVendor.Intel, GpuDriverVendor.Nvidia, GpuDriverVendor.Amd, GpuDriverVendor.Qualcomm })
+        foreach (int lowVcpu in new[] { 2, 4 })
+        {
+            var recLow = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                    GuestBuildNumber: guestBuild,
+                    HostDisplayRefreshRateHz: 240,
+                    VmProcessorCount: lowVcpu,
+                    PrimaryDisplayVendor: vendor,
+                    HasHardwareAvcEncoderMft: true,
+                    HasNvidiaDisplayGpu: vendor == GpuDriverVendor.Nvidia));
+            Assert.IsFalse(recLow.PreferHardwareAvcEncode, $"Must not auto-enable HW encode for {vendor} build={guestBuild} vCPU={lowVcpu}");
+            Assert.AreEqual(60, recLow.TargetRefreshRateHz);
+            Assert.AreEqual(16, recLow.LegacyFrameIntervalMs);
+            Assert.AreEqual(lowVcpu <= 2 ? 3 : 2, recLow.ImageQuality);
+        }
+
+        // Standard 60 Hz monitor or unknown vCPU -> conservative 60 Hz SW AVC444 Q=2.
+        var recIntel60 = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: 26300,
+                HostDisplayRefreshRateHz: 60,
+                VmProcessorCount: 6,
+                PrimaryDisplayVendor: GpuDriverVendor.Intel,
+                HasHardwareAvcEncoderMft: true));
+        Assert.IsFalse(recIntel60.PreferHardwareAvcEncode);
+        Assert.AreEqual(60, recIntel60.TargetRefreshRateHz);
+        Assert.AreEqual(2, recIntel60.ImageQuality);
+
+        var recUnknownCpu = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: 26300,
+                HostDisplayRefreshRateHz: 240,
+                VmProcessorCount: null,
+                PrimaryDisplayVendor: GpuDriverVendor.Intel,
+                HasHardwareAvcEncoderMft: true));
+        Assert.IsFalse(recUnknownCpu.PreferHardwareAvcEncode);
+        Assert.AreEqual(60, recUnknownCpu.TargetRefreshRateHz);
+        Assert.AreEqual(2, recUnknownCpu.ImageQuality);
+
+        // Refresh rate divisor/native mapping for 75, 90, 120, 144, 165, 180, 200, 360 Hz + headless(null).
+        var hzExpected = new (int? HostHz, int ExpectedHz, int ExpectedMs)[]
+        {
+            (null, 60, 16),
+            (60, 60, 16),
+            (75, 75, 13),
+            (90, 90, 11),
+            (120, 120, 8),
+            (144, 120, 8),
+            (165, 120, 8),
+            (180, 90, 11),
+            (200, 100, 10),
+            (240, 120, 8),
+            (360, 120, 8)
+        };
+        foreach (var (hostHz, expHz, expMs) in hzExpected)
+        {
+            var r = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                    GuestBuildNumber: 26300,
+                    HostDisplayRefreshRateHz: hostHz,
+                    VmProcessorCount: 6,
+                    PrimaryDisplayVendor: GpuDriverVendor.Nvidia,
+                    HasHardwareAvcEncoderMft: false,
+                    HasNvidiaDisplayGpu: true));
+            Assert.AreEqual(expHz, r.TargetRefreshRateHz, $"HostHz={hostHz}");
+            Assert.AreEqual(expMs, r.LegacyFrameIntervalMs, $"HostHz={hostHz}");
+        }
+
+        // H.264 HW MFT detection: recognizes QSV H.264 by GUID or name, ignores HEVC / decoder / Wow64-only.
+        var caps = new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, true, false, true);
+        var hevcOnlyPlan = new GpuWindowsMergedPlan(
+            caps, Array.Empty<GpuBoundFilePromotion>(), null, Array.Empty<GpuIntelRuntimeSpec>(),
+            new[]
+            {
+                new GpuMftRegistrationSpec(
+                    GpuRegistryView.Native64, "{bc10864d-2b34-408f-912a-102b1b867b6c}",
+                    "Intel Hardware H265 Encoder MFT", "iigd_dch.inf_amd64_test",
+                    "mfx_mft_h265ve_64.dll", @"C:\Windows\System32\mfx_mft_h265ve_64.dll",
+                    PeBinaryArchitecture.X64, "Both", null, null, null, null,
+                    new[] { "f79eac7d-e545-4387-bdee-d647d7bde42a" }, isEncoder: true, isDecoder: false)
+            },
+            Array.Empty<GpuVulkanManifestSpec>(), Array.Empty<GpuOpenClIcdSpec>(), null, null);
+        Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.HasHardwareAvcEncoderMft(hevcOnlyPlan));
+
+        var h264Plan = hevcOnlyPlan with
+        {
+            MftSpecs = new[]
+            {
+                new GpuMftRegistrationSpec(
+                    GpuRegistryView.Native64, "{4be8d3c0-0515-4a37-ad55-e4bae19af471}",
+                    "Intel Quick Sync Video H.264 Encoder MFT", "iigd_dch.inf_amd64_test",
+                    "mfx_mft_h264ve_64.dll", @"C:\Windows\System32\mfx_mft_h264ve_64.dll",
+                    PeBinaryArchitecture.X64, "Both", null, null, null,
+                    new Guid("34363248-0000-0010-8000-00AA00389B71").ToByteArray(),
+                    new[] { "f79eac7d-e545-4387-bdee-d647d7bde42a" }, isEncoder: true, isDecoder: false)
+            }
+        };
+        Assert.IsTrue(GpuWindowsPlanMergerAndExecutor.HasHardwareAvcEncoderMft(h264Plan));
+
+        // 2) Offline hive execution checks across Build >= 26100, Build < 26100, HW encode write, and user override preservation.
+        string scratch = $@"Software\ExHyperV-EnhancedRdp-{Guid.NewGuid():N}";
+        string kernelBase = $@"\REGISTRY\USER\{WindowsIdentity.GetCurrent().User!.Value}\{scratch}";
+        try
+        {
+            // Case 1: Win11 26H2 (Build 26300) + 6 vCPU + 240 Hz + NVIDIA -> DisplayRefreshRate=120, SW encode.
+            using (var soft26 = Registry.CurrentUser.CreateSubKey(scratch + @"\SOFT26"))
+            using (var sys26 = Registry.CurrentUser.CreateSubKey(scratch + @"\SYS26"))
+            {
+                using (var cv = soft26.CreateSubKey(@"Microsoft\Windows NT\CurrentVersion"))
+                    cv.SetValue("CurrentBuildNumber", "26300", RegistryValueKind.String);
+                using (var sel = sys26.CreateSubKey("Select"))
+                {
+                    sel.SetValue("Current", 1, RegistryValueKind.DWord);
+                    sel.SetValue("Default", 2, RegistryValueKind.DWord);
+                }
+
+                int? build = GpuWindowsPlanMergerAndExecutor.TryReadGuestWindowsBuildNumber(soft26, kernelBase + @"\SOFT26");
+                Assert.AreEqual(26300, build);
+
+                var rec = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        build, 240, 6, GpuDriverVendor.Nvidia, true, HasNvidiaDisplayGpu: true));
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(soft26, kernelBase + @"\SOFT26", rec);
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys26, kernelBase + @"\SYS26", rec);
+
+                using var ts = soft26.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!;
+                Assert.AreEqual(1, ts.GetValue("bEnumerateHWBeforeSW"));
+                Assert.AreEqual(1, ts.GetValue("AVC444ModePreferred"));
+                Assert.AreEqual(2, ts.GetValue("ImageQuality"));
+                Assert.IsNull(ts.GetValue("AVCHardwareEncodePreferred"));
+
+                foreach (string cs in new[] { "ControlSet001", "ControlSet002" })
+                {
+                    using var ws = sys26.OpenSubKey($@"{cs}\Control\Terminal Server\WinStations")!;
+                    Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
+                    Assert.IsNull(ws.GetValue("DWMFRAMEINTERVAL"));
+                }
+            }
+
+            // Case 2: Win11 26H2 + 4 vCPU + 240 Hz + Intel iGPU -> stays SW (no AVCHardwareEncodePreferred=1), DisplayRefreshRate=60.
+            using (var softIntel4 = Registry.CurrentUser.CreateSubKey(scratch + @"\SOFTINTEL4"))
+            using (var sysIntel4 = Registry.CurrentUser.CreateSubKey(scratch + @"\SYSINTEL4"))
+            {
+                using (var sel = sysIntel4.CreateSubKey("Select"))
+                    sel.SetValue("Current", 1, RegistryValueKind.DWord);
+
+                var rec = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        26300, 240, 4, GpuDriverVendor.Intel, true));
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(softIntel4, kernelBase + @"\SOFTINTEL4", rec);
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sysIntel4, kernelBase + @"\SYSINTEL4", rec);
+
+                using var ts = softIntel4.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!;
+                Assert.IsNull(ts.GetValue("AVCHardwareEncodePreferred"));
+                Assert.AreEqual(2, ts.GetValue("ImageQuality"));
+                using var ws = sysIntel4.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!;
+                Assert.AreEqual(60, ws.GetValue("DisplayRefreshRate"));
+            }
+
+            // Case 3: Windows 10 (Build 19045) + 6 vCPU + 144 Hz -> DWMFRAMEINTERVAL = 8 ms fallback.
+            using (var softLegacy = Registry.CurrentUser.CreateSubKey(scratch + @"\SOFT10"))
+            using (var sysLegacy = Registry.CurrentUser.CreateSubKey(scratch + @"\SYS10"))
+            {
+                using (var cv = softLegacy.CreateSubKey(@"Microsoft\Windows NT\CurrentVersion"))
+                    cv.SetValue("CurrentBuildNumber", "19045", RegistryValueKind.String);
+                using (var sel = sysLegacy.CreateSubKey("Select"))
+                    sel.SetValue("Current", 1, RegistryValueKind.DWord);
+
+                int? build = GpuWindowsPlanMergerAndExecutor.TryReadGuestWindowsBuildNumber(softLegacy, kernelBase + @"\SOFT10");
+                Assert.AreEqual(19045, build);
+
+                var rec = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        build, 144, 6, GpuDriverVendor.Nvidia, true, HasNvidiaDisplayGpu: true));
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sysLegacy, kernelBase + @"\SYS10", rec);
+                using var ws = sysLegacy.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!;
+                Assert.IsNull(ws.GetValue("DisplayRefreshRate"));
+                Assert.AreEqual(8, ws.GetValue("DWMFRAMEINTERVAL"));
+            }
+
+            // Case 4: Preserve existing user-configured policy values (never overwrite).
+            using (var softUser = Registry.CurrentUser.CreateSubKey(scratch + @"\SOFTUSER"))
+            using (var sysUser = Registry.CurrentUser.CreateSubKey(scratch + @"\SYSUSER"))
+            {
+                using (var ts = softUser.CreateSubKey(@"Policies\Microsoft\Windows NT\Terminal Services"))
+                {
+                    ts.SetValue("bEnumerateHWBeforeSW", 0, RegistryValueKind.DWord);
+                    ts.SetValue("AVC444ModePreferred", 0, RegistryValueKind.DWord);
+                    ts.SetValue("ImageQuality", 3, RegistryValueKind.DWord);
+                    ts.SetValue("AVCHardwareEncodePreferred", 0, RegistryValueKind.DWord);
+                }
+                using (var sel = sysUser.CreateSubKey("Select"))
+                    sel.SetValue("Current", 1, RegistryValueKind.DWord);
+                using (var ws = sysUser.CreateSubKey(@"ControlSet001\Control\Terminal Server\WinStations"))
+                    ws.SetValue("DWMFRAMEINTERVAL", 16, RegistryValueKind.DWord);
+
+                var rec = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        28000, 60, 4, GpuDriverVendor.Intel, true));
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(softUser, kernelBase + @"\SOFTUSER", rec);
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sysUser, kernelBase + @"\SYSUSER", rec);
+
+                using var tsAfter = softUser.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!;
+                Assert.AreEqual(0, tsAfter.GetValue("bEnumerateHWBeforeSW"));
+                Assert.AreEqual(0, tsAfter.GetValue("AVC444ModePreferred"));
+                Assert.AreEqual(3, tsAfter.GetValue("ImageQuality"));
+                Assert.AreEqual(0, tsAfter.GetValue("AVCHardwareEncodePreferred"));
+
+                using var wsAfter = sysUser.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!;
+                Assert.AreEqual(16, wsAfter.GetValue("DWMFRAMEINTERVAL"));
+                Assert.IsNull(wsAfter.GetValue("DisplayRefreshRate"));
+            }
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, false);
+        }
+    }
+
+    [TestMethod]
+    public void ScheduleVgpuMetadataOnce_CompilesAndEmitsNvidiaNativePresentDirectiveWhenRequested()
+    {
+        byte[] binary = VmGpuService.CompileVgpuMetaOnceServiceBinary();
+        Assert.IsTrue(binary.Length > 1024);
+
+        string tempRoot = CreateTempDirectory();
+        string scratch = $@"Software\ExHyperV-MetaOnceNvDrs-{Guid.NewGuid():N}";
+        string kernelRoot = $@"\REGISTRY\USER\{WindowsIdentity.GetCurrent().User!.Value}\{scratch}";
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore"));
+            using var volume = new GuestVolumeFiles(tempRoot);
+            using var sys = Registry.CurrentUser.CreateSubKey(scratch);
+            using (var sel = sys.CreateSubKey("Select"))
+                sel.SetValue("Current", 1, RegistryValueKind.DWord);
+
+            // Seed stale PendingFileRenameOperations entries left behind by a prior boot's MoveFileExW self-delete:
+            // ControlSet001 mixes our stale exe delete with unrelated delete/rename pairs;
+            // ControlSet002 contains ONLY our stale exe delete (value should be removed entirely).
+            using (var sm1 = sys.CreateSubKey(@"ControlSet001\Control\Session Manager"))
+            {
+                sm1.SetValue(
+                    "PendingFileRenameOperations",
+                    new[]
+                    {
+                        @"\??\C:\Windows\System32\HostDriverStore\.exhyperv-vgpu-meta-once.exe",
+                        string.Empty,
+                        @"\??\C:\Other\keep.tmp",
+                        string.Empty,
+                        @"\??\C:\Other\src.dll",
+                        @"!\??\C:\Other\dst.dll"
+                    },
+                    RegistryValueKind.MultiString);
+            }
+            using (var sm2 = sys.CreateSubKey(@"ControlSet002\Control\Session Manager"))
+            {
+                sm2.SetValue(
+                    "PendingFileRenameOperations",
+                    new[]
+                    {
+                        @"\??\C:\Windows\System32\HostDriverStore\.exhyperv-vgpu-meta-once.exe",
+                        string.Empty
+                    },
+                    RegistryValueKind.MultiString);
+            }
+
+            // Even when all metadata slots are already updated offline (e.g. UpdateDrivers),
+            // ensureNvidiaNativePresent: true schedules the one-shot service with ONLY the @NVDRS_PRESENT_NATIVE directive.
+            var spec = new GpuVgpuDriverMetadataSpec(
+                GpuDriverVendor.Nvidia,
+                "nvinsi.inf_amd64_test01",
+                "12-01-2026",
+                BitConverter.GetBytes(DateTime.UtcNow.ToFileTimeUtc()),
+                "32.0.16.1742",
+                Guid.NewGuid().ToString("D"));
+
+            VmGpuService.ScheduleVgpuMetadataOnce(
+                volume,
+                sys,
+                kernelRoot,
+                new[] { spec },
+                updatedSlots: 1,
+                binaryProvider: () => binary,
+                ensureNvidiaNativePresent: true);
+
+            string datPath = Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore", ".exhyperv-vgpu-meta-once.dat");
+            Assert.IsTrue(File.Exists(datPath));
+            string[] lines = File.ReadAllLines(datPath, Encoding.UTF8);
+            CollectionAssert.AreEqual(new[] { VmGpuService.NvidiaNativePresentDirective }, lines);
+            Assert.IsNotNull(sys.OpenSubKey(@"ControlSet001\Services\ExHyperVVgpuMetaOnce"));
+
+            using (var sm1After = sys.OpenSubKey(@"ControlSet001\Control\Session Manager")!)
+            {
+                CollectionAssert.AreEqual(
+                    new[]
+                    {
+                        @"\??\C:\Other\keep.tmp",
+                        string.Empty,
+                        @"\??\C:\Other\src.dll",
+                        @"!\??\C:\Other\dst.dll"
+                    },
+                    (string[]?)sm1After.GetValue("PendingFileRenameOperations"));
+            }
+            using (var sm2After = sys.OpenSubKey(@"ControlSet002\Control\Session Manager")!)
+            {
+                Assert.IsNull(sm2After.GetValue("PendingFileRenameOperations"));
+            }
+
+            // When ensureNvidiaNativePresent: false and updatedSlots covers all specs, cleans up cleanly.
+            VmGpuService.ScheduleVgpuMetadataOnce(
+                volume,
+                sys,
+                kernelRoot,
+                new[] { spec },
+                updatedSlots: 1,
+                binaryProvider: () => binary,
+                ensureNvidiaNativePresent: false);
+
+            Assert.IsFalse(File.Exists(datPath));
+            Assert.IsNull(sys.OpenSubKey(@"ControlSet001\Services\ExHyperVVgpuMetaOnce"));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, false);
+            Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct NtUnicodeString
     {

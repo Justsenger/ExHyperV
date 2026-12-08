@@ -28,13 +28,16 @@ namespace ExHyperV.Services
             }
         }
 
+        internal const string NvidiaNativePresentDirective = "@NVDRS_PRESENT_NATIVE";
+
         internal static void ScheduleVgpuMetadataOnce(
             GuestVolumeFiles volume,
             RegistryKey systemRoot,
             string mountKeyName,
             IReadOnlyList<GpuVgpuDriverMetadataSpec> metadata,
             int updatedSlots,
-            Func<byte[]>? binaryProvider = null)
+            Func<byte[]>? binaryProvider = null,
+            bool ensureNvidiaNativePresent = false)
         {
             string activeControlSet = ResolveVerifiedActiveOfflineControlSet(systemRoot, mountKeyName);
             string hostDriverStoreDir = Path.Combine(volume.Root, "Windows", "System32", "HostDriverStore");
@@ -48,7 +51,8 @@ namespace ExHyperV.Services
                 .Where(item => Guid.TryParse(item.PartitionChannelGuid?.Trim(), out Guid g) && g != Guid.Empty)
                 .ToArray();
 
-            if (validMetadata.Length == 0 || updatedSlots >= validMetadata.Length)
+            bool needMetadataSync = validMetadata.Length > 0 && updatedSlots < validMetadata.Length;
+            if (!needMetadataSync && !ensureNvidiaNativePresent)
             {
                 CleanupScheduledVgpuMetadataOnce(volume, systemRoot, mountKeyName, exePath, dataPath, legacyScriptPath);
                 return;
@@ -57,11 +61,15 @@ namespace ExHyperV.Services
             try { volume.DeleteFileIfExists(legacyScriptPath); } catch { }
 
             byte[] serviceBinary = (binaryProvider ?? GetOrCompileVgpuMetaOnceServiceBinary)();
-            byte[] dataBytes = new UTF8Encoding(false).GetBytes(SerializeVgpuMetadataDataLines(validMetadata));
+            string serialized = SerializeVgpuMetadataDataLines(
+                needMetadataSync ? validMetadata : Array.Empty<GpuVgpuDriverMetadataSpec>(),
+                ensureNvidiaNativePresent);
+            byte[] dataBytes = new UTF8Encoding(false).GetBytes(serialized);
             try
             {
                 volume.WriteAllBytes(exePath, serviceBinary, readOnly: false);
                 volume.WriteAllBytes(dataPath, dataBytes, readOnly: false);
+                RemoveStalePendingFileDeleteEntries(systemRoot, mountKeyName);
 
                 using RegistryKey service = SafeOfflineRegistry.CreateVerifiedSubKey(systemRoot, mountKeyName, servicePath);
                 service.SetValue("Type", 0x10, RegistryValueKind.DWord);
@@ -92,6 +100,90 @@ namespace ExHyperV.Services
             return "ControlSet001";
         }
 
+        private static readonly string[] VgpuMetaOncePendingDeleteSuffixes =
+        {
+            @"\Windows\System32\HostDriverStore\.exhyperv-vgpu-meta-once.exe",
+            @"\Windows\System32\HostDriverStore\.exhyperv-vgpu-meta-once.dat",
+            @"\Windows\System32\HostDriverStore\.exhyperv-vgpu-meta-once.ps1"
+        };
+
+        /// <summary>
+        /// 清理上次执行 <c>ExHyperVVgpuMetaOnce</c> 自删时通过 <c>MoveFileExW(..., MOVEFILE_DELAY_UNTIL_REBOOT)</c>
+        /// 留在离线 SYSTEM Hive <c>PendingFileRenameOperations</c> 中的延迟删除项。
+        /// 否则若来宾在首次运行后未再次重启就直接关机并执行驱动同步/重部署，
+        /// 下次开机时 <c>smss.exe</c> 会在 <c>wininit.exe</c>/<c>services.exe</c> 启动前把刚写入的新
+        /// <c>.exhyperv-vgpu-meta-once.exe</c> 直接删掉，导致一次性服务静默失效。
+        /// </summary>
+        private static void RemoveStalePendingFileDeleteEntries(RegistryKey systemRoot, string mountKeyName)
+        {
+            string[] valueNames = { "PendingFileRenameOperations", "PendingFileRenameOperations2" };
+            foreach (string cs in systemRoot.GetSubKeyNames().Where(n => n.StartsWith("ControlSet", StringComparison.OrdinalIgnoreCase)))
+            {
+                try
+                {
+                    using RegistryKey? smKey = SafeOfflineRegistry.OpenVerifiedSubKey(
+                        systemRoot,
+                        mountKeyName,
+                        $@"{cs}\Control\Session Manager",
+                        writable: true);
+                    if (smKey == null) continue;
+
+                    foreach (string valueName in valueNames)
+                    {
+                        if (smKey.GetValue(valueName) is not string[] entries ||
+                            smKey.GetValueKind(valueName) != RegistryValueKind.MultiString)
+                        {
+                            continue;
+                        }
+
+                        var kept = new List<string>(entries.Length);
+                        bool removedAny = false;
+                        for (int i = 0; i < entries.Length;)
+                        {
+                            string src = entries[i] ?? string.Empty;
+                            if (i + 1 < entries.Length)
+                            {
+                                string dst = entries[i + 1] ?? string.Empty;
+                                if (string.IsNullOrEmpty(dst) && IsVgpuMetaOncePendingPath(src))
+                                {
+                                    removedAny = true;
+                                    i += 2;
+                                    continue;
+                                }
+                                kept.Add(src);
+                                kept.Add(dst);
+                                i += 2;
+                            }
+                            else
+                            {
+                                kept.Add(src);
+                                i++;
+                            }
+                        }
+
+                        if (!removedAny) continue;
+                        if (kept.Count == 0)
+                            smKey.DeleteValue(valueName, throwOnMissingValue: false);
+                        else
+                            smKey.SetValue(valueName, kept.ToArray(), RegistryValueKind.MultiString);
+                    }
+                }
+                catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex)) { }
+            }
+        }
+
+        private static bool IsVgpuMetaOncePendingPath(string rawPath)
+        {
+            if (string.IsNullOrWhiteSpace(rawPath)) return false;
+            string trimmed = rawPath.Trim();
+            foreach (string suffix in VgpuMetaOncePendingDeleteSuffixes)
+            {
+                if (trimmed.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
         private static void CleanupScheduledVgpuMetadataOnce(
             GuestVolumeFiles volume,
             RegistryKey systemRoot,
@@ -114,7 +206,9 @@ namespace ExHyperV.Services
             try { volume.DeleteFileIfExists(legacyScriptPath); } catch { }
         }
 
-        private static string SerializeVgpuMetadataDataLines(IReadOnlyList<GpuVgpuDriverMetadataSpec> metadata)
+        private static string SerializeVgpuMetadataDataLines(
+            IReadOnlyList<GpuVgpuDriverMetadataSpec> metadata,
+            bool ensureNvidiaNativePresent = false)
         {
             var sb = new StringBuilder();
             foreach (GpuVgpuDriverMetadataSpec item in metadata)
@@ -128,6 +222,8 @@ namespace ExHyperV.Services
                   .Append(driverDateDataB64).Append('\t')
                   .Append(driverVersion).Append("\r\n");
             }
+            if (ensureNvidiaNativePresent)
+                sb.Append(NvidiaNativePresentDirective).Append("\r\n");
             return sb.ToString();
         }
 
@@ -267,6 +363,56 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     private struct TOKEN_PRIVILEGES { public uint PrivilegeCount; public LUID_AND_ATTRIBUTES Privilege; }
 
+    private const uint LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x00000800u;
+    private const uint NVDRS_OGL_DX_PRESENT_ID = 0x20D690F8u;
+    private const uint NVDRS_PRESENT_PREFER_NATIVE = 1u;
+    private const int NVAPI_SETTING_NOT_FOUND = -160;
+
+    [DllImport(""kernel32.dll"", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern IntPtr LoadLibraryExW(string lpLibFileName, IntPtr hFile, uint dwFlags);
+
+    [DllImport(""kernel32.dll"", CharSet = CharSet.Ansi, ExactSpelling = true, SetLastError = true)]
+    private static extern IntPtr GetProcAddress(IntPtr hModule, string procName);
+
+    [DllImport(""kernel32.dll"", ExactSpelling = true)]
+    private static extern bool FreeLibrary(IntPtr hModule);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate IntPtr D_NvApiQueryInterface(uint id);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int D_NvApiInit();
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int D_NvApiDrsCreateSession(out IntPtr hSession);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int D_NvApiDrsDestroySession(IntPtr hSession);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int D_NvApiDrsLoadSettings(IntPtr hSession);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int D_NvApiDrsSaveSettings(IntPtr hSession);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int D_NvApiDrsGetBaseProfile(IntPtr hSession, out IntPtr hProfile);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int D_NvApiDrsGetSetting(IntPtr hSession, IntPtr hProfile, uint settingId, ref NVDRS_SETTING setting);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int D_NvApiDrsSetSetting(IntPtr hSession, IntPtr hProfile, ref NVDRS_SETTING setting);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct NVDRS_SETTING
+    {
+        public uint version;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 2048)]
+        public string settingName;
+        public uint settingId;
+        public uint settingType;
+        public uint settingLocation;
+        public uint isCurrentPredefined;
+        public uint isPredefinedValid;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 4100)]
+        public byte[] predefinedUnion;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 4100)]
+        public byte[] currentUnion;
+    }
+
     [DllImport(""kernel32.dll"", ExactSpelling = true)]
     private static extern IntPtr GetCurrentProcess();
 
@@ -356,45 +502,71 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
         try
         {
             EnablePrivileges();
-            List<SpecEntry> specs = ReadSpecs(dataPath);
-            if (specs.Count == 0)
+            bool applyNvidiaNativePresent;
+            List<SpecEntry> specs = ReadSpecs(dataPath, out applyNvidiaNativePresent);
+            if (specs.Count == 0 && !applyNvidiaNativePresent)
             {
                 shouldCleanup = true;
             }
             else
             {
-                DateTime deadline = DateTime.UtcNow.AddSeconds(120);
-                List<ResolvedTarget> resolved = new List<ResolvedTarget>();
-                bool allReady = false;
                 bool interruptedByStop = false;
-                while (DateTime.UtcNow < deadline)
+                bool metaDone = specs.Count == 0;
+                if (!metaDone)
                 {
-                    resolved.Clear();
-                    allReady = true;
-                    for (int i = 0; i < specs.Count; i++)
+                    DateTime deadline = DateTime.UtcNow.AddSeconds(120);
+                    List<ResolvedTarget> resolved = new List<ResolvedTarget>();
+                    bool allReady = false;
+                    while (DateTime.UtcNow < deadline)
                     {
-                        ResolvedTarget r = TryResolveTarget(specs[i]);
-                        if (r == null) allReady = false;
-                        else resolved.Add(r);
+                        resolved.Clear();
+                        allReady = true;
+                        for (int i = 0; i < specs.Count; i++)
+                        {
+                            ResolvedTarget r = TryResolveTarget(specs[i]);
+                            if (r == null) allReady = false;
+                            else resolved.Add(r);
+                        }
+                        if (allReady && resolved.Count == specs.Count)
+                            break;
+                        if (_stopEvent.WaitOne(250))
+                        {
+                            interruptedByStop = true;
+                            break;
+                        }
                     }
-                    if (allReady && resolved.Count == specs.Count)
-                        break;
-                    if (_stopEvent.WaitOne(250))
-                    {
-                        interruptedByStop = true;
-                        break;
-                    }
-                }
 
-                if (resolved.Count > 0)
-                {
-                    ApplyResolvedTargets(resolved);
-                    if (!_stopEvent.WaitOne(300))
+                    if (resolved.Count > 0)
+                    {
                         ApplyResolvedTargets(resolved);
+                        if (!_stopEvent.WaitOne(300))
+                            ApplyResolvedTargets(resolved);
+                    }
+                    metaDone = allReady && resolved.Count == specs.Count;
                 }
 
-                // 仅当全部通道已同步完成或已等满 120 秒超时后才自删；若在 PnP 完成前因提前关机/重启被中断，保留服务以便下次启动继续同步。
-                if ((allReady && resolved.Count == specs.Count) || !interruptedByStop)
+                bool drsDone = !applyNvidiaNativePresent;
+                if (!drsDone && !interruptedByStop)
+                {
+                    DateTime drsDeadline = DateTime.UtcNow.AddSeconds(60);
+                    int drsWriteFailures = 0;
+                    while (DateTime.UtcNow < drsDeadline)
+                    {
+                        if (TryApplyNvidiaNativePresent(ref drsWriteFailures))
+                        {
+                            drsDone = true;
+                            break;
+                        }
+                        if (_stopEvent.WaitOne(500))
+                        {
+                            interruptedByStop = true;
+                            break;
+                        }
+                    }
+                }
+
+                // 仅当全部任务已完成或已等满超时后才自删；若在 PnP 完成前因提前关机/重启被中断，保留服务以便下次启动继续执行。
+                if ((metaDone && drsDone) || !interruptedByStop)
                     shouldCleanup = true;
             }
         }
@@ -414,8 +586,9 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
         }
     }
 
-    private static List<SpecEntry> ReadSpecs(string dataPath)
+    private static List<SpecEntry> ReadSpecs(string dataPath, out bool applyNvidiaNativePresent)
     {
+        applyNvidiaNativePresent = false;
         List<SpecEntry> list = new List<SpecEntry>();
         if (!File.Exists(dataPath)) return list;
         string[] lines = File.ReadAllLines(dataPath, Encoding.UTF8);
@@ -423,6 +596,11 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
         {
             string line = lines[i];
             if (string.IsNullOrWhiteSpace(line)) continue;
+            if (line.Trim().Equals(""@NVDRS_PRESENT_NATIVE"", StringComparison.OrdinalIgnoreCase))
+            {
+                applyNvidiaNativePresent = true;
+                continue;
+            }
             string[] parts = line.Split('\t');
             if (parts.Length < 4) continue;
             Guid guid;
@@ -443,6 +621,99 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
             list.Add(entry);
         }
         return list;
+    }
+
+    private static T GetNvApiFn<T>(D_NvApiQueryInterface qi, uint id) where T : class
+    {
+        IntPtr p = qi(id);
+        if (p == IntPtr.Zero) return null;
+        return Marshal.GetDelegateForFunctionPointer(p, typeof(T)) as T;
+    }
+
+    /// <summary>
+    /// 通过 NVIDIA 官方 nvapi64.dll 将全局基础配置中的 Vulkan/OpenGL present method (0x20D690F8)
+    /// 设为 1 (Prefer native)，规避 GPU-PV 下默认 Auto (DXGI Layered Swapchain) 导致的帧截断黑影与卡顿。
+    /// 若用户已显式自定义该项 (rc == 0 且 isCurrentPredefined == 0)，则完全保留用户配置。
+    /// 返回 true 表示已完成或无需重试，返回 false 表示驱动尚未就绪需稍后重试。
+    /// </summary>
+    private static bool TryApplyNvidiaNativePresent(ref int writeFailures)
+    {
+        if (IntPtr.Size != 8) return true;
+        IntPtr hMod = LoadLibraryExW(""nvapi64.dll"", IntPtr.Zero, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (hMod == IntPtr.Zero) return false;
+        try
+        {
+            IntPtr pQi = GetProcAddress(hMod, ""nvapi_QueryInterface"");
+            if (pQi == IntPtr.Zero) return true;
+            D_NvApiQueryInterface qi = Marshal.GetDelegateForFunctionPointer(pQi, typeof(D_NvApiQueryInterface)) as D_NvApiQueryInterface;
+            if (qi == null) return true;
+
+            D_NvApiInit init = GetNvApiFn<D_NvApiInit>(qi, 0x0150E828u);
+            D_NvApiDrsCreateSession create = GetNvApiFn<D_NvApiDrsCreateSession>(qi, 0x0694D52Eu);
+            D_NvApiDrsDestroySession destroy = GetNvApiFn<D_NvApiDrsDestroySession>(qi, 0xDAD9CFF8u);
+            D_NvApiDrsLoadSettings load = GetNvApiFn<D_NvApiDrsLoadSettings>(qi, 0x375DBD6Bu);
+            D_NvApiDrsSaveSettings save = GetNvApiFn<D_NvApiDrsSaveSettings>(qi, 0xFCBC7E14u);
+            D_NvApiDrsGetBaseProfile getBase = GetNvApiFn<D_NvApiDrsGetBaseProfile>(qi, 0xDA8466A0u);
+            D_NvApiDrsGetSetting getSet = GetNvApiFn<D_NvApiDrsGetSetting>(qi, 0x73BF8338u);
+            D_NvApiDrsSetSetting setSet = GetNvApiFn<D_NvApiDrsSetSetting>(qi, 0x577DD202u);
+            if (init == null || create == null || destroy == null || load == null ||
+                save == null || getBase == null || getSet == null || setSet == null)
+            {
+                return true;
+            }
+
+            if (init() != 0) return false;
+            IntPtr hSession;
+            if (create(out hSession) != 0 || hSession == IntPtr.Zero) return false;
+            try
+            {
+                if (load(hSession) != 0) return false;
+                IntPtr hBase;
+                if (getBase(hSession, out hBase) != 0 || hBase == IntPtr.Zero) return true;
+
+                uint ver = (uint)Marshal.SizeOf(typeof(NVDRS_SETTING)) | (1u << 16);
+                NVDRS_SETTING existing = new NVDRS_SETTING();
+                existing.version = ver;
+                existing.predefinedUnion = new byte[4100];
+                existing.currentUnion = new byte[4100];
+                int gs = getSet(hSession, hBase, NVDRS_OGL_DX_PRESENT_ID, ref existing);
+                if (gs == 0 && existing.isCurrentPredefined == 0)
+                {
+                    // 已有用户显式配置，不覆盖。
+                    return true;
+                }
+                if (gs != NVAPI_SETTING_NOT_FOUND && gs != 0)
+                {
+                    return true;
+                }
+
+                NVDRS_SETTING updated = new NVDRS_SETTING();
+                updated.version = ver;
+                updated.settingId = NVDRS_OGL_DX_PRESENT_ID;
+                updated.settingType = 0u; // NVDRS_DWORD_TYPE
+                updated.predefinedUnion = new byte[4100];
+                updated.currentUnion = new byte[4100];
+                Array.Copy(BitConverter.GetBytes(NVDRS_PRESENT_PREFER_NATIVE), updated.currentUnion, 4);
+                if (setSet(hSession, hBase, ref updated) == 0 && save(hSession) == 0)
+                {
+                    return true;
+                }
+                writeFailures++;
+                return writeFailures >= 6;
+            }
+            finally
+            {
+                destroy(hSession);
+            }
+        }
+        catch
+        {
+            return true;
+        }
+        finally
+        {
+            FreeLibrary(hMod);
+        }
     }
 
     private static ResolvedTarget TryResolveTarget(SpecEntry spec)
