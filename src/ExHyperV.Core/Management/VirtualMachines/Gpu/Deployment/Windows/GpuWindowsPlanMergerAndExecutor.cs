@@ -1287,6 +1287,10 @@ internal static class GpuWindowsPlanMergerAndExecutor
         new Guid("34363248-0000-0010-8000-00AA00389B71").ToByteArray();
 
     private const string TerminalServicesPolicySubKey = @"Policies\Microsoft\Windows NT\Terminal Services";
+    private const string EnhancedSessionSoftwareStateSubKey = @"ExHyperV\GpuPv\EnhancedSession";
+    private const string EnhancedSessionSystemStateRelativeSubKey = @"Control\ExHyperV\GpuPv\EnhancedSession";
+    private const string ManagedRefreshKeyNameValue = "RefreshKeyName";
+    private const string ManagedRefreshKeyValueValue = "RefreshKeyValue";
     private const string WindowsCurrentVersionSubKey = @"Microsoft\Windows NT\CurrentVersion";
 
     /// <summary>按宿主/虚拟机/显卡/来宾系统环境推导增强会话（RDP）策略所需的输入参数。</summary>
@@ -1307,7 +1311,22 @@ internal static class GpuWindowsPlanMergerAndExecutor
         bool PreferHardwareAvcEncode,
         bool PreferAvc444,
         bool EnumerateHardwareBeforeSoftware,
-        string Summary);
+        string Summary,
+        bool GuestBuildKnown = true);
+
+    /// <summary>
+    /// 结合 Hyper-V 虚拟处理器数量与处理器资源百分比上限（单位 0.001%，100000 表示 100%），
+    /// 计算用于推导软件编码负载能力的等效 vCPU 核数。
+    /// </summary>
+    internal static int? ComputeEffectiveVmProcessorCount(int? rawProcessorCount, ulong? processorLimitRaw = null)
+    {
+        if (!rawProcessorCount.HasValue || rawProcessorCount.Value <= 0)
+            return null;
+        if (!processorLimitRaw.HasValue || processorLimitRaw.Value == 0 || processorLimitRaw.Value >= 100_000UL)
+            return rawProcessorCount.Value;
+        int scaled = (int)Math.Floor(rawProcessorCount.Value * (processorLimitRaw.Value / 100_000.0) + 1e-6);
+        return Math.Max(1, scaled);
+    }
 
     /// <summary>检查当前合并后的 Windows 驱动部署计划中是否包含原生 64 位硬件 H.264/AVC 编码器 MFT。</summary>
     internal static bool HasHardwareAvcEncoderMft(GpuWindowsMergedPlan plan)
@@ -1401,7 +1420,8 @@ internal static class GpuWindowsPlanMergerAndExecutor
             PreferHardwareAvcEncode: preferHardwareAvcEncode,
             PreferAvc444: true,
             EnumerateHardwareBeforeSoftware: true,
-            Summary: summary);
+            Summary: summary,
+            GuestBuildKnown: input.GuestBuildNumber.HasValue);
     }
 
     private static int ComputeTargetRefreshRateHz(
@@ -1459,7 +1479,9 @@ internal static class GpuWindowsPlanMergerAndExecutor
     }
 
     /// <summary>
-    /// 按设备自适应推荐结果为部署了显示 GPU 的 Windows 来宾写入增强会话（RDP）软件策略（仅在键值为空时写入，绝不覆盖用户已有配置）。
+    /// 按设备自适应推荐结果为部署了显示 GPU 的 Windows 来宾写入增强会话（RDP）软件策略。
+    /// 采用托管指纹三向比对：键值为空或仍与上次 ExHyperV 写入值一致时自动按最新环境更新；
+    /// 若用户或组策略已预先配置/手动修改，则完整保留现有配置并放弃该项托管权。
     /// </summary>
     internal static void ApplyEnhancedSessionSoftwarePolicies(
         RegistryKey mountedSoftwareRoot,
@@ -1470,50 +1492,195 @@ internal static class GpuWindowsPlanMergerAndExecutor
             mountedSoftwareRoot,
             mountKeyName,
             TerminalServicesPolicySubKey);
+        using var stateKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+            mountedSoftwareRoot,
+            mountKeyName,
+            EnhancedSessionSoftwareStateSubKey);
 
-        if (recommendation.EnumerateHardwareBeforeSoftware)
-            SetDwordIfAbsent(tsPolicyKey, "bEnumerateHWBeforeSW", 1);
-        if (recommendation.PreferAvc444)
-            SetDwordIfAbsent(tsPolicyKey, "AVC444ModePreferred", 1);
-        SetDwordIfAbsent(tsPolicyKey, "ImageQuality", recommendation.ImageQuality);
-        if (recommendation.PreferHardwareAvcEncode)
-            SetDwordIfAbsent(tsPolicyKey, "AVCHardwareEncodePreferred", 1);
+        ApplyManagedDwordPolicy(
+            tsPolicyKey,
+            stateKey,
+            "bEnumerateHWBeforeSW",
+            recommendation.EnumerateHardwareBeforeSoftware ? 1 : null);
+        ApplyManagedDwordPolicy(
+            tsPolicyKey,
+            stateKey,
+            "AVC444ModePreferred",
+            recommendation.PreferAvc444 ? 1 : null);
+        ApplyManagedDwordPolicy(
+            tsPolicyKey,
+            stateKey,
+            "ImageQuality",
+            recommendation.ImageQuality);
+        ApplyManagedDwordPolicy(
+            tsPolicyKey,
+            stateKey,
+            "AVCHardwareEncodePreferred",
+            recommendation.PreferHardwareAvcEncode ? 1 : null);
     }
 
     /// <summary>
-    /// 按设备自适应推荐结果为部署了显示 GPU 的 Windows 来宾解除增强会话默认 32 Hz 刷新率上限（仅当用户未配置刷新率键值时写入）。
+    /// 按设备自适应推荐结果为部署了显示 GPU 的 Windows 来宾解除增强会话默认 32 Hz 刷新率上限。
+    /// 采用托管指纹三向比对：当刷新率键未配置或仍完全匹配上次 ExHyperV 写入值时自动随 vCPU/显示器/来宾版本刷新
+    /// （含 Win10 升 Win11 时自动迁移 DWMFRAMEINTERVAL → DisplayRefreshRate）；用户手工修改或预置则完整保留。
     /// </summary>
     internal static void ApplyEnhancedSessionSystemPolicies(
         RegistryKey mountedSystemRoot,
         string mountKeyName,
         EnhancedSessionPolicyRecommendation recommendation)
     {
-        IReadOnlyCollection<string> controlSets = GetOfflineControlSetNames(mountedSystemRoot, mountKeyName);
+        IReadOnlyCollection<string> controlSets = GetExistingOfflineControlSetNames(mountedSystemRoot, mountKeyName);
         foreach (string cs in controlSets)
         {
             using var winStationsKey = SafeOfflineRegistry.CreateVerifiedSubKey(
                 mountedSystemRoot,
                 mountKeyName,
                 $@"{cs}\Control\Terminal Server\WinStations");
+            using var stateKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                mountedSystemRoot,
+                mountKeyName,
+                $@"{cs}\{EnhancedSessionSystemStateRelativeSubKey}");
 
-            // 若用户已手动配置 DisplayRefreshRate 或 DWMFRAMEINTERVAL 中任意一项，尊重现有配置。
-            if (winStationsKey.GetValue("DisplayRefreshRate") != null ||
-                winStationsKey.GetValue("DWMFRAMEINTERVAL") != null)
-            {
-                continue;
-            }
-
-            if (recommendation.UseDisplayRefreshRateKey)
-                winStationsKey.SetValue("DisplayRefreshRate", recommendation.TargetRefreshRateHz, RegistryValueKind.DWord);
-            else
-                winStationsKey.SetValue("DWMFRAMEINTERVAL", recommendation.LegacyFrameIntervalMs, RegistryValueKind.DWord);
+            ApplyManagedRefreshPolicy(winStationsKey, stateKey, recommendation);
         }
     }
 
-    private static void SetDwordIfAbsent(RegistryKey key, string valueName, int value)
+    private static bool TryReadExactDword(RegistryKey key, string valueName, out bool exists, out int dwordValue)
     {
-        if (key.GetValue(valueName) == null)
-            key.SetValue(valueName, value, RegistryValueKind.DWord);
+        object? raw = key.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (raw == null)
+        {
+            exists = false;
+            dwordValue = 0;
+            return false;
+        }
+
+        exists = true;
+        if (key.GetValueKind(valueName) == RegistryValueKind.DWord && raw is int intVal)
+        {
+            dwordValue = intVal;
+            return true;
+        }
+
+        dwordValue = 0;
+        return false;
+    }
+
+    private static void ApplyManagedDwordPolicy(
+        RegistryKey targetKey,
+        RegistryKey stateKey,
+        string valueName,
+        int? desiredValue)
+    {
+        bool targetIsDword = TryReadExactDword(targetKey, valueName, out bool targetExists, out int currentVal);
+        bool hasManaged = TryReadExactDword(stateKey, valueName, out _, out int managedVal);
+
+        if (!targetExists)
+        {
+            if (desiredValue.HasValue)
+            {
+                targetKey.SetValue(valueName, desiredValue.Value, RegistryValueKind.DWord);
+                stateKey.SetValue(valueName, desiredValue.Value, RegistryValueKind.DWord);
+            }
+            else
+            {
+                stateKey.DeleteValue(valueName, throwOnMissingValue: false);
+            }
+            return;
+        }
+
+        if (targetIsDword && hasManaged && currentVal == managedVal)
+        {
+            if (desiredValue.HasValue)
+            {
+                if (currentVal != desiredValue.Value)
+                    targetKey.SetValue(valueName, desiredValue.Value, RegistryValueKind.DWord);
+                stateKey.SetValue(valueName, desiredValue.Value, RegistryValueKind.DWord);
+            }
+            else
+            {
+                targetKey.DeleteValue(valueName, throwOnMissingValue: false);
+                stateKey.DeleteValue(valueName, throwOnMissingValue: false);
+            }
+            return;
+        }
+
+        // 目标键值由用户/组策略预置或手动修改（含非 DWORD 异常类型）：保持原样并交出托管权。
+        stateKey.DeleteValue(valueName, throwOnMissingValue: false);
+    }
+
+    private static void ApplyManagedRefreshPolicy(
+        RegistryKey winStationsKey,
+        RegistryKey stateKey,
+        EnhancedSessionPolicyRecommendation recommendation)
+    {
+        bool dispIsDword = TryReadExactDword(winStationsKey, "DisplayRefreshRate", out bool dispExists, out int dispVal);
+        bool dwmIsDword = TryReadExactDword(winStationsKey, "DWMFRAMEINTERVAL", out bool dwmExists, out int dwmVal);
+
+        string? managedKeyName = stateKey.GetValue(ManagedRefreshKeyNameValue, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
+        bool hasManagedVal = TryReadExactDword(stateKey, ManagedRefreshKeyValueValue, out _, out int managedVal);
+
+        bool ownedDisplayRefresh = hasManagedVal &&
+            string.Equals(managedKeyName, "DisplayRefreshRate", StringComparison.OrdinalIgnoreCase) &&
+            dispIsDword && dispVal == managedVal &&
+            !dwmExists;
+
+        bool ownedLegacyInterval = hasManagedVal &&
+            string.Equals(managedKeyName, "DWMFRAMEINTERVAL", StringComparison.OrdinalIgnoreCase) &&
+            dwmIsDword && dwmVal == managedVal &&
+            !dispExists;
+
+        bool noneExist = !dispExists && !dwmExists;
+        if (!noneExist && !ownedDisplayRefresh && !ownedLegacyInterval)
+        {
+            // 用户已手工预置/改动刷新率或额外写入兄弟键：尊重现有配置并清除刷新率托管权。
+            stateKey.DeleteValue(ManagedRefreshKeyNameValue, throwOnMissingValue: false);
+            stateKey.DeleteValue(ManagedRefreshKeyValueValue, throwOnMissingValue: false);
+            return;
+        }
+
+        // 若单次同步因 SOFTWARE Hive 挂载失败导致来宾 Build 未知，绝不把已托管的 Win11 DisplayRefreshRate 误降级成 DWMFRAMEINTERVAL。
+        bool useDisplayRefreshRateKey = recommendation.GuestBuildKnown
+            ? recommendation.UseDisplayRefreshRateKey
+            : ownedDisplayRefresh || recommendation.UseDisplayRefreshRateKey;
+
+        string targetKeyName = useDisplayRefreshRateKey ? "DisplayRefreshRate" : "DWMFRAMEINTERVAL";
+        int targetValue = useDisplayRefreshRateKey ? recommendation.TargetRefreshRateHz : recommendation.LegacyFrameIntervalMs;
+
+        if (useDisplayRefreshRateKey)
+        {
+            if (ownedLegacyInterval)
+                winStationsKey.DeleteValue("DWMFRAMEINTERVAL", throwOnMissingValue: false);
+            if (!dispIsDword || dispVal != targetValue)
+                winStationsKey.SetValue("DisplayRefreshRate", targetValue, RegistryValueKind.DWord);
+        }
+        else
+        {
+            if (ownedDisplayRefresh)
+                winStationsKey.DeleteValue("DisplayRefreshRate", throwOnMissingValue: false);
+            if (!dwmIsDword || dwmVal != targetValue)
+                winStationsKey.SetValue("DWMFRAMEINTERVAL", targetValue, RegistryValueKind.DWord);
+        }
+
+        stateKey.SetValue(ManagedRefreshKeyNameValue, targetKeyName, RegistryValueKind.String);
+        stateKey.SetValue(ManagedRefreshKeyValueValue, targetValue, RegistryValueKind.DWord);
+    }
+
+    private static IReadOnlyCollection<string> GetExistingOfflineControlSetNames(RegistryKey mountedSystemRoot, string mountKeyName)
+    {
+        string current = GetOfflineCurrentControlSetName(mountedSystemRoot, mountKeyName);
+        IReadOnlyCollection<string> candidates = GetOfflineControlSetNames(mountedSystemRoot, mountKeyName);
+        var existing = new List<string>(candidates.Count);
+        foreach (string candidate in candidates)
+        {
+            using var csKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, candidate, writable: false);
+            if (csKey != null)
+                existing.Add(candidate);
+        }
+
+        // 仅更新离线 Hive 中真实存在的 ControlSet，避免为尚未生成的 LastKnownGood/Default 凭空创建空壳 ControlSet；
+        // 若 Hive 连 Current 自身都尚未创建（如极简测试 Hive），保底返回 Current。
+        return existing.Count > 0 ? existing : new[] { current };
     }
 
     private static IReadOnlyCollection<string> GetOfflineControlSetNames(RegistryKey mountedSystemRoot, string mountKeyName)

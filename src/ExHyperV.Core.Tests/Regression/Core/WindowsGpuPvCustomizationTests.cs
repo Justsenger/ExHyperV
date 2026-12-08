@@ -2991,16 +2991,19 @@ public sealed class WindowsGpuPvCustomizationTests
         string kernelBase = $@"\REGISTRY\USER\{WindowsIdentity.GetCurrent().User!.Value}\{scratch}";
         try
         {
-            // Case 1: Win11 26H2 (Build 26300) + 6 vCPU + 240 Hz + NVIDIA -> DisplayRefreshRate=120, SW encode.
+            // Case 1: Win11 26H2 (Build 26300) + 6 vCPU + 240 Hz + NVIDIA -> DisplayRefreshRate=120 on existing ControlSets, never creates ghost ControlSet003.
             using (var soft26 = Registry.CurrentUser.CreateSubKey(scratch + @"\SOFT26"))
             using (var sys26 = Registry.CurrentUser.CreateSubKey(scratch + @"\SYS26"))
             {
                 using (var cv = soft26.CreateSubKey(@"Microsoft\Windows NT\CurrentVersion"))
                     cv.SetValue("CurrentBuildNumber", "26300", RegistryValueKind.String);
+                using (sys26.CreateSubKey("ControlSet001")) { }
+                using (sys26.CreateSubKey("ControlSet002")) { }
                 using (var sel = sys26.CreateSubKey("Select"))
                 {
                     sel.SetValue("Current", 1, RegistryValueKind.DWord);
                     sel.SetValue("Default", 2, RegistryValueKind.DWord);
+                    sel.SetValue("LastKnownGood", 3, RegistryValueKind.DWord);
                 }
 
                 int? build = GpuWindowsPlanMergerAndExecutor.TryReadGuestWindowsBuildNumber(soft26, kernelBase + @"\SOFT26");
@@ -3024,6 +3027,7 @@ public sealed class WindowsGpuPvCustomizationTests
                     Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
                     Assert.IsNull(ws.GetValue("DWMFRAMEINTERVAL"));
                 }
+                Assert.IsNull(sys26.OpenSubKey("ControlSet003"), "Must not create ghost ControlSet003 when absent in hive.");
             }
 
             // Case 2: Win11 26H2 + 4 vCPU + 240 Hz + Intel iGPU -> stays SW (no AVCHardwareEncodePreferred=1), DisplayRefreshRate=60.
@@ -3098,6 +3102,173 @@ public sealed class WindowsGpuPvCustomizationTests
                 using var wsAfter = sysUser.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!;
                 Assert.AreEqual(16, wsAfter.GetValue("DWMFRAMEINTERVAL"));
                 Assert.IsNull(wsAfter.GetValue("DisplayRefreshRate"));
+            }
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, false);
+        }
+    }
+
+    [TestMethod]
+    public void EnhancedSessionPolicies_ManagedFingerprintTracksRedeployAndRespectsManualOverrides()
+    {
+        // Effective vCPU calculation accounts for Hyper-V processor percentage Limit (0.001% units; 100000 = 100%).
+        Assert.IsNull(GpuWindowsPlanMergerAndExecutor.ComputeEffectiveVmProcessorCount(null, 100_000));
+        Assert.IsNull(GpuWindowsPlanMergerAndExecutor.ComputeEffectiveVmProcessorCount(0, 100_000));
+        Assert.AreEqual(8, GpuWindowsPlanMergerAndExecutor.ComputeEffectiveVmProcessorCount(8, 100_000));
+        Assert.AreEqual(8, GpuWindowsPlanMergerAndExecutor.ComputeEffectiveVmProcessorCount(8, 0));
+        Assert.AreEqual(2, GpuWindowsPlanMergerAndExecutor.ComputeEffectiveVmProcessorCount(8, 25_000));
+        Assert.AreEqual(3, GpuWindowsPlanMergerAndExecutor.ComputeEffectiveVmProcessorCount(6, 50_000));
+        Assert.AreEqual(4, GpuWindowsPlanMergerAndExecutor.ComputeEffectiveVmProcessorCount(6, 75_000));
+        Assert.AreEqual(1, GpuWindowsPlanMergerAndExecutor.ComputeEffectiveVmProcessorCount(2, 10_000));
+
+        string scratch = $@"Software\ExHyperV-EnhancedRdpManaged-{Guid.NewGuid():N}";
+        string kernelBase = $@"\REGISTRY\USER\{WindowsIdentity.GetCurrent().User!.Value}\{scratch}";
+        try
+        {
+            // A) Win11 VM lifecycle: 2 vCPU -> 8 vCPU -> 2 vCPU -> transient unknown build -> manual edit -> reset -> sibling/non-DWORD guard.
+            using (var soft = Registry.CurrentUser.CreateSubKey(scratch + @"\SOFT"))
+            using (var sys = Registry.CurrentUser.CreateSubKey(scratch + @"\SYS"))
+            {
+                using (sys.CreateSubKey("ControlSet001")) { }
+                using (var sel = sys.CreateSubKey("Select"))
+                    sel.SetValue("Current", 1, RegistryValueKind.DWord);
+
+                string softMount = kernelBase + @"\SOFT";
+                string sysMount = kernelBase + @"\SYS";
+
+                // Deploy 1: 2 vCPU + 240 Hz -> ImageQuality=3, DisplayRefreshRate=60.
+                var rec2Core = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        26300, 240, 2, GpuDriverVendor.Nvidia, true, HasNvidiaDisplayGpu: true));
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(soft, softMount, rec2Core);
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys, sysMount, rec2Core);
+
+                using (var ts = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!)
+                    Assert.AreEqual(3, ts.GetValue("ImageQuality"));
+                using (var ws = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
+                    Assert.AreEqual(60, ws.GetValue("DisplayRefreshRate"));
+
+                // Deploy 2: User bumps VM to 8 vCPU and re-deploys GPU-PV -> auto-updates to ImageQuality=2, DisplayRefreshRate=120.
+                var rec8Core = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        26300, 240, 8, GpuDriverVendor.Nvidia, true, HasNvidiaDisplayGpu: true));
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(soft, softMount, rec8Core);
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys, sysMount, rec8Core);
+
+                using (var ts = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!)
+                    Assert.AreEqual(2, ts.GetValue("ImageQuality"));
+                using (var ws = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
+                    Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
+
+                // Deploy 3: User caps VM to 8 vCPU @ 25% (effective 2 vCPU) -> auto-downgrades back to ImageQuality=3, DisplayRefreshRate=60.
+                int? effectiveCapped = GpuWindowsPlanMergerAndExecutor.ComputeEffectiveVmProcessorCount(8, 25_000);
+                var recCapped = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        26300, 240, effectiveCapped, GpuDriverVendor.Nvidia, true, HasNvidiaDisplayGpu: true));
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(soft, softMount, recCapped);
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys, sysMount, recCapped);
+
+                using (var ts = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!)
+                    Assert.AreEqual(3, ts.GetValue("ImageQuality"));
+                using (var ws = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
+                    Assert.AreEqual(60, ws.GetValue("DisplayRefreshRate"));
+
+                // Deploy 4: Transient SOFTWARE mount failure (GuestBuildNumber=null) with 8 vCPU -> must keep DisplayRefreshRate key (no downgrade to DWMFRAMEINTERVAL) and update to 120.
+                var recUnknownBuild = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        null, 240, 8, GpuDriverVendor.Nvidia, true, HasNvidiaDisplayGpu: true));
+                Assert.IsFalse(recUnknownBuild.GuestBuildKnown);
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys, sysMount, recUnknownBuild);
+
+                using (var ws = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
+                {
+                    Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
+                    Assert.IsNull(ws.GetValue("DWMFRAMEINTERVAL"));
+                }
+
+                // Deploy 5: User manually customizes DisplayRefreshRate=90, ImageQuality=3, and enables AVCHardwareEncodePreferred=1 -> re-deploy must preserve all.
+                using (var tsEdit = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services", writable: true)!)
+                {
+                    tsEdit.SetValue("ImageQuality", 2, RegistryValueKind.DWord); // differs from managed 3 -> user customized
+                    tsEdit.SetValue("AVCHardwareEncodePreferred", 1, RegistryValueKind.DWord);
+                }
+                using (var wsEdit = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations", writable: true)!)
+                {
+                    wsEdit.SetValue("DisplayRefreshRate", 90, RegistryValueKind.DWord); // differs from managed 120 -> user customized
+                }
+
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(soft, softMount, rec2Core);
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys, sysMount, rec2Core);
+
+                using (var ts = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!)
+                {
+                    Assert.AreEqual(2, ts.GetValue("ImageQuality"));
+                    Assert.AreEqual(1, ts.GetValue("AVCHardwareEncodePreferred"));
+                }
+                using (var ws = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
+                    Assert.AreEqual(90, ws.GetValue("DisplayRefreshRate"));
+
+                // Deploy 6: User deletes DisplayRefreshRate & ImageQuality to hand control back -> ExHyperV resumes managing them.
+                using (var tsEdit = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services", writable: true)!)
+                    tsEdit.DeleteValue("ImageQuality");
+                using (var wsEdit = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations", writable: true)!)
+                    wsEdit.DeleteValue("DisplayRefreshRate");
+
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(soft, softMount, rec8Core);
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys, sysMount, rec8Core);
+
+                using (var ts = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!)
+                    Assert.AreEqual(2, ts.GetValue("ImageQuality"));
+                using (var ws = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
+                    Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
+
+                // Deploy 7: User adds sibling DWMFRAMEINTERVAL=10 and replaces ImageQuality with a non-DWORD string -> preserved safely without throwing.
+                using (var tsEdit = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services", writable: true)!)
+                    tsEdit.SetValue("ImageQuality", "custom", RegistryValueKind.String);
+                using (var wsEdit = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations", writable: true)!)
+                    wsEdit.SetValue("DWMFRAMEINTERVAL", 10, RegistryValueKind.DWord);
+
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(soft, softMount, rec2Core);
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys, sysMount, rec2Core);
+
+                using (var ts = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!)
+                    Assert.AreEqual("custom", ts.GetValue("ImageQuality"));
+                using (var ws = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
+                {
+                    Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
+                    Assert.AreEqual(10, ws.GetValue("DWMFRAMEINTERVAL"));
+                }
+            }
+
+            // B) Guest OS in-place upgrade lifecycle: Win10 (DWMFRAMEINTERVAL=16) -> Win11 26300 + 6 vCPU + 240 Hz (migrates to DisplayRefreshRate=120).
+            using (var sysUpgrade = Registry.CurrentUser.CreateSubKey(scratch + @"\SYSUPG"))
+            {
+                using (sysUpgrade.CreateSubKey("ControlSet001")) { }
+                using (var sel = sysUpgrade.CreateSubKey("Select"))
+                    sel.SetValue("Current", 1, RegistryValueKind.DWord);
+
+                string sysMount = kernelBase + @"\SYSUPG";
+                var recWin10 = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        19045, 240, 4, GpuDriverVendor.Intel, true));
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sysUpgrade, sysMount, recWin10);
+                using (var ws = sysUpgrade.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
+                {
+                    Assert.AreEqual(16, ws.GetValue("DWMFRAMEINTERVAL"));
+                    Assert.IsNull(ws.GetValue("DisplayRefreshRate"));
+                }
+
+                var recWin11 = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                    new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                        26300, 240, 6, GpuDriverVendor.Intel, true));
+                GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sysUpgrade, sysMount, recWin11);
+                using (var ws = sysUpgrade.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
+                {
+                    Assert.IsNull(ws.GetValue("DWMFRAMEINTERVAL"), "Old managed DWMFRAMEINTERVAL should be removed on Win10->Win11 migration.");
+                    Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
+                }
             }
         }
         finally

@@ -542,7 +542,8 @@ internal static class Win32Api
         int maxHz = 0;
         try
         {
-            var dd = new NativeMethods.DISPLAY_DEVICEW { cb = (uint)Marshal.SizeOf<NativeMethods.DISPLAY_DEVICEW>() };
+            uint ddSize = (uint)Marshal.SizeOf<NativeMethods.DISPLAY_DEVICEW>();
+            var dd = new NativeMethods.DISPLAY_DEVICEW { cb = ddSize };
             for (uint devIndex = 0; NativeMethods.EnumDisplayDevicesW(null, devIndex, ref dd, 0); devIndex++)
             {
                 if ((dd.StateFlags & DisplayDeviceAttachedToDesktop) != 0 &&
@@ -557,7 +558,7 @@ internal static class Win32Api
                         maxHz = dm.dmDisplayFrequency;
                     }
                 }
-                dd.cb = (uint)Marshal.SizeOf<NativeMethods.DISPLAY_DEVICEW>();
+                dd = new NativeMethods.DISPLAY_DEVICEW { cb = ddSize };
             }
         }
         catch { }
@@ -575,11 +576,15 @@ internal static class Win32Api
             {
                 using (obj)
                 {
-                    object? raw = obj["CurrentRefreshRate"];
-                    if (raw == null) continue;
-                    int hz = Convert.ToInt32(raw);
-                    if (hz is >= 48 and <= 1000 && hz > maxHz)
-                        maxHz = hz;
+                    try
+                    {
+                        object? raw = obj["CurrentRefreshRate"];
+                        if (raw == null) continue;
+                        ulong hz = Convert.ToUInt64(raw, System.Globalization.CultureInfo.InvariantCulture);
+                        if (hz is >= 48 and <= 1000 && (int)hz > maxHz)
+                            maxHz = (int)hz;
+                    }
+                    catch { }
                 }
             }
         }
