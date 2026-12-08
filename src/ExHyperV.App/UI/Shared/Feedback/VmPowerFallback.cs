@@ -27,6 +27,27 @@ internal static class VmPowerFallback
         return (start.Success, start);
     }
 
+    internal static Task<bool> ConfirmTurnOffAsync(
+        XamlRoot xamlRoot,
+        ElementTheme theme,
+        string vmName,
+        Action<ContentDialog?>? trackDialog = null)
+    {
+        string label = L10n.Get("Dash_Power_ForceTurnOff");
+        var dialog = new ContentDialog
+        {
+            XamlRoot = xamlRoot,
+            RequestedTheme = theme,
+            Title = L10n.Format("Dash_PowerConfirmTitle", label, vmName),
+            Content = L10n.Get("Dash_PowerConfirm_TurnOffBody"),
+            PrimaryButtonText = label,
+            PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
+            CloseButtonText = L10n.Get("Common_Cancel"),
+            DefaultButton = ContentDialogButton.Close
+        };
+        return ShowConfirmationAsync(dialog, trackDialog);
+    }
+
     internal static async Task<bool> ConfirmForceTurnOffAsync(
         XamlRoot xamlRoot,
         ElementTheme theme,
@@ -52,6 +73,11 @@ internal static class VmPowerFallback
             CloseButtonText = L10n.Get("Common_Cancel"),
             DefaultButton = ContentDialogButton.None
         };
+        return await ShowConfirmationAsync(dialog, trackDialog);
+    }
+
+    private static async Task<bool> ShowConfirmationAsync(ContentDialog dialog, Action<ContentDialog?>? trackDialog)
+    {
         trackDialog?.Invoke(dialog);
         try
         {

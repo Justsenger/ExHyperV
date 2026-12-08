@@ -3133,6 +3133,7 @@ export function createConsoleController({
   return {
     open,
     openTab,
+    hasOpenVm: (id) => sessions.has(id),
     close,
     setFullscreen,
     getActiveEncoding: () => activeSession()?.activeEncoding || '',

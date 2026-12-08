@@ -128,7 +128,7 @@ const showCandidatePanel =
           }
         };
 
-        const focusConsoleByVmId = (vmId: string) => {
+        const reuseConsoleByVmId = (vmId: string, focus = true) => {
           for (const [cid, ownedVmId] of consoleVmByCid.entries()) {
             if (ownedVmId === vmId) {
               const winExists = document.querySelector(`.w11-window[data-instance-id="${CSS.escape(cid)}"]`);
@@ -137,7 +137,7 @@ const showCandidatePanel =
                 continue;
               }
               try {
-                api.sendToInstance(cid, 'exhyperv:console-focus-self', {});
+                if (focus) api.sendToInstance(cid, 'exhyperv:console-focus-self', {});
                 return true;
               } catch {
                 cleanupConsoleCid(cid);
@@ -254,7 +254,7 @@ const showCandidatePanel =
 
         const openConsoleWindow = (payload: Record<string, unknown>, vmIdOverride?: string) => {
           const vmId = vmIdOverride ?? (typeof payload.id === 'string' ? payload.id : '');
-          if (vmId && focusConsoleByVmId(vmId)) {
+          if (vmId && reuseConsoleByVmId(vmId, payload.autoOpen !== true)) {
             return null;
           }
           const cid = api.launchApp('exhyperv-console', payload);
@@ -282,7 +282,7 @@ const showCandidatePanel =
               }
             } else if (cChannel === 'exhyperv:console-focus-vm' && cPayload && typeof cPayload === 'object') {
               const targetId = (cPayload as { vmId?: string }).vmId;
-              if (typeof targetId === 'string') focusConsoleByVmId(targetId);
+              if (typeof targetId === 'string') reuseConsoleByVmId(targetId);
             } else if (cChannel === 'exhyperv:console-new-window' && cPayload && typeof cPayload === 'object') {
               openConsoleWindow(cPayload as Record<string, unknown>);
             } else if (cChannel === 'exhyperv:console-fullscreen' && cPayload && typeof cPayload === 'object') {

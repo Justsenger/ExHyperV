@@ -663,19 +663,9 @@ public sealed partial class ConsoleWindow
         {
             if (action == VmPowerAction.TurnOff)
             {
-                string label = L10n.Get("Dash_Power_ForceTurnOff");
-                confirmation = new ContentDialog
-                {
-                    XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme,
-                    Title = L10n.Format("Dash_PowerConfirmTitle", label, vm.Name),
-                    Content = L10n.Get("Dash_PowerConfirm_TurnOffBody"),
-                    PrimaryButtonText = label,
-                    PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
-                    CloseButtonText = L10n.Get("Common_Cancel"),
-                    DefaultButton = ContentDialogButton.None
-                };
-                var decision = await confirmation.ShowAsync();
-                if (!CurrentOperation() || decision != ContentDialogResult.Primary) return;
+                if (Root.XamlRoot is not { } xamlRoot
+                    || !await VmPowerFallback.ConfirmTurnOffAsync(xamlRoot, Root.ActualTheme, vm.Name, dialog => confirmation = dialog)
+                    || !CurrentOperation()) return;
             }
             var result = await Task.Run(() => VmPowerService.ExecuteControlActionAsync(id, action));
             if (!CurrentOperation()) return;

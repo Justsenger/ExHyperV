@@ -521,7 +521,7 @@ export function createVmList(appCtx) {
         closeVmListContextMenu();
 
         if (action === 'power') {
-          appCtx.state.selectedVmId = vm.id;
+          if (!selectVmById(vm.id)) return;
           appCtx.toggleVmPower();
         } else if (action === 'open-folder') {
           if (appCtx.serverAdapter.isLive) {
@@ -560,6 +560,41 @@ export function createVmList(appCtx) {
         }
       });
     });
+  }
+
+  function selectVmById(vmId, reselect = false) {
+    const { state } = appCtx;
+    if (state.vmAddOpen && state.vmAddCreate?.status === 'creating') {
+      appCtx.showNotice(t('正在创建虚拟机，请等待创建完成后再关闭或切换界面'), 'warning');
+      return false;
+    }
+    if (!reselect && state.selectedVmId === vmId) return true;
+    cleanupVmDeviceSessions(appCtx.state, appCtx.setPageTabsTrailingAction);
+    state.vmAddOpen = false;
+    appCtx.syncVmAddVisibility();
+    state.selectedVmId = vmId;
+    state.selectedGpuIdx = 0;
+    state.selectedDiskIdx = 0;
+    state.selectedNetIdx = 0;
+    state.storageMode = 'list';
+    state.storageInlineEditIdx = null;
+    state.nicMode = 'list';
+    state.vtpmMode = 'main';
+    state.vtpmSettingsTab = 'keys';
+    state.vtpmConfirmDisable = false;
+    state.gpuScenario = 'normal';
+    state.gpuSelectedRebindId = '';
+    state.ribbonComboOpen = false;
+    appCtx.notifyParentHostState();
+    const isLive = appCtx.serverAdapter.isLive;
+    if (isLive) appCtx.applyVmDetailToState(vmId);
+    else appCtx.activateDemoVm(vmId);
+    renderVmList();
+    appCtx.renderDashboardSummary();
+    appCtx.renderActiveWorkspace();
+    appCtx.syncTelemetryTarget();
+    if (isLive) void appCtx.safeLoadVmDetails(vmId);
+    return true;
   }
 
   // 1. Render Left VM List (VirtualMachinesPage.xaml lines 15-38)
@@ -794,61 +829,15 @@ export function createVmList(appCtx) {
     container.querySelectorAll('[data-vm-id]').forEach((el) => {
       el.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        if (appCtx.state.vmAddOpen && appCtx.state.vmAddCreate?.status === 'creating') {
-          appCtx.showNotice(t('正在创建虚拟机，请等待创建完成后再关闭或切换界面'), 'warning');
-          return;
-        }
         const vmId = el.getAttribute('data-vm-id');
         const vm = appCtx.activeVms.find((item) => item.id === vmId);
-        if (!vm) return;
-        if (appCtx.state.selectedVmId !== vmId) {
-          cleanupVmDeviceSessions(appCtx.state, appCtx.setPageTabsTrailingAction);
-          appCtx.state.vmAddOpen = false;
-          appCtx.syncVmAddVisibility();
-          appCtx.state.selectedVmId = vmId;
-          if (!appCtx.serverAdapter.isLive) appCtx.activateDemoVm(vmId);
-          renderVmList();
-          appCtx.renderDashboardSummary();
-          appCtx.renderActiveWorkspace();
-        }
+        if (!vm || !selectVmById(vmId)) return;
         showVmListContextMenu(vm, e.clientX, e.clientY);
       });
 
       el.addEventListener('click', () => {
         if (renamingVmId) return;
-        if (appCtx.state.vmAddOpen && appCtx.state.vmAddCreate?.status === 'creating') {
-          appCtx.showNotice(t('正在创建虚拟机，请等待创建完成后再关闭或切换界面'), 'warning');
-          return;
-        }
-        cleanupVmDeviceSessions(appCtx.state, appCtx.setPageTabsTrailingAction);
-        appCtx.state.vmAddOpen = false;
-        appCtx.syncVmAddVisibility();
-        appCtx.state.selectedVmId = el.getAttribute('data-vm-id');
-        appCtx.state.selectedGpuIdx = 0;
-        appCtx.state.selectedDiskIdx = 0;
-        appCtx.state.selectedNetIdx = 0;
-        appCtx.state.storageMode = 'list';
-        appCtx.state.storageInlineEditIdx = null;
-        appCtx.state.nicMode = 'list';
-        appCtx.state.vtpmMode = 'main';
-        appCtx.state.vtpmSettingsTab = 'keys';
-        appCtx.state.vtpmConfirmDisable = false;
-        appCtx.state.gpuScenario = 'normal';
-        appCtx.state.gpuSelectedRebindId = '';
-        appCtx.state.ribbonComboOpen = false;
-        appCtx.notifyParentHostState();
-        if (appCtx.serverAdapter.isLive && appCtx.state.selectedVmId) {
-          appCtx.applyVmDetailToState(appCtx.state.selectedVmId);
-        } else if (appCtx.state.selectedVmId) {
-          appCtx.activateDemoVm(appCtx.state.selectedVmId);
-        }
-        renderVmList();
-        appCtx.renderDashboardSummary();
-        appCtx.renderActiveWorkspace();
-        appCtx.syncTelemetryTarget();
-        if (appCtx.serverAdapter.isLive && appCtx.state.selectedVmId) {
-          void appCtx.safeLoadVmDetails(appCtx.state.selectedVmId);
-        }
+        selectVmById(el.getAttribute('data-vm-id'), true);
       });
     });
   }

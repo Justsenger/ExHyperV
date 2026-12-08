@@ -214,6 +214,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     private Guid? activePowerVmId;
     private VmPowerAction? activePowerAction;
     private long powerGeneration;
+    private ContentDialog? _activeConfirmationDialog;
     private bool IsPowerPending => activePowerVmId == current?.Id && current != null;
 
     private bool CanRunPower(VmPowerAction action) =>
@@ -324,6 +325,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
 
     public void Stop()
     {
+        _activeConfirmationDialog?.Hide();
         CancelGraceStopTimer();
         SaveCurrentTelemetryHistory();
         StopDeviceAccess();
@@ -1047,7 +1049,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         var action = requestedAction ?? (originalState == VmState.Running
             ? (defaultSave ? VmPowerAction.Save : VmPowerAction.Stop)
             : VmPowerAction.Start);
-        if (!CanRunPower(action)) return;
+        if (_activeConfirmationDialog != null || !CanRunPower(action)) return;
         long generation = ++powerGeneration;
         activePowerVmId = vm.Id;
         activePowerAction = action;
@@ -1057,6 +1059,13 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         bool CurrentVmOperation() => generation == powerGeneration && current?.Id == vm.Id;
         try
         {
+            if (action == VmPowerAction.TurnOff)
+            {
+                if (!CurrentVmOperation() || XamlRoot is not { } xamlRoot) return;
+                if (!await VmPowerFallback.ConfirmTurnOffAsync(xamlRoot, ActualTheme, vm.Name, dialog => _activeConfirmationDialog = dialog)
+                    || !CurrentVmOperation()) return;
+            }
+
             var session = new VmPowerOperationSession(vm.Id, action, vm.Name);
             await session.AdvanceAsync();
             while (session.Stage == VmPowerOperationStage.AwaitingConfirmation && session.Confirmation is { } repair)
@@ -1114,7 +1123,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     && CurrentVmOperation() && XamlRoot != null)
                 {
                     string reason = CoreMessageResolver.ResolveError(failure);
-                    if (await VmPowerFallback.ConfirmForceTurnOffAsync(XamlRoot, ActualTheme, vm.Name, reason) && CurrentOperation())
+                    if (await VmPowerFallback.ConfirmForceTurnOffAsync(XamlRoot, ActualTheme, vm.Name, reason, dialog => _activeConfirmationDialog = dialog)
+                        && CurrentVmOperation())
                     {
                         var turnOff = await Task.Run(() => VmPowerService.ExecuteControlActionAsync(vm.Id, VmPowerAction.TurnOff));
                         cache?.Invalidate(vm.Id);
@@ -1188,8 +1198,16 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             CloseButtonText = L10n.Get("Common_Cancel"),
             DefaultButton = ContentDialogButton.None
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-            return (false, null);
+        _activeConfirmationDialog = dialog;
+        try
+        {
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+                return (false, null);
+        }
+        finally
+        {
+            _activeConfirmationDialog = null;
+        }
 
         if (pickers.Count == 0)
             return (true, null);

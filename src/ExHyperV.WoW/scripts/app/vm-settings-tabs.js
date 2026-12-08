@@ -810,6 +810,7 @@ export function createVmSettingsTabs(appCtx) {
         const maxDy = (appCtx.state.bootEntries.length - 1 - startIdx) * stride;
 
         const onMove = (ev) => {
+          if (ev.pointerId !== e.pointerId) return;
           const rawDy = ev.clientY - startY;
           if (!dragging && Math.abs(rawDy) < 5) return;
 
@@ -840,10 +841,15 @@ export function createVmSettingsTabs(appCtx) {
           }
         };
 
-        const onUp = () => {
+        const detachPointerListeners = () => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
-          window.removeEventListener('pointercancel', onUp);
+          window.removeEventListener('pointercancel', onCancel);
+        };
+
+        const onUp = (ev) => {
+          if (ev.pointerId !== e.pointerId) return;
+          detachPointerListeners();
 
           if (!dragging) {
             if (startIdx > 0) {
@@ -877,9 +883,27 @@ export function createVmSettingsTabs(appCtx) {
           }
         };
 
+        const onCancel = (ev) => {
+          if (ev.pointerId !== e.pointerId) return;
+          detachPointerListeners();
+          if (!dragging) return;
+
+          card.classList.remove('is-dragging');
+          card.style.transition = '';
+          card.style.transform = '';
+          rows.forEach((row, i) => {
+            if (i === startIdx) return;
+            const inner = row.querySelector('[data-boot-id]');
+            if (inner) {
+              inner.style.transition = '';
+              inner.style.transform = '';
+            }
+          });
+        };
+
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
-        window.addEventListener('pointercancel', onUp);
+        window.addEventListener('pointercancel', onCancel);
       });
     });
   }
@@ -1607,7 +1631,8 @@ export function createVmSettingsTabs(appCtx) {
       ? (Array.isArray(detailTpls) ? detailTpls : Array.isArray(appCtx.serverAdapter.state.secureBootTemplates) ? appCtx.serverAdapter.state.secureBootTemplates : null)
       : null;
     const noHostTemplates = appCtx.serverAdapter.isLive && Array.isArray(hostTpls) && hostTpls.length === 0;
-    const sbLocked = !sbCond.canModify || !sbTplCond.canModify || noHostTemplates || secSaving;
+    const sbBaseLocked = !sbCond.canModify || noHostTemplates || secSaving;
+    const sbTemplateLocked = Boolean(adv.secureBoot) && !sbTplCond.canModify;
     const encOn = !isGen1 && Boolean(adv.encryptState);
     const shieldOn = !isGen1 && Boolean(adv.shielding);
 
@@ -1654,10 +1679,10 @@ export function createVmSettingsTabs(appCtx) {
     const sbValue = !isGen1 && adv.secureBoot ? (isUnknownCustomGuid ? rawCurTplId : adv.secureBootTemplate) : 'off';
     const sbColsCls = sbChoices.length >= 4 ? 'cols-4' : sbChoices.length === 3 ? 'cols-3' : '';
     const sbPillsHtml = sbChoices
-      .map(
-        (c) =>
-          `<button type="button" class="isa-pill-btn${sbValue === c.value ? ' active' : ''}" data-security-sb-val="${appCtx.escapeHtmlText(c.value)}" ${sbLocked ? 'disabled' : ''}>${appCtx.escapeHtmlText(c.label)}</button>`
-      )
+      .map((c) => {
+        const optDisabled = sbBaseLocked || (c.value !== 'off' && sbTemplateLocked);
+        return `<button type="button" class="isa-pill-btn${sbValue === c.value ? ' active' : ''}" data-security-sb-val="${appCtx.escapeHtmlText(c.value)}" ${optDisabled ? 'disabled' : ''}>${appCtx.escapeHtmlText(c.label)}</button>`;
+      })
       .join('');
 
     const sbDesc = t('决定开机时允许启动哪些系统：Windows 选 Windows，Linux 或第三方签名系统选 UEFI / CA，PE、macOS 或未签名系统选关闭');
@@ -1669,9 +1694,11 @@ export function createVmSettingsTabs(appCtx) {
           ? t('需要先关闭虚拟机')
           : adv.shielding
             ? t('已由受防护模式锁定，需先关闭受防护模式才能更改')
-            : noHostTemplates
-              ? t('宿主机未提供可用的安全启动模板')
-              : '';
+            : '';
+    const sbBlockingCondition = !sbCond.canModify ? sbCond : sbTemplateLocked ? sbTplCond : null;
+    const sbDisabledReason = sbBlockingCondition
+      ? sbBlockingCondition.reason || sbReason
+      : noHostTemplates ? t('宿主机未提供可用的安全启动模板') : '';
     const encDesc = t('加密保存状态、快照内存文件以及跨宿主机实时迁移数据，开启时会自动启用 vTPM 并签发宿主机密钥');
     const encReason = isGen1
       ? t('仅第 2 代虚拟机支持状态与迁移加密')
@@ -1694,10 +1721,10 @@ export function createVmSettingsTabs(appCtx) {
 
     host.innerHTML = `
       <div style="padding:4px 0 24px 0;">
-        <div class="settings-section-title${sbLocked ? ' is-disabled' : ''}" style="margin-top:0;">
-          ${appCtx.renderSettingLabelHtml(t('安全启动'), sbDesc, !sbCond.canModify ? ((sbCond.source === 'server' && sbCond.reason) ? sbCond.reason : (sbCond.reason || sbReason)) : !sbTplCond.canModify ? ((sbTplCond.source === 'server' && sbTplCond.reason) ? sbTplCond.reason : (sbTplCond.reason || sbReason)) : (noHostTemplates ? t('宿主机未提供可用的安全启动模板') : ''), (sbCond.isHardUnsupported || sbTplCond.isHardUnsupported) ? 'hard' : secReasonTone)}
+        <div class="settings-section-title${sbBaseLocked ? ' is-disabled' : ''}" style="margin-top:0;">
+          ${appCtx.renderSettingLabelHtml(t('安全启动'), sbDesc, sbDisabledReason, sbBlockingCondition?.isHardUnsupported ? 'hard' : secReasonTone)}
         </div>
-        <div class="isa-pill-track ${sbColsCls}${sbLocked ? ' is-disabled' : ''}">
+        <div class="isa-pill-track ${sbColsCls}${sbBaseLocked ? ' is-disabled' : ''}">
           ${sbPillsHtml}
         </div>
         <div class="isa-grid-2x2" style="margin-top:14px;">
@@ -1725,7 +1752,7 @@ export function createVmSettingsTabs(appCtx) {
 
     host.querySelectorAll('[data-security-sb-val]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        if (sbLocked || btn.disabled) return;
+        if (btn.disabled) return;
         const targetVmId = vm && !vm._empty ? vm.id : '';
         const savingMap = (appCtx.state._secSavingByVm ||= {});
         if (targetVmId && savingMap[targetVmId]) return;

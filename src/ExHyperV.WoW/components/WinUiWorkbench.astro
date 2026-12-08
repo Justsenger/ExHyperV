@@ -335,6 +335,19 @@ import VmConsoleView from './VmConsoleView.astro';
       </div>
     </div>
 
+    <div class="winui-dialog-backdrop" id="vmTurnOffConfirmModal" hidden>
+      <div class="cp-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="vmTurnOffConfirmTitle">
+        <div class="cp-confirm-title" id="vmTurnOffConfirmTitle"></div>
+        <div class="cp-confirm-body">
+          <p data-i18n="强制断电会丢失虚拟机系统中未保存的数据">强制断电会丢失虚拟机系统中未保存的数据</p>
+        </div>
+        <div class="cp-confirm-actions">
+          <button type="button" class="cp-confirm-btn is-danger" id="vmTurnOffConfirmOkBtn" data-i18n="强制关闭">强制关闭</button>
+          <button type="button" class="cp-confirm-btn" id="vmTurnOffConfirmCancelBtn" data-i18n="取消">取消</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Scheme B: Click-to-Inspect Crisp HD Screen Lightbox Dialog -->
     <div class="winui-dialog-backdrop" id="vmScreenLightbox" hidden>
       <div class="winui-dialog vm-screen-lightbox-dialog" role="dialog" aria-modal="true" aria-labelledby="vmScreenLightboxTitle">

@@ -471,7 +471,7 @@ export function createVmOverview(appCtx) {
       }
     }
     vm.running = true;
-    vm.stateText = t('运行中');
+    vm.stateText = tk('运行中');
     vm.uptime = vm.liveUptime || '00:18:42';
     const totalGb = Number(vm.memoryGb) > 0 ? Number(vm.memoryGb) : 2.0;
     const demoUsedGb = vm.usedMemoryGb > 0 && vm.usedMemoryGb <= totalGb ? vm.usedMemoryGb : Number((totalGb * 0.7).toFixed(2));

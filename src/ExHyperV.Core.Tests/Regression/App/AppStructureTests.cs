@@ -58,6 +58,54 @@ public sealed class AppStructureTests
         }
     }
 
+    /// <summary>Verifies that direct dashboard power-off requires an explicit choice before creating or advancing a Core session.</summary>
+    [TestMethod]
+    public void DashboardTurnOffRequiresConfirmationBeforePowerSession()
+    {
+        string appRoot = FindAppDirectory();
+        MethodDeclarationSyntax ReadMethod(string relativePath, string name) =>
+            CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(appRoot, relativePath))).GetRoot()
+                .DescendantNodes().OfType<MethodDeclarationSyntax>().Single(method => method.Identifier.ValueText == name);
+
+        const string feedback = "UI/Shared/Feedback/VmPowerFallback.cs";
+        var confirm = ReadMethod(feedback, "ConfirmTurnOffAsync");
+        var confirmBody = confirm.Body!;
+        var dialog = confirm.DescendantNodes().OfType<ObjectCreationExpressionSyntax>()
+            .Single(creation => creation.Type.ToString() == "ContentDialog");
+        var properties = dialog.Initializer!.Expressions.Cast<AssignmentExpressionSyntax>()
+            .ToDictionary(assignment => assignment.Left.ToString(), assignment => assignment.Right.ToString());
+        Assert.AreEqual("xamlRoot", properties["XamlRoot"]);
+        Assert.AreEqual("theme", properties["RequestedTheme"]);
+        Assert.AreEqual("L10n.Format(\"Dash_PowerConfirmTitle\", label, vmName)", properties["Title"]);
+        Assert.AreEqual("L10n.Get(\"Dash_PowerConfirm_TurnOffBody\")", properties["Content"]);
+        Assert.AreEqual("label", properties["PrimaryButtonText"]);
+        Assert.Contains("label = L10n.Get(\"Dash_Power_ForceTurnOff\")", confirmBody.ToString());
+        Assert.Contains("[\"DangerDialogButtonStyle\"]", properties["PrimaryButtonStyle"]);
+        Assert.AreEqual("L10n.Get(\"Common_Cancel\")", properties["CloseButtonText"]);
+        Assert.AreEqual("ContentDialogButton.Close", properties["DefaultButton"]);
+        Assert.AreEqual("ShowConfirmationAsync(dialog, trackDialog)", ((ReturnStatementSyntax)confirmBody.Statements.Last()).Expression!.ToString());
+
+        var show = ReadMethod(feedback, "ShowConfirmationAsync");
+        var showBody = show.Body!;
+        var showAttempt = showBody.Statements.OfType<TryStatementSyntax>().Single();
+        Assert.AreEqual("trackDialog?.Invoke(dialog);", showBody.Statements[0].ToString());
+        Assert.AreEqual("return await dialog.ShowAsync() == ContentDialogResult.Primary;", showAttempt.Block.Statements.Single().ToString());
+        Assert.AreEqual("trackDialog?.Invoke(null);", showAttempt.Finally!.Block.Statements.Single().ToString());
+
+        var change = ReadMethod("UI/Pages/VirtualMachines/Dashboard/VmDashboardView.xaml.cs", "ChangePowerAsync");
+        var attempt = change.Body!.Statements.OfType<TryStatementSyntax>().Single();
+        var turnOff = (IfStatementSyntax)attempt.Block.Statements[0];
+        Assert.AreEqual("action == VmPowerAction.TurnOff", turnOff.Condition.ToString());
+        var guards = ((BlockSyntax)turnOff.Statement).Statements.Cast<IfStatementSyntax>().ToArray();
+        Assert.HasCount(2, guards);
+        Assert.AreEqual("!CurrentVmOperation() || XamlRoot is not { } xamlRoot", guards[0].Condition.ToString());
+        Assert.IsTrue(Regex.IsMatch(guards[1].Condition.ToString(),
+            @"^!await VmPowerFallback\.ConfirmTurnOffAsync\(xamlRoot, ActualTheme, vm\.Name, dialog => _activeConfirmationDialog = dialog\)\s*\|\| !CurrentVmOperation\(\)$"));
+        foreach (var guard in guards) Assert.IsInstanceOfType<ReturnStatementSyntax>(guard.Statement);
+        Assert.AreEqual("var session = new VmPowerOperationSession(vm.Id, action, vm.Name);", attempt.Block.Statements[1].ToString());
+        Assert.AreEqual("await session.AdvanceAsync();", attempt.Block.Statements[2].ToString());
+    }
+
     private static void AssertAllowed(string path, string name)
     {
         string[] forbidden = path switch

@@ -25,8 +25,10 @@ import {
   isEnglish,
   onLanguageChange,
   t,
+  tf,
   tk
 } from './i18n.js';
+import { isVmPoweredOff } from './vm-state.js';
 import { renderRemotePage } from './remote-page.js';
 import { createVmDataSync } from './app/vm-data-sync.js';
 import { createVmList } from './app/vm-list.js';
@@ -991,58 +993,106 @@ export function initUiDesignWorkbench() {
     }
   }
 
-  async function executePowerCommand(vm, actionName, { rethrow = false } = {}) {
-    if (!vm || vm._empty) return;
+  function confirmTurnOff(vm) {
+    const modal = document.getElementById('vmTurnOffConfirmModal');
+    const title = document.getElementById('vmTurnOffConfirmTitle');
+    const confirmButton = document.getElementById('vmTurnOffConfirmOkBtn');
+    const cancelButton = document.getElementById('vmTurnOffConfirmCancelBtn');
+    if (!modal?.hidden || !title || !confirmButton || !cancelButton) return Promise.resolve(false);
+
+    const previousFocus = document.activeElement;
+    title.textContent = tf('强制关闭 {0}？', vm.name);
+    return new Promise((resolve) => {
+      const close = (confirmed) => {
+        modal.hidden = true;
+        confirmButton.removeEventListener('click', confirm);
+        cancelButton.removeEventListener('click', cancel);
+        modal.removeEventListener('click', onBackdropClick);
+        document.removeEventListener('keydown', onKeyDown, true);
+        if (typeof previousFocus?.focus === 'function') previousFocus.focus();
+        resolve(confirmed);
+      };
+      const confirm = () => close(true);
+      const cancel = () => close(false);
+      const onBackdropClick = (event) => {
+        if (event.target === modal) cancel();
+      };
+      const onKeyDown = (event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        cancel();
+      };
+      confirmButton.addEventListener('click', confirm);
+      cancelButton.addEventListener('click', cancel);
+      modal.addEventListener('click', onBackdropClick);
+      document.addEventListener('keydown', onKeyDown, true);
+      modal.hidden = false;
+      cancelButton.focus();
+    });
+  }
+
+  async function executePowerCommand(vm, actionName, options = {}) {
+    if (!vm || vm._empty || state.powerPendingByVm[vm.id]) return;
+    if (actionName === 'TurnOff' && !options.skipTurnOffConfirm) {
+      const wasLive = serverAdapter.isLive;
+      if (!await confirmTurnOff(vm) || wasLive !== serverAdapter.isLive || state.powerPendingByVm[vm.id]) return;
+    }
+    const startFromOff = actionName === 'Start' && !options.skipAutoOpenConsole && isVmPoweredOff(vm);
     if (serverAdapter.isLive) {
-      if (state.powerPendingByVm[vm.id]) return;
       state.powerPendingByVm[vm.id] = true;
       appCtx.renderDashboardSummary();
       try {
         await serverAdapter.executeVmPower(vm.id, actionName);
       } catch (err) {
-        if (rethrow) throw err;
+        if (options.rethrow) throw err;
         showNotice(err, 'error', { fallback: t('电源操作失败') });
+        return;
       } finally {
         delete state.powerPendingByVm[vm.id];
         appCtx.renderDashboardSummary();
       }
-      return;
+    } else {
+      updateDemoVmPower(vm, actionName);
     }
-    if (actionName === 'Start' || actionName === 'Restart') {
-      vm.running = true;
-      vm.saved = false;
-      vm.paused = false;
-      vm.state = 'Running';
-      vm.stateRaw = 'Running';
-      vm.stateText = t('运行中');
-    } else if (actionName === 'Suspend') {
+
+    if (!startFromOff) return;
+    const currentVm = appCtx.getVm();
+    if (currentVm?.id === vm.id && getVmAutoOpenConsole(currentVm)) {
+      void openVmConsole(preferredConsoleMode(currentVm), currentVm, { autoOpen: true })
+        .catch((err) => showNotice(err, 'error', { fallback: t('申请控制台访问票据失败') }));
+    }
+  }
+
+  function updateDemoVmPower(vm, actionName) {
+    if (actionName === 'Suspend') {
       vm.running = false;
       vm.saved = false;
       vm.paused = true;
       vm.state = 'Suspended';
       vm.stateRaw = 'Suspended';
-      vm.stateText = t('已暂停');
+      vm.stateText = tk('已暂停');
     } else if (actionName === 'Save') {
       vm.running = false;
       vm.saved = true;
       vm.paused = false;
       vm.state = 'Saved';
       vm.stateRaw = 'Saved';
-      vm.stateText = t('已保存');
+      vm.stateText = tk('已保存');
     } else if (actionName === 'Stop' || actionName === 'TurnOff') {
       vm.running = false;
       vm.saved = false;
       vm.paused = false;
       vm.state = 'PoweredOff';
       vm.stateRaw = 'PoweredOff';
-      vm.stateText = t('已关机');
+      vm.stateText = tk('已关机');
     } else {
       vm.running = true;
       vm.saved = false;
       vm.paused = false;
       vm.state = 'Running';
       vm.stateRaw = 'Running';
-      vm.stateText = t('运行中');
+      vm.stateText = tk('运行中');
     }
     appCtx.syncDemoVmDetailConditions?.(vm);
     appCtx.notifyParentHostState();
@@ -1062,9 +1112,9 @@ export function initUiDesignWorkbench() {
     void executePowerCommand(vm, nextAction);
   }
 
-  async function openVmConsole(mode) {
-    const vm = appCtx.getVm();
+  async function openVmConsole(mode, vm = appCtx.getVm(), { autoOpen = false } = {}) {
     if (!vm || vm._empty) return;
+    if (autoOpen && consoleCtrl?.hasOpenVm(vm.id)) return;
     let liveConn = null;
     if (serverAdapter.isLive) {
       try {
@@ -1078,6 +1128,7 @@ export function initUiDesignWorkbench() {
         return;
       }
     }
+    if (autoOpen && appCtx.getVm()?.id !== vm.id) return;
     const wowClient = window.__WOW_APP_CLIENT__;
     if (wowClient?.isEmbedded && typeof wowClient.emitAppEvent === 'function') {
       wowClient.emitAppEvent('exhyperv:open-console', {
@@ -1096,6 +1147,7 @@ export function initUiDesignWorkbench() {
         serverMode: liveConn ? 'live' : 'demo',
         serverUrl: liveConn?.serverUrl || '',
         mode,
+        autoOpen,
         wsTicket: '',
         availableVms: activeVms.map((item) => ({
           id: item.id,
@@ -1110,6 +1162,7 @@ export function initUiDesignWorkbench() {
       return;
     }
     const ctrl = await loadConsoleCtrl();
+    if (autoOpen && (appCtx.getVm()?.id !== vm.id || ctrl.hasOpenVm(vm.id))) return;
     ctrl.openTab({ ...vm, mode, serverMode: serverAdapter.state.mode }, state.advSettingsByVm[vm.id] || state.advSettings);
   }
 
@@ -1305,7 +1358,7 @@ export function initUiDesignWorkbench() {
     } else if (msg.channel === 'exhyperv:console-power' && msg.payload && typeof msg.payload === 'object') {
       const targetVm = activeVms.find((v) => v.id === msg.payload.id) || appCtx.getVm();
       if (serverAdapter.isLive && msg.payload.action && targetVm && !targetVm._empty) {
-        Promise.resolve(executePowerCommand(targetVm, msg.payload.action, { rethrow: true }))
+        executePowerCommand(targetVm, msg.payload.action, { rethrow: true, skipTurnOffConfirm: true, skipAutoOpenConsole: true })
           .then(() => {
             if (msg.payload.requestId) {
               appCtx.emitHostAppEvent('exhyperv:console-power-reply', {
@@ -1339,18 +1392,8 @@ export function initUiDesignWorkbench() {
           mode: 'demo'
         });
       }
-      if (targetVm && typeof msg.payload.running === 'boolean') {
-        targetVm.running = msg.payload.running;
-        targetVm.saved = false;
-        targetVm.paused = false;
-        targetVm.state = msg.payload.running ? 'Running' : 'PoweredOff';
-        targetVm.stateRaw = targetVm.state;
-        targetVm.stateText = msg.payload.running ? t('运行中') : t('已关机');
-        appCtx.syncDemoVmDetailConditions?.(targetVm);
-        appCtx.notifyParentHostState();
-        appCtx.renderVmList();
-        appCtx.renderDashboardSummary();
-        renderActiveWorkspace();
+      if (targetVm && !targetVm._empty && typeof msg.payload.running === 'boolean') {
+        updateDemoVmPower(targetVm, msg.payload.running ? 'Start' : 'Stop');
       }
     } else if (msg.channel === 'exhyperv:console-need-ticket' && msg.payload && typeof msg.payload === 'object') {
       if (serverAdapter.isLive) {

@@ -603,7 +603,7 @@ export function createVmAddRunner(appCtx) {
 
     if (vm) {
       vm.running = true;
-      vm.stateText = t('正在运行');
+      vm.stateText = tk('正在运行');
       const storageList = Array.isArray(vm.storageItems) ? vm.storageItems : (vm.storageItems = []);
       const hasUnattend = storageList.some((item) => String(item.path || '').toLowerCase().includes('unattend.iso'));
       if (!hasUnattend) {
@@ -959,7 +959,7 @@ export function createVmAddRunner(appCtx) {
       running: false,
       state: 'PoweredOff',
       stateRaw: 'PoweredOff',
-      stateText: t('已关机'),
+      stateText: tk('已关机'),
       uptime: '00:00:00',
       liveUptime: '00:00:08',
       cores,

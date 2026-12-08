@@ -253,7 +253,7 @@ export function createShellSync(appCtx) {
         return false;
       }
       vm.running = true;
-      vm.stateText = t('运行中');
+      vm.stateText = tk('运行中');
       vm.uptime = vm.liveUptime || '00:18:42';
       appCtx.renderVmList();
       return true;
@@ -274,7 +274,7 @@ export function createShellSync(appCtx) {
           }
         } else {
           vm.running = vmScreenDemoPower === 'start';
-          vm.stateText = vm.running ? t('运行中') : t('已关机');
+          vm.stateText = vm.running ? tk('运行中') : tk('已关机');
           vm.uptime = vm.running ? (vm.liveUptime || '00:18:42') : '00:00:00';
           if (!vm.running) {
             appCtx.state.vmScreenPreviewOpen = false;

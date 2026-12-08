@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const websiteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -66,12 +67,15 @@ function makeFakeElement(id = '') {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(fn);
     },
-    removeEventListener: () => {},
+    removeEventListener: (type, fn) => {
+      listeners.set(type, (listeners.get(type) || []).filter((listener) => listener !== fn));
+    },
     querySelectorAll: () => [],
     querySelector: () => null,
     contains: () => false,
     closest: () => null,
     appendChild: () => {},
+    replaceChildren: () => {},
     remove: () => {},
     focus: () => {},
     select: () => {},
@@ -99,6 +103,39 @@ function makeFakeElement(id = '') {
     toDataURL: () => 'data:image/png;base64,AA==',
     getBoundingClientRect: () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 })
   };
+}
+
+function dispatch(target, type, event = {}) {
+  return Promise.all((target.listeners.get(type) || []).map((fn) => fn({
+    target, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {}, ...event
+  })));
+}
+
+function makeMarkupHost(id) {
+  const host = makeFakeElement(id);
+  let html = '';
+  let children = [];
+  Object.defineProperty(host, 'innerHTML', {
+    get: () => html,
+    set(value) {
+      html = value;
+      children = Array.from(value.matchAll(/<[a-z][^<>]*>/gi), ([tag]) => {
+        const child = makeFakeElement();
+        for (const [, name, attrValue] of tag.matchAll(/\s([\w-]+)="([^"]*)"/g)) child.setAttribute(name, attrValue);
+        child.id = child.getAttribute('id') || '';
+        child.disabled = /\sdisabled(?:\s|>)/.test(tag);
+        child.hidden = /\shidden(?:\s|>)/.test(tag);
+        return child;
+      });
+    }
+  });
+  host.querySelectorAll = (selector) => {
+    if (selector.startsWith('#')) return children.filter((child) => child.id === selector.slice(1));
+    const attr = /^\[([\w-]+)\]$/.exec(selector)?.[1];
+    return attr ? children.filter((child) => child.getAttribute(attr) !== null) : [];
+  };
+  host.querySelector = (selector) => host.querySelectorAll(selector)[0] || null;
+  return host;
 }
 
 function assertSafeHtml(html, contextLabel) {
@@ -246,6 +283,7 @@ async function withWorkbench(callback) {
   const prevDoc = globalThis.document;
   const prevRaf = globalThis.requestAnimationFrame;
   const prevCaf = globalThis.cancelAnimationFrame;
+  const prevStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   try {
     globalThis.requestAnimationFrame = (cb) => cb();
     globalThis.cancelAnimationFrame = () => {};
@@ -254,17 +292,27 @@ async function withWorkbench(callback) {
       if (!elements.has(id)) elements.set(id, makeFakeElement(id));
       return elements.get(id);
     };
-    const winListeners = new Map();
+    const windowEvents = makeFakeElement('window');
+    const winListeners = windowEvents.listeners;
     const parentWindow = { postMessageCalls: [], postMessage(msg, targetOrigin) { this.postMessageCalls.push({ msg, targetOrigin }); } };
     const siblingIframeWindow = { postMessage() {} };
     const emittedAppEvents = [];
+    const storage = new Map();
+    const localStorage = {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, String(value)),
+      removeItem: (key) => storage.delete(key)
+    };
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: localStorage });
     let appMsgHandler = null;
 
     globalThis.window = {
+      ...windowEvents,
       parent: parentWindow,
       top: parentWindow,
       location: { origin: 'https://localhost:5189', search: '', protocol: 'https:', host: 'localhost:5189' },
       matchMedia: () => ({ matches: true, addEventListener: () => {} }),
+      localStorage,
       requestAnimationFrame: (cb) => cb(),
       cancelAnimationFrame: () => {},
       setTimeout,
@@ -276,32 +324,355 @@ async function withWorkbench(callback) {
         emitAppEvent(channel, payload) {
           emittedAppEvents.push({ channel, payload });
         }
-      },
-      addEventListener(type, fn) {
-        if (!winListeners.has(type)) winListeners.set(type, []);
-        winListeners.get(type).push(fn);
-      },
-      removeEventListener: () => {}
+      }
     };
     globalThis.document = {
+      ...makeFakeElement('document'),
       activeElement: null,
       documentElement: makeFakeElement('html'),
       body: makeFakeElement('body'),
       getElementById: getEl,
       querySelector: () => null,
       querySelectorAll: () => [],
-      createElement: (tag) => makeFakeElement(tag),
-      addEventListener: () => {}
+      createElement: (tag) => makeFakeElement(tag)
     };
 
-    await callback({ getEl, winListeners, emittedAppEvents, parentWindow, siblingIframeWindow });
+    await callback({ getEl, elements, winListeners, emittedAppEvents, parentWindow, siblingIframeWindow });
   } finally {
     globalThis.window = prevWin;
     globalThis.document = prevDoc;
     globalThis.requestAnimationFrame = prevRaf;
     globalThis.cancelAnimationFrame = prevCaf;
+    if (prevStorage) Object.defineProperty(globalThis, 'localStorage', prevStorage);
+    else delete globalThis.localStorage;
   }
 }
+
+async function bindWorkbenchMarkup(elements) {
+  const markup = makeMarkupHost('workbench');
+  markup.innerHTML = await readFile(path.join(exhypervWowRoot, 'components/WinUiWorkbench.astro'), 'utf8');
+  for (const id of ['vmTurnOffConfirmModal', 'vmTurnOffConfirmTitle', 'vmTurnOffConfirmOkBtn', 'vmTurnOffConfirmCancelBtn']) {
+    const element = markup.querySelector(`#${id}`);
+    assert.ok(element, `Missing ${id} in workbench`);
+    elements.set(id, element);
+  }
+  document.querySelectorAll = (selector) => markup.querySelectorAll(selector);
+  return (action) => markup.querySelectorAll('[data-power-action]')
+    .find((element) => element.getAttribute('data-power-action') === action);
+}
+
+test('workbench force-off waits for approval and host-forwarded console power uses its existing approval', async () => {
+  await withWorkbench(async ({ elements, getEl, winListeners, emittedAppEvents }) => {
+    const powerAction = await bindWorkbenchMarkup(elements);
+    const remote = makeMarkupHost('pageRemote');
+    elements.set(remote.id, remote);
+    document.hidden = true;
+    const vmId = '00000000-0000-0000-0000-000000000001';
+    const powerCalls = [];
+    let vmState = 'Running';
+    let failStart = false;
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init = {}) => {
+      const json = (data) => new Response(JSON.stringify(data), { status: 200 });
+      switch (new URL(url).pathname) {
+        case '/api/v1/health':
+          return json({ version: '2.0.0', authRequired: false });
+        case '/api/v1/server/info':
+          return json({ version: '2.0.0', authenticationMode: 'loopback', toolsets: ['vm'] });
+        case '/api/v1/core/call': {
+          const body = JSON.parse(init.body || '{}');
+          if (body.apiId === 'M:ExHyperV.Services.VmQueryService.#ctor') {
+            return json({ success: true, result: { $handle: 'query' } });
+          }
+          if (body.apiId === 'M:ExHyperV.Services.VmQueryService.GetVmListAsync') {
+            return json({ success: true, result: [{ Id: vmId, Name: 'Live VM', State: vmState, Generation: 2, MemoryGiB: 4 }] });
+          }
+          if (body.apiId.includes('VmPowerService.ExecuteControlActionAsync')) {
+            powerCalls.push(body.arguments);
+            if (body.arguments.action === 'Start' && failStart) {
+              return json({ success: false, error: 'Start failed' });
+            }
+            vmState = body.arguments.action === 'Start' ? 'Running' : 'PoweredOff';
+          }
+          return json({ success: true, result: { Success: true } });
+        }
+        default:
+          return new Response(null, { status: 204 });
+      }
+    };
+
+    window.__WOW_APP_CLIENT__.isEmbedded = true;
+    localStorage.setItem('exhyperv.console.vmPreferences', JSON.stringify({ [vmId]: { autoOpenConsole: true } }));
+    const nav = (name) => document.querySelectorAll('[data-nav-target]')
+      .find((node) => node.getAttribute('data-nav-target') === name);
+    try {
+      uiAppMod.initUiDesignWorkbench();
+      await dispatch(nav('remote'), 'click');
+      await dispatch(remote.querySelector('#remoteModeLiveBtn'), 'click');
+      remote.querySelector('#remoteUrlInput').value = 'http://127.0.0.1:5191';
+      await dispatch(remote.querySelector('#remoteConnectBtn'), 'click');
+      await dispatch(nav('vm'), 'click');
+      assert.equal(getEl('vmTitleText').textContent, 'Live VM');
+
+      const modal = getEl('vmTurnOffConfirmModal');
+      assert.equal(modal.hidden, true);
+      await dispatch(powerAction('turnoff'), 'click');
+      assert.equal(modal.hidden, false);
+      assert.match(getEl('vmTurnOffConfirmTitle').textContent, /Live VM/);
+      assert.deepEqual(powerCalls, []);
+      await dispatch(getEl('vmTurnOffConfirmCancelBtn'), 'click');
+      assert.equal(modal.hidden, true);
+      assert.deepEqual(powerCalls, []);
+
+      await dispatch(powerAction('turnoff'), 'click');
+      await dispatch(getEl('vmTurnOffConfirmOkBtn'), 'click');
+      await nextTurn();
+      assert.equal(modal.hidden, true);
+      assert.deepEqual(powerCalls, [{ vmId, action: 'TurnOff' }]);
+
+      const [receive] = winListeners.get('exhyperv:wow-message');
+      for (const action of ['Start', 'TurnOff']) {
+        receive({ detail: {
+          from: 'host', channel: 'exhyperv:console-power', payload: { id: vmId, cid: 'console', requestId: action, action }
+        } });
+        await nextTurn();
+        assert.equal(modal.hidden, true);
+        const reply = emittedAppEvents.find(({ channel, payload }) => channel === 'exhyperv:console-power-reply' && payload.requestId === action);
+        assert.equal(reply?.payload.ok, true);
+      }
+      assert.deepEqual(powerCalls, ['TurnOff', 'Start', 'TurnOff'].map((action) => ({ vmId, action })));
+      assert.equal(emittedAppEvents.some(({ channel }) => channel === 'exhyperv:open-console'), false);
+
+      failStart = true;
+      await dispatch(getEl('vmPowerMainBtn'), 'click');
+      await nextTurn();
+      assert.deepEqual(powerCalls.at(-1), { vmId, action: 'Start' });
+      assert.equal(emittedAppEvents.some(({ channel }) => channel === 'exhyperv:open-console'), false);
+
+      failStart = false;
+      await dispatch(getEl('vmPowerMainBtn'), 'click');
+      await nextTurn();
+      assert.deepEqual(powerCalls.at(-1), { vmId, action: 'Start' });
+      const opened = emittedAppEvents.filter(({ channel }) => channel === 'exhyperv:open-console');
+      assert.deepEqual(opened.map(({ payload }) => [payload.id, payload.running, payload.autoOpen]), [[vmId, true, true]]);
+    } finally {
+      try {
+        const remoteNav = nav('remote');
+        if (remoteNav?.listeners.has('click')) await dispatch(remoteNav, 'click');
+        const disconnect = remote.querySelector('#remoteModeDemoBtn');
+        if (disconnect) await dispatch(disconnect, 'click');
+      } finally {
+        globalThis.fetch = prevFetch;
+      }
+    }
+  });
+});
+
+test('Demo power labels follow language changes and only a preferred cold start auto-opens the console', async () => {
+  const loadModule = (file) => viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts', file));
+  const { getLangPreference, setLangPreference } = await loadModule('i18n.js');
+  const { createFixtureTransport } = await loadModule('fixture-transport.js');
+  const previousLanguage = getLangPreference();
+  try {
+    for (const [preset, preference, expectOpen] of [
+      ['off-gen1-x64', true, true], ['off-gen1-x64', false, false], ['saved-shielded', true, false]
+    ]) {
+      await withWorkbench(async ({ elements, getEl, emittedAppEvents }) => {
+        const powerAction = await bindWorkbenchMarkup(elements);
+        window.location.search = `?fixture=${preset}`;
+        window.__WOW_APP_CLIENT__.isEmbedded = true;
+        const { defaultVmId } = createFixtureTransport(preset);
+        localStorage.setItem('exhyperv.console.vmPreferences', JSON.stringify({ [defaultVmId]: { autoOpenConsole: preference } }));
+        setLangPreference('en', { syncStorage: false, emit: false });
+        uiAppMod.initUiDesignWorkbench();
+
+        const stateLabel = getEl('vmStateText');
+        const start = getEl('vmPowerMainBtn');
+        await dispatch(start, 'click');
+        assert.equal(stateLabel.textContent, 'Running');
+        const opened = emittedAppEvents.filter(({ channel }) => channel === 'exhyperv:open-console');
+        assert.deepEqual(opened.map(({ payload }) => payload.id), expectOpen ? [defaultVmId] : []);
+
+        for (const [action, en, zh] of [
+          [null, 'Running', '运行中'], ['pause', 'Paused', '已暂停'], ['save', 'Saved', '已保存'], ['turnoff', 'Off', '已关机']
+        ]) {
+          setLangPreference('en', { syncStorage: false, emit: false });
+          if (action) {
+            if (stateLabel.textContent !== 'Running') await dispatch(start, 'click');
+            await dispatch(powerAction(action), 'click');
+            if (action === 'turnoff') await dispatch(getEl('vmTurnOffConfirmOkBtn'), 'click');
+          }
+          assert.equal(stateLabel.textContent, en);
+          setLangPreference('zh-CN', { syncStorage: false, emit: false });
+          assert.equal(stateLabel.textContent, zh);
+        }
+      });
+    }
+  } finally {
+    setLangPreference(previousLanguage, { syncStorage: false, emit: false });
+  }
+});
+
+test('VM list context selection resets device state and hydrates the new VM before opening its menu', async () => {
+  const { createVmList } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/app/vm-list.js'));
+  await withWorkbench(async ({ elements }) => {
+    const list = makeMarkupHost('vmListContainer');
+    elements.set(list.id, list);
+    document.createElement = () => makeMarkupHost('');
+    let menu;
+    const calls = [];
+    document.body.appendChild = (element) => {
+      menu = element;
+      calls.push('menu');
+    };
+    const defaults = {
+      selectedGpuIdx: 0, selectedDiskIdx: 0, selectedNetIdx: 0, storageMode: 'list', storageInlineEditIdx: null,
+      nicMode: 'list', vtpmMode: 'main', vtpmSettingsTab: 'keys', vtpmConfirmDisable: false,
+      gpuScenario: 'normal', gpuSelectedRebindId: '', ribbonComboOpen: false
+    };
+    const state = {
+      searchQuery: '', selectedVmId: 'first', vmAddOpen: true,
+      ...Object.fromEntries(Object.keys(defaults).map((key) => [key, 'previous-vm-value'])),
+      gpuLiveSession: { release: () => calls.push('release GPU') },
+      pcieProgress: { liveSession: { release: () => calls.push('release PCIe') } }
+    };
+    const appCtx = {
+      state,
+      activeVms: [{ id: 'first', name: 'First' }, { id: 'second', name: 'Second' }],
+      serverAdapter: { isLive: true },
+      escapeHtmlText: String,
+      setPageTabsTrailingAction: (label, action) => calls.push(['clear tab action', label, action]),
+      syncVmAddVisibility: () => calls.push(['add pane', state.vmAddOpen]),
+      notifyParentHostState: () => calls.push(['notify', state.selectedVmId]),
+      applyVmDetailToState: (id) => { state.hydratedVm = id; calls.push(['hydrate', id]); },
+      activateDemoVm: (id) => { state.hydratedVm = id; calls.push(['demo', id]); },
+      renderDashboardSummary: () => calls.push(['summary', state.hydratedVm]),
+      renderActiveWorkspace: () => calls.push(['workspace', state.hydratedVm]),
+      syncTelemetryTarget: () => calls.push(['telemetry', state.selectedVmId]),
+      safeLoadVmDetails: async (id) => calls.push(['refresh', id]),
+      toggleVmPower: () => calls.push(['power', state.selectedVmId, state.hydratedVm])
+    };
+    createVmList(appCtx);
+    appCtx.renderVmList();
+
+    const row = (id) => list.querySelectorAll('[data-vm-id]').find((element) => element.getAttribute('data-vm-id') === id);
+    await dispatch(row('second'), 'contextmenu', { clientX: 10, clientY: 20 });
+    assert.deepEqual(calls, ['release GPU', 'release PCIe', ['clear tab action', '', null], ['add pane', false],
+      ['notify', 'second'], ['hydrate', 'second'], ['summary', 'second'], ['workspace', 'second'],
+      ['telemetry', 'second'], ['refresh', 'second'], 'menu']);
+    assert.deepEqual(Object.fromEntries(Object.keys(defaults).map((key) => [key, state[key]])), defaults);
+    assert.equal(state.gpuLiveSession, null);
+    assert.equal(state.pcieProgress, null);
+    assert.match(list.innerHTML, /class="vm-listitem selected [^"]*" data-vm-id="second"/);
+
+    const shortcut = menu.querySelector('[data-vm-ctx]');
+    await dispatch(row('first'), 'click');
+    calls.length = 0;
+    await dispatch(shortcut, 'click');
+    assert.deepEqual(calls, [['clear tab action', '', null], ['add pane', false], ['notify', 'second'], ['hydrate', 'second'],
+      ['summary', 'second'], ['workspace', 'second'], ['telemetry', 'second'], ['refresh', 'second'], ['power', 'second', 'second']]);
+
+    appCtx.serverAdapter.isLive = false;
+    calls.length = 0;
+    await dispatch(row('first'), 'contextmenu');
+    assert.deepEqual(calls, [['clear tab action', '', null], ['add pane', false], ['notify', 'first'], ['demo', 'first'],
+      ['summary', 'first'], ['workspace', 'first'], ['telemetry', 'first'], 'menu']);
+  });
+});
+
+test('boot-order pointer cancellation detaches handlers and resets a drag without reordering or saving', async () => {
+  const { createVmSettingsTabs } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/app/vm-settings-tabs.js'));
+  const { isVmPoweredOff, isVmPoweredOffOrRunning } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/vm-state.js'));
+  await withWorkbench(async () => {
+    const host = makeMarkupHost('boot');
+    const vm = { id: 'vm', generation: 2, state: 'PoweredOff' };
+    const initialOrder = ['disk', 'network'].map((id) => ({ id, name: id, description: id, glyph: '' }));
+    const saves = [];
+    const appCtx = {
+      getVm: () => vm, isVmPoweredOff, isVmPoweredOffOrRunning, escapeHtmlText: String,
+      showNotice: () => {},
+      state: { bootEntries: structuredClone(initialOrder), bootEntriesByVm: { [vm.id]: structuredClone(initialOrder) } },
+      serverAdapter: { isLive: true, state: {}, saveVmBootOrder: async (id, order) => saves.push([id, order]) }
+    };
+    createVmSettingsTabs(appCtx);
+    appCtx.renderBootTab(host);
+    const cards = host.querySelectorAll('[data-boot-idx]');
+    host.querySelectorAll('[data-boot-row]').forEach((row, index) => {
+      row.getBoundingClientRect = () => ({ top: index * 30, height: 20 });
+      row.querySelector = () => cards[index];
+    });
+    const [first, second] = cards;
+    second.setPointerCapture = () => {};
+
+    for (const dragging of [false, true]) {
+      await dispatch(second, 'pointerdown', { pointerId: 1, button: 0, clientY: 30 });
+      if (dragging) {
+        await dispatch(window, 'pointermove', { pointerId: 1, clientY: 0 });
+        assert.equal(second.classList.contains('is-dragging'), true);
+        assert.match(first.style.transform, /translateY/);
+      }
+      await dispatch(window, 'pointercancel', { pointerId: 1 });
+      for (const type of ['pointermove', 'pointerup', 'pointercancel']) assert.equal(window.listeners.get(type)?.length, 0);
+      assert.equal(second.classList.contains('is-dragging'), false);
+      for (const card of cards) {
+        assert.equal(card.style.transform, '');
+        assert.equal(card.style.transition, '');
+      }
+      assert.deepEqual(appCtx.state.bootEntries, initialOrder);
+      assert.deepEqual(appCtx.state.bootEntriesByVm[vm.id], initialOrder);
+      assert.deepEqual(saves, []);
+    }
+
+    await dispatch(second, 'pointerdown', { pointerId: 2, button: 0, clientY: 30 });
+    await dispatch(window, 'pointerup', { pointerId: 2 });
+    const reordered = [initialOrder[1], initialOrder[0]];
+    assert.deepEqual(appCtx.state.bootEntries, reordered);
+    assert.deepEqual(appCtx.state.bootEntriesByVm[vm.id], reordered);
+    assert.deepEqual(saves, [[vm.id, reordered]]);
+  });
+});
+
+test('Secure Boot templates can enable Secure Boot in two writes and a template lock still allows turning it off', async () => {
+  const { createVmSettingsTabs } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/app/vm-settings-tabs.js'));
+  const { isVmPoweredOff } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/vm-state.js'));
+  const host = makeMarkupHost('security');
+  const vm = { id: 'vm', generation: 2, state: 'PoweredOff' };
+  const calls = [];
+  const labels = [];
+  const adv = { secureBoot: false, secureBootTemplate: 'Microsoft Windows' };
+  const reason = 'Template is locked';
+  const fields = {
+    'Security.SecureBoot': { available: true, canModify: true },
+    'Security.SecureBootTemplate': { available: true, canModify: false, isHardUnsupported: true, reason }
+  };
+  const appCtx = {
+    getVm: () => vm, isVmPoweredOff, escapeHtmlText: String, KNOWN_SB_TEMPLATES: {},
+    bindSettingsHostControls: () => {}, showNotice: () => {},
+    renderSettingLabelHtml: (_title, _description, disabledReason, tone) => { labels.push([disabledReason, tone]); return ''; },
+    state: { navTarget: 'vm', activeTabKey: 'advanced', advancedSubKey: 'security', advSettings: adv },
+    serverAdapter: {
+      isLive: true,
+      state: { vmDetailsByVm: { [vm.id]: { sec: {}, conditions: { fields } } } },
+      saveSecuritySetting: async (...args) => calls.push(args)
+    }
+  };
+  createVmSettingsTabs(appCtx);
+  appCtx.renderSecurityTab(host);
+  const pill = (value) => host.querySelectorAll('[data-security-sb-val]')
+    .find((element) => element.getAttribute('data-security-sb-val') === value);
+  const template = 'Microsoft Windows';
+  assert.equal(pill(template).disabled, false);
+  assert.deepEqual(labels[0], ['', 'action']);
+  await dispatch(pill(template), 'click');
+  assert.deepEqual(calls, [[vm.id, 'secureBoot', true], [vm.id, 'secureBootTemplate', template]]);
+  assert.equal(adv.secureBoot, true);
+  assert.equal(pill(template).disabled, true);
+  assert.equal(pill('off').disabled, false);
+  assert.deepEqual(labels.at(-3), [reason, 'hard']);
+  await dispatch(pill('off'), 'click');
+  assert.deepEqual(calls.at(-1), [vm.id, 'secureBoot', false]);
+  assert.equal(pill(template).disabled, false);
+});
 
 test('ui-design-app escapes UEFI boot entries, guest network addresses, KV items, and rejects non-parent postMessage', async () => {
   await withWorkbench(async ({ winListeners, emittedAppEvents, parentWindow, siblingIframeWindow }) => {
