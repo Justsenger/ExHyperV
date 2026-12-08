@@ -57,7 +57,11 @@ public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
             || owner == typeof(SharedBackgroundServices)
             || owner == typeof(HostSystemInfoService) && member.Name == nameof(HostSystemInfoService.TryReadVmMemoryNodePlacements)
             || owner == typeof(HyperVSwitchService) && member.Name is nameof(HyperVSwitchService.GetNetworkInfoAsync)
-                or nameof(HyperVSwitchService.GetFullSwitchNetworkStateAsync))
+                or nameof(HyperVSwitchService.GetFullSwitchNetworkStateAsync)
+            || owner == typeof(HostCpuGroupService)
+            || owner == typeof(HostCpuThreadMonitorService)
+            || owner == typeof(HyperVCpuMonitorService) && member.Name != nameof(HyperVCpuMonitorService.GetCoreType)
+            || owner == typeof(HostDiskService) && member.Name == nameof(HostDiskService.GetHostDisksAsync))
             return true;
         if (group is "vm" or "devices" or "console" or "utilities") return true;
         if (group is "host" or "core" && (write || !catalog.ContractReviewed || !catalog.IsReadOnly(member)))

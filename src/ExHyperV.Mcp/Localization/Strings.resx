@@ -2494,6 +2494,9 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Scope_AllowlistTooMany" xml:space="preserve">
     <value>--vm-allowlist supports at most 256 entries.</value>
   </data>
+  <data name="Scope_RestrictedVmName" xml:space="preserve">
+    <value>Restricted VM</value>
+  </data>
   <data name="Http_NotFound" xml:space="preserve">
     <value>Not found. Use the /mcp endpoint.</value>
   </data>

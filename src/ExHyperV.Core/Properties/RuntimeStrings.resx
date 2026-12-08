@@ -4122,6 +4122,9 @@ Restore failed: </value>
   <data name="VmCreate_InvalidDiskMode" xml:space="preserve">
     <value>Invalid disk mode. Please choose create new, use existing disk, or attach later.</value>
   </data>
+  <data name="VmCreate_InvalidName" xml:space="preserve">
+    <value>Virtual machine name cannot contain path separators, colons, or invalid file name characters.</value>
+  </data>
   <data name="VmCreate_NetworkAdapterFailed" xml:space="preserve">
     <value>Failed to create network adapter.</value>
   </data>
@@ -4148,6 +4151,9 @@ Restore failed: </value>
   </data>
   <data name="VmDelete_RecoveryExportStatusUnconfirmed" xml:space="preserve">
     <value>The recovery export task status is unconfirmed. Its working directory has been retained.</value>
+  </data>
+  <data name="VmDelete_RestoreTargetUnsafe" xml:space="preserve">
+    <value>Cannot restore configuration files because unapproved content or a reparse point exists at: {0}</value>
   </data>
   <data name="VmDelete_UnapprovedContentRetained" xml:space="preserve">
     <value>: Content not approved for deletion was found during cleanup and was retained.</value>

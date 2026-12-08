@@ -9,6 +9,8 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- Keep one build configuration for all consumers; MCP also reads these API comments. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RuntimeIdentifiers>win-arm64;win-x64</RuntimeIdentifiers>
     <SatelliteResourceLanguages>en;zh-Hans;zh-CN</SatelliteResourceLanguages>
   </PropertyGroup>
   <PropertyGroup Condition="'$(ExHyperVConsoleRuntime)' != ''">

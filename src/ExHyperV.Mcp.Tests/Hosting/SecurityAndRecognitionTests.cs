@@ -290,6 +290,20 @@ public sealed class SecurityAndRecognitionTests
             LocalFilePaths.NormalizeModel(new VmCreationParameters { DiskMode = 1, VhdPath = @"C:\outside\boot.vhdx" }, [root]));
         Assert.Throws<UnauthorizedAccessException>(() =>
             LocalFilePaths.NormalizeModel(new VmCreationParameters { CreateDifferencingDisk = true, DifferencingDiskRoot = @"C:\outside\base.vhdx" }, [root]));
+
+        // VmCreationParameters.Name must reject traversal, path separators, drive prefixes, and trailing dot/space.
+        string validVmRoot = Path.Combine(root, "vms");
+        foreach (string badName in new[] { @"..\escape", @"sub\escape", "sub/escape", "C:escape", ".", "..", "name.", "name " })
+        {
+            Assert.Throws<UnauthorizedAccessException>(() =>
+                LocalFilePaths.NormalizeModel(new VmCreationParameters { Path = validVmRoot, Name = badName }, [root]), badName);
+            Assert.Throws<UnauthorizedAccessException>(() =>
+                LocalFilePaths.NormalizeModel(new VmCreationParameters { Name = badName }, null), badName);
+        }
+        var okCreation = (VmCreationParameters)LocalFilePaths.NormalizeModel(
+            new VmCreationParameters { Path = validVmRoot, Name = "Sandbox-01" }, [root])!;
+        Assert.AreEqual("Sandbox-01", okCreation.Name);
+        Assert.AreEqual(validVmRoot, okCreation.Path);
     }
 
     [TestMethod]
@@ -526,7 +540,59 @@ public sealed class SecurityAndRecognitionTests
         Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HostSystemInfoService).GetMethod(nameof(HostSystemInfoService.TryReadVmMemoryNodePlacements))!));
         Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HyperVSwitchService).GetMethod(nameof(HyperVSwitchService.GetNetworkInfoAsync))!));
         Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HyperVSwitchService).GetMethod(nameof(HyperVSwitchService.GetFullSwitchNetworkStateAsync))!));
+        Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HostCpuGroupService).GetMethod(nameof(HostCpuGroupService.GetAllAsync))!));
+        Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HostCpuGroupService).GetMethod(nameof(HostCpuGroupService.GetAsync))!));
+        Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HostCpuThreadMonitorService).GetMethod(nameof(HostCpuThreadMonitorService.SampleAsync))!));
+        Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HostCpuThreadMonitorService).GetConstructor(Type.EmptyTypes)!));
+        Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HyperVCpuMonitorService).GetMethod(nameof(HyperVCpuMonitorService.GetCpuUsage))!));
+        Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HyperVCpuMonitorService).GetConstructor(Type.EmptyTypes)!));
+        Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HostDiskService).GetMethod(nameof(HostDiskService.GetHostDisksAsync))!));
+        policy.Demand(typeof(HyperVCpuMonitorService).GetMethod(nameof(HyperVCpuMonitorService.GetCoreType))!);
         policy.Demand(typeof(HostSystemInfoService).GetMethod(nameof(HostSystemInfoService.GetSystemInfoAsync))!);
+    }
+
+    [TestMethod]
+    public async Task HostDisksRedactsForeignVmNamesUnderVmAllowlistAsync()
+    {
+        Guid allowedVm = Guid.NewGuid();
+        var names = new Dictionary<Guid, string> { [allowedVm] = "Special-Allowed" };
+        var launch = McpLaunchOptions.Parse(["--vm-allowlist", $"{allowedVm:D},Sandbox-*"]);
+        var guard = new VmScopeGuard(launch.VmAllowlist, (id, _) => Task.FromResult(names.TryGetValue(id, out string? n) ? n : null));
+
+        string assignedTemplate = ExHyperV.Properties.Resources.Storage_DiskStatus_Assigned;
+        string systemStatus = ExHyperV.Properties.Resources.Storage_DiskStatus_System;
+        HostDiskInfo MakeDisk(int number, string status, bool passthrough = false) => new()
+        {
+            Number = number,
+            FriendlyName = $"Disk {number}",
+            SizeGiB = 100,
+            SizeBytes = 100L * 1024 * 1024 * 1024,
+            UniqueId = $"id-{number}",
+            SerialNumber = $"ser-{number}",
+            Status = status,
+            IsOffline = false,
+            UsedBytes = 0,
+            VolumePaths = [],
+            CanPassthrough = passthrough
+        };
+
+        var disks = new[]
+        {
+            MakeDisk(0, systemStatus),
+            MakeDisk(1, string.Format(assignedTemplate, "Special-Allowed")),
+            MakeDisk(2, string.Format(assignedTemplate, "Sandbox-01")),
+            MakeDisk(3, string.Format(assignedTemplate, "Prod-Database-01")),
+            MakeDisk(4, "Ready", passthrough: true)
+        };
+
+        var scoped = await ServerAndHostTools.RedactAssignedDiskStatusesAsync(disks, guard);
+        Assert.AreEqual(5, scoped.Count);
+        Assert.AreEqual(systemStatus, scoped[0].Status);
+        StringAssert.Contains(scoped[1].Status, "Special-Allowed");
+        StringAssert.Contains(scoped[2].Status, "Sandbox-01");
+        Assert.IsFalse(scoped[3].Status.Contains("Prod-Database-01", StringComparison.Ordinal));
+        Assert.AreEqual(string.Format(assignedTemplate, ExHyperV.Mcp.Localization.L.Get("Scope_RestrictedVmName")), scoped[3].Status);
+        Assert.AreEqual("Ready", scoped[4].Status);
     }
 
     [TestMethod]

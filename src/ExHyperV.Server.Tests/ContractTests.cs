@@ -201,4 +201,18 @@ public sealed class ContractTests
         }
         Assert.AreEqual(0, objects.Count);
     }
+
+    [TestMethod]
+    public void VmCreationNameRejectsPathTraversalAndDirectoryUnsafeNames()
+    {
+        foreach (string badName in new[] { @"..\escape", @"sub\escape", "sub/escape", "C:escape", ".", "..", "name.", "name " })
+        {
+            Assert.Throws<UnauthorizedAccessException>(() =>
+                LocalFilePaths.NormalizeModel(new ExHyperV.Models.VmCreationParameters { Path = @"C:\VMs", Name = badName }), badName);
+        }
+        var safe = (ExHyperV.Models.VmCreationParameters)LocalFilePaths.NormalizeModel(
+            new ExHyperV.Models.VmCreationParameters { Path = @"C:\VMs", Name = "Valid-Vm" })!;
+        Assert.AreEqual("Valid-Vm", safe.Name);
+        Assert.AreEqual(@"C:\VMs", safe.Path);
+    }
 }

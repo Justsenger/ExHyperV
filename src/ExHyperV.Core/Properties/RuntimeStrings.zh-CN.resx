@@ -4122,6 +4122,9 @@
   <data name="VmCreate_InvalidDiskMode" xml:space="preserve">
     <value>磁盘模式无效，请选择新建、使用已有磁盘或暂不挂接。</value>
   </data>
+  <data name="VmCreate_InvalidName" xml:space="preserve">
+    <value>虚拟机名称不能包含路径分隔符、冒号或非法文件名字符。</value>
+  </data>
   <data name="VmCreate_NetworkAdapterFailed" xml:space="preserve">
     <value>网卡创建失败。</value>
   </data>
@@ -4148,6 +4151,9 @@
   </data>
   <data name="VmDelete_RecoveryExportStatusUnconfirmed" xml:space="preserve">
     <value>恢复导出任务状态未确认，已保留其工作目录。</value>
+  </data>
+  <data name="VmDelete_RestoreTargetUnsafe" xml:space="preserve">
+    <value>目标路径存在未受信任内容或重解析点，无法恢复虚拟机配置：{0}</value>
   </data>
   <data name="VmDelete_UnapprovedContentRetained" xml:space="preserve">
     <value>：清理期间发现未批准删除的内容，已保留。</value>

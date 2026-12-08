@@ -22,6 +22,7 @@ internal static class LocalFilePaths
             case VmCreationParameters creation:
                 if (!string.IsNullOrWhiteSpace(creation.Path))
                     creation.Path = Normalize(creation.Path);
+                ValidateCreationName(creation.Name);
                 if (!string.IsNullOrWhiteSpace(creation.IsoPath))
                     creation.IsoPath = Normalize(creation.IsoPath);
                 if (!string.IsNullOrWhiteSpace(creation.VhdPath))
@@ -144,4 +145,20 @@ internal static class LocalFilePaths
             && paramName == "mediaPath")
         || (owner == typeof(VmSecurityService) && method == nameof(VmSecurityService.GrantHostAccessAsync)
             && paramName == "metadataPath");
+
+    private static void ValidateCreationName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return;
+        string trimmed = name.Trim();
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || name.IndexOfAny(['\\', '/', ':']) >= 0
+            || trimmed is "." or ".."
+            || name.EndsWith('.')
+            || name.EndsWith(' ')
+            || trimmed.EndsWith('.'))
+        {
+            throw new UnauthorizedAccessException(L.Format("Path_LocalDriveOnly", name));
+        }
+    }
 }

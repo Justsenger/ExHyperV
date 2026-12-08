@@ -189,13 +189,11 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
           dotnet-version: '11.0.x'
-      # TODO: pin actions/download-artifact to a verified full commit SHA for v7 (no existing SHA in repo workflows).
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: unsigned-x64
           path: .cache/unsigned/win-x64
-      # TODO: pin actions/download-artifact to a verified full commit SHA for v7 (no existing SHA in repo workflows).
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: unsigned-arm64
           path: .cache/unsigned/win-arm64
@@ -341,8 +339,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      # TODO: pin actions/download-artifact to a verified full commit SHA for v7 (no existing SHA in repo workflows).
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: signed-verify-${{ matrix.architecture }}
           path: verify-assets
@@ -449,8 +446,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      # TODO: pin actions/download-artifact to a verified full commit SHA for v7 (no existing SHA in repo workflows).
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: signed-release-assets
           path: release-assets
@@ -518,9 +514,15 @@ jobs:
             sed -E 's/(Authorization:[[:space:]]*).*/\1[REDACTED]/Ig' release-create.log | tail -n 80 >&2
             exit "$rc"
           fi
+  winget:
+    name: 提交到 Winget
+    needs: [prepare, release]
+    if: needs.prepare.outputs.mode == 'release'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
       - name: Check Winget token
         id: winget
-        if: needs.prepare.outputs.mode == 'release'
         shell: bash
         env:
           TOKEN: ${{ secrets.WINGET_TOKEN }}
@@ -532,8 +534,8 @@ jobs:
             echo "WINGET_TOKEN is not set, skipping Winget submission."
           fi
       - name: Submit to Winget
-        if: needs.prepare.outputs.mode == 'release' && steps.winget.outputs.configured == 'true'
-        uses: vedantmgoyal2009/winget-releaser@v2
+        if: steps.winget.outputs.configured == 'true'
+        uses: vedantmgoyal2009/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
         with:
           identifier: Justsenger.ExHyperV
           installers-regex: '^ExHyperV_V[^_]+_(x64|arm64)\.exe$'

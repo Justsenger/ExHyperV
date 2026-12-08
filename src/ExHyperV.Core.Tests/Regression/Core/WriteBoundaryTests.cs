@@ -434,4 +434,75 @@ public sealed class WriteBoundaryTests
             throw new DirectoryNotFoundException("ExHyperV.Core source directory not found.");
         }
     }
+
+    [TestMethod]
+    public async Task PurgeAndConfigurationRestoreRejectReparsePointsAndPreserveExternalTargetsAsync()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "ExHyperV-PurgeReparse-" + Guid.NewGuid().ToString("N"));
+        string outsideDir = Directory.CreateDirectory(Path.Combine(root, "outside")).FullName;
+        string outsideSecret = Path.Combine(outsideDir, "keep.txt");
+        string configRoot = Directory.CreateDirectory(Path.Combine(root, "vm-config")).FullName;
+        Guid vmId = Guid.NewGuid();
+        string vmIdText = vmId.ToString("D");
+        string vmStateDir = Directory.CreateDirectory(Path.Combine(configRoot, "Virtual Machines", vmIdText)).FullName;
+        string junctionInConfig = Path.Combine(vmStateDir, "linked-outside");
+        string packageDir = Directory.CreateDirectory(Path.Combine(root, "package")).FullName;
+        string vmcxSource = Path.Combine(packageDir, vmIdText + ".vmcx");
+        string recoveryJunctionRoot = Directory.CreateDirectory(Path.Combine(root, "recovery-tmp")).FullName;
+        string junctionInRecovery = Path.Combine(recoveryJunctionRoot, "linked-outside");
+        try
+        {
+            await File.WriteAllTextAsync(outsideSecret, "must-remain-intact");
+            await File.WriteAllTextAsync(vmcxSource, "minimal-vmcx-marker");
+
+            foreach (string link in new[] { junctionInConfig, junctionInRecovery })
+            {
+                var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
+                { Arguments = $"/d /c mklink /J \"{link}\" \"{outsideDir}\"", CreateNoWindow = true, UseShellExecute = false };
+                using var cmd = System.Diagnostics.Process.Start(start)!;
+                cmd.WaitForExit();
+                Assert.AreEqual(0, cmd.ExitCode);
+            }
+
+            var safeConfig = VmPurgeFileSafety.Collect([configRoot], [vmIdText], VmPurgeDiskProtection.IdentifyFile);
+            Assert.IsTrue(safeConfig.Retained.Count > 0);
+
+            await Assert.ThrowsAsync<IOException>(() =>
+                VmDeleteService.RestoreConfigurationPackageAsync(packageDir, configRoot, vmId, safeConfig));
+
+            string cleanConfig = Directory.CreateDirectory(Path.Combine(root, "clean-config")).FullName;
+            string symlinkPackageDir = Directory.CreateDirectory(Path.Combine(root, "pkg-with-junction")).FullName;
+            string pkgJunction = Path.Combine(symlinkPackageDir, "sub");
+            try
+            {
+                var pkgStart = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
+                { Arguments = $"/d /c mklink /J \"{pkgJunction}\" \"{outsideDir}\"", CreateNoWindow = true, UseShellExecute = false };
+                using var cmd = System.Diagnostics.Process.Start(pkgStart)!;
+                cmd.WaitForExit();
+                Assert.AreEqual(0, cmd.ExitCode);
+
+                var cleanSafe = VmPurgeFileSafety.Collect([cleanConfig], [vmIdText], VmPurgeDiskProtection.IdentifyFile);
+                await Assert.ThrowsAsync<IOException>(() =>
+                    VmDeleteService.RestoreConfigurationPackageAsync(symlinkPackageDir, cleanConfig, vmId, cleanSafe));
+            }
+            finally
+            {
+                if (Directory.Exists(pkgJunction)) Directory.Delete(pkgJunction);
+            }
+
+            Assert.IsFalse(await VmPurgeFileSafety.DeleteDirectoryTreeNoReparseAsync(recoveryJunctionRoot));
+            Assert.IsTrue(File.Exists(outsideSecret));
+            Assert.AreEqual("must-remain-intact", await File.ReadAllTextAsync(outsideSecret));
+
+            var cleanConfigSafe = VmPurgeFileSafety.Collect([cleanConfig], [vmIdText], VmPurgeDiskProtection.IdentifyFile);
+            await VmDeleteService.RestoreConfigurationPackageAsync(packageDir, cleanConfig, vmId, cleanConfigSafe);
+            Assert.IsTrue(File.Exists(Path.Combine(cleanConfig, vmIdText + ".vmcx")));
+        }
+        finally
+        {
+            foreach (string link in new[] { junctionInConfig, junctionInRecovery })
+                if (Directory.Exists(link)) Directory.Delete(link);
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
 }

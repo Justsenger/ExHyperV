@@ -118,8 +118,7 @@ public static class VmDeleteService
                         result = destroy with { RecoveryPath = recoveryPackage, RetainedPaths = [recoveryPackage] };
                     else
                     {
-                        await RestoreConfigurationPackageAsync(recoveryPackage, targets.ConfigDirectory, vmId,
-                            targets.ConfigFiles, targets.ConfigDirectories);
+                        await RestoreConfigurationPackageAsync(recoveryPackage, targets.ConfigDirectory, vmId, targets.SafeConfig!);
                         restored = true;
                         result = new(true, state, targets.ConfigDirectory, []);
                     }
@@ -135,7 +134,7 @@ public static class VmDeleteService
         }
         if ((!destroyAttempted || restored) && !exportStateUnknown)
         {
-            if (!await TryDeleteDirAsync(recoveryRoot))
+            if (!await VmPurgeFileSafety.DeleteDirectoryTreeNoReparseAsync(recoveryRoot))
                 result = result with
                 {
                     RetainedPaths = result.RetainedPaths.Append(recoveryRoot).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
@@ -391,22 +390,20 @@ public static class VmDeleteService
                 .Except(foreignDiskPaths.Where(IsFileBackedDiskPath).Select(NormalizePath), StringComparer.OrdinalIgnoreCase)
                 .OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToList();
 
-        var configFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var configDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        VmPurgeConfigFiles? safeConfig = null;
-        if (forPurge)
-        {
-            safeConfig = VmPurgeFileSafety.Collect(roots, configurationIds, VmPurgeDiskProtection.IdentifyFile);
-            configFiles.UnionWith(safeConfig.Files.Select(file => file.Path));
-            configDirectories.UnionWith(safeConfig.Directories);
-        }
-        else CollectOwnedConfigArtifacts(roots, configurationIds, configFiles, configDirectories);
+        var safeConfig = VmPurgeFileSafety.Collect(roots, configurationIds, VmPurgeDiskProtection.IdentifyFile);
+        var configFiles = safeConfig.Files.Select(file => file.Path)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var configDirectories = safeConfig.Directories
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         bool deletesConfigDirectory = await CanDeleteConfigDirectoryAsync(
-            configDirectory, vmGuid, configFiles.Concat(diskPaths), safeEnumeration: forPurge);
+            configDirectory, vmGuid, configFiles.Concat(diskPaths));
         return new PurgeTargets(configDirectory, deletesConfigDirectory,
-            configFiles.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToList(),
-            configDirectories.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToList(),
+            configFiles, configDirectories,
             diskPaths, diskPlan, safeConfig);
     }
 
@@ -444,74 +441,60 @@ public static class VmDeleteService
             null, [], request.Success ? string.Format(Properties.Resources.VmDelete_DestroyVerifyFail, vmName) : request.Error) { Failure = request.Success ? new(ApiErrorKind.Conflict, -1, ApiErrorSource.None, SR.VmDelete_VmStillQueryableAfterUnregister) : ApiFailure.From(request) };
     }
 
-    private static async Task RestoreConfigurationPackageAsync(
+    internal static async Task RestoreConfigurationPackageAsync(
         string packageDirectory,
         string configurationDirectory,
         Guid vmId,
-        IEnumerable<string> previousConfigFiles,
-        IEnumerable<string> previousConfigDirectories)
+        VmPurgeConfigFiles safeConfig)
     {
         string sourceRoot = NormalizePath(packageDirectory);
         string targetRoot = NormalizePath(configurationDirectory);
         if (!Directory.Exists(sourceRoot))
             throw new DirectoryNotFoundException(sourceRoot);
+        VmPurgeFileSafety.EnsureNoReparse(sourceRoot);
+        VmPurgeFileSafety.EnsureNoReparseAncestors(targetRoot);
+
+        if (safeConfig.Retained.Count > 0)
+            throw new IOException(SR.VmDelete_RestoreTargetUnsafe(
+                string.Join(", ", safeConfig.Retained.Keys.OrderBy(static path => path, StringComparer.OrdinalIgnoreCase))));
 
         // DestroySystem 可能删除、保留或改写旧状态文件。先只清理销毁前已证明属于该 VM
-        // 的精确文件和 ID 目录，再复制标准导出包；不清理共享配置根。
-        foreach (string file in previousConfigFiles)
+        // 的精确受检文件和空 ID 目录，再安全复制标准导出包；不沿重解析点遍历或删除共享配置根。
+        foreach (var file in safeConfig.Files)
         {
-            if (!await TryDeleteFileAsync(file))
-                throw new IOException($"Cannot replace configuration file: {file}");
+            var result = await VmPurgeFileSafety.DeleteFileAsync(file);
+            if (!result.Success)
+                throw new IOException($"Cannot replace configuration file: {file.Path} ({result.Error})");
         }
-        foreach (string directory in previousConfigDirectories.OrderByDescending(path => path.Length))
+        foreach (string directory in safeConfig.Directories.OrderByDescending(path => path.Length))
         {
-            if (!await TryDeleteDirAsync(directory))
+            var result = VmPurgeFileSafety.DeleteEmptyDirectory(directory);
+            if (!result.Success || (result.Data?.Count ?? 0) > 0)
                 throw new IOException($"Cannot replace configuration directory: {directory}");
         }
 
-        Directory.CreateDirectory(targetRoot);
-        foreach (string sourceFile in Directory.EnumerateFiles(sourceRoot, "*", SearchOption.AllDirectories))
+        VmPurgeFileSafety.CreateDirectoryNoReparse(targetRoot);
+        foreach (string sourceFile in VmPurgeFileSafety.EnumerateFilesNoReparse(sourceRoot))
         {
             string relativePath = Path.GetRelativePath(sourceRoot, sourceFile);
             string targetFile = Path.GetFullPath(Path.Combine(targetRoot, relativePath));
-            if (!IsPathWithinOrEqual(targetFile, targetRoot))
+            if (!IsPathWithinOrEqual(targetFile, targetRoot) || string.Equals(targetFile, targetRoot, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Configuration package path is outside the target directory: {relativePath}");
 
             string? targetDirectory = Path.GetDirectoryName(targetFile);
             if (!string.IsNullOrWhiteSpace(targetDirectory))
-                Directory.CreateDirectory(targetDirectory);
-            await CopyFileWithRetryAsync(sourceFile, targetFile);
+                VmPurgeFileSafety.CreateDirectoryNoReparse(targetDirectory);
+            await VmPurgeFileSafety.CopyFileNoReparseAsync(sourceFile, targetFile);
         }
 
         string expectedName = vmId.ToString("D") + ".vmcx";
-        bool hasMainConfiguration = Directory
-            .EnumerateFiles(targetRoot, "*.vmcx", SearchOption.AllDirectories)
+        bool hasMainConfiguration = VmPurgeFileSafety.EnumerateFilesNoReparse(targetRoot)
             .Any(path => string.Equals(
                 Path.GetFileName(path),
                 expectedName,
                 StringComparison.OrdinalIgnoreCase));
         if (!hasMainConfiguration)
             throw new InvalidDataException($"The restored package does not contain {expectedName}.");
-    }
-
-    private static async Task CopyFileWithRetryAsync(string sourcePath, string targetPath)
-    {
-        Exception? lastError = null;
-        for (int attempt = 0; attempt < 6; attempt++)
-        {
-            try
-            {
-                File.Copy(sourcePath, targetPath, overwrite: true);
-                return;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                lastError = ex;
-                await Task.Delay(250);
-            }
-        }
-
-        throw new IOException($"Cannot restore configuration file: {targetPath}", lastError);
     }
 
     // 销毁前确保 VM 已关机：保存态/运行态不先关，DestroySystem 可能残留配置/状态文件。
@@ -552,51 +535,10 @@ public static class VmDeleteService
     private static string NormalizePath(string path)
         => Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
-    // 配置和状态文件没有一条可直接枚举“本 VM 所有文件”的 WMI 关系。
-    // 但当前 VM 与各快照的 ConfigurationID 都是平台分配的 GUID；只在 WMI 返回的
-    // 数据根下匹配这些精确 ID，既能覆盖 vmcx/vmgs/vmrs，也不会认领共享根里的其它 VM。
-    private static void CollectOwnedConfigArtifacts(
-        IEnumerable<string> roots,
-        IEnumerable<string> configurationIds,
-        HashSet<string> files,
-        HashSet<string> directories)
-    {
-        string[] ids = configurationIds.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        foreach (string root in roots.Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            foreach (string containerName in new[] { "Virtual Machines", "Snapshots" })
-            {
-                string container = Path.Combine(root, containerName);
-                if (!Directory.Exists(container)) continue;
-                foreach (string id in ids)
-                {
-                    try
-                    {
-                        foreach (string file in Directory.EnumerateFiles(
-                                     container,
-                                     id + ".*",
-                                     SearchOption.TopDirectoryOnly))
-                            files.Add(NormalizePath(file));
-
-                        string idDirectory = Path.Combine(container, id);
-                        if (!Directory.Exists(idDirectory)) continue;
-                        directories.Add(NormalizePath(idDirectory));
-                        foreach (string file in Directory.EnumerateFiles(
-                                     idDirectory,
-                                     "*",
-                                     SearchOption.AllDirectories))
-                            files.Add(NormalizePath(file));
-                    }
-                    catch (Exception diagnosticError) { CoreDiagnostics.Report("DeleteRootEnumerationFailed", error: diagnosticError); }
-                }
-            }
-        }
-    }
-
     private static async Task<bool> CanDeleteConfigDirectoryAsync(
         string? rawConfigDirectory,
         string vmGuid,
-        IEnumerable<string> ownedFiles, bool safeEnumeration = false)
+        IEnumerable<string> ownedFiles)
     {
         if (string.IsNullOrWhiteSpace(rawConfigDirectory)) return false;
         string configDirectory;
@@ -652,15 +594,7 @@ public static class VmDeleteService
             .Where(path => !string.IsNullOrWhiteSpace(path))
             .Select(NormalizePath)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (safeEnumeration) return VmPurgeFileSafety.ContainsOnlyFiles(configDirectory, owned);
-        try
-        {
-            // 目录里只要出现一个无法归属到当前 VM 的文件，就只删精确文件，不删目录。
-            return Directory.EnumerateFiles(configDirectory, "*", SearchOption.AllDirectories)
-                .Select(NormalizePath)
-                .All(owned.Contains);
-        }
-        catch { return false; }
+        return VmPurgeFileSafety.ContainsOnlyFiles(configDirectory, owned);
     }
 
     private static bool IsPathWithinOrEqual(string path, string root)
@@ -672,44 +606,6 @@ public static class VmDeleteService
         return normalizedPath.StartsWith(
             normalizedRoot + Path.DirectorySeparatorChar,
             StringComparison.OrdinalIgnoreCase);
-    }
-
-    // 删配置目录：零硬编码、可证明安全。
-    // 仅删除递归检查后不含文件的目录。
-    //       并动态护住盘符根与主机默认根目录（DefaultExternalDataRoot / DefaultVirtualHardDiskPath，连空也不删）。
-    private static async Task<bool> DeleteConfigDirAsync(string? rawConfigDir, bool isProvenDedicated)
-    {
-        if (!isProvenDedicated || string.IsNullOrEmpty(rawConfigDir)) return true;
-        string configDir = rawConfigDir.TrimEnd('\\', '/');
-        if (string.IsNullOrEmpty(configDir)) return true;
-
-        // 盘符根（如 "C:"）不删
-        if (Path.GetPathRoot(configDir)?.TrimEnd('\\', '/')
-                .Equals(configDir, StringComparison.OrdinalIgnoreCase) ?? false)
-            return true;
-
-        // 主机默认根目录不删（动态查，无硬编码，查询失败或为空时采取 Fail-Closed 保护目录）
-        var hostRoots = await GetHostDefaultRootsAsync();
-        if (hostRoots is null || hostRoots.Count == 0)
-            return true;
-        foreach (var root in hostRoots)
-        {
-            string normalizedRoot;
-            try { normalizedRoot = NormalizePath(root); }
-            catch { return true; }
-            if (string.Equals(normalizedRoot, NormalizePath(configDir), StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-
-        // 仅当目录下递归无任何文件时才删（共享目录还装着别的 VM → 非空 → 保留）
-        try
-        {
-            if (!Directory.EnumerateFiles(configDir, "*", SearchOption.AllDirectories).Any())
-                return await TryDeleteDirAsync(configDir);
-            return true; // 新出现的未知文件必须保留；已知文件清理失败由调用方单独报告。
-        }
-        catch (DirectoryNotFoundException) { return true; }
-        catch { return false; }
     }
 
     // 主机默认 VM / VHD 根目录（动态，替代写死的 C:\... denylist，查询失败或为空返回 null 触发 Fail-Closed）。
@@ -735,29 +631,6 @@ public static class VmDeleteService
             return roots.Count > 0 ? roots : null;
         }
         catch { return null; }
-    }
-
-    // 删文件/目录带重试：DestroySystem 注销后 vmwp/VMMS 可能短暂仍占着 .VMRS/.vmcx/VHD → 重试几次。
-    private static async Task<bool> TryDeleteFileAsync(string path)
-    {
-        for (int i = 0; i < 6; i++)
-        {
-            try { File.Delete(path); return true; }
-            catch (DirectoryNotFoundException) { return true; }
-            catch { await Task.Delay(250); }
-        }
-        return false;
-    }
-
-    private static async Task<bool> TryDeleteDirAsync(string path)
-    {
-        for (int i = 0; i < 6; i++)
-        {
-            try { Directory.Delete(path, recursive: true); return true; }
-            catch (DirectoryNotFoundException) { return true; }
-            catch { await Task.Delay(250); }
-        }
-        return false;
     }
 
     private static bool IsPathMissing(string path)

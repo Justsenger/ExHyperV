@@ -142,6 +142,32 @@ public sealed class VmCreationOwnershipTests
         Assert.IsTrue(Directory.Exists(existing));
     }
 
+    [TestMethod]
+    public async Task CreationRejectsPathTraversalAndDirectoryUnsafeNamesAsync()
+    {
+        using var fixture = new DirectoryFixture();
+        string outsideSibling = Path.Combine(Path.GetDirectoryName(fixture.Root)!, "ExHyperV-outside-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            foreach (string badName in new[] { @"..\outside", @"sub\guest", "sub/guest", "C:guest", ".", "..", "guest.", "guest ", " " })
+            {
+                var parameters = new ExHyperV.Models.VmCreationParameters { Name = badName, Path = fixture.Root, DiskMode = 2 };
+                Assert.IsNotNull(VmCreateService.GetCreationError(parameters), $"Expected GetCreationError to reject '{badName}'");
+                await Assert.ThrowsAsync<ArgumentException>(() =>
+                    VmCreateService.ReserveVmDirectoryAsync(badName, fixture.Root, _ => Task.FromResult(false)),
+                    $"Expected ReserveVmDirectoryAsync to reject '{badName}'");
+            }
+
+            await Assert.ThrowsAsync<ArgumentException>(() =>
+                VmCreateService.ReserveVmDirectoryAsync("guest", string.Empty, _ => Task.FromResult(false)));
+            Assert.IsFalse(Directory.Exists(outsideSibling));
+        }
+        finally
+        {
+            if (Directory.Exists(outsideSibling)) Directory.Delete(outsideSibling, true);
+        }
+    }
+
     private sealed class DirectoryFixture : IDisposable
     {
         internal string Root { get; } = Path.Combine(Path.GetTempPath(), "ExHyperV-creation-ownership-" + Guid.NewGuid().ToString("N"));

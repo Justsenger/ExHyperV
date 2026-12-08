@@ -4,7 +4,9 @@ using System.Security.Principal;
 using System.Text.Json;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
+using ExHyperV.Models;
 using ExHyperV.Services;
+using ExHyperV.Tools;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -174,7 +176,68 @@ public sealed class ServerAndHostTools(McpLaunchOptions launch, InvocationJourna
 
     [McpServerTool(Name = "host_disks", Title = "List Host Disks", ReadOnly = true, OpenWorld = false)]
     [Description("List physical host disks, identities, and operational status.")]
-    public static Task<CallToolResult> Disks() => ToolReply.Management(async () => ToolReply.From(await HostDiskService.GetHostDisksAsync()));
+    public Task<CallToolResult> Disks(CancellationToken cancellationToken = default) => ToolReply.Management(async () =>
+    {
+        var response = await HostDiskService.GetHostDisksAsync();
+        if (!response.Success || response.Data is null || scopeGuard is not { IsRestricted: true })
+            return ToolReply.From(response);
+        var scoped = await RedactAssignedDiskStatusesAsync(response.Data, scopeGuard, cancellationToken);
+        return ToolReply.From(ApiResponse<List<HostDiskInfo>>.Ok(scoped));
+    });
+
+    internal static async Task<List<HostDiskInfo>> RedactAssignedDiskStatusesAsync(
+        IReadOnlyList<HostDiskInfo> disks,
+        VmScopeGuard guard,
+        CancellationToken cancellationToken = default)
+    {
+        if (!guard.IsRestricted || disks.Count == 0)
+            return disks as List<HostDiskInfo> ?? [.. disks];
+
+        string systemStatus = ExHyperV.Properties.Resources.Storage_DiskStatus_System;
+        string assignedTemplate = ExHyperV.Properties.Resources.Storage_DiskStatus_Assigned;
+        int placeholderIndex = assignedTemplate.IndexOf("{0}", StringComparison.Ordinal);
+        string prefix = placeholderIndex >= 0 ? assignedTemplate[..placeholderIndex] : string.Empty;
+        string suffix = placeholderIndex >= 0 ? assignedTemplate[(placeholderIndex + 3)..] : string.Empty;
+        string redactedStatus = string.Format(assignedTemplate, L.Get("Scope_RestrictedVmName"));
+
+        var result = new List<HostDiskInfo>(disks.Count);
+        foreach (var disk in disks)
+        {
+            if (disk.CanPassthrough || string.Equals(disk.Status, systemStatus, StringComparison.Ordinal))
+            {
+                result.Add(disk);
+                continue;
+            }
+
+            bool allowed = false;
+            if (placeholderIndex >= 0
+                && disk.Status.Length >= prefix.Length + suffix.Length
+                && disk.Status.StartsWith(prefix, StringComparison.Ordinal)
+                && disk.Status.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                string vmName = disk.Status.Substring(prefix.Length, disk.Status.Length - prefix.Length - suffix.Length);
+                allowed = await guard.IsVmNameAllowedAsync(vmName, cancellationToken).ConfigureAwait(false);
+            }
+
+            result.Add(allowed
+                ? disk
+                : new HostDiskInfo
+                {
+                    Number = disk.Number,
+                    FriendlyName = disk.FriendlyName,
+                    SizeGiB = disk.SizeGiB,
+                    SizeBytes = disk.SizeBytes,
+                    UniqueId = disk.UniqueId,
+                    SerialNumber = disk.SerialNumber,
+                    Status = redactedStatus,
+                    IsOffline = disk.IsOffline,
+                    UsedBytes = disk.UsedBytes,
+                    VolumePaths = disk.VolumePaths,
+                    CanPassthrough = disk.CanPassthrough
+                });
+        }
+        return result;
+    }
 
     [McpServerTool(Name = "host_optical_drives", Title = "List Host Optical Drives", ReadOnly = true, OpenWorld = false)]
     [Description("List physical optical/DVD drives on the host.")]

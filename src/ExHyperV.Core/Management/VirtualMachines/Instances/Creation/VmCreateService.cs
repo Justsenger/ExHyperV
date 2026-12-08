@@ -123,6 +123,22 @@ namespace ExHyperV.Services
                 SR.VmCreate_HostDefaultDirectoryNotFound, kind: ApiErrorKind.NotFound);
         }
 
+        internal static string? GetDirectorySafeNameError(string? name)
+        {
+            if (VmEditService.GetNameError(name) is string emptyError)
+                return emptyError;
+            string raw = name!;
+            string trimmed = raw.Trim();
+            if (raw.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+                || raw.IndexOfAny(['\\', '/', ':']) >= 0
+                || trimmed is "." or ".."
+                || raw.EndsWith('.')
+                || raw.EndsWith(' ')
+                || trimmed.EndsWith('.'))
+                return SR.VmCreate_InvalidName;
+            return null;
+        }
+
         /// <summary>校验一台虚拟机的名称、代数、内存、磁盘和部分隔离选项，不创建资源。</summary>
         /// <param name="p">虚拟机创建参数；新磁盘目录留空时沿用虚拟机目录。</param>
         /// <returns>首个本地化校验错误；校验通过时为 null。</returns>
@@ -132,7 +148,7 @@ namespace ExHyperV.Services
             if (p.Generation is not (1 or 2)) return SR.VmCreate_GenerationMustBe1Or2;
             if (p.SwitchId == Guid.Empty) return SR.VmCreate_SwitchGuidAllZeros;
             if (p.SecureBootTemplateId == Guid.Empty) return SR.VmCreate_SecureBootTemplateGuidAllZeros;
-            if (VmEditService.GetNameError(p.Name) is string nameError)
+            if (GetDirectorySafeNameError(p.Name) is string nameError)
                 return nameError;
             if (p.DiskMode is < 0 or > 2)
                 return SR.VmCreate_InvalidDiskMode;
@@ -782,11 +798,20 @@ namespace ExHyperV.Services
             string baseName, string basePath, Func<string, Task<bool>> nameExists,
             Func<string, bool>? outputPathOccupied = null)
         {
+            if (GetDirectorySafeNameError(baseName) is string nameError)
+                throw new ArgumentException(nameError, nameof(baseName));
+            if (string.IsNullOrWhiteSpace(basePath))
+                throw new ArgumentException(SR.VmCreate_HostDefaultDirectoryNotFound, nameof(basePath));
+            string normalizedBase = Path.GetFullPath(basePath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             string candidate = baseName;
             int i = 2;
             while (true)
             {
-                string directory = Path.GetFullPath(Path.Combine(basePath, candidate));
+                string directory = Path.GetFullPath(Path.Combine(normalizedBase, candidate));
+                string? parent = Path.GetDirectoryName(directory)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (!string.Equals(parent, normalizedBase, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(Path.GetFileName(directory), candidate, StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException(SR.VmCreate_InvalidName, nameof(baseName));
                 // 前两项保留原有命名规则。最后的原子创建才决定归属，不能把
                 // Exists 查询当成预留；其他进程先建成时继续尝试下一个名称。
                 if (!Directory.Exists(directory) && !File.Exists(directory)

@@ -20,6 +20,10 @@
     <SelfContained Condition="'$(Configuration)' != 'Release'">false</SelfContained>
 
     <AllowedReferenceRelatedFileExtensions>.pdb;.pri;.dll.config;.exe.config</AllowedReferenceRelatedFileExtensions>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Debug omits PublishAot so it must not share or overwrite the Release NativeAOT packages.lock.json. -->
+    <NuGetLockFilePath Condition="'$(Configuration)' != 'Release'">$(BaseIntermediateOutputPath)packages.debug.lock.json</NuGetLockFilePath>
+    <RestoreLockedMode Condition="'$(Configuration)' != 'Release'">false</RestoreLockedMode>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>

@@ -129,7 +129,7 @@ foreach ($item in $Architecture) {
 
         & $msbuild $projectPath /restore /t:Publish /nologo /nr:false '/clp:ErrorsOnly;Summary' "/p:Configuration=Release" `
             "/p:UseArtifactsOutput=true" "/p:ArtifactsPath=$buildDirectory" "/p:Platform=$($definition.Platform)" `
-            "/p:Version=$Version" "/p:PublishAot=true" "/p:SelfContained=true" `
+            "/p:Version=$Version" "/p:RestoreLockedMode=true" `
             "/p:RuntimeIdentifier=$($definition.Runtime)" "/p:ExHyperVConsoleRuntime=$($definition.Runtime)" `
             "/p:DebugType=none" "/p:DebugSymbols=false" "/p:PublishDir=$publishDirectory"
         if ($LASTEXITCODE -ne 0) {
@@ -155,7 +155,7 @@ foreach ($item in $Architecture) {
         Copy-Item -Path (Join-Path $publishDirectory '*') -Destination $stagePublish -Recurse -Force
 
         $toolProject = Join-Path $repoRoot '.github/build/winui-publish/WinUI.Publish.csproj'
-        & $msbuild $toolProject /restore /t:Build /nologo /nr:false /v:q /p:Configuration=Release /p:UseArtifactsOutput=true "/p:ArtifactsPath=$buildDirectory/tool"
+        & $msbuild $toolProject /restore /t:Build /nologo /nr:false /v:q /p:Configuration=Release /p:RestoreLockedMode=true /p:UseArtifactsOutput=true "/p:ArtifactsPath=$buildDirectory/tool"
         if ($LASTEXITCODE -ne 0) {
             throw "Native archive tool build failed for $item"
         }

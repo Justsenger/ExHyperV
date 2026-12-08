@@ -95,6 +95,26 @@ public sealed class VmScopeGuard
         return false;
     }
 
+    internal async Task<bool> IsVmNameAllowedAsync(string? vmName, CancellationToken cancellationToken = default)
+    {
+        if (!IsRestricted) return true;
+        if (string.IsNullOrWhiteSpace(vmName)) return false;
+        string candidate = vmName.Trim();
+        foreach (string pattern in allowedNamePatterns)
+        {
+            if (MatchesWildcard(candidate, pattern))
+                return true;
+        }
+        foreach (Guid id in allowedIds)
+        {
+            string? resolved = await resolveVmName(id, cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(resolved)
+                && string.Equals(resolved.Trim(), candidate, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
     public async Task DemandVmIdAsync(Guid vmId, CancellationToken cancellationToken = default)
     {
         if (!IsRestricted) return;

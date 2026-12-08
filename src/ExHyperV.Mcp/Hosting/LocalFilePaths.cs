@@ -103,6 +103,7 @@ internal static class LocalFilePaths
                     creation.Path = ValidateIsoSource(creation.Path, allowedIsoRoots);
                 else if (!string.IsNullOrWhiteSpace(creation.Path))
                     creation.Path = Normalize(creation.Path);
+                ValidateCreationName(creation.Name, hasSandbox);
                 if (!string.IsNullOrEmpty(creation.IsoPath))
                     creation.IsoPath = hasSandbox
                         ? ValidateIsoSource(creation.IsoPath, allowedIsoRoots)
@@ -119,6 +120,15 @@ internal static class LocalFilePaths
                     creation.OpenHclIgvmPath = hasSandbox
                         ? ValidateIsoSource(creation.OpenHclIgvmPath, allowedIsoRoots)
                         : Normalize(creation.OpenHclIgvmPath);
+                if (hasSandbox && !string.IsNullOrWhiteSpace(creation.Name))
+                {
+                    ValidateIsoSource(Path.Combine(creation.Path, creation.Name), allowedIsoRoots);
+                    if (creation.DiskMode == 0 || (creation.DiskMode == 1 && creation.CreateDifferencingDisk))
+                    {
+                        ValidateIsoSource(creation.GetNewDiskDirectory(creation.Name), allowedIsoRoots);
+                        ValidateIsoSource(creation.GetDiskPath(creation.Name)!, allowedIsoRoots);
+                    }
+                }
                 return creation;
 
             case VmStorageAddRequest addReq:
@@ -297,6 +307,23 @@ internal static class LocalFilePaths
             catch (DirectoryNotFoundException) { return; }
             if (end < 0) break;
             start = end + 1;
+        }
+    }
+
+    private static void ValidateCreationName(string? name, bool hasSandbox)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return;
+        string trimmed = name.Trim();
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || name.IndexOfAny(['\\', '/', ':']) >= 0
+            || trimmed is "." or ".."
+            || name.EndsWith('.')
+            || name.EndsWith(' ')
+            || trimmed.EndsWith('.'))
+        {
+            throw new UnauthorizedAccessException(
+                hasSandbox ? L.Format("Iso_PathNotAllowed", name) : L.Format("Local_DriveRequired", name));
         }
     }
 }

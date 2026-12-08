@@ -19,7 +19,7 @@ if ($NativeArchiveToolPath) {
     if (!(Test-Path -LiteralPath $toolDll)) { throw "Prebuilt native archive tool was not found: $toolDll" }
 } else {
     $tool = Join-Path $repo '.github/build/winui-publish/WinUI.Publish.csproj'
-    & $MSBuild $tool /restore /t:Build /nologo /nr:false /v:q /p:Configuration=Release /p:UseArtifactsOutput=true "/p:ArtifactsPath=$WorkDirectory/tool"
+    & $MSBuild $tool /restore /t:Build /nologo /nr:false /v:q /p:Configuration=Release /p:RestoreLockedMode=true /p:UseArtifactsOutput=true "/p:ArtifactsPath=$WorkDirectory/tool"
     if ($LASTEXITCODE) { throw "Native archive tool build failed" }
     $toolDll = Join-Path $WorkDirectory 'tool/bin/WinUI.Publish/release/WinUI.Publish.dll'
 }

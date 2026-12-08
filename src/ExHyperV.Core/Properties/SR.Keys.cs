@@ -2745,6 +2745,8 @@ internal static partial class SR
     internal static string VmCreate_HostDefaultDirectoryNotFound => Get(nameof(VmCreate_HostDefaultDirectoryNotFound));
     /// <summary>磁盘模式无效，请选择新建、使用已有磁盘或暂不挂接。</summary>
     internal static string VmCreate_InvalidDiskMode => Get(nameof(VmCreate_InvalidDiskMode));
+    /// <summary>虚拟机名称不能包含路径分隔符、冒号或非法文件名字符。</summary>
+    internal static string VmCreate_InvalidName => Get(nameof(VmCreate_InvalidName));
     /// <summary>网卡创建失败。</summary>
     internal static string VmCreate_NetworkAdapterFailed => Get(nameof(VmCreate_NetworkAdapterFailed));
     /// <summary>宿主未提供安全启动配置属性，无法完成请求的配置。</summary>
@@ -2763,6 +2765,8 @@ internal static partial class SR
     internal static string VmDelete_RecoveryDirectoryCleanupFailed => Get(nameof(VmDelete_RecoveryDirectoryCleanupFailed));
     /// <summary>恢复导出任务状态未确认，已保留其工作目录。</summary>
     internal static string VmDelete_RecoveryExportStatusUnconfirmed => Get(nameof(VmDelete_RecoveryExportStatusUnconfirmed));
+    /// <summary>目标路径存在未受信任内容或重解析点，无法恢复虚拟机配置：{0}</summary>
+    internal static string VmDelete_RestoreTargetUnsafe(object? arg0) => Format(nameof(VmDelete_RestoreTargetUnsafe), arg0);
     /// <summary>：清理期间发现未批准删除的内容，已保留。</summary>
     internal static string VmDelete_UnapprovedContentRetained => Get(nameof(VmDelete_UnapprovedContentRetained));
     /// <summary>注销操作的最终结果尚未确认，未继续处理相关文件。</summary>

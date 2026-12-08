@@ -10,7 +10,7 @@
       <_ResourceWork>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'packed'))</_ResourceWork>
     </PropertyGroup>
     <MakeDir Directories="$(_ResourceWork)" />
-    <Exec Command="&quot;$(MSBuildBinPath)\MSBuild.exe&quot; &quot;$(_ResourceToolProject)&quot; /restore /t:Build /nologo /v:q /nr:false /p:Configuration=Release /p:UseArtifactsOutput=true &quot;/p:ArtifactsPath=$(_ResourceWork)/tool&quot;" />
+    <Exec Command="&quot;$(MSBuildBinPath)\MSBuild.exe&quot; &quot;$(_ResourceToolProject)&quot; /restore /t:Build /nologo /v:q /nr:false /p:Configuration=Release /p:RestoreLockedMode=true /p:UseArtifactsOutput=true &quot;/p:ArtifactsPath=$(_ResourceWork)/tool&quot;" />
   </Target>
   <Target Name="CompressDesktopResources" DependsOnTargets="BuildResourceCompressionTool" Condition="'@(BrotliResource)' != ''"
           Inputs="%(BrotliResource.FullPath);$(_ResourceToolProject);$(_ResourceCompressionInputs)"

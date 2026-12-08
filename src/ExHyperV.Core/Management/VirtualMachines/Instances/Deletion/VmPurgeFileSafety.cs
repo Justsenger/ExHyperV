@@ -76,14 +76,175 @@ internal static class VmPurgeFileSafety
         return new(files.Values.ToArray(), directories.ToArray(), retained);
     }
 
+    private static IOException ReparseRejected(string path)
+    {
+        var error = new IOException(SR.Vm_ConfigCleanupReparsePointSkipped(path));
+        error.Data["ExHyperV.ReparseRejected"] = true;
+        return error;
+    }
+
+    private static bool IsReparseRejection(Exception error) =>
+        error is IOException && error.Data["ExHyperV.ReparseRejected"] is true;
+
     internal static void EnsureNoReparse(string path)
     {
         string full = Path.GetFullPath(path);
         for (string? part = full; part != null; part = Path.GetDirectoryName(part))
         {
             if ((File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException(SR.Vm_ConfigCleanupReparsePointSkipped(part));
+                throw ReparseRejected(part);
         }
+    }
+
+    internal static void EnsureNoReparseAncestors(string path)
+    {
+        string full = Path.GetFullPath(path);
+        for (string? part = full; part != null; part = Path.GetDirectoryName(part))
+        {
+            try
+            {
+                if ((File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
+                    throw ReparseRejected(part);
+            }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+        }
+    }
+
+    internal static IReadOnlyList<string> EnumerateFilesNoReparse(string root)
+    {
+        string fullRoot = Path.GetFullPath(root);
+        EnsureNoReparse(fullRoot);
+        var files = new List<string>();
+        var pending = new Stack<string>();
+        pending.Push(fullRoot);
+        while (pending.TryPop(out string? directory))
+        {
+            EnsureNoReparse(directory);
+            foreach (string entry in Directory.GetFileSystemEntries(directory))
+            {
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw ReparseRejected(entry);
+                if ((attributes & FileAttributes.Directory) != 0)
+                    pending.Push(entry);
+                else
+                    files.Add(Path.GetFullPath(entry));
+            }
+        }
+        return files;
+    }
+
+    internal static void CreateDirectoryNoReparse(string directory)
+    {
+        string full = Path.GetFullPath(directory);
+        EnsureNoReparseAncestors(full);
+        string? root = Path.GetPathRoot(full);
+        if (string.IsNullOrEmpty(root))
+            throw new IOException(SR.VmDelete_RestoreTargetUnsafe(full));
+        string current = root;
+        string relative = full[root.Length..];
+        foreach (string segment in relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, segment);
+            try
+            {
+                FileAttributes existing = File.GetAttributes(current);
+                if ((existing & FileAttributes.ReparsePoint) != 0)
+                    throw ReparseRejected(current);
+                if ((existing & FileAttributes.Directory) == 0)
+                    throw new IOException(SR.VmDelete_RestoreTargetUnsafe(current));
+            }
+            catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+            {
+                Directory.CreateDirectory(current);
+                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                    throw ReparseRejected(current);
+            }
+        }
+    }
+
+    internal static async Task CopyFileNoReparseAsync(string sourcePath, string targetPath)
+    {
+        string fullSource = Path.GetFullPath(sourcePath);
+        string fullTarget = Path.GetFullPath(targetPath);
+        Exception? lastError = null;
+        for (int attempt = 0; attempt < 6; attempt++)
+        {
+            try
+            {
+                EnsureNoReparse(fullSource);
+                var sourceIdentity = VmPurgeDiskProtection.IdentifyFile(fullSource);
+                if (!sourceIdentity.HasData)
+                    throw new IOException(sourceIdentity.Success ? SR.Vm_ConfigCleanupReparsePointSkipped(fullSource) : sourceIdentity.Error);
+
+                EnsureNoReparseAncestors(fullTarget);
+                var targetIdentity = VmPurgeDiskProtection.IdentifyFile(fullTarget);
+                if (!targetIdentity.Success)
+                    throw new IOException(targetIdentity.Error);
+
+                File.Copy(fullSource, fullTarget, overwrite: true);
+                EnsureNoReparse(fullTarget);
+                return;
+            }
+            catch (IOException ex) when (IsReparseRejection(ex)) { throw; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                lastError = ex;
+                await Task.Delay(250).ConfigureAwait(false);
+            }
+        }
+
+        throw new IOException($"Cannot restore configuration file: {fullTarget}", lastError);
+    }
+
+    internal static async Task<bool> DeleteDirectoryTreeNoReparseAsync(string root)
+    {
+        string fullRoot = Path.GetFullPath(root);
+        for (int attempt = 0; attempt < 6; attempt++)
+        {
+            try
+            {
+                if (!Directory.Exists(fullRoot))
+                    return true;
+                EnsureNoReparseAncestors(fullRoot);
+                var directories = new List<string>();
+                var pending = new Stack<string>();
+                pending.Push(fullRoot);
+                while (pending.TryPop(out string? directory))
+                {
+                    EnsureNoReparse(directory);
+                    directories.Add(directory);
+                    foreach (string entry in Directory.GetFileSystemEntries(directory))
+                    {
+                        FileAttributes attributes = File.GetAttributes(entry);
+                        if ((attributes & FileAttributes.ReparsePoint) != 0)
+                            throw ReparseRejected(entry);
+                        if ((attributes & FileAttributes.Directory) != 0)
+                            pending.Push(entry);
+                        else
+                        {
+                            var identity = VmPurgeDiskProtection.IdentifyFile(entry);
+                            if (identity.HasData)
+                                File.Delete(entry);
+                            else if (!identity.Success)
+                                throw new IOException(identity.Error);
+                        }
+                    }
+                }
+                foreach (string directory in directories.OrderByDescending(static dir => dir.Length))
+                {
+                    EnsureNoReparse(directory);
+                    Directory.Delete(directory, recursive: false);
+                }
+                return true;
+            }
+            catch (DirectoryNotFoundException) { return true; }
+            catch (FileNotFoundException) { return true; }
+            catch (IOException ex) when (IsReparseRejection(ex)) { return false; }
+            catch { await Task.Delay(250).ConfigureAwait(false); }
+        }
+        return false;
     }
 
     internal static async Task<ApiResponse> DeleteFileAsync(VmPurgeDiskFile expected)
