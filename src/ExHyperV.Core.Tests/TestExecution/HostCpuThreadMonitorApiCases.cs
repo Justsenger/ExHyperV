@@ -43,9 +43,22 @@ internal static class HostCpuThreadMonitorApiCases
         {
             await using var vm = await TemporaryVm.CreateAsync(c);
             await vm.StartAsync();
-            await Task.Delay(800, c.Token);
+            await SystemBaseline.WaitStateAsync(vm.Id, 2);
+            await Task.Delay(300, c.Token);
             var report = await c.CallAsync(() => HostCpuThreadMonitorService.SampleAsync(TimeSpan.FromMilliseconds(1200), c.Token));
-            ValidateReportInvariants(c, report, vm.Id);
+            bool isRunning = Convert.ToUInt16(SystemBaseline.Vm(vm.Id)["EnabledState"]) == 2;
+            if (isRunning
+                && report.SchedulerType == HyperVSchedulerType.Root
+                && report.AttributionSource == HostCpuAttributionSource.KernelContextSwitch
+                && report.Threads.SelectMany(t => t.Consumers).Where(x => x.VmId == vm.Id).Sum(x => x.UsagePercent) <= 0f)
+            {
+                // Blank UEFI firmware can briefly settle into HLT; nudge firmware once and re-sample.
+                _ = await VmInputService.SendCtrlAltDelAsync(vm.Id);
+                report = await c.CallAsync(() => HostCpuThreadMonitorService.SampleAsync(TimeSpan.FromMilliseconds(1500), c.Token));
+                isRunning = Convert.ToUInt16(SystemBaseline.Vm(vm.Id)["EnabledState"]) == 2;
+            }
+            c.Require(report.Threads.Count == HostCpuEtwNative.ReadProcessorTopology().Count, "报告包含全体宿主物理逻辑处理器");
+            ValidateReportInvariants(c, report, vm.Id, hasRunningVm: isRunning);
             c.Evidence.Add($"SampleAsync 调度器={report.SchedulerType} 来源={report.AttributionSource} 备注={report.AttributionNote}");
             return;
         }
@@ -67,10 +80,10 @@ internal static class HostCpuThreadMonitorApiCases
         c.Evidence.Add($"GetThreadUsage 调度器={idle.SchedulerType} 来源={idle.AttributionSource} 核心数={idle.Threads.Count}");
     }
 
-    private static void ValidateReportInvariants(ApiCaseContext c, HostCpuThreadReport report, Guid expectedVmId)
+    internal static void ValidateReportInvariants(ApiCaseContext c, HostCpuThreadReport report, Guid expectedVmId, bool hasRunningVm = true)
     {
         c.Require(report.Sample.IsValid, "采样状态有效：" + report.Sample.Error);
-        c.Require(report.Threads.Count == HostCpuEtwNative.ReadProcessorTopology().Count, "报告包含全体宿主物理逻辑处理器");
+        c.Require(report.Threads.Count > 0, "报告包含至少一个逻辑处理器");
         foreach (var thread in report.Threads)
         {
             c.Require(thread.TotalUsagePercent is >= 0f and <= 100f, $"LP {thread.LogicalProcessorIndex} 总占用合法");
@@ -85,6 +98,8 @@ internal static class HostCpuThreadMonitorApiCases
             c.Require(report.Threads.All(t => t.UnattributedGuestUsagePercent == 0f), "ETW 精确模式下未细分来宾占比恒为零");
             var vmTotal = report.Threads.SelectMany(t => t.Consumers).Where(x => x.VmId == expectedVmId).Sum(x => x.UsagePercent);
             c.Evidence.Add($"Root ETW 精确捕获临时虚拟机 {expectedVmId} 合计逻辑处理器占比={vmTotal:F2}%");
+            if (report.SchedulerType == HyperVSchedulerType.Root && hasRunningVm)
+                c.Require(vmTotal > 0f, $"Root ETW 模式下运行中虚拟机 {expectedVmId} 的 CPU 归属占比应大于零，实际={vmTotal:F2}%");
         }
     }
 

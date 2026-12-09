@@ -10185,7 +10185,8 @@
     "expected": "仅 RdpEnhanced 开放 AudioOutput 与 AudioInput，格式匹配且通道就绪时封装 12 字节帧头并投递 PCM，断线后复位不可用",
     "requirements": [
       "inputs",
-      "lifecycle"
+      "lifecycle",
+      "audio"
     ],
     "recovery": [
       "释放连接和全部订阅。"

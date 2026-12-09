@@ -39,7 +39,8 @@ public sealed class ArchitectureTests
                 .ToHashSet(StringComparer.Ordinal);
             bool isWindowsIntegration = type == typeof(WindowsIntegrationTests)
                 || type == typeof(WmiInteropTests)
-                || type == typeof(DesktopConsoleGraphicsTests);
+                || type == typeof(DesktopConsoleGraphicsTests)
+                || type == typeof(FreeRdpVmConnectNegotiationTests);
             string requiredCategory = isWindowsIntegration ? "WindowsIntegration" : "Regression";
             string otherSuiteCategory = isWindowsIntegration ? "Regression" : "WindowsIntegration";
             Assert.IsTrue(categories.Contains(requiredCategory),

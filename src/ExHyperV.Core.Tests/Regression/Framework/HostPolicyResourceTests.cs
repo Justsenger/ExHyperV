@@ -1,4 +1,5 @@
 using ExHyperV.Core.Tests.ResourceInspection;
+using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -20,5 +21,21 @@ public sealed class HostPolicyResourceTests
     {
         var error = Assert.Throws<InvalidOperationException>(() => ResourceProbes.EvaluateAssignmentPolicy(ApiResponse<bool>.Fail("读取失败")));
         StringAssert.Contains(error.Message, "读取失败");
+    }
+
+    [TestMethod]
+    public void ConsoleAudioProbeVerifiesBidirectionalBackendsAndNativeBridge()
+    {
+        var ready = ResourceProbes.InspectConsoleAudio(hasNativeBridge: () => true);
+        Assert.AreEqual(InspectionStatus.Ready, ready.Status, ready.Detail);
+        StringAssert.Contains(ready.Detail, ConsoleService.RdpEnhancedBackendId);
+
+        var noAudio = ResourceProbes.InspectConsoleAudio(
+            backends: [new ConsoleBackendInfo(ConsoleService.RdpBasicBackendId, "RDP Basic", ConsoleCapabilities.Video | ConsoleCapabilities.Input)],
+            hasNativeBridge: () => true);
+        Assert.AreEqual(InspectionStatus.Missing, noAudio.Status);
+
+        var missingBridge = ResourceProbes.InspectConsoleAudio(hasNativeBridge: () => false);
+        Assert.AreEqual(InspectionStatus.Missing, missingBridge.Status);
     }
 }

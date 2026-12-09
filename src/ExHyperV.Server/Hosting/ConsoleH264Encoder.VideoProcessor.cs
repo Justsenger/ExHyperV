@@ -89,6 +89,12 @@ internal sealed unsafe partial class ConsoleH264Encoder
                 if (shared.IsLeased)
                 {
                     if (!EnsureInputTexture()) return false;
+                    if (!shared.MarkReadSubmitted())
+                    {
+                        processorStatus = "LeasedSurfaceExpired";
+                        skippedGpuFrame = true;
+                        return false;
+                    }
                     // Finish reading the guest slot before the video processor or encoder can retain it.
                     ((delegate* unmanaged[Stdcall]<nint, nint, nint, void>)Slot(d3dContext, 47))(
                         d3dContext, uploadTexture, input);

@@ -83,13 +83,35 @@ public sealed class AutomationTests
     public void SelectionRequiresResourcesAndExplicitRebootOptIn()
     {
         string reboot = TestPlanner.Catalog.First(RebootApiCases.Supports).Id;
-        TestOption Option(string id, bool eligible) => new(id, "组", id, "", eligible, [], "", "", [], [], true, "", [], []);
-        var plan = new TestPlan("resource", true, null, "", [Option("ready", true), Option("missing", false), Option(reboot, true)]);
+        TestOption Option(string id, bool eligible, params string[] reasons) => new(id, "组", id, "", eligible, reasons, "", "", [], [], true, "", [], []);
+        var plan = new TestPlan("resource", true, null, "", [Option("ready", true), Option("missing", false, "缺少测试硬件"), Option(reboot, true)]);
         var request = Request(Path.GetTempPath());
         CollectionAssert.AreEqual(new[] { "ready" }, AutomatedRun.Select(plan, request));
         CollectionAssert.AreEqual(new[] { "ready", reboot }, AutomatedRun.Select(plan, request with { IncludeRebootTests = true }));
-        CollectionAssert.AreEqual(Array.Empty<string>(), AutomatedRun.Select(plan, request with { CheckIds = ["missing"] }));
+        CollectionAssert.AreEqual(new[] { "ready" }, AutomatedRun.Select(plan, request with { CheckIds = ["ready"] }));
+        CollectionAssert.AreEqual(new[] { "ready", reboot }, AutomatedRun.Select(plan, request with { IncludeRebootTests = true, CheckIds = ["ready", reboot] }));
+
+        // Explicit CheckIds must NEVER silently drop ineligible hardware items or opt-in reboot items even when mixed with ready stub items.
+        Assert.ThrowsExactly<InvalidDataException>(() => AutomatedRun.Select(plan, request with { CheckIds = [] }));
+        Assert.ThrowsExactly<InvalidDataException>(() => AutomatedRun.Select(plan, request with { CheckIds = ["missing"] }));
+        var mixedHardware = Assert.ThrowsExactly<InvalidDataException>(() => AutomatedRun.Select(plan, request with { CheckIds = ["ready", "missing"] }));
+        StringAssert.Contains(mixedHardware.Message, "missing");
+        var mixedReboot = Assert.ThrowsExactly<InvalidDataException>(() => AutomatedRun.Select(plan, request with { CheckIds = ["ready", reboot] }));
+        StringAssert.Contains(mixedReboot.Message, reboot);
         Assert.ThrowsExactly<InvalidDataException>(() => AutomatedRun.Select(plan, request with { CheckIds = ["gone"] }));
+    }
+
+    [TestMethod]
+    public void ExplicitCheckIdsRejectSilentRuntimeSkipsEvenWhenOtherChecksPass()
+    {
+        var fullRequest = Request(Path.GetTempPath());
+        var targetedRequest = fullRequest with { CheckIds = ["stub-pass", "hw-skip"] };
+        var mixedResult = State(fullRequest) with { Passed = 1, Failed = 0, Skipped = 1 };
+
+        Assert.AreEqual("completed", AutomatedRun.DetermineOutcome(fullRequest, mixedResult));
+        Assert.AreEqual("blocked", AutomatedRun.DetermineOutcome(targetedRequest, mixedResult));
+        Assert.AreEqual("completed", AutomatedRun.DetermineOutcome(targetedRequest, mixedResult with { Skipped = 0 }));
+        Assert.AreEqual("failed", AutomatedRun.DetermineOutcome(targetedRequest, mixedResult with { Failed = 1 }));
     }
 
     [TestMethod]

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using ExHyperV.Core.Tests.TestExecution;
 using ExHyperV.Models;
 using ExHyperV.Properties;
 using ExHyperV.Services;
@@ -390,5 +391,44 @@ public sealed class HostCpuThreadMonitorTests
             HostCpuThreadMonitorService.SampleAsync(TimeSpan.FromMilliseconds(-50)));
         await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() =>
             HostCpuThreadMonitorService.SampleAsync(TimeSpan.FromMinutes(2)));
+    }
+
+    [TestMethod]
+    [TestCategory("OperationQuery")]
+    public void ValidateReportInvariants_RequiresPositiveVmTotalOnlyWhenRootEtwHasRunningVm()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var vmId = Guid.NewGuid();
+        var topology = new LogicalProcessorTopologyItem[] { new(0, 0, 0, CpuCoreType.Performance) };
+        var vms = new[] { new VmProcessDescriptor(vmId, "temp-vm", true, 1000, null, null) };
+        var processes = new Dictionary<int, ProcessSnapshotItem>
+        {
+            [1000] = new(1000, 10, "vmwp.exe"),
+            [1001] = new(1001, 1000, "vmmem"),
+            [500] = new(500, 1, "System")
+        };
+
+        HostCpuThreadReport BuildReport(HyperVSchedulerType scheduler, long vmTicks)
+        {
+            var pidTicks = new Dictionary<(int Lp, uint Pid), long> { [(0, 500)] = 2_000_000 };
+            if (vmTicks > 0) pidTicks[(0, 1001)] = vmTicks;
+            var window = new EtwHarvestWindow(0, 10_000_000, 10_000_000, 0, 0,
+                new Dictionary<int, long>(), pidTicks,
+                new Dictionary<(int Lp, uint Tid), long>(), new Dictionary<uint, uint>());
+            return HostCpuThreadAggregator.BuildFromKernelContextSwitch(
+                scheduler, topology, vms, processes, new Dictionary<int, int>(), window, now);
+        }
+
+        ApiCaseContext NewContext() => new(Path.GetTempPath(), CancellationToken.None);
+
+        // Root ETW with running VM and positive vmTotal -> passes
+        HostCpuThreadMonitorApiCases.ValidateReportInvariants(NewContext(), BuildReport(HyperVSchedulerType.Root, 1_500_000), vmId, hasRunningVm: true);
+
+        // Root ETW with running VM and zero vmTotal -> fails
+        Assert.ThrowsExactly<ApiCheckFailureException>(() =>
+            HostCpuThreadMonitorApiCases.ValidateReportInvariants(NewContext(), BuildReport(HyperVSchedulerType.Root, 0), vmId, hasRunningVm: true));
+
+        // Root ETW with NO running VM and zero vmTotal -> passes (does not break idle hosts)
+        HostCpuThreadMonitorApiCases.ValidateReportInvariants(NewContext(), BuildReport(HyperVSchedulerType.Root, 0), vmId, hasRunningVm: false);
     }
 }

@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using ExHyperV.Core.Tests.TestExecution;
+using ExHyperV.Services;
 using ExHyperV.Tools;
 
 namespace ExHyperV.Core.Tests.ResourceInspection;
@@ -64,7 +65,7 @@ internal static partial class ResourceProbes
                         ? Ready(rid + " 桥接库已打包，建立连接时验证加载与协议") : Missing("原生组件压缩包缺少桥接库。");
                 }
             case "console-audio":
-                return Missing("当前 Core 的两个 RDP 后端均未提供音频输入通道。");
+                return InspectConsoleAudio();
             case "capture-api":
                 return PacketCaptureAvailability.Inspect();
             case "nvme-hardware":
@@ -79,5 +80,51 @@ internal static partial class ResourceProbes
                     ? Ready("开机续跑可用，所选宿主测试将自动重启。") : Missing("计划任务服务尚未运行。");
             default: throw new ArgumentException("未知的资源检查项：" + id);
         }
+    }
+
+    internal static ResourceResult InspectConsoleAudio(
+        IReadOnlyList<ConsoleBackendInfo>? backends = null,
+        Func<string, IConsoleConnection>? createConnection = null,
+        Func<bool>? hasNativeBridge = null)
+    {
+        var catalog = backends ?? ConsoleService.GetBackends();
+        var factory = createConnection ?? (backendId => ConsoleService.CreateConnection(new ConsoleConnectionOptions { VmId = Guid.NewGuid() }, backendId));
+        var bridgeCheck = hasNativeBridge ?? HasNativeConsoleBridge;
+
+        const ConsoleCapabilities requiredAudio = ConsoleCapabilities.AudioOutput | ConsoleCapabilities.AudioInput;
+        var audioBackends = catalog.Where(b => (b.Capabilities & requiredAudio) == requiredAudio).ToArray();
+        if (audioBackends.Length == 0)
+            return Missing("当前 Core 的控制台后端均未声明双向音频能力。");
+
+        var basic = catalog.FirstOrDefault(b => b.BackendId == ConsoleService.RdpBasicBackendId);
+        if (basic is not null && (basic.Capabilities & (ConsoleCapabilities.AudioOutput | ConsoleCapabilities.AudioInput)) != ConsoleCapabilities.None)
+            return Missing("RdpBasic 后端不应声明音频能力。");
+
+        using (var enhanced = factory(audioBackends[0].BackendId))
+        {
+            if (enhanced.AudioOutput is null || enhanced.AudioInput is null)
+                return Missing($"后端 {audioBackends[0].BackendId} 未在连接对象上开放双向音频输出与输入通道。");
+        }
+
+        if (basic is not null)
+        {
+            using var basicConnection = factory(basic.BackendId);
+            if (basicConnection.AudioOutput is not null || basicConnection.AudioInput is not null)
+                return Missing("RdpBasic 连接对象不应开放音频输出或输入通道。");
+        }
+
+        if (!bridgeCheck())
+            return Missing("当前架构缺少 FreeRDP 原生桥接库，无法承载实机控制台音频通道。");
+
+        return Ready($"双向音频通道就绪（{string.Join("、", audioBackends.Select(b => b.BackendId))}）");
+    }
+
+    private static bool HasNativeConsoleBridge()
+    {
+        string rid = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "win-arm64" : "win-x64";
+        using var package = typeof(ConsoleService).Assembly.GetManifestResourceStream($"ExHyperV.ConsoleNative.{rid}.zip");
+        if (package is null) return false;
+        using var zip = new System.IO.Compression.ZipArchive(package, System.IO.Compression.ZipArchiveMode.Read);
+        return zip.Entries.Any(v => v.Name == "ExHyperV.FreeRdp.dll" && v.Length > 0);
     }
 }

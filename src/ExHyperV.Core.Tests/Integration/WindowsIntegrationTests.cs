@@ -1,4 +1,5 @@
 using System.Text;
+using ExHyperV.Core.Tests.ResourceInspection;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
@@ -30,6 +31,15 @@ public sealed class WindowsIntegrationTests
     [TestMethod]
     [TestCategory("OperationResource")]
     public void FreeRdp_MultiRegionFramesReconstructAndSurviveProducerShutdown() => ConsoleNativeFrameChecks.Run();
+
+    [TestMethod]
+    [TestCategory("OperationResource")]
+    public void ConsoleAudioProbe_ReportsReadyWithRealCoreAndPackagedNativeBridge()
+    {
+        var result = ResourceProbes.InspectConsoleAudio();
+        Assert.AreEqual(InspectionStatus.Ready, result.Status, result.Detail);
+        StringAssert.Contains(result.Detail, ConsoleService.RdpEnhancedBackendId);
+    }
 
     [TestMethod]
     [TestCategory("OperationResource")]

@@ -129,8 +129,11 @@ internal static class AutomatedRun
             if (report.Error is not null || state.Unexecuted > 0)
                 throw new IOException(report.Error ?? "前序中断留下尚未调用的测试项，需先核对恢复记录。");
             await TemplatePowerLease.RestoreAsync(root);
-            Save(state.Failed > 0 ? "failed" : state.Passed > 0 ? "completed" : "blocked",
-                $"通过 {state.Passed}，失败 {state.Failed}，环境跳过 {state.Skipped}，条件缺项 {state.Omitted}。");
+            string outcome = DetermineOutcome(request, state);
+            string summary = request.CheckIds is { Length: > 0 } && state.Skipped > 0 && state.Failed == 0
+                ? $"定向指定的检查点存在 {state.Skipped} 项环境跳过，禁止绿灯通过，通过 {state.Passed}，失败 {state.Failed}，条件缺项 {state.Omitted}。"
+                : $"通过 {state.Passed}，失败 {state.Failed}，环境跳过 {state.Skipped}，条件缺项 {state.Omitted}。";
+            Save(outcome, summary);
             finished = true;
             return state.Status == "completed" ? 0 : 1;
         }
@@ -175,14 +178,43 @@ internal static class AutomatedRun
 
     internal static bool IsTerminal(string status) => status is "completed" or "failed" or "blocked" or "needs-recovery";
 
+    internal static string DetermineOutcome(AutomatedRequest request, AutomatedStatus state)
+    {
+        if (state.Failed > 0) return "failed";
+        if (request.CheckIds is { Length: > 0 } && state.Skipped > 0) return "blocked";
+        return state.Passed > 0 ? "completed" : "blocked";
+    }
+
     internal static string[] Select(TestPlan plan, AutomatedRequest request)
     {
         var explicitIds = request.CheckIds?.ToHashSet(StringComparer.Ordinal);
-        if (explicitIds is not null && explicitIds.Any(id => !plan.Items.Any(i => i.Id == id)))
-            throw new InvalidDataException("指定的测试编号已离开当前清单。");
         var rebootIds = TestPlanner.Catalog.Where(RebootApiCases.Supports).Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
-        return plan.Items.Where(i => i.Eligible && (explicitIds is null || explicitIds.Contains(i.Id))
-            && (request.IncludeRebootTests || !rebootIds.Contains(i.Id))).Select(i => i.Id).ToArray();
+        if (explicitIds is not null)
+        {
+            if (explicitIds.Count == 0)
+                throw new InvalidDataException("指定的测试编号不能为空。");
+            var unknown = explicitIds.Where(id => !plan.Items.Any(i => i.Id == id)).ToArray();
+            if (unknown.Length > 0)
+                throw new InvalidDataException($"指定的测试编号已离开当前清单：{string.Join("、", unknown)}。");
+            var blocked = new List<string>();
+            foreach (var item in plan.Items.Where(i => explicitIds.Contains(i.Id)))
+            {
+                if (!item.Eligible)
+                {
+                    string detail = item.Reasons.Length > 0 ? string.Join("，", item.Reasons) : "资源或执行条件尚未就绪";
+                    blocked.Add($"{item.Id}（{detail}）");
+                }
+                else if (!request.IncludeRebootTests && rebootIds.Contains(item.Id))
+                {
+                    blocked.Add($"{item.Id}（需显式启用宿主重启测试）");
+                }
+            }
+            if (blocked.Count > 0)
+                throw new InvalidDataException($"定向指定的检查点存在不可执行项，禁止静默跳过：{string.Join("，", blocked)}。");
+            return plan.Items.Where(i => explicitIds.Contains(i.Id)).Select(i => i.Id).ToArray();
+        }
+        return plan.Items.Where(i => i.Eligible && (request.IncludeRebootTests || !rebootIds.Contains(i.Id)))
+            .Select(i => i.Id).ToArray();
     }
 
     internal static ApiTestReport ReadOwnedReport(AutomatedRequest request, AutomatedStatus state)

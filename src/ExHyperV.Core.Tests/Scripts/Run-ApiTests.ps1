@@ -26,6 +26,22 @@ try {
         $html = $client.DownloadString($base + '/')
         $nonce = [regex]::Match($html, '<script nonce="([A-F0-9]+)">').Groups[1].Value
         if (!$nonce) { throw '测试页面校验令牌缺失。' }
+        if ($CheckId) {
+            $planById = @{}
+            foreach ($planItem in @($resources.plan.items)) { $planById[$planItem.id] = $planItem }
+            $unknown = @($CheckId | Where-Object { !$planById.ContainsKey($_) })
+            if ($unknown.Count -gt 0) {
+                throw ('指定的检查点不在当前清单中：' + ($unknown -join '、') + '。')
+            }
+            $ineligible = @($CheckId | Where-Object { !$planById[$_].eligible } | ForEach-Object {
+                $item = $planById[$_]
+                $reason = if (@($item.reasons).Count -gt 0) { (@($item.reasons) -join '，') } else { '资源或执行条件尚未就绪' }
+                '{0}（{1}）' -f $_, $reason
+            })
+            if ($ineligible.Count -gt 0) {
+                throw ('定向指定的检查点存在条件未就绪项，禁止静默跳过：' + ($ineligible -join '，') + '。')
+            }
+        }
         [string[]]$ids = if ($CheckId) { @($CheckId) } else { @($resources.plan.items | Where-Object eligible | ForEach-Object id) }
         if ($ids.Count -eq 0) { throw '本轮可执行检查点为零，请查看资源条件及准备缺项。' }
         $body = @{ resourceRunId = $resources.runId; requestId = [guid]::NewGuid().ToString(); checkIds = $ids } | ConvertTo-Json -Compress
@@ -78,6 +94,10 @@ try {
     [IO.File]::WriteAllText((Join-Path $output 'summary.json'), ($summary | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding($false)))
     Write-Host ('通过 {0}，失败 {1}，跳过 {2}，取消 {3}。报告：{4}' -f $summary.passed, $summary.failed, $summary.skipped, $summary.cancelled, $output)
     if ($summary.failed -gt 0 -or $summary.cancelled -gt 0 -or $run.error -or @($selected | Where-Object { $_.status -in @('waiting', 'running') }).Count -gt 0) { exit 1 }
+    if ($CheckId -and $CheckId.Count -gt 0 -and $summary.skipped -gt 0) {
+        Write-Error ('定向指定的检查点存在 {0} 项跳过，禁止绿灯退出。' -f $summary.skipped) -ErrorAction Continue
+        exit 2
+    }
     if ($summary.passed -eq 0) { exit 2 }
     exit 0
 } catch {

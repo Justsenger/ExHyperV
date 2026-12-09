@@ -1,3 +1,4 @@
+using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.Server.Hosting;
@@ -131,6 +132,83 @@ public sealed unsafe class ConsoleGpuTests
         delivery.Dispose();
         delivery.Dispose();
         Assert.AreEqual(1, closes);
+    }
+
+    [TestMethod]
+    public void LeasedSharedTextureMarksReadSubmittedBeforeCopyAndSkipsStoppedMailbox()
+    {
+        if (!ConsoleH264Encoder.Probe.VideoProcessorAvailable) Assert.Inconclusive("本次宿主未提供可用的硬件视频处理器。");
+        using var texture = new ExHyperV.ConsoleIpc.Tests.ConsoleIpcTestTexture(320, 240, leased: true);
+        using var encoder = ConsoleH264Encoder.TryCreate(320, 240, true, out _, texture.Adapter);
+        Assert.IsNotNull(encoder);
+        Assert.IsTrue(encoder.IsHardware, "Expected hardware H.264 encoder for leased GPU surface test.");
+
+        using var section = MemoryMappedFile.CreateNew(null, 8192);
+        using var view = section.CreateViewAccessor();
+        using var ready = new AutoResetEvent(false);
+        using var ack = new AutoResetEvent(false);
+        using var mapHandle = new SafeFileHandle(section.SafeMemoryMappedFileHandle.DangerousGetHandle(), ownsHandle: false);
+        using var readyHandle = new SafeFileHandle(ready.SafeWaitHandle.DangerousGetHandle(), ownsHandle: false);
+        using var ackHandle = new SafeFileHandle(ack.SafeWaitHandle.DangerousGetHandle(), ownsHandle: false);
+
+        var mailbox = new ConsoleGpuMailbox(mapHandle, readyHandle, ackHandle);
+        try
+        {
+            using (var active = new ConsoleGpuFrame(texture.Adapter, 1UL, 0, 1L, 320, 240,
+                new SafeFileHandle(texture.Shared.DangerousGetHandle(), ownsHandle: false), 0, 0))
+            {
+                active.SetLease(mailbox);
+                Assert.IsTrue(encoder.EncodePacket([], 0, 0, true, active, out var packet, out bool idr));
+                using (packet)
+                {
+                    Assert.IsTrue(encoder.UsedVideoProcessor);
+                    Assert.IsFalse(encoder.SkippedGpuFrame);
+                    Assert.IsTrue(idr);
+                    Assert.IsNotNull(packet);
+                    Assert.IsGreaterThan(0L, packet.Length);
+                }
+                Assert.AreEqual(1L, view.ReadInt64(40), "Expected MarkReadSubmitted to publish in-flight sequence.");
+                Assert.AreEqual(1L, view.ReadInt64(32), "Expected CompleteRead to publish completed sequence.");
+                Assert.IsTrue(ack.WaitOne(0), "Expected CompleteRead to signal ack event.");
+            }
+
+            // Simulate producer stopping or rolling over the mailbox before GPU copy begins.
+            view.Write(28, 2);
+            using (var rolledOver = new ConsoleGpuFrame(texture.Adapter, 1UL, 0, 2L, 320, 240,
+                new SafeFileHandle(texture.Shared.DangerousGetHandle(), ownsHandle: false), 0, 0))
+            {
+                rolledOver.SetLease(mailbox);
+                Assert.IsTrue(encoder.EncodePacket([], 0, 16667L, false, rolledOver, out var packet, out bool idr));
+                Assert.IsNull(packet);
+                Assert.IsFalse(idr);
+                Assert.IsFalse(encoder.UsedVideoProcessor);
+                Assert.IsTrue(encoder.SkippedGpuFrame);
+                Assert.AreEqual("LeasedSurfaceExpired", encoder.VideoProcessorStatus);
+                Assert.AreEqual(1L, view.ReadInt64(32), "Expired lease must not emit CompleteRead.");
+                Assert.IsFalse(ack.WaitOne(0), "Expired lease must not signal ack event.");
+            }
+
+            mailbox.Stop();
+            view.Write(28, 0);
+            using (var closedFrame = new ConsoleGpuFrame(texture.Adapter, 1UL, 0, 3L, 320, 240,
+                new SafeFileHandle(texture.Shared.DangerousGetHandle(), ownsHandle: false), 0, 0))
+            {
+                closedFrame.SetLease(mailbox);
+                Assert.IsTrue(encoder.EncodePacket([], 0, 33334L, false, closedFrame, out var packet, out bool idr));
+                Assert.IsNull(packet);
+                Assert.IsFalse(idr);
+                Assert.IsFalse(encoder.UsedVideoProcessor);
+                Assert.IsTrue(encoder.SkippedGpuFrame);
+                Assert.AreEqual("LeasedSurfaceExpired", encoder.VideoProcessorStatus);
+                Assert.AreEqual(1L, view.ReadInt64(32), "Closed mailbox must not emit CompleteRead.");
+                Assert.IsFalse(ack.WaitOne(0), "Closed mailbox must not signal ack event.");
+            }
+        }
+        finally
+        {
+            mailbox.Stop();
+            mailbox.Read(1UL, (_, _) => { }, _ => { });
+        }
     }
 
     private sealed class BinderServiceProvider(

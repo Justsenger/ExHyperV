@@ -42,7 +42,12 @@ public sealed partial class ConsoleFanoutTests
         var packet = await ws.Binary();
         Assert.AreEqual(3, packet[2]);
         Assert.AreEqual(1, packet[3] & 1);
-        if (leased) { Assert.IsTrue(ack.WaitOne(1000)); Assert.AreEqual(1L, view.ReadInt64(32)); }
+        if (leased)
+        {
+            Assert.IsTrue(ack.WaitOne(1000));
+            Assert.AreEqual(1L, view.ReadInt64(40));
+            Assert.AreEqual(1L, view.ReadInt64(32));
+        }
         await ws.Close();
     }
 
