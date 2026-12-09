@@ -260,41 +260,53 @@ static std::vector<unsigned char> unpack(HINSTANCE module)
     Bytes compressed(static_cast<const unsigned char*>(LockResource(memory)), SizeofResource(module, info));
     DWORD size = number(compressed);
     if (size > 512u * 1024u * 1024u) throw std::runtime_error("Invalid application size");
-    DWORD codeOffset = number(compressed), codeLength = number(compressed);
-    if (codeOffset > size || codeLength > size - codeOffset) throw std::runtime_error("Invalid code range");
+    DWORD rangeCount = number(compressed);
+    if (rangeCount == 0 || rangeCount > 256u) throw std::runtime_error("Invalid code range count");
+    struct CodeRange { DWORD offset; DWORD length; };
+    std::vector<CodeRange> codeRanges(rangeCount);
+    for (DWORD r = 0; r < rangeCount; ++r)
+    {
+        DWORD offset = number(compressed), length = number(compressed);
+        if (offset > size || length > size - offset) throw std::runtime_error("Invalid code range");
+        codeRanges[r] = { offset, length };
+    }
     auto digest = take(compressed, 32);
     std::vector<unsigned char> raw(size);
     size_t actual = size;
     if (BrotliDecoderDecompress(compressed.size(), compressed.data(), &actual, raw.data()) != 1 || actual != size)
         throw std::runtime_error("Invalid Brotli payload");
+    for (const auto& range : codeRanges)
+    {
+        DWORD codeOffset = range.offset, codeLength = range.length;
 #ifdef _M_ARM64
-    for (DWORD i = 0; i + 4 <= codeLength; i += 4)
-    {
-        unsigned char* location = raw.data() + codeOffset + i;
-        DWORD instruction;
-        std::memcpy(&instruction, location, sizeof(instruction));
-        if ((instruction >> 26) == 0x25)
+        for (DWORD i = 0; i + 4 <= codeLength; i += 4)
         {
-            instruction = 0x94000000u | ((instruction - i / 4) & 0x03ffffffu);
-            std::memcpy(location, &instruction, sizeof(instruction));
+            unsigned char* location = raw.data() + codeOffset + i;
+            DWORD instruction;
+            std::memcpy(&instruction, location, sizeof(instruction));
+            if ((instruction >> 26) == 0x25)
+            {
+                instruction = 0x94000000u | ((instruction - i / 4) & 0x03ffffffu);
+                std::memcpy(location, &instruction, sizeof(instruction));
+            }
         }
-    }
 #else
-    for (DWORD i = 0; i + 5 <= codeLength; ++i)
-    {
-        unsigned char* location = raw.data() + codeOffset + i;
-        if (*location != 0xe8 && *location != 0xe9) continue;
-        if (location[4] == 0 || location[4] == 255)
+        for (DWORD i = 0; i + 5 <= codeLength; ++i)
         {
-            DWORD address;
-            std::memcpy(&address, location + 1, sizeof(address));
-            DWORD relative = (address - i - 5) & 0x01ffffffu;
-            if (relative & 0x01000000u) relative |= 0xfe000000u;
-            std::memcpy(location + 1, &relative, sizeof(relative));
+            unsigned char* location = raw.data() + codeOffset + i;
+            if (*location != 0xe8 && *location != 0xe9) continue;
+            if (location[4] == 0 || location[4] == 255)
+            {
+                DWORD address;
+                std::memcpy(&address, location + 1, sizeof(address));
+                DWORD relative = (address - i - 5) & 0x01ffffffu;
+                if (relative & 0x01000000u) relative |= 0xfe000000u;
+                std::memcpy(location + 1, &relative, sizeof(relative));
+            }
+            i += 4;
         }
-        i += 4;
-    }
 #endif
+    }
     std::array<unsigned char, 32> hash{};
     if (BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, raw.data(), size,
         hash.data(), static_cast<ULONG>(hash.size())) < 0 || std::memcmp(hash.data(), digest.data(), hash.size()))

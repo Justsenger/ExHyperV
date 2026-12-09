@@ -159,8 +159,12 @@ public sealed class ArchitectureTests
     public void NuGetSupplyChain_LocksAllPackageDependenciesAndScriptsUseLockedRestore()
     {
         string root = FindRepositoryRoot();
-        foreach (string csproj in Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories))
+        string cachePrefix = Path.Combine(root, ".cache") + Path.DirectorySeparatorChar;
+        var scanOptions = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+        foreach (string csproj in Directory.EnumerateFiles(root, "*.csproj", scanOptions))
         {
+            if (csproj.StartsWith(cachePrefix, StringComparison.OrdinalIgnoreCase))
+                continue;
             string xml = File.ReadAllText(csproj);
             if (!xml.Contains("<PackageReference", StringComparison.OrdinalIgnoreCase)
                 && !xml.Contains("<PublishAot", StringComparison.OrdinalIgnoreCase))
@@ -191,7 +195,7 @@ public sealed class ArchitectureTests
         }
 
         foreach (string ext in new[] { "*.ps1", "*.targets", "*.csproj", "*.yml" })
-        foreach (string file in Directory.EnumerateFiles(root, ext, SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(root, ext, scanOptions))
         {
             string rel = Path.GetRelativePath(root, file);
             if (rel.StartsWith(".cache", StringComparison.OrdinalIgnoreCase) || rel.StartsWith("artifacts", StringComparison.OrdinalIgnoreCase))
@@ -448,6 +452,30 @@ public sealed class ArchitectureTests
             "install-simplysign.sh must support fail-closed strict SHA-256 verification.");
         Assert.IsTrue(simplySign.Contains("^[0-9a-fA-F]{64}$", StringComparison.Ordinal),
             "install-simplysign.sh must validate 64-character hex SHA-256 digests.");
+    }
+
+    [TestMethod]
+    public void ReleaseDesktopApp_UsesPrunedSelfContainedWinUiAndMultiRangeBcj()
+    {
+        string root = FindRepositoryRoot();
+        string appCsproj = File.ReadAllText(Path.Combine(root, "src", "ExHyperV.App", "ExHyperV.App.csproj"));
+        Assert.IsTrue(appCsproj.Contains("<WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>", StringComparison.Ordinal),
+            "Release ExHyperV.App must enable WindowsAppSDKSelfContained.");
+        Assert.IsTrue(appCsproj.Contains("PruneSelfContainedWinUiOutputs", StringComparison.Ordinal)
+            && appCsproj.Contains("WinUIEdit.dll", StringComparison.Ordinal)
+            && appCsproj.Contains("Microsoft.UI.Xaml.Phone.dll", StringComparison.Ordinal),
+            "ExHyperV.App.csproj must prune unused WinUI3 self-contained payload files and foreign locales.");
+
+        string nativeArchive = File.ReadAllText(Path.Combine(root, ".github", "build", "winui-publish", "NativeArchive.cs"));
+        string portableCpp = File.ReadAllText(Path.Combine(root, ".github", "build", "native-portable", "Portable.cpp"));
+        Assert.IsTrue(nativeArchive.Contains("codeRanges", StringComparison.Ordinal)
+            && portableCpp.Contains("rangeCount", StringComparison.Ordinal)
+            && portableCpp.Contains("codeRanges", StringComparison.Ordinal),
+            "NativeArchive.cs and Portable.cpp must stay aligned on multi-range All-DLL BCJ archive framing.");
+
+        string publishYml = File.ReadAllText(Path.Combine(root, ".github", "workflows", "publish.yml"));
+        Assert.IsFalse(publishYml.Contains("Microsoft.WindowsAppRuntime.2.msix", StringComparison.Ordinal),
+            "publish.yml must not pre-install Windows App Runtime MSIX when Release desktop builds are self-contained.");
     }
 
     private static string FindRepositoryRoot()

@@ -30,6 +30,7 @@
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <PublishAot>true</PublishAot>
     <SelfContained>true</SelfContained>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <OptimizationPreference>Size</OptimizationPreference>
     <IlcFoldIdenticalMethodBodies>true</IlcFoldIdenticalMethodBodies>
     <IlcTrimMetadata>true</IlcTrimMetadata>
@@ -82,6 +83,25 @@
                      '%(ResolvedFileToPublish.Filename)' == 'Microsoft.Web.WebView2.Core' Or
                      '%(ResolvedFileToPublish.Filename)' == 'Microsoft.Windows.ApplicationModel.Background.UniversalBGTask'" />
     </ItemGroup>
+  </Target>
+  <Target Name="PruneSelfContainedWinUiOutputs"
+          AfterTargets="CopyFilesToPublishDirectory"
+          Condition="'$(PublishAot)' == 'true' And '$(WindowsAppSDKSelfContained)' == 'true' And '$(PublishDir)' != '' And Exists('$(PublishDir)')">
+    <ItemGroup>
+      <_PruneWinUiFiles Include="$(PublishDir)**\*.winmd" />
+      <_PruneWinUiFiles Include="$(PublishDir)Microsoft.UI.Designer.dll;
+                                 $(PublishDir)RestartAgent.exe;
+                                 $(PublishDir)PushNotificationsLongRunningTask.ProxyStub.dll;
+                                 $(PublishDir)Microsoft.UI.Xaml\Assets\map.html;
+                                 $(PublishDir)WinUIEdit.dll;
+                                 $(PublishDir)Microsoft.UI.Xaml.Phone.dll;
+                                 $(PublishDir)Microsoft.ui.xaml.resources.19h1.dll" />
+      <_PruneForeignLocaleFiles Include="$(PublishDir)*\*.mui"
+                                Exclude="$(PublishDir)en\*.mui;$(PublishDir)en-US\*.mui;$(PublishDir)zh-CN\*.mui;$(PublishDir)zh-Hans\*.mui" />
+      <_PruneForeignLocaleDirs Include="@(_PruneForeignLocaleFiles->'%(RootDir)%(Directory)')" />
+    </ItemGroup>
+    <Delete Files="@(_PruneWinUiFiles);@(_PruneForeignLocaleFiles)" />
+    <RemoveDir Directories="@(_PruneForeignLocaleDirs->Distinct())" />
   </Target>
   <ItemGroup>
     <TrimmerRootDescriptor Include="TrimmerRoots.xml" />
