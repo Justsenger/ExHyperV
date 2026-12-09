@@ -92,10 +92,7 @@
       <_PruneWinUiFiles Include="$(PublishDir)Microsoft.UI.Designer.dll;
                                  $(PublishDir)RestartAgent.exe;
                                  $(PublishDir)PushNotificationsLongRunningTask.ProxyStub.dll;
-                                 $(PublishDir)Microsoft.UI.Xaml\Assets\map.html;
-                                 $(PublishDir)WinUIEdit.dll;
-                                 $(PublishDir)Microsoft.UI.Xaml.Phone.dll;
-                                 $(PublishDir)Microsoft.ui.xaml.resources.19h1.dll" />
+                                 $(PublishDir)Microsoft.UI.Xaml\Assets\map.html" />
       <_PruneForeignLocaleFiles Include="$(PublishDir)*\*.mui"
                                 Exclude="$(PublishDir)en\*.mui;$(PublishDir)en-US\*.mui;$(PublishDir)zh-CN\*.mui;$(PublishDir)zh-Hans\*.mui" />
       <_PruneForeignLocaleDirs Include="@(_PruneForeignLocaleFiles->'%(RootDir)%(Directory)')" />

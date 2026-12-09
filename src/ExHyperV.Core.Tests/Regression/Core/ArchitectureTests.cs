@@ -462,9 +462,13 @@ public sealed class ArchitectureTests
         Assert.IsTrue(appCsproj.Contains("<WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>", StringComparison.Ordinal),
             "Release ExHyperV.App must enable WindowsAppSDKSelfContained.");
         Assert.IsTrue(appCsproj.Contains("PruneSelfContainedWinUiOutputs", StringComparison.Ordinal)
-            && appCsproj.Contains("WinUIEdit.dll", StringComparison.Ordinal)
-            && appCsproj.Contains("Microsoft.UI.Xaml.Phone.dll", StringComparison.Ordinal),
+            && appCsproj.Contains("*.winmd", StringComparison.Ordinal)
+            && appCsproj.Contains("Microsoft.UI.Designer.dll", StringComparison.Ordinal),
             "ExHyperV.App.csproj must prune unused WinUI3 self-contained payload files and foreign locales.");
+        Assert.IsFalse(appCsproj.Contains("WinUIEdit.dll", StringComparison.Ordinal)
+            || appCsproj.Contains("Microsoft.UI.Xaml.Phone.dll", StringComparison.Ordinal)
+            || appCsproj.Contains("Microsoft.ui.xaml.resources.19h1.dll", StringComparison.Ordinal),
+            "ExHyperV.App.csproj must retain WinUI 3 startup-required DLLs (WinUIEdit, Phone, resources.19h1) to prevent 0xC000027B crashes.");
 
         string nativeArchive = File.ReadAllText(Path.Combine(root, ".github", "build", "winui-publish", "NativeArchive.cs"));
         string portableCpp = File.ReadAllText(Path.Combine(root, ".github", "build", "native-portable", "Portable.cpp"));
