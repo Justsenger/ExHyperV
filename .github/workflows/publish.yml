@@ -15,6 +15,11 @@ on:
 permissions:
   contents: read
 
+env:
+  WINONWEB_REQUIRE_PINNED_REF: '1'
+  WINONWEB_REF: '9fdb7263b7cecffa3d0c2e79a319960ae4a61507'
+  CERTUM_REQUIRE_SHA256: '1'
+
 jobs:
   prepare:
     name: 校验版本与发布状态
@@ -32,7 +37,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          CERTUM_INSTALLER_SHA256: ${{ secrets.CERTUM_INSTALLER_SHA256 }}
         run: |
+          if ($env:WINONWEB_REF -notmatch '\A[0-9a-fA-F]{40}\z') {
+            throw "Release workflow requires WINONWEB_REF to be pinned to a 40-character hex commit SHA."
+          }
+          if ($env:CERTUM_INSTALLER_SHA256 -notmatch '\A[0-9a-fA-F]{64}\z') {
+            throw "Release workflow requires CERTUM_INSTALLER_SHA256 secret (64-character hex SHA-256) for SimplySign MSI verification."
+          }
           $projects = @(
             'src/ExHyperV.App/ExHyperV.App.csproj',
             'src/ExHyperV.Core/ExHyperV.Core.csproj',
@@ -226,9 +238,12 @@ jobs:
           }
       - name: Setup Certum Code Signing
         shell: bash
+        env:
+          CERTUM_REQUIRE_SHA256: '1'
+          CERTUM_INSTALLER_SHA256: ${{ secrets.CERTUM_INSTALLER_SHA256 }}
         run: |
           chmod +x ./.github/scripts/install-simplysign.sh
-          ./.github/scripts/install-simplysign.sh
+          ./.github/scripts/install-simplysign.sh --require-sha256
           powershell -ExecutionPolicy Bypass -File "./.github/scripts/configure-simplysign-registry.ps1"
       - name: Authenticate Certum
         shell: bash

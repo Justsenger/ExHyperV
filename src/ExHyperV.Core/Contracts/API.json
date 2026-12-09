@@ -3,7 +3,7 @@
   "version": "2.0.0-Alpha",
   "source": {
     "revision": null,
-    "contentSha256": "96026630d4b7394bb4ab6d46fc0309f49d8d7d200cce38173f22f3be121cf108"
+    "contentSha256": "2fad9458f46068aeead1868723cf69249d9c7b7e04fd7cc0c005bd0489f81159"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -51010,7 +51010,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 82,
+          "order": 83,
           "signature": "public VmWorkspaceConditionInput();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-3963ec1fb00a1e11\u0022\u003EVmWorkspaceConditionInput\u003C/a\u003E();",
           "presentation": {
@@ -51065,7 +51065,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 187,
+          "order": 188,
           "signature": "public bool AffinityAvailable { get; set; } = true;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E AffinityAvailable { get; set; } = \u003Cspan class=\u0022keyword\u0022\u003Etrue\u003C/span\u003E;",
           "presentation": {
@@ -51120,7 +51120,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 112,
+          "order": 113,
           "signature": "public bool BatteryAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E BatteryAvailable { get; set; }",
           "presentation": {
@@ -51175,7 +51175,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 166,
+          "order": 167,
           "signature": "public bool? BindToHostTpmAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? BindToHostTpmAvailable { get; set; }",
           "presentation": {
@@ -51230,7 +51230,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 139,
+          "order": 140,
           "signature": "public bool BootPciExpressAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E BootPciExpressAvailable { get; set; }",
           "presentation": {
@@ -51285,7 +51285,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 178,
+          "order": 179,
           "signature": "public bool CheckpointsAvailable { get; set; } = true;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E CheckpointsAvailable { get; set; } = \u003Cspan class=\u0022keyword\u0022\u003Etrue\u003C/span\u003E;",
           "presentation": {
@@ -51340,7 +51340,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 175,
+          "order": 176,
           "signature": "public bool CheckpointsEnabledAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E CheckpointsEnabledAvailable { get; set; }",
           "presentation": {
@@ -51395,7 +51395,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 94,
+          "order": 95,
           "signature": "public string? ConfigurationVersion { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? ConfigurationVersion { get; set; }",
           "presentation": {
@@ -51450,7 +51450,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 115,
+          "order": 116,
           "signature": "public bool ConsoleAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E ConsoleAvailable { get; set; }",
           "presentation": {
@@ -51505,7 +51505,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 118,
+          "order": 119,
           "signature": "public bool? ConsoleEnabled { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? ConsoleEnabled { get; set; }",
           "presentation": {
@@ -51560,7 +51560,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 136,
+          "order": 137,
           "signature": "public bool EnhancedAudioInputAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E EnhancedAudioInputAvailable { get; set; }",
           "presentation": {
@@ -51615,7 +51615,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 133,
+          "order": 134,
           "signature": "public bool EnhancedAudioOutputAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E EnhancedAudioOutputAvailable { get; set; }",
           "presentation": {
@@ -51670,7 +51670,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 130,
+          "order": 131,
           "signature": "public bool EnhancedClipboardAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E EnhancedClipboardAvailable { get; set; }",
           "presentation": {
@@ -51725,7 +51725,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 142,
+          "order": 143,
           "signature": "public bool FullScsiAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E FullScsiAvailable { get; set; }",
           "presentation": {
@@ -51780,7 +51780,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 145,
+          "order": 146,
           "signature": "public bool FullScsiEnabled { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E FullScsiEnabled { get; set; }",
           "presentation": {
@@ -51835,7 +51835,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 91,
+          "order": 92,
           "signature": "public int Generation { get; set; } = 2;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Generation { get; set; } = \u003Cspan class=\u0022literal\u0022\u003E2\u003C/span\u003E;",
           "presentation": {
@@ -51890,7 +51890,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 217,
+          "order": 218,
           "signature": "public bool GpuAvailable { get; set; } = true;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E GpuAvailable { get; set; } = \u003Cspan class=\u0022keyword\u0022\u003Etrue\u003C/span\u003E;",
           "presentation": {
@@ -51945,7 +51945,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 103,
+          "order": 104,
           "signature": "public bool? HardwareIsolationSupported { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? HardwareIsolationSupported { get; set; }",
           "presentation": {
@@ -52000,7 +52000,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 106,
+          "order": 107,
           "signature": "public bool HibernationAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E HibernationAvailable { get; set; }",
           "presentation": {
@@ -52055,7 +52055,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 181,
+          "order": 182,
           "signature": "public bool IdentityAvailable { get; set; } = true;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IdentityAvailable { get; set; } = \u003Cspan class=\u0022keyword\u0022\u003Etrue\u003C/span\u003E;",
           "presentation": {
@@ -52110,7 +52110,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 100,
+          "order": 101,
           "signature": "public bool? IsArm64Host { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? IsArm64Host { get; set; }",
           "presentation": {
@@ -52165,7 +52165,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 97,
+          "order": 98,
           "signature": "public bool? IsIntelHost { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? IsIntelHost { get; set; }",
           "presentation": {
@@ -52220,7 +52220,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 121,
+          "order": 122,
           "signature": "public bool LockOnDisconnectAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E LockOnDisconnectAvailable { get; set; }",
           "presentation": {
@@ -52275,7 +52275,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 223,
+          "order": 224,
           "signature": "public VmMemorySettings? MemorySettings { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-1245af70d4ef31dd\u0022\u003EVmMemorySettings\u003C/a\u003E? MemorySettings { get; set; }",
           "presentation": {
@@ -52332,7 +52332,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 184,
+          "order": 185,
           "signature": "public bool MetadataAvailable { get; set; } = true;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E MetadataAvailable { get; set; } = \u003Cspan class=\u0022keyword\u0022\u003Etrue\u003C/span\u003E;",
           "presentation": {
@@ -52387,7 +52387,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 172,
+          "order": 173,
           "signature": "public bool? MigratableAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? MigratableAvailable { get; set; }",
           "presentation": {
@@ -52442,7 +52442,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 214,
+          "order": 215,
           "signature": "public bool MmioAvailable { get; set; } = true;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E MmioAvailable { get; set; } = \u003Cspan class=\u0022keyword\u0022\u003Etrue\u003C/span\u003E;",
           "presentation": {
@@ -52497,7 +52497,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 199,
+          "order": 200,
           "signature": "public bool NetworkAdapterIsLegacy { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E NetworkAdapterIsLegacy { get; set; }",
           "presentation": {
@@ -52552,7 +52552,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 196,
+          "order": 197,
           "signature": "public bool NetworkAvailable { get; set; } = true;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E NetworkAvailable { get; set; } = \u003Cspan class=\u0022keyword\u0022\u003Etrue\u003C/span\u003E;",
           "presentation": {
@@ -52607,7 +52607,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 148,
+          "order": 149,
           "signature": "public bool NumLockAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E NumLockAvailable { get; set; }",
           "presentation": {
@@ -52662,7 +52662,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 211,
+          "order": 212,
           "signature": "public bool PcieDeviceAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E PcieDeviceAvailable { get; set; }",
           "presentation": {
@@ -52717,7 +52717,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 202,
+          "order": 203,
           "signature": "public bool PcieEmulationAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E PcieEmulationAvailable { get; set; }",
           "presentation": {
@@ -52772,7 +52772,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 205,
+          "order": 206,
           "signature": "public bool PcieEmulationEnabled { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E PcieEmulationEnabled { get; set; }",
           "presentation": {
@@ -52827,7 +52827,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 208,
+          "order": 209,
           "signature": "public bool PcieTopologyAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E PcieTopologyAvailable { get; set; }",
           "presentation": {
@@ -52882,7 +52882,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 220,
+          "order": 221,
           "signature": "public VmProcessorSettings? ProcessorSettings { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-1bd5c358d4233af8\u0022\u003EVmProcessorSettings\u003C/a\u003E? ProcessorSettings { get; set; }",
           "presentation": {
@@ -52939,7 +52939,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 124,
+          "order": 125,
           "signature": "public bool ResolutionAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E ResolutionAvailable { get; set; }",
           "presentation": {
@@ -52994,7 +52994,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 127,
+          "order": 128,
           "signature": "public bool ResolutionKnown { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E ResolutionKnown { get; set; }",
           "presentation": {
@@ -53049,7 +53049,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 154,
+          "order": 155,
           "signature": "public VmSecurityService.VmSecurityInfo? Security { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-4b2f79ff06e9f37a\u0022\u003EVmSecurityService\u003C/a\u003E.\u003Ca href=\u0022#api-86e6f74c910a8e21\u0022\u003EVmSecurityInfo\u003C/a\u003E? Security { get; set; }",
           "presentation": {
@@ -53106,7 +53106,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 151,
+          "order": 152,
           "signature": "public bool SecurityAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E SecurityAvailable { get; set; }",
           "presentation": {
@@ -53161,7 +53161,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 193,
+          "order": 194,
           "signature": "public bool SerialAvailable { get; set; } = true;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E SerialAvailable { get; set; } = \u003Cspan class=\u0022keyword\u0022\u003Etrue\u003C/span\u003E;",
           "presentation": {
@@ -53216,7 +53216,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 157,
+          "order": 158,
           "signature": "public bool? Shielded { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? Shielded { get; set; }",
           "presentation": {
@@ -53271,7 +53271,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 88,
+          "order": 89,
           "signature": "public VmState State { get; set; } = VmState.Unknown;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E State { get; set; } = \u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E.Unknown;",
           "presentation": {
@@ -53328,7 +53328,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 190,
+          "order": 191,
           "signature": "public bool StorageAvailable { get; set; } = true;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E StorageAvailable { get; set; } = \u003Cspan class=\u0022keyword\u0022\u003Etrue\u003C/span\u003E;",
           "presentation": {
@@ -53383,7 +53383,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 163,
+          "order": 164,
           "signature": "public bool? TpmEnabled { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? TpmEnabled { get; set; }",
           "presentation": {
@@ -53438,7 +53438,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 109,
+          "order": 110,
           "signature": "public bool TurnOffOnGuestRestartAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E TurnOffOnGuestRestartAvailable { get; set; }",
           "presentation": {
@@ -53493,7 +53493,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 160,
+          "order": 161,
           "signature": "public bool? VbsOptOut { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? VbsOptOut { get; set; }",
           "presentation": {
@@ -53548,7 +53548,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 169,
+          "order": 170,
           "signature": "public bool? VbsOptOutAvailable { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E? VbsOptOutAvailable { get; set; }",
           "presentation": {
@@ -53603,7 +53603,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 85,
+          "order": 86,
           "signature": "public Guid VmId { get; set; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Guid VmId { get; set; }",
           "presentation": {
@@ -53691,7 +53691,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "\u4E3B\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 69,
+          "order": 70,
           "signature": "public VmWorkspaceConditionsSnapshot(Guid VmId, VmState State, int Generation, string ConfigurationVersion, string VmRevision, IReadOnlyDictionary\u003Cstring, VmFieldConditionSnapshot\u003E Fields);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-744e3f5daf16054e\u0022\u003EVmWorkspaceConditionsSnapshot\u003C/a\u003E(Guid VmId, \u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E State, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Generation, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ConfigurationVersion, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E VmRevision, IReadOnlyDictionary\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E, \u003Ca href=\u0022#api-ee7c6c403b00ef3a\u0022\u003EVmFieldConditionSnapshot\u003C/a\u003E\u0026gt; Fields);",
           "presentation": {
@@ -53746,7 +53746,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 73,
+          "order": 74,
           "signature": "public string ConfigurationVersion { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ConfigurationVersion { get; init; }",
           "presentation": {
@@ -53801,7 +53801,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 75,
+          "order": 76,
           "signature": "public IReadOnlyDictionary\u003Cstring, VmFieldConditionSnapshot\u003E Fields { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E IReadOnlyDictionary\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E, \u003Ca href=\u0022#api-ee7c6c403b00ef3a\u0022\u003EVmFieldConditionSnapshot\u003C/a\u003E\u0026gt; Fields { get; init; }",
           "presentation": {
@@ -53858,7 +53858,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 72,
+          "order": 73,
           "signature": "public int Generation { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Generation { get; init; }",
           "presentation": {
@@ -53913,7 +53913,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 71,
+          "order": 72,
           "signature": "public VmState State { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-add6eece8fedcd7e\u0022\u003EVmState\u003C/a\u003E State { get; init; }",
           "presentation": {
@@ -53970,7 +53970,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 70,
+          "order": 71,
           "signature": "public Guid VmId { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Guid VmId { get; init; }",
           "presentation": {
@@ -54025,7 +54025,7 @@
           "source": "Management/VirtualMachines/Workspace/VmWorkspaceModels.cs",
           "kind": "record \u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 74,
+          "order": 75,
           "signature": "public string VmRevision { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E VmRevision { get; init; }",
           "presentation": {
@@ -76592,7 +76592,7 @@
           "source": "Management/Host/Pcie/HostPcieService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 849,
+          "order": 998,
           "signature": "public static Task\u003CApiResponse\u003E ExecutePCIeOperationAsync(PcieAssignmentTarget target, PcieAssignmentTarget current, string instanceId, string path, IProgress\u003Cstring\u003E? progress = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ExecutePCIeOperationAsync(\u003Ca href=\u0022#api-dbd5c750f9191760\u0022\u003EPcieAssignmentTarget\u003C/a\u003E target, \u003Ca href=\u0022#api-dbd5c750f9191760\u0022\u003EPcieAssignmentTarget\u003C/a\u003E current, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E instanceId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E path, IProgress\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -76757,7 +76757,7 @@
           "source": "Management/Host/Pcie/HostPcieService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 313,
+          "order": 462,
           "signature": "public static Task\u003CApiResponse\u003CPcieHostInfo\u003E\u003E GetPCIeInfoAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-8c62d8d2a672175b\u0022\u003EPcieHostInfo\u003C/a\u003E\u0026gt;\u0026gt; GetPCIeInfoAsync();",
           "presentation": {
@@ -164979,6 +164979,61 @@
           "summaryText": "\u9700\u8981\u5148\u5173\u95ED\u865A\u62DF\u673A\u540E\u4FEE\u6539\u3002"
         },
         {
+          "id": "api-4308b6fc8ea55ad9",
+          "uid": "F:ExHyperV.Tools.ConditionReasonCode.RequiresAmd",
+          "toolGroup": "core",
+          "readOnly": false,
+          "name": "RequiresAmd",
+          "displayName": "RequiresAmd",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u7BA1\u7406\u5C42\u9762",
+            "\u5171\u7528\u7C7B\u578B"
+          ],
+          "navigationPaths": [
+            [
+              "\u7BA1\u7406\u5C42\u9762",
+              "\u5171\u7528\u7C7B\u578B"
+            ]
+          ],
+          "source": "Common/Results/CoreDiagnostic.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 49,
+          "signature": "RequiresAmd = 19",
+          "signatureHtml": "RequiresAmd = \u003Cspan class=\u0022literal\u0022\u003E19\u003C/span\u003E",
+          "presentation": {
+            "expression": "ConditionReasonCode.RequiresAmd",
+            "valueType": "ConditionReasonCode",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-c6b312ed6e71ad87\u0022\u003EConditionReasonCode\u003C/a\u003E",
+            "enumTypeId": "api-c6b312ed6e71ad87",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u4EC5\u652F\u6301 AMD \u5904\u7406\u5668\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-c6b312ed6e71ad87"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u4EC5\u652F\u6301 AMD \u5904\u7406\u5668\u3002",
+          "summaryText": "\u4EC5\u652F\u6301 AMD \u5904\u7406\u5668\u3002"
+        },
+        {
           "id": "api-34faa9d87b213b38",
           "uid": "F:ExHyperV.Tools.ConditionReasonCode.RequiresArm64",
           "toolGroup": "core",
@@ -166613,7 +166668,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 242,
+          "order": 244,
           "signature": "public static CoreErrorCode ClassifyException(Exception exception);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Ca href=\u0022#api-c159b3ca11e89ee0\u0022\u003ECoreErrorCode\u003C/a\u003E ClassifyException(Exception exception);",
           "presentation": {
@@ -166673,7 +166728,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 224,
+          "order": 226,
           "signature": "public static bool IsServiceUnavailable(int code, ApiErrorSource source, Exception? exception = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsServiceUnavailable(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E code, \u003Ca href=\u0022#api-acee855ddcf0dd3d\u0022\u003EApiErrorSource\u003C/a\u003E source, Exception? exception = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -166773,7 +166828,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 68,
+          "order": 70,
           "signature": "AccessDenied = 7",
           "signatureHtml": "AccessDenied = \u003Cspan class=\u0022literal\u0022\u003E7\u003C/span\u003E",
           "presentation": {
@@ -166828,7 +166883,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 104,
+          "order": 106,
           "signature": "DifferencingParentNotFound = 25",
           "signatureHtml": "DifferencingParentNotFound = \u003Cspan class=\u0022literal\u0022\u003E25\u003C/span\u003E",
           "presentation": {
@@ -166883,7 +166938,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 98,
+          "order": 100,
           "signature": "DiskFull = 22",
           "signatureHtml": "DiskFull = \u003Cspan class=\u0022literal\u0022\u003E22\u003C/span\u003E",
           "presentation": {
@@ -166938,7 +166993,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 94,
+          "order": 96,
           "signature": "FileInUse = 20",
           "signatureHtml": "FileInUse = \u003Cspan class=\u0022literal\u0022\u003E20\u003C/span\u003E",
           "presentation": {
@@ -166993,7 +167048,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 96,
+          "order": 98,
           "signature": "FileNotFound = 21",
           "signatureHtml": "FileNotFound = \u003Cspan class=\u0022literal\u0022\u003E21\u003C/span\u003E",
           "presentation": {
@@ -167048,7 +167103,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 114,
+          "order": 116,
           "signature": "GuardianMetadataRequired = 30",
           "signatureHtml": "GuardianMetadataRequired = \u003Cspan class=\u0022literal\u0022\u003E30\u003C/span\u003E",
           "presentation": {
@@ -167103,7 +167158,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 92,
+          "order": 94,
           "signature": "InsufficientMemory = 19",
           "signatureHtml": "InsufficientMemory = \u003Cspan class=\u0022literal\u0022\u003E19\u003C/span\u003E",
           "presentation": {
@@ -167158,7 +167213,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 76,
+          "order": 78,
           "signature": "InvalidParameter = 11",
           "signatureHtml": "InvalidParameter = \u003Cspan class=\u0022literal\u0022\u003E11\u003C/span\u003E",
           "presentation": {
@@ -167213,7 +167268,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 74,
+          "order": 76,
           "signature": "InvalidState = 10",
           "signatureHtml": "InvalidState = \u003Cspan class=\u0022literal\u0022\u003E10\u003C/span\u003E",
           "presentation": {
@@ -167268,7 +167323,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 82,
+          "order": 84,
           "signature": "MethodFailed = 14",
           "signatureHtml": "MethodFailed = \u003Cspan class=\u0022literal\u0022\u003E14\u003C/span\u003E",
           "presentation": {
@@ -167323,7 +167378,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 54,
+          "order": 56,
           "signature": "None = 0",
           "signatureHtml": "None = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E",
           "presentation": {
@@ -167378,7 +167433,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 70,
+          "order": 72,
           "signature": "NotFound = 8",
           "signatureHtml": "NotFound = \u003Cspan class=\u0022literal\u0022\u003E8\u003C/span\u003E",
           "presentation": {
@@ -167433,7 +167488,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 80,
+          "order": 82,
           "signature": "OperationCancelled = 13",
           "signatureHtml": "OperationCancelled = \u003Cspan class=\u0022literal\u0022\u003E13\u003C/span\u003E",
           "presentation": {
@@ -167488,7 +167543,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 78,
+          "order": 80,
           "signature": "OperationTimedOut = 12",
           "signatureHtml": "OperationTimedOut = \u003Cspan class=\u0022literal\u0022\u003E12\u003C/span\u003E",
           "presentation": {
@@ -167543,7 +167598,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 84,
+          "order": 86,
           "signature": "PartialVnumaDisableFailed = 15",
           "signatureHtml": "PartialVnumaDisableFailed = \u003Cspan class=\u0022literal\u0022\u003E15\u003C/span\u003E",
           "presentation": {
@@ -167598,7 +167653,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 86,
+          "order": 88,
           "signature": "PartialVnumaRestoreFailed = 16",
           "signatureHtml": "PartialVnumaRestoreFailed = \u003Cspan class=\u0022literal\u0022\u003E16\u003C/span\u003E",
           "presentation": {
@@ -167653,7 +167708,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 90,
+          "order": 92,
           "signature": "ReadBackMismatch = 18",
           "signatureHtml": "ReadBackMismatch = \u003Cspan class=\u0022literal\u0022\u003E18\u003C/span\u003E",
           "presentation": {
@@ -167708,7 +167763,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 88,
+          "order": 90,
           "signature": "ReadBackUnavailable = 17",
           "signatureHtml": "ReadBackUnavailable = \u003Cspan class=\u0022literal\u0022\u003E17\u003C/span\u003E",
           "presentation": {
@@ -167763,7 +167818,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 110,
+          "order": 112,
           "signature": "RuntimeMemoryResizeFailed = 28",
           "signatureHtml": "RuntimeMemoryResizeFailed = \u003Cspan class=\u0022literal\u0022\u003E28\u003C/span\u003E",
           "presentation": {
@@ -167818,7 +167873,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 112,
+          "order": 114,
           "signature": "StartFailedGen1OnArm64 = 29",
           "signatureHtml": "StartFailedGen1OnArm64 = \u003Cspan class=\u0022literal\u0022\u003E29\u003C/span\u003E",
           "presentation": {
@@ -167873,7 +167928,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 108,
+          "order": 110,
           "signature": "StartFailedProcessorTopology = 27",
           "signatureHtml": "StartFailedProcessorTopology = \u003Cspan class=\u0022literal\u0022\u003E27\u003C/span\u003E",
           "presentation": {
@@ -167928,7 +167983,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 102,
+          "order": 104,
           "signature": "StartFailedUnsupported = 24",
           "signatureHtml": "StartFailedUnsupported = \u003Cspan class=\u0022literal\u0022\u003E24\u003C/span\u003E",
           "presentation": {
@@ -167983,7 +168038,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 100,
+          "order": 102,
           "signature": "StartUnsupportedWithSuspects = 23",
           "signatureHtml": "StartUnsupportedWithSuspects = \u003Cspan class=\u0022literal\u0022\u003E23\u003C/span\u003E",
           "presentation": {
@@ -168038,7 +168093,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 72,
+          "order": 74,
           "signature": "Unsupported = 9",
           "signatureHtml": "Unsupported = \u003Cspan class=\u0022literal\u0022\u003E9\u003C/span\u003E",
           "presentation": {
@@ -168093,7 +168148,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 106,
+          "order": 108,
           "signature": "VirtualSwitchNotFound = 26",
           "signatureHtml": "VirtualSwitchNotFound = \u003Cspan class=\u0022literal\u0022\u003E26\u003C/span\u003E",
           "presentation": {
@@ -168148,7 +168203,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 56,
+          "order": 58,
           "signature": "VmmsCrashedCxlRecovered = 1",
           "signatureHtml": "VmmsCrashedCxlRecovered = \u003Cspan class=\u0022literal\u0022\u003E1\u003C/span\u003E",
           "presentation": {
@@ -168203,7 +168258,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 58,
+          "order": 60,
           "signature": "VmmsCrashedRecovered = 2",
           "signatureHtml": "VmmsCrashedRecovered = \u003Cspan class=\u0022literal\u0022\u003E2\u003C/span\u003E",
           "presentation": {
@@ -168258,7 +168313,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 60,
+          "order": 62,
           "signature": "VmmsCrashedVnumaUnrestored = 3",
           "signatureHtml": "VmmsCrashedVnumaUnrestored = \u003Cspan class=\u0022literal\u0022\u003E3\u003C/span\u003E",
           "presentation": {
@@ -168313,7 +168368,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 64,
+          "order": 66,
           "signature": "VmmsRecoveredOutcomeUnknown = 5",
           "signatureHtml": "VmmsRecoveredOutcomeUnknown = \u003Cspan class=\u0022literal\u0022\u003E5\u003C/span\u003E",
           "presentation": {
@@ -168368,7 +168423,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 62,
+          "order": 64,
           "signature": "VmmsRecoveryFailed = 4",
           "signatureHtml": "VmmsRecoveryFailed = \u003Cspan class=\u0022literal\u0022\u003E4\u003C/span\u003E",
           "presentation": {
@@ -168423,7 +168478,7 @@
           "source": "Common/Results/CoreDiagnostic.cs",
           "kind": "\u679A\u4E3E\u503C",
           "group": "\u679A\u4E3E\u503C",
-          "order": 66,
+          "order": 68,
           "signature": "VmmsUnavailableOrShuttingDown = 6",
           "signatureHtml": "VmmsUnavailableOrShuttingDown = \u003Cspan class=\u0022literal\u0022\u003E6\u003C/span\u003E",
           "presentation": {

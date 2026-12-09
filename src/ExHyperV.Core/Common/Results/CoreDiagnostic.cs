@@ -44,7 +44,9 @@ public enum ConditionReasonCode
     /// <summary>暂不支持全局写入混合后备方式。</summary>
     UnsupportedBackingTypeHybrid,
     /// <summary>暂不支持按 NUMA 节点配置内存访问跟踪。</summary>
-    UnsupportedTrackingPerNuma
+    UnsupportedTrackingPerNuma,
+    /// <summary>仅支持 AMD 处理器。</summary>
+    RequiresAmd
 }
 
 /// <summary>语言无关的核心错误归一化标识。</summary>

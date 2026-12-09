@@ -9,6 +9,10 @@ internal static class ConsolePayload
     internal const int MaxClipboardBytes = 32 * 1024 * 1024;
     internal const int MaxFormatBytes = 16 * 1024 * 1024;
     internal const int MaxAudioPacketBytes = 1024 * 1024;
+    internal const int MinAudioSampleRate = 8000;
+    internal const int MaxAudioSampleRate = 192000;
+    internal const int MinAudioChannels = 1;
+    internal const int MaxAudioChannels = 8;
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
     internal static bool IsDesktopSize(int width, int height) => width is >= 200 and <= 8192
@@ -89,10 +93,14 @@ internal static class ConsolePayload
         return id is >= 0xc000 and <= 0xffff && name == identity;
     }
 
+    internal static bool IsSupportedAudioFormat(ConsoleAudioFormat? format) =>
+        format is not null && TryGetAudioFrameAlignment(format, out _);
+
     internal static bool TryGetAudioFrameAlignment(ConsoleAudioFormat format, out int alignment)
     {
         alignment = 0;
-        if (format.SampleRate is < 8000 or > 192000 || format.Channels is < 1 or > 8) return false;
+        if (format.SampleRate is < MinAudioSampleRate or > MaxAudioSampleRate
+            || format.Channels is < MinAudioChannels or > MaxAudioChannels) return false;
         int bytesPerSample = format.SampleFormat switch
         {
             ConsoleAudioSampleFormat.Signed16LittleEndian => 2,
@@ -107,10 +115,10 @@ internal static class ConsolePayload
     internal static bool TryDecodeAudioFormat(uint sampleRate, uint packed, out ConsoleAudioFormat? format)
     {
         format = null;
-        if (sampleRate is < 8000 or > 192000) return false;
+        if (sampleRate is < MinAudioSampleRate or > MaxAudioSampleRate) return false;
         int channels = (int)(packed & 0xFFu);
         uint sampleKind = (packed >> 8) & 0xFFu;
-        if (channels is < 1 or > 8 || (packed >> 16) != 0 || sampleKind > 1) return false;
+        if (channels is < MinAudioChannels or > MaxAudioChannels || (packed >> 16) != 0 || sampleKind > 1) return false;
         var sampleFormat = sampleKind == 1 ? ConsoleAudioSampleFormat.Float32LittleEndian : ConsoleAudioSampleFormat.Signed16LittleEndian;
         format = new ConsoleAudioFormat((int)sampleRate, channels, sampleFormat);
         return true;

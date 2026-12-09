@@ -51,19 +51,26 @@ internal static class ServiceCommandBuilder
     }
 
     internal static void ValidateInstall(LaunchOptions options, string? rootToken = null)
+        => ValidateInstallCore(
+            options,
+            machineToken: rootToken ?? Environment.GetEnvironmentVariable("EXHYPERV_SERVER_TOKEN", EnvironmentVariableTarget.Machine),
+            processToken: Environment.GetEnvironmentVariable("EXHYPERV_SERVER_TOKEN", EnvironmentVariableTarget.Process));
+
+    internal static void ValidateInstallCore(LaunchOptions options, string? machineToken, string? processToken)
     {
         if (options.Command != Command.Install) throw new ArgumentException(L.Get("Service_CommandRequired"));
         _ = ValidateName(options.ServiceName);
         var store = new PasswordStore(options.StateDirectory);
         store.EnsureDirectory();
         bool hasPassword = store.Load() != null;
-        string? effectiveToken = rootToken
-            ?? Environment.GetEnvironmentVariable("EXHYPERV_SERVER_TOKEN")
-            ?? Environment.GetEnvironmentVariable("EXHYPERV_SERVER_TOKEN", EnvironmentVariableTarget.Machine);
-        if (!string.IsNullOrEmpty(effectiveToken) && !Authentication.ValidToken(effectiveToken))
+        if (!string.IsNullOrEmpty(machineToken) && !Authentication.ValidToken(machineToken))
             throw new ArgumentException(L.Get("Auth_InvalidTokenFormat"));
-        if (!hasPassword && string.IsNullOrEmpty(effectiveToken))
+        if (!hasPassword && string.IsNullOrEmpty(machineToken))
+        {
+            if (!string.IsNullOrEmpty(processToken))
+                throw new ArgumentException(L.Get("Auth_ServiceProcessTokenNotVisible"));
             throw new ArgumentException(L.Get("Auth_ServiceRequiresCredential"));
+        }
     }
 
     internal static async Task<int> Execute(LaunchOptions options, string[] args)

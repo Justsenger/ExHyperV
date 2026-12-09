@@ -33,6 +33,7 @@ public sealed record VmModificationCondition
         ConditionReasonCode.RequiresX64 or
         ConditionReasonCode.RequiresArm64 or
         ConditionReasonCode.RequiresIntel or
+        ConditionReasonCode.RequiresAmd or
         ConditionReasonCode.RequiresHardwareIsolation or
         ConditionReasonCode.NestedVirtualizationUnsupportedOnArm64 or
         ConditionReasonCode.UnknownSetting or
@@ -97,7 +98,7 @@ public sealed record VmModificationCondition
         => Denied("Requires an Intel processor.", ApiErrorKind.Unsupported, ConditionReasonCode.RequiresIntel);
 
     internal static VmModificationCondition RequiresAmd()
-        => Denied(SR.Query_AmdPlatformOnly, ApiErrorKind.Unsupported, ConditionReasonCode.None);
+        => Denied(SR.Query_AmdPlatformOnly, ApiErrorKind.Unsupported, ConditionReasonCode.RequiresAmd);
 
     internal static VmModificationCondition RequiresHardwareIsolation()
         => Denied("Host lacks hardware isolation support.", ApiErrorKind.Unsupported, ConditionReasonCode.RequiresHardwareIsolation);

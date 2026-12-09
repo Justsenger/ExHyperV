@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 96026630d4b7394bb4ab6d46fc0309f49d8d7d200cce38173f22f3be121cf108 -->
+<!-- source-sha256: 2fad9458f46068aeead1868723cf69249d9c7b7e04fd7cc0c005bd0489f81159 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -48549,6 +48549,7 @@ public override string ToString();
 | [` NestedVirtualizationUnsupportedOnArm64 = 13 `](#api-9a88ae388a091e6d) | ARM64 宿主机不支持嵌套虚拟化。 |
 | [` None = 0 `](#api-ff0428d064feb7d4) | 无限制，允许修改。 |
 | [` PoweredOffRequired = 1 `](#api-efa66364ed32bb4a) | 需要先关闭虚拟机后修改。 |
+| [` RequiresAmd = 19 `](#api-4308b6fc8ea55ad9) | 仅支持 AMD 处理器。 |
 | [` RequiresArm64 = 10 `](#api-34faa9d87b213b38) | 仅支持 ARM64 处理器架构。 |
 | [` RequiresGeneration1 = 8 `](#api-c6a198311f228093) | 仅第 1 代虚拟机支持。 |
 | [` RequiresGeneration2 = 7 `](#api-896d58c683c7565e) | 仅第 2 代虚拟机支持。 |
@@ -48630,6 +48631,16 @@ PoweredOffRequired = 1
 ```
 
 需要先关闭虚拟机后修改。
+
+<a id="api-4308b6fc8ea55ad9"></a>
+
+##### RequiresAmd（枚举值）
+
+```csharp
+RequiresAmd = 19
+```
+
+仅支持 AMD 处理器。
 
 <a id="api-34faa9d87b213b38"></a>
 

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -309,14 +310,16 @@ public sealed class LocalizationTests
         Assert.IsFalse(text.Contains('·'), $"{context} contains forbidden middle dot: {text}");
     }
 
-    private static string? FindRepoRoot()
+    private static string? FindRepoRoot([CallerFilePath] string sourceFile = "")
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
+        foreach (string? seed in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory(), Path.GetDirectoryName(sourceFile) })
         {
-            if (File.Exists(Path.Combine(dir.FullName, "src", "ExHyperV.Mcp", "ExHyperV.Mcp.csproj")))
-                return dir.FullName;
-            dir = dir.Parent;
+            if (string.IsNullOrWhiteSpace(seed) || !Directory.Exists(seed)) continue;
+            for (var dir = new DirectoryInfo(seed); dir is not null; dir = dir.Parent)
+            {
+                if (File.Exists(Path.Combine(dir.FullName, "src", "ExHyperV.Mcp", "ExHyperV.Mcp.csproj")))
+                    return dir.FullName;
+            }
         }
         return null;
     }

@@ -107,6 +107,7 @@ public sealed partial class MainWindow : Window
                 }
                 else if (entry.Value is HostPage host)
                 {
+                    await host.PrepareCloseAsync(Root.XamlRoot);
                     await host.StopAsync();
                     host.ImmersiveRequested -= SetImmersiveMode;
                     pages.Remove(entry.Key);
@@ -531,8 +532,11 @@ public sealed partial class MainWindow : Window
         Root.IsHitTestVisible = false;
         try
         {
-            // Give active VM settings a chance to cancel exit before hiding the main window.
-            await Task.WhenAll(active.Select(page => page.PrepareCloseAsync()));
+            // Give active VM and host operations a chance to cancel exit before hiding the main window.
+            foreach (var page in active)
+                await page.PrepareCloseAsync();
+            foreach (var host in hostPages)
+                await host.PrepareCloseAsync(Root.XamlRoot);
             ((App)Application.Current).ReleaseSingleInstance();
             AppWindow.Hide();
             await Task.WhenAll(active.Select(page => page.StopAsync()));

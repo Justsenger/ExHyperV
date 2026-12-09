@@ -4,6 +4,29 @@
 
 set -euo pipefail
 
+REQUIRE_SHA256="${CERTUM_REQUIRE_SHA256:-0}"
+for arg in "$@"; do
+  case "$arg" in
+    --require-sha256|--strict)
+      REQUIRE_SHA256="1"
+      ;;
+  esac
+done
+
+CERTUM_INSTALLER_SHA256_TRIMMED="$(printf '%s' "${CERTUM_INSTALLER_SHA256:-}" | tr -d '[:space:]')"
+if [ "$REQUIRE_SHA256" = "1" ]; then
+  if [ -z "$CERTUM_INSTALLER_SHA256_TRIMMED" ]; then
+    echo "❌ Release/strict mode requires CERTUM_INSTALLER_SHA256 to be configured (64-character hex SHA-256)." >&2
+    exit 1
+  fi
+fi
+if [ -n "$CERTUM_INSTALLER_SHA256_TRIMMED" ] && ! [[ "$CERTUM_INSTALLER_SHA256_TRIMMED" =~ ^[0-9a-fA-F]{64}$ ]]; then
+  echo "❌ Invalid CERTUM_INSTALLER_SHA256 format (expected 64-character hex SHA-256)." >&2
+  exit 1
+fi
+export CERTUM_REQUIRE_SHA256="$REQUIRE_SHA256"
+export CERTUM_INSTALLER_SHA256="$CERTUM_INSTALLER_SHA256_TRIMMED"
+
 echo "=== INSTALLING SIMPLYSIGN DESKTOP ==="
 echo "Using proven installation method from successful testing..."
 
@@ -26,15 +49,20 @@ else
   exit 1
 fi
 
-# Verify MSI Authenticode signature (and optional pinned SHA-256) before elevation/installation
+# Verify MSI Authenticode signature (and mandatory SHA-256 in release/strict mode) before elevation/installation
 echo "Verifying SimplySign Desktop MSI integrity and Authenticode signature..."
 powershell -NoProfile -ExecutionPolicy Bypass -Command "
   \$ErrorActionPreference = 'Stop'
   \$msi = (Resolve-Path '$CERTUM_INSTALLER').Path
   \$hash = (Get-FileHash -LiteralPath \$msi -Algorithm SHA256).Hash.ToLowerInvariant()
   Write-Host \"SimplySign MSI SHA256: \$hash\"
-  if (\$env:CERTUM_INSTALLER_SHA256) {
-    \$expected = \$env:CERTUM_INSTALLER_SHA256.Trim().ToLowerInvariant()
+  \$requireSha = \$env:CERTUM_REQUIRE_SHA256 -eq '1'
+  \$expected = if (\$env:CERTUM_INSTALLER_SHA256) { \$env:CERTUM_INSTALLER_SHA256.Trim().ToLowerInvariant() } else { '' }
+  if (\$requireSha -and \$expected -notmatch '^[0-9a-f]{64}$') {
+    throw 'Release/strict mode requires a valid 64-character hex CERTUM_INSTALLER_SHA256.'
+  }
+  if (\$expected) {
+    if (\$expected -notmatch '^[0-9a-f]{64}$') { throw 'Invalid CERTUM_INSTALLER_SHA256 format.' }
     if (\$hash -ne \$expected) { throw \"SimplySign MSI SHA256 mismatch: expected \$expected, got \$hash\" }
   }
   \$sig = Get-AuthenticodeSignature -LiteralPath \$msi

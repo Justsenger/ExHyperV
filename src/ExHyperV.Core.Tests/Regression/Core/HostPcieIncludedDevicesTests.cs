@@ -225,4 +225,71 @@ public sealed class HostPcieIncludedDevicesTests
         Assert.AreEqual("COM3", result[0].Name);
         Assert.AreEqual("Ports", result[0].ClassType);
     }
+
+    [TestMethod]
+    public void ResolveControllerDiskNumbers_EnforcesDownwardChildrenAndRejectsUnverifiableParentChains()
+    {
+        const string nvmeCtrl = @"PCI\VEN_144D&DEV_A80A\4&NVME&0&0000";
+        const string sataCtrl = @"PCI\VEN_8086&DEV_A382\4&SATA&0&0000";
+        const string gpuCtrl = @"PCI\VEN_10DE&DEV_2684\4&GPU&0&0000";
+        const string lunBus = @"SCSI\BUS&TARGET0\5&1";
+        const string nvmeDisk = @"SCSI\DISK&VEN_NVME&PROD_SYS\5&2";
+        const string sataDisk = @"SCSI\DISK&VEN_SATA&PROD_DATA\5&3";
+        const string orphanDisk = @"SCSI\DISK&VEN_UNKNOWN&PROD_MYSTERY\5&4";
+
+        // 1. Downward DEVPKEY_Device_Children discovers multi-hop child disk even when GetDeviceParent returns empty.
+        var children = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            [nvmeCtrl] = [lunBus],
+            [lunBus] = [nvmeDisk],
+            [nvmeDisk] = [],
+            [sataCtrl] = [sataDisk],
+            [sataDisk] = [],
+            [gpuCtrl] = [],
+        };
+        bool TryChildren(string id, out IReadOnlyList<string> list)
+        {
+            if (children.TryGetValue(id, out list!)) return true;
+            list = [];
+            return false;
+        }
+
+        var downwardResolved = HostPcieService.ResolveControllerDiskNumbers(
+            [nvmeCtrl, sataCtrl, gpuCtrl],
+            [(0, nvmeDisk), (1, sataDisk)],
+            pnp => pnp == sataDisk ? sataCtrl : string.Empty,
+            TryChildren,
+            id => id != gpuCtrl);
+
+        Assert.IsTrue(downwardResolved[nvmeCtrl].HasData);
+        CollectionAssert.AreEquivalent(new[] { 0 }, downwardResolved[nvmeCtrl].Data!.ToArray());
+        Assert.IsTrue(downwardResolved[sataCtrl].HasData);
+        CollectionAssert.AreEquivalent(new[] { 1 }, downwardResolved[sataCtrl].Data!.ToArray());
+        Assert.IsTrue(downwardResolved[gpuCtrl].HasData);
+        Assert.AreEqual(0, downwardResolved[gpuCtrl].Data!.Count);
+
+        // 2. When an unattached disk has an empty/unverifiable parent chain, storage controllers fail closed while non-storage devices stay verifiable.
+        var unknownParentResolved = HostPcieService.ResolveControllerDiskNumbers(
+            [sataCtrl, gpuCtrl],
+            [(1, sataDisk), (2, orphanDisk)],
+            pnp => pnp == sataDisk ? sataCtrl : string.Empty,
+            TryChildren,
+            id => HostPcieService.IsStorageOrUnknownControllerClass(id == gpuCtrl ? "Display" : "SCSIAdapter"));
+
+        Assert.IsFalse(unknownParentResolved[sataCtrl].Success);
+        Assert.AreEqual(ApiErrorKind.InvalidState, unknownParentResolved[sataCtrl].ErrorKind);
+        Assert.IsTrue(unknownParentResolved[gpuCtrl].HasData);
+        Assert.AreEqual(0, unknownParentResolved[gpuCtrl].Data!.Count);
+
+        // 3. When downward DEVPKEY_Device_Children enumeration itself fails, the controller must fail closed instead of returning empty disks.
+        var failedChildrenResolved = HostPcieService.ResolveControllerDiskNumbers(
+            [nvmeCtrl],
+            [(0, nvmeDisk)],
+            _ => string.Empty,
+            (string _, out IReadOnlyList<string> list) => { list = []; return false; },
+            _ => true);
+
+        Assert.IsFalse(failedChildrenResolved[nvmeCtrl].Success);
+        Assert.AreEqual(ApiErrorKind.InvalidState, failedChildrenResolved[nvmeCtrl].ErrorKind);
+    }
 }

@@ -261,6 +261,10 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     {
         string currentEncoding;
         lock (gate) currentEncoding = activeEncoding;
+        var rawAudioInputFormat = Has(ConsoleRights.AudioInput) && connection.AudioInput?.IsAvailable == true
+            ? connection.AudioInput.Format
+            : null;
+        var audioInputFormat = ConsolePayload.IsSupportedAudioFormat(rawAudioInputFormat) ? rawAudioInputFormat : null;
         Control(new
         {
             type = "capabilities",
@@ -268,8 +272,15 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
             supportsResize = Has(ConsoleRights.DisplayMode) && connection.Video?.SupportsResize == true,
             clipboardAvailable = Has(ConsoleRights.Clipboard) && connection.Clipboard?.IsAvailable == true,
             audioOutputAvailable = Has(ConsoleRights.AudioOutput) && connection.AudioOutput?.IsAvailable == true,
-            audioInputAvailable = Has(ConsoleRights.AudioInput) && connection.AudioInput?.IsAvailable == true,
-            audioInputFormat = Has(ConsoleRights.AudioInput) ? connection.AudioInput?.Format : null,
+            audioInputAvailable = audioInputFormat != null,
+            audioInputFormat,
+            audioBounds = new
+            {
+                minSampleRate = ConsolePayload.MinAudioSampleRate,
+                maxSampleRate = ConsolePayload.MaxAudioSampleRate,
+                minChannels = ConsolePayload.MinAudioChannels,
+                maxChannels = ConsolePayload.MaxAudioChannels
+            },
             modes = V2 && connection.Video is IConsoleDisplayModes modes ? ConsoleDirectory.SafeModes(modes.GetModes()) : [],
             supportedEncodings = ConsoleH264Encoder.SupportedEncodings,
             h264HardwareAvailable = ConsoleH264Encoder.HardwareAvailable,
@@ -281,7 +292,11 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     {
         lock (gate)
         {
-            if (stopped || source.MediaStopped || audio.Samples.Length > ConsolePayload.MaxAudioPacketBytes) return;
+            if (stopped || source.MediaStopped
+                || !ConsolePayload.TryGetAudioFrameAlignment(audio.Format, out int alignment)
+                || audio.Samples.Length == 0
+                || audio.Samples.Length > ConsolePayload.MaxAudioPacketBytes
+                || audio.Samples.Length % alignment != 0) return;
             var packet = ConsoleWire.Audio(audio);
             while (sound.Count >= 8 || audioBytes + packet.Length > MaxAudioBytes)
             {

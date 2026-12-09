@@ -278,7 +278,10 @@ public sealed class ArchitectureTests
             "src/ExHyperV.App/UI/Shell/MainWindow.xaml",
             ".github/workflows/website.yml",
             ".github/setup/Build-Installer.ps1",
+            ".github/build/native-portable/Portable.cpp",
             ".github/build/winui-publish/CompressedResources.targets",
+            ".github/scripts/install-simplysign.sh",
+            ".github/workflows/publish.yml",
             "src/ExHyperV.Server/ExHyperV.Server.csproj",
             "src/ExHyperV.Server/packages.lock.json",
             "src/ExHyperV.Mcp/Build.ps1"
@@ -407,6 +410,44 @@ public sealed class ArchitectureTests
             };
         });
         return Regex.IsMatch(path, $@"\A{expression}\z", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+    }
+
+    [TestMethod]
+    public void PortableLauncher_UsesCrossSessionExclusiveLockInsteadOfLocalMutex()
+    {
+        string root = FindRepositoryRoot();
+        string portableCpp = File.ReadAllText(Path.Combine(root, ".github", "build", "native-portable", "Portable.cpp"));
+        Assert.IsFalse(portableCpp.Contains(@"Local\\ExHyperV-Portable-", StringComparison.Ordinal),
+            "Portable launcher must not use session-scoped Local\\ mutexes for cross-session orphan sweeping.");
+        Assert.IsTrue(portableCpp.Contains(@"Global\\ExHyperV-Portable-", StringComparison.Ordinal),
+            "Portable launcher must use host-wide Global\\ synchronization.");
+        Assert.IsTrue(portableCpp.Contains("kInstanceLockFile", StringComparison.Ordinal)
+            && portableCpp.Contains("tryAcquireExclusiveFile", StringComparison.Ordinal),
+            "Portable launcher must hold and verify an exclusive lock file inside the extracted directory.");
+    }
+
+    [TestMethod]
+    public void ReleaseWorkflowAndSimplySignScript_EnforcePinnedWinOnWebAndMandatorySha256()
+    {
+        string root = FindRepositoryRoot();
+        string publishYml = File.ReadAllText(Path.Combine(root, ".github", "workflows", "publish.yml"));
+        Assert.IsTrue(publishYml.Contains("WINONWEB_REQUIRE_PINNED_REF: '1'", StringComparison.Ordinal),
+            "publish.yml must enable WINONWEB_REQUIRE_PINNED_REF strict pinning.");
+        Assert.IsTrue(Regex.IsMatch(publishYml, @"WINONWEB_REF:\s*'[0-9a-f]{40}'"),
+            "publish.yml must pin WINONWEB_REF to a 40-character hex commit SHA.");
+        Assert.IsTrue(publishYml.Contains("CERTUM_REQUIRE_SHA256: '1'", StringComparison.Ordinal),
+            "publish.yml must enable mandatory Certum MSI SHA-256 verification.");
+        Assert.IsTrue(publishYml.Contains("install-simplysign.sh --require-sha256", StringComparison.Ordinal),
+            "publish.yml must invoke install-simplysign.sh with --require-sha256.");
+        Assert.IsTrue(publishYml.Contains("secrets.CERTUM_INSTALLER_SHA256", StringComparison.Ordinal),
+            "publish.yml must supply secrets.CERTUM_INSTALLER_SHA256.");
+
+        string simplySign = File.ReadAllText(Path.Combine(root, ".github", "scripts", "install-simplysign.sh"));
+        Assert.IsTrue(simplySign.Contains("--require-sha256", StringComparison.Ordinal)
+            && simplySign.Contains("CERTUM_REQUIRE_SHA256", StringComparison.Ordinal),
+            "install-simplysign.sh must support fail-closed strict SHA-256 verification.");
+        Assert.IsTrue(simplySign.Contains("^[0-9a-fA-F]{64}$", StringComparison.Ordinal),
+            "install-simplysign.sh must validate 64-character hex SHA-256 digests.");
     }
 
     private static string FindRepositoryRoot()

@@ -70,9 +70,8 @@ internal sealed partial class ConsoleIpcSession
                         (ConsoleAudioSampleFormat)(*(int*)(slot + 16)));
                     int length = *(int*)(slot + 20);
                     long ticks = *(long*)(slot + 24);
-                    if (format.SampleRate is <= 0 or > 384000 || format.Channels is <= 0 or > 32 ||
-                        !Enum.IsDefined(format.SampleFormat) || ticks < 0 || length <= 0 || length > stride - 32 ||
-                        length % (format.Channels * (format.SampleFormat == ConsoleAudioSampleFormat.Signed16LittleEndian ? 2 : 4)) != 0)
+                    if (!ConsolePayload.TryGetAudioFrameAlignment(format, out int alignment) ||
+                        ticks < 0 || length <= 0 || length > stride - 32 || length % alignment != 0)
                         return;
                     var packet = new ConsoleAudioPacket(format, new ReadOnlySpan<byte>(slot + 32, length), ++cursor, TimeSpan.FromTicks(ticks));
                     Thread.MemoryBarrier();

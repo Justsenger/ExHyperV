@@ -56,6 +56,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
     internal event Action<bool>? ImmersiveRequested;
     internal bool IsPageActive => pageActive && !stopping;
+    internal bool HasPendingWriteOperations => pendingOperations.Any(task => !task.IsCompleted) || settingsView is { IsBusy: true };
 
     internal void InvalidateNetworkInventory()
     {
@@ -131,6 +132,32 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         ActualThemeChanged += (_, _) => RefreshChildThemes();
+    }
+
+    internal async Task PrepareCloseAsync(XamlRoot? hostXamlRoot = null)
+    {
+        if (!HasPendingWriteOperations) return;
+        var inFlight = pendingOperations.Where(task => !task.IsCompleted).ToArray();
+        if (inFlight.Length > 0)
+            await Task.WhenAny(Task.WhenAll(inFlight), Task.Delay(150));
+        if (!HasPendingWriteOperations) return;
+
+        var dialogRoot = hostXamlRoot ?? XamlRoot;
+        if (dialogRoot == null)
+            throw new OperationCanceledException();
+
+        var confirm = new ContentDialog
+        {
+            XamlRoot = dialogRoot,
+            RequestedTheme = ActualTheme,
+            Title = L10n.Get("Host_CloseBusyTitle"),
+            Content = L10n.Get("Host_CloseBusyMessage"),
+            PrimaryButtonText = L10n.Get("Host_CloseBusyConfirm"),
+            CloseButtonText = L10n.Get("Host_CloseBusyWait"),
+            DefaultButton = ContentDialogButton.Close
+        };
+        if (await confirm.ShowAsync() != ContentDialogResult.Primary)
+            throw new OperationCanceledException();
     }
 
     public async Task StopAsync()

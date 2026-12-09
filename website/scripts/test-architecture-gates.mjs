@@ -1586,3 +1586,58 @@ test('G5-2: WoW console tabs, telemetry WS generation, and VM device sessions en
   assert.ok(consoleSrc.includes("const hadPending = Boolean(s.ws || s.connectTimer || s.liveStreamActive || s.connState === 'connecting');"),
     'openTab must close inactive sessions unconditionally including pending resolveLiveConnection');
 });
+
+test('G5-3: console-wire.js audio contract matches ConsolePayload Web bounds (8-192 kHz, 1-8ch)', async () => {
+  const wire = await import(pathToFileURL(path.join(wowScriptsRoot, 'console-wire.js')).href);
+  assert.equal(wire.MIN_AUDIO_SAMPLE_RATE, 8000);
+  assert.equal(wire.MAX_AUDIO_SAMPLE_RATE, 192000);
+  assert.equal(wire.MIN_AUDIO_CHANNELS, 1);
+  assert.equal(wire.MAX_AUDIO_CHANNELS, 8);
+
+  const makeAudioPacket = (sampleRate, channels, format = 1) => {
+    const bytesPerSample = format === 1 ? 2 : 4;
+    const payloadLen = channels * bytesPerSample;
+    const buf = new ArrayBuffer(18 + payloadLen);
+    const bytes = new Uint8Array(buf);
+    const view = new DataView(buf);
+    bytes[0] = 0x45;
+    bytes[1] = 0x58;
+    bytes[2] = 2;
+    bytes[3] = 0;
+    bytes[4] = format;
+    bytes[5] = channels;
+    view.setInt32(6, sampleRate, true);
+    view.setBigInt64(10, 1234n, true);
+    return bytes;
+  };
+
+  assert.ok(wire.parseConsoleBinaryPacket(makeAudioPacket(8000, 1, 1), 2), '8kHz 1ch s16le must parse');
+  assert.ok(wire.parseConsoleBinaryPacket(makeAudioPacket(192000, 8, 2), 2), '192kHz 8ch f32le must parse');
+  assert.equal(wire.parseConsoleBinaryPacket(makeAudioPacket(7999, 1, 1), 2), null, '<8kHz must be rejected');
+  assert.equal(wire.parseConsoleBinaryPacket(makeAudioPacket(192001, 2, 1), 2), null, '>192kHz must be rejected');
+  assert.equal(wire.parseConsoleBinaryPacket(makeAudioPacket(384000, 2, 1), 2), null, '384kHz must be rejected');
+  assert.equal(wire.parseConsoleBinaryPacket(makeAudioPacket(48000, 9, 1), 2), null, '>8ch must be rejected');
+
+  const sample = new Float32Array([0.1, -0.1]);
+  assert.ok(wire.encodeConsoleAudioInputPacket({ sampleRate: 8000, channels: 1, sampleFormat: 0 }, [sample], 8000));
+  assert.ok(wire.encodeConsoleAudioInputPacket({ sampleRate: 192000, channels: 8, sampleFormat: 1 }, [sample], 192000));
+  assert.equal(wire.encodeConsoleAudioInputPacket({ sampleRate: 7999, channels: 1, sampleFormat: 0 }, [sample], 8000), null);
+  assert.equal(wire.encodeConsoleAudioInputPacket({ sampleRate: 192001, channels: 2, sampleFormat: 0 }, [sample], 48000), null);
+  assert.equal(wire.encodeConsoleAudioInputPacket({ sampleRate: 48000, channels: 9, sampleFormat: 0 }, [sample], 48000), null);
+});
+
+test('G5-4: sync-winonweb.mjs enforces 40-hex pinned commit SHA in release/strict mode while keeping dev flexible', async () => {
+  const syncMod = await import(pathToFileURL(path.join(websiteRoot, 'scripts', 'sync-winonweb.mjs')).href);
+  const devCfg = syncMod.resolveSyncConfig({}, []);
+  assert.equal(devCfg.requirePinnedRef, false);
+  assert.equal(devCfg.remoteRef, 'main');
+
+  const pinnedSha = '9fdb7263b7cecffa3d0c2e79a319960ae4a61507';
+  const strictCfg = syncMod.resolveSyncConfig({ WINONWEB_REQUIRE_PINNED_REF: '1', WINONWEB_REF: pinnedSha }, []);
+  assert.equal(strictCfg.requirePinnedRef, true);
+  assert.equal(strictCfg.remoteRef, pinnedSha);
+
+  assert.throws(() => syncMod.resolveSyncConfig({ WINONWEB_REQUIRE_PINNED_REF: '1' }, []), /40-character hex commit SHA/);
+  assert.throws(() => syncMod.resolveSyncConfig({ WINONWEB_REQUIRE_PINNED_REF: '1', WINONWEB_REF: 'main' }, []), /40-character hex commit SHA/);
+  assert.throws(() => syncMod.resolveSyncConfig({ WINONWEB_REF: '9fdb7263' }, ['--require-pinned-ref']), /40-character hex commit SHA/);
+});

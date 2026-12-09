@@ -448,12 +448,45 @@ public sealed class SecurityAndRecognitionTests
     [TestMethod]
     public async Task SerialPipeRejectsNonWorkerServer()
     {
+        var vmId = Guid.NewGuid();
         string name = "exhyperv-test-" + Guid.NewGuid().ToString("N");
         using var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         var accepted = pipe.WaitForConnectionAsync(timeout.Token);
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => SerialConsoleSessions.OpenNamedPipeAsync(@"\\.\pipe\" + name, 3000, timeout.Token));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => SerialConsoleSessions.OpenNamedPipeAsync(vmId, @"\\.\pipe\" + name, 3000, timeout.Token));
         await accepted;
+    }
+
+    [TestMethod]
+    public void SerialPipeBindsVmwpWorkerIdentityToTargetVmId()
+    {
+        var targetVmId = Guid.NewGuid();
+        var otherVmId = Guid.NewGuid();
+        const string sysDir = @"C:\Windows\System32";
+        string vmwp = Path.Combine(sysDir, "vmwp.exe");
+
+        // Positive cases: System32\vmwp.exe with matching target VM GUID (plain or braced/quoted).
+        SerialConsoleSessions.VerifyWorkerIdentity(vmwp, $"{vmwp} {targetVmId:D}", targetVmId, sysDir);
+        SerialConsoleSessions.VerifyWorkerIdentity(vmwp, $"\"{vmwp}\" {{{targetVmId:D}}}", targetVmId, sysDir);
+        Assert.IsTrue(SerialConsoleSessions.IsWorkerCommandLineForVm($"{vmwp} {targetVmId:D}", targetVmId));
+
+        // Negative cases: vmwp.exe belonging to a different VM, missing GUID, conflicting GUIDs, or non-System32 binary.
+        var mismatch = Assert.Throws<UnauthorizedAccessException>(() =>
+            SerialConsoleSessions.VerifyWorkerIdentity(vmwp, $"{vmwp} {otherVmId:D}", targetVmId, sysDir));
+        Assert.AreEqual(L.Get("Ser_WorkerPipeVmMismatch"), mismatch.Message);
+
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            SerialConsoleSessions.VerifyWorkerIdentity(vmwp, vmwp, targetVmId, sysDir));
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            SerialConsoleSessions.VerifyWorkerIdentity(vmwp, null, targetVmId, sysDir));
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            SerialConsoleSessions.VerifyWorkerIdentity(vmwp, $"{vmwp} {targetVmId:D} {otherVmId:D}", targetVmId, sysDir));
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            SerialConsoleSessions.VerifyWorkerIdentity(vmwp, $"{vmwp} {targetVmId:D}", Guid.Empty, sysDir));
+
+        var fakeBinary = Assert.Throws<UnauthorizedAccessException>(() =>
+            SerialConsoleSessions.VerifyWorkerIdentity(@"C:\Temp\vmwp.exe", $@"C:\Temp\vmwp.exe {targetVmId:D}", targetVmId, sysDir));
+        Assert.AreEqual(L.Get("Ser_NotWorkerPipe"), fakeBinary.Message);
     }
 
     [TestMethod]

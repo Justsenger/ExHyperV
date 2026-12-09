@@ -470,17 +470,8 @@ public static class VmMemoryService
                     && !plan.Data.Target.DynamicMemoryEnabled;
                 return await CompleteMemoryWriteFailureAsync(vmId, beforeSnapshot, selection, result, numaDisabled, steps, runtimeResize);
             }
-            if (dynamicChanged && !isVmRunning && !plan.Data.Target.DynamicMemoryEnabled)
-            {
-                var numa = await WmiApi.QueryFirstAsync(
-                    $"SELECT VirtualNumaEnabled FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
-                    obj => obj.TryGet<bool>("VirtualNumaEnabled"));
-                if (numa.HasData && numa.Data == false)
-                {
-                    var enabled = await SetVirtualNumaEnabledAsync(vmId, true);
-                    steps.Add(OperationStepResult.From("EnableVirtualNuma", enabled));
-                }
-            }
+            await RestoreVirtualNumaAfterDisablingDynamicMemoryAsync(
+                vmId, dynamicChanged, isVmRunning, plan.Data.Target.DynamicMemoryEnabled, steps).ConfigureAwait(false);
             return ApiResponse.Ok().WithSteps(steps);
         }
         catch (Exception ex)
@@ -489,6 +480,28 @@ public static class VmMemoryService
             return beforeSnapshot != null
                 ? await CompleteMemoryWriteFailureAsync(vmId, beforeSnapshot, selection, failure, numaDisabled, steps)
                 : MemoryWriteFailure(failure, numaDisabled).WithSteps(steps);
+        }
+    }
+
+    internal static async Task RestoreVirtualNumaAfterDisablingDynamicMemoryAsync(
+        Guid vmId,
+        bool dynamicChanged,
+        bool isVmRunning,
+        bool targetDynamicMemoryEnabled,
+        List<OperationStepResult> steps,
+        Func<Guid, Task<ApiResponse<bool?>>>? readVirtualNuma = null,
+        Func<Guid, bool, Task<ApiResponse>>? setVirtualNuma = null)
+    {
+        if (!dynamicChanged || isVmRunning || targetDynamicMemoryEnabled) return;
+        var numa = readVirtualNuma != null
+            ? await readVirtualNuma(vmId).ConfigureAwait(false)
+            : await WmiApi.QueryFirstAsync(
+                $"SELECT VirtualNumaEnabled FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
+                obj => obj.TryGet<bool>("VirtualNumaEnabled")).ConfigureAwait(false);
+        if (numa.HasData && numa.Data == false)
+        {
+            var enabled = await (setVirtualNuma ?? SetVirtualNumaEnabledAsync)(vmId, true).ConfigureAwait(false);
+            steps.Add(OperationStepResult.From("EnableVirtualNuma", enabled));
         }
     }
 

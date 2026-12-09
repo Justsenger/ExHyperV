@@ -7,6 +7,10 @@ import { t } from './i18n.js';
 
 export const CONSOLE_WIRE_MAGIC_0 = 0x45; // 'E'
 export const CONSOLE_WIRE_MAGIC_1 = 0x58; // 'X'
+export const MIN_AUDIO_SAMPLE_RATE = 8000;
+export const MAX_AUDIO_SAMPLE_RATE = 192000;
+export const MIN_AUDIO_CHANNELS = 1;
+export const MAX_AUDIO_CHANNELS = 8;
 
 /**
  * Decodes ConsoleWire.Video (type=1, 34-byte header), ConsoleWire.Audio (type=2, 18-byte header),
@@ -104,10 +108,10 @@ export function parseConsoleBinaryPacket(buffer, version = 1) {
     const samples = bytes.subarray(18);
     if (
       ![1, 2].includes(format) ||
-      sampleRate < 3000 ||
-      sampleRate > 384000 ||
-      !channels ||
-      channels > 8 ||
+      sampleRate < MIN_AUDIO_SAMPLE_RATE ||
+      sampleRate > MAX_AUDIO_SAMPLE_RATE ||
+      channels < MIN_AUDIO_CHANNELS ||
+      channels > MAX_AUDIO_CHANNELS ||
       !samples.length ||
       samples.length % (channels * (format === 1 ? 2 : 4)) !== 0 ||
       (version === 2 && flags)
@@ -907,7 +911,9 @@ export function createConsoleRenderer(canvas, options = {}) {
   function playAudio(packet, muted) {
     if (destroyed || muted || !packet || packet.kind !== 'audio') return;
     const AudioContextCtor = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
-    if (!AudioContextCtor || !packet.sampleRate || !packet.channels) return;
+    if (!AudioContextCtor
+      || packet.sampleRate < MIN_AUDIO_SAMPLE_RATE || packet.sampleRate > MAX_AUDIO_SAMPLE_RATE
+      || packet.channels < MIN_AUDIO_CHANNELS || packet.channels > MAX_AUDIO_CHANNELS) return;
     if (!audioCtx) {
       audioCtx = new AudioContextCtor();
       nextAudioTime = audioCtx.currentTime;
@@ -1316,7 +1322,13 @@ export function encodeConsoleAudioInputPacket(format, channelSamples, inputSampl
   const sampleRate = Math.trunc(Number(format?.sampleRate) || 0);
   const targetChannels = Math.trunc(Number(format?.channels) || 0);
   const sampleKind = resolveAudioSampleKind(format?.sampleFormat);
-  if (sampleRate < 8000 || targetChannels < 1 || targetChannels > 8 || !sampleKind) return null;
+  if (
+    sampleRate < MIN_AUDIO_SAMPLE_RATE ||
+    sampleRate > MAX_AUDIO_SAMPLE_RATE ||
+    targetChannels < MIN_AUDIO_CHANNELS ||
+    targetChannels > MAX_AUDIO_CHANNELS ||
+    !sampleKind
+  ) return null;
 
   const sources = Array.isArray(channelSamples) ? channelSamples : [channelSamples];
   const srcRate = Math.trunc(Number(inputSampleRate) || 0) || sampleRate;

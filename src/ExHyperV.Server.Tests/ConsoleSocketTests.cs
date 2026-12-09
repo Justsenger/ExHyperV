@@ -388,4 +388,39 @@ public sealed class ConsoleSocketTests
         await ws.Close();
         Assert.AreEqual(0, console.LiveFrames);
     }
+
+    [TestMethod]
+    public async Task AudioCapabilitiesClampToWebBoundsAndUnsupportedAudioDoesNotCrashSocket()
+    {
+        var unsupported = new FakeConsole
+        {
+            Format = new(384000, 12, ExHyperV.Services.ConsoleAudioSampleFormat.Signed16LittleEndian)
+        };
+        await using (var host = await Start(unsupported))
+        {
+            using var ws = await host.Connect(Path);
+            var caps = await ws.Json("capabilities");
+            Assert.IsFalse(caps.GetProperty("audioInputAvailable").GetBoolean());
+            Assert.AreEqual(JsonValueKind.Null, caps.GetProperty("audioInputFormat").ValueKind);
+            var bounds = caps.GetProperty("audioBounds");
+            Assert.AreEqual(8000, bounds.GetProperty("minSampleRate").GetInt32());
+            Assert.AreEqual(192000, bounds.GetProperty("maxSampleRate").GetInt32());
+            Assert.AreEqual(1, bounds.GetProperty("minChannels").GetInt32());
+            Assert.AreEqual(8, bounds.GetProperty("maxChannels").GetInt32());
+
+            // Out-of-bounds output audio packet must be safely ignored without crashing the socket,
+            // while subsequent valid packets still flow normally.
+            unsupported.Publish(new ExHyperV.Services.ConsoleAudioPacket(
+                new(384000, 2, ExHyperV.Services.ConsoleAudioSampleFormat.Signed16LittleEndian),
+                new byte[4], 1, TimeSpan.FromTicks(100)));
+            unsupported.Publish(new ExHyperV.Services.ConsoleAudioPacket(
+                new(192000, 8, ExHyperV.Services.ConsoleAudioSampleFormat.Float32LittleEndian),
+                new byte[32], 2, TimeSpan.FromTicks(200)));
+
+            byte[] packet = await ws.Binary();
+            CollectionAssert.AreEqual(new byte[] { 69, 88, 2, 0, 2, 8 }, packet[..6]);
+            Assert.AreEqual(192000, BinaryPrimitives.ReadInt32LittleEndian(packet.AsSpan(6)));
+            await ws.Close();
+        }
+    }
 }

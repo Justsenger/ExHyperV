@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -17,10 +18,11 @@ public sealed class LocalizationTests
     private static readonly Regex ForbiddenPunctuationRegex = new(@"[;\uFF1B\u00B7]", RegexOptions.Compiled);
     private static readonly Regex PlaceholderRegex = new(@"(?<!\{)\{(\d+)(?:,[^}]+)?(?::[^}]+)?\}(?!\})", RegexOptions.Compiled);
 
-    private static string FindServerProjectDirectory()
+    private static string FindServerProjectDirectory([CallerFilePath] string sourceFile = "")
     {
-        foreach (string seed in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
+        foreach (string? seed in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory(), Path.GetDirectoryName(sourceFile) })
         {
+            if (string.IsNullOrWhiteSpace(seed) || !Directory.Exists(seed)) continue;
             for (var dir = new DirectoryInfo(seed); dir != null; dir = dir.Parent)
             {
                 string candidate = Path.Combine(dir.FullName, "src", "ExHyperV.Server");

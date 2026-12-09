@@ -226,7 +226,7 @@ internal sealed partial class ConsoleIpcSession
     private static ConsoleAudioFormat ReadFormat(IpcReader r)
     {
         var format = new ConsoleAudioFormat(r.ReadInt32(), r.ReadInt32(), (ConsoleAudioSampleFormat)r.ReadInt32());
-        return format.SampleRate is > 0 and <= 384000 && format.Channels is > 0 and <= 32 && Enum.IsDefined(format.SampleFormat)
+        return ConsolePayload.IsSupportedAudioFormat(format)
             ? format : throw new IpcFailure(IpcFailure.Incompatible);
     }
 

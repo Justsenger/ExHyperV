@@ -223,6 +223,7 @@ public class CoreDiagnosticTests
         });
 
         var expectedError = canModify ? ApiErrorKind.None : ApiErrorKind.Unsupported;
+        var expectedReasonCode = canModify ? ConditionReasonCode.None : ConditionReasonCode.RequiresAmd;
         var combined = new VmProcessorSettings { Count = current.Count };
         foreach (var (property, apply) in changes)
         {
@@ -230,6 +231,8 @@ public class CoreDiagnosticTests
             var condition = VmProcessorService.GetModificationCondition(current, property, state, host, vmVersion);
             Assert.AreEqual(canModify, condition.CanModify, context);
             Assert.AreEqual(expectedError, condition.ErrorKind, context);
+            Assert.AreEqual(expectedReasonCode, condition.ReasonCode, context);
+            Assert.AreEqual(!canModify, condition.IsHardUnsupported, context);
 
             var requested = new VmProcessorSettings { Count = current.Count };
             apply(requested);
@@ -241,8 +244,10 @@ public class CoreDiagnosticTests
             var field = workspace.Fields[$"Processor.{property}"];
             Assert.IsTrue(field.Available, context);
             Assert.AreEqual(canModify, field.CanModify, context);
+            Assert.AreEqual(expectedReasonCode, field.ReasonCode, context);
             Assert.AreEqual(!canModify, field.IsHardUnsupported, context);
             if (canModify) Assert.IsNull(field.Reason, context);
+            else Assert.IsFalse(string.IsNullOrWhiteSpace(field.Reason), context);
         }
 
         var combinedValidation = VmProcessorService.ValidateProcessorChange(current, combined, state, host, vmVersion);

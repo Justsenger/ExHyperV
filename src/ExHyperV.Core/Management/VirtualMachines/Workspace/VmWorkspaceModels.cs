@@ -41,6 +41,7 @@ public sealed record VmFieldConditionSnapshot(
                 or ConditionReasonCode.RequiresX64
                 or ConditionReasonCode.RequiresArm64
                 or ConditionReasonCode.RequiresIntel
+                or ConditionReasonCode.RequiresAmd
                 or ConditionReasonCode.RequiresHardwareIsolation
                 or ConditionReasonCode.NestedVirtualizationUnsupportedOnArm64
                 or ConditionReasonCode.UnsupportedBackingTypeHybrid

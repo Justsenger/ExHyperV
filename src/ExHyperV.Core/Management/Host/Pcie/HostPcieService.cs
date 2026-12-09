@@ -249,15 +249,146 @@ namespace ExHyperV.Services
             return result[controllerInstanceId];
         }
 
+        internal delegate bool TryGetDeviceChildrenDelegate(string instanceId, out IReadOnlyList<string> children);
+
+        internal static bool IsStorageOrUnknownControllerClass(string? pnpClass)
+        {
+            if (string.IsNullOrWhiteSpace(pnpClass)) return true;
+            return pnpClass.Equals("SCSIAdapter", StringComparison.OrdinalIgnoreCase)
+                || pnpClass.Equals("HDC", StringComparison.OrdinalIgnoreCase)
+                || pnpClass.Equals("DiskDrive", StringComparison.OrdinalIgnoreCase)
+                || pnpClass.Equals("Storage", StringComparison.OrdinalIgnoreCase)
+                || pnpClass.Equals("System", StringComparison.OrdinalIgnoreCase)
+                || pnpClass.Equals("Unknown", StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static Dictionary<string, ApiResponse<HashSet<int>>> ResolveControllerDiskNumbers(
+            IReadOnlyCollection<string> controllerIds,
+            IReadOnlyList<(int Number, string Pnp)> drives,
+            Func<string, string?> getDeviceParent,
+            TryGetDeviceChildrenDelegate tryGetDeviceChildren,
+            Func<string, bool>? isStorageOrUnknownController = null)
+        {
+            var distinctIds = controllerIds
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            var resolved = new Dictionary<string, ApiResponse<HashSet<int>>>(StringComparer.OrdinalIgnoreCase);
+            if (distinctIds.Length == 0) return resolved;
+
+            var attachedByController = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
+            var descendantsByController = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+
+            // 1. 严格向下枚举每个目标控制器的 DEVPKEY_Device_Children 子树，避免 GetDeviceParent 漏判或中途节点断链。
+            foreach (string controllerId in distinctIds)
+            {
+                var descendants = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { controllerId };
+                var queue = new Queue<(string Id, int Depth)>();
+                queue.Enqueue((controllerId, 0));
+                bool verifiable = true;
+
+                while (queue.Count > 0 && visited.Count < MaxIncludedScannedNodes)
+                {
+                    var (current, depth) = queue.Dequeue();
+                    if (!tryGetDeviceChildren(current, out var children))
+                    {
+                        verifiable = false;
+                        break;
+                    }
+                    if (depth >= MaxIncludedTraversalDepth) continue;
+                    foreach (string child in children)
+                    {
+                        if (string.IsNullOrWhiteSpace(child)) continue;
+                        if (child.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase)
+                            || child.StartsWith(@"PCIP\", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+                        if (!visited.Add(child)) continue;
+                        descendants.Add(child);
+                        queue.Enqueue((child, depth + 1));
+                    }
+                }
+
+                if (!verifiable)
+                {
+                    resolved[controllerId] = ApiResponse<HashSet<int>>.Fail(
+                        SR.Pcie_ControllerDisksUnconfirmed, kind: ApiErrorKind.InvalidState);
+                }
+                else
+                {
+                    attachedByController[controllerId] = new HashSet<int>();
+                    descendantsByController[controllerId] = descendants;
+                }
+            }
+
+            // 2. 结合向下子设备集合与向上父链校验每块宿主物理磁盘的归属；对未知父链绝不静默跳过。
+            bool hasUnverifiableDiskParent = false;
+            foreach (var drive in drives)
+            {
+                if (drive.Number < 0) continue;
+                if (string.IsNullOrWhiteSpace(drive.Pnp))
+                {
+                    hasUnverifiableDiskParent = true;
+                    continue;
+                }
+
+                bool matchedDownward = false;
+                foreach (var (controllerId, descendants) in descendantsByController)
+                {
+                    if (descendants.Contains(drive.Pnp))
+                    {
+                        attachedByController[controllerId].Add(drive.Number);
+                        matchedDownward = true;
+                    }
+                }
+
+                string? firstParent = getDeviceParent(drive.Pnp);
+                if (string.IsNullOrWhiteSpace(firstParent))
+                {
+                    if (!matchedDownward)
+                        hasUnverifiableDiskParent = true;
+                    continue;
+                }
+
+                var seenAncestors = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { drive.Pnp };
+                string? currentParent = firstParent;
+                for (int hop = 0; hop < MaxIncludedTraversalDepth && !string.IsNullOrWhiteSpace(currentParent); hop++)
+                {
+                    if (!seenAncestors.Add(currentParent)) break;
+                    if (attachedByController.TryGetValue(currentParent, out var attached))
+                        attached.Add(drive.Number);
+                    currentParent = getDeviceParent(currentParent);
+                }
+            }
+
+            // 3. 若存在父链不可验证的磁盘，拒绝所有存储类或未知类别控制器的操作以防误关系统盘所在控制器。
+            foreach (var (controllerId, attached) in attachedByController)
+            {
+                if (hasUnverifiableDiskParent
+                    && (isStorageOrUnknownController?.Invoke(controllerId) ?? true))
+                {
+                    resolved[controllerId] = ApiResponse<HashSet<int>>.Fail(
+                        SR.Pcie_ControllerDisksUnconfirmed, kind: ApiErrorKind.InvalidState);
+                }
+                else
+                {
+                    resolved[controllerId] = ApiResponse<HashSet<int>>.Ok(attached);
+                }
+            }
+
+            return resolved;
+        }
+
         // The picker checks every host device, including vendor-class storage controllers.
         // Enumerate drives once for the whole inventory while keeping each controller's failure independent.
         internal static async Task<Dictionary<string, ApiResponse<List<ControllerDisk>>>> ReadControllerDisksAsync(
             IReadOnlyCollection<string> controllerIds)
         {
-            var numbers = controllerIds.Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(id => id, _ => new HashSet<int>(), StringComparer.OrdinalIgnoreCase);
+            var distinctIds = controllerIds.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var result = new Dictionary<string, ApiResponse<List<ControllerDisk>>>(StringComparer.OrdinalIgnoreCase);
-            if (numbers.Count == 0) return result;
+            if (distinctIds.Length == 0) return result;
             var drives = await WmiApi.QueryAsync(
                 "SELECT Index, PNPDeviceID FROM Win32_DiskDrive",
                 obj => (Number: Convert.ToInt32(obj["Index"] ?? -1), Pnp: obj["PNPDeviceID"]?.ToString() ?? ""),
@@ -265,17 +396,36 @@ namespace ExHyperV.Services
             if (!drives.Success)
             {
                 var failure = ApiResponse<List<ControllerDisk>>.Fail(drives.Error, drives.Code, drives.ErrorSource, drives.Exception, drives.ErrorKind);
-                foreach (var id in numbers.Keys) result[id] = failure;
+                foreach (var id in distinctIds) result[id] = failure;
                 return result;
             }
-            foreach (var drive in drives.Data ?? [])
+
+            var resolved = ResolveControllerDiskNumbers(
+                distinctIds,
+                drives.Data ?? [],
+                Win32Api.GetDeviceParent,
+                Win32Api.TryGetDeviceChildren,
+                id => IsStorageOrUnknownControllerClass(Win32Api.GetDeviceClass(id)));
+
+            var numbers = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var id in distinctIds)
             {
-                if (drive.Number >= 0 && drive.Pnp.Length != 0 && Win32Api.GetDeviceParent(drive.Pnp) is { } parent
-                    && numbers.TryGetValue(parent, out var attached)) attached.Add(drive.Number);
+                if (!resolved.TryGetValue(id, out var entry) || !entry.HasData)
+                {
+                    result[id] = entry is not null
+                        ? ApiResponse<List<ControllerDisk>>.Fail(entry.Error, entry.Code, entry.ErrorSource, entry.Exception, entry.ErrorKind)
+                        : ApiResponse<List<ControllerDisk>>.Fail(SR.Pcie_ControllerDisksUnconfirmed, kind: ApiErrorKind.InvalidState);
+                }
+                else if (entry.Data!.Count == 0)
+                {
+                    result[id] = ApiResponse<List<ControllerDisk>>.Ok([]);
+                }
+                else
+                {
+                    numbers[id] = entry.Data;
+                }
             }
-            foreach (var (id, attached) in numbers)
-                if (attached.Count == 0) result[id] = ApiResponse<List<ControllerDisk>>.Ok([]);
-            if (result.Count == numbers.Count) return result;
+            if (numbers.Count == 0) return result;
 
             var mdResp = await WmiApi.QueryCimAsync(
                 "SELECT Number, FriendlyName, UniqueId, SerialNumber, Size, IsSystem, IsBoot, IsOffline, IsReadOnly FROM MSFT_Disk",
@@ -295,7 +445,6 @@ namespace ExHyperV.Services
                 WmiScope.Storage);
             foreach (var (id, attached) in numbers)
             {
-                if (attached.Count == 0) continue;
                 if (!mdResp.Success)
                 {
                     result[id] = ApiResponse<List<ControllerDisk>>.Fail(mdResp.Error, mdResp.Code, mdResp.ErrorSource, mdResp.Exception, mdResp.ErrorKind);

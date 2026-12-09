@@ -116,4 +116,69 @@ public sealed class MemorySettingsTests
         var unknown = ApiResponse.Fail("pending", 123, ApiErrorSource.Wmi, kind: ApiErrorKind.OutcomeUnknown);
         Assert.AreSame(unknown, VmMemoryService.MemoryWriteFailure(unknown, numaDisabled: true));
     }
+
+    [TestMethod]
+    public async Task DisablingDynamicMemoryOffline_RestoresVirtualNumaEnabledWhenDisabled()
+    {
+        var vmId = Guid.NewGuid();
+        var setCalls = new List<(Guid Id, bool Enabled)>();
+        var steps = new List<OperationStepResult>();
+
+        // 1. Offline transition DynamicMemoryEnabled: true -> false while VirtualNumaEnabled == false must re-enable vNUMA.
+        await VmMemoryService.RestoreVirtualNumaAfterDisablingDynamicMemoryAsync(
+            vmId,
+            dynamicChanged: true,
+            isVmRunning: false,
+            targetDynamicMemoryEnabled: false,
+            steps,
+            readVirtualNuma: _ => Task.FromResult(ApiResponse<bool?>.Ok(false)),
+            setVirtualNuma: (id, enabled) =>
+            {
+                setCalls.Add((id, enabled));
+                return Task.FromResult(ApiResponse.Ok());
+            });
+
+        Assert.AreEqual(1, setCalls.Count);
+        Assert.AreEqual((vmId, true), setCalls[0]);
+        Assert.AreEqual(1, steps.Count);
+        Assert.AreEqual("EnableVirtualNuma", steps[0].Name);
+        Assert.AreEqual(OperationStepState.Succeeded, steps[0].State);
+
+        // 2. When VirtualNumaEnabled is already true, no redundant WMI write is issued.
+        setCalls.Clear();
+        steps.Clear();
+        await VmMemoryService.RestoreVirtualNumaAfterDisablingDynamicMemoryAsync(
+            vmId,
+            dynamicChanged: true,
+            isVmRunning: false,
+            targetDynamicMemoryEnabled: false,
+            steps,
+            readVirtualNuma: _ => Task.FromResult(ApiResponse<bool?>.Ok(true)),
+            setVirtualNuma: (id, enabled) =>
+            {
+                setCalls.Add((id, enabled));
+                return Task.FromResult(ApiResponse.Ok());
+            });
+        Assert.AreEqual(0, setCalls.Count);
+        Assert.AreEqual(0, steps.Count);
+
+        // 3. Running VM, enabling dynamic memory, or unchanged dynamic flag must not touch VirtualNumaEnabled.
+        foreach (var (changed, running, targetDyn) in new[] { (false, false, false), (true, true, false), (true, false, true) })
+        {
+            await VmMemoryService.RestoreVirtualNumaAfterDisablingDynamicMemoryAsync(
+                vmId,
+                dynamicChanged: changed,
+                isVmRunning: running,
+                targetDynamicMemoryEnabled: targetDyn,
+                steps,
+                readVirtualNuma: _ => Task.FromResult(ApiResponse<bool?>.Ok(false)),
+                setVirtualNuma: (id, enabled) =>
+                {
+                    setCalls.Add((id, enabled));
+                    return Task.FromResult(ApiResponse.Ok());
+                });
+        }
+        Assert.AreEqual(0, setCalls.Count);
+        Assert.AreEqual(0, steps.Count);
+    }
 }

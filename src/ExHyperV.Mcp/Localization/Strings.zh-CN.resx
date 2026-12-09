@@ -2542,6 +2542,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Ser_NotWorkerPipe" xml:space="preserve">
     <value>管道服务端必须是 System32 中的 Hyper-V 工作进程。</value>
   </data>
+  <data name="Ser_WorkerPipeVmMismatch" xml:space="preserve">
+    <value>管道服务端工作进程不属于目标虚拟机。</value>
+  </data>
   <data name="Audio_PcmLimit" xml:space="preserve">
     <value>转换后的 PCM 音频不能超过 16 MiB。</value>
   </data>

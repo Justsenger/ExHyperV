@@ -959,7 +959,7 @@
           "Processor.L3DistributionPolicy": {
             "available": true,
             "canModify": false,
-            "reasonCode": "None",
+            "reasonCode": "RequiresAmd",
             "reasonArgs": [],
             "reason": "仅支持 AMD 处理器平台。",
             "requiredState": null,
@@ -989,7 +989,7 @@
           "Processor.MaxClusterCountPerSocket": {
             "available": true,
             "canModify": false,
-            "reasonCode": "None",
+            "reasonCode": "RequiresAmd",
             "reasonArgs": [],
             "reason": "仅支持 AMD 处理器平台。",
             "requiredState": null,
@@ -1016,7 +1016,7 @@
           "Processor.MaxProcessorCountPerL3": {
             "available": true,
             "canModify": false,
-            "reasonCode": "None",
+            "reasonCode": "RequiresAmd",
             "reasonArgs": [],
             "reason": "仅支持 AMD 处理器平台。",
             "requiredState": null,
@@ -2186,7 +2186,7 @@
           "Processor.L3DistributionPolicy": {
             "available": true,
             "canModify": false,
-            "reasonCode": "None",
+            "reasonCode": "RequiresAmd",
             "reasonArgs": [],
             "reason": "仅支持 AMD 处理器平台。",
             "requiredState": null,
@@ -2216,7 +2216,7 @@
           "Processor.MaxClusterCountPerSocket": {
             "available": true,
             "canModify": false,
-            "reasonCode": "None",
+            "reasonCode": "RequiresAmd",
             "reasonArgs": [],
             "reason": "仅支持 AMD 处理器平台。",
             "requiredState": null,
@@ -2243,7 +2243,7 @@
           "Processor.MaxProcessorCountPerL3": {
             "available": true,
             "canModify": false,
-            "reasonCode": "None",
+            "reasonCode": "RequiresAmd",
             "reasonArgs": [],
             "reason": "仅支持 AMD 处理器平台。",
             "requiredState": null,

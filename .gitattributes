@@ -3,3 +3,4 @@
 src/ExHyperV.Core/Contracts/Fixtures/*.json text eol=lf
 src/ExHyperV.Core/Contracts/UiSchema.json text eol=lf
 src/ExHyperV.WoW/scripts/ui-schema.json text eol=lf
+src/ExHyperV.App/UI/Schema/UiSchemaCatalog.g.cs text eol=lf

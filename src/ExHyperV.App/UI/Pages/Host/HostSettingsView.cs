@@ -172,6 +172,8 @@ internal sealed partial class HostSettingsView : UserControl
         RenderSection();
     }
 
+    internal bool IsBusy => busy;
+
     internal bool CanAcceptBackgroundRefresh => !busy && !macDirty && !HasFocusedTextInput();
 
     internal void ApplyBackgroundInventory(HostInventorySnapshot inventory)

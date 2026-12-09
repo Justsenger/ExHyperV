@@ -345,6 +345,9 @@ EXHYPERV_SERVER_TOKEN 支持 32 至 512 位字母、数字或 -._~+/= 字符。
   <data name="Auth_ServiceRequiresCredential" xml:space="preserve">
     <value>Windows 服务模式需要凭证，请先设置 EXHYPERV_SERVER_TOKEN 或使用 --set-password 保存访问口令。</value>
   </data>
+  <data name="Auth_ServiceProcessTokenNotVisible" xml:space="preserve">
+    <value>EXHYPERV_SERVER_TOKEN 仅设置在当前进程环境变量中，Windows 服务以 LocalSystem 启动时无法读取。请将其设为系统（Machine）级环境变量，或先使用 --set-password 保存访问口令。</value>
+  </data>
   <data name="Auth_LoginInputInvalid" xml:space="preserve">
     <value>请提供口令或根令牌中的一项，客户端名称最长 128 个字符。</value>
   </data>

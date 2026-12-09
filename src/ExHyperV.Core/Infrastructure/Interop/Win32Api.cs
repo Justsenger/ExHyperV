@@ -346,11 +346,42 @@ internal static class Win32Api
 
     /// <summary>读取指定设备当前子设备的实例 ID 列表。</summary>
     internal static IReadOnlyList<string> GetDeviceChildren(string instanceId)
+        => TryGetDeviceChildren(instanceId, out var children) ? children : [];
+
+    /// <summary>严格读取指定设备的子设备实例 ID 列表，区分“无子设备”与“查询失败/不可验证”。</summary>
+    internal static bool TryGetDeviceChildren(string instanceId, out IReadOnlyList<string> children)
     {
-        if (string.IsNullOrWhiteSpace(instanceId)) return [];
-        if (NativeMethods.CM_Locate_DevNode(out uint devInst, instanceId, NativeMethods.CM_LOCATE_DEVNODE_NORMAL) != NativeMethods.CR_SUCCESS)
-            return [];
-        return GetDevNodeStringListProperty(devInst, instanceId, new Guid("4340A6C5-93FA-4706-972C-7B648008A5A7"), 9); // DEVPKEY_Device_Children
+        children = [];
+        if (string.IsNullOrWhiteSpace(instanceId)) return false;
+
+        int locateCr = NativeMethods.CM_Locate_DevNode(out uint devInst, instanceId, NativeMethods.CM_LOCATE_DEVNODE_NORMAL);
+        if (locateCr == NativeMethods.CR_NO_SUCH_DEVNODE)
+        {
+            // 已卸除/不在位的历史节点没有当前活动的宿主子设备。
+            if (NativeMethods.CM_Locate_DevNode(out _, instanceId, NativeMethods.CM_LOCATE_DEVNODE_PHANTOM) == NativeMethods.CR_SUCCESS)
+                return true;
+            return false;
+        }
+        if (locateCr != NativeMethods.CR_SUCCESS)
+            return false;
+
+        return TryGetDevNodeStringListProperty(
+            devInst,
+            new Guid("4340A6C5-93FA-4706-972C-7B648008A5A7"),
+            9, // DEVPKEY_Device_Children
+            out children);
+    }
+
+    /// <summary>读取 PnP 设备的类别名称（如 SCSIAdapter、HDC、Display）。</summary>
+    internal static string GetDeviceClass(string instanceId)
+    {
+        if (string.IsNullOrWhiteSpace(instanceId)) return string.Empty;
+        int cr = NativeMethods.CM_Locate_DevNode(out uint devInst, instanceId, NativeMethods.CM_LOCATE_DEVNODE_NORMAL);
+        if (cr != NativeMethods.CR_SUCCESS)
+            cr = NativeMethods.CM_Locate_DevNode(out devInst, instanceId, NativeMethods.CM_LOCATE_DEVNODE_PHANTOM);
+        if (cr != NativeMethods.CR_SUCCESS)
+            return string.Empty;
+        return GetDevNodeStringProperty(devInst, instanceId, new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 9); // DEVPKEY_Device_Class
     }
 
     /// <summary>当在位设备属于 SoftwareComponent 类时返回其驱动 INF 名称，否则返回空字符串。</summary>
@@ -398,15 +429,26 @@ internal static class Win32Api
 
     private static List<string> GetDevNodeStringListProperty(uint devInst, string instanceId, Guid fmtid, uint pid)
     {
+        return TryGetDevNodeStringListProperty(devInst, fmtid, pid, out var list)
+            ? new List<string>(list)
+            : new List<string>();
+    }
+
+    private static bool TryGetDevNodeStringListProperty(uint devInst, Guid fmtid, uint pid, out IReadOnlyList<string> result)
+    {
+        result = [];
         var key = new NativeMethods.DEVPROPKEY { fmtid = fmtid, pid = pid };
         uint propType = 0, bufSize = 0;
         int cr = NativeMethods.CM_Get_DevNode_Property(devInst, ref key, out propType, null, ref bufSize, 0);
-        if (cr != NativeMethods.CR_BUFFER_SMALL && cr != NativeMethods.CR_SUCCESS) return new List<string>();
-        if (bufSize == 0) return new List<string>();
+        if (cr == NativeMethods.CR_NO_SUCH_VALUE) return true;
+        if (cr != NativeMethods.CR_BUFFER_SMALL && cr != NativeMethods.CR_SUCCESS) return false;
+        if (bufSize == 0) return true;
         byte[] buf = new byte[bufSize];
         cr = NativeMethods.CM_Get_DevNode_Property(devInst, ref key, out propType, buf, ref bufSize, 0);
-        if (cr != NativeMethods.CR_SUCCESS) return new List<string>();
-        return ParseMultiString(Encoding.Unicode.GetString(buf).ToCharArray());
+        if (cr == NativeMethods.CR_NO_SUCH_VALUE) return true;
+        if (cr != NativeMethods.CR_SUCCESS) return false;
+        result = ParseMultiString(Encoding.Unicode.GetString(buf).ToCharArray());
+        return true;
     }
 
     private static List<string> ParseMultiString(char[] buffer)
@@ -894,7 +936,9 @@ internal static class NativeMethods
 
     #region cfgmgr32
     public const int CR_SUCCESS = 0x00000000;
+    public const int CR_NO_SUCH_DEVNODE = 0x0000000D;
     public const int CR_BUFFER_SMALL = 0x0000001A;
+    public const int CR_NO_SUCH_VALUE = 0x00000025;
     public const int CR_NOT_DISABLEABLE = 0x00000028; // 设备不可禁用 
     public const uint CM_LOCATE_DEVNODE_NORMAL = 0x00000000;
     public const uint CM_LOCATE_DEVNODE_PHANTOM = 0x00000001;

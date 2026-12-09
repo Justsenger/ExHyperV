@@ -1,3 +1,4 @@
+using System.Management;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using System.IO.Pipes;
@@ -292,7 +293,7 @@ public sealed class SerialConsoleSessions
     public const int MaxSessions = 16;
     private readonly ApiObjects objects;
     private readonly Func<Guid, Task<ApiResponse<List<VmSerialPort>>>> getSerialPorts;
-    private readonly Func<string, int, CancellationToken, Task<Stream>> openPipe;
+    private readonly Func<Guid, string, int, CancellationToken, Task<Stream>> openPipe;
     private readonly object gate = new();
     private readonly HashSet<(Guid VmId, int PortNumber)> pendingPorts = [];
 
@@ -303,6 +304,12 @@ public sealed class SerialConsoleSessions
         ApiObjects objects,
         Func<Guid, Task<ApiResponse<List<VmSerialPort>>>> getSerialPorts,
         Func<string, int, CancellationToken, Task<Stream>> openPipe)
+        : this(objects, getSerialPorts, (_, pipePath, timeoutMs, ct) => openPipe(pipePath, timeoutMs, ct)) { }
+
+    internal SerialConsoleSessions(
+        ApiObjects objects,
+        Func<Guid, Task<ApiResponse<List<VmSerialPort>>>> getSerialPorts,
+        Func<Guid, string, int, CancellationToken, Task<Stream>> openPipe)
     {
         this.objects = objects;
         this.getSerialPorts = getSerialPorts;
@@ -396,7 +403,7 @@ public sealed class SerialConsoleSessions
                 pipePath = configuredPipe;
             }
 
-            Stream stream = await openPipe(pipePath, connectTimeoutMs, cancellationToken);
+            Stream stream = await openPipe(vmId, pipePath, connectTimeoutMs, cancellationToken);
             var session = new ManagedSerialSession(vmId, portNumber, pipePath, stream);
             try
             {
@@ -497,25 +504,124 @@ public sealed class SerialConsoleSessions
     private static extern SafeProcessHandle OpenProcess(uint access, bool inheritHandle, uint processId);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll")]
+    private static extern bool GetProcessTimes(
+        SafeProcessHandle process,
+        out long creationTime,
+        out long exitTime,
+        out long kernelTime,
+        out long userTime);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern bool QueryFullProcessImageNameW(SafeProcessHandle process, uint flags, [Out] char[] image, ref uint length);
 
-    private static void DemandWorkerPipe(SafePipeHandle pipe)
+    internal static bool IsWorkerCommandLineForVm(string? commandLine, Guid expectedVmId)
     {
-        if (GetNamedPipeServerProcessId(pipe, out uint pid))
+        if (expectedVmId == Guid.Empty || string.IsNullOrWhiteSpace(commandLine))
+            return false;
+        ReadOnlySpan<char> span = commandLine.AsSpan().Trim();
+        int pos = 0;
+        if (span[0] == '"')
         {
-            const uint queryLimitedInformation = 0x1000;
-            using var process = OpenProcess(queryLimitedInformation, false, pid);
-            char[] image = new char[32768];
-            uint length = (uint)image.Length;
-            if (!process.IsInvalid && QueryFullProcessImageNameW(process, 0, image, ref length)
-                && image.AsSpan(0, (int)length).Equals(Path.Combine(Environment.SystemDirectory, "vmwp.exe"), StringComparison.OrdinalIgnoreCase))
-                return;
+            int endQuote = span[1..].IndexOf('"');
+            if (endQuote < 0) return false;
+            pos = endQuote + 2;
         }
-        throw new UnauthorizedAccessException(L.Get("Ser_NotWorkerPipe"));
+        else
+        {
+            while (pos < span.Length && !char.IsWhiteSpace(span[pos])) pos++;
+        }
+        if (pos >= span.Length) return false;
+
+        bool matched = false;
+        foreach (string rawToken in span[pos..].ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string token = rawToken.Trim('"', '\'', '{', '}');
+            if (Guid.TryParse(token, out Guid parsed))
+            {
+                if (parsed != expectedVmId) return false;
+                matched = true;
+            }
+        }
+        return matched;
     }
 
-    internal static async Task<Stream> OpenNamedPipeAsync(string fullPipePath, int timeoutMs, CancellationToken ct)
+    internal static void VerifyWorkerIdentity(string? imagePath, string? commandLine, Guid expectedVmId, string? systemDirectory = null)
+    {
+        string expectedImage = Path.Combine(systemDirectory ?? Environment.SystemDirectory, "vmwp.exe");
+        if (string.IsNullOrWhiteSpace(imagePath)
+            || !string.Equals(imagePath, expectedImage, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new UnauthorizedAccessException(L.Get("Ser_NotWorkerPipe"));
+        }
+        if (!IsWorkerCommandLineForVm(commandLine, expectedVmId))
+        {
+            throw new UnauthorizedAccessException(L.Get("Ser_WorkerPipeVmMismatch"));
+        }
+    }
+
+    private static string? ReadProcessCommandLine(uint processId)
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                @"root\cimv2",
+                $"SELECT CommandLine FROM Win32_Process WHERE ProcessId = {processId}");
+            using var results = searcher.Get();
+            foreach (ManagementObject proc in results)
+            {
+                using (proc)
+                {
+                    return proc["CommandLine"]?.ToString();
+                }
+            }
+        }
+        catch
+        {
+        }
+        return null;
+    }
+
+    internal static void DemandWorkerPipe(SafePipeHandle pipe, Guid expectedVmId, Func<uint, string?>? readCommandLine = null)
+    {
+        if (expectedVmId == Guid.Empty)
+            throw new UnauthorizedAccessException(L.Get("Ser_WorkerPipeVmMismatch"));
+        if (!GetNamedPipeServerProcessId(pipe, out uint pid) || pid == 0)
+            throw new UnauthorizedAccessException(L.Get("Ser_NotWorkerPipe"));
+
+        const uint queryLimitedInformation = 0x1000;
+        using var process = OpenProcess(queryLimitedInformation, false, pid);
+        if (process.IsInvalid
+            || !GetProcessTimes(process, out long created, out long exited, out _, out _)
+            || exited != 0)
+        {
+            throw new UnauthorizedAccessException(L.Get("Ser_NotWorkerPipe"));
+        }
+
+        char[] image = new char[32768];
+        uint length = (uint)image.Length;
+        if (!QueryFullProcessImageNameW(process, 0, image, ref length))
+            throw new UnauthorizedAccessException(L.Get("Ser_NotWorkerPipe"));
+
+        string imagePath = new(image, 0, (int)length);
+        string expectedImage = Path.Combine(Environment.SystemDirectory, "vmwp.exe");
+        if (!string.Equals(imagePath, expectedImage, StringComparison.OrdinalIgnoreCase))
+            throw new UnauthorizedAccessException(L.Get("Ser_NotWorkerPipe"));
+
+        string? commandLine = (readCommandLine ?? ReadProcessCommandLine)(pid);
+
+        if (!GetNamedPipeServerProcessId(pipe, out uint pidAfter) || pidAfter != pid
+            || !GetProcessTimes(process, out long createdAfter, out long exitedAfter, out _, out _)
+            || createdAfter != created || exitedAfter != 0)
+        {
+            throw new UnauthorizedAccessException(L.Get("Ser_NotWorkerPipe"));
+        }
+
+        VerifyWorkerIdentity(imagePath, commandLine, expectedVmId);
+    }
+
+    internal static async Task<Stream> OpenNamedPipeAsync(Guid expectedVmId, string fullPipePath, int timeoutMs, CancellationToken ct)
     {
         // Only local named pipes (\\.\pipe\name) are allowed, preventing outbound SMB/NTLM relay.
         // Connect with Anonymous SQOS so a local pipe server cannot impersonate the elevated MCP token.
@@ -530,7 +636,7 @@ public sealed class SerialConsoleSessions
         try
         {
             await client.ConnectAsync(timeoutMs, ct);
-            DemandWorkerPipe(client.SafePipeHandle);
+            DemandWorkerPipe(client.SafePipeHandle, expectedVmId);
             return client;
         }
         catch

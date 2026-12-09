@@ -671,6 +671,51 @@ public sealed class SecurityTests
         }
     }
 
+    [TestMethod]
+    public void ServiceInstallRejectsProcessOnlyTokenAndAcceptsMachineTokenOrPersistedPassword()
+    {
+        var installOpts = LaunchOptions.Parse(["--install-service", "--state-dir", directory]);
+
+        // Process-only token must be rejected with an actionable error because LocalSystem cannot see it at boot.
+        var processOnlyError = Assert.Throws<ArgumentException>(() =>
+            ServiceCommandBuilder.ValidateInstallCore(installOpts, machineToken: null, processToken: Root));
+        Assert.AreEqual(ExHyperV.Server.Localization.L.Get("Auth_ServiceProcessTokenNotVisible"), processOnlyError.Message);
+
+        // Missing credentials altogether yields Auth_ServiceRequiresCredential.
+        var missingError = Assert.Throws<ArgumentException>(() =>
+            ServiceCommandBuilder.ValidateInstallCore(installOpts, machineToken: null, processToken: null));
+        Assert.AreEqual(ExHyperV.Server.Localization.L.Get("Auth_ServiceRequiresCredential"), missingError.Message);
+
+        // Invalid Machine-level token format is rejected.
+        var badMachineError = Assert.Throws<ArgumentException>(() =>
+            ServiceCommandBuilder.ValidateInstallCore(installOpts, machineToken: "too-short", processToken: null));
+        Assert.AreEqual(ExHyperV.Server.Localization.L.Get("Auth_InvalidTokenFormat"), badMachineError.Message);
+
+        // Valid Machine-level token is accepted without a persisted password.
+        ServiceCommandBuilder.ValidateInstallCore(installOpts, machineToken: Root, processToken: null);
+
+        // Process environment variable alone must also fail through ValidateInstall(options) when Machine token is absent.
+        string? oldProcToken = Environment.GetEnvironmentVariable("EXHYPERV_SERVER_TOKEN", EnvironmentVariableTarget.Process);
+        string? machineEnv = Environment.GetEnvironmentVariable("EXHYPERV_SERVER_TOKEN", EnvironmentVariableTarget.Machine);
+        try
+        {
+            if (string.IsNullOrEmpty(machineEnv))
+            {
+                Environment.SetEnvironmentVariable("EXHYPERV_SERVER_TOKEN", Root, EnvironmentVariableTarget.Process);
+                var envError = Assert.Throws<ArgumentException>(() => ServiceCommandBuilder.ValidateInstall(installOpts));
+                Assert.AreEqual(ExHyperV.Server.Localization.L.Get("Auth_ServiceProcessTokenNotVisible"), envError.Message);
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("EXHYPERV_SERVER_TOKEN", oldProcToken, EnvironmentVariableTarget.Process);
+        }
+
+        // Persisted password allows service installation even when a process-only token happens to be set.
+        new PasswordStore(directory).Save(PasswordHash.Create("service-persisted-password"));
+        ServiceCommandBuilder.ValidateInstallCore(installOpts, machineToken: null, processToken: Root);
+    }
+
     private sealed class Clock : TimeProvider
     {
         private DateTimeOffset now = DateTimeOffset.UnixEpoch;

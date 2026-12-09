@@ -142,6 +142,45 @@ static bool deleteDirectoryNoReparse(const fs::path& dir, bool scheduleDelayOnFa
     return allRemoved;
 }
 
+static constexpr std::wstring_view kInstanceLockFile = L".portable.lock";
+static constexpr ULONGLONG kLocklessOrphanGrace100ns = 30ULL * 10000000ULL;
+
+static bool isDirectoryOlderThanGrace(const FILETIME& creationTime)
+{
+    FILETIME nowFt{};
+    GetSystemTimeAsFileTime(&nowFt);
+    ULARGE_INTEGER created{}, now{};
+    created.LowPart = creationTime.dwLowDateTime;
+    created.HighPart = creationTime.dwHighDateTime;
+    now.LowPart = nowFt.dwLowDateTime;
+    now.HighPart = nowFt.dwHighDateTime;
+    return now.QuadPart > created.QuadPart && (now.QuadPart - created.QuadPart) >= kLocklessOrphanGrace100ns;
+}
+
+static bool tryAcquireExclusiveFile(const fs::path& filePath, bool& missing)
+{
+    missing = false;
+    HANDLE handle = CreateFileW(
+        filePath.c_str(),
+        GENERIC_READ | GENERIC_WRITE,
+        0,
+        nullptr,
+        OPEN_EXISTING,
+        FILE_FLAG_OPEN_REPARSE_POINT,
+        nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        DWORD err = GetLastError();
+        missing = (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND);
+        return false;
+    }
+    BY_HANDLE_FILE_INFORMATION info{};
+    bool ok = GetFileInformationByHandle(handle, &info) != FALSE
+        && (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0;
+    CloseHandle(handle);
+    return ok;
+}
+
 static void sweepOrphanDirectories(const fs::path& parent)
 {
     constexpr std::wstring_view prefix = L"ExHyperV-";
@@ -164,21 +203,47 @@ static void sweepOrphanDirectories(const fs::path& parent)
         if (!isPortableIdSuffix(suffix))
             continue;
 
-        std::wstring mutexName = L"Local\\ExHyperV-Portable-" + std::wstring(suffix);
+        // Check host-wide Global\ synchronization first so concurrent sessions cannot race directory creation.
+        std::wstring mutexName = L"Global\\ExHyperV-Portable-" + std::wstring(suffix);
         HANDLE existing = OpenMutexW(SYNCHRONIZE, FALSE, mutexName.c_str());
+        bool mutexOwned = false;
         if (existing != nullptr)
         {
             DWORD waitRc = WaitForSingleObject(existing, 0);
             if (waitRc == WAIT_OBJECT_0 || waitRc == WAIT_ABANDONED)
             {
-                deleteDirectoryNoReparse(parent / name, false);
-                ReleaseMutex(existing);
+                mutexOwned = true;
             }
-            CloseHandle(existing);
+            else
+            {
+                CloseHandle(existing);
+                continue;
+            }
         }
-        else if (GetLastError() == ERROR_FILE_NOT_FOUND)
+        else
         {
-            deleteDirectoryNoReparse(parent / name, false);
+            DWORD openErr = GetLastError();
+            if (openErr != ERROR_FILE_NOT_FOUND && openErr != ERROR_PATH_NOT_FOUND)
+                continue;
+        }
+
+        // Confirm the exclusive lock file inside the extracted directory is not held by any live Windows session.
+        fs::path candidateDir = parent / name;
+        bool lockMissing = false;
+        bool canSweep = tryAcquireExclusiveFile(candidateDir / kInstanceLockFile, lockMissing);
+        if (!canSweep && lockMissing && isDirectoryOlderThanGrace(findData.ftCreationTime))
+        {
+            bool exeMissing = false;
+            canSweep = tryAcquireExclusiveFile(candidateDir / L"ExHyperV.exe", exeMissing) || exeMissing;
+        }
+        if (canSweep)
+        {
+            deleteDirectoryNoReparse(candidateDir, false);
+        }
+        if (existing != nullptr)
+        {
+            if (mutexOwned) ReleaseMutex(existing);
+            CloseHandle(existing);
         }
     }
     while (FindNextFileW(find, &findData));
@@ -243,8 +308,24 @@ class ExtractedApplication
 {
     fs::path root;
     HANDLE instanceMutex = nullptr;
+    HANDLE instanceLockFile = INVALID_HANDLE_VALUE;
     std::vector<fs::path> files;
     std::vector<fs::path> folders;
+
+    void releaseLocks()
+    {
+        if (instanceLockFile != INVALID_HANDLE_VALUE)
+        {
+            CloseHandle(instanceLockFile);
+            instanceLockFile = INVALID_HANDLE_VALUE;
+        }
+        if (instanceMutex)
+        {
+            ReleaseMutex(instanceMutex);
+            CloseHandle(instanceMutex);
+            instanceMutex = nullptr;
+        }
+    }
 
 public:
     ExtractedApplication()
@@ -269,16 +350,8 @@ public:
         if (FAILED(CoCreateGuid(&guid)))
             throw std::runtime_error("Cannot create extraction identifier");
         std::wstring id = formatCompactGuid(guid);
-        std::wstring mutexName = L"Local\\ExHyperV-Portable-" + id;
-        instanceMutex = CreateMutexW(nullptr, TRUE, mutexName.c_str());
-        if (!instanceMutex || GetLastError() == ERROR_ALREADY_EXISTS)
-        {
-            if (instanceMutex) CloseHandle(instanceMutex);
-            instanceMutex = nullptr;
-            throw std::runtime_error("Cannot acquire portable instance lock");
-        }
-
         root = parent / (L"ExHyperV-" + id);
+
         PSECURITY_DESCRIPTOR security = nullptr;
         SECURITY_ATTRIBUTES attributes{sizeof(attributes), nullptr, FALSE};
         if (elevation.TokenIsElevated)
@@ -286,28 +359,68 @@ public:
             if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
                 L"O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", SDDL_REVISION_1, &security, nullptr))
             {
-                DWORD sdErr = GetLastError();
-                ReleaseMutex(instanceMutex);
-                CloseHandle(instanceMutex);
-                instanceMutex = nullptr;
-                throw std::system_error(sdErr, std::system_category());
+                throw std::system_error(GetLastError(), std::system_category());
             }
             attributes.lpSecurityDescriptor = security;
         }
-        BOOL created = CreateDirectoryW(root.c_str(), security ? &attributes : nullptr);
-        DWORD error = GetLastError();
-        if (security) LocalFree(security);
-        if (!created)
+
+        // Acquire host-wide Global\ mutex before creating the extraction directory so concurrent
+        // Windows sessions never mistake a freshly created directory for an orphan.
+        std::wstring mutexName = L"Global\\ExHyperV-Portable-" + id;
+        instanceMutex = CreateMutexW(security ? &attributes : nullptr, TRUE, mutexName.c_str());
+        DWORD mutexError = GetLastError();
+        if (instanceMutex && mutexError == ERROR_ALREADY_EXISTS)
         {
-            ReleaseMutex(instanceMutex);
             CloseHandle(instanceMutex);
             instanceMutex = nullptr;
-            throw std::system_error(error, std::system_category());
+            if (security) LocalFree(security);
+            throw std::runtime_error("Cannot acquire portable instance lock");
+        }
+        if (!instanceMutex && (elevation.TokenIsElevated || mutexError != ERROR_ACCESS_DENIED))
+        {
+            if (security) LocalFree(security);
+            throw std::system_error(mutexError, std::system_category());
+        }
+
+        BOOL created = CreateDirectoryW(root.c_str(), security ? &attributes : nullptr);
+        DWORD createErr = GetLastError();
+        if (!created)
+        {
+            if (security) LocalFree(security);
+            releaseLocks();
+            throw std::system_error(createErr, std::system_category());
+        }
+
+        // Hold an exclusive lock file inside the extracted directory for the lifetime of this instance
+        // so cross-session orphan sweeps cannot delete live files even without Global\ mutex privileges.
+        fs::path lockPath = root / kInstanceLockFile;
+        instanceLockFile = CreateFileW(
+            lockPath.c_str(),
+            GENERIC_READ | GENERIC_WRITE,
+            0,
+            security ? &attributes : nullptr,
+            CREATE_NEW,
+            FILE_ATTRIBUTE_HIDDEN,
+            nullptr);
+        DWORD lockErr = GetLastError();
+        if (security) LocalFree(security);
+        if (instanceLockFile == INVALID_HANDLE_VALUE)
+        {
+            deleteDirectoryNoReparse(root, false);
+            releaseLocks();
+            throw std::system_error(lockErr, std::system_category());
         }
     }
 
     ~ExtractedApplication()
     {
+        for (auto it = files.rbegin(); it != files.rend(); ++it) DeleteFileW(it->c_str());
+        for (auto it = folders.rbegin(); it != folders.rend(); ++it) RemoveDirectoryW(it->c_str());
+        if (instanceLockFile != INVALID_HANDLE_VALUE)
+        {
+            CloseHandle(instanceLockFile);
+            instanceLockFile = INVALID_HANDLE_VALUE;
+        }
         bool cleaned = false;
         for (int attempt = 0; attempt < 5; ++attempt)
         {
@@ -324,12 +437,7 @@ public:
         {
             deleteDirectoryNoReparse(root, true);
         }
-        if (instanceMutex)
-        {
-            ReleaseMutex(instanceMutex);
-            CloseHandle(instanceMutex);
-            instanceMutex = nullptr;
-        }
+        releaseLocks();
     }
 
     void write(Bytes data)

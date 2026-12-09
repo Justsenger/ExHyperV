@@ -29,6 +29,7 @@ internal static class CoreErrorMessageResolver
             ConditionReasonCode.RequiresX64 => R.Cond_RequiresX64,
             ConditionReasonCode.RequiresArm64 => R.Cond_RequiresArm64,
             ConditionReasonCode.RequiresIntel => R.Cond_RequiresIntel,
+            ConditionReasonCode.RequiresAmd => SR.Query_AmdPlatformOnly,
             ConditionReasonCode.RequiresHardwareIsolation => R.Cond_RequiresHardwareIsolation,
             ConditionReasonCode.NestedVirtualizationUnsupportedOnArm64 => SR.Common_Arm64NestedVirtualizationUnsupported,
             ConditionReasonCode.RequiresPerfmonPmu => R.Cond_RequiresPerfmonPmu,

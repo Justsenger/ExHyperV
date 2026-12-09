@@ -99,6 +99,18 @@
   <data name="Main_CloseFailedButton" xml:space="preserve">
     <value>返回</value>
   </data>
+  <data name="Host_CloseBusyTitle" xml:space="preserve">
+    <value>宿主机配置正在执行</value>
+  </data>
+  <data name="Host_CloseBusyMessage" xml:space="preserve">
+    <value>宿主机仍有配置更改正在执行，现在关闭可能在操作完成前中断。是否仍要关闭窗口？</value>
+  </data>
+  <data name="Host_CloseBusyConfirm" xml:space="preserve">
+    <value>仍然关闭</value>
+  </data>
+  <data name="Host_CloseBusyWait" xml:space="preserve">
+    <value>继续等待</value>
+  </data>
   <data name="Settings_Title" xml:space="preserve">
     <value>应用设置</value>
   </data>

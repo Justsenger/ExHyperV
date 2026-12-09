@@ -223,4 +223,31 @@ public sealed class AppStructureTests
             }
         }
     }
+
+    [TestMethod]
+    public void MainWindowClose_ChecksHostPagePrepareCloseAndBusyConfirmation()
+    {
+        string root = FindAppDirectory();
+        string mainWindow = File.ReadAllText(Path.Combine(root, "UI", "Shell", "MainWindow.xaml.cs"));
+        string hostPage = File.ReadAllText(Path.Combine(root, "UI", "Pages", "Host", "HostPage.xaml.cs"));
+        string hostSettings = File.ReadAllText(Path.Combine(root, "UI", "Pages", "Host", "HostSettingsView.cs"));
+
+        int closeMethodIdx = mainWindow.IndexOf("private async Task CloseAfterCleanupAsync()", StringComparison.Ordinal);
+        Assert.IsTrue(closeMethodIdx >= 0, "MainWindow must define CloseAfterCleanupAsync.");
+        string closeMethod = mainWindow[closeMethodIdx..];
+        int hostPrepareIdx = closeMethod.IndexOf("await host.PrepareCloseAsync(Root.XamlRoot);", StringComparison.Ordinal);
+        int hideIdx = closeMethod.IndexOf("AppWindow.Hide();", StringComparison.Ordinal);
+        Assert.IsTrue(hostPrepareIdx >= 0, "MainWindow.CloseAfterCleanupAsync must call HostPage.PrepareCloseAsync before closing.");
+        Assert.IsTrue(hideIdx > hostPrepareIdx, "MainWindow.CloseAfterCleanupAsync must invoke HostPage.PrepareCloseAsync before hiding the window.");
+
+        Assert.IsTrue(hostSettings.Contains("internal bool IsBusy => busy;", StringComparison.Ordinal),
+            "HostSettingsView must expose IsBusy so HostPage can detect in-flight host writes.");
+        Assert.IsTrue(hostPage.Contains("internal bool HasPendingWriteOperations", StringComparison.Ordinal)
+            && hostPage.Contains("settingsView is { IsBusy: true }", StringComparison.Ordinal),
+            "HostPage.HasPendingWriteOperations must include pendingOperations and HostSettingsView.IsBusy.");
+        Assert.IsTrue(hostPage.Contains("Host_CloseBusyTitle", StringComparison.Ordinal)
+            && hostPage.Contains("Host_CloseBusyMessage", StringComparison.Ordinal)
+            && hostPage.Contains("throw new OperationCanceledException()", StringComparison.Ordinal),
+            "HostPage.PrepareCloseAsync must prompt for confirmation and cancel close when user declines.");
+    }
 }

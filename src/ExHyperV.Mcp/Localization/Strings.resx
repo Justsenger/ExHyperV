@@ -2542,6 +2542,9 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Ser_NotWorkerPipe" xml:space="preserve">
     <value>The pipe server must be the Hyper-V worker in System32.</value>
   </data>
+  <data name="Ser_WorkerPipeVmMismatch" xml:space="preserve">
+    <value>The pipe server worker process does not belong to the target virtual machine.</value>
+  </data>
   <data name="Audio_PcmLimit" xml:space="preserve">
     <value>Converted PCM audio cannot exceed 16 MiB.</value>
   </data>

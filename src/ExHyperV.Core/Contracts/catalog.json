@@ -15474,6 +15474,17 @@
       "group": "core",
       "readOnly": false
     },
+    "F:ExHyperV.Tools.ConditionReasonCode.RequiresAmd": {
+      "title": "RequiresAmd",
+      "paths": [
+        [
+          "管理层面",
+          "共用类型"
+        ]
+      ],
+      "group": "core",
+      "readOnly": false
+    },
     "F:ExHyperV.Tools.ConditionReasonCode.RequiresPerfmonPmu": {
       "title": "RequiresPerfmonPmu",
       "paths": [
