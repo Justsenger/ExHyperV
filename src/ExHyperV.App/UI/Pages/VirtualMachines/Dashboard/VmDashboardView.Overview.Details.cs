@@ -575,12 +575,14 @@ public sealed partial class VmDashboardView
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             var cell = new StackPanel { Spacing = 3 };
-            cell.Children.Add(new TextBlock
+            var labelText = new TextBlock
             {
                 Text = label,
-                FontSize = 11.5,
-                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
-            });
+                FontSize = 11.5
+            };
+            labelText.Foreground = ThemeHelper.ThemeBrush(labelText, "TextFillColorSecondaryBrush");
+            labelText.ActualThemeChanged += (_, _) => labelText.Foreground = ThemeHelper.ThemeBrush(labelText, "TextFillColorSecondaryBrush");
+            cell.Children.Add(labelText);
             cell.Children.Add(value);
 
             Grid.SetRow(cell, row);

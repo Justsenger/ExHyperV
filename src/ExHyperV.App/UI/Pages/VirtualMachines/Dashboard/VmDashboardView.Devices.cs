@@ -493,7 +493,7 @@ public sealed partial class VmDashboardView
         text.Inlines.Add(caption);
         text.Inlines.Add(new Run { Text = separator > 0 ? size[..separator] : size, FontSize = 20 });
         if (separator > 0) text.Inlines.Add(new Run { Text = size[separator..] });
-        void ApplyTheme() => caption.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+        void ApplyTheme() => caption.Foreground = ThemeHelper.ThemeBrush(text, "TextFillColorSecondaryBrush");
         ApplyTheme();
         text.ActualThemeChanged += (_, _) => ApplyTheme();
         return text;

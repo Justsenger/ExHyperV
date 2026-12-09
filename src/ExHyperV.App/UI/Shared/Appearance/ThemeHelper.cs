@@ -25,9 +25,12 @@ internal static class ThemeHelper
         string theme = ThemeName(scope.ActualTheme);
         var brush = FindThemedBrush(resources, theme, key);
         if (brush != null) return CloneIfSolid(brush);
+        Color themedFallback = fallback ?? FallbackColor(key, theme == "Light");
+        if (themedFallback != Colors.Transparent)
+            return new SolidColorBrush(themedFallback);
         return resources.TryGetValue(key, out var value) && value is Brush direct
             ? CloneIfSolid(direct)
-            : new SolidColorBrush(fallback ?? FallbackColor(key, theme == "Light"));
+            : new SolidColorBrush(Colors.Transparent);
     }
 
     private static string ThemeName(ElementTheme theme) =>
@@ -81,6 +84,8 @@ internal static class ThemeHelper
     {
         "TextFillColorPrimaryBrush" => light ? Color.FromArgb(228, 0, 0, 0) : Color.FromArgb(255, 255, 255, 255),
         "TextFillColorSecondaryBrush" => light ? Color.FromArgb(158, 0, 0, 0) : Color.FromArgb(197, 255, 255, 255),
+        "TextFillColorTertiaryBrush" => light ? Color.FromArgb(114, 0, 0, 0) : Color.FromArgb(135, 255, 255, 255),
+        "TextFillColorDisabledBrush" => light ? Color.FromArgb(92, 0, 0, 0) : Color.FromArgb(93, 255, 255, 255),
         "CardBackgroundFillColorDefaultBrush" => light ? Color.FromArgb(179, 255, 255, 255) : Color.FromArgb(13, 255, 255, 255),
         "CardStrokeColorDefaultBrush" => light ? Color.FromArgb(15, 0, 0, 0) : Color.FromArgb(25, 255, 255, 255),
         "DividerStrokeColorDefaultBrush" => light ? Color.FromArgb(14, 0, 0, 0) : Color.FromArgb(22, 255, 255, 255),

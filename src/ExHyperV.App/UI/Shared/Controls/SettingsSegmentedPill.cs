@@ -1,4 +1,5 @@
 
+using ExHyperV.App.UI.Shared.Appearance;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -151,7 +152,6 @@ internal sealed partial class SettingsSegmentedPill : UserControl
 
     private void ApplyThemeBrushes()
     {
-        var res = Application.Current.Resources;
         bool isLight = ActualTheme == ElementTheme.Light;
         track.Background = new SolidColorBrush(isLight ? Color.FromArgb(14, 0, 0, 0) : Color.FromArgb(62, 0, 0, 0));
         track.BorderBrush = new SolidColorBrush(isLight ? Color.FromArgb(18, 0, 0, 0) : Color.FromArgb(16, 255, 255, 255));
@@ -160,9 +160,8 @@ internal sealed partial class SettingsSegmentedPill : UserControl
 
     private void UpdateVisualStates()
     {
-        var res = Application.Current.Resources;
         bool isLight = ActualTheme == ElementTheme.Light;
-        var accentBg = (Brush)res["VmHeaderCheckedBrush"];
+        var accentBg = ThemeHelper.ThemeBrush(this, "VmHeaderCheckedBrush");
         var accentHoverBg = accentBg is SolidColorBrush scb
             ? new SolidColorBrush(Color.FromArgb(scb.Color.A,
                 (byte)Math.Min(255, scb.Color.R + 12),
@@ -170,9 +169,9 @@ internal sealed partial class SettingsSegmentedPill : UserControl
                 (byte)Math.Min(255, scb.Color.B + 12)))
             : accentBg;
         var activeFg = new SolidColorBrush(isLight ? Colors.White : Color.FromArgb(255, 16, 20, 24));
-        var primaryFg = (Brush)res["TextFillColorPrimaryBrush"];
-        var secondaryFg = (Brush)res["TextFillColorSecondaryBrush"];
-        var disabledFg = (Brush)res["TextFillColorDisabledBrush"];
+        var primaryFg = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush");
+        var secondaryFg = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
+        var disabledFg = ThemeHelper.ThemeBrush(this, "TextFillColorDisabledBrush");
 
         var transparent = new SolidColorBrush(Colors.Transparent);
         var hoverBg = new SolidColorBrush(isLight ? Color.FromArgb(14, 0, 0, 0) : Color.FromArgb(14, 255, 255, 255));

@@ -89,13 +89,15 @@ internal static class DeviceWorkbench
                 IsActive = true
             };
         }
-        return new FontIcon
+        var icon = new FontIcon
         {
             Glyph = "\uEA3A",
             FontFamily = AppFonts.SegoeFluent,
-            FontSize = 17,
-            Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"]
+            FontSize = 17
         };
+        icon.Foreground = ThemeHelper.ThemeBrush(icon, "TextFillColorTertiaryBrush");
+        icon.ActualThemeChanged += (_, _) => icon.Foreground = ThemeHelper.ThemeBrush(icon, "TextFillColorTertiaryBrush");
+        return icon;
     }
 
     internal static Grid Split(FrameworkElement left, FrameworkElement right)
