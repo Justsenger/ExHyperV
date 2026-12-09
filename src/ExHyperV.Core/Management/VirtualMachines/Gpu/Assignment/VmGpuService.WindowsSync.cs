@@ -502,15 +502,19 @@ namespace ExHyperV.Services
                     int? hostDisplayRefreshRateHz = null;
                     GpuDriverVendor primaryDisplayVendor = GpuDriverVendor.Unknown;
                     bool hasNvidiaDisplayGpu = false;
+                    bool hasNonNvidiaDisplayGpu = false;
                     bool hasHardwareAvcEncoderMft = false;
+                    bool hasHardwareHevcEncoderMft = false;
                     if (hasDisplayGpu)
                     {
                         var displayPlans = packagePlans.Where(plan => !plan.IsComputeAccelerator).ToArray();
                         hasNvidiaDisplayGpu = displayPlans.Any(plan => plan.Vendor == GpuDriverVendor.Nvidia);
+                        hasNonNvidiaDisplayGpu = displayPlans.Any(plan => plan.Vendor != GpuDriverVendor.Nvidia);
                         primaryDisplayVendor = hasNvidiaDisplayGpu
                             ? GpuDriverVendor.Nvidia
                             : displayPlans[0].Vendor;
                         hasHardwareAvcEncoderMft = GpuWindowsPlanMergerAndExecutor.HasHardwareAvcEncoderMft(mergedPlan);
+                        hasHardwareHevcEncoderMft = GpuWindowsPlanMergerAndExecutor.HasHardwareHevcEncoderMft(mergedPlan);
                         hostDisplayRefreshRateHz = Win32Api.TryGetHostMaxDisplayRefreshRateHz();
                     }
 
@@ -552,7 +556,9 @@ namespace ExHyperV.Services
                                             VmProcessorCount: vmProcessorCount,
                                             PrimaryDisplayVendor: primaryDisplayVendor,
                                             HasHardwareAvcEncoderMft: hasHardwareAvcEncoderMft,
-                                            HasNvidiaDisplayGpu: hasNvidiaDisplayGpu));
+                                            HasNvidiaDisplayGpu: hasNvidiaDisplayGpu,
+                                            HasHardwareHevcEncoderMft: hasHardwareHevcEncoderMft,
+                                            HasNonNvidiaDisplayGpu: hasNonNvidiaDisplayGpu));
                                     Log($"[GPU RDP] {enhancedSessionRecommendation.Summary}");
                                     GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(
                                         offlineSoftware,
@@ -593,7 +599,9 @@ namespace ExHyperV.Services
                                                 VmProcessorCount: vmProcessorCount,
                                                 PrimaryDisplayVendor: primaryDisplayVendor,
                                                 HasHardwareAvcEncoderMft: hasHardwareAvcEncoderMft,
-                                                HasNvidiaDisplayGpu: hasNvidiaDisplayGpu));
+                                                HasNvidiaDisplayGpu: hasNvidiaDisplayGpu,
+                                                HasHardwareHevcEncoderMft: hasHardwareHevcEncoderMft,
+                                                HasNonNvidiaDisplayGpu: hasNonNvidiaDisplayGpu));
                                         Log($"[GPU RDP] {enhancedSessionRecommendation.Summary}");
                                     }
                                     GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(

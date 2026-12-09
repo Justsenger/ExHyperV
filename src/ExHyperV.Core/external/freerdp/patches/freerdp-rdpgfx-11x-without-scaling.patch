@@ -1,0 +1,20 @@
+FreeRDP 3.34.2 (33f6855f60d934596fcd4de2f241e2d18235486a) - advertise RDPGFX 11.x
+capability sets (including HEVC420 on 11.2+) even when FreeRDP image scaling is
+not compiled in. The inner loop already sets RDPGFX_CAPS_FLAG_SCALEDMAP_DISABLE
+when freerdp_image_scaling_supported() is false, matching RDPGFX_CAPVERSION_107.
+
+Apply from the FreeRDP source root:
+
+    git apply freerdp-rdpgfx-11x-without-scaling.patch
+
+diff --git a/channels/rdpgfx/client/rdpgfx_main.c b/channels/rdpgfx/client/rdpgfx_main.c
+--- a/channels/rdpgfx/client/rdpgfx_main.c
++++ b/channels/rdpgfx/client/rdpgfx_main.c
+@@ -603,7 +603,6 @@
+ 	}
+ 
+ #if defined(WITH_GFX_AZURE)
+-	if (freerdp_image_scaling_supported())
+ 	{
+ 		const UINT32 caps[] = { RDPGFX_CAPVERSION_111, RDPGFX_CAPVERSION_112, RDPGFX_CAPVERSION_113,
+ 			                    RDPGFX_CAPVERSION_115 };

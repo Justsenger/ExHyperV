@@ -22,6 +22,7 @@
 #include <freerdp/codec/planar.h>
 #include <freerdp/codec/rfx.h>
 #include <freerdp/codec/h264.h>
+#include <freerdp/codec/hevc.h>
 #include <freerdp/codec/region.h>
 #include <winpr/stream.h>
 #include <stdlib.h>
@@ -36,7 +37,9 @@
 
 static const GUID kIID_ID3D10Multithread = {0x9b7e4e00,0x342c,0x4106,{0xa1,0x9f,0x4f,0x27,0x04,0xf6,0x89,0xf0}};
 static const GUID kIID_ID3D11Device1     = {0xa04bfb29,0x08ef,0x43d6,{0xa4,0x9c,0xa9,0xbd,0xbd,0xcb,0xe6,0x86}};
+static const GUID kIID_ID3D11VideoDevice = {0x10ec4d5b,0x975a,0x4689,{0xb9,0xe4,0xd0,0xaa,0xc3,0x0f,0xe3,0x33}};
 static const GUID kIID_ID3D11Texture2D   = {0x6f15aaf2,0xd208,0x4e89,{0x9a,0xb4,0x48,0x95,0x35,0xd3,0x4f,0x9c}};
+static const GUID kD3D11_DECODER_PROFILE_HEVC_VLD_MAIN = {0x5b11d51b,0x2f4c,0x4452,{0xbc,0xc3,0x09,0xf2,0xa1,0x16,0x0c,0xc0}};
 static const GUID kIID_IDXGIDevice       = {0x54ec77fa,0x1377,0x44e6,{0x8c,0x32,0x88,0xfd,0x5f,0x44,0xc8,0x4c}};
 static const GUID kIID_IDXGIResource1    = {0x30961379,0x4609,0x4a41,{0x99,0x8e,0x54,0xfe,0x56,0x7e,0xe0,0xc1}};
 static const GUID kIID_IDXGIKeyedMutex   = {0x9d8e1289,0xd7b3,0x465f,{0x81,0x26,0x25,0x0e,0x34,0x9a,0xf8,0x5d}};
@@ -44,12 +47,14 @@ static const GUID kIID_IMFDXGIBuffer     = {0xe7174cfa,0x1c9e,0x48b1,{0x88,0x66,
 static const GUID kIID_IMFTransform      = {0xbf94c121,0x5b05,0x4e6f,{0x80,0x00,0xba,0x59,0x89,0x61,0x41,0x4d}};
 static const GUID kIID_ICodecAPI         = {0x901db4c7,0x31ce,0x41a2,{0x85,0xdc,0x8f,0xa0,0xbf,0x41,0xb8,0xda}};
 static const GUID kCLSID_CMSH264DecoderMFT = {0x62CE7E72,0x4C71,0x4d20,{0xB1,0x5D,0x45,0x28,0x31,0xA8,0x7D,0x9D}};
+static const GUID kMFT_CATEGORY_VIDEO_DECODER = {0xd6c02d4b,0x6833,0x45b4,{0x97,0x1a,0x05,0xa4,0xb0,0x4b,0xab,0x91}};
 static const GUID kMF_MT_MAJOR_TYPE      = {0x48eba18e,0xf8c9,0x4687,{0xbf,0x11,0x0a,0x74,0xc9,0xf9,0x6a,0x8f}};
 static const GUID kMF_MT_SUBTYPE         = {0xf7e34c9a,0x42e8,0x4714,{0xb7,0x4b,0xcb,0x29,0xd7,0x2c,0x35,0xe5}};
 static const GUID kMF_MT_FRAME_SIZE      = {0x1652c33d,0xd6b2,0x4012,{0xb8,0x34,0x72,0x03,0x08,0x49,0xa3,0x7d}};
 static const GUID kMF_MT_INTERLACE_MODE  = {0xe2724bb8,0xe676,0x4806,{0xb4,0xb2,0xa8,0xd6,0xef,0xb4,0x4c,0xcd}};
 static const GUID kMFMediaType_Video     = {0x73646976,0x0000,0x0010,{0x80,0x00,0x00,0xAA,0x00,0x38,0x9B,0x71}};
 static const GUID kMFVideoFormat_H264    = {0x34363248,0x0000,0x0010,{0x80,0x00,0x00,0xAA,0x00,0x38,0x9B,0x71}};
+static const GUID kMFVideoFormat_HEVC    = {0x43564548,0x0000,0x0010,{0x80,0x00,0x00,0xAA,0x00,0x38,0x9B,0x71}};
 static const GUID kMFVideoFormat_NV12    = {0x3231564E,0x0000,0x0010,{0x80,0x00,0x00,0xAA,0x00,0x38,0x9B,0x71}};
 static const GUID kCODECAPI_AVLowLatencyMode = {0x9c27891a,0xed7a,0x40e1,{0x88,0xe8,0xb2,0x27,0x27,0xa0,0x24,0xee}};
 
@@ -62,6 +67,9 @@ typedef HRESULT (WINAPI *PFN_MFCreateDXGIDeviceManager)(UINT*, IMFDXGIDeviceMana
 typedef HRESULT (WINAPI *PFN_MFCreateSample)(IMFSample**);
 typedef HRESULT (WINAPI *PFN_MFCreateMemoryBuffer)(DWORD, IMFMediaBuffer**);
 typedef HRESULT (WINAPI *PFN_MFCreateMediaType)(IMFMediaType**);
+typedef HRESULT (WINAPI *PFN_MFTEnumEx)(
+    GUID, UINT32, const MFT_REGISTER_TYPE_INFO*, const MFT_REGISTER_TYPE_INFO*,
+    IMFActivate***, UINT32*);
 
 typedef struct {
     PFN_D3D11CreateDevice pD3D11CreateDevice;
@@ -71,6 +79,7 @@ typedef struct {
     PFN_MFCreateSample pMFCreateSample;
     PFN_MFCreateMemoryBuffer pMFCreateMemoryBuffer;
     PFN_MFCreateMediaType pMFCreateMediaType;
+    PFN_MFTEnumEx pMFTEnumEx;
     BOOL loaded;
 } GfxApis;
 
@@ -90,6 +99,7 @@ static BOOL CALLBACK load_apis_once(PINIT_ONCE once, PVOID param, PVOID* ctx) {
         g_apis.pMFCreateSample = (PFN_MFCreateSample)(void*)GetProcAddress(mfplat, "MFCreateSample");
         g_apis.pMFCreateMemoryBuffer = (PFN_MFCreateMemoryBuffer)(void*)GetProcAddress(mfplat, "MFCreateMemoryBuffer");
         g_apis.pMFCreateMediaType = (PFN_MFCreateMediaType)(void*)GetProcAddress(mfplat, "MFCreateMediaType");
+        g_apis.pMFTEnumEx = (PFN_MFTEnumEx)(void*)GetProcAddress(mfplat, "MFTEnumEx");
     }
     g_apis.loaded = (g_apis.pD3D11CreateDevice != NULL);
     return TRUE;
@@ -122,6 +132,7 @@ typedef struct {
     BOOL initialized;
     BOOL failed;
     BOOL providerSuppliesSamples;
+    BOOL hevcAudSent;
     UINT32 outWidth, outHeight;
     UINT64 ptsCounter;
     UINT64 outputCount;
@@ -137,9 +148,10 @@ typedef struct {
     ID3D11Texture2D *texY444, *texU444, *texV444;
     ID3D11RenderTargetView *rtvY444, *rtvU444, *rtvV444;
     ID3D11ShaderResourceView *srvY444, *srvU444, *srvV444;
-    GfxH264Decoder mainDec, auxDec;
-    GfxNv12Tex mainNv12, auxNv12;
+    GfxH264Decoder mainDec, auxDec, hevcDec;
+    GfxNv12Tex mainNv12, auxNv12, hevcNv12;
     H264_CONTEXT* cpuH264;
+    FREERDP_HEVC_CONTEXT* cpuHevc;
     BYTE* cpuMirror;
     UINT32 cpuStride;
     BOOL gpuAheadValid;
@@ -283,9 +295,12 @@ static void surface_free(GfxSurface* s) {
     if (!s) return;
     h264_decoder_free(&s->mainDec);
     h264_decoder_free(&s->auxDec);
+    h264_decoder_free(&s->hevcDec);
     if (s->cpuH264) { h264_context_free(s->cpuH264); s->cpuH264 = NULL; }
+    if (s->cpuHevc) { freerdp_hevc_context_free(s->cpuHevc); s->cpuHevc = NULL; }
     nv12_tex_free(&s->mainNv12);
     nv12_tex_free(&s->auxNv12);
+    nv12_tex_free(&s->hevcNv12);
     safe_release(s->srvY444); safe_release(s->srvU444); safe_release(s->srvV444);
     safe_release(s->rtvY444); safe_release(s->rtvU444); safe_release(s->rtvV444);
     safe_release(s->texY444); safe_release(s->texU444); safe_release(s->texV444);
@@ -878,6 +893,310 @@ static BOOL surface_ensure_cpu_h264(GfxSurface* s) {
     return TRUE;
 }
 
+static BOOL surface_ensure_cpu_hevc(GfxSurface* s) {
+    if (!s->cpuHevc) {
+        s->cpuHevc = freerdp_hevc_context_new(FALSE);
+        if (!s->cpuHevc) return FALSE;
+        if (!freerdp_hevc_context_reset(s->cpuHevc, s->width, s->height)) {
+            freerdp_hevc_context_free(s->cpuHevc);
+            s->cpuHevc = NULL;
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
+static IMFTransform* activate_hevc_decoder_mft(void) {
+    if (!g_apis.pMFTEnumEx) return NULL;
+    const MFT_REGISTER_TYPE_INFO inInfo = { kMFMediaType_Video, kMFVideoFormat_HEVC };
+    const MFT_REGISTER_TYPE_INFO outInfo = { kMFMediaType_Video, kMFVideoFormat_NV12 };
+    IMFActivate** activates = NULL;
+    UINT32 count = 0;
+    HRESULT hr = g_apis.pMFTEnumEx(
+        kMFT_CATEGORY_VIDEO_DECODER,
+        MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_LOCALMFT | MFT_ENUM_FLAG_SORTANDFILTER,
+        &inInfo, &outInfo, &activates, &count);
+    if (FAILED(hr) || !activates || count == 0) {
+        if (activates) CoTaskMemFree(activates);
+        return NULL;
+    }
+    IMFTransform* mft = NULL;
+    for (UINT32 i = 0; i < count; i++) {
+        if (!mft && activates[i]) {
+            (void)IMFActivate_ActivateObject(activates[i], &kIID_IMFTransform, (void**)&mft);
+        }
+        safe_release(activates[i]);
+    }
+    CoTaskMemFree(activates);
+    return mft;
+}
+
+static BOOL device_supports_hevc_vld_main(ID3D11Device* dev) {
+    if (!dev) return FALSE;
+    ID3D11VideoDevice* vdev = NULL;
+    if (FAILED(ID3D11Device_QueryInterface(dev, &kIID_ID3D11VideoDevice, (void**)&vdev)) || !vdev)
+        return FALSE;
+    BOOL supported = FALSE;
+    UINT count = ID3D11VideoDevice_GetVideoDecoderProfileCount(vdev);
+    for (UINT i = 0; i < count; i++) {
+        GUID profile = {0};
+        if (SUCCEEDED(ID3D11VideoDevice_GetVideoDecoderProfile(vdev, i, &profile)) &&
+            memcmp(&profile, &kD3D11_DECODER_PROFILE_HEVC_VLD_MAIN, sizeof(GUID)) == 0) {
+            supported = TRUE;
+            break;
+        }
+    }
+    safe_release(vdev);
+    return supported;
+}
+
+static INIT_ONCE g_hevcMftProbeOnce = INIT_ONCE_STATIC_INIT;
+static volatile LONG g_hevcMftAvailable = 0;
+
+static DWORD WINAPI hevc_mft_probe_thread(void* param) {
+    BOOL* supported = (BOOL*)param;
+    HRESULT coHr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    BOOL didCo = (coHr == S_OK || coHr == S_FALSE);
+    BOOL didMf = (g_apis.pMFStartup && SUCCEEDED(g_apis.pMFStartup(MF_VERSION, MFSTARTUP_NOSOCKET)));
+    if (didMf) {
+        IMFTransform* mft = activate_hevc_decoder_mft();
+        if (mft) {
+            *supported = TRUE;
+            safe_release(mft);
+        }
+        if (g_apis.pMFShutdown) (void)g_apis.pMFShutdown();
+    }
+    if (didCo) CoUninitialize();
+    return 0;
+}
+
+static BOOL CALLBACK probe_hevc_mft_once(PINIT_ONCE once, PVOID param, PVOID* ctx) {
+    (void)once; (void)param; (void)ctx;
+    BOOL supported = FALSE;
+    if (g_apis.pMFTEnumEx && g_apis.pMFStartup && g_apis.pMFShutdown) {
+        HANDLE thread = CreateThread(NULL, 0, hevc_mft_probe_thread, &supported, 0, NULL);
+        if (thread) {
+            WaitForSingleObject(thread, INFINITE);
+            CloseHandle(thread);
+        }
+    }
+    InterlockedExchange(&g_hevcMftAvailable, supported ? 1 : 0);
+    return TRUE;
+}
+
+static BOOL hevc_decoder_init_dxgi(ConsoleGfx* gfx, GfxH264Decoder* d, UINT32 w, UINT32 h) {
+    if (!gfx->canDxgiMft || !gfx->dxgiMgr || !g_apis.pMFCreateMediaType || !g_apis.pMFTEnumEx)
+        return FALSE;
+    HRESULT coHr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    BOOL didCo = (coHr == S_OK || coHr == S_FALSE);
+    IMFTransform* mft = activate_hevc_decoder_mft();
+    if (!mft) {
+        if (didCo) CoUninitialize();
+        return FALSE;
+    }
+
+    /* Microsoft.HEVCVideoExtension does not expose ICodecAPI (E_NOINTERFACE); low-latency
+     * 0-frame lag MUST be set via IMFTransform::GetAttributes BEFORE MFT_MESSAGE_SET_D3D_MANAGER. */
+    IMFAttributes* attr = NULL;
+    if (SUCCEEDED(IMFTransform_GetAttributes(mft, &attr)) && attr) {
+        (void)IMFAttributes_SetUINT32(attr, &kCODECAPI_AVLowLatencyMode, 1u);
+        safe_release(attr);
+    }
+    ICodecAPI* capi = NULL;
+    if (SUCCEEDED(IMFTransform_QueryInterface(mft, &kIID_ICodecAPI, (void**)&capi)) && capi) {
+        VARIANT v;
+        memset(&v, 0, sizeof(v));
+        v.vt = VT_UI4;
+        v.ulVal = 1;
+        (void)ICodecAPI_SetValue(capi, &kCODECAPI_AVLowLatencyMode, &v);
+        safe_release(capi);
+    }
+
+    HRESULT hr = IMFTransform_ProcessMessage(mft, MFT_MESSAGE_SET_D3D_MANAGER, (ULONG_PTR)gfx->dxgiMgr);
+    if (FAILED(hr)) {
+        safe_release(mft);
+        if (didCo) CoUninitialize();
+        return FALSE;
+    }
+
+    IMFMediaType* inType = NULL;
+    if (FAILED(g_apis.pMFCreateMediaType(&inType)) || !inType) {
+        safe_release(mft);
+        if (didCo) CoUninitialize();
+        return FALSE;
+    }
+    UINT32 initW = w ? ((w + 7u) & ~7u) : 64u;
+    UINT32 initH = h ? ((h + 7u) & ~7u) : 64u;
+    (void)IMFMediaType_SetGUID(inType, &kMF_MT_MAJOR_TYPE, &kMFMediaType_Video);
+    (void)IMFMediaType_SetGUID(inType, &kMF_MT_SUBTYPE, &kMFVideoFormat_HEVC);
+    (void)IMFMediaType_SetUINT32(inType, &kMF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
+    (void)IMFMediaType_SetUINT64(inType, &kMF_MT_FRAME_SIZE, ((UINT64)initW << 32) | initH);
+    hr = IMFTransform_SetInputType(mft, 0, inType, 0);
+    safe_release(inType);
+    if (FAILED(hr)) {
+        safe_release(mft);
+        if (didCo) CoUninitialize();
+        return FALSE;
+    }
+
+    UINT32 outW = initW, outH = initH;
+    if (!set_mft_nv12_output(mft, &outW, &outH)) {
+        safe_release(mft);
+        if (didCo) CoUninitialize();
+        return FALSE;
+    }
+
+    MFT_OUTPUT_STREAM_INFO osi;
+    memset(&osi, 0, sizeof(osi));
+    (void)IMFTransform_GetOutputStreamInfo(mft, 0, &osi);
+    d->providerSuppliesSamples = ((osi.dwFlags & MFT_OUTPUT_STREAM_PROVIDES_SAMPLES) != 0);
+    if (!d->providerSuppliesSamples && g_apis.pMFCreateSample) {
+        if (FAILED(g_apis.pMFCreateSample(&d->allocOutSample))) {
+            safe_release(mft);
+            if (didCo) CoUninitialize();
+            return FALSE;
+        }
+    }
+
+    (void)IMFTransform_ProcessMessage(mft, MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0);
+    (void)IMFTransform_ProcessMessage(mft, MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);
+    d->mft = mft;
+    d->outWidth = outW;
+    d->outHeight = outH;
+    d->initialized = TRUE;
+    if (didCo) CoUninitialize();
+    return TRUE;
+}
+
+/* HEVC access unit delimiter NAL (type 35 = 0x46 >> 1, pic_type 2). */
+static const BYTE kHevcAud[7] = { 0x00, 0x00, 0x00, 0x01, 0x46, 0x01, 0x50 };
+
+static UINT32 hevc_leading_aud_len(const BYTE* p, UINT32 n) {
+    UINT32 sc = 0;
+    if (n >= 4u && p[0] == 0 && p[1] == 0 && p[2] == 0 && p[3] == 1) sc = 4u;
+    else if (n >= 3u && p[0] == 0 && p[1] == 0 && p[2] == 1) sc = 3u;
+    if (!sc || n < sc + 3u || (((p[sc] >> 1) & 0x3Fu) != 35u)) return 0;
+    return sc + 3u;
+}
+
+static BOOL hevc_feed_sample(IMFTransform* mft, const BYTE* data, UINT32 len, UINT64 pts, BOOL* audSent) {
+    if (*audSent) {
+        UINT32 skip = hevc_leading_aud_len(data, len);
+        data += skip;
+        len -= skip;
+    }
+    if (!len || len > UINT32_MAX - (UINT32)sizeof(kHevcAud)) return FALSE;
+    UINT32 totalLen = len + (UINT32)sizeof(kHevcAud);
+    IMFSample* samp = NULL;
+    IMFMediaBuffer* buf = NULL;
+    BYTE* ptr = NULL;
+    if (FAILED(g_apis.pMFCreateSample(&samp)) || FAILED(g_apis.pMFCreateMemoryBuffer(totalLen, &buf))) {
+        safe_release(buf); safe_release(samp);
+        return FALSE;
+    }
+    if (FAILED(IMFMediaBuffer_Lock(buf, &ptr, NULL, NULL))) {
+        safe_release(buf); safe_release(samp);
+        return FALSE;
+    }
+    memcpy(ptr, data, len);
+    memcpy(ptr + len, kHevcAud, sizeof(kHevcAud));
+    (void)IMFMediaBuffer_Unlock(buf);
+    (void)IMFMediaBuffer_SetCurrentLength(buf, totalLen);
+    (void)IMFSample_AddBuffer(samp, buf);
+    (void)IMFSample_SetSampleTime(samp, (LONGLONG)pts);
+    (void)IMFSample_SetSampleDuration(samp, 166667);
+    HRESULT hr = IMFTransform_ProcessInput(mft, 0, samp, 0);
+    safe_release(buf);
+    safe_release(samp);
+    if (SUCCEEDED(hr)) {
+        *audSent = TRUE;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* Returns: 1 = decoded frame copied into dstTex, 0 = need more input, -1 = DXGI MFT fatal / fallback needed */
+static int hevc_decode_to_nv12(ConsoleGfx* gfx, GfxH264Decoder* d, GfxNv12Tex* dstTex,
+                               UINT32 surfW, UINT32 surfH, const BYTE* data, UINT32 len) {
+    if (!data || !len) return 0;
+    /* Never run H.264 strip_leading_aud on HEVC: HEVC NAL type is (p[4] >> 1) & 0x3F (AUD = 35 / 0x46).
+     * Append a trailing HEVC AUD (and skip the next frame's leading AUD) so Windows HEVC Video
+     * Extensions flushes each RDP frame with strict 0-frame lag (1-in 1-out). */
+    if (!d->initialized && !d->failed) {
+        if (!hevc_decoder_init_dxgi(gfx, d, surfW, surfH)) d->failed = TRUE;
+    }
+    if (d->mft && !d->failed) {
+        UINT64 pts = d->ptsCounter;
+        d->ptsCounter += 166667;
+        if (!hevc_feed_sample(d->mft, data, len, pts, &d->hevcAudSent)) {
+            d->failed = TRUE;
+        } else {
+            BOOL sawStreamChange = FALSE;
+            BOOL retriedInitial = FALSE;
+            for (int iter = 0; iter < 12; iter++) {
+                MFT_OUTPUT_DATA_BUFFER odb = { 0, d->providerSuppliesSamples ? NULL : d->allocOutSample, 0, NULL };
+                DWORD status = 0;
+                HRESULT hr = IMFTransform_ProcessOutput(d->mft, 0, 1, &odb, &status);
+                safe_release(odb.pEvents);
+                if (hr == MF_E_TRANSFORM_STREAM_CHANGE) {
+                    UINT32 nw = d->outWidth, nh = d->outHeight;
+                    if (!set_mft_nv12_output(d->mft, &nw, &nh)) { d->failed = TRUE; break; }
+                    d->outWidth = nw; d->outHeight = nh;
+                    sawStreamChange = TRUE;
+                    continue;
+                }
+                if (hr == MF_E_TRANSFORM_NEED_MORE_INPUT) {
+                    if (d->outputCount == 0 && sawStreamChange && !retriedInitial) {
+                        retriedInitial = TRUE;
+                        if (hevc_feed_sample(d->mft, data, len, d->ptsCounter, &d->hevcAudSent)) {
+                            d->ptsCounter += 166667;
+                            continue;
+                        }
+                    }
+                    return 0;
+                }
+                if (FAILED(hr) || !odb.pSample) {
+                    if (d->providerSuppliesSamples && odb.pSample) safe_release(odb.pSample);
+                    d->failed = TRUE;
+                    break;
+                }
+                IMFMediaBuffer* obuf = NULL;
+                IMFDXGIBuffer* dxgiBuf = NULL;
+                ID3D11Texture2D* decTex = NULL;
+                UINT subIdx = 0;
+                BOOL copied = FALSE;
+                if (SUCCEEDED(IMFSample_GetBufferByIndex(odb.pSample, 0, &obuf)) && obuf &&
+                    SUCCEEDED(IMFMediaBuffer_QueryInterface(obuf, &kIID_IMFDXGIBuffer, (void**)&dxgiBuf)) && dxgiBuf &&
+                    SUCCEEDED(IMFDXGIBuffer_GetResource(dxgiBuf, &kIID_ID3D11Texture2D, (void**)&decTex)) && decTex) {
+                    (void)IMFDXGIBuffer_GetSubresourceIndex(dxgiBuf, &subIdx);
+                    D3D11_TEXTURE2D_DESC decDesc;
+                    ID3D11Texture2D_GetDesc(decTex, &decDesc);
+                    if (decDesc.Format == DXGI_FORMAT_NV12 && nv12_tex_ensure(gfx, dstTex, decDesc.Width, decDesc.Height)) {
+                        ID3D11DeviceContext_CopySubresourceRegion(gfx->ctx, (ID3D11Resource*)dstTex->tex, 0, 0, 0, 0,
+                                                                  (ID3D11Resource*)decTex, subIdx, NULL);
+                        copied = TRUE;
+                    }
+                }
+                safe_release(decTex);
+                safe_release(dxgiBuf);
+                safe_release(obuf);
+                if (d->providerSuppliesSamples) safe_release(odb.pSample);
+                if (copied) {
+                    d->outputCount++;
+                    return 1;
+                }
+                d->failed = TRUE;
+                break;
+            }
+        }
+        if (d->failed) {
+            safe_release(d->allocOutSample);
+            if (d->mft) { safe_release(d->mft); d->mft = NULL; }
+        }
+    }
+    return -1;
+}
+
 static BOOL surface_looks_transitional_black(ConsoleGfx* gfx, GfxSurface* s) {
     if (!gfx || !gfx->dev || !gfx->ctx || !s || !s->texBGRA || s->width < 8u || s->height < 8u) return FALSE;
     if (!gfx->probeTex) {
@@ -1041,14 +1360,20 @@ static void publish_output_locked(ConsoleGfx* gfx, exhv_gpu_callback* outCb, voi
         bounds.bottom = i32_max(bounds.bottom, rects[i].bottom);
     }
     if (surface_ensure_cpu_mirror(gfx, s, bounds, FALSE)) {
+        BOOL readbackOk = TRUE;
         for (UINT32 i = 0; i < rcCount; i++) {
-            surface_readback_rect_to_cpu(gfx, s, rects[i], s->cpuMirror, s->cpuStride);
+            if (!surface_readback_rect_to_cpu(gfx, s, rects[i], s->cpuMirror, s->cpuStride)) {
+                readbackOk = FALSE;
+                break;
+            }
         }
-        s->gpuAheadValid = FALSE;
-        s->frameDirtyCount = 0;
-        s->frameDirtyFull = FALSE;
-        advance_cpu_sequence(gfx);
-        (void)console_frame_regions(gfx->c, s->cpuMirror, s->width, s->height, s->cpuStride, FALSE, rects, rcCount, FALSE);
+        if (readbackOk) {
+            s->gpuAheadValid = FALSE;
+            s->frameDirtyCount = 0;
+            s->frameDirtyFull = FALSE;
+            advance_cpu_sequence(gfx);
+            (void)console_frame_regions(gfx->c, s->cpuMirror, s->width, s->height, s->cpuStride, FALSE, rects, rcCount, FALSE);
+        }
     }
 }
 
@@ -1489,6 +1814,44 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
             }
             break;
         }
+#if defined(WITH_GFX_AZURE)
+        case RDPGFX_CODECID_HEVC420: {
+            const RDPGFX_HEVC_BITMAP_STREAM* bs = (const RDPGFX_HEVC_BITMAP_STREAM*)cmd->extra;
+            if (!bs || !bs->data || !bs->length) break;
+            int dec = hevc_decode_to_nv12(gfx, &s->hevcDec, &s->hevcNv12, s->width, s->height, bs->data, bs->length);
+            if (dec > 0 && s->hevcNv12.srvY && s->hevcNv12.srvUV) {
+                ID3D11ShaderResourceView* srvs[2] = { s->hevcNv12.srvY, s->hevcNv12.srvUV };
+                UINT32 mw = u32_min(s->width, s->hevcNv12.width);
+                UINT32 mh = u32_min(s->height, s->hevcNv12.height);
+                if (bs->meta.numRegionRects > 0) {
+                    draw_shader_begin(gfx, gfx->psAvc420, 1, &s->rtvBGRA, 2, srvs, s->width, s->height);
+                    for (UINT32 i = 0; i < bs->meta.numRegionRects; i++) {
+                        RECTANGLE_16 rr = bs->meta.regionRects[i];
+                        ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)mw, rr.right), i32_min((INT32)mh, rr.bottom) };
+                        if (cr.right > cr.left && cr.bottom > cr.top) {
+                            draw_shader_quad(gfx, cr, s->width, s->height, 0, 0);
+                            surface_mark_gpu_ahead(s, cr);
+                            surface_record_dirty(s, cr);
+                        }
+                    }
+                    draw_shader_end(gfx);
+                }
+            } else if (dec < 0 && surface_ensure_cpu_hevc(s)) {
+                ConsoleRect fullR = { 0, 0, (INT32)s->width, (INT32)s->height };
+                if (surface_ensure_cpu_mirror(gfx, s, fullR, TRUE) &&
+                    freerdp_hevc_decompress(s->cpuHevc, bs->data, bs->length, s->cpuMirror, s->pixelFormat,
+                                            s->cpuStride, s->width, s->height, bs->meta.regionRects, bs->meta.numRegionRects) >= 0) {
+                    for (UINT32 i = 0; i < bs->meta.numRegionRects; i++) {
+                        RECTANGLE_16 rr = bs->meta.regionRects[i];
+                        ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)s->width, rr.right), i32_min((INT32)s->height, rr.bottom) };
+                        surface_upload_cpu_rect(gfx, s, cr);
+                        surface_record_dirty(s, cr);
+                    }
+                }
+            }
+            break;
+        }
+#endif
         case RDPGFX_CODECID_AVC444:
         case RDPGFX_CODECID_AVC444v2: {
             const RDPGFX_AVC444_BITMAP_STREAM* bs = (const RDPGFX_AVC444_BITMAP_STREAM*)cmd->extra;
@@ -1838,6 +2201,15 @@ BOOL console_gfx_init(ConsoleContext* c) {
     return TRUE;
 }
 
+BOOL console_gfx_supports_hevc(ConsoleContext* c) {
+    if (!c || !c->gfx) return FALSE;
+    ConsoleGfx* gfx = c->gfx;
+    if (!gfx->canDxgiMft || !gfx->dev || !g_apis.pMFTEnumEx) return FALSE;
+    if (!device_supports_hevc_vld_main(gfx->dev)) return FALSE;
+    if (!InitOnceExecuteOnce(&g_hevcMftProbeOnce, probe_hevc_mft_once, NULL, NULL)) return FALSE;
+    return InterlockedCompareExchange(&g_hevcMftAvailable, 0, 0) != 0;
+}
+
 BOOL console_gfx_connect(ConsoleContext* c, RdpgfxClientContext* rdpgfx) {
     if (!c || !c->gfx || !rdpgfx) return FALSE;
     ConsoleGfx* gfx = c->gfx;
@@ -1991,12 +2363,23 @@ void EXHV_CALL exhv_gpu_close(void* connection) {
     EnterCriticalSection(&gfx->lock);
     EnterCriticalSection(&gfx->poolLock);
     if (gfx->gpuOpenCount > 0) gfx->gpuOpenCount--;
-    if (gfx->gpuOpenCount == 0) {
+    BOOL closedAll = (gfx->gpuOpenCount == 0);
+    if (closedAll) {
         gfx->gpuReadyForTake = FALSE;
         gfx->gpuCallback = NULL;
         gfx->gpuCallbackUser = NULL;
     }
     LeaveCriticalSection(&gfx->poolLock);
+    if (closedAll && gfx->hasMappedSurface) {
+        GfxSurface* s = gfx_find_surface(gfx, gfx->mappedSurfaceId);
+        if (s) {
+            s->frameDirtyFull = TRUE;
+            if (s->hasContent) {
+                ConsoleRect fullR = { 0, 0, (INT32)s->width, (INT32)s->height };
+                surface_mark_gpu_ahead(s, fullR);
+            }
+        }
+    }
     LeaveCriticalSection(&gfx->lock);
 }
 
@@ -2215,10 +2598,36 @@ int console_gfx_selftest(void) {
     if (cpuEpoch <= gf.epoch) { exhv_gpu_close(c); console_gfx_disconnect(c, rdpgfx); exhv_destroy(c); return 921; }
     const exhv_frame* cpuOut = console_frame_next(c);
     if (!cpuOut || !cpuOut->flags || cpuOut->width != 350 || cpuOut->height != 220) {
+        exhv_frame_release((void*)cpuOut);
         exhv_gpu_close(c); console_gfx_disconnect(c, rdpgfx); exhv_destroy(c); return 925;
     }
+    exhv_frame_release((void*)cpuOut);
 
+    /* Verify exhv_gpu_close marks mapped surface dirty-full so subsequent CPU fallback
+     * publishes a coherent full baseline instead of a stale partial delta. */
+    if (!exhv_gpu_open(c, NULL, NULL)) { console_gfx_disconnect(c, rdpgfx); exhv_destroy(c); return 926; }
+    RECTANGLE_16 gpuOnlyR = { 250, 150, 270, 170 };
+    RDPGFX_SOLID_FILL_PDU gpuOnlyFill = { .surfaceId = 0, .fillPixel = { .B = 0xAA, .G = 0xBB, .R = 0xCC, .XA = 0xFF }, .fillRectCount = 1, .fillRects = &gpuOnlyR };
+    sf.frameId = 2; ef.frameId = 2;
+    rdpgfx->StartFrame(rdpgfx, &sf); rdpgfx->SolidFill(rdpgfx, &gpuOnlyFill); rdpgfx->EndFrame(rdpgfx, &ef);
     exhv_gpu_close(c);
+    exhv_gpu_close(c);
+    RECTANGLE_16 partialAfterCloseR = { 0, 0, 8, 8 };
+    RDPGFX_SOLID_FILL_PDU partialAfterClose = { .surfaceId = 0, .fillPixel = { .B = 0x10, .G = 0x20, .R = 0x30, .XA = 0xFF }, .fillRectCount = 1, .fillRects = &partialAfterCloseR };
+    sf.frameId = 3; ef.frameId = 3;
+    rdpgfx->StartFrame(rdpgfx, &sf); rdpgfx->SolidFill(rdpgfx, &partialAfterClose); rdpgfx->EndFrame(rdpgfx, &ef);
+    const exhv_frame* afterCloseOut = console_frame_next(c);
+    if (!afterCloseOut || !afterCloseOut->flags) {
+        exhv_frame_release((void*)afterCloseOut);
+        console_gfx_disconnect(c, rdpgfx); exhv_destroy(c); return 927;
+    }
+    const BYTE* gpuOnlyPx = afterCloseOut->pixels + 160u * afterCloseOut->stride + 260u * 4u;
+    const BYTE* partialPx = afterCloseOut->pixels + 4u * afterCloseOut->stride + 4u * 4u;
+    int closeBaselineOk = (gpuOnlyPx[0] == 0xAA && gpuOnlyPx[1] == 0xBB && gpuOnlyPx[2] == 0xCC && gpuOnlyPx[3] == 0xFF) &&
+                          (partialPx[0] == 0x10 && partialPx[1] == 0x20 && partialPx[2] == 0x30 && partialPx[3] == 0xFF);
+    exhv_frame_release((void*)afterCloseOut);
+    if (!closeBaselineOk) { console_gfx_disconnect(c, rdpgfx); exhv_destroy(c); return 928; }
+
     console_gfx_disconnect(c, rdpgfx);
     exhv_destroy(c);
 
@@ -2329,6 +2738,90 @@ int console_gfx_selftest(void) {
     exhv_gpu_close(c2);
     console_gfx_disconnect(c2, &r2);
     exhv_destroy(c2);
+
+#if defined(WITH_GFX_AZURE)
+    /* Third isolated test: real 64x64 Annex-B HEVC420 2-frame zero-lag decode when host has HEVC extension */
+    {
+        static const uint8_t kHevcIdr1[] = {
+            0x00,0x00,0x00,0x01,0x46,0x01,0x10,0x00,0x00,0x00,0x01,0x40,0x01,0x0C,0x01,0xFF,0xFF,0x04,0x08,0x00,0x00,0x03,
+            0x00,0x9F,0xA8,0x00,0x00,0x03,0x00,0x00,0x1E,0xBA,0x02,0x40,0x00,0x00,0x00,0x01,0x42,0x01,0x01,0x04,0x08,0x00,
+            0x00,0x03,0x00,0x9F,0xA8,0x00,0x00,0x03,0x00,0x00,0x1E,0xA0,0x20,0x81,0x05,0x96,0xEA,0x49,0x32,0xBC,0x05,0xA0,
+            0x20,0x00,0x00,0x03,0x00,0x20,0x00,0x00,0x03,0x03,0xC1,0x00,0x00,0x00,0x01,0x44,0x01,0xC1,0x72,0xB0,0x22,0x40,
+            0x00,0x00,0x01,0x28,0x01,0xAF,0x78,0xEB,0x02,0x01,0x85,0x8C,0x7E,0x83,0x92,0xD0,0xFF,0x7C,0xA5,0x51,0x51,0xE7
+        };
+        static const uint8_t kHevcIdr2[] = {
+            0x00,0x00,0x00,0x01,0x46,0x01,0x10,0x00,0x00,0x00,0x01,0x40,0x01,0x0C,0x01,0xFF,0xFF,0x04,0x08,0x00,0x00,0x03,
+            0x00,0x9F,0xA8,0x00,0x00,0x03,0x00,0x00,0x1E,0xBA,0x02,0x40,0x00,0x00,0x00,0x01,0x42,0x01,0x01,0x04,0x08,0x00,
+            0x00,0x03,0x00,0x9F,0xA8,0x00,0x00,0x03,0x00,0x00,0x1E,0xA0,0x20,0x81,0x05,0x96,0xEA,0x49,0x32,0xBC,0x05,0xA0,
+            0x20,0x00,0x00,0x03,0x00,0x20,0x00,0x00,0x03,0x03,0xC1,0x00,0x00,0x00,0x01,0x44,0x01,0xC1,0x72,0xB0,0x22,0x40,
+            0x00,0x00,0x01,0x28,0x01,0xAF,0x78,0xEB,0x02,0x01,0xFF,0xCF,0x95,0xFF,0xDA,0x4F,0xA5,0xE1,0x1D,0xD4,0x54,0x79,
+            0xC0
+        };
+        ConsoleContext* c3 = exhv_create("12345678-1234-1234-1234-123456789abc", EXHV_SESSION_ENHANCED,
+                                         256, 256, 100, 2000, selftest_cpu_cb, NULL);
+        if (!c3 || !exhv_is_gfx_d3d11(c3)) { if (c3) exhv_destroy(c3); return 940; }
+        if (console_gfx_supports_hevc(c3)) {
+            RdpgfxClientContext r3; memset(&r3, 0, sizeof(r3));
+            if (!console_gfx_connect(c3, &r3) || !exhv_gpu_open(c3, NULL, NULL)) {
+                console_gfx_disconnect(c3, &r3); exhv_destroy(c3); return 941;
+            }
+            r3.ResetGraphics(&r3, &rg2); r3.CreateSurface(&r3, &cs2); r3.MapSurfaceToOutput(&r3, &mo2);
+
+            RDPGFX_HEVC_BITMAP_STREAM hevc1 = {
+                .meta = { .numRegionRects = 1, .regionRects = &full64, .quantQualityVals = &q64 },
+                .frameAttributes = 1,
+                .length = (UINT32)sizeof(kHevcIdr1),
+                .data = (BYTE*)kHevcIdr1
+            };
+            RDPGFX_SURFACE_COMMAND cmdHevc1 = {
+                .surfaceId = 0, .codecId = RDPGFX_CODECID_HEVC420, .format = PIXEL_FORMAT_BGRX32,
+                .left = 0, .top = 0, .right = 64, .bottom = 64, .width = 64, .height = 64, .extra = &hevc1
+            };
+            sf2.frameId = 1; ef2.frameId = 1;
+            r3.StartFrame(&r3, &sf2); r3.SurfaceCommand(&r3, &cmdHevc1); r3.EndFrame(&r3, &ef2);
+
+            InterlockedExchange(&c3->connectedNotified, 1);
+            exhv_frame* capH1 = exhv_capture_frame(c3);
+            InterlockedExchange(&c3->connectedNotified, 0);
+            if (!capH1 || capH1->width != 64 || capH1->height != 64) {
+                if (capH1) exhv_frame_release(capH1);
+                exhv_gpu_close(c3); console_gfx_disconnect(c3, &r3); exhv_destroy(c3);
+                return 942;
+            }
+            const BYTE* ph1 = capH1->pixels + 32u * capH1->stride + 32u * 4u;
+            int okH1 = (ph1[0] > 190 && ph1[1] > 140 && ph1[2] < 95 && ph1[3] == 255);
+            exhv_frame_release(capH1);
+            if (!okH1) { exhv_gpu_close(c3); console_gfx_disconnect(c3, &r3); exhv_destroy(c3); return 943; }
+
+            /* Second frame (#E04020 -> red dominant): verifies strict 0-frame lag 1-in 1-out. */
+            RDPGFX_HEVC_BITMAP_STREAM hevc2 = {
+                .meta = { .numRegionRects = 1, .regionRects = &full64, .quantQualityVals = &q64 },
+                .frameAttributes = 1,
+                .length = (UINT32)sizeof(kHevcIdr2),
+                .data = (BYTE*)kHevcIdr2
+            };
+            RDPGFX_SURFACE_COMMAND cmdHevc2 = {
+                .surfaceId = 0, .codecId = RDPGFX_CODECID_HEVC420, .format = PIXEL_FORMAT_BGRX32,
+                .left = 0, .top = 0, .right = 64, .bottom = 64, .width = 64, .height = 64, .extra = &hevc2
+            };
+            sf2.frameId = 2; ef2.frameId = 2;
+            r3.StartFrame(&r3, &sf2); r3.SurfaceCommand(&r3, &cmdHevc2); r3.EndFrame(&r3, &ef2);
+
+            InterlockedExchange(&c3->connectedNotified, 1);
+            exhv_frame* capH2 = exhv_capture_frame(c3);
+            InterlockedExchange(&c3->connectedNotified, 0);
+            if (!capH2) { exhv_gpu_close(c3); console_gfx_disconnect(c3, &r3); exhv_destroy(c3); return 944; }
+            const BYTE* ph2 = capH2->pixels + 32u * capH2->stride + 32u * 4u;
+            int okH2 = (ph2[2] > 180 && ph2[1] < 105 && ph2[0] < 95 && ph2[3] == 255);
+            exhv_frame_release(capH2);
+            if (!okH2) { exhv_gpu_close(c3); console_gfx_disconnect(c3, &r3); exhv_destroy(c3); return 945; }
+
+            exhv_gpu_close(c3);
+            console_gfx_disconnect(c3, &r3);
+        }
+        exhv_destroy(c3);
+    }
+#endif
     return 0;
 }
 

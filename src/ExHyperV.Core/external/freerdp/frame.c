@@ -657,6 +657,7 @@ failed:
 const exhv_frame* console_frame_next(ConsoleContext* c){
     EnterCriticalSection(&c->frames->frontGate);
     const exhv_frame* frame=frame_next(c);
+    if(frame&&!exhv_frame_retain((void*)frame))frame=NULL;
     LeaveCriticalSection(&c->frames->frontGate);return frame;
 }
 BOOL console_frame_promote_front(ConsoleContext* c){
@@ -715,6 +716,7 @@ uint32_t EXHV_CALL exhv_selftest_frames(exhv_callback callback,void* user){
         const exhv_frame* frame=ok?console_frame_next(&c):NULL;
         if(!frame){error=3+step;break;}
         callback(7,(const uint8_t*)frame,sizeof(*frame),w,4,user);
+        exhv_frame_release((void*)frame);
     }
     frame_test_close(&c);
     return error;
@@ -733,7 +735,7 @@ static int frame_lease_selftest(void){
     ConsoleContext c;if(!frame_test_open(&c)){frame_test_close(&c);return 1;}
     BYTE image[16]={71,2,3,0};HANDLE thread=NULL;FrameLeaseTest test={0};const exhv_frame* retained=NULL;int error=0;BOOL open=TRUE,workerOwned=FALSE;
     test.start=CreateEventW(NULL,TRUE,FALSE,NULL);if(!test.start||!console_frame(&c,image,2,2,8,FALSE)){error=2;goto done;}
-    test.frame=console_frame_next(&c);if(!test.frame||!exhv_frame_retain((void*)test.frame)){error=3;goto done;}retained=test.frame;
+    test.frame=console_frame_next(&c);if(!test.frame){error=3;goto done;}retained=test.frame;
     if(!exhv_frame_retain((void*)test.frame)){error=4;goto done;}workerOwned=TRUE;
     thread=CreateThread(NULL,0,frame_lease_test_thread,&test,0,NULL);if(!thread){error=5;goto done;}workerOwned=FALSE;
     SetEvent(test.start);frame_test_close(&c);open=FALSE;
@@ -770,9 +772,11 @@ static int frame_capture_selftest(void){
     BYTE pixels[16]={71,2,3,0},otherPixels[16]={99,4,5,0},cursor[4]={0,0,255,255};
     if(!console_frame(&c,pixels,2,2,8,FALSE)||!console_frame(&other,otherPixels,2,2,8,FALSE)){error=5;goto done;}
     if(exhv_capture_frame(&c)){error=6;goto done;} // Pending bytes have not been composed yet.
-    const exhv_frame* first=console_frame_next(&c);console_frame_next(&other);
+    const exhv_frame* first=console_frame_next(&c);const exhv_frame* otherFirst=console_frame_next(&other);
+    exhv_frame_release((void*)otherFirst);
     held=exhv_capture_frame(&c);
-    if(!held||held!=first||held->pixels[0]!=71||held->pixels[3]!=255){error=7;goto done;}
+    if(!held||held!=first||held->pixels[0]!=71||held->pixels[3]!=255){exhv_frame_release((void*)first);error=7;goto done;}
+    exhv_frame_release((void*)first);
     const exhv_frame* otherFrame=exhv_capture_frame(&other);
     if(!otherFrame||otherFrame==held||otherFrame->pixels[0]!=99){exhv_frame_release((void*)otherFrame);error=8;goto done;}
     exhv_frame_release((void*)otherFrame);
@@ -781,23 +785,31 @@ static int frame_capture_selftest(void){
     if(!again||again!=held||again->sequence!=1){exhv_frame_release((void*)again);error=9;goto done;}
     exhv_frame_release((void*)again);
     console_cursor_set(&c,cursor,1,1,0,0);const exhv_frame* moved=console_frame_next(&c);
-    if(!moved||moved==held||held->pixels[2]!=3||moved->pixels[2]!=255){error=10;goto done;}
+    if(!moved||moved==held||held->pixels[2]!=3||moved->pixels[2]!=255){exhv_frame_release((void*)moved);error=10;goto done;}
+    const exhv_frame* movedPtr=moved;
+    exhv_frame_release((void*)moved);
     exhv_frame_release((void*)held);held=NULL;
     // No screenshot retained: cursor-only updates must reuse front without a full copy.
     for(unsigned i=0;i<100;i++){
         console_cursor_position(&c,(i+1)%2,0);
         const exhv_frame* next=console_frame_next(&c);
-        if(next!=moved){error=11;goto done;}
-        held=exhv_capture_frame(&c);if(held!=next){error=12;goto done;}
+        if(next!=movedPtr){exhv_frame_release((void*)next);error=11;goto done;}
+        held=exhv_capture_frame(&c);if(held!=next){exhv_frame_release((void*)next);error=12;goto done;}
+        exhv_frame_release((void*)next);
         exhv_frame_release((void*)held);held=NULL;
     }
-    console_cursor_set(&c,NULL,0,0,0,0);console_frame_next(&c);
+    console_cursor_set(&c,NULL,0,0,0,0);
+    const exhv_frame* cleared=console_frame_next(&c);
+    exhv_frame_release((void*)cleared);
     test.context=&c;test.start=CreateEventW(NULL,TRUE,FALSE,NULL);
     if(!test.start){error=13;goto done;}
     thread=CreateThread(NULL,0,frame_capture_test_thread,&test,0,NULL);
     if(!thread){error=14;goto done;}SetEvent(test.start);
     for(unsigned i=0;i<10000;i++){
-        pixels[0]=(BYTE)i;if(!console_frame(&c,pixels,2,2,8,FALSE)||!console_frame_next(&c)){error=15;break;}
+        pixels[0]=(BYTE)i;
+        const exhv_frame* stepFrame=console_frame(&c,pixels,2,2,8,FALSE)?console_frame_next(&c):NULL;
+        if(!stepFrame){error=15;break;}
+        exhv_frame_release((void*)stepFrame);
     }
     WaitForSingleObject(thread,INFINITE);CloseHandle(thread);thread=NULL;
     if(error||test.failed||test.acquired!=10000){if(!error)error=16;goto done;}
@@ -841,7 +853,8 @@ static int frame_incremental_selftest(void){
     if(!console_frame(&c,canvas,W,H,W*4,FALSE)){error=4;goto done;}
     const exhv_frame* f=console_frame_next(&c);
     ref_fill_opaque(canvas,W,H,ref);ref_blend_cursor(ref,W,H,cursor,4,4,6,4);
-    if(!f||!f->flags||memcmp(f->pixels,ref,PIXELS)!=0){error=5;goto done;}
+    if(!f||!f->flags||memcmp(f->pixels,ref,PIXELS)!=0){exhv_frame_release((void*)f);error=5;goto done;}
+    exhv_frame_release((void*)f);f=NULL;
 
     // Step 1: In-place partial updates (references == 1) including bottom-up source.
     for(unsigned step=0;step<10;step++){
@@ -862,14 +875,14 @@ static int frame_incremental_selftest(void){
         if(!ok){error=7;goto done;}
         f=console_frame_next(&c);
         ref_fill_opaque(canvas,W,H,ref);ref_blend_cursor(ref,W,H,cursor,4,4,6,4);
-        if(!f||f->flags||memcmp(f->pixels,ref,PIXELS)!=0){error=8;goto done;}
+        if(!f||f->flags||memcmp(f->pixels,ref,PIXELS)!=0){exhv_frame_release((void*)f);error=8;goto done;}
+        if(step<9){exhv_frame_release((void*)f);f=NULL;}
     }
 
     // Step 2: Retain every frame across 150 incremental updates (> DIRTY_HISTORY_MAX),
     // coalesced multi-rect commits, overlapping cursors, and slot pool catch-up.
     memcpy(prevRef,ref,PIXELS);
-    if(!exhv_frame_retain((void*)f)){error=9;goto done;}
-    held[0]=f;
+    held[0]=f;f=NULL;
     for(unsigned step=0;step<150;step++){
         if(step%7==0){
             if(!console_cursor_position(&c,(UINT32)((step*3)%(W-2)),(UINT32)((step*2)%(H-2)))){error=10;goto done;}
@@ -898,23 +911,22 @@ static int frame_incremental_selftest(void){
         // Release oldest when we already hold 2 retained frames (leaving slot for output + pending).
         if(held[1]){exhv_frame_release((void*)held[0]);held[0]=held[1];held[1]=NULL;}
         f=console_frame_next(&c);if(!f){error=13;goto done;}
-        if(memcmp(held[0]->pixels,prevRef,PIXELS)!=0){error=14;goto done;}
+        if(memcmp(held[0]->pixels,prevRef,PIXELS)!=0){exhv_frame_release((void*)f);error=14;goto done;}
         ref_fill_opaque(canvas,W,H,ref);
         ref_blend_cursor(ref,W,H,cursor,4,4,(INT32)((step/7*7*3)%(W-2)),(INT32)((step/7*7*2)%(H-2)));
-        if(memcmp(f->pixels,ref,PIXELS)!=0){error=15;goto done;}
+        if(memcmp(f->pixels,ref,PIXELS)!=0){exhv_frame_release((void*)f);error=15;goto done;}
         memcpy(prevRef,ref,PIXELS);
-        if(!exhv_frame_retain((void*)f)){error=16;goto done;}
-        held[1]=f;
+        held[1]=f;f=NULL;
     }
     exhv_frame_release((void*)held[0]);held[0]=NULL;exhv_frame_release((void*)held[1]);held[1]=NULL;
 
     // Step 3: Warmed-up retained cursor-only moves must keep exact pixels and zero full copies.
     if(!console_cursor_position(&c,1,1)||(f=console_frame_next(&c))==NULL){error=17;goto done;}
-    if(!exhv_frame_retain((void*)f)){error=18;goto done;}held[0]=f;
+    held[0]=f;f=NULL;
     for(unsigned m=0;m<8;m++){
         console_cursor_position(&c,(UINT32)(2+m),2);
         const exhv_frame* cf=console_frame_next(&c);
-        if(!cf||!exhv_frame_retain((void*)cf)){error=19;goto done;}
+        if(!cf){error=19;goto done;}
         ref_fill_opaque(canvas,W,H,ref);ref_blend_cursor(ref,W,H,cursor,4,4,(INT32)(2+m),2);
         if(memcmp(cf->pixels,ref,PIXELS)!=0){exhv_frame_release((void*)cf);error=20;goto done;}
         exhv_frame_release((void*)held[0]);held[0]=cf;
@@ -925,7 +937,7 @@ static int frame_incremental_selftest(void){
     for(unsigned m=0;m<4;m++){
         console_cursor_position(&c,(UINT32)(10+m),5);
         const exhv_frame* cf=console_frame_next(&c);
-        if(!cf||!exhv_frame_retain((void*)cf)){error=21;goto done;}
+        if(!cf){error=21;goto done;}
         exhv_frame_release((void*)held[0]);held[0]=cf;
     }
     console_frame_statistics(&c,&afterStats);
@@ -937,22 +949,26 @@ static int frame_incremental_selftest(void){
     BYTE* smallBuf=calloc(1,8*6*4);BYTE* bigBuf=calloc(1,20*10*4);
     if(!smallBuf||!bigBuf){free(smallBuf);free(bigBuf);error=23;goto done;}
     memset(smallBuf,0x11,8*6*4);memset(bigBuf,0x22,20*10*4);
-    if(!console_frame(&c,smallBuf,8,6,32,FALSE)||!console_frame_next(&c)){free(smallBuf);free(bigBuf);error=24;goto done;}
+    if(!console_frame(&c,smallBuf,8,6,32,FALSE)||!(f=console_frame_next(&c))){free(smallBuf);free(bigBuf);error=24;goto done;}
+    exhv_frame_release((void*)f);f=NULL;
     memset(smallBuf,0x33,8*6*4);
     if(!console_frame_region(&c,smallBuf,8,6,32,FALSE,0,0,2,2,FALSE)||
        !console_frame_region(&c,bigBuf,20,10,80,FALSE,1,1,3,3,FALSE)||
        !console_frame_region(&c,smallBuf,8,6,32,FALSE,0,0,2,2,FALSE)){free(smallBuf);free(bigBuf);error=25;goto done;}
     f=console_frame_next(&c);
     ref_fill_opaque(smallBuf,8,6,ref);ref_blend_cursor(ref,8,6,cursor,4,4,13,5);
-    if(!f||f->width!=8||f->height!=6||memcmp(f->pixels,ref,8*6*4)!=0){free(smallBuf);free(bigBuf);error=26;goto done;}
+    if(!f||f->width!=8||f->height!=6||memcmp(f->pixels,ref,8*6*4)!=0){exhv_frame_release((void*)f);free(smallBuf);free(bigBuf);error=26;goto done;}
+    exhv_frame_release((void*)f);f=NULL;
     free(smallBuf);free(bigBuf);
 #ifdef EXHV_FRAME_DIAGNOSTICS
     BYTE* hd=calloc(1,64*64*4);
     if(!hd){error=27;goto done;}
     console_frame_statistics(&c,&beforeStats);
-    if(!console_frame(&c,hd,64,64,64*4,FALSE)||!console_frame_next(&c)){free(hd);error=28;goto done;}
+    if(!console_frame(&c,hd,64,64,64*4,FALSE)||!(f=console_frame_next(&c))){free(hd);error=28;goto done;}
+    exhv_frame_release((void*)f);f=NULL;
     for(unsigned m=0;m<20;m++){
-        if(!console_frame_region(&c,hd,64,64,64*4,FALSE,10,10,12,12,FALSE)||!console_frame_next(&c)){free(hd);error=29;goto done;}
+        if(!console_frame_region(&c,hd,64,64,64*4,FALSE,10,10,12,12,FALSE)||!(f=console_frame_next(&c))){free(hd);error=29;goto done;}
+        exhv_frame_release((void*)f);f=NULL;
     }
     console_frame_statistics(&c,&afterStats);
     free(hd);
@@ -972,15 +988,15 @@ int console_frames_selftest(void){
     if(!console_frame(&c,padded,2,2,12,TRUE)){error=2;goto done;}
     padded[12]=77;
     const exhv_frame* frame=console_frame_next(&c);
-    if(!frame||frame->size!=64||frame->width!=2||frame->height!=2||frame->stride!=8||frame->byteLength!=16||frame->pixels[0]!=7||frame->pixels[8]!=1||frame->pixels[3]!=255||frame->sequence!=1||frame->baseSequence!=0){error=3;goto done;}
-    if(!exhv_frame_retain((void*)frame)){error=4;goto done;}held[0]=frame;
+    if(!frame||frame->size!=64||frame->width!=2||frame->height!=2||frame->stride!=8||frame->byteLength!=16||frame->pixels[0]!=7||frame->pixels[8]!=1||frame->pixels[3]!=255||frame->sequence!=1||frame->baseSequence!=0){exhv_frame_release((void*)frame);error=3;goto done;}
+    held[0]=frame;
     for(unsigned i=1;i<3;i++){
         pixels[0]=(BYTE)(20+i);if(!console_frame(&c,pixels,4,2,16,FALSE)){error=5;goto done;}
-        frame=console_frame_next(&c);if(!frame||!exhv_frame_retain((void*)frame)){error=6;goto done;}held[i]=frame;
+        frame=console_frame_next(&c);if(!frame){error=6;goto done;}held[i]=frame;
     }
     if(held[0]->pixels[0]!=7||held[0]->width!=2||held[1]->pixels[0]!=21||held[2]->pixels[0]!=22){error=7;goto done;}
-    pixels[0]=55;if(!console_frame(&c,pixels,2,2,8,FALSE)||console_frame_next(&c)){error=8;goto done;}
-    pixels[0]=66;if(!console_frame(&c,pixels,5,3,20,FALSE)||console_frame_next(&c)){error=9;goto done;}
+    pixels[0]=55;if(!console_frame(&c,pixels,2,2,8,FALSE)||(frame=console_frame_next(&c))!=NULL){exhv_frame_release((void*)frame);error=8;goto done;}
+    pixels[0]=66;if(!console_frame(&c,pixels,5,3,20,FALSE)||(frame=console_frame_next(&c))!=NULL){exhv_frame_release((void*)frame);error=9;goto done;}
     unsigned slots=0;for(unsigned i=0;i<FRAME_SLOTS;i++)if(c.frames->pool->slots[i])slots++;
     if(slots!=FRAME_SLOTS||!c.frames->pendingReady){error=10;goto done;}
     while(WaitForSingleObject(console_frames_available(&c),0)==WAIT_OBJECT_0){}
@@ -988,11 +1004,11 @@ int console_frames_selftest(void){
     if(WaitForSingleObject(console_frames_available(&c),1000)!=WAIT_OBJECT_0){error=11;goto done;}
     // No new producer event: returning a lease must recover the final image.
     frame=console_frame_next(&c);
-    if(!frame||frame->pixels[0]!=66||frame->width!=5||frame->height!=3||frame->sequence!=4||frame->baseSequence!=3||!exhv_frame_retain((void*)frame)){error=12;goto done;}held[3]=frame;
+    if(!frame||frame->pixels[0]!=66||frame->width!=5||frame->height!=3||frame->sequence!=4||frame->baseSequence!=3){exhv_frame_release((void*)frame);error=12;goto done;}held[3]=frame;
     // Releasing an older retained slot is the other recovery path.
-    pixels[0]=77;if(!console_frame(&c,pixels,4,2,16,FALSE)||console_frame_next(&c)){error=13;goto done;}
+    pixels[0]=77;if(!console_frame(&c,pixels,4,2,16,FALSE)||(frame=console_frame_next(&c))!=NULL){exhv_frame_release((void*)frame);error=13;goto done;}
     exhv_frame_release((void*)held[0]);held[0]=NULL;
-    frame=console_frame_next(&c);if(!frame||frame->pixels[0]!=77||frame->sequence!=5||!exhv_frame_retain((void*)frame)){error=14;goto done;}held[0]=frame;
+    frame=console_frame_next(&c);if(!frame||frame->pixels[0]!=77||frame->sequence!=5){exhv_frame_release((void*)frame);error=14;goto done;}held[0]=frame;
     frame_test_close(&c);open=FALSE;
     if(held[0]->pixels[0]!=77||held[1]->pixels[0]!=21||held[1]->width!=4||held[3]->pixels[0]!=66||!exhv_frame_retain((void*)held[3])){error=15;goto done;}
     exhv_frame_release((void*)held[3]);
@@ -1007,22 +1023,30 @@ done:
     const exhv_frame* original=NULL;
     if(!console_cursor_set(&c,cursor,2,2,0,0)||!console_cursor_position(&c,1,1)||!console_frame(&c,base,4,3,16,FALSE)){error=15;goto cursor_done;}
     frame=console_frame_next(&c);
-    if(!frame||!exhv_frame_retain((void*)frame)){error=16;goto cursor_done;}original=frame;
+    if(!frame){error=16;goto cursor_done;}original=frame;
     if(frame->pixels[(1*4+1)*4+2]!=255){error=17;goto cursor_done;}
     console_cursor_position(&c,3,2);frame=console_frame_next(&c);
-    if(!frame||frame->flags||frame->left!=1||frame->top!=1||frame->right!=4||frame->bottom!=3||frame->baseSequence!=original->sequence||memcmp(frame->pixels+(1*4+1)*4,expected+(1*4+1)*4,4)||memcmp(frame->pixels+(2*4+2)*4,expected+(2*4+2)*4,4)||original->pixels[(1*4+1)*4+2]!=255){error=18;goto cursor_done;}
+    if(!frame||frame->flags||frame->left!=1||frame->top!=1||frame->right!=4||frame->bottom!=3||frame->baseSequence!=original->sequence||memcmp(frame->pixels+(1*4+1)*4,expected+(1*4+1)*4,4)||memcmp(frame->pixels+(2*4+2)*4,expected+(2*4+2)*4,4)||original->pixels[(1*4+1)*4+2]!=255){exhv_frame_release((void*)frame);error=18;goto cursor_done;}
+    exhv_frame_release((void*)frame);
     console_cursor_set(&c,NULL,0,0,0,0);frame=console_frame_next(&c);
-    if(!frame||frame->flags||frame->left!=3||frame->top!=2||frame->right!=4||frame->bottom!=3||memcmp(frame->pixels,expected,sizeof(expected))){error=19;goto cursor_done;}
-    console_cursor_position(&c,0,0);if(console_frame_next(&c)){error=25;goto cursor_done;}
+    if(!frame||frame->flags||frame->left!=3||frame->top!=2||frame->right!=4||frame->bottom!=3||memcmp(frame->pixels,expected,sizeof(expected))){exhv_frame_release((void*)frame);error=19;goto cursor_done;}
+    exhv_frame_release((void*)frame);
+    console_cursor_position(&c,0,0);if((frame=console_frame_next(&c))!=NULL){exhv_frame_release((void*)frame);error=25;goto cursor_done;}
     // A spurious FBR wake must not discard an already committed pending image.
     if(!console_frame(&c,base,4,3,16,FALSE)){error=20;goto cursor_done;}
     ConsoleFrame* reserved=console_frame_reserve(&c,4,3);if(!reserved){error=21;goto cursor_done;}console_frame_cancel(&c,reserved);
-    frame=console_frame_next(&c);if(!frame||memcmp(frame->pixels,expected,sizeof(expected))){error=22;goto cursor_done;}
+    frame=console_frame_next(&c);if(!frame||memcmp(frame->pixels,expected,sizeof(expected))){exhv_frame_release((void*)frame);error=22;goto cursor_done;}
+    exhv_frame_release((void*)frame);
     exhv_frame_release((void*)original);original=NULL;
-    for(unsigned i=0;i<100;i++)if(!console_frame(&c,base,4,3,16,FALSE)||!console_frame_next(&c)){error=23;goto cursor_done;}
+    for(unsigned i=0;i<100;i++){
+        if(!console_frame(&c,base,4,3,16,FALSE)||!(frame=console_frame_next(&c))){error=23;goto cursor_done;}
+        exhv_frame_release((void*)frame);
+    }
     // Verify partial dirty bounds and native-cursor isolation without baking cursor bytes.
-    if(!console_frame(&c,base,4,3,16,FALSE)||!(frame=console_frame_next(&c))||!frame->flags){error=26;goto cursor_done;}
-    if(!console_frame_region(&c,base,4,3,16,FALSE,1,1,3,2,FALSE)||!(frame=console_frame_next(&c))||frame->flags||frame->left!=1||frame->top!=1||frame->right!=3||frame->bottom!=2){error=27;goto cursor_done;}
+    if(!console_frame(&c,base,4,3,16,FALSE)||!(frame=console_frame_next(&c))||!frame->flags){exhv_frame_release((void*)frame);error=26;goto cursor_done;}
+    exhv_frame_release((void*)frame);
+    if(!console_frame_region(&c,base,4,3,16,FALSE,1,1,3,2,FALSE)||!(frame=console_frame_next(&c))||frame->flags||frame->left!=1||frame->top!=1||frame->right!=3||frame->bottom!=2){exhv_frame_release((void*)frame);error=27;goto cursor_done;}
+    exhv_frame_release((void*)frame);
     InterlockedExchange(&c.nativeCursor,1);
     if(!console_cursor_set(&c,cursor,2,2,0,0)||!console_cursor_position(&c,2,1)||!console_frame_region(&c,base,4,3,16,FALSE,0,0,1,1,FALSE)){error=28;goto cursor_done;}
     {
@@ -1041,8 +1065,21 @@ done:
         if(!firstNullOk||!secondNullDedup){error=33;goto cursor_done;}
     }
     frame=console_frame_next(&c);
-    if(!frame||frame->flags||frame->left!=0||frame->top!=0||frame->right!=1||frame->bottom!=1||memcmp(frame->pixels,expected,sizeof(expected))){error=29;goto cursor_done;}
-    console_cursor_position(&c,3,2);if(console_frame_next(&c)){error=30;goto cursor_done;}
+    if(!frame||frame->flags||frame->left!=0||frame->top!=0||frame->right!=1||frame->bottom!=1||memcmp(frame->pixels,expected,sizeof(expected))){exhv_frame_release((void*)frame);error=29;goto cursor_done;}
+    exhv_frame_release((void*)frame);
+    console_cursor_position(&c,3,2);if((frame=console_frame_next(&c))!=NULL){exhv_frame_release((void*)frame);error=30;goto cursor_done;}
+    // Verify console_frame_next owns an explicit refcount lease so concurrent promote_front
+    // with a larger resolution cannot reuse or realloc the leased frame buffer.
+    {
+        BYTE big[8*8*4];memset(big,0x5A,sizeof(big));
+        if(!console_frame(&c,base,4,3,16,FALSE)){error=34;goto cursor_done;}
+        const exhv_frame* leased=console_frame_next(&c);
+        if(!leased||leased->width!=4||leased->height!=3){exhv_frame_release((void*)leased);error=35;goto cursor_done;}
+        const BYTE* origPixels=leased->pixels;
+        if(!console_frame(&c,big,8,8,32,FALSE)||!console_frame_promote_front(&c)){exhv_frame_release((void*)leased);error=36;goto cursor_done;}
+        if(leased->pixels!=origPixels||leased->width!=4||leased->height!=3||memcmp(leased->pixels,expected,sizeof(expected))!=0){exhv_frame_release((void*)leased);error=37;goto cursor_done;}
+        exhv_frame_release((void*)leased);
+    }
     if(console_frame(&c,NULL,2,2,8,FALSE)||console_frame(&c,base,2,2,7,FALSE)||console_frame(&c,base,8192,8192,32768,FALSE)){error=24;goto cursor_done;}
 cursor_done:
     exhv_frame_release((void*)original);frame_test_close(&c);

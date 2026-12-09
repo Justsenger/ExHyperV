@@ -1348,9 +1348,12 @@ internal static class GpuWindowsPlanMergerAndExecutor
 
     private static readonly byte[] MfVideoFormatH264Bytes =
         new Guid("34363248-0000-0010-8000-00AA00389B71").ToByteArray();
+    private static readonly byte[] MfVideoFormatHevcBytes =
+        new Guid("43564548-0000-0010-8000-00AA00389B71").ToByteArray();
 
     private const string TerminalServicesPolicySubKey = @"Policies\Microsoft\Windows NT\Terminal Services";
     private const string TerminalServicesH264EncodingSubKey = @"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding";
+    private const string TerminalServicesHevcEncodingSubKey = @"Policies\Microsoft\Windows NT\Terminal Services\HevcEncoding";
     private const string WindowsCurrentVersionSubKey = @"Microsoft\Windows NT\CurrentVersion";
 
     /// <summary>按宿主/虚拟机/显卡/来宾系统环境推导增强会话（RDP）策略所需的输入参数。</summary>
@@ -1360,7 +1363,9 @@ internal static class GpuWindowsPlanMergerAndExecutor
         int? VmProcessorCount,
         GpuDriverVendor PrimaryDisplayVendor,
         bool HasHardwareAvcEncoderMft,
-        bool HasNvidiaDisplayGpu = false);
+        bool HasNvidiaDisplayGpu = false,
+        bool HasHardwareHevcEncoderMft = false,
+        bool HasNonNvidiaDisplayGpu = false);
 
     /// <summary>根据设备能力自动推导出的增强会话（RDP）离线策略推荐结果。</summary>
     internal sealed record EnhancedSessionPolicyRecommendation(
@@ -1376,7 +1381,9 @@ internal static class GpuWindowsPlanMergerAndExecutor
         bool DisableSoftwareMftEncode = false,
         bool DisableChromaForHwEncode = false,
         int? HwEnc444PerfThresholdMs = null,
-        int? NumLowPerfConsecFramesForFallback = null);
+        int? NumLowPerfConsecFramesForFallback = null,
+        bool PreferHardwareHevcEncode = false,
+        string EncodeTier = "Tier3-Software");
 
     /// <summary>
     /// 结合 Hyper-V 虚拟处理器数量与处理器资源百分比上限（单位 0.001%，100000 表示 100%），
@@ -1411,6 +1418,27 @@ internal static class GpuWindowsPlanMergerAndExecutor
                                  probe.Contains("av1", StringComparison.OrdinalIgnoreCase) ||
                                  probe.Contains("vp9", StringComparison.OrdinalIgnoreCase);
             if (mentionsH264 && !mentionsOther)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>检查当前合并后的 Windows 驱动部署计划中是否包含原生 64 位硬件 HEVC/H.265 编码器 MFT。</summary>
+    internal static bool HasHardwareHevcEncoderMft(GpuWindowsMergedPlan plan)
+    {
+        foreach (GpuMftRegistrationSpec spec in plan.MftSpecs)
+        {
+            if (spec.View != GpuRegistryView.Native64 || !spec.IsEncoder)
+                continue;
+            if (ContainsByteSequence(spec.OutputTypes, MfVideoFormatHevcBytes))
+                return true;
+            string probe = $"{spec.FriendlyName} {spec.GuestDllPath} {spec.PackageRelativeDllPath}";
+            bool mentionsHevc = probe.Contains("hevc", StringComparison.OrdinalIgnoreCase) ||
+                                probe.Contains("h265", StringComparison.OrdinalIgnoreCase) ||
+                                probe.Contains("h.265", StringComparison.OrdinalIgnoreCase);
+            bool mentionsOther = probe.Contains("av1", StringComparison.OrdinalIgnoreCase) ||
+                                 probe.Contains("vp9", StringComparison.OrdinalIgnoreCase);
+            if (mentionsHevc && !mentionsOther)
                 return true;
         }
         return false;
@@ -1456,15 +1484,25 @@ internal static class GpuWindowsPlanMergerAndExecutor
         bool useDisplayRefreshRateKey = input.GuestBuildNumber.HasValue &&
                                         input.GuestBuildNumber.Value >= DisplayRefreshRateMinWindowsBuild;
 
-        // 零厂商白名单：直接依据合并计划中是否保留可用原生 64 位硬件 AVC 编码器 MFT 决定硬编或软编兜底。
+        // 三档策略推导：
+        // - Tier 1 (HEVC)：需同时满足可用硬件 AVC MFT、Win11 (Build >= 22000)、硬件 HEVC MFT、纯 NVIDIA 显示 GPU（无非 NVIDIA 显示 GPU）。
+        // - Tier 2 (AVC)：存在可用原生 64 位硬件 AVC 编码器 MFT，采用安全单路硬编组合（同时作为 Tier 1 降级兜底）。
+        // - Tier 3 (Software)：无可用硬件 AVC 编码器 MFT，切回内置 AvcSoftWareEncoder（Build >= 17763）保留完整 4:4:4 画质。
         bool preferHardwareAvcEncode = input.HasHardwareAvcEncoderMft;
+        bool preferHardwareHevcEncode = preferHardwareAvcEncode &&
+                                        input.GuestBuildNumber.HasValue &&
+                                        input.GuestBuildNumber.Value >= Win11MinWindowsBuild &&
+                                        input.HasHardwareHevcEncoderMft &&
+                                        input.HasNvidiaDisplayGpu &&
+                                        !input.HasNonNvidiaDisplayGpu;
         bool disableSoftwareMftEncode = ShouldDisableSoftwareMftEncode(preferHardwareAvcEncode, input.GuestBuildNumber);
         bool disableChromaForHwEncode = preferHardwareAvcEncode;
         int? hwEnc444PerfThresholdMs = preferHardwareAvcEncode ? SafeHwEnc444PerfThresholdMs : null;
         int? numLowPerfConsecFramesForFallback = preferHardwareAvcEncode ? SafeHwEncConsecFramesForFallback : null;
 
-        bool hasHighRefreshCpuHeadroom = input.VmProcessorCount.HasValue &&
-                                         input.VmProcessorCount.Value > LowCpuVmThreshold;
+        bool hasHighRefreshCpuHeadroom =
+            (input.VmProcessorCount.HasValue && input.VmProcessorCount.Value > LowCpuVmThreshold) ||
+            (preferHardwareHevcEncode && (!input.VmProcessorCount.HasValue || input.VmProcessorCount.Value >= LowCpuVmThreshold));
         bool isVeryLowCpuVm = input.VmProcessorCount.HasValue &&
                               input.VmProcessorCount.Value <= VeryLowCpuVmThreshold;
 
@@ -1478,18 +1516,25 @@ internal static class GpuWindowsPlanMergerAndExecutor
         // 2 核低配场景改用 ImageQuality=3（中画质）换取额外 CPU/帧率裕量，其余场景均采用 ImageQuality=2（高画质，Profile 2048）。
         int imageQuality = isVeryLowCpuVm ? 3 : 2;
 
+        string encodeTier = preferHardwareHevcEncode
+            ? "Tier1-HEVC"
+            : preferHardwareAvcEncode
+                ? "Tier2-AVC"
+                : "Tier3-Software";
         string refreshDesc = useDisplayRefreshRateKey
             ? $"DisplayRefreshRate={targetRefreshRateHz}Hz"
             : $"DWMFRAMEINTERVAL={legacyFrameIntervalMs}ms (target={targetRefreshRateHz}Hz)";
         string hostHzDesc = input.HostDisplayRefreshRateHz.HasValue ? $"{input.HostDisplayRefreshRateHz.Value}Hz" : "Unknown";
         string vcpuDesc = input.VmProcessorCount.HasValue ? input.VmProcessorCount.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Unknown";
         string buildDesc = input.GuestBuildNumber.HasValue ? input.GuestBuildNumber.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Unknown";
-        string encodeDesc = preferHardwareAvcEncode
-            ? $"HWEncode=1, DisableChroma=1, HwPerfMs={SafeHwEnc444PerfThresholdMs}, FallbackFrames={SafeHwEncConsecFramesForFallback}, DisableSwMFT=0"
-            : $"HWEncode=0, DisableSwMFT={(disableSoftwareMftEncode ? 1 : 0)}";
+        string encodeDesc = preferHardwareHevcEncode
+            ? $"Tier={encodeTier}, HEVC=1, HWEncode=1, DisableChroma=1, HwPerfMs={SafeHwEnc444PerfThresholdMs}, FallbackFrames={SafeHwEncConsecFramesForFallback}, DisableSwMFT=0"
+            : preferHardwareAvcEncode
+                ? $"Tier={encodeTier}, HEVC=0, HWEncode=1, DisableChroma=1, HwPerfMs={SafeHwEnc444PerfThresholdMs}, FallbackFrames={SafeHwEncConsecFramesForFallback}, DisableSwMFT=0"
+                : $"Tier={encodeTier}, HEVC=0, HWEncode=0, DisableSwMFT={(disableSoftwareMftEncode ? 1 : 0)}";
         string summary =
             $"增强会话自适应策略：{refreshDesc}, ImageQuality={imageQuality}, AVC444=1, {encodeDesc} " +
-            $"(HostDisplay={hostHzDesc}, VMvCPU={vcpuDesc}, PrimaryGpu={input.PrimaryDisplayVendor}, HwAvcMft={(input.HasHardwareAvcEncoderMft ? 1 : 0)}, GuestBuild={buildDesc})";
+            $"(HostDisplay={hostHzDesc}, VMvCPU={vcpuDesc}, PrimaryGpu={input.PrimaryDisplayVendor}, HwAvcMft={(input.HasHardwareAvcEncoderMft ? 1 : 0)}, HwHevcMft={(input.HasHardwareHevcEncoderMft ? 1 : 0)}, GuestBuild={buildDesc})";
 
         return new EnhancedSessionPolicyRecommendation(
             UseDisplayRefreshRateKey: useDisplayRefreshRateKey,
@@ -1504,7 +1549,9 @@ internal static class GpuWindowsPlanMergerAndExecutor
             DisableSoftwareMftEncode: disableSoftwareMftEncode,
             DisableChromaForHwEncode: disableChromaForHwEncode,
             HwEnc444PerfThresholdMs: hwEnc444PerfThresholdMs,
-            NumLowPerfConsecFramesForFallback: numLowPerfConsecFramesForFallback);
+            NumLowPerfConsecFramesForFallback: numLowPerfConsecFramesForFallback,
+            PreferHardwareHevcEncode: preferHardwareHevcEncode,
+            EncodeTier: encodeTier);
     }
 
     private static int ComputeTargetRefreshRateHz(
@@ -1592,6 +1639,28 @@ internal static class GpuWindowsPlanMergerAndExecutor
             tsPolicyKey,
             "AVCHardwareEncodePreferred",
             recommendation.PreferHardwareAvcEncode ? 1 : null);
+        SetOrDeleteDwordPolicy(
+            tsPolicyKey,
+            "HEVCModePreferred",
+            recommendation.PreferHardwareHevcEncode ? 1 : null);
+
+        if (recommendation.PreferHardwareHevcEncode)
+        {
+            using var hevcKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                mountedSoftwareRoot,
+                mountKeyName,
+                TerminalServicesHevcEncodingSubKey);
+            SetOrDeleteDwordPolicy(hevcKey, "EnableHevcHWEncode", 1);
+        }
+        else
+        {
+            using var hevcKey = SafeOfflineRegistry.OpenVerifiedSubKey(
+                mountedSoftwareRoot,
+                mountKeyName,
+                TerminalServicesHevcEncodingSubKey,
+                writable: true);
+            hevcKey?.DeleteValue("EnableHevcHWEncode", throwOnMissingValue: false);
+        }
 
         // 严格互斥边界：
         // - 开启硬编时：写入 DisableChroma / HwEnc444PerfThresholdinMilliSec / NumLowPerfConsecFramesForFallback，
@@ -1655,6 +1724,25 @@ internal static class GpuWindowsPlanMergerAndExecutor
                 $@"{cs}\Control\Terminal Server\WinStations");
 
             ApplyRefreshPolicy(winStationsKey, recommendation);
+
+            string terminalServerPath = $@"{cs}\Control\Terminal Server";
+            if (recommendation.PreferHardwareHevcEncode)
+            {
+                using var terminalServerKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                    mountedSystemRoot,
+                    mountKeyName,
+                    terminalServerPath);
+                SetOrDeleteDwordPolicy(terminalServerKey, "AllowReverseConnectGraphicsCaps", 1);
+            }
+            else
+            {
+                using var terminalServerKey = SafeOfflineRegistry.OpenVerifiedSubKey(
+                    mountedSystemRoot,
+                    mountKeyName,
+                    terminalServerPath,
+                    writable: true);
+                terminalServerKey?.DeleteValue("AllowReverseConnectGraphicsCaps", throwOnMissingValue: false);
+            }
         }
     }
 

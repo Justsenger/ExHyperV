@@ -107,7 +107,8 @@ static int fbr_lock_selftest(void){
     LeaveCriticalSection(&owner.outputGate);gateHeld=FALSE;
     if(WaitForSingleObject(thread,3000)!=WAIT_OBJECT_0||test.result||!test.copied){error=5;goto done;}
     CloseHandle(thread);thread=NULL;
-    const exhv_frame* frame=console_frame_next(&owner);if(!frame||frame->pixels[0]!=1||frame->pixels[3]!=255){error=6;goto done;}
+    const exhv_frame* frame=console_frame_next(&owner);if(!frame||frame->pixels[0]!=1||frame->pixels[3]!=255){exhv_frame_release((void*)frame);error=6;goto done;}
+    exhv_frame_release((void*)frame);
     // Stop while waiting for VMMS must release the earlier local reservation.
     if(WaitForSingleObject(channel.mutex,3000)!=WAIT_OBJECT_0){error=7;goto done;}mutexHeld=TRUE;
     put32(header+8,2);put32(header+12,2);test.result=0;test.copied=FALSE;
@@ -135,7 +136,8 @@ static int fbr_dirty_selftest(void){
     if(fbr_capture(&channel,TRUE,&copied)!=ERROR_SUCCESS||!copied){error=2;goto done;}
     const exhv_frame* fullFrame=console_frame_next(&owner);
     // In bottom-up 4x4, top-down y=0 is bottom row (srcY=3, byte offset 48).
-    if(!fullFrame||fullFrame->pixels[0]!=49||fullFrame->pixels[3]!=255){error=3;goto done;}
+    if(!fullFrame||fullFrame->pixels[0]!=49||fullFrame->pixels[3]!=255){exhv_frame_release((void*)fullFrame);error=3;goto done;}
+    exhv_frame_release((void*)fullFrame);
     // Now corrupt outside the dirty box (1,1,3,3) in shared memory and update ONLY (1,1,3,3).
     // Partial FBR capture must NOT read shared-memory garbage outside (1,1,3,3).
     memset(pixels,0xAA,sizeof(pixels));
@@ -147,13 +149,14 @@ static int fbr_dirty_selftest(void){
     if(fbr_capture(&channel,FALSE,&copied)!=ERROR_SUCCESS||!copied){error=4;goto done;}
     if(get32(header)!=0||get32(header+4)!=0||get32(header+8)!=0||get32(header+12)!=0){error=5;goto done;}
     const exhv_frame* dirtyFrame=console_frame_next(&owner);
-    if(!dirtyFrame||dirtyFrame->flags||dirtyFrame->left!=1||dirtyFrame->top!=1||dirtyFrame->right!=3||dirtyFrame->bottom!=3){error=6;goto done;}
+    if(!dirtyFrame||dirtyFrame->flags||dirtyFrame->left!=1||dirtyFrame->top!=1||dirtyFrame->right!=3||dirtyFrame->bottom!=3){exhv_frame_release((void*)dirtyFrame);error=6;goto done;}
     exhv_regions regions;
     if(!exhv_frame_query_regions(dirtyFrame,EXHV_REGIONS_VERSION,sizeof(regions),&regions)
         ||regions.updateKind!=EXHV_UPDATE_DELTA||regions.dirtyCount!=1||regions.moveCount
-        ||memcmp(regions.dirty,&(exhv_rect){1,1,3,3},sizeof(exhv_rect))){error=8;goto done;}
+        ||memcmp(regions.dirty,&(exhv_rect){1,1,3,3},sizeof(exhv_rect))){exhv_frame_release((void*)dirtyFrame);error=8;goto done;}
     // Outside dirty rect keeps initial pixels (top-down row 0 col 0 == 49), never 0xAA.
-    if(dirtyFrame->pixels[0]!=49||dirtyFrame->pixels[(1*4+1)*4]!=205||dirtyFrame->pixels[(2*4+2)*4]!=210||dirtyFrame->pixels[(2*4+2)*4+3]!=255){error=7;goto done;}
+    if(dirtyFrame->pixels[0]!=49||dirtyFrame->pixels[(1*4+1)*4]!=205||dirtyFrame->pixels[(2*4+2)*4]!=210||dirtyFrame->pixels[(2*4+2)*4+3]!=255){exhv_frame_release((void*)dirtyFrame);error=7;goto done;}
+    exhv_frame_release((void*)dirtyFrame);
 done:
     if(owner.stop)SetEvent(owner.stop);if(channel.stop)SetEvent(channel.stop);
     console_frames_free(&owner);if(owner.stop)CloseHandle(owner.stop);if(owner.outputReady)CloseHandle(owner.outputReady);

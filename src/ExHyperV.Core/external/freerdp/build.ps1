@@ -51,10 +51,15 @@ foreach ($buildPath in $buildPaths) {
     Assert-NoReparsePoint $buildPath
 }
 $upstream="$dep/upstream"
-$revision=(& git -C $upstream rev-parse HEAD).Trim()
-if($revision -ne '97eff6ddfbbfaa8e42a126d362686bd001ff8bdc'){throw 'Expected the pinned FreeRDP 3.32.2 source.'}
+$freerdpRevision='33f6855f60d934596fcd4de2f241e2d18235486a'
+$resolvedCommit=(& git -C $upstream rev-parse --verify ($freerdpRevision + '^{commit}') 2>$null)
+if($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($resolvedCommit) -or $resolvedCommit.Trim() -ne 'f7bb5b712d625c4213db35ec2b3d2688cf971ff7'){
+    throw 'Expected the pinned FreeRDP 3.34.2 source.'
+}
 $vmConnectPatch=Join-Path $PSScriptRoot 'patches/freerdp-vmconnect-accept-rdp.patch'
 if(!(Test-Path -LiteralPath $vmConnectPatch)){throw "Missing FreeRDP patch: $vmConnectPatch"}
+$rdpgfx11xPatch=Join-Path $PSScriptRoot 'patches/freerdp-rdpgfx-11x-without-scaling.patch'
+if(!(Test-Path -LiteralPath $rdpgfx11xPatch)){throw "Missing FreeRDP patch: $rdpgfx11xPatch"}
 $llvm="$dep/tools/llvm-mingw-20261020-ucrt-aarch64/bin"
 $cmake="$dep/tools/cmake-4.4.4-windows-arm64/bin/cmake.exe"
 # Runtime defaults must describe the distributable application, not a developer's
@@ -167,10 +172,11 @@ if(Test-Path -LiteralPath $source){
     Remove-Item -LiteralPath $source -Recurse -Force
 }
 RunTool 'freerdp-checkout' 'git.exe' @('clone','--quiet','--shared','--no-checkout',$upstream,$source)
-RunTool 'freerdp-reset' 'git.exe' @('-C',$source,'checkout','--quiet','97eff6ddfbbfaa8e42a126d362686bd001ff8bdc')
-# Apply `freerdp-vmconnect-accept-rdp.patch` on the isolated work copy so the reference
-# dependency tree stays clean and Windows PowerShell 5.1 never aborts on check stderr.
+RunTool 'freerdp-reset' 'git.exe' @('-C',$source,'checkout','--quiet',$freerdpRevision)
+# Apply patches on the isolated work copy so the reference dependency tree stays
+# clean and Windows PowerShell 5.1 never aborts on check stderr.
 RunTool 'freerdp-patch' 'git.exe' @('-C',$source,'apply','--whitespace=nowarn',$vmConnectPatch)
+RunTool 'freerdp-patch-rdpgfx' 'git.exe' @('-C',$source,'apply','--whitespace=nowarn',$rdpgfx11xPatch)
 
 $options=@('--preset','minimal-library','-S',$source,'-B',$build,'-G','MinGW Makefiles',
     "-DCMAKE_TOOLCHAIN_FILE=$toolchain","-DCMAKE_INSTALL_PREFIX=$runtimePrefix","-DCMAKE_PREFIX_PATH=$prefix",'-DCMAKE_BUILD_TYPE=MinSizeRel',
@@ -178,7 +184,7 @@ $options=@('--preset','minimal-library','-S',$source,'-B',$build,'-G','MinGW Mak
     '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--gc-sections','-DCMAKE_POLICY_VERSION_MINIMUM=3.5',
     '-DWITH_OPENSSL=ON','-DWITH_MBEDTLS=OFF',"-DOPENSSL_ROOT_DIR=$prefix",'-DWITH_CLIENT_COMMON=ON','-DWITH_CLIENT_WINDOWS=OFF','-DWITH_CLIENT_SDL=OFF',
     '-DWITH_SERVER=OFF','-DWITH_WINPR_TOOLS=OFF','-DWITH_NATIVE_SSPI=ON','-DBUILD_TESTING=OFF','-DWITH_MANPAGES=OFF','-DWITH_CHANNELS=ON',
-    '-DWITH_SMARTCARD_EMULATE=OFF','-DWITH_KRB5=OFF','-DWITH_MEDIA_FOUNDATION=ON','-DUSE_UNWIND=OFF','-DWITH_WINMM=OFF')
+    '-DWITH_SMARTCARD_EMULATE=OFF','-DWITH_KRB5=OFF','-DWITH_MEDIA_FOUNDATION=ON','-DWITH_GFX_AZURE=ON','-DUSE_UNWIND=OFF','-DWITH_WINMM=OFF')
 foreach($channel in Get-ChildItem -LiteralPath "$source/channels" -Directory){if(Test-Path -LiteralPath "$($channel.FullName)/ChannelOptions.cmake"){
     $enabled=if($channel.Name -in @('drdynvc','disp','rdpgfx','cliprdr','rdpsnd','audin','rdpdr')){'ON'}else{'OFF'}
     $options+="-DCHANNEL_$($channel.Name.ToUpperInvariant())=$enabled"

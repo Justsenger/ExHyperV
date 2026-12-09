@@ -3,7 +3,6 @@
 #include "console_internal.h"
 #include <freerdp/gdi/gdi.h>
 #include <freerdp/gdi/gfx.h>
-#include <freerdp/autodetect.h>
 #include <freerdp/constants.h>
 #include <freerdp/client/cmdline.h>
 #include <freerdp/client/channels.h>
@@ -76,7 +75,7 @@ static DWORD WINAPI output_thread(void* arg) {
         if(!InterlockedCompareExchange(&c->connectedNotified,0,0))continue;
         console_deliver_aux(c);
         const exhv_frame* frame=console_frame_next(c);
-        if(frame)console_emit(c,7,(const BYTE*)frame,sizeof(*frame),frame->width,frame->height);
+        if(frame){console_emit(c,7,(const BYTE*)frame,sizeof(*frame),frame->width,frame->height);exhv_frame_release((void*)frame);}
     }return 0;
 }
 static BOOL input_valid(UINT32 kind,const BYTE* b,UINT32 n) {
@@ -269,18 +268,7 @@ static void channel_disconnected(void* context,const ChannelDisconnectedEventArg
     if(c->gfx&&strcmp(e->name,RDPGFX_DVC_CHANNEL_NAME)==0){console_gfx_disconnect(c,(RdpgfxClientContext*)e->pInterface);return;}
     freerdp_client_OnChannelDisconnectedEventHandler(&c->common,e);
 }
-static BOOL autodetect_request(rdpAutoDetect* ad,RDP_TRANSPORT_TYPE transport,UINT16 requestType,UINT16 sequenceNumber){
-    (void)transport;(void)sequenceNumber;
-    // FreeRDP 3.32.2 sums only payloadLength for BW_PAYLOAD (0x0002) and connect-time BW_STOP (0x002B),
-    // omitting each PDU's 8-byte headerLength. Windows rdpcorets.dll expects header+payload byte counts
-    // (4000, 8000, 16000, ...) as sent by mstscax.dll and otherwise drops the sample and stalls 5s (0x5B4).
-    if(ad&&(requestType==0x0002u||requestType==0x002Bu))
-        ad->bandwidthMeasureByteCount=ad->bandwidthMeasureByteCount<=UINT32_MAX-8u?ad->bandwidthMeasureByteCount+8u:UINT32_MAX;
-    return TRUE;
-}
 static BOOL pre_connect(freerdp* i){
-    rdpAutoDetect* ad=autodetect_get(i->context);
-    if(ad)ad->RequestReceived=autodetect_request;
     return PubSub_SubscribeChannelConnected(i->context->pubSub,channel_connected)>=0&&PubSub_SubscribeChannelDisconnected(i->context->pubSub,channel_disconnected)>=0&&freerdp_client_load_addins(i->context->channels,i->context->settings);
 }
 static BOOL post_connect(freerdp* i){
@@ -313,6 +301,7 @@ static INIT_ONCE h264ProbeOnce=INIT_ONCE_STATIC_INIT;
 static volatile LONG h264MfSupported=0;
 static volatile LONG h264ForceDisable=0;
 static volatile LONG gfxForceDisable=0;
+static volatile LONG hevcForceDisable=0;
 static DWORD WINAPI h264_probe_thread(void* param){
     BOOL* supported=(BOOL*)param;
     // FreeRDP's MediaFoundation H.264 decoder initializes STA COM and unconditionally calls
@@ -391,6 +380,7 @@ void* EXHV_CALL exhv_create(const char* id,UINT32 enhanced,UINT32 w,UINT32 h,UIN
     SET_BOOL(ExternalCertificateManagement,TRUE);SET_BOOL(IgnoreCertificate,FALSE);SET_BOOL(UseCommonStdioCallbacks,FALSE);
     BOOL useH264=isEnhanced&&h264_available();
     BOOL useD3D11Gfx=isEnhanced&&!InterlockedCompareExchange(&gfxForceDisable,0,0)&&console_gfx_init(c);
+    BOOL useHevc=isEnhanced&&useD3D11Gfx&&!InterlockedCompareExchange(&hevcForceDisable,0,0)&&console_gfx_supports_hevc(c);
     SET_INT(DesktopWidth,w);SET_INT(DesktopHeight,h);SET_INT(DesktopScaleFactor,scale);SET_INT(DeviceScaleFactor,100);SET_INT(TcpConnectTimeout,timeout);SET_INT(ColorDepth,32);
     SET_BOOL(SoftwareGdi,!useD3D11Gfx);SET_BOOL(SupportGraphicsPipeline,TRUE);
     // Keep ThinClient paired with H.264 so Windows selects AVC444 (Avc444FullScreenProfile)
@@ -399,6 +389,7 @@ void* EXHV_CALL exhv_create(const char* id,UINT32 enhanced,UINT32 w,UINT32 h,UIN
     SET_BOOL(GfxThinClient,useH264);SET_BOOL(GfxSmallCache,FALSE);
     SET_BOOL(GfxProgressive,TRUE);SET_BOOL(GfxProgressiveV2,TRUE);
     SET_BOOL(GfxH264,useH264);SET_BOOL(GfxAVC444,useH264);SET_BOOL(GfxAVC444v2,useH264);
+    SET_BOOL(GfxCodecHEVC,useHevc);
     SET_BOOL(GfxSendQoeAck,TRUE);SET_BOOL(GfxSuspendFrameAck,FALSE);SET_INT(FrameAcknowledge,2);
     SET_INT(ConnectionType,CONNECTION_TYPE_LAN);
     SET_BOOL(RemoteFxCodec,TRUE);
@@ -408,8 +399,8 @@ void* EXHV_CALL exhv_create(const char* id,UINT32 enhanced,UINT32 w,UINT32 h,UIN
     // Match mstscax.dll client OS identification (Windows / Windows NT, RdpCoreTS Event 169).
     SET_INT(OsMajorType,OSMAJORTYPE_WINDOWS);SET_INT(OsMinorType,OSMINORTYPE_WINDOWS_NT);
     // Enable RDP8 bandwidth auto-detection for enhanced sessions so TermService detects real
-    // VMBus throughput (~102400+ kbps) instead of clamping to 10 Mbps (see autodetect_request).
-    // Basic VMConnect synthetic video sessions skip RDP8 auto-detect probing.
+    // VMBus throughput (~102400+ kbps) instead of clamping to 10 Mbps (FreeRDP 3.34.2 includes
+    // headerLength in bandwidthMeasureByteCount). Basic VMConnect sessions skip probing.
     SET_BOOL(NetworkAutoDetect,isEnhanced);SET_BOOL(SupportHeartbeatPdu,isEnhanced);SET_BOOL(SupportMultitransport,FALSE);SET_BOOL(DeviceRedirection,FALSE);
     SET_BOOL(RedirectDrives,FALSE);SET_BOOL(RedirectHomeDrive,FALSE);SET_BOOL(RedirectSerialPorts,FALSE);SET_BOOL(RedirectSmartCards,FALSE);SET_BOOL(RedirectPrinters,FALSE);
     SET_BOOL(AudioPlayback,allowAudioOutput);SET_BOOL(AudioCapture,allowAudioInput);
@@ -569,6 +560,7 @@ UINT32 EXHV_CALL exhv_selftest(void){
     if(!freerdp_settings_get_bool(actual->common.context.settings,FreeRDP_AllowFontSmoothing)){exhv_destroy(actual);return 48;}
     if(freerdp_settings_get_bool(settings,FreeRDP_ExtSecurity)){exhv_destroy(actual);return 63;}
     BOOL expectedH264=h264_available();
+    BOOL expectedHevc=exhv_is_gfx_d3d11(actual)&&console_gfx_supports_hevc(actual);
     if(freerdp_settings_get_bool(settings,FreeRDP_GfxSmallCache)||
         freerdp_settings_get_bool(settings,FreeRDP_GfxThinClient)!=expectedH264||
         !freerdp_settings_get_bool(settings,FreeRDP_GfxProgressive)||!freerdp_settings_get_bool(settings,FreeRDP_GfxProgressiveV2)||
@@ -582,7 +574,8 @@ UINT32 EXHV_CALL exhv_selftest(void){
         !freerdp_settings_get_bool(settings,FreeRDP_RemoteFxCodec)||!freerdp_settings_get_bool(settings,FreeRDP_AllowDesktopComposition)||
         freerdp_settings_get_bool(settings,FreeRDP_GfxH264)!=expectedH264||
         freerdp_settings_get_bool(settings,FreeRDP_GfxAVC444)!=expectedH264||
-        freerdp_settings_get_bool(settings,FreeRDP_GfxAVC444v2)!=expectedH264){exhv_destroy(actual);return 78;}
+        freerdp_settings_get_bool(settings,FreeRDP_GfxAVC444v2)!=expectedH264||
+        freerdp_settings_get_bool(settings,FreeRDP_GfxCodecHEVC)!=expectedHevc){exhv_destroy(actual);return 78;}
     char expectedProductId[128];const char* configuredProductId=freerdp_settings_get_string(settings,FreeRDP_ClientProductId);
     if(!local_product_id(expectedProductId,sizeof(expectedProductId))||!configuredProductId||strcmp(expectedProductId,configuredProductId)!=0){exhv_destroy(actual);return 68;}
     // A full input queue explicitly refuses the next item; no accepted key-up
@@ -594,27 +587,14 @@ UINT32 EXHV_CALL exhv_selftest(void){
     // Exercise actual compiled static/dynamic addin configuration before any
     // VM connection, catching default options that require excluded channels.
     if(!pre_connect(actual->common.context.instance)){exhv_destroy(actual);return 52;}
-    {
-        rdpAutoDetect* ad=autodetect_get(&actual->common.context);
-        if(!ad||ad->RequestReceived!=autodetect_request){exhv_destroy(actual);return 88;}
-        UINT32 savedBytes=ad->bandwidthMeasureByteCount;
-        ad->bandwidthMeasureByteCount=0;
-        BOOL adOk=autodetect_request(NULL,RDP_TRANSPORT_TCP,0x0002u,1)&&
-            autodetect_request(ad,RDP_TRANSPORT_TCP,0x0001u,1)&&ad->bandwidthMeasureByteCount==0u&&
-            autodetect_request(ad,RDP_TRANSPORT_TCP,0x0014u,1)&&ad->bandwidthMeasureByteCount==0u&&
-            autodetect_request(ad,RDP_TRANSPORT_TCP,0x0429u,1)&&ad->bandwidthMeasureByteCount==0u&&
-            autodetect_request(ad,RDP_TRANSPORT_TCP,0x0002u,2)&&ad->bandwidthMeasureByteCount==8u&&
-            autodetect_request(ad,RDP_TRANSPORT_TCP,0x002Bu,3)&&ad->bandwidthMeasureByteCount==16u;
-        ad->bandwidthMeasureByteCount=savedBytes;
-        if(!adOk){exhv_destroy(actual);return 89;}
-    }
     InterlockedExchange(&actual->connected,FALSE);exhv_stop(actual);
     // Must return before VMMS peer lookup or Connect, including stop-before-run.
     UINT32 stopped=exhv_run(actual);exhv_destroy(actual);if(stopped)return 47;
     actual=exhv_create("12345678-1234-1234-1234-123456789abc",0,1024,768,100,2000,selftest_callback,NULL);
     if(!actual)return 53;
     if(freerdp_settings_get_bool(actual->common.context.settings,FreeRDP_AudioPlayback)||freerdp_settings_get_bool(actual->common.context.settings,FreeRDP_AudioCapture)||
-        freerdp_settings_get_bool(actual->common.context.settings,FreeRDP_NetworkAutoDetect)||freerdp_settings_get_bool(actual->common.context.settings,FreeRDP_SupportHeartbeatPdu)){exhv_destroy(actual);return 69;}
+        freerdp_settings_get_bool(actual->common.context.settings,FreeRDP_NetworkAutoDetect)||freerdp_settings_get_bool(actual->common.context.settings,FreeRDP_SupportHeartbeatPdu)||
+        freerdp_settings_get_bool(actual->common.context.settings,FreeRDP_GfxCodecHEVC)){exhv_destroy(actual);return 69;}
     BYTE basicPcm[20]={0};put32(basicPcm,48000);put16(basicPcm+4,2);put16(basicPcm+6,0);put32(basicPcm+8,8);
     BYTE unicodeA[4]={0x41,0x00,1,0};BYTE unicodeZero[4]={0,0,1,0};BYTE unicodeBad[4]={0x41,0x00,2,0};
     InterlockedExchange(&actual->connected,TRUE);InterlockedExchange(&actual->displayReady,TRUE);
@@ -660,8 +640,20 @@ UINT32 EXHV_CALL exhv_selftest(void){
     ConsoleContext* gfxFb=exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_ENHANCED,1024,768,100,2000,selftest_callback,NULL);
     InterlockedExchange(&gfxForceDisable,0);
     if(!gfxFb)return 85;
-    if(!freerdp_settings_get_bool(gfxFb->common.context.settings,FreeRDP_SoftwareGdi)||exhv_is_gfx_d3d11(gfxFb)){exhv_destroy(gfxFb);return 86;}
+    if(!freerdp_settings_get_bool(gfxFb->common.context.settings,FreeRDP_SoftwareGdi)||exhv_is_gfx_d3d11(gfxFb)||
+        freerdp_settings_get_bool(gfxFb->common.context.settings,FreeRDP_GfxCodecHEVC)){exhv_destroy(gfxFb);return 86;}
     exhv_destroy(gfxFb);
+    InterlockedExchange(&hevcForceDisable,1);
+    ConsoleContext* hevcFb=exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_ENHANCED,1024,768,100,2000,selftest_callback,NULL);
+    InterlockedExchange(&hevcForceDisable,0);
+    if(!hevcFb)return 90;
+    rdpSettings* hevcFbSettings=hevcFb->common.context.settings;
+    if(freerdp_settings_get_bool(hevcFbSettings,FreeRDP_GfxCodecHEVC)||
+        freerdp_settings_get_bool(hevcFbSettings,FreeRDP_GfxH264)!=expectedH264||
+        freerdp_settings_get_bool(hevcFbSettings,FreeRDP_GfxAVC444)!=expectedH264||
+        freerdp_settings_get_bool(hevcFbSettings,FreeRDP_GfxAVC444v2)!=expectedH264){exhv_destroy(hevcFb);return 91;}
+    if(!pre_connect(hevcFb->common.context.instance)){exhv_destroy(hevcFb);return 92;}
+    exhv_stop(hevcFb);stopped=exhv_run(hevcFb);exhv_destroy(hevcFb);if(stopped)return 93;
     int gfxErr=console_gfx_selftest();if(gfxErr)return (uint32_t)gfxErr;
     return 0;
 }

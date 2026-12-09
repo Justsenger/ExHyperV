@@ -86,6 +86,7 @@ void console_frame_cancel(ConsoleContext*,ConsoleFrame*);
 const exhv_frame* console_frame_next(ConsoleContext*);
 BOOL console_frame_promote_front(ConsoleContext*);
 BOOL console_gfx_init(ConsoleContext*);
+BOOL console_gfx_supports_hevc(ConsoleContext*);
 BOOL console_gfx_connect(ConsoleContext*,RdpgfxClientContext*);
 void console_gfx_disconnect(ConsoleContext*,RdpgfxClientContext*);
 void console_gfx_free(ConsoleContext*);

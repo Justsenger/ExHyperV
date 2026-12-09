@@ -3915,6 +3915,284 @@ public sealed class WindowsGpuPvCustomizationTests
         }
     }
 
+    [TestMethod]
+    public void EnhancedSessionThreeTierHevcPolicy_EnforcesGatesRefreshUnlockAndOfflineHiveCleanup()
+    {
+        var guestCaps = new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, HasSysWow64: true, HasSyChpe32: false, HasProgramData: true);
+        byte[] hevcGuidBytes = new Guid("43564548-0000-0010-8000-00AA00389B71").ToByteArray();
+        byte[] h264GuidBytes = new Guid("34363248-0000-0010-8000-00AA00389B71").ToByteArray();
+
+        static GpuWindowsMergedPlan PlanWithMfts(GuestWindowsCapabilities caps, params GpuMftRegistrationSpec[] mfts) => new(
+            caps, Array.Empty<GpuBoundFilePromotion>(), null, Array.Empty<GpuIntelRuntimeSpec>(),
+            mfts, Array.Empty<GpuVulkanManifestSpec>(), Array.Empty<GpuOpenClIcdSpec>(), null, null, Array.Empty<GpuIntelMdfSpec>());
+
+        static GpuMftRegistrationSpec MakeMft(GpuRegistryView view, string name, string dll, bool isEncoder, bool isDecoder, byte[]? outputTypes = null) => new(
+            view,
+            "{11111111-2222-3333-4444-555555555555}",
+            name,
+            "nv_pkg",
+            dll,
+            $@"C:\Windows\System32\HostDriverStore\FileRepository\nv_pkg\{dll}",
+            view == GpuRegistryView.Wow64X86 ? PeBinaryArchitecture.X86 : PeBinaryArchitecture.X64,
+            "Both",
+            4,
+            null,
+            null,
+            outputTypes,
+            new[] { GpuWindowsHostCollector.VideoEncoderCategoryGuid },
+            isEncoder,
+            isDecoder);
+
+        // 1) HasHardwareHevcEncoderMft detection: OutputTypes GUID match, text match, and strict negative cases.
+        Assert.IsTrue(GpuWindowsPlanMergerAndExecutor.HasHardwareHevcEncoderMft(
+            PlanWithMfts(guestCaps, MakeMft(GpuRegistryView.Native64, "NVIDIA Encoder MFT", "nvEncMFT.dll", true, false, hevcGuidBytes))));
+        Assert.IsTrue(GpuWindowsPlanMergerAndExecutor.HasHardwareHevcEncoderMft(
+            PlanWithMfts(guestCaps, MakeMft(GpuRegistryView.Native64, "NVIDIA H.265 Encoder MFT", "nvEncMFT.dll", true, false))));
+        Assert.IsTrue(GpuWindowsPlanMergerAndExecutor.HasHardwareHevcEncoderMft(
+            PlanWithMfts(guestCaps, MakeMft(GpuRegistryView.Native64, "Vendor Encoder", "nvEncMFTH265x.dll", true, false))));
+        Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.HasHardwareHevcEncoderMft(
+            PlanWithMfts(guestCaps, MakeMft(GpuRegistryView.Wow64X86, "NVIDIA HEVC Encoder MFT", "nvEncMFTH265.dll", true, false, hevcGuidBytes))));
+        Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.HasHardwareHevcEncoderMft(
+            PlanWithMfts(guestCaps, MakeMft(GpuRegistryView.Native64, "NVIDIA HEVC Decoder MFT", "nvDecMFTH265x.dll", false, true, hevcGuidBytes))));
+        Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.HasHardwareHevcEncoderMft(
+            PlanWithMfts(guestCaps, MakeMft(GpuRegistryView.Native64, "NVIDIA H.264 Encoder MFT", "nvEncMFTH264x.dll", true, false, h264GuidBytes))));
+        Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.HasHardwareHevcEncoderMft(
+            PlanWithMfts(guestCaps, MakeMft(GpuRegistryView.Native64, "HEVC AV1 Transcoder MFT", "av1enc.dll", true, false))));
+        Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.HasHardwareHevcEncoderMft(
+            PlanWithMfts(guestCaps, MakeMft(GpuRegistryView.Native64, "HEVC VP9 Encoder MFT", "vp9enc.dll", true, false))));
+
+        // 2) Tier 1 activation (Win11 >= 22000 + pure NVIDIA display GPU + HW AVC MFT + HW HEVC MFT)
+        //    AND 4-vCPU 120 Hz unlock while <= 2 vCPU stays conservative at 60 Hz.
+        var tier1FourCore = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: 26300,
+                HostDisplayRefreshRateHz: 240,
+                VmProcessorCount: 4,
+                PrimaryDisplayVendor: GpuDriverVendor.Nvidia,
+                HasHardwareAvcEncoderMft: true,
+                HasNvidiaDisplayGpu: true,
+                HasHardwareHevcEncoderMft: true,
+                HasNonNvidiaDisplayGpu: false));
+        Assert.IsTrue(tier1FourCore.PreferHardwareHevcEncode);
+        Assert.IsTrue(tier1FourCore.PreferHardwareAvcEncode);
+        Assert.AreEqual("Tier1-HEVC", tier1FourCore.EncodeTier);
+        Assert.AreEqual(120, tier1FourCore.TargetRefreshRateHz, "Tier 1 HEVC must unlock 120 Hz on 4-vCPU VMs.");
+        Assert.AreEqual(2, tier1FourCore.ImageQuality);
+        Assert.IsFalse(tier1FourCore.DisableSoftwareMftEncode);
+        Assert.IsTrue(tier1FourCore.DisableChromaForHwEncode);
+        Assert.AreEqual(250, tier1FourCore.HwEnc444PerfThresholdMs);
+        Assert.AreEqual(30, tier1FourCore.NumLowPerfConsecFramesForFallback);
+
+        var tier1UnknownVcpu = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: 22000,
+                HostDisplayRefreshRateHz: 120,
+                VmProcessorCount: null,
+                PrimaryDisplayVendor: GpuDriverVendor.Nvidia,
+                HasHardwareAvcEncoderMft: true,
+                HasNvidiaDisplayGpu: true,
+                HasHardwareHevcEncoderMft: true,
+                HasNonNvidiaDisplayGpu: false));
+        Assert.IsTrue(tier1UnknownVcpu.PreferHardwareHevcEncode);
+        Assert.AreEqual(120, tier1UnknownVcpu.TargetRefreshRateHz);
+
+        var tier1TwoCore = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: 26300,
+                HostDisplayRefreshRateHz: 240,
+                VmProcessorCount: 2,
+                PrimaryDisplayVendor: GpuDriverVendor.Nvidia,
+                HasHardwareAvcEncoderMft: true,
+                HasNvidiaDisplayGpu: true,
+                HasHardwareHevcEncoderMft: true,
+                HasNonNvidiaDisplayGpu: false));
+        Assert.IsTrue(tier1TwoCore.PreferHardwareHevcEncode);
+        Assert.AreEqual(60, tier1TwoCore.TargetRefreshRateHz, "Tier 1 <= 2 vCPU must stay conservative at 60 Hz.");
+        Assert.AreEqual(3, tier1TwoCore.ImageQuality);
+
+        // 3) Strict 4-condition exclusions -> drop cleanly to Tier 2 (or Tier 3).
+        // 3a) Dual-GPU N+I exclusion (HasNonNvidiaDisplayGpu = true) -> Tier 2, and 4-vCPU stays 60 Hz.
+        var dualGpuNI = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: 26300,
+                HostDisplayRefreshRateHz: 240,
+                VmProcessorCount: 4,
+                PrimaryDisplayVendor: GpuDriverVendor.Nvidia,
+                HasHardwareAvcEncoderMft: true,
+                HasNvidiaDisplayGpu: true,
+                HasHardwareHevcEncoderMft: true,
+                HasNonNvidiaDisplayGpu: true));
+        Assert.IsFalse(dualGpuNI.PreferHardwareHevcEncode);
+        Assert.IsTrue(dualGpuNI.PreferHardwareAvcEncode);
+        Assert.AreEqual("Tier2-AVC", dualGpuNI.EncodeTier);
+        Assert.AreEqual(60, dualGpuNI.TargetRefreshRateHz);
+
+        // 3b) Win10 (< 22000) exclusion -> Tier 2.
+        var win10Nvidia = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: 19045,
+                HostDisplayRefreshRateHz: 240,
+                VmProcessorCount: 8,
+                PrimaryDisplayVendor: GpuDriverVendor.Nvidia,
+                HasHardwareAvcEncoderMft: true,
+                HasNvidiaDisplayGpu: true,
+                HasHardwareHevcEncoderMft: true,
+                HasNonNvidiaDisplayGpu: false));
+        Assert.IsFalse(win10Nvidia.PreferHardwareHevcEncode);
+        Assert.IsTrue(win10Nvidia.PreferHardwareAvcEncode);
+        Assert.AreEqual("Tier2-AVC", win10Nvidia.EncodeTier);
+
+        // 3c) Unknown build (null) exclusion -> Tier 2.
+        var unknownBuildNvidia = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: null,
+                HostDisplayRefreshRateHz: 240,
+                VmProcessorCount: 8,
+                PrimaryDisplayVendor: GpuDriverVendor.Nvidia,
+                HasHardwareAvcEncoderMft: true,
+                HasNvidiaDisplayGpu: true,
+                HasHardwareHevcEncoderMft: true,
+                HasNonNvidiaDisplayGpu: false));
+        Assert.IsFalse(unknownBuildNvidia.PreferHardwareHevcEncode);
+        Assert.IsTrue(unknownBuildNvidia.PreferHardwareAvcEncode);
+        Assert.AreEqual("Tier2-AVC", unknownBuildNvidia.EncodeTier);
+
+        // 3d) Non-NVIDIA display GPU with HEVC MFT -> Tier 2.
+        var intelHevc = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: 26300,
+                HostDisplayRefreshRateHz: 240,
+                VmProcessorCount: 8,
+                PrimaryDisplayVendor: GpuDriverVendor.Intel,
+                HasHardwareAvcEncoderMft: true,
+                HasNvidiaDisplayGpu: false,
+                HasHardwareHevcEncoderMft: true,
+                HasNonNvidiaDisplayGpu: true));
+        Assert.IsFalse(intelHevc.PreferHardwareHevcEncode);
+        Assert.IsTrue(intelHevc.PreferHardwareAvcEncode);
+        Assert.AreEqual("Tier2-AVC", intelHevc.EncodeTier);
+
+        // 3e) Tier 3 (no HW AVC MFT) -> software fallback even if HEVC flag is set.
+        var tier3Sw = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                GuestBuildNumber: 26300,
+                HostDisplayRefreshRateHz: 120,
+                VmProcessorCount: 8,
+                PrimaryDisplayVendor: GpuDriverVendor.Qualcomm,
+                HasHardwareAvcEncoderMft: false,
+                HasNvidiaDisplayGpu: false,
+                HasHardwareHevcEncoderMft: true,
+                HasNonNvidiaDisplayGpu: true));
+        Assert.IsFalse(tier3Sw.PreferHardwareHevcEncode);
+        Assert.IsFalse(tier3Sw.PreferHardwareAvcEncode);
+        Assert.IsTrue(tier3Sw.DisableSoftwareMftEncode);
+        Assert.AreEqual("Tier3-Software", tier3Sw.EncodeTier);
+
+        // Verify punctuation invariant across all tiers (no semicolons or middle dots in user-facing Summary).
+        foreach (var rec in new[] { tier1FourCore, dualGpuNI, tier3Sw })
+        {
+            Assert.IsFalse(rec.Summary.Contains('；'), rec.Summary);
+            Assert.IsFalse(rec.Summary.Contains(';'), rec.Summary);
+            Assert.IsFalse(rec.Summary.Contains('·'), rec.Summary);
+        }
+
+        // 4) Offline SOFTWARE + SYSTEM hive writes and Tier 1 -> Tier 2 -> Tier 3 downgrade cleanup.
+        string scratch = $@"Software\ExHyperV-HevcThreeTier-{Guid.NewGuid():N}";
+        string kernelBase = $@"\REGISTRY\USER\{WindowsIdentity.GetCurrent().User!.Value}\{scratch}";
+        try
+        {
+            using var soft = Registry.CurrentUser.CreateSubKey(scratch + @"\SOFT")!;
+            using var sys = Registry.CurrentUser.CreateSubKey(scratch + @"\SYS")!;
+            using (sys.CreateSubKey("ControlSet001")) { }
+            using (sys.CreateSubKey("ControlSet002")) { }
+            using (var sel = sys.CreateSubKey("Select")!)
+            {
+                sel.SetValue("Current", 1, RegistryValueKind.DWord);
+                sel.SetValue("Default", 2, RegistryValueKind.DWord);
+            }
+            string softMount = kernelBase + @"\SOFT";
+            string sysMount = kernelBase + @"\SYS";
+
+            // Apply Tier 1: writes HEVC keys + AllowReverseConnectGraphicsCaps=1 + full Tier 2 H.264 keys.
+            GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(soft, softMount, tier1FourCore);
+            GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys, sysMount, tier1FourCore);
+
+            using (var ts = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!)
+            {
+                Assert.AreEqual(1, ts.GetValue("HEVCModePreferred"));
+                Assert.AreEqual(1, ts.GetValue("AVCHardwareEncodePreferred"));
+                Assert.AreEqual(1, ts.GetValue("AVC444ModePreferred"));
+                Assert.AreEqual(1, ts.GetValue("bEnumerateHWBeforeSW"));
+                Assert.AreEqual(2, ts.GetValue("ImageQuality"));
+            }
+            using (var hevc = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\HevcEncoding")!)
+                Assert.AreEqual(1, hevc.GetValue("EnableHevcHWEncode"));
+            using (var h264 = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!)
+            {
+                Assert.AreEqual(1, h264.GetValue("DisableChroma"));
+                Assert.AreEqual(250, h264.GetValue("HwEnc444PerfThresholdinMilliSec"));
+                Assert.AreEqual(30, h264.GetValue("NumLowPerfConsecFramesForFallback"));
+                Assert.IsNull(h264.GetValue("DisableSoftwareMFTEncode"));
+            }
+            foreach (string cs in new[] { "ControlSet001", "ControlSet002" })
+            {
+                using var tsSys = sys.OpenSubKey($@"{cs}\Control\Terminal Server")!;
+                Assert.AreEqual(1, tsSys.GetValue("AllowReverseConnectGraphicsCaps"));
+                using var ws = sys.OpenSubKey($@"{cs}\Control\Terminal Server\WinStations")!;
+                Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
+            }
+
+            // Downgrade Tier 1 -> Tier 2 (e.g., dual-GPU N+I added): explicitly removes HEVC keys and AllowReverseConnectGraphicsCaps, keeps H.264 HW keys.
+            GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(soft, softMount, dualGpuNI);
+            GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys, sysMount, dualGpuNI);
+
+            using (var ts = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!)
+            {
+                Assert.IsNull(ts.GetValue("HEVCModePreferred"));
+                Assert.AreEqual(1, ts.GetValue("AVCHardwareEncodePreferred"));
+            }
+            using (var hevc = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\HevcEncoding")!)
+                Assert.IsNull(hevc.GetValue("EnableHevcHWEncode"));
+            using (var h264 = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!)
+                Assert.AreEqual(1, h264.GetValue("DisableChroma"));
+            foreach (string cs in new[] { "ControlSet001", "ControlSet002" })
+            {
+                using var tsSys = sys.OpenSubKey($@"{cs}\Control\Terminal Server")!;
+                Assert.IsNull(tsSys.GetValue("AllowReverseConnectGraphicsCaps"));
+                using var ws = sys.OpenSubKey($@"{cs}\Control\Terminal Server\WinStations")!;
+                Assert.AreEqual(60, ws.GetValue("DisplayRefreshRate"));
+            }
+
+            // Re-apply Tier 1 then downgrade directly Tier 1 -> Tier 3 (Software): removes HEVC + HW AVC keys, restores DisableSoftwareMFTEncode=1.
+            GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(soft, softMount, tier1FourCore);
+            GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys, sysMount, tier1FourCore);
+            GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSoftwarePolicies(soft, softMount, tier3Sw);
+            GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys, sysMount, tier3Sw);
+
+            using (var ts = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!)
+            {
+                Assert.IsNull(ts.GetValue("HEVCModePreferred"));
+                Assert.IsNull(ts.GetValue("AVCHardwareEncodePreferred"));
+            }
+            using (var hevc = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\HevcEncoding")!)
+                Assert.IsNull(hevc.GetValue("EnableHevcHWEncode"));
+            using (var h264 = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services\H264Encoding")!)
+            {
+                Assert.AreEqual(1, h264.GetValue("DisableSoftwareMFTEncode"));
+                Assert.IsNull(h264.GetValue("DisableChroma"));
+            }
+            foreach (string cs in new[] { "ControlSet001", "ControlSet002" })
+            {
+                using var tsSys = sys.OpenSubKey($@"{cs}\Control\Terminal Server")!;
+                Assert.IsNull(tsSys.GetValue("AllowReverseConnectGraphicsCaps"));
+            }
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, false);
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct NtUnicodeString
     {
