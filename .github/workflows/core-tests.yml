@@ -14,6 +14,10 @@ on:
       - '**/NuGet.Config'
       - '**/nuget.config'
       - 'src/ExHyperV.App/**'
+      - 'src/ExHyperV.Server/**'
+      - 'src/ExHyperV.Mcp/**'
+      - 'src/ExHyperV.WoW/**'
+      - 'website/src/api/**'
       - '.github/workflows/**'
       - '.github/setup/**'
       - '.github/build/**'
@@ -35,6 +39,10 @@ on:
       - '**/NuGet.Config'
       - '**/nuget.config'
       - 'src/ExHyperV.App/**'
+      - 'src/ExHyperV.Server/**'
+      - 'src/ExHyperV.Mcp/**'
+      - 'src/ExHyperV.WoW/**'
+      - 'website/src/api/**'
       - '.github/workflows/**'
       - '.github/setup/**'
       - '.github/build/**'
@@ -78,6 +86,8 @@ jobs:
           key: core-${{ matrix.runtime }}-nuget-${{ hashFiles('src/ExHyperV.Core**/packages.lock.json', 'src/ExHyperV.Core*/*.csproj') }}
           restore-keys: |
             core-${{ matrix.runtime }}-nuget-
+      - name: Check generated Core and WoW contracts
+        run: dotnet run --project src/ExHyperV.Core/Contracts/Generator --configuration Release -p:RestoreLockedMode=true -- --check
       - name: Run regression and offline Windows integration tests
         shell: pwsh
         run: ./src/ExHyperV.Core.Tests/Scripts/Test-Core.ps1 -Runtime ${{ matrix.runtime }} -Suite All -LockedRestore

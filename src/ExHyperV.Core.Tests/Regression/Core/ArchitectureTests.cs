@@ -199,6 +199,48 @@ public sealed class ArchitectureTests
     }
 
     [TestMethod]
+    public void SourceFileLineCounts_StayWithinBudgets()
+    {
+        string root = FindRepositoryRoot();
+        string src = Path.Combine(root, "src");
+        var legacyCaps = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["ExHyperV.App/UI/Pages/Host/HostNetworkOverviewView.Interactive.cs"] = 2500,
+            ["ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleWindow.Display.cs"] = 2100,
+            ["ExHyperV.Core/Management/VirtualMachines/Workspace/VmWorkspaceFixtureCatalog.cs"] = 2100
+        };
+        var splitFiles = new Regex(@"^(VmImportService|VmQueryService|GpuWindowsPlanMergerAndExecutor).*\.cs$");
+        var violations = new List<string>();
+        foreach (string project in new[] { "ExHyperV.Core", "ExHyperV.App", "ExHyperV.Server", "ExHyperV.Mcp" })
+        {
+            string projectRoot = Path.Combine(src, project);
+            foreach (string file in Directory.EnumerateFiles(projectRoot, "*.cs", SearchOption.AllDirectories))
+            {
+                string relative = Path.GetRelativePath(projectRoot, file).Replace('\\', '/');
+                if (relative.Split('/').Any(part => part is "bin" or "obj" or ".cache")
+                    || relative.StartsWith("Contracts/", StringComparison.Ordinal)
+                    || relative is "Properties/Resources.Designer.cs" or "Properties/SR.Keys.cs" or "UI/Schema/UiSchemaCatalog.g.cs")
+                    continue;
+                int budget = splitFiles.IsMatch(Path.GetFileName(file)) ? 800
+                    : project == "ExHyperV.App" && relative.StartsWith("Backend/", StringComparison.Ordinal) ? 500
+                    : legacyCaps.GetValueOrDefault(project + "/" + relative, 1850);
+                Check(file, budget);
+            }
+        }
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(src, "ExHyperV.WoW", "scripts"), "*.js", SearchOption.AllDirectories))
+            Check(file, 1500);
+
+        Assert.IsEmpty(violations, string.Join(Environment.NewLine, violations));
+
+        void Check(string file, int budget)
+        {
+            int lines = File.ReadLines(file).Count();
+            if (lines > budget)
+                violations.Add($"{Path.GetRelativePath(root, file)} has {lines} lines and a limit of {budget}.");
+        }
+    }
+
+    [TestMethod]
     public void DeletionServices_UseSafeReparseAwareFilePrimitives()
     {
         string root = FindRepositoryRoot();
@@ -241,6 +283,8 @@ public sealed class ArchitectureTests
 
         string[] lockedRestoreScripts =
         [
+            ".github/workflows/core-tests.yml",
+            ".github/workflows/website.yml",
             ".github/setup/Build-Installer.ps1",
             ".github/setup/Build-NativePortable.ps1",
             ".github/build/winui-publish/CompressedResources.targets",
@@ -350,7 +394,11 @@ public sealed class ArchitectureTests
             ".github/workflows/publish.yml",
             "src/ExHyperV.Server/ExHyperV.Server.csproj",
             "src/ExHyperV.Server/packages.lock.json",
-            "src/ExHyperV.Mcp/Build.ps1"
+            "src/ExHyperV.Mcp/Build.ps1",
+            "src/ExHyperV.Mcp/Program.cs",
+            "src/ExHyperV.Server/Localization/Strings.zh-CN.resx",
+            "src/ExHyperV.WoW/scripts/i18n-en.js",
+            "website/src/api/WebTemplate.html"
         ];
         string[] websiteInputs =
         [

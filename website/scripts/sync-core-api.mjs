@@ -18,13 +18,13 @@ function run(command, args) {
 export async function syncCoreApi({ updateMarkdown = false } = {}) {
   const isCI = !!(process.env.CI && process.env.CI !== 'false');
   if (isCI && updateMarkdown) throw new Error('CI checks committed API.md; update it locally before committing.');
-  const cache = path.join(websiteRoot, '.cache');
+  const cache = path.resolve(websiteRoot, '../.cache/website');
   await mkdir(cache, { recursive: true });
   const temporary = await mkdtemp(path.join(cache, 'core-api-'));
   try {
     if (updateMarkdown) {
       await run('dotnet', ['run', '--project', path.join(coreRoot, 'Contracts/Generator'),
-        '--configuration', 'Release', '--', '--write', '--root', coreRoot]);
+        '--configuration', 'Release', '-p:RestoreLockedMode=true', '--', '--write', '--root', coreRoot]);
     }
     await run(process.execPath, [path.join(coreRoot, 'Contracts/Generator/export.mjs'), temporary,
       ...(isCI ? ['--require-clean'] : [])]);

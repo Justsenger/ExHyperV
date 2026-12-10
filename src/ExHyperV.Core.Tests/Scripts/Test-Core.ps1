@@ -27,7 +27,9 @@ $msbuild = if (Test-Path -LiteralPath $vswhere) {
 }
 
 # Check the maintained test plan against the current public API before building.
-& $dotnet run --project (Join-Path $projectDirectory 'Tools/Catalog') -- --audit-tests $repo
+$auditArguments = @('run', '--project', (Join-Path $projectDirectory 'Tools/Catalog'))
+if ($LockedRestore) { $auditArguments += '-p:RestoreLockedMode=true' }
+& $dotnet @auditArguments -- --audit-tests $repo
 if ($LASTEXITCODE -ne 0) { throw '公开 API 缺少测试计划，请更新 TestPlanning/TestCatalog.json。' }
 
 $environmentBefore = @{}

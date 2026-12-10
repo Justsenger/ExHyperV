@@ -3,4 +3,7 @@
 src/ExHyperV.Core/Contracts/Fixtures/*.json text eol=lf
 src/ExHyperV.Core/Contracts/UiSchema.json text eol=lf
 src/ExHyperV.WoW/scripts/ui-schema.json text eol=lf
+src/ExHyperV.WoW/scripts/i18n-core.g.js text eol=lf
+src/ExHyperV.WoW/data/ui-schema.js text eol=lf
+src/ExHyperV.WoW/data/workspace-fixtures.js text eol=lf
 src/ExHyperV.App/UI/Schema/UiSchemaCatalog.g.cs text eol=lf

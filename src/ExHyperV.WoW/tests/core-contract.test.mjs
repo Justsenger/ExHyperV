@@ -4,6 +4,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
+import { CORE_EN_DICT, WOW_CORE_METADATA, WOW_ZH_LANGUAGE_AUTONYM } from '../scripts/i18n-core.g.js';
+import { EN_DICT, WOW_ONLY_EN_DICT } from '../scripts/i18n-en.js';
 
 const scripts = new URL('../scripts/', import.meta.url);
 const core = new URL('../../ExHyperV.Core/Contracts/', import.meta.url);
@@ -143,9 +145,8 @@ test('facades expose the supported symbols without browser globals', async () =>
 test('runtime modules fit the line budget and use local browser ESM paths', () => {
   assert.ok(sources.length > 60);
   for (const { url, path, source } of sources) {
-    if (!path.endsWith('/i18n-en.js')) {
-      assert.ok(source.trimEnd().split(/\r?\n/).length < 1500, path + ' exceeds the handwritten script budget');
-    }
+    const lineCount = source === '' ? 0 : source.replace(/(?:\r\n|\r|\n)$/, '').split(/\r\n|\r|\n/).length;
+    assert.ok(lineCount <= 1500, `${path} has ${lineCount} lines and a limit of 1500`);
     assert.doesNotMatch(source, /@ts-nocheck/);
     const specifiers = /(?:^\s*(?:import|export)\s+[^'"()\n]*(?:\{[^}]*\}\s*)?\s*from\s+|^\s*import\s+|\bimport\(\s*)['"]([^'"]+)['"]/gm;
     for (const [, specifier] of source.replace(/\/\*\*[\s\S]*?\*\//g, '').matchAll(specifiers)) {
@@ -154,5 +155,20 @@ test('runtime modules fit the line budget and use local browser ESM paths', () =
       assert.ok(statSync(target).isFile(), path + ' references a missing file ' + specifier);
     }
   }
+});
+
+test('WoW serves the shared and exclusive translations without collisions', () => {
+  for (const value of [CORE_EN_DICT, WOW_CORE_METADATA, WOW_ONLY_EN_DICT, EN_DICT]) {
+    assert.ok(Object.isFrozen(value));
+  }
+  const coreKeys = Object.keys(CORE_EN_DICT);
+  assert.equal(coreKeys.length, WOW_CORE_METADATA.coreDictCount);
+  assert.deepEqual(coreKeys, [...coreKeys].sort());
+  assert.deepEqual(Object.keys(WOW_ONLY_EN_DICT).filter(key => Object.hasOwn(CORE_EN_DICT, key)), []);
+  assert.deepEqual(EN_DICT, {
+    ...CORE_EN_DICT,
+    ...WOW_ONLY_EN_DICT,
+    [WOW_ZH_LANGUAGE_AUTONYM]: WOW_ZH_LANGUAGE_AUTONYM
+  });
 });
 

@@ -4,7 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { runI18nSync } from './sync-i18n.mjs';
 import { runUiSchemaSync } from './sync-ui-schema.mjs';
+import { syncWowData } from './sync-wow-data.mjs';
+import { CORE_EN_DICT, WOW_CORE_METADATA } from '../../src/ExHyperV.WoW/scripts/i18n-core.g.js';
+import { EN_DICT, WOW_ONLY_EN_DICT } from '../../src/ExHyperV.WoW/scripts/i18n-en.js';
 import '../../src/ExHyperV.WoW/tests/core-contract.test.mjs';
 import '../../src/ExHyperV.WoW/tests/server-contract.test.mjs';
 
@@ -20,7 +24,6 @@ const vmStateMod = await import(pathToFileURL(path.join(wowScriptsRoot, 'vm-stat
 const vmCondMod = await import(pathToFileURL(path.join(wowScriptsRoot, 'vm-conditions.js')).href);
 const noticeMod = await import(pathToFileURL(path.join(wowScriptsRoot, 'notice-modal.js')).href);
 const storageHelpersMod = await import(pathToFileURL(path.join(wowScriptsRoot, 'devices', 'storage-helpers.js')).href);
-const { EN_DICT } = await import(pathToFileURL(path.join(wowScriptsRoot, 'i18n-en.js')).href);
 const { handleConsolePowerMessage } = await import(pathToFileURL(path.join(wowScriptsRoot, 'ui-design-app.js')).href);
 
 test('a stale console tab cannot send a power command to the selected VM', async () => {
@@ -272,17 +275,17 @@ test('G2-3: zero forbidden punctuation (;, fullwidth semicolon, middle dot) in l
   }
 
   // 2. ExHyperV.WoW/scripts/i18n*.js string values
-  for (const [zhKey, enVal] of Object.entries(EN_DICT)) {
-    const cleanKey = stripXmlEntities(zhKey);
-    const cleanVal = stripXmlEntities(enVal);
-    if (isAllowedPunctuationException(cleanKey) || isAllowedPunctuationException(cleanVal)) continue;
-    if (FORBIDDEN_UI_PUNCT_RE.test(cleanKey) || FORBIDDEN_UI_PUNCT_RE.test(cleanVal)) {
-      hits.push(`i18n-en.js [${JSON.stringify(zhKey)}] => ${JSON.stringify(enVal)}`);
+  const dictionaries = [['i18n-core.g.js', CORE_EN_DICT], ['i18n-en.js', WOW_ONLY_EN_DICT]];
+  for (const [filename, dictionary] of dictionaries) {
+    for (const [zhKey, enVal] of Object.entries(dictionary)) {
+      if (FORBIDDEN_UI_PUNCT_RE.test(zhKey) || FORBIDDEN_UI_PUNCT_RE.test(enVal)) {
+        hits.push(`${filename} [${JSON.stringify(zhKey)}] => ${JSON.stringify(enVal)}`);
+      }
     }
   }
   const i18nFiles = walkFiles(
     wowScriptsRoot,
-    (f) => /^i18n.*\.js$/i.test(path.basename(f)) && path.basename(f) !== 'i18n-en.js'
+    (f) => /^i18n.*\.js$/i.test(path.basename(f)) && !dictionaries.some(([filename]) => path.basename(f) === filename)
   );
   const stringLitRe = /(['"])((?:\\.|(?!\1)[^\\\r\n])*)\1/g;
   for (const file of i18nFiles) {
@@ -918,7 +921,7 @@ test('M3-5: ExHyperV.WoW 100% EN_DICT bilingual coverage, non-empty values, and 
   const CJK_RE = /[\u4E00-\u9FFF]/;
   const sourceFiles = walkFiles(wowRoot, (f) => {
     const base = path.basename(f);
-    if (base === 'i18n-en.js' || base === 'fluent-glyph-fallback.js') return false;
+    if (['i18n-en.js', 'i18n-core.g.js', 'fluent-glyph-fallback.js'].includes(base)) return false;
     return /\.(js|astro|ts)$/i.test(base);
   });
   assert.ok(sourceFiles.length > 0, 'Expected ExHyperV.WoW source files');
@@ -981,6 +984,22 @@ test('M3-5: ExHyperV.WoW 100% EN_DICT bilingual coverage, non-empty values, and 
     `Found ${missing.length} missing EN_DICT key(s) (must be 0):\n${missing.slice(0, 40).join('\n')}${missing.length > 40 ? `\n... and ${missing.length - 40} more` : ''}`
   );
   assert.deepEqual(badValues, [], `Found invalid EN_DICT values:\n${badValues.join('\n')}`);
+});
+
+test('WoW translation sources and generated metadata match the Core contracts', async () => {
+  const contracts = path.join(repoRoot, 'src', 'ExHyperV.Core', 'Contracts');
+  const schemaBytes = fs.readFileSync(path.join(contracts, 'UiSchema.json'));
+  const { glyphs } = JSON.parse(fs.readFileSync(path.join(contracts, 'Tokens.json'), 'utf8'));
+  const { overrides } = JSON.parse(fs.readFileSync(path.join(contracts, 'i18n-wow-overrides.json'), 'utf8'));
+  assert.equal(WOW_CORE_METADATA.schemaVersion, JSON.parse(schemaBytes).schemaVersion);
+  assert.equal(WOW_CORE_METADATA.uiSchemaSha256, crypto.createHash('sha256').update(schemaBytes).digest('hex'));
+  assert.equal(WOW_CORE_METADATA.tokenGlyphCount, Object.keys(glyphs).length);
+  assert.equal(WOW_CORE_METADATA.overrideEntryCount, Object.keys(overrides).length);
+  const audit = await runI18nSync();
+  assert.deepEqual(audit.errors, []);
+  assert.deepEqual(audit.missing, []);
+  assert.equal(audit.totalDictKeys, Object.keys(EN_DICT).length);
+  assert.deepEqual(syncWowData(), []);
 });
 
 // ============================================================================

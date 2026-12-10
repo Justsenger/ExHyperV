@@ -905,7 +905,8 @@ public sealed class ArchitectureContractGateTests
         var zhResx = ReadResxEntries(zhResxPath, "App(zh-CN)", resxIssues);
         Assert.AreEqual(0, resxIssues.Count, string.Join("\n", resxIssues));
 
-        var enDictKeys = ParseWowEnDictKeys(i18nEnPath);
+        var enDictKeys = ParseWowEnDictKeys(i18nEnPath, "WOW_ONLY_EN_DICT");
+        enDictKeys.UnionWith(ParseWowEnDictKeys(Path.Combine(Path.GetDirectoryName(i18nEnPath)!, "i18n-core.g.js"), "CORE_EN_DICT"));
         var conditionKeys = VmWorkspaceService.EvaluateConditions(new VmWorkspaceConditionInput()).Fields.Keys.ToHashSet(StringComparer.Ordinal);
 
         var coreAssembly = typeof(VmWorkspaceService).Assembly;
@@ -1173,15 +1174,19 @@ public sealed class ArchitectureContractGateTests
             "Required Core session state machine types missing from bespokeCanvases.");
     }
 
-    private static HashSet<string> ParseWowEnDictKeys(string i18nEnPath)
+    [TestMethod]
+    public void M4_WowArtifactsMatchGeneratorAndSharedTranslationsStayExclusive()
+    {
+        string coreRoot = Path.Combine(LocateRepoRoot(), "src", "ExHyperV.Core");
+        WowSyncExport.Sync(coreRoot, write: false);
+    }
+
+    private static HashSet<string> ParseWowEnDictKeys(string i18nEnPath, string exportName)
     {
         string raw = File.ReadAllText(i18nEnPath, Encoding.UTF8);
-        int start = raw.IndexOf("Object.freeze({", StringComparison.Ordinal);
-        Assert.IsTrue(start >= 0, $"Unable to locate EN_DICT Object.freeze block in {i18nEnPath}.");
-        int openBrace = raw.IndexOf('{', start);
-        int closeBrace = raw.LastIndexOf('}');
-        Assert.IsTrue(closeBrace > openBrace, $"Malformed EN_DICT block in {i18nEnPath}.");
-        string jsonObject = raw[openBrace..(closeBrace + 1)];
+        var match = Regex.Match(raw, $@"(?ms)^export const {exportName} = Object\.freeze\((\{{.*?^\}})\);");
+        Assert.IsTrue(match.Success, $"Missing {exportName} declaration in {i18nEnPath}.");
+        string jsonObject = match.Groups[1].Value;
         using var doc = JsonDocument.Parse(jsonObject, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var prop in doc.RootElement.EnumerateObject())

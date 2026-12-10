@@ -20,7 +20,7 @@ const dirty = git('status', '--porcelain', '--untracked-files=all', '--', '.', '
 if (args.includes('--require-clean') && dirty) throw new Error('Refusing to publish uncommitted Core documentation.');
 await mkdir(output, { recursive: true });
 execFileSync('dotnet', ['run', '--project', path.join(core, 'Contracts/Generator/Generator.csproj'),
-  '--configuration', 'Release', '--', '--html', path.join(output, 'index.html'), '--root', core],
+  '--configuration', 'Release', '-p:RestoreLockedMode=true', '--', '--html', path.join(output, 'index.html'), '--root', core],
   { cwd: core, stdio: 'inherit' });
 const html = await readFile(path.join(output, 'index.html'));
 const markdown = await readFile(path.join(documentation, 'API.md'));
