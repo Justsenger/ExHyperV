@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
@@ -6,7 +7,6 @@ using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -339,7 +339,7 @@ public sealed partial class VmDashboardView
         try
         {
             ApplyOperatingSystem(osName);
-            var result = await VmMetadataService.SetAsync(vmId, VmMetadataService.OsTypeKey, osName);
+            var result = await AppBackend.Current.Lifecycle.SetMetadataAsync(vmId, VmMetadataKeys.OsType, osName);
             if (!result.Success)
             {
                 RollbackOperatingSystem(targetVm, previousIconName, previousText, version);

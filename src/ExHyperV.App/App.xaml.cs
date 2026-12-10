@@ -5,6 +5,7 @@ using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.ConsoleHost;
+using ExHyperV.App.Backend.Local;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.App.UI.Shell;
 using ExHyperV.App.UI.Pages.VirtualMachines;

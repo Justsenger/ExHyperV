@@ -9,11 +9,14 @@ on:
       - 'src/ExHyperV.WoW/**'
       - '.github/workflows/website.yml'
       - '**/Directory.Build.*'
+      - '**/Directory.Packages.props'
+      - '**/NuGet.Config'
+      - '**/nuget.config'
       - '**/global.json'
       - 'src/ExHyperV.App/Assets/Styles.xaml'
       - 'src/ExHyperV.App/Localization/**'
       - 'src/ExHyperV.App/UI/**'
-      - 'src/ExHyperV.Server/Localization/**'
+      - 'src/ExHyperV.Server/**'
       - 'src/ExHyperV.Mcp/Localization/**'
   pull_request:
     branches: ['main', '2.0.0']
@@ -23,11 +26,14 @@ on:
       - 'src/ExHyperV.WoW/**'
       - '.github/workflows/website.yml'
       - '**/Directory.Build.*'
+      - '**/Directory.Packages.props'
+      - '**/NuGet.Config'
+      - '**/nuget.config'
       - '**/global.json'
       - 'src/ExHyperV.App/Assets/Styles.xaml'
       - 'src/ExHyperV.App/Localization/**'
       - 'src/ExHyperV.App/UI/**'
-      - 'src/ExHyperV.Server/Localization/**'
+      - 'src/ExHyperV.Server/**'
       - 'src/ExHyperV.Mcp/Localization/**'
   workflow_dispatch:
     inputs:
@@ -63,9 +69,18 @@ jobs:
           node-version-file: website/.node-version
           cache: 'pnpm'
           cache-dependency-path: website/pnpm-lock.yaml
+      - run: npm ci
+        working-directory: src/ExHyperV.WoW
+      - run: npm run typecheck
+        working-directory: src/ExHyperV.WoW
+      - run: npm test
+        working-directory: src/ExHyperV.WoW
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
           dotnet-version: '11.0.x'
+      - name: Check generated Core and WoW contracts
+        run: dotnet run --project ../src/ExHyperV.Core/Contracts/Generator --configuration Release -p:RestoreLockedMode=true -- --check
+      - run: node scripts/sync-exhyperv-wow.mjs --check
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm verify

@@ -1,9 +1,9 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.Models;
-using ExHyperV.Services;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -87,7 +87,7 @@ public sealed partial class VmStorageSettingsView
             bool ignore = d.IgnoreId;
             _ = d.ParentProbe.StartAsync(CancellationToken, async token =>
             {
-                var chain = Data(await VmStorageService.InspectDifferencingChainAsync(d.Item.PathOrDiskNumber, parent, ignore).WaitAsync(token));
+                var chain = Data(await AppBackend.Current.Settings.InspectDifferencingChainAsync(d.Item.PathOrDiskNumber, parent, ignore).WaitAsync(token));
                 token.ThrowIfCancellationRequested();
                 d.ParentChain = chain;
                 ShowParent();
@@ -168,7 +168,7 @@ public sealed partial class VmStorageSettingsView
         {
             string destination = d.ExportPath;
             _ = RunAsync(() => RunStorageTaskAsync(L10n.Get("Storage_ExportStandaloneDisk"), [L10n.Get("Storage_VerifySourceChain"), L10n.Get("Storage_ExportDynamicDisk"), L10n.Get("Storage_VerifyExport")],
-                (p, _) => VmStorageService.ExportDifferencingDiskAsync(VmId, d.Item, destination, p), d.Item.DeviceToken));
+                (p, _) => AppBackend.Current.Settings.ExportDifferencingDiskAsync(VmId, d.Item, destination, p), d.Item.DeviceToken));
         }, accent: true, enabled: false);
         void Check(string path)
         {
@@ -290,7 +290,7 @@ public sealed partial class VmStorageSettingsView
 
         var confirm = DangerButton(L10n.Get("Storage_ConfirmMerge"), () => _ = RunAsync(() => RunStorageTaskAsync(L10n.Get("Storage_MergeIntoParent"),
             [L10n.Get("Storage_VerifyAncestors"), L10n.Get("Storage_MergeDifferencingDisk"), L10n.Get("Storage_SwitchAndVerify"), L10n.Get("Storage_CleanMergedFiles")],
-            (p, _) => VmStorageService.MergeDifferencingDiskAsync(VmId, d.Item, destination, p), d.Item.DeviceToken)), CanWrite && d.Access.CanMerge);
+            (p, _) => AppBackend.Current.Settings.MergeDifferencingDiskAsync(VmId, d.Item, destination, p), d.Item.DeviceToken)), CanWrite && d.Access.CanMerge);
         var cancel = InlineCommand(L10n.Get("Common_Cancel"), () => { d.MergeOpen = false; Render(); });
         confirm.Height = 24;
         confirm.MinHeight = 24;

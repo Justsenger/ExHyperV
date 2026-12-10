@@ -1,13 +1,16 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+using ExHyperV.App.Backend;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines;
 
-internal sealed class SettingsDomain<T>(Func<Guid, Task<T>> read)
+internal sealed class SettingsDomain<T>(Func<IHyperVBackend, Guid, Task<T>> read)
 {
-    internal Task<T> ReadAsync(Guid id) => read(id);
+    internal SettingsDomain(Func<Guid, Task<T>> read) : this((_, id) => read(id)) { }
+
+    internal Task<T> ReadAsync(IHyperVBackend backend, Guid id) => read(backend, id);
 }
 
 internal sealed record DeviceSettings<T>(T Items, VmConfigurationState Context);
@@ -15,70 +18,77 @@ internal sealed record SerialSettings(IReadOnlyList<VmSerialPort> Ports, string?
 
 internal sealed class VmSettingsCache(TimeProvider? timeProvider = null)
 {
-    private readonly ConcurrentDictionary<(Guid VmId, object Domain), IQueryCacheEntry> entries = new();
+    private readonly ConditionalWeakTable<IHyperVBackend, ConcurrentDictionary<(Guid VmId, object Domain), IQueryCacheEntry>> entries = new();
     private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
 
-    internal static readonly SettingsDomain<IReadOnlyList<VmGpuAssignment>> GpuAssignments = new(async id =>
+    internal static readonly SettingsDomain<IReadOnlyList<VmGpuAssignment>> GpuAssignments = new(async (backend, id) =>
     {
-        await using var query = new VmQueryService();
-        return await CacheRead.DataAsync(new VmGpuService(query).GetVmGpuAssignmentsAsync(id));
+        await using var query = backend.Query.CreateScope();
+        return await CacheRead.DataAsync(backend.Settings.GetVmGpuAssignmentsAsync(query, id));
     });
     internal static readonly SettingsDomain<DeviceSettings<List<VmStorageAttachment>>> StorageItems =
-        new(id => WithContextAsync(id, VmStorageService.GetVmStorageItemsAsync(id)));
+        new((backend, id) => WithContextAsync(backend.Settings, id, backend.Settings.GetVmStorageItemsAsync(id)));
     internal static readonly SettingsDomain<DeviceSettings<List<VmNetworkAdapter>>> NetworkAdapters =
-        new(id => WithContextAsync(id, VmNetworkService.GetNetworkAdaptersAsync(id, includeDynamicIps: false)));
+        new((backend, id) => WithContextAsync(backend.Settings, id, backend.Settings.GetNetworkAdaptersAsync(id, includeDynamicIps: false)));
     internal static readonly SettingsDomain<DeviceSettings<VmPcieSettings>> PcieSettings =
-        new(id => WithContextAsync(id, VmPcieService.GetSettingsAsync(id)));
-    internal static readonly SettingsDomain<SerialSettings> SerialPorts = new(async id =>
+        new((backend, id) => WithContextAsync(backend.Settings, id, backend.Settings.GetPcieSettingsAsync(id)));
+    internal static readonly SettingsDomain<SerialSettings> SerialPorts = new(async (backend, id) =>
     {
-        await using var query = new VmQueryService();
-        var devices = WithContextAsync(id, VmSerialPortService.GetSerialPortsAsync(id));
+        await using var query = backend.Query.CreateScope();
+        var devices = WithContextAsync(backend.Settings, id, backend.Settings.GetSerialPortsAsync(id));
         var identity = CacheRead.DataAsync(query.QueryAsync(new VmQueryRequest((VmQueryField[])[VmIdentityFields.Name], (Guid[])[id])));
         await Task.WhenAll(devices, identity);
         var name = identity.Result.VirtualMachines.First().Get(VmIdentityFields.Name).Value;
         return new(devices.Result.Items, name, devices.Result.Context);
     });
-    internal static readonly SettingsDomain<DeviceSettings<VmVtpmInfo?>> VtpmState = new(async id =>
+    internal static readonly SettingsDomain<DeviceSettings<VmVtpmInfo?>> VtpmState = new(async (backend, id) =>
     {
-        var context = await CacheRead.DataAsync(VmConfigurationState.ReadAsync(id));
-        var info = context.Generation == 2 ? await CacheRead.DataAsync(VmSecurityService.GetVtpmStateAsync(id)) : null;
+        var context = await CacheRead.DataAsync(backend.Settings.ReadConfigurationStateAsync(id));
+        var info = context.Generation == 2 ? await CacheRead.DataAsync(backend.Settings.GetVtpmStateAsync(id)) : null;
         return new(info, context);
     });
 
-    private static async Task<DeviceSettings<T>> WithContextAsync<T>(Guid id, Task<ApiResponse<T>> devices)
+    private static async Task<DeviceSettings<T>> WithContextAsync<T>(IVmSettingsBackend settings, Guid id, Task<BackendResult<T>> devices)
     {
-        var context = CacheRead.DataAsync(VmConfigurationState.ReadAsync(id));
+        var context = CacheRead.DataAsync(settings.ReadConfigurationStateAsync(id));
         var items = CacheRead.DataAsync(devices);
         await Task.WhenAll(context, items);
         return new(items.Result, context.Result);
     }
 
     public CacheSnapshot<T>? TryGet<T>(Guid id, SettingsDomain<T> domain) =>
-        entries.TryGetValue((id, domain), out var entry) ? ((QueryCacheEntry<T>)entry).TryGet() : null;
+        entries.TryGetValue(AppBackend.Current, out var current) && current.TryGetValue((id, domain), out var entry)
+            ? ((QueryCacheEntry<T>)entry).TryGet() : null;
 
     public Task<T> LoadAsync<T>(Guid id, SettingsDomain<T> domain, CancellationToken token, bool forceRefresh = false)
     {
-        var entry = (QueryCacheEntry<T>)entries.GetOrAdd((id, domain),
-            _ => new QueryCacheEntry<T>(() => domain.ReadAsync(id), clock));
+        var backend = AppBackend.Current;
+        var entry = (QueryCacheEntry<T>)entries.GetOrCreateValue(backend).GetOrAdd((id, domain),
+            _ => new QueryCacheEntry<T>(() => domain.ReadAsync(backend, id), clock));
         return entry.GetAsync(forceRefresh, token);
     }
 
-    public void Invalidate<T>(Guid id, SettingsDomain<T> domain) => Remove((id, domain));
+    public void Invalidate<T>(Guid id, SettingsDomain<T> domain)
+    {
+        if (entries.TryGetValue(AppBackend.Current, out var current)) Remove(current, (id, domain));
+    }
 
     public void InvalidateVm(Guid vmId)
     {
-        foreach (var key in entries.Keys)
-            if (key.VmId == vmId) Remove(key);
+        if (!entries.TryGetValue(AppBackend.Current, out var current)) return;
+        foreach (var key in current.Keys)
+            if (key.VmId == vmId) Remove(current, key);
     }
 
     public void Retain(IReadOnlySet<Guid> activeVmIds)
     {
-        foreach (var key in entries.Keys)
-            if (!activeVmIds.Contains(key.VmId)) Remove(key);
+        if (!entries.TryGetValue(AppBackend.Current, out var current)) return;
+        foreach (var key in current.Keys)
+            if (!activeVmIds.Contains(key.VmId)) Remove(current, key);
     }
 
-    private void Remove((Guid VmId, object Domain) key)
+    private static void Remove(ConcurrentDictionary<(Guid VmId, object Domain), IQueryCacheEntry> current, (Guid VmId, object Domain) key)
     {
-        if (entries.TryRemove(key, out var entry)) entry.Retire();
+        if (current.TryRemove(key, out var entry)) entry.Retire();
     }
 }

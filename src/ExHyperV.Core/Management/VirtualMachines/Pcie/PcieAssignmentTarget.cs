@@ -1,4 +1,4 @@
-namespace ExHyperV.Services;
+namespace ExHyperV.Models;
 
 /// <summary>PCIe 设备当前归属或分配目标的种类。</summary>
 public enum PcieAssignmentKind
@@ -58,22 +58,4 @@ public sealed record PcieAssignmentTarget
     /// <summary>按归属种类和虚拟机 GUID 生成哈希值，不包含显示名称。</summary>
     /// <returns>稳定身份的哈希值。</returns>
     public override int GetHashCode() => HashCode.Combine(Kind, VirtualMachineId);
-
-    internal static PcieAssignmentTarget FromInternalStatus(string status)
-    {
-        string normalized = HostPcieService.NormalizeAssignmentStatus(status);
-        if (normalized == HostPcieService.HostKey) return Host;
-        if (normalized == HostPcieService.DismountedKey || string.IsNullOrWhiteSpace(normalized)) return Unassigned;
-        if (!Guid.TryParse(normalized, out var id) || id == Guid.Empty)
-            throw new ArgumentException(SR.Pcie_VmTargetMustBeGuid, nameof(status));
-        return ForVirtualMachine(id);
-    }
-
-    internal string ToInternalStatus() => Kind switch
-    {
-        PcieAssignmentKind.Host => HostPcieService.HostKey,
-        PcieAssignmentKind.Unassigned => HostPcieService.DismountedKey,
-        PcieAssignmentKind.VirtualMachine => VirtualMachineId!.Value.ToString("D"),
-        _ => throw new InvalidOperationException(SR.Pcie_AssignmentTargetUnknown)
-    };
 }

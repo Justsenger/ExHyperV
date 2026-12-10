@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
@@ -5,7 +6,6 @@ using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -164,7 +164,7 @@ public sealed partial class VmStorageSettingsView
                 passthroughPollBusy = true;
                 try
                 {
-                    var latest = Data(await Task.Run(() => VmStorageService.GetPassthroughCandidatesAsync(VmId)).WaitAsync(CancellationToken));
+                    var latest = Data(await Task.Run(() => AppBackend.Current.Settings.GetPassthroughCandidatesAsync(VmId)).WaitAsync(CancellationToken));
                     if (IsStopped || adding != d || d.Source != Source.Physical || d.Dvd != dvd) return;
                     d.Candidates = latest;
                     RenderCandidateList(latest, dvd);
@@ -236,7 +236,7 @@ public sealed partial class VmStorageSettingsView
             {
                 if (physical)
                 {
-                    d.Candidates = Data(await Task.Run(() => VmStorageService.GetPassthroughCandidatesAsync(VmId), token).WaitAsync(token));
+                    d.Candidates = Data(await Task.Run(() => AppBackend.Current.Settings.GetPassthroughCandidatesAsync(VmId), token).WaitAsync(token));
                     token.ThrowIfCancellationRequested();
                     RenderCandidateList(d.Candidates, dvd);
                     StartPassthroughAutoRefresh(dvd);
@@ -268,7 +268,7 @@ public sealed partial class VmStorageSettingsView
                     if (create && dvd && !await Task.Run(() => Path.IsPathFullyQualified(folder) && Directory.Exists(folder), token).WaitAsync(token))
                         result = FileCheck.Error(L10n.Get("Storage_SelectIsoFolder"));
                     if (diff && Path.IsPathFullyQualified(parent))
-                        chain = Data(await VmStorageService.InspectDifferencingChainAsync(parent).WaitAsync(token));
+                        chain = Data(await AppBackend.Current.Settings.InspectDifferencingChainAsync(parent).WaitAsync(token));
                 }
                 finally
                 {
@@ -550,9 +550,9 @@ public sealed partial class VmStorageSettingsView
     private List<VmStorageSlot> PhysicalSlots(AddDraft d)
     {
         var first = new VmStorageSlot(d.Slot.Type, d.Slot.Number, d.Slot.Location);
-        var available = from type in VmStorageService.GetControllerTypes(generation, IsNotPoweredOff, d.DriveType)
-                        from number in VmStorageService.GetControllerNumbers(type)
-                        from location in VmStorageService.GetAvailableLocations(type, number, attachments)
+        var available = from type in AppBackend.Current.Settings.GetControllerTypes(generation, IsNotPoweredOff, d.DriveType)
+                        from number in AppBackend.Current.Settings.GetControllerNumbers(type)
+                        from location in AppBackend.Current.Settings.GetAvailableLocations(type, number, attachments)
                         select new VmStorageSlot(type, number, location);
         // A manual batch uses the selected slot, then the same controller's remaining slots.
         return available.OrderByDescending(s => s == first)
@@ -578,14 +578,14 @@ public sealed partial class VmStorageSettingsView
         };
         await ReadSnapshotAsync();
         if (!CanAddInPowerState) { Render(); throw new InvalidOperationException(L10n.Get("Storage_AddStateRequired")); }
-        var prepared = await Task.Run(() => VmStorageService.PrepareAddRequest(request, generation, IsNotPoweredOff, attachments));
+        var prepared = await Task.Run(() => AppBackend.Current.Settings.PrepareAddRequest(request, generation, IsNotPoweredOff, attachments));
         if (!prepared.Success) { Render(); throw new InvalidOperationException(CoreMessageResolver.PresentRaw(prepared.Error).Summary); }
         CancellationToken.ThrowIfCancellationRequested();
         string title = create && d.Dvd ? L10n.Get("Storage_PackAttachIso") : L10n.Get("Storage_AddDevice");
         await RunSingleAsync(title, async () =>
         {
-            var result = await VmStorageService.AddDriveAsync(VmId, prepared.Request!);
-            return result.Success ? ApiResponse.Ok() : Failure(result);
+            var result = await AppBackend.Current.Settings.AddDriveAsync(VmId, prepared.Request!);
+            return result.Success ? BackendResult.Ok() : Failure(result);
         }, openList: !(create && d.Dvd));
     }
 
@@ -593,7 +593,7 @@ public sealed partial class VmStorageSettingsView
     {
         await ReadSnapshotAsync();
         if (!CanAddInPowerState) { Render(); throw new InvalidOperationException(L10n.Get("Storage_AddStateRequired")); }
-        var candidates = Data(await VmStorageService.GetPassthroughCandidatesAsync(VmId).WaitAsync(CancellationToken));
+        var candidates = Data(await AppBackend.Current.Settings.GetPassthroughCandidatesAsync(VmId).WaitAsync(CancellationToken));
         if (d.Selected.Any(selected => !candidates.Any(current => current.Availability == VmPassthroughAvailability.Available &&
             (selected.Disk is { } disk ? current.Disk is { } fresh && disk.Number == fresh.Number &&
                 disk.SizeBytes == fresh.SizeBytes && SamePath(disk.UniqueId, fresh.UniqueId) && SamePath(disk.SerialNumber, fresh.SerialNumber)
@@ -621,7 +621,7 @@ public sealed partial class VmStorageSettingsView
                 DriveType = d.DriveType, IsPhysical = true, PhysicalDisk = c.Disk, PathOrNumber = c.OpticalDrive?.PnpDeviceId,
                 ControllerType = slot.ControllerType, ControllerNumber = slot.ControllerNumber, Location = slot.Location
             };
-            var prepared = VmStorageService.PrepareAddRequest(request, generation, IsNotPoweredOff, attachments);
+            var prepared = AppBackend.Current.Settings.PrepareAddRequest(request, generation, IsNotPoweredOff, attachments);
             if (!prepared.Success) throw new InvalidOperationException(CoreMessageResolver.PresentRaw(prepared.Error).Summary);
             requests.Add(prepared.Request!);
         }
@@ -633,11 +633,11 @@ public sealed partial class VmStorageSettingsView
             {
                 if (i == 0) ct.ThrowIfCancellationRequested();
                 progress.Report((i, -1, labels[i]));
-                var result = await VmStorageService.AddDriveAsync(VmId, requests[i]);
+                var result = await AppBackend.Current.Settings.AddDriveAsync(VmId, requests[i]);
                 if (!result.Success) return Failure(result);
                 progress.Report((i, 100, labels[i] + L10n.Get("Common_Completed")));
             }
-            return ApiResponse.Ok();
+            return BackendResult.Ok();
         }, openList: true);
     }
 }

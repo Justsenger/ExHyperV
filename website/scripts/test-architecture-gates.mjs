@@ -4,7 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { runI18nSync } from './sync-i18n.mjs';
 import { runUiSchemaSync } from './sync-ui-schema.mjs';
+import { syncWowData } from './sync-wow-data.mjs';
+import { CORE_EN_DICT, WOW_CORE_METADATA } from '../../src/ExHyperV.WoW/scripts/i18n-core.g.js';
+import { EN_DICT, WOW_ONLY_EN_DICT } from '../../src/ExHyperV.WoW/scripts/i18n-en.js';
+import '../../src/ExHyperV.WoW/tests/core-contract.test.mjs';
+import '../../src/ExHyperV.WoW/tests/server-contract.test.mjs';
 
 const websiteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.resolve(websiteRoot, '..');
@@ -18,7 +24,6 @@ const vmStateMod = await import(pathToFileURL(path.join(wowScriptsRoot, 'vm-stat
 const vmCondMod = await import(pathToFileURL(path.join(wowScriptsRoot, 'vm-conditions.js')).href);
 const noticeMod = await import(pathToFileURL(path.join(wowScriptsRoot, 'notice-modal.js')).href);
 const storageHelpersMod = await import(pathToFileURL(path.join(wowScriptsRoot, 'devices', 'storage-helpers.js')).href);
-const { EN_DICT } = await import(pathToFileURL(path.join(wowScriptsRoot, 'i18n-en.js')).href);
 const { handleConsolePowerMessage } = await import(pathToFileURL(path.join(wowScriptsRoot, 'ui-design-app.js')).href);
 
 test('a stale console tab cannot send a power command to the selected VM', async () => {
@@ -79,12 +84,21 @@ function walkFiles(dir, predicate = () => true, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
+      if (entry.name === 'node_modules') continue;
       walkFiles(full, predicate, out);
     } else if (predicate(full)) {
       out.push(full);
     }
   }
   return out;
+}
+
+function readWowDomainSource(entry, domain) {
+  const files = [
+    path.join(wowScriptsRoot, entry),
+    ...walkFiles(path.join(wowScriptsRoot, domain), (file) => file.endsWith('.js'))
+  ];
+  return files.map((file) => fs.readFileSync(file, 'utf8')).join('\n');
 }
 
 /**
@@ -192,15 +206,10 @@ test('G2-1: zero bare vm.running / vm?.running reads in WoW settings and device 
     path.join(wowScriptsRoot, 'app'),
     (f) => /^vm-settings-.*\.js$/i.test(path.basename(f))
   );
-  const deviceFiles = [
-    'network.js',
-    'pcie.js',
-    'serial.js',
-    'storage.js',
-    'storage-helpers.js',
-    'storage-settings.js',
-    'vtpm.js'
-  ].map((name) => path.join(wowScriptsRoot, 'devices', name));
+  const deviceFiles = walkFiles(
+    path.join(wowScriptsRoot, 'devices'),
+    (file) => /^(?:network|pcie|serial|storage|vtpm)(?:-[\w-]+)?\.js$/i.test(path.basename(file))
+  );
   const targets = [
     ...appSettingsFiles,
     path.join(wowScriptsRoot, 'ui-design-compute.js'),
@@ -266,17 +275,17 @@ test('G2-3: zero forbidden punctuation (;, fullwidth semicolon, middle dot) in l
   }
 
   // 2. ExHyperV.WoW/scripts/i18n*.js string values
-  for (const [zhKey, enVal] of Object.entries(EN_DICT)) {
-    const cleanKey = stripXmlEntities(zhKey);
-    const cleanVal = stripXmlEntities(enVal);
-    if (isAllowedPunctuationException(cleanKey) || isAllowedPunctuationException(cleanVal)) continue;
-    if (FORBIDDEN_UI_PUNCT_RE.test(cleanKey) || FORBIDDEN_UI_PUNCT_RE.test(cleanVal)) {
-      hits.push(`i18n-en.js [${JSON.stringify(zhKey)}] => ${JSON.stringify(enVal)}`);
+  const dictionaries = [['i18n-core.g.js', CORE_EN_DICT], ['i18n-en.js', WOW_ONLY_EN_DICT]];
+  for (const [filename, dictionary] of dictionaries) {
+    for (const [zhKey, enVal] of Object.entries(dictionary)) {
+      if (FORBIDDEN_UI_PUNCT_RE.test(zhKey) || FORBIDDEN_UI_PUNCT_RE.test(enVal)) {
+        hits.push(`${filename} [${JSON.stringify(zhKey)}] => ${JSON.stringify(enVal)}`);
+      }
     }
   }
   const i18nFiles = walkFiles(
     wowScriptsRoot,
-    (f) => /^i18n.*\.js$/i.test(path.basename(f)) && path.basename(f) !== 'i18n-en.js'
+    (f) => /^i18n.*\.js$/i.test(path.basename(f)) && !dictionaries.some(([filename]) => path.basename(f) === filename)
   );
   const stringLitRe = /(['"])((?:\\.|(?!\1)[^\\\r\n])*)\1/g;
   for (const file of i18nFiles) {
@@ -912,7 +921,7 @@ test('M3-5: ExHyperV.WoW 100% EN_DICT bilingual coverage, non-empty values, and 
   const CJK_RE = /[\u4E00-\u9FFF]/;
   const sourceFiles = walkFiles(wowRoot, (f) => {
     const base = path.basename(f);
-    if (base === 'i18n-en.js' || base === 'fluent-glyph-fallback.js') return false;
+    if (['i18n-en.js', 'i18n-core.g.js', 'fluent-glyph-fallback.js'].includes(base)) return false;
     return /\.(js|astro|ts)$/i.test(base);
   });
   assert.ok(sourceFiles.length > 0, 'Expected ExHyperV.WoW source files');
@@ -975,6 +984,22 @@ test('M3-5: ExHyperV.WoW 100% EN_DICT bilingual coverage, non-empty values, and 
     `Found ${missing.length} missing EN_DICT key(s) (must be 0):\n${missing.slice(0, 40).join('\n')}${missing.length > 40 ? `\n... and ${missing.length - 40} more` : ''}`
   );
   assert.deepEqual(badValues, [], `Found invalid EN_DICT values:\n${badValues.join('\n')}`);
+});
+
+test('WoW translation sources and generated metadata match the Core contracts', async () => {
+  const contracts = path.join(repoRoot, 'src', 'ExHyperV.Core', 'Contracts');
+  const schemaBytes = fs.readFileSync(path.join(contracts, 'UiSchema.json'));
+  const { glyphs } = JSON.parse(fs.readFileSync(path.join(contracts, 'Tokens.json'), 'utf8'));
+  const { overrides } = JSON.parse(fs.readFileSync(path.join(contracts, 'i18n-wow-overrides.json'), 'utf8'));
+  assert.equal(WOW_CORE_METADATA.schemaVersion, JSON.parse(schemaBytes).schemaVersion);
+  assert.equal(WOW_CORE_METADATA.uiSchemaSha256, crypto.createHash('sha256').update(schemaBytes).digest('hex'));
+  assert.equal(WOW_CORE_METADATA.tokenGlyphCount, Object.keys(glyphs).length);
+  assert.equal(WOW_CORE_METADATA.overrideEntryCount, Object.keys(overrides).length);
+  const audit = await runI18nSync();
+  assert.deepEqual(audit.errors, []);
+  assert.deepEqual(audit.missing, []);
+  assert.equal(audit.totalDictKeys, Object.keys(EN_DICT).length);
+  assert.deepEqual(syncWowData(), []);
 });
 
 // ============================================================================
@@ -1410,9 +1435,10 @@ test('M4-2: Console toolbar (10 slots / 12 buttons) and fullscreen capsule (5 de
   const legacyIds = toolbar.forbiddenLegacyIds || [];
   assert.ok(legacyIds.length >= 8, 'Expected at least 8 forbiddenLegacyIds in UiSchema.json');
   const appUiFiles = walkFiles(path.join(repoRoot, 'src', 'ExHyperV.App', 'UI'), (f) => /\.(cs|xaml)$/i.test(f));
+  const wowSchemaModule = path.join(wowRoot, 'data', 'ui-schema.js');
   const wowScanFiles = walkFiles(
     wowRoot,
-    (f) => /\.(js|astro|ts|css)$/i.test(f) && path.basename(f) !== 'ui-schema.json'
+    (f) => /\.(js|astro|ts|css)$/i.test(f) && f !== wowSchemaModule
   );
   const generatedCatalogPath = path.join(repoRoot, 'src', 'ExHyperV.App', 'UI', 'Schema', 'UiSchemaCatalog.g.cs');
 
@@ -1508,7 +1534,7 @@ test('G5-1: WoW visibilitychange sync, scroll selectors, and host/VM edit protec
     assert.ok(hostPageSrc.includes(`'${requiredSel}'`), `Missing scroll selector ${requiredSel} in host/page.js`);
   }
 
-  const serverAdapterSrc = fs.readFileSync(path.join(wowScriptsRoot, 'server-adapter.js'), 'utf8');
+  const serverAdapterSrc = readWowDomainSource('server-adapter.js', 'adapter');
   assert.ok(serverAdapterSrc.includes("addEventListener('visibilitychange'"), 'Missing visibilitychange listener in server-adapter.js');
   assert.ok(serverAdapterSrc.includes('SLOW_POLL_MS'), 'Missing low-frequency host/detail polling interval in server-adapter.js');
   assert.ok(serverAdapterSrc.includes('telemetryPausedByVisibility'), 'Missing telemetry pause flag in server-adapter.js');
@@ -1575,12 +1601,12 @@ test('G5-2: WoW console tabs, telemetry WS generation, and VM device sessions en
   assert.ok(vmListSrc.includes('cleanupVmDeviceSessions(appCtx.state, appCtx.setPageTabsTrailingAction)'),
     'vm-list.js must release GPU/PCIe workflow sessions when switching VMs');
 
-  const serverAdapterSrc = fs.readFileSync(path.join(wowScriptsRoot, 'server-adapter.js'), 'utf8');
+  const serverAdapterSrc = readWowDomainSource('server-adapter.js', 'adapter');
   assert.ok(serverAdapterSrc.includes('let telemetryGeneration = 0;'), 'server-adapter.js missing telemetryGeneration counter');
   assert.ok(serverAdapterSrc.includes('gen !== telemetryGeneration'), 'syncTelemetrySubscription must discard superseded WebSocket');
   assert.ok(serverAdapterSrc.includes('adapterState.telemetrySocket !== sock'), 'telemetry WS listeners must reject stale sockets');
 
-  const consoleSrc = fs.readFileSync(path.join(wowScriptsRoot, 'ui-design-console.js'), 'utf8');
+  const consoleSrc = readWowDomainSource('ui-design-console.js', 'console');
   assert.ok(consoleSrc.includes('const isMicStillActive = () =>'), 'startSessionMicrophone missing active guard');
   assert.ok(consoleSrc.includes('consoleState.activeVmId !== session.id'), 'startSessionConnecting must guard against inactive tab');
   assert.ok(consoleSrc.includes("const hadPending = Boolean(s.ws || s.connectTimer || s.liveStreamActive || s.connState === 'connecting');"),

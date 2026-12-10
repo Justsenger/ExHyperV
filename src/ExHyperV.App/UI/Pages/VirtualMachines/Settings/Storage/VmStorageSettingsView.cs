@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.Collections.Concurrent;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
@@ -5,8 +6,6 @@ using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
-using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -200,11 +199,11 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         snapshotKnown = true;
     }
 
-    private static T Data<T>(ApiResponse<T> result) => result.HasData ? result.Data!
-        : throw new CoreOperationException(ApiResponse.FromFailure(result));
+    private static T Data<T>(BackendResult<T> result) => result.HasData ? result.Data!
+        : throw new BackendOperationException(BackendResult.FromFailure(result));
 
-    private static ApiResponse Failure<T>(ApiResponse<T> result) =>
-        ApiResponse.FromFailure(result);
+    private static BackendResult Failure<T>(BackendResult<T> result) =>
+        BackendResult.FromFailure(result);
 
     public override async Task StopAsync()
     {
@@ -400,14 +399,14 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             var gear = IconButton(this, "\uF6AA", L10n.Get("Storage_DeviceSettingsTools"), () => _ = RunAsync(() => OpenDetailsAsync(item)), useFluentFont: true);
             var media = item.HasIsoMedia
                 ? IconButton(this, "\uE0BE", L10n.Get("Storage_EjectIso"), () => _ = RunAsync(() => RunSingleAsync(L10n.Get("Storage_EjectIso"),
-                    () => VmStorageService.ModifyDvdDrivePathAsync(VmId, item, ""), openList: true)), useFluentFont: true)
+                    () => AppBackend.Current.Settings.ModifyDvdDrivePathAsync(VmId, item, ""), openList: true)), useFluentFont: true)
                 : IconButton(this, "\uF60A", L10n.Get("Storage_RemoveDevice"), () => _ = RunAsync(() => RunSingleAsync(L10n.Get("Storage_RemoveDevice"),
-                    () => VmStorageService.RemoveDriveAsync(VmId, item), openList: true)), useFluentFont: true);
+                    () => AppBackend.Current.Settings.RemoveDriveAsync(VmId, item), openList: true)), useFluentFont: true);
             ((FontIcon)gear.Content).FontSize = ((FontIcon)media.Content).FontSize = 16;
             gear.Tapped += (_, e) => e.Handled = true;
             media.Tapped += (_, e) => e.Handled = true;
-            var condition = item.HasIsoMedia ? VmStorageService.GetMediaModificationCondition(item, powerState)
-                : VmStorageService.GetRemovalCondition(item, powerState);
+            var condition = item.HasIsoMedia ? AppBackend.Current.Settings.GetMediaModificationCondition(item, powerState)
+                : AppBackend.Current.Settings.GetRemovalCondition(item, powerState);
             media.IsEnabled = CanWrite && condition.CanModify;
             FrameworkElement mediaHost = media;
             if (!media.IsEnabled)

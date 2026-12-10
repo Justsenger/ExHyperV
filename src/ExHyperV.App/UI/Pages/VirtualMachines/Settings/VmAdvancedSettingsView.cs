@@ -1,13 +1,12 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.App.UI.Schema;
 using ExHyperV.App.UI.Shared.Appearance;
-using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml;
@@ -211,14 +210,14 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                     Loaded += (_, _) =>
                     {
                         appearance.Changed += OnConsoleAppearanceChanged;
-                        ConsoleExtensionCatalog.Local.Changed += OnExternalExtensionChanged;
+                        AppBackend.Current.Console.ExtensionChanged += OnExternalExtensionChanged;
                         RefreshGeneralConsolePreferences();
                         RenderConsoleTabs();
                     };
                     Unloaded += (_, _) =>
                     {
                         appearance.Changed -= OnConsoleAppearanceChanged;
-                        ConsoleExtensionCatalog.Local.Changed -= OnExternalExtensionChanged;
+                        AppBackend.Current.Console.ExtensionChanged -= OnExternalExtensionChanged;
                     };
                 }
                 bodyRoot = new StackPanel
@@ -253,9 +252,9 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
             if (value is not ConsoleSessionMode mode) return;
             SaveConsolePreference(prefs => prefs.WithVmDefaultConsoleSession(VmId, mode), () => ConsoleWindow.SyncPreferredMode(VmId, mode));
         };
-        console.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetConsoleSupportAsync(VmId, console.IsOn));
-        lockOnDisconnect.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetLockOnDisconnectAsync(VmId, lockOnDisconnect.IsOn));
-        enhancedClipboard.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetEnhancedFeaturesAsync(VmId, enhancedClipboard.IsOn, savedEnhancedAudioOutput, savedEnhancedAudioInput));
+        console.Toggled += async (_, _) => await ApplyAsync(() => AppBackend.Current.Settings.SetConsoleSupportAsync(VmId, console.IsOn));
+        lockOnDisconnect.Toggled += async (_, _) => await ApplyAsync(() => AppBackend.Current.Settings.SetLockOnDisconnectAsync(VmId, lockOnDisconnect.IsOn));
+        enhancedClipboard.Toggled += async (_, _) => await ApplyAsync(() => AppBackend.Current.Settings.SetEnhancedFeaturesAsync(VmId, enhancedClipboard.IsOn, savedEnhancedAudioOutput, savedEnhancedAudioInput));
         foreach (var item in UiSchemaCatalog.PowerSection.Items.Concat(UiSchemaCatalog.OtherSection.Items))
         {
             string itemId = item.Id;
@@ -282,23 +281,23 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         _ => throw new ArgumentOutOfRangeException(nameof(itemId), itemId, null)
     };
 
-    private Task<ApiResponse> WriteSchemaToggleAsync(string itemId, bool isOn) => itemId switch
+    private Task<BackendResult> WriteSchemaToggleAsync(string itemId, bool isOn) => itemId switch
     {
-        "hibernation" => VmPowerService.SetHibernationEnabledAsync(VmId, isOn),
-        "turnOffOnRestart" => VmPowerService.SetTurnOffOnGuestRestartAsync(VmId, isOn),
-        "batteryPassthrough" => VmPowerService.SetBatteryEnabledAsync(VmId, isOn),
-        "bootPciExpress" => VmPcieService.SetBootPciExpressAsync(VmId, isOn),
-        "fullScsi" => VmStorageService.SetFullScsiCommandSetEnabledAsync(VmId, isOn),
-        "numLock" => VmBootService.SetBootNumLockAsync(VmId, isOn),
+        "hibernation" => AppBackend.Current.Lifecycle.SetHibernationEnabledAsync(VmId, isOn),
+        "turnOffOnRestart" => AppBackend.Current.Lifecycle.SetTurnOffOnGuestRestartAsync(VmId, isOn),
+        "batteryPassthrough" => AppBackend.Current.Lifecycle.SetBatteryEnabledAsync(VmId, isOn),
+        "bootPciExpress" => AppBackend.Current.Settings.SetBootPciExpressAsync(VmId, isOn),
+        "fullScsi" => AppBackend.Current.Settings.SetFullScsiCommandSetEnabledAsync(VmId, isOn),
+        "numLock" => AppBackend.Current.Settings.SetBootNumLockAsync(VmId, isOn),
         _ => throw new ArgumentOutOfRangeException(nameof(itemId), itemId, null)
     };
 
-    private Task ApplyAsync(Func<Task<ApiResponse>> write)
+    private Task ApplyAsync(Func<Task<BackendResult>> write)
     {
         if (Updating || IsBusy || IsStopped) return Task.CompletedTask;
         return RunAsync(async () =>
         {
-            ApiResponse result;
+            BackendResult result;
             try { result = await write(); }
             catch { RestoreApplied(); throw; }
             if (!result.Success) RestoreApplied();
@@ -382,7 +381,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                 var hibernationValue = row.Get(VmPowerBatteryFields.EnableHibernation);
                 var turnOffValue = row.Get(VmPowerBatteryFields.TurnOffOnGuestRestart);
                 var batteryValue = row.Get(VmPowerBatteryFields.BatteryEnabled);
-                var powerWorkspace = VmWorkspaceService.EvaluateConditions(new VmWorkspaceConditionInput
+                var powerWorkspace = AppBackend.Current.Lifecycle.EvaluateConditions(new VmWorkspaceConditionInput
                 {
                     VmId = VmId,
                     State = context.State,
@@ -415,7 +414,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                 bool hasResolution = type.HasValue && width.HasValue && height.HasValue;
                 bool knownResolution = hasResolution && type.Value is 2 or 3 or 4;
                 var enhancedClipValue = row.Get(VmConsoleFields.EnhancedClipboard);
-                var consoleWorkspace = VmWorkspaceService.EvaluateConditions(new VmWorkspaceConditionInput
+                var consoleWorkspace = AppBackend.Current.Lifecycle.EvaluateConditions(new VmWorkspaceConditionInput
                 {
                     VmId = VmId,
                     State = context.State,
@@ -525,7 +524,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                 var shieldedValue = row.Get(VmSecurityFields.Shielded);
                 var vbsOptOutValue = row.Get(VmSecurityFields.VirtualizationBasedSecurityOptOut);
                 var numLockValue = row.Get(VmBootGlobalFields.NumLock);
-                var compatWorkspace = VmWorkspaceService.EvaluateConditions(new VmWorkspaceConditionInput
+                var compatWorkspace = AppBackend.Current.Lifecycle.EvaluateConditions(new VmWorkspaceConditionInput
                 {
                     VmId = VmId,
                     State = context.State,
@@ -604,17 +603,17 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
             {
                 var parts = text.Split(['x', 'X', '×', '*', ',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 if (parts.Length != 2 || !int.TryParse(parts[0], out width) || !int.TryParse(parts[1], out height))
-                    throw new CoreOperationException(ApiResponse.Fail(L10n.Get("Advanced_InvalidResolution"), kind: ApiErrorKind.InvalidArgument));
+                    throw new BackendOperationException(BackendResult.Fail(L10n.Get("Advanced_InvalidResolution"), kind: BackendErrorKind.InvalidArgument));
                 type = 3;
             }
-            if (VmDisplaySettingsService.GetResolutionError(type, width, height) is { } error)
-                throw new CoreOperationException(ApiResponse.Fail(CoreMessageResolver.CleanDisplayText(error), kind: ApiErrorKind.InvalidArgument));
+            if (AppBackend.Current.Lifecycle.GetResolutionError(type, width, height) is { } error)
+                throw new BackendOperationException(BackendResult.Fail(CoreMessageResolver.CleanDisplayText(error), kind: BackendErrorKind.InvalidArgument));
             if (type == previous.ResolutionType && (type != 3 || (width & ~1) == previous.Width && (height & ~1) == previous.Height))
             {
                 resolution.Text = appliedResolutionText;
                 return;
             }
-            var result = await VmDisplaySettingsService.SetResolutionAsync(VmId, type, width, height);
+            var result = await AppBackend.Current.Lifecycle.SetResolutionAsync(VmId, type, width, height);
             if (result.Success) NotifyChanged();
             else if (!IsStopped) resolution.Text = appliedResolutionText;
             await ReloadAfterWriteAsync(result);

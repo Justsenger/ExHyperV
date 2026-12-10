@@ -544,7 +544,7 @@ public static class VmWorkspaceService
             if (secureBoot.HasValue && tpm.HasValue && encrypt.HasValue && shielded.HasValue)
             {
                 input.SecurityAvailable = true;
-                input.Security = new VmSecurityService.VmSecurityInfo(
+                input.Security = new VmSecurityInfo(
                     secureBoot.Value,
                     secureBootTemplate.HasValue ? secureBootTemplate.Value ?? string.Empty : string.Empty,
                     tpm.Value,

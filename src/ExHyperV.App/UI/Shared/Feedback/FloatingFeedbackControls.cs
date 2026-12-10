@@ -272,7 +272,7 @@ internal sealed partial class FloatingNoticeBanner : UserControl
         IsOpen = true;
     }
 
-    internal void Show(ExHyperV.Tools.PresentedError presented, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null)
+    internal void Show(AppPresentedError presented, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null)
         => Show(presented.Summary, severity, actionButton, presented.Detail);
 
     public void Hide()

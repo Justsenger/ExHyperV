@@ -60,6 +60,9 @@ function resolveHostTheme() {
   return String(raw).toLowerCase() === 'light' ? 'light' : 'dark';
 }
 
+/**
+ * @param {{client?: Pick<ReturnType<typeof import("./server-client.js").createServerClient>, "hostFs">, title?: string, mode?: string, initialPath?: string, ext?: string, defaultFileName?: string}} [options]
+ */
 export function openHostFsPicker({
   client,
   title = t('选择宿主机路径'),
@@ -259,12 +262,13 @@ export function openHostFsPicker({
       backdrop.querySelector('#hostFsCancelBtn')?.addEventListener('click', () => closeWith(null));
       backdrop.querySelector('#hostFsDrivesBtn')?.addEventListener('click', () => loadDir('', false));
       backdrop.querySelector('#hostFsUpBtn')?.addEventListener('click', () => loadDir(parentPath || '', false));
+      /** @type {HTMLInputElement | null} */
       const pathInput = backdrop.querySelector('#hostFsPathInput');
       pathInput?.addEventListener('input', (e) => {
-        pathInputValue = e.target.value;
+        pathInputValue = (/** @type {HTMLInputElement} */ (e.target)).value;
       });
       pathInput?.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
+        if ((/** @type {KeyboardEvent} */ (e)).key === 'Enter') {
           e.preventDefault();
           loadDir(pathInput.value.trim(), false);
         }
@@ -274,7 +278,8 @@ export function openHostFsPicker({
       });
       const fileInput = backdrop.querySelector('#hostFsFileNameInput');
       fileInput?.addEventListener('input', (e) => {
-        fileNameDraft = e.target.value;
+        fileNameDraft = (/** @type {HTMLInputElement} */ (e.target)).value;
+        /** @type {HTMLButtonElement | null} */
         const confirmBtn = backdrop.querySelector('#hostFsConfirmBtn');
         if (confirmBtn) confirmBtn.disabled = loading || !computeResultPath();
       });

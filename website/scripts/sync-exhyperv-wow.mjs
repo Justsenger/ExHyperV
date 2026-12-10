@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { auditDesignTokens } from './sync-design-tokens.mjs';
 import { runI18nSync } from './sync-i18n.mjs';
 import { runUiSchemaSync } from './sync-ui-schema.mjs';
+import { syncWowData } from './sync-wow-data.mjs';
 
 const WEBSITE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_DIR = path.resolve(WEBSITE_ROOT, '..', 'src', 'ExHyperV.WoW', 'public', 'ui-design');
@@ -46,6 +47,12 @@ if (checkOnly) {
   linkOrCopyDir(SOURCE_DIR, TARGET_DIR, preferCopy);
 }
 
+const staleWowData = syncWowData();
+if (staleWowData.length) {
+  console.error('[sync-wow-data] Run node website/scripts/sync-wow-data.mjs --write to update ' + staleWowData.join(', '));
+  process.exit(1);
+}
+
 const tokenAudit = auditDesignTokens();
 if (tokenAudit.diffs.length > 0) {
   console.error(`[sync-design-tokens] FAIL: ${tokenAudit.diffs.length} token difference(s) detected:`);
@@ -58,19 +65,16 @@ console.log(
   `[sync-design-tokens] OK (shared=${tokenAudit.summary.sharedDark}/${tokenAudit.summary.sharedLight}, xamlOnly=${tokenAudit.summary.xamlOnlyDark}/${tokenAudit.summary.xamlOnlyLight}, glyphs=${tokenAudit.summary.glyphs})`
 );
 
-const i18nAudit = runI18nSync({ write: false });
+const i18nAudit = await runI18nSync();
 if (!i18nAudit.ok) {
   if (i18nAudit.missing.length > 0) {
-    console.error(`[sync-i18n] FAIL: ${i18nAudit.missing.length} missing static CJK key(s). Run \`node website/scripts/sync-i18n.mjs --write\`.`);
+    console.error(`[sync-i18n] FAIL: ${i18nAudit.missing.length} missing static CJK key(s).`);
     for (const item of i18nAudit.missing.slice(0, 10)) {
       console.error(`  - ${JSON.stringify(item.key)} (${item.files.join(', ')})`);
     }
   }
   for (const err of i18nAudit.errors) {
     console.error(`  - ${err}`);
-  }
-  if (i18nAudit.outOfSync) {
-    console.error('[sync-i18n] FAIL: i18n-en.js is out of sync. Run `node website/scripts/sync-i18n.mjs --write`.');
   }
   process.exit(1);
 }

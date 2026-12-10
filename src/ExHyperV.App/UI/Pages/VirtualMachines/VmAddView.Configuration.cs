@@ -1,9 +1,8 @@
+using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
-using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -53,7 +52,7 @@ public sealed partial class VmAddView
         memory.ValueChanged += _ => { if (!populating) memoryEdited = true; };
         disk.SetRange(20, 512);
         var basic = BuildBasicCards();
-        generation.SetOptions((SettingOption[])[new(2, T("Wizard_Gen2")), new(1, T("Wizard_Gen1"), VmCreateService.SupportsGeneration1)]);
+        generation.SetOptions((SettingOption[])[new(2, T("Wizard_Gen2")), new(1, T("Wizard_Gen1"), AppBackend.Current.Lifecycle.SupportsGeneration1)]);
         generation.SelectedValue = 2;
         generation.SelectionChanged += _ =>
         {
@@ -207,7 +206,7 @@ public sealed partial class VmAddView
         disk.IsEnabled = DiskMode == 0;
         foreach (var refresh in refreshReadouts) refresh();
         UpdateInstallAvailability(CanOfferInstall);
-        SetReason(generation, VmCreateService.SupportsGeneration1 ? null : "VmAdd_Arm64NoGen1Hint");
+        SetReason(generation, AppBackend.Current.Lifecycle.SupportsGeneration1 ? null : "VmAdd_Arm64NoGen1Hint");
         SetReason(tpm, !gen2 ? "Wizard_RequiresGen2" : isolated ? "Wizard_IsolationTpm" : null);
         SetReason(secureBoot, !gen2 ? "Wizard_RequiresGen2" : iso == "TrustedLaunch" ? "Wizard_TrustedBoot" : null);
         SetReason(isolation, !gen2 ? "Wizard_RequiresGen2" : !hostIsolation ? "Wizard_NoHostIsolation" : null);
@@ -231,8 +230,8 @@ public sealed partial class VmAddView
     private async Task LoadOptionsAsync(CancellationToken token)
     {
         int request = opening;
-        var optionsTask = VmCreateService.GetCreationOptionsAsync();
-        var templateTask = VmSecurityService.GetSecureBootTemplatesAsync();
+        var optionsTask = AppBackend.Current.Lifecycle.GetCreationOptionsAsync();
+        var templateTask = AppBackend.Current.Settings.GetSecureBootTemplatesAsync();
         await Task.WhenAll(optionsTask, templateTask).WaitAsync(token);
         var options = await optionsTask;
         var available = await templateTask;
@@ -256,7 +255,7 @@ public sealed partial class VmAddView
             foreach (var t in available.Data) templates.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Id });
             SyncSecureBootTemplate();
         }
-        var ram = await Task.Run(HostSystemInfoService.TryReadHostMemoryMiB, token).WaitAsync(token);
+        var ram = await Task.Run(AppBackend.Current.Host.TryReadHostMemoryMiB, token).WaitAsync(token);
         if (token.IsCancellationRequested || request != opening || step > 2) return;
         if (ram is { TotalMiB: > 0 })
         {
@@ -310,7 +309,7 @@ public sealed partial class VmAddView
             VhdPath = HasDisk ? mediaPath : "", CreateDifferencingDisk = HasDisk && diffDisk.IsOn,
             IsoPath = IsIso ? mediaPath : "", SwitchId = (switches.SelectedItem as ComboBoxItem)?.Tag as Guid?
         };
-        if (VmCreateService.GetCreationError(template) is { } invalid) { Warn(invalid); return; }
+        if (AppBackend.Current.Lifecycle.GetCreationError(template) is { } invalid) { Warn(invalid); return; }
         var creationCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         createTask = creationCompletion.Task;
         string name = template.Name;
@@ -337,7 +336,7 @@ public sealed partial class VmAddView
                 if (!creating) return;
                 SetStep3Progress(Math.Clamp(p.Percentage, 0, 100), DescribeCreationStage(p.Stage, template));
             });
-            var result = await VmCreateService.CreateVirtualMachineAsync(template, creationProgress);
+            var result = await AppBackend.Current.Lifecycle.CreateVirtualMachineAsync(template, creationProgress);
             partialCreation |= result.VmId.HasValue || result.OutcomeUnknown;
             if (!result.Success || result.VmId is not { } vm)
             {
@@ -352,13 +351,13 @@ public sealed partial class VmAddView
             }
             creationName = result.ActualName ?? template.Name;
             SetStep3Progress(94, T("Wizard_StageFinalize"));
-            var metadata = await VmMetadataService.SetAsync(vm, VmMetadataService.OsTypeKey, osType);
+            var metadata = await AppBackend.Current.Lifecycle.SetMetadataAsync(vm, VmMetadataKeys.OsType, osType);
             if (Created != null) await Created(vm);
             Require(metadata);
             if (nested.IsOn)
-                Require(await VmProcessorService.SetVmProcessorAsync(vm, new VmProcessorSettings { ExposeVirtualizationExtensions = true },
+                Require(await AppBackend.Current.Settings.SetVmProcessorAsync(vm, new VmProcessorSettings { ExposeVirtualizationExtensions = true },
                     (string[])[nameof(VmProcessorSettings.ExposeVirtualizationExtensions)]));
-            Require(await VmCheckpointService.SetCheckpointsEnabledAsync(vm, snapshots.IsOn));
+            Require(await AppBackend.Current.Settings.SetCheckpointsEnabledAsync(vm, snapshots.IsOn));
             if (allowInstall && result.ConfigurationIssues.Count == 0) receipt = result;
             else allowInstall = false;
             progressPercent = 100;
@@ -411,8 +410,8 @@ public sealed partial class VmAddView
         _ => T("Wizard_StagePreparing")
     };
 
-    private static void Require(ApiResponse response)
+    private static void Require(BackendResult response)
     {
-        if (!response.Success) throw new CoreOperationException(response);
+        if (!response.Success) throw new BackendOperationException(response);
     }
 }

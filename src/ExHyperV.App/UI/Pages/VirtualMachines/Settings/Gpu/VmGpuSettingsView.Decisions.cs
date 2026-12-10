@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
@@ -5,7 +6,6 @@ using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
-using ExHyperV.Services;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -505,7 +505,7 @@ public sealed partial class VmGpuSettingsView
             {
                 try
                 {
-                    var result = await Task.Run(() => VmGpuService.InspectLinuxGpuPvBundleAsync(trimmed, cts.Token), cts.Token).WaitAsync(cts.Token);
+                    var result = await Task.Run(() => AppBackend.Current.Settings.InspectLinuxGpuPvBundleAsync(trimmed, cts.Token), cts.Token).WaitAsync(cts.Token);
                     if (cts.IsCancellationRequested || version != bundleInspectVersion || closing || IsStopped) return;
                     if (!string.Equals(selectedLocalBundlePath.Trim(), trimmed, StringComparison.OrdinalIgnoreCase)) return;
 

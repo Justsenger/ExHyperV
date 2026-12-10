@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
@@ -49,7 +50,7 @@ internal static class HostUiHelpers
     };
 
     internal static bool IsHcnSwitch(SwitchInfo sw) =>
-        sw.NatEngine == SwitchNatEngine.HcnManaged || SwitchConfigurationRules.IsDefaultSwitch(sw.Id);
+        sw.NatEngine == SwitchNatEngine.HcnManaged || AppBackend.Current.Host.IsDefaultSwitch(sw.Id);
 
     internal static IReadOnlyList<string> GetSwitchFootTags(SwitchInfo sw)
     {

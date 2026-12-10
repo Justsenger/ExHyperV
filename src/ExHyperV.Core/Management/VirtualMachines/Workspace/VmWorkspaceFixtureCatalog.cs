@@ -1621,7 +1621,7 @@ internal static class VmWorkspaceFixtureCatalog
         if (generation == 2 && security.Available)
         {
             input.SecurityAvailable = true;
-            input.Security = new VmSecurityService.VmSecurityInfo(
+            input.Security = new VmSecurityInfo(
                 security.SecureBootEnabled,
                 security.SecureBootTemplateId,
                 security.TpmEnabled,

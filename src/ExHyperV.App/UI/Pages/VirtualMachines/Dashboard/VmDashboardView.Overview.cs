@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.Host;
@@ -136,10 +137,10 @@ public sealed partial class VmDashboardView
         var token = cts.Token;
         try
         {
-            string cpu = await HostSystemInfoService.GetProcessorDisplayNameAsync().WaitAsync(token);
+            string cpu = await AppBackend.Current.Host.GetProcessorDisplayNameAsync().WaitAsync(token);
             if (string.IsNullOrWhiteSpace(cpu))
             {
-                var fallback = await HostSystemInfoService.GetSystemInfoAsync().WaitAsync(token);
+                var fallback = await AppBackend.Current.Host.GetSystemInfoAsync().WaitAsync(token);
                 cpu = fallback.CpuModel;
             }
             if (stopped || token.IsCancellationRequested || string.IsNullOrWhiteSpace(cpu) || cpu == "N/A") return;

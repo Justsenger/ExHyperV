@@ -158,7 +158,8 @@ internal static partial class ResourceProbes
                 if (!pciResult.HasData) throw new InvalidOperationException($"PCIe 查询失败：{pciResult.Error}");
                 var pci = pciResult.Data.Devices;
                 return new(InspectionStatus.Ready, $"{pci.Count} 个候选，在上方勾选用于直通测试的设备。",
-                    pci.Select(d => d.FriendlyName).ToArray(), pci.Select(d => new ResourceChoice(d.InstanceId, d.FriendlyName, d.Status, d.Path)).ToArray());
+                    pci.Select(d => d.FriendlyName).ToArray(), pci.Select(d => new ResourceChoice(d.InstanceId, d.FriendlyName,
+                        HostPcieService.ToInternalStatus(d.Assignment), d.Path)).ToArray());
             case "pcie-host":
                 if (HostProductTypeService.IsServerSystem()) return Ready("宿主允许设备分配");
                 return EvaluateAssignmentPolicy(HostGpuService.GetAssignmentRestrictionsRelaxed());

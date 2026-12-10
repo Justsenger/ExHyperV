@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const WEBSITE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = path.resolve(WEBSITE_ROOT, '..');
 const DEFAULT_SIBLING = path.resolve(REPO_ROOT, '..', 'WinOnWeb');
-const CACHE_CLONE = path.join(WEBSITE_ROOT, '.cache', 'winonweb');
+const CACHE_CLONE = path.join(REPO_ROOT, '.cache', 'website', 'winonweb');
 const SAFE_GIT_REF_RE = /^(?!\/|-)(?!.*(?:\.\.|\/\/|@\{|\\))[\w./-]{1,128}(?<!\.lock|\/|\.)$/;
 const FULL_COMMIT_SHA_RE = /^[0-9a-f]{40}$/i;
 

@@ -1,12 +1,14 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const WEBSITE_ROOT = path.resolve(__dirname, '..');
 export const REPO_ROOT = path.resolve(WEBSITE_ROOT, '..');
 export const WOW_ROOT = path.join(REPO_ROOT, 'src', 'ExHyperV.WoW');
 export const I18N_EN_PATH = path.join(WOW_ROOT, 'scripts', 'i18n-en.js');
+export const I18N_CORE_PATH = path.join(WOW_ROOT, 'scripts', 'i18n-core.g.js');
 export const OVERRIDES_PATH = path.join(REPO_ROOT, 'src', 'ExHyperV.Core', 'Contracts', 'i18n-wow-overrides.json');
 
 export const RESX_PAIRS = [
@@ -32,11 +34,9 @@ export const RESX_PAIRS = [
   }
 ];
 
-const SYNC_MARKER = '  // Auto-synced from .resx and i18n-wow-overrides.json (do not reorder manually)';
-const CJK_RE = /[\u4E00-\u9FFF]/;
+const CJK_RE = /[\u3400-\u9FFF]/;
 const FORBIDDEN_PUNCT_RE = /[\u003b\uff1b\u00b7]/;
-const ALLOWED_CJK_VALUES = new Set(['简体中文']);
-const EXCLUDED_FILES = new Set(['i18n-en.js', 'fluent-glyph-fallback.js']);
+const EXCLUDED_FILES = new Set(['i18n-en.js', 'i18n-core.g.js', 'fluent-glyph-fallback.js']);
 
 function compareCodeUnit(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -47,6 +47,7 @@ function walkFiles(dir, predicate, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
+      if (entry.name === 'node_modules' || entry.name === '.cache') continue;
       walkFiles(full, predicate, out);
     } else if (predicate(full)) {
       out.push(full);
@@ -64,22 +65,6 @@ function unescapeXml(text) {
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&amp;/g, '&');
-}
-
-function stripXmlEntities(text) {
-  return String(text ?? '').replace(/&(?:#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, '');
-}
-
-function isAllowedPunctuationException(text) {
-  if (/\*\.[a-z0-9]+;/i.test(text)) return true;
-  if (/;q=0\.\d/i.test(text)) return true;
-  return false;
-}
-
-function hasForbiddenPunctuation(text) {
-  const scrubbed = stripXmlEntities(text);
-  if (isAllowedPunctuationException(scrubbed)) return false;
-  return FORBIDDEN_PUNCT_RE.test(scrubbed);
 }
 
 function getPlaceholders(text) {
@@ -382,7 +367,7 @@ function extractBranchLiterals(expr) {
 
 export function scanWowCjkKeys(wowRoot = WOW_ROOT) {
   const files = walkFiles(wowRoot, (f) => {
-    if (!/\.(js|astro|ts)$/i.test(f)) return false;
+    if (!/\.(js|astro|ts|html)$/i.test(f)) return false;
     return !EXCLUDED_FILES.has(path.basename(f));
   }).sort(compareCodeUnit);
 
@@ -394,11 +379,11 @@ export function scanWowCjkKeys(wowRoot = WOW_ROOT) {
   };
 
   const callStartRe = /(?<![.\w$])(?:t|tf|tk)\(\s*/g;
-  const attrRe = /data-i18n(?:-(?:title|placeholder|aria-label|aria))?\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+  const attrRe = /data-i18n(?:-[\w-]+)?\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 
   for (const filePath of files) {
     const raw = readFileSync(filePath, 'utf8');
-    const src = stripCommentsForScan(raw, filePath.endsWith('.astro'));
+    const src = stripCommentsForScan(raw, /\.(?:astro|html)$/.test(filePath));
 
     callStartRe.lastIndex = 0;
     let m;
@@ -421,197 +406,90 @@ export function scanWowCjkKeys(wowRoot = WOW_ROOT) {
   return { filesScanned: files.length, keyFiles };
 }
 
-function parseExistingI18nEn(filePath = I18N_EN_PATH) {
-  const raw = readFileSync(filePath, 'utf8');
-  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
-  const openToken = 'export const EN_DICT = Object.freeze({';
-  const openIdx = raw.indexOf(openToken);
-  if (openIdx === -1) {
-    throw new Error(`Could not locate EN_DICT opening in ${filePath}`);
+function readExport(source, exportName) {
+  const body = source.match(new RegExp(`^export const ${exportName} = Object\\.freeze\\(\\{\\r?\\n([\\s\\S]*?)^\\}\\);`, 'm'));
+  if (!body) throw new Error(`Missing ${exportName} declaration`);
+
+  const entries = new Map();
+  for (const row of body[1].split(/\r?\n/)) {
+    const line = row.trim();
+    if (!line || line.startsWith('//')) continue;
+    const pair = line.match(/^("(?:\\.|[^"\\])*")\s*:\s*("(?:\\.|[^"\\])*"),?$/);
+    if (!pair) throw new Error(`Invalid entry in ${exportName}`);
+    const key = JSON.parse(pair[1]);
+    const value = JSON.parse(pair[2]);
+    if (entries.has(key)) throw new Error(`Duplicate key ${JSON.stringify(key)} in ${exportName}`);
+    entries.set(key, value);
   }
-  const closeIdx = raw.lastIndexOf('});');
-  if (closeIdx === -1 || closeIdx <= openIdx) {
-    throw new Error(`Could not locate EN_DICT closing in ${filePath}`);
-  }
-
-  const header = raw.slice(0, openIdx + openToken.length);
-  const trailing = raw.slice(closeIdx + 3);
-  const body = raw.slice(openIdx + openToken.length, closeIdx);
-  const lines = body.split(/\r?\n/);
-
-  const baseEntries = [];
-  const syncedEntries = [];
-  let inSyncedSection = false;
-  const entryRe = /^\s*("(?:\\.|[^"\\])*")\s*:\s*("(?:\\.|[^"\\])*")\s*,?\s*$/;
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    if (trimmed === SYNC_MARKER.trim()) {
-      inSyncedSection = true;
-      continue;
-    }
-    if (trimmed.startsWith('//')) continue;
-    const match = line.match(entryRe);
-    if (!match) {
-      throw new Error(`Unrecognized EN_DICT line in ${filePath}: ${line}`);
-    }
-    const key = JSON.parse(match[1]);
-    const value = JSON.parse(match[2]);
-    if (inSyncedSection) syncedEntries.push([key, value]);
-    else baseEntries.push([key, value]);
-  }
-
-  return { raw, eol, header, trailing, baseEntries, syncedEntries };
+  return entries;
 }
 
-function serializeI18nEn({ header, trailing, eol, baseEntries, syncedEntries }) {
-  const lines = [header];
-  const hasSynced = syncedEntries.length > 0;
-
-  baseEntries.forEach(([k, v], idx) => {
-    const comma = hasSynced || idx < baseEntries.length - 1 ? ',' : '';
-    lines.push(`  ${JSON.stringify(k)}: ${JSON.stringify(v)}${comma}`);
-  });
-
-  if (hasSynced) {
-    lines.push(SYNC_MARKER);
-    syncedEntries.forEach(([k, v], idx) => {
-      const comma = idx < syncedEntries.length - 1 ? ',' : '';
-      lines.push(`  ${JSON.stringify(k)}: ${JSON.stringify(v)}${comma}`);
-    });
-  }
-
-  return `${lines.join(eol)}${eol}});${trailing}`;
-}
-
-export function runI18nSync({
-  write = false,
-  wowRoot = WOW_ROOT,
-  i18nEnPath = I18N_EN_PATH,
-  overridesPath = OVERRIDES_PATH,
-  resxPairs = RESX_PAIRS
-} = {}) {
-  const resxDict = loadResxDictionary(resxPairs);
-  const overrides = loadWowOverrides(overridesPath);
-  const { filesScanned, keyFiles } = scanWowCjkKeys(wowRoot);
-  const existing = parseExistingI18nEn(i18nEnPath);
-
+export async function runI18nSync() {
+  const coreSource = readFileSync(I18N_CORE_PATH, 'utf8');
+  const core = readExport(coreSource, 'CORE_EN_DICT');
+  const wowOnly = readExport(readFileSync(I18N_EN_PATH, 'utf8'), 'WOW_ONLY_EN_DICT');
+  const autonym = JSON.parse(coreSource.match(/^export const WOW_ZH_LANGUAGE_AUTONYM = ("[^"\r\n]+");$/m)?.[1] ?? 'null');
+  const resx = loadResxDictionary();
+  const overrides = loadWowOverrides();
+  const { filesScanned, keyFiles } = scanWowCjkKeys();
   const errors = [];
+  const { EN_DICT } = await import(pathToFileURL(I18N_EN_PATH).href);
 
-  // Validate overrides file entries directly
-  for (const [k, v] of Object.entries(overrides)) {
-    if (typeof v !== 'string' || v.length === 0) {
-      errors.push(`Override value is empty for key ${JSON.stringify(k)}`);
+  for (const key of wowOnly.keys()) {
+    if (core.has(key) || resx.has(key) || Object.hasOwn(overrides, key)) {
+      errors.push(`Shared key in WOW_ONLY_EN_DICT: ${JSON.stringify(key)}`);
+    }
+  }
+  for (const [key, value] of core) {
+    const expected = Object.hasOwn(overrides, key) ? overrides[key] : resx.get(key)?.en;
+    if (value !== expected) errors.push(`Outdated shared WoW translation for ${JSON.stringify(key)}`);
+  }
+  for (const key of Object.keys(overrides)) {
+    if (!core.has(key)) errors.push(`Missing WoW override for ${JSON.stringify(key)}`);
+  }
+  if (!autonym || resx.get(autonym)?.en !== autonym || !CJK_RE.test(autonym)
+    || FORBIDDEN_PUNCT_RE.test(autonym) || core.has(autonym) || wowOnly.has(autonym)) {
+    errors.push('Invalid native Chinese language name');
+  }
+  const expectedRuntime = new Map([...core, ...wowOnly, [autonym, autonym]]);
+  if (!Object.isFrozen(EN_DICT) || Object.keys(EN_DICT).length !== expectedRuntime.size
+    || [...expectedRuntime].some(([key, value]) => !Object.hasOwn(EN_DICT, key) || EN_DICT[key] !== value)) {
+    errors.push('EN_DICT must expose the complete WoW runtime dictionary');
+  }
+
+  for (const [key, value] of [...core, ...wowOnly]) {
+    if (typeof value !== 'string' || !value.trim()) {
+      errors.push(`Empty translation for ${JSON.stringify(key)}`);
       continue;
     }
-    if (hasForbiddenPunctuation(k) || hasForbiddenPunctuation(v)) {
-      errors.push(`Forbidden punctuation in i18n-wow-overrides.json: ${JSON.stringify(k)} => ${JSON.stringify(v)}`);
+    if (FORBIDDEN_PUNCT_RE.test(key) || FORBIDDEN_PUNCT_RE.test(value)) {
+      errors.push(`Forbidden punctuation for ${JSON.stringify(key)}`);
+    }
+    if (CJK_RE.test(value)) errors.push(`CJK character in English translation for ${JSON.stringify(key)}`);
+    if (getPlaceholders(key).join(',') !== getPlaceholders(value).join(',')) {
+      errors.push(`Placeholder mismatch for ${JSON.stringify(key)}`);
     }
   }
 
-  const baseMap = new Map();
-  const nextBaseEntries = [];
-  for (const [k, v] of existing.baseEntries) {
-    const nextVal = Object.prototype.hasOwnProperty.call(overrides, k) ? overrides[k] : v;
-    baseMap.set(k, nextVal);
-    nextBaseEntries.push([k, nextVal]);
-  }
-
-  const syncedKeySet = new Set();
   const missing = [];
-  let matchedFromExisting = 0;
   let matchedFromResx = 0;
   let matchedFromOverrides = 0;
-
-  const scannedKeys = [...keyFiles.keys()].sort(compareCodeUnit);
-  for (const key of scannedKeys) {
-    if (baseMap.has(key)) {
-      matchedFromExisting += 1;
-      continue;
-    }
-    if (Object.prototype.hasOwnProperty.call(overrides, key)) {
-      syncedKeySet.add(key);
-      matchedFromOverrides += 1;
-      continue;
-    }
-    if (resxDict.has(key)) {
-      syncedKeySet.add(key);
-      matchedFromResx += 1;
-      continue;
-    }
-    missing.push({ key, files: [...keyFiles.get(key)].sort(compareCodeUnit) });
-  }
-
-  // Keep every curated override reflected in EN_DICT deterministically
-  for (const overrideKey of Object.keys(overrides)) {
-    if (!baseMap.has(overrideKey)) {
-      syncedKeySet.add(overrideKey);
+  for (const [key, files] of keyFiles) {
+    if (core.has(key)) {
+      if (Object.hasOwn(overrides, key)) matchedFromOverrides++;
+      else matchedFromResx++;
+    } else if (resx.has(key) && key !== autonym) {
+      errors.push(`Missing shared WoW translation for ${JSON.stringify(key)}. Run Generator --write.`);
+    } else if (!wowOnly.has(key) && key !== autonym) {
+      missing.push({ key, files: [...files].sort(compareCodeUnit) });
     }
   }
 
-  const nextSyncedEntries = [...syncedKeySet]
-    .sort(compareCodeUnit)
-    .map((key) => {
-      if (Object.prototype.hasOwnProperty.call(overrides, key)) {
-        return [key, overrides[key]];
-      }
-      return [key, resxDict.get(key).en];
-    });
-
-  // Validate every resulting dictionary entry
-  const combinedEntries = [...nextBaseEntries, ...nextSyncedEntries];
-  for (const [k, v] of combinedEntries) {
-    if (typeof v !== 'string' || v.length === 0) {
-      errors.push(`Empty translation for key ${JSON.stringify(k)}`);
-      continue;
-    }
-    if (hasForbiddenPunctuation(k) || hasForbiddenPunctuation(v)) {
-      errors.push(`Forbidden punctuation in EN_DICT: ${JSON.stringify(k)} => ${JSON.stringify(v)}`);
-    }
-    if (CJK_RE.test(v) && !ALLOWED_CJK_VALUES.has(v)) {
-      errors.push(`CJK character leaked into English value: ${JSON.stringify(k)} => ${JSON.stringify(v)}`);
-    }
-    const pk = getPlaceholders(k).join(',');
-    const pv = getPlaceholders(v).join(',');
-    if (pk !== pv) {
-      errors.push(`Placeholder mismatch (${pk} vs ${pv}): ${JSON.stringify(k)} => ${JSON.stringify(v)}`);
-    }
-  }
-
-  const nextSource = serializeI18nEn({
-    header: existing.header,
-    trailing: existing.trailing,
-    eol: existing.eol,
-    baseEntries: nextBaseEntries,
-    syncedEntries: nextSyncedEntries
-  });
-
-  const outOfSync = nextSource !== existing.raw;
-  let wroteFile = false;
-
-  if (write && outOfSync && missing.length === 0 && errors.length === 0) {
-    writeFileSync(i18nEnPath, nextSource, 'utf8');
-    wroteFile = true;
-  } else if (write && outOfSync && missing.length > 0 && errors.length === 0) {
-    // Still sync resolvable keys before reporting remaining missing keys
-    writeFileSync(i18nEnPath, nextSource, 'utf8');
-    wroteFile = true;
-  }
-
-  const ok = missing.length === 0 && errors.length === 0 && (write || !outOfSync);
   return {
-    ok,
-    wroteFile,
-    outOfSync: write ? false : outOfSync,
+    ok: missing.length === 0 && errors.length === 0,
     filesScanned,
-    resxEntries: resxDict.size,
-    overrideEntries: Object.keys(overrides).length,
-    totalScannedKeys: scannedKeys.length,
-    totalDictKeys: combinedEntries.length,
-    baseDictKeys: nextBaseEntries.length,
-    syncedDictKeys: nextSyncedEntries.length,
-    matchedFromExisting,
+    totalScannedKeys: keyFiles.size,
+    totalDictKeys: core.size + wowOnly.size + 1,
     matchedFromResx,
     matchedFromOverrides,
     missing,
@@ -620,34 +498,20 @@ export function runI18nSync({
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const checkOnly = process.argv.includes('--check');
-  const write = !checkOnly;
-  const res = runI18nSync({ write });
-
-  if (res.wroteFile) {
-    console.log(`[sync-i18n] Updated src/ExHyperV.WoW/scripts/i18n-en.js (${res.totalDictKeys} total entries, ${res.syncedDictKeys} auto-synced).`);
+  const args = process.argv.slice(2);
+  if (args.length > 1 || args.some(arg => arg !== '--write' && arg !== '--check')) {
+    throw new Error('Usage: node website/scripts/sync-i18n.mjs [--write | --check]');
   }
-
-  if (res.ok) {
-    console.log(
-      `[sync-i18n] OK: 100% coverage (files=${res.filesScanned}, scanned=${res.totalScannedKeys}, existing=${res.matchedFromExisting}, resx=${res.matchedFromResx}, overrides=${res.matchedFromOverrides}, missing=0, totalDict=${res.totalDictKeys}).`
-    );
+  if (!args.includes('--check')) {
+    execFileSync('dotnet', ['run', '--project', 'src/ExHyperV.Core/Contracts/Generator', '--configuration', 'Release',
+      '-p:RestoreLockedMode=true', '--', '--write'], { cwd: REPO_ROOT, stdio: 'inherit' });
+  }
+  const result = await runI18nSync();
+  if (result.ok) {
+    console.log(`[sync-i18n] OK: 100% coverage (files=${result.filesScanned}, scanned=${result.totalScannedKeys}, totalDict=${result.totalDictKeys})`);
   } else {
-    if (res.missing.length > 0) {
-      console.error(`[sync-i18n] FAIL: ${res.missing.length} missing static CJK key(s):`);
-      for (const item of res.missing) {
-        console.error(`  - ${JSON.stringify(item.key)} (${item.files.join(', ')})`);
-      }
-    }
-    if (res.errors.length > 0) {
-      console.error(`[sync-i18n] FAIL: ${res.errors.length} validation error(s):`);
-      for (const err of res.errors) {
-        console.error(`  - ${err}`);
-      }
-    }
-    if (res.outOfSync) {
-      console.error('[sync-i18n] FAIL: src/ExHyperV.WoW/scripts/i18n-en.js is out of sync. Run `node website/scripts/sync-i18n.mjs --write`.');
-    }
+    for (const { key, files } of result.missing) console.error(`[sync-i18n] Missing ${JSON.stringify(key)} in ${files.join(', ')}`);
+    for (const error of result.errors) console.error(`[sync-i18n] ${error}`);
     process.exitCode = 1;
   }
 }

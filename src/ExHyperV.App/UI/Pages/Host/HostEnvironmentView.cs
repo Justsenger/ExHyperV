@@ -1,10 +1,10 @@
+using ExHyperV.App.Backend;
 using System.Runtime.InteropServices;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -273,11 +273,11 @@ internal sealed partial class HostEnvironmentView : UserControl
         {
             feedbackHost?.ClearSettingsNotice();
             bool enable = action != HyperVActionKind.Disable;
-            var result = await HyperVHostService.SetHyperVEnabledAsync(enable);
+            var result = await AppBackend.Current.Host.SetHyperVEnabledAsync(enable);
             if (!result.Success)
             {
                 string error = SanitizeDiagnosticText(CoreMessageResolver.ResolveError(result));
-                if (action == HyperVActionKind.Enable && result.ErrorKind == ApiErrorKind.Unsupported)
+                if (action == HyperVActionKind.Enable && result.ErrorKind == BackendErrorKind.Unsupported)
                     unsupportedReason = error;
                 feedbackHost?.ShowSettingsNotice(error, InfoBarSeverity.Error);
             }

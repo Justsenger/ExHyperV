@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Feedback;
@@ -20,7 +21,7 @@ public sealed partial class VmGpuSettingsView
     private readonly Button cancel = new() { Content = L10n.Get("Pcie_Back") };
     private readonly Button done = new() { Content = L10n.Get("Pcie_Back") };
     private FrameworkElement? decisionHeaderActions;
-    private GpuDeploymentSession? workflow;
+    private IGpuDeploymentSession? workflow;
     private GpuDeploymentSnapshot? snapshot;
     private bool cancellationRequested;
     private bool returnToListOnCleanCancel;
@@ -70,7 +71,7 @@ public sealed partial class VmGpuSettingsView
         if (closing || IsStopped) return;
 
         var vmName = name.Value ?? throw new InvalidOperationException(L10n.Get("Gpu_EmptyVmName"));
-        var session = new GpuDeploymentSession(VmId, vmName, gpus, service, query, mode);
+        var session = backend.Settings.CreateGpuDeploymentSession(VmId, vmName, gpus, query, mode);
         workflow = session;
         snapshot = null;
         cancellationRequested = false;
@@ -102,7 +103,7 @@ public sealed partial class VmGpuSettingsView
         await FinishStepAsync(session, result);
     }
 
-    private async Task FinishStepAsync(GpuDeploymentSession session, GpuDeploymentSnapshot result)
+    private async Task FinishStepAsync(IGpuDeploymentSession session, GpuDeploymentSnapshot result)
     {
         if (result.HasAddedAdapter || result.OutcomeUnknown || result.State is GpuDeploymentState.Completed
             or GpuDeploymentState.Cancelled or GpuDeploymentState.Failed or GpuDeploymentState.CleanupRequired)
@@ -147,7 +148,7 @@ public sealed partial class VmGpuSettingsView
         }
     }
 
-    private void ApplySnapshot(GpuDeploymentSession source, GpuDeploymentSnapshot value)
+    private void ApplySnapshot(IGpuDeploymentSession source, GpuDeploymentSnapshot value)
     {
         if (IsStopped || !ReferenceEquals(source, workflow)) return;
         if (snapshot != null && value.Revision <= snapshot.Revision) return;

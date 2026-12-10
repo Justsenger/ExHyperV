@@ -442,7 +442,7 @@ export function createVmSummary(appCtx) {
   // 2. Render Summary Card (VmDashboardView.xaml lines 11-54 & Presentation.cs)
   function renderDashboardSummary() {
     const vm = appCtx.getVm();
-    const osImg = document.getElementById('vmOsImage');
+    const osImg = /** @type {HTMLImageElement | null} */ (document.getElementById('vmOsImage'));
     const sysIconPanel = document.getElementById('vmSystemIconPanel');
     const previewBorder = document.getElementById('vmPreviewBorder');
     if (osImg) osImg.src = vm.osImage;
@@ -472,8 +472,8 @@ export function createVmSummary(appCtx) {
     }
 
     const powerWrap = document.getElementById('vmPowerWrap');
-    const powerMainBtn = document.getElementById('vmPowerMainBtn');
-    const powerDropBtn = document.getElementById('vmPowerDropBtn');
+    const powerMainBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('vmPowerMainBtn'));
+    const powerDropBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('vmPowerDropBtn'));
     const powerFlyout = document.getElementById('vmPowerFlyout');
     if (powerWrap && powerMainBtn && powerDropBtn) {
       const rawStateLower = normalizeVmStateKey(vm);
@@ -491,7 +491,7 @@ export function createVmSummary(appCtx) {
       powerDropBtn.disabled = Boolean(vm._empty) || isPendingPower;
       if ((!isRunningStyle || vm._empty) && powerFlyout) powerFlyout.hidden = true;
     }
-    const connectBtn = document.getElementById('vmConnectBtn');
+    const connectBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('vmConnectBtn'));
     if (connectBtn) connectBtn.disabled = Boolean(vm._empty);
 
     const stateBadge = document.getElementById('vmStateBadge');
@@ -748,7 +748,7 @@ export function createVmSummary(appCtx) {
 
   function toggleOsPickerFlyout() {
     const flyout = document.getElementById('osPickerFlyout');
-    const search = document.getElementById('osPickerSearch');
+    const search = /** @type {HTMLInputElement | null} */ (document.getElementById('osPickerSearch'));
     if (!flyout) return;
     const willOpen = flyout.hidden;
     if (!willOpen) {
@@ -852,7 +852,7 @@ export function createVmSummary(appCtx) {
           appCtx.state.activeTabKey = btns[nextIdx].getAttribute('data-page-tab');
           renderPageTabs();
           appCtx.renderActiveWorkspace();
-          bar.querySelector(`[data-page-tab="${appCtx.state.activeTabKey}"]`)?.focus();
+          (/** @type {HTMLElement} */ (bar.querySelector(`[data-page-tab="${appCtx.state.activeTabKey}"]`)))?.focus();
         }
       });
     }
@@ -973,6 +973,7 @@ export function createVmSummary(appCtx) {
       const resourceHeight = rows * 104 + (rows - 1) * gap;
       coreCharts.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
       resourceDetailsBox.style.height = `${resourceHeight}px`;
+      /** @type {HTMLElement | null} */
       const memChartEl = document.querySelector('#overviewMemoryChartHost .vm-usage-chart');
       if (memChartEl) {
         memChartEl.style.height = `${resourceHeight}px`;
@@ -984,7 +985,7 @@ export function createVmSummary(appCtx) {
       const w = grid.clientWidth;
       if (w > 0) {
         const cols = w < 560 ? 1 : 2;
-        grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+        (/** @type {HTMLElement} */ (grid)).style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
       }
     });
 
@@ -999,7 +1000,7 @@ export function createVmSummary(appCtx) {
         const limit = Math.max(1, Math.min(Math.min(maxCols, count), Math.floor((actualW + gap) / (minW + gap))));
         const rows = Math.ceil(count / limit);
         const cols = Math.ceil(count / rows);
-        grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+        (/** @type {HTMLElement} */ (grid)).style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
       }
     });
 
@@ -1010,7 +1011,7 @@ export function createVmSummary(appCtx) {
         const isSingle = w < 436;
         panel.classList.toggle('is-narrow-single-col', isSingle);
         if (panel.classList.contains('settings-field-panel')) {
-          panel.style.gridTemplateColumns = `repeat(${isSingle ? 1 : 2}, minmax(0, 1fr))`;
+          (/** @type {HTMLElement} */ (panel)).style.gridTemplateColumns = `repeat(${isSingle ? 1 : 2}, minmax(0, 1fr))`;
         }
       }
     });
@@ -1034,7 +1035,7 @@ export function createVmSummary(appCtx) {
           }
         }
         const cols = Math.min(bestCols, Math.max(1, Math.floor((w + 8) / 64)));
-        grid.style.gridTemplateColumns = `repeat(${cols}, minmax(64px, 1fr))`;
+        (/** @type {HTMLElement} */ (grid)).style.gridTemplateColumns = `repeat(${cols}, minmax(64px, 1fr))`;
       }
     });
 

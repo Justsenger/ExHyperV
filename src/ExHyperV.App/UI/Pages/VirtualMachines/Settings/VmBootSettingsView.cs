@@ -1,10 +1,9 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
-using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
@@ -300,10 +299,10 @@ public sealed partial class VmBootSettingsView : VmSettingsView
         var order = entries.Select(e => e.Item).ToList();
         return RunAsync(async () =>
         {
-            ApiResponse result;
+            BackendResult result;
             try
             {
-                result = await VmBootService.SetBootOrderAsync(VmId, order);
+                result = await AppBackend.Current.Settings.SetBootOrderAsync(VmId, order);
             }
             catch
             {
@@ -327,11 +326,11 @@ public sealed partial class VmBootSettingsView : VmSettingsView
     protected override async Task LoadAsync()
     {
         var contextTask = ReadContextAsync();
-        var orderTask = VmBootService.GetBootOrderAsync(VmId);
+        var orderTask = AppBackend.Current.Settings.GetBootOrderAsync(VmId);
         await Task.WhenAll(contextTask, orderTask).WaitAsync(CancellationToken);
         var context = await contextTask;
         var result = await orderTask;
-        if (!result.HasData) throw new CoreOperationException(ApiResponse.FromFailure(result));
+        if (!result.HasData) throw new BackendOperationException(BackendResult.FromFailure(result));
         if (IsStopped) return;
         Updating = true;
         try
@@ -339,7 +338,7 @@ public sealed partial class VmBootSettingsView : VmSettingsView
             entries.Clear();
             foreach (var item in result.Data!)
                 entries.Add(new BootEntry(item));
-            var condition = VmBootService.GetBootOrderModificationCondition(context.Generation, context.State);
+            var condition = AppBackend.Current.Settings.GetBootOrderModificationCondition(context.Generation, context.State);
             canEdit = condition.CanModify;
             RenderRows();
             ToolTipService.SetToolTip(rowsPanel, null);

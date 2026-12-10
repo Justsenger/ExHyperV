@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Feedback;
@@ -13,6 +14,7 @@ internal sealed partial class ConsoleExtensionPanel : StackPanel
     private readonly Guid vmId;
     private readonly string? vmName;
     private readonly DispatcherTimer pollTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly Backend.IConsoleBackend console = AppBackend.Current.Console;
 
     internal ConsoleExtensionPanel(Guid vmId, string? vmName)
     {
@@ -22,14 +24,14 @@ internal sealed partial class ConsoleExtensionPanel : StackPanel
         pollTimer.Tick += (_, _) => { if (IsLoaded) Refresh(); };
         Loaded += (_, _) =>
         {
-            ConsoleExtensionCatalog.Local.Changed += Changed;
+            console.ExtensionChanged += Changed;
             pollTimer.Start();
             Refresh();
         };
         Unloaded += (_, _) =>
         {
             pollTimer.Stop();
-            ConsoleExtensionCatalog.Local.Changed -= Changed;
+            console.ExtensionChanged -= Changed;
         };
         ActualThemeChanged += (_, _) => Refresh();
         Refresh();
@@ -45,10 +47,9 @@ internal sealed partial class ConsoleExtensionPanel : StackPanel
 
     private void Refresh()
     {
-        var catalog = ConsoleExtensionCatalog.Local;
-        var s = catalog.Inspect(vmId);
+        var s = console.InspectExtension(vmId);
         Children.Clear();
-        string status = !catalog.Registered
+        string status = !console.ExtensionRegistered
             ? L10n.Get("Extension_Offline")
             : s.Host.Code switch
             {

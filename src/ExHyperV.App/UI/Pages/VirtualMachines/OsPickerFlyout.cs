@@ -1,6 +1,6 @@
+using ExHyperV.App.UI.Shared;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -77,8 +77,8 @@ internal sealed class OsPickerFlyout
 
         string filter = query.Trim();
         var items = string.IsNullOrEmpty(filter)
-            ? OsImages.SupportedTypes
-            : OsImages.SupportedTypes.Where(name => name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToArray();
+            ? OsImageCatalog.SupportedTypes
+            : OsImageCatalog.SupportedTypes.Where(name => name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToArray();
 
         if (items.Count == 0)
         {

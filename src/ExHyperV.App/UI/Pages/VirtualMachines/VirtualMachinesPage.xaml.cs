@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.Localization;
@@ -5,7 +6,6 @@ using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -154,7 +154,7 @@ public sealed partial class VirtualMachinesPage : Page
 
     private void ShowNotice(string message, InfoBarSeverity severity) => ListNoticeBanner.Show(message, severity);
 
-    private void ShowNotice(PresentedError presented, InfoBarSeverity severity = InfoBarSeverity.Error) =>
+    private void ShowNotice(AppPresentedError presented, InfoBarSeverity severity = InfoBarSeverity.Error) =>
         ListNoticeBanner.Show(presented, severity);
 
     private void SyncRightPaneVisibility()
@@ -225,7 +225,7 @@ public sealed partial class VirtualMachinesPage : Page
 
     private async Task RefreshHyperVCreationGateAsync()
     {
-        var diag = await HyperVHostService.GetHyperVDiagnosticsAsync();
+        var diag = await AppBackend.Current.Host.GetHyperVDiagnosticsAsync();
         if (stopped) return;
         ApplyHyperVCreationGate(diag);
     }
@@ -494,7 +494,7 @@ public sealed partial class VirtualMachinesPage : Page
         {
             if (!actionablePower) return;
             var action = vmState == VmState.Running ? VmPowerAction.Stop : VmPowerAction.Start;
-            var powerResult = await VmPowerService.ExecuteControlActionAsync(entry.Vm.Id, action);
+            var powerResult = await AppBackend.Current.Lifecycle.ExecuteControlActionAsync(entry.Vm.Id, action);
             await ViewModel.RefreshCommand.ExecuteAsync(null);
             if (!powerResult.Success) ShowNotice(CoreMessageResolver.PresentError(powerResult));
         }, ShowNotice);
@@ -820,7 +820,7 @@ public sealed partial class VirtualMachinesPage : Page
 
     private static async Task OpenVmFolderAsync(Guid vmId)
     {
-        await using var query = new VmQueryService();
+        await using var query = AppBackend.Current.Query.CreateScope();
         var res = await query.QueryAsync(new VmQueryRequest((VmQueryField[])[VmIdentityFields.ConfigurationFilePath], (Guid[])[vmId]));
         var cfgPath = res.HasData ? res.Data!.VirtualMachines.FirstOrDefault()?.Get(VmIdentityFields.ConfigurationFilePath).Value : null;
         if (string.IsNullOrWhiteSpace(cfgPath))
@@ -915,7 +915,7 @@ public sealed partial class VirtualMachinesPage : Page
             previewList.Children.Clear();
             previewList.Children.Add(new TextBlock { Text = L10n.Get("VmList_InspectingFiles"), FontSize = 12, Opacity = 0.7 });
 
-            var previewTask = VmDeleteService.PreviewPurgeAsync(vm.Id).WaitAsync(token);
+            var previewTask = AppBackend.Current.Lifecycle.PreviewPurgeAsync(vm.Id).WaitAsync(token);
             try
             {
                 await previewTask;
@@ -987,8 +987,8 @@ public sealed partial class VirtualMachinesPage : Page
             // Hyper-V 完成注销后立即移出左侧列表并切走详情页，不等后续大磁盘删除或配置还原收尾。
             void OnUnregistered() => DispatcherQueue.TryEnqueue(() => HandleVmUnregistered(vm.Id, initiatedByUser: true));
             result = purge
-                ? await VmDeleteService.PurgeVmAsync(vm.Name, vm.Id, OnUnregistered)
-                : await VmDeleteService.DeleteVmAsync(vm.Name, vm.Id, OnUnregistered);
+                ? await AppBackend.Current.Lifecycle.PurgeVmAsync(vm.Name, vm.Id, OnUnregistered)
+                : await AppBackend.Current.Lifecycle.DeleteVmAsync(vm.Name, vm.Id, OnUnregistered);
             if (result.RegistrationState == VmRegistrationState.Unregistered)
                 HandleVmUnregistered(vm.Id, initiatedByUser: true);
         }

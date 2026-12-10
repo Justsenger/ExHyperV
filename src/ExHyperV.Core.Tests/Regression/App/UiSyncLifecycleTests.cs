@@ -86,7 +86,7 @@ public sealed class UiSyncLifecycleTests
         string gpuView = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "Settings", "Gpu", "VmGpuSettingsView.cs"));
         string consoleWindow = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "Console", "ConsoleWindow.xaml.cs"));
         string consoleConnection = File.ReadAllText(Path.Combine(appRoot, "UI", "Pages", "VirtualMachines", "Console", "ConsoleWindow.Connection.cs"));
-        string consoleCatalog = File.ReadAllText(Path.Combine(appRoot, "UI", "Shared", "ConsoleHost", "ConsoleExtensionCatalog.cs"));
+        string consoleCatalog = File.ReadAllText(Path.Combine(appRoot, "Backend", "Local", "ConsoleExtensionCatalog.cs"));
         string consoleConnector = File.ReadAllText(Path.Combine(appRoot, "UI", "Shared", "ConsoleHost", "ConsoleIpcHostConnector.cs"));
         string coreClient = File.ReadAllText(Path.Combine(FindSrcRoot(), "ExHyperV.Core", "Business", "Backends", "ConsoleIpc", "ConsoleIpcClient.cs"));
 
@@ -138,8 +138,8 @@ public sealed class UiSyncLifecycleTests
         Assert.Contains("UiEvent.WaitBoundedAsync(", consoleWindow);
         Assert.Contains("UiEvent.WaitBoundedAsync(", consoleConnection);
         Assert.Contains("queryTask.WaitAsync(token)", consoleConnection);
-        Assert.DoesNotContain("Catalog.AllowsFallback(", consoleConnection);
-        Assert.Contains("Catalog.AllowsFallbackAsync(", consoleConnection);
+        Assert.DoesNotContain("ConsoleBackend.AllowsFallback(", consoleConnection);
+        Assert.Contains("ConsoleBackend.AllowsFallbackAsync(", consoleConnection);
         Assert.Contains("AllowsFallbackAsync(", consoleCatalog);
         Assert.Contains("AllowsFallbackAsync(", consoleConnector);
         Assert.Contains("AllowsFallbackAsync(", coreClient);

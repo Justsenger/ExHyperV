@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
@@ -5,7 +6,6 @@ using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.Models;
-using ExHyperV.Services;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -420,12 +420,12 @@ public sealed partial class VmStorageSettingsView
             syncing = true;
             try
             {
-                var plan = slot.Automatic ? VmStorageService.GetBestSlot(generation, active, driveType, others) : null;
-                var types = VmStorageService.GetControllerTypes(generation, active, driveType);
+                var plan = slot.Automatic ? AppBackend.Current.Settings.GetBestSlot(generation, active, driveType, others) : null;
+                var types = AppBackend.Current.Settings.GetControllerTypes(generation, active, driveType);
                 slot.Type = plan?.Slot?.ControllerType ?? (types.Contains(slot.Type) ? slot.Type : types.FirstOrDefault() ?? "");
-                var nums = VmStorageService.GetControllerNumbers(slot.Type);
+                var nums = AppBackend.Current.Settings.GetControllerNumbers(slot.Type);
                 slot.Number = plan?.Slot?.ControllerNumber ?? (nums.Contains(slot.Number) ? slot.Number : nums.FirstOrDefault());
-                var locations = VmStorageService.GetAvailableLocations(slot.Type, slot.Number, others);
+                var locations = AppBackend.Current.Settings.GetAvailableLocations(slot.Type, slot.Number, others);
                 slot.Location = plan?.Slot?.Location ?? (locations.Contains(slot.Location) ? slot.Location : locations.FirstOrDefault(-1));
                 currentNums = nums.ToArray();
                 currentLocs = locations.ToArray();
@@ -443,7 +443,7 @@ public sealed partial class VmStorageSettingsView
                     ? L10n.Format("Storage_AutoSlotSummary", slot.Type, slot.Number, slot.Location)
                     : "";
                 summary.Visibility = string.IsNullOrEmpty(summary.Text) ? Visibility.Collapsed : Visibility.Visible;
-                slot.Error = plan?.Error ?? VmStorageService.GetAddSlotError(generation, active, new()
+                slot.Error = plan?.Error ?? AppBackend.Current.Settings.GetAddSlotError(generation, active, new()
                 {
                     DriveType = driveType, ControllerType = slot.Type, ControllerNumber = slot.Number, Location = slot.Location
                 }, others);

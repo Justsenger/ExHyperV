@@ -1140,7 +1140,7 @@ export function openHostProductSwitchConfirmDialog(toServer) {
     backdrop.querySelector('#hostConfirmOkBtn')?.addEventListener('click', () => finish(true));
     backdrop.querySelector('#hostConfirmCancelBtn')?.addEventListener('click', () => finish(false));
     document.body.appendChild(backdrop);
-    backdrop.querySelector('#hostConfirmCancelBtn')?.focus?.();
+    (/** @type {HTMLElement} */ (backdrop.querySelector('#hostConfirmCancelBtn')))?.focus?.();
   });
 }
 

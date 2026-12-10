@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 
 using System.Diagnostics;
 using ExHyperV.App.Diagnostics;
@@ -6,7 +7,6 @@ using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings.Processor;
 
@@ -40,11 +40,11 @@ public sealed partial class VmProcessorSettingsView
             snapshot = null;
             foreach (var field in fields) field.Editor.SetAvailability(false, null);
         }
-        var settingsTask = VmProcessorService.GetVmProcessorAsync(VmId, includePreviewSettings: true);
+        var settingsTask = AppBackend.Current.Settings.GetVmProcessorAsync(VmId, includePreviewSettings: true);
         var hostTask = ReadHostCapabilitiesAsync();
         var contextTask = ReadContextWithVersionAsync();
-        var maxCpuTask = VmProcessorService.GetHostMaxVirtualCpuCountAsync(VmId);
-        var memTask = VmMemoryService.GetVmMemorySettingsAsync(VmId);
+        var maxCpuTask = AppBackend.Current.Settings.GetHostMaxVirtualCpuCountAsync(VmId);
+        var memTask = AppBackend.Current.Settings.GetVmMemorySettingsAsync(VmId);
         await Task.WhenAll(settingsTask, hostTask, contextTask, maxCpuTask, memTask).WaitAsync(CancellationToken);
         var observation = (await settingsTask).RequireData();
         var settings = observation.Values;
@@ -80,7 +80,7 @@ public sealed partial class VmProcessorSettingsView
                         continue;
                     }
                 }
-                var condition = VmProcessorService.GetModificationCondition(settings, field.Property.Name, powerState, host, vmVersion);
+                var condition = AppBackend.Current.Settings.GetProcessorModificationCondition(settings, field.Property.Name, powerState, host, vmVersion);
                 if (!condition.CanModify)
                 {
                     field.Load(value, false, CoreMessageResolver.ResolveConditionReason(condition), condition.IsHardUnsupported);
@@ -132,15 +132,15 @@ public sealed partial class VmProcessorSettingsView
         ValidateProcessorSubmission(proposed, changed);
         var otherDrafts = fields.Select(f => f.Editor).Where(f => f.HasPendingEdit && !submitted.Contains(f))
             .Select(f => (Field: f, Draft: f.CaptureDraft())).ToArray();
-        ApiResponse? result = null;
+        BackendResult? result = null;
         Exception? failure = null;
         try
         {
-            result = await VmProcessorService.SetVmProcessorAsync(VmId, proposed, changed);
-            if (result.ErrorKind == ApiErrorKind.OutcomeUnknown) uncertain = true;
+            result = await AppBackend.Current.Settings.SetVmProcessorAsync(VmId, proposed, changed);
+            if (result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true;
             if (result.Success) NotifyChanged();
         }
-        catch (Exception ex) { failure = ex; if (ex is CoreOperationException core && core.Result.ErrorKind == ApiErrorKind.OutcomeUnknown) uncertain = true; }
+        catch (Exception ex) { failure = ex; if (ex is BackendOperationException core && core.Result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true; }
         try { if (!IsStopped) await LoadAsync(); }
         catch (OperationCanceledException) when (IsStopped) { }
         catch (Exception ex) { failure ??= ex; }

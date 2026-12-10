@@ -1,7 +1,7 @@
+using ExHyperV.App.Backend;
 using System.Diagnostics;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Feedback;
-using ExHyperV.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -23,9 +23,9 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     private readonly DispatcherTimer telemetryGraceTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private long lastSlowSliceSyncTimestamp;
 
-    private HostDeviceTelemetryService? deviceTelemetry;
-    private HostNetworkTelemetryService? networkTelemetry;
-    private VmQueryService? hostVmQuery;
+    private IHostDeviceTelemetry? deviceTelemetry;
+    private IHostNetworkTelemetry? networkTelemetry;
+    private IVmQueryScope? hostVmQuery;
     private long processorGraceUntil;
     private long deviceGraceUntil;
     private HostTelemetryScope lastDeviceScope;
@@ -732,8 +732,8 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
     private async Task SampleProcessorLoopAsync(CancellationToken token)
     {
-        var cpuTask = Task.Run(() => new HostCpuThreadMonitorService(), token);
-        HostCpuThreadMonitorService? cpu = null;
+        var cpuTask = Task.Run(() => AppBackend.Current.Host.CreateCpuThreadMonitor(), token);
+        IHostCpuThreadMonitor? cpu = null;
         Task? sampleTask = null;
         try
         {
@@ -777,9 +777,9 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         await activeDeviceSampleTask.WaitAsync(token).ConfigureAwait(
             ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         token.ThrowIfCancellationRequested();
-        var devices = deviceTelemetry ??= new HostDeviceTelemetryService();
-        var network = networkTelemetry ??= new HostNetworkTelemetryService();
-        var vmQuery = hostVmQuery ??= new VmQueryService();
+        var devices = deviceTelemetry ??= AppBackend.Current.Host.CreateDeviceTelemetry();
+        var network = networkTelemetry ??= AppBackend.Current.Host.CreateNetworkTelemetry();
+        var vmQuery = hostVmQuery ??= AppBackend.Current.Query.CreateScope();
         int tick = 0;
         while (!token.IsCancellationRequested)
         {

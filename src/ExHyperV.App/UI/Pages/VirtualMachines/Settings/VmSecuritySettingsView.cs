@@ -1,9 +1,9 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml;
 
@@ -30,7 +30,7 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
     private readonly Grid shieldLabel;
     private readonly SettingInfoButton shieldInfo;
 
-    private VmSecurityService.VmSecurityInfo? applied;
+    private VmSecurityInfo? applied;
     private string appliedSbSelection = OffValue;
 
     protected override bool CanRevalidateOnFocus => true;
@@ -66,29 +66,29 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
             if (Updating || IsBusy || IsStopped || value is not string next) return;
             await ApplyAsync(() => ApplySecureBootChoiceAsync(next));
         };
-        encryption.Toggled += async (_, _) => await ApplyAsync(() => VmSecurityService.SetEncryptionAsync(VmId, encryption.IsOn));
-        shielding.Toggled += async (_, _) => await ApplyAsync(() => VmSecurityService.SetShieldingAsync(VmId, shielding.IsOn));
+        encryption.Toggled += async (_, _) => await ApplyAsync(() => AppBackend.Current.Settings.SetEncryptionAsync(VmId, encryption.IsOn));
+        shielding.Toggled += async (_, _) => await ApplyAsync(() => AppBackend.Current.Settings.SetShieldingAsync(VmId, shielding.IsOn));
     }
 
-    private async Task<ApiResponse> ApplySecureBootChoiceAsync(string next)
+    private async Task<BackendResult> ApplySecureBootChoiceAsync(string next)
     {
         if (next == OffValue)
-            return await VmSecurityService.SetSecureBootAsync(VmId, false);
+            return await AppBackend.Current.Settings.SetSecureBootAsync(VmId, false);
 
         if (!Guid.TryParse(next, out var templateId))
-            return ApiResponse.Fail(L10n.Get("Security_InvalidTemplate"), kind: ApiErrorKind.InvalidArgument);
+            return BackendResult.Fail(L10n.Get("Security_InvalidTemplate"), kind: BackendErrorKind.InvalidArgument);
 
         var current = applied;
         if (current is not { SecureBootEnabled: true })
         {
             // 已保留目标模板时仅打开安全启动开关，避免已初始化 vTPM 的虚拟机在重写模板 ID 时失败。
             if (Guid.TryParse(current?.SecureBootTemplateId, out var currentTpl) && currentTpl == templateId)
-                return await VmSecurityService.SetSecureBootAsync(VmId, true);
+                return await AppBackend.Current.Settings.SetSecureBootAsync(VmId, true);
 
-            var enableResult = await VmSecurityService.SetSecureBootAsync(VmId, true);
+            var enableResult = await AppBackend.Current.Settings.SetSecureBootAsync(VmId, true);
             if (!enableResult.Success) return enableResult;
 
-            var templateResult = await VmSecurityService.SetSecureBootTemplateAsync(VmId, templateId);
+            var templateResult = await AppBackend.Current.Settings.SetSecureBootTemplateAsync(VmId, templateId);
             if (templateResult.Success)
             {
                 NotifyChanged();
@@ -96,35 +96,35 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
             }
 
             // 切换其他模板失败时回滚刚才开启的安全启动，防止页面提示失败却保留已开启的 Windows 模板。
-            await VmSecurityService.SetSecureBootAsync(VmId, false);
+            await AppBackend.Current.Settings.SetSecureBootAsync(VmId, false);
             return WithTpmTemplateHint(templateResult);
         }
 
         if (Guid.TryParse(current?.SecureBootTemplateId, out var existingTpl) && existingTpl == templateId)
-            return ApiResponse.Ok();
+            return BackendResult.Ok();
 
-        return WithTpmTemplateHint(await VmSecurityService.SetSecureBootTemplateAsync(VmId, templateId));
+        return WithTpmTemplateHint(await AppBackend.Current.Settings.SetSecureBootTemplateAsync(VmId, templateId));
     }
 
-    private ApiResponse WithTpmTemplateHint(ApiResponse response)
+    private BackendResult WithTpmTemplateHint(BackendResult response)
     {
         if (response.Success || applied is not { TpmEnabled: true }) return response;
         string error = CoreMessageResolver.ResolveError(response);
         string hint = L10n.Get("Security_TpmLocksTemplate");
         if (error.Contains("vTPM", StringComparison.OrdinalIgnoreCase)) return response;
-        return ApiResponse.Fail($"{error}\n{hint}", response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
+        return BackendResult.Fail($"{error}\n{hint}", response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
     }
 
-    private Task ApplyAsync(Func<Task<ApiResponse>> write)
+    private Task ApplyAsync(Func<Task<BackendResult>> write)
     {
         if (Updating || IsBusy || IsStopped) return Task.CompletedTask;
         return RunAsync(async () =>
         {
-            ApiResponse result;
+            BackendResult result;
             try { result = await write(); }
             catch { RestoreApplied(); throw; }
             if (!result.Success) RestoreApplied();
-            if (result.Success || result.Steps.Any(s => s.State == OperationStepState.Succeeded)) NotifyChanged();
+            if (result.Success || result.Steps.Any(s => s.State == BackendStepState.Succeeded)) NotifyChanged();
             await ReloadAfterWriteAsync(result);
         });
     }
@@ -157,13 +157,13 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
     protected override async Task LoadAsync()
     {
         var contextTask = ReadContextAsync();
-        var settingsTask = VmSecurityService.GetSecuritySettingsAsync(VmId);
-        var templatesTask = VmSecurityService.GetSecureBootTemplatesAsync();
+        var settingsTask = AppBackend.Current.Settings.GetSecuritySettingsAsync(VmId);
+        var templatesTask = AppBackend.Current.Settings.GetSecureBootTemplatesAsync();
         await Task.WhenAll(contextTask, settingsTask, templatesTask).WaitAsync(CancellationToken);
         var context = await contextTask;
         var settings = await settingsTask;
         var availableTemplates = await templatesTask;
-        if (!settings.HasData) throw new CoreOperationException(ApiResponse.FromFailure(settings));
+        if (!settings.HasData) throw new BackendOperationException(BackendResult.FromFailure(settings));
         if (IsStopped) return;
 
         var info = settings.Data;
@@ -171,7 +171,7 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
         Updating = true;
         try
         {
-            var workspace = VmWorkspaceService.EvaluateConditions(new VmWorkspaceConditionInput
+            var workspace = AppBackend.Current.Lifecycle.EvaluateConditions(new VmWorkspaceConditionInput
             {
                 VmId = VmId,
                 State = context.State,

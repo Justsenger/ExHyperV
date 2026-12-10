@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using ExHyperV.Services;
@@ -52,7 +53,7 @@ internal sealed unsafe partial class ConsoleFileDataObject(ConsoleRemoteFiles fi
     private const int NoAdvise = unchecked((int)0x80040003);
     private static readonly ushort Descriptor = (ushort)RegisterClipboardFormatW("FileGroupDescriptorW");
     private static readonly ushort Contents = (ushort)RegisterClipboardFormatW("FileContents");
-    private readonly byte[] descriptorBytes = ConsoleFileDescriptor.Encode(files.Entries);
+    private readonly byte[] descriptorBytes = AppBackend.Current.Console.EncodeFileDescriptors(files.Entries);
     private static readonly ShellFormat[] Formats = [
         new() { Format = Descriptor, Aspect = 1, Index = -1, Medium = 1 },
         new() { Format = Contents, Aspect = 1, Index = -1, Medium = 4 }];

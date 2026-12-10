@@ -9,6 +9,11 @@ const SESSION_KEY_PREFIX = 'exhyperv.wow.serverSession.';
 
 const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
+/**
+ * @param {unknown} obj
+ * @param {...string} names
+ * @returns {any} The value is supplied by the selected wire contract
+ */
 export function pickField(obj, ...names) {
   if (!obj || typeof obj !== 'object') return undefined;
   for (const name of names) {
@@ -147,12 +152,14 @@ function formatHttpFailure(status, body, baseUrl, actionLabel) {
   return msg || tf('{0}失败（HTTP {1}）', actionLabel, status);
 }
 
+/** @param {{onUnauthorized?: (error: Error) => void}} [hooks] */
 export function createServerClient(hooks = {}) {
   let baseUrl = '';
   let token = '';
   let sessionId = '';
   let expiresAt = '';
   let authMode = 'loopback';
+  /** @type {import('../types/contracts.js').ServerInfo | null} */
   let serverInfo = null;
   const retainedHandles = new Set();
 
@@ -223,6 +230,7 @@ export function createServerClient(hooks = {}) {
     if (!root) throw new Error(t('尚未连接到 ExHyperV.Server'));
     const hint = getBrowserConnectionHint(root);
     if (hint) throw new Error(hint);
+    /** @type {Record<string, string>} */
     const headers = { ...extraHeaders };
     const hasAcceptLang = Object.keys(headers).some((k) => k.toLowerCase() === 'accept-language');
     if (!hasAcceptLang) {
@@ -261,6 +269,7 @@ export function createServerClient(hooks = {}) {
         }
       }
       const formatted = formatHttpFailure(response.status, payload, root, `${method} ${url}`);
+      /** @type {Error & {status?: number}} */
       const error = new Error(formatted);
       error.status = response.status;
       attachStructuredErrorFields(error, payload, formatted);
@@ -279,6 +288,7 @@ export function createServerClient(hooks = {}) {
 
   async function requestJson(url, method = 'GET', body = undefined, extraHeaders = {}, overrideBaseUrl = null, signal, overrideToken = null) {
     const headers = { ...extraHeaders };
+    /** @type {RequestInit} */
     const init = { headers, signal };
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
@@ -312,11 +322,13 @@ export function createServerClient(hooks = {}) {
     return response.blob();
   }
 
+  /** @returns {Promise<import('../types/contracts.js').ServerHealth>} */
   async function probeHealth(rawUrl) {
     const normalized = normalizeServerUrl(rawUrl);
     return requestJson('/api/v1/health', 'GET', undefined, {}, normalized);
   }
 
+  /** @param {import('../types/contracts.js').ServerConnectOptions} [options] */
   async function connect({ url, password = '', rootToken = '', rememberSession = false, useStoredSession = true } = {}) {
     const normalized = normalizeServerUrl(url);
     const health = await probeHealth(normalized);
@@ -428,6 +440,7 @@ export function createServerClient(hooks = {}) {
         await cancelOperation(operationId).catch(() => {});
         throw new Error(t('操作已取消'));
       }
+      /** @type {import('../types/contracts.js').OperationStatus} */
       const status = await requestJson(`/api/v1/operations/${safeOpId}?eventLimit=50`, 'GET', undefined, {}, null, opts.signal);
       const eventItems = Array.isArray(status?.events)
         ? status.events
@@ -496,11 +509,12 @@ export function createServerClient(hooks = {}) {
     if (opts.typeArguments) body.typeArguments = opts.typeArguments;
     if (opts.methodArguments) body.methodArguments = opts.methodArguments;
 
+    /** @type {import('../types/contracts.js').CoreApiReply<unknown> | {operationId: string} | null} */
     let reply = await requestJson('/api/v1/core/call', 'POST', body, {}, null, opts.signal);
     const replySuccess = pickField(reply, 'success', 'Success');
     if (reply && reply.operationId && replySuccess === undefined && opts.waitBackground !== false) {
       try { opts.onOperationStart?.(reply.operationId); } catch {}
-      reply = await waitOperation(reply.operationId, opts.onProgress, opts);
+      reply = /** @type {import('../types/contracts.js').CoreApiReply<unknown>} */ (await waitOperation(reply.operationId, opts.onProgress, opts));
     } else if (reply?.operationId && replySuccess !== undefined && !opts.retainResult) {
       // Clean up completed synchronous operation entries asynchronously when possible
       requestJson(`/api/v1/operations/${encodeURIComponent(reply.operationId)}`, 'DELETE').catch(() => {});
@@ -564,6 +578,10 @@ export function createServerClient(hooks = {}) {
     return requestJson('/api/v1/core/set', 'POST', body);
   }
 
+  /**
+   * @param {import('../types/contracts.js').ConsoleTicketScope} [scope]
+   * @returns {Promise<import('../types/contracts.js').ConsoleTicket>}
+   */
   async function issueWsTicket(scope = {}) {
     if (!baseUrl) throw new Error(t('尚未连接到 ExHyperV.Server'));
     if (!serverInfo?.authenticationMode || serverInfo.authenticationMode === 'loopback') {
@@ -621,6 +639,7 @@ export function createServerClient(hooks = {}) {
     cancelOperation,
     waitOperation,
     getBinaryBlob,
+    /** @returns {Promise<import('../types/contracts.js').HostFsResult>} */
     hostFs: ({ path = '', kind = 'any', ext = '' } = {}, signal) => {
       const qs = new URLSearchParams();
       if (path) qs.set('path', path);
@@ -643,6 +662,7 @@ export function createServerClient(hooks = {}) {
     },
     getProp,
     setProp,
+    /** @returns {Promise<import('../types/contracts.js').ConsoleBackendDirectory>} */
     consoleBackends: (vmId) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/console/backends`, 'GET'),
     consoleDevices: (vm, kind, signal) => requestJson(`/api/v1/vms/${encodeURIComponent(vm)}/console/devices/${kind}`, 'GET', undefined, {}, null, signal),
     changeConsoleDevice: (vm, kind, action, payloadOrId) => {

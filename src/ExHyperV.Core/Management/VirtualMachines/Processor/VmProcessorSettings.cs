@@ -1,4 +1,3 @@
-using ExHyperV.Services;
 using System.Collections.Frozen;
 
 namespace ExHyperV.Models
@@ -99,7 +98,7 @@ namespace ExHyperV.Models
         /// <summary>是否向来宾公开虚拟化扩展以支持嵌套虚拟化；null 表示未取得。</summary>
         public bool? ExposeVirtualizationExtensions { get => _exposeVirtualizationExtensions; set => _exposeVirtualizationExtensions = value; }
         private bool? _exposeVirtualizationExtensions;
-        /// <summary>参见 <see cref="VmProcessorFields.EnableHostResourceProtection"/>；null 表示未取得当前值。</summary>
+        /// <summary>参见 <see cref="ExHyperV.Services.VmProcessorFields.EnableHostResourceProtection"/>。null 表示未取得当前值。</summary>
         public bool? EnableHostResourceProtection { get => _enableHostResourceProtection; set => _enableHostResourceProtection = value; }
         private bool? _enableHostResourceProtection;
         /// <summary>是否启用处理器迁移兼容；null 表示未取得。</summary>
@@ -117,10 +116,10 @@ namespace ExHyperV.Models
         /// <summary>是否向来宾隐藏推测执行侧信道漏洞的缓解控制能力；null 表示未取得。</summary>
         public bool? DisableSpeculationControls { get => _disableSpeculationControls; set => _disableSpeculationControls = value; }
         private bool? _disableSpeculationControls;
-        /// <summary>参见 <see cref="VmProcessorFields.EnablePerfmonArchPmu"/>；null 表示未取得当前值。</summary>
+        /// <summary>参见 <see cref="ExHyperV.Services.VmProcessorFields.EnablePerfmonArchPmu"/>。null 表示未取得当前值。</summary>
         public bool? EnablePerfmonArchPmu { get => _enablePerfmonArchPmu; set => _enablePerfmonArchPmu = value; }
         private bool? _enablePerfmonArchPmu;
-        /// <summary>参见 <see cref="VmProcessorFields.AllowAcountMcount"/>；null 表示未取得当前值。</summary>
+        /// <summary>参见 <see cref="ExHyperV.Services.VmProcessorFields.AllowAcountMcount"/>。null 表示未取得当前值。</summary>
         public bool? AllowAcountMcount { get => _allowAcountMcount; set => _allowAcountMcount = value; }
         private bool? _allowAcountMcount;
         /// <summary>向来宾公开的处理器品牌字符串；null 表示未取得。</summary>
@@ -162,16 +161,16 @@ namespace ExHyperV.Models
         private bool? _perfCpuIgnoreHostMaxFrequency;
 
         // ── 新增：性能监控透传（需主机 vPMU；消费 Intel 开启会拒启 0xC0350005）──
-        /// <summary>参见 <see cref="VmProcessorFields.EnablePerfmonPmu"/>；null 表示未取得当前值。</summary>
+        /// <summary>参见 <see cref="ExHyperV.Services.VmProcessorFields.EnablePerfmonPmu"/>。null 表示未取得当前值。</summary>
         public bool? EnablePerfmonPmu { get => _enablePerfmonPmu; set => _enablePerfmonPmu = value; }
         private bool? _enablePerfmonPmu;
-        /// <summary>参见 <see cref="VmProcessorFields.EnablePerfmonLbr"/>；null 表示未取得当前值。</summary>
+        /// <summary>参见 <see cref="ExHyperV.Services.VmProcessorFields.EnablePerfmonLbr"/>。null 表示未取得当前值。</summary>
         public bool? EnablePerfmonLbr { get => _enablePerfmonLbr; set => _enablePerfmonLbr = value; }
         private bool? _enablePerfmonLbr;
-        /// <summary>参见 <see cref="VmProcessorFields.EnablePerfmonPebs"/>；null 表示未取得当前值。</summary>
+        /// <summary>参见 <see cref="ExHyperV.Services.VmProcessorFields.EnablePerfmonPebs"/>。null 表示未取得当前值。</summary>
         public bool? EnablePerfmonPebs { get => _enablePerfmonPebs; set => _enablePerfmonPebs = value; }
         private bool? _enablePerfmonPebs;
-        /// <summary>参见 <see cref="VmProcessorFields.EnablePerfmonIpt"/>；null 表示未取得当前值。</summary>
+        /// <summary>参见 <see cref="ExHyperV.Services.VmProcessorFields.EnablePerfmonIpt"/>。null 表示未取得当前值。</summary>
         public bool? EnablePerfmonIpt { get => _enablePerfmonIpt; set => _enablePerfmonIpt = value; }
         private bool? _enablePerfmonIpt;
 
@@ -198,7 +197,7 @@ namespace ExHyperV.Models
         /// <summary>每个虚拟插槽的最大 NUMA 节点数量；null 表示未取得。</summary>
         public ulong? MaxNumaNodesPerSocket { get => _maxNumaNodesPerSocket; set => _maxNumaNodesPerSocket = value; }
         private ulong? _maxNumaNodesPerSocket;
-        /// <summary>参见 <see cref="VmProcessorFields.PhysicalAddressWidth"/>；null 表示未取得当前值。</summary>
+        /// <summary>参见 <see cref="ExHyperV.Services.VmProcessorFields.PhysicalAddressWidth"/>。null 表示未取得当前值。</summary>
         public uint? PhysicalAddressWidth { get => _physicalAddressWidth; set => _physicalAddressWidth = value; }
         private uint? _physicalAddressWidth;
         /// <summary>局部外设中断模式；null 表示未取得。</summary>

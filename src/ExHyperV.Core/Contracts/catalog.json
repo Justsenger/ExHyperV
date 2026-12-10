@@ -2138,7 +2138,7 @@
       ],
       "group": "host"
     },
-    "ExHyperV.Services.HostDiskReference": {
+    "ExHyperV.Models.HostDiskReference": {
       "title": "宿主磁盘身份",
       "role": "contract",
       "path": [
@@ -2226,7 +2226,7 @@
       ],
       "group": "host"
     },
-    "ExHyperV.Services.HostPartitionReference": {
+    "ExHyperV.Models.HostPartitionReference": {
       "title": "宿主分区身份",
       "role": "contract",
       "path": [
@@ -2501,7 +2501,7 @@
       ],
       "group": "host"
     },
-    "ExHyperV.Services.HyperVSchedulerType": {
+    "ExHyperV.Models.HyperVSchedulerType": {
       "title": "宿主调度器类型",
       "role": "contract",
       "path": [
@@ -2670,7 +2670,7 @@
       ],
       "group": "devices"
     },
-    "ExHyperV.Services.PcieAssignmentKind": {
+    "ExHyperV.Models.PcieAssignmentKind": {
       "title": "PCIe 设备归属类型",
       "role": "contract",
       "path": [
@@ -2714,7 +2714,7 @@
       ],
       "group": "devices"
     },
-    "ExHyperV.Services.PcieAssignmentTarget": {
+    "ExHyperV.Models.PcieAssignmentTarget": {
       "title": "PCIe 分配目标",
       "role": "contract",
       "path": [
@@ -4074,7 +4074,7 @@
       ],
       "group": "vm"
     },
-    "ExHyperV.Services.VmSecurityService.VmSecurityInfo": {
+    "ExHyperV.Models.VmSecurityInfo": {
       "title": "安全配置",
       "role": "contract",
       "path": [
@@ -5642,7 +5642,7 @@
       "group": "host",
       "readOnly": false
     },
-    "C:ExHyperV.Services.HostDiskReference": {
+    "C:ExHyperV.Models.HostDiskReference": {
       "title": "创建宿主磁盘身份对象",
       "paths": [
         [
@@ -5668,7 +5668,7 @@
       "group": "host",
       "readOnly": false
     },
-    "C:ExHyperV.Services.HostPartitionReference": {
+    "C:ExHyperV.Models.HostPartitionReference": {
       "title": "创建宿主分区身份对象",
       "paths": [
         [
@@ -6265,7 +6265,7 @@
       "group": "vm",
       "readOnly": false
     },
-    "C:ExHyperV.Services.VmSecurityService.VmSecurityInfo": {
+    "C:ExHyperV.Models.VmSecurityInfo": {
       "title": "创建安全配置对象",
       "paths": [
         [
@@ -10597,7 +10597,7 @@
       "group": "host",
       "readOnly": false
     },
-    "F:ExHyperV.Services.HyperVSchedulerType.Classic": {
+    "F:ExHyperV.Models.HyperVSchedulerType.Classic": {
       "title": "Classic",
       "paths": [
         [
@@ -10610,7 +10610,7 @@
       "group": "host",
       "readOnly": false
     },
-    "F:ExHyperV.Services.HyperVSchedulerType.Core": {
+    "F:ExHyperV.Models.HyperVSchedulerType.Core": {
       "title": "Core",
       "paths": [
         [
@@ -10623,7 +10623,7 @@
       "group": "host",
       "readOnly": false
     },
-    "F:ExHyperV.Services.HyperVSchedulerType.Root": {
+    "F:ExHyperV.Models.HyperVSchedulerType.Root": {
       "title": "Root",
       "paths": [
         [
@@ -10636,7 +10636,7 @@
       "group": "host",
       "readOnly": false
     },
-    "F:ExHyperV.Services.HyperVSchedulerType.Unknown": {
+    "F:ExHyperV.Models.HyperVSchedulerType.Unknown": {
       "title": "Unknown",
       "paths": [
         [
@@ -10740,7 +10740,7 @@
       "group": "devices",
       "readOnly": false
     },
-    "F:ExHyperV.Services.PcieAssignmentKind.Host": {
+    "F:ExHyperV.Models.PcieAssignmentKind.Host": {
       "title": "Host",
       "paths": [
         [
@@ -10753,7 +10753,7 @@
       "group": "devices",
       "readOnly": false
     },
-    "F:ExHyperV.Services.PcieAssignmentKind.Unassigned": {
+    "F:ExHyperV.Models.PcieAssignmentKind.Unassigned": {
       "title": "Unassigned",
       "paths": [
         [
@@ -10766,7 +10766,7 @@
       "group": "devices",
       "readOnly": false
     },
-    "F:ExHyperV.Services.PcieAssignmentKind.VirtualMachine": {
+    "F:ExHyperV.Models.PcieAssignmentKind.VirtualMachine": {
       "title": "VirtualMachine",
       "paths": [
         [
@@ -17017,7 +17017,7 @@
       "group": "host",
       "readOnly": false
     },
-    "M:ExHyperV.Services.HostDiskService.AssignPartitionDriveLetterAsync(ExHyperV.Services.HostPartitionReference,System.Char)": {
+    "M:ExHyperV.Services.HostDiskService.AssignPartitionDriveLetterAsync(ExHyperV.Models.HostPartitionReference,System.Char)": {
       "title": "添加分区盘符",
       "paths": [
         [
@@ -17082,7 +17082,7 @@
       "group": "host",
       "readOnly": true
     },
-    "M:ExHyperV.Services.HostDiskService.GetPartitionReferenceAsync(ExHyperV.Services.HostDiskReference,System.Int32)": {
+    "M:ExHyperV.Services.HostDiskService.GetPartitionReferenceAsync(ExHyperV.Models.HostDiskReference,System.Int32)": {
       "title": "分区身份",
       "paths": [
         [
@@ -17121,7 +17121,7 @@
       "group": "host",
       "readOnly": false
     },
-    "M:ExHyperV.Services.HostDiskService.RemovePartitionAccessPathAsync(ExHyperV.Services.HostPartitionReference,System.Char)": {
+    "M:ExHyperV.Services.HostDiskService.RemovePartitionAccessPathAsync(ExHyperV.Models.HostPartitionReference,System.Char)": {
       "title": "移除分区盘符",
       "paths": [
         [
@@ -17147,7 +17147,7 @@
       "group": "host",
       "readOnly": false
     },
-    "M:ExHyperV.Services.HostDiskService.SetDiskOfflineStatusAsync(ExHyperV.Services.HostDiskReference,System.Boolean)": {
+    "M:ExHyperV.Services.HostDiskService.SetDiskOfflineStatusAsync(ExHyperV.Models.HostDiskReference,System.Boolean)": {
       "title": "磁盘联机状态",
       "paths": [
         [
@@ -17160,7 +17160,7 @@
       "group": "host",
       "readOnly": false
     },
-    "M:ExHyperV.Services.HostDiskService.SetDiskReadOnlyAsync(ExHyperV.Services.HostDiskReference,System.Boolean)": {
+    "M:ExHyperV.Services.HostDiskService.SetDiskReadOnlyAsync(ExHyperV.Models.HostDiskReference,System.Boolean)": {
       "title": "磁盘只读状态",
       "paths": [
         [
@@ -17368,7 +17368,7 @@
       "group": "host",
       "readOnly": false
     },
-    "M:ExHyperV.Services.HostPcieService.ExecutePCIeOperationAsync(ExHyperV.Services.PcieAssignmentTarget,ExHyperV.Services.PcieAssignmentTarget,System.String,System.String,System.IProgress{System.String})": {
+    "M:ExHyperV.Services.HostPcieService.ExecutePCIeOperationAsync(ExHyperV.Models.PcieAssignmentTarget,ExHyperV.Models.PcieAssignmentTarget,System.String,System.String,System.IProgress{System.String})": {
       "title": "设备分配与归还",
       "paths": [
         [
@@ -17852,7 +17852,7 @@
       "group": "host",
       "readOnly": true
     },
-    "M:ExHyperV.Services.HyperVSchedulerService.SetSchedulerTypeAsync(ExHyperV.Services.HyperVSchedulerType)": {
+    "M:ExHyperV.Services.HyperVSchedulerService.SetSchedulerTypeAsync(ExHyperV.Models.HyperVSchedulerType)": {
       "title": "设置启动调度器配置",
       "paths": [
         [
@@ -18215,7 +18215,7 @@
       "group": "utilities",
       "readOnly": false
     },
-    "M:ExHyperV.Services.PcieAssignmentSession.#ctor(ExHyperV.Models.PcieDeviceInfo,System.Collections.Generic.IEnumerable{ExHyperV.Models.PcieDeviceInfo},ExHyperV.Services.PcieAssignmentTarget)": {
+    "M:ExHyperV.Services.PcieAssignmentSession.#ctor(ExHyperV.Models.PcieDeviceInfo,System.Collections.Generic.IEnumerable{ExHyperV.Models.PcieDeviceInfo},ExHyperV.Models.PcieAssignmentTarget)": {
       "title": "创建PCIe 分配流程对象",
       "paths": [
         [
@@ -18241,7 +18241,7 @@
       "group": "devices",
       "readOnly": false
     },
-    "M:ExHyperV.Services.PcieAssignmentTarget.Equals(ExHyperV.Services.PcieAssignmentTarget)": {
+    "M:ExHyperV.Models.PcieAssignmentTarget.Equals(ExHyperV.Models.PcieAssignmentTarget)": {
       "title": "比较设备归属",
       "paths": [
         [
@@ -18254,7 +18254,7 @@
       "group": "devices",
       "readOnly": false
     },
-    "M:ExHyperV.Services.PcieAssignmentTarget.ForVirtualMachine(System.Guid,System.String)": {
+    "M:ExHyperV.Models.PcieAssignmentTarget.ForVirtualMachine(System.Guid,System.String)": {
       "title": "创建虚拟机分配目标",
       "paths": [
         [
@@ -18267,7 +18267,7 @@
       "group": "devices",
       "readOnly": false
     },
-    "M:ExHyperV.Services.PcieAssignmentTarget.GetHashCode": {
+    "M:ExHyperV.Models.PcieAssignmentTarget.GetHashCode": {
       "title": "计算归属哈希值",
       "paths": [
         [
@@ -20422,7 +20422,7 @@
       "group": "vm",
       "readOnly": false
     },
-    "M:ExHyperV.Services.VmSecurityService.GetModificationCondition(System.Int32,ExHyperV.Models.VmState,ExHyperV.Services.VmSecurityService.VmSecurityInfo,ExHyperV.Services.VmSecurityService.Setting)": {
+    "M:ExHyperV.Services.VmSecurityService.GetModificationCondition(System.Int32,ExHyperV.Models.VmState,ExHyperV.Models.VmSecurityInfo,ExHyperV.Services.VmSecurityService.Setting)": {
       "title": "评估修改条件",
       "paths": [
         [
@@ -30635,7 +30635,7 @@
       "group": "host",
       "readOnly": true
     },
-    "P:ExHyperV.Services.HostDiskReference.Number": {
+    "P:ExHyperV.Models.HostDiskReference.Number": {
       "title": "编号",
       "paths": [
         [
@@ -30648,7 +30648,7 @@
       "group": "host",
       "readOnly": true
     },
-    "P:ExHyperV.Services.HostDiskReference.SerialNumber": {
+    "P:ExHyperV.Models.HostDiskReference.SerialNumber": {
       "title": "序列号",
       "paths": [
         [
@@ -30661,7 +30661,7 @@
       "group": "host",
       "readOnly": true
     },
-    "P:ExHyperV.Services.HostDiskReference.SizeBytes": {
+    "P:ExHyperV.Models.HostDiskReference.SizeBytes": {
       "title": "容量",
       "paths": [
         [
@@ -30674,7 +30674,7 @@
       "group": "host",
       "readOnly": true
     },
-    "P:ExHyperV.Services.HostDiskReference.UniqueId": {
+    "P:ExHyperV.Models.HostDiskReference.UniqueId": {
       "title": "唯一标识",
       "paths": [
         [
@@ -30882,7 +30882,7 @@
       "group": "host",
       "readOnly": true
     },
-    "P:ExHyperV.Services.HostPartitionReference.Disk": {
+    "P:ExHyperV.Models.HostPartitionReference.Disk": {
       "title": "所属磁盘",
       "paths": [
         [
@@ -30895,7 +30895,7 @@
       "group": "host",
       "readOnly": true
     },
-    "P:ExHyperV.Services.HostPartitionReference.ObjectId": {
+    "P:ExHyperV.Models.HostPartitionReference.ObjectId": {
       "title": "对象标识",
       "paths": [
         [
@@ -30908,7 +30908,7 @@
       "group": "host",
       "readOnly": true
     },
-    "P:ExHyperV.Services.HostPartitionReference.PartitionGuid": {
+    "P:ExHyperV.Models.HostPartitionReference.PartitionGuid": {
       "title": "分区 GUID",
       "paths": [
         [
@@ -30921,7 +30921,7 @@
       "group": "host",
       "readOnly": true
     },
-    "P:ExHyperV.Services.HostPartitionReference.PartitionNumber": {
+    "P:ExHyperV.Models.HostPartitionReference.PartitionNumber": {
       "title": "分区编号",
       "paths": [
         [
@@ -31777,7 +31777,7 @@
       "group": "devices",
       "readOnly": false
     },
-    "P:ExHyperV.Services.PcieAssignmentTarget.Host": {
+    "P:ExHyperV.Models.PcieAssignmentTarget.Host": {
       "title": "目标地址",
       "paths": [
         [
@@ -31790,7 +31790,7 @@
       "group": "devices",
       "readOnly": false
     },
-    "P:ExHyperV.Services.PcieAssignmentTarget.Kind": {
+    "P:ExHyperV.Models.PcieAssignmentTarget.Kind": {
       "title": "类别",
       "paths": [
         [
@@ -31803,7 +31803,7 @@
       "group": "devices",
       "readOnly": false
     },
-    "P:ExHyperV.Services.PcieAssignmentTarget.Unassigned": {
+    "P:ExHyperV.Models.PcieAssignmentTarget.Unassigned": {
       "title": "未分配状态",
       "paths": [
         [
@@ -31816,7 +31816,7 @@
       "group": "devices",
       "readOnly": false
     },
-    "P:ExHyperV.Services.PcieAssignmentTarget.VirtualMachineId": {
+    "P:ExHyperV.Models.PcieAssignmentTarget.VirtualMachineId": {
       "title": "虚拟机标识",
       "paths": [
         [
@@ -31829,7 +31829,7 @@
       "group": "devices",
       "readOnly": false
     },
-    "P:ExHyperV.Services.PcieAssignmentTarget.VirtualMachineName": {
+    "P:ExHyperV.Models.PcieAssignmentTarget.VirtualMachineName": {
       "title": "虚拟机名称",
       "paths": [
         [
@@ -35188,7 +35188,7 @@
       "group": "vm",
       "readOnly": false
     },
-    "P:ExHyperV.Services.VmSecurityService.VmSecurityInfo.EncryptEnabled": {
+    "P:ExHyperV.Models.VmSecurityInfo.EncryptEnabled": {
       "title": "保存状态及迁移流量加密",
       "paths": [
         [
@@ -35201,7 +35201,7 @@
       "group": "vm",
       "readOnly": false
     },
-    "P:ExHyperV.Services.VmSecurityService.VmSecurityInfo.SecureBootEnabled": {
+    "P:ExHyperV.Models.VmSecurityInfo.SecureBootEnabled": {
       "title": "安全启动",
       "paths": [
         [
@@ -35214,7 +35214,7 @@
       "group": "vm",
       "readOnly": false
     },
-    "P:ExHyperV.Services.VmSecurityService.VmSecurityInfo.SecureBootTemplateId": {
+    "P:ExHyperV.Models.VmSecurityInfo.SecureBootTemplateId": {
       "title": "安全启动模板",
       "paths": [
         [
@@ -35227,7 +35227,7 @@
       "group": "vm",
       "readOnly": false
     },
-    "P:ExHyperV.Services.VmSecurityService.VmSecurityInfo.Shielded": {
+    "P:ExHyperV.Models.VmSecurityInfo.Shielded": {
       "title": "屏蔽虚拟机",
       "paths": [
         [
@@ -35240,7 +35240,7 @@
       "group": "vm",
       "readOnly": false
     },
-    "P:ExHyperV.Services.VmSecurityService.VmSecurityInfo.TpmEnabled": {
+    "P:ExHyperV.Models.VmSecurityInfo.TpmEnabled": {
       "title": "虚拟 TPM",
       "paths": [
         [

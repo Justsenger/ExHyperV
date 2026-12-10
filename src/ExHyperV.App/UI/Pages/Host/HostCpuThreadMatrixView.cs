@@ -1,8 +1,8 @@
+using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
-using ExHyperV.Services;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -271,7 +271,7 @@ internal sealed partial class HostCpuThreadMatrixView : UserControl
 
             int socketIdx = snap?.SocketIndex ?? 0;
             int numaIdx = snap?.NumaNode ?? 0;
-            CpuCoreType coreType = snap?.CoreType ?? HyperVCpuMonitorService.GetCoreType(lp);
+            CpuCoreType coreType = snap?.CoreType ?? AppBackend.Current.Host.GetCoreType(lp);
 
             var slices = new List<SegmentData>();
             if (snap is { Sample.IsValid: true })

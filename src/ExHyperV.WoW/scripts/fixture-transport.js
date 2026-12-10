@@ -1,9 +1,4 @@
-/* Authoritative C#-exported workspace fixture transport for ExHyperV.WoW Demo mode.
- * Loads src/ExHyperV.Core/Contracts/Fixtures/workspace-fixtures.json identically in
- * both Vite/Astro browser bundles and Node ESM test runners. DOM-free.
- */
-
-import workspaceFixturesBundle from '../../ExHyperV.Core/Contracts/Fixtures/workspace-fixtures.json' with { type: 'json' };
+import workspaceFixturesBundle from '../data/workspace-fixtures.js';
 import { t, tf, tk } from './i18n.js';
 import {
   formatBinaryBytes,

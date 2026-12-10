@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
@@ -99,7 +100,7 @@ internal sealed unsafe partial class ConsoleVirtualFileSource : IDisposable
             }
 
             ConsoleFileDescriptor[] entries;
-            try { entries = ConsoleFileDescriptor.Decode(rawDescriptor); }
+            try { entries = AppBackend.Current.Console.DecodeFileDescriptors(rawDescriptor); }
             catch (Exception)
             {
                 ready.TrySetResult(null);
@@ -117,7 +118,7 @@ internal sealed unsafe partial class ConsoleVirtualFileSource : IDisposable
             ConsoleLocalFiles localFiles;
             try
             {
-                localFiles = ConsoleLocalFiles.FromVirtual(entries, source.Read, source);
+                localFiles = AppBackend.Current.Console.CaptureVirtualFiles(entries, source.Read, source);
             }
             catch (Exception ex)
             {

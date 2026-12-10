@@ -1,7 +1,7 @@
+using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.Models;
-using ExHyperV.Services;
 using Microsoft.UI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Text;
@@ -972,7 +972,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         }
         else if (focused)
         {
-            selectedNodeId = (switches.FirstOrDefault(b => SwitchConfigurationRules.IsDefaultSwitch(b.Switch!.Id)) ?? switches.FirstOrDefault())?.Id;
+            selectedNodeId = (switches.FirstOrDefault(b => AppBackend.Current.Host.IsDefaultSwitch(b.Switch!.Id)) ?? switches.FirstOrDefault())?.Id;
         }
         keyboardNode = hoveredNodeId = hoverSuppressedNodeId = null;
         ApplyFocusVisuals();

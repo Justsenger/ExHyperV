@@ -80,7 +80,7 @@ internal static class ConfigurationRuleChecks
             && !VmMmioService.CanEdit(true) && VmMmioService.CanEdit(false),
             "Memory/MMIO capabilities: presentation and service share the original runtime gates");
 
-        var unshielded = new VmSecurityService.VmSecurityInfo(true, "template", true, false, false);
+        var unshielded = new VmSecurityInfo(true, "template", true, false, false);
         var shielded = unshielded with { Shielded = true };
         check(VmSecurityService.GetSettingError(2, VmState.PoweredOff, unshielded, VmSecurityService.Setting.SecureBootTemplate) == null,
             "Security rules: TPM presence does not invent a secure-boot-template lock");

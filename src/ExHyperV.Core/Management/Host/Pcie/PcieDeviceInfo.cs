@@ -1,5 +1,3 @@
-using ExHyperV.Services;
-
 namespace ExHyperV.Models
 {
     /// <summary>宿主机当前在位观测到的复合 PCIe 非 PCI 硬件子设备摘要。</summary>
@@ -59,14 +57,7 @@ namespace ExHyperV.Models
         /// </fielddoc>
         public string Vendor { get; init; } = string.Empty;
 
-        /// <summary>设备当前归属的宿主、虚拟机或未分配状态。实际转移通过 HostPcieService 执行。</summary>
-        public PcieAssignmentTarget Assignment { get => _assignment; set => _assignment = value; }
-        private PcieAssignmentTarget _assignment = PcieAssignmentTarget.Unassigned;
-
-        internal string Status
-        {
-            get => Assignment.ToInternalStatus();
-            set => Assignment = PcieAssignmentTarget.FromInternalStatus(value);
-        }
+        /// <summary>设备当前归属的宿主、虚拟机或未分配状态。实际转移通过 PCIe 管理服务执行。</summary>
+        public PcieAssignmentTarget Assignment { get; set; } = PcieAssignmentTarget.Unassigned;
     }
 }

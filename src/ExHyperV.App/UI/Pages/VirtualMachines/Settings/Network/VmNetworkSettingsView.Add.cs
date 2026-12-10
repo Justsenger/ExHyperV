@@ -1,10 +1,11 @@
+using ExHyperV.App.Backend;
+using ExHyperV.App.UI.Shared;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -24,7 +25,7 @@ public sealed partial class VmNetworkSettingsView
     {
         get
         {
-            var condition = VmNetworkService.GetAddAdapterModificationCondition(generation, isLegacy: true, hasStaticMac: false, power);
+            var condition = AppBackend.Current.Settings.GetAddAdapterModificationCondition(generation, isLegacy: true, hasStaticMac: false, power);
             return condition.CanModify ? null : CoreMessageResolver.ResolveConditionReason(condition);
         }
     }
@@ -61,11 +62,11 @@ public sealed partial class VmNetworkSettingsView
         foreach (var divider in ((StackPanel)group.Child).Children.OfType<Border>()) divider.Margin = new Thickness(0);
         page.Children.Add(group);
         var busy = new ProgressRing { Width = 18, Height = 18, IsActive = false, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
-        var addCond = VmNetworkService.GetAddAdapterModificationCondition(generation, addLegacy, form.IsStaticMac, power);
+        var addCond = AppBackend.Current.Settings.GetAddAdapterModificationCondition(generation, addLegacy, form.IsStaticMac, power);
         var submit = Command(L10n.Get("Pcie_Add"), async () => await RunAsync(async () =>
         {
             if (!CanWrite) return;
-            var currentCond = VmNetworkService.GetAddAdapterModificationCondition(generation, addLegacy, form.IsStaticMac, power);
+            var currentCond = AppBackend.Current.Settings.GetAddAdapterModificationCondition(generation, addLegacy, form.IsStaticMac, power);
             if (!currentCond.CanModify)
             {
                 ShowError(CoreMessageResolver.ResolveConditionReason(currentCond));
@@ -74,10 +75,10 @@ public sealed partial class VmNetworkSettingsView
             string? mac = form.IsStaticMac ? RequireStaticMac(form.MacAddress) : null;
             Guid? targetSwitch = addSwitchId;
             string success = targetSwitch is Guid id ? L10n.Format("Net_AddedConnected", switches[id]) : L10n.Get("Net_AddedDisconnected");
-            VmNetworkAdapterCreationResult result;
+            NetworkAdapterCreationOutcome result;
             busy.Visibility = Visibility.Visible;
             busy.IsActive = true;
-            try { result = await VmNetworkService.AddNetworkAdapterAsync(VmId, targetSwitch, targetSwitch.HasValue, mac, addLegacy); }
+            try { result = await AppBackend.Current.Settings.AddNetworkAdapterAsync(VmId, targetSwitch, targetSwitch.HasValue, mac, addLegacy); }
             finally { busy.IsActive = false; busy.Visibility = Visibility.Collapsed; }
             if (result.Success && result.DeviceId is Guid createdId) CardExpansion.ExpandNew(VmId, createdId);
             string? cleanMainError = string.IsNullOrWhiteSpace(result.Error)
@@ -91,7 +92,7 @@ public sealed partial class VmNetworkSettingsView
                     L10n.Format("Net_RetainedAdapter", string.Join(", ", result.RetainedDeviceIds)) }.Where(s => !string.IsNullOrWhiteSpace(s)));
             bool uncertain = result.AdapterState == VmNetworkAdapterCreationState.Unknown ||
                 result.InitializationState == VmNetworkAdapterInitializationState.Unknown;
-            await FinishWriteAsync(success, error, uncertain ? ApiErrorKind.OutcomeUnknown : result.ErrorKind);
+            await FinishWriteAsync(success, error, uncertain ? BackendErrorKind.OutcomeUnknown : result.ErrorKind);
             ScrollToTop();
         }), accent: true, enabled: CanWrite && addCond.CanModify);
         var actions = Actions(busy, Command(L10n.Get("Pcie_Back"), BackToList), submit);
@@ -171,7 +172,7 @@ public sealed partial class VmNetworkSettingsView
         return PortSetting(L10n.Get("Net_VirtualSwitch"), help, combo, combo.IsEnabled ? null : noSwitch);
     }
 
-    private string RequireStaticMac(string text) => VmNetworkService.NormalizeStaticMac(text)
+    private string RequireStaticMac(string text) => NetworkAddressUtility.NormalizeStaticMac(text)
         ?? throw new ArgumentException(addMacExample == null ? L10n.Get("Net_InvalidStaticMac")
             : L10n.Format("Net_InvalidStaticMacExample", addMacExample));
 
@@ -226,7 +227,7 @@ public sealed partial class VmNetworkSettingsView
 
     private static string FormatMac(string address)
     {
-        string? normalized = VmNetworkService.NormalizeStaticMac(address);
+        string? normalized = NetworkAddressUtility.NormalizeStaticMac(address);
         return normalized == null ? address : string.Join(":", normalized.Chunk(2).Select(pair => new string(pair)));
     }
 
@@ -264,7 +265,7 @@ public sealed partial class VmNetworkSettingsView
         };
         input.LostFocus += (_, _) =>
         {
-            if (MacLock == null && VmNetworkService.NormalizeStaticMac(input.Text) is string valid) input.Text = FormatMac(valid);
+            if (MacLock == null && NetworkAddressUtility.NormalizeStaticMac(input.Text) is string valid) input.Text = FormatMac(valid);
         };
         toggle.Toggled += (_, _) =>
         {

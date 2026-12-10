@@ -1,5 +1,7 @@
 using System.Security.Principal;
 using ExHyperV.ConsoleIpc;
+using ExHyperV.App.Backend;
+using ExHyperV.App.Backend.Local;
 using ExHyperV.Services;
 
 namespace ExHyperV.App.UI.Shared.ConsoleHost;
@@ -12,7 +14,7 @@ internal sealed class ConsoleIpcHostConnector(ConsoleIpcClient client) : IConsol
         return identity.User?.Value ?? throw new UnauthorizedAccessException();
     });
 
-    public string BackendId => ConsoleExtensionCatalog.External;
+    public string BackendId => ConsoleBackendIds.External;
     public event Action<Guid>? SnapshotChanged { add => client.SnapshotChanged += value; remove => client.SnapshotChanged -= value; }
     public ConsoleExtensionSnapshot Inspect(Guid vmId) => client.Inspect(vmId, Subject.Value).Snapshot;
     public async Task<ConsoleExtensionSnapshot> InspectForConnectionAsync(Guid vmId, CancellationToken token) =>

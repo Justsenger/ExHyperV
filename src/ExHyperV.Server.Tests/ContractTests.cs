@@ -189,7 +189,7 @@ public sealed class ContractTests
             new ExHyperV.Models.VmStorageAttachment(),
             new ExHyperV.Models.VmGpuAssignment { Name = "gpu" },
             new ExHyperV.Models.BootOrderItem { Name = "boot" },
-            ExHyperV.Services.PcieAssignmentTarget.Host
+            ExHyperV.Models.PcieAssignmentTarget.Host
         };
         foreach (var item in models)
         {

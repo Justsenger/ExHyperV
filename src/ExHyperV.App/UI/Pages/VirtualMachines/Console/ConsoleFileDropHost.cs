@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.ComponentModel;
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
@@ -83,7 +84,7 @@ internal sealed unsafe partial class ConsoleFileDropHost : IDisposable
     {
         using var identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Query | TokenAccessLevels.Duplicate);
         if (ReadTokenValue(identity.AccessToken, TokenElevation) == 0)
-            return ConsoleLocalFiles.Capture(paths, token);
+            return AppBackend.Current.Console.CaptureLocalFiles(paths, token);
 
         nint shell = GetShellWindow();
         if (shell == 0 || GetWindowThreadProcessId(shell, out var pid) == 0) throw new IOException();
@@ -122,7 +123,7 @@ internal sealed unsafe partial class ConsoleFileDropHost : IDisposable
         var policy = ResolveCapturePolicy(true, ReadTokenValue(access, TokenElevation) != 0,
             ReadTokenValue(access, TokenElevationType), shellIsSystem);
         if (policy != CaptureTokenPolicy.ImpersonateShell) throw new UnauthorizedAccessException();
-        return WindowsIdentity.RunImpersonated(access, () => ConsoleLocalFiles.Capture(paths, token));
+        return WindowsIdentity.RunImpersonated(access, () => AppBackend.Current.Console.CaptureLocalFiles(paths, token));
     }
 
     private static int ReadTokenValue(SafeAccessTokenHandle token, int kind)

@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Settings.Gpu;
@@ -11,7 +12,6 @@ using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml;
@@ -956,9 +956,9 @@ public sealed partial class VmDashboardView
             if (cache != null) row = await cache.LoadDetailsAsync(id, token);
             else
             {
-                var query = new VmQueryService();
+                var query = AppBackend.Current.Query.CreateScope();
                 var queryTask = Task.Run(() => query.QueryAsync(new VmQueryRequest(ConfigurationFields, (Guid[])[id]), token), token);
-                ApiResponse<VmQueryResult> result;
+                BackendResult<VmQueryResult> result;
                 try
                 {
                     result = await queryTask.WaitAsync(token);

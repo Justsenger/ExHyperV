@@ -17,6 +17,7 @@ import {
   esc,
   getHostColorOrderMode,
   getHostColorSchemeKey,
+  getMockVmName,
   getHostUiThemeMode,
   hostRuntime,
   hostState,
@@ -276,8 +277,7 @@ export function setHostOverviewCandidate(payloadOrPlacement) {
       hostState.activeTab = 'overview';
       hostState.overviewResource = 'cpu';
       if ((!hostState.selectedLedVms || hostState.selectedLedVms.length === 0) && !hostState.hoveredLedVm) {
-        const firstVm = getMockRunningVms(hostState.mockVmCount)[0];
-        hostState.selectedLedVms = [firstVm ? firstVm.name : '__host__'];
+        hostState.selectedLedVms = [getMockVmName(0)];
       }
     }
     if (payloadOrPlacement.mockPreset && HOST_MOCK_PRESETS[payloadOrPlacement.mockPreset]) {
@@ -570,7 +570,7 @@ export function renderHostPage() {
     ${toastHtml}
   `;
 
-  if (focusedNode) page.querySelector(`[data-topo-node="${CSS.escape(focusedNode)}"]`)?.focus({ preventScroll: true });
+  if (focusedNode) (/** @type {HTMLElement} */ (page.querySelector(`[data-topo-node="${CSS.escape(focusedNode)}"]`)))?.focus({ preventScroll: true });
   savedScrolls.forEach((entry) => {
     if (!entry) return;
     const el = page.querySelector?.(entry.sel);
@@ -904,7 +904,7 @@ export function isUserInteractingInHostPage() {
       tag === 'INPUT' ||
       tag === 'TEXTAREA' ||
       tag === 'SELECT' ||
-      active.isContentEditable === true ||
+      (/** @type {HTMLElement} */ (active)).isContentEditable === true ||
       editableAttr === '' ||
       editableAttr === 'true'
     ) {

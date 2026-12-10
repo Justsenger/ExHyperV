@@ -4,7 +4,6 @@ using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 #endif

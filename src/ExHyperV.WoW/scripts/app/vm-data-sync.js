@@ -35,7 +35,7 @@ export function createVmDataSync(appCtx) {
         tag === 'INPUT' ||
         tag === 'TEXTAREA' ||
         tag === 'SELECT' ||
-        active.isContentEditable === true ||
+        (/** @type {HTMLElement} */ (active)).isContentEditable === true ||
         editableAttr === '' ||
         editableAttr === 'true'
       ) {

@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Schema;
@@ -5,7 +6,6 @@ using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml;
 using Windows.Storage;
@@ -26,7 +26,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
 
     private bool Offline => power == VmState.PoweredOff;
     private VmWorkspaceConditionsSnapshot EvaluateWorkspace(bool? bindAvail = null, bool? vbsAvail = null, bool? migAvail = null) =>
-        VmWorkspaceService.EvaluateConditions(new VmWorkspaceConditionInput
+        AppBackend.Current.Lifecycle.EvaluateConditions(new VmWorkspaceConditionInput
         {
             VmId = VmId,
             State = power,
@@ -89,12 +89,12 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
         return button;
     }
 
-    private async Task ApplyAsync(Task<ApiResponse> write) => await FinishWriteAsync(await write);
+    private async Task ApplyAsync(Task<BackendResult> write) => await FinishWriteAsync(await write);
 
-    private async Task FinishWriteAsync(ApiResponse result)
+    private async Task FinishWriteAsync(BackendResult result)
     {
         SettingsCache.Invalidate(VmId, VmSettingsCache.VtpmState);
-        if (result.Success || result.Steps.Any(s => s.State == OperationStepState.Succeeded)) NotifyChanged();
+        if (result.Success || result.Steps.Any(s => s.State == BackendStepState.Succeeded)) NotifyChanged();
         await ReloadAfterWriteAsync(result);
     }
 
@@ -113,7 +113,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
         return base.StopAsync();
     }
 
-    private Task ReissueAsync() => ApplyAsync(VmSecurityService.ReissueLocalKeyProtectorAsync(VmId));
+    private Task ReissueAsync() => ApplyAsync(AppBackend.Current.Settings.ReissueLocalKeyProtectorAsync(VmId));
 
     private void BuildOverview()
     {
@@ -153,7 +153,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             confirmDisable = false;
             await RunAsync(async () =>
             {
-                try { await ApplyAsync(VmSecurityService.SetTpmAsync(VmId, true)); }
+                try { await ApplyAsync(AppBackend.Current.Settings.SetTpmAsync(VmId, true)); }
                 catch
                 {
                     if (!IsStopped)
@@ -189,7 +189,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             confirm.Click += async (_, _) =>
             {
                 confirmDisable = false;
-                await RunAsync(() => ApplyAsync(VmSecurityService.SetTpmAsync(VmId, false)));
+                await RunAsync(() => ApplyAsync(AppBackend.Current.Settings.SetTpmAsync(VmId, false)));
             };
 
             string warningText = info?.EncryptEnabled == true
@@ -284,7 +284,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             this,
             L10n.Get("Vtpm_UndoChange"),
             L10n.Get("Vtpm_RestoreHelp"),
-            Command(L10n.Get("Vtpm_Restore"), () => ApplyAsync(VmSecurityService.RestorePreviousKeyProtectorAsync(VmId)), canRestore),
+            Command(L10n.Get("Vtpm_Restore"), () => ApplyAsync(AppBackend.Current.Settings.RestorePreviousKeyProtectorAsync(VmId)), canRestore),
             enabled: canRestore,
             disabledTooltip: CanManageKeys ? L10n.Get("Vtpm_NoPreviousKey") : keyLockTip));
 
@@ -323,7 +323,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             {
                 revoke = Command(
                     L10n.Get("Common_Remove"),
-                    () => ApplyAsync(VmSecurityService.RevokeHostAccessAsync(VmId, host.SigningThumbprint, host.EncryptionThumbprint)),
+                    () => ApplyAsync(AppBackend.Current.Settings.RevokeHostAccessAsync(VmId, host.SigningThumbprint, host.EncryptionThumbprint)),
                     canGrant && !host.IsOwner);
                 revoke.Padding = new Thickness(10, 3, 10, 4);
                 revoke.MinHeight = 26;
@@ -400,7 +400,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
     private async Task ExportAsync()
     {
         string? path = await StoragePickers.SaveAsync($"{Environment.MachineName}-Guardian.xml", L10n.Get("Vtpm_HostCertificate"), ".xml", ".cer", ".crt");
-        if (path != null && !IsStopped) await ApplyAsync(VmSecurityService.ExportLocalGuardianAsync(VmId, path));
+        if (path != null && !IsStopped) await ApplyAsync(AppBackend.Current.Settings.ExportLocalGuardianAsync(VmId, path));
     }
 
     private async Task ImportAsync()
@@ -422,8 +422,8 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             if (await ShowDialogAsync(dialog) != ContentDialogResult.Primary || IsStopped) return;
             password = input.Password;
         }
-        var grant = await VmSecurityService.GrantHostAccessAsync(VmId, path, password);
-        if (grant.DiagnosticCode == CoreErrorCode.GuardianMetadataRequired && !IsStopped)
+        var grant = await AppBackend.Current.Settings.GrantHostAccessAsync(VmId, path, password);
+        if (grant.DiagnosticCode == BackendDiagnosticCodes.GuardianMetadataRequired && !IsStopped)
         {
             var explain = new ContentDialog
             {
@@ -436,7 +436,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             if (await ShowDialogAsync(explain) != ContentDialogResult.Primary || IsStopped) return;
             var metadata = await StoragePickers.OpenAsync(".xml");
             if (metadata == null || IsStopped) return;
-            grant = await VmSecurityService.GrantHostAccessAsync(VmId, path, password, metadata);
+            grant = await AppBackend.Current.Settings.GrantHostAccessAsync(VmId, path, password, metadata);
         }
         await FinishWriteAsync(grant);
     }
@@ -544,7 +544,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             bool nextValue = toggle.IsOn;
             await RunAsync(async () =>
             {
-                try { await ApplyAsync(VmSecurityService.SetVtpmPolicyAsync(VmId, policy, nextValue)); }
+                try { await ApplyAsync(AppBackend.Current.Settings.SetVtpmPolicyAsync(VmId, policy, nextValue)); }
                 catch
                 {
                     if (!IsStopped)

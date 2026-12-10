@@ -1,8 +1,7 @@
+using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
-using ExHyperV.ConsoleIpc;
 using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
 using ExHyperV.App.UI.Shared.Appearance;
-using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
@@ -112,15 +111,15 @@ public sealed partial class ConsoleWindow
         Tip(CapsuleZoom, zoomTip);
         string modeText = L10n.Get(displayedBackend switch
         {
-            ConsoleExtensionCatalog.External => "Settings_SuperSession", "RdpEnhanced" => "Settings_Enhanced", _ => "Settings_Basic"
+            ConsoleBackendIds.External => "Settings_SuperSession", "RdpEnhanced" => "Settings_Enhanced", _ => "Settings_Basic"
         });
         SessionMode.IsEnabled = CapsuleMode.IsEnabled = running && !disabled;
         SessionModeLabel.Text = CapsuleModeLabel.Text = modeText;
         Tip(SessionMode, L10n.Get("Console_SessionMode") + " / " + modeText);
         Tip(CapsuleMode, L10n.Get("Console_SessionMode") + " / " + modeText);
-        CapsuleMode.Background = displayedBackend is "RdpEnhanced" or ConsoleExtensionCatalog.External ? SelectedFill : null;
-        bool external = sessionState.ActiveBackend == ConsoleExtensionCatalog.External;
-        bool basic = sessionState.ActiveBackend == ConsoleService.RdpBasicBackendId;
+        CapsuleMode.Background = displayedBackend is "RdpEnhanced" or ConsoleBackendIds.External ? SelectedFill : null;
+        bool external = sessionState.ActiveBackend == ConsoleBackendIds.External;
+        bool basic = sessionState.ActiveBackend == ConsoleBackendIds.RdpBasic;
         Audio.IsEnabled = CapsuleAudio.IsEnabled = connected && playback != null;
         AudioIcon.Glyph = CapsuleAudioIcon.Glyph = PlaybackMuted ? "\uEB4B" : "\uEB43";
         Audio.Background = CapsuleAudio.Background = null;
@@ -443,10 +442,10 @@ public sealed partial class ConsoleWindow
 
     private IConsoleDisplayModes? DisplayModes => connection as IConsoleDisplayModes ?? connection?.Video as IConsoleDisplayModes;
     private bool CanOperateInput => sessionState.CanInput ||
-        (sessionState.Allows(ConsoleCapabilities.Input) && connection is ConsoleIpcSession { CanTakeControl: true });
+        (sessionState.Allows(ConsoleCapabilities.Input) && ConsoleBackend.GetDesktopControls(connection) is { CanTakeControl: true });
     private bool CanChangeDisplay => sessionState.Allows(ConsoleCapabilities.DisplayResize) &&
-        (connection is ConsoleIpcSession ipc
-            ? (sessionState.CanInput && ipc.CanSetResolution) || ipc.CanTakeControl
+        (ConsoleBackend.GetDesktopControls(connection) is { } controls
+            ? (sessionState.CanInput && controls.CanSetResolution) || controls.CanTakeControl
             : sessionState.CanInput && Granted(ConsoleCapabilities.Input) && Granted(ConsoleCapabilities.DisplayResize));
 
     private void OnResolutionMenu(object sender, RoutedEventArgs args)
@@ -460,9 +459,10 @@ public sealed partial class ConsoleWindow
             try { choices = modes.GetModes(); }
             catch (Exception) { ResizeRejected(); return; }
             var anchor = sender as FrameworkElement ?? Resolution;
-            if (modes is ConsoleIpcSession { CanDynamicDisplay: true } dynamicSession)
+            var controls = ConsoleBackend.GetDesktopControls(modes as IConsoleConnection);
+            if (controls is { CanDynamicDisplay: true })
             {
-                ShowExternalResolutionMenu(dynamicSession, choices, anchor);
+                ShowExternalResolutionMenu(controls, choices, anchor);
                 return;
             }
             ShowCompactFlyout(anchor, choices.DistinctBy(mode => (mode.Width, mode.Height)).Select(mode => AsyncMenuOption(
@@ -470,13 +470,13 @@ public sealed partial class ConsoleWindow
                 (mode.Width, mode.Height) == current, true, async () =>
                 {
                     if (!CanChangeDisplay || source != connection) return;
-                    if (modes is ConsoleIpcSession ipcSession && !ipcSession.HasControl && !await TryAcquireInputControlAsync())
+                    if (controls is { HasControl: false } && !await TryAcquireInputControlAsync())
                     {
                         ResizeRejected();
                         return;
                     }
                     ConsoleDisplayModeResult result;
-                    try { result = await Task.Run(() => modes is ConsoleIpcSession ipc ? ipc.SetResolution(mode.Id) : modes.SetMode(mode.Id)); }
+                    try { result = await Task.Run(() => controls?.SetResolution(mode.Id) ?? modes.SetMode(mode.Id)); }
                     catch (Exception) { ResizeRejected(); return; }
                     if (source != connection) return;
                     if (!result.Accepted || result.ActiveMode is not { } applied) { ResizeRejected(); return; }
@@ -538,11 +538,12 @@ public sealed partial class ConsoleWindow
         ShowCompactFlyout(sender as FrameworkElement ?? Resolution, menuOptions);
     }
 
-    private async Task<bool> AcquireDisplayControlOnClickAsync(ConsoleIpcSession source)
+    private async Task<bool> AcquireDisplayControlOnClickAsync(IConsoleDesktopControls controls)
     {
+        var source = controls.Connection;
         if (closing || !CanChangeDisplay || source != connection) return false;
-        if (source.HasControl || await TryAcquireInputControlAsync())
-            return !closing && source == connection && source.HasControl && CanChangeDisplay;
+        if (controls.HasControl || await TryAcquireInputControlAsync())
+            return !closing && source == connection && controls.HasControl && CanChangeDisplay;
         if (source == connection && !closing)
         {
             userResizePending = true;
@@ -551,13 +552,13 @@ public sealed partial class ConsoleWindow
         return false;
     }
 
-    private void ShowExternalResolutionMenu(ConsoleIpcSession ipc, IReadOnlyList<ConsoleDisplayMode> choices, FrameworkElement anchor)
+    private void ShowExternalResolutionMenu(IConsoleDesktopControls controls, IReadOnlyList<ConsoleDisplayMode> choices, FrameworkElement anchor)
     {
         var options = new List<CompactMenuOption>
         {
             AsyncMenuOption(L10n.Get("Common_Auto"), fixedSize == null, true, async () =>
             {
-                if (!await AcquireDisplayControlOnClickAsync(ipc)) return;
+                if (!await AcquireDisplayControlOnClickAsync(controls)) return;
                 externalResizeGeneration++;
                 externalPendingResize = null;
                 fixedSize = null;
@@ -567,7 +568,7 @@ public sealed partial class ConsoleWindow
                     bool matches = !externalResizeInFlight && LiveSizeMatches(w, h);
                     uint scale = EffectiveDesktopScale(w);
                     if (!matches || scale != appliedGuestScale)
-                        EnqueueExternalDisplayResize(ipc, matches ? 0 : w, matches ? 0 : h, scale, dynamic: true, userInitiated: true);
+                        EnqueueExternalDisplayResize(controls.Connection, matches ? 0 : w, matches ? 0 : h, scale, dynamic: true, userInitiated: true);
                     else SizeSurface();
                 }
                 else ScheduleAutoGuestResize(immediate: true);
@@ -580,7 +581,7 @@ public sealed partial class ConsoleWindow
             var size = (mode.Width, mode.Height);
             options.Add(AsyncMenuOption(L10n.Format("Console_SizeChoice", size.Width, size.Height), fixedSize == size, true, async () =>
             {
-                if (!await AcquireDisplayControlOnClickAsync(ipc)) return;
+                if (!await AcquireDisplayControlOnClickAsync(controls)) return;
                 ResetWindowFit();
                 uint scale = EffectiveDesktopScale(size.Width);
                 if (!externalResizeInFlight && liveSize == size && appliedGuestScale == scale)
@@ -590,7 +591,7 @@ public sealed partial class ConsoleWindow
                     RememberDisplay();
                     Render();
                 }
-                else EnqueueExternalDisplayResize(ipc, size.Width, size.Height, scale, dynamic: false, userInitiated: true);
+                else EnqueueExternalDisplayResize(controls.Connection, size.Width, size.Height, scale, dynamic: false, userInitiated: true);
                 FocusGuestSurface();
             }));
         }
@@ -608,14 +609,14 @@ public sealed partial class ConsoleWindow
                 true,
                 async () =>
                 {
-                    if (source is ConsoleIpcSession ipc)
+                    if (ConsoleBackend.GetDesktopControls(source) is { } controls)
                     {
-                        if (!await AcquireDisplayControlOnClickAsync(ipc)) return;
+                        if (!await AcquireDisplayControlOnClickAsync(controls)) return;
                         desktopScale = value;
                         if (zoom != 0) { zoom = 0; SizeSurface(); }
                         RememberDisplay();
                         int refWidth = liveSize?.Width ?? (TryGetTargetGuestPixelSize(out int w, out _) ? w : requestedSize.Width);
-                        EnqueueExternalDisplayResize(ipc, 0, 0, EffectiveDesktopScale(refWidth), dynamic: fixedSize == null, userInitiated: true);
+                        EnqueueExternalDisplayResize(controls.Connection, 0, 0, EffectiveDesktopScale(refWidth), dynamic: fixedSize == null, userInitiated: true);
                         if (value == 0) ScheduleAutoGuestResize();
                         UpdateCursor();
                         Render();
@@ -656,8 +657,8 @@ public sealed partial class ConsoleWindow
 
     private bool CanSelectExternalSession(out string? disabledReason)
     {
-        var snapshot = Catalog.Inspect(vm.Id);
-        if (ConsoleExtensionCatalog.CanSelect(Catalog.Registered, snapshot, out string? reasonKey))
+        var snapshot = ConsoleBackend.InspectExtension(vm.Id);
+        if (ConsoleBackendIds.CanSelectExtension(ConsoleBackend.ExtensionRegistered, snapshot, out string? reasonKey))
         {
             disabledReason = null;
             return true;
@@ -675,9 +676,9 @@ public sealed partial class ConsoleWindow
             new(L10n.Get("Settings_Enhanced"), IsEnhanced, canEnhanced, () => SwitchSessionMode(ConsoleSessionMode.RdpEnhanced),
                 canEnhanced ? null : L10n.Get("Console_EnhancedUnavailable"))
         };
-        if (Appearance.Settings.ShowExtensionEntries || sessionState.ActiveBackend == ConsoleExtensionCatalog.External || sessionState.Target == ConsoleSessionMode.External)
+        if (Appearance.Settings.ShowExtensionEntries || sessionState.ActiveBackend == ConsoleBackendIds.External || sessionState.Target == ConsoleSessionMode.External)
         {
-            bool activeExternal = sessionState.ActiveBackend == ConsoleExtensionCatalog.External;
+            bool activeExternal = sessionState.ActiveBackend == ConsoleBackendIds.External;
             string? externalReason = null;
             bool canExternal = activeExternal || CanSelectExternalSession(out externalReason);
             options.Add(new(L10n.Get("Settings_SuperSession"), activeExternal, canExternal,
@@ -825,14 +826,14 @@ public sealed partial class ConsoleWindow
                     || !await VmPowerFallback.ConfirmTurnOffAsync(xamlRoot, Root.ActualTheme, vm.Name, dialog => confirmation = dialog)
                     || !CurrentOperation()) return;
             }
-            var result = await Task.Run(() => VmPowerService.ExecuteControlActionAsync(id, action));
+            var result = await Task.Run(() => backend.Lifecycle.ExecuteControlActionAsync(id, action));
             if (!CurrentOperation()) return;
             bool escalatedRestart = false;
             if (!result.Success)
             {
                 if (action == VmPowerAction.Restart)
                 {
-                    var (escalated, resetResult) = await VmPowerFallback.TryForceResetAsync(id, result);
+                    var (escalated, resetResult) = await VmPowerFallback.TryForceResetAsync(backend.Lifecycle, id, result);
                     if (!CurrentOperation()) return;
                     escalatedRestart = escalated;
                     if (!escalated) { Notify(CoreMessageResolver.ResolveError(resetResult)); RefreshSoon(); return; }
@@ -846,7 +847,7 @@ public sealed partial class ConsoleWindow
                         if (CurrentOperation()) RefreshSoon();
                         return;
                     }
-                    var turnOff = await Task.Run(() => VmPowerService.ExecuteControlActionAsync(id, VmPowerAction.TurnOff));
+                    var turnOff = await Task.Run(() => backend.Lifecycle.ExecuteControlActionAsync(id, VmPowerAction.TurnOff));
                     if (!CurrentOperation()) return;
                     if (!turnOff.Success) Notify(CoreMessageResolver.ResolveError(turnOff));
                     RefreshSoon();
@@ -888,7 +889,7 @@ public sealed partial class ConsoleWindow
     private void OnMute(object sender, RoutedEventArgs args)
     {
         if (!Audio.IsEnabled || playback == null) return;
-        bool external = sessionState.ActiveBackend == ConsoleExtensionCatalog.External;
+        bool external = sessionState.ActiveBackend == ConsoleBackendIds.External;
         bool nextMuted = !PlaybackMuted;
         if (external)
         {
@@ -914,7 +915,7 @@ public sealed partial class ConsoleWindow
             string? error = null;
             try
             {
-                var result = await VmMetadataService.SetAsync(requested.Vm, VmMetadataService.ExternalPlaybackKey, requested.Muted ? "Off" : "On");
+                var result = await backend.Lifecycle.SetMetadataAsync(requested.Vm, VmMetadataKeys.ExternalPlayback, requested.Muted ? "Off" : "On");
                 if (!result.Success) error = CoreMessageResolver.ResolveError(result);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)

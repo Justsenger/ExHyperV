@@ -155,7 +155,7 @@ internal static class RebootContinuation
                 var pending = ExHyperV.Services.HostProductTypeService.GetPendingSwitch();
                 var configured = ExHyperV.Services.HyperVSchedulerService.GetConfiguredSchedulerType();
                 var running = ExHyperV.Services.HyperVSchedulerService.GetSchedulerType();
-                if (!pending.Success || pending.HasData || configured != running || configured == ExHyperV.Services.HyperVSchedulerType.Unknown)
+                if (!pending.Success || pending.HasData || configured != running || configured == ExHyperV.Models.HyperVSchedulerType.Unknown)
                 {
                     batch = Finish(batch, "宿主已有待生效的系统类型／调度器配置，或当前模式无法核验，请先处理原有变更。", ApiTestStatus.Skipped);
                     Save(statePath, batch); await RemoveTaskAsync(batch); return 0;

@@ -1,8 +1,8 @@
+using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Services;
-using ExHyperV.ConsoleIpc;
 using Microsoft.UI.Input;
 using Microsoft.UI.System;
 using Microsoft.UI.Windowing;
@@ -116,7 +116,7 @@ public sealed partial class ConsoleWindow : Window
             {
                 long requestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (target.IsRunning && PreferredMode(target.Id) == ConsoleSessionMode.External)
-                    _ = Catalog.Inspect(target.Id);
+                    _ = AppBackend.Current.Console.InspectExtension(target.Id);
                 var window = new ConsoleWindow(target) { connectRequestedAt = requestedAt };
                 WindowsByVm.Add(target.Id, window);
                 window.Activate();
@@ -277,7 +277,7 @@ public sealed partial class ConsoleWindow : Window
     private async Task DropFilesAsync(string[] paths)
     {
         var session = connection;
-        if (session?.BackendId == ConsoleService.RdpBasicBackendId)
+        if (session?.BackendId == ConsoleBackendIds.RdpBasic)
         {
             Notify(L10n.Get("Console_DropEnhancedOnly"));
             return;
@@ -285,7 +285,7 @@ public sealed partial class ConsoleWindow : Window
         if (session is not IConsoleFileClipboard fileClip || clipboard is not { } bridge ||
             relativeMouseActive || !sessionState.Allows(ConsoleCapabilities.Clipboard) || !sessionState.Allows(ConsoleCapabilities.Input) ||
             confirmation != null) return;
-        if (!Granted(ConsoleCapabilities.Input) && session is not ExHyperV.ConsoleIpc.ConsoleIpcSession { CanTakeControl: true })
+        if (!Granted(ConsoleCapabilities.Input) && ConsoleBackend.GetDesktopControls(session) is not { CanTakeControl: true })
             return;
         droppingFiles = true;
         try
@@ -501,13 +501,14 @@ public sealed partial class ConsoleWindow : Window
             SizeSurface();
             hasNativeShape = false;
             UpdateCursorShape();
-            if (view == View.Connected && SupportsDynamicExternalDisplay && CanChangeDisplay && connection is ConsoleIpcSession { HasControl: true } ipc)
+            if (view == View.Connected && SupportsDynamicExternalDisplay && CanChangeDisplay &&
+                ConsoleBackend.GetDesktopControls(connection) is { HasControl: true } controls)
             {
                 if (fixedSize is { } size && desktopScale == 0)
                 {
                     uint nextScale = EffectiveDesktopScale(size.Width);
                     if (nextScale != appliedGuestScale)
-                        EnqueueExternalDisplayResize(ipc, 0, 0, nextScale, dynamic: false, userInitiated: false);
+                        EnqueueExternalDisplayResize(controls.Connection, 0, 0, nextScale, dynamic: false, userInitiated: false);
                 }
                 else ScheduleAutoGuestResize();
             }

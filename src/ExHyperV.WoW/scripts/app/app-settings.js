@@ -500,11 +500,11 @@ export function createAppSettings(appCtx) {
 
   const cpThumb = document.getElementById('settingsCpThumb');
 
-  const cpHue = document.getElementById('settingsCpHue');
+  const cpHue = /** @type {HTMLInputElement | null} */ (document.getElementById('settingsCpHue'));
 
   const cpPreview = document.getElementById('settingsCpPreview');
 
-  const cpHexInput = document.getElementById('settingsCpHexInput');
+  const cpHexInput = /** @type {HTMLInputElement | null} */ (document.getElementById('settingsCpHexInput'));
 
   let cpH = 200;
 
@@ -713,12 +713,12 @@ export function createAppSettings(appCtx) {
     }
 
     cpHue?.addEventListener('input', (e) => {
-      cpH = Number(e.target.value) || 0;
+      cpH = Number((/** @type {HTMLInputElement} */ (e.target)).value) || 0;
       syncColorPickerUi(true);
     });
 
     cpHexInput?.addEventListener('input', (e) => {
-      const val = String(e.target.value || '').trim();
+      const val = String((/** @type {HTMLInputElement} */ (e.target)).value || '').trim();
       if (/^#[0-9a-f]{6}$/i.test(val)) {
         [cpH, cpS, cpV] = hexToHsv(val);
         syncColorPickerUi(false);
@@ -783,12 +783,12 @@ export function createAppSettings(appCtx) {
     maxBtn?.addEventListener('click', toggleMaximize);
 
     titleBar?.addEventListener('dblclick', (e) => {
-      if (e.target.closest('.caption-buttons')) return;
+      if ((/** @type {Element} */ (e.target)).closest('.caption-buttons')) return;
       toggleMaximize();
     });
 
     titleBar?.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || e.target.closest('.caption-buttons') || appCtx.winEl.classList.contains('maximized')) return;
+      if (e.button !== 0 || (/** @type {Element} */ (e.target)).closest('.caption-buttons') || appCtx.winEl.classList.contains('maximized')) return;
       isDraggingWin = true;
       dragStartX = e.clientX - winOffsetX;
       dragStartY = e.clientY - winOffsetY;

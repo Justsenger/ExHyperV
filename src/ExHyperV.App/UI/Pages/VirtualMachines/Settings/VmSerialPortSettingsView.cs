@@ -1,9 +1,8 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.Models;
-using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml;
@@ -49,7 +48,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         ports = snapshot.Ports;
         vmName = snapshot.Name;
         powerState = snapshot.Context.State;
-        var condition = VmSerialPortService.GetModificationCondition(powerState);
+        var condition = AppBackend.Current.Settings.GetSerialPortModificationCondition(powerState);
         lockReason = powerState == VmState.PoweredOff && condition.CanModify
             ? null
             : CoreMessageResolver.ResolveConditionReason(condition.CanModify ? VmModificationCondition.PoweredOff(powerState) : condition);
@@ -112,7 +111,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
             }
             string path = toggle.IsOn ? BuildDefaultPipePath(vmName, port.PortNumber) : "";
             await ApplyAsync(
-                () => VmSerialPortService.SetPipePathAsync(VmId, port.PortNumber, path),
+                () => AppBackend.Current.Settings.SetPipePathAsync(VmId, port.PortNumber, path),
                 rollback: () =>
                 {
                     if (IsStopped) return;
@@ -196,7 +195,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
 
         var apply = new Button { Content = L10n.Get("Common_Apply"), IsEnabled = false, Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
         StyleHeaderButton(apply);
-        bool PipeChanged() => !string.Equals(VmSerialPortService.NormalizePipePath(input.Text), port.PipePath, StringComparison.OrdinalIgnoreCase);
+        bool PipeChanged() => !string.Equals(AppBackend.Current.Settings.NormalizePipePath(input.Text), port.PipePath, StringComparison.OrdinalIgnoreCase);
         bool DebugChanged() => port.DebuggerModeAvailable && debug.IsOn != port.DebuggerMode;
 
         panel.Children.Add(SettingCard(
@@ -265,7 +264,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         async Task SubmitEditorAsync()
         {
             if (!apply.IsEnabled) return;
-            if (VmSerialPortService.GetPipePathError(input.Text) is { } error)
+            if (AppBackend.Current.Settings.GetPipePathError(input.Text) is { } error)
             {
                 ShowError(CoreMessageResolver.PresentRaw(error));
                 return;
@@ -275,9 +274,9 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
             var path = input.Text;
             bool mode = debug.IsOn;
             await ApplyAsync(() => pipeChanged && debugChanged
-                ? VmSerialPortService.SetPortSettingsAsync(VmId, port.PortNumber, path, mode)
-                : pipeChanged ? VmSerialPortService.SetPipePathAsync(VmId, port.PortNumber, path)
-                : VmSerialPortService.SetDebuggerModeAsync(VmId, port.PortNumber, mode), closeEditor: true);
+                ? AppBackend.Current.Settings.SetPortSettingsAsync(VmId, port.PortNumber, path, mode)
+                : pipeChanged ? AppBackend.Current.Settings.SetPipePathAsync(VmId, port.PortNumber, path)
+                : AppBackend.Current.Settings.SetDebuggerModeAsync(VmId, port.PortNumber, mode), closeEditor: true);
         }
 
         input.KeyDown += async (_, e) =>
@@ -291,9 +290,9 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         SetHeaderTrailingAction(Actions(back, apply));
     }
 
-    private Task ApplyAsync(Func<Task<ApiResponse>> write, bool closeEditor = false, Action? rollback = null) => RunAsync(async () =>
+    private Task ApplyAsync(Func<Task<BackendResult>> write, bool closeEditor = false, Action? rollback = null) => RunAsync(async () =>
     {
-        ApiResponse result;
+        BackendResult result;
         try { result = await write(); }
         catch
         {

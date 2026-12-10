@@ -11,6 +11,18 @@ const websiteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const exhypervWowRoot = path.resolve(websiteRoot, '../src/ExHyperV.WoW');
 const exhypervCoreRoot = path.resolve(websiteRoot, '../src/ExHyperV.Core');
 
+async function readWowDomainSource(entry, domain) {
+  const scripts = path.join(exhypervWowRoot, 'scripts');
+  const domainRoot = path.join(scripts, domain);
+  const files = [
+    path.join(scripts, entry),
+    ...readdirSync(domainRoot, { recursive: true, withFileTypes: true })
+      .filter((file) => file.isFile() && file.name.endsWith('.js'))
+      .map((file) => path.join(file.parentPath, file.name))
+  ];
+  return (await Promise.all(files.map((file) => readFile(file, 'utf8')))).join('\n');
+}
+
 async function loadVite() {
   try {
     return await import('vite');
@@ -866,7 +878,7 @@ test('every Core API ID referenced in server-adapter.js exists in ExHyperV.Core 
     }
   }
 
-  const adapterSource = await readFile(path.join(exhypervWowRoot, 'scripts/server-adapter.js'), 'utf8');
+  const adapterSource = await readWowDomainSource('server-adapter.js', 'adapter');
   const matches = [...adapterSource.matchAll(/['"]([TMPEF]:ExHyperV\.[^'"]+)['"]/g)].map((m) => m[1]);
   assert.ok(matches.length > 20, 'Should extract API IDs from server-adapter.js');
   const missing = matches.filter((id) => !validUids.has(id));
@@ -1018,7 +1030,7 @@ test('both apps pin the shell origin and console URL inputs use the tested origi
   const [main, consoleApp, controller] = await Promise.all([
     readFile(path.join(websiteRoot, 'src/pages/apps/exhyperv.astro'), 'utf8'),
     readFile(path.join(websiteRoot, 'src/pages/apps/exhyperv-console.astro'), 'utf8'),
-    readFile(path.join(exhypervWowRoot, 'scripts/ui-design-console.js'), 'utf8')
+    readWowDomainSource('ui-design-console.js', 'console')
   ]);
   for (const source of [main, consoleApp]) assert.match(source, /createWowClient\(\{\s*shellOrigin: window\.location\.origin/);
   assert.match(consoleApp, /normalizeServerUrl\(raw\.serverUrl\)/);
