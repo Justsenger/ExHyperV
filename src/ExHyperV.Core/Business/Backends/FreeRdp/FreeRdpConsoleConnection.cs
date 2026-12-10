@@ -287,7 +287,10 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
             case 11:
                 int cw = (int)(a & 0xFFFF), ch = (int)(a >> 16);
                 int hx = (int)(b & 0xFFFF), hy = (int)(b >> 16);
-                if (cw > 0 && ch > 0 && cw <= 384 && ch <= 384 && data.Length == cw * ch * 4 && hx < cw && hy < ch)
+                // A fully transparent shape means the guest hid its cursor. GLFW 3.4, for example, uses one
+                // instead of SetCursor(NULL) in Remote Desktop sessions, so report it as hidden.
+                if (cw > 0 && ch > 0 && cw <= 384 && ch <= 384 && data.Length == cw * ch * 4 && hx < cw && hy < ch &&
+                    !IsFullyTransparentCursor(data))
                     Raise(CursorChanged, new ConsoleCursor(cw, ch, hx, hy, data));
                 else
                     Raise(CursorChanged, null);
@@ -296,6 +299,13 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
                 if (enhanced && options.RedirectClipboard) OnFileEvent(kind, data, a, b);
                 break;
         }
+    }
+
+    internal static bool IsFullyTransparentCursor(ReadOnlySpan<byte> bgra)
+    {
+        for (int i = 3; i < bgra.Length; i += 4)
+            if (bgra[i] != 0) return false;
+        return true;
     }
 
     public ConsoleFrame? CaptureFrame()
