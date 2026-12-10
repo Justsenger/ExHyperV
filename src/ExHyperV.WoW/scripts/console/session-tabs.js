@@ -113,7 +113,7 @@ export function createSessionTabs(context) {
           context.socketStream.sendSocketJson(session, { type: 'captureFrame' });
         }
       }
-      if (!wasRunning && session.vm.running && session.connState === 'stopped' && !session.ws) {
+      if (!consoleOffTab && !wasRunning && session.vm.running && (session.connState === 'stopped' || session.connState === 'disabled') && !session.ws) {
         context.socketStream.startSessionConnecting(session, session.mode);
         return;
       }
@@ -172,11 +172,11 @@ export function createSessionTabs(context) {
     onActiveVmChanged?.(id, session.vm);
 
     const consoleOff = isConsoleDisabled(session.vm, session.adv);
-    if (!session.vm.running) {
-      session.connState = 'stopped';
-      context.viewRender.render();
-    } else if (consoleOff) {
+    if (consoleOff) {
       session.connState = 'disabled';
+      context.viewRender.render();
+    } else if (!session.vm.running) {
+      session.connState = 'stopped';
       context.viewRender.render();
     } else {
       context.socketStream.startSessionConnecting(session, session.mode);

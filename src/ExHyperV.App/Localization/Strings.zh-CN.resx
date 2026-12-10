@@ -534,7 +534,7 @@
     <value>暂停</value>
   </data>
   <data name="Dash_Power_SaveState" xml:space="preserve">
-    <value>保存状态</value>
+    <value>保存</value>
   </data>
   <data name="Dash_Power_ForceTurnOff" xml:space="preserve">
     <value>强制关闭</value>
@@ -3835,6 +3835,10 @@
   <data name="Settings_UpdateTimeout" xml:space="preserve"><value>检查更新超时，请稍后重试</value></data>
   <data name="Console_Title" xml:space="preserve"><value>{0} — 虚拟机控制台</value></data>
   <data name="Console_Stopped" xml:space="preserve"><value>虚拟机未运行</value></data>
+  <data name="Console_PoweredOff" xml:space="preserve"><value>虚拟机已关机</value></data>
+  <data name="Console_Saved" xml:space="preserve"><value>虚拟机已保存</value></data>
+  <data name="Console_Paused" xml:space="preserve"><value>虚拟机已暂停</value></data>
+  <data name="Console_Enable" xml:space="preserve"><value>启用</value></data>
   <data name="Console_Disabled" xml:space="preserve"><value>控制台已被禁用</value></data>
   <data name="Console_DisabledHint" xml:space="preserve"><value>可在虚拟机高级设置中重新开启</value></data>
   <data name="Console_EnhancedTimeout" xml:space="preserve"><value>增强会话在 3 秒内未能连接。可以重试或切换到基本会话。</value></data>
@@ -3874,6 +3878,8 @@
   <data name="Console_AudioFailed" xml:space="preserve"><value>无法播放虚拟机音频</value></data>
   <data name="Console_SessionMode" xml:space="preserve"><value>切换会话模式</value></data>
   <data name="Console_EnhancedUnavailable" xml:space="preserve"><value>当前不可用</value></data>
+  <data name="Console_EnhancedHostDisabled" xml:space="preserve"><value>宿主未开启增强会话模式</value></data>
+  <data name="Console_EnhancedGuestUnavailable" xml:space="preserve"><value>虚拟机未就绪或不支持</value></data>
   <data name="Dash_Power_RestartEscalated" xml:space="preserve"><value>虚拟机未响应正常重启，已自动强制重启</value></data>
   <data name="Dash_Power_StopFallbackTitle" xml:space="preserve"><value>无法正常关闭 {0}</value></data>
   <data name="Dash_Power_StopFallbackBody" xml:space="preserve"><value>{0}&#x0A;&#x0A;是否强制关闭？这等于断电，虚拟机内未保存的数据将会丢失。</value></data>

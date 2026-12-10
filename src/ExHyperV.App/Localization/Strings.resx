@@ -534,7 +534,7 @@ Reload failed: {1}</value>
     <value>Pause</value>
   </data>
   <data name="Dash_Power_SaveState" xml:space="preserve">
-    <value>Save state</value>
+    <value>Save</value>
   </data>
   <data name="Dash_Power_ForceTurnOff" xml:space="preserve">
     <value>Turn off</value>
@@ -3834,6 +3834,10 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Settings_UpdateTimeout" xml:space="preserve"><value>The update check timed out. Please try again later.</value></data>
   <data name="Console_Title" xml:space="preserve"><value>{0} — Virtual machine console</value></data>
   <data name="Console_Stopped" xml:space="preserve"><value>Virtual machine is not running</value></data>
+  <data name="Console_PoweredOff" xml:space="preserve"><value>Virtual machine is off</value></data>
+  <data name="Console_Saved" xml:space="preserve"><value>Virtual machine is saved</value></data>
+  <data name="Console_Paused" xml:space="preserve"><value>Virtual machine is paused</value></data>
+  <data name="Console_Enable" xml:space="preserve"><value>Enable</value></data>
   <data name="Console_Disabled" xml:space="preserve"><value>Console is disabled</value></data>
   <data name="Console_DisabledHint" xml:space="preserve"><value>Enable the console in the virtual machine’s advanced settings</value></data>
   <data name="Console_EnhancedTimeout" xml:space="preserve"><value>The enhanced session did not connect within 3 seconds. Retry or switch to a basic session.</value></data>
@@ -3873,6 +3877,8 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Console_AudioFailed" xml:space="preserve"><value>Could not play VM audio</value></data>
   <data name="Console_SessionMode" xml:space="preserve"><value>Switch session mode</value></data>
   <data name="Console_EnhancedUnavailable" xml:space="preserve"><value>Currently unavailable</value></data>
+  <data name="Console_EnhancedHostDisabled" xml:space="preserve"><value>Enhanced session mode is off on the host</value></data>
+  <data name="Console_EnhancedGuestUnavailable" xml:space="preserve"><value>Virtual machine is not ready or unsupported</value></data>
   <data name="Dash_Power_RestartEscalated" xml:space="preserve"><value>VM did not respond to restart, performed force restart automatically</value></data>
   <data name="Dash_Power_StopFallbackTitle" xml:space="preserve"><value>Could not shut down {0} cleanly</value></data>
   <data name="Dash_Power_StopFallbackBody" xml:space="preserve"><value>{0}&#x0A;&#x0A;Force turn off instead? This cuts power immediately and any unsaved data in the virtual machine will be lost.</value></data>

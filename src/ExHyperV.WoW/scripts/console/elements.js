@@ -90,6 +90,8 @@ export function collectConsoleElements(win) {
   const emptyTitle = document.getElementById('consoleEmptyTitle');
   const emptyDesc = document.getElementById('consoleEmptyDesc');
   const primaryActionBtn = document.getElementById('consolePrimaryActionBtn');
+  const primaryActionIcon = document.getElementById('consolePrimaryActionIcon');
+  const primaryActionText = document.getElementById('consolePrimaryActionText');
   const emptyActions = primaryActionBtn?.parentElement;
 
   return {
@@ -175,6 +177,8 @@ export function collectConsoleElements(win) {
     emptyTitle,
     emptyDesc,
     primaryActionBtn,
+    primaryActionIcon,
+    primaryActionText,
     emptyActions
   };
 }

@@ -484,7 +484,7 @@ export function createVmSummary(appCtx) {
       const preferSave = String(appCtx.state.defaultPowerAction || 'Shutdown').toLowerCase() === 'save';
       powerWrap.className = `power-split-wrap ${isRunningStyle ? 'running' : 'stopped'}`;
       powerMainBtn.textContent = isRunningStyle
-        ? (preferSave ? t('保存状态') : t('关机'))
+        ? (preferSave ? t('保存') : t('关机'))
         : (isSuspendedState ? t('恢复') : t('启动'));
       powerMainBtn.disabled = Boolean(vm._empty) || isTransitional || isPendingPower;
       powerDropBtn.hidden = !isRunningStyle || Boolean(vm._empty);

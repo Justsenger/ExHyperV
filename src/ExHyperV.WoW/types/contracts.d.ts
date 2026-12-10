@@ -371,8 +371,10 @@ export interface ConsoleControllerOptions {
   getOpenVmIds?: () => Set<string>
   getDefaultPowerAction?: () => string
   getServerConnection?: (vm: ConsoleVm, mode: ConsoleMode, watchOnly?: boolean, ceiling?: string[]) => Promise<ConsoleConnection | null>
+  getHostEnhancedSessionEnabled?: () => boolean | null
   isExternalExtensionAvailable?: () => boolean
   executeVmPowerAction?: (vm: ConsoleVm, action: string) => Promise<unknown>
+  enableConsoleSupport?: (vmId?: string) => Promise<{ vm?: ConsoleVm; adv?: ConsoleAdvancedSettings } | null | void>
   isHostedInWinOnWeb?: boolean
   onVmPowerChanged?: (vm: ConsoleVm) => void
   onActiveVmChanged?: (id: string, vm: ConsoleVm) => void

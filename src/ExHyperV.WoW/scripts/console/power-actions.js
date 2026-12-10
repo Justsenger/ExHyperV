@@ -1,9 +1,10 @@
 import { t, tf } from '../i18n.js';
+import { evaluateLocalFieldCondition } from '../vm-conditions.js';
 
 /** @param {import("../../types/console.js").ConsoleContext} context */
 export function createPowerActions(context) {
-  const { getDefaultPowerAction, executeVmPowerAction, onVmPowerChanged } = context.options;
-  const { turnOffModal, turnOffTitle, turnOffBody, turnOffDesc, powerFlyout } = context.elements;
+  const { getDefaultPowerAction, executeVmPowerAction, enableConsoleSupport, onVmPowerChanged } = context.options;
+  const { turnOffModal, turnOffTitle, turnOffBody, turnOffDesc, powerFlyout, primaryActionBtn } = context.elements;
   const { sessions } = context;
 
   let pendingConfirmResolve = null;
@@ -185,9 +186,56 @@ export function createPowerActions(context) {
     }
   }
 
+  async function handleEnableConsole(session) {
+    if (!session || session.busyPower || session.busyEnableConsole) return;
+    const enableCond = evaluateLocalFieldCondition('Console.BasicEnabled', session.vm, {
+      shielded: Boolean(session.adv?.shielding)
+    });
+    if (!enableCond.canModify) return;
+    const gen = (session.powerGeneration = (session.powerGeneration || 0) + 1);
+    const isCurrent = () => session.powerGeneration === gen && sessions.has(session.id);
+    session.busyEnableConsole = true;
+    context.viewRender.render();
+    try {
+      let updated = null;
+      if (typeof enableConsoleSupport === 'function') {
+        updated = await enableConsoleSupport(session.vm.id);
+      } else {
+        updated = { adv: { ...session.adv, consoleSupport: true } };
+      }
+      if (!isCurrent()) return;
+      if (updated?.vm) session.vm = { ...session.vm, ...updated.vm };
+      if (updated?.adv) session.adv = { ...session.adv, ...updated.adv };
+      else session.adv = { ...session.adv, consoleSupport: true };
+
+      if (context.sessionTabs.isConsoleDisabled(session.vm, session.adv)) {
+        session.connState = 'disabled';
+        context.viewRender.render();
+      } else if (!session.vm.running) {
+        session.connState = 'stopped';
+        context.viewRender.render();
+      } else {
+        context.socketStream.startSessionConnecting(session, session.mode);
+      }
+    } catch (err) {
+      if (!isCurrent()) return;
+      context.viewRender.showToast(err?.message || t('启用控制台失败'));
+      context.viewRender.render();
+    } finally {
+      if (isCurrent()) {
+        session.busyEnableConsole = false;
+        context.viewRender.render();
+      }
+    }
+  }
+
   function startActiveVm() {
     const session = context.sessionTabs.activeSession();
-    if (!session) return;
+    if (!session || (/** @type {HTMLButtonElement | null} */ (primaryActionBtn))?.disabled) return;
+    if (session.connState === 'disabled') {
+      void handleEnableConsole(session);
+      return;
+    }
     if (session.vm.running && session.connState === 'disconnected') {
       void handlePowerAction(session, 'connect-only');
       return;

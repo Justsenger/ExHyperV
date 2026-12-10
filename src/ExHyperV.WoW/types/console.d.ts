@@ -29,6 +29,7 @@ export interface ConsoleSession {
   muted: boolean
   inputCaptured: boolean
   busyPower: boolean
+  busyEnableConsole?: boolean
   activePowerAction: string | null
   powerGeneration: number
   connectTimer: Timer | null

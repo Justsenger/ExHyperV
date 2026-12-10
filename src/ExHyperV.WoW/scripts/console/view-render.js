@@ -6,11 +6,12 @@ import {
 } from '../console-wire.js';
 import { hasSessionFrame, isSessionDisplayReady } from './session-helpers.js';
 import { t, tf } from '../i18n.js';
+import { evaluateLocalFieldCondition } from '../vm-conditions.js';
 
 /** @param {import("../../types/console.js").ConsoleContext} context */
 export function createViewRender(context) {
   const {
-    getShowExtensionEntries, isExternalExtensionAvailable, getTheme, getAccentHex, onDragSpacerRect, onFullscreenChange
+    getShowExtensionEntries, getHostEnhancedSessionEnabled, isExternalExtensionAvailable, getTheme, getAccentHex, onDragSpacerRect, onFullscreenChange
   } = context.options;
   const { runtime } = context;
   const {
@@ -22,7 +23,7 @@ export function createViewRender(context) {
     fsFpsBtn, shotBtn, fsShotBtn, fsAudioBtn, fsAudioIcon, audioBtn, audioIcon, micBtn, micIcon,
     fsMicBtn, fsMicIcon, fsSep, fullscreenIcon, fullscreenBtn, guestResLabel, guestSessionTag,
     viewport, guestDesktop, screenSurface, emptyState, emptySpinner, emptyTitle, emptyDesc,
-    primaryActionBtn, emptyCard, emptyActions, fsBar, fsPinBtn, fsCustomizeMenu
+    primaryActionBtn, primaryActionIcon, primaryActionText, emptyCard, emptyActions, fsBar, fsPinBtn, fsCustomizeMenu
   } = context.elements;
   const { consoleState } = context;
 
@@ -184,15 +185,15 @@ export function createViewRender(context) {
     const consoleOff = context.sessionTabs.isConsoleDisabled(vm, adv);
     const isRunning = Boolean(vm.running);
 
-    if (!isRunning && session.connState !== 'connecting') {
-      if (session.ws || session.liveStreamActive) runtime.renderer?.reset();
-      context.socketStream.closeSessionSocket(session);
-      session.connState = 'stopped';
-      session.inputCaptured = false;
-    } else if (consoleOff && session.connState !== 'connecting') {
+    if (consoleOff && session.connState !== 'connecting') {
       if (session.ws || session.liveStreamActive) runtime.renderer?.reset();
       context.socketStream.closeSessionSocket(session);
       session.connState = 'disabled';
+      session.inputCaptured = false;
+    } else if (!isRunning && session.connState !== 'connecting') {
+      if (session.ws || session.liveStreamActive) runtime.renderer?.reset();
+      context.socketStream.closeSessionSocket(session);
+      session.connState = 'stopped';
       session.inputCaptured = false;
     }
 
@@ -262,7 +263,7 @@ export function createViewRender(context) {
     if (powerSplit) powerSplit.hidden = false;
     if (powerMainBtn) {
       (/** @type {HTMLButtonElement} */ (powerMainBtn)).disabled = busyPower;
-      powerMainBtn.title = !isRunning ? t('启动') : (isSavePrimary ? t('保存状态') : t('关机'));
+      powerMainBtn.title = !isRunning ? t('启动') : (isSavePrimary ? t('保存') : t('关机'));
       const iconEl = powerMainIcon || powerMainBtn.querySelector('.fi');
       if (iconEl) {
         if (!isRunning) {
@@ -372,7 +373,14 @@ export function createViewRender(context) {
       item.classList.toggle('is-selected', m === session.mode);
       if (m === 'enhanced') {
         (/** @type {HTMLInputElement} */ (item)).disabled = !canEnhanced;
-        const reason = canEnhanced ? '' : t('当前不可用');
+        const hostEnhanced = typeof getHostEnhancedSessionEnabled === 'function' ? getHostEnhancedSessionEnabled() : null;
+        const reason = canEnhanced
+          ? ''
+          : hostEnhanced === false
+            ? t('宿主未开启增强会话模式')
+            : hostEnhanced === true
+              ? t('虚拟机未就绪或不支持')
+              : t('当前不可用');
         (/** @type {HTMLElement} */ (item)).title = '';
         if (badge) {
           (/** @type {HTMLElement} */ (badge)).hidden = !reason;
@@ -532,10 +540,13 @@ export function createViewRender(context) {
     if (emptyState && emptySpinner && emptyOs && emptyTitle && emptyDesc && primaryActionBtn) {
       if (connected && !waitingFirstFrame) {
         emptyState.hidden = true;
+        win.classList.remove('is-standby');
       } else {
         emptyState.hidden = false;
         const isConnecting = session.connState === 'connecting' || waitingFirstFrame;
+        win.classList.toggle('is-standby', !isConnecting);
         emptyCard?.classList.toggle('is-minimal', isConnecting);
+        emptyOs.classList.toggle('is-disabled-os', !isConnecting && session.connState === 'disabled');
         if (isConnecting) {
           emptySpinner.hidden = false;
           emptyOs.hidden = true;
@@ -547,26 +558,57 @@ export function createViewRender(context) {
           emptySpinner.hidden = true;
           emptyOs.hidden = false;
           emptyTitle.textContent = t('控制台已被禁用');
-          emptyDesc.hidden = false;
-          emptyDesc.textContent = t('可在虚拟机高级设置中重新开启');
-          primaryActionBtn.hidden = true;
+          emptyDesc.hidden = true;
+          emptyDesc.textContent = '';
+          const enableCond = evaluateLocalFieldCondition('Console.BasicEnabled', session.vm, {
+            shielded: Boolean(session.adv?.shielding)
+          });
+          primaryActionBtn.hidden = false;
+          if (primaryActionIcon) {
+            primaryActionIcon.className = 'fi';
+            primaryActionIcon.innerHTML = '&#xE73E;';
+          }
+          if (primaryActionText) primaryActionText.textContent = t('启用');
+          else primaryActionBtn.textContent = t('启用');
+          (/** @type {HTMLButtonElement} */ (primaryActionBtn)).disabled = busyPower || Boolean(session.busyEnableConsole) || !enableCond.canModify;
+          primaryActionBtn.title = enableCond.canModify ? t('启用') : (enableCond.reason || t('启用'));
         } else if (session.connState === 'disconnected') {
           emptySpinner.hidden = true;
           emptyOs.hidden = false;
           emptyTitle.textContent = t('连接已断开');
-          emptyDesc.hidden = !session.liveError;
-          emptyDesc.textContent = session.liveError || '';
-          primaryActionBtn.hidden = false;
-          primaryActionBtn.textContent = t('重新连接');
-        } else {
-          emptySpinner.hidden = true;
-          emptyOs.hidden = false;
-          emptyTitle.textContent = t('虚拟机未运行');
           emptyDesc.hidden = true;
           emptyDesc.textContent = '';
           primaryActionBtn.hidden = false;
-          primaryActionBtn.textContent = t('启动并连接');
+          if (primaryActionIcon) {
+            primaryActionIcon.className = 'fi fi-fluent';
+            primaryActionIcon.innerHTML = '&#xF13E;';
+          }
+          if (primaryActionText) primaryActionText.textContent = t('重新连接');
+          else primaryActionBtn.textContent = t('重新连接');
+          primaryActionBtn.title = session.liveError || t('重新连接');
+        } else {
+          const rawState = String(session.vm?.state || '').toLowerCase();
+          const isSaved = rawState === 'saved';
+          const isPaused = rawState === 'suspended' || rawState === 'paused';
+          emptySpinner.hidden = true;
+          emptyOs.hidden = false;
+          emptyTitle.textContent = isSaved
+            ? t('虚拟机已保存')
+            : isPaused
+              ? t('虚拟机已暂停')
+              : t('虚拟机已关机');
+          emptyDesc.hidden = true;
+          emptyDesc.textContent = '';
+          primaryActionBtn.hidden = false;
+          if (primaryActionIcon) {
+            primaryActionIcon.className = 'fi fi-fluent-filled';
+            primaryActionIcon.innerHTML = '&#xF610;';
+          }
+          const actionLabel = (isSaved || isPaused) ? t('恢复') : t('启动');
+          if (primaryActionText) primaryActionText.textContent = actionLabel;
+          else primaryActionBtn.textContent = actionLabel;
           (/** @type {HTMLButtonElement} */ (primaryActionBtn)).disabled = busyPower;
+          primaryActionBtn.title = actionLabel;
         }
         if (session.connState === 'disconnected') (/** @type {HTMLButtonElement} */ (primaryActionBtn)).disabled = false;
         if (emptyActions) emptyActions.hidden = primaryActionBtn.hidden;

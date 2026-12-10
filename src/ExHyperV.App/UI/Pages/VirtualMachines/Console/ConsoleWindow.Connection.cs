@@ -30,8 +30,10 @@ public sealed partial class ConsoleWindow
     private readonly IHyperVBackend backend = AppBackend.Current;
     private Backend.IConsoleBackend ConsoleBackend => backend.Console;
     private bool IsEnhanced => sessionState.ActiveBackend == ConsoleBackendIds.RdpEnhanced;
-    private bool enhancedAvailable, reconnect, busyPower, muted, retryPending, userResizePending, fastModeSwitch;
+    private bool enhancedAvailable, reconnect, busyPower, busyEnableConsole, consoleEnablePending, muted, retryPending, userResizePending, fastModeSwitch;
     private bool? firstGenKnown;
+    private bool? shieldedKnown;
+    private bool? hostEnhancedEnabled;
     private VmQueryRow? cachedSettingsRow;
     private bool extensionStatus;
     private string? extensionFailureReason;
@@ -118,8 +120,12 @@ public sealed partial class ConsoleWindow
     {
         powerState = null;
         firstGenKnown = null;
+        shieldedKnown = null;
+        hostEnhancedEnabled = null;
         cachedSettingsRow = null;
         fastModeSwitch = false;
+        busyEnableConsole = false;
+        consoleEnablePending = false;
         ClearSwitchFreeze();
         sessionState.Clear();
         enhancedAvailable = false;
@@ -183,6 +189,23 @@ public sealed partial class ConsoleWindow
     private void RefreshSoon()
     {
         if (refresh.CurrentCount == 0) refresh.Release();
+    }
+
+    private async Task RefreshHostEnhancedPolicyAsync(CancellationToken token)
+    {
+        try
+        {
+            var settings = await Task.Run(() => backend.Host.GetHostSettingsAsync(), token).WaitAsync(token).ConfigureAwait(false);
+            hostEnhancedEnabled = settings?.EnhancedSessionModeEnabled;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            hostEnhancedEnabled = null;
+        }
     }
 
     private async Task MonitorAsync(Guid id, CancellationToken token)
@@ -276,6 +299,8 @@ public sealed partial class ConsoleWindow
                             enhancedAvailable = avail;
                             Render();
                         }
+                        if (avail) hostEnhancedEnabled = true;
+                        else await RefreshHostEnhancedPolicyAsync(token);
                         await refresh.WaitAsync(TimeSpan.FromSeconds(3), token);
                         continue;
                     }
@@ -301,6 +326,8 @@ public sealed partial class ConsoleWindow
                     bool firstGen = generation.Value == 1;
                     firstGenKnown = firstGen;
                     enhancedAvailable = row.Get(VmConsoleFields.EnhancedAvailable) is { HasValue: true, Value: true };
+                    if (enhancedAvailable) hostEnhancedEnabled = true;
+                    else if (state.Value == VmState.Running) await RefreshHostEnhancedPolicyAsync(token);
                     if (!live)
                         enhancedFeatures = new(
                             row.Get(VmConsoleFields.EnhancedClipboard) is not { HasValue: true, Value: false },
@@ -308,6 +335,8 @@ public sealed partial class ConsoleWindow
                             row.Get(VmConsoleFields.EnhancedAudioInput) is not { HasValue: true, Value: false });
                     var support = row.Get(VmConsoleFields.BasicEnabled);
                     var shielded = row.Get(VmSecurityFields.Shielded);
+                    shieldedKnown = shielded.HasValue ? shielded.Value : null;
+                    consoleEnablePending = false;
                     bool disabled = shielded is { HasValue: true, Value: true } ||
                         !firstGen && (support is not { HasValue: true, Value: true } || !shielded.HasValue);
                     var previous = powerState;

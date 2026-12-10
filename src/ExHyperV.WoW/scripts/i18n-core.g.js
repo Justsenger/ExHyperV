@@ -5,9 +5,9 @@ export const WOW_CORE_METADATA = Object.freeze({
   "schemaVersion": 1,
   "uiSchemaSha256": "e6fca62ebb0a41eb98e453484f04b87a27e19707269bf5656b2560582fb1fadf",
   "tokenGlyphCount": 37,
-  "resxEntryCount": 4464,
+  "resxEntryCount": 4468,
   "overrideEntryCount": 55,
-  "coreDictCount": 1246
+  "coreDictCount": 1248
 });
 
 export const CORE_EN_DICT = Object.freeze({
@@ -163,7 +163,6 @@ export const CORE_EN_DICT = Object.freeze({
   "\u4FDD\u5B58": "Save",
   "\u4FDD\u5B58\u5230": "Save to",
   "\u4FDD\u5B58\u540E\u7F00\u4E0E\u7236\u76D8 {0} \u4E0D\u4E00\u81F4": "File extension does not match the {0} parent disk",
-  "\u4FDD\u5B58\u72B6\u6001": "Save state",
   "\u4FDD\u5E95\u7EA6 {0} \u6838\u5FC3": "Min ~{0} cores",
   "\u4FEE\u6539\u5BB9\u91CF": "Change capacity",
   "\u4FEE\u6539\u7C7B\u578B": "Change type",
@@ -298,7 +297,6 @@ export const CORE_EN_DICT = Object.freeze({
   "\u53EA\u8BFB": "Read-only",
   "\u53EF\u4EE5\u6253\u5F00\u65E5\u5FD7\u76EE\u5F55\u3001\u5BFC\u51FA\u8131\u654F\u7684 ZIP \u8BCA\u65AD\u5305\uFF0C\u6216\u6E05\u7A7A\u5DF2\u4FDD\u7559\u7684\u8FD0\u884C\u65E5\u5FD7": "Open the log folder, export a diagnostic ZIP with sensitive data excluded, or clear the retained logs",
   "\u53EF\u5206\u914D": "Available",
-  "\u53EF\u5728\u865A\u62DF\u673A\u9AD8\u7EA7\u8BBE\u7F6E\u4E2D\u91CD\u65B0\u5F00\u542F": "Enable the console in the virtual machine’s advanced settings",
   "\u53EF\u7528": "Available",
   "\u53EF\u7528\u63D2\u69FD\u4E0D\u8DB3\uFF0C\u8BF7\u51CF\u5C11\u6240\u9009\u8BBE\u5907": "Not enough available slots — select fewer devices",
   "\u53EF\u76F4\u901A": "Available for passthrough",
@@ -322,7 +320,6 @@ export const CORE_EN_DICT = Object.freeze({
   "\u542F\u52A8\u5185\u5B58": "Startup memory",
   "\u542F\u52A8\u5185\u5B58\u5FC5\u987B\u5927\u4E8E 0 MiB": "Startup memory must be greater than 0 MiB",
   "\u542F\u52A8\u5185\u5B58\uFF08{0} MiB\uFF09\u4E0D\u80FD\u5927\u4E8E\u6700\u5927\u5185\u5B58\uFF08{1} MiB\uFF09": "Startup memory ({0} MiB) cannot exceed maximum memory ({1} MiB)",
-  "\u542F\u52A8\u5E76\u8FDE\u63A5": "Start and connect",
   "\u542F\u52A8\u65F6\u81EA\u52A8\u68C0\u67E5\u66F4\u65B0": "Check for updates at startup",
   "\u542F\u52A8\u670D\u52A1": "Start service",
   "\u542F\u52A8\u865A\u62DF\u673A\u540E\u81EA\u52A8\u6253\u5F00\u63A7\u5236\u53F0": "Open the console after starting a virtual machine",
@@ -397,6 +394,7 @@ export const CORE_EN_DICT = Object.freeze({
   "\u5BB9\u91CF\u4E0E\u6247\u533A\u683C\u5F0F\u81EA\u52A8\u7EE7\u627F\u7236\u76D8": "Capacity and sector format are inherited from the parent disk",
   "\u5BB9\u91CF\u672A\u77E5": "Unknown capacity",
   "\u5BB9\u91CF\u987B\u4E3A 1 \u81F3 {0} GiB \u7684\u6574\u6570": "Capacity must be an integer between 1 and {0} GiB",
+  "\u5BBF\u4E3B\u672A\u5F00\u542F\u589E\u5F3A\u4F1A\u8BDD\u6A21\u5F0F": "Enhanced session mode is off on the host",
   "\u5BBF\u4E3B\u673A": "Host",
   "\u5BBF\u4E3B\u673A OS": "Host OS",
   "\u5BBF\u4E3B\u673A\u539F\u751F NVMe \u5DF2\u66F4\u65B0\uFF0C\u9700\u91CD\u542F\u5BBF\u4E3B\u673A\u540E\u751F\u6548": "Host Native NVMe setting updated. Restart the host to apply changes.",
@@ -1033,8 +1031,12 @@ export const CORE_EN_DICT = Object.freeze({
   "\u865A\u62DF\u673A\u5217\u8868": "Virtual machines",
   "\u865A\u62DF\u673A\u53EF\u80FD\u4ECE\u5176\u4ED6\u5BBF\u4E3B\u673A\u62F7\u8D1D\u800C\u6765\uFF0C\u9700\u91CD\u65B0\u7ED1\u5B9A\u540E\u624D\u53EF\u542F\u52A8": "This VM may have been copied from another host and must be rebound before starting",
   "\u865A\u62DF\u673A\u540D\u79F0": "Virtual machine name",
+  "\u865A\u62DF\u673A\u5DF2\u4FDD\u5B58": "Virtual machine is saved",
+  "\u865A\u62DF\u673A\u5DF2\u5173\u673A": "Virtual machine is off",
+  "\u865A\u62DF\u673A\u5DF2\u6682\u505C": "Virtual machine is paused",
   "\u865A\u62DF\u673A\u5F53\u524D\u5185\u5B58\u9700\u6C42\u5360\u5DF2\u5206\u914D\u53EF\u89C1\u5185\u5B58\u7684\u767E\u5206\u6BD4\uFF0C\u8D85\u8FC7 100% \u8868\u793A\u5185\u5B58\u5403\u7D27": "Guest memory demand relative to visible physical memory (%). Values over 100% indicate memory pressure.",
   "\u865A\u62DF\u673A\u672A\u542F\u52A8": "VM is not running",
+  "\u865A\u62DF\u673A\u672A\u5C31\u7EEA\u6216\u4E0D\u652F\u6301": "Virtual machine is not ready or unsupported",
   "\u865A\u62DF\u673A\u672A\u5E94\u7528\u6240\u9009\u663E\u793A\u6A21\u5F0F": "The VM could not apply that display mode",
   "\u865A\u62DF\u673A\u672A\u63A5\u53D7\u5206\u8FA8\u7387\u8C03\u6574": "The VM did not accept the resolution change",
   "\u865A\u62DF\u673A\u672A\u63A5\u53D7\u8F93\u5165": "The VM did not accept the input",

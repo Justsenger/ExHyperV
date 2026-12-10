@@ -156,6 +156,8 @@ public sealed partial class ConsoleWindow : Window
         long requestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         ++powerGeneration;
         busyPower = false;
+        busyEnableConsole = false;
+        consoleEnablePending = false;
         activePowerAction = null;
         confirmation?.Hide();
         Switcher.IsEnabled = false;
@@ -207,6 +209,8 @@ public sealed partial class ConsoleWindow : Window
         fpsTimer.Stop();
         ++powerGeneration;
         busyPower = false;
+        busyEnableConsole = false;
+        consoleEnablePending = false;
         activePowerAction = null;
         confirmation?.Hide();
         Root.IsHitTestVisible = false;
@@ -571,6 +575,7 @@ public sealed partial class ConsoleWindow : Window
     {
         Appearance.UpdatePalette(Root.ActualTheme, theme.HighContrast);
         SyncNativeTheme();
+        if (!closing) Render();
     }
 
     private void SyncNativeTheme() => NativeTheme.Sync(

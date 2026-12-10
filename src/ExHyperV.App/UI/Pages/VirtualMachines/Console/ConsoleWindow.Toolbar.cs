@@ -22,6 +22,10 @@ public sealed partial class ConsoleWindow
         [(3840, 2160), (2560, 1440), (1920, 1080), (1600, 900), (1280, 720), (1024, 768), (800, 600)];
     private static readonly SolidColorBrush SelectedFill = new(Color.FromArgb(38, 150, 150, 150));
     private static readonly SolidColorBrush ReadoutForeground = new(Color.FromArgb(184, 255, 255, 255));
+    private static readonly SolidColorBrush DangerRedBrush = new(Color.FromArgb(255, 232, 17, 35));
+    private static readonly SolidColorBrush VideoBackdrop = new(Color.FromArgb(255, 13, 13, 13));
+    private static readonly SolidColorBrush TitleChromeBackdrop = new(Color.FromArgb(173, 32, 32, 32));
+    private static readonly SolidColorBrush TransparentBackdrop = new(Color.FromArgb(0, 0, 0, 0));
     private bool SavePrimary => Appearance.Settings.DefaultPowerAction == "Save";
     private VmPowerAction PrimaryPower => powerState != VmState.Running ? VmPowerAction.Start :
         SavePrimary ? VmPowerAction.Save : VmPowerAction.Stop;
@@ -153,17 +157,64 @@ public sealed partial class ConsoleWindow
         Overlay.Visibility = ShowWhen(!connected && !freezeCoversConnecting);
         Connecting.Visibility = ShowWhen(connecting && !freezeCoversConnecting);
         Spinner.IsActive = connecting && !freezeCoversConnecting;
-        StateCard.Visibility = ShowWhen(!connecting && !connected);
+        bool showingState = !connecting && !connected;
+        Viewport.Background = showingState ? TransparentBackdrop : VideoBackdrop;
+        Overlay.Background = showingState ? TransparentBackdrop : VideoBackdrop;
+        TitleStrip.Background = showingState && Root.ActualTheme == ElementTheme.Dark ? TransparentBackdrop : TitleChromeBackdrop;
+        StateCard.Visibility = ShowWhen(showingState);
+        bool isResumeState = view == View.Stopped && powerState is VmState.Saved or VmState.Suspended;
+        StateIcon.Opacity = view == View.Disabled ? 0.45 : 1.0;
         StateTitle.Text = L10n.Get(view switch
         {
-            View.Disconnected => "Console_Disconnected", View.Disabled => "Console_Disabled", _ => "Console_Stopped"
+            View.Disconnected => "Console_Disconnected",
+            View.Disabled => "Console_Disabled",
+            _ => powerState switch
+            {
+                VmState.PoweredOff => "Console_PoweredOff",
+                VmState.Saved => "Console_Saved",
+                VmState.Suspended => "Console_Paused",
+                _ => "Console_Stopped"
+            }
         });
-        StateHint.Text = view == View.Disabled ? L10n.Get("Console_DisabledHint") :
-            extensionFailureReason ?? (disconnectHint == null ? "" : L10n.Get(disconnectHint));
-        StateHint.Visibility = ShowWhen(view == View.Disabled || (view == View.Disconnected && disconnectHint != null));
-        StateAction.Visibility = ShowWhen(view is View.Disconnected or View.Stopped);
-        StateAction.Content = L10n.Get(view == View.Stopped ? "Console_StartConnect" : "Console_Reconnect");
-        StateAction.IsEnabled = view != View.Stopped || Power.IsEnabled;
+        StateActionWrap.Visibility = ShowWhen(view is View.Disconnected or View.Stopped or View.Disabled);
+        if (view == View.Disabled)
+        {
+            var enableCondition = firstGenKnown != null && powerState is { } ps && shieldedKnown is { } sh
+                ? VmConsoleSupportService.GetModificationCondition(firstGenKnown == true ? 1 : 2, ps, sh)
+                : VmModificationCondition.Denied("");
+            StateActionIcon.FontFamily = AppFonts.SegoeFluent;
+            StateActionIcon.Glyph = "\uE73E";
+            StateActionText.Text = L10n.Get("Console_Enable");
+            StateAction.IsEnabled = !busyEnableConsole && !consoleEnablePending && !busyPower && enableCondition.CanModify;
+            string enableTip = enableCondition.CanModify
+                ? L10n.Get("Console_Enable")
+                : CoreMessageResolver.ResolveConditionReason(enableCondition) is { Length: > 0 } reason
+                    ? reason
+                    : L10n.Get("Console_Enable");
+            Tip(StateActionWrap, enableTip);
+            AutomationProperties.SetName(StateAction, enableTip);
+        }
+        else if (view == View.Stopped)
+        {
+            string actionLabel = L10n.Get(isResumeState ? "Dash_Power_Resume" : "Dash_Power_Start");
+            StateActionIcon.FontFamily = AppFonts.FluentFilled;
+            StateActionIcon.Glyph = "\uF610";
+            StateActionText.Text = actionLabel;
+            StateAction.IsEnabled = Power.IsEnabled;
+            Tip(StateActionWrap, actionLabel);
+            AutomationProperties.SetName(StateAction, actionLabel);
+        }
+        else
+        {
+            string reconnectLabel = L10n.Get("Console_Reconnect");
+            string disconnectTip = extensionFailureReason ?? (disconnectHint == null ? reconnectLabel : L10n.Get(disconnectHint));
+            StateActionIcon.FontFamily = AppFonts.FluentSystem;
+            StateActionIcon.Glyph = "\uF13E";
+            StateActionText.Text = reconnectLabel;
+            StateAction.IsEnabled = true;
+            Tip(StateActionWrap, disconnectTip);
+            AutomationProperties.SetName(StateAction, reconnectLabel);
+        }
     }
 
     private int fpsTracking;
@@ -327,15 +378,8 @@ public sealed partial class ConsoleWindow
             };
             if (option.IsDanger)
             {
-                void SyncDangerBrush()
-                {
-                    var dangerBrush = ThemeHelper.ThemeBrush(button, "SystemFillColorCriticalBrush");
-                    labelText.Foreground = dangerBrush;
-                    if (leadingIcon != null) leadingIcon.Foreground = dangerBrush;
-                }
-                button.Loaded += (_, _) => SyncDangerBrush();
-                button.ActualThemeChanged += (_, _) => SyncDangerBrush();
-                SyncDangerBrush();
+                labelText.Foreground = DangerRedBrush;
+                if (leadingIcon != null) leadingIcon.Foreground = DangerRedBrush;
             }
             bool showInfoBadge = !option.Enabled && !string.IsNullOrWhiteSpace(option.Tooltip);
             if (!showInfoBadge && !string.IsNullOrWhiteSpace(option.Tooltip)) Tip(button, option.Tooltip);
@@ -670,11 +714,17 @@ public sealed partial class ConsoleWindow
     private void OnSessionModeMenu(object sender, RoutedEventArgs args)
     {
         bool canEnhanced = powerState == VmState.Running && view != View.Disabled && enhancedAvailable;
+        string enhancedUnavailableReason = hostEnhancedEnabled switch
+        {
+            false => L10n.Get("Console_EnhancedHostDisabled"),
+            true => L10n.Get("Console_EnhancedGuestUnavailable"),
+            null => L10n.Get("Console_EnhancedUnavailable")
+        };
         var options = new List<CompactMenuOption>(3)
         {
             new(L10n.Get("Settings_Basic"), sessionState.ActiveBackend == "RdpBasic", true, () => SwitchSessionMode(ConsoleSessionMode.RdpBasic)),
             new(L10n.Get("Settings_Enhanced"), IsEnhanced, canEnhanced, () => SwitchSessionMode(ConsoleSessionMode.RdpEnhanced),
-                canEnhanced ? null : L10n.Get("Console_EnhancedUnavailable"))
+                canEnhanced ? null : enhancedUnavailableReason)
         };
         if (Appearance.Settings.ShowExtensionEntries || sessionState.ActiveBackend == ConsoleBackendIds.External || sessionState.Target == ConsoleSessionMode.External)
         {
@@ -791,6 +841,7 @@ public sealed partial class ConsoleWindow
     private void OnStateAction(object sender, RoutedEventArgs e)
     {
         if (view == View.Stopped) RunPower(VmPowerAction.Start);
+        else if (view == View.Disabled) RunEnableConsole();
         else
         {
             BeginManualSwitch(sessionState.Preference);
@@ -801,6 +852,46 @@ public sealed partial class ConsoleWindow
             ResetWindowFit();
             SetView(View.Connecting);
             RefreshSoon();
+        }
+    }
+
+    private void RunEnableConsole()
+    {
+        if (closing || !switchWork.IsCompleted || busyEnableConsole || consoleEnablePending || busyPower) return;
+        _ = UiEvent.RunAsync(() => EnableConsoleAsync(vm.Id, ++powerGeneration), Notify);
+    }
+
+    private async Task EnableConsoleAsync(Guid id, long generation)
+    {
+        busyEnableConsole = true;
+        Render();
+        bool CurrentOperation() => generation == powerGeneration && !closing && vm.Id == id;
+        try
+        {
+            var result = await Task.Run(() => backend.Settings.SetConsoleSupportAsync(id, true));
+            if (!CurrentOperation()) return;
+            if (!result.Success)
+            {
+                Notify(CoreMessageResolver.ResolveError(result));
+                RefreshSoon();
+                return;
+            }
+            cachedSettingsRow = null;
+            fastModeSwitch = false;
+            reconnect = true;
+            retryPending = false;
+            retryBudget = StartupRetryLimit;
+            sessionState.ResetFallback();
+            consoleEnablePending = true;
+            RefreshSoon();
+        }
+        finally
+        {
+            if (generation == powerGeneration)
+            {
+                busyEnableConsole = false;
+                if (!closing) Render();
+            }
         }
     }
 

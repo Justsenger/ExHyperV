@@ -115,15 +115,19 @@
                 </Grid>
             </Grid>
             <Grid x:Name="Overlay" Background="#0D0D0D" Padding="24">
-                <Border x:Name="StateCard" Visibility="Collapsed" MaxWidth="340" HorizontalAlignment="Stretch" VerticalAlignment="Center" Padding="24,22"
-                        Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10">
-                    <StackPanel Spacing="12" HorizontalAlignment="Center">
-                        <Image x:Name="StateIcon" Width="48" Height="48"/>
-                        <TextBlock x:Name="StateTitle" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="16"/>
-                        <TextBlock x:Name="StateHint" TextWrapping="Wrap" TextAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                        <Button x:Name="StateAction" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" Click="OnStateAction"/>
-                    </StackPanel>
-                </Border>
+                <StackPanel x:Name="StateCard" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,28">
+                    <Image x:Name="StateIcon" Width="64" Height="64" HorizontalAlignment="Center" Margin="0,0,0,16"/>
+                    <TextBlock x:Name="StateTitle" HorizontalAlignment="Center" TextAlignment="Center" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{ThemeResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" MaxWidth="420"/>
+                    <Border x:Name="StateActionWrap" HorizontalAlignment="Center" Margin="0,18,0,0" Background="Transparent">
+                        <Button x:Name="StateAction" Height="34" MinWidth="96" Padding="18,0" CornerRadius="4" Click="OnStateAction">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <FontIcon x:Name="StateActionIcon" FontSize="12"/>
+                                <TextBlock x:Name="StateActionText" FontSize="14" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </Border>
+                </StackPanel>
                 <StackPanel x:Name="Connecting" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18">
                     <local:ConsoleDotsRing x:Name="Spinner"/>
                     <TextBlock x:Name="ConnectingText" HorizontalAlignment="Center" FontSize="18" FontWeight="Normal" Foreground="#F5FFFFFF"/>

@@ -156,7 +156,7 @@
       <span class="fi fi-fluent">&#xF60F;</span><span data-i18n="关机">关机</span>
     </button>
     <button type="button" class="console-flyout-item" data-console-power="save">
-      <span class="fi fi-fluent">&#xF680;</span><span data-i18n="保存状态">保存状态</span>
+      <span class="fi fi-fluent">&#xF680;</span><span data-i18n="保存">保存</span>
     </button>
     <button type="button" class="console-flyout-item" data-console-power="restart">
       <span class="fi fi-fluent">&#xF13E;</span><span data-i18n="重启">重启</span>
@@ -281,7 +281,10 @@
         <div class="console-empty-title" id="consoleEmptyTitle" data-i18n="虚拟机未运行">虚拟机未运行</div>
         <div class="console-empty-desc" id="consoleEmptyDesc" hidden></div>
         <div class="console-empty-actions">
-          <button type="button" class="winui-btn-accent" id="consolePrimaryActionBtn" data-i18n="启动并连接">启动并连接</button>
+          <button type="button" class="console-state-action-btn" id="consolePrimaryActionBtn">
+            <span class="fi fi-fluent-filled" id="consolePrimaryActionIcon">&#xF610;</span>
+            <span id="consolePrimaryActionText" data-i18n="启动">启动</span>
+          </button>
         </div>
       </div>
     </div>

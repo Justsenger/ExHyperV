@@ -1326,18 +1326,32 @@
   background: rgba(150, 150, 150, 0.149);
   color: var(--TextFillColorPrimaryBrush);
 }
-.console-flyout-item.is-danger {
-  color: #FF99A4;
-}
+.console-flyout-item.is-danger,
 .vm-console-window[data-theme="light"] .console-flyout-item.is-danger {
-  color: #C42B1C;
+  color: #E81123;
 }
-.console-empty-card {
-  padding: 22px 24px;
-  background: #1C1C1C;
+.vm-console-window.is-standby[data-theme="dark"] .console-titlebar,
+.vm-console-window.is-standby:not([data-theme="light"]) .console-titlebar {
+  background: #202020;
+  border-bottom-color: transparent;
 }
+.vm-console-window.is-standby .console-viewport,
+.vm-console-window.is-standby .console-empty-state {
+  background: #202020;
+}
+.vm-console-window.is-standby[data-theme="light"] .console-viewport,
+.vm-console-window.is-standby[data-theme="light"] .console-empty-state {
+  background: #F3F3F3;
+}
+.console-empty-card,
 .vm-console-window[data-theme="light"] .console-empty-card {
-  background: #EEEEEE;
+  width: auto;
+  max-width: 420px;
+  padding: 0 0 28px 0;
+  gap: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 .console-empty-card.is-minimal,
 .vm-console-window[data-theme="light"] .console-empty-card.is-minimal {
@@ -1347,13 +1361,94 @@
   border-color: transparent;
   box-shadow: none;
 }
-.console-empty-card.is-minimal .console-empty-title {
+.console-empty-os {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 16px;
+}
+.console-empty-os.is-disabled-os {
+  opacity: 0.45;
+}
+.console-empty-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.96);
+}
+.vm-console-window[data-theme="light"] .console-empty-title {
+  color: rgba(0, 0, 0, 0.895);
+}
+.console-empty-card.is-minimal .console-empty-title,
+.vm-console-window[data-theme="light"] .console-empty-card.is-minimal .console-empty-title {
   font-size: 18px;
   font-weight: 400;
   color: rgba(255, 255, 255, 0.96);
 }
-.console-empty-os {
-  margin-bottom: 0;
+.console-empty-desc {
+  max-width: 400px;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: rgba(255, 255, 255, 0.72);
+}
+.vm-console-window[data-theme="light"] .console-empty-desc {
+  color: rgba(0, 0, 0, 0.6);
+}
+.console-empty-actions {
+  margin-top: 18px;
+}
+.console-state-action-btn {
+  height: 34px;
+  min-width: 96px;
+  padding: 0 18px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-top-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.0605);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.console-state-action-btn .fi,
+.console-state-action-btn .fi-fluent,
+.console-state-action-btn .fi-fluent-filled {
+  font-size: 12px;
+}
+.console-state-action-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.0837);
+}
+.console-state-action-btn:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.0326);
+  color: rgba(255, 255, 255, 0.786);
+}
+.console-state-action-btn:disabled {
+  background: rgba(255, 255, 255, 0.0419);
+  border-color: rgba(255, 255, 255, 0.0698);
+  color: rgba(255, 255, 255, 0.3628);
+  cursor: default;
+}
+.vm-console-window[data-theme="light"] .console-state-action-btn {
+  border: 1px solid rgba(0, 0, 0, 0.0578);
+  border-bottom-color: rgba(0, 0, 0, 0.1622);
+  background: rgba(255, 255, 255, 0.7);
+  color: rgba(0, 0, 0, 0.8956);
+}
+.vm-console-window[data-theme="light"] .console-state-action-btn:hover:not(:disabled) {
+  background: rgba(249, 249, 249, 0.5);
+}
+.vm-console-window[data-theme="light"] .console-state-action-btn:active:not(:disabled) {
+  background: rgba(249, 249, 249, 0.3);
+  color: rgba(0, 0, 0, 0.6063);
+}
+.vm-console-window[data-theme="light"] .console-state-action-btn:disabled {
+  background: rgba(249, 249, 249, 0.3);
+  border-color: rgba(0, 0, 0, 0.0578);
+  color: rgba(0, 0, 0, 0.3614);
 }
 .console-empty-spinner {
   position: relative;
@@ -1440,10 +1535,7 @@
   74.73%, 100% { transform: rotate(561deg); }
 }
 .console-empty-desc {
-  font-size: 12px;
-}
-.console-empty-actions {
-  margin-top: 0;
+  font-size: 13px;
 }
 
 /* [H-01, H-03, H-08, H-09, H-12, H-13, H-15, H-16, H-18..H-24] Host Overview, Topology, Settings */

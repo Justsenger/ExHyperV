@@ -2585,12 +2585,14 @@ test('console mode menu honors Hyper-V EnhancedAvailable on Gen 1 and disables E
   globalThis.window = { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, addEventListener() {} };
 
   let currentVm = { id: 'vm-gen1', name: 'Gen1', running: true, generation: 1, mode: 'basic', enhancedAvailable: true };
+  let hostEnhanced = null;
   let controller;
   try {
     controller = createConsoleController({
       getVm: () => currentVm,
       getAllVms: () => [currentVm],
       getAdvSettings: () => ({ consoleSupport: true, enhancedAvailable: currentVm.enhancedAvailable }),
+      getHostEnhancedSessionEnabled: () => hostEnhanced,
       isExternalExtensionAvailable: () => false
     });
 
@@ -2603,17 +2605,144 @@ test('console mode menu honors Hyper-V EnhancedAvailable on Gen 1 and disables E
     assert.equal(externalRow.classList.contains('has-info'), true);
 
     currentVm = { ...currentVm, enhancedAvailable: false };
+    hostEnhanced = null;
     controller.open();
     assert.equal(enhancedBtn.disabled, true);
     assert.equal(enhancedInfo.hidden, false);
     assert.equal(enhancedInfo.title, '当前不可用');
     assert.equal(enhancedRow.classList.contains('has-info'), true);
 
+    hostEnhanced = false;
+    controller.open();
+    assert.equal(enhancedInfo.title, '宿主未开启增强会话模式');
+
+    hostEnhanced = true;
+    controller.open();
+    assert.equal(enhancedInfo.title, '虚拟机未就绪或不支持');
+
     currentVm = { ...currentVm, running: false };
     controller.open();
     assert.equal(elById('consoleScaleBtn').disabled, true, 'Zoom must be disabled when VM is stopped');
     assert.equal(elById('consoleFpsBtn').disabled, true, 'FPS must be disabled when VM is stopped');
     assert.equal(elById('consoleFullscreenBtn').disabled, true, 'Fullscreen must be disabled when VM is stopped');
+  } finally {
+    controller?.close();
+    globalThis.document = prevDocument;
+    globalThis.window = prevWindow;
+  }
+});
+
+test('console standby screen uses native Mica styling, concise verbs without filler hint, and re-evaluates VM state after enabling console', async () => {
+  const { createConsoleController } = await import('../../src/ExHyperV.WoW/scripts/ui-design-console.js');
+  const prevDocument = globalThis.document;
+  const prevWindow = globalThis.window;
+  const elements = new Map();
+
+  function makeEl(id) {
+    const classes = new Set();
+    const attrs = new Map();
+    const listeners = new Map();
+    const el = {
+      id,
+      hidden: false,
+      disabled: false,
+      title: '',
+      textContent: '',
+      innerHTML: '',
+      style: { setProperty() {}, removeProperty() {} },
+      dataset: {},
+      classList: {
+        add: (...names) => names.forEach((n) => classes.add(n)),
+        remove: (...names) => names.forEach((n) => classes.delete(n)),
+        toggle: (name, force) => {
+          const on = force === undefined ? !classes.has(name) : Boolean(force);
+          if (on) classes.add(name); else classes.delete(name);
+          return on;
+        },
+        contains: (name) => classes.has(name)
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      dispatch(type, ev = {}) {
+        for (const fn of listeners.get(type) || []) fn({ target: el, preventDefault() {}, stopPropagation() {}, ...ev });
+      },
+      click() { this.dispatch('click'); },
+      setAttribute(name, val) { attrs.set(name, String(val)); },
+      getAttribute(name) { return attrs.get(name) ?? null; },
+      hasAttribute(name) { return attrs.has(name); },
+      closest() { return null; },
+      getBoundingClientRect() { return { left: 0, top: 0, width: 1280, height: 720 }; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; }
+    };
+    return el;
+  }
+  const elById = (id) => {
+    if (!elements.has(id)) elements.set(id, makeEl(id));
+    return elements.get(id);
+  };
+
+  globalThis.document = { getElementById: elById, addEventListener() {} };
+  globalThis.window = { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, addEventListener() {} };
+
+  let currentVm = { id: 'vm-disabled', name: 'Gen2-Off', running: false, state: 'PoweredOff', generation: 2, mode: 'basic' };
+  let currentAdv = { consoleSupport: false, shielding: false };
+  let enableCalls = 0;
+  let enableResult = null;
+  let controller;
+  try {
+    controller = createConsoleController({
+      getVm: () => currentVm,
+      getAllVms: () => [currentVm],
+      getAdvSettings: () => currentAdv,
+      enableConsoleSupport: async () => {
+        enableCalls += 1;
+        return enableResult;
+      }
+    });
+
+    controller.open();
+    const winEl = elById('vmConsoleWindow');
+    const emptyTitle = elById('consoleEmptyTitle');
+    const emptyDesc = elById('consoleEmptyDesc');
+    const primaryBtn = elById('consolePrimaryActionBtn');
+    const primaryText = elById('consolePrimaryActionText');
+
+    assert.equal(winEl.classList.contains('is-standby'), true);
+    assert.equal(emptyTitle.textContent, '控制台已被禁用');
+    assert.equal(emptyDesc.hidden, true);
+    assert.equal(primaryBtn.hidden, false);
+    assert.equal(primaryBtn.disabled, false);
+    assert.equal(primaryText.textContent, '启用');
+
+    enableResult = {
+      vm: { ...currentVm, running: false, state: 'Saved' },
+      adv: { ...currentAdv, consoleSupport: true }
+    };
+    currentVm = enableResult.vm;
+    currentAdv = enableResult.adv;
+    primaryBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(enableCalls, 1);
+    assert.equal(emptyTitle.textContent, '虚拟机已保存');
+    assert.equal(emptyDesc.hidden, true);
+    assert.equal(primaryText.textContent, '恢复');
+    assert.equal(primaryBtn.disabled, false);
+
+    currentVm = { ...currentVm, running: false, state: 'PoweredOff' };
+    controller.open();
+    assert.equal(emptyTitle.textContent, '虚拟机已关机');
+    assert.equal(emptyDesc.hidden, true);
+    assert.equal(primaryText.textContent, '启动');
+
+    currentAdv = { consoleSupport: false, shielding: true };
+    controller.open();
+    assert.equal(emptyTitle.textContent, '控制台已被禁用');
+    assert.equal(primaryText.textContent, '启用');
+    assert.equal(primaryBtn.disabled, true);
+    assert.ok(primaryBtn.title.length > 0);
   } finally {
     controller?.close();
     globalThis.document = prevDocument;

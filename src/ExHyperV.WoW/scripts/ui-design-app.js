@@ -271,11 +271,30 @@ export function initUiDesignWorkbench() {
           getShowExtensionEntries: () => state.showExtensionEntries,
           getDefaultPowerAction: () => state.defaultPowerAction || 'Shutdown',
           getServerConnection: (vm, mode, watchOnly, ceiling) => (serverAdapter.isLive ? serverAdapter.issueConsoleTicket(vm.id, mode, watchOnly, ceiling) : Promise.resolve(null)),
+          getHostEnhancedSessionEnabled: () => (serverAdapter.isLive
+            ? (serverAdapter.state?.liveHostSnapshot?.saved?.enhancedSession ?? serverAdapter.state?.liveHostSnapshot?.policy?.enhancedSession ?? null)
+            : true),
           isExternalExtensionAvailable: () => !serverAdapter.isLive || Boolean(serverAdapter.state.serverInfo?.extensionBackends?.length > 0),
           executeVmPowerAction: async (vmId, action) => {
             if (!serverAdapter.isLive) return false;
             await serverAdapter.executeVmPower(vmId, action);
             return true;
+          },
+          enableConsoleSupport: async (vmId) => {
+            if (serverAdapter.isLive) {
+              await serverAdapter.saveConsoleSetting(vmId, 'consoleSupport', true);
+              await serverAdapter.refreshVmList();
+              await serverAdapter.loadVmDetails(vmId, true);
+              const freshVm = activeVms.find((item) => item.id === vmId) || appCtx.getVm();
+              const freshAdv = vmId === state.selectedVmId ? state.advSettings : (state.advSettingsByVm[vmId] || {});
+              return { vm: freshVm, adv: freshAdv };
+            }
+            const nextAdv = { ...(state.advSettingsByVm[vmId] || state.advSettings), consoleSupport: true };
+            state.advSettingsByVm[vmId] = nextAdv;
+            if (vmId === state.selectedVmId) state.advSettings = nextAdv;
+            renderActiveWorkspace();
+            const curVm = activeVms.find((item) => item.id === vmId) || appCtx.getVm();
+            return { vm: curVm, adv: nextAdv };
           },
           onVmPowerChanged: () => {
             appCtx.notifyParentHostState();

@@ -151,7 +151,16 @@ public sealed class D2AppLifecycleTests
         AssertSequence(renderToolbar.ToString(),
             "Zoom.IsEnabled = CapsuleZoom.IsEnabled = connected && !disabled;",
             "Fps.IsEnabled = CapsuleFps.IsEnabled = connected && !disabled;",
-            "Fullscreen.IsEnabled = fullscreen || (connected && !disabled);");
+            "Fullscreen.IsEnabled = fullscreen || (connected && !disabled);",
+            "VmConsoleSupportService.GetModificationCondition(",
+            "CoreMessageResolver.ResolveConditionReason(enableCondition)");
+
+        var enableConsole = ReadMethod("UI/Pages/VirtualMachines/Console/ConsoleWindow.Toolbar.cs", "EnableConsoleAsync");
+        AssertSequence(enableConsole.ToString(),
+            "backend.Settings.SetConsoleSupportAsync(id, true)",
+            "cachedSettingsRow = null;",
+            "consoleEnablePending = true;",
+            "RefreshSoon();");
     }
 
     [TestMethod]

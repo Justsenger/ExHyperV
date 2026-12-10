@@ -43,7 +43,7 @@ internal static class VmPowerFallback
             PrimaryButtonText = label,
             PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
             CloseButtonText = L10n.Get("Common_Cancel"),
-            DefaultButton = ContentDialogButton.Close
+            DefaultButton = ContentDialogButton.None
         };
         return ShowConfirmationAsync(dialog, trackDialog);
     }

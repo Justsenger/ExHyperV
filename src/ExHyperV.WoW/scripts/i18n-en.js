@@ -374,6 +374,7 @@ export const WOW_ONLY_EN_DICT = Object.freeze({
   "启动顺序已保存": "Boot order saved",
   "启用 vTPM 失败": "Failed to enable vTPM",
   "启用扩展页错误（EPF）机制，辅助虚拟化环境下的内存访问与缺页调度。": "Enable Extended Page Fault (EPF) to assist memory access and page-fault scheduling in virtualized environments",
+  "启用控制台失败": "Failed to enable console",
   "命名管道名称包含无效字符或格式有误，示例：\\\\.\\pipe\\my-vm-com1。": "Named pipe name contains invalid characters or format (e.g., \\\\.\\pipe\\my-vm-com1)",
   "命名管道服务器名格式无效，本地请使用 \\\\.\\pipe\\名称。": "Invalid named pipe server name. Use \\\\.\\pipe\\<name> for local pipes.",
   "命名管道路径必须以 \\\\.\\pipe\\ 或 \\\\服务器\\pipe\\ 开头。": "Named pipe path must start with \\\\.\\pipe\\ or \\\\<server>\\pipe\\",
