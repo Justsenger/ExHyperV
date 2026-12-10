@@ -105,6 +105,7 @@ public sealed partial class ConsoleWindow
         Tip(Resolution, resolutionTip);
         Tip(CapsuleResolution, resolutionTip);
         bool usesGuestScale = connecting ? (TargetEnhanced || sessionState.Target == ConsoleSessionMode.External) : UsesGuestDesktopScale;
+        Zoom.IsEnabled = CapsuleZoom.IsEnabled = connected && !disabled;
         ZoomLabel.Text = CapsuleZoomLabel.Text = ZoomText(usesGuestScale ? desktopScale : zoom);
         string zoomTip = L10n.Get(usesGuestScale ? "Console_EnhancedScale" : "Console_Zoom");
         Tip(Zoom, zoomTip);
@@ -136,11 +137,13 @@ public sealed partial class ConsoleWindow
             : capture == null ? "Console_MicDisabledInSettings" : micLive ? "Console_MicMute" : "Console_MicUnmute");
         Tip(Mic, micTip);
         Tip(CapsuleMic, micTip);
-        CapsuleFps.Background = fpsVisible ? SelectedFill : null;
+        Fps.IsEnabled = CapsuleFps.IsEnabled = connected && !disabled;
+        CapsuleFps.Background = fpsVisible && connected ? SelectedFill : null;
         ApplyFullscreenBarVisibility();
         Sas.IsEnabled = CapsuleSas.IsEnabled = connected && CanOperateInput;
         Screenshot.IsEnabled = CapsuleScreenshot.IsEnabled = connected && sessionState.Allows(ConsoleCapabilities.Video);
         Surface.IsTabStop = Sas.IsEnabled;
+        Fullscreen.IsEnabled = fullscreen || (connected && !disabled);
         FullscreenIcon.Glyph = fullscreen ? "\uE688" : "\uE685";
         Tip(Fullscreen, L10n.Get(fullscreen ? "Console_ExitFullscreen" : "Console_Fullscreen"));
         SyncFpsTracking();
@@ -237,7 +240,7 @@ public sealed partial class ConsoleWindow
 
     private void UpdateFpsOverlay(bool connected)
     {
-        Fps.Background = fpsVisible ? SelectedFill : null;
+        Fps.Background = fpsVisible && connected ? SelectedFill : null;
         FpsBadge.Visibility = ShowWhen(!closing && fpsVisible && connected);
         FpsText.Text = !fpsVisible
             ? ""

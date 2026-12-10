@@ -1647,10 +1647,16 @@ export function createConsoleController({
       populateResFlyout(session);
     }
 
-    if (scaleBtn) scaleBtn.title = guestDesktopScale ? t('调整增强会话桌面缩放') : t('画面缩放');
+    if (scaleBtn) {
+      scaleBtn.disabled = !connected || consoleOff;
+      scaleBtn.title = guestDesktopScale ? t('调整增强会话桌面缩放') : t('画面缩放');
+    }
     const zoomText = (zoomVal === 'fit' || zoomVal === 'auto') ? t('自动') : zoomVal;
     if (scaleLabel) scaleLabel.textContent = zoomText;
-    if (fsZoomBtn) fsZoomBtn.title = scaleBtn?.title || t('画面缩放');
+    if (fsZoomBtn) {
+      fsZoomBtn.disabled = !connected || consoleOff;
+      fsZoomBtn.title = scaleBtn?.title || t('画面缩放');
+    }
     if (fsZoomLabel) fsZoomLabel.textContent = zoomText;
     scaleFlyout?.querySelectorAll('[data-console-zoom]').forEach((item) => {
       const z = item.getAttribute('data-console-zoom');
@@ -1715,8 +1721,14 @@ export function createConsoleController({
     if (fsCadBtn) {
       fsCadBtn.disabled = !connected || !hasLiveFrame || !canOperate;
     }
-    if (fpsBtn) fpsBtn.classList.toggle('is-active', consoleState.showFps);
-    if (fsFpsBtn) fsFpsBtn.classList.toggle('is-active', consoleState.showFps);
+    if (fpsBtn) {
+      fpsBtn.disabled = !connected || consoleOff;
+      fpsBtn.classList.toggle('is-active', consoleState.showFps && connected && !consoleOff);
+    }
+    if (fsFpsBtn) {
+      fsFpsBtn.disabled = !connected || consoleOff;
+      fsFpsBtn.classList.toggle('is-active', consoleState.showFps && connected && !consoleOff);
+    }
     syncFpsTracking(session, showLiveCanvas);
     if (shotBtn) shotBtn.disabled = !connected || !hasLiveFrame;
     if (fsShotBtn) fsShotBtn.disabled = !connected || !hasLiveFrame;
@@ -1781,7 +1793,10 @@ export function createConsoleController({
     if (fsShotBtn) fsShotBtn.hidden = !fsItems.screenshot;
 
     if (fullscreenIcon) fullscreenIcon.innerHTML = consoleState.isFullscreen ? '&#xE688;' : '&#xE685;';
-    if (fullscreenBtn) fullscreenBtn.title = consoleState.isFullscreen ? t('退出全屏') : t('全屏显示');
+    if (fullscreenBtn) {
+      fullscreenBtn.disabled = !consoleState.isFullscreen && (!connected || consoleOff);
+      fullscreenBtn.title = consoleState.isFullscreen ? t('退出全屏') : t('全屏显示');
+    }
 
     const displayRes = hasHeaderRes ? formatResText(displayedRes) : '1024 × 768';
     if (guestResLabel) guestResLabel.textContent = displayRes;
@@ -2328,7 +2343,10 @@ export function createConsoleController({
     openResFlyout(resBtn, e);
   });
 
-  scaleBtn?.addEventListener('click', (e) => toggleFlyoutMenu(scaleFlyout, e, scaleBtn));
+  scaleBtn?.addEventListener('click', (e) => {
+    if (scaleBtn.disabled) return;
+    toggleFlyoutMenu(scaleFlyout, e, scaleBtn);
+  });
   scaleFlyout?.querySelectorAll('[data-console-zoom]').forEach((item) => {
     item.addEventListener('click', () => {
       const nextZoom = item.getAttribute('data-console-zoom');
@@ -2595,8 +2613,8 @@ export function createConsoleController({
     consoleState.showFps = !consoleState.showFps;
     render();
   };
-  fpsBtn?.addEventListener('click', toggleFpsOverlay);
-  fsFpsBtn?.addEventListener('click', toggleFpsOverlay);
+  fpsBtn?.addEventListener('click', () => { if (!fpsBtn.disabled) toggleFpsOverlay(); });
+  fsFpsBtn?.addEventListener('click', () => { if (!fsFpsBtn.disabled) toggleFpsOverlay(); });
   fsSwitcherBtn?.addEventListener('click', (e) => openSwitcherFlyout(fsSwitcherBtn, e));
   fsPowerBtn?.addEventListener('click', (e) => {
     const session = activeSession();
@@ -2776,7 +2794,10 @@ export function createConsoleController({
       onFullscreenChange(next);
     }
   }
-  fullscreenBtn?.addEventListener('click', () => setFullscreen(true));
+  fullscreenBtn?.addEventListener('click', () => {
+    if (fullscreenBtn.disabled) return;
+    setFullscreen(true);
+  });
   fsExitBtn?.addEventListener('click', () => setFullscreen(false));
   fsPinBtn?.addEventListener('click', () => {
     consoleState.fsPinned = !consoleState.fsPinned;

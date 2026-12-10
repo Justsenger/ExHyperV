@@ -2608,6 +2608,12 @@ test('console mode menu honors Hyper-V EnhancedAvailable on Gen 1 and disables E
     assert.equal(enhancedInfo.hidden, false);
     assert.equal(enhancedInfo.title, '当前不可用');
     assert.equal(enhancedRow.classList.contains('has-info'), true);
+
+    currentVm = { ...currentVm, running: false };
+    controller.open();
+    assert.equal(elById('consoleScaleBtn').disabled, true, 'Zoom must be disabled when VM is stopped');
+    assert.equal(elById('consoleFpsBtn').disabled, true, 'FPS must be disabled when VM is stopped');
+    assert.equal(elById('consoleFullscreenBtn').disabled, true, 'Fullscreen must be disabled when VM is stopped');
   } finally {
     controller?.close();
     globalThis.document = prevDocument;

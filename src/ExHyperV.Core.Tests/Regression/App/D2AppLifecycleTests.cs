@@ -146,6 +146,12 @@ public sealed class D2AppLifecycleTests
 
         var onClosed = ReadMethod(ConsoleWindowPath, "OnClosed");
         AssertSequence(onClosed.ToString(), "blankFrameRevealTimer.Stop();", "ClearResizeFreeze();", "ClearSwitchFreeze();");
+
+        var renderToolbar = ReadMethod("UI/Pages/VirtualMachines/Console/ConsoleWindow.Toolbar.cs", "Render");
+        AssertSequence(renderToolbar.ToString(),
+            "Zoom.IsEnabled = CapsuleZoom.IsEnabled = connected && !disabled;",
+            "Fps.IsEnabled = CapsuleFps.IsEnabled = connected && !disabled;",
+            "Fullscreen.IsEnabled = fullscreen || (connected && !disabled);");
     }
 
     [TestMethod]
