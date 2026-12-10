@@ -32,11 +32,11 @@ internal static class Win32Api
 
             var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string entry in GetDevNodeStringListProperty(devInst, normalized, extendedConfigGuid, 15))
-                AddPackageFromPublishedInf(entry, extensions);
+                TryAddPackageFromPublishedInf(entry, extensions);
             foreach (string entry in GetDevNodeStringListProperty(devInst, normalized, driverKeyGuid, 16))
-                AddPackageFromPublishedInf(entry, extensions);
+                TryAddPackageFromPublishedInf(entry, extensions);
             foreach (string entry in GetDevNodeStringListProperty(devInst, normalized, driverKeyGuid, 20))
-                AddPackageFromPublishedInf(entry, extensions);
+                TryAddPackageFromPublishedInf(entry, extensions);
 
             var software = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var visitedSwd = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -50,18 +50,25 @@ internal static class Win32Api
             while (pendingSwd.Count > 0)
             {
                 string child = pendingSwd.Dequeue();
-                if (NativeMethods.CM_Locate_DevNode(out uint childInst, child, NativeMethods.CM_LOCATE_DEVNODE_NORMAL) != NativeMethods.CR_SUCCESS)
-                    continue;
-                string inf = GetDevNodeStringProperty(childInst, child, driverKeyGuid, 5);
-                AddPackageFromPublishedInf(inf, software);
-                foreach (string ext in GetDevNodeStringListProperty(childInst, child, extendedConfigGuid, 15))
-                    AddPackageFromPublishedInf(ext, software);
-                foreach (string ext in GetDevNodeStringListProperty(childInst, child, driverKeyGuid, 16))
-                    AddPackageFromPublishedInf(ext, software);
-                foreach (string grandChild in GetDevNodeStringListProperty(childInst, child, relationsGuid, 9))
+                try
                 {
-                    if (grandChild.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase) && visitedSwd.Add(grandChild))
-                        pendingSwd.Enqueue(grandChild);
+                    if (NativeMethods.CM_Locate_DevNode(out uint childInst, child, NativeMethods.CM_LOCATE_DEVNODE_NORMAL) != NativeMethods.CR_SUCCESS)
+                        continue;
+                    string inf = GetDevNodeStringProperty(childInst, child, driverKeyGuid, 5);
+                    TryAddPackageFromPublishedInf(inf, software);
+                    foreach (string ext in GetDevNodeStringListProperty(childInst, child, extendedConfigGuid, 15))
+                        TryAddPackageFromPublishedInf(ext, software);
+                    foreach (string ext in GetDevNodeStringListProperty(childInst, child, driverKeyGuid, 16))
+                        TryAddPackageFromPublishedInf(ext, software);
+                    foreach (string grandChild in GetDevNodeStringListProperty(childInst, child, relationsGuid, 9))
+                    {
+                        if (grandChild.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase) && visitedSwd.Add(grandChild))
+                            pendingSwd.Enqueue(grandChild);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    CoreDiagnostics.Report("ProbeGpuSwdNodeSkipped", error: ex);
                 }
             }
 
@@ -71,16 +78,41 @@ internal static class Win32Api
         {
             return (false, Array.Empty<string>(), Array.Empty<string>());
         }
+    }
 
-        static void AddPackageFromPublishedInf(string published, HashSet<string> destination)
+    internal static bool TryAddPackageFromPublishedInf(
+        string? published,
+        ISet<string> destination,
+        Func<string, string>? resolveDriverStoreLocation = null)
+    {
+        if (string.IsNullOrWhiteSpace(published))
+            return false;
+
+        try
         {
-            if (string.IsNullOrWhiteSpace(published)) return;
             string head = published.Split(':')[0].Trim().Trim('"');
             string name = Path.GetFileName(head);
-            if (!name.StartsWith("oem", StringComparison.OrdinalIgnoreCase) || !name.EndsWith(".inf", StringComparison.OrdinalIgnoreCase)) return;
-            string path = GetInfDriverStoreLocation(name);
+            if (!name.StartsWith("oem", StringComparison.OrdinalIgnoreCase) ||
+                !name.EndsWith(".inf", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            string path = (resolveDriverStoreLocation ?? GetInfDriverStoreLocation)(name);
+            if (string.IsNullOrWhiteSpace(path))
+                return false;
+
             string? directory = Directory.GetParent(path)?.Name;
-            if (!string.IsNullOrWhiteSpace(directory)) destination.Add(directory);
+            if (string.IsNullOrWhiteSpace(directory))
+                return false;
+
+            destination.Add(directory);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("ProbeGpuDriverInfResolveSkipped", error: ex);
+            return false;
         }
     }
     /// <summary>根据系统发布的 INF 名称查询 DriverStore 中实际原始 INF 路径。</summary>

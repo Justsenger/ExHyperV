@@ -40,10 +40,16 @@ namespace ExHyperV.Services
             bool ensureNvidiaNativePresent = false)
         {
             string activeControlSet = ResolveVerifiedActiveOfflineControlSet(systemRoot, mountKeyName);
-            string hostDriverStoreDir = Path.Combine(volume.Root, "Windows", "System32", "HostDriverStore");
-            string exePath = Path.Combine(hostDriverStoreDir, ".exhyperv-vgpu-meta-once.exe");
-            string dataPath = Path.Combine(hostDriverStoreDir, ".exhyperv-vgpu-meta-once.dat");
-            string legacyScriptPath = Path.Combine(hostDriverStoreDir, ".exhyperv-vgpu-meta-once.ps1");
+            string metaOnceDir = Path.Combine(volume.Root, "Windows", "Temp", "ExHyperV");
+            string exePath = Path.Combine(metaOnceDir, ".exhyperv-vgpu-meta-once.exe");
+            string dataPath = Path.Combine(metaOnceDir, ".exhyperv-vgpu-meta-once.dat");
+            string legacyHostDriverStoreDir = Path.Combine(volume.Root, "Windows", "System32", "HostDriverStore");
+            string[] legacyFilePaths =
+            {
+                Path.Combine(legacyHostDriverStoreDir, ".exhyperv-vgpu-meta-once.exe"),
+                Path.Combine(legacyHostDriverStoreDir, ".exhyperv-vgpu-meta-once.dat"),
+                Path.Combine(legacyHostDriverStoreDir, ".exhyperv-vgpu-meta-once.ps1")
+            };
             string servicePath = $@"{activeControlSet}\Services\ExHyperVVgpuMetaOnce";
 
             // 仅保留携带有效 VMBus PartitionChannelGuid 的条目，避免无通道 GUID 时白编译并注册空转服务。
@@ -54,11 +60,11 @@ namespace ExHyperV.Services
             bool needMetadataSync = validMetadata.Length > 0 && updatedSlots < validMetadata.Length;
             if (!needMetadataSync && !ensureNvidiaNativePresent)
             {
-                CleanupScheduledVgpuMetadataOnce(volume, systemRoot, mountKeyName, exePath, dataPath, legacyScriptPath);
+                CleanupScheduledVgpuMetadataOnce(volume, systemRoot, mountKeyName, exePath, dataPath, legacyFilePaths);
                 return;
             }
 
-            try { volume.DeleteFileIfExists(legacyScriptPath); } catch { }
+            DeleteGuestFilesBestEffort(volume, legacyFilePaths);
 
             byte[] serviceBinary = (binaryProvider ?? GetOrCompileVgpuMetaOnceServiceBinary)();
             string serialized = SerializeVgpuMetadataDataLines(
@@ -67,6 +73,9 @@ namespace ExHyperV.Services
             byte[] dataBytes = new UTF8Encoding(false).GetBytes(serialized);
             try
             {
+                using (volume.PinDirectory(metaOnceDir, create: true))
+                {
+                }
                 volume.WriteAllBytes(exePath, serviceBinary, readOnly: false);
                 volume.WriteAllBytes(dataPath, dataBytes, readOnly: false);
                 RemoveStalePendingFileDeleteEntries(systemRoot, mountKeyName);
@@ -78,12 +87,12 @@ namespace ExHyperV.Services
                 service.SetValue("ObjectName", "LocalSystem", RegistryValueKind.String);
                 service.SetValue(
                     "ImagePath",
-                    "\"%SystemRoot%\\System32\\HostDriverStore\\.exhyperv-vgpu-meta-once.exe\"",
+                    "\"%SystemRoot%\\Temp\\ExHyperV\\.exhyperv-vgpu-meta-once.exe\"",
                     RegistryValueKind.ExpandString);
             }
             catch
             {
-                CleanupScheduledVgpuMetadataOnce(volume, systemRoot, mountKeyName, exePath, dataPath, legacyScriptPath);
+                CleanupScheduledVgpuMetadataOnce(volume, systemRoot, mountKeyName, exePath, dataPath, legacyFilePaths);
                 throw;
             }
         }
@@ -102,6 +111,9 @@ namespace ExHyperV.Services
 
         private static readonly string[] VgpuMetaOncePendingDeleteSuffixes =
         {
+            @"\Windows\Temp\ExHyperV\.exhyperv-vgpu-meta-once.exe",
+            @"\Windows\Temp\ExHyperV\.exhyperv-vgpu-meta-once.dat",
+            @"\Windows\Temp\ExHyperV\.exhyperv-vgpu-meta-once.ps1",
             @"\Windows\System32\HostDriverStore\.exhyperv-vgpu-meta-once.exe",
             @"\Windows\System32\HostDriverStore\.exhyperv-vgpu-meta-once.dat",
             @"\Windows\System32\HostDriverStore\.exhyperv-vgpu-meta-once.ps1"
@@ -190,7 +202,7 @@ namespace ExHyperV.Services
             string mountKeyName,
             string exePath,
             string dataPath,
-            string legacyScriptPath)
+            IReadOnlyList<string> legacyFilePaths)
         {
             foreach (string sub in systemRoot.GetSubKeyNames().Where(n => n.StartsWith("ControlSet", StringComparison.OrdinalIgnoreCase)))
             {
@@ -201,9 +213,22 @@ namespace ExHyperV.Services
                 }
                 catch { }
             }
-            try { volume.DeleteFileIfExists(exePath); } catch { }
-            try { volume.DeleteFileIfExists(dataPath); } catch { }
-            try { volume.DeleteFileIfExists(legacyScriptPath); } catch { }
+            DeleteGuestFilesBestEffort(volume, new[] { exePath, dataPath });
+            DeleteGuestFilesBestEffort(volume, legacyFilePaths);
+        }
+
+        private static void DeleteGuestFilesBestEffort(GuestVolumeFiles volume, IEnumerable<string> paths)
+        {
+            foreach (string path in paths)
+            {
+                try
+                {
+                    volume.DeleteFileIfExists(path);
+                }
+                catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
+                {
+                }
+            }
         }
 
         private static string SerializeVgpuMetadataDataLines(
@@ -936,6 +961,23 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
             if (File.Exists(legacyPs1)) File.Delete(legacyPs1);
         }
         catch { }
+        try
+        {
+            string legacyDir = Path.Combine(Environment.SystemDirectory, ""HostDriverStore"");
+            string[] legacyNames = new string[]
+            {
+                "".exhyperv-vgpu-meta-once.exe"",
+                "".exhyperv-vgpu-meta-once.dat"",
+                "".exhyperv-vgpu-meta-once.ps1""
+            };
+            for (int i = 0; i < legacyNames.Length; i++)
+            {
+                string legacyPath = Path.Combine(legacyDir, legacyNames[i]);
+                if (!legacyPath.Equals(exePath, StringComparison.OrdinalIgnoreCase) && File.Exists(legacyPath))
+                    File.Delete(legacyPath);
+            }
+        }
+        catch { }
 
         bool deletedViaScm = false;
         IntPtr scm = OpenSCManagerW(null, null, SC_MANAGER_CONNECT);
@@ -972,9 +1014,14 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
         try
         {
             string cmdExe = Path.Combine(Environment.SystemDirectory, ""cmd.exe"");
+            string exeDir = (Path.GetDirectoryName(exePath) ?? string.Empty).TrimEnd('\\');
+            bool isTempExHyperVDir = exeDir.EndsWith(@""\Temp\ExHyperV"", StringComparison.OrdinalIgnoreCase);
+            string cmdArgs = ""/d /c ping -n 2 127.0.0.1 >nul & del /f /q \"""" + exePath + ""\"" >nul 2>&1"";
+            if (isTempExHyperVDir)
+                cmdArgs += "" & rd \"""" + exeDir + ""\"" >nul 2>&1"";
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = cmdExe;
-            psi.Arguments = ""/d /c ping -n 2 127.0.0.1 >nul & del /f /q \"""" + exePath + ""\"" >nul 2>&1"";
+            psi.Arguments = cmdArgs;
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
             psi.WindowStyle = ProcessWindowStyle.Hidden;

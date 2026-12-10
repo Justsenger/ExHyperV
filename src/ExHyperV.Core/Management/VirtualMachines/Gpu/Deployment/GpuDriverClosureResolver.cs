@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using ExHyperV.Tools;
 
@@ -299,14 +300,14 @@ internal static class GpuDriverClosureResolver
                     continue;
                 }
 
-                // 当宿主升级残留多个历史版本包时，优先用真实 PnP 探测到的激活包集合消歧，其次按同代 DriverVer 精确匹配。
+                // 当宿主升级残留多个历史版本或跨架构伴随包时，依次按 PnP 探测集合、同代 DriverVer、父包架构与最高 DriverVer 消歧。
                 if (candidates.Count > 1 && knownHostPackages.Count > 0)
                 {
                     var pnpMatched = candidates
                         .Where(c => TryGetTopLevelPackageDirectory(repository, c, out DirectoryInfo? pkg, out _) &&
                                     knownHostPackages.Contains(pkg!.Name))
                         .ToList();
-                    if (pnpMatched.Count == 1)
+                    if (pnpMatched.Count > 0)
                         candidates = pnpMatched;
                 }
 
@@ -315,8 +316,30 @@ internal static class GpuDriverClosureResolver
                     var verMatched = candidates
                         .Where(c => string.Equals(ReadNormalizedDriverVersion(c), sourceDriverVer, StringComparison.OrdinalIgnoreCase))
                         .ToList();
-                    if (verMatched.Count == 1)
+                    if (verMatched.Count > 0)
                         candidates = verMatched;
+                }
+
+                if (candidates.Count > 1)
+                {
+                    string? parentArch = GpuDriverPackageResolver.InferInfArchToken(package.Name, activeSectionExt);
+                    if (!string.IsNullOrEmpty(parentArch))
+                    {
+                        var archMatched = candidates
+                            .Where(c => TryGetTopLevelPackageDirectory(repository, c, out DirectoryInfo? pkg, out _) &&
+                                        string.Equals(
+                                            GpuDriverPackageResolver.InferInfArchToken(pkg!.Name, null),
+                                            parentArch,
+                                            StringComparison.OrdinalIgnoreCase))
+                            .ToList();
+                        if (archMatched.Count > 0)
+                            candidates = archMatched;
+                    }
+                }
+
+                if (candidates.Count > 1 && TrySelectUniqueHighestDriverVerCandidate(candidates, out string? newestCandidate))
+                {
+                    candidates = [newestCandidate!];
                 }
 
                 if (candidates.Count != 1)
@@ -401,6 +424,102 @@ internal static class GpuDriverClosureResolver
 
     private static string? ReadNormalizedDriverVersion(DriverInfFile inf)
         => GpuDriverPackageResolver.ReadNormalizedDriverVersion(inf);
+
+    internal readonly record struct ParsedDriverVer(uint V0, uint V1, uint V2, uint V3, DateOnly Date) : IComparable<ParsedDriverVer>
+    {
+        public int CompareTo(ParsedDriverVer other)
+        {
+            int c = V0.CompareTo(other.V0);
+            if (c != 0) return c;
+            c = V1.CompareTo(other.V1);
+            if (c != 0) return c;
+            c = V2.CompareTo(other.V2);
+            if (c != 0) return c;
+            c = V3.CompareTo(other.V3);
+            if (c != 0) return c;
+            return Date.CompareTo(other.Date);
+        }
+    }
+
+    internal static bool TryParseDriverVer(string? normalizedDriverVer, out ParsedDriverVer parsed)
+    {
+        parsed = default;
+        if (string.IsNullOrWhiteSpace(normalizedDriverVer))
+            return false;
+
+        string[] parts = normalizedDriverVer.Split(',');
+        if (parts.Length is < 1 or > 2)
+            return false;
+
+        string dateText = parts[0].Trim();
+        string[] dateFormats = ["M/d/yyyy", "MM/dd/yyyy", "M-d-yyyy", "MM-dd-yyyy", "yyyy-MM-dd", "yyyy/MM/dd"];
+        if (!DateOnly.TryParseExact(dateText, dateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly date))
+            return false;
+
+        uint v0 = 0, v1 = 0, v2 = 0, v3 = 0;
+        if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[1]))
+        {
+            string[] segs = parts[1].Trim().Split('.');
+            if (segs.Length is < 1 or > 4)
+                return false;
+
+            Span<uint> vals = stackalloc uint[4];
+            for (int i = 0; i < segs.Length; i++)
+            {
+                if (!uint.TryParse(segs[i], NumberStyles.None, CultureInfo.InvariantCulture, out vals[i]))
+                    return false;
+            }
+            v0 = vals[0];
+            v1 = vals[1];
+            v2 = vals[2];
+            v3 = vals[3];
+        }
+
+        parsed = new ParsedDriverVer(v0, v1, v2, v3, date);
+        return true;
+    }
+
+    private static bool TrySelectUniqueHighestDriverVerCandidate(IReadOnlyList<string> candidates, out string? winner)
+    {
+        winner = null;
+        if (candidates.Count < 2)
+            return false;
+
+        string? bestCandidate = null;
+        ParsedDriverVer bestVer = default;
+        bool tied = false;
+
+        foreach (string candidate in candidates)
+        {
+            if (!TryParseDriverVer(ReadNormalizedDriverVersion(candidate), out ParsedDriverVer ver))
+                return false;
+
+            if (bestCandidate == null)
+            {
+                bestCandidate = candidate;
+                bestVer = ver;
+                continue;
+            }
+
+            int cmp = ver.CompareTo(bestVer);
+            if (cmp > 0)
+            {
+                bestCandidate = candidate;
+                bestVer = ver;
+                tied = false;
+            }
+            else if (cmp == 0)
+            {
+                tied = true;
+            }
+        }
+
+        if (bestCandidate == null || tied)
+            return false;
+
+        winner = bestCandidate;
+        return true;
+    }
 
     private static bool IsSystemInboxInfPresent(string infName)
     {

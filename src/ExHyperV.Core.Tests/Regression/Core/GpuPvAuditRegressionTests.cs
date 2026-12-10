@@ -247,6 +247,7 @@ public sealed class GpuPvAuditRegressionTests
 
             Assert.IsFalse(compiled);
             Assert.IsNull(systemRoot.OpenSubKey(@"ControlSet001\Services\ExHyperVVgpuMetaOnce"));
+            Assert.IsFalse(File.Exists(Path.Combine(tempRoot, "Windows", "Temp", "ExHyperV", ".exhyperv-vgpu-meta-once.exe")));
             Assert.IsFalse(File.Exists(Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore", ".exhyperv-vgpu-meta-once.exe")));
         }
         finally

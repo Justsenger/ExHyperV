@@ -1981,8 +1981,8 @@ public sealed class WindowsGpuPvCustomizationTests
             // Verify first-boot scheduling via GuestVolumeFiles when <2 slots are enumerated vs cleanup when all 2 slots are synced.
             Directory.CreateDirectory(Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore"));
             using var volume = new GuestVolumeFiles(tempRoot);
-            string onceExe = Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore", ".exhyperv-vgpu-meta-once.exe");
-            string onceDat = Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore", ".exhyperv-vgpu-meta-once.dat");
+            string onceExe = Path.Combine(tempRoot, "Windows", "Temp", "ExHyperV", ".exhyperv-vgpu-meta-once.exe");
+            string onceDat = Path.Combine(tempRoot, "Windows", "Temp", "ExHyperV", ".exhyperv-vgpu-meta-once.dat");
 
             VmGpuService.ScheduleVgpuMetadataOnce(volume, sys, kernel, new[] { nvSpec, intelSpec }, updatedSlots: 1);
             Assert.IsTrue(File.Exists(onceExe), "Partial/unenumerated vGPU set must schedule first-boot compensation service binary.");
@@ -1996,7 +1996,7 @@ public sealed class WindowsGpuPvCustomizationTests
             {
                 Assert.IsNotNull(svc);
                 string img = svc!.GetValue("ImagePath", null, RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString() ?? string.Empty;
-                StringAssert.Contains(img, ".exhyperv-vgpu-meta-once.exe");
+                Assert.AreEqual("\"%SystemRoot%\\Temp\\ExHyperV\\.exhyperv-vgpu-meta-once.exe\"", img);
             }
 
             VmGpuService.ScheduleVgpuMetadataOnce(volume, sys, kernel, new[] { nvSpec, intelSpec }, updatedSlots: 2);
@@ -2076,8 +2076,8 @@ public sealed class WindowsGpuPvCustomizationTests
                 @"PCI\VEN_8086&DEV_9A49\0");
 
             using var volume = new GuestVolumeFiles(tempRoot);
-            string onceExe = Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore", ".exhyperv-vgpu-meta-once.exe");
-            string onceDat = Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore", ".exhyperv-vgpu-meta-once.dat");
+            string onceExe = Path.Combine(tempRoot, "Windows", "Temp", "ExHyperV", ".exhyperv-vgpu-meta-once.exe");
+            string onceDat = Path.Combine(tempRoot, "Windows", "Temp", "ExHyperV", ".exhyperv-vgpu-meta-once.dat");
 
             int attempts = 0;
             Assert.ThrowsExactly<InvalidOperationException>(() =>
@@ -3825,14 +3825,16 @@ public sealed class WindowsGpuPvCustomizationTests
                 sel.SetValue("Current", 1, RegistryValueKind.DWord);
 
             // Seed stale PendingFileRenameOperations entries left behind by a prior boot's MoveFileExW self-delete:
-            // ControlSet001 mixes our stale exe delete with unrelated delete/rename pairs;
-            // ControlSet002 contains ONLY our stale exe delete (value should be removed entirely).
+            // ControlSet001 mixes our stale Temp and legacy HostDriverStore exe deletes with unrelated delete/rename pairs,
+            // ControlSet002 contains ONLY our stale Temp exe delete (value should be removed entirely).
             using (var sm1 = sys.CreateSubKey(@"ControlSet001\Control\Session Manager"))
             {
                 sm1.SetValue(
                     "PendingFileRenameOperations",
                     new[]
                     {
+                        @"\??\C:\Windows\Temp\ExHyperV\.exhyperv-vgpu-meta-once.exe",
+                        string.Empty,
                         @"\??\C:\Windows\System32\HostDriverStore\.exhyperv-vgpu-meta-once.exe",
                         string.Empty,
                         @"\??\C:\Other\keep.tmp",
@@ -3848,7 +3850,7 @@ public sealed class WindowsGpuPvCustomizationTests
                     "PendingFileRenameOperations",
                     new[]
                     {
-                        @"\??\C:\Windows\System32\HostDriverStore\.exhyperv-vgpu-meta-once.exe",
+                        @"\??\C:\Windows\Temp\ExHyperV\.exhyperv-vgpu-meta-once.exe",
                         string.Empty
                     },
                     RegistryValueKind.MultiString);
@@ -3873,11 +3875,19 @@ public sealed class WindowsGpuPvCustomizationTests
                 binaryProvider: () => binary,
                 ensureNvidiaNativePresent: true);
 
-            string datPath = Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore", ".exhyperv-vgpu-meta-once.dat");
+            string datPath = Path.Combine(tempRoot, "Windows", "Temp", "ExHyperV", ".exhyperv-vgpu-meta-once.dat");
+            string exePath = Path.Combine(tempRoot, "Windows", "Temp", "ExHyperV", ".exhyperv-vgpu-meta-once.exe");
             Assert.IsTrue(File.Exists(datPath));
+            Assert.IsTrue(File.Exists(exePath));
             string[] lines = File.ReadAllLines(datPath, Encoding.UTF8);
             CollectionAssert.AreEqual(new[] { VmGpuService.NvidiaNativePresentDirective }, lines);
-            Assert.IsNotNull(sys.OpenSubKey(@"ControlSet001\Services\ExHyperVVgpuMetaOnce"));
+            using (RegistryKey? svc = sys.OpenSubKey(@"ControlSet001\Services\ExHyperVVgpuMetaOnce"))
+            {
+                Assert.IsNotNull(svc);
+                Assert.AreEqual(
+                    "\"%SystemRoot%\\Temp\\ExHyperV\\.exhyperv-vgpu-meta-once.exe\"",
+                    svc!.GetValue("ImagePath", null, RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString());
+            }
 
             using (var sm1After = sys.OpenSubKey(@"ControlSet001\Control\Session Manager")!)
             {
@@ -4197,6 +4207,193 @@ public sealed class WindowsGpuPvCustomizationTests
         finally
         {
             Registry.CurrentUser.DeleteSubKeyTree(scratch, false);
+        }
+    }
+
+    [TestMethod]
+    public void Win32Api_TryAddPackageFromPublishedInf_IsolatesSingleStaleEntry()
+    {
+        var collected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        static string Resolve(string infName) => infName.ToLowerInvariant() switch
+        {
+            "oem12.inf" => throw new System.ComponentModel.Win32Exception(2, "Stale OEM INF missing"),
+            "oem34.inf" => @"C:\Windows\System32\DriverStore\FileRepository\nv_ext.inf_amd64_1111111111111111\nv_ext.inf",
+            "oem56.inf" => @"C:\Windows\System32\DriverStore\FileRepository\nv_sw.inf_amd64_2222222222222222\nv_sw.inf",
+            _ => throw new InvalidOperationException("Unexpected INF lookup")
+        };
+
+        Assert.IsFalse(Win32Api.TryAddPackageFromPublishedInf("oem12.inf:NVExt_Install", collected, Resolve));
+        Assert.IsTrue(Win32Api.TryAddPackageFromPublishedInf("oem34.inf:NVExt_Install", collected, Resolve));
+        Assert.IsTrue(Win32Api.TryAddPackageFromPublishedInf("\"oem56.inf\"", collected, Resolve));
+        Assert.IsFalse(Win32Api.TryAddPackageFromPublishedInf("display.inf", collected, Resolve));
+        Assert.IsFalse(Win32Api.TryAddPackageFromPublishedInf("   ", collected, Resolve));
+
+        CollectionAssert.AreEquivalent(
+            new[] { "nv_ext.inf_amd64_1111111111111111", "nv_sw.inf_amd64_2222222222222222" },
+            collected.ToArray());
+    }
+
+    [TestMethod]
+    public void DriverClosure_DisambiguatesMultiVersionResidualAndCrossArchCompanionInfs()
+    {
+        string root = CreateTempDirectory();
+        try
+        {
+            // 1. Multiple residual historical versions of a companion INF resolve cleanly to the newest DriverVer under MinimalClosure.
+            string repoMultiVer = Path.Combine(root, "RepoMultiVer");
+            string mainNv = "nv_dispi.inf_amd64_main0001";
+            string oldNvpcf = "nvpcf.inf_amd64_old00001";
+            string newNvpcf = "nvpcf.inf_amd64_new00002";
+            Directory.CreateDirectory(Path.Combine(repoMultiVer, mainNv));
+            Directory.CreateDirectory(Path.Combine(repoMultiVer, oldNvpcf));
+            Directory.CreateDirectory(Path.Combine(repoMultiVer, newNvpcf));
+            File.WriteAllText(Path.Combine(repoMultiVer, mainNv, "nv_dispi.inf"),
+                "[Version]\r\nSignature=\"$Windows NT$\"\r\nClass=Display\r\nDriverVer=10/01/2026,32.0.16.1800\r\n[DefaultInstall]\r\nCopyINF=nvpcf.inf\r\n");
+            File.WriteAllText(Path.Combine(repoMultiVer, oldNvpcf, "nvpcf.inf"),
+                "[Version]\r\nSignature=\"$Windows NT$\"\r\nClass=System\r\nDriverVer=01/15/2025,31.0.15.5123\r\n");
+            File.WriteAllText(Path.Combine(repoMultiVer, newNvpcf, "nvpcf.inf"),
+                "[Version]\r\nSignature=\"$Windows NT$\"\r\nClass=System\r\nDriverVer=09/30/2026,32.0.16.1742\r\n");
+
+            GpuDriverClosureResult multiVerResult = GpuDriverClosureResolver.Resolve(
+                repoMultiVer,
+                new[] { OfflinePlan(repoMultiVer, mainNv, GpuDriverVendor.Nvidia) },
+                EmptyMergedPlan());
+            Assert.AreEqual(GpuDriverClosureMode.MinimalClosure, multiVerResult.Mode, multiVerResult.Reason);
+            CollectionAssert.AreEquivalent(new[] { mainNv, newNvpcf }, multiVerResult.SelectedPackageDirectories.ToArray());
+
+            // 2. Cross-architecture duplicate companion INFs disambiguate cleanly by parent package architecture even if another arch has a higher DriverVer.
+            string repoCrossArch = Path.Combine(root, "RepoCrossArch");
+            string mainAmd = "u0400000.inf_amd64_main0001";
+            string oclAmd64 = "amdocl.inf_amd64_11111111";
+            string oclArm64 = "amdocl.inf_arm64_22222222";
+            string oclX86 = "amdocl.inf_x86_33333333";
+            Directory.CreateDirectory(Path.Combine(repoCrossArch, mainAmd));
+            Directory.CreateDirectory(Path.Combine(repoCrossArch, oclAmd64));
+            Directory.CreateDirectory(Path.Combine(repoCrossArch, oclArm64));
+            Directory.CreateDirectory(Path.Combine(repoCrossArch, oclX86));
+            File.WriteAllText(Path.Combine(repoCrossArch, mainAmd, "u0400000.inf"),
+                "[Version]\r\nSignature=\"$Windows NT$\"\r\nClass=Display\r\nDriverVer=09/30/2026,32.0.12000.1\r\n[DefaultInstall]\r\nCopyINF=amdocl.inf\r\n");
+            File.WriteAllText(Path.Combine(repoCrossArch, oclAmd64, "amdocl.inf"),
+                "[Version]\r\nSignature=\"$Windows NT$\"\r\nClass=SoftwareComponent\r\nDriverVer=08/01/2026,32.0.11000.1\r\n");
+            File.WriteAllText(Path.Combine(repoCrossArch, oclArm64, "amdocl.inf"),
+                "[Version]\r\nSignature=\"$Windows NT$\"\r\nClass=SoftwareComponent\r\nDriverVer=12/01/2026,33.0.99999.9\r\n");
+            File.WriteAllText(Path.Combine(repoCrossArch, oclX86, "amdocl.inf"),
+                "[Version]\r\nSignature=\"$Windows NT$\"\r\nClass=SoftwareComponent\r\nDriverVer=12/01/2026,33.0.99999.9\r\n");
+
+            GpuDriverClosureResult crossArchResult = GpuDriverClosureResolver.Resolve(
+                repoCrossArch,
+                new[] { OfflinePlan(repoCrossArch, mainAmd, GpuDriverVendor.Amd) },
+                EmptyMergedPlan());
+            Assert.AreEqual(GpuDriverClosureMode.MinimalClosure, crossArchResult.Mode, crossArchResult.Reason);
+            CollectionAssert.AreEquivalent(new[] { mainAmd, oclAmd64 }, crossArchResult.SelectedPackageDirectories.ToArray());
+
+            // 3. Tied identical DriverVer on same-architecture duplicates still falls back as DEPENDENCY_AMBIGUOUS.
+            string repoTied = Path.Combine(root, "RepoTied");
+            string mainTied = "iigd_dch.inf_amd64_main0001";
+            string extA = "iigd_ext.inf_amd64_aaaa1111";
+            string extB = "iigd_ext.inf_amd64_bbbb2222";
+            Directory.CreateDirectory(Path.Combine(repoTied, mainTied));
+            Directory.CreateDirectory(Path.Combine(repoTied, extA));
+            Directory.CreateDirectory(Path.Combine(repoTied, extB));
+            File.WriteAllText(Path.Combine(repoTied, mainTied, "iigd_dch.inf"),
+                "[Version]\r\nSignature=\"$Windows NT$\"\r\nClass=Display\r\nDriverVer=10/01/2026,32.0.101.7000\r\n[DefaultInstall]\r\nCopyINF=iigd_ext.inf\r\n");
+            File.WriteAllText(Path.Combine(repoTied, extA, "iigd_ext.inf"),
+                "[Version]\r\nSignature=\"$Windows NT$\"\r\nClass=Extension\r\nDriverVer=09/01/2026,32.0.101.6900\r\n");
+            File.WriteAllText(Path.Combine(repoTied, extB, "iigd_ext.inf"),
+                "[Version]\r\nSignature=\"$Windows NT$\"\r\nClass=Extension\r\nDriverVer=09/01/2026,32.0.101.6900\r\n");
+
+            GpuDriverClosureResult tiedResult = GpuDriverClosureResolver.Resolve(
+                repoTied,
+                new[] { OfflinePlan(repoTied, mainTied, GpuDriverVendor.Intel) },
+                EmptyMergedPlan());
+            Assert.AreEqual(GpuDriverClosureMode.FullRepositoryFallback, tiedResult.Mode);
+            Assert.AreEqual("DEPENDENCY_AMBIGUOUS", tiedResult.ReasonCode);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void ScheduleVgpuMetadataOnce_CleansLegacyHostDriverStoreFilesWhenSchedulingToTempExHyperV()
+    {
+        if (!OperatingSystem.IsWindows())
+            Assert.Inconclusive("Windows-only registry test.");
+
+        string tempRoot = CreateTempDirectory();
+        string scratch = $@"Software\ExHyperV-MetaOnceLegacyCleanup-{Guid.NewGuid():N}";
+        string kernelRoot = $@"\REGISTRY\USER\{WindowsIdentity.GetCurrent().User!.Value}\{scratch}";
+        try
+        {
+            string legacyDir = Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore");
+            Directory.CreateDirectory(legacyDir);
+            string legacyExe = Path.Combine(legacyDir, ".exhyperv-vgpu-meta-once.exe");
+            string legacyDat = Path.Combine(legacyDir, ".exhyperv-vgpu-meta-once.dat");
+            string legacyPs1 = Path.Combine(legacyDir, ".exhyperv-vgpu-meta-once.ps1");
+            File.WriteAllBytes(legacyExe, MakePeBinary(0x8664));
+            File.WriteAllText(legacyDat, "legacy-data");
+            File.WriteAllText(legacyPs1, "# legacy");
+
+            using var volume = new GuestVolumeFiles(tempRoot);
+            using var sys = Registry.CurrentUser.CreateSubKey(scratch, writable: true)!;
+            using (var sel = sys.CreateSubKey("Select", writable: true)!)
+                sel.SetValue("Current", 1, RegistryValueKind.DWord);
+            sys.CreateSubKey(@"ControlSet001\Services", writable: true)!.Dispose();
+
+            var spec = new GpuVgpuDriverMetadataSpec(
+                GpuDriverVendor.Nvidia,
+                "nvinsi.inf_amd64_test01",
+                "12-01-2026",
+                BitConverter.GetBytes(DateTime.UtcNow.ToFileTimeUtc()),
+                "32.0.16.1742",
+                Guid.NewGuid().ToString("D"));
+
+            VmGpuService.ScheduleVgpuMetadataOnce(
+                volume,
+                sys,
+                kernelRoot,
+                new[] { spec },
+                updatedSlots: 0,
+                binaryProvider: () => MakePeBinary(0x8664));
+
+            string newExe = Path.Combine(tempRoot, "Windows", "Temp", "ExHyperV", ".exhyperv-vgpu-meta-once.exe");
+            string newDat = Path.Combine(tempRoot, "Windows", "Temp", "ExHyperV", ".exhyperv-vgpu-meta-once.dat");
+            Assert.IsTrue(File.Exists(newExe));
+            Assert.IsTrue(File.Exists(newDat));
+            Assert.IsFalse(File.Exists(legacyExe), "Legacy HostDriverStore .exe must be cleaned up.");
+            Assert.IsFalse(File.Exists(legacyDat), "Legacy HostDriverStore .dat must be cleaned up.");
+            Assert.IsFalse(File.Exists(legacyPs1), "Legacy HostDriverStore .ps1 must be cleaned up.");
+
+            using (RegistryKey? svc = sys.OpenSubKey(@"ControlSet001\Services\ExHyperVVgpuMetaOnce"))
+            {
+                Assert.IsNotNull(svc);
+                Assert.AreEqual(
+                    "\"%SystemRoot%\\Temp\\ExHyperV\\.exhyperv-vgpu-meta-once.exe\"",
+                    svc!.GetValue("ImagePath", null, RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString());
+            }
+
+            // Recreate legacy files and verify the no-op cleanup branch also removes both new and legacy files.
+            File.WriteAllBytes(legacyExe, MakePeBinary(0x8664));
+            File.WriteAllText(legacyDat, "legacy-data");
+            VmGpuService.ScheduleVgpuMetadataOnce(
+                volume,
+                sys,
+                kernelRoot,
+                new[] { spec },
+                updatedSlots: 1,
+                binaryProvider: () => MakePeBinary(0x8664));
+
+            Assert.IsFalse(File.Exists(newExe));
+            Assert.IsFalse(File.Exists(newDat));
+            Assert.IsFalse(File.Exists(legacyExe));
+            Assert.IsFalse(File.Exists(legacyDat));
+            Assert.IsNull(sys.OpenSubKey(@"ControlSet001\Services\ExHyperVVgpuMetaOnce"));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, false);
+            Directory.Delete(tempRoot, recursive: true);
         }
     }
 
