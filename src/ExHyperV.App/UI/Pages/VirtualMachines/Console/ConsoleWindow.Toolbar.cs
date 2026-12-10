@@ -180,7 +180,7 @@ public sealed partial class ConsoleWindow
         if (view == View.Disabled)
         {
             var enableCondition = firstGenKnown != null && powerState is { } ps && shieldedKnown is { } sh
-                ? VmConsoleSupportService.GetModificationCondition(firstGenKnown == true ? 1 : 2, ps, sh)
+                ? backend.Settings.GetConsoleSupportModificationCondition(firstGenKnown == true ? 1 : 2, ps, sh)
                 : VmModificationCondition.Denied("");
             StateActionIcon.FontFamily = AppFonts.SegoeFluent;
             StateActionIcon.Glyph = "\uE73E";

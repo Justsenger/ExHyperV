@@ -89,7 +89,7 @@ public sealed class AppStructureTests
         Assert.Contains("label = L10n.Get(\"Dash_Power_ForceTurnOff\")", confirmBody.ToString());
         Assert.Contains("[\"DangerDialogButtonStyle\"]", properties["PrimaryButtonStyle"]);
         Assert.AreEqual("L10n.Get(\"Common_Cancel\")", properties["CloseButtonText"]);
-        Assert.AreEqual("ContentDialogButton.Close", properties["DefaultButton"]);
+        Assert.AreEqual("ContentDialogButton.None", properties["DefaultButton"]);
         Assert.AreEqual("ShowConfirmationAsync(dialog, trackDialog)", ((ReturnStatementSyntax)confirmBody.Statements.Last()).Expression!.ToString());
 
         var show = ReadMethod(feedback, "ShowConfirmationAsync");

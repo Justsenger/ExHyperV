@@ -96,6 +96,9 @@ internal sealed class LocalVmSettingsBackend : IVmSettingsBackend
     public Task<BackendResult<VmConfigurationState>> ReadConfigurationStateAsync(Guid vmId) =>
         BackendMapping.MapAsync(() => VmConfigurationState.ReadAsync(vmId));
 
+    public VmModificationCondition GetConsoleSupportModificationCondition(int generation, VmState state, bool shielded = false) =>
+        BackendMapping.Run(() => VmConsoleSupportService.GetModificationCondition(generation, state, shielded));
+
     public Task<BackendResult> SetConsoleSupportAsync(Guid vmId, bool enable) =>
         BackendMapping.MapAsync(() => VmConsoleSupportService.SetConsoleSupportAsync(vmId, enable));
 

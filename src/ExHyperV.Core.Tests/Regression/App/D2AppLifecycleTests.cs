@@ -152,7 +152,7 @@ public sealed class D2AppLifecycleTests
             "Zoom.IsEnabled = CapsuleZoom.IsEnabled = connected && !disabled;",
             "Fps.IsEnabled = CapsuleFps.IsEnabled = connected && !disabled;",
             "Fullscreen.IsEnabled = fullscreen || (connected && !disabled);",
-            "VmConsoleSupportService.GetModificationCondition(",
+            "backend.Settings.GetConsoleSupportModificationCondition(",
             "CoreMessageResolver.ResolveConditionReason(enableCondition)");
 
         var enableConsole = ReadMethod("UI/Pages/VirtualMachines/Console/ConsoleWindow.Toolbar.cs", "EnableConsoleAsync");

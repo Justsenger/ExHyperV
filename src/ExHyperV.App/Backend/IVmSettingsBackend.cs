@@ -40,6 +40,7 @@ internal interface IVmSettingsBackend
     Task<BackendResult> RenameSnapshotAsync(Guid vmId, CheckpointNode node, string newName);
     Task<BackendResult> SetCheckpointsEnabledAsync(Guid vmId, bool enabled);
     Task<BackendResult<VmConfigurationState>> ReadConfigurationStateAsync(Guid vmId);
+    VmModificationCondition GetConsoleSupportModificationCondition(int generation, VmState state, bool shielded = false);
     Task<BackendResult> SetConsoleSupportAsync(Guid vmId, bool enable);
     Task<BackendResult> SetEnhancedFeaturesAsync(Guid vmId, bool clipboard, bool audioOutput, bool audioInput);
     Task<BackendResult> SetLockOnDisconnectAsync(Guid vmId, bool enabled);

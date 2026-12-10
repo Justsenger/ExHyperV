@@ -174,10 +174,17 @@ internal class StateFiles(string directory, bool credential = false)
         VerifyTrusted((FileAttributes)info.FileAttributes, () => ReadHandleAcl(handle, isDirectory: true));
     }
 
+    private static string ToWin32Path(string path)
+    {
+        string full = Path.GetFullPath(path);
+        if (full.Length < 248 || full.StartsWith(@"\\?\", StringComparison.Ordinal)) return full;
+        return full.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + full[2..] : @"\\?\" + full;
+    }
+
     private static SafeFileHandle OpenNoFollow(string path, uint access, FileShare share, bool directory)
     {
         uint flags = FileFlagOpenReparsePoint | (directory ? FileFlagBackupSemantics : 0u);
-        var handle = CreateFileW(path, access, share, 0, FileMode.Open, flags, 0);
+        var handle = CreateFileW(ToWin32Path(path), access, share, 0, FileMode.Open, flags, 0);
         if (!handle.IsInvalid) return handle;
         int error = Marshal.GetLastWin32Error();
         handle.Dispose();
