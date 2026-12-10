@@ -96,6 +96,9 @@ export const TRANSITIONAL_STATE_KEYS = new Set([
   'unknown'
 ]);
 
+/** @typedef {{state?: string | number, stateRaw?: string | number, running?: boolean, saved?: boolean, paused?: boolean, _empty?: boolean}} VmStateInput */
+
+/** @param {VmStateInput | string | number | null | undefined} vmOrState */
 export function normalizeVmStateKey(vmOrState) {
   let raw = vmOrState;
   if (vmOrState && typeof vmOrState === 'object') {
@@ -121,6 +124,7 @@ export function normalizeVmState(rawState) {
   return trimmed;
 }
 
+/** @param {VmStateInput | string | number | null | undefined} vmOrState */
 export function isVmRunningState(vmOrState) {
   const key = normalizeVmStateKey(vmOrState);
   if (key) return RUNNING_STATE_KEYS.has(key);
@@ -130,6 +134,7 @@ export function isVmRunningState(vmOrState) {
 /**
  * Strict fail-closed whitelist: returns true ONLY when the VM state is
  * explicitly PoweredOff or Off (and no conflicting running/saved/paused flag is set).
+ * @param {VmStateInput | null | undefined} vm
  */
 export function isVmPoweredOff(vm) {
   if (!vm || typeof vm !== 'object' || vm._empty) return false;
@@ -142,6 +147,7 @@ export function isVmPoweredOff(vm) {
  * Strict fail-closed whitelist: returns true ONLY when the VM state is
  * explicitly PoweredOff, Off, or Running. Blocks Saved, FastSaved, Hibernated,
  * Suspended, Paused, transitional, critical, empty, and Unknown states.
+ * @param {VmStateInput | null | undefined} vm
  */
 export function isVmPoweredOffOrRunning(vm) {
   if (!vm || typeof vm !== 'object' || vm._empty) return false;

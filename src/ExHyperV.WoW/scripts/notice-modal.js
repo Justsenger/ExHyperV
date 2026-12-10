@@ -162,7 +162,7 @@ export function bindNoticeDetailsModal(doc = typeof document !== 'undefined' ? d
   if (modal && modal.dataset?.noticeModalBound !== 'true') {
     if (modal.dataset) modal.dataset.noticeModalBound = 'true';
     modal.addEventListener?.('click', (e) => {
-      if (e?.target?.id === 'vmNoticeDetailsModal') closeNoticeDetailsModal();
+      if ((/** @type {Element} */ (e?.target))?.id === 'vmNoticeDetailsModal') closeNoticeDetailsModal();
     });
   }
 

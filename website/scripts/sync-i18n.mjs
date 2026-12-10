@@ -47,6 +47,7 @@ function walkFiles(dir, predicate, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
+      if (entry.name === 'node_modules') continue;
       walkFiles(full, predicate, out);
     } else if (predicate(full)) {
       out.push(full);

@@ -406,10 +406,10 @@ export function createVmAddRunner(appCtx) {
           : (ins.stageText || t('正在准备安装…'));
     const alpha = ins.phase === 'done' || ins.phase === 'exited' || ins.phase === 'error' ? '1' : (0.52 + ratio * 0.48).toFixed(3);
     root.querySelectorAll('[data-install-alpha]').forEach((el) => {
-      el.style.setProperty('--create-alpha', alpha);
+      (/** @type {HTMLElement} */ (el)).style.setProperty('--create-alpha', alpha);
     });
     root.querySelectorAll('[data-install-energy]').forEach((el) => {
-      el.style.setProperty('--energy-ratio', ratio.toFixed(4));
+      (/** @type {HTMLElement} */ (el)).style.setProperty('--energy-ratio', ratio.toFixed(4));
       el.classList.toggle('is-dragging', ins.phase === 'installing');
     });
     const expanded = isVmAddInstallLiveExpanded(ins);
@@ -844,11 +844,11 @@ export function createVmAddRunner(appCtx) {
       : Math.max(0.03, Math.min(1, (c.progress || 3) / 100));
 
     document.querySelectorAll('[data-create-energy]').forEach((el) => {
-      el.style.setProperty('--energy-ratio', ratio.toFixed(4));
+      (/** @type {HTMLElement} */ (el)).style.setProperty('--energy-ratio', ratio.toFixed(4));
     });
     const alphaVal = c.status === 'success' || c.status === 'error' ? '1' : (0.52 + ratio * 0.48).toFixed(3);
     document.querySelectorAll('[data-create-alpha]').forEach((el) => {
-      el.style.setProperty('--create-alpha', alphaVal);
+      (/** @type {HTMLElement} */ (el)).style.setProperty('--create-alpha', alphaVal);
     });
 
     const activeStage = (c.stages || []).find((s) => s.state === 'running');

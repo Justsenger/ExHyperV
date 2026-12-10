@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { auditDesignTokens } from './sync-design-tokens.mjs';
 import { runI18nSync } from './sync-i18n.mjs';
 import { runUiSchemaSync } from './sync-ui-schema.mjs';
+import { syncWowData } from './sync-wow-data.mjs';
 
 const WEBSITE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_DIR = path.resolve(WEBSITE_ROOT, '..', 'src', 'ExHyperV.WoW', 'public', 'ui-design');
@@ -44,6 +45,12 @@ if (checkOnly) {
 } else {
   const preferCopy = Boolean(process.env.CI);
   linkOrCopyDir(SOURCE_DIR, TARGET_DIR, preferCopy);
+}
+
+const staleWowData = syncWowData();
+if (staleWowData.length) {
+  console.error('[sync-wow-data] Run node website/scripts/sync-wow-data.mjs --write to update ' + staleWowData.join(', '));
+  process.exit(1);
 }
 
 const tokenAudit = auditDesignTokens();

@@ -117,6 +117,7 @@ function hasSupportedProp(supportedList, propName, aliasMap) {
  * Returns true when dedicated VRAM is positive and <= 0.5 GiB (512 MiB / 536870912 B),
  * indicating a unified / shared memory adapter (UMA).
  */
+/** @param {{dedicatedBytes?: number | string | null, dedicatedGiB?: number | string | null, dedicatedMiB?: number | string | null}} [memory] */
 export function isUmaSharedVram({ dedicatedBytes, dedicatedGiB, dedicatedMiB } = {}) {
   if (dedicatedBytes !== undefined && dedicatedBytes !== null && dedicatedBytes !== '') {
     const b = Number(dedicatedBytes);

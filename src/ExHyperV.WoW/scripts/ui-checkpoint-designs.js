@@ -922,7 +922,7 @@ export function renderCheckpointWorkbench(host, opts) {
 
     bg.addEventListener('pointerdown', (e) => {
       if (!canInteractCanvas) return;
-      if (e.target.closest('input') || e.target.closest('[data-cp-keep-open]')) return;
+      if ((/** @type {Element} */ (e.target)).closest('input') || (/** @type {Element} */ (e.target)).closest('[data-cp-keep-open]')) return;
 
       if (e.pointerType === 'touch') {
         activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -939,7 +939,7 @@ export function renderCheckpointWorkbench(host, opts) {
           try { bg.setPointerCapture(e.pointerId); } catch {}
           return;
         }
-        if (e.target.closest('button')) return;
+        if ((/** @type {Element} */ (e.target)).closest('button')) return;
         dragging = true;
         dragPointerId = e.pointerId;
         justDragged = false;
@@ -952,7 +952,7 @@ export function renderCheckpointWorkbench(host, opts) {
       }
 
       if (e.button !== 0 && e.button !== 1) return;
-      if (e.target.closest('button')) return;
+      if ((/** @type {Element} */ (e.target)).closest('button')) return;
       dragging = true;
       dragPointerId = e.pointerId;
       justDragged = false;
@@ -1031,7 +1031,7 @@ export function renderCheckpointWorkbench(host, opts) {
       'wheel',
       (e) => {
         if (!canInteractCanvas) return;
-        if (e.target.closest('[data-cp-keep-open]')) return;
+        if ((/** @type {Element} */ (e.target)).closest('[data-cp-keep-open]')) return;
         e.preventDefault();
         dismissContextMenuInPlace();
         if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 0) {
@@ -1070,7 +1070,7 @@ export function renderCheckpointWorkbench(host, opts) {
         justDragged = false;
         return;
       }
-      if (e.target.closest('[data-cp-keep-open]')) return;
+      if ((/** @type {Element} */ (e.target)).closest('[data-cp-keep-open]')) return;
       if (state.checkpointMenuOpenId || state.checkpointRenaming) {
         state.checkpointMenuOpenId = null;
         state.checkpointRenaming = false;
@@ -1265,7 +1265,7 @@ export function renderCheckpointWorkbench(host, opts) {
   const nameInput = document.getElementById('cp2NewNameInput');
   if (nameInput) {
     nameInput.addEventListener('input', (e) => {
-      state.checkpointNewName = e.target.value;
+      state.checkpointNewName = (/** @type {HTMLInputElement} */ (e.target)).value;
     });
     nameInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
@@ -1347,7 +1347,7 @@ export function renderCheckpointWorkbench(host, opts) {
   // [M4-16] Short-circuit rename when trimmed value equals current node name
   const commitRename = async () => {
     const target = renameNode || openNode || sel;
-    const val = (document.getElementById('cp2RenameInput')?.value || '').trim();
+    const val = ((/** @type {HTMLInputElement} */ (document.getElementById('cp2RenameInput')))?.value || '').trim();
     state.checkpointRenaming = false;
     state.checkpointRenameNodeId = null;
     state.checkpointMenuOpenId = null;
@@ -1367,7 +1367,7 @@ export function renderCheckpointWorkbench(host, opts) {
     renderCheckpointWorkbench(host, opts);
   };
 
-  const renameInput = document.getElementById('cp2RenameInput');
+  const renameInput = /** @type {HTMLInputElement | null} */ (document.getElementById('cp2RenameInput'));
   if (renameInput) {
     renameInput.focus?.();
     renameInput.select?.();

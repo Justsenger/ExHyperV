@@ -1089,10 +1089,12 @@ public sealed class ArchitectureContractGateTests
         var legacyIds = toolbar.GetProperty("forbiddenLegacyIds").EnumerateArray().Select(e => e.GetString()!).ToList();
         Assert.AreEqual(8, legacyIds.Count, "Expected 8 forbiddenLegacyIds in UiSchema.json.");
 
+        string wowRoot = Path.Combine(repoRoot, "src", "ExHyperV.WoW");
+        string wowSchemaModule = Path.Combine(wowRoot, "data", "ui-schema.js");
         var scanRoots = new[]
         {
             Path.Combine(repoRoot, "src", "ExHyperV.App", "UI"),
-            Path.Combine(repoRoot, "src", "ExHyperV.WoW"),
+            wowRoot,
         };
         var allowedExts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".cs", ".xaml", ".js", ".astro", ".ts", ".css" };
         var legacyHits = new List<string>();
@@ -1103,6 +1105,7 @@ public sealed class ArchitectureContractGateTests
                 if (IsBuildArtifactPath(file)) continue;
                 if (!allowedExts.Contains(Path.GetExtension(file))) continue;
                 if (file.EndsWith("UiSchemaCatalog.g.cs", StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(file, wowSchemaModule, StringComparison.OrdinalIgnoreCase)) continue;
                 string content = File.ReadAllText(file, Encoding.UTF8);
                 foreach (string legacyId in legacyIds)
                 {
@@ -1483,7 +1486,8 @@ public sealed class ArchitectureContractGateTests
 
     private static bool IsBuildArtifactPath(string path) =>
         path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
-        || path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
+        || path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
+        || path.Contains($"{Path.DirectorySeparatorChar}node_modules{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
 
     private static int? TryGetInt(JsonElement element, string name) =>
         element.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number ? prop.GetInt32() : null;

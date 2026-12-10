@@ -15,6 +15,8 @@ export const MAX_AUDIO_CHANNELS = 8;
 /**
  * Decodes ConsoleWire.Video (type=1, 34-byte header), ConsoleWire.Audio (type=2, 18-byte header),
  * or ConsoleWire.H264 (type=3, 34-byte header).
+ * @param {ArrayBuffer | Uint8Array<ArrayBuffer>} buffer
+ * @param {number} [version]
  */
 export function parseConsoleBinaryPacket(buffer, version = 1) {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
@@ -174,6 +176,7 @@ export function isLoopbackHost(serverUrl) {
   }
 }
 
+/** @param {{serverUrl?: string, hasDecompressionStream?: boolean, hasWebCodecs?: boolean, preference?: string, serverSupportedEncodings?: string[] | null}} [options] */
 export function selectInitialConsoleEncoding({
   serverUrl,
   preference = 'auto',
@@ -198,6 +201,7 @@ export function selectInitialConsoleEncoding({
   return hasDecompressionStream ? 'deflate' : 'png';
 }
 
+/** @param {{serverUrl?: string, capabilities?: { supportedEncodings?: string[], hardwareH264?: boolean, h264Hardware?: boolean } | null, hasDecompressionStream?: boolean, hasWebCodecs?: boolean, preference?: string}} [options] */
 export function selectNegotiatedConsoleEncoding({
   serverUrl,
   preference = 'auto',

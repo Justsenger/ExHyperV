@@ -216,6 +216,7 @@ function renderAConsoleShell(W, H, buf) {
 
   drawAACapsule(buf, W, H, 114, 24, 232, 28, 2, [138, 160, 184], 0.55);
 
+  /** @type {[number, number[], number, number[]][]} */
   const rows = [
     [52, [52, 211, 153], 158, [203, 213, 225]],
     [66, [52, 211, 153], 184, [203, 213, 225]],

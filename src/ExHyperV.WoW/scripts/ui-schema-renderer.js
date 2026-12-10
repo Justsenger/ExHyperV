@@ -1,9 +1,8 @@
 /* Schema-driven toggle card renderer for ExHyperV.WoW.
- * Consumes the byte-for-byte synced copy of src/ExHyperV.Core/Contracts/UiSchema.json.
- * Pure, side-effect-free, and safe in both Node ESM tests and Vite/Astro browser bundles.
+ * The generated browser module carries the Core UiSchema.json data.
  */
 
-import uiSchema from './ui-schema.json' with { type: 'json' };
+import uiSchema from '../data/ui-schema.js';
 import { getVmFieldCondition } from './vm-conditions.js';
 
 const ALLOWED_TOGGLE_DATA_ATTRS = Object.freeze(new Set([

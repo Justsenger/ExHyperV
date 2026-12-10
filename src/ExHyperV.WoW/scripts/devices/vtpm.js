@@ -297,6 +297,10 @@ async function openVtpmGuardianCertFile({ xmlOnly = false } = {}) {
   return pickCertViaInputElement(xmlOnly ? '.xml' : '.xml,.cer,.crt,.pfx');
 }
 
+/**
+ * @param {HTMLElement} host
+ * @param {{id?: string, title?: string, bodyHtml?: string, primaryLabel?: string, cancelLabel?: string, focusSelector?: string, readResult?: (root: HTMLElement) => boolean | string}} [options]
+ */
 function openVtpmWinUiDialog(host, {
   id = 'vtpmCertModalBackdrop',
   title = '',
@@ -352,6 +356,7 @@ function openVtpmWinUiDialog(host, {
     document.addEventListener('keydown', onKeyDown, true);
     document.body.appendChild(backdrop);
     if (focusSelector) {
+      /** @type {HTMLElement | null} */
       const el = backdrop.querySelector(focusSelector);
       el?.focus?.();
     }
@@ -369,7 +374,7 @@ function promptVtpmPfxPasswordDialog(host) {
     primaryLabel: t('继续'),
     cancelLabel: t('取消'),
     focusSelector: '#vtpmPfxPasswordInput',
-    readResult: (el) => String(el.querySelector('#vtpmPfxPasswordInput')?.value ?? '')
+    readResult: (el) => String((/** @type {HTMLInputElement | null} */ (el.querySelector('#vtpmPfxPasswordInput')))?.value ?? '')
   });
 }
 

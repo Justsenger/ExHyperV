@@ -198,25 +198,27 @@ export function tk(zh) {
  * `data-i18n-placeholder`, and `data-i18n-aria`. Stores the original Chinese key
  * in the attribute when empty so toggling `zh-CN` <-> `en` works bidirectionally.
  */
+/** @param {Document | Element | null} [root] */
 export function applyStaticI18n(root = typeof document !== 'undefined' ? document : null) {
   syncDocumentLang();
   if (!root || typeof root.querySelectorAll !== 'function') return;
 
   const applyAttr = (attrName, datasetKey, readEl, writeEl) => {
-    if (typeof root.hasAttribute === 'function' && root.hasAttribute(attrName)) {
-      let key = root.dataset[datasetKey];
+    if ('hasAttribute' in root && typeof root.hasAttribute === 'function' && root.hasAttribute(attrName)) {
+      const element = /** @type {HTMLElement} */ (root);
+      let key = element.dataset[datasetKey];
       if (!key) {
         key = readEl(root);
-        root.dataset[datasetKey] = key;
+        element.dataset[datasetKey] = key;
       }
       if (key) writeEl(root, t(key));
     }
     const nodes = root.querySelectorAll(`[${attrName}]`);
     for (const el of nodes) {
-      let key = el.dataset[datasetKey];
+      let key = (/** @type {HTMLElement} */ (el)).dataset[datasetKey];
       if (!key) {
         key = readEl(el);
-        el.dataset[datasetKey] = key;
+        (/** @type {HTMLElement} */ (el)).dataset[datasetKey] = key;
       }
       if (key) writeEl(el, t(key));
     }
@@ -252,7 +254,7 @@ if (isBrowser()) {
   syncDocumentLang();
 
   window.addEventListener('exhyperv:language-change', (event) => {
-    const detail = event?.detail;
+    const detail = (/** @type {CustomEvent} */ (event))?.detail;
     if (!detail || typeof detail !== 'object' || detail.source === 'wow-i18n') return;
     const incoming = detail.preference ?? detail.wowPreference ?? detail.uiLang ?? detail.language;
     if (incoming !== undefined) {

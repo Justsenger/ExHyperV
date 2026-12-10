@@ -131,8 +131,8 @@ export function createVmList(appCtx) {
       </div>
     `;
     document.body.appendChild(backdrop);
-    const input = document.getElementById('vmNewGroupNameInput');
-    const confirmBtn = document.getElementById('vmNewGroupConfirmBtn');
+    const input = /** @type {HTMLInputElement | null} */ (document.getElementById('vmNewGroupNameInput'));
+    const confirmBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('vmNewGroupConfirmBtn'));
     const cancelBtn = document.getElementById('vmNewGroupCancelBtn');
     const close = () => backdrop.remove();
     const syncState = () => {
@@ -302,7 +302,7 @@ export function createVmList(appCtx) {
       `;
 
       document.getElementById('vmDeleteDiskCheck')?.addEventListener('change', (e) => {
-        deleteDisks = Boolean(e.target.checked);
+        deleteDisks = Boolean((/** @type {HTMLInputElement} */ (e.target)).checked);
         renderDialog();
         if (deleteDisks && isLive) {
           void ensureLivePurgePreview();
@@ -383,7 +383,7 @@ export function createVmList(appCtx) {
         if (act === 'rename') {
           renamingGroupId = grp.id;
           renderVmList();
-          const input = document.getElementById('vmGroupInlineRenameInput');
+          const input = /** @type {HTMLInputElement | null} */ (document.getElementById('vmGroupInlineRenameInput'));
           if (input) { input.focus(); input.select(); }
         } else if (act === 'dissolve') {
           if (appCtx.serverAdapter.isLive) {
@@ -550,7 +550,7 @@ export function createVmList(appCtx) {
         } else if (action === 'rename') {
           renamingVmId = vm.id;
           renderVmList();
-          const input = document.getElementById('vmInlineRenameInput');
+          const input = /** @type {HTMLInputElement | null} */ (document.getElementById('vmInlineRenameInput'));
           if (input) {
             input.focus();
             input.select();
@@ -672,12 +672,12 @@ export function createVmList(appCtx) {
     if (container.dataset.blankBound !== 'true') {
       container.dataset.blankBound = 'true';
       container.addEventListener('contextmenu', (e) => {
-        if (e.target.closest('[data-vm-id]') || e.target.closest('[data-grp-id]')) return;
+        if ((/** @type {Element} */ (e.target)).closest('[data-vm-id]') || (/** @type {Element} */ (e.target)).closest('[data-grp-id]')) return;
         e.preventDefault();
         showListBlankContextMenu(e.clientX, e.clientY);
       });
       container.addEventListener('dragover', (e) => {
-        if (e.target.closest('[data-grp-id]')) return;
+        if ((/** @type {Element} */ (e.target)).closest('[data-grp-id]')) return;
         e.preventDefault();
         container.classList.add('dragover-ungroup');
       });
@@ -685,7 +685,7 @@ export function createVmList(appCtx) {
         if (e.target === container) container.classList.remove('dragover-ungroup');
       });
       container.addEventListener('drop', (e) => {
-        if (e.target.closest('[data-grp-id]')) return;
+        if ((/** @type {Element} */ (e.target)).closest('[data-grp-id]')) return;
         e.preventDefault();
         container.classList.remove('dragover-ungroup');
         const draggedVmId = e.dataTransfer?.getData('text/plain');
@@ -693,7 +693,7 @@ export function createVmList(appCtx) {
       });
     }
 
-    const grpRenameInput = document.getElementById('vmGroupInlineRenameInput');
+    const grpRenameInput = /** @type {HTMLInputElement | null} */ (document.getElementById('vmGroupInlineRenameInput'));
     if (grpRenameInput) {
       const targetGrp = vmGroupsState.find((g) => g.id === renamingGroupId);
       let grpCommitted = false;
@@ -737,7 +737,7 @@ export function createVmList(appCtx) {
       const grp = vmGroupsState.find((g) => g.id === grpId);
       if (!grp) return;
       el.addEventListener('click', (e) => {
-        if (renamingGroupId || e.detail >= 2) return;
+        if (renamingGroupId || (/** @type {CustomEvent} */ (e)).detail >= 2) return;
         grp.collapsed = !grp.collapsed;
         renderVmList();
       });
@@ -746,13 +746,13 @@ export function createVmList(appCtx) {
         e.stopPropagation();
         renamingGroupId = grp.id;
         renderVmList();
-        const input = document.getElementById('vmGroupInlineRenameInput');
+        const input = /** @type {HTMLInputElement | null} */ (document.getElementById('vmGroupInlineRenameInput'));
         if (input) { input.focus(); input.select(); }
       });
       el.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        showGroupContextMenu(grp, e.clientX, e.clientY);
+        showGroupContextMenu(grp, (/** @type {MouseEvent} */ (e)).clientX, (/** @type {MouseEvent} */ (e)).clientY);
       });
       el.addEventListener('dragover', (e) => {
         e.preventDefault();
@@ -763,7 +763,7 @@ export function createVmList(appCtx) {
         e.preventDefault();
         e.stopPropagation();
         el.classList.remove('dragover');
-        const draggedVmId = e.dataTransfer?.getData('text/plain');
+        const draggedVmId = (/** @type {DragEvent} */ (e)).dataTransfer?.getData('text/plain');
         if (draggedVmId) moveVmToGroup(draggedVmId, grp.id);
       });
     });
@@ -771,7 +771,7 @@ export function createVmList(appCtx) {
     container.querySelectorAll('[data-vm-id]').forEach((el) => {
       el.addEventListener('dragstart', (e) => {
         const vmId = el.getAttribute('data-vm-id');
-        if (vmId && e.dataTransfer) e.dataTransfer.setData('text/plain', vmId);
+        if (vmId && (/** @type {DragEvent} */ (e)).dataTransfer) (/** @type {DragEvent} */ (e)).dataTransfer.setData('text/plain', vmId);
       });
       el.addEventListener('dblclick', (e) => {
         e.preventDefault();
@@ -780,12 +780,12 @@ export function createVmList(appCtx) {
         if (!vmId) return;
         renamingVmId = vmId;
         renderVmList();
-        const input = document.getElementById('vmInlineRenameInput');
+        const input = /** @type {HTMLInputElement | null} */ (document.getElementById('vmInlineRenameInput'));
         if (input) { input.focus(); input.select(); }
       });
     });
 
-    const renameInput = document.getElementById('vmInlineRenameInput');
+    const renameInput = /** @type {HTMLInputElement | null} */ (document.getElementById('vmInlineRenameInput'));
     if (renameInput) {
       const targetVm = filtered.find((v) => v.id === renamingVmId);
       let vmCommitted = false;
@@ -832,7 +832,7 @@ export function createVmList(appCtx) {
         const vmId = el.getAttribute('data-vm-id');
         const vm = appCtx.activeVms.find((item) => item.id === vmId);
         if (!vm || !selectVmById(vmId)) return;
-        showVmListContextMenu(vm, e.clientX, e.clientY);
+        showVmListContextMenu(vm, (/** @type {MouseEvent} */ (e)).clientX, (/** @type {MouseEvent} */ (e)).clientY);
       });
 
       el.addEventListener('click', () => {
@@ -932,7 +932,7 @@ export function createVmList(appCtx) {
   function mount() {
     document.addEventListener('click', (e) => {
       const menu = document.getElementById('vmListContextMenu');
-      if (menu && !menu.contains(e.target)) closeVmListContextMenu();
+      if (menu && !menu.contains(/** @type {Node | null} */ (e.target))) closeVmListContextMenu();
     });
 
     document.addEventListener('keydown', (e) => {

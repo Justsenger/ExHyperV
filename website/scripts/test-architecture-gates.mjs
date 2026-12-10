@@ -5,6 +5,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runUiSchemaSync } from './sync-ui-schema.mjs';
+import '../../src/ExHyperV.WoW/tests/core-contract.test.mjs';
+import '../../src/ExHyperV.WoW/tests/server-contract.test.mjs';
 
 const websiteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.resolve(websiteRoot, '..');
@@ -79,12 +81,21 @@ function walkFiles(dir, predicate = () => true, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
+      if (entry.name === 'node_modules') continue;
       walkFiles(full, predicate, out);
     } else if (predicate(full)) {
       out.push(full);
     }
   }
   return out;
+}
+
+function readWowDomainSource(entry, domain) {
+  const files = [
+    path.join(wowScriptsRoot, entry),
+    ...walkFiles(path.join(wowScriptsRoot, domain), (file) => file.endsWith('.js'))
+  ];
+  return files.map((file) => fs.readFileSync(file, 'utf8')).join('\n');
 }
 
 /**
@@ -192,15 +203,10 @@ test('G2-1: zero bare vm.running / vm?.running reads in WoW settings and device 
     path.join(wowScriptsRoot, 'app'),
     (f) => /^vm-settings-.*\.js$/i.test(path.basename(f))
   );
-  const deviceFiles = [
-    'network.js',
-    'pcie.js',
-    'serial.js',
-    'storage.js',
-    'storage-helpers.js',
-    'storage-settings.js',
-    'vtpm.js'
-  ].map((name) => path.join(wowScriptsRoot, 'devices', name));
+  const deviceFiles = walkFiles(
+    path.join(wowScriptsRoot, 'devices'),
+    (file) => /^(?:network|pcie|serial|storage|vtpm)(?:-[\w-]+)?\.js$/i.test(path.basename(file))
+  );
   const targets = [
     ...appSettingsFiles,
     path.join(wowScriptsRoot, 'ui-design-compute.js'),
@@ -1410,9 +1416,10 @@ test('M4-2: Console toolbar (10 slots / 12 buttons) and fullscreen capsule (5 de
   const legacyIds = toolbar.forbiddenLegacyIds || [];
   assert.ok(legacyIds.length >= 8, 'Expected at least 8 forbiddenLegacyIds in UiSchema.json');
   const appUiFiles = walkFiles(path.join(repoRoot, 'src', 'ExHyperV.App', 'UI'), (f) => /\.(cs|xaml)$/i.test(f));
+  const wowSchemaModule = path.join(wowRoot, 'data', 'ui-schema.js');
   const wowScanFiles = walkFiles(
     wowRoot,
-    (f) => /\.(js|astro|ts|css)$/i.test(f) && path.basename(f) !== 'ui-schema.json'
+    (f) => /\.(js|astro|ts|css)$/i.test(f) && f !== wowSchemaModule
   );
   const generatedCatalogPath = path.join(repoRoot, 'src', 'ExHyperV.App', 'UI', 'Schema', 'UiSchemaCatalog.g.cs');
 
@@ -1508,7 +1515,7 @@ test('G5-1: WoW visibilitychange sync, scroll selectors, and host/VM edit protec
     assert.ok(hostPageSrc.includes(`'${requiredSel}'`), `Missing scroll selector ${requiredSel} in host/page.js`);
   }
 
-  const serverAdapterSrc = fs.readFileSync(path.join(wowScriptsRoot, 'server-adapter.js'), 'utf8');
+  const serverAdapterSrc = readWowDomainSource('server-adapter.js', 'adapter');
   assert.ok(serverAdapterSrc.includes("addEventListener('visibilitychange'"), 'Missing visibilitychange listener in server-adapter.js');
   assert.ok(serverAdapterSrc.includes('SLOW_POLL_MS'), 'Missing low-frequency host/detail polling interval in server-adapter.js');
   assert.ok(serverAdapterSrc.includes('telemetryPausedByVisibility'), 'Missing telemetry pause flag in server-adapter.js');
@@ -1575,12 +1582,12 @@ test('G5-2: WoW console tabs, telemetry WS generation, and VM device sessions en
   assert.ok(vmListSrc.includes('cleanupVmDeviceSessions(appCtx.state, appCtx.setPageTabsTrailingAction)'),
     'vm-list.js must release GPU/PCIe workflow sessions when switching VMs');
 
-  const serverAdapterSrc = fs.readFileSync(path.join(wowScriptsRoot, 'server-adapter.js'), 'utf8');
+  const serverAdapterSrc = readWowDomainSource('server-adapter.js', 'adapter');
   assert.ok(serverAdapterSrc.includes('let telemetryGeneration = 0;'), 'server-adapter.js missing telemetryGeneration counter');
   assert.ok(serverAdapterSrc.includes('gen !== telemetryGeneration'), 'syncTelemetrySubscription must discard superseded WebSocket');
   assert.ok(serverAdapterSrc.includes('adapterState.telemetrySocket !== sock'), 'telemetry WS listeners must reject stale sockets');
 
-  const consoleSrc = fs.readFileSync(path.join(wowScriptsRoot, 'ui-design-console.js'), 'utf8');
+  const consoleSrc = readWowDomainSource('ui-design-console.js', 'console');
   assert.ok(consoleSrc.includes('const isMicStillActive = () =>'), 'startSessionMicrophone missing active guard');
   assert.ok(consoleSrc.includes('consoleState.activeVmId !== session.id'), 'startSessionConnecting must guard against inactive tab');
   assert.ok(consoleSrc.includes("const hadPending = Boolean(s.ws || s.connectTimer || s.liveStreamActive || s.connState === 'connecting');"),
