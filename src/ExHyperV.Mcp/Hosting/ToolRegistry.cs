@@ -27,6 +27,7 @@ public static class ToolRegistry
         Type[] types =
         [
             typeof(ServerAndHostTools),
+            typeof(OsCatalogTools),
             typeof(VmTools),
             typeof(VmIsoTools),
             typeof(VmCheckpointTools),
@@ -207,7 +208,7 @@ public static class ToolRegistry
         : name.StartsWith("core_", StringComparison.Ordinal) ? "core"
         : name.StartsWith("console_", StringComparison.Ordinal) ? "console"
         : name.Contains("gpu", StringComparison.Ordinal) ? "devices"
-        : name.StartsWith("vm_", StringComparison.Ordinal) ? "vm" : "host";
+        : name.StartsWith("vm_", StringComparison.Ordinal) || name.StartsWith("os_catalog_", StringComparison.Ordinal) ? "vm" : "host";
 
     // A read-only server still needs to cancel its queries and release their records/resources.
     internal static bool IsCleanup(string name) => name is "core_operation_release" or "core_object_release" or "core_operation_cancel" or "server_task_release";

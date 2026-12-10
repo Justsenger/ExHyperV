@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Encodings.Web;
 using ExHyperV.Mcp.Api;
+using ExHyperV.Mcp.Catalog;
 using ExHyperV.Mcp.Console;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
@@ -163,6 +164,7 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
     builder.Services.Insert(firstHostedService + 1, journalHostDescriptor);
 
     // VM & Console Domain Services
+    builder.Services.AddSingleton<OsCatalogService>();
     builder.Services.AddSingleton<VmQueryService>();
     builder.Services.AddSingleton<VmScopeGuard>();
     builder.Services.AddSingleton<VmGpuService>();
@@ -182,6 +184,7 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
     // Thin MCP Tool & Resource Facades
     builder.Services.AddSingleton<CoreResources>();
     builder.Services.AddSingleton<ServerAndHostTools>();
+    builder.Services.AddSingleton<OsCatalogTools>();
     builder.Services.AddSingleton<VmTools>();
     builder.Services.AddSingleton<VmIsoTools>();
     builder.Services.AddSingleton<VmCheckpointTools>();

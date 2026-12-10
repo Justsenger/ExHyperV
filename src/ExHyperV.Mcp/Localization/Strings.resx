@@ -2659,4 +2659,64 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Vm_CreateNameConflictAllowlist" xml:space="preserve">
     <value>VM name {0} already exists and auto-renaming would leave the configured --vm-allowlist scope.</value>
   </data>
+  <data name="Tool_os_catalog_search_Title" xml:space="preserve">
+    <value>Search OS Image Catalog</value>
+  </data>
+  <data name="Tool_os_catalog_search_Desc" xml:space="preserve">
+    <value>Search or browse the ExHyperV OS image catalog on exhyperv.com by keyword, category, or architecture, returning version IDs, supported architectures, and recommended Hyper-V VM defaults.</value>
+  </data>
+  <data name="Tool_os_catalog_search_Param_query" xml:space="preserve">
+    <value>Optional keyword or version alias such as ubuntu 24.04, windows 11, or debian.</value>
+  </data>
+  <data name="Tool_os_catalog_search_Param_category" xml:space="preserve">
+    <value>Optional OS category ID or name such as windows, ubuntu, debian, or fedora.</value>
+  </data>
+  <data name="Tool_os_catalog_search_Param_architecture" xml:space="preserve">
+    <value>Optional CPU architecture filter such as x64, arm64, or x86.</value>
+  </data>
+  <data name="Tool_os_catalog_search_Param_offset" xml:space="preserve">
+    <value>Zero-based pagination offset.</value>
+  </data>
+  <data name="Tool_os_catalog_search_Param_limit" xml:space="preserve">
+    <value>Items per page, 1 to 100.</value>
+  </data>
+  <data name="Tool_os_catalog_search_Param_refresh" xml:space="preserve">
+    <value>Bypass the in-memory cache and fetch fresh catalog data.</value>
+  </data>
+  <data name="Tool_os_catalog_get_Title" xml:space="preserve">
+    <value>Get OS Image Details</value>
+  </data>
+  <data name="Tool_os_catalog_get_Desc" xml:space="preserve">
+    <value>Get full details and verified download links for an OS version ID or alias from exhyperv.com, including official and mirror URLs, SHA-256 hashes, file names, and recommended Hyper-V VM settings.</value>
+  </data>
+  <data name="Tool_os_catalog_get_Param_id" xml:space="preserve">
+    <value>OS version ID or alias returned by os_catalog_search, such as ubuntu-24.04-lts or windows-11-24h2.</value>
+  </data>
+  <data name="Tool_os_catalog_get_Param_architecture" xml:space="preserve">
+    <value>Optional target architecture such as x64, arm64, or x86. Defaults to the version default architecture.</value>
+  </data>
+  <data name="Tool_os_catalog_get_Param_language" xml:space="preserve">
+    <value>Optional preferred image language such as zh-CN or en-US when multiple language variants exist.</value>
+  </data>
+  <data name="Tool_os_catalog_get_Param_refresh" xml:space="preserve">
+    <value>Bypass the in-memory cache and fetch fresh catalog data.</value>
+  </data>
+  <data name="OsCatalog_IdRequired" xml:space="preserve">
+    <value>Provide an OS version ID or alias, or call os_catalog_search first.</value>
+  </data>
+  <data name="OsCatalog_OffsetLimit100" xml:space="preserve">
+    <value>offset must be greater than or equal to 0 and limit must be between 1 and 100.</value>
+  </data>
+  <data name="OsCatalog_NotFound" xml:space="preserve">
+    <value>OS catalog entry '{0}' was not found. Call os_catalog_search to find valid IDs.</value>
+  </data>
+  <data name="OsCatalog_NotFoundWithSuggestions" xml:space="preserve">
+    <value>OS catalog entry '{0}' was not found. Close matches: {1}.</value>
+  </data>
+  <data name="OsCatalog_ArchNotFound" xml:space="preserve">
+    <value>OS catalog entry '{0}' does not provide architecture '{1}'. Available architectures: {2}.</value>
+  </data>
+  <data name="OsCatalog_FetchFailed" xml:space="preserve">
+    <value>Failed to fetch OS catalog from {0}: {1}.</value>
+  </data>
 </root>

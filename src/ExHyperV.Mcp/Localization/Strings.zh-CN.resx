@@ -2659,4 +2659,64 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Vm_CreateNameConflictAllowlist" xml:space="preserve">
     <value>虚拟机名称 {0} 已存在，自动重命名后缀将超出当前 --vm-allowlist 白名单范围。</value>
   </data>
+  <data name="Tool_os_catalog_search_Title" xml:space="preserve">
+    <value>检索系统镜像图鉴</value>
+  </data>
+  <data name="Tool_os_catalog_search_Desc" xml:space="preserve">
+    <value>从 exhyperv.com 检索或浏览 ExHyperV 系统镜像图鉴，支持按关键词、分类或架构筛选，返回版本标识、支持架构与推荐的 Hyper-V 虚拟机默认参数。</value>
+  </data>
+  <data name="Tool_os_catalog_search_Param_query" xml:space="preserve">
+    <value>可选关键词或版本别名，例如 ubuntu 24.04、windows 11 或 debian。</value>
+  </data>
+  <data name="Tool_os_catalog_search_Param_category" xml:space="preserve">
+    <value>可选系统分类标识或名称，例如 windows、ubuntu、debian 或 fedora。</value>
+  </data>
+  <data name="Tool_os_catalog_search_Param_architecture" xml:space="preserve">
+    <value>可选 CPU 架构筛选，例如 x64、arm64 或 x86。</value>
+  </data>
+  <data name="Tool_os_catalog_search_Param_offset" xml:space="preserve">
+    <value>从 0 开始的分页偏移量。</value>
+  </data>
+  <data name="Tool_os_catalog_search_Param_limit" xml:space="preserve">
+    <value>每页返回条数，范围为 1 到 100。</value>
+  </data>
+  <data name="Tool_os_catalog_search_Param_refresh" xml:space="preserve">
+    <value>跳过内存缓存并重新拉取最新图鉴数据。</value>
+  </data>
+  <data name="Tool_os_catalog_get_Title" xml:space="preserve">
+    <value>获取系统镜像详情</value>
+  </data>
+  <data name="Tool_os_catalog_get_Desc" xml:space="preserve">
+    <value>按版本标识或别名从 exhyperv.com 获取系统镜像详情与已核验下载源，包含官方与镜像站链接、SHA-256 校验值、文件名及推荐的 Hyper-V 建机配置。</value>
+  </data>
+  <data name="Tool_os_catalog_get_Param_id" xml:space="preserve">
+    <value>由 os_catalog_search 返回的系统版本标识或别名，例如 ubuntu-24.04-lts 或 windows-11-24h2。</value>
+  </data>
+  <data name="Tool_os_catalog_get_Param_architecture" xml:space="preserve">
+    <value>可选目标架构，例如 x64、arm64 或 x86，留空则使用该版本默认架构。</value>
+  </data>
+  <data name="Tool_os_catalog_get_Param_language" xml:space="preserve">
+    <value>可选镜像语言偏好，例如 zh-CN 或 en-US，存在多语言变体时自动匹配对应链接。</value>
+  </data>
+  <data name="Tool_os_catalog_get_Param_refresh" xml:space="preserve">
+    <value>跳过内存缓存并重新拉取最新图鉴数据。</value>
+  </data>
+  <data name="OsCatalog_IdRequired" xml:space="preserve">
+    <value>请提供系统版本标识或别名，或先调用 os_catalog_search 查询。</value>
+  </data>
+  <data name="OsCatalog_OffsetLimit100" xml:space="preserve">
+    <value>offset 必须大于等于 0，limit 必须在 1 到 100 之间。</value>
+  </data>
+  <data name="OsCatalog_NotFound" xml:space="preserve">
+    <value>未找到系统图鉴条目“{0}”，请先调用 os_catalog_search 查找有效标识。</value>
+  </data>
+  <data name="OsCatalog_NotFoundWithSuggestions" xml:space="preserve">
+    <value>未找到系统图鉴条目“{0}”，相近候选：{1}。</value>
+  </data>
+  <data name="OsCatalog_ArchNotFound" xml:space="preserve">
+    <value>系统图鉴条目“{0}”不提供“{1}”架构，可用架构：{2}。</value>
+  </data>
+  <data name="OsCatalog_FetchFailed" xml:space="preserve">
+    <value>从 {0} 获取系统图鉴失败：{1}。</value>
+  </data>
 </root>
