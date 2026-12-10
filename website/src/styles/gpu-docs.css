@@ -1544,3 +1544,65 @@
     transition: none;
   }
 }
+
+/* Enhanced session support table (/docs/enhanced-session/) */
+.doc-es-embed .doc-es-heading {
+  margin: 26px 0 10px !important;
+  font-size: 17px;
+  font-weight: 600;
+  color: #f4f9ff;
+  line-height: 1.4;
+}
+
+.doc-es-main-table td {
+  vertical-align: middle;
+}
+
+.doc-es-col-tier,
+.doc-es-col-codec,
+.doc-es-col-fps {
+  white-space: nowrap;
+  width: 1%;
+}
+
+.doc-es-col-tier,
+.doc-es-col-fps {
+  text-align: center !important;
+}
+
+.doc-es-tier-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid rgba(88, 204, 255, 0.30);
+  background: rgba(56, 178, 255, 0.14);
+  color: #9ae2ff;
+  font-family: 'Cascadia Code', ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.doc-es-fps-val {
+  font-family: 'Cascadia Code', ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc-es-notes {
+  color: #b8cde8;
+  font-size: 13.5px;
+}
+
+.doc-es-col-ver,
+.doc-es-col-hevc,
+.doc-es-col-ref {
+  white-space: nowrap;
+}
+
+.doc-es-appendix {
+  margin-top: 20px !important;
+}

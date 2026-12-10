@@ -1,0 +1,47 @@
+{
+  "updated_at": "2026-12-10",
+  "intro": "增强会话是基于 VMBus 的开箱即用串流方案，需要正确配置系统策略并具备合适的硬件编解码能力才能达到最佳效果。",
+  "lead": "根据虚拟机分配的显卡与 Windows 系统版本，ExHyperV 为增强会话提供了优化，会自动选择最合适的连接档位。",
+  "tiers": [
+    {
+      "tier": "1",
+      "codec": "H.265 硬件编码",
+      "fps_cap": "125",
+      "state": "ok",
+      "guest_req": "Win11 24H2 及以上，持有 NVIDIA 显卡且支持 H.265 硬件编码",
+      "host_req": "已安装 HEVC 视频扩展，显卡支持 H.265 硬件解码",
+      "plain_req": ""
+    },
+    {
+      "tier": "2",
+      "codec": "H.264 硬件编码",
+      "fps_cap": "60",
+      "state": "ok",
+      "guest_req": "Win10 及以上，持有显卡且支持 H.264 硬件编码",
+      "host_req": "显卡支持 H.264 硬件解码",
+      "plain_req": ""
+    },
+    {
+      "tier": "3",
+      "codec": "H.264 软件编码",
+      "fps_cap": "125",
+      "state": "warn",
+      "guest_req": "Win10 及以上，未分配显卡，或持有显卡但硬件编码不可用（帧率受 CPU 影响较大）",
+      "host_req": "显卡支持 H.264 硬件解码",
+      "plain_req": ""
+    },
+    {
+      "tier": "4",
+      "codec": "H.264 软件编码",
+      "fps_cap": "30",
+      "state": "unknown",
+      "guest_req": "",
+      "host_req": "",
+      "plain_req": "默认配置或其他情况"
+    }
+  ],
+  "notes": [
+    "Intel 显卡的 H.265 编码组件（mfx_mft_h265ve_64.dll）与 Windows 增强会话服务端（rdpcorets.dll）存在兼容性问题，无法协商第 1 档。",
+    "实际帧率仍然受到显卡能力以及物理显示器刷新率的限制。"
+  ]
+}

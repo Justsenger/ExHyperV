@@ -1,0 +1,74 @@
+---
+import data from '../../data/enhanced-session-matrix.json';
+
+type State = 'ok' | 'warn' | 'no' | 'unknown';
+
+interface TierRow {
+  tier: string;
+  codec: string;
+  fps_cap: string;
+  state: State;
+  guest_req: string;
+  host_req: string;
+  plain_req: string;
+}
+
+const tiers = data.tiers as TierRow[];
+const notes = data.notes as string[];
+
+function valClass(state: State) {
+  if (state === 'ok') return 'doc-s-val--ok';
+  if (state === 'warn') return 'doc-s-val--warn';
+  if (state === 'no') return 'doc-s-val--no';
+  return 'doc-s-val--unknown';
+}
+---
+<div class="ex-doc-embed doc-es-embed">
+  <p class="doc-lead">{data.intro}</p>
+  <p class="doc-lead" style="margin-bottom: 16px;">{data.lead}</p>
+
+  <div class="doc-table-wrap">
+    <table class="doc-table doc-es-main-table">
+      <thead>
+        <tr>
+          <th class="doc-es-col-tier">连接档位</th>
+          <th class="doc-es-col-codec">编码方式</th>
+          <th class="doc-es-col-fps">FPS 上限</th>
+          <th>触发条件</th>
+        </tr>
+      </thead>
+      <tbody>
+        {tiers.map((row) => (
+          <tr>
+            <td class="doc-es-col-tier">
+              <span class="doc-es-tier-num">{row.tier}</span>
+            </td>
+            <td class="doc-es-col-codec">
+              <span class="doc-row-name">{row.codec}</span>
+            </td>
+            <td class="doc-es-col-fps">
+              <strong class={`doc-es-fps-val ${valClass(row.state)}`}>{row.fps_cap}</strong>
+            </td>
+            <td>
+              {row.plain_req ? (
+                <span>{row.plain_req}</span>
+              ) : (
+                <div class="doc-os-stack">
+                  <span><em class="doc-os-role">虚拟机</em> {row.guest_req}</span>
+                  <span><em class="doc-os-role">宿主机</em> {row.host_req}</span>
+                </div>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="doc-es-heading">注意事项</h2>
+  <ul class="doc-list doc-es-notes">
+    {notes.map((line) => (
+      <li>{line}</li>
+    ))}
+  </ul>
+</div>

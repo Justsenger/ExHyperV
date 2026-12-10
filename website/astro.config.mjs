@@ -61,6 +61,7 @@ export default defineConfig({
       },
       sidebar: [
         { label: 'GPU-PV 支持', slug: 'docs/gpu' },
+        { label: '增强会话连接档位', slug: 'docs/enhanced-session' },
         coreApiDocs.sidebarGroup,
       ],
     }),
