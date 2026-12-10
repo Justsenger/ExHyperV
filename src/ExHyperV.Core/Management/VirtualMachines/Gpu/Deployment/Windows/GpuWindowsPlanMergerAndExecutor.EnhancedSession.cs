@@ -7,6 +7,7 @@ namespace ExHyperV.Services;
 internal static partial class GpuWindowsPlanMergerAndExecutor
 {
     internal const int Win11MinWindowsBuild = 22000;
+    internal const int HevcHardwareEncodeMinWindowsBuild = 26100;
     internal const int DisplayRefreshRateMinWindowsBuild = 26100;
     internal const int SoftwareMftEncoderDefaultMinWindowsBuild = 17763;
     internal const int SafeHwEnc444PerfThresholdMs = 250;
@@ -14,8 +15,6 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
     internal const int StandardRefreshRateHz = 60;
     internal const int MaxSweetSpotRefreshRateHz = 125;
     internal const int HighRefreshSweetSpotHz = 120;
-    internal const int LowCpuVmThreshold = 4;
-    internal const int VeryLowCpuVmThreshold = 2;
 
     private static readonly byte[] MfVideoFormatH264Bytes =
         new Guid("34363248-0000-0010-8000-00AA00389B71").ToByteArray();
@@ -36,7 +35,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         bool HasHardwareAvcEncoderMft,
         bool HasNvidiaDisplayGpu = false,
         bool HasHardwareHevcEncoderMft = false,
-        bool HasNonNvidiaDisplayGpu = false);
+        bool HasUnsupportedHevcDisplayGpu = false,
+        bool HasAmdDisplayGpu = false);
 
     /// <summary>根据设备能力自动推导出的增强会话（RDP）离线策略推荐结果。</summary>
     internal sealed record EnhancedSessionPolicyRecommendation(
@@ -141,8 +141,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
     /// 2. 无可用硬件 AVC 编码器 MFT（如高通 Adreno 8380 已被过滤故障编码 MFT，或无硬编 MFT 的显卡）时，
     ///    关闭硬编（删除 AVCHardwareEncodePreferred）并清理硬编专属子键（DisableChroma、HwEnc444PerfThresholdinMilliSec、NumLowPerfConsecFramesForFallback），
     ///    以保留完整 4:4:4 软件画质，并在 GuestBuild &gt;= 17763 时写入 DisableSoftwareMFTEncode=1 切换至 rdpcorets.dll 内置 AvcSoftWareEncoder（mode=0）兜底。
-    /// 3. ImageQuality=1（无损）在 Win10/Win11、软编/硬编下均不可用，永不自动写入，常规场景用 ImageQuality=2（高画质），2 核低配用 ImageQuality=3（中画质）。
-    /// 4. 刷新率按来宾系统版本分流：Build 26100 及以上写 DisplayRefreshRate（Hz），更早版本回退 DWMFRAMEINTERVAL（ms）。
+    /// 3. ImageQuality=1（无损）在 Win10/Win11、软编/硬编下均不可用，永不自动写入，所有场景统一采用 ImageQuality=2（高画质）。
+    /// 4. 刷新率按来宾系统版本分流：Build 26100 及以上写 DisplayRefreshRate（Hz，上限 125 Hz），更早版本回退 DWMFRAMEINTERVAL（ms，下限 8 ms）。
     /// </remarks>
     internal static bool ShouldDisableSoftwareMftEncode(bool preferHardwareAvcEncode, int? guestBuildNumber) =>
         !preferHardwareAvcEncode &&
@@ -156,36 +156,29 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                                         input.GuestBuildNumber.Value >= DisplayRefreshRateMinWindowsBuild;
 
         // 三档策略推导：
-        // - Tier 1 (HEVC)：需同时满足可用硬件 AVC MFT、Win11 (Build >= 22000)、硬件 HEVC MFT、纯 NVIDIA 显示 GPU（无非 NVIDIA 显示 GPU）。
+        // - Tier 1 (HEVC)：需同时满足可用硬件 AVC MFT、Win11 24H2+ (Build >= 26100)、硬件 HEVC MFT、NVIDIA/AMD 显示 GPU 且无不兼容 HEVC 的其他显示 GPU（如 Intel）。
         // - Tier 2 (AVC)：存在可用原生 64 位硬件 AVC 编码器 MFT，采用安全单路硬编组合（同时作为 Tier 1 降级兜底）。
         // - Tier 3 (Software)：无可用硬件 AVC 编码器 MFT，切回内置 AvcSoftWareEncoder（Build >= 17763）保留完整 4:4:4 画质。
         bool preferHardwareAvcEncode = input.HasHardwareAvcEncoderMft;
+        bool hasSupportedHevcDisplayGpu = input.HasNvidiaDisplayGpu || input.HasAmdDisplayGpu;
         bool preferHardwareHevcEncode = preferHardwareAvcEncode &&
                                         input.GuestBuildNumber.HasValue &&
-                                        input.GuestBuildNumber.Value >= Win11MinWindowsBuild &&
+                                        input.GuestBuildNumber.Value >= HevcHardwareEncodeMinWindowsBuild &&
                                         input.HasHardwareHevcEncoderMft &&
-                                        input.HasNvidiaDisplayGpu &&
-                                        !input.HasNonNvidiaDisplayGpu;
+                                        hasSupportedHevcDisplayGpu &&
+                                        !input.HasUnsupportedHevcDisplayGpu;
         bool disableSoftwareMftEncode = ShouldDisableSoftwareMftEncode(preferHardwareAvcEncode, input.GuestBuildNumber);
         bool disableChromaForHwEncode = preferHardwareAvcEncode;
         int? hwEnc444PerfThresholdMs = preferHardwareAvcEncode ? SafeHwEnc444PerfThresholdMs : null;
         int? numLowPerfConsecFramesForFallback = preferHardwareAvcEncode ? SafeHwEncConsecFramesForFallback : null;
 
-        bool hasHighRefreshCpuHeadroom =
-            (input.VmProcessorCount.HasValue && input.VmProcessorCount.Value > LowCpuVmThreshold) ||
-            (preferHardwareHevcEncode && (!input.VmProcessorCount.HasValue || input.VmProcessorCount.Value >= LowCpuVmThreshold));
-        bool isVeryLowCpuVm = input.VmProcessorCount.HasValue &&
-                              input.VmProcessorCount.Value <= VeryLowCpuVmThreshold;
-
-        int targetRefreshRateHz = ComputeTargetRefreshRateHz(
-            input.HostDisplayRefreshRateHz,
-            hasHighRefreshCpuHeadroom);
+        int targetRefreshRateHz = ComputeTargetRefreshRateHz(input.HostDisplayRefreshRateHz);
 
         // Build < 26100 回退 DWMFRAMEINTERVAL（毫秒）：60Hz->16ms(62.5Hz), 75Hz->13ms, 90Hz->11ms, 100Hz->10ms, 120Hz->8ms(125Hz)。
         int legacyFrameIntervalMs = Math.Clamp((int)Math.Floor(1000.0 / targetRefreshRateHz), 8, 16);
 
-        // 2 核低配场景改用 ImageQuality=3（中画质）换取额外 CPU/帧率裕量，其余场景均采用 ImageQuality=2（高画质，Profile 2048）。
-        int imageQuality = isVeryLowCpuVm ? 3 : 2;
+        // 统一采用 ImageQuality=2（高画质，Profile 2048），不按 vCPU 核数降画质或限刷新率。
+        const int imageQuality = 2;
 
         string encodeTier = preferHardwareHevcEncode
             ? "Tier1-HEVC"
@@ -225,12 +218,10 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
             EncodeTier: encodeTier);
     }
 
-    private static int ComputeTargetRefreshRateHz(
-        int? hostDisplayRefreshRateHz,
-        bool hasHighRefreshCpuHeadroom)
+    private static int ComputeTargetRefreshRateHz(int? hostDisplayRefreshRateHz)
     {
-        // 4 核及以下、未知核心数、60 Hz 屏或无头宿主均保守锁定 60 Hz，避免高刷编码抢占过多 CPU。
-        if (!hasHighRefreshCpuHeadroom || !hostDisplayRefreshRateHz.HasValue || hostDisplayRefreshRateHz.Value <= 65)
+        // 60 Hz 屏或无头宿主回退标准 60 Hz；高刷屏按服务端 8 ms（125 Hz）硬上限匹配最佳刷新率。
+        if (!hostDisplayRefreshRateHz.HasValue || hostDisplayRefreshRateHz.Value <= 65)
             return StandardRefreshRateHz;
 
         int hostHz = hostDisplayRefreshRateHz.Value;

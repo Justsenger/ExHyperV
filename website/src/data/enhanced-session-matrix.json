@@ -8,7 +8,7 @@
       "codec": "H.265 硬件编码",
       "fps_cap": "125",
       "state": "ok",
-      "guest_req": "Win11 24H2 及以上，持有 NVIDIA 显卡且支持 H.265 硬件编码",
+      "guest_req": "Win11 24H2 及以上，持有 NVIDIA、AMD 显卡且支持 H.265 硬件编码",
       "host_req": "已安装 HEVC 视频扩展，显卡支持 H.265 硬件解码",
       "plain_req": ""
     },

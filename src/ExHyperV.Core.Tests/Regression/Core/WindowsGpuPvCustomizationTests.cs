@@ -2913,9 +2913,9 @@ public sealed class WindowsGpuPvCustomizationTests
             Assert.AreEqual(250, recHw.HwEnc444PerfThresholdMs);
             Assert.AreEqual(30, recHw.NumLowPerfConsecFramesForFallback);
             Assert.IsFalse(recHw.DisableSoftwareMftEncode, $"Must never set DisableSoftwareMFTEncode when HW encode is preferred for {vendor} build={guestBuild}");
-            Assert.AreEqual(60, recHw.TargetRefreshRateHz);
-            Assert.AreEqual(16, recHw.LegacyFrameIntervalMs);
-            Assert.AreEqual(lowVcpu <= 2 ? 3 : 2, recHw.ImageQuality);
+            Assert.AreEqual(120, recHw.TargetRefreshRateHz);
+            Assert.AreEqual(8, recHw.LegacyFrameIntervalMs);
+            Assert.AreEqual(2, recHw.ImageQuality);
 
             var recSwFallback = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
                 new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
@@ -2930,8 +2930,8 @@ public sealed class WindowsGpuPvCustomizationTests
             Assert.IsNull(recSwFallback.HwEnc444PerfThresholdMs);
             Assert.IsNull(recSwFallback.NumLowPerfConsecFramesForFallback);
             Assert.IsTrue(recSwFallback.DisableSoftwareMftEncode, $"Must enable rdpcorets built-in AvcSoftWareEncoder fallback for build={guestBuild}");
-            Assert.AreEqual(60, recSwFallback.TargetRefreshRateHz);
-            Assert.AreEqual(lowVcpu <= 2 ? 3 : 2, recSwFallback.ImageQuality);
+            Assert.AreEqual(120, recSwFallback.TargetRefreshRateHz);
+            Assert.AreEqual(2, recSwFallback.ImageQuality);
         }
 
         // Standard 60 Hz monitor or unknown vCPU -> conservative 60 Hz, still respects usable HW AVC MFT.
@@ -2956,7 +2956,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 HasHardwareAvcEncoderMft: false));
         Assert.IsFalse(recUnknownCpuNoMft.PreferHardwareAvcEncode);
         Assert.IsTrue(recUnknownCpuNoMft.DisableSoftwareMftEncode);
-        Assert.AreEqual(60, recUnknownCpuNoMft.TargetRefreshRateHz);
+        Assert.AreEqual(120, recUnknownCpuNoMft.TargetRefreshRateHz);
         Assert.AreEqual(2, recUnknownCpuNoMft.ImageQuality);
 
         // Built-in rdpcorets.dll AvcSoftWareEncoder gate (DisableSoftwareMFTEncode=1):
@@ -2996,6 +2996,7 @@ public sealed class WindowsGpuPvCustomizationTests
             (75, 75, 13),
             (90, 90, 11),
             (120, 120, 8),
+            (125, 125, 8),
             (144, 120, 8),
             (165, 120, 8),
             (180, 90, 11),
@@ -3099,7 +3100,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 Assert.IsNull(sys26.OpenSubKey("ControlSet003"), "Must not create ghost ControlSet003 when absent in hive.");
             }
 
-            // Case 2: Win11 26H2 + 4 vCPU + 240 Hz + Intel iGPU (HW MFT) -> enables safe HW encode set, DisplayRefreshRate=60.
+            // Case 2: Win11 26H2 + 4 vCPU + 240 Hz + Intel iGPU (HW MFT) -> enables safe HW encode set, DisplayRefreshRate=120 (no vCPU throttling).
             using (var softIntel4 = Registry.CurrentUser.CreateSubKey(scratch + @"\SOFTINTEL4"))
             using (var sysIntel4 = Registry.CurrentUser.CreateSubKey(scratch + @"\SYSINTEL4"))
             {
@@ -3121,7 +3122,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 Assert.AreEqual(250, h264_intel4.GetValue("HwEnc444PerfThresholdinMilliSec"));
                 Assert.AreEqual(30, h264_intel4.GetValue("NumLowPerfConsecFramesForFallback"));
                 using var ws = sysIntel4.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!;
-                Assert.AreEqual(60, ws.GetValue("DisplayRefreshRate"));
+                Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
             }
 
             // Case 3: Windows 10 (Build 19045) + 6 vCPU + 144 Hz + HW MFT -> DWMFRAMEINTERVAL = 8 ms + safe HW encode set (no DisableSoftwareMFTEncode).
@@ -3237,7 +3238,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 string softMount = kernelBase + @"\SOFT";
                 string sysMount = kernelBase + @"\SYS";
 
-                // Deploy 1: 2 vCPU + 240 Hz -> ImageQuality=3, DisplayRefreshRate=60.
+                // Deploy 1: 2 vCPU + 240 Hz -> no vCPU throttling: ImageQuality=2, DisplayRefreshRate=120.
                 var rec2Core = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
                     new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
                         26300, 240, 2, GpuDriverVendor.Nvidia, true, HasNvidiaDisplayGpu: true));
@@ -3245,11 +3246,11 @@ public sealed class WindowsGpuPvCustomizationTests
                 GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys, sysMount, rec2Core);
 
                 using (var ts = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!)
-                    Assert.AreEqual(3, ts.GetValue("ImageQuality"));
+                    Assert.AreEqual(2, ts.GetValue("ImageQuality"));
                 using (var ws = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
-                    Assert.AreEqual(60, ws.GetValue("DisplayRefreshRate"));
+                    Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
 
-                // Deploy 2: User bumps VM to 8 vCPU and re-deploys GPU-PV -> updates to ImageQuality=2, DisplayRefreshRate=120.
+                // Deploy 2: User bumps VM to 8 vCPU and re-deploys GPU-PV -> keeps ImageQuality=2, DisplayRefreshRate=120.
                 var rec8Core = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
                     new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
                         26300, 240, 8, GpuDriverVendor.Nvidia, true, HasNvidiaDisplayGpu: true));
@@ -3261,7 +3262,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 using (var ws = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
                     Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
 
-                // Deploy 3: User caps VM to 8 vCPU @ 25% (effective 2 vCPU) -> updates back to ImageQuality=3, DisplayRefreshRate=60.
+                // Deploy 3: User caps VM to 8 vCPU @ 25% (effective 2 vCPU) -> no vCPU throttling: keeps ImageQuality=2, DisplayRefreshRate=120.
                 int? effectiveCapped = GpuWindowsPlanMergerAndExecutor.ComputeEffectiveVmProcessorCount(8, 25_000);
                 var recCapped = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
                     new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
@@ -3270,9 +3271,9 @@ public sealed class WindowsGpuPvCustomizationTests
                 GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sys, sysMount, recCapped);
 
                 using (var ts = soft.OpenSubKey(@"Policies\Microsoft\Windows NT\Terminal Services")!)
-                    Assert.AreEqual(3, ts.GetValue("ImageQuality"));
+                    Assert.AreEqual(2, ts.GetValue("ImageQuality"));
                 using (var ws = sys.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
-                    Assert.AreEqual(60, ws.GetValue("DisplayRefreshRate"));
+                    Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
 
                 // Deploy 4: Transient SOFTWARE mount failure (GuestBuildNumber=null) with 8 vCPU -> keeps DisplayRefreshRate key and updates to 120.
                 var recUnknownBuild = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
@@ -3333,7 +3334,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 }
             }
 
-            // B) Guest OS upgrade & downgrade refresh key migration: Win10 (DWMFRAMEINTERVAL=16) <-> Win11 26300 (DisplayRefreshRate=120).
+            // B) Guest OS upgrade & downgrade refresh key migration: Win10 (DWMFRAMEINTERVAL=8) <-> Win11 26300 (DisplayRefreshRate=120).
             using (var sysUpgrade = Registry.CurrentUser.CreateSubKey(scratch + @"\SYSUPG"))
             {
                 using (sysUpgrade.CreateSubKey("ControlSet001")) { }
@@ -3347,7 +3348,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 GpuWindowsPlanMergerAndExecutor.ApplyEnhancedSessionSystemPolicies(sysUpgrade, sysMount, recWin10);
                 using (var ws = sysUpgrade.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
                 {
-                    Assert.AreEqual(16, ws.GetValue("DWMFRAMEINTERVAL"));
+                    Assert.AreEqual(8, ws.GetValue("DWMFRAMEINTERVAL"));
                     Assert.IsNull(ws.GetValue("DisplayRefreshRate"));
                 }
 
@@ -3365,7 +3366,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 using (var ws = sysUpgrade.OpenSubKey(@"ControlSet001\Control\Terminal Server\WinStations")!)
                 {
                     Assert.IsNull(ws.GetValue("DisplayRefreshRate"), "DisplayRefreshRate should be removed on Win10.");
-                    Assert.AreEqual(16, ws.GetValue("DWMFRAMEINTERVAL"));
+                    Assert.AreEqual(8, ws.GetValue("DWMFRAMEINTERVAL"));
                 }
             }
 
@@ -3961,8 +3962,8 @@ public sealed class WindowsGpuPvCustomizationTests
         Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.HasHardwareHevcEncoderMft(
             PlanWithMfts(guestCaps, MakeMft(GpuRegistryView.Native64, "HEVC VP9 Encoder MFT", "vp9enc.dll", true, false))));
 
-        // 2) Tier 1 activation (Win11 >= 22000 + pure NVIDIA display GPU + HW AVC MFT + HW HEVC MFT)
-        //    AND 4-vCPU 120 Hz unlock while <= 2 vCPU stays conservative at 60 Hz.
+        // 2) Tier 1 activation (Win11 24H2+ >= 26100 + NVIDIA/AMD display GPU + HW AVC MFT + HW HEVC MFT, no unsupported display GPU)
+        //    with zero vCPU throttling across 2/4/unknown vCPU counts.
         var tier1FourCore = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
             new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
                 GuestBuildNumber: 26300,
@@ -3972,7 +3973,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 HasHardwareAvcEncoderMft: true,
                 HasNvidiaDisplayGpu: true,
                 HasHardwareHevcEncoderMft: true,
-                HasNonNvidiaDisplayGpu: false));
+                HasUnsupportedHevcDisplayGpu: false));
         Assert.IsTrue(tier1FourCore.PreferHardwareHevcEncode);
         Assert.IsTrue(tier1FourCore.PreferHardwareAvcEncode);
         Assert.AreEqual("Tier1-HEVC", tier1FourCore.EncodeTier);
@@ -3983,18 +3984,21 @@ public sealed class WindowsGpuPvCustomizationTests
         Assert.AreEqual(250, tier1FourCore.HwEnc444PerfThresholdMs);
         Assert.AreEqual(30, tier1FourCore.NumLowPerfConsecFramesForFallback);
 
-        var tier1UnknownVcpu = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+        var tier1Amd26100 = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
             new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
-                GuestBuildNumber: 22000,
-                HostDisplayRefreshRateHz: 120,
+                GuestBuildNumber: 26100,
+                HostDisplayRefreshRateHz: 125,
                 VmProcessorCount: null,
-                PrimaryDisplayVendor: GpuDriverVendor.Nvidia,
+                PrimaryDisplayVendor: GpuDriverVendor.Amd,
                 HasHardwareAvcEncoderMft: true,
-                HasNvidiaDisplayGpu: true,
+                HasNvidiaDisplayGpu: false,
                 HasHardwareHevcEncoderMft: true,
-                HasNonNvidiaDisplayGpu: false));
-        Assert.IsTrue(tier1UnknownVcpu.PreferHardwareHevcEncode);
-        Assert.AreEqual(120, tier1UnknownVcpu.TargetRefreshRateHz);
+                HasUnsupportedHevcDisplayGpu: false,
+                HasAmdDisplayGpu: true));
+        Assert.IsTrue(tier1Amd26100.PreferHardwareHevcEncode);
+        Assert.AreEqual("Tier1-HEVC", tier1Amd26100.EncodeTier);
+        Assert.AreEqual(125, tier1Amd26100.TargetRefreshRateHz);
+        Assert.AreEqual(2, tier1Amd26100.ImageQuality);
 
         var tier1TwoCore = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
             new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
@@ -4005,13 +4009,13 @@ public sealed class WindowsGpuPvCustomizationTests
                 HasHardwareAvcEncoderMft: true,
                 HasNvidiaDisplayGpu: true,
                 HasHardwareHevcEncoderMft: true,
-                HasNonNvidiaDisplayGpu: false));
+                HasUnsupportedHevcDisplayGpu: false));
         Assert.IsTrue(tier1TwoCore.PreferHardwareHevcEncode);
-        Assert.AreEqual(60, tier1TwoCore.TargetRefreshRateHz, "Tier 1 <= 2 vCPU must stay conservative at 60 Hz.");
-        Assert.AreEqual(3, tier1TwoCore.ImageQuality);
+        Assert.AreEqual(120, tier1TwoCore.TargetRefreshRateHz, "No vCPU throttling: 2-vCPU VM follows host refresh up to 125 Hz.");
+        Assert.AreEqual(2, tier1TwoCore.ImageQuality);
 
-        // 3) Strict 4-condition exclusions -> drop cleanly to Tier 2 (or Tier 3).
-        // 3a) Dual-GPU N+I exclusion (HasNonNvidiaDisplayGpu = true) -> Tier 2, and 4-vCPU stays 60 Hz.
+        // 3) Strict exclusions -> drop cleanly to Tier 2 (or Tier 3).
+        // 3a) Dual-GPU N+I exclusion (HasUnsupportedHevcDisplayGpu = true) -> Tier 2.
         var dualGpuNI = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
             new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
                 GuestBuildNumber: 26300,
@@ -4021,26 +4025,29 @@ public sealed class WindowsGpuPvCustomizationTests
                 HasHardwareAvcEncoderMft: true,
                 HasNvidiaDisplayGpu: true,
                 HasHardwareHevcEncoderMft: true,
-                HasNonNvidiaDisplayGpu: true));
+                HasUnsupportedHevcDisplayGpu: true));
         Assert.IsFalse(dualGpuNI.PreferHardwareHevcEncode);
         Assert.IsTrue(dualGpuNI.PreferHardwareAvcEncode);
         Assert.AreEqual("Tier2-AVC", dualGpuNI.EncodeTier);
-        Assert.AreEqual(60, dualGpuNI.TargetRefreshRateHz);
+        Assert.AreEqual(120, dualGpuNI.TargetRefreshRateHz);
 
-        // 3b) Win10 (< 22000) exclusion -> Tier 2.
-        var win10Nvidia = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
-            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
-                GuestBuildNumber: 19045,
-                HostDisplayRefreshRateHz: 240,
-                VmProcessorCount: 8,
-                PrimaryDisplayVendor: GpuDriverVendor.Nvidia,
-                HasHardwareAvcEncoderMft: true,
-                HasNvidiaDisplayGpu: true,
-                HasHardwareHevcEncoderMft: true,
-                HasNonNvidiaDisplayGpu: false));
-        Assert.IsFalse(win10Nvidia.PreferHardwareHevcEncode);
-        Assert.IsTrue(win10Nvidia.PreferHardwareAvcEncode);
-        Assert.AreEqual("Tier2-AVC", win10Nvidia.EncodeTier);
+        // 3b) Pre-24H2 Windows (Win10 19045 & Win11 21H2-23H2 22000/22631 < 26100) exclusion -> Tier 2.
+        foreach (int pre24H2Build in new[] { 19045, 22000, 22631 })
+        {
+            var pre24H2Rec = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+                new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                    GuestBuildNumber: pre24H2Build,
+                    HostDisplayRefreshRateHz: 240,
+                    VmProcessorCount: 8,
+                    PrimaryDisplayVendor: GpuDriverVendor.Nvidia,
+                    HasHardwareAvcEncoderMft: true,
+                    HasNvidiaDisplayGpu: true,
+                    HasHardwareHevcEncoderMft: true,
+                    HasUnsupportedHevcDisplayGpu: false));
+            Assert.IsFalse(pre24H2Rec.PreferHardwareHevcEncode, $"Build {pre24H2Build} (< 26100) must not enable HEVC.");
+            Assert.IsTrue(pre24H2Rec.PreferHardwareAvcEncode);
+            Assert.AreEqual("Tier2-AVC", pre24H2Rec.EncodeTier);
+        }
 
         // 3c) Unknown build (null) exclusion -> Tier 2.
         var unknownBuildNvidia = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
@@ -4052,12 +4059,12 @@ public sealed class WindowsGpuPvCustomizationTests
                 HasHardwareAvcEncoderMft: true,
                 HasNvidiaDisplayGpu: true,
                 HasHardwareHevcEncoderMft: true,
-                HasNonNvidiaDisplayGpu: false));
+                HasUnsupportedHevcDisplayGpu: false));
         Assert.IsFalse(unknownBuildNvidia.PreferHardwareHevcEncode);
         Assert.IsTrue(unknownBuildNvidia.PreferHardwareAvcEncode);
         Assert.AreEqual("Tier2-AVC", unknownBuildNvidia.EncodeTier);
 
-        // 3d) Non-NVIDIA display GPU with HEVC MFT -> Tier 2.
+        // 3d) Intel display GPU with HEVC MFT -> Tier 2.
         var intelHevc = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
             new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
                 GuestBuildNumber: 26300,
@@ -4067,7 +4074,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 HasHardwareAvcEncoderMft: true,
                 HasNvidiaDisplayGpu: false,
                 HasHardwareHevcEncoderMft: true,
-                HasNonNvidiaDisplayGpu: true));
+                HasUnsupportedHevcDisplayGpu: true));
         Assert.IsFalse(intelHevc.PreferHardwareHevcEncode);
         Assert.IsTrue(intelHevc.PreferHardwareAvcEncode);
         Assert.AreEqual("Tier2-AVC", intelHevc.EncodeTier);
@@ -4082,7 +4089,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 HasHardwareAvcEncoderMft: false,
                 HasNvidiaDisplayGpu: false,
                 HasHardwareHevcEncoderMft: true,
-                HasNonNvidiaDisplayGpu: true));
+                HasUnsupportedHevcDisplayGpu: true));
         Assert.IsFalse(tier3Sw.PreferHardwareHevcEncode);
         Assert.IsFalse(tier3Sw.PreferHardwareAvcEncode);
         Assert.IsTrue(tier3Sw.DisableSoftwareMftEncode);
@@ -4160,7 +4167,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 using var tsSys = sys.OpenSubKey($@"{cs}\Control\Terminal Server")!;
                 Assert.IsNull(tsSys.GetValue("AllowReverseConnectGraphicsCaps"));
                 using var ws = sys.OpenSubKey($@"{cs}\Control\Terminal Server\WinStations")!;
-                Assert.AreEqual(60, ws.GetValue("DisplayRefreshRate"));
+                Assert.AreEqual(120, ws.GetValue("DisplayRefreshRate"));
             }
 
             // Re-apply Tier 1 then downgrade directly Tier 1 -> Tier 3 (Software): removes HEVC + HW AVC keys, restores DisableSoftwareMFTEncode=1.
