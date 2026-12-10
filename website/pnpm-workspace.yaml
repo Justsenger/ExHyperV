@@ -3,3 +3,6 @@ minimumReleaseAgeExclude:
   - '@astrojs/prism@4.1.1'
   - '@astrojs/telemetry@3.4.1'
   - astro@7.4.2
+  - css-what@8.1.0
+overrides:
+  css-what: '>=8.1.0'
