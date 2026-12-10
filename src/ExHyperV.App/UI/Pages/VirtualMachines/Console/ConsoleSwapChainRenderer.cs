@@ -315,6 +315,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         latestFrameInSwapChain = false;
         Release(ref backingTexture);
         Release(ref moveTexture);
+        Release(ref blankProbeTexture);
         ClearSharedSlots();
         hasFrame = false;
         lastPresentOccluded = false;
@@ -670,6 +671,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         latestFrameInSwapChain = false;
         Release(ref backingTexture);
         Release(ref moveTexture);
+        Release(ref blankProbeTexture);
         ClearSharedSlots();
         ReleaseOutputChain();
     }

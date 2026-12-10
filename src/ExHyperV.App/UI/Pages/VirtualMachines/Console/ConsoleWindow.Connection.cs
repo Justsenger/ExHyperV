@@ -30,8 +30,9 @@ public sealed partial class ConsoleWindow
     private readonly ConsoleSessionState sessionState = new();
     private static ConsoleExtensionCatalog Catalog => ConsoleExtensionCatalog.Local;
     private bool IsEnhanced => sessionState.ActiveBackend == ConsoleService.RdpEnhancedBackendId;
-    private bool enhancedAvailable, reconnect, busyPower, muted, retryPending, userResizePending;
+    private bool enhancedAvailable, reconnect, busyPower, muted, retryPending, userResizePending, fastModeSwitch;
     private bool? firstGenKnown;
+    private VmQueryRow? cachedSettingsRow;
     private bool extensionStatus;
     private string? extensionFailureReason;
     private readonly DispatcherTimer firstFrameTimer = new() { Interval = TimeSpan.FromSeconds(3) };
@@ -117,6 +118,9 @@ public sealed partial class ConsoleWindow
     {
         powerState = null;
         firstGenKnown = null;
+        cachedSettingsRow = null;
+        fastModeSwitch = false;
+        ClearSwitchFreeze();
         sessionState.Clear();
         enhancedAvailable = false;
         liveSize = null;
@@ -142,6 +146,7 @@ public sealed partial class ConsoleWindow
         externalRecoveryUntil = 0;
         retriedExtension = false;
         Catalog.Changed += ExtensionChanged;
+        if (Appearance.Settings.ShowExtensionEntries) _ = Catalog.Inspect(vm.Id);
         monitor = MonitorAsync(vm.Id, pollLifetime.Token);
     }
 
@@ -211,23 +216,51 @@ public sealed partial class ConsoleWindow
                     }
                     if (reconnect && sessionState.Target == ConsoleSessionMode.External)
                         _ = Catalog.Inspect(id);
+                    bool fastSwitch = reconnect && fastModeSwitch && cachedSettingsRow != null &&
+                        powerState == VmState.Running && firstGenKnown != null;
+                    if (fastSwitch) fastModeSwitch = false;
                     if (reconnect && connection != null)
                     {
                         await DropConnectionAsync();
                         token.ThrowIfCancellationRequested();
                     }
+                    if (fastSwitch)
+                    {
+                        reconnect = false;
+                        var mode = sessionState.Target;
+                        if (version != switchVersion) continue;
+                        if (mode == ConsoleSessionMode.RdpEnhanced && !enhancedAvailable)
+                        {
+                            if (manualHandshake.IsEnabled || sessionState.Preference != ConsoleSessionMode.RdpEnhanced || sessionState.Fallback != null)
+                            {
+                                SetView(View.Disconnected);
+                                continue;
+                            }
+                            mode = ConsoleSessionMode.RdpBasic;
+                        }
+                        if (sessionState.Fallback != null && sessionState.Preference == ConsoleSessionMode.External &&
+                            !await Catalog.AllowsFallbackAsync(id, mode.ToString(), token)) { SetView(View.Disconnected); continue; }
+                        using var fastAttempt = CancellationTokenSource.CreateLinkedTokenSource(token);
+                        opening = fastAttempt;
+                        try { await StartConnectionAsync(id, mode, token, fastAttempt.Token, cachedSettingsRow!); }
+                        catch (OperationCanceledException) when (fastAttempt.IsCancellationRequested) { }
+                        finally { opening = null; }
+                        Render();
+                        await refresh.WaitAsync(TimeSpan.FromSeconds(3), token);
+                        continue;
+                    }
                     // Console hardware cannot be changed on a running VM. Avoid re-reading
                     // configuration and security from WMI during a live connection.
-                    bool live = view == View.Connected && !reconnect && !retryPending;
+                    bool live = view is View.Connected or View.WaitingForFrame && connection != null && !reconnect && !retryPending;
                     var row = (await ReadRowsAsync(live ? stateOnly : request, token)).FirstOrDefault();
                     token.ThrowIfCancellationRequested();
                     if (version != switchVersion) continue;
                     if (row == null || row.Get(VmIdentityFields.State) is not { HasValue: true } state)
                         throw new InvalidOperationException(L10n.Get("VmList_ReadFailed"));
-                    if (live && (reconnect || view != View.Connected)) continue;
+                    if (live && (reconnect || view is not (View.Connected or View.WaitingForFrame))) continue;
                     if (live && state.Value == VmState.Running)
                     {
-                        bool avail = firstGenKnown != true && row.Get(VmConsoleFields.EnhancedAvailable) is { HasValue: true, Value: true };
+                        bool avail = row.Get(VmConsoleFields.EnhancedAvailable) is { HasValue: true, Value: true };
                         if (sessionState.ActiveBackend == ConsoleService.RdpBasicBackendId && TargetEnhanced && avail)
                         {
                             enhancedAvailable = true;
@@ -253,6 +286,8 @@ public sealed partial class ConsoleWindow
                         if (version != switchVersion) continue;
 
                         enhancedAvailable = false;
+                        cachedSettingsRow = null;
+                        fastModeSwitch = false;
                         retryPending = false;
                         retryBudget = StartupRetryLimit;
                         sessionState.ResetFallback();
@@ -265,7 +300,7 @@ public sealed partial class ConsoleWindow
                         throw new InvalidOperationException(L10n.Get("VmList_ReadFailed"));
                     bool firstGen = generation.Value == 1;
                     firstGenKnown = firstGen;
-                    enhancedAvailable = !firstGen && row.Get(VmConsoleFields.EnhancedAvailable) is { HasValue: true, Value: true };
+                    enhancedAvailable = row.Get(VmConsoleFields.EnhancedAvailable) is { HasValue: true, Value: true };
                     if (!live)
                         enhancedFeatures = new(
                             row.Get(VmConsoleFields.EnhancedClipboard) is not { HasValue: true, Value: false },
@@ -277,6 +312,7 @@ public sealed partial class ConsoleWindow
                         !firstGen && (support is not { HasValue: true, Value: true } || !shielded.HasValue);
                     var previous = powerState;
                     powerState = state.Value;
+                    cachedSettingsRow = !disabled && powerState == VmState.Running ? row : null;
                     if (disabled || powerState != VmState.Running)
                     {
                         await DropConnectionAsync();
@@ -486,9 +522,8 @@ public sealed partial class ConsoleWindow
             retryBudget = 0;
             retryPending = false;
             if (snapshot != null) appliedGuestScale = 0;
-            SetView(snapshot == null ? View.Connected : View.WaitingForFrame);
+            SetView(View.WaitingForFrame);
             frames?.Start();
-            ScheduleAutoGuestResize();
             UpdateCursor();
             if (!FocusGuestSurface()) DispatcherQueue.TryEnqueue(() => FocusGuestSurface());
         });
@@ -667,6 +702,7 @@ public sealed partial class ConsoleWindow
             }
         }
         BindChannels();
+        gateInitialBlankFrames = mode == ConsoleSessionMode.RdpEnhanced;
         if (snapshot != null) firstFrameTimer.Start();
         session.Start();
     }
@@ -716,6 +752,7 @@ public sealed partial class ConsoleWindow
         if (value != View.Connecting) manualHandshake.Stop();
         if (value != View.WaitingForFrame) firstFrameTimer.Stop();
         if (value != View.Disconnected) { disconnectHint = null; extensionFailureReason = null; }
+        if (value is View.Disconnected or View.Stopped or View.Disabled) ClearSwitchFreeze();
         bool keepSurface = value is View.Connected or View.WaitingForFrame;
         if (!keepSurface) StopInput();
         if (closing) return;
@@ -750,25 +787,67 @@ public sealed partial class ConsoleWindow
     {
         if (closing || !switchWork.IsCompleted) return;
         if (mode == ConsoleSessionMode.RdpEnhanced && !enhancedAvailable) return;
+        if (mode == ConsoleSessionMode.External && sessionState.ActiveBackend != ConsoleExtensionCatalog.External && !CanSelectExternalSession(out _)) return;
+        if (sessionState.ActiveBackend == mode.ToString() && view == View.Connected)
+        {
+            sessionState.ResetFallback();
+            sessionState.Preference = mode;
+            RememberDisplay();
+            Render();
+            FocusGuestSurface();
+            return;
+        }
+        if (powerState == VmState.Running && view == View.Connected && CanDisplay && liveSize != null && connection is { } liveSession)
+        {
+            switchPreservedSize = liveSize;
+            if (sessionState.Transport != ConsoleTransportKind.GpuShared)
+            {
+                using var frame = liveSession.Video?.CaptureFrame();
+                if (frame != null) ShowSwitchFreeze(BuildFreezeBitmap(frame));
+                CommitSessionModeSwitch(mode);
+                return;
+            }
+            long captureToken = ++switchFreezeToken;
+            _ = UiEvent.RunAsync(async () =>
+            {
+                await CaptureSwitchFreezeAsync(liveSession, captureToken);
+                if (!closing && captureToken == switchFreezeToken)
+                    CommitSessionModeSwitch(mode);
+            }, Notify);
+            return;
+        }
+        ClearSwitchFreeze();
+        CommitSessionModeSwitch(mode);
+    }
+
+    private void CommitSessionModeSwitch(ConsoleSessionMode mode)
+    {
+        if (closing || !switchWork.IsCompleted) return;
+        if (mode == ConsoleSessionMode.RdpEnhanced && !enhancedAvailable) return;
+        if (mode == ConsoleSessionMode.External && sessionState.ActiveBackend != ConsoleExtensionCatalog.External && !CanSelectExternalSession(out _)) return;
         opening?.Cancel();
         sessionState.ResetFallback();
         sessionState.Preference = mode;
         RememberDisplay();
-        if (sessionState.ActiveBackend == mode.ToString() && view == View.Connected) { Render(); FocusGuestSurface(); return; }
+        if (sessionState.ActiveBackend == mode.ToString() && view == View.Connected) { ClearSwitchFreeze(); Render(); FocusGuestSurface(); return; }
         BeginManualSwitch(mode);
         externalRecoveryUntil = 0;
         extensionStatus = false;
         ResetWindowFit();
-        if (viewportReady) FitWindowToAspect();
         retryPending = false;
         retryBudget = StartupRetryLimit;
+        fastModeSwitch = powerState == VmState.Running && view != View.Disabled && firstGenKnown != null && cachedSettingsRow != null;
         reconnect = true;
         if (powerState == VmState.Running && view != View.Disabled)
         {
             SetView(View.Connecting);
             RefreshSoon();
         }
-        else Render();
+        else
+        {
+            ClearSwitchFreeze();
+            Render();
+        }
     }
 
     private void BeginManualSwitch(ConsoleSessionMode mode)

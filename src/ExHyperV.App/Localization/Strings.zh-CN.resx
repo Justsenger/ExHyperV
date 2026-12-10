@@ -3842,6 +3842,7 @@
   <data name="Console_EnhancedTakenOver" xml:space="preserve"><value>会话已被其他连接接管。可以重新连接或切换到基本会话。</value></data>
   <data name="Console_Connecting" xml:space="preserve"><value>正在连接…</value></data>
   <data name="Console_ExternalUnavailable" xml:space="preserve"><value>极致会话暂时不可用</value></data>
+  <data name="Console_ExternalExtensionRequired" xml:space="preserve"><value>需要先安装扩展</value></data>
   <data name="Console_ExternalViewDenied" xml:space="preserve"><value>当前账户没有观看此虚拟机的权限</value></data>
   <data name="Console_Disconnected" xml:space="preserve"><value>连接已断开</value></data>
   <data name="Console_StartConnect" xml:space="preserve"><value>启动并连接</value></data>
@@ -3872,7 +3873,7 @@
   <data name="Console_ClipboardFailed" xml:space="preserve"><value>剪贴板同步失败</value></data>
   <data name="Console_AudioFailed" xml:space="preserve"><value>无法播放虚拟机音频</value></data>
   <data name="Console_SessionMode" xml:space="preserve"><value>切换会话模式</value></data>
-  <data name="Console_EnhancedUnavailable" xml:space="preserve"><value>增强会话当前不可用（需第二代虚拟机进入系统后可用）</value></data>
+  <data name="Console_EnhancedUnavailable" xml:space="preserve"><value>当前不可用</value></data>
   <data name="Dash_Power_RestartEscalated" xml:space="preserve"><value>虚拟机未响应正常重启，已自动强制重启</value></data>
   <data name="Dash_Power_StopFallbackTitle" xml:space="preserve"><value>无法正常关闭 {0}</value></data>
   <data name="Dash_Power_StopFallbackBody" xml:space="preserve"><value>{0}&#x0A;&#x0A;是否强制关闭？这等于断电，虚拟机内未保存的数据将会丢失。</value></data>

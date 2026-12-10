@@ -462,6 +462,26 @@ public sealed class DesktopConsoleTests
         Assert.IsEmpty(snapshot.AvailableActions);
         Assert.IsNull(ConsoleExtensionCatalog.Diagnostic("private/text"));
         Assert.AreEqual("EXT-123", ConsoleExtensionCatalog.Diagnostic("EXT-123"));
+
+        Assert.IsFalse(ConsoleExtensionCatalog.CanSelect(registered: false, offline, out string? missingRegKey));
+        Assert.AreEqual("Console_ExternalExtensionRequired", missingRegKey);
+        Assert.IsFalse(ConsoleExtensionCatalog.CanSelect(registered: true, offline, out string? offlineKey));
+        Assert.AreEqual("Console_ExternalExtensionRequired", offlineKey);
+        var ready = new ConsoleExtensionStage((int)ConsoleExtensionStateCode.Ready);
+        var incompatible = new ConsoleExtensionSnapshot(
+            2, new((int)ConsoleExtensionStateCode.Incompatible), ready, ready, ready,
+            ConsoleTransportKind.Unknown, 0, ConsoleCapabilities.None, ConsoleCapabilities.None,
+            new(false, false, 0), [], null, "EXT-002");
+        Assert.IsFalse(ConsoleExtensionCatalog.CanSelect(registered: true, incompatible, out string? incompatibleKey));
+        Assert.AreEqual("Extreme_ExtensionIncompatible", incompatibleKey);
+        var denied = new ConsoleExtensionSnapshot(
+            2, ready, new((int)ConsoleExtensionStateCode.AccessDenied), ready, ready,
+            ConsoleTransportKind.GpuShared, 4, ConsoleCapabilities.Video, ConsoleCapabilities.Video,
+            new(false, false, 1), [], null, "EXT-403");
+        Assert.IsFalse(ConsoleExtensionCatalog.CanSelect(registered: true, denied, out string? deniedKey));
+        Assert.AreEqual("Console_ExternalViewDenied", deniedKey);
+        Assert.IsTrue(ConsoleExtensionCatalog.CanSelect(registered: true, snapshot, out string? readyKey));
+        Assert.IsNull(readyKey);
     }
 
     [TestMethod]
@@ -1257,6 +1277,62 @@ public sealed class DesktopConsoleTests
         {
             System.Globalization.CultureInfo.CurrentCulture = previous;
         }
+    }
+
+    [TestMethod]
+    public void TransitionalBlankFrameClassifierHoldsInitialEnhancedBlackAndFlatDarkBackdrops()
+    {
+        const int w = 640, h = 360, stride = w * 4;
+        byte[] pixels = new byte[stride * h];
+
+        // Pure black (0,0,0) frame emitted by RDPIDD during Enhanced attach must be held.
+        Assert.IsTrue(ConsoleDisplayPolicy.IsTransitionalBlankFrame(w, h, stride, pixels));
+
+        // Near-black codec noise (1,1,1) must still be treated as transitional black.
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = 1;
+            pixels[i + 1] = 1;
+            pixels[i + 2] = 1;
+            pixels[i + 3] = 255;
+        }
+        Assert.IsTrue(ConsoleDisplayPolicy.IsTransitionalBlankFrame(w, h, stride, pixels));
+
+        // Uniform dark Windows LogonUI pre-wallpaper backdrop (#0C0C0C) must be held.
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = 12;
+            pixels[i + 1] = 12;
+            pixels[i + 2] = 12;
+            pixels[i + 3] = 255;
+        }
+        Assert.IsTrue(ConsoleDisplayPolicy.IsTransitionalBlankFrame(w, h, stride, pixels));
+
+        // Pure black wallpaper with a dark Windows taskbar (#202020) along the bottom edge must reveal immediately.
+        Array.Clear(pixels);
+        int taskbarStart = h - 24;
+        for (int y = taskbarStart; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int idx = y * stride + x * 4;
+                pixels[idx] = 32;
+                pixels[idx + 1] = 32;
+                pixels[idx + 2] = 32;
+                pixels[idx + 3] = 255;
+            }
+        }
+        Assert.IsFalse(ConsoleDisplayPolicy.IsTransitionalBlankFrame(w, h, stride, pixels));
+
+        // Bright solid color (e.g., Windows accent blue #0078D7) is real content and must reveal immediately.
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = 0xD7;
+            pixels[i + 1] = 0x78;
+            pixels[i + 2] = 0x00;
+            pixels[i + 3] = 255;
+        }
+        Assert.IsFalse(ConsoleDisplayPolicy.IsTransitionalBlankFrame(w, h, stride, pixels));
     }
 
     private sealed class Connector : IConsoleHostExtensionConnector

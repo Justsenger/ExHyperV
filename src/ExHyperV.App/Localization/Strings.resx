@@ -3841,6 +3841,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Console_EnhancedTakenOver" xml:space="preserve"><value>This session was taken over by another connection. Retry or switch to a basic session.</value></data>
   <data name="Console_Connecting" xml:space="preserve"><value>Connecting…</value></data>
   <data name="Console_ExternalUnavailable" xml:space="preserve"><value>Extreme session is currently unavailable</value></data>
+  <data name="Console_ExternalExtensionRequired" xml:space="preserve"><value>Install the extension first</value></data>
   <data name="Console_ExternalViewDenied" xml:space="preserve"><value>This account does not have permission to view this virtual machine</value></data>
   <data name="Console_Disconnected" xml:space="preserve"><value>Disconnected</value></data>
   <data name="Console_StartConnect" xml:space="preserve"><value>Start and connect</value></data>
@@ -3871,7 +3872,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Console_ClipboardFailed" xml:space="preserve"><value>Could not synchronize the clipboard</value></data>
   <data name="Console_AudioFailed" xml:space="preserve"><value>Could not play VM audio</value></data>
   <data name="Console_SessionMode" xml:space="preserve"><value>Switch session mode</value></data>
-  <data name="Console_EnhancedUnavailable" xml:space="preserve"><value>Enhanced session becomes available once the Generation 2 guest OS is ready</value></data>
+  <data name="Console_EnhancedUnavailable" xml:space="preserve"><value>Currently unavailable</value></data>
   <data name="Dash_Power_RestartEscalated" xml:space="preserve"><value>VM did not respond to restart, performed force restart automatically</value></data>
   <data name="Dash_Power_StopFallbackTitle" xml:space="preserve"><value>Could not shut down {0} cleanly</value></data>
   <data name="Dash_Power_StopFallbackBody" xml:space="preserve"><value>{0}&#x0A;&#x0A;Force turn off instead? This cuts power immediately and any unsaved data in the virtual machine will be lost.</value></data>

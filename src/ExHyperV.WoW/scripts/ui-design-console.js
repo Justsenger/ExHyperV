@@ -78,6 +78,7 @@ export function createConsoleController({
   getOpenVmIds,
   getDefaultPowerAction,
   getServerConnection,
+  isExternalExtensionAvailable,
   executeVmPowerAction,
   isHostedInWinOnWeb = false,
   onVmPowerChanged,
@@ -1608,7 +1609,7 @@ export function createConsoleController({
     let displayedRes = '';
     if (showLiveCanvas && session.frameWidth > 0 && session.frameHeight > 0) {
       displayedRes = `${session.frameWidth}x${session.frameHeight}`;
-    } else if (isEnhanced && !isGen1) {
+    } else if (isEnhanced) {
       if (session.resolution && session.resolution !== 'auto') {
         displayedRes = session.resolution;
       } else {
@@ -1669,15 +1670,36 @@ export function createConsoleController({
       session.adv?.enhancedAvailable === false ||
       session.vm?.enhancedAvailable === false ||
       session.capabilities?.enhancedAvailable === false;
-    const canEnhanced = isRunning && !consoleOff && !isGen1 && !enhancedExplicitOff;
+    const canEnhanced = isRunning && !consoleOff && !enhancedExplicitOff;
+    const canExternal = external || (typeof isExternalExtensionAvailable === 'function' ? Boolean(isExternalExtensionAvailable()) : true);
     modeFlyout?.querySelectorAll('[data-console-session]').forEach((item) => {
       const m = item.getAttribute('data-console-session');
+      const row = m ? modeFlyout.querySelector(`[data-console-session-row="${m}"]`) : null;
+      const badge = m ? modeFlyout.querySelector(`[data-console-session-info="${m}"]`) : null;
       item.classList.toggle('is-selected', m === session.mode);
       if (m === 'enhanced') {
         item.disabled = !canEnhanced;
-        item.title = canEnhanced ? '' : t('增强会话当前不可用（需第二代虚拟机进入系统后可用）');
+        const reason = canEnhanced ? '' : t('当前不可用');
+        item.title = '';
+        if (badge) {
+          badge.hidden = !reason;
+          badge.title = reason;
+        }
+        row?.classList.toggle('has-info', Boolean(reason));
       }
-      if (m === 'external') item.hidden = !showExtEntry && !external;
+      if (m === 'external') {
+        const hideExternal = !showExtEntry && !external;
+        if (row) row.hidden = hideExternal;
+        else item.hidden = hideExternal;
+        item.disabled = !canExternal;
+        const reason = canExternal ? '' : t('需要先安装扩展');
+        item.title = '';
+        if (badge) {
+          badge.hidden = !reason;
+          badge.title = reason;
+        }
+        row?.classList.toggle('has-info', Boolean(reason));
+      }
     });
     if (fsModeBtn) {
       fsModeBtn.classList.toggle('is-active', isEnhanced);
@@ -1710,13 +1732,13 @@ export function createConsoleController({
           : t('静音虚拟机音频');
     if (fsAudioBtn) {
       fsAudioBtn.disabled = audioOutBlocked;
-      fsAudioBtn.classList.toggle('is-active', !audioOutBlocked && !isMuted);
+      fsAudioBtn.classList.toggle('is-active', false);
       fsAudioBtn.title = audioTip;
     }
     if (fsAudioIcon) fsAudioIcon.innerHTML = isMuted ? '&#xEB4B;' : '&#xEB43;';
     if (audioBtn) {
       audioBtn.disabled = audioOutBlocked;
-      audioBtn.classList.toggle('is-checked', !audioOutBlocked && !isMuted);
+      audioBtn.classList.toggle('is-checked', false);
       audioBtn.title = audioTip;
     }
     if (audioIcon) audioIcon.innerHTML = isMuted ? '&#xEB4B;' : '&#xEB43;';
@@ -2098,6 +2120,7 @@ export function createConsoleController({
       String(a?.name || '').localeCompare(String(b?.name || ''), undefined, { sensitivity: 'base' })
     );
     const openVmIds = getOpenVmIds ? getOpenVmIds() : new Set();
+    const reservePopColumn = allVms.some((item) => item.id !== consoleState.activeVmId && !openVmIds.has(item.id));
     switcherList.innerHTML = allVms.length
       ? allVms
           .map((item) => {
@@ -2118,7 +2141,7 @@ export function createConsoleController({
               ? `<button type="button" class="console-switcher-pop" data-pop-vm-id="${escapeHtml(item.id)}" title="${escapeHtml(t('在新窗口打开'))}">
                    <span class="fi">&#xE8A7;</span>
                  </button>`
-              : '';
+              : (reservePopColumn ? '<span class="console-switcher-pop-spacer" aria-hidden="true"></span>' : '');
             return `
               <div class="console-switcher-row">
                 <button type="button" class="console-switcher-item ${isActive ? 'is-selected' : ''}" data-switch-vm-id="${escapeHtml(item.id)}" data-open-elsewhere="${isOpenElsewhere ? 'true' : 'false'}" title="${escapeHtml(item.name)}">

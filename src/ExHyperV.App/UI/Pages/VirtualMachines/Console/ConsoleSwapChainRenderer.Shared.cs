@@ -12,6 +12,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
     private long sharedSequence;
     private readonly ExHyperV.ConsoleIpc.ConsoleGpuReadFence readFence = new();
     private readonly Dictionary<int, (nint Texture, nint Mutex)> sharedSlots = [];
+    private nint blankProbeTexture;
 
     private const int LateReadHardTimeoutMs = 30000;
     private const int LateReadNoFenceDelayMs = 5000;
@@ -405,6 +406,67 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
             Release(ref mutex);
             Release(ref texture);
             Release(ref device1);
+        }
+    }
+
+    // Probes a 12-point grid from the current GPU backing texture to detect transitional solid-black
+    // or flat dark LogonUI frames emitted by Windows Enhanced Session before real UI is painted.
+    internal bool IsBackingTransitionalBlank()
+    {
+        using var guard = renderGate.EnterScope();
+        if (IsDisabled || !hasFrame || backingTexture == 0 || device == 0 || context == 0 || width < 8 || height < 8)
+            return false;
+
+        if (blankProbeTexture == 0)
+        {
+            var desc = new D3D11Texture2DDesc
+            {
+                Width = ConsoleDisplayPolicy.BlankProbePointCount,
+                Height = 1,
+                MipLevels = 1,
+                ArraySize = 1,
+                Format = FormatBgra8Unorm,
+                SampleDescCount = 1,
+                Usage = UsageStaging,
+                CPUAccessFlags = 0x20000
+            };
+            nint created = 0;
+            int createHr = ((delegate* unmanaged[Stdcall]<nint, D3D11Texture2DDesc*, nint, nint*, int>)Slot(device, 5))(
+                device, &desc, 0, &created);
+            if (createHr < 0 || created == 0) return false;
+            blankProbeTexture = created;
+        }
+
+        Span<(int X, int Y)> points = stackalloc (int X, int Y)[ConsoleDisplayPolicy.BlankProbePointCount];
+        ConsoleDisplayPolicy.GetBlankProbeCoordinates(width, height, points);
+        for (int i = 0; i < points.Length; i++)
+        {
+            var box = new D3D11Box
+            {
+                Left = (uint)points[i].X,
+                Top = (uint)points[i].Y,
+                Front = 0,
+                Right = (uint)(points[i].X + 1),
+                Bottom = (uint)(points[i].Y + 1),
+                Back = 1
+            };
+            CopySubresourceRegion(blankProbeTexture, (uint)i, 0, backingTexture, &box);
+        }
+
+        D3D11MappedSubresource mapped;
+        int mapHr = ((delegate* unmanaged[Stdcall]<nint, nint, uint, uint, uint, D3D11MappedSubresource*, int>)Slot(context, 14))(
+            context, blankProbeTexture, 0, 1, 0, &mapped); // READ, wait for tiny 48-byte copy
+        if (mapHr < 0 || mapped.Data == null) return false;
+        try
+        {
+            const int sampleBytes = ConsoleDisplayPolicy.BlankProbePointCount * 4;
+            Span<byte> samples = stackalloc byte[sampleBytes];
+            new ReadOnlySpan<byte>(mapped.Data, sampleBytes).CopyTo(samples);
+            return ConsoleDisplayPolicy.IsTransitionalBlankBgraSamples(samples);
+        }
+        finally
+        {
+            ((delegate* unmanaged[Stdcall]<nint, nint, uint, void>)Slot(context, 15))(context, blankProbeTexture, 0);
         }
     }
 

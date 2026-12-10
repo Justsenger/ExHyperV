@@ -316,4 +316,80 @@ internal static class ConsoleDisplayPolicy
         }
         return dst;
     }
+
+    internal const int BlankProbePointCount = 12;
+
+    internal static void GetBlankProbeCoordinates(int width, int height, Span<(int X, int Y)> points)
+    {
+        int maxX = Math.Max(0, width - 1);
+        int maxY = Math.Max(0, height - 1);
+        int x0 = Math.Clamp(width / 6, 0, maxX);
+        int x1 = Math.Clamp(width / 2, 0, maxX);
+        int x2 = Math.Clamp((width * 5) / 6, 0, maxX);
+        int y0 = Math.Clamp(height / 6, 0, maxY);
+        int y1 = Math.Clamp(height / 2, 0, maxY);
+        int y2 = Math.Clamp((height * 5) / 6, 0, maxY);
+        int yTaskbar = Math.Clamp(height - Math.Max(8, height / 48), 0, maxY);
+
+        points[0] = (x0, y0);
+        points[1] = (x1, y0);
+        points[2] = (x2, y0);
+        points[3] = (x0, y1);
+        points[4] = (x1, y1);
+        points[5] = (x2, y1);
+        points[6] = (x0, y2);
+        points[7] = (x1, y2);
+        points[8] = (x2, y2);
+        points[9] = (x0, yTaskbar);
+        points[10] = (x1, yTaskbar);
+        points[11] = (x2, yTaskbar);
+    }
+
+    internal static bool IsTransitionalBlankBgraSamples(ReadOnlySpan<byte> bgraSamples)
+    {
+        int count = bgraSamples.Length / 4;
+        if (count == 0) return false;
+
+        int minB = 255, maxB = 0;
+        int minG = 255, maxG = 0;
+        int minR = 255, maxR = 0;
+        for (int i = 0; i < count; i++)
+        {
+            int offset = i * 4;
+            int b = bgraSamples[offset];
+            int g = bgraSamples[offset + 1];
+            int r = bgraSamples[offset + 2];
+            if (b < minB) minB = b;
+            if (b > maxB) maxB = b;
+            if (g < minG) minG = g;
+            if (g > maxG) maxG = g;
+            if (r < minR) minR = r;
+            if (r > maxR) maxR = r;
+        }
+
+        int maxChannel = Math.Max(maxR, Math.Max(maxG, maxB));
+        if (maxChannel <= 4) return true;
+        int spread = Math.Max(maxR - minR, Math.Max(maxG - minG, maxB - minB));
+        return maxChannel <= 20 && spread <= 4;
+    }
+
+    internal static bool IsTransitionalBlankFrame(int width, int height, int stride, ReadOnlySpan<byte> pixels)
+    {
+        if (width < 8 || height < 8 || stride < width * 4 || pixels.Length < (long)(height - 1) * stride + width * 4)
+            return false;
+
+        Span<(int X, int Y)> points = stackalloc (int X, int Y)[BlankProbePointCount];
+        GetBlankProbeCoordinates(width, height, points);
+        Span<byte> samples = stackalloc byte[BlankProbePointCount * 4];
+        for (int i = 0; i < BlankProbePointCount; i++)
+        {
+            int srcOffset = points[i].Y * stride + points[i].X * 4;
+            int dstOffset = i * 4;
+            samples[dstOffset] = pixels[srcOffset];
+            samples[dstOffset + 1] = pixels[srcOffset + 1];
+            samples[dstOffset + 2] = pixels[srcOffset + 2];
+            samples[dstOffset + 3] = pixels[srcOffset + 3];
+        }
+        return IsTransitionalBlankBgraSamples(samples);
+    }
 }

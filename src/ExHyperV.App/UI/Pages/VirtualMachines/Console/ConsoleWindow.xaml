@@ -38,11 +38,11 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <local:HostCursorGrid x:Name="TitleStrip" Height="40" Background="#AD202020" Padding="6,0,0,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/><ColumnDefinition x:Name="CaptionInset" Width="138"/>
             </Grid.ColumnDefinitions>
-            <Button x:Name="Switcher" Height="28" MinHeight="0" MinWidth="96" MaxWidth="248" Padding="7,0"
-                    HorizontalContentAlignment="Stretch" CornerRadius="5" Foreground="White" Background="#24FFFFFF" Click="OnSwitcher">
+            <Button x:Name="Switcher" Style="{StaticResource Tool}" MinWidth="96" MaxWidth="248" Padding="7,0" Margin="0,0,4,0"
+                    HorizontalContentAlignment="Stretch" Click="OnSwitcher">
                 <Grid ColumnSpacing="6">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/><ColumnDefinition Width="9"/></Grid.ColumnDefinitions>
                     <Image x:Name="SwitchIcon" Width="16" Height="16"/>
@@ -50,8 +50,7 @@
                     <FontIcon Grid.Column="2" Style="{StaticResource Caret}"/>
                 </Grid>
             </Button>
-            <Border Grid.Column="1" Width="1" Height="16" Margin="2,0" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
-            <StackPanel x:Name="Actions" Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+            <StackPanel x:Name="Actions" Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Width="48">
                     <Button x:Name="Power" Style="{StaticResource Tool}" Width="30" Click="OnPrimaryPower"><FontIcon x:Name="PowerIcon" Style="{StaticResource Regular}"/></Button>
                     <Button x:Name="PowerDrop" Style="{StaticResource Tool}" Width="18" Click="OnPowerMenu"><FontIcon Style="{StaticResource Caret}"/></Button>
@@ -78,14 +77,14 @@
                 </Button>
                 <Button x:Name="Audio" Style="{StaticResource Tool}" Width="28" Click="OnMute"><FontIcon x:Name="AudioIcon" Style="{StaticResource Regular}"/></Button>
                 <Button x:Name="Mic" Style="{StaticResource Tool}" Width="28" Click="OnMicToggle"><FontIcon x:Name="MicIcon" Style="{StaticResource SegoeIcon}" Glyph="&#xF781;"/></Button>
-                <Button x:Name="Sas" Style="{StaticResource Tool}" Width="28" Click="OnSas"><FontIcon Style="{StaticResource Filled}" Glyph="&#xF4C3;"/></Button>
+                <Button x:Name="Sas" Style="{StaticResource Tool}" Width="28" Click="OnSas"><FontIcon Style="{StaticResource SegoeIcon}" Glyph="&#xE765;"/></Button>
                 <Button x:Name="Fps" Style="{StaticResource Tool}" Padding="6,0" Click="OnFpsToggle">
                     <TextBlock x:Name="FpsButtonLabel" FontSize="12" VerticalAlignment="Center"/>
                 </Button>
                 <Button x:Name="Screenshot" Style="{StaticResource Tool}" Width="28" Click="OnScreenshot"><FontIcon Style="{StaticResource Regular}" Glyph="&#xF331;"/></Button>
                 <Button x:Name="Fullscreen" Style="{StaticResource Tool}" Width="28" Click="OnFullscreen"><FontIcon x:Name="FullscreenIcon" Style="{StaticResource Regular}"/></Button>
             </StackPanel>
-            <Grid Grid.Column="3" x:Name="DragSpace" Background="Transparent"/>
+            <Grid Grid.Column="2" x:Name="DragSpace" Background="Transparent"/>
         </local:HostCursorGrid>
         <Grid Grid.Row="1" x:Name="Viewport" Background="#0D0D0D" SizeChanged="OnViewportSizeChanged">
             <ScrollViewer x:Name="Scroll" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
@@ -106,6 +105,15 @@
             </ScrollViewer>
             <Image x:Name="ResizeFreeze" Stretch="Fill" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                    Visibility="Collapsed" IsHitTestVisible="False"/>
+            <Grid x:Name="SwitchFreezeHost" Background="#0D0D0D" Visibility="Collapsed" IsHitTestVisible="False">
+                <Image x:Name="SwitchFreeze" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Grid x:Name="SwitchOverlay" Background="#880D0D0D" Padding="24" Opacity="0" Visibility="Collapsed">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18">
+                        <local:ConsoleDotsRing x:Name="SwitchSpinner"/>
+                        <TextBlock x:Name="SwitchConnectingText" HorizontalAlignment="Center" FontSize="18" FontWeight="Normal" Foreground="#F5FFFFFF"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
             <Grid x:Name="Overlay" Background="#0D0D0D" Padding="24">
                 <Border x:Name="StateCard" Visibility="Collapsed" MaxWidth="340" HorizontalAlignment="Stretch" VerticalAlignment="Center" Padding="24,22"
                         Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10">
@@ -116,9 +124,9 @@
                         <Button x:Name="StateAction" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" Click="OnStateAction"/>
                     </StackPanel>
                 </Border>
-                <StackPanel x:Name="Connecting" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
-                    <ProgressRing x:Name="Spinner" Width="32" Height="32"/>
-                    <TextBlock x:Name="ConnectingText" HorizontalAlignment="Center" Foreground="White"/>
+                <StackPanel x:Name="Connecting" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18">
+                    <local:ConsoleDotsRing x:Name="Spinner"/>
+                    <TextBlock x:Name="ConnectingText" HorizontalAlignment="Center" FontSize="18" FontWeight="Normal" Foreground="#F5FFFFFF"/>
                 </StackPanel>
             </Grid>
             <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" Spacing="6" Orientation="Horizontal" IsHitTestVisible="False">
@@ -175,7 +183,7 @@
                         <FontIcon x:Name="CapsuleMicIcon" Style="{StaticResource SegoeIcon}" Glyph="&#xF781;"/>
                     </Button>
                     <Button x:Name="CapsuleSas" Style="{StaticResource Tool}" Height="26" Width="26" CornerRadius="5" VerticalAlignment="Center" Click="OnSas">
-                        <FontIcon Style="{StaticResource Filled}" Glyph="&#xF4C3;"/>
+                        <FontIcon Style="{StaticResource SegoeIcon}" Glyph="&#xE765;"/>
                     </Button>
                     <Button x:Name="CapsuleFps" Style="{StaticResource Tool}" Height="26" Padding="6,0" CornerRadius="5" VerticalAlignment="Center" Visibility="Collapsed" Click="OnFpsToggle">
                         <TextBlock x:Name="CapsuleFpsLabel" FontSize="12" VerticalAlignment="Center"/>

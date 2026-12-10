@@ -34,7 +34,7 @@
       <span class="fi" id="consoleFsMicIcon">&#xF781;</span>
     </button>
     <button type="button" class="console-fs-btn" id="consoleFsCadBtn" title="发送 Ctrl + Alt + Del" data-i18n-title="发送 Ctrl + Alt + Del">
-      <span class="fi fi-fluent-filled">&#xF4C3;</span>
+      <span class="fi">&#xE765;</span>
     </button>
     <button type="button" class="console-fs-btn is-labeled" id="consoleFsFpsBtn" title="显示或隐藏控制台输出帧率" hidden data-i18n-title="显示或隐藏控制台输出帧率">
       <span>FPS</span>
@@ -58,8 +58,6 @@
         <span class="fi console-switcher-caret">&#xE70D;</span>
       </button>
     </div>
-
-    <div class="console-header-sep" aria-hidden="true"></div>
 
     <!-- Left-Aligned Console Action Controls (10 slots: Power, Resolution, Zoom, SessionMode, Audio, Mic, SAS, FPS, Screenshot, Fullscreen) -->
     <div class="console-actions-bar is-left">
@@ -113,7 +111,7 @@
 
       <!-- 7. Ctrl + Alt + Del -->
       <button type="button" class="console-icon-btn" id="consoleCadBtn" title="发送 Ctrl + Alt + Del" data-i18n-title="发送 Ctrl + Alt + Del">
-        <span class="fi fi-fluent-filled">&#xF4C3;</span>
+        <span class="fi">&#xE765;</span>
       </button>
 
       <!-- 8. Output FPS Toggle -->
@@ -196,9 +194,17 @@
     <button type="button" class="console-flyout-item" data-console-zoom="50%" data-console-zoom-scope="basic"><span>50%</span></button>
   </div>
   <div class="console-flyout is-compact-menu" id="consoleModeFlyout" hidden>
-    <button type="button" class="console-flyout-item is-selected" data-console-session="basic"><span data-i18n="基本会话">基本会话</span></button>
-    <button type="button" class="console-flyout-item" data-console-session="enhanced"><span data-i18n="增强会话">增强会话</span></button>
-    <button type="button" class="console-flyout-item" data-console-session="external"><span data-i18n="极致会话">极致会话</span></button>
+    <div class="console-flyout-row" data-console-session-row="basic">
+      <button type="button" class="console-flyout-item is-selected" data-console-session="basic"><span data-i18n="基本会话">基本会话</span></button>
+    </div>
+    <div class="console-flyout-row" data-console-session-row="enhanced">
+      <button type="button" class="console-flyout-item" data-console-session="enhanced"><span data-i18n="增强会话">增强会话</span></button>
+      <span class="console-flyout-info-badge" data-console-session-info="enhanced" hidden aria-hidden="true"><span class="fi">&#xE946;</span></span>
+    </div>
+    <div class="console-flyout-row" data-console-session-row="external">
+      <button type="button" class="console-flyout-item" data-console-session="external"><span data-i18n="极致会话">极致会话</span></button>
+      <span class="console-flyout-info-badge" data-console-session-info="external" hidden aria-hidden="true"><span class="fi">&#xE946;</span></span>
+    </div>
   </div>
 
   <!-- Full-Bleed Console Viewport -->
@@ -264,7 +270,13 @@
     <!-- Connecting / Empty / Stopped / Disconnected Overlay -->
     <div class="console-empty-state" id="consoleEmptyState" hidden>
       <div class="console-empty-card">
-        <div class="console-empty-spinner" id="consoleEmptySpinner" hidden></div>
+        <div class="console-empty-spinner" id="consoleEmptySpinner" hidden aria-hidden="true">
+          <span class="console-dot-orbit is-d1"><span class="console-dot"></span></span>
+          <span class="console-dot-orbit is-d2"><span class="console-dot"></span></span>
+          <span class="console-dot-orbit is-d3"><span class="console-dot"></span></span>
+          <span class="console-dot-orbit is-d4"><span class="console-dot"></span></span>
+          <span class="console-dot-orbit is-d5"><span class="console-dot"></span></span>
+        </div>
         <img class="console-empty-os" id="consoleEmptyOs" src="/ui-design/os/Windows.svg" alt="" draggable="false" />
         <div class="console-empty-title" id="consoleEmptyTitle" data-i18n="虚拟机未运行">虚拟机未运行</div>
         <div class="console-empty-desc" id="consoleEmptyDesc" hidden></div>

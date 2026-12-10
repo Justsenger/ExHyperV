@@ -2490,6 +2490,7 @@ test('console controller defaults auto HiDPI, preserves H264 across idle deflate
 
     // Host audio output and microphone toggles remain usable even when guest audio channels are not currently open.
     assert.equal(audioBtn.disabled, false);
+    assert.equal(audioBtn.classList.contains('is-checked'), false);
     assert.equal(micBtn.disabled, false);
     micBtn.click();
     assert.equal(micBtn.classList.contains('is-recording'), true);
@@ -2509,5 +2510,107 @@ test('console controller defaults auto HiDPI, preserves H264 across idle deflate
     globalThis.EncodedVideoChunk = prevEncodedVideoChunk;
     globalThis.requestAnimationFrame = prevRaf;
     globalThis.cancelAnimationFrame = prevCancelRaf;
+  }
+});
+
+test('console mode menu honors Hyper-V EnhancedAvailable on Gen 1 and disables External without extension', async () => {
+  const { createConsoleController } = await import('../../src/ExHyperV.WoW/scripts/ui-design-console.js');
+  const prevDocument = globalThis.document;
+  const prevWindow = globalThis.window;
+  const elements = new Map();
+
+  function makeEl(id) {
+    const classes = new Set();
+    const attrs = new Map();
+    const listeners = new Map();
+    const el = {
+      id,
+      hidden: false,
+      disabled: false,
+      title: '',
+      textContent: '',
+      innerHTML: '',
+      style: { setProperty() {}, removeProperty() {} },
+      dataset: {},
+      classList: {
+        add: (...names) => names.forEach((n) => classes.add(n)),
+        remove: (...names) => names.forEach((n) => classes.delete(n)),
+        toggle: (name, force) => {
+          const on = force === undefined ? !classes.has(name) : Boolean(force);
+          if (on) classes.add(name); else classes.delete(name);
+          return on;
+        },
+        contains: (name) => classes.has(name)
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      setAttribute(name, val) { attrs.set(name, String(val)); },
+      getAttribute(name) { return attrs.get(name) ?? null; },
+      hasAttribute(name) { return attrs.has(name); },
+      closest() { return null; },
+      getBoundingClientRect() { return { left: 0, top: 0, width: 1280, height: 720 }; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; }
+    };
+    return el;
+  }
+  const elById = (id) => {
+    if (!elements.has(id)) elements.set(id, makeEl(id));
+    return elements.get(id);
+  };
+
+  const basicBtn = makeEl('mode-basic');
+  basicBtn.setAttribute('data-console-session', 'basic');
+  const enhancedBtn = makeEl('mode-enhanced');
+  enhancedBtn.setAttribute('data-console-session', 'enhanced');
+  const externalBtn = makeEl('mode-external');
+  externalBtn.setAttribute('data-console-session', 'external');
+  const enhancedRow = makeEl('row-enhanced');
+  const externalRow = makeEl('row-external');
+  const enhancedInfo = makeEl('info-enhanced');
+  const externalInfo = makeEl('info-external');
+
+  const modeFlyout = elById('consoleModeFlyout');
+  modeFlyout.querySelectorAll = (sel) => (sel === '[data-console-session]' ? [basicBtn, enhancedBtn, externalBtn] : []);
+  modeFlyout.querySelector = (sel) => ({
+    '[data-console-session-row="enhanced"]': enhancedRow,
+    '[data-console-session-row="external"]': externalRow,
+    '[data-console-session-info="enhanced"]': enhancedInfo,
+    '[data-console-session-info="external"]': externalInfo
+  }[sel] ?? null);
+
+  globalThis.document = { getElementById: elById, addEventListener() {} };
+  globalThis.window = { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, addEventListener() {} };
+
+  let currentVm = { id: 'vm-gen1', name: 'Gen1', running: true, generation: 1, mode: 'basic', enhancedAvailable: true };
+  let controller;
+  try {
+    controller = createConsoleController({
+      getVm: () => currentVm,
+      getAllVms: () => [currentVm],
+      getAdvSettings: () => ({ consoleSupport: true, enhancedAvailable: currentVm.enhancedAvailable }),
+      isExternalExtensionAvailable: () => false
+    });
+
+    controller.open();
+    assert.equal(enhancedBtn.disabled, false, 'Gen 1 VM must not be artificially blocked when EnhancedAvailable is true');
+    assert.equal(enhancedInfo.hidden, true);
+    assert.equal(externalBtn.disabled, true, 'External mode must be disabled when extension is absent');
+    assert.equal(externalInfo.hidden, false);
+    assert.equal(externalInfo.title, '需要先安装扩展');
+    assert.equal(externalRow.classList.contains('has-info'), true);
+
+    currentVm = { ...currentVm, enhancedAvailable: false };
+    controller.open();
+    assert.equal(enhancedBtn.disabled, true);
+    assert.equal(enhancedInfo.hidden, false);
+    assert.equal(enhancedInfo.title, '当前不可用');
+    assert.equal(enhancedRow.classList.contains('has-info'), true);
+  } finally {
+    controller?.close();
+    globalThis.document = prevDocument;
+    globalThis.window = prevWindow;
   }
 });

@@ -83,6 +83,8 @@ public sealed partial class ConsoleWindow : Window
         resizeSettleTimer.Tick += (_, _) => FadeOutResizeFreeze();
         resizeMaxHoldTimer.Tick += (_, _) => FadeOutResizeFreeze();
         resizeSafetyTimer.Tick += (_, _) => FadeOutResizeFreeze();
+        switchSpinnerTimer.Tick += (_, _) => OnSwitchSpinnerTick();
+        blankFrameRevealTimer.Tick += (_, _) => OnBlankFrameRevealTick();
         fpsTimer.Tick += (_, _) => UpdateFpsReadout();
         touchHoldTimer.Tick += OnTouchHoldTick;
         relativeExitTimer.Tick += OnRelativeExitTick;
@@ -239,7 +241,9 @@ public sealed partial class ConsoleWindow : Window
         capsuleTimer.Stop();
         noticeTimer.Stop();
         autoResizeTimer.Stop();
+        blankFrameRevealTimer.Stop();
         ClearResizeFreeze();
+        ClearSwitchFreeze();
         fpsTimer.Stop();
         if (WindowsByVm.Count == 0)
             GC.Collect(2, GCCollectionMode.Optimized, false);

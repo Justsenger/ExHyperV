@@ -1169,9 +1169,19 @@
 }
 .console-switcher-btn,
 .vm-console-window[data-theme="light"] .console-switcher-btn {
-  background: rgba(255, 255, 255, 0.141);
+  height: 30px;
+  margin-right: 4px;
+  background: transparent;
   color: #FFFFFF;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: none;
+}
+.console-switcher-btn:hover:not(:disabled),
+.vm-console-window[data-theme="light"] .console-switcher-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.0605);
+}
+.console-switcher-btn:active:not(:disabled),
+.vm-console-window[data-theme="light"] .console-switcher-btn:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.04);
 }
 .console-switcher-caret,
 .console-btn-caret {
@@ -1268,14 +1278,59 @@
   font-weight: 400;
 }
 .console-switcher-pop {
-  font-size: 16px;
-  padding: 5px;
-  width: auto;
-  min-width: 26px;
+  font-size: 14px;
+  padding: 0;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--TextFillColorPrimaryBrush);
+}
+.console-switcher-pop-spacer {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.console-flyout-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.console-flyout-row[hidden] {
+  display: none !important;
+}
+.console-flyout-row .console-flyout-item {
+  flex: 1;
+  min-width: 0;
+}
+.console-flyout-row.has-info .console-flyout-item {
+  padding-right: 2px;
+}
+.console-flyout-info-badge {
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 11.5px;
+  cursor: default;
+}
+.console-flyout-info-badge[hidden] {
+  display: none !important;
+}
+.console-flyout-info-badge:hover {
+  background: rgba(150, 150, 150, 0.149);
   color: var(--TextFillColorPrimaryBrush);
 }
 .console-flyout-item.is-danger {
-  color: #E81123;
+  color: #FF99A4;
+}
+.vm-console-window[data-theme="light"] .console-flyout-item.is-danger {
+  color: #C42B1C;
 }
 .console-empty-card {
   padding: 22px 24px;
@@ -1287,19 +1342,102 @@
 .console-empty-card.is-minimal,
 .vm-console-window[data-theme="light"] .console-empty-card.is-minimal {
   padding: 0;
+  gap: 18px;
   background: transparent;
   border-color: transparent;
   box-shadow: none;
 }
 .console-empty-card.is-minimal .console-empty-title {
+  font-size: 18px;
   font-weight: 400;
-  color: #FFFFFF;
+  color: rgba(255, 255, 255, 0.96);
 }
 .console-empty-os {
   margin-bottom: 0;
 }
 .console-empty-spinner {
-  border: 3px solid color-mix(in srgb, var(--VmHeaderCheckedBrush) 22%, transparent);
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 0;
+  animation: none;
+}
+.console-dot-orbit {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+}
+.console-dot {
+  position: absolute;
+  left: 0;
+  top: 21.6px;
+  width: 4.8px;
+  height: 4.8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.96);
+  opacity: 0;
+}
+.console-dot-orbit.is-d1 { animation: consoleDotOrbit1 4.305s infinite; }
+.console-dot-orbit.is-d1 .console-dot { animation: consoleDotOpacity 4.305s infinite; }
+.console-dot-orbit.is-d2 { animation: consoleDotOrbit2 4.305s 0.167s infinite; }
+.console-dot-orbit.is-d2 .console-dot { animation: consoleDotOpacity 4.305s 0.167s infinite; }
+.console-dot-orbit.is-d3 { animation: consoleDotOrbit3 4.305s 0.334s infinite; }
+.console-dot-orbit.is-d3 .console-dot { animation: consoleDotOpacity 4.305s 0.334s infinite; }
+.console-dot-orbit.is-d4 { animation: consoleDotOrbit4 4.305s 0.501s infinite; }
+.console-dot-orbit.is-d4 .console-dot { animation: consoleDotOpacity 4.305s 0.501s infinite; }
+.console-dot-orbit.is-d5 { animation: consoleDotOrbit5 4.305s 0.668s infinite; }
+.console-dot-orbit.is-d5 .console-dot { animation: consoleDotOpacity 4.305s 0.668s infinite; }
+@keyframes consoleDotOpacity {
+  0% { opacity: 1; animation-timing-function: step-end; }
+  74.56% { opacity: 1; animation-timing-function: step-end; }
+  74.80% { opacity: 0; animation-timing-function: step-end; }
+  100% { opacity: 0; }
+}
+@keyframes consoleDotOrbit1 {
+  0% { transform: rotate(-110deg); animation-timing-function: cubic-bezier(0.02, 0.33, 0.38, 0.77); }
+  10.06% { transform: rotate(10deg); animation-timing-function: linear; }
+  27.87% { transform: rotate(93deg); animation-timing-function: cubic-bezier(0.57, 0.17, 0.95, 0.75); }
+  37.56% { transform: rotate(205deg); animation-timing-function: cubic-bezier(0, 0.19, 0.07, 0.72); }
+  46.85% { transform: rotate(357deg); animation-timing-function: linear; }
+  64.65% { transform: rotate(439deg); animation-timing-function: cubic-bezier(0, 0, 0.95, 0.37); }
+  74.73%, 100% { transform: rotate(585deg); }
+}
+@keyframes consoleDotOrbit2 {
+  0% { transform: rotate(-116deg); animation-timing-function: cubic-bezier(0.02, 0.33, 0.38, 0.77); }
+  10.06% { transform: rotate(4deg); animation-timing-function: linear; }
+  27.87% { transform: rotate(87deg); animation-timing-function: cubic-bezier(0.57, 0.17, 0.95, 0.75); }
+  37.56% { transform: rotate(199deg); animation-timing-function: cubic-bezier(0, 0.19, 0.07, 0.72); }
+  46.85% { transform: rotate(351deg); animation-timing-function: linear; }
+  64.65% { transform: rotate(433deg); animation-timing-function: cubic-bezier(0, 0, 0.95, 0.37); }
+  74.73%, 100% { transform: rotate(579deg); }
+}
+@keyframes consoleDotOrbit3 {
+  0% { transform: rotate(-122deg); animation-timing-function: cubic-bezier(0.02, 0.33, 0.38, 0.77); }
+  10.06% { transform: rotate(-2deg); animation-timing-function: linear; }
+  27.87% { transform: rotate(81deg); animation-timing-function: cubic-bezier(0.57, 0.17, 0.95, 0.75); }
+  37.56% { transform: rotate(193deg); animation-timing-function: cubic-bezier(0, 0.19, 0.07, 0.72); }
+  46.85% { transform: rotate(345deg); animation-timing-function: linear; }
+  64.65% { transform: rotate(427deg); animation-timing-function: cubic-bezier(0, 0, 0.95, 0.37); }
+  74.73%, 100% { transform: rotate(573deg); }
+}
+@keyframes consoleDotOrbit4 {
+  0% { transform: rotate(-128deg); animation-timing-function: cubic-bezier(0.02, 0.33, 0.38, 0.77); }
+  10.06% { transform: rotate(-8deg); animation-timing-function: linear; }
+  27.87% { transform: rotate(75deg); animation-timing-function: cubic-bezier(0.57, 0.17, 0.95, 0.75); }
+  37.56% { transform: rotate(187deg); animation-timing-function: cubic-bezier(0, 0.19, 0.07, 0.72); }
+  46.85% { transform: rotate(339deg); animation-timing-function: linear; }
+  64.65% { transform: rotate(421deg); animation-timing-function: cubic-bezier(0, 0, 0.95, 0.37); }
+  74.73%, 100% { transform: rotate(567deg); }
+}
+@keyframes consoleDotOrbit5 {
+  0% { transform: rotate(-134deg); animation-timing-function: cubic-bezier(0.02, 0.33, 0.38, 0.77); }
+  10.06% { transform: rotate(-14deg); animation-timing-function: linear; }
+  27.87% { transform: rotate(69deg); animation-timing-function: cubic-bezier(0.57, 0.17, 0.95, 0.75); }
+  37.56% { transform: rotate(181deg); animation-timing-function: cubic-bezier(0, 0.19, 0.07, 0.72); }
+  46.85% { transform: rotate(331deg); animation-timing-function: linear; }
+  64.65% { transform: rotate(415deg); animation-timing-function: cubic-bezier(0, 0, 0.95, 0.37); }
+  74.73%, 100% { transform: rotate(561deg); }
 }
 .console-empty-desc {
   font-size: 12px;

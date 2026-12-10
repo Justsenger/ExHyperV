@@ -130,6 +130,25 @@ public sealed class D2AppLifecycleTests
     }
 
     [TestMethod]
+    public void ConsoleSessionSwitchUsesWaitingForFrameFastPathAndClearsSwitchFreezeOnClose()
+    {
+        const string connectionPath = "UI/Pages/VirtualMachines/Console/ConsoleWindow.Connection.cs";
+        var startConn = ReadMethod(connectionPath, "StartConnectionAsync");
+        StringAssert.Contains(startConn.ToString(), "SetView(View.WaitingForFrame);");
+        Assert.DoesNotContain("snapshot == null ? View.Connected : View.WaitingForFrame", startConn.ToString());
+
+        var monitor = ReadMethod(connectionPath, "MonitorAsync");
+        AssertSequence(monitor.ToString(),
+            "bool fastSwitch = reconnect && fastModeSwitch && cachedSettingsRow != null",
+            "await DropConnectionAsync();",
+            "if (fastSwitch)",
+            "StartConnectionAsync(id, mode, token, fastAttempt.Token, cachedSettingsRow!)");
+
+        var onClosed = ReadMethod(ConsoleWindowPath, "OnClosed");
+        AssertSequence(onClosed.ToString(), "blankFrameRevealTimer.Stop();", "ClearResizeFreeze();", "ClearSwitchFreeze();");
+    }
+
+    [TestMethod]
     public void StoragePreReadCancellationPreventsFirstWrite()
     {
         var runner = ReadMethod(StorageViewPath + ".Task.cs", "RunStorageTaskAsync");

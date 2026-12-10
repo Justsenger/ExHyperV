@@ -290,6 +290,7 @@ export function initUiDesignWorkbench() {
           getShowExtensionEntries: () => state.showExtensionEntries,
           getDefaultPowerAction: () => state.defaultPowerAction || 'Shutdown',
           getServerConnection: (vm, mode, watchOnly, ceiling) => (serverAdapter.isLive ? serverAdapter.issueConsoleTicket(vm.id, mode, watchOnly, ceiling) : Promise.resolve(null)),
+          isExternalExtensionAvailable: () => !serverAdapter.isLive || Boolean(serverAdapter.state.serverInfo?.extensionBackends?.length > 0),
           executeVmPowerAction: async (vmId, action) => {
             if (!serverAdapter.isLive) return false;
             await serverAdapter.executeVmPower(vmId, action);

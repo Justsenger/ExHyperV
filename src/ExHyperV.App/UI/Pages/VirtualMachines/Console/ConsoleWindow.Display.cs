@@ -58,12 +58,23 @@ public sealed partial class ConsoleWindow
     private readonly DispatcherTimer resizeSettleTimer = new() { Interval = TimeSpan.FromMilliseconds(140) };
     private readonly DispatcherTimer resizeMaxHoldTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private readonly DispatcherTimer resizeSafetyTimer = new() { Interval = TimeSpan.FromMilliseconds(1200) };
+    private readonly DispatcherTimer switchSpinnerTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly DispatcherTimer blankFrameRevealTimer = new() { Interval = TimeSpan.FromMilliseconds(1000) };
+    private volatile bool gateInitialBlankFrames;
+    private IConsoleConnection? revealedConnection;
+    private IConsoleConnection? blankRevealArmedConnection;
+    private IConsoleConnection? blankRevealTimerSource;
     private long resizeFreezeToken;
     private volatile bool resizeFreezeActive;
     private volatile bool resizeNewFrameReceived;
     private bool immediateResizePending;
     private (int Width, int Height)? resizeTargetSize;
     private Microsoft.UI.Xaml.Media.Animation.Storyboard? resizeFadeStoryboard;
+    private long switchFreezeToken;
+    private bool switchFreezeActive;
+    private (int Width, int Height)? switchPreservedSize;
+    private Microsoft.UI.Xaml.Media.Animation.Storyboard? switchFadeStoryboard;
+    private Microsoft.UI.Xaml.Media.Animation.Storyboard? switchOverlayFadeStoryboard;
     private ConsoleRelativeMouseHost? relativeMouseHost;
     private bool relativeMouseActive, relativeAutoSuppressed, guestLoggedIn;
     private int hiddenCursorMouseMoves;
@@ -352,12 +363,20 @@ public sealed partial class ConsoleWindow
             if (!renderUiSwapChain)
             {
                 renderUiSwapChain = true;
-                DispatcherQueue.TryEnqueue(() => ShowSwapChain(source));
+                DispatcherQueue.TryEnqueue(() => AttachSwapChainSurface(source));
+            }
+            if (view == View.WaitingForFrame && !ReferenceEquals(revealedConnection, source))
+            {
+                bool isBlank = gateInitialBlankFrames &&
+                    ConsoleDisplayPolicy.IsTransitionalBlankFrame(frame.Width, frame.Height, frame.Stride, frame.Pixels);
+                TryScheduleFirstFrameReveal(source, isBlank);
             }
         }
         else
         {
             renderUiSwapChain = false;
+            bool isBlank = gateInitialBlankFrames && view == View.WaitingForFrame &&
+                ConsoleDisplayPolicy.IsTransitionalBlankFrame(frame.Width, frame.Height, frame.Stride, frame.Pixels);
             var retained = frame.Retain();
             if (!DispatcherQueue.TryEnqueue(() =>
             {
@@ -365,7 +384,8 @@ public sealed partial class ConsoleWindow
                 {
                     if (source != connection || !CanDisplay) return;
                     ShowBitmapFallback(retained, damage);
-                    RevealFirstFrame();
+                    if (isBlank) ArmBlankFrameRevealTimer(source);
+                    else RevealFirstFrameFor(source);
                 }
             }))
                 retained.Dispose();
@@ -399,7 +419,12 @@ public sealed partial class ConsoleWindow
         if (!renderUiSwapChain)
         {
             renderUiSwapChain = true;
-            DispatcherQueue.TryEnqueue(() => ShowSwapChain(source));
+            DispatcherQueue.TryEnqueue(() => AttachSwapChainSurface(source));
+        }
+        if (view == View.WaitingForFrame && !ReferenceEquals(revealedConnection, source))
+        {
+            bool isBlank = gateInitialBlankFrames && gpuRenderer.IsBackingTransitionalBlank();
+            TryScheduleFirstFrameReveal(source, isBlank);
         }
         sequence = 0;
         if (renderPath != ConsoleTransportKind.GpuShared)
@@ -410,7 +435,7 @@ public sealed partial class ConsoleWindow
         return result;
     }
 
-    private void ShowSwapChain(IConsoleConnection source)
+    private void AttachSwapChainSurface(IConsoleConnection source)
     {
         if (source != connection || !CanDisplay) return;
         GpuScreen.Visibility = Visibility.Visible;
@@ -420,17 +445,91 @@ public sealed partial class ConsoleWindow
         pixelStream = null;
         bitmap = null;
         bitmapSequence = 0;
+    }
+
+    private void TryScheduleFirstFrameReveal(IConsoleConnection source, bool isBlank)
+    {
+        if (view != View.WaitingForFrame || ReferenceEquals(revealedConnection, source)) return;
+        if (isBlank)
+        {
+            if (!ReferenceEquals(blankRevealArmedConnection, source))
+            {
+                blankRevealArmedConnection = source;
+                AppDiagnostics.Write("Console", "BlankFirstFrameHeld", $"vmId={vm.Id:D} path={renderPath}");
+                DispatcherQueue.TryEnqueue(() => ArmBlankFrameRevealTimer(source));
+            }
+            return;
+        }
+        revealedConnection = source;
+        DispatcherQueue.TryEnqueue(() => RevealFirstFrameFor(source));
+    }
+
+    private void ArmBlankFrameRevealTimer(IConsoleConnection source)
+    {
+        if (closing || source != connection || view != View.WaitingForFrame) return;
+        if (ReferenceEquals(blankRevealTimerSource, source) && blankFrameRevealTimer.IsEnabled) return;
+        blankRevealTimerSource = source;
+        blankFrameRevealTimer.Stop();
+        blankFrameRevealTimer.Start();
+    }
+
+    private void OnBlankFrameRevealTick()
+    {
+        blankFrameRevealTimer.Stop();
+        var source = blankRevealTimerSource;
+        blankRevealTimerSource = null;
+        if (closing || source == null || source != connection || view != View.WaitingForFrame) return;
+        AppDiagnostics.Write("Console", "BlankFirstFrameTimeoutReveal", $"vmId={vm.Id:D} path={renderPath}");
+        RevealFirstFrame();
+    }
+
+    private void RevealFirstFrameFor(IConsoleConnection source)
+    {
+        if (closing || source != connection || view != View.WaitingForFrame) return;
+        blankFrameRevealTimer.Stop();
+        blankRevealTimerSource = null;
         RevealFirstFrame();
     }
 
     private void RevealFirstFrame()
     {
         if (view != View.WaitingForFrame) return;
+        blankFrameRevealTimer.Stop();
+        blankRevealTimerSource = null;
+        switchSpinnerTimer.Stop();
         SetView(View.Connected);
         if (SupportsDynamicExternalDisplay)
         {
             if (fixedSize == null) ScheduleAutoGuestResize(immediate: true);
             else RestoreGuestSizeIfNeeded();
+        }
+        else if (liveSize is { } firstLive)
+        {
+            bool autoDynamic = IsEnhanced && DisplayModes == null && fixedSize == null;
+            if (!autoDynamic && (UsesGuestDesktopScale || zoom == 0) && !manualWindowSize && !fullscreen &&
+                windowed.State == Microsoft.UI.Windowing.OverlappedPresenterState.Restored)
+            {
+                FitWindowToAspect(firstLive.Width, firstLive.Height);
+            }
+            else if (ShouldAutoResizeGuest() && ViewportNeedsGuestResize(firstLive.Width, firstLive.Height))
+            {
+                ScheduleAutoGuestResize(immediate: true);
+            }
+            SizeSurface();
+        }
+        if (switchFreezeActive)
+        {
+            long fadeToken = switchFreezeToken;
+            if (!DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                if (!closing && fadeToken == switchFreezeToken)
+                    FadeOutSwitchFreeze();
+            }))
+                FadeOutSwitchFreeze();
+        }
+        else
+        {
+            ClearSwitchFreeze();
         }
         if (connectRequestedAt != 0)
         {
@@ -510,6 +609,8 @@ public sealed partial class ConsoleWindow
     private void ClearFrame()
     {
         ResetPointerPacers();
+        blankFrameRevealTimer.Stop();
+        blankRevealTimerSource = null;
         GpuScreen.Visibility = Visibility.Collapsed;
         Screen.Visibility = Visibility.Collapsed;
         Screen.Source = null;
@@ -529,6 +630,8 @@ public sealed partial class ConsoleWindow
         void ResetRenderer()
         {
             renderUiSwapChain = false;
+            revealedConnection = null;
+            blankRevealArmedConnection = null;
             sequence = 0;
             renderPath = ConsoleTransportKind.Unknown;
             gpuRenderer?.Clear();
@@ -846,6 +949,174 @@ public sealed partial class ConsoleWindow
             ResizeFreeze.Opacity = 1.0;
             ResizeFreeze.Source = null;
         }
+    }
+
+    private static WriteableBitmap BuildFreezeBitmap(ConsoleFrame frame)
+    {
+        int w = frame.Width, h = frame.Height;
+        var wb = new WriteableBitmap(w, h);
+        using var stream = wb.PixelBuffer.AsStream();
+        if (frame.Stride == w * 4)
+            stream.Write(frame.Pixels);
+        else
+        {
+            for (int y = 0; y < h; y++)
+                stream.Write(frame.Pixels.Slice(y * frame.Stride, w * 4));
+        }
+        wb.Invalidate();
+        return wb;
+    }
+
+    private async Task<bool> CaptureSwitchFreezeAsync(IConsoleConnection? source, long token)
+    {
+        if (closing || source == null || !CanDisplay || liveSize == null) return false;
+        try
+        {
+            using var frame = await CaptureFrameAsync(source).WaitAsync(TimeSpan.FromMilliseconds(120), closingToken);
+            if (frame == null || closing || token != switchFreezeToken || source != connection) return false;
+            var wb = BuildFreezeBitmap(frame);
+            if (closing || token != switchFreezeToken || source != connection) return false;
+            ShowSwitchFreeze(wb);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private void ShowSwitchFreeze(WriteableBitmap bitmapImage)
+    {
+        if (closing || SwitchFreezeHost == null || SwitchFreeze == null) return;
+        if (switchFadeStoryboard != null)
+        {
+            switchFadeStoryboard.Stop();
+            switchFadeStoryboard = null;
+        }
+        if (switchOverlayFadeStoryboard != null)
+        {
+            switchOverlayFadeStoryboard.Stop();
+            switchOverlayFadeStoryboard = null;
+        }
+        if (SwitchSpinner != null) SwitchSpinner.IsActive = false;
+        if (SwitchOverlay != null)
+        {
+            SwitchOverlay.Visibility = Visibility.Collapsed;
+            SwitchOverlay.Opacity = 0.0;
+        }
+        SwitchFreeze.Source = bitmapImage;
+        SwitchFreezeHost.Opacity = 1.0;
+        SwitchFreezeHost.Visibility = Visibility.Visible;
+        switchFreezeActive = true;
+        switchSpinnerTimer.Stop();
+        switchSpinnerTimer.Start();
+    }
+
+    private void OnSwitchSpinnerTick()
+    {
+        switchSpinnerTimer.Stop();
+        if (closing || !switchFreezeActive || view is not (View.Connecting or View.WaitingForFrame) ||
+            SwitchOverlay == null || SwitchSpinner == null) return;
+        if (switchOverlayFadeStoryboard != null)
+        {
+            switchOverlayFadeStoryboard.Stop();
+            switchOverlayFadeStoryboard = null;
+        }
+        SwitchSpinner.IsActive = true;
+        SwitchOverlay.Opacity = 0.0;
+        SwitchOverlay.Visibility = Visibility.Visible;
+        var anim = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            From = 0.0,
+            To = 1.0,
+            Duration = new Duration(TimeSpan.FromMilliseconds(120)),
+            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase
+            {
+                EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut
+            }
+        };
+        var sb = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        sb.Children.Add(anim);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(anim, SwitchOverlay);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(anim, "Opacity");
+        switchOverlayFadeStoryboard = sb;
+        sb.Begin();
+    }
+
+    private void FadeOutSwitchFreeze()
+    {
+        switchSpinnerTimer.Stop();
+        if (!switchFreezeActive || SwitchFreezeHost == null || SwitchFreezeHost.Visibility != Visibility.Visible)
+        {
+            ClearSwitchFreeze();
+            return;
+        }
+        if (switchOverlayFadeStoryboard != null)
+        {
+            double currentOverlayOpacity = SwitchOverlay?.Opacity ?? 1.0;
+            switchOverlayFadeStoryboard.Stop();
+            switchOverlayFadeStoryboard = null;
+            if (SwitchOverlay != null) SwitchOverlay.Opacity = currentOverlayOpacity;
+        }
+        if (switchFadeStoryboard != null)
+        {
+            switchFadeStoryboard.Stop();
+            switchFadeStoryboard = null;
+        }
+        long token = ++switchFreezeToken;
+        var anim = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            From = SwitchFreezeHost.Opacity,
+            To = 0.0,
+            Duration = new Duration(TimeSpan.FromMilliseconds(140)),
+            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase
+            {
+                EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut
+            }
+        };
+        var sb = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        sb.Children.Add(anim);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(anim, SwitchFreezeHost);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(anim, "Opacity");
+        sb.Completed += (_, _) =>
+        {
+            if (token != switchFreezeToken) return;
+            ClearSwitchFreeze();
+        };
+        switchFadeStoryboard = sb;
+        sb.Begin();
+    }
+
+    private void ClearSwitchFreeze()
+    {
+        switchFreezeToken++;
+        switchSpinnerTimer.Stop();
+        switchFreezeActive = false;
+        switchPreservedSize = null;
+        if (switchOverlayFadeStoryboard != null)
+        {
+            switchOverlayFadeStoryboard.Stop();
+            switchOverlayFadeStoryboard = null;
+        }
+        if (switchFadeStoryboard != null)
+        {
+            switchFadeStoryboard.Stop();
+            switchFadeStoryboard = null;
+        }
+        if (SwitchSpinner != null)
+            SwitchSpinner.IsActive = false;
+        if (SwitchOverlay != null)
+        {
+            SwitchOverlay.Visibility = Visibility.Collapsed;
+            SwitchOverlay.Opacity = 0.0;
+        }
+        if (SwitchFreezeHost != null)
+        {
+            SwitchFreezeHost.Visibility = Visibility.Collapsed;
+            SwitchFreezeHost.Opacity = 1.0;
+        }
+        if (SwitchFreeze != null)
+            SwitchFreeze.Source = null;
     }
 
     private bool LiveSizeMatches(int width, int height) => liveSize is { } live &&

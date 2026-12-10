@@ -53,7 +53,7 @@ public sealed partial class ConsoleWindow
         Tip(CapsuleFps, L10n.Get("Console_FpsTip"));
         Tip(Pin, L10n.Get("Console_Pin"));
         FpsButtonLabel.Text = CapsuleFpsLabel.Text = L10n.Get("Console_Fps");
-        ConnectingText.Text = L10n.Get("Console_Connecting");
+        ConnectingText.Text = SwitchConnectingText.Text = L10n.Get("Console_Connecting");
     }
 
     private void Render()
@@ -77,7 +77,9 @@ public sealed partial class ConsoleWindow
         string powerTip = L10n.Get(!running ? "Dash_Power_Start" : SavePrimary ? "Dash_Power_SaveState" : "Dash_Power_ShutDown");
         Tip(Power, powerTip);
         Tip(CapsulePower, !running ? powerTip : L10n.Get("Console_FsItem_Power"));
-        var displayedSize = connected ? liveSize ?? (IsEnhanced ? ResolvePreferredEnhancedSize() : null) : (IsEnhanced ? ResolvePreferredEnhancedSize() : null);
+        string displayedBackend = connecting ? sessionState.Target.ToString() : (sessionState.ActiveBackend ?? sessionState.Target.ToString());
+        bool showingEnhanced = connecting ? TargetEnhanced : IsEnhanced;
+        var displayedSize = liveSize ?? (showingEnhanced ? ResolvePreferredEnhancedSize() : (connecting ? switchPreservedSize : null));
         if (displayedSize is { } size)
         {
             ResolutionLabel.Text = CapsuleResolutionLabel.Text = L10n.Format("Console_Size", size.Width, size.Height);
@@ -99,14 +101,15 @@ public sealed partial class ConsoleWindow
             ResolutionLabel.ClearValue(TextBlock.ForegroundProperty);
             CapsuleResolutionLabel.ClearValue(TextBlock.ForegroundProperty);
         }
-        string resolutionTip = L10n.Get(sessionState.ActiveBackend != "RdpBasic" || displayedSize == null ? "Console_Resolution" : "Console_BasicResolution");
+        string resolutionTip = L10n.Get(displayedBackend != "RdpBasic" || displayedSize == null ? "Console_Resolution" : "Console_BasicResolution");
         Tip(Resolution, resolutionTip);
         Tip(CapsuleResolution, resolutionTip);
-        ZoomLabel.Text = CapsuleZoomLabel.Text = ZoomText(UsesGuestDesktopScale ? desktopScale : zoom);
-        string zoomTip = L10n.Get(UsesGuestDesktopScale ? "Console_EnhancedScale" : "Console_Zoom");
+        bool usesGuestScale = connecting ? (TargetEnhanced || sessionState.Target == ConsoleSessionMode.External) : UsesGuestDesktopScale;
+        ZoomLabel.Text = CapsuleZoomLabel.Text = ZoomText(usesGuestScale ? desktopScale : zoom);
+        string zoomTip = L10n.Get(usesGuestScale ? "Console_EnhancedScale" : "Console_Zoom");
         Tip(Zoom, zoomTip);
         Tip(CapsuleZoom, zoomTip);
-        string modeText = L10n.Get((sessionState.ActiveBackend ?? sessionState.Target.ToString()) switch
+        string modeText = L10n.Get(displayedBackend switch
         {
             ConsoleExtensionCatalog.External => "Settings_SuperSession", "RdpEnhanced" => "Settings_Enhanced", _ => "Settings_Basic"
         });
@@ -114,12 +117,12 @@ public sealed partial class ConsoleWindow
         SessionModeLabel.Text = CapsuleModeLabel.Text = modeText;
         Tip(SessionMode, L10n.Get("Console_SessionMode") + " / " + modeText);
         Tip(CapsuleMode, L10n.Get("Console_SessionMode") + " / " + modeText);
-        CapsuleMode.Background = sessionState.ActiveBackend is "RdpEnhanced" or ConsoleExtensionCatalog.External ? SelectedFill : null;
+        CapsuleMode.Background = displayedBackend is "RdpEnhanced" or ConsoleExtensionCatalog.External ? SelectedFill : null;
         bool external = sessionState.ActiveBackend == ConsoleExtensionCatalog.External;
         bool basic = sessionState.ActiveBackend == ConsoleService.RdpBasicBackendId;
         Audio.IsEnabled = CapsuleAudio.IsEnabled = connected && playback != null;
         AudioIcon.Glyph = CapsuleAudioIcon.Glyph = PlaybackMuted ? "\uEB4B" : "\uEB43";
-        Audio.Background = CapsuleAudio.Background = Audio.IsEnabled && !PlaybackMuted ? SelectedFill : null;
+        Audio.Background = CapsuleAudio.Background = null;
         string audioTip = L10n.Get(!connected || basic || (external && playback == null) ? "Console_AudioSessionUnavailable"
             : playback == null ? "Console_AudioDisabledInSettings" : PlaybackMuted ? "Console_Unmute" : "Console_Mute");
         Tip(Audio, audioTip);
@@ -144,9 +147,10 @@ public sealed partial class ConsoleWindow
         UpdateFpsOverlay(connected);
         Pin.Background = pinned ? SelectedFill : null;
         Scroll.Visibility = ShowWhen(connected || view == View.WaitingForFrame);
-        Overlay.Visibility = ShowWhen(!connected);
-        Connecting.Visibility = ShowWhen(connecting);
-        Spinner.IsActive = connecting;
+        bool freezeCoversConnecting = switchFreezeActive && connecting;
+        Overlay.Visibility = ShowWhen(!connected && !freezeCoversConnecting);
+        Connecting.Visibility = ShowWhen(connecting && !freezeCoversConnecting);
+        Spinner.IsActive = connecting && !freezeCoversConnecting;
         StateCard.Visibility = ShowWhen(!connecting && !connected);
         StateTitle.Text = L10n.Get(view switch
         {
@@ -244,39 +248,169 @@ public sealed partial class ConsoleWindow
 
     private static string ZoomText(int value) => value == 0 ? L10n.Get("Common_Auto") : L10n.Format("Console_Percent", value);
 
-    private sealed record CompactMenuOption(string Label, bool Selected, bool Enabled, Action OnClick, string? Tooltip = null, bool SeparatorAfter = false);
+    private sealed record CompactMenuOption(
+        string Label,
+        bool Selected,
+        bool Enabled,
+        Action OnClick,
+        string? Tooltip = null,
+        bool SeparatorAfter = false,
+        string? IconGlyph = null,
+        FontFamily? IconFontFamily = null,
+        bool IsDanger = false);
 
     private CompactMenuOption AsyncMenuOption(string label, bool selected, bool enabled, Func<Task> onClick, string? tooltip = null, bool separatorAfter = false) =>
         new(label, selected, enabled, () => _ = UiEvent.RunAsync(onClick, Notify), tooltip, separatorAfter);
 
-    private static StackPanel BuildCompactMenuPanel(IEnumerable<CompactMenuOption> options, Action? dismiss = null)
+    private static Style CreateCompactFlyoutPresenterStyle()
+    {
+        var presenterStyle = new Style(typeof(FlyoutPresenter));
+        presenterStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(4)));
+        presenterStyle.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 0.0));
+        presenterStyle.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 0.0));
+        presenterStyle.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(8)));
+        return presenterStyle;
+    }
+
+    private static StackPanel BuildCompactMenuPanel(IEnumerable<CompactMenuOption> options, Action? dismiss = null, List<ToolTip>? ownedTips = null)
     {
         var panel = new StackPanel { Spacing = 2 };
         var itemStyle = Application.Current.Resources["VmSelectorButtonStyle"] as Style;
         var dividerBrush = Application.Current.Resources["DividerStrokeColorDefaultBrush"] as Brush;
         foreach (var option in options)
         {
+            var labelText = new TextBlock
+            {
+                Text = option.Label,
+                FontSize = 12.5,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            FontIcon? leadingIcon = null;
+            object buttonContent;
+            if (!string.IsNullOrEmpty(option.IconGlyph))
+            {
+                leadingIcon = new FontIcon
+                {
+                    Glyph = option.IconGlyph,
+                    FontFamily = option.IconFontFamily ?? AppFonts.FluentSystem,
+                    FontSize = 15,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var contentPanel = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                contentPanel.Children.Add(leadingIcon);
+                contentPanel.Children.Add(labelText);
+                buttonContent = contentPanel;
+            }
+            else
+            {
+                buttonContent = labelText;
+            }
             var button = new Button
             {
-                Content = new TextBlock
-                {
-                    Text = option.Label,
-                    FontSize = 12.5,
-                    VerticalAlignment = VerticalAlignment.Center
-                },
+                Content = buttonContent,
                 Style = itemStyle,
                 Height = 30,
                 MinWidth = 0,
                 MinHeight = 0,
-                Padding = new Thickness(12, 0, 12, 0),
+                Padding = new Thickness(10, 0, 10, 0),
                 Background = option.Selected ? SelectedFill : null,
                 IsEnabled = option.Enabled,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Left
             };
-            if (!string.IsNullOrWhiteSpace(option.Tooltip)) Tip(button, option.Tooltip);
+            if (option.IsDanger)
+            {
+                void SyncDangerBrush()
+                {
+                    var dangerBrush = ThemeHelper.ThemeBrush(button, "SystemFillColorCriticalBrush");
+                    labelText.Foreground = dangerBrush;
+                    if (leadingIcon != null) leadingIcon.Foreground = dangerBrush;
+                }
+                button.Loaded += (_, _) => SyncDangerBrush();
+                button.ActualThemeChanged += (_, _) => SyncDangerBrush();
+                SyncDangerBrush();
+            }
+            bool showInfoBadge = !option.Enabled && !string.IsNullOrWhiteSpace(option.Tooltip);
+            if (!showInfoBadge && !string.IsNullOrWhiteSpace(option.Tooltip)) Tip(button, option.Tooltip);
             button.Click += (_, _) => { dismiss?.Invoke(); option.OnClick(); };
-            panel.Children.Add(button);
+            if (showInfoBadge)
+            {
+                var row = new Grid { ColumnSpacing = 0 };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                button.Padding = new Thickness(10, 0, 2, 0);
+                row.Children.Add(button);
+
+                var infoIcon = new FontIcon
+                {
+                    Glyph = "\uE946",
+                    FontFamily = AppFonts.SegoeFluent,
+                    FontSize = 11.5
+                };
+                var infoBadge = new Border
+                {
+                    Width = 18,
+                    Height = 18,
+                    Margin = new Thickness(0, 0, 6, 0),
+                    CornerRadius = new CornerRadius(9),
+                    Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Child = infoIcon
+                };
+                void SyncInfoBrush(bool hovered) => infoIcon.Foreground = ThemeHelper.ThemeBrush(
+                    infoBadge, hovered ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
+                bool infoHovered = false;
+                infoBadge.Loaded += (_, _) => SyncInfoBrush(infoHovered);
+                infoBadge.ActualThemeChanged += (_, _) => SyncInfoBrush(infoHovered);
+                SyncInfoBrush(false);
+
+                var tip = new ToolTip
+                {
+                    Content = new TextBlock
+                    {
+                        Text = option.Tooltip!,
+                        TextWrapping = TextWrapping.Wrap,
+                        MaxWidth = 280,
+                        FontSize = 12
+                    },
+                    Placement = PlacementMode.Right
+                };
+                ownedTips?.Add(tip);
+                ToolTipService.SetToolTip(infoBadge, tip);
+                AutomationProperties.SetName(infoBadge, option.Tooltip!);
+                infoBadge.PointerEntered += (_, _) =>
+                {
+                    infoHovered = true;
+                    infoBadge.Background = SelectedFill;
+                    SyncInfoBrush(true);
+                };
+                infoBadge.PointerExited += (_, _) =>
+                {
+                    infoHovered = false;
+                    infoBadge.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+                    SyncInfoBrush(false);
+                    tip.IsOpen = false;
+                };
+                infoBadge.PointerPressed += (_, e) =>
+                {
+                    e.Handled = true;
+                    tip.IsOpen = !tip.IsOpen;
+                };
+                infoBadge.Unloaded += (_, _) => tip.IsOpen = false;
+                Grid.SetColumn(infoBadge, 1);
+                row.Children.Add(infoBadge);
+                panel.Children.Add(row);
+            }
+            else
+            {
+                panel.Children.Add(button);
+            }
             if (option.SeparatorAfter)
                 panel.Children.Add(new Border { Height = 1, Margin = new Thickness(4, 2, 4, 2), Background = dividerBrush });
         }
@@ -285,19 +419,22 @@ public sealed partial class ConsoleWindow
 
     private static void ShowCompactFlyout(FrameworkElement anchor, IEnumerable<CompactMenuOption> options)
     {
-        var presenterStyle = new Style(typeof(FlyoutPresenter));
-        presenterStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(4)));
-        presenterStyle.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 0.0));
-        presenterStyle.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 0.0));
-        presenterStyle.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(8)));
+        var presenterStyle = CreateCompactFlyoutPresenterStyle();
+        var ownedTips = new List<ToolTip>();
+        void CloseTips()
+        {
+            foreach (var tip in ownedTips) tip.IsOpen = false;
+        }
         Flyout? flyout = null;
         flyout = new Flyout
         {
             Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
             ShouldConstrainToRootBounds = false,
             FlyoutPresenterStyle = presenterStyle,
-            Content = BuildCompactMenuPanel(options, () => flyout?.Hide())
+            Content = BuildCompactMenuPanel(options, () => { CloseTips(); flyout?.Hide(); }, ownedTips)
         };
+        flyout.Closing += (_, _) => CloseTips();
+        flyout.Closed += (_, _) => CloseTips();
         flyout.ShowAt(anchor);
     }
 
@@ -514,9 +651,21 @@ public sealed partial class ConsoleWindow
             SeparatorAfter: value == 0)));
     }
 
+    private bool CanSelectExternalSession(out string? disabledReason)
+    {
+        var snapshot = Catalog.Inspect(vm.Id);
+        if (ConsoleExtensionCatalog.CanSelect(Catalog.Registered, snapshot, out string? reasonKey))
+        {
+            disabledReason = null;
+            return true;
+        }
+        disabledReason = L10n.Get(reasonKey!);
+        return false;
+    }
+
     private void OnSessionModeMenu(object sender, RoutedEventArgs args)
     {
-        bool canEnhanced = powerState == VmState.Running && view != View.Disabled && firstGenKnown != true && enhancedAvailable;
+        bool canEnhanced = powerState == VmState.Running && view != View.Disabled && enhancedAvailable;
         var options = new List<CompactMenuOption>(3)
         {
             new(L10n.Get("Settings_Basic"), sessionState.ActiveBackend == "RdpBasic", true, () => SwitchSessionMode(ConsoleSessionMode.RdpBasic)),
@@ -525,8 +674,11 @@ public sealed partial class ConsoleWindow
         };
         if (Appearance.Settings.ShowExtensionEntries || sessionState.ActiveBackend == ConsoleExtensionCatalog.External || sessionState.Target == ConsoleSessionMode.External)
         {
-            options.Add(new(L10n.Get("Settings_SuperSession"), sessionState.ActiveBackend == ConsoleExtensionCatalog.External, true,
-                () => SwitchSessionMode(ConsoleSessionMode.External)));
+            bool activeExternal = sessionState.ActiveBackend == ConsoleExtensionCatalog.External;
+            string? externalReason = null;
+            bool canExternal = activeExternal || CanSelectExternalSession(out externalReason);
+            options.Add(new(L10n.Get("Settings_SuperSession"), activeExternal, canExternal,
+                () => SwitchSessionMode(ConsoleSessionMode.External), canExternal ? null : externalReason));
         }
         ShowCompactFlyout((FrameworkElement)sender, options);
     }
@@ -544,14 +696,18 @@ public sealed partial class ConsoleWindow
             RunPower(VmPowerAction.Start);
             return;
         }
-        var menu = new MenuFlyout();
-        void Add(VmPowerAction action, string key, string glyph, bool filled = false)
+        var options = new List<CompactMenuOption>(6);
+        void Add(VmPowerAction action, string key, string glyph, bool filled = false, bool separatorAfter = false)
         {
-            var icon = new FontIcon { Glyph = glyph, FontFamily = filled ? AppFonts.FluentFilled : AppFonts.FluentSystem, FontSize = 16 };
-            var item = new MenuFlyoutItem { Text = L10n.Get(key), Icon = icon, IsEnabled = CanRunPower(action) };
-            if (action == VmPowerAction.TurnOff) item.Foreground = icon.Foreground = new SolidColorBrush(Color.FromArgb(255, 232, 17, 35));
-            item.Click += (_, _) => RunPower(action);
-            menu.Items.Add(item);
+            options.Add(new CompactMenuOption(
+                Label: L10n.Get(key),
+                Selected: false,
+                Enabled: CanRunPower(action),
+                OnClick: () => RunPower(action),
+                SeparatorAfter: separatorAfter,
+                IconGlyph: glyph,
+                IconFontFamily: filled ? AppFonts.FluentFilled : AppFonts.FluentSystem,
+                IsDanger: action == VmPowerAction.TurnOff));
         }
         if (SavePrimary) Add(VmPowerAction.Stop, "Dash_Power_ShutDown", "\uF60F");
         else Add(VmPowerAction.Save, "Dash_Power_SaveState", "\uF680");
@@ -561,10 +717,9 @@ public sealed partial class ConsoleWindow
             else Add(VmPowerAction.Stop, "Dash_Power_ShutDown", "\uF60F");
         }
         Add(VmPowerAction.Restart, "Dash_Power_Restart", "\uF13E");
-        Add(VmPowerAction.Suspend, "Dash_Power_Pause", "\uF5AC", true);
-        menu.Items.Add(new MenuFlyoutSeparator());
+        Add(VmPowerAction.Suspend, "Dash_Power_Pause", "\uF5AC", filled: true, separatorAfter: true);
         Add(VmPowerAction.TurnOff, "Dash_Power_ForceTurnOff", "\uF60F");
-        menu.ShowAt(sender as FrameworkElement ?? PowerDrop);
+        ShowCompactFlyout(sender as FrameworkElement ?? PowerDrop, options);
     }
 
     private void ApplyFullscreenBarVisibility()
@@ -779,48 +934,84 @@ public sealed partial class ConsoleWindow
         FocusGuestSurface();
     }
 
+    private bool switcherLoading;
+
     private async void OnSwitcher(object sender, RoutedEventArgs args) => await UiEvent.RunAsync(async () =>
     {
-        if (pollLifetime == null) return;
+        if (switcherLoading || !switchWork.IsCompleted || pollLifetime == null) return;
+        switcherLoading = true;
         var token = pollLifetime.Token;
         var request = new VmQueryRequest((VmQueryField[])[VmIdentityFields.Name, VmIdentityFields.State, VmMetadataFields.Key, VmMetadataFields.Value]);
         var list = new StackPanel { MinWidth = 220, MaxWidth = 420, Spacing = 2 };
-        var flyout = new Flyout { Content = new ScrollViewer { MaxHeight = 400, Content = list } };
-        Switcher.IsEnabled = false;
+        var flyout = new Flyout
+        {
+            Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
+            ShouldConstrainToRootBounds = false,
+            FlyoutPresenterStyle = CreateCompactFlyoutPresenterStyle(),
+            Content = new ScrollViewer { MaxHeight = 400, Content = list }
+        };
         IReadOnlyList<VmQueryRow> rows;
         try { rows = await ReadRowsAsync(request, token); }
-        finally { if (!closing) Switcher.IsEnabled = true; }
+        finally { switcherLoading = false; }
         token.ThrowIfCancellationRequested();
-        foreach (var row in rows.OrderBy(r => r.Get(VmIdentityFields.Name).Value, StringComparer.CurrentCultureIgnoreCase))
+        var itemStyle = Application.Current.Resources["VmSelectorButtonStyle"] as Style;
+        var ordered = rows
+            .OrderBy(r => r.Get(VmIdentityFields.Name).Value, StringComparer.CurrentCultureIgnoreCase)
+            .Select(row => (Row: row, Valid: Guid.TryParse(row.Key, out var id), Id: id))
+            .Where(x => x.Valid)
+            .ToList();
+        bool reservePopColumn = ordered.Any(x => !WindowsByVm.ContainsKey(x.Id));
+        foreach (var entry in ordered)
         {
-            if (!Guid.TryParse(row.Key, out var id)) continue;
+            var row = entry.Row;
+            var id = entry.Id;
             var state = row.Get(VmIdentityFields.State);
             var target = new VmListItem(id, row.Get(VmIdentityFields.Name).Value ?? row.Key, state.HasValue ? state.Value : null, "")
                 { OsIconName = OsIconSource.ReadName(row) };
             bool current = id == vm.Id, open = WindowsByVm.ContainsKey(id);
             var grid = new Grid { ColumnSpacing = 2 };
-            grid.ColumnDefinitions.Add(new ColumnDefinition());
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            if (reservePopColumn)
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
             var content = new Grid { ColumnSpacing = 8 };
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            content.ColumnDefinitions.Add(new ColumnDefinition());
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            content.Children.Add(new Image { Width = 16, Height = 16, Source = OsIconSource.Get(target.OsIconName) });
-            var name = new TextBlock { Text = target.Name, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis };
+            content.Children.Add(new Image { Width = 16, Height = 16, Source = OsIconSource.Get(target.OsIconName), VerticalAlignment = VerticalAlignment.Center });
+            var name = new TextBlock { Text = target.Name, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             Grid.SetColumn(name, 1);
             content.Children.Add(name);
-            var status = new TextBlock { FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Opacity = .7,
+            var status = new TextBlock { FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Opacity = .68,
                 Text = current ? L10n.Get("Console_Current") : open ? L10n.Get("Console_Open") : target.State };
             Grid.SetColumn(status, 2);
             content.Children.Add(status);
-            var select = new Button { Content = content, Padding = new Thickness(6, 3, 6, 3), Background = current ? SelectedFill : null,
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            var select = new Button
+            {
+                Content = content,
+                Style = itemStyle,
+                Height = 30,
+                MinWidth = 0,
+                MinHeight = 0,
+                Padding = new Thickness(8, 0, 8, 0),
+                Background = current ? SelectedFill : null,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch
+            };
             Tip(select, target.Name);
             select.Click += (_, _) => { flyout.Hide(); RequestSwitch(target); };
             grid.Children.Add(select);
             if (!open)
             {
-                var pop = new Button { Content = new FontIcon { Glyph = "\uE8A7", FontSize = 16, FontFamily = AppFonts.SegoeFluent }, Padding = new Thickness(5) };
+                var pop = new Button
+                {
+                    Content = new FontIcon { Glyph = "\uE8A7", FontSize = 14, FontFamily = AppFonts.SegoeFluent },
+                    Style = itemStyle,
+                    Width = 30,
+                    Height = 30,
+                    MinWidth = 0,
+                    MinHeight = 0,
+                    Padding = new Thickness(0)
+                };
                 Tip(pop, L10n.Get("Console_NewWindow"));
                 pop.Click += (_, _) => { flyout.Hide(); Open(target); };
                 Grid.SetColumn(pop, 1);

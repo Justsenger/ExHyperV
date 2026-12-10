@@ -76,6 +76,32 @@ internal sealed class ConsoleExtensionCatalog
         s.Host.Code == ConsoleExtensionStateCode.Ready && s.Authorization.Code == ConsoleExtensionStateCode.Ready &&
         s.Guest.Code == ConsoleExtensionStateCode.Ready;
 
+    internal static bool CanSelect(bool registered, ConsoleExtensionSnapshot snapshot, out string? reasonKey)
+    {
+        if (!registered)
+        {
+            reasonKey = "Console_ExternalExtensionRequired";
+            return false;
+        }
+        if (snapshot.Host.Code != ConsoleExtensionStateCode.Ready)
+        {
+            reasonKey = snapshot.Host.Code switch
+            {
+                ConsoleExtensionStateCode.AccessDenied => "Console_ExternalViewDenied",
+                ConsoleExtensionStateCode.Incompatible => "Extreme_ExtensionIncompatible",
+                _ => "Console_ExternalExtensionRequired"
+            };
+            return false;
+        }
+        if (snapshot.Authorization.Code != ConsoleExtensionStateCode.Ready)
+        {
+            reasonKey = "Console_ExternalViewDenied";
+            return false;
+        }
+        reasonKey = null;
+        return true;
+    }
+
     internal IReadOnlyList<ConsoleDisplayMode> GetModes(Guid vmId)
     {
         try { return connector?.GetModes(vmId) ?? []; }
