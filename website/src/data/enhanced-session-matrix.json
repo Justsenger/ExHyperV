@@ -17,7 +17,7 @@
       "codec": "H.264 硬件编码",
       "fps_cap": "60",
       "state": "ok",
-      "guest_req": "Win10 及以上，持有显卡且支持 H.264 硬件编码",
+      "guest_req": "Win10 及以上，持有 NVIDIA、AMD、Intel 显卡且支持 H.264 硬件编码",
       "host_req": "显卡支持 H.264 硬件解码",
       "plain_req": ""
     },
