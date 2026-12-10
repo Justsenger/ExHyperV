@@ -6,7 +6,7 @@
     {
       "tier": "1",
       "codec": "H.265 硬件编码",
-      "fps_cap": "125",
+      "fps_cap": "120",
       "state": "ok",
       "guest_req": "Win11 24H2 及以上，持有 NVIDIA、AMD 显卡且支持 H.265 硬件编码",
       "host_req": "已安装 HEVC 视频扩展，显卡支持 H.265 硬件解码",
@@ -24,7 +24,7 @@
     {
       "tier": "3",
       "codec": "H.264 软件编码",
-      "fps_cap": "125",
+      "fps_cap": "120",
       "state": "warn",
       "guest_req": "Win10 及以上，未分配显卡，或持有显卡但硬件编码不可用（帧率受 CPU 影响较大）",
       "host_req": "显卡支持 H.264 硬件解码",
