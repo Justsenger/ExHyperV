@@ -1,4 +1,4 @@
-namespace ExHyperV.Services;
+namespace ExHyperV.Models;
 
 /// <summary>查询时选中的宿主磁盘身份；修改时原样回传，不以磁盘编号单独确认设备。</summary>
 /// <param name="Number">查询时的宿主磁盘编号；编号变化后需要重新查询。</param>

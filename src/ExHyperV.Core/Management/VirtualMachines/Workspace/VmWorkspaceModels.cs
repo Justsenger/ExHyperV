@@ -1,4 +1,3 @@
-using ExHyperV.Services;
 using ExHyperV.Tools;
 
 namespace ExHyperV.Models;
@@ -152,7 +151,7 @@ public sealed class VmWorkspaceConditionInput
     public bool SecurityAvailable { get; set; }
 
     /// <summary>已读取的安全配置视图，包含安全启动、模板、TPM、加密与屏蔽标记。</summary>
-    public VmSecurityService.VmSecurityInfo? Security { get; set; }
+    public VmSecurityInfo? Security { get; set; }
 
     /// <summary>屏蔽保护请求标记，未单独提供时回退到 Security.Shielded。</summary>
     public bool? Shielded { get; set; }

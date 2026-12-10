@@ -78,40 +78,9 @@ internal static class VmPurgeFileSafety
         return new(files.Values.ToArray(), directories.ToArray(), retained);
     }
 
-    private static IOException ReparseRejected(string path)
-    {
-        var error = new IOException(SR.Vm_ConfigCleanupReparsePointSkipped(path));
-        error.Data["ExHyperV.ReparseRejected"] = true;
-        return error;
-    }
+    internal static void EnsureNoReparse(string path) => ReparsePointSafety.EnsureNoReparse(path);
 
-    private static bool IsReparseRejection(Exception error) =>
-        error is IOException && error.Data["ExHyperV.ReparseRejected"] is true;
-
-    internal static void EnsureNoReparse(string path)
-    {
-        string full = Path.GetFullPath(path);
-        for (string? part = full; part != null; part = Path.GetDirectoryName(part))
-        {
-            if ((File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
-                throw ReparseRejected(part);
-        }
-    }
-
-    internal static void EnsureNoReparseAncestors(string path)
-    {
-        string full = Path.GetFullPath(path);
-        for (string? part = full; part != null; part = Path.GetDirectoryName(part))
-        {
-            try
-            {
-                if ((File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
-                    throw ReparseRejected(part);
-            }
-            catch (FileNotFoundException) { }
-            catch (DirectoryNotFoundException) { }
-        }
-    }
+    internal static void EnsureNoReparseAncestors(string path) => ReparsePointSafety.EnsureNoReparseAncestors(path);
 
     internal static IReadOnlyList<string> EnumerateFilesNoReparse(string root)
     {
@@ -127,7 +96,7 @@ internal static class VmPurgeFileSafety
             {
                 FileAttributes attributes = File.GetAttributes(entry);
                 if ((attributes & FileAttributes.ReparsePoint) != 0)
-                    throw ReparseRejected(entry);
+                    throw ReparsePointSafety.ReparseRejected(entry);
                 if ((attributes & FileAttributes.Directory) != 0)
                     pending.Push(entry);
                 else
@@ -153,7 +122,7 @@ internal static class VmPurgeFileSafety
             {
                 FileAttributes existing = File.GetAttributes(current);
                 if ((existing & FileAttributes.ReparsePoint) != 0)
-                    throw ReparseRejected(current);
+                    throw ReparsePointSafety.ReparseRejected(current);
                 if ((existing & FileAttributes.Directory) == 0)
                     throw new IOException(SR.VmDelete_RestoreTargetUnsafe(current));
             }
@@ -172,7 +141,7 @@ internal static class VmPurgeFileSafety
                 }
                 FileAttributes attributes = File.GetAttributes(current);
                 if ((attributes & FileAttributes.ReparsePoint) != 0)
-                    throw ReparseRejected(current);
+                    throw ReparsePointSafety.ReparseRejected(current);
                 if ((attributes & FileAttributes.Directory) == 0)
                     throw new IOException(SR.VmDelete_RestoreTargetUnsafe(current));
                 if (created) onCreated!(current);
@@ -222,7 +191,7 @@ internal static class VmPurgeFileSafety
                 EnsureNoReparse(fullTarget);
                 return;
             }
-            catch (IOException ex) when (IsReparseRejection(ex)) { throw; }
+            catch (IOException ex) when (ReparsePointSafety.IsReparseRejection(ex)) { throw; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 lastError = ex;
@@ -254,7 +223,7 @@ internal static class VmPurgeFileSafety
                     {
                         FileAttributes attributes = File.GetAttributes(entry);
                         if ((attributes & FileAttributes.ReparsePoint) != 0)
-                            throw ReparseRejected(entry);
+                            throw ReparsePointSafety.ReparseRejected(entry);
                         if ((attributes & FileAttributes.Directory) != 0)
                             pending.Push(entry);
                         else
@@ -276,7 +245,7 @@ internal static class VmPurgeFileSafety
             }
             catch (DirectoryNotFoundException) { return true; }
             catch (FileNotFoundException) { return true; }
-            catch (IOException ex) when (IsReparseRejection(ex)) { return false; }
+            catch (IOException ex) when (ReparsePointSafety.IsReparseRejection(ex)) { return false; }
             catch { await Task.Delay(250).ConfigureAwait(false); }
         }
         return false;

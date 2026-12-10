@@ -103,7 +103,7 @@ public sealed class PcieAssignmentSession
         _device = Snapshot(device);
         _devices = devices.Select(Snapshot).ToArray();
         _target = HostPcieService.NormalizeAssignmentTarget(target);
-        var valid = HostPcieService.ValidateAssignmentKeys(_target, _device.Status);
+        var valid = HostPcieService.ValidateAssignmentKeys(_target, HostPcieService.ToInternalStatus(_device.Assignment));
         if (!valid.Success) throw new ArgumentException(valid.Error, nameof(target));
         _targetDisplay = displayName ?? HostPcieService.GetAssignmentDisplayName(_target);
         _backend = backend;
@@ -189,7 +189,7 @@ public sealed class PcieAssignmentSession
                     switch (_phase++)
                     {
                         case 0:
-                            if (string.Equals(_device.Status, _target, StringComparison.OrdinalIgnoreCase))
+                            if (string.Equals(HostPcieService.ToInternalStatus(_device.Assignment), _target, StringComparison.OrdinalIgnoreCase))
                                 return Publish(new(PcieAssignmentStep.Completed));
                             if (_target != HostPcieService.HostKey)
                             {
@@ -203,7 +203,7 @@ public sealed class PcieAssignmentSession
                             }
                             break;
                         case 1:
-                            if (LeavingHost && IsDisplay(_device) && _devices.Count(d => IsDisplay(d) && d.Status == HostPcieService.HostKey) <= 1)
+                            if (LeavingHost && IsDisplay(_device) && _devices.Count(d => IsDisplay(d) && HostPcieService.ToInternalStatus(d.Assignment) == HostPcieService.HostKey) <= 1)
                                 return Ask(PcieAssignmentStep.ConfirmLastGpu,
                                     Properties.Resources.PCIePage_Title_LastGpuWarning,
                                     string.Format(Properties.Resources.PCIePage_Msg_LastGpuWarning, _device.FriendlyName));
@@ -234,7 +234,7 @@ public sealed class PcieAssignmentSession
                                 if (!string.IsNullOrEmpty(cardKey))
                                     _companions = _devices.Where(d =>
                                         !string.Equals(d.InstanceId, _device.InstanceId, StringComparison.OrdinalIgnoreCase) &&
-                                        d.Status == _device.Status && !string.IsNullOrEmpty(d.Path) &&
+                                        HostPcieService.ToInternalStatus(d.Assignment) == HostPcieService.ToInternalStatus(_device.Assignment) && !string.IsNullOrEmpty(d.Path) &&
                                         HostPcieService.CardKey(d.Path) == cardKey).ToList();
                                 if (_companions.Count > 0)
                                     return Ask(PcieAssignmentStep.ConfirmCompanions,
@@ -316,12 +316,12 @@ public sealed class PcieAssignmentSession
     }
 
     private Task<ApiResponse> ExecuteDeviceAsync(PcieDeviceInfo device) =>
-        _backend.Execute(_target, device.Status, device.InstanceId, device.Path);
+        _backend.Execute(_target, HostPcieService.ToInternalStatus(device.Assignment), device.InstanceId, device.Path);
 
     private async Task<ApiResponse> ExecuteStorageAsync()
     {
         if (_backend.ExecuteStorage is { } execute)
-            return await execute(_target, _device.Status, _device.InstanceId, _device.Path, _controllerDisks, _offlineApproved);
+            return await execute(_target, HostPcieService.ToInternalStatus(_device.Assignment), _device.InstanceId, _device.Path, _controllerDisks, _offlineApproved);
 
         // 保留既有测试替身构造约定；真实系统始终使用覆盖整个操作的协调器。
         var changed = new List<ControllerDisk>();
@@ -352,7 +352,7 @@ public sealed class PcieAssignmentSession
         return cleanupErrors.Count == 0 ? outcome : ApiResponse.Fail(
             outcome.Error + "\n" + string.Join("\n", cleanupErrors), exception: outcome.Exception, kind: ApiErrorKind.CleanupRequired);
     }
-    private bool LeavingHost => _target != HostPcieService.HostKey && _device.Status == HostPcieService.HostKey;
+    private bool LeavingHost => _target != HostPcieService.HostKey && HostPcieService.ToInternalStatus(_device.Assignment) == HostPcieService.HostKey;
     private static bool IsDisplay(PcieDeviceInfo d) => string.Equals(d.ClassType, "Display", StringComparison.OrdinalIgnoreCase);
     private static bool IsStorage(PcieDeviceInfo d) => string.Equals(d.ClassType, "DiskDrive", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(d.ClassType, "SCSIAdapter", StringComparison.OrdinalIgnoreCase) ||

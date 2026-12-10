@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-namespace ExHyperV.Services;
+namespace ExHyperV.Tools;
 
 /// <summary>宿主存储操作共享的资源身份；映像先于它对应的磁盘编号取锁。</summary>
 internal static class HostDiskResource
@@ -27,7 +27,7 @@ internal static class HostDiskResource
 
     internal static SafeFileHandle PinImage(string path)
     {
-        VmPurgeFileSafety.EnsureNoReparse(path);
+        ReparsePointSafety.EnsureNoReparse(path);
         var file = CreateFileW(Path.GetFullPath(path), 0, 3, 0, 3, 0x00200000, 0);
         if (!file.IsInvalid) return file;
         int error = Marshal.GetLastWin32Error();
@@ -46,7 +46,7 @@ internal static class HostDiskResource
 
     private static SafeFileHandle OpenDirectory(string path, uint access, uint share)
     {
-        VmPurgeFileSafety.EnsureNoReparse(path);
+        ReparsePointSafety.EnsureNoReparse(path);
         var handle = CreateFileW(path, access, share, 0, 3,
             0x02200000 /* BACKUP_SEMANTICS | OPEN_REPARSE_POINT */, 0);
         try

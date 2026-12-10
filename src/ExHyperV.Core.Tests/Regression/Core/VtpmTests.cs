@@ -12,7 +12,7 @@ public sealed class VtpmTests
     [TestMethod]
     public void KeyRepairAndPolicyUseDifferentInterlocks()
     {
-        var shielded = new VmSecurityService.VmSecurityInfo(true, "", true, true, true);
+        var shielded = new VmSecurityInfo(true, "", true, true, true);
         foreach (var state in Enum.GetValues<VmState>())
         {
             Assert.AreEqual(state == VmState.PoweredOff, VmSecurityService.GetKeyChangeCondition(2, state).CanModify);

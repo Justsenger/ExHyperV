@@ -1,4 +1,5 @@
 using System.Management;
+using ExHyperV.Models;
 using ExHyperV.Tools;
 
 namespace ExHyperV.Services;

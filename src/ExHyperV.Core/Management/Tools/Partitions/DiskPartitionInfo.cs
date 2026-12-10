@@ -23,7 +23,7 @@ namespace ExHyperV.Models
         internal Guid ScannedVmId { get; set; }
         internal string ScannedDiskPath { get; set; } = string.Empty;
         internal bool ScannedPhysical { get; set; }
-        internal ExHyperV.Services.HostDiskSnapshot? ScannedDiskIdentity { get; set; }
+        internal HostDiskSnapshot? ScannedDiskIdentity { get; set; }
         /// <summary>扫描器按分区表位置分配的编号；GPT 条目和 MBR 主分区从 1 开始，MBR 逻辑分区从 5 开始。</summary>
         /// <fielddoc><meaning>分区在磁盘分区表中的编号。</meaning><values kind="format">GPT 条目和 MBR 主分区从 1 开始；MBR 逻辑分区从 5 开始。</values></fielddoc>
         public int PartitionNumber { get; }

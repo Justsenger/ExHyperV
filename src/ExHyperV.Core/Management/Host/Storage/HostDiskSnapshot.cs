@@ -1,6 +1,4 @@
-using ExHyperV.Tools;
-
-namespace ExHyperV.Services;
+namespace ExHyperV.Models;
 
 internal sealed record HostDiskSnapshot(int Number, string UniqueId, string SerialNumber, long SizeBytes,
     bool IsOffline, bool IsReadOnly, bool IsSystem, bool IsBoot)

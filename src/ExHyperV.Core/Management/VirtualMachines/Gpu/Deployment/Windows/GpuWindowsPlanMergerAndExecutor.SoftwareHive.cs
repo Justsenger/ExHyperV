@@ -1,0 +1,213 @@
+using System.Diagnostics;
+using System.IO;
+using Microsoft.Win32;
+
+namespace ExHyperV.Services;
+
+internal static partial class GpuWindowsPlanMergerAndExecutor
+{
+    internal static void ApplySoftwareHivePlan(
+        RegistryKey mountedSoftwareRoot,
+        string mountKeyName,
+        GpuWindowsMergedPlan plan,
+        bool ngxFilesVerifiedInGuest,
+        bool drsDirectoryPreparedInGuest = true,
+        int? guestBuildNumber = null)
+    {
+        // Win10（Build < 22000）的旧版 MFTEnumEx 不会按 CLSID 对 DisplayClass 与 SOFTWARE\Classes 去重，
+        // 若宿主 DisplayClass\MediaFoundation\Transforms\Categories 已声明同分类索引，开机时 dxgkrnl!CopyRegistryKeys
+        // 会自动将其镜像至客体 DisplayClass，此时仅保留 SOFTWARE\Classes 下的 CLSID 与 Transforms 元数据（供 CoCreateInstance/MFTGetInfo），
+        // 跳过（并清理升级残留的）重复 Categories 索引键，Win11（>= 22000）及 Build 未知路径保持零改动。
+        bool skipAdapterClassDuplicateCategories =
+            guestBuildNumber.HasValue &&
+            guestBuildNumber.Value < Win11MinWindowsBuild;
+
+        // 1. Media Foundation Hardware MFTs (physical Classes vs Classes\Wow6432Node — NEVER Wow6432Node\Classes!).
+        //    COM CLSID keys use braced {GUID}, whereas MediaFoundation\Transforms and Categories use bare GUIDs without braces.
+        foreach (GpuMftRegistrationSpec mft in plan.MftSpecs)
+        {
+            string classesPrefix = mft.View == GpuRegistryView.Wow64X86
+                ? @"Classes\Wow6432Node"
+                : "Classes";
+            Guid parsedClsid = Guid.Parse(mft.Clsid);
+            string bracedClsid = parsedClsid.ToString("B").ToUpperInvariant();
+            string bareClsid = parsedClsid.ToString("D");
+
+            using (var clsidKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                mountedSoftwareRoot,
+                mountKeyName,
+                $@"{classesPrefix}\CLSID\{bracedClsid}"))
+            {
+                clsidKey.SetValue(string.Empty, mft.FriendlyName, RegistryValueKind.String);
+            }
+
+            using (var inprocKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                mountedSoftwareRoot,
+                mountKeyName,
+                $@"{classesPrefix}\CLSID\{bracedClsid}\InprocServer32"))
+            {
+                inprocKey.SetValue(string.Empty, mft.GuestDllPath, RegistryValueKind.String);
+                if (!string.IsNullOrWhiteSpace(mft.ThreadingModel))
+                    inprocKey.SetValue("ThreadingModel", mft.ThreadingModel, RegistryValueKind.String);
+            }
+
+            using (var txKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                mountedSoftwareRoot,
+                mountKeyName,
+                $@"{classesPrefix}\MediaFoundation\Transforms\{bareClsid}"))
+            {
+                txKey.SetValue(string.Empty, mft.FriendlyName, RegistryValueKind.String);
+                if (mft.MftFlags.HasValue)
+                    txKey.SetValue("MFTFlags", mft.MftFlags.Value, RegistryValueKind.DWord);
+                if (mft.Attributes is { Length: > 0 } attrs)
+                    txKey.SetValue("Attributes", attrs, RegistryValueKind.Binary);
+                if (mft.InputTypes is { Length: > 0 } inputs)
+                    txKey.SetValue("InputTypes", inputs, RegistryValueKind.Binary);
+                if (mft.OutputTypes is { Length: > 0 } outputs)
+                    txKey.SetValue("OutputTypes", outputs, RegistryValueKind.Binary);
+            }
+
+            foreach (string categoryGuid in mft.CategoryGuids)
+            {
+                string bareCategory = Guid.Parse(categoryGuid).ToString("D");
+                string categorySubPath = $@"{classesPrefix}\MediaFoundation\Transforms\Categories\{bareCategory}";
+                if (skipAdapterClassDuplicateCategories &&
+                    mft.HasAdapterClassCategory &&
+                    mft.HasAdapterClassCategoryFor(categoryGuid))
+                {
+                    foreach (string duplicateMemberName in new[] { bareClsid, bracedClsid })
+                    {
+                        using var existingMember = SafeOfflineRegistry.OpenVerifiedSubKey(
+                            mountedSoftwareRoot,
+                            mountKeyName,
+                            $@"{categorySubPath}\{duplicateMemberName}",
+                            writable: false);
+                        if (existingMember == null)
+                            continue;
+                        using var categoryKey = SafeOfflineRegistry.OpenVerifiedSubKey(
+                            mountedSoftwareRoot,
+                            mountKeyName,
+                            categorySubPath,
+                            writable: true);
+                        categoryKey?.DeleteSubKeyTree(duplicateMemberName, throwOnMissingSubKey: false);
+                    }
+                    continue;
+                }
+
+                using var memberKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                    mountedSoftwareRoot,
+                    mountKeyName,
+                    $@"{categorySubPath}\{bareClsid}");
+            }
+        }
+
+        // 2. HardwareMFT policy: enable per view ONLY if corresponding MFT capability is present, preserving explicit 0.
+        foreach (GpuRegistryView view in new[] { GpuRegistryView.Native64, GpuRegistryView.Wow64X86 })
+        {
+            if (!plan.GuestCapabilities.SupportsRegistryView(view)) continue;
+            bool hasEncoders = plan.MftSpecs.Any(m => m.View == view && m.IsEncoder);
+            bool hasDecoders = plan.MftSpecs.Any(m => m.View == view && m.IsDecoder);
+            if (!hasEncoders && !hasDecoders) continue;
+
+            string hwMftPath = view == GpuRegistryView.Wow64X86
+                ? @"Wow6432Node\Microsoft\Windows Media Foundation\HardwareMFT"
+                : @"Microsoft\Windows Media Foundation\HardwareMFT";
+
+            using var hwMftKey = SafeOfflineRegistry.CreateVerifiedSubKey(mountedSoftwareRoot, mountKeyName, hwMftPath);
+            if (hasEncoders && hwMftKey.GetValue("EnableEncoders") == null)
+                hwMftKey.SetValue("EnableEncoders", 1, RegistryValueKind.DWord);
+            if (hasDecoders && hwMftKey.GetValue("EnableDecoders") == null)
+                hwMftKey.SetValue("EnableDecoders", 1, RegistryValueKind.DWord);
+        }
+
+        // 3. Khronos Vulkan Drivers & ImplicitLayers (preserve existing user enable/disable DWORD if already present).
+        foreach (GpuVulkanManifestSpec vk in plan.VulkanSpecs)
+        {
+            if (vk.IsVulkanSc && !vk.IsDriverIcd && !vk.IsImplicitLayer)
+            {
+                // Vulkan SC is an adapter-scoped manifest. It must not be promoted into
+                // the host-wide Khronos ICD/layer lists, which may contain third-party layers.
+                continue;
+            }
+            string khronosPrefix = vk.View == GpuRegistryView.Wow64X86 ? @"Wow6432Node\Khronos" : "Khronos";
+            if (vk.IsDriverIcd)
+            {
+                using var driversKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                    mountedSoftwareRoot,
+                    mountKeyName,
+                    $@"{khronosPrefix}\Vulkan\Drivers");
+                if (driversKey.GetValue(vk.GuestJsonPath) is not int)
+                    driversKey.SetValue(vk.GuestJsonPath, 0, RegistryValueKind.DWord);
+            }
+
+            if (vk.IsImplicitLayer)
+            {
+                using var layersKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                    mountedSoftwareRoot,
+                    mountKeyName,
+                    $@"{khronosPrefix}\Vulkan\ImplicitLayers");
+                if (layersKey.GetValue(vk.GuestJsonPath) is not int)
+                    layersKey.SetValue(vk.GuestJsonPath, 0, RegistryValueKind.DWord);
+            }
+        }
+
+        // 4. Khronos OpenCL Vendors (preserve existing user enable/disable DWORD if already present).
+        foreach (GpuOpenClIcdSpec ocl in plan.OpenClSpecs)
+        {
+            string khronosPrefix = ocl.View == GpuRegistryView.Wow64X86 ? @"Wow6432Node\Khronos" : "Khronos";
+            using var vendorsKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                mountedSoftwareRoot,
+                mountKeyName,
+                $@"{khronosPrefix}\OpenCL\Vendors");
+            if (vendorsKey.GetValue(ocl.GuestDllPath) is not int)
+                vendorsKey.SetValue(ocl.GuestDllPath, 0, RegistryValueKind.DWord);
+        }
+
+        // 5. NVIDIA NGXCore & DrsPath.
+        if (plan.NvidiaNgxSpec != null && ngxFilesVerifiedInGuest)
+        {
+            using var ngxKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                mountedSoftwareRoot,
+                mountKeyName,
+                @"NVIDIA Corporation\Global\NGXCore");
+            ngxKey.SetValue("FullPath", plan.NvidiaNgxSpec.GuestPackagePath, RegistryValueKind.String);
+            ngxKey.SetValue("Installed", 1, RegistryValueKind.DWord);
+        }
+
+        if (plan.NvidiaDrsSpec != null && drsDirectoryPreparedInGuest)
+        {
+            using var drsKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                mountedSoftwareRoot,
+                mountKeyName,
+                @"NVIDIA Corporation\Global\DrsPath");
+            drsKey.SetValue("NVDRS_GOLD_PATH", plan.NvidiaDrsSpec.GoldPath, RegistryValueKind.String);
+            drsKey.SetValue("NVDRS_PATH", plan.NvidiaDrsSpec.DrsDataPath, RegistryValueKind.String);
+        }
+
+        // 6. Intel Media Delivery Framework (CM Runtime) DriverStorePath under Classes\[Wow6432Node\]CLSID\{EB3C4B33-...}\MDF.
+        if (plan.IntelMdfSpecs is { Count: > 0 })
+        {
+            const string mdfClsidSubPath = @"CLSID\{EB3C4B33-C93C-4A5C-91DE-43FDB945FF80}\MDF";
+            foreach (GpuIntelMdfSpec mdf in plan.IntelMdfSpecs)
+            {
+                if (!plan.GuestCapabilities.SupportsRegistryView(mdf.View)) continue;
+                string classesPrefix = mdf.View == GpuRegistryView.Wow64X86
+                    ? @"Classes\Wow6432Node"
+                    : "Classes";
+                using var mdfKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                    mountedSoftwareRoot,
+                    mountKeyName,
+                    $@"{classesPrefix}\{mdfClsidSubPath}");
+                mdfKey.SetValue("DriverStorePath", mdf.GuestPackagePath, RegistryValueKind.String);
+            }
+        }
+    }
+
+    internal static bool HasSoftwareCustomizations(GpuWindowsMergedPlan plan) =>
+        plan.MftSpecs.Count > 0 ||
+        plan.VulkanSpecs.Count > 0 ||
+        plan.OpenClSpecs.Count > 0 ||
+        plan.NvidiaNgxSpec != null ||
+        plan.NvidiaDrsSpec != null ||
+        plan.IntelMdfSpecs is { Count: > 0 };
+}

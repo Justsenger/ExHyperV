@@ -62,7 +62,7 @@ internal sealed class HostStateJournal : IAsyncDisposable
         var state = await WindowsTestCommand.RunAsync("$s=powercfg /getactivescheme; if($LASTEXITCODE){throw $s}; [regex]::Match(($s -join ' '),'[0-9a-fA-F-]{36}').Value|ConvertTo-Json");
         Add(new("power", "", "", state));
     }
-    internal async Task DiskAsync(ExHyperV.Services.HostDiskReference disk)
+    internal async Task DiskAsync(ExHyperV.Models.HostDiskReference disk)
     {
         var original = await WindowsTestCommand.RunAsync("""
             $d=Get-Disk -Number $a.Number

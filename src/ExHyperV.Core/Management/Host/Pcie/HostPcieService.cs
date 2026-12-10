@@ -175,6 +175,24 @@ namespace ExHyperV.Services
     /// <remarks>变更需要管理员、Hyper-V 和设备管理权限，可能关闭 VM、禁用宿主设备或改变设备归属。交互式操作优先使用 PcieAssignmentSession 获取确认步骤。</remarks>
     public static class HostPcieService
     {
+        internal static PcieAssignmentTarget FromInternalStatus(string status)
+        {
+            string normalized = NormalizeAssignmentStatus(status);
+            if (normalized == HostKey) return PcieAssignmentTarget.Host;
+            if (normalized == DismountedKey || string.IsNullOrWhiteSpace(normalized)) return PcieAssignmentTarget.Unassigned;
+            if (!Guid.TryParse(normalized, out var id) || id == Guid.Empty)
+                throw new ArgumentException(SR.Pcie_VmTargetMustBeGuid, nameof(status));
+            return PcieAssignmentTarget.ForVirtualMachine(id);
+        }
+
+        internal static string ToInternalStatus(PcieAssignmentTarget target) => target.Kind switch
+        {
+            PcieAssignmentKind.Host => HostKey,
+            PcieAssignmentKind.Unassigned => DismountedKey,
+            PcieAssignmentKind.VirtualMachine => target.VirtualMachineId!.Value.ToString("D"),
+            _ => throw new InvalidOperationException(SR.Pcie_AssignmentTargetUnknown)
+        };
+
         // 字符串标记仅供内部执行流程使用；公开契约由 PcieAssignmentTarget 表示归属。
         // 内部入口仍归一化旧版本产生的中英文标识文本。
         /// <summary>表示设备归属宿主的固定标识。</summary>
@@ -196,7 +214,7 @@ namespace ExHyperV.Services
             ArgumentNullException.ThrowIfNull(target);
             if (target.Kind == PcieAssignmentKind.Unassigned)
                 throw new ArgumentException(SR.Pcie_AssignmentTargetCannotBeUnassigned, nameof(target));
-            return target.ToInternalStatus();
+            return ToInternalStatus(target);
         }
 
         /// <summary>将设备分配身份转换为本地化显示文本，不用于反向识别身份。</summary>
@@ -544,7 +562,7 @@ namespace ExHyperV.Services
                         var result = assignments[i];
                         if (!result.HasData)
                             return ApiResponse<PcieHostInfo>.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
-                        string target = vmTargets[i].ToInternalStatus();
+                        string target = ToInternalStatus(vmTargets[i]);
                         foreach (var id in result.Data)
                         {
                             if (requireCompleteAssignments && vmDeviceAssignments.TryGetValue(id, out var owner)
@@ -586,8 +604,8 @@ namespace ExHyperV.Services
                             FriendlyName = string.IsNullOrWhiteSpace(pciDev.FriendlyName)
                                 ? entry.InstanceId
                                 : pciDev.FriendlyName,
-                            Assignment = vmTargets.FirstOrDefault(target => target.ToInternalStatus() == entry.Status)
-                                ?? PcieAssignmentTarget.FromInternalStatus(entry.Status),
+                            Assignment = vmTargets.FirstOrDefault(target => ToInternalStatus(target) == entry.Status)
+                                ?? FromInternalStatus(entry.Status),
                             ClassType = classType,
                             DisplayClassType = classType,
                             IncludedDevices = includedDevices,
@@ -1000,7 +1018,7 @@ namespace ExHyperV.Services
         {
             string targetKey = GetAssignmentTargetKey(target);
             ArgumentNullException.ThrowIfNull(current);
-            return ExecutePCIeOperationAsync(targetKey, current.ToInternalStatus(), instanceId, path, progress);
+            return ExecutePCIeOperationAsync(targetKey, ToInternalStatus(current), instanceId, path, progress);
         }
 
         internal static ApiResponse ValidateAssignmentKeys(string targetKey, string currentKey)
@@ -1068,7 +1086,7 @@ namespace ExHyperV.Services
                     kind: matches.Length == 0 ? ApiErrorKind.NotFound : ApiErrorKind.AmbiguousTarget);
             var match = matches[0];
             if (!string.Equals(match.Path, path, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(match.Status, currentKey, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(ToInternalStatus(match.Assignment), currentKey, StringComparison.OrdinalIgnoreCase)
                 || entries.Count(device => string.Equals(device.Path, path, StringComparison.OrdinalIgnoreCase)) != 1)
                 return ApiResponse.Fail(SR.Pcie_DeviceLocationOrOwnerChanged, kind: ApiErrorKind.Conflict);
             return ApiResponse.Ok();

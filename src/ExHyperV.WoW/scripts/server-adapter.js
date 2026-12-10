@@ -3312,7 +3312,7 @@ export function createServerAdapter(hooks = {}) {
     if (adapterState.mode !== 'live' || !client.isConnected) return false;
     switch (action) {
       case 'scheduler':
-        await client.call('M:ExHyperV.Services.HyperVSchedulerService.SetSchedulerTypeAsync(ExHyperV.Services.HyperVSchedulerType)', {
+        await client.call('M:ExHyperV.Services.HyperVSchedulerService.SetSchedulerTypeAsync(ExHyperV.Models.HyperVSchedulerType)', {
           type: payload.type
         });
         break;
@@ -4912,7 +4912,7 @@ export function createServerAdapter(hooks = {}) {
     const diskNum = typeof diskNumberOrDisk === 'number' ? diskNumberOrDisk : Number(diskNumberOrDisk?.number ?? 0);
     const ref = await client.call('M:ExHyperV.Services.HostDiskService.GetDiskReferenceAsync(System.Int32)', { diskNumber: diskNum });
     await client.call(
-      'M:ExHyperV.Services.HostDiskService.SetDiskOfflineStatusAsync(ExHyperV.Services.HostDiskReference,System.Boolean)',
+      'M:ExHyperV.Services.HostDiskService.SetDiskOfflineStatusAsync(ExHyperV.Models.HostDiskReference,System.Boolean)',
       { disk: ref, isOffline: Boolean(isOffline) }
     );
     await refreshHostSnapshot();
@@ -5284,10 +5284,10 @@ export function createServerAdapter(hooks = {}) {
   async function createPcieAssignmentSession({ device, allDevices = [], targetKind = 'vm', targetVmId = null, targetVmName = null } = {}) {
     let targetObj = null;
     if (targetKind === 'host') {
-      targetObj = await client.getProp('P:ExHyperV.Services.PcieAssignmentTarget.Host');
+      targetObj = await client.getProp('P:ExHyperV.Models.PcieAssignmentTarget.Host');
     } else if (targetKind === 'vm' && targetVmId) {
       targetObj = await client.call(
-        'M:ExHyperV.Services.PcieAssignmentTarget.ForVirtualMachine(System.Guid,System.String)',
+        'M:ExHyperV.Models.PcieAssignmentTarget.ForVirtualMachine(System.Guid,System.String)',
         { virtualMachineId: targetVmId, displayName: targetVmName || targetVmId },
         { raw: true }
       );
@@ -5298,7 +5298,7 @@ export function createServerAdapter(hooks = {}) {
     const rawDevices = (allDevices || []).map((d) => rawArg(d));
     const sessionRaw = await withPinnedHandles({ device: rawDevice, devices: rawDevices }, () =>
       client.call(
-        'M:ExHyperV.Services.PcieAssignmentSession.#ctor(ExHyperV.Models.PcieDeviceInfo,System.Collections.Generic.IEnumerable{ExHyperV.Models.PcieDeviceInfo},ExHyperV.Services.PcieAssignmentTarget)',
+        'M:ExHyperV.Services.PcieAssignmentSession.#ctor(ExHyperV.Models.PcieDeviceInfo,System.Collections.Generic.IEnumerable{ExHyperV.Models.PcieDeviceInfo},ExHyperV.Models.PcieAssignmentTarget)',
         {
           device: rawDevice,
           devices: rawDevices,

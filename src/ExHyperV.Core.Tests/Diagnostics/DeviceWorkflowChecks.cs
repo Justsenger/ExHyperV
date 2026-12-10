@@ -17,7 +17,7 @@ internal static class DeviceWorkflowChecks
     private static PcieDeviceInfo Device(string id, string type = "Display", string? status = null, string? path = null) => new()
     {
         InstanceId = id, FriendlyName = id, ClassType = type,
-        Status = status ?? HostPcieService.HostKey, Path = path ?? "PCIROOT(0)#PCI(0600)#PCI(0000)"
+        Assignment = HostPcieService.FromInternalStatus(status ?? HostPcieService.HostKey), Path = path ?? "PCIROOT(0)#PCI(0600)#PCI(0000)"
     };
 
     private static async Task CheckPcieAsync(Action<bool, string> check)

@@ -143,7 +143,7 @@ internal static class WorkflowSessionApiCases
 
     private static async Task PcieAsync(CatalogTest p, ApiCaseContext c)
     {
-        Guid id = Guid.NewGuid(); var device = new PcieDeviceInfo { InstanceId = "fixture", FriendlyName = "fixture", ClassType = "Display", Status = HostPcieService.HostKey, Path = "PCIROOT(0)#PCI(0600)#PCI(0000)" };
+        Guid id = Guid.NewGuid(); var device = new PcieDeviceInfo { InstanceId = "fixture", FriendlyName = "fixture", ClassType = "Display", Assignment = PcieAssignmentTarget.Host, Path = "PCIROOT(0)#PCI(0600)#PCI(0000)" };
         if (p.Api.StartsWith("PcieAssignmentSession."))
         {
             if (p.Api.Contains("构造")) { var created = c.Call(() => new PcieAssignmentSession(device, [device], PcieAssignmentTarget.ForVirtualMachine(id, "fixture"))); c.Equal(PcieAssignmentStep.Ready, created.State.Step, "分配初始阶段"); return; }
@@ -155,7 +155,7 @@ internal static class WorkflowSessionApiCases
             c.Equal(approve ? PcieAssignmentStep.Completed : PcieAssignmentStep.Cancelled, state.Step, "分配终态"); int calls = backend.Calls.Count; await c.CallAsync(() => session.AdvanceAsync()); c.Equal(calls, backend.Calls.Count, "终态再次推进保持调用数");
             if (approve)
             {
-                device = new PcieDeviceInfo { InstanceId = "fixture", FriendlyName = "fixture", ClassType = "HDC", Status = HostPcieService.HostKey, Path = "PCIROOT(0)#PCI(0600)#PCI(0000)" }; backend = new() { Disks = [new(3, "fixture-disk", false, false, false)] }; session = new(device, [device], id.ToString(), backend.Create());
+                device = new PcieDeviceInfo { InstanceId = "fixture", FriendlyName = "fixture", ClassType = "HDC", Assignment = PcieAssignmentTarget.Host, Path = "PCIROOT(0)#PCI(0600)#PCI(0000)" }; backend = new() { Disks = [new(3, "fixture-disk", false, false, false)] }; session = new(device, [device], id.ToString(), backend.Create());
                 state = await c.CallAsync(() => session.AdvanceAsync()); c.Equal(PcieAssignmentStep.ConfirmOfflineDisks, state.Step, "关联磁盘确认"); state = await c.CallAsync(() => session.AdvanceAsync(new(state.RequestId!.Value, true))); c.Equal(PcieAssignmentStep.Completed, state.Step, "磁盘分配完成"); c.Require(backend.Calls.IndexOf("disk:3:True") < backend.Calls.IndexOf("execute:fixture"), "先脱机后分配");
             }
             return;

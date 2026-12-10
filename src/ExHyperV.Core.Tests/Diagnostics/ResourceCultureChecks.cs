@@ -111,18 +111,18 @@ internal static class ResourceCultureChecks
                     return Task.FromResult(ApiResponse.Ok());
                 },
                 _ => Task.CompletedTask);
-            var gpu = new PcieDeviceInfo { InstanceId = "gpu", FriendlyName = "GPU", ClassType = "Display", Status = oldHost };
+            var gpu = new PcieDeviceInfo { InstanceId = "gpu", FriendlyName = "GPU", ClassType = "Display", Assignment = HostPcieService.FromInternalStatus(oldHost) };
             var state = await new PcieAssignmentSession(gpu, [gpu], "11111111-1111-1111-1111-111111111111", backend).AdvanceAsync();
             check(state.Step == PcieAssignmentStep.ConfirmLastGpu && executed.Count == 0,
                 "legacy PCIe host snapshot retains last-GPU confirmation after language changes: " + originalLanguage);
 
-            var detached = new PcieDeviceInfo { InstanceId = "detached", ClassType = "Media", Status = oldDismounted };
+            var detached = new PcieDeviceInfo { InstanceId = "detached", ClassType = "Media", Assignment = HostPcieService.FromInternalStatus(oldDismounted) };
             state = await new PcieAssignmentSession(detached, [detached], oldHost, backend).AdvanceAsync();
             check(state.Step == PcieAssignmentStep.Completed && executed.SequenceEqual([(hostKey, dismountedKey)]),
                 "legacy PCIe detached snapshot and host target reach execution as stable identities: " + originalLanguage);
 
-            gpu = new PcieDeviceInfo { InstanceId = "gpu", FriendlyName = "GPU", ClassType = "Display", Status = "22222222-2222-2222-2222-222222222222", Path = "PCIROOT(0)#PCI(0600)#PCI(0000)" };
-            var companion = new PcieDeviceInfo { InstanceId = "audio", FriendlyName = "Audio", ClassType = "Media", Status = "22222222-2222-2222-2222-222222222222", Path = "PCIROOT(0)#PCI(0600)#PCI(0001)" };
+            gpu = new PcieDeviceInfo { InstanceId = "gpu", FriendlyName = "GPU", ClassType = "Display", Assignment = HostPcieService.FromInternalStatus("22222222-2222-2222-2222-222222222222"), Path = "PCIROOT(0)#PCI(0600)#PCI(0000)" };
+            var companion = new PcieDeviceInfo { InstanceId = "audio", FriendlyName = "Audio", ClassType = "Media", Assignment = HostPcieService.FromInternalStatus("22222222-2222-2222-2222-222222222222"), Path = "PCIROOT(0)#PCI(0600)#PCI(0001)" };
             state = await new PcieAssignmentSession(gpu, [gpu, companion], oldHost, backend).AdvanceAsync();
             check(state.Step == PcieAssignmentStep.ConfirmCompanions &&
                 state.Message == string.Format(R.PCIePage_Msg_CompanionDevice, "GPU", "• Audio", R.Host),

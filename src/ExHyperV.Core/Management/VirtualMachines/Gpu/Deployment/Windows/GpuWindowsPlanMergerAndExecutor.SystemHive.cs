@@ -1,0 +1,207 @@
+using System.Diagnostics;
+using System.ComponentModel;
+using System.IO;
+using Microsoft.Win32;
+
+namespace ExHyperV.Services;
+
+internal static partial class GpuWindowsPlanMergerAndExecutor
+{
+    internal static int ApplySystemHivePlan(
+        RegistryKey mountedSystemRoot,
+        string mountKeyName,
+        GpuWindowsMergedPlan plan,
+        Action<string>? onWarning = null)
+    {
+        int vgpuMetadataUpdatedSlots = 0;
+        IReadOnlyCollection<string> controlSets = GetOfflineControlSetNames(mountedSystemRoot, mountKeyName);
+        string currentControlSet = GetOfflineCurrentControlSetName(mountedSystemRoot, mountKeyName);
+
+        void HandleVendorSystemWarning(string message)
+        {
+            if (onWarning != null)
+            {
+                onWarning(SR.Gpu_RegistryEnhancementWarning(message));
+            }
+            else
+            {
+                throw new InvalidOperationException(message);
+            }
+        }
+
+        // 1. Apply NVIDIA kernel bootstrap independently so an Intel slot mismatch never blocks NVIDIA's boot service.
+        if (plan.NvidiaServiceSpec != null)
+        {
+            bool nvidiaCanApply = true;
+            foreach (string cs in controlSets)
+            {
+                using var existingSvc = SafeOfflineRegistry.OpenVerifiedSubKey(
+                    mountedSystemRoot,
+                    mountKeyName,
+                    $@"{cs}\Services\nvlddmkm",
+                    writable: false);
+                if (existingSvc != null)
+                {
+                    string existingImage = existingSvc.GetValue("ImagePath", null, RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString() ?? string.Empty;
+                    if (!string.IsNullOrWhiteSpace(existingImage) &&
+                        !existingImage.EndsWith("nvlddmkm.sys", StringComparison.OrdinalIgnoreCase))
+                    {
+                        nvidiaCanApply = false;
+                        HandleVendorSystemWarning(SR.Gpu_NvidiaServiceKeyOccupiedByOtherDriver(cs,existingImage));
+                        break;
+                    }
+                }
+            }
+
+            if (nvidiaCanApply)
+            {
+                foreach (string cs in controlSets)
+                {
+                    using var svcKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                        mountedSystemRoot,
+                        mountKeyName,
+                        $@"{cs}\Services\nvlddmkm");
+
+                    foreach (GpuRegistryValueSpec val in plan.NvidiaServiceSpec.Values)
+                    {
+                        svcKey.SetValue(val.Name, val.ToRegistryObject(), val.ToRegistryValueKind());
+                    }
+                    foreach (GpuNvidiaServiceSubkeySpec subkey in plan.NvidiaServiceSpec.Subkeys ?? Array.Empty<GpuNvidiaServiceSubkeySpec>())
+                    {
+                        using var child = SafeOfflineRegistry.CreateVerifiedSubKey(
+                            mountedSystemRoot, mountKeyName, $@"{cs}\Services\nvlddmkm\{subkey.RelativePath}");
+                        foreach (GpuRegistryValueSpec val in subkey.Values)
+                            child.SetValue(val.Name, val.ToRegistryObject(), val.ToRegistryValueKind());
+                    }
+
+                    // Only remove bare-metal DCH marker DCHUVen in active control set.
+                    if (cs.Equals(currentControlSet, StringComparison.OrdinalIgnoreCase) &&
+                        svcKey.GetValue("DCHUVen") != null)
+                    {
+                        svcKey.DeleteValue("DCHUVen", throwOnMissingValue: false);
+                    }
+                }
+            }
+        }
+
+        if (plan.IntelRuntimeSpecs.Count > 0)
+        {
+        var driverPaths = plan.IntelRuntimeSpecs
+            .Select(spec => spec.LevelZeroDriverPath?.Trim())
+            .OfType<string>()
+            .Where(path => path.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var existingControlSets = mountedSystemRoot.GetSubKeyNames()
+            .Where(name => name.Length == "ControlSet000".Length &&
+                name.StartsWith("ControlSet", StringComparison.OrdinalIgnoreCase) && name.TakeLast(3).All(char.IsAsciiDigit));
+        foreach (string cs in controlSets.Union(existingControlSets, StringComparer.OrdinalIgnoreCase))
+        {
+            bool isCurrentCs = cs.Equals(currentControlSet, StringComparison.OrdinalIgnoreCase);
+            string classRoot = $@"{cs}\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}";
+            if (driverPaths.Length > 0)
+            {
+                using var environment = SafeOfflineRegistry.CreateVerifiedSubKey(
+                    mountedSystemRoot, mountKeyName, $@"{cs}\Control\Session Manager\Environment");
+                const string variable = "ZE_ENABLE_ALT_DRIVERS";
+                string existing = environment.GetValue(variable, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? "";
+                var customPaths = existing.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                    .Where(path => !IsHostDriverStoreIntelDriver(path));
+                environment.SetValue(variable, string.Join(",", customPaths.Union(driverPaths, StringComparer.OrdinalIgnoreCase)), RegistryValueKind.String);
+                WriteLevelZeroDisplayPaths(mountedSystemRoot, mountKeyName, classRoot, plan.IntelRuntimeSpecs, driverPaths[0]);
+            }
+
+            // The compute runtime reads the host-projected display-class slot even in a headless guest.
+            // Never overwrite UserModeDriverName* / UserModeDriverCompiler* on synthetic Hyper-V Video or RdpIdd slots.
+            foreach (GpuIntelRuntimeSpec intelSpec in plan.IntelRuntimeSpecs)
+            {
+                bool skipSyntheticDisplayUmd = false;
+                using (var existingRuntimeKey = SafeOfflineRegistry.OpenVerifiedSubKey(
+                    mountedSystemRoot,
+                    mountKeyName,
+                    $@"{classRoot}\{intelSpec.DisplayClassSubKeyName}",
+                    writable: false))
+                {
+                    if (existingRuntimeKey != null)
+                    {
+                        if (!IsCompatibleIntelRuntimeTarget(existingRuntimeKey))
+                        {
+                            string conflictMsg = SR.Gpu_IntelDisplaySubkeyOwnedByOtherDriver(cs,intelSpec.DisplayClassSubKeyName);
+                            if (isCurrentCs)
+                                HandleVendorSystemWarning(conflictMsg);
+                            else
+                                onWarning?.Invoke(SR.Gpu_RegistryEnhancementWarning(conflictMsg));
+                            continue;
+                        }
+
+                        skipSyntheticDisplayUmd = IsSyntheticNonRenderDisplaySlot(existingRuntimeKey);
+                    }
+                }
+
+                using (var runtimeKey = SafeOfflineRegistry.CreateVerifiedSubKey(
+                    mountedSystemRoot,
+                    mountKeyName,
+                    $@"{classRoot}\{intelSpec.DisplayClassSubKeyName}"))
+                {
+                    foreach (GpuRegistryValueSpec val in intelSpec.RuntimeValues)
+                    {
+                        if (skipSyntheticDisplayUmd && IsIntelUserModeDriverEntryValueName(val.Name))
+                            continue;
+                        runtimeKey.SetValue(val.Name, val.ToRegistryObject(), val.ToRegistryValueKind());
+                    }
+                }
+            }
+        }
+        }
+
+        ApplyVgpuDriverMetadata(mountedSystemRoot, mountKeyName, controlSets, currentControlSet, plan.VgpuMetadataSpecs, onWarning, ref vgpuMetadataUpdatedSlots);
+        return vgpuMetadataUpdatedSlots;
+    }
+
+    internal static bool HasSystemCustomizations(GpuWindowsMergedPlan plan) =>
+        plan.NvidiaServiceSpec != null ||
+        plan.IntelRuntimeSpecs.Count > 0 ||
+        (plan.VgpuMetadataSpecs?.Count ?? 0) > 0;
+
+    private static IReadOnlyCollection<string> GetExistingOfflineControlSetNames(RegistryKey mountedSystemRoot, string mountKeyName)
+    {
+        string current = GetOfflineCurrentControlSetName(mountedSystemRoot, mountKeyName);
+        IReadOnlyCollection<string> candidates = GetOfflineControlSetNames(mountedSystemRoot, mountKeyName);
+        var existing = new List<string>(candidates.Count);
+        foreach (string candidate in candidates)
+        {
+            using var csKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, candidate, writable: false);
+            if (csKey != null)
+                existing.Add(candidate);
+        }
+
+        // 仅更新离线 Hive 中真实存在的 ControlSet，避免为尚未生成的 LastKnownGood/Default 凭空创建空壳 ControlSet；
+        // 若 Hive 连 Current 自身都尚未创建（如极简测试 Hive），保底返回 Current。
+        return existing.Count > 0 ? existing : new[] { current };
+    }
+
+    private static IReadOnlyCollection<string> GetOfflineControlSetNames(RegistryKey mountedSystemRoot, string mountKeyName)
+    {
+        var controlSets = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            GetOfflineCurrentControlSetName(mountedSystemRoot, mountKeyName)
+        };
+
+        using var selectKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, "Select", writable: false);
+        foreach (string valueName in new[] { "Default", "LastKnownGood" })
+        {
+            if (selectKey?.GetValue(valueName) is int num && num > 0)
+                controlSets.Add($"ControlSet{num:D3}");
+        }
+
+        return controlSets.ToArray();
+    }
+
+    internal static string GetOfflineCurrentControlSetName(RegistryKey mountedSystemRoot, string mountKeyName)
+    {
+        using var selectKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, "Select", writable: false);
+        return selectKey?.GetValue("Current") is int num && num > 0
+            ? $"ControlSet{num:D3}"
+            : "ControlSet001";
+    }
+}

@@ -293,7 +293,7 @@ public sealed class ModificationConditionTests
             Assert.AreEqual(state is VmState.PoweredOff or VmState.Running, VmBootService.GetBootOrderModificationCondition(2, state).CanModify, $"gen2/{state}");
             Assert.AreEqual(ApiErrorKind.Unsupported, VmBootService.GetBootOrderModificationCondition(0, state).ErrorKind, $"gen0/{state}");
         }
-        var security = new VmSecurityService.VmSecurityInfo(false, "", false, false, false);
+        var security = new VmSecurityInfo(false, "", false, false, false);
         var condition = VmSecurityService.GetModificationCondition(2, VmState.PoweredOff, security, VmSecurityService.Setting.Encryption);
         Assert.IsTrue(condition.CanModify);
         Assert.IsNull(condition.RequiredState);

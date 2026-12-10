@@ -30,7 +30,7 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
     private readonly Grid shieldLabel;
     private readonly SettingInfoButton shieldInfo;
 
-    private VmSecurityService.VmSecurityInfo? applied;
+    private VmSecurityInfo? applied;
     private string appliedSbSelection = OffValue;
 
     protected override bool CanRevalidateOnFocus => true;

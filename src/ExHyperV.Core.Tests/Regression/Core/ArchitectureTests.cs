@@ -8,6 +8,9 @@ using System.Runtime.CompilerServices;
 using System.Reflection;
 using System.IO.Compression;
 using ExHyperV.Services;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ExHyperV.Core.Tests;
@@ -135,6 +138,64 @@ public sealed class ArchitectureTests
             "A console package must contain the Core native entry library.");
         Assert.IsTrue(archive.Entries.All(e => !Path.IsPathRooted(e.FullName) && !e.FullName.Split('/', '\\').Contains("..")),
             "Package paths must stay within their extraction directory.");
+    }
+
+    [TestMethod]
+    public void ManagementModelsAndVmcx_DoNotDependOnServices()
+    {
+        string root = FindRepositoryRoot();
+        string coreRoot = Path.Combine(root, "src", "ExHyperV.Core");
+        string management = Path.Combine(coreRoot, "Management");
+        string common = Path.Combine(coreRoot, "Common");
+        string contractsGenerator = Path.Combine(coreRoot, "Contracts", "Generator") + Path.DirectorySeparatorChar;
+        var violations = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(coreRoot, "*.cs", SearchOption.AllDirectories))
+        {
+            if (file.StartsWith(contractsGenerator, StringComparison.OrdinalIgnoreCase))
+                continue;
+            bool inManagement = file.StartsWith(management + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            bool inCommon = file.StartsWith(common + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(file), path: file);
+            var nodes = tree.GetRoot().DescendantNodes().ToArray();
+            bool isLowerLayer = nodes.OfType<BaseNamespaceDeclarationSyntax>().Select(NamespaceName).Any(name =>
+                name is "ExHyperV.Models" or "ExHyperV.Vmcx"
+                || name.StartsWith("ExHyperV.Models.", StringComparison.Ordinal)
+                || name.StartsWith("ExHyperV.Vmcx.", StringComparison.Ordinal)
+                || (inCommon && (name is "ExHyperV.Tools" || name.StartsWith("ExHyperV.Tools.", StringComparison.Ordinal))));
+            if (!inManagement && !isLowerLayer)
+                continue;
+
+            foreach (var directive in nodes.OfType<UsingDirectiveSyntax>())
+            {
+                if (directive.Name is { } name && IsServicesNamespace(name))
+                    Report(directive, "Services namespace import");
+            }
+
+            if (!isLowerLayer)
+                continue;
+
+            foreach (var node in nodes)
+            {
+                if ((node is QualifiedNameSyntax { Right.Identifier.ValueText: "Services" }
+                     or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Services" }) && IsServicesNamespace(node)
+                    || node is QualifiedNameSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "Services" } }
+                        or MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.ValueText: "Services" } })
+                    Report(node, "Services reference in lower-layer code");
+            }
+
+            void Report(SyntaxNode node, string issue)
+            {
+                int line = tree.GetLineSpan(node.Span).StartLinePosition.Line + 1;
+                violations.Add($"{Path.GetRelativePath(root, file)}({line}) {issue}");
+            }
+        }
+
+        Assert.IsEmpty(violations, string.Join(Environment.NewLine, violations));
+
+        static string SyntaxName(SyntaxNode node) => string.Concat(node.DescendantTokens().Select(token => token.ValueText));
+        static bool IsServicesNamespace(SyntaxNode node) => SyntaxName(node) is "ExHyperV.Services" or "global::ExHyperV.Services";
+        static string NamespaceName(BaseNamespaceDeclarationSyntax declaration) => string.Join('.',
+            declaration.AncestorsAndSelf().OfType<BaseNamespaceDeclarationSyntax>().Reverse().Select(part => SyntaxName(part.Name)));
     }
 
     [TestMethod]

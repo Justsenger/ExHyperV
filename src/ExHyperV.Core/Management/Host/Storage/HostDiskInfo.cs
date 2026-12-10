@@ -6,9 +6,9 @@ namespace ExHyperV.Models
         /// <summary>该磁盘的身份摘要，用于后续联机、只读和分区盘符修改。</summary>
         /// <fielddoc>
         /// <meaning>该磁盘的身份摘要，用于后续联机、只读和分区盘符修改。</meaning>
-        /// <references><see cref="Services.HostDiskReference"/>。</references>
+        /// <references><see cref="HostDiskReference"/>。</references>
         /// </fielddoc>
-        public Services.HostDiskReference Reference => new(Number, UniqueId, SerialNumber, SizeBytes);
+        public HostDiskReference Reference => new(Number, UniqueId, SerialNumber, SizeBytes);
         /// <summary>Windows 为该磁盘分配的编号。</summary>
         /// <fielddoc>
         /// <meaning>Windows 为该磁盘分配的编号。</meaning>

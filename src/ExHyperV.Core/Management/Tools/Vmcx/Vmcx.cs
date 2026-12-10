@@ -1,4 +1,3 @@
-using ExHyperV.Services;
 using ExHyperV.Tools;
 // VMCX 配置工具：文档模型、编辑流程及 VmDataStore 原生接口。
 using ExHyperV.Vmcx.Internal;
@@ -1538,7 +1537,7 @@ namespace ExHyperV.Vmcx.Internal
     {
         internal static FileStream OpenSource(string path)
         {
-            VmPurgeFileSafety.EnsureNoReparseAncestors(path);
+            ReparsePointSafety.EnsureNoReparseAncestors(path);
             // Repeated hashes must read the file again when another handle can write to it.
             return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 1);
         }
@@ -1560,7 +1559,7 @@ namespace ExHyperV.Vmcx.Internal
 
         internal static void VerifyPathIdentity(string path, string identity, string error)
         {
-            VmPurgeFileSafety.EnsureNoReparseAncestors(path);
+            ReparsePointSafety.EnsureNoReparseAncestors(path);
             if (HostDiskResource.Image(path) != identity) throw new IOException(error);
         }
 

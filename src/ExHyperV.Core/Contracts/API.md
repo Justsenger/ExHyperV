@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 12ec879cfc7ae0b795d2399d4563a0e25d413a2805bddee088d14f7619a1b2df -->
+<!-- source-sha256: 1446a7d82b800dbeb2af51525d038187456621fd6e074f0872db472e13624b2a -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -854,16 +854,16 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
+| [` PcieAssignmentKind `](#api-4ed3f721a2815663) | ` ExHyperV.Models ` | PCIe 设备当前归属或分配目标的种类。 |
+| [` PcieAssignmentTarget `](#api-fe8aa8e3a41ef0fc) | ` ExHyperV.Models ` | PCIe 设备的归属身份，不使用本地化文字或内部字符串标记表示宿主与未分配状态。 |
 | [` VmPcieDeviceSetting `](#api-75dcd2fafb7a6260) | ` ExHyperV.Models ` | 单个已分配 PCIe 设备的身份和来宾模式设置；编辑 GuestMode 后由服务应用，AppliedGuestMode 保存已应用值。 |
 | [` VmPcieGuestMode `](#api-6870c8b5d182ab07) | ` ExHyperV.Models ` | 来宾访问 PCIe 设备的呈现模式。 |
 | [` VmPcieSettings `](#api-0ee78ad274e05163) | ` ExHyperV.Models ` | 虚拟机 PCIe 系统设置及已分配设备的查询结果。 |
 | [` PcieAssignmentDecision `](#api-c531bbc4afdd18f2) | ` ExHyperV.Services ` | 本次 PCIe 确认请求的决定。 |
 | [` PcieAssignmentError `](#api-d16e33c86a21492c) | ` ExHyperV.Services ` | PCIe 分配流程失败所在的阶段；具体细节见状态消息。 |
-| [` PcieAssignmentKind `](#api-a51fd65e89867236) | ` ExHyperV.Services ` | PCIe 设备当前归属或分配目标的种类。 |
 | [` PcieAssignmentSession `](#api-0bba6ca7be99b19a) | ` ExHyperV.Services ` | 保存一次 PCIe 分配的检查、确认和执行状态，供界面或其他调用方逐步驱动。 |
 | [` PcieAssignmentState `](#api-56f294436caf98bb) | ` ExHyperV.Services ` | PCIe 分配流程的不可变状态视图。 |
 | [` PcieAssignmentStep `](#api-aeb7200a2284716c) | ` ExHyperV.Services ` | PCIe 分配流程当前执行或确认步骤。 |
-| [` PcieAssignmentTarget `](#api-dbd5c750f9191760) | ` ExHyperV.Services ` | PCIe 设备的归属身份，不使用本地化文字或内部字符串标记表示宿主与未分配状态。 |
 | [` VmPcieChangeKind `](#api-a94b7e1622e15e00) | ` ExHyperV.Services ` | 本次 PCIe 修改的目标类型。 |
 | [` VmPcieChangeResult `](#api-c1479126dc2f9102) | ` ExHyperV.Services ` | PCIe 一次修改的取消标记和底层执行响应。 |
 | [` VmPcieChangeSession `](#api-40f4032888198ce8) | ` ExHyperV.Services ` | 保存一次 PCIe 修改的输入、永久开启模拟确认要求和执行结果。 |
@@ -893,12 +893,12 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
+| [` VmSecurityInfo `](#api-6abdb43ee300e7b0) | ` ExHyperV.Models ` | 成功读取的安全设置视图，读取失败由外层 ApiResponse 表示。 |
 | [` VmIsolationSupport `](#api-621a83d450366f2e) | ` ExHyperV.Services ` | 宿主支持的虚拟机硬件隔离能力。 |
 | [` VmSecurityFields `](#api-75f6ad683307ea45) | ` ExHyperV.Services ` | 安全的独立可查询字段；可以任意选择其中一项，不要求整组读取或返回。 |
 | [` VmSecurityService `](#api-4b2f79ff06e9f37a) | ` ExHyperV.Services ` | 读取和修改第 2 代虚拟机的安全启动、虚拟 TPM、保存状态及迁移流量加密设置。 |
 | [` VmSecurityService.SecureBootTemplate `](#api-fd164ffe192c3a62) | ` ExHyperV.Services ` | 宿主提供的安全启动信任模板。 |
 | [` VmSecurityService.Setting `](#api-5a0351ede3d222c3) | ` ExHyperV.Services ` | 需要进行互锁及状态校验的安全设置项。 |
-| [` VmSecurityService.VmSecurityInfo `](#api-86e6f74c910a8e21) | ` ExHyperV.Services ` | 成功读取的安全设置视图，读取失败由外层 ApiResponse 表示。 |
 | [` VmVtpmInfo `](#api-5fa1afb1ba4fbbef) | ` ExHyperV.Services ` | 当前配置与宿主身份视图。 |
 | [` VtpmHost `](#api-e8a4fadb15865d11) | ` ExHyperV.Services ` | 由 HGS 解锁密钥的所有者和授权列表解析出的宿主身份。 |
 | [` VtpmPolicy `](#api-38444f6d701bd122) | ` ExHyperV.Services ` | 虚拟 TPM 的即时策略。 |
@@ -1076,14 +1076,14 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
 | [` HostDiskInfo `](#api-4999a42e73dce6e6) | ` ExHyperV.Models ` | 宿主磁盘的身份、容量与直通候选状态，包含已挂载的虚拟磁盘。 |
+| [` HostDiskReference `](#api-00d8da3c8697900a) | ` ExHyperV.Models ` | 查询时选中的宿主磁盘身份；修改时原样回传，不以磁盘编号单独确认设备。 |
 | [` HostOpticalDriveInfo `](#api-b89e91519a465463) | ` ExHyperV.Models ` | 具有 PnP 身份的宿主光驱查询结果；物理光驱配置用于第 1 代虚拟机，第 2 代使用 ISO 映像。 |
+| [` HostPartitionReference `](#api-7c317d13a7acbe1e) | ` ExHyperV.Models ` | 查询时选中的宿主分区身份，包含所属磁盘；添加或移除盘符时原样回传。 |
 | [` HostDiskActivity `](#api-1dbae22381fe2cda) | ` ExHyperV.Services ` | 一个采样间隔内的物理磁盘负载与吞吐量。 |
 | [` HostDiskMountLease `](#api-f899a0c126136eb7) | ` ExHyperV.Services ` | 一次宿主映像挂载的独占使用期。 |
 | [` HostDiskMountResult `](#api-2dc1cd9f66ce73d2) | ` ExHyperV.Services ` | 映像挂载结果，分别表达挂载状态、磁盘发现和清理责任。 |
-| [` HostDiskReference `](#api-b7abecd5b9d2180e) | ` ExHyperV.Services ` | 查询时选中的宿主磁盘身份；修改时原样回传，不以磁盘编号单独确认设备。 |
 | [` HostDiskService `](#api-e3330b9fc8413dee) | ` ExHyperV.Services ` | 查询宿主物理磁盘、光驱和分区，并执行磁盘挂载、脱机、只读及盘符操作。 |
 | [` HostNvmeService `](#api-d11d60064e518797) | ` ExHyperV.Services ` | 管理主机原生 NVMe 功能的注册表覆盖开关；配置需要管理员权限并在重启后由系统采用。 |
-| [` HostPartitionReference `](#api-7c77af8af6b14c8a) | ` ExHyperV.Services ` | 查询时选中的宿主分区身份，包含所属磁盘；添加或移除盘符时原样回传。 |
 | [` HostVolumeAutoMountService `](#api-4d32cc978f36178b) | ` ExHyperV.Services ` | 管理 Windows Mount Manager 的宿主全局卷自动挂载策略。 |
 | [` HyperVHostSettings `](#api-4ad42a943b9e96dd) | ` ExHyperV.Services ` | 宿主 Hyper-V 管理服务的配置视图。 |
 
@@ -1132,8 +1132,8 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
+| [` HyperVSchedulerType `](#api-e49e9732156bd92c) | ` ExHyperV.Models ` | Hyper-V 调度器模式；Unknown 表示未识别的结果。 |
 | [` HyperVSchedulerService `](#api-631237297addc003) | ` ExHyperV.Services ` | 分别读取宿主当前运行的调度器和引导配置，并设置后续启动的调度器选择。 |
-| [` HyperVSchedulerType `](#api-0e00c4ef25825f2b) | ` ExHyperV.Services ` | Hyper-V 调度器模式；Unknown 表示未识别的结果。 |
 
 **电源**
 
@@ -5085,7 +5085,7 @@ public float UnattributedUsagePercent { get; init; }
 | [` public string FriendlyName { get; init; } = string.Empty `](#api-053d1df35fd1010f) | 磁盘型号或友好名称。 |
 | [` public bool? IsOffline { get; init; } `](#api-d161d4fb56097c5c) | 磁盘实际脱机状态，未报告时为空。 |
 | [` public int Number { get; init; } `](#api-4eca52c525a05420) | Windows 为该磁盘分配的编号。 |
-| [` public Services.HostDiskReference Reference { get; } `](#api-5efe5d6c8a849a78) | 该磁盘的身份摘要，用于后续联机、只读和分区盘符修改。 |
+| [` public HostDiskReference Reference { get; } `](#api-5efe5d6c8a849a78) | 该磁盘的身份摘要，用于后续联机、只读和分区盘符修改。 |
 | [` public string SerialNumber { get; init; } = string.Empty `](#api-6a3a85fd2d5f0097) | 磁盘的硬件序列号。 |
 | [` public long SizeBytes { get; init; } `](#api-2aeb9591a84bfc27) | 磁盘的总容量。 |
 | [` public double SizeGiB { get; init; } `](#api-0610ab0863bf51f6) | 以 GiB 表示的磁盘容量。 |
@@ -5167,7 +5167,7 @@ Windows 为该磁盘分配的编号。
 ##### 身份引用（属性）
 
 ```csharp
-public Services.HostDiskReference Reference { get; }
+public HostDiskReference Reference { get; }
 ```
 
 该磁盘的身份摘要，用于后续联机、只读和分区盘符修改。
@@ -5295,6 +5295,111 @@ public IReadOnlyList<string> VolumePaths { get; init; } = [];
 | --- | --- |
 | 详细含义 | 关联到该物理磁盘分区的所有文件系统根路径与挂载点目录（不含卷 GUID 设备路径）。 |
 | 取值与默认 | 如 `C:\`；按路径长度降序或挂载顺序排列，用于归属映像文件路径。 |
+
+<a id="api-00d8da3c8697900a"></a>
+
+### `HostDiskReference` record 类
+
+查询时选中的宿主磁盘身份；修改时原样回传，不以磁盘编号单独确认设备。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | record 类 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 宿主 / 存储 |
+| 源文件 | ` Management/Host/Storage/HostDiskReference.cs ` |
+
+#### 成员概览
+
+**构造函数**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public HostDiskReference(int Number, string UniqueId, string SerialNumber, long SizeBytes) `](#api-52f429003b2af1ca) |  |
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public int Number { get; init; } `](#api-be21db2ef83a9890) | 查询时的宿主磁盘编号；编号变化后需要重新查询。 |
+| [` public string SerialNumber { get; init; } `](#api-8f6c1f823111cea5) | 磁盘序列号，未提供时为空。 |
+| [` public long SizeBytes { get; init; } `](#api-10ff0841885ad6ca) | 查询时的容量，单位为字节。 |
+| [` public string UniqueId { get; init; } `](#api-cdb2632d4a182f1a) | 存储提供程序返回的磁盘唯一标识，未提供时为空。 |
+
+#### 详细说明
+
+```csharp
+public sealed record HostDiskReference(int Number, string UniqueId, string SerialNumber, long SizeBytes)
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `Number` | 查询时的宿主磁盘编号；编号变化后需要重新查询。 |
+| `UniqueId` | 存储提供程序返回的磁盘唯一标识，未提供时为空。 |
+| `SerialNumber` | 磁盘序列号，未提供时为空。 |
+| `SizeBytes` | 查询时的容量，单位为字节。 |
+
+调用约定：由 HostDiskInfo.Reference 或 GetDiskReferenceAsync 取得，修改时原样传回。设备标识或容量已变化时拒绝修改；联机、只读状态的变化不影响身份核对。
+
+#### 构造函数说明
+
+<a id="api-52f429003b2af1ca"></a>
+
+##### 创建宿主磁盘身份对象（主构造器）
+
+```csharp
+public HostDiskReference(int Number, string UniqueId, string SerialNumber, long SizeBytes);
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `Number` | 查询时的宿主磁盘编号；编号变化后需要重新查询。 |
+| `UniqueId` | 存储提供程序返回的磁盘唯一标识，未提供时为空。 |
+| `SerialNumber` | 磁盘序列号，未提供时为空。 |
+| `SizeBytes` | 查询时的容量，单位为字节。 |
+
+#### 属性说明
+
+<a id="api-be21db2ef83a9890"></a>
+
+##### 编号（record 属性）
+
+```csharp
+public int Number { get; init; }
+```
+
+查询时的宿主磁盘编号；编号变化后需要重新查询。
+
+<a id="api-8f6c1f823111cea5"></a>
+
+##### 序列号（record 属性）
+
+```csharp
+public string SerialNumber { get; init; }
+```
+
+磁盘序列号，未提供时为空。
+
+<a id="api-10ff0841885ad6ca"></a>
+
+##### 容量（record 属性）
+
+```csharp
+public long SizeBytes { get; init; }
+```
+
+查询时的容量，单位为字节。
+
+<a id="api-cdb2632d4a182f1a"></a>
+
+##### 唯一标识（record 属性）
+
+```csharp
+public string UniqueId { get; init; }
+```
+
+存储提供程序返回的磁盘唯一标识，未提供时为空。
 
 <a id="api-7e834c339070727a"></a>
 
@@ -5563,6 +5668,184 @@ public string PnpDeviceId { get; init; } = string.Empty;
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | 物理光驱的 PnP 设备标识，用于第 1 代虚拟机的光驱直通。 |
+
+<a id="api-7c317d13a7acbe1e"></a>
+
+### `HostPartitionReference` record 类
+
+查询时选中的宿主分区身份，包含所属磁盘；添加或移除盘符时原样回传。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | record 类 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 宿主 / 存储 |
+| 源文件 | ` Management/Host/Storage/HostDiskReference.cs ` |
+
+#### 成员概览
+
+**构造函数**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public HostPartitionReference(HostDiskReference Disk, int PartitionNumber, string ObjectId, Guid? PartitionGuid) `](#api-881836712fd09b74) |  |
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public HostDiskReference Disk { get; init; } `](#api-b25d50d2b671c217) | 所属磁盘的查询身份。 |
+| [` public string ObjectId { get; init; } `](#api-457b9ee9c1330080) | 存储系统提供的分区标识，查询后原样保留。 |
+| [` public Guid? PartitionGuid { get; init; } `](#api-717dd123b150a26b) | GPT 分区 GUID；MBR 等不提供 GUID 的分区为 null。 |
+| [` public int PartitionNumber { get; init; } `](#api-ff5f1b7137450b74) | 查询时的分区编号。 |
+
+#### 详细说明
+
+```csharp
+public sealed record HostPartitionReference(HostDiskReference Disk, int PartitionNumber, string ObjectId, Guid? PartitionGuid)
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `Disk` | 所属磁盘的查询身份。 |
+| `PartitionNumber` | 查询时的分区编号。 |
+| `ObjectId` | 存储系统提供的分区标识，查询后原样保留。 |
+| `PartitionGuid` | GPT 分区 GUID；MBR 等不提供 GUID 的分区为 null。 |
+
+调用约定：通过 GetPartitionReferenceAsync 取得，修改时原样传回。盘符和访问路径的变化不影响分区身份核对。
+
+#### 构造函数说明
+
+<a id="api-881836712fd09b74"></a>
+
+##### 创建宿主分区身份对象（主构造器）
+
+```csharp
+public HostPartitionReference(HostDiskReference Disk, int PartitionNumber, string ObjectId, Guid? PartitionGuid);
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `Disk` | 所属磁盘的查询身份。 |
+| `PartitionNumber` | 查询时的分区编号。 |
+| `ObjectId` | 存储系统提供的分区标识，查询后原样保留。 |
+| `PartitionGuid` | GPT 分区 GUID；MBR 等不提供 GUID 的分区为 null。 |
+
+#### 属性说明
+
+<a id="api-b25d50d2b671c217"></a>
+
+##### 所属磁盘（record 属性）
+
+```csharp
+public HostDiskReference Disk { get; init; }
+```
+
+所属磁盘的查询身份。
+
+<a id="api-457b9ee9c1330080"></a>
+
+##### 对象标识（record 属性）
+
+```csharp
+public string ObjectId { get; init; }
+```
+
+存储系统提供的分区标识，查询后原样保留。
+
+<a id="api-717dd123b150a26b"></a>
+
+##### 分区 GUID（record 属性）
+
+```csharp
+public Guid? PartitionGuid { get; init; }
+```
+
+GPT 分区 GUID；MBR 等不提供 GUID 的分区为 null。
+
+<a id="api-ff5f1b7137450b74"></a>
+
+##### 分区编号（record 属性）
+
+```csharp
+public int PartitionNumber { get; init; }
+```
+
+查询时的分区编号。
+
+<a id="api-e49e9732156bd92c"></a>
+
+### `HyperVSchedulerType` 枚举
+
+Hyper-V 调度器模式；Unknown 表示未识别的结果。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 枚举 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 宿主 / 调度器 |
+| 源文件 | ` Management/Host/Scheduler/HyperVSchedulerType.cs ` |
+
+#### 成员概览
+
+**枚举值**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` Classic = 0 `](#api-9133103580bb75c9) | Classic 传统调度器，由监控程序调度来宾虚拟处理器。 |
+| [` Core = 1 `](#api-a7100dbb7521998f) | Core 核心调度器，按物理核心的 SMT 拓扑协调同一虚拟机的虚拟处理器。 |
+| [` Root = 2 `](#api-ecd3aef65bbe1fd4) | Root 根分区调度器，由根分区的 Windows 调度器安排处理器工作。 |
+| [` Unknown = 3 `](#api-df1090429812e0ae) | 无法确定调度器类型。 |
+
+#### 详细说明
+
+```csharp
+public enum HyperVSchedulerType
+```
+
+#### 枚举值说明
+
+<a id="api-9133103580bb75c9"></a>
+
+##### Classic（枚举值）
+
+```csharp
+Classic = 0
+```
+
+Classic 传统调度器，由监控程序调度来宾虚拟处理器。
+
+<a id="api-a7100dbb7521998f"></a>
+
+##### Core（枚举值）
+
+```csharp
+Core = 1
+```
+
+Core 核心调度器，按物理核心的 SMT 拓扑协调同一虚拟机的虚拟处理器。
+
+<a id="api-ecd3aef65bbe1fd4"></a>
+
+##### Root（枚举值）
+
+```csharp
+Root = 2
+```
+
+Root 根分区调度器，由根分区的 Windows 调度器安排处理器工作。
+
+<a id="api-df1090429812e0ae"></a>
+
+##### Unknown（枚举值）
+
+```csharp
+Unknown = 3
+```
+
+无法确定调度器类型。
 
 <a id="api-0b7bca920fae2662"></a>
 
@@ -6063,6 +6346,218 @@ Default = 0
 
 继承宿主的大页拆分缓解策略。
 
+<a id="api-4ed3f721a2815663"></a>
+
+### `PcieAssignmentKind` 枚举
+
+PCIe 设备当前归属或分配目标的种类。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 枚举 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 虚拟机 / PCIe |
+| 源文件 | ` Management/VirtualMachines/Pcie/PcieAssignmentTarget.cs ` |
+
+#### 成员概览
+
+**枚举值**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` Host = 0 `](#api-400d57b66c40cd36) | 设备由宿主使用。 |
+| [` Unassigned = 1 `](#api-920a05c8abfc80d9) | 设备已从宿主卸除，尚未分配给虚拟机；只能表示当前状态。 |
+| [` VirtualMachine = 2 `](#api-4a48139493a44637) | 设备属于指定 GUID 的虚拟机。 |
+
+#### 详细说明
+
+```csharp
+public enum PcieAssignmentKind
+```
+
+#### 枚举值说明
+
+<a id="api-400d57b66c40cd36"></a>
+
+##### Host（枚举值）
+
+```csharp
+Host = 0
+```
+
+设备由宿主使用。
+
+<a id="api-920a05c8abfc80d9"></a>
+
+##### Unassigned（枚举值）
+
+```csharp
+Unassigned = 1
+```
+
+设备已从宿主卸除，尚未分配给虚拟机；只能表示当前状态。
+
+<a id="api-4a48139493a44637"></a>
+
+##### VirtualMachine（枚举值）
+
+```csharp
+VirtualMachine = 2
+```
+
+设备属于指定 GUID 的虚拟机。
+
+<a id="api-fe8aa8e3a41ef0fc"></a>
+
+### `PcieAssignmentTarget` record 类
+
+PCIe 设备的归属身份，不使用本地化文字或内部字符串标记表示宿主与未分配状态。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | record 类 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 虚拟机 / PCIe |
+| 源文件 | ` Management/VirtualMachines/Pcie/PcieAssignmentTarget.cs ` |
+
+#### 成员概览
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public static PcieAssignmentTarget Host { get; } = new(PcieAssignmentKind.Host) `](#api-f79c23d198f37e95) | 表示设备由宿主使用，也可用于请求将设备归还宿主。 |
+| [` public PcieAssignmentKind Kind { get; } `](#api-290b2b3fe7c47a94) | 宿主、未分配或虚拟机。 |
+| [` public static PcieAssignmentTarget Unassigned { get; } = new(PcieAssignmentKind.Unassigned) `](#api-3b4b95fb037c9872) | 表示设备已从宿主卸除且尚未分配；不能作为分配操作的目标。 |
+| [` public Guid? VirtualMachineId { get; } `](#api-6d96b5ec63673d9f) | 虚拟机稳定 GUID；只有 Kind 为 VirtualMachine 时有值，操作不按显示名称重新定位。 |
+| [` public string? VirtualMachineName { get; } `](#api-4ef46bd01cd782bc) | 虚拟机显示名称副本，仅用于呈现，重命名不改变目标身份。 |
+
+**静态方法**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public static PcieAssignmentTarget ForVirtualMachine(Guid virtualMachineId, string? displayName = null) `](#api-404ed2ff38abb467) | 按稳定 GUID 创建虚拟机归属或目标，显示名称不参与定位。 |
+
+**方法**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public bool Equals(PcieAssignmentTarget? other) `](#api-0a71fb2a67c44d8a) | 比较归属身份；虚拟机显示名称变化不改变相等性。 |
+| [` public override int GetHashCode() `](#api-8dbd00a3e0d6199a) | 按归属种类和虚拟机 GUID 生成哈希值，不包含显示名称。 |
+
+#### 详细说明
+
+```csharp
+public sealed record PcieAssignmentTarget
+```
+
+调用约定：当前分配操作支持归还宿主或转移至虚拟机。Unassigned 用于查询结果，不能作为分配操作的目标。
+
+#### 属性说明
+
+<a id="api-f79c23d198f37e95"></a>
+
+##### 目标地址（属性）
+
+```csharp
+public static PcieAssignmentTarget Host { get; } = new(PcieAssignmentKind.Host);
+```
+
+表示设备由宿主使用，也可用于请求将设备归还宿主。
+
+<a id="api-290b2b3fe7c47a94"></a>
+
+##### 类别（属性）
+
+```csharp
+public PcieAssignmentKind Kind { get; }
+```
+
+宿主、未分配或虚拟机。
+
+<a id="api-3b4b95fb037c9872"></a>
+
+##### 未分配状态（属性）
+
+```csharp
+public static PcieAssignmentTarget Unassigned { get; } = new(PcieAssignmentKind.Unassigned);
+```
+
+表示设备已从宿主卸除且尚未分配；不能作为分配操作的目标。
+
+<a id="api-6d96b5ec63673d9f"></a>
+
+##### 虚拟机标识（属性）
+
+```csharp
+public Guid? VirtualMachineId { get; }
+```
+
+虚拟机稳定 GUID；只有 Kind 为 VirtualMachine 时有值，操作不按显示名称重新定位。
+
+<a id="api-4ef46bd01cd782bc"></a>
+
+##### 虚拟机名称（属性）
+
+```csharp
+public string? VirtualMachineName { get; }
+```
+
+虚拟机显示名称副本，仅用于呈现，重命名不改变目标身份。
+
+#### 静态方法说明
+
+<a id="api-404ed2ff38abb467"></a>
+
+##### 创建虚拟机分配目标（方法）
+
+```csharp
+public static PcieAssignmentTarget ForVirtualMachine(Guid virtualMachineId, string? displayName = null);
+```
+
+按稳定 GUID 创建虚拟机归属或目标，显示名称不参与定位。
+
+| 参数 | 说明 |
+| --- | --- |
+| `virtualMachineId` | 目标虚拟机的非空 GUID。 |
+| `displayName` | 可选显示名称副本，未提供时以 GUID 展示。 |
+
+返回：表示该虚拟机的不可变目标。
+
+- 异常 `ArgumentException`：GUID 为空。
+
+#### 方法说明
+
+<a id="api-0a71fb2a67c44d8a"></a>
+
+##### 比较设备归属（方法）
+
+```csharp
+public bool Equals(PcieAssignmentTarget? other);
+```
+
+比较归属身份；虚拟机显示名称变化不改变相等性。
+
+| 参数 | 说明 |
+| --- | --- |
+| `other` | 另一归属对象，可为 null。 |
+
+返回：种类与虚拟机 GUID 均相同才为 true。
+
+<a id="api-8dbd00a3e0d6199a"></a>
+
+##### 计算归属哈希值（方法）
+
+```csharp
+public override int GetHashCode();
+```
+
+按归属种类和虚拟机 GUID 生成哈希值，不包含显示名称。
+
+返回：稳定身份的哈希值。
+
 <a id="api-f5ca6ddfa1385521"></a>
 
 ### `PcieDeviceInfo` 类
@@ -6083,7 +6578,7 @@ Default = 0
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public PcieAssignmentTarget Assignment { get; set; } `](#api-e6315f7c1d691a07) | 设备当前归属的宿主、虚拟机或未分配状态。 |
+| [` public PcieAssignmentTarget Assignment { get; set; } = PcieAssignmentTarget.Unassigned `](#api-e6315f7c1d691a07) | 设备当前归属的宿主、虚拟机或未分配状态。 |
 | [` public string ClassType { get; init; } = string.Empty `](#api-8cf16802c6bcef3c) | Windows 驱动提供的 PnP 设备类别，用于设备类型判断。 |
 | [` public string DisplayClassType { get; init; } = string.Empty `](#api-eb1caba95827d988) | 用于显示的设备类别文本，与 ClassType 保持简洁对应。 |
 | [` public string FriendlyName { get; init; } = string.Empty `](#api-125d55e58d165a64) | PCIe 设备的友好名称。 |
@@ -6105,10 +6600,10 @@ public partial class PcieDeviceInfo
 ##### 当前归属（属性）
 
 ```csharp
-public PcieAssignmentTarget Assignment { get; set; }
+public PcieAssignmentTarget Assignment { get; set; } = PcieAssignmentTarget.Unassigned;
 ```
 
-设备当前归属的宿主、虚拟机或未分配状态。实际转移通过 HostPcieService 执行。
+设备当前归属的宿主、虚拟机或未分配状态。实际转移通过 PCIe 管理服务执行。
 
 <a id="api-8cf16802c6bcef3c"></a>
 
@@ -11852,7 +12347,7 @@ public VmState? RequiredState { get; }
 | [` public bool RouterGuardEnabled { get; set; } `](#api-faa73a409533de93) | 是否启用路由器通告防护。 |
 | [` public ulong SendBytesPerSecond { get; set; } `](#api-d085f959775bcf67) | 当前发送速率，单位为字节每秒。 |
 | [` public bool SriovEnabled { get; set; } `](#api-1d546df2fba1691c) | 是否启用单根 I/O 虚拟化 SR-IOV。 |
-| [` public uint StormLimit { get; set; } `](#api-36a14d57652bbf94) | 端口广播、组播等风暴流量的速率上限，单位为包/秒；0 表示不限制。 |
+| [` public uint StormLimit { get; set; } `](#api-36a14d57652bbf94) | 端口广播、组播等风暴流量的速率上限，单位为包/秒。 |
 | [` public Guid? SwitchId { get; } `](#api-609e1b82df1cd7a2) | 查询得到的目标交换机 GUID；无连接目标或无法确认时为 null。 |
 | [` public string SwitchName { get; set; } `](#api-801ac06b7251ea2b) | 交换机的显示名称；修改此值不改变连接目标，连接操作仅使用显式传入的交换机 GUID。 |
 | [` public bool TeamingAllowed { get; set; } `](#api-ad988c19d88ab467) | 是否允许来宾对该网卡进行组队。 |
@@ -12198,7 +12693,7 @@ public uint StormLimit { get; set; }
 
 功能归属：管理层面 / 虚拟机 / 网络。
 
-端口广播、组播等风暴流量的速率上限，单位为包/秒；0 表示不限制。参见 `VmNetworkFields.StormLimit`。
+端口广播、组播等风暴流量的速率上限，单位为包/秒。0 表示不限制。参见 `ExHyperV.Services.VmNetworkFields.StormLimit`。
 
 <a id="api-609e1b82df1cd7a2"></a>
 
@@ -13376,7 +13871,7 @@ SpeculationControlPolicy = 10
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public bool? AllowAcountMcount { get; set; } `](#api-e09bb47e09898e50) | 参见 VmProcessorFields.AllowAcountMcount；null 表示未取得当前值。 |
+| [` public bool? AllowAcountMcount { get; set; } `](#api-e09bb47e09898e50) | 参见 ExHyperV.Services.VmProcessorFields.AllowAcountMcount。 |
 | [` public VmApicMode? ApicMode { get; set; } `](#api-06dff0eb27a8cc10) | 来宾 APIC 呈现模式；null 表示未取得。 |
 | [` public bool? CompatibilityForMigrationEnabled { get; set; } `](#api-7df699543bf40a8a) | 是否启用处理器迁移兼容；null 表示未取得。 |
 | [` public VmMigrationCompatibilityMode? CompatibilityForMigrationMode { get; set; } `](#api-6b6ea0bce8cde6da) | 处理器迁移兼容所采用的功能集模式；null 表示未取得。 |
@@ -13384,12 +13879,12 @@ SpeculationControlPolicy = 10
 | [` public int Count { get; set; } `](#api-2ad9ef72ed6de310) | 虚拟处理器数量。 |
 | [` public string? CpuBrandString { get; set; } `](#api-f078b42b57d3b839) | 向来宾公开的处理器品牌字符串；null 表示未取得。 |
 | [` public bool? DisableSpeculationControls { get; set; } `](#api-713d74581e8f9c78) | 是否向来宾隐藏推测执行侧信道漏洞的缓解控制能力；null 表示未取得。 |
-| [` public bool? EnableHostResourceProtection { get; set; } `](#api-cfc4afd3ee752e7c) | 参见 VmProcessorFields.EnableHostResourceProtection；null 表示未取得当前值。 |
-| [` public bool? EnablePerfmonArchPmu { get; set; } `](#api-86367239158af1bb) | 参见 VmProcessorFields.EnablePerfmonArchPmu；null 表示未取得当前值。 |
-| [` public bool? EnablePerfmonIpt { get; set; } `](#api-b53212a586247d9b) | 参见 VmProcessorFields.EnablePerfmonIpt；null 表示未取得当前值。 |
-| [` public bool? EnablePerfmonLbr { get; set; } `](#api-5ba3d69498b55ae4) | 参见 VmProcessorFields.EnablePerfmonLbr；null 表示未取得当前值。 |
-| [` public bool? EnablePerfmonPebs { get; set; } `](#api-f19e510eb0f83218) | 参见 VmProcessorFields.EnablePerfmonPebs；null 表示未取得当前值。 |
-| [` public bool? EnablePerfmonPmu { get; set; } `](#api-cbe6d5886db27916) | 参见 VmProcessorFields.EnablePerfmonPmu；null 表示未取得当前值。 |
+| [` public bool? EnableHostResourceProtection { get; set; } `](#api-cfc4afd3ee752e7c) | 参见 ExHyperV.Services.VmProcessorFields.EnableHostResourceProtection。 |
+| [` public bool? EnablePerfmonArchPmu { get; set; } `](#api-86367239158af1bb) | 参见 ExHyperV.Services.VmProcessorFields.EnablePerfmonArchPmu。 |
+| [` public bool? EnablePerfmonIpt { get; set; } `](#api-b53212a586247d9b) | 参见 ExHyperV.Services.VmProcessorFields.EnablePerfmonIpt。 |
+| [` public bool? EnablePerfmonLbr { get; set; } `](#api-5ba3d69498b55ae4) | 参见 ExHyperV.Services.VmProcessorFields.EnablePerfmonLbr。 |
+| [` public bool? EnablePerfmonPebs { get; set; } `](#api-f19e510eb0f83218) | 参见 ExHyperV.Services.VmProcessorFields.EnablePerfmonPebs。 |
+| [` public bool? EnablePerfmonPmu { get; set; } `](#api-cbe6d5886db27916) | 参见 ExHyperV.Services.VmProcessorFields.EnablePerfmonPmu。 |
 | [` public bool? ExposeVirtualizationExtensions { get; set; } `](#api-80be917bee2bcf87) | 是否向来宾公开虚拟化扩展以支持嵌套虚拟化；null 表示未取得。 |
 | [` public bool? HardwareIsolationExtensionsEnabled { get; set; } `](#api-57f5f594c218d8f1) | 是否启用硬件隔离扩展；null 表示未取得。 |
 | [` public uint? L3CacheWays { get; set; } `](#api-50d097255d8f8f31) | 来宾看到的 L3 缓存相联路数，0 表示默认；不改变物理缓存，null 表示未取得。 |
@@ -13408,7 +13903,7 @@ SpeculationControlPolicy = 10
 | [` public uint? PerfCpuFreqDesiredMhz { get; set; } `](#api-f5e33988371a6362) | 向宿主请求的处理器目标频率，单位为 MHz；0 表示自主性能选择，null 表示未设置或未取得。 |
 | [` public uint? PerfCpuFreqMinMhz { get; set; } `](#api-87ef13670ae04326) | 每虚拟机处理器频率下限，单位为 MHz；null 表示未取得。 |
 | [` public bool? PerfCpuIgnoreHostMaxFrequency { get; set; } `](#api-fa443a55db63001b) | 是否忽略宿主最大频率限制；null 表示未取得。 |
-| [` public uint? PhysicalAddressWidth { get; set; } `](#api-6ee4358f8a53aaa4) | 参见 VmProcessorFields.PhysicalAddressWidth；null 表示未取得当前值。 |
+| [` public uint? PhysicalAddressWidth { get; set; } `](#api-6ee4358f8a53aaa4) | 参见 ExHyperV.Services.VmProcessorFields.PhysicalAddressWidth。 |
 | [` public int RelativeWeight { get; set; } `](#api-2ce9d3e0067c7873) | 处理器竞争时的相对权重。 |
 | [` public ulong Reservation { get; set; } `](#api-9774ba25ec4a2e4e) | 保留处理器资源的原始值，单位为 0.001%；100000 表示 100%。 |
 | [` public SmtMode? SmtMode { get; set; } `](#api-3a53eedde34c1330) | 向来宾呈现的同时多线程模式；null 表示未取得。 |
@@ -13453,7 +13948,7 @@ public partial class VmProcessorSettings
 public bool? AllowAcountMcount { get; set; }
 ```
 
-参见 `VmProcessorFields.AllowAcountMcount`；null 表示未取得当前值。
+参见 `ExHyperV.Services.VmProcessorFields.AllowAcountMcount`。null 表示未取得当前值。
 
 <a id="api-06dff0eb27a8cc10"></a>
 
@@ -13533,7 +14028,7 @@ public bool? DisableSpeculationControls { get; set; }
 public bool? EnableHostResourceProtection { get; set; }
 ```
 
-参见 `VmProcessorFields.EnableHostResourceProtection`；null 表示未取得当前值。
+参见 `ExHyperV.Services.VmProcessorFields.EnableHostResourceProtection`。null 表示未取得当前值。
 
 <a id="api-86367239158af1bb"></a>
 
@@ -13543,7 +14038,7 @@ public bool? EnableHostResourceProtection { get; set; }
 public bool? EnablePerfmonArchPmu { get; set; }
 ```
 
-参见 `VmProcessorFields.EnablePerfmonArchPmu`；null 表示未取得当前值。
+参见 `ExHyperV.Services.VmProcessorFields.EnablePerfmonArchPmu`。null 表示未取得当前值。
 
 <a id="api-b53212a586247d9b"></a>
 
@@ -13553,7 +14048,7 @@ public bool? EnablePerfmonArchPmu { get; set; }
 public bool? EnablePerfmonIpt { get; set; }
 ```
 
-参见 `VmProcessorFields.EnablePerfmonIpt`；null 表示未取得当前值。
+参见 `ExHyperV.Services.VmProcessorFields.EnablePerfmonIpt`。null 表示未取得当前值。
 
 <a id="api-5ba3d69498b55ae4"></a>
 
@@ -13563,7 +14058,7 @@ public bool? EnablePerfmonIpt { get; set; }
 public bool? EnablePerfmonLbr { get; set; }
 ```
 
-参见 `VmProcessorFields.EnablePerfmonLbr`；null 表示未取得当前值。
+参见 `ExHyperV.Services.VmProcessorFields.EnablePerfmonLbr`。null 表示未取得当前值。
 
 <a id="api-f19e510eb0f83218"></a>
 
@@ -13573,7 +14068,7 @@ public bool? EnablePerfmonLbr { get; set; }
 public bool? EnablePerfmonPebs { get; set; }
 ```
 
-参见 `VmProcessorFields.EnablePerfmonPebs`；null 表示未取得当前值。
+参见 `ExHyperV.Services.VmProcessorFields.EnablePerfmonPebs`。null 表示未取得当前值。
 
 <a id="api-cbe6d5886db27916"></a>
 
@@ -13583,7 +14078,7 @@ public bool? EnablePerfmonPebs { get; set; }
 public bool? EnablePerfmonPmu { get; set; }
 ```
 
-参见 `VmProcessorFields.EnablePerfmonPmu`；null 表示未取得当前值。
+参见 `ExHyperV.Services.VmProcessorFields.EnablePerfmonPmu`。null 表示未取得当前值。
 
 <a id="api-80be917bee2bcf87"></a>
 
@@ -13773,7 +14268,7 @@ public bool? PerfCpuIgnoreHostMaxFrequency { get; set; }
 public uint? PhysicalAddressWidth { get; set; }
 ```
 
-参见 `VmProcessorFields.PhysicalAddressWidth`；null 表示未取得当前值。
+参见 `ExHyperV.Services.VmProcessorFields.PhysicalAddressWidth`。null 表示未取得当前值。
 
 <a id="api-2ce9d3e0067c7873"></a>
 
@@ -14222,6 +14717,122 @@ public byte[] EncodeJpeg();
 返回：新建的 JPEG 字节数组。
 
 调用约定：使用 Windows JPEG 编码器，质量参数固定为 80。JPEG 有损且不保留透明度； 即使输入已经是 JPEG，此方法也会重新编码。想保留原文件字节时使用 CopyBytes。
+
+<a id="api-6abdb43ee300e7b0"></a>
+
+### `VmSecurityInfo` record 结构
+
+成功读取的安全设置视图，读取失败由外层 ApiResponse 表示。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | record 结构 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 虚拟机 / 安全 |
+| 源文件 | ` Management/VirtualMachines/Security/VmSecurityInfo.cs ` |
+
+#### 成员概览
+
+**构造函数**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public VmSecurityInfo(bool SecureBootEnabled, string SecureBootTemplateId, bool TpmEnabled, bool EncryptEnabled, bool Shielded) `](#api-71a42d3ecb8dcfcf) |  |
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public bool EncryptEnabled { get; init; } `](#api-bda98c8bc8df30b1) | 保存状态及迁移流量加密是否启用。 |
+| [` public bool SecureBootEnabled { get; init; } `](#api-775a681a7205f95d) | 安全启动是否启用。 |
+| [` public string SecureBootTemplateId { get; init; } `](#api-483ae8b395df3b45) | 当前安全启动模板 GUID 字符串。 |
+| [` public bool Shielded { get; init; } `](#api-11b809f03dde7bad) | ShieldingRequested 配置标记，表示请求屏蔽保护；不证明来宾已通过证明或保护已生效。 |
+| [` public bool TpmEnabled { get; init; } `](#api-1748dc5e6910a43c) | 虚拟 TPM 是否启用。 |
+
+#### 详细说明
+
+```csharp
+public readonly record struct VmSecurityInfo(bool SecureBootEnabled, string SecureBootTemplateId, bool TpmEnabled, bool EncryptEnabled, bool Shielded)
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `SecureBootEnabled` | 安全启动是否启用。 |
+| `SecureBootTemplateId` | 当前安全启动模板 GUID 字符串。 |
+| `TpmEnabled` | 虚拟 TPM 是否启用。 |
+| `EncryptEnabled` | 保存状态及迁移流量加密是否启用。 |
+| `Shielded` | ShieldingRequested 配置标记，表示请求屏蔽保护；不证明来宾已通过证明或保护已生效。 |
+
+#### 构造函数说明
+
+<a id="api-71a42d3ecb8dcfcf"></a>
+
+##### 创建安全配置对象（主构造器）
+
+```csharp
+public VmSecurityInfo(bool SecureBootEnabled, string SecureBootTemplateId, bool TpmEnabled, bool EncryptEnabled, bool Shielded);
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `SecureBootEnabled` | 安全启动是否启用。 |
+| `SecureBootTemplateId` | 当前安全启动模板 GUID 字符串。 |
+| `TpmEnabled` | 虚拟 TPM 是否启用。 |
+| `EncryptEnabled` | 保存状态及迁移流量加密是否启用。 |
+| `Shielded` | ShieldingRequested 配置标记，表示请求屏蔽保护；不证明来宾已通过证明或保护已生效。 |
+
+#### 属性说明
+
+<a id="api-bda98c8bc8df30b1"></a>
+
+##### 保存状态及迁移流量加密（record 属性）
+
+```csharp
+public bool EncryptEnabled { get; init; }
+```
+
+保存状态及迁移流量加密是否启用。
+
+<a id="api-775a681a7205f95d"></a>
+
+##### 安全启动（record 属性）
+
+```csharp
+public bool SecureBootEnabled { get; init; }
+```
+
+安全启动是否启用。
+
+<a id="api-483ae8b395df3b45"></a>
+
+##### 安全启动模板（record 属性）
+
+```csharp
+public string SecureBootTemplateId { get; init; }
+```
+
+当前安全启动模板 GUID 字符串。
+
+<a id="api-11b809f03dde7bad"></a>
+
+##### 屏蔽虚拟机（record 属性）
+
+```csharp
+public bool Shielded { get; init; }
+```
+
+ShieldingRequested 配置标记，表示请求屏蔽保护；不证明来宾已通过证明或保护已生效。
+
+<a id="api-1748dc5e6910a43c"></a>
+
+##### 虚拟 TPM（record 属性）
+
+```csharp
+public bool TpmEnabled { get; init; }
+```
+
+虚拟 TPM 是否启用。
 
 <a id="api-3db566e3ffc2ffad"></a>
 
@@ -15030,7 +15641,7 @@ public double? VirtualCapacityGiB { get; }
 | [` public VmProcessorSettings? ProcessorSettings { get; set; } `](#api-4bb9dbd5511c5559) | 已读取的处理器配置与支持属性集合，为 null 时处理器字段全部标记为不可用。 |
 | [` public bool ResolutionAvailable { get; set; } `](#api-dedc2ed81e84232d) | 虚拟显示分辨率设置属性是否可用。 |
 | [` public bool ResolutionKnown { get; set; } `](#api-2d0224a9e08874b6) | 当前读取到的分辨率策略是否为已知编码（2、3 或 4）。 |
-| [` public VmSecurityService.VmSecurityInfo? Security { get; set; } `](#api-3c9afae9d04e5e40) | 已读取的安全配置视图，包含安全启动、模板、TPM、加密与屏蔽标记。 |
+| [` public VmSecurityInfo? Security { get; set; } `](#api-3c9afae9d04e5e40) | 已读取的安全配置视图，包含安全启动、模板、TPM、加密与屏蔽标记。 |
 | [` public bool SecurityAvailable { get; set; } `](#api-2fb47bedd1a19946) | 虚拟机安全设置是否已成功读取且可用。 |
 | [` public bool SerialAvailable { get; set; } = true `](#api-d524a3caa752cb7f) | 串行端口配置是否可用，默认 true。 |
 | [` public bool? Shielded { get; set; } `](#api-718b23bb8fe4a763) | 屏蔽保护请求标记，未单独提供时回退到 Security.Shielded。 |
@@ -15429,7 +16040,7 @@ public bool ResolutionKnown { get; set; }
 ##### 安全配置（属性）
 
 ```csharp
-public VmSecurityService.VmSecurityInfo? Security { get; set; }
+public VmSecurityInfo? Security { get; set; }
 ```
 
 已读取的安全配置视图，包含安全启动、模板、TPM、加密与屏蔽标记。
@@ -22290,111 +22901,6 @@ public bool Success { get; }
 
 挂载及宿主磁盘发现是否成功；实际访问模式见 IsReadOnly。
 
-<a id="api-b7abecd5b9d2180e"></a>
-
-### `HostDiskReference` record 类
-
-查询时选中的宿主磁盘身份；修改时原样回传，不以磁盘编号单独确认设备。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | record 类 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 宿主 / 存储 |
-| 源文件 | ` Management/Host/Storage/HostDiskReference.cs ` |
-
-#### 成员概览
-
-**构造函数**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public HostDiskReference(int Number, string UniqueId, string SerialNumber, long SizeBytes) `](#api-4985a1511d5c8a5d) |  |
-
-**属性**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public int Number { get; init; } `](#api-780d9edca739e2f6) | 查询时的宿主磁盘编号；编号变化后需要重新查询。 |
-| [` public string SerialNumber { get; init; } `](#api-bfeb59019e16d5fa) | 磁盘序列号，未提供时为空。 |
-| [` public long SizeBytes { get; init; } `](#api-64aa5e468c40342e) | 查询时的容量，单位为字节。 |
-| [` public string UniqueId { get; init; } `](#api-e0d8ac0b7593f00c) | 存储提供程序返回的磁盘唯一标识，未提供时为空。 |
-
-#### 详细说明
-
-```csharp
-public sealed record HostDiskReference(int Number, string UniqueId, string SerialNumber, long SizeBytes)
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| `Number` | 查询时的宿主磁盘编号；编号变化后需要重新查询。 |
-| `UniqueId` | 存储提供程序返回的磁盘唯一标识，未提供时为空。 |
-| `SerialNumber` | 磁盘序列号，未提供时为空。 |
-| `SizeBytes` | 查询时的容量，单位为字节。 |
-
-调用约定：由 HostDiskInfo.Reference 或 GetDiskReferenceAsync 取得，修改时原样传回。设备标识或容量已变化时拒绝修改；联机、只读状态的变化不影响身份核对。
-
-#### 构造函数说明
-
-<a id="api-4985a1511d5c8a5d"></a>
-
-##### 创建宿主磁盘身份对象（主构造器）
-
-```csharp
-public HostDiskReference(int Number, string UniqueId, string SerialNumber, long SizeBytes);
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| `Number` | 查询时的宿主磁盘编号；编号变化后需要重新查询。 |
-| `UniqueId` | 存储提供程序返回的磁盘唯一标识，未提供时为空。 |
-| `SerialNumber` | 磁盘序列号，未提供时为空。 |
-| `SizeBytes` | 查询时的容量，单位为字节。 |
-
-#### 属性说明
-
-<a id="api-780d9edca739e2f6"></a>
-
-##### 编号（record 属性）
-
-```csharp
-public int Number { get; init; }
-```
-
-查询时的宿主磁盘编号；编号变化后需要重新查询。
-
-<a id="api-bfeb59019e16d5fa"></a>
-
-##### 序列号（record 属性）
-
-```csharp
-public string SerialNumber { get; init; }
-```
-
-磁盘序列号，未提供时为空。
-
-<a id="api-64aa5e468c40342e"></a>
-
-##### 容量（record 属性）
-
-```csharp
-public long SizeBytes { get; init; }
-```
-
-查询时的容量，单位为字节。
-
-<a id="api-e0d8ac0b7593f00c"></a>
-
-##### 唯一标识（record 属性）
-
-```csharp
-public string UniqueId { get; init; }
-```
-
-存储提供程序返回的磁盘唯一标识，未提供时为空。
-
 <a id="api-e3330b9fc8413dee"></a>
 
 ### `HostDiskService` 类
@@ -22415,18 +22921,18 @@ public string UniqueId { get; init; }
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public static async Task<ApiResponse<char>> AssignPartitionDriveLetterAsync(HostPartitionReference partition, char driveLetter) `](#api-d8111a87ffddf2a8) | 为宿主分区添加指定盘符访问路径。 |
+| [` public static async Task<ApiResponse<char>> AssignPartitionDriveLetterAsync(HostPartitionReference partition, char driveLetter) `](#api-eed452df2cd06c56) | 为宿主分区添加指定盘符访问路径。 |
 | [` public static async Task<ApiResponse> DismountVhdxAsync(string imagePath) `](#api-b59d381fa5a58060) | 显式卸载宿主上的虚拟磁盘，并重新查询确认状态；等待其他 Core 使用者结束使用和清理。 |
 | [` public static async Task<ApiResponse<HostDiskReference>> GetDiskReferenceAsync(int diskNumber) `](#api-10985885e3f822cc) | 读取当前编号对应的磁盘身份，供调用方选择并在后续修改时原样回传。 |
 | [` public static async Task<ApiResponse<List<HostDiskInfo>>> GetHostDisksAsync() `](#api-5a5ea3d7d36f9c7c) | 读取宿主磁盘身份、容量及物理盘直通候选状态。 |
 | [` public static async Task<ApiResponse<List<HostOpticalDriveInfo>>> GetHostOpticalDrivesAsync() `](#api-b1850ace8b2b1346) | 读取具有 PnP 设备身份的宿主光驱。 |
-| [` public static async Task<ApiResponse<HostPartitionReference>> GetPartitionReferenceAsync(HostDiskReference disk, int partitionNumber) `](#api-76a9aa8a22314f9f) | 读取所选磁盘上的分区身份，供添加或移除盘符使用。 |
+| [` public static async Task<ApiResponse<HostPartitionReference>> GetPartitionReferenceAsync(HostDiskReference disk, int partitionNumber) `](#api-d4723109655b4dd2) | 读取所选磁盘上的分区身份，供添加或移除盘符使用。 |
 | [` public static Task<HostDiskMountLease> MountDiskImageAsync(string imagePath, CancellationToken cancellationToken = default) `](#api-492a94e1ef00d54d) | 挂载宿主磁盘映像，并取得独占使用期。 |
 | [` public static Task<HostDiskMountLease> MountVhdxAsync(string imagePath, bool readOnly = false, CancellationToken cancellationToken = default) `](#api-21c619753396b0cf) | 通过 Hyper-V 挂载虚拟磁盘，并取得独占使用期。 |
-| [` public static async Task<ApiResponse> RemovePartitionAccessPathAsync(HostPartitionReference partition, char driveLetter) `](#api-7a8872188e88f69d) | 移除宿主分区的指定盘符访问路径，不删除分区。 |
+| [` public static async Task<ApiResponse> RemovePartitionAccessPathAsync(HostPartitionReference partition, char driveLetter) `](#api-38aa7900a01b1184) | 移除宿主分区的指定盘符访问路径，不删除分区。 |
 | [` public static Task<ApiResponse> SetDefaultVirtualHardDiskPathAsync(string path) `](#api-c920f159d7c59109) | 修改新建虚拟磁盘的宿主默认目录，不移动已有磁盘。 |
-| [` public static async Task<ApiResponse> SetDiskOfflineStatusAsync(HostDiskReference disk, bool isOffline) `](#api-6d08c05be488f81a) | 将宿主磁盘置为脱机或联机，立即影响该磁盘在宿主的可访问性。 |
-| [` public static async Task<ApiResponse> SetDiskReadOnlyAsync(HostDiskReference disk, bool isReadOnly) `](#api-f64d9536a93ddb5b) | 修改宿主磁盘的只读属性。 |
+| [` public static async Task<ApiResponse> SetDiskOfflineStatusAsync(HostDiskReference disk, bool isOffline) `](#api-3a3ba5526a3944ec) | 将宿主磁盘置为脱机或联机，立即影响该磁盘在宿主的可访问性。 |
+| [` public static async Task<ApiResponse> SetDiskReadOnlyAsync(HostDiskReference disk, bool isReadOnly) `](#api-5428af057c892f09) | 修改宿主磁盘的只读属性。 |
 
 #### 详细说明
 
@@ -22438,7 +22944,7 @@ public static partial class HostDiskService
 
 #### 静态方法说明
 
-<a id="api-d8111a87ffddf2a8"></a>
+<a id="api-eed452df2cd06c56"></a>
 
 ##### 添加分区盘符（方法）
 
@@ -22523,7 +23029,7 @@ public static async Task<ApiResponse<List<HostOpticalDriveInfo>>> GetHostOptical
 
 返回：光驱列表响应；没有匹配光驱时列表为空。
 
-<a id="api-76a9aa8a22314f9f"></a>
+<a id="api-d4723109655b4dd2"></a>
 
 ##### 分区身份（方法）
 
@@ -22604,7 +23110,7 @@ public static class MountedDiskExample
 }
 ```
 
-<a id="api-7a8872188e88f69d"></a>
+<a id="api-38aa7900a01b1184"></a>
 
 ##### 移除分区盘符（方法）
 
@@ -22641,7 +23147,7 @@ public static Task<ApiResponse> SetDefaultVirtualHardDiskPathAsync(string path);
 
 返回：Hyper-V 配置提交响应。
 
-<a id="api-6d08c05be488f81a"></a>
+<a id="api-3a3ba5526a3944ec"></a>
 
 ##### 磁盘联机状态（方法）
 
@@ -22660,7 +23166,7 @@ public static async Task<ApiResponse> SetDiskOfflineStatusAsync(HostDiskReferenc
 
 返回：存储接口的操作响应；找不到目标磁盘时失败。
 
-<a id="api-f64d9536a93ddb5b"></a>
+<a id="api-5428af057c892f09"></a>
 
 ##### 磁盘只读状态（方法）
 
@@ -23316,111 +23822,6 @@ public static (bool Success, string Error) SetFirmwareLoadFromFileEnabled(bool e
 
 调用约定：这是宿主策略。关闭时删除启用配置，恢复系统默认；虚拟机的固件文件路径需另行配置。
 
-<a id="api-7c77af8af6b14c8a"></a>
-
-### `HostPartitionReference` record 类
-
-查询时选中的宿主分区身份，包含所属磁盘；添加或移除盘符时原样回传。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | record 类 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 宿主 / 存储 |
-| 源文件 | ` Management/Host/Storage/HostDiskReference.cs ` |
-
-#### 成员概览
-
-**构造函数**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public HostPartitionReference(HostDiskReference Disk, int PartitionNumber, string ObjectId, Guid? PartitionGuid) `](#api-67c768acef5b7b55) |  |
-
-**属性**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public HostDiskReference Disk { get; init; } `](#api-9ae1f8e0cf1b659e) | 所属磁盘的查询身份。 |
-| [` public string ObjectId { get; init; } `](#api-0fcb9bb70c5a0ffe) | 存储系统提供的分区标识，查询后原样保留。 |
-| [` public Guid? PartitionGuid { get; init; } `](#api-9014b2928a6bf591) | GPT 分区 GUID；MBR 等不提供 GUID 的分区为 null。 |
-| [` public int PartitionNumber { get; init; } `](#api-c9d685e3e8b28aba) | 查询时的分区编号。 |
-
-#### 详细说明
-
-```csharp
-public sealed record HostPartitionReference(HostDiskReference Disk, int PartitionNumber, string ObjectId, Guid? PartitionGuid)
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| `Disk` | 所属磁盘的查询身份。 |
-| `PartitionNumber` | 查询时的分区编号。 |
-| `ObjectId` | 存储系统提供的分区标识，查询后原样保留。 |
-| `PartitionGuid` | GPT 分区 GUID；MBR 等不提供 GUID 的分区为 null。 |
-
-调用约定：通过 GetPartitionReferenceAsync 取得，修改时原样传回。盘符和访问路径的变化不影响分区身份核对。
-
-#### 构造函数说明
-
-<a id="api-67c768acef5b7b55"></a>
-
-##### 创建宿主分区身份对象（主构造器）
-
-```csharp
-public HostPartitionReference(HostDiskReference Disk, int PartitionNumber, string ObjectId, Guid? PartitionGuid);
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| `Disk` | 所属磁盘的查询身份。 |
-| `PartitionNumber` | 查询时的分区编号。 |
-| `ObjectId` | 存储系统提供的分区标识，查询后原样保留。 |
-| `PartitionGuid` | GPT 分区 GUID；MBR 等不提供 GUID 的分区为 null。 |
-
-#### 属性说明
-
-<a id="api-9ae1f8e0cf1b659e"></a>
-
-##### 所属磁盘（record 属性）
-
-```csharp
-public HostDiskReference Disk { get; init; }
-```
-
-所属磁盘的查询身份。
-
-<a id="api-0fcb9bb70c5a0ffe"></a>
-
-##### 对象标识（record 属性）
-
-```csharp
-public string ObjectId { get; init; }
-```
-
-存储系统提供的分区标识，查询后原样保留。
-
-<a id="api-9014b2928a6bf591"></a>
-
-##### 分区 GUID（record 属性）
-
-```csharp
-public Guid? PartitionGuid { get; init; }
-```
-
-GPT 分区 GUID；MBR 等不提供 GUID 的分区为 null。
-
-<a id="api-c9d685e3e8b28aba"></a>
-
-##### 分区编号（record 属性）
-
-```csharp
-public int PartitionNumber { get; init; }
-```
-
-查询时的分区编号。
-
 <a id="api-35590b81f811c4b0"></a>
 
 ### `HostPcieService` 类
@@ -23441,7 +23842,7 @@ public int PartitionNumber { get; init; }
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public static Task<ApiResponse> ExecutePCIeOperationAsync(PcieAssignmentTarget target, PcieAssignmentTarget current, string instanceId, string path, IProgress<string>? progress = null) `](#api-eb34f8cd58d15275) | 按当前归属和稳定目标执行 PCIe 设备卸除、分配或归还。 |
+| [` public static Task<ApiResponse> ExecutePCIeOperationAsync(PcieAssignmentTarget target, PcieAssignmentTarget current, string instanceId, string path, IProgress<string>? progress = null) `](#api-134c9d904dc2a382) | 按当前归属和稳定目标执行 PCIe 设备卸除、分配或归还。 |
 | [` public static async Task<ApiResponse<List<ControllerDisk>>> GetControllerDisksAsync(string controllerInstanceId) `](#api-88c7ff45292a6a7b) | 查询指定 PCIe 存储控制器关联的宿主物理磁盘。 |
 | [` public static Task<ApiResponse<PcieHostInfo>> GetPCIeInfoAsync() `](#api-0a177d811cc97019) | 读取宿主 PCIe 设备、当前归属与可选虚拟机目标。 |
 
@@ -23455,7 +23856,7 @@ public static class HostPcieService
 
 #### 静态方法说明
 
-<a id="api-eb34f8cd58d15275"></a>
+<a id="api-134c9d904dc2a382"></a>
 
 ##### 设备分配与归还（方法）
 
@@ -25760,7 +26161,7 @@ public static async Task<ApiResponse> SetNumaSpanningEnabledAsync(bool enabled);
 | --- | --- |
 | [` public static HyperVSchedulerType GetConfiguredSchedulerType() `](#api-bb62581e3974b990) | 读取下次启动采用的调度器配置。 |
 | [` public static HyperVSchedulerType GetSchedulerType() `](#api-e4d7f01e1b9f7594) | 读取宿主当前运行的 Hyper-V 调度器。 |
-| [` public static Task<ApiResponse> SetSchedulerTypeAsync(HyperVSchedulerType type) `](#api-86bcce3a5339cc53) | 写入宿主引导配置中的 Hyper-V 调度器选择。 |
+| [` public static Task<ApiResponse> SetSchedulerTypeAsync(HyperVSchedulerType type) `](#api-adc24aad5fb31ddb) | 写入宿主引导配置中的 Hyper-V 调度器选择。 |
 
 #### 详细说明
 
@@ -25802,7 +26203,7 @@ public static HyperVSchedulerType GetSchedulerType();
 
 调用约定：优先查询内核运行信息，无法识别时读取本次启动的事件日志。内核调度器字段未文档化；两种来源均无法确认时返回 Unknown。下次启动配置见 GetConfiguredSchedulerType。
 
-<a id="api-86bcce3a5339cc53"></a>
+<a id="api-adc24aad5fb31ddb"></a>
 
 ##### 设置启动调度器配置（方法）
 
@@ -25821,79 +26222,6 @@ public static Task<ApiResponse> SetSchedulerTypeAsync(HyperVSchedulerType type);
 返回：引导配置写入及读回结果；Unknown 或未定义的枚举值不会提交。失败信息区分写入失败、结果未知和写入成功后读回失败。
 
 调用约定：通过 BCD WMI Provider 写入并回读，需要管理员及备份、还原特权。宿主重启后生效。
-
-<a id="api-0e00c4ef25825f2b"></a>
-
-### `HyperVSchedulerType` 枚举
-
-Hyper-V 调度器模式；Unknown 表示未识别的结果。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | 枚举 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 宿主 / 调度器 |
-| 源文件 | ` Management/Host/Scheduler/HyperVSchedulerService.cs ` |
-
-#### 成员概览
-
-**枚举值**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` Classic = 0 `](#api-0dcc75cd2837d16f) | Classic 传统调度器，由监控程序调度来宾虚拟处理器。 |
-| [` Core = 1 `](#api-91e68ab8b78df316) | Core 核心调度器，按物理核心的 SMT 拓扑协调同一虚拟机的虚拟处理器。 |
-| [` Root = 2 `](#api-ce539d9420c4bbc9) | Root 根分区调度器，由根分区的 Windows 调度器安排处理器工作。 |
-| [` Unknown = 3 `](#api-1e67a7a078254d3a) | 无法确定调度器类型。 |
-
-#### 详细说明
-
-```csharp
-public enum HyperVSchedulerType
-```
-
-#### 枚举值说明
-
-<a id="api-0dcc75cd2837d16f"></a>
-
-##### Classic（枚举值）
-
-```csharp
-Classic = 0
-```
-
-Classic 传统调度器，由监控程序调度来宾虚拟处理器。
-
-<a id="api-91e68ab8b78df316"></a>
-
-##### Core（枚举值）
-
-```csharp
-Core = 1
-```
-
-Core 核心调度器，按物理核心的 SMT 拓扑协调同一虚拟机的虚拟处理器。
-
-<a id="api-ce539d9420c4bbc9"></a>
-
-##### Root（枚举值）
-
-```csharp
-Root = 2
-```
-
-Root 根分区调度器，由根分区的 Windows 调度器安排处理器工作。
-
-<a id="api-1e67a7a078254d3a"></a>
-
-##### Unknown（枚举值）
-
-```csharp
-Unknown = 3
-```
-
-无法确定调度器类型。
 
 <a id="api-0f66c11c037b51ce"></a>
 
@@ -27834,68 +28162,6 @@ SystemDisk = 3
 
 存储控制器关联系统或启动磁盘，禁止继续。
 
-<a id="api-a51fd65e89867236"></a>
-
-### `PcieAssignmentKind` 枚举
-
-PCIe 设备当前归属或分配目标的种类。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | 枚举 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 虚拟机 / PCIe |
-| 源文件 | ` Management/VirtualMachines/Pcie/PcieAssignmentTarget.cs ` |
-
-#### 成员概览
-
-**枚举值**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` Host = 0 `](#api-4c6aa9bf769e26df) | 设备由宿主使用。 |
-| [` Unassigned = 1 `](#api-997c8e50ba24daac) | 设备已从宿主卸除，尚未分配给虚拟机；只能表示当前状态。 |
-| [` VirtualMachine = 2 `](#api-03b823b9f400d41b) | 设备属于指定 GUID 的虚拟机。 |
-
-#### 详细说明
-
-```csharp
-public enum PcieAssignmentKind
-```
-
-#### 枚举值说明
-
-<a id="api-4c6aa9bf769e26df"></a>
-
-##### Host（枚举值）
-
-```csharp
-Host = 0
-```
-
-设备由宿主使用。
-
-<a id="api-997c8e50ba24daac"></a>
-
-##### Unassigned（枚举值）
-
-```csharp
-Unassigned = 1
-```
-
-设备已从宿主卸除，尚未分配给虚拟机；只能表示当前状态。
-
-<a id="api-03b823b9f400d41b"></a>
-
-##### VirtualMachine（枚举值）
-
-```csharp
-VirtualMachine = 2
-```
-
-设备属于指定 GUID 的虚拟机。
-
 <a id="api-0bba6ca7be99b19a"></a>
 
 ### `PcieAssignmentSession` 类
@@ -27916,7 +28182,7 @@ VirtualMachine = 2
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public PcieAssignmentSession(PcieDeviceInfo device, IEnumerable<PcieDeviceInfo> devices, PcieAssignmentTarget target) `](#api-335da65658106f0d) | 为指定设备及目标创建分配流程，复制当前设备列表用于规划确认。 |
+| [` public PcieAssignmentSession(PcieDeviceInfo device, IEnumerable<PcieDeviceInfo> devices, PcieAssignmentTarget target) `](#api-efb0e915566a10e4) | 为指定设备及目标创建分配流程，复制当前设备列表用于规划确认。 |
 
 **属性**
 
@@ -27940,7 +28206,7 @@ public sealed class PcieAssignmentSession
 
 #### 构造函数说明
 
-<a id="api-335da65658106f0d"></a>
+<a id="api-efb0e915566a10e4"></a>
 
 ##### 创建PCIe 分配流程对象（构造器）
 
@@ -28331,156 +28597,6 @@ Ready = 0
 ```
 
 尚未推进的起始状态。
-
-<a id="api-dbd5c750f9191760"></a>
-
-### `PcieAssignmentTarget` record 类
-
-PCIe 设备的归属身份，不使用本地化文字或内部字符串标记表示宿主与未分配状态。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | record 类 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 虚拟机 / PCIe |
-| 源文件 | ` Management/VirtualMachines/Pcie/PcieAssignmentTarget.cs ` |
-
-#### 成员概览
-
-**属性**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public static PcieAssignmentTarget Host { get; } = new(PcieAssignmentKind.Host) `](#api-c38bfc4ed1fb8d54) | 表示设备由宿主使用，也可用于请求将设备归还宿主。 |
-| [` public PcieAssignmentKind Kind { get; } `](#api-0411059344195213) | 宿主、未分配或虚拟机。 |
-| [` public static PcieAssignmentTarget Unassigned { get; } = new(PcieAssignmentKind.Unassigned) `](#api-ea25c249ab09e966) | 表示设备已从宿主卸除且尚未分配；不能作为分配操作的目标。 |
-| [` public Guid? VirtualMachineId { get; } `](#api-37c609c006e9b4e0) | 虚拟机稳定 GUID；只有 Kind 为 VirtualMachine 时有值，操作不按显示名称重新定位。 |
-| [` public string? VirtualMachineName { get; } `](#api-7a133ddad76b19d6) | 虚拟机显示名称副本，仅用于呈现，重命名不改变目标身份。 |
-
-**静态方法**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public static PcieAssignmentTarget ForVirtualMachine(Guid virtualMachineId, string? displayName = null) `](#api-13915b51bdd1f128) | 按稳定 GUID 创建虚拟机归属或目标，显示名称不参与定位。 |
-
-**方法**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public bool Equals(PcieAssignmentTarget? other) `](#api-2fe1beb64a38b293) | 比较归属身份；虚拟机显示名称变化不改变相等性。 |
-| [` public override int GetHashCode() `](#api-c6663a5aefc7c2c3) | 按归属种类和虚拟机 GUID 生成哈希值，不包含显示名称。 |
-
-#### 详细说明
-
-```csharp
-public sealed record PcieAssignmentTarget
-```
-
-调用约定：当前分配操作支持归还宿主或转移至虚拟机。Unassigned 用于查询结果，不能作为分配操作的目标。
-
-#### 属性说明
-
-<a id="api-c38bfc4ed1fb8d54"></a>
-
-##### 目标地址（属性）
-
-```csharp
-public static PcieAssignmentTarget Host { get; } = new(PcieAssignmentKind.Host);
-```
-
-表示设备由宿主使用，也可用于请求将设备归还宿主。
-
-<a id="api-0411059344195213"></a>
-
-##### 类别（属性）
-
-```csharp
-public PcieAssignmentKind Kind { get; }
-```
-
-宿主、未分配或虚拟机。
-
-<a id="api-ea25c249ab09e966"></a>
-
-##### 未分配状态（属性）
-
-```csharp
-public static PcieAssignmentTarget Unassigned { get; } = new(PcieAssignmentKind.Unassigned);
-```
-
-表示设备已从宿主卸除且尚未分配；不能作为分配操作的目标。
-
-<a id="api-37c609c006e9b4e0"></a>
-
-##### 虚拟机标识（属性）
-
-```csharp
-public Guid? VirtualMachineId { get; }
-```
-
-虚拟机稳定 GUID；只有 Kind 为 VirtualMachine 时有值，操作不按显示名称重新定位。
-
-<a id="api-7a133ddad76b19d6"></a>
-
-##### 虚拟机名称（属性）
-
-```csharp
-public string? VirtualMachineName { get; }
-```
-
-虚拟机显示名称副本，仅用于呈现，重命名不改变目标身份。
-
-#### 静态方法说明
-
-<a id="api-13915b51bdd1f128"></a>
-
-##### 创建虚拟机分配目标（方法）
-
-```csharp
-public static PcieAssignmentTarget ForVirtualMachine(Guid virtualMachineId, string? displayName = null);
-```
-
-按稳定 GUID 创建虚拟机归属或目标，显示名称不参与定位。
-
-| 参数 | 说明 |
-| --- | --- |
-| `virtualMachineId` | 目标虚拟机的非空 GUID。 |
-| `displayName` | 可选显示名称副本，未提供时以 GUID 展示。 |
-
-返回：表示该虚拟机的不可变目标。
-
-- 异常 `ArgumentException`：GUID 为空。
-
-#### 方法说明
-
-<a id="api-2fe1beb64a38b293"></a>
-
-##### 比较设备归属（方法）
-
-```csharp
-public bool Equals(PcieAssignmentTarget? other);
-```
-
-比较归属身份；虚拟机显示名称变化不改变相等性。
-
-| 参数 | 说明 |
-| --- | --- |
-| `other` | 另一归属对象，可为 null。 |
-
-返回：种类与虚拟机 GUID 均相同才为 true。
-
-<a id="api-c6663a5aefc7c2c3"></a>
-
-##### 计算归属哈希值（方法）
-
-```csharp
-public override int GetHashCode();
-```
-
-按归属种类和虚拟机 GUID 生成哈希值，不包含显示名称。
-
-返回：稳定身份的哈希值。
 
 <a id="api-8c62d8d2a672175b"></a>
 
@@ -35357,7 +35473,7 @@ public Guid? VmId { get; init; }
 | 命名空间 | ` ExHyperV.Services ` |
 | 程序集 | `ExHyperV.Core.dll` |
 | 功能归属 | 管理层面 / 虚拟机 / 实例 / 导入 |
-| 源文件 | ` Management/VirtualMachines/Instances/Import/VmImportService.Options.cs ` |
+| 源文件 | ` Management/VirtualMachines/Instances/Import/VmImportService.Archive.cs ` |
 
 #### 成员概览
 
@@ -42173,7 +42289,7 @@ public VmQueryValue<T> Get<T>(VmQueryField<T> field);
 | 命名空间 | ` ExHyperV.Services ` |
 | 程序集 | `ExHyperV.Core.dll` |
 | 功能归属 | 管理层面 / 虚拟机 |
-| 源文件 | ` Management/VirtualMachines/Query/VmQueryService.Memory.cs ` |
+| 源文件 | ` Management/VirtualMachines/Query/VmQueryService.DiskMetadata.cs ` |
 
 #### 成员概览
 
@@ -42386,7 +42502,7 @@ public async Task UpdateNetworkPerformanceAsync(IEnumerable<VmInstance> vms);
 | 命名空间 | ` ExHyperV.Services ` |
 | 程序集 | `ExHyperV.Core.dll` |
 | 功能归属 | 管理层面 / 虚拟机 |
-| 源文件 | ` Management/VirtualMachines/Query/VmQueryService.cs ` |
+| 源文件 | ` Management/VirtualMachines/Query/VmQueryService.GpuPerformance.cs ` |
 
 #### 成员概览
 
@@ -43394,7 +43510,7 @@ public static readonly VmQueryField<bool> VirtualizationBasedSecurityOptOut;
 | --- | --- |
 | [` public static Task<ApiResponse> ExportLocalGuardianAsync(Guid vmId, string path) `](#api-10d7ebb6d3c4a8c0) | 将当前宿主的公共元数据导出为 XML，或将其签名公钥证书导出为 CER、CRT。 |
 | [` public static VmModificationCondition GetKeyChangeCondition(int generation, VmState state) `](#api-3006a23b054bece7) | 评估虚拟 TPM 密钥管理与宿主授权变更的修改条件。 |
-| [` public static VmModificationCondition GetModificationCondition(int generation, VmState state, VmSecurityInfo current, Setting setting) `](#api-62776533c41a9b91) | 评估一项安全设置的修改条件。 |
+| [` public static VmModificationCondition GetModificationCondition(int generation, VmState state, VmSecurityInfo current, Setting setting) `](#api-9310aec775922ae3) | 评估一项安全设置的修改条件。 |
 | [` public static async Task<ApiResponse<IReadOnlyList<SecureBootTemplate>>> GetSecureBootTemplatesAsync() `](#api-438e700cde99ca50) | 读取宿主提供的安全启动模板，查询失败与成功空列表分别返回。 |
 | [` public static async Task<ApiResponse<VmSecurityInfo>> GetSecuritySettingsAsync(Guid vmId) `](#api-dbe9199815b280f4) | 读取安全启动模板、TPM、状态加密及屏蔽状态；任何必要子查询失败时返回失败。 |
 | [` public static VmModificationCondition GetVtpmPolicyModificationCondition(int generation, VmState state, VtpmPolicy policy, bool available, bool shielded, bool tpmEnabled) `](#api-c2e1f3fdba78a561) | 评估虚拟 TPM 策略开关的修改条件。 |
@@ -43458,7 +43574,7 @@ public static VmModificationCondition GetKeyChangeCondition(int generation, VmSt
 
 返回：第 2 代虚拟机关机后允许修改，否则返回原因及需要的电源状态。
 
-<a id="api-62776533c41a9b91"></a>
+<a id="api-9310aec775922ae3"></a>
 
 ##### 评估修改条件（方法）
 
@@ -43904,122 +44020,6 @@ Tpm = 2
 ```
 
 虚拟可信平台模块开关。
-
-<a id="api-86e6f74c910a8e21"></a>
-
-### `VmSecurityService.VmSecurityInfo` record 结构
-
-成功读取的安全设置视图，读取失败由外层 ApiResponse 表示。
-
-| 项目 | 内容 |
-| --- | --- |
-| 类型 | record 结构 |
-| 命名空间 | ` ExHyperV.Services ` |
-| 程序集 | `ExHyperV.Core.dll` |
-| 功能归属 | 管理层面 / 虚拟机 / 安全 |
-| 源文件 | ` Management/VirtualMachines/Security/VmSecurityService.cs ` |
-
-#### 成员概览
-
-**构造函数**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public VmSecurityInfo(bool SecureBootEnabled, string SecureBootTemplateId, bool TpmEnabled, bool EncryptEnabled, bool Shielded) `](#api-2b9c817de92f2767) |  |
-
-**属性**
-
-| 成员 | 说明 |
-| --- | --- |
-| [` public bool EncryptEnabled { get; init; } `](#api-193c15e7791ed52c) | 保存状态及迁移流量加密是否启用。 |
-| [` public bool SecureBootEnabled { get; init; } `](#api-74cd339a6dc4dcaf) | 安全启动是否启用。 |
-| [` public string SecureBootTemplateId { get; init; } `](#api-3370dfebfef4e9e2) | 当前安全启动模板 GUID 字符串。 |
-| [` public bool Shielded { get; init; } `](#api-87fe8e0917911350) | ShieldingRequested 配置标记，表示请求屏蔽保护；不证明来宾已通过证明或保护已生效。 |
-| [` public bool TpmEnabled { get; init; } `](#api-a2a39ae8943176b4) | 虚拟 TPM 是否启用。 |
-
-#### 详细说明
-
-```csharp
-public readonly record struct VmSecurityInfo(bool SecureBootEnabled, string SecureBootTemplateId, bool TpmEnabled, bool EncryptEnabled, bool Shielded)
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| `SecureBootEnabled` | 安全启动是否启用。 |
-| `SecureBootTemplateId` | 当前安全启动模板 GUID 字符串。 |
-| `TpmEnabled` | 虚拟 TPM 是否启用。 |
-| `EncryptEnabled` | 保存状态及迁移流量加密是否启用。 |
-| `Shielded` | ShieldingRequested 配置标记，表示请求屏蔽保护；不证明来宾已通过证明或保护已生效。 |
-
-#### 构造函数说明
-
-<a id="api-2b9c817de92f2767"></a>
-
-##### 创建安全配置对象（主构造器）
-
-```csharp
-public VmSecurityInfo(bool SecureBootEnabled, string SecureBootTemplateId, bool TpmEnabled, bool EncryptEnabled, bool Shielded);
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| `SecureBootEnabled` | 安全启动是否启用。 |
-| `SecureBootTemplateId` | 当前安全启动模板 GUID 字符串。 |
-| `TpmEnabled` | 虚拟 TPM 是否启用。 |
-| `EncryptEnabled` | 保存状态及迁移流量加密是否启用。 |
-| `Shielded` | ShieldingRequested 配置标记，表示请求屏蔽保护；不证明来宾已通过证明或保护已生效。 |
-
-#### 属性说明
-
-<a id="api-193c15e7791ed52c"></a>
-
-##### 保存状态及迁移流量加密（record 属性）
-
-```csharp
-public bool EncryptEnabled { get; init; }
-```
-
-保存状态及迁移流量加密是否启用。
-
-<a id="api-74cd339a6dc4dcaf"></a>
-
-##### 安全启动（record 属性）
-
-```csharp
-public bool SecureBootEnabled { get; init; }
-```
-
-安全启动是否启用。
-
-<a id="api-3370dfebfef4e9e2"></a>
-
-##### 安全启动模板（record 属性）
-
-```csharp
-public string SecureBootTemplateId { get; init; }
-```
-
-当前安全启动模板 GUID 字符串。
-
-<a id="api-87fe8e0917911350"></a>
-
-##### 屏蔽虚拟机（record 属性）
-
-```csharp
-public bool Shielded { get; init; }
-```
-
-ShieldingRequested 配置标记，表示请求屏蔽保护；不证明来宾已通过证明或保护已生效。
-
-<a id="api-a2a39ae8943176b4"></a>
-
-##### 虚拟 TPM（record 属性）
-
-```csharp
-public bool TpmEnabled { get; init; }
-```
-
-虚拟 TPM 是否启用。
 
 <a id="api-d92d397c3e108049"></a>
 

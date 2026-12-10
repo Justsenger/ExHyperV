@@ -1,3 +1,4 @@
+using ExHyperV.Models;
 using System.Text.Json;
 using System.Runtime.InteropServices;
 using ExHyperV.Core.Tests.TestPlanning;

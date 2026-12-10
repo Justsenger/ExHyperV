@@ -79,7 +79,7 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
                 catch (FileNotFoundException) { return false; }
                 catch (DirectoryNotFoundException) { return false; }
             }).ToArray();
-            if (existing.Select(Services.HostDiskResource.Image).Distinct().Skip(1).Any())
+            if (existing.Select(HostDiskResource.Image).Distinct().Skip(1).Any())
                 throw new InvalidDataException(SR.Vhd_MultipleParentCandidatesFound);
             return existing.FirstOrDefault() ?? candidates.FirstOrDefault()
                 ?? throw new InvalidDataException(SR.Vhd_ParentLocatorRecordNotFound);

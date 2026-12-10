@@ -1,4 +1,3 @@
-using ExHyperV.Services;
 using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
@@ -166,7 +165,7 @@ namespace ExHyperV.Models
         public bool TeamingAllowed { get => _teamingAllowed; set => _teamingAllowed = value; }
         private bool _teamingAllowed;
 
-        /// <summary>端口广播、组播等风暴流量的速率上限，单位为包/秒；0 表示不限制。参见 <see cref="VmNetworkFields.StormLimit"/>。</summary>
+        /// <summary>端口广播、组播等风暴流量的速率上限，单位为包/秒。0 表示不限制。参见 <see cref="ExHyperV.Services.VmNetworkFields.StormLimit"/>。</summary>
         public uint StormLimit { get => _stormLimit; set => _stormLimit = value; }
         private uint _stormLimit;
 
