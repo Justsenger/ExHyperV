@@ -104,6 +104,32 @@ public sealed class D2AppLifecycleTests
     }
 
     [TestMethod]
+    public void ConsoleFullscreenTransitionPreservesFixedResolutionAcrossBackends()
+    {
+        var changed = ReadMethod(ConsoleWindowPath, "OnAppWindowChanged");
+        var fullscreenGuard = changed.Statements.OfType<IfStatementSyntax>()
+            .Single(statement => statement.Condition.ToString() == "updatingFullscreen");
+        Assert.AreEqual("return;", fullscreenGuard.Statement.ToString());
+        AssertSequence(changed.ToString(),
+            "lastPresenterKind = kind;",
+            "lastPresenterState = state;",
+            "SyncCompositorBoost();",
+            "if (updatingFullscreen) return;",
+            "if (previousSize.Width > 0 && currentSize == previousSize) return;",
+            "autoResizes.TryConsume(",
+            "fixedSize = null;");
+
+        var setFullscreen = ReadMethod(ConsoleWindowPath, "SetFullscreen");
+        AssertSequence(setFullscreen.ToString(),
+            "updatingFullscreen = true;",
+            "updatingFullscreen = false;",
+            "autoResizes.Clear();",
+            "TrackAutoResize(sizeBefore, AppWindow.Size);",
+            "FitWindowToAspect();",
+            "RestoreGuestSizeIfNeeded();");
+    }
+
+    [TestMethod]
     public void StoragePreReadCancellationPreventsFirstWrite()
     {
         var runner = ReadMethod(StorageViewPath + ".Task.cs", "RunStorageTaskAsync");

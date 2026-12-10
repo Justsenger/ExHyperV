@@ -10,6 +10,65 @@ internal readonly record struct CursorScaleMetrics(
     double DipHotX,
     double DipHotY);
 
+internal sealed class ConsoleWindowResizeTracker
+{
+    internal const int Tolerance = 12;
+    private readonly List<PendingResize> pending = [];
+    private readonly record struct PendingResize(int FromW, int FromH, int ToW, int ToH, long ExpiresAt, bool Settled);
+
+    internal void Clear() => pending.Clear();
+
+    internal void Track(int fromW, int fromH, int toW, int toH, long expiresAt)
+    {
+        if (toW <= 0 || toH <= 0) return;
+        int safeFromW = fromW > 0 ? fromW : toW;
+        int safeFromH = fromH > 0 ? fromH : toH;
+        pending.Add(new(safeFromW, safeFromH, toW, toH, expiresAt, Settled: false));
+        if (pending.Count > 16) pending.RemoveRange(0, pending.Count - 8);
+    }
+
+    internal bool TryConsume(int actualW, int actualH, long now)
+    {
+        for (int i = pending.Count - 1; i >= 0; i--)
+        {
+            if (pending[i].Settled && now > pending[i].ExpiresAt)
+                pending.RemoveAt(i);
+        }
+
+        int matched = pending.FindIndex(expected => Matches(expected, actualW, actualH, now));
+        if (matched < 0)
+        {
+            pending.Clear();
+            return false;
+        }
+
+        var hit = pending[matched];
+        if (matched > 0) pending.RemoveRange(0, matched);
+        bool reachedTarget = Math.Abs(actualW - hit.ToW) <= Tolerance && Math.Abs(actualH - hit.ToH) <= Tolerance;
+        if (reachedTarget)
+        {
+            if (now <= hit.ExpiresAt)
+                pending[0] = new(hit.ToW, hit.ToH, hit.ToW, hit.ToH, hit.ExpiresAt, Settled: true);
+            else
+                pending.RemoveAt(0);
+        }
+        return true;
+    }
+
+    private static bool Matches(PendingResize expected, int actualW, int actualH, long now)
+    {
+        if (Math.Abs(actualW - expected.ToW) <= Tolerance &&
+            Math.Abs(actualH - expected.ToH) <= Tolerance)
+            return !expected.Settled || now <= expected.ExpiresAt;
+        if (expected.Settled || now > expected.ExpiresAt) return false;
+        int minW = Math.Min(expected.FromW, expected.ToW) - Tolerance;
+        int maxW = Math.Max(expected.FromW, expected.ToW) + Tolerance;
+        int minH = Math.Min(expected.FromH, expected.ToH) - Tolerance;
+        int maxH = Math.Max(expected.FromH, expected.ToH) + Tolerance;
+        return actualW >= minW && actualW <= maxW && actualH >= minH && actualH <= maxH;
+    }
+}
+
 internal static class ConsoleDisplayPolicy
 {
     private const int DefaultCursorBaseSize = 32;
@@ -162,9 +221,20 @@ internal static class ConsoleDisplayPolicy
     {
         if (width == height && width >= DefaultCursorBaseSize && width % 8 == 0)
             return (double)width / DefaultCursorBaseSize;
+        // Windows cursor shadow (SPI_SETCURSORSHADOW) expands standard 8px-step DPI cursors by (+9, +7)
+        // (e.g. 32->41x39, 48->57x55, 64->73x71) or symmetric (+6, +6) (e.g. 32->38x38, 64->70x70).
+        if (width - height == 2 && width >= DefaultCursorBaseSize + 9 && (width - 9) % 8 == 0)
+            return (double)(width - 9) / DefaultCursorBaseSize;
+        if (width == height && width >= DefaultCursorBaseSize + 6 && (width - 6) % 8 == 0)
+            return (double)(width - 6) / DefaultCursorBaseSize;
         if (width < DefaultCursorBaseSize && height < DefaultCursorBaseSize)
             return 1.0;
-        return fallbackGuestScale > 0.5 ? fallbackGuestScale : 1.0;
+
+        double fallback = fallbackGuestScale > 0.5 ? fallbackGuestScale : 1.0;
+        int maxDim = Math.Max(width, height);
+        if (fallback <= 1.0 && maxDim > DefaultCursorBaseSize + 10)
+            return Math.Max(fallback, (double)maxDim / (DefaultCursorBaseSize + 8));
+        return fallback;
     }
 
     internal static CursorScaleMetrics ComputeCursorMetrics(

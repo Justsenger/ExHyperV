@@ -93,12 +93,58 @@ internal static class ByteSizeFormatter
                 return $"{zeroNum}{separator}{rightFmt}";
             }
         }
-        string leftFmt = FormatFromGiB(leftGiB, binary, clamped, trimTrailingZeros: trimTbZeros && leftGiB >= tbThresholdGiB, tbThresholdGiB);
+        double displayLeftGiB = ClampPairLeftGiB(leftGiB, rightGiB, clamped, tbThresholdGiB);
+        string leftFmt = FormatFromGiB(displayLeftGiB, binary, clamped, trimTrailingZeros: trimTbZeros && displayLeftGiB >= tbThresholdGiB, tbThresholdGiB);
         int li = leftFmt.LastIndexOf(' ');
         int ri = rightFmt.LastIndexOf(' ');
         if (li > 0 && ri > 0 && string.Equals(leftFmt[(li + 1)..], rightFmt[(ri + 1)..], StringComparison.Ordinal))
             return $"{leftFmt[..li]}{separator}{rightFmt}";
         return $"{leftFmt}{separator}{rightFmt}";
+    }
+
+    internal static string FormatMemoryPairFromMiB(double usedMiB, long capacityMiB, bool slashSpaced)
+    {
+        string sep = slashSpaced ? " / " : "/";
+        if (capacityMiB >= 1024)
+        {
+            double capGb = capacityMiB / 1024d;
+            double usedGb = usedMiB / 1024d;
+            if (usedMiB > 0 && Math.Round(usedGb, 1, MidpointRounding.AwayFromZero) <= 0)
+                return $"{FormatFromMiB(usedMiB)}{sep}{capGb:0.0} GB";
+            double displayUsedGb = ClampUsedBelowCapacity(usedGb, capGb, decimals: 1);
+            return $"{displayUsedGb:0.0}{sep}{capGb:0.0} GB";
+        }
+        if (usedMiB > 0 && usedMiB < 1d)
+            return $"{FormatFromMiB(usedMiB)}{sep}{capacityMiB} MB";
+        double displayUsedMiB = ClampUsedBelowCapacity(usedMiB, capacityMiB, decimals: 0);
+        return $"{Math.Round(displayUsedMiB, MidpointRounding.AwayFromZero):0}{sep}{capacityMiB} MB";
+    }
+
+    internal static int FormatClampedPercent(double percent) =>
+        !double.IsFinite(percent) || percent <= 0 ? 0 :
+        percent >= 100 ? 100 :
+        Math.Clamp((int)Math.Round(percent, MidpointRounding.AwayFromZero), 1, 99);
+
+    internal static double ClampUsedBelowCapacity(double used, double capacity, int decimals)
+    {
+        if (!double.IsFinite(used) || !double.IsFinite(capacity) || used <= 0 || capacity <= 0 || used >= capacity)
+            return used;
+        double roundedCap = Math.Round(capacity, decimals, MidpointRounding.AwayFromZero);
+        double roundedUsed = Math.Round(used, decimals, MidpointRounding.AwayFromZero);
+        if (roundedUsed < roundedCap) return used;
+        double step = decimals == 0 ? 1d : Math.Pow(10d, -decimals);
+        return roundedCap > step ? roundedCap - step : used;
+    }
+
+    private static double ClampPairLeftGiB(double leftGiB, double rightGiB, int decimals, double tbThresholdGiB)
+    {
+        if (!double.IsFinite(leftGiB) || !double.IsFinite(rightGiB) || leftGiB <= 0 || rightGiB <= 0 || leftGiB >= rightGiB)
+            return leftGiB;
+        if (rightGiB >= tbThresholdGiB)
+            return ClampUsedBelowCapacity(leftGiB / 1024d, rightGiB / 1024d, decimals) * 1024d;
+        if (rightGiB >= 1d)
+            return ClampUsedBelowCapacity(leftGiB, rightGiB, decimals);
+        return ClampUsedBelowCapacity(leftGiB * 1024d, rightGiB * 1024d, decimals) / 1024d;
     }
 
     internal static string FormatFromMiB(double mib, bool binary = false, string? zeroText = null)

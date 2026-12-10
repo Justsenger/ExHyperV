@@ -853,6 +853,22 @@ public sealed class DesktopConsoleTests
         var fromTightBasic = ConsoleDisplayPolicy.ComputeCursorMetrics(16, 20, 0, 0, 2.0, hostFactorDefault, 1.0);
         Assert.AreEqual((32, 40), (fromTightBasic.Width, fromTightBasic.Height));
 
+        // Windows shadowed cursors (+9,+7 and +6,+6) in Basic session (fallbackGuestScale=1.0) must not double-scale.
+        var fromShadow150Basic = ConsoleDisplayPolicy.ComputeCursorMetrics(57, 55, 6, 4, 2.0, hostFactorDefault, 1.0);
+        Assert.AreEqual((76, 73), (fromShadow150Basic.Width, fromShadow150Basic.Height));
+
+        var fromShadow200Basic = ConsoleDisplayPolicy.ComputeCursorMetrics(73, 71, 8, 6, 2.0, hostFactorDefault, 1.0);
+        Assert.AreEqual((73, 71), (fromShadow200Basic.Width, fromShadow200Basic.Height));
+
+        var fromShadow100Enhanced = ConsoleDisplayPolicy.ComputeCursorMetrics(41, 39, 4, 2, 2.0, hostFactorDefault, 2.0);
+        Assert.AreEqual((82, 78), (fromShadow100Enhanced.Width, fromShadow100Enhanced.Height));
+
+        var fromSymmetricShadow200Basic = ConsoleDisplayPolicy.ComputeCursorMetrics(70, 70, 35, 35, 2.0, hostFactorDefault, 1.0);
+        Assert.AreEqual((70, 70), (fromSymmetricShadow200Basic.Width, fromSymmetricShadow200Basic.Height));
+
+        var fromUnknownLargeBasic = ConsoleDisplayPolicy.ComputeCursorMetrics(60, 58, 6, 4, 2.0, hostFactorDefault, 1.0);
+        Assert.AreEqual((80, 77), (fromUnknownLargeBasic.Width, fromUnknownLargeBasic.Height));
+
         double hostFactorAccessibility = ConsoleDisplayPolicy.ComputeHostCursorFactor(2.0, 64, 48);
         var accessible = ConsoleDisplayPolicy.ComputeCursorMetrics(32, 32, 0, 0, 2.0, hostFactorAccessibility, 1.0);
         Assert.AreEqual((96, 96), (accessible.Width, accessible.Height));
@@ -1187,6 +1203,60 @@ public sealed class DesktopConsoleTests
         Assert.AreEqual(64 * -1, totalDy, "Accumulated relative Y counts must be preserved without loss.");
         Assert.IsTrue(packets <= 4, $"Expected 64 high-rate samples to coalesce to <= 4 packets, got {packets}.");
         Assert.IsFalse(pacer.HasPending);
+    }
+
+    [TestMethod]
+    public void WindowResizeTrackerAbsorbsFullscreenExitTransitionsAndDetectsUserDrag()
+    {
+        var tracker = new ConsoleWindowResizeTracker();
+
+        // Fullscreen exit restores 2880x1920 -> 1600x1280; intermediate and duplicate trailing events must stay programmatic.
+        tracker.Track(2880, 1920, 1600, 1280, expiresAt: 600);
+        Assert.IsTrue(tracker.TryConsume(2100, 1500, now: 50), "In-flight intermediate size must not clear the pending target.");
+        Assert.IsTrue(tracker.TryConsume(1600, 1280, now: 100), "Final restored target must still match after an intermediate event.");
+        Assert.IsTrue(tracker.TryConsume(1604, 1280, now: 150), "Duplicate trailing frame-settle event within grace must match.");
+
+        // A genuine user drag away from the settled target fails immediately even inside the grace window.
+        Assert.IsFalse(tracker.TryConsume(1720, 1280, now: 200), "User drag away from settled target must immediately exit fixed mode.");
+
+        // After grace expires on a settled resize, even a small user nudge must be detected as manual.
+        tracker.Track(1600, 1280, 1936, 1176, expiresAt: 1000);
+        Assert.IsTrue(tracker.TryConsume(1936, 1176, now: 700));
+        Assert.IsFalse(tracker.TryConsume(1940, 1176, now: 1001), "Expired settled entry must not swallow a later small drag.");
+
+        // Chained transitions (SetPresenter restore -> FitWindowToAspect) must both resolve cleanly.
+        tracker.Track(2880, 1920, 1600, 1280, expiresAt: 2000);
+        tracker.Track(1600, 1280, 1936, 1176, expiresAt: 2000);
+        Assert.IsTrue(tracker.TryConsume(1600, 1280, now: 1500));
+        Assert.IsTrue(tracker.TryConsume(1936, 1176, now: 1550));
+        Assert.IsTrue(tracker.TryConsume(1936, 1176, now: 1600));
+        Assert.IsFalse(tracker.TryConsume(1500, 1000, now: 1650));
+    }
+
+    [TestMethod]
+    public void MemoryPairFormattingNeverRoundsSubFullUsageUpToCapacity()
+    {
+        var previous = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+        try
+        {
+            // 99% of 4096 MiB = 4055.04 MiB (3.96 GB): must display 3.9/4.0 GB rather than contradicting 99% with 4.0/4.0 GB.
+            Assert.AreEqual("3.9/4.0 GB", ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatMemoryPairFromMiB(4096 * 0.99, 4096, slashSpaced: false));
+            Assert.AreEqual("3.9 / 4.0 GB", ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatMemoryPairFromMiB(4096 * 0.99, 4096, slashSpaced: true));
+            Assert.AreEqual("4.0/4.0 GB", ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatMemoryPairFromMiB(4096, 4096, slashSpaced: false));
+            Assert.AreEqual("0.9/1.0 GB", ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatMemoryPairFromMiB(1024 * 0.99, 1024, slashSpaced: false));
+            Assert.AreEqual("511/512 MB", ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatMemoryPairFromMiB(511.8, 512, slashSpaced: false));
+            Assert.AreEqual("3.9 / 4.0 GB", ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatPairFromGiB(3.96, 4.0));
+            Assert.AreEqual("4.0 / 4.0 GB", ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatPairFromGiB(4.0, 4.0));
+            Assert.AreEqual(99, ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatClampedPercent(99.6));
+            Assert.AreEqual(100, ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatClampedPercent(100.0));
+            Assert.AreEqual(1, ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatClampedPercent(0.2));
+            Assert.AreEqual(0, ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatClampedPercent(0.0));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = previous;
+        }
     }
 
     private sealed class Connector : IConsoleHostExtensionConnector

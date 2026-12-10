@@ -36,13 +36,13 @@ public sealed partial class ConsoleWindow : Window
     private bool active, fullscreen, updatingFullscreen, updatingWindowSize, pinned = true, manualWindowSize, verifyFit, viewportReady, compositorBoostHeld;
     private double layoutScale;
     private RectInt32[] interactiveRects = [];
-    private readonly List<PendingAutoResize> pendingAutoResizes = [];
+    private readonly ConsoleWindowResizeTracker autoResizes = new();
+    private SizeInt32 lastWindowSize;
     private AppWindowPresenterKind lastPresenterKind = AppWindowPresenterKind.Overlapped;
     private OverlappedPresenterState lastPresenterState = OverlappedPresenterState.Restored;
     private readonly DispatcherTimer autoResizeTimer = new() { Interval = TimeSpan.FromMilliseconds(220) };
     private readonly DispatcherTimer fpsTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private int autoResizeAttempts;
-    private readonly record struct PendingAutoResize(SizeInt32 From, SizeInt32 To, long ExpiresAt);
     private static AppAppearance Appearance => ((App)Application.Current).Appearance;
 
     private ConsoleWindow(VmListItem target)
@@ -256,6 +256,7 @@ public sealed partial class ConsoleWindow : Window
         });
         Root.XamlRoot.Changed += OnRootChanged;
         AppWindow.Changed += OnAppWindowChanged;
+        lastWindowSize = AppWindow.Size;
         UpdateLayoutMetrics();
         verifyFit = true;
         if (Viewport.ActualWidth > 0 && Viewport.ActualHeight > 0)
@@ -326,26 +327,37 @@ public sealed partial class ConsoleWindow : Window
     }
     private void OnTitleLayout(object? sender, object args) => UpdateLayoutMetrics();
 
+    private void TrackAutoResize(SizeInt32 from, SizeInt32 to)
+    {
+        long grace = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(0.6 * System.Diagnostics.Stopwatch.Frequency);
+        autoResizes.Track(from.Width, from.Height, to.Width, to.Height, grace);
+    }
+
     private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
     {
         var kind = sender.Presenter.Kind;
         var state = windowed.State;
+        var currentSize = sender.Size;
+        var previousSize = lastWindowSize;
         if (fullscreen && !updatingFullscreen && !closing && kind != AppWindowPresenterKind.FullScreen)
         {
             SetFullscreen(false);
             return;
         }
+        lastWindowSize = currentSize;
         bool stateChanged = kind != lastPresenterKind || state != lastPresenterState;
         lastPresenterKind = kind;
         lastPresenterState = state;
         SyncCompositorBoost();
-        if (updatingFullscreen && SupportsDynamicExternalDisplay) return;
-        if (args.DidSizeChange && !updatingFullscreen && !closing && viewportReady)
+        if (updatingFullscreen) return;
+        if (args.DidSizeChange && !closing && viewportReady)
             StretchSwapChainForClientSize(sender.ClientSize.Width, sender.ClientSize.Height);
         if (updatingWindowSize) return;
         if (stateChanged && state == OverlappedPresenterState.Restored && !closing && !fullscreen && viewportReady)
         {
-            pendingAutoResizes.Clear();
+            autoResizes.Clear();
+            if (previousSize.Width > 0 && previousSize.Height > 0)
+                TrackAutoResize(previousSize, currentSize);
             immediateResizePending = !SupportsDynamicExternalDisplay;
             if (!manualWindowSize)
             {
@@ -360,37 +372,19 @@ public sealed partial class ConsoleWindow : Window
             if (stateChanged && !closing) immediateResizePending = !SupportsDynamicExternalDisplay;
             if (args.DidSizeChange && viewportReady)
             {
-                pendingAutoResizes.Clear();
+                autoResizes.Clear();
                 if (!closing && stateChanged && SupportsDynamicExternalDisplay) ScheduleAutoGuestResize(delayMs: 200);
                 else if (!closing && !fullscreen) ScheduleAutoGuestResize(immediate: stateChanged);
             }
             return;
         }
-        long now = System.Diagnostics.Stopwatch.GetTimestamp();
-        int matched = pendingAutoResizes.FindIndex(expected => MatchesPendingAutoResize(expected, sender.Size, now));
-        if (matched >= 0)
-        {
-            pendingAutoResizes.RemoveRange(0, matched + 1);
+        if (previousSize.Width > 0 && currentSize == previousSize) return;
+        if (autoResizes.TryConsume(currentSize.Width, currentSize.Height, System.Diagnostics.Stopwatch.GetTimestamp()))
             return;
-        }
-        pendingAutoResizes.Clear();
         fixedSize = null;
         manualWindowSize = true;
+        RememberDisplay();
         ScheduleAutoGuestResize();
-    }
-
-    private static bool MatchesPendingAutoResize(PendingAutoResize expected, SizeInt32 actual, long now)
-    {
-        const int Tolerance = 12;
-        if (Math.Abs(actual.Width - expected.To.Width) <= Tolerance &&
-            Math.Abs(actual.Height - expected.To.Height) <= Tolerance)
-            return true;
-        if (now > expected.ExpiresAt) return false;
-        int minW = Math.Min(expected.From.Width, expected.To.Width) - Tolerance;
-        int maxW = Math.Max(expected.From.Width, expected.To.Width) + Tolerance;
-        int minH = Math.Min(expected.From.Height, expected.To.Height) - Tolerance;
-        int maxH = Math.Max(expected.From.Height, expected.To.Height) + Tolerance;
-        return actual.Width >= minW && actual.Width <= maxW && actual.Height >= minH && actual.Height <= maxH;
     }
 
     private void FitWindowToAspect(int? frameWidth = null, int? frameHeight = null)
@@ -449,17 +443,16 @@ public sealed partial class ConsoleWindow : Window
         if (outer.Width == targetOuterW && outer.Height == targetOuterH) return;
 
         var requested = new SizeInt32(targetOuterW, targetOuterH);
-        long grace = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(0.6 * System.Diagnostics.Stopwatch.Frequency);
-        pendingAutoResizes.Add(new(outer, requested, grace));
-        if (pendingAutoResizes.Count > 16) pendingAutoResizes.RemoveRange(0, pendingAutoResizes.Count - 8);
+        TrackAutoResize(outer, requested);
         updatingWindowSize = true;
         try
         {
             AppWindow.Resize(requested);
 
             var updated = AppWindow.Size;
+            lastWindowSize = updated;
             if (updated.Width != requested.Width || updated.Height != requested.Height)
-                pendingAutoResizes.Add(new(outer, updated, grace));
+                TrackAutoResize(outer, updated);
             var pos = AppWindow.Position;
             int nextX = Math.Clamp(pos.X, work.X, Math.Max(work.X, work.X + work.Width - updated.Width));
             int nextY = Math.Clamp(pos.Y, work.Y, Math.Max(work.Y, work.Y + work.Height - updated.Height));
@@ -471,6 +464,28 @@ public sealed partial class ConsoleWindow : Window
         }
     }
 
+    private void SetPreferredMinimumSize(int? minWidth, int? minHeight = null)
+    {
+        bool widthChanged = minWidth.HasValue && windowed.PreferredMinimumWidth != minWidth.Value;
+        bool heightChanged = minHeight.HasValue && windowed.PreferredMinimumHeight != minHeight.Value;
+        if (!widthChanged && !heightChanged) return;
+        var before = AppWindow.Size;
+        updatingWindowSize = true;
+        try
+        {
+            if (widthChanged) windowed.PreferredMinimumWidth = minWidth!.Value;
+            if (heightChanged) windowed.PreferredMinimumHeight = minHeight!.Value;
+        }
+        finally
+        {
+            updatingWindowSize = false;
+        }
+        var after = AppWindow.Size;
+        lastWindowSize = after;
+        if (after.Width != before.Width || after.Height != before.Height)
+            TrackAutoResize(before, after);
+    }
+
     private void UpdateLayoutMetrics()
     {
         if (Root.XamlRoot is not { } root || closing) return;
@@ -478,8 +493,7 @@ public sealed partial class ConsoleWindow : Window
         if (scale != layoutScale)
         {
             layoutScale = scale;
-            windowed.PreferredMinimumWidth = (int)Math.Ceiling(760 * scale);
-            windowed.PreferredMinimumHeight = (int)Math.Ceiling(440 * scale);
+            SetPreferredMinimumSize((int)Math.Ceiling(760 * scale), (int)Math.Ceiling(440 * scale));
             SizeSurface();
             hasNativeShape = false;
             UpdateCursorShape();
@@ -515,7 +529,7 @@ public sealed partial class ConsoleWindow : Window
             double minClientDip = Math.Max(760, Math.Ceiling(Switcher.MinWidth + Actions.ActualWidth + inset + MinDragDip + 16));
             int frameW = AppWindow.Size.Width >= AppWindow.ClientSize.Width ? AppWindow.Size.Width - AppWindow.ClientSize.Width : 0;
             int minOuterPx = (int)Math.Ceiling(minClientDip * scale) + frameW;
-            if (windowed.PreferredMinimumWidth != minOuterPx) windowed.PreferredMinimumWidth = minOuterPx;
+            SetPreferredMinimumSize(minOuterPx);
         }
         double limit = Math.Clamp(Root.ActualWidth - inset - Actions.ActualWidth - MinDragDip - 16, 96, 248);
         if (Switcher.MaxWidth != limit) Switcher.MaxWidth = limit;
@@ -621,6 +635,7 @@ public sealed partial class ConsoleWindow : Window
     private void SetFullscreen(bool value)
     {
         ReleaseInput();
+        var sizeBefore = lastWindowSize.Width > 0 && lastWindowSize.Height > 0 ? lastWindowSize : AppWindow.Size;
         fullscreen = value;
         updatingFullscreen = true;
         try
@@ -654,7 +669,16 @@ public sealed partial class ConsoleWindow : Window
         {
             updatingFullscreen = false;
         }
+        lastPresenterKind = AppWindow.Presenter.Kind;
+        lastPresenterState = windowed.State;
+        lastWindowSize = AppWindow.Size;
         SyncCompositorBoost();
+        if (!value)
+        {
+            autoResizes.Clear();
+            TrackAutoResize(sizeBefore, AppWindow.Size);
+            immediateResizePending = !SupportsDynamicExternalDisplay;
+        }
         if (!value && (UsesGuestDesktopScale || zoom == 0) && !manualWindowSize)
         {
             FitWindowToAspect();
@@ -671,7 +695,8 @@ public sealed partial class ConsoleWindow : Window
         }
         else SchedulePresenterResize();
         double scale = HostScaleFactor();
-        Diagnostics.AppDiagnostics.Write("Console", "FullscreenChanged", $"value={value} client={AppWindow.ClientSize.Width}x{AppWindow.ClientSize.Height} viewport={Math.Round(Viewport.ActualWidth * scale)}x{Math.Round(Viewport.ActualHeight * scale)}");
+        string fixedLabel = fixedSize is { } preset ? $"{preset.Width}x{preset.Height}" : "auto";
+        Diagnostics.AppDiagnostics.Write("Console", "FullscreenChanged", $"value={value} fixed={fixedLabel} manual={manualWindowSize} client={AppWindow.ClientSize.Width}x{AppWindow.ClientSize.Height} viewport={Math.Round(Viewport.ActualWidth * scale)}x{Math.Round(Viewport.ActualHeight * scale)}");
         if (value) Pin.Focus(FocusState.Programmatic);
         else Fullscreen.Focus(FocusState.Programmatic);
         capsuleTimer.Stop();

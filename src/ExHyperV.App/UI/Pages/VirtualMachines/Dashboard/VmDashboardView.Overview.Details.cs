@@ -440,22 +440,11 @@ public sealed partial class VmDashboardView
         double usedMiB = running && memUsedPercent.HasValue
             ? capacityMiB.Value * usedPct / 100d
             : 0;
-        return $"{Math.Round(usedPct):0}% {FormatMemoryPairText(usedMiB, capacityMiB.Value, slashSpaced: false)}";
+        return $"{ByteSizeFormatter.FormatClampedPercent(usedPct)}% {FormatMemoryPairText(usedMiB, capacityMiB.Value, slashSpaced: false)}";
     }
 
-    private static string FormatMemoryPairText(double usedMiB, long capacityMiB, bool slashSpaced)
-    {
-        string sep = slashSpaced ? " / " : "/";
-        if (capacityMiB >= 1024)
-        {
-            if (usedMiB > 0 && Math.Round(usedMiB / 1024d, 1) <= 0)
-                return $"{ByteSizeFormatter.FormatFromMiB(usedMiB)}{sep}{capacityMiB / 1024d:0.0} GB";
-            return $"{usedMiB / 1024d:0.0}{sep}{capacityMiB / 1024d:0.0} GB";
-        }
-        if (usedMiB > 0 && usedMiB < 1d)
-            return $"{ByteSizeFormatter.FormatFromMiB(usedMiB)}{sep}{capacityMiB} MB";
-        return $"{Math.Round(usedMiB):0}{sep}{capacityMiB} MB";
-    }
+    private static string FormatMemoryPairText(double usedMiB, long capacityMiB, bool slashSpaced) =>
+        ByteSizeFormatter.FormatMemoryPairFromMiB(usedMiB, capacityMiB, slashSpaced);
 
     private static string FormatMemoryCapacity(long mib)
     {
