@@ -66,6 +66,10 @@ public sealed partial class ConsoleFileClipboardTests
         ConsoleFileDescriptor[] entries = [new("folder", true, null, 123), new(@"folder\猫.txt", false, 0x123456789, 456)];
         var group = ConsoleFileDescriptor.Encode(entries);
         Assert.AreEqual(1188, group.Length);
+        Assert.AreEqual(ConsoleFileDescriptor.FlagAttributes | ConsoleFileDescriptor.FlagWriteTime | ConsoleFileDescriptor.FlagProgressUi,
+            BinaryPrimitives.ReadUInt32LittleEndian(group.AsSpan(4)));
+        Assert.AreEqual(ConsoleFileDescriptor.FlagAttributes | ConsoleFileDescriptor.FlagWriteTime | ConsoleFileDescriptor.FlagFileSize | ConsoleFileDescriptor.FlagProgressUi,
+            BinaryPrimitives.ReadUInt32LittleEndian(group.AsSpan(4 + 592)));
         Assert.AreEqual(0x10u, BinaryPrimitives.ReadUInt32LittleEndian(group.AsSpan(40)));
         Assert.AreEqual(1u, BinaryPrimitives.ReadUInt32LittleEndian(group.AsSpan(660)));
         Assert.AreEqual(0x23456789u, BinaryPrimitives.ReadUInt32LittleEndian(group.AsSpan(664)));
@@ -515,6 +519,59 @@ public sealed partial class ConsoleFileClipboardTests
             finally { ReleaseStgMedium(&medium); }
         }
         finally { ComInterfaceMarshaller<IShellEnumFormats>.Free((void*)enumerator); }
+    }
+
+    [TestMethod]
+    public void FinalPathAndReparsePolicyAllowTsclientAndCloudPlaceholdersWhileBlockingLinks()
+    {
+        Assert.IsTrue(ConsoleLocalFiles.IsMatchingFinalPath(@"C:\Users\demo\a.bin", @"\\?\C:\Users\demo\a.bin", 0));
+        Assert.IsFalse(ConsoleLocalFiles.IsMatchingFinalPath(@"C:\Users\demo\a.bin", @"\\?\C:\Windows\System32\a.bin", 0));
+        Assert.IsFalse(ConsoleLocalFiles.IsMatchingFinalPath(@"C:\Users\demo\a.bin", default, 1));
+        Assert.IsTrue(ConsoleLocalFiles.IsMatchingFinalPath(@"\\tsclient\C\Users\demo\a.bin", @"\\?\UNC\;C:0000000000001234\tsclient\C\Users\demo\a.bin", 0));
+        Assert.IsTrue(ConsoleLocalFiles.IsMatchingFinalPath(@"\\tsclient\C\Users\demo\a.bin", default, 1));
+        Assert.IsTrue(ConsoleLocalFiles.IsMatchingFinalPath(@"\\tsclient\C\Users\demo\a.bin", default, 50));
+        Assert.IsFalse(ConsoleLocalFiles.IsMatchingFinalPath(@"\\tsclient\C\Users\demo\a.bin", @"\\?\UNC\other\share\a.bin", 0));
+
+        Assert.IsTrue(ConsoleLocalFiles.IsCloudReparseTag(0x9000001Au));
+        Assert.IsTrue(ConsoleLocalFiles.IsCloudReparseTag(0x9000301Au));
+        Assert.IsFalse(ConsoleLocalFiles.IsCloudReparseTag(0xA000000Cu)); // IO_REPARSE_TAG_SYMLINK
+        Assert.IsFalse(ConsoleLocalFiles.IsCloudReparseTag(0xA0000003u)); // IO_REPARSE_TAG_MOUNT_POINT
+    }
+
+    [TestMethod]
+    public async Task VirtualClipboardSourceStreamsNestedDataObjectWithProgressFlag()
+    {
+        var backend = new ConsoleConnectionChecks.FakeBackend { ConnectOnRun = true };
+        await using var connection = await Open(backend);
+        var outerRemote = Receive(connection, backend, 1);
+
+        using var captured = await ConsoleVirtualFileSource.CaptureAsync(() =>
+            unsafeAcquire(outerRemote), default);
+        Assert.IsNotNull(captured);
+        var entries = ConsoleFileDescriptor.Decode(captured.Descriptor);
+        Assert.AreEqual(1, entries.Length);
+        Assert.AreEqual("data.bin", entries[0].Name);
+        Assert.AreNotEqual(0u, BinaryPrimitives.ReadUInt32LittleEndian(captured.Descriptor.AsSpan(4)) & ConsoleFileDescriptor.FlagProgressUi);
+
+        var sizeTask = Task.Run(() => captured.Read(0, 1, 0, 8));
+        byte[] sizeReq = await NextPacket(backend, 13);
+        Assert.AreEqual(1u, BinaryPrimitives.ReadUInt32LittleEndian(sizeReq.AsSpan(12)));
+        backend.Emit(14, BitConverter.GetBytes(6L), StreamId(sizeReq), 1);
+        Assert.AreEqual(6L, BinaryPrimitives.ReadInt64LittleEndian(await sizeTask));
+
+        var rangeTask = Task.Run(() => captured.Read(0, 2, 2, 3));
+        byte[] rangeReq = await NextPacket(backend, 13);
+        Assert.AreEqual(2u, BinaryPrimitives.ReadUInt32LittleEndian(rangeReq.AsSpan(12)));
+        Assert.AreEqual(2L, BinaryPrimitives.ReadInt64LittleEndian(rangeReq.AsSpan(16)));
+        Assert.AreEqual(3, BinaryPrimitives.ReadInt32LittleEndian(rangeReq.AsSpan(24)));
+        backend.Emit(14, [0x11, 0x22, 0x33], StreamId(rangeReq), 1);
+        CollectionAssert.AreEqual(new byte[] { 0x11, 0x22, 0x33 }, await rangeTask);
+
+        captured.Dispose();
+        Assert.ThrowsExactly<ObjectDisposedException>(() => captured.Read(0, 2, 0, 1));
+
+        static unsafe nint unsafeAcquire(ConsoleRemoteFiles files) =>
+            (nint)ComInterfaceMarshaller<IShellDataObject>.ConvertToUnmanaged(new ConsoleFileDataObject(files));
     }
 
     [LibraryImport("ole32.dll")] private static unsafe partial void ReleaseStgMedium(ShellMedium* medium);

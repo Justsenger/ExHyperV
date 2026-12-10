@@ -17,6 +17,7 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
     private const int FormatLimit = 16 * 1024 * 1024, TotalLimit = 32 * 1024 * 1024;
     private static readonly uint Html = RegisterClipboardFormatW("HTML Format");
     private static readonly uint Png = RegisterClipboardFormatW("PNG");
+    private static readonly uint FileGroupDescriptorW = RegisterClipboardFormatW("FileGroupDescriptorW");
     private bool AllowPng => channel is IConsoleClipboardProvider;
     private readonly IConsoleClipboard channel;
     private readonly DispatcherQueue dispatcher;
@@ -91,6 +92,7 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
                 if (OpenClipboard(hwnd) != 0)
                 {
                     string[]? paths = null;
+                    bool hasVirtualFiles = false;
                     try
                     {
                         if (guest != null)
@@ -103,6 +105,12 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
                         {
                             if (!OwnsFileClipboard) ReleaseFileObject();
                             paths = ConsoleFileDropHost.ReadPaths(GetClipboardData(15));
+                        }
+                        else if (fileChannel is { IsFileClipboardReady: true } && !OwnsFileClipboard &&
+                                 FileGroupDescriptorW != 0 && IsClipboardFormatAvailable(FileGroupDescriptorW) != 0)
+                        {
+                            ReleaseFileObject();
+                            hasVirtualFiles = true;
                         }
                         else
                         {
@@ -138,6 +146,13 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
                             observedSequence = sequence;
                         AppDiagnostics.Write("Clipboard", "HostFiles", $"count={paths.Length} ok={ok} seq={sequence}");
                     }
+                    else if (hasVirtualFiles)
+                    {
+                        bool ok = await SendVirtualFilesAsync(version);
+                        if (ok && !disposed && version == revision)
+                            observedSequence = sequence;
+                        AppDiagnostics.Write("Clipboard", "HostVirtualFiles", $"ok={ok} seq={sequence}");
+                    }
                     return;
                 }
                 await Task.Delay(25 * (attempt + 1));
@@ -160,7 +175,16 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         return ok;
     }
 
-    private async Task<bool> SendFilesAsync(string[] paths, long version, Func<bool>? focusForPaste = null)
+    private async Task<bool> SendFilesAsync(string[] paths, long version, Func<bool>? focusForPaste = null) =>
+        await SendSelectionAsync(token => CaptureFilesAsync(paths, token), version, focusForPaste);
+
+    private async Task<bool> SendVirtualFilesAsync(long version) =>
+        await SendSelectionAsync(ConsoleVirtualFileSource.CaptureClipboardAsync, version);
+
+    private async Task<bool> SendSelectionAsync(
+        Func<CancellationToken, Task<ConsoleLocalFiles?>> captureSelection,
+        long version,
+        Func<bool>? focusForPaste = null)
     {
         if (fileChannel is not { IsFileClipboardReady: true } || disposed || !focused() || !CanTransfer(false)) return false;
         capture?.Cancel();
@@ -168,7 +192,8 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         capture = current;
         try
         {
-            var selection = await CaptureFilesAsync(paths, current.Token);
+            var selection = await captureSelection(current.Token);
+            if (selection == null) return false;
             if (disposed || version != revision || !focused() || !CanTransfer(false) ||
                 !fileChannel.IsFileClipboardReady || current.IsCancellationRequested)
             {
@@ -191,11 +216,11 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         finally { if (capture == current) capture = null; }
     }
 
-    private static async Task<ConsoleLocalFiles> CaptureFilesAsync(string[] paths, CancellationToken token)
+    private static async Task<ConsoleLocalFiles?> CaptureFilesAsync(string[] paths, CancellationToken token)
     {
         // A network filesystem call may outlive the window. Cancellation releases the UI
         // immediately. The worker closes any handles that arrive after cancellation.
-        TaskCompletionSource<ConsoleLocalFiles> result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<ConsoleLocalFiles?> result = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using var registration = token.Register(() => result.TrySetCanceled(token));
         ThreadPool.QueueUserWorkItem(_ =>
         {

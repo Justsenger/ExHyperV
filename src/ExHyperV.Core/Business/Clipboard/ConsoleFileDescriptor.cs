@@ -6,6 +6,7 @@ namespace ExHyperV.Services;
 internal sealed record ConsoleFileDescriptor(string Name, bool Directory, long? Size, long? WriteTime)
 {
     internal const int DescriptorBytes = 592, MaxFiles = 4096, MaxChunk = 1024 * 1024;
+    internal const uint FlagAttributes = 0x00000004u, FlagWriteTime = 0x00000020u, FlagFileSize = 0x00000040u, FlagProgressUi = 0x00004000u;
     private static readonly UnicodeEncoding Utf16 = new(false, false, true);
     private static readonly char[] InvalidChars = Path.GetInvalidFileNameChars();
 
@@ -51,16 +52,16 @@ internal sealed record ConsoleFileDescriptor(string Name, bool Directory, long? 
         {
             var e = entries[i];
             var d = group.AsSpan(4 + i * DescriptorBytes, DescriptorBytes);
-            uint flags = 4; // FD_ATTRIBUTES
+            uint flags = FlagAttributes | FlagProgressUi;
             BinaryPrimitives.WriteUInt32LittleEndian(d[36..], e.Directory ? 0x10u : 0x80u);
             if (e.WriteTime is long time)
             {
-                flags |= 0x20;
+                flags |= FlagWriteTime;
                 BinaryPrimitives.WriteInt64LittleEndian(d[56..], time);
             }
             if (!e.Directory && e.Size is long size)
             {
-                flags |= 0x40;
+                flags |= FlagFileSize;
                 BinaryPrimitives.WriteUInt32LittleEndian(d[64..], (uint)(size >> 32));
                 BinaryPrimitives.WriteUInt32LittleEndian(d[68..], (uint)size);
             }
