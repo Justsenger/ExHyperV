@@ -1,8 +1,8 @@
+using ExHyperV.App.UI.Shared;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Globalization;
 using ExHyperV.Models;
-using ExHyperV.Services;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings.Network;
 
@@ -57,19 +57,19 @@ internal sealed class VmNetworkPolicyDraft
 
     internal static string? SuggestStaticMac(IReadOnlyList<VmNetworkAdapter> adapters)
     {
-        var occupied = adapters.Select(a => VmNetworkService.NormalizeStaticMac(a.MacAddress)).ToHashSet();
+        var occupied = adapters.Select(a => NetworkAddressUtility.NormalizeStaticMac(a.MacAddress)).ToHashSet();
         for (int offset = 0; offset < 256; offset++)
         {
             int tail = (0x0E + adapters.Count + offset) & 0xFF;
             string candidate = $"00:15:5D:01:2A:{tail:X2}";
-            if (!occupied.Contains(VmNetworkService.NormalizeStaticMac(candidate))) return candidate;
+            if (!occupied.Contains(NetworkAddressUtility.NormalizeStaticMac(candidate))) return candidate;
         }
         return null;
     }
 
     internal bool MacChanged => Values.IsStaticMac != Saved.IsStaticMac || Values.IsStaticMac &&
-        !string.Equals(VmNetworkService.NormalizeStaticMac(Values.MacAddress) ?? Values.MacAddress,
-                       VmNetworkService.NormalizeStaticMac(Saved.MacAddress) ?? Saved.MacAddress, StringComparison.Ordinal);
+        !string.Equals(NetworkAddressUtility.NormalizeStaticMac(Values.MacAddress) ?? Values.MacAddress,
+                       NetworkAddressUtility.NormalizeStaticMac(Saved.MacAddress) ?? Saved.MacAddress, StringComparison.Ordinal);
     internal bool BandwidthChanged => Values.BandwidthLimitBitsPerSecond != Saved.BandwidthLimitBitsPerSecond;
     internal bool IsDirty => ConnectionChanged || MacChanged || BandwidthChanged || VlanChanges().Count > 0 || SecurityChanges().Count > 0;
 

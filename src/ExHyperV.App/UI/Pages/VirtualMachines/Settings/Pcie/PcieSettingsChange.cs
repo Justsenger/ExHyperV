@@ -1,6 +1,6 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
-using ExHyperV.Services;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml;
 
@@ -8,8 +8,8 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings.Pcie;
 
 internal static class PcieSettingsChange
 {
-    internal static async Task<VmPcieChangeResult> ApplyAsync(FrameworkElement owner,
-        VmPcieChangeSession session, CancellationToken token)
+    internal static async Task<VmPcieChangeOutcome> ApplyAsync(FrameworkElement owner,
+        IVmPcieChangeSession session, CancellationToken token)
     {
         bool confirmed = false;
         if (session.RequiresConfirmation)

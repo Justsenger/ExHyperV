@@ -1,7 +1,7 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
-using ExHyperV.Tools;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml;
@@ -24,11 +24,11 @@ public sealed partial class VmStorageSettingsView
         public string? ReadbackError;
     }
 
-    private Task RunSingleAsync(string title, Func<Task<ApiResponse>> write, string? returnDevice = null, bool openList = false)
+    private Task RunSingleAsync(string title, Func<Task<BackendResult>> write, string? returnDevice = null, bool openList = false)
         => RunStorageTaskAsync(title, [title], (_, _) => write(), returnDevice, openList);
 
     private async Task RunStorageTaskAsync(string title, string[] steps,
-        Func<IProgress<(int StepIndex, int Percent, string Message)>, CancellationToken, Task<ApiResponse>> write,
+        Func<IProgress<(int StepIndex, int Percent, string Message)>, CancellationToken, Task<BackendResult>> write,
         string? returnDevice = null, bool openList = false, DetailDraft? inlineEdit = null)
     {
         if (!CanWrite) return;
@@ -56,11 +56,11 @@ public sealed partial class VmStorageSettingsView
             state.Message = Clean(p.Message);
             UpdateTaskRows(state);
         });
-        ApiResponse result;
+        BackendResult result;
         // Once submitted, the base view waits for the real result even if navigation cancels its read token.
         try { result = await Task.Run(() => write(progress, ct)); }
         catch (OperationCanceledException ex) when (ct.IsCancellationRequested && ex.CancellationToken == ct) { return; }
-        catch (Exception ex) { result = ApiResponse.Fail(CoreMessageResolver.ResolveException(ex), exception: ex, kind: ApiErrorKind.OutcomeUnknown); }
+        catch (Exception ex) { result = BackendResult.Fail(CoreMessageResolver.ResolveException(ex), exception: ex, kind: BackendErrorKind.OutcomeUnknown); }
 
         SettingsCache.Invalidate(VmId, VmSettingsCache.StorageItems);
         NotifyChanged();
@@ -68,9 +68,9 @@ public sealed partial class VmStorageSettingsView
         state.Finished = true;
         var presented = result.Success ? null : CoreMessageResolver.PresentError(result);
         state.Message = result.Success ? L10n.Get("Common_Completed") : presented!.Summary;
-        if (result.ErrorKind is ApiErrorKind.OutcomeUnknown or ApiErrorKind.CleanupRequired)
+        if (result.ErrorKind is BackendErrorKind.OutcomeUnknown or BackendErrorKind.CleanupRequired)
         {
-            string reason = result.ErrorKind == ApiErrorKind.OutcomeUnknown ? L10n.Get("Storage_OutcomeUnknown") : L10n.Get("Storage_RemainingResources");
+            string reason = result.ErrorKind == BackendErrorKind.OutcomeUnknown ? L10n.Get("Storage_OutcomeUnknown") : L10n.Get("Storage_RemainingResources");
             unresolvedChanges[VmId] = L10n.Format("Storage_UnconfirmedTask", reason, state.Message);
         }
         if (!result.Success)

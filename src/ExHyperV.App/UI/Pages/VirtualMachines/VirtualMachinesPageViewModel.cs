@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -75,7 +76,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
     private readonly HashSet<Guid> collapsedGroupIds = [];
     private readonly HashSet<Guid> suppressedRemovedIds = [];
     private readonly SemaphoreSlim refreshGate = new(1, 1);
-    private VmQueryService? sharedQuery;
+    private IVmQueryScope? sharedQuery;
     private bool disposed;
     private bool deferSidebarRebuild;
     private bool pendingSidebarRebuild;
@@ -219,7 +220,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
             // Read only the list's fields. Hardware, disks and performance are loaded by their own pages later.
             var responseTask = Task.Run(async () =>
             {
-                var query = sharedQuery ??= new VmQueryService();
+                var query = sharedQuery ??= AppBackend.Current.Query.CreateScope();
                 try
                 {
                     return await query.QueryAsync(new VmQueryRequest(
@@ -408,7 +409,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
 
     private static async Task<VmGroupSnapshot?> SafeReadGroupsAsync()
     {
-        try { return await VmGroupService.ReadAsync().ConfigureAwait(false); }
+        try { return await AppBackend.Current.Lifecycle.ReadGroupsAsync().ConfigureAwait(false); }
         catch { return null; }
     }
 
@@ -449,9 +450,9 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
     public async Task<Guid> CreateGroupAsync(string name, Guid? initialVmId = null, Guid? initialVmSourceGroupId = null)
     {
         string finalName = string.IsNullOrWhiteSpace(name) ? L10n.Format("VmList_DefaultGroup", groups.Count + 1) : name.Trim();
-        var groupId = await VmGroupService.CreateAsync(finalName, VmGroupKind.VirtualMachines, null);
+        var groupId = await AppBackend.Current.Lifecycle.CreateGroupAsync(finalName, VmGroupKind.VirtualMachines, null);
         if (initialVmId is { } vmId)
-            await VmGroupService.MoveAsync((VmGroupMove[])[new VmGroupMove(vmId, IsGroup: false, initialVmSourceGroupId)], groupId);
+            await AppBackend.Current.Lifecycle.MoveGroupMembersAsync((VmGroupMove[])[new VmGroupMove(vmId, IsGroup: false, initialVmSourceGroupId)], groupId);
         collapsedGroupIds.Remove(groupId);
         await ReloadGroupsAsync();
         return groupId;
@@ -460,13 +461,13 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
     public async Task RenameGroupAsync(Guid groupId, string newName)
     {
         if (string.IsNullOrWhiteSpace(newName)) return;
-        await VmGroupService.RenameAsync(groupId, newName.Trim());
+        await AppBackend.Current.Lifecycle.RenameGroupAsync(groupId, newName.Trim());
         await ReloadGroupsAsync();
     }
 
     public async Task DeleteGroupAsync(Guid groupId)
     {
-        await VmGroupService.DeleteAsync(groupId);
+        await AppBackend.Current.Lifecycle.DeleteGroupAsync(groupId);
         collapsedGroupIds.Remove(groupId);
         await ReloadGroupsAsync();
     }
@@ -474,7 +475,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
     public async Task MoveVmToGroupAsync(Guid vmId, Guid? sourceGroupId, Guid? targetGroupId)
     {
         if (sourceGroupId == targetGroupId) return;
-        await VmGroupService.MoveAsync((VmGroupMove[])[new VmGroupMove(vmId, IsGroup: false, sourceGroupId)], targetGroupId);
+        await AppBackend.Current.Lifecycle.MoveGroupMembersAsync((VmGroupMove[])[new VmGroupMove(vmId, IsGroup: false, sourceGroupId)], targetGroupId);
         if (targetGroupId is { } target) collapsedGroupIds.Remove(target);
         await ReloadGroupsAsync();
     }
@@ -482,7 +483,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
     public async Task RenameVmAsync(Guid vmId, string newName)
     {
         if (string.IsNullOrWhiteSpace(newName)) return;
-        var res = await VmEditService.RenameVmAsync(vmId, newName.Trim());
+        var res = await AppBackend.Current.Lifecycle.RenameVmAsync(vmId, newName.Trim());
         if (!res.Success) throw new InvalidOperationException(CoreMessageResolver.ResolveError(res));
         var item = all.FirstOrDefault(v => v.Id == vmId);
         if (item != null) item.Name = newName.Trim();

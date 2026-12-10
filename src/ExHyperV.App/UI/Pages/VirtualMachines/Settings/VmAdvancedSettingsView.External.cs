@@ -1,7 +1,7 @@
+using ExHyperV.App.Backend;
 using System.Security.Principal;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
-using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.Models;
@@ -88,8 +88,8 @@ public sealed partial class VmAdvancedSettingsView
 
     private (bool Enabled, string? DisabledReason, ConsoleExtensionSnapshot Snapshot) EvaluateExternalTabAccess()
     {
-        var snap = ConsoleExtensionCatalog.Local.Inspect(VmId);
-        if (!ConsoleExtensionCatalog.Local.Registered)
+        var snap = AppBackend.Current.Console.InspectExtension(VmId);
+        if (!AppBackend.Current.Console.ExtensionRegistered)
             return (false, DisplayText("ExtensionNotAvailable"), snap);
 
         if (snap.Host.Code != ConsoleExtensionStateCode.Ready)
@@ -119,7 +119,7 @@ public sealed partial class VmAdvancedSettingsView
         bool showExternal = forceShowExternal || ShowExternalTab;
         lastRenderedShowExternal = showExternal;
         var (extEnabled, extDisabledReason, _) = forceShowExternal
-            ? (true, (string?)null, ConsoleExtensionCatalog.Local.Inspect(VmId))
+            ? (true, (string?)null, AppBackend.Current.Console.InspectExtension(VmId))
             : EvaluateExternalTabAccess();
 
         if ((!showExternal || !extEnabled) && consoleTab == ConsoleSubTab.External)
@@ -199,7 +199,7 @@ public sealed partial class VmAdvancedSettingsView
         displayCards.IsHitTestVisible = false;
         try
         {
-            var snap = ConsoleExtensionCatalog.Local.Inspect(VmId);
+            var snap = AppBackend.Current.Console.InspectExtension(VmId);
             ConsoleDeviceList? displayList = null;
             ModeChoice[]? modes = null;
             ModeChoice? activeMode = null;

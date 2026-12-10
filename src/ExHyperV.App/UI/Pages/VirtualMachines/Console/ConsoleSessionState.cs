@@ -1,5 +1,5 @@
+using ExHyperV.App.Backend;
 using ExHyperV.App.UI.Shared.Appearance;
-using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.Services;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
@@ -57,7 +57,7 @@ internal sealed class ConsoleSessionState
     internal void UpdateGrant(ConsoleExtensionSnapshot s)
     {
         Control = s.Control;
-        Capabilities = ConsoleExtensionCatalog.Ready(s) ? s.Granted & s.Supported : ConsoleCapabilities.None;
+        Capabilities = ConsoleBackendIds.IsExtensionReady(s) ? s.Granted & s.Supported : ConsoleCapabilities.None;
     }
     internal void SetTransport(ConsoleTransportKind path) => Transport = path;
     internal bool StopInputs()
@@ -84,7 +84,7 @@ internal sealed class ConsoleSessionState
 
     internal static ConsoleBackendFailure Classify(string backend, uint code) => backend switch
     {
-        ConsoleExtensionCatalog.External when Enum.IsDefined((ConsoleBackendFailure)code) => (ConsoleBackendFailure)code,
+        ConsoleBackendIds.External when Enum.IsDefined((ConsoleBackendFailure)code) => (ConsoleBackendFailure)code,
         // FreeRDP CONNECT_TRANSPORT_FAILED and the Core handshake timeout.
         "RdpEnhanced" when code is 0x0002000D or 0xFFFFFFFE => ConsoleBackendFailure.BackendUnavailable,
         _ => ConsoleBackendFailure.Unknown
@@ -96,7 +96,7 @@ internal sealed class ConsoleSessionState
             failure is not (ConsoleBackendFailure.BackendUnavailable or ConsoleBackendFailure.ProtocolIncompatible)) return false;
         Fallback = ActiveBackend switch
         {
-            ConsoleExtensionCatalog.External => ConsoleSessionMode.RdpEnhanced,
+            ConsoleBackendIds.External => ConsoleSessionMode.RdpEnhanced,
             "RdpEnhanced" => ConsoleSessionMode.RdpBasic,
             _ => null
         };

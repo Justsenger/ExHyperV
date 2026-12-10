@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 
 using System.Text.RegularExpressions;
 using ExHyperV.App.Localization;
@@ -405,7 +406,7 @@ public sealed partial class VmDashboardView
         foreach (var row in meta.Rows)
         {
             string key = row.Get(VmMetadataFields.Key) is { HasValue: true } k ? k.Value ?? "" : "";
-            if (!string.Equals(key, VmMetadataService.GpuDriversKey, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!string.Equals(key, VmMetadataKeys.GpuDrivers, StringComparison.OrdinalIgnoreCase)) continue;
             string raw = row.Get(VmMetadataFields.Value) is { HasValue: true } v ? v.Value ?? "" : "";
             if (string.IsNullOrWhiteSpace(raw)) continue;
             try

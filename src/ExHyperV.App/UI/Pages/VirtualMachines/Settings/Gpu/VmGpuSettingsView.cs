@@ -1,11 +1,10 @@
+using ExHyperV.App.Backend;
 using System.Collections.Concurrent;
 using System.Numerics;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
-using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -23,8 +22,8 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
     private static readonly ConcurrentDictionary<Guid, (string AdapterId, string Detail)> unconfirmedRemovals = new();
 
-    private readonly VmQueryService query = new();
-    private readonly VmGpuService service;
+    private readonly IHyperVBackend backend = AppBackend.Current;
+    private readonly IVmQueryScope query;
     private readonly GpuDeviceKind deviceKind;
     private bool IsNpu => deviceKind == GpuDeviceKind.Npu;
     private readonly StackPanel panel = new() { Spacing = 12, Margin = new Thickness(0, 0, 0, 20) };
@@ -94,7 +93,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     public VmGpuSettingsView(Guid vmId, GpuDeviceKind deviceKind = GpuDeviceKind.Gpu) : base(vmId)
     {
         this.deviceKind = deviceKind;
-        service = new VmGpuService(query);
+        query = backend.Query.CreateScope();
         var accentStyle = (Style)Microsoft.UI.Xaml.Application.Current.Resources["AccentButtonStyle"];
 
         beginSelectBtn.Style = accentStyle;
@@ -178,7 +177,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
     private async Task RefreshAssignmentsAsync()
     {
-        var stateTask = VmConfigurationState.ReadAsync(VmId).WaitAsync(CancellationToken);
+        var stateTask = AppBackend.Current.Settings.ReadConfigurationStateAsync(VmId).WaitAsync(CancellationToken);
         var assignTask = PresentSettingsAsync(VmSettingsCache.GpuAssignments, ApplyAssignments);
         await Task.WhenAll(stateTask, assignTask).WaitAsync(CancellationToken);
         var stateResult = await stateTask;
@@ -880,10 +879,10 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     {
         if (closing || IsStopped) return;
         EnsureCanMutateGpu();
-        ApiResponse result;
-        try { result = await Task.Run(() => service.RemoveGpuPartitionAsync(VmId, assignment)); }
-        catch (Exception ex) { result = ApiResponse.Fail(ex.Message, exception: ex); }
-        bool removalOutcomeUnknown = result.ErrorKind == ApiErrorKind.OutcomeUnknown;
+        BackendResult result;
+        try { result = await Task.Run(() => backend.Settings.RemoveGpuPartitionAsync(query, VmId, assignment)); }
+        catch (Exception ex) { result = BackendResult.Fail(ex.Message, exception: ex); }
+        bool removalOutcomeUnknown = result.ErrorKind == BackendErrorKind.OutcomeUnknown;
         var presented = result.Success ? null : CoreMessageResolver.PresentError(result);
         string resolvedSummary = presented?.Summary ?? string.Empty;
         string resolvedDetail = presented?.Detail ?? string.Empty;
@@ -981,7 +980,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         }
     }
 
-    private void Notice(PresentedError presented, InfoBarSeverity severity) =>
+    private void Notice(AppPresentedError presented, InfoBarSeverity severity) =>
         Notice(presented.Summary, severity, presented.Detail);
 
     private void Notice(string text, InfoBarSeverity severity, string? detail = null)

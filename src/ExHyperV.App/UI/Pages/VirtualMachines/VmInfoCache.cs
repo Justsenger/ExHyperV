@@ -1,10 +1,10 @@
+using ExHyperV.App.Backend;
 using System.Collections.Concurrent;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines;
 
@@ -57,9 +57,9 @@ public sealed class VmInfoCache
                 int revision = revisions.GetValueOrDefault(id);
                 if (details.TryGetValue(id, out var entry) && entry.Revision == revision &&
                     DateTimeOffset.UtcNow - entry.ReadAt < Freshness) return entry.Row;
-                var query = new VmQueryService();
+                var query = AppBackend.Current.Query.CreateScope();
                 var queryTask = Task.Run(() => query.QueryAsync(new VmQueryRequest(VmDashboardView.ConfigurationFields, (Guid[])[id]), token), token);
-                ApiResponse<VmQueryResult> result;
+                BackendResult<VmQueryResult> result;
                 try
                 {
                     result = await queryTask.WaitAsync(token).ConfigureAwait(false);

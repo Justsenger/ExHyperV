@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Runtime.InteropServices.WindowsRuntime;
@@ -54,7 +55,7 @@ public sealed partial class VmAddView
             });
         editions.SelectedItem = editions.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.IsEnabled);
         string actual = receipt.ActualName!;
-        account.Text = WindowsUnattendedInstallService.IsValidAdministratorName(id, actual, "Admin") ? "Admin" : "LocalUser";
+        account.Text = AppBackend.Current.Lifecycle.IsValidAdministratorName(id, actual, "Admin") ? "Admin" : "LocalUser";
         password.Password = "";
         autoLogon.IsOn = bypass.IsOn = true;
         Render();
@@ -103,7 +104,7 @@ public sealed partial class VmAddView
     {
         if (submitted || step != 4 || receipt?.VmId is not { } id) return false;
         string? key = Edition == null || languages.SelectedItem == null ? "Wizard_SelectEdition"
-            : !WindowsUnattendedInstallService.IsValidAdministratorName(id, receipt.ActualName!, account.Text) ? "Wizard_InvalidUser"
+            : !AppBackend.Current.Lifecycle.IsValidAdministratorName(id, receipt.ActualName!, account.Text) ? "Wizard_InvalidUser"
             : Edition.RequiresPassword && password.Password.Length == 0 ? "Wizard_ServerPassword" : null;
         if (key != null) notice.Show(T(key), InfoBarSeverity.Warning);
         else notice.Hide();
@@ -127,7 +128,7 @@ public sealed partial class VmAddView
         installError = false;
         installErrorDetail = null;
         Render();
-        WindowsInstallCoordinator.Start(vm, serverCore, () => WindowsUnattendedInstallService.StartInstallAsync(created,
+        WindowsInstallCoordinator.Start(vm, serverCore, lifecycle => lifecycle.StartInstallAsync(created,
             iso, gen, index, language, created.ActualName!, user, secret, login, skip, skip));
     }
 
@@ -331,7 +332,7 @@ public sealed partial class VmAddView
             {
                 try
                 {
-                    var frame = await VmScreenshotSource.CaptureAsync(vm, 640, 480).WaitAsync(token).ConfigureAwait(false);
+                    var frame = await AppBackend.Current.Query.CaptureScreenshotAsync(vm, 640, 480).WaitAsync(token).ConfigureAwait(false);
                     if (token.IsCancellationRequested) return;
                     if (frame != null && !frame.IsEncoded && frame.Width > 0 && frame.Height > 0)
                     {

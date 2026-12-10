@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
@@ -5,8 +6,6 @@ using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
-using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -41,9 +40,9 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
     private VmState power;
     private VmState? powerDuringLoad;
     private bool CanWrite => loadedSnapshot && !IsStopped && !UncertainOperations.ContainsKey(VmId);
-    private string? MacLock => VmNetworkService.GetMacModificationCondition(power).CanModify
+    private string? MacLock => AppBackend.Current.Settings.GetMacModificationCondition(power).CanModify
         ? null
-        : CoreMessageResolver.ResolveConditionReason(VmNetworkService.GetMacModificationCondition(power)) ?? L10n.Get("Net_StaticMacRequiresShutdown");
+        : CoreMessageResolver.ResolveConditionReason(AppBackend.Current.Settings.GetMacModificationCondition(power)) ?? L10n.Get("Net_StaticMacRequiresShutdown");
 
     private Task UnlockAndReloadAsync()
     {
@@ -192,7 +191,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         // The display snapshot can require host topology and NAT queries. Let the list
         // and editors work with the authoritative GUID catalog while that read completes.
         List<SwitchInfo> details;
-        try { (details, _) = await HyperVSwitchService.GetNetworkInfoAsync().WaitAsync(CancellationToken); }
+        try { (details, _) = await AppBackend.Current.Host.GetNetworkInfoAsync().WaitAsync(CancellationToken); }
         catch (OperationCanceledException) when (IsStopped) { return; }
         catch (Exception ex) { Diagnostics.AppDiagnostics.Failure("VmNetworkSettings", "SwitchModeLookupFailed", ex); return; }
         if (IsStopped || !ReferenceEquals(snapshot, adapters)) return;
@@ -230,7 +229,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         string? error = null;
         try
         {
-            var result = await VmNetworkService.FillDynamicIpsAsync(VmId, connected.Select(pair => pair.Read)).WaitAsync(CancellationToken);
+            var result = await AppBackend.Current.Settings.FillDynamicIpsAsync(VmId, connected.Select(pair => pair.Read)).WaitAsync(CancellationToken);
             if (!result.Success) error = CoreMessageResolver.ResolveError(result);
         }
         catch (OperationCanceledException) when (IsStopped) { return; }
@@ -283,7 +282,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
 
     private UIElement BuildAddRowCard(bool isEmpty)
     {
-        var addCondition = VmNetworkService.GetAddAdapterModificationCondition(generation, isLegacy: false, hasStaticMac: false, power);
+        var addCondition = AppBackend.Current.Settings.GetAddAdapterModificationCondition(generation, isLegacy: false, hasStaticMac: false, power);
         bool canAdd = CanWrite && addCondition.CanModify;
         var rowGrid = new Grid { ColumnSpacing = 12 };
         rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -357,7 +356,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1
         });
         var label = heading;
-        var removeCondition = VmNetworkService.GetRemoveAdapterModificationCondition(generation, adapter.IsLegacy, power);
+        var removeCondition = AppBackend.Current.Settings.GetRemoveAdapterModificationCondition(generation, adapter.IsLegacy, power);
         var configure = IconButton(this, "\uF6AA", L10n.Get("Net_ConfigurePort"), () => OpenPolicy(adapter), useFluentFont: true);
         var remove = IconButton(this, "\uF60A", L10n.Get("Net_RemoveAdapter"), async () => await RunAsync(() => RemoveAsync(adapter)), useFluentFont: true);
         configure.IsEnabled = CanWrite;
@@ -548,15 +547,15 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
     private async Task RemoveAsync(VmNetworkAdapter adapter)
     {
         if (!CanWrite) return;
-        var result = await VmNetworkService.RemoveNetworkAdapterAsync(VmId, adapter);
+        var result = await AppBackend.Current.Settings.RemoveNetworkAdapterAsync(VmId, adapter);
         if (result.Success) CardExpansion.SetExpanded(VmId, adapter.DeviceId, false);
         await FinishWriteAsync(L10n.Format("Net_Removed", adapter.Name), result.Success ? null : CoreMessageResolver.ResolveError(result), result.ErrorKind);
     }
 
-    private async Task FinishWriteAsync(string success, string? error, ApiErrorKind kind)
+    private async Task FinishWriteAsync(string success, string? error, BackendErrorKind kind)
     {
         adding = false;
-        if (kind == ApiErrorKind.OutcomeUnknown)
+        if (kind == BackendErrorKind.OutcomeUnknown)
             UncertainOperations[VmId] = L10n.Format("Net_PausedUnknown", error);
         SettingsCache.Invalidate(VmId, VmSettingsCache.NetworkAdapters);
         NotifyChanged();

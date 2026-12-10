@@ -1,0 +1,193 @@
+using ExHyperV.Models;
+using ExHyperV.Services;
+
+namespace ExHyperV.App.Backend.Local;
+
+internal sealed class LocalHostBackend : IHostBackend
+{
+    public IHostCpuThreadMonitor CreateCpuThreadMonitor() =>
+        BackendMapping.Run(() => new LocalHostCpuThreadMonitor(new HostCpuThreadMonitorService()));
+
+    public IHostDeviceTelemetry CreateDeviceTelemetry() =>
+        BackendMapping.Run(() => new LocalHostDeviceTelemetry(new HostDeviceTelemetryService()));
+
+    public Task<BackendResult> DismountVhdxAsync(string imagePath) =>
+        BackendMapping.MapAsync(() => HostDiskService.DismountVhdxAsync(imagePath));
+
+    public Task<BackendResult<List<HostDiskInfo>>> GetHostDisksAsync() =>
+        BackendMapping.MapAsync(() => HostDiskService.GetHostDisksAsync());
+
+    public Task<BackendResult<List<HostOpticalDriveInfo>>> GetHostOpticalDrivesAsync() =>
+        BackendMapping.MapAsync(() => HostDiskService.GetHostOpticalDrivesAsync());
+
+    public Task<BackendResult> SetDefaultVirtualHardDiskPathAsync(string path) =>
+        BackendMapping.MapAsync(() => HostDiskService.SetDefaultVirtualHardDiskPathAsync(path));
+
+    public BackendResult<bool> GetAssignmentRestrictionsRelaxed() =>
+        BackendMapping.Map(() => HostGpuService.GetAssignmentRestrictionsRelaxed());
+
+    public Task<BackendResult<IReadOnlyList<HostGpuInfo>>> GetHostGpusAsync() =>
+        BackendMapping.MapAsync(() => HostGpuService.GetHostGpusAsync());
+
+    public bool IsGpuPartitioningVersionSupported(int? buildNumber = null) =>
+        BackendMapping.Run(() => HostGpuService.IsGpuPartitioningVersionSupported(buildNumber));
+
+    public BackendResult SetAssignmentRestrictionsRelaxed(bool relaxed) =>
+        BackendMapping.Map(() => HostGpuService.SetAssignmentRestrictionsRelaxed(relaxed));
+
+    public Task<BackendResult> SetDynamicMacAddressRangeAsync(string minimum, string maximum) =>
+        BackendMapping.MapAsync(() => HostNetworkService.SetDynamicMacAddressRangeAsync(minimum, maximum));
+
+    public IHostNetworkTelemetry CreateNetworkTelemetry() =>
+        BackendMapping.Run(() => new LocalHostNetworkTelemetry(new HostNetworkTelemetryService()));
+
+    public BackendResult<bool> IsNativeNvmeEnabled() =>
+        BackendMapping.Map(() => HostNvmeService.IsNativeNvmeEnabled());
+
+    public bool IsNativeNvmeSupported(int? buildNumber = null) =>
+        BackendMapping.Run(() => HostNvmeService.IsNativeNvmeSupported(buildNumber));
+
+    public BackendResult SetNativeNvmeEnabled(bool enabled) =>
+        BackendMapping.Map(() => HostNvmeService.SetNativeNvmeEnabled(enabled));
+
+    public bool IsFirmwareLoadFromFileEnabled() =>
+        BackendMapping.Run(() => HostOpenHclService.IsFirmwareLoadFromFileEnabled());
+
+    public (bool Success, string Error) SetFirmwareLoadFromFileEnabled(bool enabled) =>
+        BackendMapping.Run(() => HostOpenHclService.SetFirmwareLoadFromFileEnabled(enabled));
+
+    public Task<BackendResult<PcieHostInfo>> GetPCIeInfoAsync() =>
+        BackendMapping.MapAsync(() => HostPcieService.GetPCIeInfoAsync());
+
+    public async Task<Dictionary<string, BackendResult<List<ControllerDisk>>>> ReadControllerDisksAsync(IReadOnlyCollection<string> controllerIds) =>
+        (await BackendMapping.RunAsync(() => HostPcieService.ReadControllerDisksAsync(controllerIds)).ConfigureAwait(false))
+            .ToDictionary(pair => pair.Key, pair => pair.Value.FromCore(), StringComparer.OrdinalIgnoreCase);
+
+    public System.Runtime.InteropServices.Architecture GetArchitecture() =>
+        BackendMapping.Run(() => HostProcessorPlatformService.GetArchitecture());
+
+    public Task<BackendResult<IReadOnlyList<HostAffinityProcessor>>> GetAffinityProcessorsAsync() =>
+        BackendMapping.MapAsync(() => HostProcessorService.GetAffinityProcessorsAsync());
+
+    public Task<BackendResult<IReadOnlyList<HostCpuGroupInfo>>> GetCpuGroupsAsync(CancellationToken cancellationToken = default) =>
+        BackendMapping.MapAsync(() => HostCpuGroupService.GetAllAsync(cancellationToken));
+
+    public Task<BackendResult<HostCpuGroupInfo>> GetCpuGroupAsync(Guid groupId, CancellationToken cancellationToken = default) =>
+        BackendMapping.MapAsync(() => HostCpuGroupService.GetAsync(groupId, cancellationToken));
+
+    public Task<BackendResult<HostCpuGroupInfo>> SetCpuGroupCapAsync(Guid groupId, uint cpuCap, string expectedRevision,
+        CancellationToken cancellationToken = default) =>
+        BackendMapping.MapAsync(() => HostCpuGroupService.SetCpuCapAsync(groupId, cpuCap, expectedRevision, cancellationToken));
+
+    public Task<BackendResult<HostCpuGroupInfo>> SetCpuGroupPriorityAsync(Guid groupId, uint priority, string expectedRevision,
+        CancellationToken cancellationToken = default) =>
+        BackendMapping.MapAsync(() => HostCpuGroupService.SetPriorityAsync(groupId, priority, expectedRevision, cancellationToken));
+
+    public Task<BackendResult<HostCpuGroupInfo>> SetCpuGroupIdleProcessorReserveAsync(Guid groupId, uint count, string expectedRevision,
+        CancellationToken cancellationToken = default) =>
+        BackendMapping.MapAsync(() => HostCpuGroupService.SetIdleProcessorReserveAsync(groupId, count, expectedRevision, cancellationToken));
+
+    public Task<BackendResult<HostCpuGroupInfo>> SetCpuGroupRelativeWeightAsync(Guid groupId, uint weight, string expectedRevision,
+        CancellationToken cancellationToken = default) =>
+        BackendMapping.MapAsync(() => HostCpuGroupService.SetRelativeWeightAsync(groupId, weight, expectedRevision, cancellationToken));
+
+    public HostProductTypeSwitchOutcome ApplySwitch(bool toServer) =>
+        BackendMapping.FromCore(BackendMapping.Run(() => HostProductTypeService.ApplySwitch(toServer)));
+
+    public bool CanApplySwitch(HostProductTypePendingSwitch? pending) =>
+        BackendMapping.Run(() => HostProductTypeService.CanApplySwitch(pending));
+
+    public BackendResult<HostProductTypePendingSwitch> GetPendingSwitch() =>
+        BackendMapping.Map(() => HostProductTypeService.GetPendingSwitch());
+
+    public bool IsServerSystem() =>
+        BackendMapping.Run(() => HostProductTypeService.IsServerSystem());
+
+    public Task<string> GetMemoryDisplaySpecAsync() =>
+        BackendMapping.RunAsync(() => HostSystemInfoService.GetMemoryDisplaySpecAsync());
+
+    public Task<string> GetProcessorDisplayNameAsync() =>
+        BackendMapping.RunAsync(() => HostSystemInfoService.GetProcessorDisplayNameAsync());
+
+    public Task<HostSystemInfoService.SystemInfo> GetSystemInfoAsync() =>
+        BackendMapping.RunAsync(() => HostSystemInfoService.GetSystemInfoAsync());
+
+    public (long AvailableMiB, long TotalMiB)? TryReadHostMemoryMiB() =>
+        BackendMapping.Run(() => HostSystemInfoService.TryReadHostMemoryMiB());
+
+    public IReadOnlyList<HostSystemInfoService.HostMemoryNodeUsage> TryReadHostMemoryNodes() =>
+        BackendMapping.Run(() => HostSystemInfoService.TryReadHostMemoryNodes());
+
+    public IReadOnlyDictionary<string, HostSystemInfoService.VmMemoryNodePlacement> TryReadVmMemoryNodePlacements() =>
+        BackendMapping.Run(() => HostSystemInfoService.TryReadVmMemoryNodePlacements());
+
+    public BackendResult<bool> GetVolumeAutoMountState() =>
+        BackendMapping.Map(() => HostVolumeAutoMountService.GetState());
+
+    public Task<BackendResult> SetVolumeAutoMountEnabledAsync(bool enabled) =>
+        BackendMapping.MapAsync(() => HostVolumeAutoMountService.SetEnabledAsync(enabled));
+
+    public CpuCoreType GetCoreType(int coreId) =>
+        BackendMapping.Run(() => HyperVCpuMonitorService.GetCoreType(coreId));
+
+    public Task<HyperVEnvironmentStatus> GetHyperVDiagnosticsAsync() =>
+        BackendMapping.RunAsync(() => HyperVHostService.GetHyperVDiagnosticsAsync());
+
+    public bool IsIommuEnabled() =>
+        BackendMapping.Run(() => HyperVHostService.IsIommuEnabled());
+
+    public bool IsVirtualizationEnabled() =>
+        BackendMapping.Run(() => HyperVHostService.IsVirtualizationEnabled());
+
+    public Task<BackendResult> SetHyperVEnabledAsync(bool enabled) =>
+        BackendMapping.MapAsync(() => HyperVHostService.SetHyperVEnabledAsync(enabled));
+
+    public Task<HyperVHostSettings?> GetHostSettingsAsync() =>
+        BackendMapping.RunAsync(() => HyperVHostSettingsService.GetAsync());
+
+    public Task<BackendResult> SetDefaultVirtualMachinePathAsync(string path) =>
+        BackendMapping.MapAsync(() => HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync(path));
+
+    public Task<BackendResult<bool>> GetNumaSpanningEnabledAsync() =>
+        BackendMapping.MapAsync(() => HyperVNumaService.GetNumaSpanningEnabledAsync());
+
+    public Task<BackendResult> SetNumaSpanningEnabledAsync(bool enabled) =>
+        BackendMapping.MapAsync(() => HyperVNumaService.SetNumaSpanningEnabledAsync(enabled));
+
+    public HyperVSchedulerType GetConfiguredSchedulerType() =>
+        BackendMapping.Run(() => HyperVSchedulerService.GetConfiguredSchedulerType());
+
+    public HyperVSchedulerType GetSchedulerType() =>
+        BackendMapping.Run(() => HyperVSchedulerService.GetSchedulerType());
+
+    public Task<BackendResult> SetSchedulerTypeAsync(HyperVSchedulerType type) =>
+        BackendMapping.MapAsync(() => HyperVSchedulerService.SetSchedulerTypeAsync(type));
+
+    public Task CreateSwitchAsync(string name, SwitchMode mode, SwitchUpstreamAdapter? upstream) =>
+        BackendMapping.RunAsync(() => HyperVSwitchService.CreateSwitchAsync(name, mode, upstream));
+
+    public Task DeleteSwitchAsync(Guid switchId) =>
+        BackendMapping.RunAsync(() => HyperVSwitchService.DeleteSwitchAsync(switchId));
+
+    public Task<(List<SwitchInfo> Switches, List<SwitchUpstreamAdapter> PhysicalAdapters)> GetNetworkInfoAsync() =>
+        BackendMapping.RunAsync(() => HyperVSwitchService.GetNetworkInfoAsync());
+
+    public Task RenameSwitchAsync(Guid switchId, string newName) =>
+        BackendMapping.RunAsync(() => HyperVSwitchService.RenameSwitchAsync(switchId, newName));
+
+    public Task UpdateSwitchConfigurationAsync(
+        Guid switchId,
+        SwitchMode mode,
+        SwitchUpstreamAdapter? upstream,
+        bool allowManagementOS) =>
+        BackendMapping.RunAsync(() => HyperVSwitchService.UpdateSwitchConfigurationAsync(switchId, mode, upstream, allowManagementOS));
+
+    public bool IsDefaultSwitch(string id) =>
+        BackendMapping.Run(() => SwitchConfigurationRules.IsDefaultSwitch(id));
+
+    public Task<BackendResult<IReadOnlyDictionary<Guid, string>>> GetAvailableSwitchesAsync() =>
+        BackendMapping.MapAsync(() => VmNetworkService.GetAvailableSwitchesAsync());
+
+    public Task<IReadOnlyDictionary<Guid, uint>> GetSwitchIovCapacitiesAsync() =>
+        BackendMapping.RunAsync(() => VmNetworkService.GetSwitchIovCapacitiesAsync());
+}

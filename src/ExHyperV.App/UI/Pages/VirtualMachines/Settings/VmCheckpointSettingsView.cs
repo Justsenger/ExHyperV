@@ -1,11 +1,10 @@
+using ExHyperV.App.Backend;
 using System.Runtime.InteropServices.WindowsRuntime;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
-using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Text;
@@ -31,7 +30,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     private const double MinZoom = 0.45;
     private const double MaxZoom = 1.85;
 
-    private sealed record PendingWrite(string Detail, ApiErrorKind Kind, CheckpointNode? Mount);
+    private sealed record PendingWrite(string Detail, BackendErrorKind Kind, CheckpointNode? Mount);
     private static readonly Dictionary<Guid, PendingWrite> PendingWrites = new();
     private static WriteableBitmap? sharedBrandMatte;
 
@@ -202,7 +201,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
                 SyncEnabledToggleState();
                 return;
             }
-            operation = RunAsync(() => MutateAsync(() => VmCheckpointService.SetCheckpointsEnabledAsync(vmId, target), selected?.Id));
+            operation = RunAsync(() => MutateAsync(() => AppBackend.Current.Settings.SetCheckpointsEnabledAsync(vmId, target), selected?.Id));
         };
     }
 
@@ -291,22 +290,22 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         stateAvailable = false;
         interactiveHost.IsEnabled = false;
         var token = readCts.Token;
-        var configTask = VmConfigurationState.ReadAsync(vmId).WaitAsync(token);
-        var enabledTask = VmCheckpointService.GetCheckpointsEnabledAsync(vmId).WaitAsync(token);
-        var nodesTask = VmCheckpointService.GetCheckpointNodesAsync(vmId).WaitAsync(token);
+        var configTask = AppBackend.Current.Settings.ReadConfigurationStateAsync(vmId).WaitAsync(token);
+        var enabledTask = AppBackend.Current.Settings.GetCheckpointsEnabledAsync(vmId).WaitAsync(token);
+        var nodesTask = AppBackend.Current.Settings.GetCheckpointNodesAsync(vmId).WaitAsync(token);
         await Task.WhenAll(configTask, enabledTask, nodesTask).WaitAsync(token);
         var config = await configTask;
         var enabled = await enabledTask;
         if (!enabled.Success || !enabled.HasData)
         {
             if (stopped) return;
-            throw new CoreOperationException(ApiResponse.FromFailure(enabled));
+            throw new BackendOperationException(BackendResult.FromFailure(enabled));
         }
         var response = await nodesTask;
         if (!response.Success || !response.HasData)
         {
             if (stopped) return;
-            throw new CoreOperationException(ApiResponse.FromFailure(response));
+            throw new BackendOperationException(BackendResult.FromFailure(response));
         }
         if (stopped) return;
 
@@ -340,9 +339,9 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         try
         {
             var token = readCts.Token;
-            var configTask = VmConfigurationState.ReadAsync(vmId).WaitAsync(token);
-            var enabledTask = VmCheckpointService.GetCheckpointsEnabledAsync(vmId).WaitAsync(token);
-            var nodesTask = VmCheckpointService.GetCheckpointNodesAsync(vmId).WaitAsync(token);
+            var configTask = AppBackend.Current.Settings.ReadConfigurationStateAsync(vmId).WaitAsync(token);
+            var enabledTask = AppBackend.Current.Settings.GetCheckpointsEnabledAsync(vmId).WaitAsync(token);
+            var nodesTask = AppBackend.Current.Settings.GetCheckpointNodesAsync(vmId).WaitAsync(token);
             await Task.WhenAll(configTask, enabledTask, nodesTask).WaitAsync(token);
             if (!CanSilentRevalidateCheckpoint) return;
 
@@ -415,15 +414,15 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         return true;
     }
 
-    private async Task MutateAsync(Func<Task<ApiResponse>> mutation, string? selectedId = null, int settleMilliseconds = 0, CheckpointNode? mount = null)
+    private async Task MutateAsync(Func<Task<BackendResult>> mutation, string? selectedId = null, int settleMilliseconds = 0, CheckpointNode? mount = null)
     {
         if (PendingWrites.ContainsKey(vmId) || stopped) return;
-        ApiResponse result;
+        BackendResult result;
         mutating = true;
         try
         {
             result = await mutation();
-            if (result.ErrorKind is ApiErrorKind.OutcomeUnknown or ApiErrorKind.CleanupRequired)
+            if (result.ErrorKind is BackendErrorKind.OutcomeUnknown or BackendErrorKind.CleanupRequired)
             {
                 var detail = string.Join(Environment.NewLine, new[]
                 {
@@ -468,7 +467,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             pendingContent.Children.Clear();
             pendingContent.Children.Add(new TextBlock { Text = CoreMessageResolver.CleanDisplayText(pending.Detail), TextWrapping = TextWrapping.Wrap, FontSize = 12.5 });
             var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            if (pending is { Kind: ApiErrorKind.CleanupRequired, Mount: { IsHistoricalDiskMounted: true } mount })
+            if (pending is { Kind: BackendErrorKind.CleanupRequired, Mount: { IsHistoricalDiskMounted: true } mount })
             {
                 bool canCleanup = CanCleanupMountInState;
                 var cleanup = new Button { Content = L10n.Get("Cp_CleanupMount"), IsEnabled = canCleanup };
@@ -529,7 +528,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     private async Task RetryMountCleanupAsync(PendingWrite pending, CheckpointNode mount)
     {
         if (PendingWrites.GetValueOrDefault(vmId) != pending) return;
-        var result = await VmCheckpointService.DismountHistoricalDiskAsync(vmId, mount);
+        var result = await AppBackend.Current.Settings.DismountHistoricalDiskAsync(vmId, mount);
         if (!result.Success)
         {
             PendingWrites[vmId] = pending with
@@ -605,8 +604,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             ShowError(StateBlockedTooltip);
             return;
         }
-        if (action == "Cp_Merge" && !VmCheckpointService.CanMergeHistoricalNode(node, nodes)) return;
-        if (action == "Cp_Delete" && !VmCheckpointService.CanMutateHistoricalNode(node, nodes)) return;
+        if (action == "Cp_Merge" && !AppBackend.Current.Settings.CanMergeHistoricalNode(node, nodes)) return;
+        if (action == "Cp_Delete" && !AppBackend.Current.Settings.CanMutateHistoricalNode(node, nodes)) return;
 
         var affected = Descendants(nodes, node.Id);
         if (action == "Cp_Delete")
@@ -629,7 +628,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
                 return;
             }
             node = selected;
-            if (action == "Cp_Merge" && !VmCheckpointService.CanMergeHistoricalNode(node, nodes))
+            if (action == "Cp_Merge" && !AppBackend.Current.Settings.CanMergeHistoricalNode(node, nodes))
             {
                 ShowError(L10n.Get("Cp_Changed"));
                 return;
@@ -639,9 +638,9 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         string? nextSelectedId = action == "Cp_Merge" ? node.Id : null;
         await MutateAsync(() => action switch
         {
-            "Cp_Delete" => VmCheckpointService.DeleteSnapshotAsync(vmId, node),
-            "Cp_Merge" => VmCheckpointService.MergeSnapshotAsync(vmId, node),
-            _ => VmCheckpointService.ApplySnapshotAsync(node, vmId, nodes)
+            "Cp_Delete" => AppBackend.Current.Settings.DeleteSnapshotAsync(vmId, node),
+            "Cp_Merge" => AppBackend.Current.Settings.MergeSnapshotAsync(vmId, node),
+            _ => AppBackend.Current.Settings.ApplySnapshotAsync(node, vmId, nodes)
         }, nextSelectedId);
     }
 
@@ -669,7 +668,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             if (name.Length == 0) return;
             CloseRenameEditor();
             if (!stopped && !busy && !PendingWrites.ContainsKey(vmId) && name != node.Name)
-                operation = RunAsync(() => MutateAsync(() => VmCheckpointService.RenameSnapshotAsync(vmId, node, name), node.Id));
+                operation = RunAsync(() => MutateAsync(() => AppBackend.Current.Settings.RenameSnapshotAsync(vmId, node, name), node.Id));
         }
         save.Click += (_, _) => Commit();
         cancel.Click += (_, _) => CloseRenameEditor();
@@ -871,7 +870,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             SelectNodeInPlace(node);
         };
 
-        if (isCurrent || VmCheckpointService.CanOperateHistoricalNode(node))
+        if (isCurrent || AppBackend.Current.Settings.CanOperateHistoricalNode(node))
         {
             button.ContextRequested += (_, args) =>
             {
@@ -929,7 +928,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
 
         if (node.NodeType == CheckpointNodeType.Current)
         {
-            bool canCreate = !blockedByPending && CanCreateSnapshotInState && VmCheckpointService.CanCreateSnapshot(checkpointsEnabled, nodes);
+            bool canCreate = !blockedByPending && CanCreateSnapshotInState && AppBackend.Current.Settings.CanCreateSnapshot(checkpointsEnabled, nodes);
             var createItem = new MenuFlyoutItem
             {
                 Text = L10n.Get("Cp_MenuCreate"),
@@ -942,7 +941,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             {
                 if (!CanCreateSnapshotInState) return;
                 operation = RunAsync(() =>
-                    MutateAsync(() => VmCheckpointService.CreateSnapshotAsync(vmId), settleMilliseconds: 1000));
+                    MutateAsync(() => AppBackend.Current.Settings.CreateSnapshotAsync(vmId), settleMilliseconds: 1000));
             };
             menu.Items.Add(createItem);
             return menu;
@@ -950,8 +949,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
 
         bool canApply = !blockedByPending && CanApplySnapshotInState;
         bool canRename = !blockedByPending && CanMutateSnapshotInState;
-        bool canMutateNode = VmCheckpointService.CanMutateHistoricalNode(node, nodes);
-        bool canMergeNode = VmCheckpointService.CanMergeHistoricalNode(node, nodes);
+        bool canMutateNode = AppBackend.Current.Settings.CanMutateHistoricalNode(node, nodes);
+        bool canMergeNode = AppBackend.Current.Settings.CanMergeHistoricalNode(node, nodes);
         bool canMutate = !blockedByPending && CanMutateSnapshotInState && canMutateNode;
         bool canMerge = !blockedByPending && CanMutateSnapshotInState && canMergeNode;
 
@@ -1349,7 +1348,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         return bitmap;
     }
 
-    private void ShowError(PresentedError presented) => ShowError(presented.Summary, presented.Detail);
+    private void ShowError(AppPresentedError presented) => ShowError(presented.Summary, presented.Detail);
 
     private void ShowError(string error, string? detail = null)
     {

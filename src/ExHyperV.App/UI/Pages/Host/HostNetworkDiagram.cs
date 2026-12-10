@@ -1,5 +1,5 @@
+using ExHyperV.App.Backend;
 using ExHyperV.Models;
-using ExHyperV.Services;
 
 namespace ExHyperV.App.UI.Pages.Host;
 
@@ -67,7 +67,7 @@ internal sealed class HostNetworkDiagram
                 HyperVSwitchKind.Internal when x.Switch.NatEngine != SwitchNatEngine.None => 1,
                 _ => 2
             })
-            .ThenBy(x => SwitchConfigurationRules.IsDefaultSwitch(x.Switch.Id) ? 0 : 1)
+            .ThenBy(x => AppBackend.Current.Host.IsDefaultSwitch(x.Switch.Id) ? 0 : 1)
             .ThenBy(x => x.Switch.SwitchName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(x => x.Id)
             .Select(x => x.Switch)

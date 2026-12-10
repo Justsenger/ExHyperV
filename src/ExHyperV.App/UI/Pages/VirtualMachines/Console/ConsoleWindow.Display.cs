@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
@@ -5,7 +6,6 @@ using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Localization;
 using WinRT;
 using ExHyperV.App.UI.Shared.Feedback;
-using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.Services;
 using Microsoft.UI.Input;
@@ -74,7 +74,7 @@ public sealed partial class ConsoleWindow
     private IConsoleInput? Input => active && view == View.Connected && sessionState.CanInput && Granted(ConsoleCapabilities.Input) ? connection?.Input : null;
     private bool CanRequestTakeover => !closing && active && view == View.Connected && confirmation == null &&
         sessionState.Allows(ConsoleCapabilities.Input) && !Granted(ConsoleCapabilities.Input) &&
-        connection is ConsoleIpcSession { CanTakeControl: true };
+        ConsoleBackend.GetDesktopControls(connection) is { CanTakeControl: true };
 
     private abstract class PendingTakeoverInput;
     private sealed class PendingTakeoverKey(ushort scanCode, bool extended, bool isPause) : PendingTakeoverInput
@@ -109,18 +109,18 @@ public sealed partial class ConsoleWindow
     {
         try
         {
-            if (connection is not ConsoleIpcSession ipc || !ipc.CanTakeControl)
+            if (ConsoleBackend.GetDesktopControls(connection) is not { CanTakeControl: true } controls)
             {
                 pendingTakeoverInputs.Clear();
                 return false;
             }
-            bool acquired = await ipc.TakeControlAsync();
-            if (closing || !active || view != View.Connected || connection != ipc)
+            bool acquired = await controls.TakeControlAsync();
+            if (closing || !active || view != View.Connected || connection != controls.Connection)
             {
                 pendingTakeoverInputs.Clear();
                 return false;
             }
-            sessionState.UpdateGrant(Catalog.Inspect(connectedVmId));
+            sessionState.UpdateGrant(ConsoleBackend.InspectExtension(connectedVmId));
             if (!acquired || Input is not { } liveInput)
             {
                 pendingTakeoverInputs.Clear();
@@ -341,7 +341,7 @@ public sealed partial class ConsoleWindow
         if (renderPath != ConsoleTransportKind.CpuShared)
         {
             renderPath = ConsoleTransportKind.CpuShared;
-            if (sessionState.ActiveBackend == ConsoleExtensionCatalog.External)
+            if (sessionState.ActiveBackend == ConsoleBackendIds.External)
                 DispatcherQueue.TryEnqueue(() => { if (!closing) SetPath(ConsoleTransportKind.CpuShared); });
         }
         gpuRenderer ??= CreateRenderer();
@@ -592,13 +592,13 @@ public sealed partial class ConsoleWindow
         }
     }
 
-    private bool SupportsDynamicExternalDisplay => sessionState.ActiveBackend == ConsoleExtensionCatalog.External &&
-        connection is ConsoleIpcSession { CanDynamicDisplay: true };
+    private bool SupportsDynamicExternalDisplay => sessionState.ActiveBackend == ConsoleBackendIds.External &&
+        ConsoleBackend.GetDesktopControls(connection) is { CanDynamicDisplay: true };
 
     private bool UsesGuestDesktopScale => IsEnhanced || SupportsDynamicExternalDisplay;
 
     private bool CanAutoResizeExternal => !closing && view == View.Connected && SupportsDynamicExternalDisplay &&
-        CanChangeDisplay && connection is ConsoleIpcSession { HasControl: true } && fixedSize == null;
+        CanChangeDisplay && ConsoleBackend.GetDesktopControls(connection) is { HasControl: true } && fixedSize == null;
 
     private bool TryGetTargetGuestPixelSize(out int width, out int height)
     {
@@ -882,17 +882,18 @@ public sealed partial class ConsoleWindow
             {
                 externalPendingResize = null;
                 long generation = externalResizeGeneration;
-                if (closing || req.Source != connection || req.Source is not ConsoleIpcSession { CanDynamicDisplay: true, HasControl: true } ipc ||
+                if (closing || req.Source != connection ||
+                    ConsoleBackend.GetDesktopControls(req.Source) is not { CanDynamicDisplay: true, HasControl: true } controls ||
                     (!req.UserInitiated && req.Dynamic && fixedSize != null)) continue;
                 bool dynamic = req.Width == 0 ? fixedSize == null : req.Dynamic;
                 bool wasFullscreen = fullscreen;
                 ConsoleDisplayModeResult result;
-                try { result = await Task.Run(() => ipc.ResizeDisplay(req.Width, req.Height, req.Scale, dynamic)); }
+                try { result = await Task.Run(() => controls.ResizeDisplay(req.Width, req.Height, req.Scale, dynamic)); }
                 catch (Exception) { result = new(false, null); }
 
                 string activeMode = result.ActiveMode is { } mode ? $"{mode.Width}x{mode.Height}" : "none";
                 AppDiagnostics.Write("Resize", "ExternalResize", $"target={req.Width}x{req.Height} scale={req.Scale} dynamic={dynamic} fullscreen={wasFullscreen} accepted={result.Accepted} active={activeMode}");
-                if (closing || generation != externalResizeGeneration || req.Source != connection || !ipc.HasControl) continue;
+                if (closing || generation != externalResizeGeneration || req.Source != connection || !controls.HasControl) continue;
                 if (result.Accepted)
                 {
                     if (req.Scale >= 100) appliedGuestScale = req.Scale;
@@ -931,12 +932,13 @@ public sealed partial class ConsoleWindow
     {
         if (SupportsDynamicExternalDisplay)
         {
-            if (closing || view != View.Connected || !CanChangeDisplay || connection is not ConsoleIpcSession { HasControl: true } ipc) return;
+            if (closing || view != View.Connected || !CanChangeDisplay ||
+                ConsoleBackend.GetDesktopControls(connection) is not { HasControl: true } controls) return;
             if (fixedSize is { } preset)
             {
                 uint presetScale = EffectiveDesktopScale(preset.Width);
                 if (liveSize != preset || appliedGuestScale != presetScale)
-                    EnqueueExternalDisplayResize(ipc, preset.Width, preset.Height, presetScale, dynamic: false, userInitiated: false);
+                    EnqueueExternalDisplayResize(controls.Connection, preset.Width, preset.Height, presetScale, dynamic: false, userInitiated: false);
             }
             else ScheduleAutoGuestResize(delayMs: 200);
             return;

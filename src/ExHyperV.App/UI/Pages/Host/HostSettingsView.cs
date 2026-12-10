@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.Models;
 using ExHyperV.App.Localization;
@@ -5,8 +6,6 @@ using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.App.UI.Shared;
-using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -283,7 +282,7 @@ internal sealed partial class HostSettingsView : UserControl
             if (updating || busy || val is not HyperVSchedulerType next) return;
             await RunBusyAsync(async () =>
             {
-                var res = await HyperVSchedulerService.SetSchedulerTypeAsync(next);
+                var res = await AppBackend.Current.Host.SetSchedulerTypeAsync(next);
                 if (!res.Success)
                 {
                     feedbackHost?.ShowSettingsNotice(CoreMessageResolver.ResolveError(res), InfoBarSeverity.Error);
@@ -319,7 +318,7 @@ internal sealed partial class HostSettingsView : UserControl
             bool next = numaSwitch.IsOn;
             await RunBusyAsync(async () =>
             {
-                var res = await HyperVNumaService.SetNumaSpanningEnabledAsync(next);
+                var res = await AppBackend.Current.Host.SetNumaSpanningEnabledAsync(next);
                 HandleApiResponse(res);
                 await RefreshInventoryAsync();
             });
@@ -474,16 +473,16 @@ internal sealed partial class HostSettingsView : UserControl
             inv.HostSettings?.DefaultVirtualMachinePath ?? string.Empty,
             async path =>
             {
-                var vmRes = await HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync(path);
+                var vmRes = await AppBackend.Current.Host.SetDefaultVirtualMachinePathAsync(path);
                 if (!vmRes.Success) return vmRes;
-                var vhdRes = await HostDiskService.SetDefaultVirtualHardDiskPathAsync(path);
+                var vhdRes = await AppBackend.Current.Host.SetDefaultVirtualHardDiskPathAsync(path);
                 if (vhdRes.Success) return vhdRes;
                 var vhdPresented = CoreMessageResolver.PresentError(vhdRes);
                 string partialSummary = L10n.Format("Host_Set_PathPartialFailed", vhdPresented.Summary);
                 string partialMessage = string.Equals(vhdPresented.Detail, vhdPresented.Summary, StringComparison.Ordinal)
                     ? partialSummary
                     : $"{partialSummary}\n{vhdPresented.Detail}";
-                return ApiResponse.Fail(partialMessage, kind: ApiErrorKind.OperationFailed);
+                return BackendResult.Fail(partialMessage, kind: BackendErrorKind.OperationFailed);
             }));
 
         // 2. Enhanced Session Mode (Host-side Hyper-V WMI setting)
@@ -496,7 +495,7 @@ internal sealed partial class HostSettingsView : UserControl
             {
                 try
                 {
-                    var res = await HostConsoleService.SetEnhancedSessionModeEnabledAsync(next);
+                    var res = await AppBackend.Current.Console.SetEnhancedSessionModeEnabledAsync(next);
                     HandleApiResponse(res);
                 }
                 finally
@@ -519,7 +518,7 @@ internal sealed partial class HostSettingsView : UserControl
             {
                 try
                 {
-                    var res = await HostVolumeAutoMountService.SetEnabledAsync(next);
+                    var res = await AppBackend.Current.Host.SetVolumeAutoMountEnabledAsync(next);
                     HandleApiResponse(res);
                 }
                 finally
@@ -537,7 +536,7 @@ internal sealed partial class HostSettingsView : UserControl
         return panel;
     }
 
-    private Border CreatePathCard(string title, string desc, string currentPath, Func<string, Task<ApiResponse>> setter)
+    private Border CreatePathCard(string title, string desc, string currentPath, Func<string, Task<BackendResult>> setter)
     {
         var box = new TextBox
         {
@@ -612,7 +611,7 @@ internal sealed partial class HostSettingsView : UserControl
             if (busy) return;
             await RunBusyAsync(async () =>
             {
-                var res = await HostNetworkService.SetDynamicMacAddressRangeAsync(DefaultMacMin, DefaultMacMax);
+                var res = await AppBackend.Current.Host.SetDynamicMacAddressRangeAsync(DefaultMacMin, DefaultMacMax);
                 HandleApiResponse(res);
                 await RefreshInventoryAsync();
             });
@@ -622,7 +621,7 @@ internal sealed partial class HostSettingsView : UserControl
             if (busy) return;
             await RunBusyAsync(async () =>
             {
-                var res = await HostNetworkService.SetDynamicMacAddressRangeAsync(minBox.Text, maxBox.Text);
+                var res = await AppBackend.Current.Host.SetDynamicMacAddressRangeAsync(minBox.Text, maxBox.Text);
                 HandleApiResponse(res);
                 if (res.Success) await RefreshInventoryAsync();
             });
@@ -653,7 +652,7 @@ internal sealed partial class HostSettingsView : UserControl
             bool next = gpuSwitch.IsOn;
             await RunBusyAsync(async () =>
             {
-                var res = await Task.Run(() => HostGpuService.SetAssignmentRestrictionsRelaxed(next));
+                var res = await Task.Run(() => AppBackend.Current.Host.SetAssignmentRestrictionsRelaxed(next));
                 HandleApiResponse(res);
                 await RefreshInventoryAsync();
             });
@@ -671,7 +670,7 @@ internal sealed partial class HostSettingsView : UserControl
             bool next = nvmeSwitch.IsOn;
             await RunBusyAsync(async () =>
             {
-                var res = await Task.Run(() => HostNvmeService.SetNativeNvmeEnabled(next));
+                var res = await Task.Run(() => AppBackend.Current.Host.SetNativeNvmeEnabled(next));
                 HandleApiResponse(res, restartNoticeKey: "Host_Set_NativeNvme_Restart");
                 await RefreshInventoryAsync();
             });
@@ -687,9 +686,9 @@ internal sealed partial class HostSettingsView : UserControl
             bool next = openHclSwitch.IsOn;
             await RunBusyAsync(async () =>
             {
-                var (ok, err) = await Task.Run(() => HostOpenHclService.SetFirmwareLoadFromFileEnabled(next));
+                var (ok, err) = await Task.Run(() => AppBackend.Current.Host.SetFirmwareLoadFromFileEnabled(next));
                 if (ok) feedbackHost?.ShowSuccessToast();
-                else feedbackHost?.ShowSettingsNotice(CoreMessageResolver.ResolveError(ApiResponse.Fail(err)), InfoBarSeverity.Error);
+                else feedbackHost?.ShowSettingsNotice(CoreMessageResolver.ResolveError(BackendResult.Fail(err)), InfoBarSeverity.Error);
                 await RefreshInventoryAsync();
             });
         };
@@ -699,7 +698,7 @@ internal sealed partial class HostSettingsView : UserControl
 
         // ProductType Server/WinNT toggle
         var pending = inv.PendingProductSwitch;
-        bool canSwitch = inv.ProductSwitchReadError == null && HostProductTypeService.CanApplySwitch(pending);
+        bool canSwitch = inv.ProductSwitchReadError == null && AppBackend.Current.Host.CanApplySwitch(pending);
         bool effectiveState = pending is { IsConfirmed: true }
             ? string.Equals(pending.TargetType, "ServerNT", StringComparison.OrdinalIgnoreCase)
             : inv.IsServerSystem;
@@ -734,7 +733,7 @@ internal sealed partial class HostSettingsView : UserControl
 
             await RunBusyAsync(async () =>
             {
-                var result = await Task.Run(() => HostProductTypeService.ApplySwitch(toServer));
+                var result = await Task.Run(() => AppBackend.Current.Host.ApplySwitch(toServer));
                 if (!result.Success)
                 {
                     var details = new List<string> { CoreMessageResolver.ResolveError(result.Response) };
@@ -838,7 +837,7 @@ internal sealed partial class HostSettingsView : UserControl
         return row;
     }
 
-    private void HandleApiResponse(ApiResponse res, string? restartNoticeKey = null)
+    private void HandleApiResponse(BackendResult res, string? restartNoticeKey = null)
     {
         if (!res.Success)
         {

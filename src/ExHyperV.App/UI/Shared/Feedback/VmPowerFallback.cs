@@ -1,7 +1,6 @@
+using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.Models;
-using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -10,20 +9,21 @@ namespace ExHyperV.App.UI.Shared.Feedback;
 /// <summary>桌面端虚拟机电源降级协助逻辑，保留 Core 显式安全契约。</summary>
 internal static class VmPowerFallback
 {
-    internal static bool CanEscalate(ApiResponse? response) =>
+    internal static bool CanEscalate(BackendResult? response) =>
         response is { Success: false }
-        && response.ErrorKind is not (ApiErrorKind.OutcomeUnknown or ApiErrorKind.Cancelled)
+        && response.ErrorKind is not (BackendErrorKind.OutcomeUnknown or BackendErrorKind.Cancelled)
         && response.DiagnosticCode is not (
-            CoreErrorCode.AccessDenied
-            or CoreErrorCode.NotFound
-            or CoreErrorCode.VmmsUnavailableOrShuttingDown);
+            BackendDiagnosticCodes.AccessDenied
+            or BackendDiagnosticCodes.NotFound
+            or BackendDiagnosticCodes.VmmsUnavailableOrShuttingDown);
 
-    internal static async Task<(bool Escalated, ApiResponse Result)> TryForceResetAsync(Guid vmId, ApiResponse failure)
+    internal static async Task<(bool Escalated, BackendResult Result)> TryForceResetAsync(
+        IVmLifecycleBackend lifecycle, Guid vmId, BackendResult failure)
     {
         if (!CanEscalate(failure)) return (false, failure);
-        var turnOff = await Task.Run(() => VmPowerService.ExecuteControlActionAsync(vmId, VmPowerAction.TurnOff));
+        var turnOff = await Task.Run(() => lifecycle.ExecuteControlActionAsync(vmId, VmPowerAction.TurnOff));
         if (!turnOff.Success) return (false, turnOff);
-        var start = await Task.Run(() => VmPowerService.ExecuteControlActionAsync(vmId, VmPowerAction.Start));
+        var start = await Task.Run(() => lifecycle.ExecuteControlActionAsync(vmId, VmPowerAction.Start));
         return (start.Success, start);
     }
 

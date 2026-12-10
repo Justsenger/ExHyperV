@@ -1,4 +1,3 @@
-using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.Services;
 

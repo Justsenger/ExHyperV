@@ -1,4 +1,4 @@
-using ExHyperV.Tools;
+using ExHyperV.App.Backend;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines;
 
@@ -88,9 +88,9 @@ internal sealed class CacheInvalidatedException : OperationCanceledException;
 
 internal static class CacheRead
 {
-    public static async Task<T> DataAsync<T>(Task<ApiResponse<T>> read)
+    public static async Task<T> DataAsync<T>(Task<BackendResult<T>> read)
     {
         var result = await read.ConfigureAwait(false);
-        return result.HasData ? result.Data : throw new CoreOperationException(ApiResponse.FromFailure(result));
+        return result.HasData ? result.Data : throw new BackendOperationException(BackendResult.FromFailure(result));
     }
 }

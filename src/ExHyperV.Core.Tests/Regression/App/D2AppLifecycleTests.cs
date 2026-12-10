@@ -118,7 +118,7 @@ public sealed class D2AppLifecycleTests
             .Single(lambda => lambda.ParameterList.ToString() == "(progress, ct)").Block!;
         AssertSequence(workflow.ToString(),
             "ct.ThrowIfCancellationRequested();",
-            "var inventoryTask = VmStorageService.GetVmStorageItemsAsync(VmId)",
+            "var inventoryTask = AppBackend.Current.Settings.GetVmStorageItemsAsync(VmId)",
             "await inventoryTask.WaitAsync(ct)",
             "catch (OperationCanceledException ex)",
             "ct.ThrowIfCancellationRequested();",

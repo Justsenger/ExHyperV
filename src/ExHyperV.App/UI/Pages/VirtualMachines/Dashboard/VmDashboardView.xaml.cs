@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.Diagnostics;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Settings.Network;
@@ -9,7 +10,6 @@ using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -31,7 +31,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     private TaskCompletionSource? pollWake;
     private bool pollWakePending;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? graceStopTimer;
-    private VmQueryService? sharedQuery;
+    private IVmQueryScope? sharedQuery;
     private static readonly TimeSpan ConfigurationRevalidateInterval = TimeSpan.FromSeconds(15);
     private bool forceNextConfigRevalidate;
 
@@ -496,9 +496,9 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             long started = Stopwatch.GetTimestamp();
             if (displayedConfiguration == null)
             {
-                var initialQuery = new VmQueryService();
+                var initialQuery = AppBackend.Current.Query.CreateScope();
                 var initialTask = Task.Run(() => initialQuery.QueryAsync(new VmQueryRequest(FirstSampleFields, (Guid[])[id]), token), token);
-                ApiResponse<VmQueryResult> first;
+                BackendResult<VmQueryResult> first;
                 try
                 {
                     first = await initialTask.WaitAsync(token);
@@ -518,7 +518,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             }
             await queryGate.WaitAsync(token);
             acquired = true;
-            var query = sharedQuery ??= new VmQueryService();
+            var query = sharedQuery ??= AppBackend.Current.Query.CreateScope();
             detailWork = LoadDeviceConfigurationAsync(id, started, token);
             long nextPoll = Stopwatch.GetTimestamp();
             long lastConfigCheck = started;
@@ -653,7 +653,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                 }
                 else if (!metrics.HasData)
                 {
-                    bool serviceUnavailable = CoreErrorClassifier.IsServiceUnavailable(metrics.Code, metrics.ErrorSource, metrics.Exception);
+                    bool serviceUnavailable = CoreMessageResolver.IsServiceUnavailable(metrics.Code, metrics.ErrorSource, metrics.Exception);
                     if (serviceUnavailable && Settings.VmSettingsView.HasActiveSettingsWrite)
                     {
                         consecutiveServiceMisses = 0;
@@ -737,9 +737,9 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             if (cache != null) row = await cache.LoadDetailsAsync(id, token);
             else
             {
-                var query = new VmQueryService();
+                var query = AppBackend.Current.Query.CreateScope();
                 var responseTask = Task.Run(() => query.QueryAsync(new VmQueryRequest(ConfigurationFields, (Guid[])[id]), token), token);
-                ApiResponse<VmQueryResult> response;
+                BackendResult<VmQueryResult> response;
                 try
                 {
                     response = await responseTask.WaitAsync(token);
@@ -858,13 +858,13 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     private static string Text<T>(VmQueryRow row, VmQueryField<T> field)
         => row.Get(field) is { HasValue: true } result ? result.Value?.ToString() ?? "" : MissingText;
 
-    private async Task RevalidateConfigurationSilentAsync(Guid id, VmQueryService query, CancellationToken token)
+    private async Task RevalidateConfigurationSilentAsync(Guid id, IVmQueryScope query, CancellationToken token)
     {
         try
         {
             int expectedRev = cache?.GetRevision(id) ?? 0;
             var queryTask = Task.Run(() => query.QueryAsync(new VmQueryRequest(ConfigurationFields, (Guid[])[id]), token), token);
-            ApiResponse<VmQueryResult> result;
+            BackendResult<VmQueryResult> result;
             try
             {
                 result = await queryTask.WaitAsync(token);
@@ -1050,6 +1050,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             ? (defaultSave ? VmPowerAction.Save : VmPowerAction.Stop)
             : VmPowerAction.Start);
         if (_activeConfirmationDialog != null || !CanRunPower(action)) return;
+        var backend = AppBackend.Current;
         long generation = ++powerGeneration;
         activePowerVmId = vm.Id;
         activePowerAction = action;
@@ -1066,7 +1067,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     || !CurrentVmOperation()) return;
             }
 
-            var session = new VmPowerOperationSession(vm.Id, action, vm.Name);
+            var session = backend.Lifecycle.CreatePowerSession(vm.Id, action, vm.Name);
             await session.AdvanceAsync();
             while (session.Stage == VmPowerOperationStage.AwaitingConfirmation && session.Confirmation is { } repair)
             {
@@ -1092,7 +1093,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     EnqueueRefreshConfiguration(vm.Id);
                 }
                 if (action is VmPowerAction.Start or VmPowerAction.Restart)
-                    await RestoreAffinityAfterStartAsync(vm.Id);
+                    await RestoreAffinityAfterStartAsync(backend.Settings, vm.Id);
                 if (!CurrentOperation()) return;
                 if (action == VmPowerAction.Start
                     && originalState == VmState.PoweredOff
@@ -1106,12 +1107,12 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             {
                 if (action == VmPowerAction.Restart && VmPowerFallback.CanEscalate(failure))
                 {
-                    var (escalated, resetResult) = await VmPowerFallback.TryForceResetAsync(vm.Id, failure);
+                    var (escalated, resetResult) = await VmPowerFallback.TryForceResetAsync(backend.Lifecycle, vm.Id, failure);
                     cache?.Invalidate(vm.Id);
                     if (!CurrentOperation()) return;
                     if (escalated)
                     {
-                        await RestoreAffinityAfterStartAsync(vm.Id);
+                        await RestoreAffinityAfterStartAsync(backend.Settings, vm.Id);
                         if (CurrentVmOperation()) ShowSuccessToast(L10n.Get("Dash_Power_RestartEscalated"));
                     }
                     else if (CurrentVmOperation())
@@ -1126,7 +1127,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     if (await VmPowerFallback.ConfirmForceTurnOffAsync(XamlRoot, ActualTheme, vm.Name, reason, dialog => _activeConfirmationDialog = dialog)
                         && CurrentVmOperation())
                     {
-                        var turnOff = await Task.Run(() => VmPowerService.ExecuteControlActionAsync(vm.Id, VmPowerAction.TurnOff));
+                        var turnOff = await Task.Run(() => backend.Lifecycle.ExecuteControlActionAsync(vm.Id, VmPowerAction.TurnOff));
                         cache?.Invalidate(vm.Id);
                         if (!turnOff.Success && CurrentVmOperation())
                             ShowError(CoreMessageResolver.ResolveError(turnOff));
@@ -1221,19 +1222,19 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         return (true, selections);
     }
 
-    private async Task RestoreAffinityAfterStartAsync(Guid vmId)
+    private async Task RestoreAffinityAfterStartAsync(IVmSettingsBackend settings, Guid vmId)
     {
         if (VmCpuAffinitySettingsView.HasUnknownOperation(vmId)) return;
         try
         {
-            var result = await Task.Run(() => CpuAffinityService.ApplySavedAffinityAfterStartAsync(vmId));
+            var result = await Task.Run(() => settings.ApplySavedAffinityAfterStartAsync(vmId));
             if (current?.Id == vmId && result is CpuAffinityService.StartupApplyStatus.Exhausted
                 or CpuAffinityService.StartupApplyStatus.InvalidConfiguration or CpuAffinityService.StartupApplyStatus.ReselectionRequired)
                 ShowError(L10n.Format("Dash_AffinityRestoreFailed", result));
         }
-        catch (ExHyperV.Tools.CoreOperationException exception)
+        catch (BackendOperationException exception)
         {
-            if (exception.Result.ErrorKind == ExHyperV.Tools.ApiErrorKind.OutcomeUnknown)
+            if (exception.Result.ErrorKind == BackendErrorKind.OutcomeUnknown)
                 VmCpuAffinitySettingsView.MarkUnknownOperation(vmId);
             if (current?.Id == vmId) ShowError(L10n.Format("Dash_AffinityRestoreError", CoreMessageResolver.ResolveError(exception.Result)));
         }
@@ -1316,7 +1317,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         DashboardNoticeBanner.Show(message, severity, detail: detail);
     }
 
-    private void ShowError(ExHyperV.Tools.PresentedError presented, InfoBarSeverity severity = InfoBarSeverity.Error) =>
+    private void ShowError(AppPresentedError presented, InfoBarSeverity severity = InfoBarSeverity.Error) =>
         ShowError(presented.Summary, severity, presented.Detail);
 
     private void ClearDashboardErrorBanner()

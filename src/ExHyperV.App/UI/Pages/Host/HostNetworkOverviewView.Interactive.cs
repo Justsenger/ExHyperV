@@ -1,9 +1,8 @@
+using ExHyperV.App.Backend;
 using System.Diagnostics;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.Models;
-using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -852,7 +851,7 @@ internal sealed partial class HostNetworkOverviewView
                     activeWmiWrites++;
                     try
                     {
-                        await HyperVSwitchService.CreateSwitchAsync(trimmedName, mode, selectedNic);
+                        await AppBackend.Current.Host.CreateSwitchAsync(trimmedName, mode, selectedNic);
                     }
                     finally
                     {
@@ -884,12 +883,12 @@ internal sealed partial class HostNetworkOverviewView
                     {
                         if (nameDirty)
                         {
-                            await HyperVSwitchService.RenameSwitchAsync(swId, trimmedName);
+                            await AppBackend.Current.Host.RenameSwitchAsync(swId, trimmedName);
                             renamed = true;
                             PatchLocalSwitchName(sw.Id, trimmedName);
                         }
                         if (configDirty)
-                            await HyperVSwitchService.UpdateSwitchConfigurationAsync(swId, mode, selectedNic, targetAllowHost);
+                            await AppBackend.Current.Host.UpdateSwitchConfigurationAsync(swId, mode, selectedNic, targetAllowHost);
                     }
                     catch (Exception ex)
                     {
@@ -898,7 +897,7 @@ internal sealed partial class HostNetworkOverviewView
                         {
                             try
                             {
-                                await HyperVSwitchService.RenameSwitchAsync(swId, previousName);
+                                await AppBackend.Current.Host.RenameSwitchAsync(swId, previousName);
                                 PatchLocalSwitchName(sw.Id, previousName);
                                 rolledBack = true;
                             }
@@ -926,7 +925,7 @@ internal sealed partial class HostNetworkOverviewView
                             string partialMessage = string.Equals(presented.Detail, presented.Summary, StringComparison.Ordinal)
                                 ? partialSummary
                                 : $"{partialSummary}\n{presented.Detail}";
-                            throw new CoreOperationException(ApiResponse.Fail(partialMessage, kind: ApiErrorKind.OperationFailed));
+                            throw new BackendOperationException(BackendResult.Fail(partialMessage, kind: BackendErrorKind.OperationFailed));
                         }
                         System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(writeFailure).Throw();
                     }
@@ -964,7 +963,7 @@ internal sealed partial class HostNetworkOverviewView
                 activeWmiWrites++;
                 try
                 {
-                    await HyperVSwitchService.DeleteSwitchAsync(swId);
+                    await AppBackend.Current.Host.DeleteSwitchAsync(swId);
                 }
                 finally
                 {
@@ -2061,7 +2060,7 @@ internal sealed partial class HostNetworkOverviewView
         activeWmiWrites++;
         try
         {
-            await HyperVSwitchService.UpdateSwitchConfigurationAsync(swId, mode, upstream, allowManagementOS: true);
+            await AppBackend.Current.Host.UpdateSwitchConfigurationAsync(swId, mode, upstream, allowManagementOS: true);
             deferredPendingWires.Add(pending);
             pendingInventoryRefresh = true;
             feedbackHost.ShowSuccessToast(L10n.Format("Host_Net_HostAttached", sw.SwitchName));
@@ -2104,14 +2103,14 @@ internal sealed partial class HostNetworkOverviewView
             activeWmiWrites++;
             try
             {
-                var adaptersResp = await VmNetworkService.GetNetworkAdaptersAsync(vm.VmId);
+                var adaptersResp = await AppBackend.Current.Settings.GetNetworkAdaptersAsync(vm.VmId);
                 if (!adaptersResp.Success || adaptersResp.Data == null)
-                    throw new CoreOperationException(ApiResponse.FromFailure(adaptersResp));
+                    throw new BackendOperationException(BackendResult.FromFailure(adaptersResp));
                 var adapter = adaptersResp.Data.FirstOrDefault(ad => ad.DeviceId == port.DeviceId)
                     ?? throw new InvalidOperationException(L10n.Get("Host_Net_Unknown"));
                 adapter.IsConnected = true;
-                var res = await VmNetworkService.UpdateConnectionAsync(vm.VmId, adapter, swId);
-                if (!res.Success) throw new CoreOperationException(res);
+                var res = await AppBackend.Current.Settings.UpdateConnectionAsync(vm.VmId, adapter, swId);
+                if (!res.Success) throw new BackendOperationException(res);
                 PatchLocalVmAdapter(vm.VmId, port.DeviceId, connected: true, swId, sw.SwitchName);
                 PopHiddenWireKey(oldWireKey);
                 RemovePendingWire(pending, dissolveOnFailure: false);
@@ -2155,7 +2154,7 @@ internal sealed partial class HostNetworkOverviewView
             activeWmiWrites++;
             try
             {
-                await HyperVSwitchService.UpdateSwitchConfigurationAsync(swId, SwitchMode.Bridge, nic, sw.AllowManagementOS);
+                await AppBackend.Current.Host.UpdateSwitchConfigurationAsync(swId, SwitchMode.Bridge, nic, sw.AllowManagementOS);
                 deferredHiddenWireKeys.Add(oldWireKey);
                 deferredPendingWires.Add(pending);
                 pendingInventoryRefresh = true;
@@ -2190,14 +2189,14 @@ internal sealed partial class HostNetworkOverviewView
         activeWmiWrites++;
         try
         {
-            var adaptersResp = await VmNetworkService.GetNetworkAdaptersAsync(vm.VmId);
+            var adaptersResp = await AppBackend.Current.Settings.GetNetworkAdaptersAsync(vm.VmId);
             if (!adaptersResp.Success || adaptersResp.Data == null)
-                throw new CoreOperationException(ApiResponse.FromFailure(adaptersResp));
+                throw new BackendOperationException(BackendResult.FromFailure(adaptersResp));
             var adapter = adaptersResp.Data.FirstOrDefault(ad => ad.DeviceId == port.DeviceId)
                 ?? throw new InvalidOperationException(L10n.Get("Host_Net_Unknown"));
             adapter.IsConnected = false;
-            var res = await VmNetworkService.UpdateConnectionAsync(vm.VmId, adapter, null);
-            if (!res.Success) throw new CoreOperationException(res);
+            var res = await AppBackend.Current.Settings.UpdateConnectionAsync(vm.VmId, adapter, null);
+            if (!res.Success) throw new BackendOperationException(res);
             PatchLocalVmAdapter(vm.VmId, port.DeviceId, connected: false, null, null);
             PopHiddenWireKey(wireKey);
             pendingInventoryRefresh = true;
@@ -2357,8 +2356,8 @@ internal sealed partial class HostNetworkOverviewView
                     {
                         case NetworkWireKind.GuestAttachment when wire.To.Vm is { } vm && wire.To.Port is { } port:
                         {
-                            var resp = await VmNetworkService.GetNetworkAdaptersAsync(vm.VmId);
-                            if (!resp.Success || resp.Data == null) throw new CoreOperationException(ApiResponse.FromFailure(resp));
+                            var resp = await AppBackend.Current.Settings.GetNetworkAdaptersAsync(vm.VmId);
+                            if (!resp.Success || resp.Data == null) throw new BackendOperationException(BackendResult.FromFailure(resp));
                             var adapter = resp.Data.FirstOrDefault(ad => ad.DeviceId == port.DeviceId);
                             if (adapter == null)
                             {
@@ -2367,8 +2366,8 @@ internal sealed partial class HostNetworkOverviewView
                                 continue;
                             }
                             adapter.IsConnected = false;
-                            var upd = await VmNetworkService.UpdateConnectionAsync(vm.VmId, adapter, null);
-                            if (!upd.Success) throw new CoreOperationException(upd);
+                            var upd = await AppBackend.Current.Settings.UpdateConnectionAsync(vm.VmId, adapter, null);
+                            if (!upd.Success) throw new BackendOperationException(upd);
                             cutCount++;
                             pendingInventoryRefresh = true;
                             PatchLocalVmAdapter(vm.VmId, port.DeviceId, connected: false, null, null);
@@ -2385,7 +2384,7 @@ internal sealed partial class HostNetworkOverviewView
                                 settled[i] = true;
                                 continue;
                             }
-                            await HyperVSwitchService.UpdateSwitchConfigurationAsync(swId, SwitchMode.Bridge, upstream, allowManagementOS: false);
+                            await AppBackend.Current.Host.UpdateSwitchConfigurationAsync(swId, SwitchMode.Bridge, upstream, allowManagementOS: false);
                             cutCount++;
                             pendingInventoryRefresh = true;
                             if (!string.IsNullOrEmpty(entry.Key)) deferredHiddenWireKeys.Add(entry.Key);
@@ -2394,7 +2393,7 @@ internal sealed partial class HostNetworkOverviewView
                         }
                         case NetworkWireKind.HostAttachment when wire.To.Switch is { } sw && Guid.TryParse(sw.Id, out var swId):
                         {
-                            await HyperVSwitchService.UpdateSwitchConfigurationAsync(swId, SwitchMode.Isolated, null, allowManagementOS: false);
+                            await AppBackend.Current.Host.UpdateSwitchConfigurationAsync(swId, SwitchMode.Isolated, null, allowManagementOS: false);
                             cutCount++;
                             pendingInventoryRefresh = true;
                             if (!string.IsNullOrEmpty(entry.Key)) deferredHiddenWireKeys.Add(entry.Key);
@@ -2403,7 +2402,7 @@ internal sealed partial class HostNetworkOverviewView
                         }
                         case NetworkWireKind.Bridge when wire.To.Switch is { } sw && Guid.TryParse(sw.Id, out var swId):
                         {
-                            await HyperVSwitchService.UpdateSwitchConfigurationAsync(swId, SwitchMode.Isolated, null, allowManagementOS: sw.AllowManagementOS);
+                            await AppBackend.Current.Host.UpdateSwitchConfigurationAsync(swId, SwitchMode.Isolated, null, allowManagementOS: sw.AllowManagementOS);
                             cutCount++;
                             pendingInventoryRefresh = true;
                             if (!string.IsNullOrEmpty(entry.Key)) deferredHiddenWireKeys.Add(entry.Key);

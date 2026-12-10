@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.Collections.Concurrent;
 using System.Globalization;
 using ExHyperV.App.Localization;
@@ -183,7 +184,7 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
         {
             if (capability is VmProcessorCapability.PerformanceMonitoring or VmProcessorCapability.PreciseEventSampling or VmProcessorCapability.InstructionTracing)
             {
-                var condition = VmProcessorService.GetModificationCondition(draft, field.Property.Name, powerState, host, vmVersion);
+                var condition = AppBackend.Current.Settings.GetProcessorModificationCondition(draft, field.Property.Name, powerState, host, vmVersion);
                 string? reason = condition.CanModify ? null : CoreMessageResolver.ResolveConditionReason(condition);
                 SetDraftAvailability(field, condition.CanModify, reason, condition.IsHardUnsupported);
             }
@@ -193,7 +194,7 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
         var hwGuestLimitField = fields.FirstOrDefault(f => f.Capability == VmProcessorCapability.HardwareIsolatedGuestLimit).Editor;
         if (hwGuestLimitField != null)
         {
-            var baseCond = VmProcessorService.GetModificationCondition(draft, hwGuestLimitField.Property.Name, powerState, host, vmVersion);
+            var baseCond = AppBackend.Current.Settings.GetProcessorModificationCondition(draft, hwGuestLimitField.Property.Name, powerState, host, vmVersion);
             if (!baseCond.CanModify && baseCond.IsHardUnsupported)
                 hwGuestLimitField.SetAvailability(false, CoreMessageResolver.ResolveConditionReason(baseCond), isHardUnsupported: true);
             else if (draft.HardwareIsolationExtensionsEnabled != true)
@@ -214,7 +215,7 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
         var l3PolicyField = fields.FirstOrDefault(f => f.Capability == VmProcessorCapability.L3ProcessorDistribution).Editor;
         if (l3PolicyField != null)
         {
-            var baseCond = VmProcessorService.GetModificationCondition(draft, l3PolicyField.Property.Name, powerState, host, vmVersion);
+            var baseCond = AppBackend.Current.Settings.GetProcessorModificationCondition(draft, l3PolicyField.Property.Name, powerState, host, vmVersion);
             int vcpu = ReadVmCoreCount();
             var procPerNumaField = fields.FirstOrDefault(f => f.Editor.Property.Name == nameof(VmProcessorSettings.MaxProcessorsPerNumaNode)).Editor;
             int maxPerNuma = procPerNumaField != null ? Math.Max(1, ReadFieldInt(procPerNumaField, vcpu)) : vcpu;

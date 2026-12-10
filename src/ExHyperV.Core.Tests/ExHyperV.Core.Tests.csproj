@@ -32,7 +32,10 @@
     <Compile Include="../ExHyperV.App/UI/Shared/Appearance/AppearancePreferences.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Shared/Appearance/NativeTheme.Shared.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Shared/Appearance/ConsoleSessionModeConverter.cs" Link="Scenarios/%(Filename)%(Extension)" />
-    <Compile Include="../ExHyperV.App/UI/Shared/ConsoleHost/ConsoleExtensionCatalog.cs" Link="Scenarios/%(Filename)%(Extension)" />
+    <Compile Include="../ExHyperV.App/Backend/**/*.cs" Link="Scenarios/%(Filename)%(Extension)" />
+    <Compile Include="../ExHyperV.App/Localization/CoreMessageResolver.cs" Link="Scenarios/%(Filename)%(Extension)" />
+    <Compile Include="../ExHyperV.App/Localization/L10n.cs" Link="Scenarios/%(Filename)%(Extension)" />
+    <Compile Include="../ExHyperV.App/UI/Shared/NetworkAddressUtility.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleFrameDamage.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleFileDataObject.cs;../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleFileStream.cs;../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleFileDropHost.cs;../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleVirtualFileSource.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleDisplayPolicy.cs" Link="Scenarios/%(Filename)%(Extension)" />

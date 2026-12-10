@@ -1,11 +1,11 @@
+using ExHyperV.App.Backend;
+using ExHyperV.App.UI.Shared;
 using System.Globalization;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
-using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -378,7 +378,7 @@ public sealed partial class VmNetworkSettingsView
 
     private string? FeatureLock(bool isLegacy, string propertyName)
     {
-        var condition = VmNetworkService.GetFeatureModificationCondition(isLegacy, propertyName, power);
+        var condition = AppBackend.Current.Settings.GetFeatureModificationCondition(isLegacy, propertyName, power);
         return condition.CanModify ? null : CoreMessageResolver.ResolveConditionReason(condition);
     }
 
@@ -459,7 +459,7 @@ public sealed partial class VmNetworkSettingsView
             ShowError(message);
         }
 
-        string? mac = a.IsStaticMac ? VmNetworkService.NormalizeStaticMac(a.MacAddress) : "";
+        string? mac = a.IsStaticMac ? NetworkAddressUtility.NormalizeStaticMac(a.MacAddress) : "";
         if (draft.MacChanged && (MacLock != null || mac == null))
         {
             Invalid(PolicyTab.Connection, MacLock ?? L10n.Format("Net_EnterStaticMacExample", MacExample));
@@ -479,15 +479,15 @@ public sealed partial class VmNetworkSettingsView
             return;
         }
 
-        var steps = new List<(string Label, Func<Task<ApiResponse>> Write)>();
+        var steps = new List<(string Label, Func<Task<BackendResult>> Write)>();
         if (draft.ConnectionChanged)
         {
             a.IsConnected = draft.SwitchId.HasValue;
-            steps.Add((L10n.Get("Net_SwitchConnection"), () => VmNetworkService.UpdateConnectionAsync(VmId, a, draft.SwitchId)));
+            steps.Add((L10n.Get("Net_SwitchConnection"), () => AppBackend.Current.Settings.UpdateConnectionAsync(VmId, a, draft.SwitchId)));
         }
-        if (draft.MacChanged) steps.Add((L10n.Get("Dev_Mac"), () => VmNetworkService.SetMacAddressAsync(VmId, a, mac!)));
-        if (vlan.Count > 0) steps.Add(("VLAN", () => VmNetworkService.ApplyVlanSettingsAsync(VmId, a, vlan)));
-        if (draft.BandwidthChanged) steps.Add((L10n.Get("Net_OutboundLimit"), () => VmNetworkService.ApplyBandwidthSettingsAsync(VmId, a, (string[])[nameof(a.BandwidthLimitBitsPerSecond)])));
+        if (draft.MacChanged) steps.Add((L10n.Get("Dev_Mac"), () => AppBackend.Current.Settings.SetMacAddressAsync(VmId, a, mac!)));
+        if (vlan.Count > 0) steps.Add(("VLAN", () => AppBackend.Current.Settings.ApplyVlanSettingsAsync(VmId, a, vlan)));
+        if (draft.BandwidthChanged) steps.Add((L10n.Get("Net_OutboundLimit"), () => AppBackend.Current.Settings.ApplyBandwidthSettingsAsync(VmId, a, (string[])[nameof(a.BandwidthLimitBitsPerSecond)])));
 
         var completed = new List<string>();
         var security = draft.SecurityChanges();
@@ -495,18 +495,18 @@ public sealed partial class VmNetworkSettingsView
         {
             steps.Add((L10n.Get("Net_SecurityAndPassthrough"), async () =>
             {
-                var result = await VmNetworkService.ApplySecurityAndOffloadSettingsWithResultAsync(VmId, a, security);
-                if (result.Success) return ApiResponse.Ok();
+                var result = await AppBackend.Current.Settings.ApplySecurityAndOffloadSettingsWithResultAsync(VmId, a, security);
+                if (result.Success) return BackendResult.Ok();
                 if (result.SecurityApplied) completed.Add(L10n.Get("Net_PortSecurity"));
-                return ApiResponse.Fail(result.Message, result.Failure?.Code ?? -1, result.Failure?.Source ?? ApiErrorSource.None,
-                    kind: result.Failure?.Kind ?? ApiErrorKind.OperationFailed);
+                return BackendResult.Fail(result.Message, result.Failure?.Code ?? -1, result.Failure?.Source ?? BackendErrorSource.None,
+                    kind: result.Failure?.Kind ?? BackendErrorKind.OperationFailed);
             }));
         }
         foreach (var (label, write) in steps)
         {
-            ApiResponse result;
+            BackendResult result;
             try { result = await write(); }
-            catch (Exception ex) { result = ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OutcomeUnknown); }
+            catch (Exception ex) { result = BackendResult.Fail(ex.Message, exception: ex, kind: BackendErrorKind.OutcomeUnknown); }
             if (!result.Success)
             {
                 string applied = completed.Count == 0 ? "" : L10n.Format("Net_AppliedStep", string.Join(L10n.Get("Common_ListSeparator"), completed));
@@ -518,6 +518,6 @@ public sealed partial class VmNetworkSettingsView
         string successText = completed.Count is > 0 and <= 2
             ? L10n.Format("Net_SettingsAppliedItems", a.Name, string.Join(L10n.Get("Common_ListSeparator"), completed))
             : L10n.Format("Net_PortPolicyApplied", a.Name);
-        await FinishWriteAsync(successText, null, ApiErrorKind.None);
+        await FinishWriteAsync(successText, null, BackendErrorKind.None);
     }
 }

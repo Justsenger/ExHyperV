@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.Collections.Concurrent;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
@@ -5,7 +6,6 @@ using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Input;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -200,8 +200,8 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
     {
         validRead = false;
         UpdateActions();
-        var processorsTask = Task.Run(() => HostProcessorService.GetAffinityProcessorsAsync());
-        var stateTask = Task.Run(() => CpuAffinityService.ReadStateAsync(VmId));
+        var processorsTask = Task.Run(() => AppBackend.Current.Host.GetAffinityProcessorsAsync());
+        var stateTask = Task.Run(() => AppBackend.Current.Settings.ReadCpuAffinityAsync(VmId));
         await Task.WhenAll(processorsTask, stateTask).WaitAsync(CancellationToken);
         var available = (await processorsTask).RequireData();
         var state = (await stateTask).RequireData();
@@ -281,18 +281,18 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
     {
         if (!validRead || reselectionRequired || HasUnknownOperation(VmId)) return;
         var selected = choices.Where(p => p.Choice.Selected).Select(p => p.Index).ToList();
-        CpuAffinityService.SaveResult? result = null;
+        CpuAffinitySaveOutcome? result = null;
         Exception? failure = null;
         try
         {
-            result = await Task.Run(() => CpuAffinityService.SaveAsync(VmId, selected));
-            if (result.ErrorKind == ApiErrorKind.OutcomeUnknown || result.CleanupErrorKind == ApiErrorKind.OutcomeUnknown) MarkUnknownOperation(VmId);
+            result = await Task.Run(() => AppBackend.Current.Settings.SaveCpuAffinityAsync(VmId, selected));
+            if (result.ErrorKind == BackendErrorKind.OutcomeUnknown || result.CleanupErrorKind == BackendErrorKind.OutcomeUnknown) MarkUnknownOperation(VmId);
             if (result.Status != CpuAffinityService.SaveStatus.Failed || result.MetadataSaved) NotifyChanged();
         }
         catch (Exception ex)
         {
             failure = ex;
-            if (ex is CoreOperationException operation && operation.Result.ErrorKind == ApiErrorKind.OutcomeUnknown) MarkUnknownOperation(VmId);
+            if (ex is BackendOperationException operation && operation.Result.ErrorKind == BackendErrorKind.OutcomeUnknown) MarkUnknownOperation(VmId);
         }
         if (result is { MetadataSaved: true, Error: null or "", CleanupError: null or "", SavedPreferenceIssue: null or "" }
             && result.Status is CpuAffinityService.SaveStatus.Applied or CpuAffinityService.SaveStatus.Queued

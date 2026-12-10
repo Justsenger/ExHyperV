@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
@@ -8,7 +9,6 @@ using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -80,7 +80,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
 
     private static int GetHostMemorySliderMaxMiB()
     {
-        var hostMem = HostSystemInfoService.TryReadHostMemoryMiB();
+        var hostMem = AppBackend.Current.Host.TryReadHostMemoryMiB();
         if (hostMem is { TotalMiB: > 0 } hm)
         {
             long aligned = (hm.TotalMiB / 2L) * 2L;
@@ -567,7 +567,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
 
     private (bool CanModify, string? Reason, bool IsHardUnsupported) GetEffectiveCondition(VmMemorySettings mem, string propName, VmState state)
     {
-        var cond = VmMemoryService.GetModificationCondition(mem, propName, state, vmVersion);
+        var cond = AppBackend.Current.Settings.GetMemoryModificationCondition(mem, propName, state, vmVersion);
         if (!cond.CanModify) return (false, CoreMessageResolver.ResolveConditionReason(cond), cond.IsHardUnsupported);
         if (host is { IsIntel: false } && propName is nameof(VmMemorySettings.SgxEnabled)
             or nameof(VmMemorySettings.SgxSize) or nameof(VmMemorySettings.SgxLaunchControlMode) or nameof(VmMemorySettings.SgxLaunchControlDefault))
@@ -588,8 +588,8 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             foreach (var field in fields.Concat(mmioFields)) field.SetAvailability(false, null);
         }
 
-        var memoryTask = VmMemoryService.GetVmMemorySettingsAsync(VmId);
-        var mmioTask = VmMmioService.GetSettingsAsync(VmId);
+        var memoryTask = AppBackend.Current.Settings.GetVmMemorySettingsAsync(VmId);
+        var mmioTask = AppBackend.Current.Settings.GetMmioSettingsAsync(VmId);
         var hostTask = ReadHostCapabilitiesAsync();
         var contextTask = ReadContextWithVersionAsync();
         await Task.WhenAll(memoryTask, mmioTask, hostTask, contextTask).WaitAsync(CancellationToken);
@@ -636,7 +636,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             foreach (var field in mmioFields)
             {
                 var value = field.Property.GetValue(mmio);
-                var condition = VmMmioService.GetModificationCondition(powerState);
+                var condition = AppBackend.Current.Settings.GetMmioModificationCondition(powerState);
                 var error = value == null
                     ? L10n.Get("Cond_HostSettingMissing")
                     : condition.CanModify ? null : CoreMessageResolver.ResolveConditionReason(condition);
@@ -677,15 +677,15 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         var otherDrafts = fields.Where(f => f.HasPendingEdit && !submitted.Contains(f))
             .Select(f => (Field: f, Draft: f.CaptureDraft())).ToArray();
 
-        ApiResponse? result = null;
+        BackendResult? result = null;
         Exception? failure = null;
         try
         {
-            result = await VmMemoryService.SetVmMemorySettingsAsync(VmId, proposed, changed);
-            if (result.ErrorKind == ApiErrorKind.OutcomeUnknown) uncertain = true;
-            if (result.Success || result.Steps.Any(s => s.State == OperationStepState.Succeeded && s.Name != "RecoverVmms")) NotifyChanged();
+            result = await AppBackend.Current.Settings.SetVmMemorySettingsAsync(VmId, proposed, changed);
+            if (result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true;
+            if (result.Success || result.Steps.Any(s => s.State == BackendStepState.Succeeded && s.Name != "RecoverVmms")) NotifyChanged();
         }
-        catch (Exception ex) { failure = ex; if (ex is CoreOperationException core && core.Result.ErrorKind == ApiErrorKind.OutcomeUnknown) uncertain = true; }
+        catch (Exception ex) { failure = ex; if (ex is BackendOperationException core && core.Result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true; }
         try { await LoadAsync(); }
         catch (Exception ex) { failure ??= ex; }
 
@@ -721,15 +721,15 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         var otherMemoryDrafts = fields.Where(f => f.HasPendingEdit)
             .Select(f => (Field: f, Draft: f.CaptureDraft())).ToArray();
 
-        ApiResponse? result = null;
+        BackendResult? result = null;
         Exception? failure = null;
         bool anySucceeded = false;
         try
         {
             foreach (var field in changed)
             {
-                result = await VmMmioService.SetSettingAsync(VmId, proposed, field.Property.Name);
-                if (result.ErrorKind == ApiErrorKind.OutcomeUnknown)
+                result = await AppBackend.Current.Settings.SetMmioSettingAsync(VmId, proposed, field.Property.Name);
+                if (result.ErrorKind == BackendErrorKind.OutcomeUnknown)
                 {
                     uncertain = true;
                     break;
@@ -739,7 +739,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             }
             if (anySucceeded) NotifyChanged();
         }
-        catch (Exception ex) { failure = ex; if (ex is CoreOperationException core && core.Result.ErrorKind == ApiErrorKind.OutcomeUnknown) uncertain = true; }
+        catch (Exception ex) { failure = ex; if (ex is BackendOperationException core && core.Result.ErrorKind == BackendErrorKind.OutcomeUnknown) uncertain = true; }
         try { await LoadAsync(); }
         catch (Exception ex) { failure ??= ex; }
 

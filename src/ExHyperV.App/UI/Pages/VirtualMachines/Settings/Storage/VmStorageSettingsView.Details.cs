@@ -1,8 +1,8 @@
+using ExHyperV.App.Backend;
 using System.Globalization;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
-using ExHyperV.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using static ExHyperV.App.UI.Pages.VirtualMachines.Settings.DeviceWorkbench;
@@ -55,19 +55,19 @@ public sealed partial class VmStorageSettingsView
             {
                 // InspectResizeSafetyAsync already acquires the image lock and returns VmDiskInspection;
                 // never run InspectDiskAsync concurrently against the same VHDX or it can self-lock during mount probe.
-                var safety = Data(await Task.Run(() => VmStorageService.InspectResizeSafetyAsync(VmId, item)).WaitAsync(CancellationToken));
+                var safety = Data(await Task.Run(() => AppBackend.Current.Settings.InspectResizeSafetyAsync(VmId, item)).WaitAsync(CancellationToken));
                 d.Safety = safety;
                 d.Access = safety.Access;
                 d.AccessKnown = true;
             }
             else
             {
-                d.Access = Data(await Task.Run(() => VmStorageService.InspectDiskAsync(VmId, item)).WaitAsync(CancellationToken));
+                d.Access = Data(await Task.Run(() => AppBackend.Current.Settings.InspectDiskAsync(VmId, item)).WaitAsync(CancellationToken));
                 d.AccessKnown = true;
                 if (item.VhdType == "Differencing" &&
                     d.Access.Kind is not (VmDiskAccessKind.VmRunning or VmDiskAccessKind.VmSavedOrPaused))
                 {
-                    d.ParentChain = d.SavedChain = Data(await Task.Run(() => VmStorageService.InspectDifferencingChainAsync(item.PathOrDiskNumber)).WaitAsync(CancellationToken));
+                    d.ParentChain = d.SavedChain = Data(await Task.Run(() => AppBackend.Current.Settings.InspectDifferencingChainAsync(item.PathOrDiskNumber)).WaitAsync(CancellationToken));
                 }
             }
         }
@@ -166,7 +166,7 @@ public sealed partial class VmStorageSettingsView
                 L10n.Get("Storage_ReclaimSpace"),
                 compactHint,
                 Command(L10n.Get("Storage_Compact"), () => _ = RunAsync(() => RunSingleAsync(L10n.Get("Storage_CompactDisk"),
-                    () => VmStorageService.CompactDiskAsync(VmId, d.Item), d.Item.DeviceToken)), enabled: canCompact),
+                    () => AppBackend.Current.Settings.CompactDiskAsync(VmId, d.Item), d.Item.DeviceToken)), enabled: canCompact),
                 canCompact,
                 canCompact ? null : (d.Item.VhdType == "Fixed" ? L10n.Get("Storage_FixedCannotCompact") : disabledReason)));
             if (SamePath(Path.GetExtension(d.Item.PathOrDiskNumber), ".vhd") && d.Item.VhdType != "Differencing")
@@ -176,7 +176,7 @@ public sealed partial class VmStorageSettingsView
                     L10n.Get("Storage_UpgradeVhdxFormat"),
                     L10n.Get("Storage_UpgradeVhdxHelp"),
                     Command(L10n.Get("Storage_ConvertFormat"), () => _ = RunAsync(() => RunStorageTaskAsync(L10n.Get("Storage_UpgradeVhdx"), [L10n.Get("Storage_ConvertAndSwitch")],
-                        (p, _) => VmStorageService.UpgradeVhdToVhdxAsync(VmId, d.Item, new UpgradeProgress(p)), d.Item.DeviceToken)),
+                        (p, _) => AppBackend.Current.Settings.UpgradeVhdToVhdxAsync(VmId, d.Item, new UpgradeProgress(p)), d.Item.DeviceToken)),
                         enabled: canUpgrade),
                     canUpgrade,
                     canUpgrade ? null : disabledReason));
@@ -194,7 +194,7 @@ public sealed partial class VmStorageSettingsView
 
     private async Task DismountAsync(DetailDraft d)
     {
-        await RunSingleAsync(L10n.Get("Storage_DismountHost"), () => HostDiskService.DismountVhdxAsync(d.Item.PathOrDiskNumber), d.Item.DeviceToken);
+        await RunSingleAsync(L10n.Get("Storage_DismountHost"), () => AppBackend.Current.Host.DismountVhdxAsync(d.Item.PathOrDiskNumber), d.Item.DeviceToken);
         if (IsStopped || taskView is not { Success: true, ReadbackError: null }) return;
         var item = attachments.FirstOrDefault(i => i.DeviceToken == d.Item.DeviceToken);
         if (item != null) await OpenDetailsAsync(item);
@@ -340,7 +340,7 @@ public sealed partial class VmStorageSettingsView
         if (!await ConfirmAsync(title, body, d.Item.PathOrDiskNumber, deleteVerb)) return;
         if (!CanWrite || editing != d) return;
         await RunAsync(() => RunSingleAsync(JoinVerbObject(deleteVerb, what),
-            () => VmStorageService.DeleteAttachedMediaFileAsync(VmId, d.Item), openList: true));
+            () => AppBackend.Current.Settings.DeleteAttachedMediaFileAsync(VmId, d.Item), openList: true));
     }
 
     private bool ValidDetails(DetailDraft d) => CanWrite && d.AccessKnown && d.Access is { } a &&

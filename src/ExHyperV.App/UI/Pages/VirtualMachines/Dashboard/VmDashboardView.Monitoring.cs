@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.InteropServices.WindowsRuntime;
@@ -266,7 +267,7 @@ public sealed partial class VmDashboardView
 
         try
         {
-            var image = await VmScreenshotSource.CaptureAsync(vmId, HdHoverMaxWidth, HdHoverMaxHeight).WaitAsync(token);
+            var image = await AppBackend.Current.Query.CaptureScreenshotAsync(vmId, HdHoverMaxWidth, HdHoverMaxHeight).WaitAsync(token);
             if (stopped || token.IsCancellationRequested || !previewHovered || !IsCurrentPreview(vmId, mainCts, version))
                 return;
             if (image == null) return;
@@ -431,7 +432,7 @@ public sealed partial class VmDashboardView
                     try
                     {
                         // Bound the wait on token so leaving or switching VMs never blocks on screenshot capture.
-                        var image = await VmScreenshotSource.CaptureAsync(id, SmallPreviewWidth, SmallPreviewHeight).WaitAsync(token);
+                        var image = await AppBackend.Current.Query.CaptureScreenshotAsync(id, SmallPreviewWidth, SmallPreviewHeight).WaitAsync(token);
                         token.ThrowIfCancellationRequested();
                         if (IsCurrentPreview(id, source, version))
                         {

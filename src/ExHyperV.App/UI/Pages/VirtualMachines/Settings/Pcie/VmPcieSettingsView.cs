@@ -1,10 +1,10 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -120,13 +120,13 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
 
     private async Task DisconnectAsync(VmPcieDeviceSetting device)
     {
-        var inventory = Data(await HostPcieService.GetPCIeInfoAsync().WaitAsync(CancellationToken));
+        var inventory = Data(await AppBackend.Current.Host.GetPCIeInfoAsync().WaitAsync(CancellationToken));
         var physical = inventory.Devices.SingleOrDefault(d => d.Assignment.VirtualMachineId == VmId
             && SameId(d.InstanceId, device.DeviceInstanceId) && SameId(d.Path, device.Path));
         if (physical == null) throw new InvalidOperationException(T("IdentityChanged"));
         CancellationToken.ThrowIfCancellationRequested();
         // Return just this function. The session also restores eligible disks on a returned controller.
-        var session = new PcieAssignmentSession(physical, (PcieDeviceInfo[])[physical], PcieAssignmentTarget.Host);
+        var session = AppBackend.Current.Settings.CreatePcieAssignmentSession(physical, (PcieDeviceInfo[])[physical], PcieAssignmentTarget.Host);
         var result = await Task.Run(() => session.AdvanceAsync());
         InvalidateAssignment();
         NotifyChanged();
@@ -367,8 +367,8 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
     }
 
     private static bool SameId(string a, string b) => StringComparer.OrdinalIgnoreCase.Equals(a, b);
-    private static TData Data<TData>(ApiResponse<TData> response) => response.HasData
-        ? response.Data! : throw new CoreOperationException(ApiResponse.FromFailure(response));
+    private static TData Data<TData>(BackendResult<TData> response) => response.HasData
+        ? response.Data! : throw new BackendOperationException(BackendResult.FromFailure(response));
     private static string T(string key) => L10n.Get("Pcie_" + key);
     private static string F(string key, params object?[] args) => L10n.Format("Pcie_" + key, args);
 }

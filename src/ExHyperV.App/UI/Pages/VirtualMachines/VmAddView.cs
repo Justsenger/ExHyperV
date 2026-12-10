@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
@@ -315,7 +316,7 @@ public sealed partial class VmAddView : UserControl
         try
         {
             await Task.Delay(180, source.Token);
-            var result = await WindowsInstallationMedia.ProbeAsync(path, generation, source.Token);
+            var result = await AppBackend.Current.Lifecycle.ProbeWindowsInstallationMediaAsync(path, generation, source.Token);
             if (ReferenceEquals(source, probeCancel)) { probe = result; RefreshControls(); }
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested) { }

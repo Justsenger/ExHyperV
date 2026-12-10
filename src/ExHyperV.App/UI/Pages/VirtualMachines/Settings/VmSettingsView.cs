@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 
 using System.Diagnostics;
 using ExHyperV.App.Diagnostics;
@@ -7,7 +8,6 @@ using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml;
@@ -414,7 +414,7 @@ public abstract partial class VmSettingsView : UserControl
 
     protected void ShowError(string? text) => ShowError(text, null, null, null);
 
-    internal void ShowError(PresentedError presented, string? actionLabel = null, Func<Task>? onAction = null) =>
+    internal void ShowError(AppPresentedError presented, string? actionLabel = null, Func<Task>? onAction = null) =>
         ShowError(presented.Summary, actionLabel, onAction, presented.Detail);
 
     protected void ShowError(string? text, string? actionLabel, Func<Task>? onAction) =>
@@ -530,12 +530,12 @@ public abstract partial class VmSettingsView : UserControl
         return standaloneToast;
     }
 
-    protected static void RequireSuccess(ApiResponse result)
+    private protected static void RequireSuccess(BackendResult result)
     {
-        if (!result.Success) throw new CoreOperationException(result);
+        if (!result.Success) throw new BackendOperationException(result);
     }
 
-    protected async Task ReloadAfterWriteAsync(ApiResponse result)
+    private protected async Task ReloadAfterWriteAsync(BackendResult result)
     {
         try { await LoadAsync(); }
         catch (Exception ex) when (!result.Success)
@@ -543,13 +543,13 @@ public abstract partial class VmSettingsView : UserControl
             // 离页可能取消回读，但不能让取消异常覆盖已经取得的写入失败。
             var writeError = CoreMessageResolver.PresentError(result);
             var readError = CoreMessageResolver.PresentException(ex);
-            var combined = ApiResponse.Fail(
+            var combined = BackendResult.Fail(
                 L10n.Format("SettingsView_ReadbackSuffix", writeError.Summary, readError.Summary),
                 result.Code,
                 result.ErrorSource,
                 ex,
                 result.ErrorKind);
-            throw new CoreOperationException(combined);
+            throw new BackendOperationException(combined);
         }
         RequireSuccess(result);
         ShowAppliedToast();
@@ -559,11 +559,11 @@ public abstract partial class VmSettingsView : UserControl
     {
         return await Task.Run(async () =>
         {
-            await using var query = new VmQueryService();
+            await using var query = AppBackend.Current.Query.CreateScope();
             var result = await query.QueryAsync(new VmQueryRequest(fields, (Guid[])[VmId]), CancellationToken);
-            if (!result.HasData) throw new CoreOperationException(ApiResponse.FromFailure(result));
+            if (!result.HasData) throw new BackendOperationException(BackendResult.FromFailure(result));
             return result.Data!.VirtualMachines.FirstOrDefault()
-                ?? throw new CoreOperationException(ApiResponse.Fail(L10n.Get("SettingsView_VmNotFound"), kind: ApiErrorKind.NotFound));
+                ?? throw new BackendOperationException(BackendResult.Fail(L10n.Get("SettingsView_VmNotFound"), kind: BackendErrorKind.NotFound));
         }, CancellationToken).WaitAsync(CancellationToken);
     }
 
@@ -576,7 +576,7 @@ public abstract partial class VmSettingsView : UserControl
     protected async Task<(int Generation, VmState State, bool IsRunning, string Version)> ReadContextWithVersionAsync()
     {
         // Settings need configuration state, not an enhanced-console availability probe.
-        var result = await VmConfigurationState.ReadAsync(VmId).WaitAsync(CancellationToken);
+        var result = await AppBackend.Current.Settings.ReadConfigurationStateAsync(VmId).WaitAsync(CancellationToken);
         if (!result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(result));
         var state = result.Data!;
         return (state.Generation, state.State, state.IsRunning, state.Version);
@@ -587,7 +587,7 @@ public abstract partial class VmSettingsView : UserControl
         // Hardware capabilities only guide this page's editors. Core revalidates writes
         // against the current host; reopening the page also reads a fresh snapshot.
         if (hostCapabilities != null) return hostCapabilities;
-        var result = await VmProcessorService.GetHostCapabilitiesAsync().WaitAsync(CancellationToken);
+        var result = await AppBackend.Current.Settings.GetHostCapabilitiesAsync().WaitAsync(CancellationToken);
         if (!result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(result));
         return hostCapabilities = result.Data!;
     }

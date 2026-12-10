@@ -1,11 +1,10 @@
+using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.App.UI.Shared.Feedback;
-using ExHyperV.ConsoleIpc;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 using Microsoft.UI.Xaml;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
@@ -28,8 +27,9 @@ public sealed partial class ConsoleWindow
     private VmPowerAction? activePowerAction;
     private long powerGeneration;
     private readonly ConsoleSessionState sessionState = new();
-    private static ConsoleExtensionCatalog Catalog => ConsoleExtensionCatalog.Local;
-    private bool IsEnhanced => sessionState.ActiveBackend == ConsoleService.RdpEnhancedBackendId;
+    private readonly IHyperVBackend backend = AppBackend.Current;
+    private Backend.IConsoleBackend ConsoleBackend => backend.Console;
+    private bool IsEnhanced => sessionState.ActiveBackend == ConsoleBackendIds.RdpEnhanced;
     private bool enhancedAvailable, reconnect, busyPower, muted, retryPending, userResizePending;
     private bool? firstGenKnown;
     private bool extensionStatus;
@@ -61,7 +61,7 @@ public sealed partial class ConsoleWindow
     private bool externalMuted;
     private (Guid Vm, bool Muted)? pendingExternalMute;
     private Task externalMuteSave = Task.CompletedTask;
-    private bool PlaybackMuted => sessionState.ActiveBackend == ConsoleExtensionCatalog.External ? externalMuted : muted;
+    private bool PlaybackMuted => sessionState.ActiveBackend == ConsoleBackendIds.External ? externalMuted : muted;
     private VmConsoleFeatures enhancedFeatures = new();
     private sealed record DisplayPreferences((int Width, int Height)? FixedSize, (int Width, int Height) Size, int Zoom, int DesktopScale, bool Muted, ConsoleSessionMode Mode);
     private static readonly Dictionary<Guid, DisplayPreferences> Preferences = [];
@@ -141,7 +141,7 @@ public sealed partial class ConsoleWindow
         lastExtensionAttempt = null;
         externalRecoveryUntil = 0;
         retriedExtension = false;
-        Catalog.Changed += ExtensionChanged;
+        ConsoleBackend.ExtensionChanged += ExtensionChanged;
         monitor = MonitorAsync(vm.Id, pollLifetime.Token);
     }
 
@@ -152,17 +152,17 @@ public sealed partial class ConsoleWindow
         if (lifetime == null) return;
         lifetime.Cancel();
         firstFrameTimer.Stop();
-        Catalog.Changed -= ExtensionChanged;
+        ConsoleBackend.ExtensionChanged -= ExtensionChanged;
         await UiEvent.WaitBoundedAsync(monitor, UiEvent.ShutdownDrainTimeout, "Console.Monitor");
         UiEvent.DisposeAfter(monitor, lifetime);
         pollLifetime = null;
     }
 
-    private static async Task<IReadOnlyList<VmQueryRow>> ReadRowsAsync(VmQueryRequest request, CancellationToken token)
+    private async Task<IReadOnlyList<VmQueryRow>> ReadRowsAsync(VmQueryRequest request, CancellationToken token)
     {
-        var query = new VmQueryService();
+        var query = backend.Query.CreateScope();
         var queryTask = Task.Run(() => query.QueryAsync(request, token), token);
-        ApiResponse<VmQueryResult> result;
+        BackendResult<VmQueryResult> result;
         try
         {
             result = await queryTask.WaitAsync(token).ConfigureAwait(false);
@@ -196,8 +196,8 @@ public sealed partial class ConsoleWindow
                 {
                     if (!reconnect && extensionStatus && view == View.Disconnected && sessionState.Target == ConsoleSessionMode.External)
                     {
-                        var current = Catalog.Inspect(id);
-                        if (!ConsoleExtensionCatalog.Ready(current))
+                        var current = ConsoleBackend.InspectExtension(id);
+                        if (!ConsoleBackendIds.IsExtensionReady(current))
                         {
                             lastExtensionAttempt = null;
                             retriedExtension = false;
@@ -210,7 +210,7 @@ public sealed partial class ConsoleWindow
                         }
                     }
                     if (reconnect && sessionState.Target == ConsoleSessionMode.External)
-                        _ = Catalog.Inspect(id);
+                        _ = ConsoleBackend.InspectExtension(id);
                     if (reconnect && connection != null)
                     {
                         await DropConnectionAsync();
@@ -228,7 +228,7 @@ public sealed partial class ConsoleWindow
                     if (live && state.Value == VmState.Running)
                     {
                         bool avail = firstGenKnown != true && row.Get(VmConsoleFields.EnhancedAvailable) is { HasValue: true, Value: true };
-                        if (sessionState.ActiveBackend == ConsoleService.RdpBasicBackendId && TargetEnhanced && avail)
+                        if (sessionState.ActiveBackend == ConsoleBackendIds.RdpBasic && TargetEnhanced && avail)
                         {
                             enhancedAvailable = true;
                             reconnect = true;
@@ -325,7 +325,7 @@ public sealed partial class ConsoleWindow
                             mode = ConsoleSessionMode.RdpBasic;
                         }
                         if (sessionState.Fallback != null && sessionState.Preference == ConsoleSessionMode.External &&
-                            !await Catalog.AllowsFallbackAsync(id, mode.ToString(), token)) { SetView(View.Disconnected); continue; }
+                            !await ConsoleBackend.AllowsFallbackAsync(id, mode.ToString(), token)) { SetView(View.Disconnected); continue; }
                         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(token);
                         opening = attempt;
                         try { await StartConnectionAsync(id, mode, token, attempt.Token, row); }
@@ -336,11 +336,11 @@ public sealed partial class ConsoleWindow
                     Render();
                 }
                 catch (Exception) when (token.IsCancellationRequested) { break; }
-                catch (Exception ex) when (sessionState.ActiveBackend == ConsoleExtensionCatalog.External)
+                catch (Exception ex) when (sessionState.ActiveBackend == ConsoleBackendIds.External)
                 {
                     reconnect = retryPending = false;
                     Diagnostics.AppDiagnostics.Write("Console", "ExternalConnectionFailed", $"vmId={id:D} error={ex.GetType().Name}");
-                    ShowExternalFailure(await Catalog.InspectForConnectionAsync(id, token));
+                    ShowExternalFailure(await ConsoleBackend.InspectExtensionForConnectionAsync(id, token));
                     await DropConnectionAsync();
                 }
                 catch (Exception ex)
@@ -382,10 +382,10 @@ public sealed partial class ConsoleWindow
         var features = enhancedFeatures;
         int version = switchVersion;
         string backend = mode.ToString();
-        var snapshot = mode == ConsoleSessionMode.External ? await Catalog.InspectForConnectionAsync(id, attempt) : null;
+        var snapshot = mode == ConsoleSessionMode.External ? await ConsoleBackend.InspectExtensionForConnectionAsync(id, attempt) : null;
         attempt.ThrowIfCancellationRequested();
         if (version != switchVersion || reconnect || closing) return;
-        extensionStatus = snapshot != null && !ConsoleExtensionCatalog.Ready(snapshot);
+        extensionStatus = snapshot != null && !ConsoleBackendIds.IsExtensionReady(snapshot);
         lastExtensionAttempt = extensionStatus ? null : snapshot?.Version;
         if (extensionStatus) { ShowExternalFailure(snapshot!); return; }
         if (snapshot != null)
@@ -408,13 +408,13 @@ public sealed partial class ConsoleWindow
         };
         if (mode == ConsoleSessionMode.RdpEnhanced) options = options with { ConnectTimeout = EnhancedHandshakeLimit };
         IConsoleConnection session;
-        try { session = await sessions.OpenAsync(t => Catalog.ConnectAsync(backend, options, t), attempt); }
+        try { session = await sessions.OpenAsync(t => ConsoleBackend.ConnectAsync(backend, options, t), attempt); }
         catch (OperationCanceledException) when (attempt.IsCancellationRequested) { return; }
         catch (Exception ex) when (snapshot != null)
         {
             if (version != switchVersion || attempt.IsCancellationRequested || reconnect || closing) return;
             Diagnostics.AppDiagnostics.Write("Console", "ExternalOpenFailed", $"vmId={id:D} error={ex.GetType().Name}");
-            ShowExternalFailure(await Catalog.InspectForConnectionAsync(id, attempt));
+            ShowExternalFailure(await ConsoleBackend.InspectExtensionForConnectionAsync(id, attempt));
             return;
         }
         connection = session;
@@ -426,7 +426,7 @@ public sealed partial class ConsoleWindow
         if (features.Clipboard) policy |= ConsoleCapabilities.Clipboard;
         if (features.AudioOutput) policy |= ConsoleCapabilities.AudioOutput;
         if (features.AudioInput) policy |= ConsoleCapabilities.AudioInput;
-        var caps = snapshot == null ? ConsoleService.GetBackends().Single(b => b.BackendId == backend).Capabilities
+        var caps = snapshot == null ? ConsoleBackend.GetBackends().Single(b => b.BackendId == backend).Capabilities
             : snapshot.Granted & snapshot.Supported;
         policy &= sessionState.FallbackLimit;
         sessionState.Activate(backend, policy, caps, snapshot?.Control ?? new(true, true, 0));
@@ -449,7 +449,7 @@ public sealed partial class ConsoleWindow
             if (change == Guid.Empty || change == id) Post(() =>
             {
                 if (closing || reconnect || view == View.Disconnected) return;
-                var updated = Catalog.Inspect(id);
+                var updated = ConsoleBackend.InspectExtension(id);
                 bool wasCanInput = sessionState.CanInput;
                 bool changedOwner = sessionState.Control.Generation != updated.Control.Generation;
                 sessionState.UpdateGrant(updated);
@@ -462,7 +462,7 @@ public sealed partial class ConsoleWindow
                     capture?.Stop();
                 }
                 if (updated.TransportKind == ConsoleTransportKind.CpuShared && sessionState.Transport == ConsoleTransportKind.GpuShared &&
-                    (session is not ConsoleIpcSession ipcGpu || !ipcGpu.HasGpuUpgrade))
+                    ConsoleBackend.GetDesktopControls(session)?.HasGpuUpgrade != true)
                     frames?.RequestCpu();
                 if (updated.TransportKind == ConsoleTransportKind.GpuShared && sessionState.Transport == ConsoleTransportKind.CpuShared)
                     frames?.NotifyGpuAvailable();
@@ -505,11 +505,11 @@ public sealed partial class ConsoleWindow
             if (reconnect || closing || view == View.Disconnected) return;
             var failure = ConsoleSessionState.Classify(backend, info.ErrorCode);
             // Core cannot prove that a live RDP logon and the basic console are the same guest session.
-            bool allowed = snapshot == null ? !guestEstablished : await Catalog.AllowsFallbackAsync(id, "RdpEnhanced", token);
+            bool allowed = snapshot == null ? !guestEstablished : await ConsoleBackend.AllowsFallbackAsync(id, "RdpEnhanced", token);
             ConsoleExtensionSnapshot? latest = null;
             if (snapshot != null)
             {
-                latest = await Catalog.InspectForConnectionAsync(id, token);
+                latest = await ConsoleBackend.InspectExtensionForConnectionAsync(id, token);
                 if (token.IsCancellationRequested || version != switchVersion || connection != session || reconnect || closing || view == View.Disconnected) return;
                 allowed &= latest.Control.Generation == sessionState.Control.Generation;
                 sessionState.UpdateGrant(latest);
@@ -547,7 +547,7 @@ public sealed partial class ConsoleWindow
                         guestEstablished ? "Console_EnhancedEnded" : null;
                 extensionStatus = snapshot != null;
                 if (snapshot != null && !retryPending)
-                    ShowExternalFailure(latest ?? Catalog.Inspect(id), failure == ConsoleBackendFailure.ViewDenied ? "Console_ExternalViewDenied" : null);
+                    ShowExternalFailure(latest ?? ConsoleBackend.InspectExtension(id), failure == ConsoleBackendFailure.ViewDenied ? "Console_ExternalViewDenied" : null);
                 else SetView(snapshot != null ? View.Connecting : View.Disconnected);
             }
             RefreshSoon();
@@ -580,7 +580,7 @@ public sealed partial class ConsoleWindow
         void InputReadiness() => Post(() =>
         {
             if (closing || reconnect || view == View.Disconnected) return;
-            if (snapshot != null) sessionState.UpdateGrant(Catalog.Inspect(id));
+            if (snapshot != null) sessionState.UpdateGrant(ConsoleBackend.InspectExtension(id));
             BindChannels();
             if (Surface.FocusState != FocusState.Unfocused && Input != null && !keyboardCaptured && confirmation == null)
             {
@@ -598,12 +598,13 @@ public sealed partial class ConsoleWindow
         session.Connected += Connected;
         session.LoginCompleted += Login;
         session.Disconnected += Disconnected;
-        if (session is ConsoleIpcSession ipcInput)
+        var desktopControls = ConsoleBackend.GetDesktopControls(session);
+        if (desktopControls != null)
         {
-            ipcInput.InputReadinessChanged += InputReadiness;
-            ipcInput.GpuDeliveryAvailable += OnGpuDeliveryAvailable;
+            desktopControls.InputReadinessChanged += InputReadiness;
+            desktopControls.GpuDeliveryAvailable += OnGpuDeliveryAvailable;
         }
-        if (snapshot != null) Catalog.Changed += GrantChanged;
+        if (snapshot != null) ConsoleBackend.ExtensionChanged += GrantChanged;
         rebindSessionChannels = BindChannels;
         detachSessionEvents = () =>
         {
@@ -611,12 +612,12 @@ public sealed partial class ConsoleWindow
             session.Connected -= Connected;
             session.LoginCompleted -= Login;
             session.Disconnected -= Disconnected;
-            if (session is ConsoleIpcSession ipcDetach)
+            if (desktopControls != null)
             {
-                ipcDetach.InputReadinessChanged -= InputReadiness;
-                ipcDetach.GpuDeliveryAvailable -= OnGpuDeliveryAvailable;
+                desktopControls.InputReadinessChanged -= InputReadiness;
+                desktopControls.GpuDeliveryAvailable -= OnGpuDeliveryAvailable;
             }
-            Catalog.Changed -= GrantChanged;
+            ConsoleBackend.ExtensionChanged -= GrantChanged;
             if (cursorSource != null) cursorSource.CursorStateChanged -= CursorPosition;
             if (video != null)
             {
@@ -642,7 +643,7 @@ public sealed partial class ConsoleWindow
             });
         }
         frames = new(renderWorker.Enqueue, (frame, damage) => ShowFrame(session, frame, damage),
-            ConsoleCoreGpuSource.Wrap(session) ?? ConsoleCoreGpuSource.Wrap(video), frame => ShowGpuFrame(id, session, frame), OnCpuRequested,
+            ConsoleBackend.GetGpuSource(session, video), frame => ShowGpuFrame(id, session, frame), OnCpuRequested,
             allowGpuRecovery: snapshot != null);
         if (video != null)
         {
@@ -657,9 +658,9 @@ public sealed partial class ConsoleWindow
         }
         if (snapshot != null)
         {
-            var latest = Catalog.Inspect(id);
+            var latest = ConsoleBackend.InspectExtension(id);
             sessionState.UpdateGrant(latest);
-            if (!ConsoleExtensionCatalog.Ready(latest))
+            if (!ConsoleBackendIds.IsExtensionReady(latest))
             {
                 ShowExternalFailure(latest);
                 RefreshSoon();
@@ -674,11 +675,12 @@ public sealed partial class ConsoleWindow
     private bool Granted(ConsoleCapabilities capability)
     {
         if (!sessionState.Allows(capability)) return false;
-        if (sessionState.ActiveBackend != ConsoleExtensionCatalog.External) return true;
-        if (connection is ConsoleIpcSession ipc && capability is ConsoleCapabilities.Input or ConsoleCapabilities.AudioInput)
-            return ipc.AllowsDesktopInput(capability, sessionState.Control.Generation);
-        var current = Catalog.Inspect(connectedVmId);
-        return ConsoleExtensionCatalog.Ready(current) && (current.Supported & current.Granted).HasFlag(capability) &&
+        if (sessionState.ActiveBackend != ConsoleBackendIds.External) return true;
+        if (capability is ConsoleCapabilities.Input or ConsoleCapabilities.AudioInput
+            && ConsoleBackend.GetDesktopControls(connection) is { } controls)
+            return controls.AllowsDesktopInput(capability, sessionState.Control.Generation);
+        var current = ConsoleBackend.InspectExtension(connectedVmId);
+        return ConsoleBackendIds.IsExtensionReady(current) && (current.Supported & current.Granted).HasFlag(capability) &&
             (capability != ConsoleCapabilities.Input || current.Control.HasControl && current.Control.Generation == sessionState.Control.Generation);
     }
 
@@ -728,21 +730,21 @@ public sealed partial class ConsoleWindow
     private void ShowExternalFailure(ConsoleExtensionSnapshot snapshot, string? hint = null)
     {
         extensionStatus = true;
-        extensionFailureReason = ConsoleExtensionCatalog.Ready(snapshot) ? null : snapshot.Reason;
+        extensionFailureReason = ConsoleBackendIds.IsExtensionReady(snapshot) ? null : snapshot.Reason;
         bool denied = snapshot.Authorization.Code == ConsoleExtensionStateCode.AccessDenied ||
             snapshot.Host.Code == ConsoleExtensionStateCode.AccessDenied;
         disconnectHint = hint ?? (denied ? "Console_ExternalViewDenied" : "Console_ExternalUnavailable");
         Diagnostics.AppDiagnostics.Write("Console", "ExternalStatus",
-            $"vmId={vm.Id:D} host={snapshot.Host.Code} authorization={snapshot.Authorization.Code} guest={snapshot.Guest.Code} transport={snapshot.Transport.Code} diagnostic={ConsoleExtensionCatalog.Diagnostic(snapshot.DiagnosticId)}");
+            $"vmId={vm.Id:D} host={snapshot.Host.Code} authorization={snapshot.Authorization.Code} guest={snapshot.Guest.Code} transport={snapshot.Transport.Code} diagnostic={ConsoleBackendIds.SanitizeDiagnostic(snapshot.DiagnosticId)}");
         SetView(View.Disconnected);
     }
 
     private void FirstFrameExpired(object? sender, object e)
     {
         firstFrameTimer.Stop();
-        if (closing || reconnect || sessionState.ActiveBackend != ConsoleExtensionCatalog.External ||
+        if (closing || reconnect || sessionState.ActiveBackend != ConsoleBackendIds.External ||
             view is not (View.Connecting or View.WaitingForFrame)) return;
-        ShowExternalFailure(Catalog.Inspect(vm.Id), "Console_NoFrame");
+        ShowExternalFailure(ConsoleBackend.InspectExtension(vm.Id), "Console_NoFrame");
         RefreshSoon();
     }
 

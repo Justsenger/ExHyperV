@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 #if DEBUG
 using System.Diagnostics;
 using ExHyperV.App.Localization;
@@ -133,8 +134,8 @@ public sealed partial class HostPage
                 {
                     var memSample = await Task.Run(() =>
                     {
-                        var mem = HostSystemInfoService.TryReadHostMemoryMiB();
-                        var nodes = HostSystemInfoService.TryReadHostMemoryNodes();
+                        var mem = AppBackend.Current.Host.TryReadHostMemoryMiB();
+                        var nodes = AppBackend.Current.Host.TryReadHostMemoryNodes();
                         return new HostLiveSample
                         {
                             Memory = mem is { TotalMiB: > 0 } m && m.AvailableMiB <= m.TotalMiB
@@ -150,9 +151,10 @@ public sealed partial class HostPage
                 if (section is HostOverviewSection.Memory or HostOverviewSection.Gpu or HostOverviewSection.Npu or HostOverviewSection.Storage)
                 {
                     var scope = overviewView.GetTelemetryScope();
-                    using var devices = new HostDeviceTelemetryService();
-                    using var network = new HostNetworkTelemetryService();
-                    await using var vmQuery = new VmQueryService();
+                    var backend = AppBackend.Current;
+                    using var devices = backend.Host.CreateDeviceTelemetry();
+                    using var network = backend.Host.CreateNetworkTelemetry();
+                    await using var vmQuery = backend.Query.CreateScope();
                     var devSample = await Task.Run(
                         () => HostTelemetrySampler.SampleDevicesAsync(inventory, devices, network, scope, refreshVms: true, tok, vmQuery),
                         tok).WaitAsync(tok);
@@ -225,8 +227,9 @@ public sealed partial class HostPage
         {
             var samples = await Task.Run(async () =>
             {
-                using var devices = new HostDeviceTelemetryService();
-                using var monitor = new HostNetworkTelemetryService();
+                var host = AppBackend.Current.Host;
+                using var devices = host.CreateDeviceTelemetry();
+                using var monitor = host.CreateNetworkTelemetry();
                 var scope = new HostTelemetryScope(false, false, false, false, false, false, IncludeNetworkRates: true);
                 var first = await HostTelemetrySampler.SampleDevicesAsync(loaded, devices, monitor, scope, false, token);
                 await Task.Delay(650, token);

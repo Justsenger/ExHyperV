@@ -1,5 +1,5 @@
+using ExHyperV.App.Backend;
 using System.Security.Principal;
-using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.ConsoleIpc;
 using Microsoft.UI.Xaml.Controls;
 
@@ -78,10 +78,10 @@ public sealed partial class VmDashboardView
                 if (deviceAccess == source && current == vm) SetDeviceAccess(row, allowed);
             }
 
-            ConsoleExtensionCatalog.Local.Changed += OnChanged;
+            AppBackend.Current.Console.ExtensionChanged += OnChanged;
             try
             {
-                _ = ConsoleExtensionCatalog.Local.Inspect(vm.Id);
+                _ = AppBackend.Current.Console.InspectExtension(vm.Id);
                 while (!source.IsCancellationRequested)
                 {
                     await Task.WhenAll(Check(camera, IpcMessage.CameraSources), Check(usb, IpcMessage.UsbDevices));
@@ -94,7 +94,7 @@ public sealed partial class VmDashboardView
             catch (OperationCanceledException) when (source.IsCancellationRequested) { }
             finally
             {
-                ConsoleExtensionCatalog.Local.Changed -= OnChanged;
+                AppBackend.Current.Console.ExtensionChanged -= OnChanged;
                 if (deviceAccess == source) deviceAccess = null;
             }
         }

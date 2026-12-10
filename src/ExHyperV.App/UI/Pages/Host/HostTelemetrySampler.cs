@@ -1,9 +1,9 @@
+using ExHyperV.App.Backend;
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
-using ExHyperV.Tools;
 
 namespace ExHyperV.App.UI.Pages.Host;
 
@@ -29,12 +29,12 @@ internal sealed class HostTelemetrySampler
 
     public static HostInventorySnapshot CreateInitialSnapshot()
     {
-        var memory = HostSystemInfoService.TryReadHostMemoryMiB();
+        var memory = AppBackend.Current.Host.TryReadHostMemoryMiB();
         return new HostInventorySnapshot
         {
             HostName = Environment.MachineName,
             CpuModel = GetInitialProcessorModel(),
-            Arch = HostProcessorPlatformService.GetArchitecture(),
+            Arch = AppBackend.Current.Host.GetArchitecture(),
             LogicalProcessorCount = Math.Max(1, Environment.ProcessorCount),
             TotalMemoryGiB = memory is { TotalMiB: > 0 } ? memory.Value.TotalMiB / 1024d : null
         };
@@ -65,9 +65,9 @@ internal sealed class HostTelemetrySampler
         bool needOpenHcl = (slices & HostInventorySlices.Settings) != 0;
         bool needServerFlag = (slices & (HostInventorySlices.Environment | HostInventorySlices.Settings)) != 0;
 
-        var sysTask = needSys ? HostSystemInfoService.GetSystemInfoAsync() : null;
-        var memSpecTask = needSys ? HostSystemInfoService.GetMemoryDisplaySpecAsync() : null;
-        var diagTask = needDiag ? HyperVHostService.GetHyperVDiagnosticsAsync() : null;
+        var sysTask = needSys ? AppBackend.Current.Host.GetSystemInfoAsync() : null;
+        var memSpecTask = needSys ? AppBackend.Current.Host.GetMemoryDisplaySpecAsync() : null;
+        var diagTask = needDiag ? AppBackend.Current.Host.GetHyperVDiagnosticsAsync() : null;
         var gpuTask = needGpu ? SafeGetGpusAsync() : null;
         var diskTask = needDisk ? SafeGetDisksAsync() : null;
         var netTask = needNet ? SafeGetNetworkAsync(cancellationToken) : null;
@@ -92,23 +92,23 @@ internal sealed class HostTelemetrySampler
         {
             if (needEnvFlags)
             {
-                cpuVirtOk = HyperVHostService.IsVirtualizationEnabled();
-                gpuPv = HostGpuService.IsGpuPartitioningVersionSupported();
-                iommuOk = HyperVHostService.IsIommuEnabled();
+                cpuVirtOk = AppBackend.Current.Host.IsVirtualizationEnabled();
+                gpuPv = AppBackend.Current.Host.IsGpuPartitioningVersionSupported();
+                iommuOk = AppBackend.Current.Host.IsIommuEnabled();
             }
             if (needServerFlag)
-                isServer = HostProductTypeService.IsServerSystem();
+                isServer = AppBackend.Current.Host.IsServerSystem();
             if (needSched)
             {
-                runSched = HyperVSchedulerService.GetSchedulerType();
+                runSched = AppBackend.Current.Host.GetSchedulerType();
                 if (needHostSettings)
-                    cfgSched = HyperVSchedulerService.GetConfiguredSchedulerType();
+                    cfgSched = AppBackend.Current.Host.GetConfiguredSchedulerType();
             }
             if (needPendingSwitch)
             {
                 try
                 {
-                    var pending = HostProductTypeService.GetPendingSwitch();
+                    var pending = AppBackend.Current.Host.GetPendingSwitch();
                     if (!pending.Success)
                     {
                         productSwitchReadError = CoreMessageResolver.ResolveError(pending);
@@ -123,23 +123,23 @@ internal sealed class HostTelemetrySampler
             }
             if (needDiskPolicy)
             {
-                nvmeSupported = HostNvmeService.IsNativeNvmeSupported();
-                var mount = HostVolumeAutoMountService.GetState();
+                nvmeSupported = AppBackend.Current.Host.IsNativeNvmeSupported();
+                var mount = AppBackend.Current.Host.GetVolumeAutoMountState();
                 if (mount.HasData) autoMount = mount.Data;
                 if (nvmeSupported)
                 {
-                    var nvme = HostNvmeService.IsNativeNvmeEnabled();
+                    var nvme = AppBackend.Current.Host.IsNativeNvmeEnabled();
                     if (nvme.HasData) nvmeEnabled = nvme.Data;
                 }
             }
             if (needGpuPolicy)
             {
-                var gpu = HostGpuService.GetAssignmentRestrictionsRelaxed();
+                var gpu = AppBackend.Current.Host.GetAssignmentRestrictionsRelaxed();
                 if (gpu.HasData) gpuRelaxed = gpu.Data;
             }
             if (needOpenHcl)
             {
-                try { openHcl = HostOpenHclService.IsFirmwareLoadFromFileEnabled(); }
+                try { openHcl = AppBackend.Current.Host.IsFirmwareLoadFromFileEnabled(); }
                 catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException or IOException)
                 {
                     // A restricted or unavailable registry key leaves the setting unknown.
@@ -177,7 +177,7 @@ internal sealed class HostTelemetrySampler
         var hostSettings = settingsTask != null ? await settingsTask : baseSnap.HostSettings;
         var numa = numaTask != null ? await numaTask : baseSnap.NumaSpanningEnabled;
 
-        var memory = HostSystemInfoService.TryReadHostMemoryMiB();
+        var memory = AppBackend.Current.Host.TryReadHostMemoryMiB();
         cancellationToken.ThrowIfCancellationRequested();
 
         return new HostInventorySnapshot
@@ -186,7 +186,7 @@ internal sealed class HostTelemetrySampler
             HostName = Environment.MachineName,
             OsCaption = sysInfo != null ? sysInfo.Caption : baseSnap.OsCaption,
             CpuModel = sysInfo != null ? sysInfo.CpuModel : baseSnap.CpuModel,
-            Arch = HostProcessorPlatformService.GetArchitecture(),
+            Arch = AppBackend.Current.Host.GetArchitecture(),
             LogicalProcessorCount = Math.Max(1, Environment.ProcessorCount),
             TotalMemoryGiB = memory is { TotalMiB: > 0 } ? memory.Value.TotalMiB / 1024d : baseSnap.TotalMemoryGiB,
             MemoryDisplaySpec = memSpec,
@@ -213,13 +213,13 @@ internal sealed class HostTelemetrySampler
         };
     }
 
-    public static HostLiveSample SampleProcessorAndMemory(HostCpuThreadMonitorService cpu)
+    public static HostLiveSample SampleProcessorAndMemory(IHostCpuThreadMonitor cpu)
     {
         var report = cpu.GetThreadUsage();
         double? totalCpu = report.Sample.IsValid && report.Threads.Count > 0 && report.Threads.All(t => t.Sample.IsValid)
             ? Math.Clamp(report.Threads.Average(t => (double)t.TotalUsagePercent), 0, 100) : null;
-        var memory = HostSystemInfoService.TryReadHostMemoryMiB();
-        var memoryNodes = HostSystemInfoService.TryReadHostMemoryNodes();
+        var memory = AppBackend.Current.Host.TryReadHostMemoryMiB();
+        var memoryNodes = AppBackend.Current.Host.TryReadHostMemoryNodes();
         return new HostLiveSample
         {
             CpuPercent = totalCpu, CpuReport = report,
@@ -240,12 +240,12 @@ internal sealed class HostTelemetrySampler
 
     public static async Task<HostLiveSample> SampleDevicesAsync(
         HostInventorySnapshot inventory,
-        HostDeviceTelemetryService devices,
-        HostNetworkTelemetryService network,
+        IHostDeviceTelemetry devices,
+        IHostNetworkTelemetry network,
         HostTelemetryScope scope,
         bool refreshVms,
         CancellationToken token,
-        VmQueryService? vmQuery = null)
+        IVmQueryScope? vmQuery = null)
     {
         token.ThrowIfCancellationRequested();
         double? freq = null;
@@ -284,7 +284,7 @@ internal sealed class HostTelemetrySampler
     {
         try
         {
-            var res = await HostGpuService.GetHostGpusAsync().ConfigureAwait(false);
+            var res = await AppBackend.Current.Host.GetHostGpusAsync().ConfigureAwait(false);
             return res.HasData ? res.Data! : [];
         }
         catch { return []; }
@@ -294,7 +294,7 @@ internal sealed class HostTelemetrySampler
     {
         try
         {
-            var res = await HostDiskService.GetHostDisksAsync().ConfigureAwait(false);
+            var res = await AppBackend.Current.Host.GetHostDisksAsync().ConfigureAwait(false);
             return res.HasData ? res.Data! : [];
         }
         catch { return []; }
@@ -306,7 +306,7 @@ internal sealed class HostTelemetrySampler
         IReadOnlyList<SwitchInfo> switches = [];
         IReadOnlyList<SwitchUpstreamAdapter> adapters = [];
         string? error = null;
-        try { (switches, adapters) = await HyperVSwitchService.GetNetworkInfoAsync().ConfigureAwait(false); }
+        try { (switches, adapters) = await AppBackend.Current.Host.GetNetworkInfoAsync().ConfigureAwait(false); }
         catch (Exception ex) { error = CoreMessageResolver.ResolveException(ex); }
         try
         {
@@ -322,7 +322,7 @@ internal sealed class HostTelemetrySampler
 
     private static async Task<HyperVHostSettings?> SafeGetHostSettingsAsync()
     {
-        try { return await HyperVHostSettingsService.GetAsync().ConfigureAwait(false); }
+        try { return await AppBackend.Current.Host.GetHostSettingsAsync().ConfigureAwait(false); }
         catch { return null; }
     }
 
@@ -330,7 +330,7 @@ internal sealed class HostTelemetrySampler
     {
         try
         {
-            var res = await HyperVNumaService.GetNumaSpanningEnabledAsync().ConfigureAwait(false);
+            var res = await AppBackend.Current.Host.GetNumaSpanningEnabledAsync().ConfigureAwait(false);
             return res.HasData ? res.Data : null;
         }
         catch { return null; }
@@ -368,7 +368,7 @@ internal sealed class HostTelemetrySampler
         HostTelemetryScope scope,
         IReadOnlyList<HostDiskInfo> hostDisks,
         CancellationToken cancellationToken,
-        VmQueryService? reusableQuery = null)
+        IVmQueryScope? reusableQuery = null)
     {
         try
         {
@@ -434,10 +434,10 @@ internal sealed class HostTelemetrySampler
                 fields.Add(VmNetworkFields.IpAddresses);
             }
 
-            VmQueryService? ownedQuery = reusableQuery == null ? new VmQueryService() : null;
+            IVmQueryScope? ownedQuery = reusableQuery == null ? AppBackend.Current.Query.CreateScope() : null;
             var query = reusableQuery ?? ownedQuery!;
-            Task<ApiResponse<VmQueryResult>> queryTask = query.QueryAsync(new VmQueryRequest(fields.ToArray()), cancellationToken);
-            ApiResponse<VmQueryResult> res;
+            Task<BackendResult<VmQueryResult>> queryTask = query.QueryAsync(new VmQueryRequest(fields.ToArray()), cancellationToken);
+            BackendResult<VmQueryResult> res;
             try
             {
                 // A reusable query remains owned by the tracked sample until the read finishes.
@@ -456,7 +456,7 @@ internal sealed class HostTelemetrySampler
             }
 
             var numaPlacements = scope.IncludeVmMemory
-                ? HostSystemInfoService.TryReadVmMemoryNodePlacements()
+                ? AppBackend.Current.Host.TryReadVmMemoryNodePlacements()
                 : null;
 
             int total = res.Data!.VirtualMachines.Count;
@@ -665,7 +665,7 @@ internal sealed class HostTelemetrySampler
         }
     }
 
-    private static Dictionary<Guid, NetworkThroughputReading> ReadSwitchMetrics(HostNetworkTelemetryService network, IReadOnlyList<SwitchInfo> switches)
+    private static Dictionary<Guid, NetworkThroughputReading> ReadSwitchMetrics(IHostNetworkTelemetry network, IReadOnlyList<SwitchInfo> switches)
     {
         var map = new Dictionary<Guid, NetworkThroughputReading>();
         var names = switches.ToLookup(s => s.SwitchName, StringComparer.OrdinalIgnoreCase);

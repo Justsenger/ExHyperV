@@ -1,3 +1,4 @@
+using ExHyperV.App.Backend;
 using System.Text.RegularExpressions;
 using ExHyperV.App.Localization;
 using ExHyperV.Models;
@@ -20,13 +21,13 @@ public sealed partial class VmPcieSettingsView
     private async Task<bool> NeedsStaticConfigAsync()
     {
         var token = CancellationToken;
-        var mmio = Data(await Task.Run(() => VmMmioService.CheckMmioSpaceAsync(VmId), token).WaitAsync(token));
+        var mmio = Data(await Task.Run(() => AppBackend.Current.Settings.CheckMmioSpaceAsync(VmId), token).WaitAsync(token));
         token.ThrowIfCancellationRequested();
         if (mmio == MmioCheckResultType.NeedsExpansion) return true;
         var ready = Data(await Task.Run(async () =>
         {
-            await using var query = new VmQueryService();
-            return await new VmGpuService(query).CheckVmForGpuAsync(VmId);
+            await using var query = AppBackend.Current.Query.CreateScope();
+            return await AppBackend.Current.Settings.CheckVmForGpuAsync(query, VmId);
         }, token).WaitAsync(token));
         token.ThrowIfCancellationRequested();
         return !ready;
@@ -82,7 +83,7 @@ public sealed partial class VmPcieSettingsView
         if (state != VmState.PoweredOff)
         {
             CancellationToken.ThrowIfCancellationRequested();
-            RequireSuccess(await VmPowerService.ExecuteControlActionAsync(VmId, VmPowerAction.TurnOff));
+            RequireSuccess(await AppBackend.Current.Lifecycle.ExecuteControlActionAsync(VmId, VmPowerAction.TurnOff));
             NotifyChanged();
         }
         await EnsureOffAsync(VmId);
@@ -96,7 +97,7 @@ public sealed partial class VmPcieSettingsView
         if (needsStaticConfig)
         {
             await EnsureOffAsync(VmId);
-            RequireSuccess(await Task.Run(() => VmMmioService.UpdateMmioSpaceAsync(VmId)));
+            RequireSuccess(await Task.Run(() => AppBackend.Current.Settings.UpdateMmioSpaceAsync(VmId)));
             NotifyChanged();
             needsStaticConfig = false;
         }
@@ -157,13 +158,13 @@ public sealed partial class VmPcieSettingsView
 
     private async Task EnsureOffAsync(Guid id)
     {
-        var state = Data(await VmConfigurationState.ReadAsync(id).WaitAsync(CancellationToken));
+        var state = Data(await AppBackend.Current.Settings.ReadConfigurationStateAsync(id).WaitAsync(CancellationToken));
         if (!state.IsPoweredOff)
             throw new InvalidOperationException(id == VmId ? T("AddOff") : T("SourceChanged"));
         CancellationToken.ThrowIfCancellationRequested();
     }
 
-    private async Task DrainQueueAsync(PcieAssignmentSession? resumed = null, PcieAssignmentDecision? answer = null)
+    private async Task DrainQueueAsync(IPcieAssignmentSession? resumed = null, PcieAssignmentDecision? answer = null)
     {
         RenderSteps();
         while (queue.TryPeek(out var d) && !IsStopped)
@@ -173,11 +174,11 @@ public sealed partial class VmPcieSettingsView
                 var session = resumed;
                 if (session == null)
                 {
-                    var inventory = Data(await HostPcieService.GetPCIeInfoAsync().WaitAsync(CancellationToken));
+                    var inventory = Data(await AppBackend.Current.Host.GetPCIeInfoAsync().WaitAsync(CancellationToken));
                     var current = inventory.Devices.SingleOrDefault(c => SameId(c.InstanceId, d.InstanceId)
                         && SameId(c.Path, d.Path) && c.Assignment == d.Assignment);
                     if (current == null) throw new InvalidOperationException(T("IdentityChanged"));
-                    session = new PcieAssignmentSession(current, inventory.Devices, PcieAssignmentTarget.ForVirtualMachine(VmId, targetName));
+                    session = AppBackend.Current.Settings.CreatePcieAssignmentSession(current, inventory.Devices, PcieAssignmentTarget.ForVirtualMachine(VmId, targetName));
                 }
                 while (!session.State.IsFinished)
                 {

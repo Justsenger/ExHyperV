@@ -4,7 +4,8 @@ using System.Text.Json;
 using ExHyperV.App;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.App.UI.Shared.Appearance;
-using ExHyperV.App.UI.Shared.ConsoleHost;
+using ExHyperV.App.Backend;
+using ExHyperV.App.Backend.Local;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -450,7 +451,7 @@ public sealed class DesktopConsoleTests
         var catalog = new ConsoleExtensionCatalog();
         var vm = Guid.NewGuid();
         var offline = catalog.Inspect(vm);
-        Assert.IsFalse(ConsoleExtensionCatalog.Ready(offline));
+        Assert.IsFalse(ConsoleBackendIds.IsExtensionReady(offline));
         Assert.AreEqual("EXT-001", offline.DiagnosticId);
         Assert.IsEmpty(offline.AvailableActions);
         CollectionAssert.AreEqual(new[] { "RdpBasic", "RdpEnhanced", "External" }, catalog.Backends.ToArray());
@@ -458,10 +459,10 @@ public sealed class DesktopConsoleTests
         catalog.Register(connector);
         Assert.ThrowsExactly<ArgumentException>(() => catalog.Register(connector));
         var snapshot = catalog.Inspect(vm);
-        Assert.IsTrue(ConsoleExtensionCatalog.Ready(snapshot));
+        Assert.IsTrue(ConsoleBackendIds.IsExtensionReady(snapshot));
         Assert.IsEmpty(snapshot.AvailableActions);
-        Assert.IsNull(ConsoleExtensionCatalog.Diagnostic("private/text"));
-        Assert.AreEqual("EXT-123", ConsoleExtensionCatalog.Diagnostic("EXT-123"));
+        Assert.IsNull(ConsoleBackendIds.SanitizeDiagnostic("private/text"));
+        Assert.AreEqual("EXT-123", ConsoleBackendIds.SanitizeDiagnostic("EXT-123"));
     }
 
     [TestMethod]

@@ -1,5 +1,11 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using ExHyperV.App.Backend;
+using ExHyperV.App.Backend.Local;
+using ExHyperV.App.Localization;
+using ExHyperV.Models;
+using ExHyperV.Services;
+using ExHyperV.Tools;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -95,6 +101,10 @@ public sealed class AppStructureTests
 
         var change = ReadMethod("UI/Pages/VirtualMachines/Dashboard/VmDashboardView.xaml.cs", "ChangePowerAsync");
         var attempt = change.Body!.Statements.OfType<TryStatementSyntax>().Single();
+        var backend = change.Body.Statements.OfType<LocalDeclarationStatementSyntax>()
+            .SelectMany(statement => statement.Declaration.Variables).Single(variable => variable.Identifier.ValueText == "backend");
+        Assert.AreEqual("AppBackend.Current", backend.Initializer!.Value.ToString());
+        Assert.IsLessThan(attempt.SpanStart, backend.SpanStart);
         var turnOff = (IfStatementSyntax)attempt.Block.Statements[0];
         Assert.AreEqual("action == VmPowerAction.TurnOff", turnOff.Condition.ToString());
         var guards = ((BlockSyntax)turnOff.Statement).Statements.Cast<IfStatementSyntax>().ToArray();
@@ -103,7 +113,11 @@ public sealed class AppStructureTests
         Assert.IsTrue(Regex.IsMatch(guards[1].Condition.ToString(),
             @"^!await VmPowerFallback\.ConfirmTurnOffAsync\(xamlRoot, ActualTheme, vm\.Name, dialog => _activeConfirmationDialog = dialog\)\s*\|\| !CurrentVmOperation\(\)$"));
         foreach (var guard in guards) Assert.IsInstanceOfType<ReturnStatementSyntax>(guard.Statement);
-        Assert.AreEqual("var session = new VmPowerOperationSession(vm.Id, action, vm.Name);", attempt.Block.Statements[1].ToString());
+        var session = ((LocalDeclarationStatementSyntax)attempt.Block.Statements[1]).Declaration;
+        Assert.AreEqual("var", session.Type.ToString());
+        Assert.AreEqual("session", session.Variables.Single().Identifier.ValueText);
+        Assert.AreEqual("backend.Lifecycle.CreatePowerSession(vm.Id, action, vm.Name)",
+            session.Variables.Single().Initializer!.Value.ToString());
         Assert.AreEqual("await session.AdvanceAsync();", attempt.Block.Statements[2].ToString());
     }
 
@@ -114,6 +128,7 @@ public sealed class AppStructureTests
             _ when path.StartsWith("UI/Pages/Host/", StringComparison.Ordinal) => ["UI.Pages.VirtualMachines"],
             _ when path.StartsWith("UI/Shared/", StringComparison.Ordinal) => ["UI.Pages", "UI.Shell"],
             _ when path.StartsWith("Localization/", StringComparison.Ordinal) => ["UI"],
+            _ when path.StartsWith("Backend/", StringComparison.Ordinal) => ["UI"],
             _ => []
         };
         foreach (string branch in forbidden)
@@ -121,6 +136,174 @@ public sealed class AppStructureTests
             string prefix = "ExHyperV.App." + branch;
             Assert.IsFalse(name == prefix || name.StartsWith(prefix + ".", StringComparison.Ordinal), $"{path} imports {name}");
         }
+        if (path.StartsWith("Backend/", StringComparison.Ordinal))
+            Assert.IsFalse(name == "Microsoft.UI.Xaml" || name.StartsWith("Microsoft.UI.Xaml.", StringComparison.Ordinal),
+                $"{path} imports {name}");
+    }
+
+    [TestMethod]
+    public void Pages_DoNotDependOnTools()
+    {
+        var directory = Path.Combine(FindAppDirectory(), "UI", "Pages");
+        foreach (string file in SourceFiles(directory, "*.cs"))
+        {
+            foreach (var options in AppParseOptions())
+            {
+                var root = CSharpSyntaxTree.ParseText(File.ReadAllText(file), options).GetRoot();
+                foreach (var node in root.DescendantNodes().Where(node => node is QualifiedNameSyntax or MemberAccessExpressionSyntax))
+                {
+                    string name = string.Concat(node.DescendantTokens().Select(token => token.ValueText)).Replace("global::", "");
+                    Assert.IsFalse(name == "ExHyperV.Tools" || name.StartsWith("ExHyperV.Tools.", StringComparison.Ordinal),
+                        $"{file} references {node}");
+                }
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Pages_RouteCoreServiceCallsThroughBackend()
+    {
+        var app = FindAppDirectory();
+        var pagePrefix = Path.Combine(app, "UI", "Pages") + Path.DirectorySeparatorChar;
+        var files = SourceFiles(app, "*.cs").Select(path => (Path: path, Source: File.ReadAllText(path))).ToArray();
+        var assemblyPaths = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator).Append(typeof(VmQueryService).Assembly.Location).Distinct(StringComparer.OrdinalIgnoreCase);
+        var references = assemblyPaths.Select(path => MetadataReference.CreateFromFile(path)).ToArray();
+        var violations = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var options in AppParseOptions())
+        {
+            var trees = files.Select(file => CSharpSyntaxTree.ParseText(file.Source, options, file.Path)).ToArray();
+            var globalUsings = SyntaxFactory.CompilationUnit().WithUsings(SyntaxFactory.List(
+                new[] { "System", "System.Collections.Generic", "System.IO", "System.Linq", "System.Threading", "System.Threading.Tasks" }
+                    .Select(name => SyntaxFactory.UsingDirective(SyntaxFactory.ParseName(name))
+                        .WithGlobalKeyword(SyntaxFactory.Token(SyntaxKind.GlobalKeyword)))));
+            var compilation = CSharpCompilation.Create("ExHyperV", trees.Append(CSharpSyntaxTree.Create(globalUsings, options)),
+                references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
+
+            foreach (var tree in trees.Where(tree => tree.FilePath.StartsWith(pagePrefix, StringComparison.OrdinalIgnoreCase)))
+            {
+                var model = compilation.GetSemanticModel(tree);
+                foreach (var node in tree.GetRoot().DescendantNodes().Where(node => node is InvocationExpressionSyntax
+                    or BaseObjectCreationExpressionSyntax or MemberAccessExpressionSyntax
+                    || node is IdentifierNameSyntax identifier && identifier.Parent is not (MemberAccessExpressionSyntax or QualifiedNameSyntax)))
+                {
+                    var info = model.GetSymbolInfo(node);
+                    foreach (var method in info.Symbol is IMethodSymbol resolved ? [resolved] : info.CandidateSymbols.OfType<IMethodSymbol>())
+                    {
+                        var type = method.ContainingType;
+                        if (type.ContainingNamespace.ToDisplayString() != "ExHyperV.Services") continue;
+                        bool service = type.Name.EndsWith("Service", StringComparison.Ordinal)
+                            || type.Name.EndsWith("Session", StringComparison.Ordinal) && type.TypeKind == TypeKind.Class;
+                        if (service || method.IsStatic)
+                            violations.Add($"{tree.FilePath} calls {method}");
+                    }
+                }
+            }
+        }
+        Assert.IsEmpty(violations, string.Join(Environment.NewLine, violations));
+    }
+
+    private static IEnumerable<CSharpParseOptions> AppParseOptions() =>
+        [CSharpParseOptions.Default, CSharpParseOptions.Default.WithPreprocessorSymbols("DEBUG")];
+
+    [TestMethod]
+    public void LocalBackendPreservesStructuredFailuresAndPresentation()
+    {
+        var cause = new InvalidOperationException("Resource state could not be confirmed");
+        var failure = new ApiFailure(ApiErrorKind.OutcomeUnknown, 123, ApiErrorSource.Wmi, cause.Message);
+        var step = new OperationStepResult("WriteSettings", OperationStepState.OutcomeUnknown, failure)
+        {
+            ResourceId = "device",
+            RequiresRestart = true,
+            RestartReasons = [RestartReason.BootConfiguration]
+        };
+        var core = ApiResponse.Fail(cause.Message, failure.Code, failure.Source, cause, failure.Kind)
+            .WithDiagnostic(CoreErrorCode.InvalidState, "vm")
+            .WithRestartReason(RestartReason.WindowsFeatureChange)
+            .WithSteps([step]);
+
+        var operation = BackendMapping.FromCore(new CoreOperationException(core));
+        Assert.AreEqual(BackendErrorKind.OutcomeUnknown, operation.Result.ErrorKind);
+        Assert.AreSame(cause, operation.InnerException);
+        Assert.IsTrue(operation.Result.RequiresRestart);
+        var roundTrip = BackendMapping.ToCore(operation.Result);
+        Assert.AreEqual(core.Code, roundTrip.Code);
+        Assert.AreEqual(core.ErrorSource, roundTrip.ErrorSource);
+        Assert.AreEqual(core.DiagnosticCode, roundTrip.DiagnosticCode);
+        CollectionAssert.AreEqual(core.DiagnosticArgs.ToArray(), roundTrip.DiagnosticArgs.ToArray());
+        CollectionAssert.AreEqual(core.RestartReasons.ToArray(), roundTrip.RestartReasons.ToArray());
+        var restoredStep = roundTrip.Steps.Single();
+        Assert.AreEqual(step.Name, restoredStep.Name);
+        Assert.AreEqual(step.State, restoredStep.State);
+        Assert.AreEqual(step.ResourceId, restoredStep.ResourceId);
+        Assert.AreEqual(step.Failure, restoredStep.Failure);
+        Assert.AreEqual(step.RequiresRestart, restoredStep.RequiresRestart);
+        CollectionAssert.AreEqual(step.RestartReasons.ToArray(), restoredStep.RestartReasons.ToArray());
+        var expected = CoreErrorPresenter.Present(core);
+        var actual = CoreMessageResolver.PresentException(operation);
+        Assert.AreEqual(expected.Summary, actual.Summary);
+        Assert.AreEqual(expected.Detail, actual.Detail);
+
+        var empty = BackendMapping.ToCore(ApiResponse<Guid>.Empty().FromCore());
+        Assert.IsTrue(empty.Success);
+        Assert.IsTrue(empty.IsEmpty);
+        Assert.IsFalse(empty.HasData);
+    }
+
+    [TestMethod]
+    public async Task CurrentBackendCanBeReplacedForPageQueries()
+    {
+        var first = new QueryBackend(Guid.NewGuid());
+        var second = new QueryBackend(Guid.NewGuid());
+        var original = AppBackend.SetCurrent(first);
+        try
+        {
+            await using var firstScope = AppBackend.Current.Query.CreateScope();
+            Assert.AreSame(first, AppBackend.SetCurrent(second));
+            Assert.AreSame(second, AppBackend.Current);
+            await using var secondScope = AppBackend.Current.Query.CreateScope();
+            var request = new VmQueryRequest((VmQueryField[])[VmIdentityFields.Name]);
+            var firstResult = await firstScope.QueryAsync(request);
+            var secondResult = await secondScope.QueryAsync(request);
+            Assert.AreEqual(first.MissingId, firstResult.Data!.MissingVmIds.Single());
+            Assert.AreEqual(second.MissingId, secondResult.Data!.MissingVmIds.Single());
+        }
+        finally
+        {
+            AppBackend.SetCurrent(original);
+        }
+    }
+
+    private sealed class QueryBackend(Guid missingId) : IHyperVBackend, IVmQueryBackend
+    {
+        internal Guid MissingId { get; } = missingId;
+
+        public IHostBackend Host => throw new NotSupportedException();
+        public IVmQueryBackend Query => this;
+        public IVmLifecycleBackend Lifecycle => throw new NotSupportedException();
+        public IVmSettingsBackend Settings => throw new NotSupportedException();
+        public ExHyperV.App.Backend.IConsoleBackend Console => throw new NotSupportedException();
+
+        public IVmQueryScope CreateScope() => new QueryScope(MissingId);
+
+        public Task<VmScreenshotImage?> CaptureScreenshotAsync(Guid vmId, int desiredWidth, int desiredHeight) =>
+            throw new NotSupportedException();
+
+        public Task<BackendResult<VmConsoleState>> GetConsoleStateAsync(Guid vmId) =>
+            throw new NotSupportedException();
+
+        public Task<BackendResult<VmConsoleFeatures>> GetEnhancedFeaturesAsync(Guid vmId) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class QueryScope(Guid missingId) : IVmQueryScope
+    {
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        public Task<BackendResult<VmQueryResult>> QueryAsync(VmQueryRequest request, CancellationToken cancellationToken = default) =>
+            Task.FromResult(BackendResult<VmQueryResult>.Ok(new VmQueryResult([], [missingId],
+                DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, [])));
     }
 
     [TestMethod]

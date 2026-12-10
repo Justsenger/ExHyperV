@@ -62,6 +62,22 @@ public enum ApiErrorKind
 public sealed class ApiResponse<T>
 {
     private ApiResponse() { }
+
+    internal static ApiResponse<T> Restore(bool success, bool isEmpty, T? data, string error, int code,
+        ApiErrorSource source, ApiErrorKind kind, Exception? exception, CoreErrorCode diagnosticCode,
+        IReadOnlyList<string> diagnosticArgs) => new()
+    {
+        Success = success,
+        IsEmpty = isEmpty,
+        Data = data,
+        Error = error,
+        Code = code,
+        ErrorSource = source,
+        ErrorKind = kind,
+        Exception = exception,
+        DiagnosticCode = diagnosticCode,
+        DiagnosticArgs = diagnosticArgs
+    };
     /// <summary>操作响应是否成功；成功的空结果也为 true，数据存在性由 HasData 判断。</summary>
     public bool Success { get; private init; }
     /// <summary>查询是否以成功但没有匹配结果结束，与失败区分。</summary>
@@ -191,6 +207,23 @@ public sealed class ApiResponse<T>
 public sealed class ApiResponse
 {
     private ApiResponse() { }
+
+    internal static ApiResponse Restore(bool success, string error, int code, ApiErrorSource source,
+        ApiErrorKind kind, Exception? exception, CoreErrorCode diagnosticCode, IReadOnlyList<string> diagnosticArgs,
+        IReadOnlyList<OperationStepResult> steps, bool requiresRestart, IReadOnlyList<RestartReason> restartReasons) => new()
+    {
+        Success = success,
+        Error = error,
+        Code = code,
+        ErrorSource = source,
+        ErrorKind = kind,
+        Exception = exception,
+        DiagnosticCode = diagnosticCode,
+        DiagnosticArgs = diagnosticArgs,
+        Steps = steps,
+        RequiresRestart = requiresRestart,
+        RestartReasons = restartReasons
+    };
     /// <summary>已记录的修改步骤，按执行顺序排列。空列表表示没有步骤记录。</summary>
     /// <remarks>步骤标识及范围见具体方法；未开始的步骤可能不在列表中。此列表不代替重新查询实际资源。</remarks>
     public IReadOnlyList<OperationStepResult> Steps { get; private init; } = Array.Empty<OperationStepResult>();
