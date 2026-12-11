@@ -14,7 +14,7 @@ public sealed class InstallMediaTests
     internal static void W32(byte[] b, int p, long value) => BitConverter.GetBytes((uint)value).CopyTo(b, p);
     internal static void W64(byte[] b, int p, ulong value) => BitConverter.GetBytes(value).CopyTo(b, p);
 
-    internal static byte[] Wim(bool boot = false, string? overrideXml = null)
+    internal static byte[] Wim(bool boot = false, string? overrideXml = null, int? imageCount = null)
     {
         static string Image(int index, string type, string edition, string lang) =>
             $"<IMAGE INDEX='{index}'><NAME>Image {index}</NAME><WINDOWS><ARCH>9</ARCH><EDITIONID>{edition}</EDITIONID>" +
@@ -27,7 +27,7 @@ public sealed class InstallMediaTests
         byte[] result = new byte[209 + content.Length];
         "MSWIM\0\0\0"u8.CopyTo(result);
         W32(result, 8, 208); W32(result, 12, 0x10d00);
-        W16(result, 40, 1); W16(result, 42, 1); W32(result, 44, boot ? 1 : 3);
+        W16(result, 40, 1); W16(result, 42, 1); W32(result, 44, imageCount ?? (boot ? 1 : 3));
         W64(result, 72, (uint)content.Length | (2UL << 56)); W64(result, 80, 209); W64(result, 88, (ulong)content.Length);
         if (boot)
         {
@@ -37,7 +37,8 @@ public sealed class InstallMediaTests
         return result;
     }
 
-    internal static byte[] Iso(bool joliet, string installName = "INSTALL.ESD", bool presets = false)
+    internal static byte[] Iso(bool joliet, string installName = "INSTALL.ESD", bool presets = false,
+        byte[]? bootImage = null, byte[]? installImage = null, string? langIni = null)
     {
         byte[] iso = new byte[40 * Sector];
         byte[] Record(string name, int block, int length, int flags)
@@ -60,7 +61,7 @@ public sealed class InstallMediaTests
         iso[vd + Sector] = 255; "CD001"u8.CopyTo(iso.AsSpan(vd + Sector + 1));
         if (presets) Record("AUTOUNATTEND.XML;1", 37, 0, 0).CopyTo(iso, 20 * Sector);
         Record("SOURCES", 23, Sector, 2).CopyTo(iso, 21 * Sector);
-        var boot = Wim(true); var install = Wim();
+        var boot = bootImage ?? Wim(true); var install = installImage ?? Wim();
         boot.CopyTo(iso, 24 * Sector);
         // The WIM header itself crosses nonadjacent extents.
         install.AsSpan(0, 100).CopyTo(iso.AsSpan(29 * Sector));
@@ -71,6 +72,12 @@ public sealed class InstallMediaTests
         Emit(Record(installName + ";1", 29, 100, 128));
         Emit(Record(installName + ";1", 33, install.Length - 100, 0));
         if (presets) { Emit(Record("EI.CFG;1", 37, 0, 0)); Emit(Record("PID.TXT;1", 37, 0, 0)); }
+        if (langIni != null)
+        {
+            var ini = Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(langIni)).ToArray();
+            ini.CopyTo(iso, 38 * Sector);
+            Emit(Record("LANG.INI;1", 38, ini.Length, 0));
+        }
         return iso;
     }
 
@@ -103,6 +110,59 @@ public sealed class InstallMediaTests
 
     internal static WindowsInstallMediaProbe Probe(byte[] iso, int gen = 2, Architecture arch = Architecture.X64)
         => WindowsInstallationMedia.Probe(new MemoryStream(iso), gen, arch, default);
+
+    private const string ChineseSetup = "[Available UI Languages]\r\nzh-cn = 3\r\n[Fallback Languages]\r\nzh-cn = en-us";
+
+    private static WindowsInstallMediaProbe ProbeSparseArmMedia(string? ini, string flags = "Professional",
+        string windowsFields = "", int imageCount = 1, bool presets = false)
+    {
+        const string version = "<ARCH>12</ARCH><VERSION><MAJOR>10</MAJOR><MINOR>0</MINOR><BUILD>29683</BUILD><SPBUILD>1000</SPBUILD></VERSION>";
+        var boot = Wim(true, $"<WIM><IMAGE INDEX='1'><WINDOWS>{version}<EDITIONID>WindowsPE</EDITIONID><LANGUAGES><LANGUAGE>zh-CN</LANGUAGE></LANGUAGES></WINDOWS></IMAGE></WIM>");
+        var images = Enumerable.Range(1, imageCount).Select(index =>
+            $"<IMAGE INDEX='{index}'><WINDOWS>{version}{windowsFields}</WINDOWS><NAME>Windows 11 专业版</NAME><FLAGS>{flags}</FLAGS></IMAGE>");
+        var install = Wim(false, "<WIM>" + string.Concat(images) + "</WIM>", imageCount);
+        return Probe(Iso(false, "INSTALL.WIM", presets, boot, install, ini), arch: Architecture.Arm64);
+    }
+
+    [TestMethod]
+    public void SparseSingleImageArmMediaUsesSkuFlagAndConfirmedDistributionLanguage()
+    {
+        var result = ProbeSparseArmMedia(ChineseSetup);
+        Assert.IsTrue(result.IsSupported, result.UnsupportedReason);
+        var edition = result.Editions.Single();
+        Assert.AreEqual("Professional", edition.EditionId);
+        Assert.AreEqual("Client", edition.InstallationType);
+        Assert.IsFalse(edition.RequiresKeyWarning);
+        CollectionAssert.AreEqual(new[] { "zh-CN" }, edition.Languages.ToArray());
+        Assert.AreEqual("PresetConflict", ProbeSparseArmMedia(ChineseSetup, presets: true).UnsupportedReason);
+    }
+
+    [TestMethod]
+    public void SparseMetadataDoesNotOverrideIndexDeclarationsOrGuessAcrossImages()
+    {
+        const string explicitFields = "<EDITIONID>Education</EDITIONID><INSTALLATIONTYPE>Client</INSTALLATIONTYPE><LANGUAGES><LANGUAGE>de-DE</LANGUAGE></LANGUAGES>";
+        var explicitEdition = ProbeSparseArmMedia(ChineseSetup, windowsFields: explicitFields).Editions.Single();
+        Assert.AreEqual("Education", explicitEdition.EditionId);
+        CollectionAssert.AreEqual(new[] { "de-DE" }, explicitEdition.Languages.ToArray());
+        var defaultOnly = ProbeSparseArmMedia(ChineseSetup, windowsFields: "<LANGUAGES><DEFAULT>fr-FR</DEFAULT></LANGUAGES>").Editions.Single();
+        CollectionAssert.AreEqual(new[] { "fr-FR" }, defaultOnly.Languages.ToArray());
+        Assert.AreEqual("NoUnattendedEdition", ProbeSparseArmMedia(ChineseSetup, "UnknownEdition").UnsupportedReason);
+        Assert.AreEqual("NoUnattendedEdition", ProbeSparseArmMedia(ChineseSetup, "ServerStandard").UnsupportedReason);
+        var multiple = ProbeSparseArmMedia(ChineseSetup, imageCount: 2);
+        Assert.AreEqual("NoUnattendedEdition", multiple.UnsupportedReason);
+        Assert.IsTrue(multiple.Editions.All(e => e.Languages.Count == 0));
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("[Fallback Languages]\nzh-cn = 3")]
+    [DataRow("[Available UI Languages]\nfr-FR = 3")]
+    [DataRow("[Available UI Languages]\nzh-cn = 0")]
+    [DataRow("[Available UI Languages]\nzh-cn = 3\nen-us = 0")]
+    public void SparseMediaRequiresAnUnambiguousLanguage(string? ini)
+    {
+        Assert.AreEqual("NoUnattendedEdition", ProbeSparseArmMedia(ini).UnsupportedReason);
+    }
 
     [TestMethod]
     [DataRow(true)]
