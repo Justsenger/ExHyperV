@@ -1,4 +1,5 @@
 using System.Management;
+using ExHyperV.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ExHyperV.Core.Tests;
@@ -7,6 +8,24 @@ namespace ExHyperV.Core.Tests;
 [TestCategory("WindowsIntegration")]
 public sealed class WmiInteropTests
 {
+    [TestMethod]
+    public void FreshGuardianCanBeReadFromAnEmbeddedCimObject()
+    {
+        // Round-trip an in-memory instance through the same CIM_OBJECT representation as HGS cmdletOutput.
+        using var schema = new ManagementClass(new ManagementScope(@"root\cimv2"), new ManagementPath("Win32_ProcessStartup"), null);
+        using var source = schema.CreateInstance();
+        source["ShowWindow"] = (ushort)7;
+        var variant = WbemVariant.From(CimType.Object, false, source);
+        try
+        {
+            using var guardian = HgsGuardians.ReadInstance("NewByGenerateCertificates", variant.Read(CimType.Object));
+            Assert.AreEqual(typeof(ManagementBaseObject), guardian.GetType());
+            Assert.AreEqual((ushort)7, (ushort)guardian["ShowWindow"]!);
+            Assert.ThrowsExactly<InvalidDataException>(() => HgsGuardians.ReadInstance("NewByGenerateCertificates", null));
+        }
+        finally { variant.Clear(); }
+    }
+
     [TestMethod]
     public void CimArraysPreserveElementWidthAndUnsignedValues()
     {
