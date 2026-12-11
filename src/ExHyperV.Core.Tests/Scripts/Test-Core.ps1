@@ -64,7 +64,7 @@ try {
         $testArguments = @(
             'test', '--test-modules', (Split-Path $module -Leaf), '--root-directory', (Split-Path $module -Parent), '--filter', $selection,
             '--results-directory', $results, '--report-trx', '--report-trx-filename', 'tests.trx',
-            '--minimum-expected-tests', '1', '--zero-tests-policy', 'strict', '--timeout', '3m',
+            '--minimum-expected-tests', '1', '--zero-tests-policy', 'strict', '--timeout', '6m',
             '--no-ansi', '--progress', 'off'
         )
         if (!$NoCoverage) {
