@@ -7,7 +7,8 @@ namespace ExHyperV.Services;
 internal enum GpuDriverClosureMode
 {
     MinimalClosure,
-    FullRepositoryFallback
+    FullRepositoryFallback,
+    Unresolved
 }
 
 internal sealed record GpuDriverClosureResult(
@@ -20,7 +21,7 @@ internal sealed record GpuDriverClosureResult(
     internal bool IsMinimal => Mode == GpuDriverClosureMode.MinimalClosure;
 }
 
-/// <summary>从已验证的 Windows 驱动计划计算安全的 FileRepository 目录闭包，无法证全时回退全量。</summary>
+/// <summary>从已验证的 Windows 驱动计划计算 FileRepository 目录闭包，区分候选歧义与无法复制的依赖。</summary>
 internal static class GpuDriverClosureResolver
 {
     // Windows 内置系统 INF（随来宾操作系统提供，不位于宿主第三方 FileRepository 包内）。
@@ -65,14 +66,14 @@ internal static class GpuDriverClosureResolver
         var walkedInfs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string repository = Path.GetFullPath(hostFileRepository);
         if (!Directory.Exists(repository))
-            return Fallback("REPOSITORY_MISSING", SR.Gpu_FileRepositoryNotFound(repository), diagnostics);
+            return Unresolved("REPOSITORY_MISSING", SR.Gpu_FileRepositoryNotFound(repository), diagnostics);
         if (IsReparsePoint(repository))
-            return Fallback("REPARSE_POINT", SR.Gpu_FileRepositoryIsReparsePoint(repository), diagnostics);
+            return Unresolved("REPARSE_POINT", SR.Gpu_FileRepositoryIsReparsePoint(repository), diagnostics);
         if (packagePlans.Count == 0)
-            return Fallback("NO_GPU_PLAN", SR.Gpu_DriverPlanUnavailable, diagnostics);
+            return Unresolved("NO_GPU_PLAN", SR.Gpu_DriverPlanUnavailable, diagnostics);
 
         if (packagePlans.Any(plan => !plan.HostPnpExtensionsProbed))
-            return Fallback("HOST_EXTENSIONS_UNPROBED", SR.Gpu_PnpDependencyDiscoveryIncomplete, diagnostics);
+            return Unresolved("HOST_EXTENSIONS_UNPROBED", SR.Gpu_PnpDependencyDiscoveryIncomplete, diagnostics);
 
         var primaryPackageNames = packagePlans
             .Select(plan => plan.PrimaryPackageName)
@@ -82,15 +83,15 @@ internal static class GpuDriverClosureResolver
         foreach (GpuDriverPackagePlan plan in packagePlans)
         {
             if (plan.Vendor == GpuDriverVendor.Unknown)
-                return Fallback("UNKNOWN_VENDOR", SR.Gpu_UnknownVendorRefusingCopy, diagnostics);
+                return Unresolved("UNKNOWN_VENDOR", SR.Gpu_UnknownVendorRefusingCopy, diagnostics);
 
             string rootName = plan.PrimaryPackageName;
             if (!TryGetPackageDirectory(repository, rootName, out DirectoryInfo? root, out string failure, out _))
-                return Fallback("PRIMARY_PACKAGE_INVALID", failure, diagnostics);
+                return Unresolved("PRIMARY_PACKAGE_INVALID", failure, diagnostics);
 
             string primaryInf = FindPrimaryInf(root!, rootName);
             if (primaryInf.Length == 0)
-                return Fallback("PRIMARY_INF_UNPARSEABLE", SR.Gpu_PrimaryInfNotUnique(rootName), diagnostics);
+                return Unresolved("PRIMARY_INF_UNPARSEABLE", SR.Gpu_PrimaryInfNotUnique(rootName), diagnostics);
 
             var knownPackages = new HashSet<string>(
                 plan.PackageNames
@@ -101,17 +102,27 @@ internal static class GpuDriverClosureResolver
                     .Where(x => !string.IsNullOrWhiteSpace(x)),
                 StringComparer.OrdinalIgnoreCase);
 
-            if (!WalkPackage(repository, root!, primaryInf, plan.PrimaryInfSection, plan.PrimaryInfSectionExt, knownPackages, selected, walkedInfs, diagnostics, out failure))
-                return Fallback(ClassifyWalkFailure(failure), failure, diagnostics);
+            // CopyINF 是宿主安装时的暂存声明。仅在已绑定的主包上核对成功安装记录；
+            // Include、伴随包和没有设备安装上下文的离线语料继续要求实际候选。
+            Lazy<HashSet<string>>? omittedAtHostInstall = null;
+            if (plan.Vendor == GpuDriverVendor.Amd && !string.IsNullOrWhiteSpace(plan.HostInstanceId) &&
+                !string.IsNullOrWhiteSpace(plan.PrimaryInfSection) && !string.IsNullOrWhiteSpace(plan.PrimaryInfRelativePath))
+            {
+                string installedInf = Path.Combine(root!.FullName, plan.PrimaryInfRelativePath);
+                if (installedInf.Equals(primaryInf, StringComparison.OrdinalIgnoreCase))
+                    omittedAtHostInstall = new(() => ReadHostCopyInfOmissions(rootName, primaryInf));
+            }
+            if (!WalkPackage(repository, root!, primaryInf, plan.PrimaryInfSection, plan.PrimaryInfSectionExt, knownPackages, selected, walkedInfs, diagnostics, out failure, omittedAtHostInstall))
+                return Unresolved(ClassifyWalkFailure(failure), failure, diagnostics);
 
             foreach (string packageName in knownPackages)
             {
                 if (packageName.Equals(rootName, StringComparison.OrdinalIgnoreCase) || primaryPackageNames.Contains(packageName))
                     continue;
                 if (!TryGetPackageDirectory(repository, packageName, out DirectoryInfo? package, out failure, out _))
-                    return Fallback("PACKAGE_INVALID", failure, diagnostics);
+                    return Unresolved("PACKAGE_INVALID", failure, diagnostics);
                 if (!WalkPackage(repository, package!, FindPrimaryInf(package!, packageName), null, null, knownPackages, selected, walkedInfs, diagnostics, out failure))
-                    return Fallback(ClassifyWalkFailure(failure), failure, diagnostics);
+                    return Unresolved(ClassifyWalkFailure(failure), failure, diagnostics);
             }
         }
 
@@ -126,12 +137,12 @@ internal static class GpuDriverClosureResolver
             if (!TryGetPackageDirectory(repository, packageName, out DirectoryInfo? package, out string mergedFailure, out bool missingOnly))
             {
                 if (missingOnly)
-                    return Fallback("STALE_UNVERIFIED", SR.Gpu_MergePlanPackageDirectoryMissing(packageName), diagnostics);
-                return Fallback("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics);
+                    return Unresolved("STALE_UNVERIFIED", SR.Gpu_MergePlanPackageDirectoryMissing(packageName), diagnostics);
+                return Unresolved("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics);
             }
 
             if (!WalkPackage(repository, package!, FindPrimaryInf(package!, packageName), null, null, emptyKnown, selected, walkedInfs, diagnostics, out mergedFailure))
-                return Fallback("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics);
+                return Unresolved("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics);
         }
 
         return new GpuDriverClosureResult(
@@ -159,7 +170,8 @@ internal static class GpuDriverClosureResolver
         HashSet<string> selected,
         HashSet<string> walkedInfs,
         List<string> diagnostics,
-        out string failure)
+        out string failure,
+        Lazy<HashSet<string>>? omittedAtHostInstall = null)
     {
         failure = string.Empty;
         if (infPath.Length == 0)
@@ -342,6 +354,12 @@ internal static class GpuDriverClosureResolver
                     candidates = [newestCandidate!];
                 }
 
+                if (candidates.Count == 0 && kind == "CopyINF" &&
+                    omittedAtHostInstall?.Value.Contains(relativeValue) == true)
+                {
+                    diagnostics.Add($"[CopyINF] {package.Name} | {activeSection} | {relativeValue} | SetupAPI: skipped at successful host install");
+                    continue;
+                }
                 if (candidates.Count != 1)
                 {
                     failure = SR.Gpu_DriverCandidateAmbiguous(kind,name,candidates.Count);
@@ -369,6 +387,63 @@ internal static class GpuDriverClosureResolver
         }
     }
 
+    private static HashSet<string> ReadHostCopyInfOmissions(string packageName, string primaryInf)
+    {
+        string log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "INF", "setupapi.dev.log");
+        try
+        {
+            return ReadCopyInfOmissions(File.ReadLines(log), packageName, primaryInf);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new(StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    internal static HashSet<string> ReadCopyInfOmissions(IEnumerable<string> lines, string packageName, string primaryInf)
+    {
+        const string header = ">>>  [Driver Install (DrvSetupInstallDriver) - ";
+        const string missing = "CopyINF driver package '";
+        const string suffix = "' does not exist";
+        var omissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var transaction = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string? sourceDirectory = null;
+        bool registered = false;
+        foreach (string line in lines)
+        {
+            if (line.StartsWith(">>>  [", StringComparison.Ordinal))
+            {
+                sourceDirectory = null;
+                registered = false;
+                transaction.Clear();
+                if (line.StartsWith(header, StringComparison.Ordinal) && line.EndsWith(']'))
+                {
+                    string sourceInf = line[header.Length..^1];
+                    if (Path.GetFileName(sourceInf).Equals(Path.GetFileName(primaryInf), StringComparison.OrdinalIgnoreCase) &&
+                        Path.IsPathFullyQualified(sourceInf))
+                        sourceDirectory = Path.GetDirectoryName(sourceInf);
+                }
+                continue;
+            }
+            if (sourceDirectory == null) continue;
+            if (line.StartsWith("<<<  [Exit status:", StringComparison.Ordinal))
+            {
+                if (registered && line.TrimEnd().Equals("<<<  [Exit status: SUCCESS]", StringComparison.Ordinal))
+                    omissions.UnionWith(transaction);
+                sourceDirectory = null;
+                continue;
+            }
+            if (line.Contains($"Registered driver package '{packageName}' with '", StringComparison.OrdinalIgnoreCase))
+                registered = true;
+            int start = line.IndexOf(missing, StringComparison.Ordinal);
+            if (start < 0 || !line.EndsWith(suffix, StringComparison.Ordinal)) continue;
+            string path = line[(start + missing.Length)..^suffix.Length];
+            string prefix = sourceDirectory + Path.DirectorySeparatorChar;
+            if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                transaction.Add(path[prefix.Length..]);
+        }
+        return omissions;
+    }
     private static readonly HashSet<string> NonGpuHardwareClasses = new(StringComparer.OrdinalIgnoreCase)
     {
         "MEDIA",
@@ -705,6 +780,7 @@ internal static class GpuDriverClosureResolver
     }
     private static bool IsWithin(string root, string path) =>
         Path.GetFullPath(path).StartsWith(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-    private static GpuDriverClosureResult Fallback(string code, string reason, List<string> diagnostics) =>
-        new(GpuDriverClosureMode.FullRepositoryFallback, Array.Empty<string>(), code, reason, diagnostics);
+    private static GpuDriverClosureResult Unresolved(string code, string reason, List<string> diagnostics) =>
+        new(code == "DEPENDENCY_AMBIGUOUS" ? GpuDriverClosureMode.FullRepositoryFallback : GpuDriverClosureMode.Unresolved,
+            Array.Empty<string>(), code, reason, diagnostics);
 }

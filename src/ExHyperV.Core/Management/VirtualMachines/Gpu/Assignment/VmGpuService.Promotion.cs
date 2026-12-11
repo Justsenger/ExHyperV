@@ -297,6 +297,8 @@ namespace ExHyperV.Services
 
             string normalizedSource = sourceName.Trim()
                 .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+            while (normalizedSource.StartsWith(@".\", StringComparison.Ordinal))
+                normalizedSource = normalizedSource[2..];
             if (Path.IsPathRooted(normalizedSource))
                 throw new IOException($"Driver source must be relative to FileRepository: {sourceName}");
 

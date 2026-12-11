@@ -81,7 +81,7 @@ public sealed class WindowsGpuPvCustomizationTests
     }
 
     [TestMethod]
-    public void DriverClosure_OfflineUnknownVendorOrMissingDependency_FallsBack()
+    public void DriverClosure_OfflineUnknownVendorOrMissingDependency_RefusesMirror()
     {
         string root = CreateTempDirectory();
         try
@@ -91,14 +91,54 @@ public sealed class WindowsGpuPvCustomizationTests
             Directory.CreateDirectory(package);
             File.WriteAllText(Path.Combine(package, "main.inf"), "[Version]\r\nSignature=\"$Windows NT$\"\r\n[DefaultInstall]\r\nCopyINF=missing.inf\r\n");
             GpuDriverClosureResult missing = GpuDriverClosureResolver.Resolve(repo, new[] { OfflinePlan(repo, "main_1") }, EmptyMergedPlan());
-            Assert.AreEqual(GpuDriverClosureMode.FullRepositoryFallback, missing.Mode);
+            Assert.AreEqual(GpuDriverClosureMode.Unresolved, missing.Mode);
             Assert.AreEqual("DEPENDENCY_MISSING", missing.ReasonCode);
             GpuDriverClosureResult unknown = GpuDriverClosureResolver.Resolve(repo, new[] { OfflinePlan(repo, "main_1", GpuDriverVendor.Unknown) }, EmptyMergedPlan());
+            Assert.AreEqual(GpuDriverClosureMode.Unresolved, unknown.Mode);
             Assert.AreEqual("UNKNOWN_VENDOR", unknown.ReasonCode);
         }
         finally { Directory.Delete(root, true); }
     }
 
+    [DataTestMethod]
+    [DataRow("display.inf", "display.inf_amd64_current", "SUCCESS", true)]
+    [DataRow("other.inf", "display.inf_amd64_current", "SUCCESS", false)]
+    [DataRow("display.inf", "display.inf_amd64_old", "SUCCESS", false)]
+    [DataRow("display.inf", "display.inf_amd64_current", "FAILURE", false)]
+    public void DriverClosure_CopyInfStagingEvidenceMustMatchInstalledPackage(string inf, string package, string status, bool matches)
+    {
+        string[] lines =
+        [
+            $@">>>  [Driver Install (DrvSetupInstallDriver) - D:\Release\{inf}]",
+            @"!    sto: CopyINF driver package 'D:\AnotherRelease\other.inf' does not exist",
+            @"!    sto: CopyINF driver package 'D:\Release\.\sub\extra.inf' does not exist",
+            $"     idb: Registered driver package '{package}' with 'oem42.inf'.",
+            $"<<<  [Exit status: {status}]"
+        ];
+        var result = GpuDriverClosureResolver.ReadCopyInfOmissions(lines, "display.inf_amd64_current", @"C:\Store\display.inf");
+        Assert.AreEqual(matches ? 1 : 0, result.Count);
+        Assert.AreEqual(matches, result.Contains(@".\sub\extra.inf"));
+    }
+    [TestMethod]
+    public void AmdVulkanRuntimeUsesBoundSoftwareComponent()
+    {
+        const string component = "amdvlk.inf_amd64_current";
+        var plan = new GpuDriverPackagePlan
+        {
+            Vendor = GpuDriverVendor.Amd,
+            DisplayClassSubKeyName = "0000",
+            HostFileRepository = string.Empty,
+            PrimaryPackageName = "display.inf_amd64_current",
+            PackageNames = [],
+            SoftwareComponentPackageNames = [component, "amdogl.inf_amd64_other"]
+        };
+        var rules = GpuDriverPromotionBuilder.GetVendorPromotions(plan)
+            .Where(rule => rule.SourceName is "vulkan64.dll" or "vulkan32.dll" or "vulkaninfo64.exe" or "vulkaninfo32.exe")
+            .ToArray();
+        Assert.IsTrue(rules.Length >= 4);
+        foreach (var rule in rules)
+            CollectionAssert.AreEqual(new[] { component }, rule.PreferredPackageNames!.ToArray());
+    }
     private static string CreateTempDirectory()
     {
         string dir = Path.Combine(Path.GetTempPath(), "ExHyperV-WinGpuPvTests-" + Guid.NewGuid().ToString("N"));

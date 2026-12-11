@@ -780,7 +780,10 @@ namespace ExHyperV.Services
             foreach (string diagnostic in closure.Diagnostics)
                 log($"[GPU DriverStore] {diagnostic}");
 
-            if (!closure.IsMinimal)
+            if (closure.Mode == GpuDriverClosureMode.Unresolved)
+                throw new InvalidOperationException($"[GPU DriverStore] {closure.ReasonCode}: {closure.Reason}");
+
+            if (closure.Mode == GpuDriverClosureMode.FullRepositoryFallback)
             {
                 log($"[GPU DriverStore] FullRepositoryFallback reason={closure.ReasonCode}: {closure.Reason}");
                 await CopyDirectoryTreeAsync(context.Volume, hostFileRepository, guestFileRepository, readOnly: true);

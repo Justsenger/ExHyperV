@@ -307,6 +307,10 @@ internal static class GpuDriverPromotionBuilder
         const string s32 = "System32";
         const string sw64 = "SysWOW64";
         IReadOnlyList<string> selectedPackageNames = packagePlan.PrimaryPackageNames.ToArray();
+        string[] vulkanPackageNames = packagePlan.SoftwareComponentPackageNames
+            .Where(name => name.StartsWith("amdvlk.inf_", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (vulkanPackageNames.Length == 0) vulkanPackageNames = selectedPackageNames.ToArray();
         IReadOnlyList<string> openClPackageNames = packagePlan.AmdOpenClPackageNames.ToArray();
         IReadOnlyList<string> amdWinPackageNames = packagePlan.AmdWinPackageNames.ToArray();
         var baseline = new List<GpuFilePromotionRule>
@@ -375,14 +379,14 @@ internal static class GpuDriverPromotionBuilder
             new("ativvsva.dat", "ativvsva.dat", sw64),
             new("ativvsvl.dat", "ativvsvl.dat", sw64),
 
-            new("vulkan64.dll", "vulkan-1.dll", s32, GpuFilePromotionMode.WhenNewer, selectedPackageNames),
-            new("vulkan64.dll", "vulkan-1-999-0-0-0.dll", s32, GpuFilePromotionMode.WhenNewer, selectedPackageNames),
-            new("vulkaninfo64.exe", "vulkaninfo.exe", s32, GpuFilePromotionMode.WhenNewer, selectedPackageNames),
-            new("vulkaninfo64.exe", "vulkaninfo-1-999-0-0-0.exe", s32, GpuFilePromotionMode.WhenNewer, selectedPackageNames),
-            new("vulkan32.dll", "vulkan-1.dll", sw64, GpuFilePromotionMode.WhenNewer, selectedPackageNames),
-            new("vulkan32.dll", "vulkan-1-999-0-0-0.dll", sw64, GpuFilePromotionMode.WhenNewer, selectedPackageNames),
-            new("vulkaninfo32.exe", "vulkaninfo.exe", sw64, GpuFilePromotionMode.WhenNewer, selectedPackageNames),
-            new("vulkaninfo32.exe", "vulkaninfo-1-999-0-0-0.exe", sw64, GpuFilePromotionMode.WhenNewer, selectedPackageNames)
+            new("vulkan64.dll", "vulkan-1.dll", s32, GpuFilePromotionMode.WhenNewer, vulkanPackageNames),
+            new("vulkan64.dll", "vulkan-1-999-0-0-0.dll", s32, GpuFilePromotionMode.WhenNewer, vulkanPackageNames),
+            new("vulkaninfo64.exe", "vulkaninfo.exe", s32, GpuFilePromotionMode.WhenNewer, vulkanPackageNames),
+            new("vulkaninfo64.exe", "vulkaninfo-1-999-0-0-0.exe", s32, GpuFilePromotionMode.WhenNewer, vulkanPackageNames),
+            new("vulkan32.dll", "vulkan-1.dll", sw64, GpuFilePromotionMode.WhenNewer, vulkanPackageNames),
+            new("vulkan32.dll", "vulkan-1-999-0-0-0.dll", sw64, GpuFilePromotionMode.WhenNewer, vulkanPackageNames),
+            new("vulkaninfo32.exe", "vulkaninfo.exe", sw64, GpuFilePromotionMode.WhenNewer, vulkanPackageNames),
+            new("vulkaninfo32.exe", "vulkaninfo-1-999-0-0-0.exe", sw64, GpuFilePromotionMode.WhenNewer, vulkanPackageNames)
         };
         MergeAmdDiscoveredRules(baseline, DiscoverAmdComputeAndRayTracingPromotions(packagePlan));
         AddInfSupplements(baseline, ReadInfCopyFilePromotions(packagePlan));
