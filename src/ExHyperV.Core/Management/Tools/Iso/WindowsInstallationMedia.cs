@@ -118,7 +118,8 @@ public static class WindowsInstallationMedia
                 return Result("MissingInstallImage");
             var pe = WimMetadata.Read(boot, true, cancel).SingleOrDefault();
             if (pe == null) return Result("InvalidBootImage");
-            var editions = WimMetadata.Read(install, false, cancel).Select(i => new WindowsInstallEdition(i.Index, i.Name,
+            string? mediaLanguage = files.TryGetValue("lang.ini", out var langIni) ? SingleSetupLanguage(langIni, pe.Languages) : null;
+            var editions = WimMetadata.Read(install, false, cancel, mediaLanguage).Select(i => new WindowsInstallEdition(i.Index, i.Name,
                 i.Edition, i.Type, i.Arch, i.Version, i.Languages, i.Arch == pe.Arch &&
                 Compatible(host, generation, i.Arch, i.Version) && Compatible(host, generation, pe.Arch, pe.Version))).ToArray();
             bool eiRestrictsEdition = ei && EiCfgLocksEdition(files["ei.cfg"]);
@@ -188,6 +189,33 @@ public static class WindowsInstallationMedia
         {
             return 0;
         }
+    }
+
+    private static string? SingleSetupLanguage(OpticalFile ini, IReadOnlyList<string> bootLanguages)
+    {
+        // Sparse single-index media can omit WINDOWS/LANGUAGES. Accept a single default (=3)
+        // in Setup's distribution manifest only when boot.wim independently lists the locale.
+        if (ini.Length is <= 0 or > 65536) return null;
+        using var reader = new StreamReader(new MemoryStream(ini.Read(0, (int)ini.Length)), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        bool inLanguages = false;
+        string? language = null;
+        while (reader.ReadLine() is { } raw)
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line[0] is ';' or '#') continue;
+            if (line[0] == '[')
+            {
+                inLanguages = line.Equals("[Available UI Languages]", StringComparison.OrdinalIgnoreCase);
+                continue;
+            }
+            if (!inLanguages) continue;
+            int separator = line.IndexOf('=');
+            if (language != null || separator <= 0 || line[(separator + 1)..].Trim() != "3") return null;
+            string name = line[..separator].Trim();
+            language = bootLanguages.FirstOrDefault(l => l.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (language == null) return null;
+        }
+        return language;
     }
 
     private static bool EiCfgLocksEdition(OpticalFile file)

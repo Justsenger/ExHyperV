@@ -715,41 +715,8 @@ namespace ExHyperV.Services
         {
             return await Task.Run(async () =>
             {
-                const string hgsScope = @"root\microsoft\windows\hgs";
-                var hgsMs = WmiConnectionCache.GetManagementScope(hgsScope, WmiContext.Local);
-
-                // Step 1: 取或创建 UntrustedGuardian
-                using var guardianSearcher = new ManagementObjectSearcher(
-                    hgsMs, new ObjectQuery("SELECT * FROM MSFT_HgsGuardian WHERE Name = 'UntrustedGuardian'"));
-                using var guardianCol = guardianSearcher.Get();
-                var guardian = guardianCol.Cast<ManagementObject>().FirstOrDefault();
-
-                if (guardian == null)
-                {
-                    using var guardianClass = new ManagementClass(
-                        hgsMs, new ManagementPath("MSFT_HgsGuardian"), null);
-                    using var createParams = guardianClass.GetMethodParameters("NewByGenerateCertificates");
-                    createParams["Name"] = "UntrustedGuardian";
-                    createParams["GenerateCertificates"] = true;
-                    using var createResult = guardianClass.InvokeMethod("NewByGenerateCertificates", createParams, null);
-                    guardian = createResult["cmdletOutput"] as ManagementObject;
-                }
-
-                if (guardian == null)
-                    throw new InvalidOperationException(Properties.Resources.Error_VmCreate_NoGuardian);
-
-                // Step 2: 生成本地 KeyProtector
-                using var kpClass = new ManagementClass(
-                    hgsMs, new ManagementPath("MSFT_HgsKeyProtector"), null);
-                using var kpParams = kpClass.GetMethodParameters("NewByGuardians");
-                kpParams["AllowUntrustedRoot"] = true;
-                kpParams.Properties["Owner"].Value = guardian;  // 通过 Properties[].Value 写入嵌入对象
-                using var kpResult = kpClass.InvokeMethod("NewByGuardians", kpParams, null);
-                var kpInstance = kpResult["cmdletOutput"] as ManagementBaseObject;
-                byte[]? rawData = kpInstance?["RawData"] as byte[];
-
-                if (rawData == null || rawData.Length == 0)
-                    throw new InvalidOperationException(Properties.Resources.Error_VmCreate_NoKeyProtector);
+                using var guardians = new HgsGuardians();
+                byte[] rawData = guardians.Issue(guardians.GetOrCreate(), null);
 
                 // Step 3: 取 Msvm_SecuritySettingData，序列化为 XML
                 using var secSettingSearcher = new ManagementObjectSearcher(

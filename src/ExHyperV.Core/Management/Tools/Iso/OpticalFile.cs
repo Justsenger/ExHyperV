@@ -91,5 +91,5 @@ internal sealed class OpticalFile
     internal static bool Wanted(string name, bool root, bool directory) => directory
         ? root && name.Equals("sources", StringComparison.OrdinalIgnoreCase)
         : root ? name.Equals("autounattend.xml", StringComparison.OrdinalIgnoreCase)
-        : name.ToUpperInvariant() is "BOOT.WIM" or "INSTALL.WIM" or "INSTALL.ESD" or "INSTALL.SWM" or "EI.CFG" or "PID.TXT";
+        : name.ToUpperInvariant() is "BOOT.WIM" or "INSTALL.WIM" or "INSTALL.ESD" or "INSTALL.SWM" or "EI.CFG" or "PID.TXT" or "LANG.INI";
 }

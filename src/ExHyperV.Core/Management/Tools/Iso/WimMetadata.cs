@@ -11,7 +11,7 @@ internal static class WimMetadata
 {
     internal const int MaxXml = 16 << 20;
 
-    internal static IReadOnlyList<WimImage> Read(OpticalFile file, bool boot, CancellationToken cancel)
+    internal static IReadOnlyList<WimImage> Read(OpticalFile file, bool boot, CancellationToken cancel, string? singleImageLanguage = null)
     {
         var h = file.Read(0, 208);
         Require(h.AsSpan(0, 8).SequenceEqual("MSWIM\0\0\0"u8) && U32(h, 8) == 208);
@@ -59,12 +59,22 @@ internal static class WimMetadata
             string? arch = ((string?)win?.Element("ARCH")) switch { "0" => "x86", "9" => "amd64", "12" => "arm64", _ => null };
             if (arch == null || !int.TryParse((string?)v?.Element("MAJOR"), out int major) || major < 6) continue;
             if (!Part("MINOR", out int minor) || !Part("BUILD", out int build) || !Part("SPBUILD", out int revision)) continue;
-            string type = (string?)win?.Element("INSTALLATIONTYPE") ?? "";
-            string edition = (string?)win?.Element("EDITIONID") ?? "";
+            string type = ((string?)win?.Element("INSTALLATIONTYPE"))?.Trim() ?? "";
+            string edition = ((string?)win?.Element("EDITIONID"))?.Trim() ?? "";
+            if (!boot && edition.Length == 0)
+                edition = ((string?)image.Element("FLAGS"))?.Trim() ?? "";
             bool pe = type.Equals("WindowsPE", StringComparison.OrdinalIgnoreCase) || edition.Equals("WindowsPE", StringComparison.OrdinalIgnoreCase);
             if (pe != boot || boot && index != bootIndex) continue;
-            var languages = win!.Element("LANGUAGES")?.Elements("LANGUAGE").Select(l => l.Value.Trim())
+            if (!boot && type.Length == 0 && major == 10 && UnattendAnswerBuilder.ClientKeyPolicy(edition).Supported)
+                type = "Client";
+            var languageInfo = win!.Element("LANGUAGES");
+            var languages = languageInfo?.Elements("LANGUAGE").Select(l => l.Value.Trim())
                 .Where(l => l.Length is > 0 and <= 85).Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
+            if (languages.Length == 0 && ((string?)languageInfo?.Element("DEFAULT"))?.Trim() is { Length: > 0 and <= 85 } declaredDefault)
+                languages = [declaredDefault];
+            // Distribution metadata has no index. Never apply it across a multi-image WIM.
+            if (!boot && count == 1 && languages.Length == 0 && singleImageLanguage != null)
+                languages = [singleImageLanguage];
             images.Add(new(index, (string?)image.Element("DISPLAYNAME") ?? (string?)image.Element("NAME") ?? edition,
                 edition, type, arch, new(major, minor, build, revision), languages));
             bool Part(string key, out int part) => int.TryParse((string?)v?.Element(key) ?? (key == "SPBUILD" ? "0" : ""),

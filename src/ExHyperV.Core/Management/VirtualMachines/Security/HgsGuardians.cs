@@ -44,8 +44,11 @@ internal sealed class HgsGuardians : IDisposable
     private ManagementBaseObject Output(string type, string method, params (string, object)[] arguments)
     {
         using var result = Invoke(type, method, arguments);
-        return result["cmdletOutput"] as ManagementBaseObject ?? throw new InvalidDataException(SR.Security_HgsNoInstancesReturned(method));
+        return ReadInstance(method, result["cmdletOutput"]);
     }
+
+    internal static ManagementBaseObject ReadInstance(string method, object? output) =>
+        output as ManagementBaseObject ?? throw new InvalidDataException(SR.Security_HgsNoInstancesReturned(method));
 
     internal ManagementBaseObject Decode(byte[] bytes) => Output(ProtectorClass, "ConvertToByRawBytes", ("Bytes", bytes));
 
@@ -98,8 +101,15 @@ internal sealed class HgsGuardians : IDisposable
     internal ManagementBaseObject EnsureLocal(ManagementBaseObject? key)
     {
         if (LocalGuardian(key) is { } local) return local;
-        string name = registered.Any(g => (string)g["Name"] == DefaultName)
+        string name = registered.Any(g => string.Equals((string?)g["Name"], DefaultName, StringComparison.OrdinalIgnoreCase))
             ? $"ExHyperV-Local-{Guid.NewGuid():N}" : DefaultName;
+        return GetOrCreate(name);
+    }
+
+    internal ManagementBaseObject GetOrCreate(string name = DefaultName)
+    {
+        var existing = registered.FirstOrDefault(g => string.Equals((string?)g["Name"], name, StringComparison.OrdinalIgnoreCase));
+        if (existing != null) return existing;
         var created = Output(GuardianClass, "NewByGenerateCertificates", ("Name", name), ("GenerateCertificates", true));
         registered.Add(created);
         return created;

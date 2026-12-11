@@ -9,21 +9,23 @@ internal static class UnattendAnswerBuilder
     private static readonly XNamespace Ns = "urn:schemas-microsoft-com:unattend";
     private static readonly XNamespace Wcm = "http://schemas.microsoft.com/WMIConfig/2002/State";
 
+    internal static (bool Supported, string? Key) ClientKeyPolicy(string editionId) => editionId.ToUpperInvariant() switch
+    {
+        "ENTERPRISE" => (true, "NPPR9-FWDCX-D2C8J-H872K-2YT43"),
+        "EDUCATION" => (true, "NW6C2-QMPVW-D7KKK-3GKT6-VCFB2"),
+        "ENTERPRISEN" => (true, "DPH2V-TTNVB-4X9Q3-TJR4H-KHJW4"),
+        "EDUCATIONN" => (true, "2WH4N-8QGBV-H22JP-CT43Q-MDWWJ"),
+        "PROFESSIONALWORKSTATION" => (true, "NRG8B-VKK3Q-CXVCJ-9G2XF-6Q84J"),
+        "PROFESSIONALEDUCATION" => (true, "6TP4R-GNPTD-KYYHQ-7B7DP-J447Y"),
+        "PROFESSIONALN" => (true, "MH37W-N47XK-V7XM9-C7227-GCQG9"),
+        "PROFESSIONAL" or "CORE" or "COREN" or "CORESINGLELANGUAGE" or "CORECOUNTRYSPECIFIC" => (true, null),
+        _ => (false, null)
+    };
+
     internal static (bool Supported, string? Key) KeyPolicy(WindowsInstallEdition e)
     {
         if (e.Version.Major == 10 && e.InstallationType.Equals("Client", StringComparison.OrdinalIgnoreCase))
-            return e.EditionId.ToUpperInvariant() switch
-            {
-                "ENTERPRISE" => (true, "NPPR9-FWDCX-D2C8J-H872K-2YT43"),
-                "EDUCATION" => (true, "NW6C2-QMPVW-D7KKK-3GKT6-VCFB2"),
-                "ENTERPRISEN" => (true, "DPH2V-TTNVB-4X9Q3-TJR4H-KHJW4"),
-                "EDUCATIONN" => (true, "2WH4N-8QGBV-H22JP-CT43Q-MDWWJ"),
-                "PROFESSIONALWORKSTATION" => (true, "NRG8B-VKK3Q-CXVCJ-9G2XF-6Q84J"),
-                "PROFESSIONALEDUCATION" => (true, "6TP4R-GNPTD-KYYHQ-7B7DP-J447Y"),
-                "PROFESSIONALN" => (true, "MH37W-N47XK-V7XM9-C7227-GCQG9"),
-                "PROFESSIONAL" or "CORE" or "COREN" or "CORESINGLELANGUAGE" or "CORECOUNTRYSPECIFIC" => (true, null),
-                _ => (false, null)
-            };
+            return ClientKeyPolicy(e.EditionId);
         if (e.Version.Major == 10 && (e.IsServerCore || e.InstallationType.Equals("Server", StringComparison.OrdinalIgnoreCase)))
             return (e.Version.Build, e.EditionId.ToUpperInvariant()) switch
             {
