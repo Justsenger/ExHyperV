@@ -15,6 +15,34 @@ namespace ExHyperV.Core.Tests;
 [TestCategory("Regression")]
 public sealed class WindowsGpuPvCustomizationTests
 {
+    [TestMethod]
+    public void VerifiedAmdCopyInf_RequiresBothExpectedInfAndCatalogAndExactRelativeReference()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            string inf = Path.Combine(directory.FullName, "component.inf");
+            string catalog = Path.Combine(directory.FullName, "component.cat");
+            File.WriteAllText(inf, "expected inf");
+            File.WriteAllText(catalog, "expected catalog");
+            static string Hash(string path) =>
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)));
+            var release = new AmdCopyInfEvidence("main.cat", "", [],
+                new() { [@"branch\component.inf"] = new(Hash(inf), "component.cat", Hash(catalog)) });
+            Assert.IsTrue(release.TryResolve(@".\BRANCH\component.inf", [inf], out var found));
+            CollectionAssert.AreEqual(new[] { inf }, found);
+            Assert.IsFalse(release.TryResolve(@"other\component.inf", [inf], out _));
+            File.WriteAllText(catalog, "other catalog");
+            Assert.IsTrue(release.TryResolve(@"branch\component.inf", [inf], out found));
+            Assert.AreEqual(0, found.Count);
+            File.WriteAllText(catalog, "expected catalog");
+            File.WriteAllText(inf, "other inf");
+            Assert.IsTrue(release.TryResolve(@"branch\component.inf", [inf], out found));
+            Assert.AreEqual(0, found.Count);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
     private static byte[] MakePeBinary(ushort machine)
     {
         byte[] bytes = new byte[256];
@@ -117,7 +145,7 @@ public sealed class WindowsGpuPvCustomizationTests
         ];
         var result = GpuDriverClosureResolver.ReadCopyInfOmissions(lines, "display.inf_amd64_current", @"C:\Store\display.inf");
         Assert.AreEqual(matches ? 1 : 0, result.Count);
-        Assert.AreEqual(matches, result.Contains(@".\sub\extra.inf"));
+        Assert.AreEqual(matches, result.Contains(@"sub\extra.inf"));
     }
     [TestMethod]
     public void AmdVulkanRuntimeUsesBoundSoftwareComponent()
@@ -2808,8 +2836,9 @@ public sealed class WindowsGpuPvCustomizationTests
             Assert.IsFalse(splitRules.Any(r => r.TargetName == "hiprt02000_nv.fatbin"));
             Assert.IsFalse(splitRules.Any(r => r.TargetName == "amdhip64_corrupt.dll"));
             Assert.IsFalse(splitRules.Any(r => r.TargetName == "amdhip64_9.dll"));
+            Assert.IsFalse(splitRules.Any(r => r.TargetName == "amdhip64_6.dll"));
 
-            // Case 2: Unified display package (no separate amdocl CAB) replaces empty-package baseline hiprt0200064/amdhip64_6 entries.
+            // Unified packages supply compute files directly from the display package.
             string unifiedPkg = "u0400001.inf_amd64_unified";
             string unifiedSub = Path.Combine(repo, unifiedPkg, "B026806");
             Directory.CreateDirectory(unifiedSub);

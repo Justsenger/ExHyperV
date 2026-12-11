@@ -337,14 +337,7 @@ internal static class GpuDriverPromotionBuilder
             new("amf-mft-mjpeg-decoder64.dll", "amf-mft-mjpeg-decoder64.dll", s32, GpuFilePromotionMode.PreserveExisting, selectedPackageNames),
             new("atidemgy.dll", "atidemgy.dll", s32, GpuFilePromotionMode.PreserveExisting, selectedPackageNames),
             new("atimuixx.dll", "atimuixx.dll", s32, GpuFilePromotionMode.PreserveExisting, selectedPackageNames),
-            new("amd_comgr_2.dll", "amd_comgr_2.dll", s32, GpuFilePromotionMode.PreserveExisting, openClPackageNames, true),
-            new("amdhip64_6.dll", "amdhip64_6.dll", s32, GpuFilePromotionMode.PreserveExisting, openClPackageNames, true),
-            new("amdmmcl.dll", "amdmmcl.dll", s32, GpuFilePromotionMode.PreserveExisting, openClPackageNames, true),
-            new("amdmmcl6.dll", "amdmmcl6.dll", s32, GpuFilePromotionMode.PreserveExisting, openClPackageNames, true),
             new("clinfo.exe", "clinfo.exe", s32, GpuFilePromotionMode.PreserveExisting, openClPackageNames, true),
-            new("hiprt02000_amd.hipfb", "hiprt02000_amd.hipfb", s32, GpuFilePromotionMode.PreserveExisting, openClPackageNames, true),
-            new("hiprt0200064.dll", "hiprt0200064.dll", s32, GpuFilePromotionMode.PreserveExisting, openClPackageNames, true),
-            new("oro_compiled_kernels.hipfb", "oro_compiled_kernels.hipfb", s32, GpuFilePromotionMode.PreserveExisting, openClPackageNames, true),
             new("amdlogum.exe", "amdlogum.exe", s32, GpuFilePromotionMode.PreserveExisting, amdWinPackageNames, true),
             new("dgtrayicon.exe", "dgtrayicon.exe", s32, GpuFilePromotionMode.PreserveExisting, amdWinPackageNames, true),
             new("Rapidfire64.dll", "Rapidfire64.dll", s32, GpuFilePromotionMode.PreserveExisting, amdWinPackageNames, true),
@@ -372,7 +365,6 @@ internal static class GpuDriverPromotionBuilder
             new("amf-mft-mjpeg-decoder32.dll", "amf-mft-mjpeg-decoder32.dll", sw64, GpuFilePromotionMode.PreserveExisting, selectedPackageNames),
             new("atiadlxy.dll", "atiadlxy.dll", sw64, GpuFilePromotionMode.PreserveExisting, selectedPackageNames),
             new("atieah32.exe", "atieah32.exe", sw64, GpuFilePromotionMode.PreserveExisting, selectedPackageNames),
-            new("amd_comgr32.dll", "amd_comgr32.dll", sw64, GpuFilePromotionMode.PreserveExisting, openClPackageNames, true),
             new("Rapidfire.dll", "Rapidfire.dll", sw64, GpuFilePromotionMode.PreserveExisting, amdWinPackageNames, true),
             new("RapidFireServer.dll", "RapidFireServer.dll", sw64, GpuFilePromotionMode.PreserveExisting, amdWinPackageNames, true),
             new("atiapfxx.blb", "atiapfxx.blb", sw64),
@@ -388,40 +380,9 @@ internal static class GpuDriverPromotionBuilder
             new("vulkaninfo32.exe", "vulkaninfo.exe", sw64, GpuFilePromotionMode.WhenNewer, vulkanPackageNames),
             new("vulkaninfo32.exe", "vulkaninfo-1-999-0-0-0.exe", sw64, GpuFilePromotionMode.WhenNewer, vulkanPackageNames)
         };
-        MergeAmdDiscoveredRules(baseline, DiscoverAmdComputeAndRayTracingPromotions(packagePlan));
+        baseline.AddRange(DiscoverAmdComputeAndRayTracingPromotions(packagePlan));
         AddInfSupplements(baseline, ReadInfCopyFilePromotions(packagePlan));
         return baseline;
-    }
-
-    private static void MergeAmdDiscoveredRules(List<GpuFilePromotionRule> baseline, IReadOnlyList<GpuFilePromotionRule> discovered)
-    {
-        if (discovered.Count == 0)
-            return;
-
-        var indexByTarget = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < baseline.Count; i++)
-        {
-            indexByTarget.TryAdd($"{baseline[i].TargetSubDir}|{baseline[i].TargetName}", i);
-        }
-
-        foreach (GpuFilePromotionRule rule in discovered)
-        {
-            string key = $"{rule.TargetSubDir}|{rule.TargetName}";
-            if (!indexByTarget.TryGetValue(key, out int existingIndex))
-            {
-                indexByTarget[key] = baseline.Count;
-                baseline.Add(rule);
-                continue;
-            }
-
-            GpuFilePromotionRule existing = baseline[existingIndex];
-            // When an AMD package ships unified compute files inside the display package (no separate amdocl CAB),
-            // replace the unresolvable empty-package baseline entry with the verified package-scoped rule.
-            if (existing.RequirePreferredPackage && (existing.PreferredPackageNames == null || existing.PreferredPackageNames.Count == 0))
-            {
-                baseline[existingIndex] = rule;
-            }
-        }
     }
 
     /// <summary>

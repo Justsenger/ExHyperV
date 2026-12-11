@@ -103,7 +103,7 @@ internal static class GpuDriverClosureResolver
                 StringComparer.OrdinalIgnoreCase);
 
             // CopyINF 是宿主安装时的暂存声明。仅在已绑定的主包上核对成功安装记录；
-            // Include、伴随包和没有设备安装上下文的离线语料继续要求实际候选。
+            // 离线主包按 INF 与签名目录的指纹匹配原生导入记录。
             Lazy<HashSet<string>>? omittedAtHostInstall = null;
             if (plan.Vendor == GpuDriverVendor.Amd && !string.IsNullOrWhiteSpace(plan.HostInstanceId) &&
                 !string.IsNullOrWhiteSpace(plan.PrimaryInfSection) && !string.IsNullOrWhiteSpace(plan.PrimaryInfRelativePath))
@@ -112,7 +112,7 @@ internal static class GpuDriverClosureResolver
                 if (installedInf.Equals(primaryInf, StringComparison.OrdinalIgnoreCase))
                     omittedAtHostInstall = new(() => ReadHostCopyInfOmissions(rootName, primaryInf));
             }
-            if (!WalkPackage(repository, root!, primaryInf, plan.PrimaryInfSection, plan.PrimaryInfSectionExt, knownPackages, selected, walkedInfs, diagnostics, out failure, omittedAtHostInstall))
+            if (!WalkPackage(repository, root!, primaryInf, plan.PrimaryInfSection, plan.PrimaryInfSectionExt, knownPackages, selected, walkedInfs, diagnostics, out failure, omittedAtHostInstall, plan.Vendor == GpuDriverVendor.Amd ? new(() => AmdCopyInfEvidence.Find(primaryInf)) : null))
                 return Unresolved(ClassifyWalkFailure(failure), failure, diagnostics);
 
             foreach (string packageName in knownPackages)
@@ -171,7 +171,8 @@ internal static class GpuDriverClosureResolver
         HashSet<string> walkedInfs,
         List<string> diagnostics,
         out string failure,
-        Lazy<HashSet<string>>? omittedAtHostInstall = null)
+        Lazy<HashSet<string>>? omittedAtHostInstall = null,
+        Lazy<AmdCopyInfEvidence?>? archiveEvidence = null)
     {
         failure = string.Empty;
         if (infPath.Length == 0)
@@ -300,7 +301,39 @@ internal static class GpuDriverClosureResolver
                 }
 
                 if (candidates.Count == 0)
+                {
                     candidates = FindInfCandidates(repository, name);
+                    if (kind == "CopyINF")
+                    {
+                        string referenceKey = AmdCopyInfEvidence.ReferenceKey(relativeValue);
+                        bool fromArchive = archiveEvidence?.Value?.Omitted.Contains(referenceKey) == true;
+                        if (fromArchive || omittedAtHostInstall?.Value.Contains(referenceKey) == true)
+                        {
+                            // A separately bound package can still supply a component omitted by
+                            // the original installer. An unrelated package with the same name cannot.
+                            candidates = candidates.Where(c =>
+                                TryGetTopLevelPackageDirectory(repository, c, out var pkg, out _) &&
+                                knownHostPackages.Contains(pkg!.Name)).ToList();
+                            if (candidates.Count == 0)
+                            {
+                                string evidence = fromArchive ? "verified Windows package import" : "successful host install";
+                                diagnostics.Add($"[CopyINF] {package.Name} | {relativeValue} | omitted during {evidence}");
+                                continue;
+                            }
+                        }
+                    }
+                }
+
+                if (candidates.Count > 0 && kind == "CopyINF" && archiveEvidence?.Value is { } release &&
+                    release.TryResolve(relativeValue, candidates, out var signedMatches))
+                {
+                    if (signedMatches.Count == 0)
+                    {
+                        failure = SR.Gpu_DriverCandidateAmbiguous(kind, name, 0);
+                        return false;
+                    }
+                    candidates = signedMatches;
+                }
 
                 // CopyINF 声明中常包含伴随安装的独立硬件设备驱动（如 HDMI 音频 Class=MEDIA、USB-C 控制器 Class=UCM/USB 等），
                 // GPU-PV 仅虚拟化渲染设备，不会加载这类非显卡设备类包；仅当全部候选均明确属于非显卡独立硬件设备类时跳过。
@@ -354,12 +387,6 @@ internal static class GpuDriverClosureResolver
                     candidates = [newestCandidate!];
                 }
 
-                if (candidates.Count == 0 && kind == "CopyINF" &&
-                    omittedAtHostInstall?.Value.Contains(relativeValue) == true)
-                {
-                    diagnostics.Add($"[CopyINF] {package.Name} | {activeSection} | {relativeValue} | SetupAPI: skipped at successful host install");
-                    continue;
-                }
                 if (candidates.Count != 1)
                 {
                     failure = SR.Gpu_DriverCandidateAmbiguous(kind,name,candidates.Count);
@@ -440,7 +467,7 @@ internal static class GpuDriverClosureResolver
             string path = line[(start + missing.Length)..^suffix.Length];
             string prefix = sourceDirectory + Path.DirectorySeparatorChar;
             if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                transaction.Add(path[prefix.Length..]);
+                transaction.Add(AmdCopyInfEvidence.ReferenceKey(path[prefix.Length..]));
         }
         return omissions;
     }
