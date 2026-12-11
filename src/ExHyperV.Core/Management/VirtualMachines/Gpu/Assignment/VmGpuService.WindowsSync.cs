@@ -633,19 +633,6 @@ namespace ExHyperV.Services
                     }
                 });
 
-                try
-                {
-                    var vendors = packagePlans
-                        .Select(plan => plan.Vendor)
-                        .Where(vendor => vendor != GpuDriverVendor.Unknown)
-                        .Distinct();
-                    await CopyVendorProgramFoldersAsync(context, vendors, guestRoot, guestCaps, Log);
-                }
-                catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
-                {
-                    Log($"[GPU Optional] Vendor software directories were not copied completely: {ex.Message}");
-                }
-
                 return ApiResponse.Ok();
             }
             catch (OperationOutcomeUnknownException)

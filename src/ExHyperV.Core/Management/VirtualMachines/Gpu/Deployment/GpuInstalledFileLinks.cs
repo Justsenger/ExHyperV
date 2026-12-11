@@ -1,0 +1,69 @@
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
+
+namespace ExHyperV.Services;
+
+// A second NTFS name proves the source and installed alias are the same file.
+internal static class GpuInstalledFileLinks
+{
+    private sealed class SearchHandle : SafeHandleZeroOrMinusOneIsInvalid
+    {
+        public SearchHandle() : base(true) { }
+        protected override bool ReleaseHandle() => FindClose(handle);
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SearchHandle FindFirstFileNameW(string path, uint flags, ref uint length, StringBuilder name);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool FindNextFileNameW(SearchHandle handle, ref uint length, StringBuilder name);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool FindClose(IntPtr handle);
+
+    internal static IEnumerable<GpuFilePromotionRule> Discover(string repository, IEnumerable<string> packages, string windows)
+    {
+        string[] destinations = ["System32", "SysWOW64", "SyChpe32", @"System32\lxss\lib"];
+        var targets = destinations.ToDictionary(dir => Path.Combine(windows, dir), StringComparer.OrdinalIgnoreCase);
+        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        var name = new StringBuilder(32768);
+        foreach (string package in packages)
+        {
+            string root = Path.Combine(repository, package);
+            if (!Directory.Exists(root) || File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint)) continue;
+            foreach (string source in Directory.EnumerateFiles(root, "*", options))
+            {
+                foreach (string path in Names(source, name))
+                    if (targets.TryGetValue(Path.GetDirectoryName(path)!, out string? destination))
+                        yield return new(Path.GetRelativePath(root, source), Path.GetFileName(path), destination,
+                            GpuFilePromotionMode.WhenNewer, [package], RequirePreferredPackage: true);
+            }
+        }
+    }
+
+    internal static IEnumerable<string> Names(string source, StringBuilder? buffer = null)
+    {
+        var name = buffer ?? new StringBuilder(32768);
+        string volume = Path.GetPathRoot(source)!;
+        uint length = (uint)name.Capacity;
+        using var search = FindFirstFileNameW(source, 0, ref length, name);
+        if (search.IsInvalid)
+        {
+            int error = Marshal.GetLastWin32Error();
+            if (error is 38 or 2 or 3) yield break;
+            throw new Win32Exception(error, source);
+        }
+        while (true)
+        {
+            yield return Path.Combine(volume, name.ToString().TrimStart('\\'));
+            length = (uint)name.Capacity;
+            if (FindNextFileNameW(search, ref length, name)) continue;
+            int error = Marshal.GetLastWin32Error();
+            if (error == 38) yield break;
+            throw new Win32Exception(error, source);
+        }
+    }
+}

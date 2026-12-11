@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection.PortableExecutable;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
@@ -153,6 +154,9 @@ internal sealed record GuestWindowsCapabilities(
                    arch is PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64X;
         }
 
+        if (arch == PeBinaryArchitecture.X86 && PeArchitectureInspector.IsPortableUserModeImage(filePath))
+            return true;
+
         return NativeArchitecture switch
         {
             GuestWindowsArchitecture.X64 => arch == PeBinaryArchitecture.X64,
@@ -164,6 +168,37 @@ internal sealed record GuestWindowsCapabilities(
 
 internal static class PeArchitectureInspector
 {
+    internal static bool IsPortableUserModeImage(string filePath)
+    {
+        string extension = Path.GetExtension(filePath);
+        if (!extension.Equals(".dll", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".exe", StringComparison.OrdinalIgnoreCase)) return false;
+        try
+        {
+            using var file = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var image = new PEReader(file);
+            var headers = image.PEHeaders;
+            var pe = headers.PEHeader;
+            var clr = headers.CorHeader;
+            if (pe == null || headers.CoffHeader.Machine != Machine.I386 || pe.Magic != PEMagic.PE32) return false;
+            // A resource-only DLL has no native code to execute when Windows maps it as data.
+            if (clr == null)
+                return headers.CoffHeader.Characteristics.HasFlag(Characteristics.Dll) &&
+                       pe.ResourceTableDirectory.Size > 0 && pe.AddressOfEntryPoint == 0 && pe.SizeOfCode == 0 &&
+                       pe.ImportTableDirectory.Size == 0 && pe.ExportTableDirectory.Size == 0 &&
+                       pe.ThreadLocalStorageTableDirectory.Size == 0 && pe.DelayImportTableDirectory.Size == 0 &&
+                       headers.SectionHeaders.All(s => (s.SectionCharacteristics &
+                           (SectionCharacteristics.ContainsCode | SectionCharacteristics.MemExecute)) == 0);
+            // AnyCPU assemblies use the same I386/PE32 header as native 32-bit images.
+            const CorFlags platformFlags = CorFlags.ILOnly | CorFlags.Requires32Bit | CorFlags.Prefers32Bit | CorFlags.NativeEntryPoint;
+            return image.HasMetadata && (clr.Flags & platformFlags) == CorFlags.ILOnly &&
+                   clr.ManagedNativeHeaderDirectory.Size == 0;
+        }
+        catch (BadImageFormatException) { return false; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
     internal static bool IsX86Compatible(PeBinaryArchitecture arch) =>
         arch is PeBinaryArchitecture.X86 or PeBinaryArchitecture.Chpe;
 

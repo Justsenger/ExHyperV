@@ -1,5 +1,8 @@
 using System.Diagnostics;
 using System.IO;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
@@ -16,31 +19,261 @@ namespace ExHyperV.Core.Tests;
 public sealed class WindowsGpuPvCustomizationTests
 {
     [TestMethod]
-    public void VerifiedAmdCopyInf_RequiresBothExpectedInfAndCatalogAndExactRelativeReference()
+    [DataRow(CorFlags.ILOnly, true)]
+    [DataRow(CorFlags.ILOnly | CorFlags.StrongNameSigned, true)]
+    [DataRow(CorFlags.ILOnly | CorFlags.Requires32Bit, false)]
+    [DataRow(CorFlags.ILOnly | CorFlags.Prefers32Bit, false)]
+    [DataRow((CorFlags)0, false)]
+    public void NativeDirectoryAcceptsAnyCpuButRejects32BitAndMixedModeImages(CorFlags flags, bool portable)
     {
-        var directory = Directory.CreateTempSubdirectory();
+        var metadata = new MetadataBuilder();
+        metadata.AddModule(0, metadata.GetOrAddString("sample.dll"), metadata.GetOrAddGuid(Guid.NewGuid()), default, default);
+        metadata.AddAssembly(metadata.GetOrAddString("sample"), new Version(1, 0), default, default, 0, default);
+        var builder = new ManagedPEBuilder(new PEHeaderBuilder(machine: Machine.I386,
+            imageCharacteristics: Characteristics.ExecutableImage | Characteristics.Dll),
+            new MetadataRootBuilder(metadata), new BlobBuilder(), flags: flags);
+        var bytes = new BlobBuilder();
+        builder.Serialize(bytes);
+        var directory = Directory.CreateTempSubdirectory("exhv-anycpu-");
         try
         {
-            string inf = Path.Combine(directory.FullName, "component.inf");
-            string catalog = Path.Combine(directory.FullName, "component.cat");
-            File.WriteAllText(inf, "expected inf");
-            File.WriteAllText(catalog, "expected catalog");
-            static string Hash(string path) =>
-                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)));
-            var release = new AmdCopyInfEvidence("main.cat", "", [],
-                new() { [@"branch\component.inf"] = new(Hash(inf), "component.cat", Hash(catalog)) });
-            Assert.IsTrue(release.TryResolve(@".\BRANCH\component.inf", [inf], out var found));
-            CollectionAssert.AreEqual(new[] { inf }, found);
-            Assert.IsFalse(release.TryResolve(@"other\component.inf", [inf], out _));
-            File.WriteAllText(catalog, "other catalog");
-            Assert.IsTrue(release.TryResolve(@"branch\component.inf", [inf], out found));
-            Assert.AreEqual(0, found.Count);
-            File.WriteAllText(catalog, "expected catalog");
-            File.WriteAllText(inf, "other inf");
-            Assert.IsTrue(release.TryResolve(@"branch\component.inf", [inf], out found));
-            Assert.AreEqual(0, found.Count);
+            string file = Path.Combine(directory.FullName, "sample.dll");
+            File.WriteAllBytes(file, bytes.ToArray());
+            foreach (var architecture in new[] { GuestWindowsArchitecture.X64, GuestWindowsArchitecture.Arm64 })
+            {
+                var caps = new GuestWindowsCapabilities(architecture, true, false, true);
+                Assert.AreEqual(portable, caps.MatchesTargetSubDirBinaryArchitecture("System32", file), flags.ToString());
+                Assert.IsTrue(caps.MatchesTargetSubDirBinaryArchitecture("SysWOW64", file), flags.ToString());
+            }
         }
         finally { directory.Delete(recursive: true); }
+    }
+
+    [TestMethod]
+    public void ResourceOnlyLibraryCanBeReadInNativeDirectoryButExecutableSectionsCannot()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            const int optional = 0x98, section = optional + 224;
+            byte[] image = new byte[1024];
+            MakePeBinary(0x014c).CopyTo(image, 0);
+            void Word(int offset, ushort value) => BitConverter.GetBytes(value).CopyTo(image, offset);
+            void Dword(int offset, uint value) => BitConverter.GetBytes(value).CopyTo(image, offset);
+            Word(0x86, 1); Word(0x94, 224); Word(0x96, (ushort)(Characteristics.ExecutableImage | Characteristics.Dll));
+            Word(optional, 0x10b);
+            Dword(optional + 32, 4096); Dword(optional + 36, 512);
+            Dword(optional + 56, 8192); Dword(optional + 60, 512);
+            Dword(optional + 92, 16);
+            Dword(optional + 112, 4096); Dword(optional + 116, 16); // Resource directory
+            Encoding.ASCII.GetBytes(".rsrc").CopyTo(image, section);
+            Dword(section + 8, 16); Dword(section + 12, 4096);
+            Dword(section + 16, 512); Dword(section + 20, 512);
+            string path = Path.Combine(root.FullName, "events.dll");
+            var caps = new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, true, false, true);
+            var data = SectionCharacteristics.ContainsInitializedData | SectionCharacteristics.MemRead;
+            Dword(section + 36, (uint)data);
+            File.WriteAllBytes(path, image);
+            Assert.IsTrue(caps.MatchesTargetSubDirBinaryArchitecture("System32", path));
+            Dword(section + 36, (uint)(data | SectionCharacteristics.MemExecute));
+            File.WriteAllBytes(path, image);
+            Assert.IsFalse(caps.MatchesTargetSubDirBinaryArchitecture("System32", path));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [TestMethod]
+    public void RegistryCopyWithAnObsoleteDirectoryUsesOnlyOneCurrentDeviceReference()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            const string primary = "display.inf_amd64_000001";
+            const string component = "runtime.inf_amd64_000002";
+            string display = Directory.CreateDirectory(Path.Combine(root.FullName, primary)).FullName;
+            string runtime = Directory.CreateDirectory(Path.Combine(root.FullName, component)).FullName;
+            string file = Path.Combine(runtime, "lib.dll");
+            File.WriteAllBytes(file, [1]);
+            var plan = new GpuDriverPackagePlan { Vendor = GpuDriverVendor.Amd, DisplayClassSubKeyName = "0001",
+                PrimaryPackageName = primary, HostFileRepository = root.FullName, PackageNames = [primary],
+                SoftwareComponentPackageNames = [component] };
+            var rule = new GpuFilePromotionRule(@"old\lib.dll", "target.dll", "System32", GpuFilePromotionMode.Overwrite, [primary]);
+            var bound = GpuDriverPromotionBuilder.BindDeviceReferencedSource(plan, rule, [file, file]);
+            Assert.AreEqual("lib.dll", bound.SourceName);
+            CollectionAssert.AreEqual(new[] { component }, bound.PreferredPackageNames!.ToArray());
+            Assert.AreEqual(rule.Mode, bound.Mode);
+            string second = Path.Combine(Directory.CreateDirectory(Path.Combine(runtime, "alternate")).FullName, "lib.dll");
+            File.WriteAllBytes(second, [2]);
+            Assert.AreEqual(rule, GpuDriverPromotionBuilder.BindDeviceReferencedSource(plan, rule, [file, second]));
+            Assert.AreEqual(rule, GpuDriverPromotionBuilder.BindDeviceReferencedSource(plan, rule, [Path.Combine(root.FullName, "other", "lib.dll")]));
+            string existing = Directory.CreateDirectory(Path.Combine(display, "old")).FullName;
+            File.WriteAllBytes(Path.Combine(existing, "lib.dll"), [3]);
+            Assert.AreEqual(rule, GpuDriverPromotionBuilder.BindDeviceReferencedSource(plan, rule, [file]));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [TestMethod]
+    public void ForeignRegistryCopyRequiresAnOwnedFileAndTheOtherVersionsDeclaration()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            const string active = "display.inf_amd64_000001", other = "display.inf_amd64_000002";
+            string repo = Directory.CreateDirectory(Path.Combine(root.FullName, "store")).FullName;
+            string system = Directory.CreateDirectory(Path.Combine(root.FullName, "System32")).FullName;
+            string current = Directory.CreateDirectory(Path.Combine(repo, active)).FullName;
+            string previous = Directory.CreateDirectory(Path.Combine(repo, other)).FullName;
+            const string header = "[Version]\r\nSignature=\"$Windows NT$\"\r\nClass=Display\r\n[Selected]\r\nAddReg=Runtime\r\n[Runtime]\r\n";
+            const string row = "HKR,CopyToVmOverwrite,Api,0x10000,api.dll,api.dll\r\n";
+            string activeInf = Path.Combine(current, "display.inf"), oldInf = Path.Combine(previous, "display.inf");
+            File.WriteAllText(activeInf, header, Encoding.Unicode);
+            File.WriteAllText(oldInf, header, Encoding.Unicode);
+            string file = Path.Combine(previous, "api.dll");
+            File.WriteAllBytes(file, [4]);
+            File.CreateHardLink(Path.Combine(system, "api.dll"), file);
+            var rule = new GpuFilePromotionRule("api.dll", "api.dll", "System32", GpuFilePromotionMode.Overwrite, [active]);
+            var plan = new GpuDriverPackagePlan { Vendor = GpuDriverVendor.Intel, DisplayClassSubKeyName = "0000", HostFileRepository = repo,
+                PrimaryPackageName = active, PrimaryInfRelativePath = "display.inf", PrimaryInfSection = "Selected",
+                PackageNames = [active], HostPnpExtensionsProbed = true };
+            Assert.IsFalse(GpuDriverPromotionBuilder.IsObsoleteRegistryCopy(plan, rule, root.FullName));
+            File.AppendAllText(oldInf, row, Encoding.Unicode);
+            Assert.IsTrue(GpuDriverPromotionBuilder.IsObsoleteRegistryCopy(plan, rule, root.FullName));
+            File.AppendAllText(activeInf, row, Encoding.Unicode);
+            Assert.IsFalse(GpuDriverPromotionBuilder.IsObsoleteRegistryCopy(plan, rule, root.FullName));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [TestMethod]
+    public void InstalledRuntimeUsesObservedAliasAndIgnoresOtherPackages()
+    {
+        var temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            string repository = Directory.CreateDirectory(Path.Combine(temp.FullName, "repository")).FullName;
+            string selected = Directory.CreateDirectory(Path.Combine(repository, "renamed")).FullName;
+            string other = Directory.CreateDirectory(Path.Combine(repository, "foreign")).FullName;
+            string system = Directory.CreateDirectory(Path.Combine(temp.FullName, "System32")).FullName;
+            File.WriteAllText(Path.Combine(selected, "source.bin"), "selected");
+            File.WriteAllText(Path.Combine(other, "other.bin"), "other");
+            File.CreateHardLink(Path.Combine(system, "runtime.dll"), Path.Combine(selected, "source.bin"));
+            File.CreateHardLink(Path.Combine(system, "foreign.dll"), Path.Combine(other, "other.bin"));
+            var rule = GpuInstalledFileLinks.Discover(repository, ["renamed"], temp.FullName).Single();
+            Assert.AreEqual("runtime.dll", rule.TargetName);
+            Assert.AreEqual("source.bin", rule.SourceName);
+            Assert.AreEqual("System32", rule.TargetSubDir);
+            CollectionAssert.AreEqual(new[] { "renamed" }, rule.PreferredPackageNames!.ToArray());
+        }
+        finally { temp.Delete(true); }
+    }
+
+    [TestMethod]
+    public void ActiveDriverSubdirectoryPromotesItsDeclaredDataAndLeavesDriverServicesAlone()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            const string pkg = "display.inf_amd64_abcdef01";
+            string dir = Directory.CreateDirectory(Path.Combine(root.FullName, pkg)).FullName;
+            File.WriteAllText(Path.Combine(dir, "display.inf"), """
+                [Version]
+                Signature="$Windows NT$"
+                [Selected]
+                CopyFiles=AppFiles,RootFiles,Outside
+                [Selected.Services]
+                AddService=SelectedService,2,ServiceInstall
+                [ServiceInstall]
+                ServiceBinary=%12%\Vendor\Config\service.exe
+                [Selected.Wdf]
+                UmdfService=UserDriver,UserInstall
+                [UserInstall]
+                ServiceBinary=%12%\Vendor\Config\userdriver.dll
+                [OtherModel]
+                CopyFiles=Foreign
+                [DestinationDirs]
+                AppFiles=12,Vendor\Config
+                RootFiles=12
+                Outside=12,..\outside
+                Foreign=12,Other
+                [AppFiles]
+                profile.bin,shipped.bin
+                populate.exe
+                kernel.sys
+                disguised.bin,miniport.sys
+                service.exe
+                userdriver.dll
+                [RootFiles]
+                root.bin
+                [Outside]
+                outside.bin
+                [Foreign]
+                foreign.bin
+                """, Encoding.Unicode);
+            var plan = new GpuDriverPackagePlan
+            {
+                HostFileRepository = root.FullName, PrimaryPackageName = pkg, PackageNames = [pkg],
+                PrimaryInfRelativePath = "display.inf", PrimaryInfSection = "Selected",
+                DisplayClassSubKeyName = "0000", Vendor = GpuDriverVendor.Nvidia, HostPnpExtensionsProbed = true
+            };
+            var rules = GpuDriverPromotionBuilder.ReadInfCopyFilePromotions(plan);
+            CollectionAssert.AreEquivalent(new[] { "profile.bin", "populate.exe" }, rules.Select(r => r.TargetName).ToArray());
+            Assert.IsTrue(rules.All(r => r.TargetSubDir == @"System32\drivers\Vendor\Config"));
+            Assert.AreEqual("shipped.bin", rules.Single(r => r.TargetName == "profile.bin").SourceName);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [TestMethod]
+    public void CopyToVmUsesUniqueActiveInfSourceForMissingNameAndPreservesUpdatePolicy()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            const string pkg = "display.inf_arm64_01234567";
+            string dir = Directory.CreateDirectory(Path.Combine(root.FullName, pkg)).FullName;
+            var package = new GpuDriverPackagePlan
+            {
+                HostFileRepository = root.FullName, Vendor = GpuDriverVendor.Amd, PrimaryPackageName = pkg,
+                PackageNames = [pkg], PrimaryInfRelativePath = "display.inf", PrimaryInfSection = "Selected",
+                HostPnpExtensionsProbed = true, DisplayClassSubKeyName = "0000"
+            };
+            File.WriteAllText(Path.Combine(dir, "display.inf"), """
+                [Version]
+                Signature="$Windows NT$"
+                [Selected]
+                CopyFiles=Native
+                [OtherDevice]
+                CopyFiles=Foreign
+                [DestinationDirs]
+                Native=11
+                Foreign=11
+                [Native]
+                loader.dll,native.dll
+                [Foreign]
+                loader.dll,foreign.dll
+                """);
+            string source = Path.Combine(dir, "native.dll");
+            File.WriteAllBytes(source, MakePeBinary(0xAA64));
+            File.WriteAllBytes(Path.Combine(dir, "foreign.dll"), MakePeBinary(0xAA64));
+            var registry = new GpuFilePromotionRule("oldname.dll", "loader.dll", "System32", GpuFilePromotionMode.WhenNewer, [pkg]);
+            var profile = new AmdWindowsGpuProfile().BuildVendorPlan(package, GpuWindowsHostSnapshot.Empty)
+                with { RegistryFileRules = [registry] };
+            var caps = new GuestWindowsCapabilities(GuestWindowsArchitecture.Arm64, true, true, true);
+            GpuFilePromotionRule SelectedRule(GpuWindowsVendorPlan p) => GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [p])
+                .FilePromotions.Single(f => f.Rule.Mode == GpuFilePromotionMode.WhenNewer).Rule;
+            Assert.AreEqual("native.dll", SelectedRule(profile).SourceName);
+            Assert.IsTrue(SelectedRule(profile).UsePhysicalCopy);
+            var declaration = profile.VendorFileRules.Single(f => f.FromInfCopyFiles);
+            var ambiguous = profile with { VendorFileRules = [declaration, declaration with { SourceName = "foreign.dll" }] };
+            Assert.AreEqual("oldname.dll", SelectedRule(ambiguous).SourceName);
+            File.WriteAllBytes(source, MakePeBinary(0x014C));
+            Assert.AreEqual("oldname.dll", SelectedRule(profile).SourceName);
+            File.WriteAllBytes(source, MakePeBinary(0xAA64));
+            File.WriteAllBytes(Path.Combine(dir, "oldname.dll"), MakePeBinary(0xAA64));
+            Assert.AreEqual("oldname.dll", SelectedRule(profile).SourceName);
+        }
+        finally { root.Delete(true); }
     }
 
     private static byte[] MakePeBinary(ushort machine)
@@ -143,30 +376,88 @@ public sealed class WindowsGpuPvCustomizationTests
             $"     idb: Registered driver package '{package}' with 'oem42.inf'.",
             $"<<<  [Exit status: {status}]"
         ];
-        var result = GpuDriverClosureResolver.ReadCopyInfOmissions(lines, "display.inf_amd64_current", @"C:\Store\display.inf");
+        var result = GpuDriverClosureResolver.ReadImportRecord(lines, "display.inf_amd64_current", @"C:\Store\display.inf")?.Omitted ?? [];
         Assert.AreEqual(matches ? 1 : 0, result.Count);
         Assert.AreEqual(matches, result.Contains(@"sub\extra.inf"));
     }
     [TestMethod]
-    public void AmdVulkanRuntimeUsesBoundSoftwareComponent()
+    public void OfflineImportDistinguishesCopyInfFromRequiredIncludeAndSelectsRecordedSource()
     {
-        const string component = "amdvlk.inf_amd64_current";
+        var temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            string windows = Path.Combine(temp.FullName, "Windows");
+            string repo = Path.Combine(windows, "System32", "DriverStore", "FileRepository");
+            const string primary = "main.inf_amd64_current";
+            const string selected = "part.inf_amd64_bound";
+            const string other = "part.inf_amd64_old";
+            foreach (string package in new[] { primary, selected, other })
+                Directory.CreateDirectory(Path.Combine(repo, package));
+            const string version = "[Version]\r\nSignature=\"$Windows NT$\"\r\nDriverVer=05/01/2024,1.0.0.0\r\n";
+            foreach (string package in new[] { selected, other })
+                File.WriteAllText(Path.Combine(repo, package, "part.inf"), version);
+            File.WriteAllText(Path.Combine(repo, selected, "part.inf"), version + "[Install]\r\nCopyINF=optional.inf\r\n");
+            string file = Path.Combine(repo, primary, "main.inf");
+            File.WriteAllText(file, version + "[Install]\r\nCopyINF=absent.inf,branch\\part.inf\r\n");
+            var plan = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Amd, DisplayClassSubKeyName = "0000", HostFileRepository = repo,
+                PrimaryPackageName = primary, PrimaryInfRelativePath = "main.inf", PrimaryInfSection = "Install",
+                PackageNames = [primary], HostPnpExtensionsProbed = true
+            };
+            Assert.IsFalse(GpuDriverClosureResolver.Resolve(repo, [plan]).IsMinimal);
+            string log = Path.Combine(Directory.CreateDirectory(Path.Combine(windows, "INF")).FullName, "setupapi.offline.log");
+            string[] transaction = [
+                @">>>  [Import Driver Package - D:\Input\main.inf]",
+                @"!    sto: CopyINF driver package 'D:\Input\absent.inf' does not exist",
+                @"!    sto: CopyINF driver package 'D:\Input\branch\optional.inf' does not exist",
+                $@"     flq: Copying 'D:\Input\.\branch\part.inf' to 'E:\image\Windows\System32\DriverStore\FileRepository\{selected}\part.inf'.",
+                $"     idb: Registered driver package '{primary}' with 'oem42.inf'.",
+                "<<<  [Exit status: SUCCESS]"
+            ];
+            File.WriteAllLines(log, transaction);
+            var result = GpuDriverClosureResolver.Resolve(repo, [plan]);
+            Assert.IsTrue(result.IsMinimal, result.Reason);
+            CollectionAssert.AreEquivalent(new[] { primary, selected }, result.SelectedPackageDirectories.ToArray());
+
+            File.WriteAllText(file, version + "[Install]\r\nInclude=absent.inf\r\n");
+            Assert.IsFalse(GpuDriverClosureResolver.Resolve(repo, [plan]).IsMinimal);
+            transaction[^1] = "<<<  [Exit status: FAILURE]";
+            Assert.IsNull(GpuDriverClosureResolver.ReadImportRecord(transaction, primary, file));
+        }
+        finally { temp.Delete(true); }
+    }
+
+    [TestMethod]
+    public void ComponentNameAloneCannotCreateRuntimeMappings()
+    {
         var plan = new GpuDriverPackagePlan
         {
-            Vendor = GpuDriverVendor.Amd,
-            DisplayClassSubKeyName = "0000",
-            HostFileRepository = string.Empty,
-            PrimaryPackageName = "display.inf_amd64_current",
-            PackageNames = [],
-            SoftwareComponentPackageNames = [component, "amdogl.inf_amd64_other"]
+            Vendor = GpuDriverVendor.Amd, DisplayClassSubKeyName = "0000",
+            HostFileRepository = Path.GetTempPath(), PrimaryPackageName = "no-display",
+            PackageNames = [], SoftwareComponentPackageNames = ["amdvlk.inf_amd64_current"]
         };
-        var rules = GpuDriverPromotionBuilder.GetVendorPromotions(plan)
-            .Where(rule => rule.SourceName is "vulkan64.dll" or "vulkan32.dll" or "vulkaninfo64.exe" or "vulkaninfo32.exe")
-            .ToArray();
-        Assert.IsTrue(rules.Length >= 4);
-        foreach (var rule in rules)
-            CollectionAssert.AreEqual(new[] { component }, rule.PreferredPackageNames!.ToArray());
+        Assert.AreEqual(0, GpuDriverPromotionBuilder.GetVendorPromotions(plan).Count);
     }
+    private static void WriteCopyDeclarations(string package, (string Dir, string Source, string Target)[] files)
+    {
+        Directory.CreateDirectory(package);
+        var groups = files.GroupBy(file => file.Dir).ToArray();
+        var lines = new List<string> { "[Version]", "Signature=\"$Windows NT$\"", "[Install]",
+            "CopyFiles=" + string.Join(",", groups.Select(group => "Files." + group.Key)), "[DestinationDirs]" };
+        foreach (var group in groups)
+        {
+            string destination = group.Key switch { "System32" => "11", "SysWOW64" => "16425", _ => "10," + group.Key };
+            lines.Add($"Files.{group.Key}={destination}");
+        }
+        foreach (var group in groups)
+        {
+            lines.Add($"[Files.{group.Key}]");
+            lines.AddRange(group.Select(file => $"{file.Target},{file.Source}"));
+        }
+        File.WriteAllLines(Path.Combine(package, "fixture.inf"), lines, Encoding.Unicode);
+    }
+
     private static string CreateTempDirectory()
     {
         string dir = Path.Combine(Path.GetTempPath(), "ExHyperV-WinGpuPvTests-" + Guid.NewGuid().ToString("N"));
@@ -416,11 +707,6 @@ public sealed class WindowsGpuPvCustomizationTests
             Assert.IsNotNull(complete.NvidiaDrsSpec);
 
             // 3. Host ProgramData\NVIDIA Corporation\Drs and nvtopps subtrees are skipped so guest DRS profiles survive and host live logs are excluded.
-            Assert.IsTrue(VmGpuService.ShouldSkipHostVendorProgramSubtree(@"ProgramData\NVIDIA Corporation", "Drs"));
-            Assert.IsTrue(VmGpuService.ShouldSkipHostVendorProgramSubtree(@"ProgramData/NVIDIA Corporation", @"Drs\Sub"));
-            Assert.IsTrue(VmGpuService.ShouldSkipHostVendorProgramSubtree(@"ProgramData\NVIDIA Corporation", "nvtopps"));
-            Assert.IsFalse(VmGpuService.ShouldSkipHostVendorProgramSubtree(@"ProgramData\NVIDIA Corporation", "NGX"));
-            Assert.IsFalse(VmGpuService.ShouldSkipHostVendorProgramSubtree(@"Program Files\NVIDIA Corporation", "Drs"));
         }
         finally
         {
@@ -1138,6 +1424,10 @@ public sealed class WindowsGpuPvCustomizationTests
             Directory.CreateDirectory(intelPkg);
             Directory.CreateDirectory(nvPkg);
 
+            WriteCopyDeclarations(intelPkg, [
+                ("System32", "msvcp140.dll", "msvcp140.dll"),
+                ("System32", "libmfx64-gen.dll", "libmfx64-gen.dll"),
+                ("SysWOW64", "libmfx32-gen.dll", "libmfx32-gen.dll")]);
             // Populate Intel package with both mfx_loader_dll_hw* shims and monolithic libmfxhw* + OneVPL gen runtimes + CM MDF + VC++ redist + Khronos ICDs + HKR MFT DLLs.
             File.WriteAllBytes(Path.Combine(intelPkg, "mfx_loader_dll_hw64.dll"), MakePeBinary(0x8664));
             File.WriteAllBytes(Path.Combine(intelPkg, "libmfxhw64.dll"), MakePeBinary(0x8664));
@@ -1188,11 +1478,6 @@ public sealed class WindowsGpuPvCustomizationTests
                 PackageNames = new[] { nvPkgName }
             };
 
-            // 1. Verify ProgramData\Intel\GCC & GFXInstaller exclusion while preserving AGS.
-            Assert.IsTrue(VmGpuService.ShouldSkipHostVendorProgramSubtree(@"ProgramData\Intel", "GCC"));
-            Assert.IsTrue(VmGpuService.ShouldSkipHostVendorProgramSubtree(@"ProgramData\Intel", @"GCC\logs"));
-            Assert.IsTrue(VmGpuService.ShouldSkipHostVendorProgramSubtree(@"ProgramData\Intel", "GFXInstaller"));
-            Assert.IsFalse(VmGpuService.ShouldSkipHostVendorProgramSubtree(@"ProgramData\Intel", "AGS"));
 
             // 2. Verify DisplayClass HKR MFT collection (64-bit & 32-bit WOW6432Node).
             using RegistryKey scratchRoot = Registry.CurrentUser.CreateSubKey(scratchSubKey, writable: true)!;
@@ -1262,7 +1547,8 @@ public sealed class WindowsGpuPvCustomizationTests
                 Assert.AreEqual(2, intelPlan.OpenClSpecs.Count, "Package fallback must discover both igdrcl64.dll and igdrcl32.dll.");
 
                 var nvSnapshot = new GpuWindowsHostSnapshot(
-                    Array.Empty<GpuFilePromotionRule>(),
+                    [new("vulkan-1-x64.dll", "vulkan-1.dll", "System32", GpuFilePromotionMode.WhenNewer, [nvPkgName]),
+                     new("OpenCL64.dll", "OpenCL.dll", "System32", GpuFilePromotionMode.WhenNewer, [nvPkgName])],
                     new GpuNvidiaServiceSpec(new[]
                     {
                         new GpuRegistryValueSpec("Start", nameof(RegistryValueKind.DWord), DwordValue: 3),
@@ -1285,10 +1571,10 @@ public sealed class WindowsGpuPvCustomizationTests
                 Assert.AreEqual("libmfxhw32.dll", mfx32Rule.Rule.SourceName);
                 Assert.IsTrue(mfx32Rule.Rule.UsePhysicalCopy, "CopyToVmOverwriteWow64 direct libmfxhw32.dll must stay a read-only physical copy.");
                 var vplGen64Rule = mergedIN.FilePromotions.Single(p => p.Rule.TargetSubDir == "System32" && p.Rule.TargetName == "libmfx64-gen.dll");
-                Assert.AreEqual(GpuFilePromotionMode.WhenNewer, vplGen64Rule.Rule.Mode);
+                Assert.AreEqual(GpuFilePromotionMode.PreserveExisting, vplGen64Rule.Rule.Mode);
                 Assert.IsFalse(vplGen64Rule.Rule.UsePhysicalCopy, "Non-CopyToVm vendor rules should stay symbolic links.");
                 var vplGen32Rule = mergedIN.FilePromotions.Single(p => p.Rule.TargetSubDir == "SysWOW64" && p.Rule.TargetName == "libmfx32-gen.dll");
-                Assert.AreEqual(GpuFilePromotionMode.WhenNewer, vplGen32Rule.Rule.Mode);
+                Assert.AreEqual(GpuFilePromotionMode.PreserveExisting, vplGen32Rule.Rule.Mode);
                 Assert.IsFalse(vplGen32Rule.Rule.UsePhysicalCopy);
                 var vcRule = mergedIN.FilePromotions.Single(p => p.Rule.TargetSubDir == "System32" && p.Rule.TargetName == "msvcp140.dll");
                 Assert.AreEqual(GpuFilePromotionMode.PreserveExisting, vcRule.Rule.Mode, "Bundled VC++ runtime must use PreserveExisting so guest redistributables are never overwritten.");
@@ -1401,6 +1687,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 string legacyIntelName = "iigd_legacy.inf_amd64_9999999999999999";
                 string legacyIntelDir = Path.Combine(repo, legacyIntelName);
                 Directory.CreateDirectory(legacyIntelDir);
+                WriteCopyDeclarations(legacyIntelDir, [("System32", "vulkan-1-64.dll", "vulkan-1.dll")]);
                 File.WriteAllBytes(Path.Combine(legacyIntelDir, "libmfxhw64.dll"), MakePeBinary(0x8664));
                 File.WriteAllBytes(Path.Combine(legacyIntelDir, "igdrcl64.dll"), MakePeBinary(0x8664));
                 var legacyPkgPlan = new GpuDriverPackagePlan
@@ -1474,19 +1761,6 @@ public sealed class WindowsGpuPvCustomizationTests
             string windows = Path.Combine(root, "Windows");
             string system32 = Directory.CreateDirectory(Path.Combine(windows, "System32")).FullName;
             File.WriteAllBytes(Path.Combine(system32, "kernel32.dll"), MakePeBinary(0xAA64));
-            var vendor = new QualcommWindowsGpuProfile().BuildVendorPlan(AdrenoPlan(root), GpuWindowsHostSnapshot.Empty);
-            using var volume = new GuestVolumeFiles(root);
-            var nativeOnly = GuestWindowsCapabilities.Inspect(volume);
-            Assert.AreEqual(GuestWindowsArchitecture.Arm64, nativeOnly.NativeArchitecture);
-            var native = GpuWindowsPlanMergerAndExecutor.MergePlans(nativeOnly, [vendor]);
-            Assert.AreEqual(8, native.FilePromotions.Count);
-
-            Directory.CreateDirectory(Path.Combine(windows, "SysWOW64"));
-            Directory.CreateDirectory(Path.Combine(windows, "SyChpe32"));
-            var caps = GuestWindowsCapabilities.Inspect(volume);
-            Assert.IsTrue(caps.HasSysWow64 && caps.HasSyChpe32);
-            var merged = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [vendor, vendor]);
-            var actual = merged.FilePromotions.ToDictionary(p => Path.Combine(p.Rule.TargetSubDir, p.Rule.TargetName), p => p.Rule);
             var expected = new (string Dir, string Source, string Target)[]
             {
                 ("System32", "qchdcpumd8380.dll", "qchdcpumd8380.dll"),
@@ -1511,15 +1785,28 @@ public sealed class WindowsGpuPvCustomizationTests
                 ("SyChpe32", "qcdxsdchpe.dll", "qcdxsdx86.dll"),
                 ("SyChpe32", "qcegpchpe.dll", "qcegpx86.dll")
             };
+            WriteCopyDeclarations(Path.Combine(root, AdrenoPackage), expected);
+            var vendor = new QualcommWindowsGpuProfile().BuildVendorPlan(AdrenoPlan(root), GpuWindowsHostSnapshot.Empty);
+            using var volume = new GuestVolumeFiles(root);
+            var nativeOnly = GuestWindowsCapabilities.Inspect(volume);
+            Assert.AreEqual(GuestWindowsArchitecture.Arm64, nativeOnly.NativeArchitecture);
+            var native = GpuWindowsPlanMergerAndExecutor.MergePlans(nativeOnly, [vendor]);
+            Assert.AreEqual(8, native.FilePromotions.Count);
+
+            Directory.CreateDirectory(Path.Combine(windows, "SysWOW64"));
+            Directory.CreateDirectory(Path.Combine(windows, "SyChpe32"));
+            var caps = GuestWindowsCapabilities.Inspect(volume);
+            Assert.IsTrue(caps.HasSysWow64 && caps.HasSyChpe32);
+            var merged = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [vendor, vendor]);
+            var actual = merged.FilePromotions.ToDictionary(p => Path.Combine(p.Rule.TargetSubDir, p.Rule.TargetName), p => p.Rule);
             Assert.AreEqual(expected.Length, actual.Count);
             foreach (var (dir, source, target) in expected)
             {
                 var rule = actual[Path.Combine(dir, target)];
                 Assert.AreEqual(source, rule.SourceName);
-                Assert.AreEqual(source.StartsWith("qc", StringComparison.Ordinal)
-                    ? GpuFilePromotionMode.Overwrite : GpuFilePromotionMode.WhenNewer, rule.Mode);
+                Assert.AreEqual(GpuFilePromotionMode.PreserveExisting, rule.Mode);
                 Assert.AreEqual(AdrenoPackage, rule.PreferredPackageNames!.Single());
-                Assert.IsTrue(rule.RequirePreferredPackage && rule.AllowAbsentInPackage);
+                Assert.IsTrue(rule.RequirePreferredPackage);
             }
 
             string hybrid = Path.Combine(system32, "qcdx11arm64xum.dll");
@@ -1699,6 +1986,10 @@ public sealed class WindowsGpuPvCustomizationTests
             var caps = new GuestWindowsCapabilities(GuestWindowsArchitecture.Arm64, true, true, true);
             string qcDir = Directory.CreateDirectory(Path.Combine(repo, AdrenoPackage)).FullName;
             File.WriteAllBytes(Path.Combine(qcDir, "OpenCL.dll"), MakePeBinary(0xAA64));
+            WriteCopyDeclarations(Path.Combine(repo, qc.PrimaryPackageName), [
+                ("System32", "OpenCL.dll", "OpenCL.dll"),
+                ("SyChpe32", "qcdx11chpeum.dll", "qcdx11x86um.dll"),
+                ("SysWOW64", "qcdx11x86um.dll", "qcdx11x86um.dll")]);
             var plan = new QualcommWindowsGpuProfile().BuildVendorPlan(qc, GpuWindowsHostSnapshot.Empty);
             const string otherName = "other.inf_arm64_2222222222222222";
             string otherDir = Directory.CreateDirectory(Path.Combine(repo, otherName)).FullName;
@@ -1719,7 +2010,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 var files = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, order).FilePromotions;
                 var loader = files.Single(f => f.Rule.TargetName.Equals("OpenCL.dll", StringComparison.OrdinalIgnoreCase));
                 Assert.AreEqual(AdrenoPackage, loader.Rule.PreferredPackageNames!.Single());
-                Assert.AreEqual(GpuFilePromotionMode.WhenNewer, loader.Rule.Mode);
+                Assert.AreEqual(GpuFilePromotionMode.PreserveExisting, loader.Rule.Mode);
                 Assert.AreEqual("qcdx11chpeum.dll", files.Single(f => f.Rule.TargetSubDir == "SyChpe32" && f.Rule.TargetName == "qcdx11x86um.dll").Rule.SourceName);
                 Assert.AreEqual("qcdx11x86um.dll", files.Single(f => f.Rule.TargetSubDir == "SysWOW64" && f.Rule.TargetName == "qcdx11x86um.dll").Rule.SourceName);
             }
@@ -1848,7 +2139,7 @@ public sealed class WindowsGpuPvCustomizationTests
             };
             Assert.IsFalse(defaultDisplay.IsComputeAccelerator);
             Assert.AreEqual(GpuDriverPackageResolver.DisplayClassGuid, defaultDisplay.ResolvedDeviceClassGuid);
-            Assert.IsTrue(GpuDriverPromotionBuilder.GetVendorPromotions(defaultDisplay).Count > 0);
+            Assert.AreEqual(0, GpuDriverPromotionBuilder.GetVendorPromotions(defaultDisplay).Count);
 
             foreach (GpuDriverVendor vendor in new[]
                      {
@@ -2473,6 +2764,8 @@ public sealed class WindowsGpuPvCustomizationTests
             WriteTimedReadOnlyFile(Path.Combine(amdSubDir, "atidxxstub64.dll"), dxx64Bytes, baselineTime);
             WriteTimedReadOnlyFile(Path.Combine(amdSubDir, "vcruntime140.dll"), vc64Bytes, baselineTime);
 
+            WriteCopyDeclarations(Path.Combine(guestRepo, amdPkg), [
+                ("System32", @"B026806\atidxxstub64.dll", "atidxx64.dll")]);
             var pkgPlan = new GpuDriverPackagePlan
             {
                 Vendor = GpuDriverVendor.Amd,
@@ -2758,6 +3051,15 @@ public sealed class WindowsGpuPvCustomizationTests
             Assert.IsTrue(legacyResult.VendorFileRules.Any(r => r.TargetName == "nvoptix.dll" && r.TargetSubDir == "System32"));
             Assert.IsFalse(legacyResult.VendorFileRules.Any(r => r.TargetName == "nvoptix.bin"));
 
+            // A different model's INF and a filename substring cannot establish this package's runtime layout.
+            File.WriteAllText(Path.Combine(legacyDir, "other.inf"), "[SourceDisksFiles]\r\nnvoptix.bin=1\r\n");
+            Assert.IsTrue(profile.BuildVendorPlan(legacyPlan, GpuWindowsHostSnapshot.Empty).VendorFileRules
+                .Any(r => r.TargetName == "nvoptix.dll"));
+            File.WriteAllText(Path.Combine(legacyDir, "nv_dispi.inf"),
+                "[SourceDisksFiles]\r\nnvoptix.dll.old=1\r\n[Strings]\r\nDescription=nvoptix.dll\r\n");
+            Assert.IsFalse(profile.BuildVendorPlan(legacyPlan, GpuWindowsHostSnapshot.Empty).VendorFileRules
+                .Any(r => r.TargetName == "nvoptix.dll"));
+
             // 3. Modern R512+ package whose INF references nvoptix.bin, yet nvoptix.bin is missing -> rejected.
             string brokenPkg = "nv_dispi.inf_amd64_brokenr615";
             string brokenDir = Path.Combine(repo, brokenPkg);
@@ -2776,90 +3078,6 @@ public sealed class WindowsGpuPvCustomizationTests
 
             GpuWindowsVendorPlan brokenResult = profile.BuildVendorPlan(brokenPlan, GpuWindowsHostSnapshot.Empty);
             Assert.IsFalse(brokenResult.VendorFileRules.Any(r => r.TargetName.Equals("nvoptix.dll", StringComparison.OrdinalIgnoreCase)));
-        }
-        finally
-        {
-            Directory.Delete(tempRoot, recursive: true);
-        }
-    }
-
-    [TestMethod]
-    public void AmdPromotion_DynamicallyDiscoversLegacyHip6Hip7AndFutureHiprtWithoutHardcodedVersions()
-    {
-        string tempRoot = CreateTempDirectory();
-        try
-        {
-            string repo = Path.Combine(tempRoot, "FileRepository");
-
-            // Case 1: Split display + amdocl package with HIP 7, legacy HIP, and future HIPRT 03000 + non-AMD fatbin excluded.
-            string dispPkg = "u0400000.inf_amd64_disp01";
-            string oclPkg = "amdocl.inf_amd64_ocl01";
-            Directory.CreateDirectory(Path.Combine(repo, dispPkg));
-            string oclSub = Path.Combine(repo, oclPkg, "amdocl");
-            Directory.CreateDirectory(oclSub);
-            File.WriteAllBytes(Path.Combine(oclSub, "amdhip64.dll"), MakePeBinary(0x8664));
-            File.WriteAllBytes(Path.Combine(oclSub, "amdhip64_7.dll"), MakePeBinary(0x8664));
-            File.WriteAllBytes(Path.Combine(oclSub, "amd_comgr.dll"), MakePeBinary(0x8664));
-            File.WriteAllBytes(Path.Combine(oclSub, "amd_comgr_3.dll"), MakePeBinary(0x8664));
-            File.WriteAllBytes(Path.Combine(oclSub, "amd_comgr32.dll"), MakePeBinary(0x014C));
-            File.WriteAllBytes(Path.Combine(oclSub, "hiprt0300064.dll"), MakePeBinary(0x8664));
-            File.WriteAllBytes(Path.Combine(oclSub, "hiprt03000_amd.hipfb"), new byte[] { 1, 2, 3 });
-            File.WriteAllBytes(Path.Combine(oclSub, "oro_compiled_kernels_v2.hipfb"), new byte[] { 4, 5, 6 });
-            File.WriteAllBytes(Path.Combine(oclSub, "hiprt02000_nv.fatbin"), new byte[] { 9, 9 });
-            File.WriteAllBytes(Path.Combine(oclSub, "amdhip64_corrupt.dll"), new byte[] { 0, 0, 0, 0 });
-            File.WriteAllBytes(Path.Combine(oclSub, "amdhip_swapped.dll"), MakePeBinary(0x014C));
-
-            // Unrelated package in the same FileRepository must NEVER be borrowed.
-            string foreignPkg = "amdocl.inf_amd64_foreign";
-            Directory.CreateDirectory(Path.Combine(repo, foreignPkg));
-            File.WriteAllBytes(Path.Combine(repo, foreignPkg, "amdhip64_9.dll"), MakePeBinary(0x8664));
-
-            var splitPlan = new GpuDriverPackagePlan
-            {
-                Vendor = GpuDriverVendor.Amd,
-                DisplayClassSubKeyName = "9998",
-                HostFileRepository = repo,
-                PrimaryPackageName = dispPkg,
-                PackageNames = new[] { dispPkg, oclPkg },
-                AmdOpenClPackageNames = new[] { oclPkg }
-            };
-
-            IReadOnlyList<GpuFilePromotionRule> splitRules = GpuDriverPromotionBuilder.GetVendorPromotions(splitPlan);
-            Assert.IsTrue(splitRules.Any(r => r.TargetName == "amdhip64.dll" && r.TargetSubDir == "System32" && r.RequirePreferredPackage));
-            Assert.IsTrue(splitRules.Any(r => r.TargetName == "amdhip64_7.dll" && r.TargetSubDir == "System32" && r.PreferredPackageNames!.Contains(oclPkg)));
-            Assert.IsTrue(splitRules.Any(r => r.TargetName == "amd_comgr.dll" && r.TargetSubDir == "System32"));
-            Assert.IsTrue(splitRules.Any(r => r.TargetName == "amd_comgr_3.dll" && r.TargetSubDir == "System32"));
-            Assert.IsTrue(splitRules.Any(r => r.TargetName == "hiprt0300064.dll" && r.TargetSubDir == "System32"));
-            Assert.IsTrue(splitRules.Any(r => r.TargetName == "hiprt03000_amd.hipfb" && r.TargetSubDir == "System32"));
-            Assert.IsTrue(splitRules.Any(r => r.TargetName == "oro_compiled_kernels_v2.hipfb" && r.TargetSubDir == "System32"));
-            Assert.IsTrue(splitRules.Any(r => r.TargetName == "amdhip_swapped.dll" && r.TargetSubDir == "SysWOW64"));
-            Assert.IsFalse(splitRules.Any(r => r.TargetName == "hiprt02000_nv.fatbin"));
-            Assert.IsFalse(splitRules.Any(r => r.TargetName == "amdhip64_corrupt.dll"));
-            Assert.IsFalse(splitRules.Any(r => r.TargetName == "amdhip64_9.dll"));
-            Assert.IsFalse(splitRules.Any(r => r.TargetName == "amdhip64_6.dll"));
-
-            // Unified packages supply compute files directly from the display package.
-            string unifiedPkg = "u0400001.inf_amd64_unified";
-            string unifiedSub = Path.Combine(repo, unifiedPkg, "B026806");
-            Directory.CreateDirectory(unifiedSub);
-            File.WriteAllBytes(Path.Combine(unifiedSub, "amdhip64_6.dll"), MakePeBinary(0x8664));
-            File.WriteAllBytes(Path.Combine(unifiedSub, "hiprt0200064.dll"), MakePeBinary(0x8664));
-
-            var unifiedPlan = new GpuDriverPackagePlan
-            {
-                Vendor = GpuDriverVendor.Amd,
-                DisplayClassSubKeyName = "9997",
-                HostFileRepository = repo,
-                PrimaryPackageName = unifiedPkg,
-                PackageNames = new[] { unifiedPkg },
-                AmdOpenClPackageNames = Array.Empty<string>()
-            };
-
-            IReadOnlyList<GpuFilePromotionRule> unifiedRules = GpuDriverPromotionBuilder.GetVendorPromotions(unifiedPlan);
-            var hip6Rule = unifiedRules.Single(r => r.TargetName == "amdhip64_6.dll" && r.TargetSubDir == "System32");
-            var hiprtRule = unifiedRules.Single(r => r.TargetName == "hiprt0200064.dll" && r.TargetSubDir == "System32");
-            Assert.AreEqual(unifiedPkg, hip6Rule.PreferredPackageNames!.Single());
-            Assert.AreEqual(unifiedPkg, hiprtRule.PreferredPackageNames!.Single());
         }
         finally
         {
@@ -4356,7 +4574,7 @@ public sealed class WindowsGpuPvCustomizationTests
             Assert.AreEqual(GpuDriverClosureMode.MinimalClosure, crossArchResult.Mode, crossArchResult.Reason);
             CollectionAssert.AreEquivalent(new[] { mainAmd, oclAmd64 }, crossArchResult.SelectedPackageDirectories.ToArray());
 
-            // 3. Tied identical DriverVer on same-architecture duplicates still falls back as DEPENDENCY_AMBIGUOUS.
+            // 3. Tied identical DriverVer on same-architecture duplicates stays unresolved as DEPENDENCY_AMBIGUOUS.
             string repoTied = Path.Combine(root, "RepoTied");
             string mainTied = "iigd_dch.inf_amd64_main0001";
             string extA = "iigd_ext.inf_amd64_aaaa1111";
@@ -4375,7 +4593,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 repoTied,
                 new[] { OfflinePlan(repoTied, mainTied, GpuDriverVendor.Intel) },
                 EmptyMergedPlan());
-            Assert.AreEqual(GpuDriverClosureMode.FullRepositoryFallback, tiedResult.Mode);
+            Assert.AreEqual(GpuDriverClosureMode.Unresolved, tiedResult.Mode);
             Assert.AreEqual("DEPENDENCY_AMBIGUOUS", tiedResult.ReasonCode);
         }
         finally

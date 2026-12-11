@@ -7,44 +7,6 @@ namespace ExHyperV.Services
 {
     public partial class VmGpuService
     {
-        internal static bool ShouldSkipHostVendorProgramSubtree(
-            string folderRelativePath,
-            string subDirectoryRelativePath)
-        {
-            string normFolder = folderRelativePath
-                .Trim()
-                .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar)
-                .Trim(Path.DirectorySeparatorChar);
-            string normSub = subDirectoryRelativePath
-                .Trim()
-                .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar)
-                .Trim(Path.DirectorySeparatorChar);
-
-            // Guest ProgramData\NVIDIA Corporation\Drs is owned exclusively by offline Drs directory preparation
-            // and guest NVAPI runtime; host nvtopps holds live host telemetry logs that do not belong in the guest.
-            if (normFolder.Equals(@"ProgramData\NVIDIA Corporation", StringComparison.OrdinalIgnoreCase) &&
-                (normSub.Equals("Drs", StringComparison.OrdinalIgnoreCase) ||
-                 normSub.StartsWith(@"Drs\", StringComparison.OrdinalIgnoreCase) ||
-                 normSub.Equals("nvtopps", StringComparison.OrdinalIgnoreCase) ||
-                 normSub.StartsWith(@"nvtopps\", StringComparison.OrdinalIgnoreCase)))
-            {
-                return true;
-            }
-
-            // Exclude host Intel Graphics Command Center service logs (GCC) and host installer logs (GFXInstaller)
-            // while preserving clean application gaming profiles (AGS).
-            if (normFolder.Equals(@"ProgramData\Intel", StringComparison.OrdinalIgnoreCase) &&
-                (normSub.Equals("GCC", StringComparison.OrdinalIgnoreCase) ||
-                 normSub.StartsWith(@"GCC\", StringComparison.OrdinalIgnoreCase) ||
-                 normSub.Equals("GFXInstaller", StringComparison.OrdinalIgnoreCase) ||
-                 normSub.StartsWith(@"GFXInstaller\", StringComparison.OrdinalIgnoreCase)))
-            {
-                return true;
-            }
-
-            return false;
-        }
-
         internal void PromoteBoundFile(
             GuestVolumeFiles volume,
             GpuDeploymentFileOperations files,
@@ -422,43 +384,6 @@ namespace ExHyperV.Services
             return comparison != 0
                 ? comparison
                 : left.FilePrivatePart.CompareTo(right.FilePrivatePart);
-        }
-
-        private static async Task CopyVendorProgramFoldersAsync(
-            WindowsSyncContext context,
-            IEnumerable<GpuDriverVendor> vendors,
-            string assignedDriveLetter,
-            GuestWindowsCapabilities? guestCapabilities,
-            Action<string> log)
-        {
-            foreach (GpuProgramFolderSpec folder in GpuDriverPromotionBuilder.CollectVendorProgramFolders(vendors))
-            {
-                string normRel = folder.RelativePath
-                    .Trim()
-                    .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
-                if (normRel.StartsWith(@"ProgramData\", StringComparison.OrdinalIgnoreCase) &&
-                    guestCapabilities is { HasProgramData: false })
-                {
-                    continue;
-                }
-
-                if (normRel.StartsWith(@"Program Files (x86)\", StringComparison.OrdinalIgnoreCase) &&
-                    guestCapabilities is { HasSysWow64: false } &&
-                    !Directory.Exists(Path.Combine(assignedDriveLetter, "Program Files (x86)")))
-                {
-                    continue;
-                }
-
-                string targetPath = Path.Combine(assignedDriveLetter, folder.RelativePath);
-                log?.Invoke(string.Format(Properties.Resources.Log_Gpu_Syncing, folder.SourcePath, targetPath));
-
-                await CopyDirectoryTreeAsync(
-                    context.Volume,
-                    folder.SourcePath,
-                    targetPath,
-                    readOnly: false,
-                    shouldSkipSubdirectory: relSub => ShouldSkipHostVendorProgramSubtree(folder.RelativePath, relSub));
-            }
         }
     }
 }

@@ -211,14 +211,18 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         var physicalCopyDestinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (GpuWindowsVendorPlan plan in orderedPlans)
         {
+            var infTargets = plan.VendorFileRules.Where(rule => rule.FromInfCopyFiles)
+                .ToLookup(rule => NormalizeDestinationKey(rule.TargetSubDir, rule.TargetName), StringComparer.OrdinalIgnoreCase);
             foreach (GpuFilePromotionRule regRule in plan.RegistryFileRules)
             {
                 if (guestCapabilities.SupportsTargetSubDir(regRule.TargetSubDir))
                 {
-                    physicalCopyDestinations.Add(NormalizeDestinationKey(regRule.TargetSubDir, regRule.TargetName));
+                    string target = NormalizeDestinationKey(regRule.TargetSubDir, regRule.TargetName);
+                    physicalCopyDestinations.Add(target);
+                    var rule = BindCopyToVmSource(plan.PackagePlan, regRule, infTargets[target], guestCapabilities);
                     allBoundRules.Add(new GpuBoundFilePromotion(
                         plan.PackagePlan,
-                        ClampProtectedRedistributableMode(regRule with { UsePhysicalCopy = true })));
+                        ClampProtectedRedistributableMode(rule with { UsePhysicalCopy = true })));
                 }
             }
 
@@ -408,8 +412,37 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         return finalList;
     }
 
-    private static (FileInfo File, string PackageName, string PackageRelativePath)? TryFindSingleHostSourceFile(GpuBoundFilePromotion item)
+    private static GpuFilePromotionRule BindCopyToVmSource(GpuDriverPackagePlan package, GpuFilePromotionRule rule,
+        IEnumerable<GpuFilePromotionRule> infRules, GuestWindowsCapabilities caps)
     {
+        var scopes = rule.PreferredPackageNames ?? package.PackageNames;
+        if (scopes.Count != 1 || Path.GetFileName(rule.SourceName) != rule.SourceName ||
+            string.IsNullOrWhiteSpace(rule.SourceName) || rule.SourceName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            return rule;
+
+        string scope = scopes.Single();
+        var declarations = infRules.Where(candidate => candidate.PreferredPackageNames is { Count: 1 } names &&
+                names.Contains(scope, StringComparer.OrdinalIgnoreCase))
+            .DistinctBy(candidate => candidate.SourceName, StringComparer.OrdinalIgnoreCase).Take(2).ToArray();
+        if (declarations.Length != 1 || string.Equals(rule.SourceName, declarations[0].SourceName, StringComparison.OrdinalIgnoreCase))
+            return rule;
+
+        // Preserve a working CopyToVm source. Only a proven absence permits using the active INF's rename.
+        TryFindSingleHostSourceFile(new(package, rule), out bool sourceMissing, requireCompleteSearch: true);
+        if (!sourceMissing) return rule;
+        var declared = TryFindSingleHostSourceFile(new(package, declarations[0]), out _, requireCompleteSearch: true);
+        if (declared == null || !caps.MatchesTargetSubDirBinaryArchitecture(rule.TargetSubDir, declared.Value.File.FullName))
+            return rule;
+        return rule with { SourceName = declared.Value.PackageRelativePath, RequirePreferredPackage = true };
+    }
+
+    private static (FileInfo File, string PackageName, string PackageRelativePath)? TryFindSingleHostSourceFile(GpuBoundFilePromotion item)
+        => TryFindSingleHostSourceFile(item, out _, requireCompleteSearch: false);
+
+    private static (FileInfo File, string PackageName, string PackageRelativePath)? TryFindSingleHostSourceFile(
+        GpuBoundFilePromotion item, out bool sourceMissing, bool requireCompleteSearch)
+    {
+        sourceMissing = false;
         try
         {
             IReadOnlyCollection<string> scopes = item.Rule.PreferredPackageNames ?? item.PackagePlan.PackageNames;
@@ -418,6 +451,7 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
             string pattern = Path.GetFileName(normalized);
             var matches = new List<(FileInfo File, string PackageName, string PackageRelativePath)>();
 
+            int searchedScopes = 0;
             foreach (string pkg in scopes)
             {
                 if (string.IsNullOrWhiteSpace(pkg) || Path.GetFileName(pkg) != pkg) continue;
@@ -439,15 +473,17 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                         MatchCasing = MatchCasing.CaseInsensitive,
                         RecurseSubdirectories = string.IsNullOrEmpty(relDir),
                         AttributesToSkip = FileAttributes.ReparsePoint,
-                        IgnoreInaccessible = true
+                        IgnoreInaccessible = !requireCompleteSearch
                     }))
                 {
                     string relInPkg = Path.GetRelativePath(pkgRoot, f.FullName);
                     if (!relInPkg.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relInPkg))
                         matches.Add((f, pkg, relInPkg));
                 }
+                searchedScopes++;
             }
 
+            sourceMissing = searchedScopes == scopes.Count && matches.Count == 0;
             return matches.Count == 1 ? matches[0] : null;
         }
         catch
