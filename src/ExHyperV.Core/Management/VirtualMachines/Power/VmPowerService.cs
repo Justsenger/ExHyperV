@@ -59,7 +59,10 @@ namespace ExHyperV.Services
         /// <returns>参数校验或电源请求的结果；亲和性恢复在启动后由后台继续执行。</returns>
         /// <remarks>Stop 和 Restart 返回来宾请求结果。TurnOff 优先请求下电；超时、受阻或未能在预期时间内关机时，在核验目标虚拟机工作进程身份后直接终止工作进程完成断电。</remarks>
         /// <editentry label="电源控制" category="电源"/>
-        public static async Task<ApiResponse> ExecuteControlActionAsync(Guid vmId, VmPowerAction action)
+        public static Task<ApiResponse> ExecuteControlActionAsync(Guid vmId, VmPowerAction action) =>
+            ExecuteControlActionAsync(vmId, action, requireSettledTurnOff: false);
+
+        internal static async Task<ApiResponse> ExecuteControlActionAsync(Guid vmId, VmPowerAction action, bool requireSettledTurnOff)
         {
             if (!Enum.IsDefined(action)) return InvalidAction();
             if (vmId == Guid.Empty)
@@ -77,7 +80,7 @@ namespace ExHyperV.Services
                 vmId,
                 action,
                 backend,
-                () => GetRuntimeStateAsync(predicate, PowerRequestTimeout)).ConfigureAwait(false);
+                () => GetRuntimeStateAsync(predicate, PowerRequestTimeout), requireSettledTurnOff).ConfigureAwait(false);
             CoreDiagnostics.Report("PowerCompleted", TraceEventType.Information, details: $"action={action} success={result.Success}", vmId: vmId);
             return result;
         }
@@ -86,14 +89,15 @@ namespace ExHyperV.Services
             Guid vmId,
             VmPowerAction action,
             PowerActionBackend backend,
-            Func<Task<VmRuntimeState?>>? readRuntimeState = null)
+            Func<Task<VmRuntimeState?>>? readRuntimeState = null,
+            bool requireSettledTurnOff = false)
         {
             if (!Enum.IsDefined(action)) return InvalidAction();
             if (vmId == Guid.Empty)
                 return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
 
             // ForceTurnOff must bypass per-VM gates so a stuck Start/Stop call never blocks emergency worker termination.
-            if (action == VmPowerAction.TurnOff)
+            if (action == VmPowerAction.TurnOff && !requireSettledTurnOff)
                 return await ExecuteControlActionAsync(action, backend).ConfigureAwait(false);
 
             async Task<ApiResponse> RunGatedAsync()
@@ -102,6 +106,10 @@ namespace ExHyperV.Services
                 await gate.WaitAsync().ConfigureAwait(false);
                 try
                 {
+                    // GPU maintenance opens the disk after shutdown. Wait for Hyper-V to settle its request.
+                    if (action == VmPowerAction.TurnOff)
+                        return await backend.RequestStateChange(3).ConfigureAwait(false);
+
                     if (action == VmPowerAction.Start && readRuntimeState != null)
                     {
                         var runtimeState = await readRuntimeState().ConfigureAwait(false);
