@@ -192,7 +192,10 @@ public sealed class WriteBoundaryTests
             string id = @"\\?\Volume{" + Guid.NewGuid().ToString("D") + @"}\";
             Assert.AreEqual(id, GuestVolumeFiles.PartitionVolume([@"Z:\", id], 'Z'));
             Assert.ThrowsExactly<GuestVolumeBoundaryException>(() => GuestVolumeFiles.PartitionVolume([@"Y:\", id], 'Z'));
-            Assert.ThrowsExactly<GuestVolumeBoundaryException>(() => GuestVolumeFiles.PartitionVolume([@"Z:\", id, id], 'Z'));
+            Assert.AreEqual(id, GuestVolumeFiles.PartitionVolume([@"Z:\", id, id.ToUpperInvariant()], 'Z'));
+            string otherVolume = @"\\?\Volume{" + Guid.NewGuid().ToString("D") + @"}\";
+            Assert.ThrowsExactly<GuestVolumeBoundaryException>(() => GuestVolumeFiles.PartitionVolume([@"Z:\", id, otherVolume], 'Z'));
+            Assert.ThrowsExactly<GuestVolumeBoundaryException>(() => GuestVolumeFiles.PartitionVolume([@"Z:\"], 'Z'));
         }
         finally { Directory.Delete(root, true); }
     }
