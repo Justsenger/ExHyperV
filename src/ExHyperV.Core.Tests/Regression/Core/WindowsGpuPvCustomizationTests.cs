@@ -307,6 +307,72 @@ public sealed class WindowsGpuPvCustomizationTests
     };
 
     [TestMethod]
+    public void DriverClosure_PackageInventoryUsesDeclaredPathsEvenForLogs()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(root.FullName, "sample.inf"), """
+                [Version]
+                Signature="$Windows NT$"
+                CatalogFile.NTamd64=sample.cat
+                [SourceDisksNames.amd64]
+                1="disk",,,.\data
+                [SourceDisksFiles]
+                keep.log=1,subdir
+                [SourceDisksFiles.amd64]
+                library.dll=1
+                """);
+            string[] expected = ["sample.inf", "sample.cat", @"DATA\subdir\keep.log", @"data\library.dll"];
+            var selected = GpuDriverPackageInventory.Select(root.FullName,
+                [.. expected, @"history\keep.log", @"data\session.bin", "sample.pnf"]);
+            Assert.IsNotNull(selected);
+            Assert.IsTrue(selected.SetEquals(expected));
+
+            var owner = OfflinePlan(root.FullName, "selected");
+            var plan = EmptyMergedPlan() with
+            {
+                FilePromotions =
+                [
+                    new(owner, new(@"runtime\module.dll", "renamed.dll", "System32")),
+                    new(owner, new("component.dll", "component.dll", "System32")),
+                    new(owner, new("foreign.dll", "foreign.dll", "System32", PreferredPackageNames: ["other"]))
+                ]
+            };
+            var required = GpuDriverPackageInventory.RequiredSources(plan, root.FullName, "selected");
+            string[] referenced = [@"runtime\module.dll", @"data\component.dll"];
+            var withReferences = GpuDriverPackageInventory.Select(root.FullName,
+                [.. expected, .. referenced, @"history\module.dll", "foreign.dll", "session.bin"], required);
+            Assert.IsNotNull(withReferences);
+            Assert.IsTrue(withReferences.SetEquals([.. expected, .. referenced]));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [TestMethod]
+    [DataRow("catalog.cat", @"renamed\driver.dll")]
+    [DataRow("other.cat", "driver.dll")]
+    public void DriverClosure_UncertainPackageInventoryKeepsSelectedPackage(string catalog, string file)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(root.FullName, "sample.inf"), """
+                [Version]
+                Signature="$Windows NT$"
+                CatalogFile=catalog.cat
+                [SourceDisksNames]
+                1="disk"
+                [SourceDisksFiles]
+                driver.dll=1
+                additional.dll=1
+                """);
+            Assert.IsNull(GpuDriverPackageInventory.Select(root.FullName, ["sample.inf", catalog, file, "additional.dll"]));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [TestMethod]
     public void DriverClosure_OfflineSinglePackage_SelectsOnlyPrimary()
     {
         string root = CreateTempDirectory();

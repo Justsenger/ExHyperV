@@ -757,7 +757,8 @@ namespace ExHyperV.Services
             {
                 string source = Path.Combine(hostFileRepository, packageName);
                 string destination = Path.Combine(guestFileRepository, packageName);
-                await CopyDirectoryTreeAsync(context.Volume, source, destination, readOnly: true);
+                var references = GpuDriverPackageInventory.RequiredSources(mergedPlan, hostFileRepository, packageName);
+                await CopyDirectoryTreeAsync(context.Volume, source, destination, readOnly: true, packageSources: references, log: log);
             }
         }
 
@@ -766,7 +767,8 @@ namespace ExHyperV.Services
             string sourceDirectory,
             string destinationDirectory,
             bool readOnly = false,
-            Func<string, bool>? shouldSkipSubdirectory = null) =>
+            IEnumerable<string>? packageSources = null,
+            Action<string>? log = null) =>
             Task.Run(() =>
             {
                 string sourceRoot = Path.GetFullPath(sourceDirectory);
@@ -785,7 +787,7 @@ namespace ExHyperV.Services
                 while (pendingDirs.Count > 0)
                 {
                     var (currentSource, currentDestination) = pendingDirs.Pop();
-                    using var directory = volume.PinDirectory(currentDestination, create: true);
+                    using var directory = packageSources == null ? volume.PinDirectory(currentDestination, create: true) : null;
 
                     foreach (FileInfo fileInfo in new DirectoryInfo(currentSource).EnumerateFiles())
                     {
@@ -800,10 +802,20 @@ namespace ExHyperV.Services
                         var info = new DirectoryInfo(subDir);
                         if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
                             continue;
-                        string relSubDir = Path.GetRelativePath(sourceRoot, subDir);
-                        if (shouldSkipSubdirectory?.Invoke(relSubDir) == true)
-                            continue;
                         pendingDirs.Push((subDir, Path.Combine(currentDestination, info.Name)));
+                    }
+                }
+
+                if (packageSources != null)
+                {
+                    string Relative(string file) => Path.GetRelativePath(sourceRoot, file);
+                    var inventory = GpuDriverPackageInventory.Select(sourceRoot, filesToCopy.Select(f => Relative(f.Source)), packageSources);
+                    if (inventory == null)
+                        log?.Invoke($"[GPU DriverStore] {rootInfo.Name}: no reliable file list, retaining selected package");
+                    else
+                    {
+                        int skipped = filesToCopy.RemoveAll(f => !inventory.Contains(Relative(f.Source)));
+                        log?.Invoke($"[GPU DriverStore] {rootInfo.Name}: selected={filesToCopy.Count}, skipped={skipped}");
                     }
                 }
 
