@@ -607,12 +607,7 @@ internal sealed record GpuOpenClIcdSpec(
 internal sealed record GpuNvidiaNgxSpec(
     string PrimaryPackageName,
     string GuestPackagePath,
-    IReadOnlyList<string> VerifiedHostDllNames,
-    IReadOnlyList<string>? OptionalBuiltinDllNames = null)
-{
-    internal IReadOnlyList<string> OptionalBuiltinDllNamesOrEmpty =>
-        OptionalBuiltinDllNames ?? Array.Empty<string>();
-}
+    IReadOnlyList<string> VerifiedHostDllNames);
 
 internal sealed record GpuNvidiaDrsSpec(
     string PrimaryPackageName,

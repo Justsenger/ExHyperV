@@ -2985,14 +2985,14 @@ public sealed class WindowsGpuPvCustomizationTests
     }
 
     [TestMethod]
-    public void NvidiaProfile_SupportsNestedOptix_InfWitnessedStandaloneLegacyOptix_AndOptionalNgxBuiltins()
+    public void NvidiaProfile_PreservesOptixLoaderContractAndDoesNotPromoteOptionalNgxToolsByName()
     {
         string tempRoot = CreateTempDirectory();
         try
         {
             string repo = Path.Combine(tempRoot, "FileRepository");
 
-            // 1. Nested nvoptix.dll + nvoptix.bin + nested nvdirectsr.dll + nvngx_dlssd.dll separated into OptionalBuiltinDllNames.
+            // Loading OptiX requires the pair. The presence of an optional NVIDIA tool does not declare a System32 destination.
             string nestedPkg = "nv_dispi.inf_amd64_nestedrt01";
             string nestedDir = Path.Combine(repo, nestedPkg);
             Directory.CreateDirectory(Path.Combine(nestedDir, "optix"));
@@ -3002,6 +3002,7 @@ public sealed class WindowsGpuPvCustomizationTests
             File.WriteAllBytes(Path.Combine(nestedDir, "optix", "nvoptix.bin"), new byte[] { 0x4F, 0x50, 0x54, 0x58 });
             File.WriteAllBytes(Path.Combine(nestedDir, "tools", "nvptxJitCompiler64.dll"), MakePeBinary(0x8664));
             File.WriteAllBytes(Path.Combine(nestedDir, "tools", "nvdirectsr.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(nestedDir, "tools", "nvngx_update.exe"), MakePeBinary(0x8664));
             File.WriteAllBytes(Path.Combine(nestedDir, "_nvngx.dll"), MakePeBinary(0x8664));
             File.WriteAllBytes(Path.Combine(nestedDir, "ngx-builtins", "nvngx_dlssd.dll"), MakePeBinary(0x8664));
             File.WriteAllBytes(Path.Combine(nestedDir, "nvngx_dlssg.dll"), MakePeBinary(0x8664));
@@ -3024,12 +3025,9 @@ public sealed class WindowsGpuPvCustomizationTests
                 r.TargetName == "nvoptix.bin" && r.SourceName.Equals(@"optix\nvoptix.bin", StringComparison.OrdinalIgnoreCase) && r.RequirePreferredPackage));
             Assert.IsTrue(nestedResult.VendorFileRules.Any(r =>
                 r.TargetName == "nvptxJitCompiler64.dll" && r.SourceName.Equals(@"tools\nvptxJitCompiler64.dll", StringComparison.OrdinalIgnoreCase)));
-            Assert.IsTrue(nestedResult.VendorFileRules.Any(r =>
-                r.TargetName == "nvdirectsr.dll" && r.SourceName.Equals(@"tools\nvdirectsr.dll", StringComparison.OrdinalIgnoreCase)));
+            Assert.IsFalse(nestedResult.VendorFileRules.Any(r => r.TargetName is "nvdirectsr.dll" or "nvngx_update.exe" or "nvngx_dlssd.dll" or "nvngx_dlssg.dll"));
             Assert.IsNotNull(nestedResult.NvidiaNgxSpec);
             CollectionAssert.AreEquivalent(new[] { "_nvngx.dll" }, nestedResult.NvidiaNgxSpec.VerifiedHostDllNames.ToList());
-            CollectionAssert.Contains(nestedResult.NvidiaNgxSpec.OptionalBuiltinDllNamesOrEmpty.ToList(), @"ngx-builtins\nvngx_dlssd.dll");
-            CollectionAssert.Contains(nestedResult.NvidiaNgxSpec.OptionalBuiltinDllNamesOrEmpty.ToList(), "nvngx_dlssg.dll");
 
             // 2. Legacy pre-R512 monolithic nvoptix.dll witnessed by INF (mentions nvoptix.dll, NOT nvoptix.bin) -> promoted.
             string legacyPkg = "nv_dispi.inf_amd64_legacy472";

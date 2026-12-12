@@ -452,31 +452,6 @@ namespace ExHyperV.Services
                             }
                         });
 
-                        if (ngxFilesVerifiedInGuest && mergedPlan.NvidiaNgxSpec.OptionalBuiltinDllNamesOrEmpty.Count > 0)
-                        {
-                            int presentBuiltins = 0;
-                            foreach (string rel in mergedPlan.NvidiaNgxSpec.OptionalBuiltinDllNamesOrEmpty)
-                            {
-                                string guestBuiltin = Path.Combine(guestPkgDir, rel);
-                                if (!File.Exists(guestBuiltin)) continue;
-                                try
-                                {
-                                    using (volume.PinFile(guestBuiltin))
-                                    {
-                                        presentBuiltins++;
-                                    }
-                                }
-                                catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
-                                {
-                                    Log($"[GPU Optional] NGX optional snippet verification skipped ({rel}): {ex.Message}");
-                                }
-                            }
-                            if (presentBuiltins > 0)
-                            {
-                                Log($"[GPU NGX] Verified {presentBuiltins}/{mergedPlan.NvidiaNgxSpec.OptionalBuiltinDllNamesOrEmpty.Count} optional driver-bundled NGX feature snippet(s).");
-                            }
-                        }
-
                         if (ngxFilesVerifiedInGuest)
                         {
                             try

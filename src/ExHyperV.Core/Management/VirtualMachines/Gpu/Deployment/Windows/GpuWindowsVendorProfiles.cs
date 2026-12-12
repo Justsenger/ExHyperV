@@ -228,78 +228,11 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
             }
         }
 
-        // Track optional driver-bundled NGX feature snippets separately so a missing optional snippet
-        // never blocks core HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore registration.
-        var ngxOptionalBuiltins = new List<string>();
-        if (ngxVerifiedCoreDlls.Count > 0)
-        {
-            foreach ((string preferredRel, string fileName) in new[]
-            {
-                (@"ngx-builtins\nvngx_dlssd.dll", "nvngx_dlssd.dll"),
-                ("nvngx_dlss.dll", "nvngx_dlss.dll"),
-                ("nvngxdlss.dll", "nvngxdlss.dll"),
-                ("nvngx_dlssg.dll", "nvngx_dlssg.dll")
-            })
-            {
-                bool foundBuiltin =
-                    GpuWindowsHostCollector.TryResolvePackageRelativeFile(
-                        packagePlan.PrimaryPackageName,
-                        preferredRel,
-                        packagePlan,
-                        requirePeBinary: true,
-                        out VerifiedPackageFile builtinFile) ||
-                    GpuWindowsHostCollector.TryFindPackageFile(
-                        packagePlan.PrimaryPackageName,
-                        fileName,
-                        packagePlan,
-                        requirePeBinary: true,
-                        out builtinFile);
-
-                if (foundBuiltin &&
-                    builtinFile.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X &&
-                    !ngxOptionalBuiltins.Contains(builtinFile.PackageRelativePath, StringComparer.OrdinalIgnoreCase))
-                {
-                    ngxOptionalBuiltins.Add(builtinFile.PackageRelativePath);
-                }
-            }
-        }
-
-        foreach (string optionalNgxTool in new[] { "nvngx_update.exe", "nvdirectsr.dll" })
-        {
-            bool foundTool =
-                GpuWindowsHostCollector.TryResolvePackageRelativeFile(
-                    packagePlan.PrimaryPackageName,
-                    optionalNgxTool,
-                    packagePlan,
-                    requirePeBinary: true,
-                    out VerifiedPackageFile toolFile) ||
-                GpuWindowsHostCollector.TryFindPackageFile(
-                    packagePlan.PrimaryPackageName,
-                    optionalNgxTool,
-                    packagePlan,
-                    requirePeBinary: true,
-                    out toolFile);
-
-            if (foundTool &&
-                toolFile.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
-            {
-                vendorRules.Add(new GpuFilePromotionRule(
-                    toolFile.PackageRelativePath,
-                    optionalNgxTool,
-                    "System32",
-                    GpuFilePromotionMode.WhenNewer,
-                    packagePlan.PrimaryPackageNames,
-                    RequirePreferredPackage: true,
-                    AllowAbsentInPackage: true));
-            }
-        }
-
         GpuNvidiaNgxSpec? ngxSpec = ngxVerifiedCoreDlls.Count > 0
             ? new GpuNvidiaNgxSpec(
                 packagePlan.PrimaryPackageName,
                 $@"C:\Windows\System32\HostDriverStore\FileRepository\{packagePlan.PrimaryPackageName}",
-                ngxVerifiedCoreDlls,
-                ngxOptionalBuiltins)
+                ngxVerifiedCoreDlls)
             : null;
 
         GpuNvidiaDrsSpec? drsSpec = GpuWindowsHostCollector.TryResolvePackageRelativeFile(
