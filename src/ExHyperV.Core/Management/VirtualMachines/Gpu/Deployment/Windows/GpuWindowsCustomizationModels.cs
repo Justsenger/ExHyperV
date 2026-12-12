@@ -595,7 +595,8 @@ internal sealed record GpuVulkanManifestSpec(
     PeBinaryArchitecture BinaryArchitecture,
     bool IsDriverIcd,
     bool IsImplicitLayer,
-    bool IsVulkanSc = false);
+    bool IsVulkanSc = false,
+    bool AdapterOnly = false);
 
 internal sealed record GpuOpenClIcdSpec(
     GpuRegistryView View,

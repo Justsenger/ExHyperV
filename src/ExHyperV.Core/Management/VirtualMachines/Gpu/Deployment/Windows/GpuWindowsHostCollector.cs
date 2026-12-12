@@ -761,7 +761,7 @@ internal static class GpuWindowsHostCollector
                 valueName is "VulkanDriverName" or "VulkanDriverNameWow") continue;
             foreach (string candidate in ReadStringOrMultiStringValues(adapterKey, valueName))
             {
-                TryAddVerifiedVulkanManifest(candidate, view, packagePlan, vulkanMap, disabledKeys, isVulkanSc);
+                TryAddVerifiedVulkanManifest(candidate, view, packagePlan, vulkanMap, disabledKeys, isVulkanSc, adapterOnly: true);
             }
         }
 
@@ -949,7 +949,8 @@ internal static class GpuWindowsHostCollector
         GpuDriverPackagePlan packagePlan,
         Dictionary<string, GpuVulkanManifestSpec> vulkanMap,
         ISet<string>? disabledKeys = null,
-        bool isVulkanSc = false)
+        bool isVulkanSc = false,
+        bool adapterOnly = false)
     {
         if (!rawJsonPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
             return;
@@ -984,7 +985,8 @@ internal static class GpuWindowsHostCollector
             {
                 IsDriverIcd = isVulkanSc ? false : (existing.IsDriverIcd || isDriver),
                 IsImplicitLayer = isVulkanSc ? false : (existing.IsImplicitLayer || isImplicitLayer),
-                IsVulkanSc = existing.IsVulkanSc || isVulkanSc
+                IsVulkanSc = existing.IsVulkanSc || isVulkanSc,
+                AdapterOnly = existing.AdapterOnly && adapterOnly
             };
         }
         else
@@ -997,7 +999,8 @@ internal static class GpuWindowsHostCollector
                 binaryArch,
                 isVulkanSc ? false : isDriver,
                 isVulkanSc ? false : isImplicitLayer,
-                isVulkanSc);
+                isVulkanSc,
+                adapterOnly);
         }
     }
 

@@ -179,7 +179,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                     {
                         IsDriverIcd = vk.IsVulkanSc ? false : (prevVk.IsDriverIcd || vk.IsDriverIcd),
                         IsImplicitLayer = vk.IsVulkanSc ? false : (prevVk.IsImplicitLayer || vk.IsImplicitLayer),
-                        IsVulkanSc = prevVk.IsVulkanSc || vk.IsVulkanSc
+                        IsVulkanSc = prevVk.IsVulkanSc || vk.IsVulkanSc,
+                        AdapterOnly = prevVk.AdapterOnly && vk.AdapterOnly
                     };
                 }
                 else

@@ -1125,7 +1125,10 @@ public sealed class WindowsGpuPvCustomizationTests
                         new[]
                         {
                             new GpuVulkanManifestSpec(GpuRegistryView.Native64, "nv", "nv-vk64.json", @"C:\Nvidia\nv-vk64.json", PeBinaryArchitecture.X64, IsDriverIcd: true, IsImplicitLayer: true),
-                            new GpuVulkanManifestSpec(GpuRegistryView.Wow64X86, "nv", "nv-vk32.json", @"C:\Nvidia\nv-vk32.json", PeBinaryArchitecture.X86, IsDriverIcd: true, IsImplicitLayer: false)
+                            new GpuVulkanManifestSpec(GpuRegistryView.Wow64X86, "nv", "nv-vk32.json", @"C:\Nvidia\nv-vk32.json", PeBinaryArchitecture.X86, IsDriverIcd: true, IsImplicitLayer: false),
+                            new GpuVulkanManifestSpec(GpuRegistryView.Native64, "pkg", "display.json",
+                                @"C:\Windows\System32\HostDriverStore\FileRepository\pkg\display.json", PeBinaryArchitecture.X64,
+                                IsDriverIcd: true, IsImplicitLayer: true, AdapterOnly: true)
                         },
                         new[]
                         {
@@ -1154,8 +1157,13 @@ public sealed class WindowsGpuPvCustomizationTests
                         {
                             hwMftPre.SetValue("EnableEncoders", 0, RegistryValueKind.DWord); // Explicit user 0 must be preserved!
                         }
+                        const string deviceJson = @"C:\Windows\System32\HostDriverStore\FileRepository\pkg\display.json";
+                        using (var layers = softRoot.CreateSubKey(@"Khronos\Vulkan\ImplicitLayers", writable: true)!)
+                            layers.SetValue(deviceJson, 1, RegistryValueKind.DWord);
                         using (var vkPre = softRoot.CreateSubKey(@"Khronos\Vulkan\Drivers", writable: true)!)
                         {
+                            vkPre.SetValue(deviceJson, 0, RegistryValueKind.DWord);
+                            vkPre.SetValue(@"C:\Other\display.json", 0, RegistryValueKind.DWord);
                             vkPre.SetValue(@"C:\Nvidia\nv-vk64.json", 1, RegistryValueKind.DWord); // Disabled user flag=1 must be preserved!
                         }
 
@@ -1181,6 +1189,10 @@ public sealed class WindowsGpuPvCustomizationTests
 
                         // Disabled Vulkan ICD DWORD=1 preserved; 32-bit Khronos under Wow6432Node\Khronos.
                         using var vk64 = softRoot.OpenSubKey(@"Khronos\Vulkan\Drivers")!;
+                        Assert.IsNull(vk64.GetValue(deviceJson));
+                        Assert.AreEqual(0, vk64.GetValue(@"C:\Other\display.json"));
+                        using var layersAfter = softRoot.OpenSubKey(@"Khronos\Vulkan\ImplicitLayers")!;
+                        Assert.AreEqual(1, layersAfter.GetValue(deviceJson));
                         Assert.AreEqual(1, vk64.GetValue(@"C:\Nvidia\nv-vk64.json"));
                         using var vk32 = softRoot.OpenSubKey(@"Wow6432Node\Khronos\Vulkan\Drivers")!;
                         Assert.AreEqual(0, vk32.GetValue(@"C:\Nvidia\nv-vk32.json"));
@@ -2731,6 +2743,11 @@ public sealed class WindowsGpuPvCustomizationTests
             GpuWindowsHostCollector.CollectKhronosFromDisplayClassKey(adapter, plan, vkMap, oclMap);
             Assert.AreEqual(2, vkMap.Count, "Regular Vulkan and VulkanSC must occupy distinct keyspace entries.");
             Assert.IsTrue(vkMap.Values.Any(v => !v.IsVulkanSc && v.IsDriverIcd));
+            Assert.IsTrue(vkMap.Values.Single(v => !v.IsVulkanSc).AdapterOnly);
+            using (var software = root.CreateSubKey(@"Khronos\Vulkan\Drivers"))
+                software.SetValue(vkScJson, 0, RegistryValueKind.DWord);
+            GpuWindowsHostCollector.CollectKhronosFromSoftwareKey(root, "Khronos", GpuRegistryView.Native64, plan, vkMap, oclMap);
+            Assert.IsFalse(vkMap.Values.Single(v => !v.IsVulkanSc).AdapterOnly);
             Assert.IsTrue(vkMap.Values.Any(v => v.IsVulkanSc && !v.IsDriverIcd));
 
             // Intel UMD guard: Hyper-V Video slot 0000 must NOT receive UserModeDriverName, while vrd.inf slot 0001 MUST receive it!
