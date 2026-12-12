@@ -11,6 +11,8 @@ internal static class L10n
     private static readonly ResourceManager Manager = new("ExHyperV.App.Localization.Strings", typeof(L10n).Assembly);
 
     internal static string CurrentPreference { get; private set; } = "system";
+    internal static CultureInfo UiCulture => uiCulture;
+    internal static bool IsChinese => uiCulture.TwoLetterISOLanguageName.Equals("zh", StringComparison.OrdinalIgnoreCase);
     internal static event EventHandler? LanguageChanged;
     private static CultureInfo uiCulture = InitialUiCulture;
 
@@ -26,7 +28,7 @@ internal static class L10n
             _ => ResolveSystemCulture()
         };
         CultureInfo.DefaultThreadCurrentUICulture = uiCulture;
-        CultureInfo.CurrentUICulture = uiCulture;
+        ExHyperV.Properties.Resources.Culture = uiCulture;
         if (changed) LanguageChanged?.Invoke(null, EventArgs.Empty);
     }
 

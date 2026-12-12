@@ -75,7 +75,8 @@ public sealed partial class MainWindow : Window
 
     private void ApplyNavigationLocalization()
     {
-        Root.Language = System.Globalization.CultureInfo.DefaultThreadCurrentUICulture?.Name ?? "en-US";
+        App.SyncWinUiLanguageOverride();
+        Root.Language = L10n.UiCulture.Name;
         NavVirtualMachines.Content = L10n.Get("Nav_VirtualMachines");
         NavHost.Content = L10n.Get("Nav_Host");
         NavSettings.Content = L10n.Get("Nav_Settings");
@@ -83,6 +84,7 @@ public sealed partial class MainWindow : Window
 
     private void OnLanguageChanged(object? sender, EventArgs args)
     {
+        ((App)Application.Current).HostInventory.InvalidateAll();
         ApplyNavigationLocalization();
         ShellNotice.Hide();
         pages.Clear();

@@ -433,4 +433,72 @@ public sealed class AppStructureTests
             && hostPage.Contains("throw new OperationCanceledException()", StringComparison.Ordinal),
             "HostPage.PrepareCloseAsync must prompt for confirmation and cancel close when user declines.");
     }
+
+    [TestMethod]
+    public async Task ApplyLanguage_SyncsCoreResourcesAcrossAsyncSwitchAndBackgroundThreads()
+    {
+        var previousDefaultUi = System.Globalization.CultureInfo.DefaultThreadCurrentUICulture;
+        var previousResourceCulture = ExHyperV.Properties.Resources.Culture;
+        string previousPref = L10n.CurrentPreference;
+        try
+        {
+            L10n.ApplyLanguage("zh-CN");
+            Assert.AreEqual("当前", ExHyperV.Properties.Resources.VmCheckpointService_NodeLabelCurrent);
+            Assert.AreEqual("宿主机硬件不支持嵌套隔离",
+                CoreMessageResolver.ResolveConditionReason(VmModificationCondition.RequiresHardwareIsolation()));
+
+            // Simulate SettingsPage.OnLanguageChanged (async method whose AsyncLocal mutations do not flow back).
+            await Task.Run(async () =>
+            {
+                await Task.Yield();
+                L10n.ApplyLanguage("en");
+            });
+
+            Assert.AreEqual("en-US", L10n.UiCulture.Name);
+            Assert.AreEqual("en-US", ExHyperV.Properties.Resources.Culture?.Name);
+            Assert.AreEqual("Current", ExHyperV.Properties.Resources.VmCheckpointService_NodeLabelCurrent);
+            Assert.AreEqual("Origin", ExHyperV.Properties.Resources.VmCheckpointService_NodeLabelOrigin);
+            Assert.AreEqual("Host lacks hardware isolation support.",
+                CoreMessageResolver.ResolveConditionReason(VmModificationCondition.RequiresHardwareIsolation()));
+            Assert.AreEqual("Supported on Generation 2 VMs only", ExHyperV.Properties.SR.Common_Gen2VmOnly);
+
+            var bgResults = await Task.Run(() => (
+                Current: ExHyperV.Properties.Resources.VmCheckpointService_NodeLabelCurrent,
+                Reason: CoreMessageResolver.ResolveConditionReason(VmModificationCondition.RequiresHardwareIsolation()),
+                Sr: ExHyperV.Properties.SR.Common_Gen2VmOnly,
+                Boot: VmBootService.CreateGen1(1).Name,
+                Adapter: new VmNetworkAdapter().SwitchName,
+                Host: HostPcieService.GetAssignmentDisplayName(HostPcieService.HostKey)));
+            Assert.AreEqual("Current", bgResults.Current);
+            Assert.AreEqual("Host lacks hardware isolation support.", bgResults.Reason);
+            Assert.AreEqual("Supported on Generation 2 VMs only", bgResults.Sr);
+            Assert.AreEqual("Optical Drive", bgResults.Boot);
+            Assert.AreEqual("Disconnected", bgResults.Adapter);
+            Assert.AreEqual("Host", bgResults.Host);
+
+            // Switch back to Simplified Chinese asynchronously and verify all layers revert to zh-CN.
+            await Task.Run(async () =>
+            {
+                await Task.Yield();
+                L10n.ApplyLanguage("zh-CN");
+            });
+
+            Assert.AreEqual("zh-CN", L10n.UiCulture.Name);
+            Assert.IsTrue(L10n.IsChinese);
+            Assert.AreEqual("当前", ExHyperV.Properties.Resources.VmCheckpointService_NodeLabelCurrent);
+            Assert.AreEqual("初始状态", ExHyperV.Properties.Resources.VmCheckpointService_NodeLabelOrigin);
+            Assert.AreEqual("宿主机硬件不支持嵌套隔离",
+                CoreMessageResolver.ResolveConditionReason(VmModificationCondition.RequiresHardwareIsolation()));
+            Assert.AreEqual("仅第 2 代虚拟机支持", ExHyperV.Properties.SR.Common_Gen2VmOnly);
+            Assert.AreEqual("光驱", VmBootService.CreateGen1(1).Name);
+            Assert.AreEqual("未连接", new VmNetworkAdapter().SwitchName);
+            Assert.AreEqual("主机", HostPcieService.GetAssignmentDisplayName(HostPcieService.HostKey));
+        }
+        finally
+        {
+            L10n.ApplyLanguage(previousPref);
+            System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = previousDefaultUi;
+            ExHyperV.Properties.Resources.Culture = previousResourceCulture;
+        }
+    }
 }

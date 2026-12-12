@@ -10,46 +10,49 @@ internal sealed record AppPresentedError(string Summary, string Detail, string? 
 internal static class CoreMessageResolver
 {
     internal static string? ResolveConditionReason(VmModificationCondition condition) =>
-        CoreErrorPresenter.ResolveConditionReason(condition);
+        CoreErrorPresenter.ResolveConditionReason(condition, L10n.UiCulture);
 
     internal static string CombineActionReasons(string first, string second)
     {
-        if (string.IsNullOrWhiteSpace(first)) return CoreErrorPresenter.CleanDisplayText(second);
-        if (string.IsNullOrWhiteSpace(second)) return CoreErrorPresenter.CleanDisplayText(first);
-        return CoreErrorPresenter.CleanDisplayText(L10n.Format("Cond_CombinedTwoReasons", first, second));
+        if (string.IsNullOrWhiteSpace(first)) return CoreErrorPresenter.CleanDisplayText(second, L10n.UiCulture);
+        if (string.IsNullOrWhiteSpace(second)) return CoreErrorPresenter.CleanDisplayText(first, L10n.UiCulture);
+        return CoreErrorPresenter.CleanDisplayText(L10n.Format("Cond_CombinedTwoReasons", first, second), L10n.UiCulture);
     }
 
     private static AppPresentedError ToApp(PresentedError presented) =>
         new(presented.Summary, presented.Detail, presented.DiagnosticCode.ToString(), presented.ErrorKind);
 
     internal static AppPresentedError PresentError(BackendResult response) =>
-        ToApp(CoreErrorPresenter.Present(BackendMapping.ToCore(response)));
+        ToApp(CoreErrorPresenter.Present(BackendMapping.ToCore(response), L10n.UiCulture));
 
     internal static AppPresentedError PresentError<T>(BackendResult<T> response) =>
-        ToApp(CoreErrorPresenter.Present(BackendMapping.ToCore(response)));
+        ToApp(CoreErrorPresenter.Present(BackendMapping.ToCore(response), L10n.UiCulture));
 
     internal static AppPresentedError PresentError(ApiResponse response) =>
-        ToApp(CoreErrorPresenter.Present(response));
+        ToApp(CoreErrorPresenter.Present(response, L10n.UiCulture));
 
     internal static AppPresentedError PresentError<T>(ApiResponse<T> response) =>
-        ToApp(CoreErrorPresenter.Present(response));
+        ToApp(CoreErrorPresenter.Present(response, L10n.UiCulture));
 
     internal static AppPresentedError PresentException(Exception exception) =>
         exception is BackendOperationException operation
             ? PresentError(operation.Result)
-            : ToApp(CoreErrorPresenter.PresentException(exception));
+            : ToApp(CoreErrorPresenter.PresentException(exception, culture: L10n.UiCulture));
 
     internal static AppPresentedError PresentRaw(string? rawError, BackendErrorKind kind = BackendErrorKind.OperationFailed) =>
-        ToApp(CoreErrorPresenter.PresentRaw(rawError, (ApiErrorKind)kind));
+        ToApp(CoreErrorPresenter.PresentRaw(rawError, (ApiErrorKind)kind, culture: L10n.UiCulture));
 
     internal static AppPresentedError PresentRaw(string? rawError, ApiErrorKind kind) =>
-        ToApp(CoreErrorPresenter.PresentRaw(rawError, kind));
+        ToApp(CoreErrorPresenter.PresentRaw(rawError, kind, culture: L10n.UiCulture));
 
     internal static bool IsServiceUnavailable(int code, BackendErrorSource source, Exception? exception) =>
         CoreErrorClassifier.IsServiceUnavailable(code, (ApiErrorSource)source, exception);
 
     internal static string CleanDisplayText(string? text) =>
-        CoreErrorPresenter.CleanDisplayText(text);
+        CoreErrorPresenter.CleanDisplayText(text, L10n.UiCulture);
+
+    internal static string FormatWmiText(string? rawText) =>
+        CoreErrorPresenter.FormatWmiText(rawText, L10n.UiCulture);
 
     internal static string ResolveError(ApiResponse response) =>
         PresentError(response).Summary;

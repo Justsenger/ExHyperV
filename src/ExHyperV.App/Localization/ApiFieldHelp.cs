@@ -9,6 +9,7 @@ internal static class ApiFieldHelp
 
     internal static string? For(PropertyInfo property)
     {
+        if (!L10n.IsChinese) return null;
         string id = $"P:{property.DeclaringType!.FullName}.{property.Name}";
 #if DEBUG
         RecordDebugField(id);

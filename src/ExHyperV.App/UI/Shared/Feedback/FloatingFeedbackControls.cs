@@ -230,7 +230,7 @@ internal sealed partial class FloatingNoticeBanner : UserControl
         if (!string.IsNullOrWhiteSpace(detail))
         {
             cleanedSummary = CoreMessageResolver.CleanDisplayText(rawSummary);
-            string formattedDetail = ExHyperV.Tools.CoreErrorPresenter.FormatWmiText(detail);
+            string formattedDetail = CoreMessageResolver.FormatWmiText(detail);
             cleanedDetail = string.IsNullOrWhiteSpace(formattedDetail)
                 ? CoreMessageResolver.CleanDisplayText(detail)
                 : formattedDetail;

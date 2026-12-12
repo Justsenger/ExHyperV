@@ -60,6 +60,8 @@ public sealed partial class ConsoleFanoutTests
             app.MapGet("/fixture/view/{id:int}", async (int id) => Results.Content(BrowserPage.Replace("MEDIA_URL",
                 $"/ws/v2/console/{vm}?backend=RdpBasic&frameEncoding=h264&ticket={await issue(id)}"), "text/html")).AllowAnonymous();
             app.MapGet("/fixture/wire.js", () => Results.File(Path.Combine(AppContext.BaseDirectory, "console-wire.js"), "text/javascript")).AllowAnonymous();
+            foreach (string module in new[] { "i18n.js", "i18n-en.js", "i18n-core.g.js" })
+                app.MapGet("/fixture/" + module, () => Results.File(Path.Combine(AppContext.BaseDirectory, module), "text/javascript")).AllowAnonymous();
             app.MapPost("/fixture/result/{id:int}", (int id, JsonElement report) => { results[id].Writer.TryWrite(report); return Results.NoContent(); }).AllowAnonymous();
         });
         var a = await Login(host); var b = await Login(host);

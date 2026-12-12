@@ -5,9 +5,9 @@ export const WOW_CORE_METADATA = Object.freeze({
   "schemaVersion": 1,
   "uiSchemaSha256": "e6fca62ebb0a41eb98e453484f04b87a27e19707269bf5656b2560582fb1fadf",
   "tokenGlyphCount": 37,
-  "resxEntryCount": 4468,
+  "resxEntryCount": 4469,
   "overrideEntryCount": 55,
-  "coreDictCount": 1248
+  "coreDictCount": 1249
 });
 
 export const CORE_EN_DICT = Object.freeze({
@@ -49,6 +49,7 @@ export const CORE_EN_DICT = Object.freeze({
   "L3 \u7F13\u5B58\u8DEF\u6570": "L3 cache ways",
   "MAC \u5730\u5740": "MAC Address",
   "MMIO \u7A7A\u95F4": "MMIO Space",
+  "Microsoft UEFI \u8BC1\u4E66\u9881\u53D1\u673A\u6784": "Microsoft UEFI Certificate Authority",
   "NAT \u4EA4\u6362\u673A\u5F00\u542F VLAN \u540E\u65E0\u6CD5\u8BBF\u95EE\u5916\u7F51": "Enabling VLAN on a NAT switch blocks external network access",
   "NUMA \u8282\u70B9": "NUMA nodes",
   "NUMA \u8DE8\u8D8A": "NUMA Spanning",

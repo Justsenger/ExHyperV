@@ -83,7 +83,11 @@ public sealed partial class VmAddView
         foreach (string lang in edition.Languages)
         {
             string display;
-            try { display = CultureInfo.GetCultureInfo(lang).DisplayName; }
+            try
+            {
+                var culture = CultureInfo.GetCultureInfo(lang);
+                display = L10n.IsChinese ? culture.DisplayName : culture.EnglishName;
+            }
             catch (CultureNotFoundException) { display = lang; }
             languages.Items.Add(new ComboBoxItem { Content = display, Tag = lang });
         }

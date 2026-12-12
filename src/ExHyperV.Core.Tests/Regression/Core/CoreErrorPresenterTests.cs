@@ -108,6 +108,32 @@ public sealed class CoreErrorPresenterTests
         AssertNoForbiddenPunctuation(presented.Summary);
     }
 
+    [TestMethod]
+    public void Presenter_RespectsProcessResourceCultureWhenThreadCultureDiffers()
+    {
+        var previousResourceCulture = ExHyperV.Properties.Resources.Culture;
+        var previousThreadCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
+            ExHyperV.Properties.Resources.Culture = CultureInfo.GetCultureInfo("en-US");
+
+            string? reason = CoreErrorPresenter.ResolveConditionReason(ExHyperV.Models.VmModificationCondition.RequiresHardwareIsolation());
+            Assert.AreEqual("Host lacks hardware isolation support.", reason);
+
+            var response = ApiResponse.Fail(TriggerBatteryWmiError, 32768, ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed)
+                .WithDiagnostic(CoreErrorCode.MethodFailed, TriggerBatteryWmiError);
+            var presented = CoreErrorPresenter.Present(response);
+            Assert.IsFalse(CoreErrorPresenter.ContainsCjkWhenNonChinese(presented.Summary, CultureInfo.GetCultureInfo("en-US")));
+            Assert.IsFalse(CoreErrorPresenter.ContainsCjkWhenNonChinese(presented.Detail, CultureInfo.GetCultureInfo("en-US")));
+        }
+        finally
+        {
+            ExHyperV.Properties.Resources.Culture = previousResourceCulture;
+            CultureInfo.CurrentUICulture = previousThreadCulture;
+        }
+    }
+
     private static void AssertNoForbiddenPunctuation(string text)
     {
         Assert.IsFalse(text.Contains(';'), $"Found ASCII semicolon in: {text}");

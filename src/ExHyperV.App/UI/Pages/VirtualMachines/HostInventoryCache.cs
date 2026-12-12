@@ -66,6 +66,15 @@ internal sealed class HostInventoryCache
     public Task PreloadSwitchIovCapacities(CancellationToken token = default) => GetSwitchIovCapacitiesAsync(false, token);
     public void InvalidateSwitchIovCapacities() => Current.SwitchIovCapacities.Invalidate();
 
+    public void InvalidateAll()
+    {
+        var current = Current;
+        current.Pcie.Invalidate();
+        current.Gpus.Invalidate();
+        current.Switches.Invalidate();
+        current.SwitchIovCapacities.Invalidate();
+    }
+
     private static async Task<PcieInventory> ReadPcieAsync(IHyperVBackend backend)
     {
         var host = await CacheRead.DataAsync(backend.Host.GetPCIeInfoAsync());

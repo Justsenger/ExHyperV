@@ -77,7 +77,6 @@ export const WOW_ONLY_EN_DICT = Object.freeze({
   "Microsoft Hyper-V 网络适配器 #1 — Intel(R) Ethernet Controller (3) I226-V": "Microsoft Hyper-V Network Adapter #1 — Intel(R) Ethernet Controller (3) I226-V",
   "Microsoft Hyper-V 网络适配器 #2 — Mellanox ConnectX-6 Lx 25GbE SFP28 存储专网": "Microsoft Hyper-V Network Adapter #2 — Mellanox ConnectX-6 Lx 25GbE SFP28 Storage Network",
   "Microsoft Hyper-V 网络适配器 #3 — Tailscale WireGuard Overlay Tunnel Adapter": "Microsoft Hyper-V Network Adapter #3 — Tailscale WireGuard Overlay Tunnel Adapter",
-  "Microsoft UEFI 证书颁发机构": "Microsoft UEFI Certificate Authority",
   "Microsoft 基本显示适配器": "Microsoft Basic Display Adapter",
   "NAT 共享口": "NAT shared port",
   "NAT 口": "NAT port",

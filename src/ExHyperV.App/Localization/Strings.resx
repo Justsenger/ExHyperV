@@ -4027,6 +4027,8 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Wizard_Nested" xml:space="preserve"><value>Nested virtualization</value></data>
   <data name="Wizard_Snapshots" xml:space="preserve"><value>Snapshots</value></data>
   <data name="Wizard_Template" xml:space="preserve"><value>Secure Boot template</value></data>
+  <data name="Wizard_Template_UefiCa" xml:space="preserve"><value>Microsoft UEFI Certificate Authority</value></data>
+  <data name="Wizard_Template_OpenSourceShielded" xml:space="preserve"><value>Open Source Shielded VM</value></data>
   <data name="Wizard_EmptyDisk" xml:space="preserve"><value>No disk for now</value></data>
   <data name="Wizard_OsIcon" xml:space="preserve"><value>Choose OS icon</value></data>
   <data name="Wizard_Default" xml:space="preserve"><value>Host default</value></data>

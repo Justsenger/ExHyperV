@@ -188,7 +188,7 @@ internal static class CoreErrorPresenter
         CultureInfo? culture = null,
         ApiErrorSource source = ApiErrorSource.None)
     {
-        var uiCulture = culture ?? CultureInfo.CurrentUICulture;
+        var uiCulture = culture ?? R.Culture ?? CultureInfo.CurrentUICulture;
         var previousCulture = CultureInfo.CurrentUICulture;
         bool switched = !uiCulture.Equals(previousCulture);
         if (switched)
@@ -286,7 +286,7 @@ internal static class CoreErrorPresenter
     public static string? ResolveConditionReason(VmModificationCondition condition, CultureInfo? culture = null)
     {
         if (condition.CanModify) return null;
-        var uiCulture = culture ?? CultureInfo.CurrentUICulture;
+        var uiCulture = culture ?? R.Culture ?? CultureInfo.CurrentUICulture;
         var previousCulture = CultureInfo.CurrentUICulture;
         bool switched = !uiCulture.Equals(previousCulture);
         if (switched)
@@ -312,7 +312,7 @@ internal static class CoreErrorPresenter
     public static string FormatWmiText(string? rawText, CultureInfo? culture = null)
     {
         if (string.IsNullOrWhiteSpace(rawText)) return string.Empty;
-        var uiCulture = culture ?? CultureInfo.CurrentUICulture;
+        var uiCulture = culture ?? R.Culture ?? CultureInfo.CurrentUICulture;
         var lines = FormatWmiLines(rawText, uiCulture);
         if (lines.Count == 0)
             return CleanDisplayText(rawText.Trim(), uiCulture);
@@ -322,7 +322,7 @@ internal static class CoreErrorPresenter
     public static string CleanDisplayText(string? text, CultureInfo? culture = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return string.Empty;
-        bool isZh = IsChineseCulture(culture ?? CultureInfo.CurrentUICulture);
+        bool isZh = IsChineseCulture(culture ?? R.Culture ?? CultureInfo.CurrentUICulture);
         char comma = isZh ? '\uff0c' : ',';
         return text
             .Replace('\u003b', comma)
@@ -334,7 +334,7 @@ internal static class CoreErrorPresenter
     internal static bool ContainsCjkWhenNonChinese(string? text, CultureInfo? culture = null)
     {
         if (string.IsNullOrEmpty(text)) return false;
-        if (IsChineseCulture(culture ?? CultureInfo.CurrentUICulture))
+        if (IsChineseCulture(culture ?? R.Culture ?? CultureInfo.CurrentUICulture))
             return false;
         foreach (char ch in text)
         {

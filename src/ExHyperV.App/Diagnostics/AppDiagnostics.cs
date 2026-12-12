@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.Services;
 using ExHyperV.Tools;
@@ -69,7 +70,7 @@ internal static class AppDiagnostics
         }
         return $"appVersion={typeof(App).Assembly.GetName().Version} coreVersion={typeof(ApiResponse).Assembly.GetName().Version}" +
             $" windowsBuild={Environment.OSVersion.Version} osArchitecture={RuntimeInformation.OSArchitecture} processArchitecture={RuntimeInformation.ProcessArchitecture}" +
-            $" administrator={admin} language={CultureInfo.CurrentUICulture.Name} logging={settings.LoggingEnabled} verbose={settings.VerboseDiagnostics}" +
+            $" administrator={admin} language={L10n.UiCulture.Name} logging={settings.LoggingEnabled} verbose={settings.VerboseDiagnostics}" +
             $" theme={settings.Theme} accentEnabled={settings.AccentEnabled} autoOpenConsole={settings.AutoOpenConsole} powerAction={AppearanceSettings.NormalizePowerAction(settings.DefaultPowerAction)}";
     }
 

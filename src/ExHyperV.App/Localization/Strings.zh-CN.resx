@@ -4028,6 +4028,8 @@
   <data name="Wizard_Nested" xml:space="preserve"><value>嵌套虚拟化</value></data>
   <data name="Wizard_Snapshots" xml:space="preserve"><value>快照</value></data>
   <data name="Wizard_Template" xml:space="preserve"><value>安全启动模板</value></data>
+  <data name="Wizard_Template_UefiCa" xml:space="preserve"><value>Microsoft UEFI 证书颁发机构</value></data>
+  <data name="Wizard_Template_OpenSourceShielded" xml:space="preserve"><value>受防护的开源 VM</value></data>
   <data name="Wizard_EmptyDisk" xml:space="preserve"><value>暂不添加磁盘</value></data>
   <data name="Wizard_OsIcon" xml:space="preserve"><value>选择系统图标</value></data>
   <data name="Wizard_Default" xml:space="preserve"><value>宿主机默认</value></data>

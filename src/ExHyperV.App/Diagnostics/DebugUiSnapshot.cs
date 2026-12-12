@@ -991,7 +991,7 @@ internal static partial class DebugUiSnapshot
         using var stream = File.Create(catalogPath);
         using var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
         writer.WriteStartObject();
-        writer.WriteString("culture", CultureInfo.CurrentUICulture.Name);
+        writer.WriteString("culture", L10n.UiCulture.Name);
         writer.WritePropertyName("strings");
         writer.WriteStartObject();
         foreach (var (k, v) in L10n.DumpAllForDebug())

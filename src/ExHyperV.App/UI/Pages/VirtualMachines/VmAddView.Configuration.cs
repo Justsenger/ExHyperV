@@ -34,6 +34,7 @@ public sealed partial class VmAddView
     private const string DefaultVmDirectory = @"C:\Hyper-V";
     private static readonly Guid WindowsTemplateId = new("1734c6e8-3154-4dda-ba5f-a874cc483422");
     private static readonly Guid UefiCaTemplateId = new("272e7447-90a4-4563-a4b9-8e4ab00526ce");
+    private static readonly Guid OpenSourceShieldedTemplateId = new("4292ae2b-ee2c-42b5-a969-dd8f8689f6f3");
     private FrameworkElement firmwareRow = null!, diffField = null!, modeField = null!, fixedField = null!;
     private string osType = "Windows", createError = "", creationName = "";
     private bool allowInstall, templateEdited, memoryEdited, populating, hostIsolation, loadingOptions, optionsLoaded;
@@ -252,7 +253,7 @@ public sealed partial class VmAddView
         else Warn(CoreMessageResolver.ResolveError(options));
         if (available.HasData)
         {
-            foreach (var t in available.Data) templates.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Id });
+            foreach (var t in available.Data) templates.Items.Add(new ComboBoxItem { Content = FormatSecureBootTemplateName(t.Id, t.Name), Tag = t.Id });
             SyncSecureBootTemplate();
         }
         var ram = await Task.Run(AppBackend.Current.Host.TryReadHostMemoryMiB, token).WaitAsync(token);
@@ -271,6 +272,14 @@ public sealed partial class VmAddView
             }
         }
         foreach (var refresh in refreshReadouts) refresh();
+    }
+
+    private static string FormatSecureBootTemplateName(Guid id, string? hostName)
+    {
+        if (id == WindowsTemplateId) return "Microsoft Windows";
+        if (id == UefiCaTemplateId) return L10n.Get("Wizard_Template_UefiCa");
+        if (id == OpenSourceShieldedTemplateId) return L10n.Get("Wizard_Template_OpenSourceShielded");
+        return string.IsNullOrWhiteSpace(hostName) ? id.ToString("D") : hostName;
     }
 
     private void SyncSecureBootTemplate(bool force = false)

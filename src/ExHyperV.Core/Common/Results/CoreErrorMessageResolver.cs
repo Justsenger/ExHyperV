@@ -7,6 +7,8 @@ namespace ExHyperV.Tools;
 /// <summary>跨宿主共享的 Core 结构化错误码与修改前置条件多语言消息解析器。</summary>
 internal static class CoreErrorMessageResolver
 {
+    private static CultureInfo EffectiveUiCulture => R.Culture ?? CultureInfo.CurrentUICulture;
+
     public static string? ResolveConditionReason(VmModificationCondition condition)
     {
         if (condition.CanModify) return null;
@@ -73,7 +75,7 @@ internal static class CoreErrorMessageResolver
                 return R.Err_VmmsCrashedVnumaUnrestored;
             case CoreErrorCode.VmmsRecoveryFailed:
                 return args.Count > 0 && !string.IsNullOrWhiteSpace(args[0])
-                    ? string.Format(CultureInfo.CurrentUICulture, R.Err_VmmsRecoveryFailedWithDetail, args[0])
+                    ? string.Format(EffectiveUiCulture, R.Err_VmmsRecoveryFailedWithDetail, args[0])
                     : R.Err_VmmsRecoveryFailed;
             case CoreErrorCode.VmmsRecoveredOutcomeUnknown:
                 return R.Err_VmmsRecoveredOutcomeUnknown;
@@ -97,7 +99,7 @@ internal static class CoreErrorMessageResolver
                 return R.Err_ReadBackUnavailable;
             case CoreErrorCode.ReadBackMismatch:
                 return args.Count >= 3
-                    ? string.Format(CultureInfo.CurrentUICulture, R.Err_ReadBackMismatch, args[0], args[1], args[2])
+                    ? string.Format(EffectiveUiCulture, R.Err_ReadBackMismatch, args[0], args[1], args[2])
                     : Innermost(rawError, exception);
             case CoreErrorCode.InsufficientMemory:
                 return ResolveInsufficientMemoryMessage(args);
@@ -115,7 +117,7 @@ internal static class CoreErrorMessageResolver
                 return R.Err_VirtualSwitchNotFound;
             case CoreErrorCode.StartFailedProcessorTopology:
                 return args.Count >= 2 && !string.IsNullOrWhiteSpace(args[0]) && !string.IsNullOrWhiteSpace(args[1])
-                    ? string.Format(CultureInfo.CurrentUICulture, R.Err_StartFailedProcessorTopology, args[0], args[1])
+                    ? string.Format(EffectiveUiCulture, R.Err_StartFailedProcessorTopology, args[0], args[1])
                     : R.Err_StartFailedUnsupported;
             case CoreErrorCode.RuntimeMemoryResizeFailed:
                 return R.Err_RuntimeMemoryResizeFailed;
@@ -127,7 +129,7 @@ internal static class CoreErrorMessageResolver
                     string list = string.Join(R.Common_ListSeparator,
                         args.Where(a => !string.IsNullOrWhiteSpace(a)).Select(ResolveSuspectName));
                     if (!string.IsNullOrWhiteSpace(list))
-                        return string.Format(CultureInfo.CurrentUICulture, R.Err_StartUnsupportedWithSuspects, list);
+                        return string.Format(EffectiveUiCulture, R.Err_StartUnsupportedWithSuspects, list);
                 }
                 return R.Err_StartFailedUnsupported;
             case CoreErrorCode.StartFailedUnsupported:
@@ -135,10 +137,10 @@ internal static class CoreErrorMessageResolver
                     ? $"{R.Err_StartFailedUnsupported}\n{args[0]}"
                     : R.Err_StartFailedUnsupported;
             case CoreErrorCode.PartialVnumaDisableFailed:
-                return string.Format(CultureInfo.CurrentUICulture, R.Err_PartialVnumaDisable,
+                return string.Format(EffectiveUiCulture, R.Err_PartialVnumaDisable,
                     args.Count > 0 && !string.IsNullOrWhiteSpace(args[0]) ? args[0] : Innermost(rawError, exception));
             case CoreErrorCode.PartialVnumaRestoreFailed:
-                return string.Format(CultureInfo.CurrentUICulture, R.Err_PartialVnumaRestore,
+                return string.Format(EffectiveUiCulture, R.Err_PartialVnumaRestore,
                     args.Count > 0 && !string.IsNullOrWhiteSpace(args[0]) ? args[0] : Innermost(rawError, exception));
             case CoreErrorCode.GuardianMetadataRequired:
                 return R.Err_GuardianMetadataRequired;
@@ -157,7 +159,7 @@ internal static class CoreErrorMessageResolver
 
     private static bool ContainsCjkWhenNonChinese(string text)
     {
-        if (CultureInfo.CurrentUICulture.Name.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+        if (EffectiveUiCulture.Name.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
             return false;
         foreach (char ch in text)
         {
@@ -177,16 +179,16 @@ internal static class CoreErrorMessageResolver
             && totalMiB > 0)
         {
             if (requiredMiB > totalMiB)
-                return string.Format(CultureInfo.CurrentUICulture, R.Err_InsufficientMemoryExceedsTotal, Math.Max(1L, deficitMiB), availableMiB, totalMiB);
+                return string.Format(EffectiveUiCulture, R.Err_InsufficientMemoryExceedsTotal, Math.Max(1L, deficitMiB), availableMiB, totalMiB);
             if (deficitMiB > 0)
-                return string.Format(CultureInfo.CurrentUICulture, R.Err_InsufficientMemoryDeficit, deficitMiB, availableMiB, totalMiB);
-            return string.Format(CultureInfo.CurrentUICulture, R.Err_InsufficientMemoryOverhead, availableMiB, totalMiB);
+                return string.Format(EffectiveUiCulture, R.Err_InsufficientMemoryDeficit, deficitMiB, availableMiB, totalMiB);
+            return string.Format(EffectiveUiCulture, R.Err_InsufficientMemoryOverhead, availableMiB, totalMiB);
         }
 
         return args.Count > 0
             && long.TryParse(args[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out long configuredMiB)
             && configuredMiB > 0
-            ? string.Format(CultureInfo.CurrentUICulture, R.Err_InsufficientMemoryWithSize, configuredMiB)
+            ? string.Format(EffectiveUiCulture, R.Err_InsufficientMemoryWithSize, configuredMiB)
             : R.Err_InsufficientMemory;
     }
 

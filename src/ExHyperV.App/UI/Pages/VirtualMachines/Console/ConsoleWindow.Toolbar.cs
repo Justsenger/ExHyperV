@@ -38,7 +38,7 @@ public sealed partial class ConsoleWindow
 
     private void Localize()
     {
-        Root.Language = System.Globalization.CultureInfo.CurrentUICulture.Name;
+        Root.Language = L10n.UiCulture.Name;
         Tip(PowerDrop, L10n.Get("Dash_MorePowerActions"));
         Tip(Resolution, L10n.Get("Console_Resolution"));
         Tip(CapsuleResolution, L10n.Get("Console_Resolution"));

@@ -47,11 +47,25 @@ public partial class App : Microsoft.UI.Xaml.Application
         ipcClient = new ConsoleIpcClient(new ConsoleIpcDiscovery(), 1);
         ConsoleExtensionCatalog.Local.Register(new ConsoleIpcHostConnector(ipcClient));
         settings = AppearanceSettings.Load();
+        L10n.ApplyLanguage(settings.Language);
+        SyncWinUiLanguageOverride();
         AppDiagnostics.Start(settings);
         UnhandledException += (_, args) => AppDiagnostics.Crash("WinUIUnhandledException", args.Exception);
-        L10n.ApplyLanguage(settings.Language);
         AppDiagnostics.StartupHeader(settings);
         InitializeComponent();
+    }
+
+    internal static void SyncWinUiLanguageOverride()
+    {
+        try
+        {
+            Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride =
+                L10n.CurrentPreference == "system" ? string.Empty : L10n.UiCulture.Name;
+        }
+        catch (Exception)
+        {
+            // Ignore when MRT primary language override is unavailable in the current host environment.
+        }
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -68,6 +82,7 @@ public partial class App : Microsoft.UI.Xaml.Application
             string normalizedLang = L10n.NormalizePreference(snapshotOptions.Language);
             settings = settings with { Language = normalizedLang };
             L10n.ApplyLanguage(normalizedLang);
+            SyncWinUiLanguageOverride();
         }
         if (!isDebugSnapshot)
         {
