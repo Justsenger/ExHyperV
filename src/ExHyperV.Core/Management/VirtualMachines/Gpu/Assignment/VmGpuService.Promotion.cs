@@ -109,6 +109,7 @@ namespace ExHyperV.Services
                     return;
                 }
                 if (targetSubDir.Equals("System32", StringComparison.OrdinalIgnoreCase) ||
+                    targetSubDir.Equals("SysArm32", StringComparison.OrdinalIgnoreCase) ||
                     targetSubDir.Contains("SyChpe32", StringComparison.OrdinalIgnoreCase) ||
                     targetSubDir.Contains("SysWOW64", StringComparison.OrdinalIgnoreCase))
                 {

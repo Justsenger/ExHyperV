@@ -427,6 +427,7 @@ internal static class GpuDriverPromotionBuilder
                      !part.EndsWith(' ') && part.IndexOfAny(Path.GetInvalidFileNameChars()) < 0))
             targetDir = $@"System32\drivers\{subdir}";
         else if (dirId == 16425) targetDir = string.IsNullOrEmpty(subdir) ? "SysWOW64" : $"SysWOW64\\{subdir}";
+        else if (dirId == 10 && relative.Equals("SysArm32", StringComparison.OrdinalIgnoreCase)) targetDir = relative;
         else if (dirId == 10 && (subdir.StartsWith("SysWOW64", StringComparison.OrdinalIgnoreCase) || subdir.StartsWith("SyChpe32", StringComparison.OrdinalIgnoreCase))) targetDir = subdir;
         else return false;
         return true;

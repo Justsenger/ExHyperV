@@ -21,6 +21,7 @@ internal enum PeBinaryArchitecture : ushort
 {
     Unknown = 0,
     X86 = 0x014C,
+    Arm32 = 0x01C4, // IMAGE_FILE_MACHINE_ARMNT
     X64 = 0x8664,
     Arm64 = 0xAA64,
     Arm64Ec = 0xA641,
@@ -34,6 +35,8 @@ internal sealed record GuestWindowsCapabilities(
     bool HasSyChpe32,
     bool HasProgramData)
 {
+    internal bool HasSysArm32 { get; init; }
+
     internal static GuestWindowsCapabilities Inspect(GuestVolumeFiles volume)
     {
         string windowsDir = Path.Combine(volume.Root, "Windows");
@@ -76,7 +79,34 @@ internal sealed record GuestWindowsCapabilities(
         bool hasSyChpe32 = HasVerifiedDirectory(volume, Path.Combine(windowsDir, "SyChpe32"));
         bool hasProgramData = HasVerifiedDirectory(volume, Path.Combine(volume.Root, "ProgramData"));
 
-        return new GuestWindowsCapabilities(nativeArch, hasSysWow64, hasSyChpe32, hasProgramData);
+        return new GuestWindowsCapabilities(nativeArch, hasSysWow64, hasSyChpe32, hasProgramData)
+        {
+            HasSysArm32 = nativeArch == GuestWindowsArchitecture.Arm64 && HasArm32Runtime(volume, windowsDir)
+        };
+    }
+
+    // Older ARM64 images can run ARM32 code. A leftover directory alone does not prove support.
+    private static bool HasArm32Runtime(GuestVolumeFiles volume, string windowsDir)
+    {
+        string path = Path.Combine(windowsDir, "SysArm32");
+        if (!HasVerifiedDirectory(volume, path)) return false;
+        foreach (string probe in new[] { "ntdll.dll", "kernel32.dll" })
+        {
+            string runtime = Path.Combine(path, probe);
+            if (!File.Exists(runtime)) continue;
+            try
+            {
+                using var handle = volume.OpenReadOnlyInboxFile(runtime);
+                if (PeArchitectureInspector.ReadMachine(handle) == PeBinaryArchitecture.Arm32)
+                    return true;
+            }
+            catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex) &&
+                                       ex is IOException or UnauthorizedAccessException)
+            {
+                // Continue to the other inbox binary.
+            }
+        }
+        return false;
     }
 
     private static bool HasVerifiedDirectory(GuestVolumeFiles volume, string fullPath)
@@ -92,6 +122,9 @@ internal sealed record GuestWindowsCapabilities(
 
     internal bool SupportsTargetSubDir(string targetSubDir)
     {
+        if (targetSubDir.Equals("SysArm32", StringComparison.OrdinalIgnoreCase))
+            return NativeArchitecture == GuestWindowsArchitecture.Arm64 && HasSysArm32;
+
         if (targetSubDir.Equals("SysWOW64", StringComparison.OrdinalIgnoreCase) ||
             targetSubDir.StartsWith(@"SysWOW64\", StringComparison.OrdinalIgnoreCase))
         {
@@ -121,8 +154,10 @@ internal sealed record GuestWindowsCapabilities(
 
     internal bool MatchesTargetSubDirBinaryArchitecture(string targetSubDir, string filePath)
     {
+        string normSubDir = targetSubDir.Trim().Replace('/', '\\').Trim('\\');
+        bool arm32 = normSubDir.Equals("SysArm32", StringComparison.OrdinalIgnoreCase);
         if (!PeArchitectureInspector.RequiresPeArchitectureCheck(filePath))
-            return true;
+            return !arm32;
 
         PeBinaryArchitecture arch;
         try
@@ -137,7 +172,8 @@ internal sealed record GuestWindowsCapabilities(
         if (arch == PeBinaryArchitecture.Unknown)
             return false;
 
-        string normSubDir = targetSubDir.Trim().Replace('/', '\\').Trim('\\');
+        if (arm32)
+            return SupportsTargetSubDir(normSubDir) && arch == PeBinaryArchitecture.Arm32;
         if (normSubDir.StartsWith(@"System32\lxss", StringComparison.OrdinalIgnoreCase))
             return true;
 
@@ -265,6 +301,10 @@ internal static class PeArchitectureInspector
         int imageBaseOffset = magic == 0x20B ? 24 : 28;
         if (optional.Length < imageBaseOffset + (magic == 0x20B ? 8 : 4))
             return PeBinaryArchitecture.Unknown;
+
+        if (machine == (ushort)PeBinaryArchitecture.Arm32)
+            return magic == 0x10B && optional.Length >= 96 && sectionCount > 0
+                ? PeBinaryArchitecture.Arm32 : PeBinaryArchitecture.Unknown;
 
         ulong imageBase = magic == 0x20B
             ? BitConverter.ToUInt64(optional, imageBaseOffset)

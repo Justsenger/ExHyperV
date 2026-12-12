@@ -272,6 +272,7 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         string normSubDir = rule.TargetSubDir.Trim().Replace('/', '\\').Trim('\\');
         if ((normSubDir.Equals("System32", StringComparison.OrdinalIgnoreCase) ||
              normSubDir.Equals("SysWOW64", StringComparison.OrdinalIgnoreCase) ||
+             normSubDir.Equals("SysArm32", StringComparison.OrdinalIgnoreCase) ||
              normSubDir.Equals("SyChpe32", StringComparison.OrdinalIgnoreCase)) &&
             ProtectedGuestRedistributableNames.Contains(rule.TargetName) &&
             rule.Mode != GpuFilePromotionMode.PreserveExisting)

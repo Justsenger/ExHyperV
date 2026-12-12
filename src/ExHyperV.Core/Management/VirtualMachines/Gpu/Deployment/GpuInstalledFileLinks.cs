@@ -26,7 +26,7 @@ internal static class GpuInstalledFileLinks
 
     internal static IEnumerable<GpuFilePromotionRule> Discover(string repository, IEnumerable<string> packages, string windows)
     {
-        string[] destinations = ["System32", "SysWOW64", "SyChpe32", @"System32\lxss\lib"];
+        string[] destinations = ["System32", "SysWOW64", "SyChpe32", "SysArm32", @"System32\lxss\lib"];
         var targets = destinations.ToDictionary(dir => Path.Combine(windows, dir), StringComparer.OrdinalIgnoreCase);
         var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
         var name = new StringBuilder(32768);

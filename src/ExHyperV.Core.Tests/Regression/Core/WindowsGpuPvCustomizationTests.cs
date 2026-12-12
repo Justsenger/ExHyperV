@@ -1873,6 +1873,58 @@ public sealed class WindowsGpuPvCustomizationTests
     };
 
     [TestMethod]
+    public void DriverClosure_Arm32CopyRequiresMatchingGuestRuntimeAndKeepsX86Separate()
+    {
+        string root = CreateTempDirectory();
+        try
+        {
+            string windows = Path.Combine(root, "Windows");
+            string system = Directory.CreateDirectory(Path.Combine(windows, "System32")).FullName;
+            string kernel = Path.Combine(system, "kernel32.dll");
+            File.WriteAllBytes(kernel, MakePeBinary(0xAA64));
+            Directory.CreateDirectory(Path.Combine(windows, "SysWOW64"));
+            string package = Path.Combine(root, AdrenoPackage);
+            WriteCopyDeclarations(package, [
+                ("SysArm32", "legacy.dll", "decoder.dll"),
+                ("SysWOW64", "compat.dll", "decoder.dll"),
+                ("SysArm32Backup", "unrelated.dll", "extra.dll")
+            ]);
+            string legacy = Path.Combine(package, "legacy.dll");
+            string x86 = Path.Combine(package, "compat.dll");
+            var image = MakeHybridPeBinary(0x014C, false, false);
+            File.WriteAllBytes(x86, image);
+            BitConverter.GetBytes((ushort)0x01C4).CopyTo(image, BitConverter.ToInt32(image, 60) + 4);
+            File.WriteAllBytes(legacy, image);
+            var vendor = new QualcommWindowsGpuProfile().BuildVendorPlan(AdrenoPlan(root), GpuWindowsHostSnapshot.Empty);
+            using var volume = new GuestVolumeFiles(root);
+            var initial = GuestWindowsCapabilities.Inspect(volume);
+            Assert.IsFalse(initial.HasSysArm32);
+            var standard = GpuWindowsPlanMergerAndExecutor.MergePlans(initial, [vendor]);
+            Assert.AreEqual("compat.dll", standard.FilePromotions.Single().Rule.SourceName);
+            string folder = Directory.CreateDirectory(Path.Combine(windows, "SysArm32")).FullName;
+            Assert.IsFalse(GuestWindowsCapabilities.Inspect(volume).HasSysArm32);
+            File.Copy(x86, Path.Combine(folder, "ntdll.dll"));
+            Assert.IsFalse(GuestWindowsCapabilities.Inspect(volume).HasSysArm32);
+            File.Copy(legacy, Path.Combine(folder, "kernel32.dll"));
+            var caps = GuestWindowsCapabilities.Inspect(volume);
+            Assert.IsTrue(caps.HasSysArm32);
+            var plan = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [vendor]);
+            var files = plan.FilePromotions.ToDictionary(r => r.Rule.TargetSubDir, r => r.Rule.SourceName);
+            Assert.AreEqual(2, files.Count);
+            Assert.AreEqual("legacy.dll", files["SysArm32"]);
+            Assert.AreEqual("compat.dll", files["SysWOW64"]);
+            Assert.IsTrue(caps.MatchesTargetSubDirBinaryArchitecture("SysArm32", legacy));
+            Assert.IsFalse(caps.MatchesTargetSubDirBinaryArchitecture("SysArm32", x86));
+            Assert.IsFalse(caps.MatchesTargetSubDirBinaryArchitecture("SysWOW64", legacy));
+            Assert.IsFalse(caps.MatchesTargetSubDirBinaryArchitecture("System32", legacy));
+            Assert.IsFalse(initial.MatchesTargetSubDirBinaryArchitecture("SysArm32", legacy));
+            File.WriteAllBytes(kernel, MakePeBinary(0x8664));
+            Assert.IsFalse(GuestWindowsCapabilities.Inspect(volume).SupportsTargetSubDir("SysArm32"));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [TestMethod]
     public void QualcommPromotions_MatchInfDestinationsAndArm64GuestDirectories()
     {
         string root = CreateTempDirectory();
