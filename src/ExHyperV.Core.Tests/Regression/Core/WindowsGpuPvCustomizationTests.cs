@@ -660,7 +660,7 @@ public sealed class WindowsGpuPvCustomizationTests
     }
 
     [TestMethod]
-    public void NvidiaVendorProfile_PairsOptixVerifiesPtxArchAndProtectsGuestDrsSubtree()
+    public void NvidiaVendorProfile_PairsOptixKeepsPtxInDriverPackageAndProtectsGuestDrsSubtree()
     {
         string tempRoot = CreateTempDirectory();
         try
@@ -700,8 +700,7 @@ public sealed class WindowsGpuPvCustomizationTests
             GpuWindowsVendorPlan complete = profile.BuildVendorPlan(plan, GpuWindowsHostSnapshot.Empty);
             Assert.IsTrue(complete.VendorFileRules.Any(r => r.TargetName == "nvoptix.dll" && r.TargetSubDir == "System32"));
             Assert.IsTrue(complete.VendorFileRules.Any(r => r.TargetName == "nvoptix.bin" && r.TargetSubDir == "System32"));
-            Assert.IsTrue(complete.VendorFileRules.Any(r => r.TargetName == "nvptxJitCompiler64.dll" && r.TargetSubDir == "System32"));
-            Assert.IsTrue(complete.VendorFileRules.Any(r => r.TargetName == "nvptxJitCompiler32.dll" && r.TargetSubDir == "SysWOW64"));
+            Assert.IsFalse(complete.VendorFileRules.Any(r => r.TargetName is "nvptxJitCompiler64.dll" or "nvptxJitCompiler32.dll"));
             Assert.IsNotNull(complete.NvidiaNgxSpec);
             CollectionAssert.Contains(complete.NvidiaNgxSpec.VerifiedHostDllNames.ToList(), "_nvngx.dll");
             Assert.IsNotNull(complete.NvidiaDrsSpec);
@@ -711,6 +710,49 @@ public sealed class WindowsGpuPvCustomizationTests
         finally
         {
             Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void NvidiaPtx_ExplicitCopyToVmRetainsDestinationAndModeWithoutImplicitAliases()
+    {
+        string root = CreateTempDirectory();
+        try
+        {
+            const string pkg = "gpu.inf_amd64_cuda";
+            string dir = Directory.CreateDirectory(Path.Combine(root, pkg)).FullName;
+            File.WriteAllBytes(Path.Combine(dir, "nvptxJitCompiler64.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(dir, "nvptxJitCompiler32.dll"), MakePeBinary(0x014C));
+            var package = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Nvidia, DisplayClassSubKeyName = "9999",
+                HostFileRepository = root, PrimaryPackageName = pkg, PackageNames = [pkg]
+            };
+            var snapshot = GpuWindowsHostSnapshot.Empty with
+            {
+                RegistryFileRules =
+                [
+                    new("nvptxJitCompiler64.dll", "nvptxJitCompiler.dll", "System32", GpuFilePromotionMode.Overwrite, [pkg]),
+                    new("nvptxJitCompiler32.dll", "nvptxJitCompiler.dll", "SysWOW64", GpuFilePromotionMode.PreserveExisting, [pkg])
+                ]
+            };
+            var plan = new NvidiaWindowsGpuProfile().BuildVendorPlan(package, snapshot);
+            var caps = new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, true, false, true);
+            var files = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [plan]).FilePromotions
+                .Where(f => f.Rule.SourceName is "nvptxJitCompiler64.dll" or "nvptxJitCompiler32.dll")
+                .Select(f => f.Rule).ToArray();
+            Assert.AreEqual(2, files.Length);
+            foreach (var expected in snapshot.RegistryFileRules)
+            {
+                var actual = files.Single(r => r.TargetSubDir == expected.TargetSubDir);
+                Assert.AreEqual(expected.SourceName, actual.SourceName);
+                Assert.AreEqual(expected.TargetName, actual.TargetName);
+                Assert.AreEqual(expected.Mode, actual.Mode);
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
         }
     }
 
@@ -3023,8 +3065,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 r.TargetName == "nvoptix.dll" && r.SourceName.Equals(@"optix\nvoptix.dll", StringComparison.OrdinalIgnoreCase) && r.RequirePreferredPackage));
             Assert.IsTrue(nestedResult.VendorFileRules.Any(r =>
                 r.TargetName == "nvoptix.bin" && r.SourceName.Equals(@"optix\nvoptix.bin", StringComparison.OrdinalIgnoreCase) && r.RequirePreferredPackage));
-            Assert.IsTrue(nestedResult.VendorFileRules.Any(r =>
-                r.TargetName == "nvptxJitCompiler64.dll" && r.SourceName.Equals(@"tools\nvptxJitCompiler64.dll", StringComparison.OrdinalIgnoreCase)));
+            Assert.IsFalse(nestedResult.VendorFileRules.Any(r => r.TargetName == "nvptxJitCompiler64.dll"));
             Assert.IsFalse(nestedResult.VendorFileRules.Any(r => r.TargetName is "nvdirectsr.dll" or "nvngx_update.exe" or "nvngx_dlssd.dll" or "nvngx_dlssg.dll"));
             Assert.IsNotNull(nestedResult.NvidiaNgxSpec);
             CollectionAssert.AreEquivalent(new[] { "_nvngx.dll" }, nestedResult.NvidiaNgxSpec.VerifiedHostDllNames.ToList());

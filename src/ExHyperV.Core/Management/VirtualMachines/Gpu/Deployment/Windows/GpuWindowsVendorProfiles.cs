@@ -141,61 +141,6 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
             }
         }
 
-        // Verify PTX runtime JIT compilers by PE architecture before scheduling promotion.
-        bool foundPtx64 =
-            GpuWindowsHostCollector.TryResolvePackageRelativeFile(
-                packagePlan.PrimaryPackageName,
-                "nvptxJitCompiler64.dll",
-                packagePlan,
-                requirePeBinary: true,
-                out VerifiedPackageFile ptx64) ||
-            GpuWindowsHostCollector.TryFindPackageFile(
-                packagePlan.PrimaryPackageName,
-                "nvptxJitCompiler64.dll",
-                packagePlan,
-                requirePeBinary: true,
-                out ptx64);
-
-        if (foundPtx64 &&
-            ptx64.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
-        {
-            vendorRules.Add(new GpuFilePromotionRule(
-                ptx64.PackageRelativePath,
-                "nvptxJitCompiler64.dll",
-                "System32",
-                GpuFilePromotionMode.WhenNewer,
-                packagePlan.PrimaryPackageNames,
-                RequirePreferredPackage: true,
-                AllowAbsentInPackage: true));
-        }
-
-        bool foundPtx32 =
-            GpuWindowsHostCollector.TryResolvePackageRelativeFile(
-                packagePlan.PrimaryPackageName,
-                "nvptxJitCompiler32.dll",
-                packagePlan,
-                requirePeBinary: true,
-                out VerifiedPackageFile ptx32) ||
-            GpuWindowsHostCollector.TryFindPackageFile(
-                packagePlan.PrimaryPackageName,
-                "nvptxJitCompiler32.dll",
-                packagePlan,
-                requirePeBinary: true,
-                out ptx32);
-
-        if (foundPtx32 &&
-            PeArchitectureInspector.IsX86Compatible(ptx32.Architecture))
-        {
-            vendorRules.Add(new GpuFilePromotionRule(
-                ptx32.PackageRelativePath,
-                "nvptxJitCompiler32.dll",
-                "SysWOW64",
-                GpuFilePromotionMode.WhenNewer,
-                packagePlan.PrimaryPackageNames,
-                RequirePreferredPackage: true,
-                AllowAbsentInPackage: true));
-        }
-
         // Verify NGX / DLSS / DirectSR binaries directly in the selected primary package (never blindly from host registry).
         var ngxVerifiedCoreDlls = new List<string>();
         foreach (string ngxDllName in new[] { "_nvngx.dll", "nvngx.dll" })
