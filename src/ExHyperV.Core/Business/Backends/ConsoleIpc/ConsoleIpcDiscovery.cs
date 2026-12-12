@@ -1,6 +1,6 @@
 using System.IO.Pipes;
 using System.Security.Principal;
-using Microsoft.Win32;
+using ExHyperV.Extensions;
 using Microsoft.Win32.SafeHandles;
 using System.Runtime.InteropServices;
 
@@ -8,58 +8,35 @@ namespace ExHyperV.ConsoleIpc;
 
 internal sealed record ConsoleIpcEndpoint(string Pipe, SecurityIdentifier Sid, string Thumbprint, bool ProtectedPath);
 
-internal class ConsoleIpcDiscovery
+internal class ConsoleIpcDiscovery(ExtensionSlotDiscovery? catalog = null)
 {
-    private const string Subkey = @"SOFTWARE\ExHyperV\ConsoleExtensions\External";
-    private const string Prefix = @"\\.\pipe\";
+    private readonly ExtensionSlotDiscovery slots = catalog ?? new();
 
     internal static ConsoleIpcEndpoint Validate(string? pipe, string? service, string? sid, string? thumbprint, bool protectedPath)
     {
-        if (pipe?.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase) == true) pipe = pipe[Prefix.Length..];
-        if (pipe is not { Length: >= 1 and <= 240 } || pipe.Contains("..", StringComparison.Ordinal)
-            || !pipe.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')
-            || pipe.Equals("anonymous", StringComparison.OrdinalIgnoreCase)
-            || thumbprint is not { Length: 64 } || !thumbprint.All(char.IsAsciiHexDigit))
-            throw Invalid();
-        try
-        {
-            SecurityIdentifier? identity = null;
-            if (sid != null)
-            {
-                if (!sid.StartsWith("S-1-5-", StringComparison.OrdinalIgnoreCase)) throw Invalid();
-                identity = new SecurityIdentifier(sid);
-            }
-            if (service != null)
-            {
-                const string domain = @"NT SERVICE\";
-                string name = service.StartsWith(domain, StringComparison.OrdinalIgnoreCase) ? service[domain.Length..] : service;
-                if (name is not { Length: >= 1 and <= 256 } || name.Contains('\\') || name.Contains('/') || name.Any(char.IsControl))
-                    throw Invalid();
-                var resolved = (SecurityIdentifier)new NTAccount("NT SERVICE", name).Translate(typeof(SecurityIdentifier));
-                if (identity != null && !identity.Equals(resolved)) throw Invalid();
-                identity = resolved;
-            }
-            return new(Prefix + pipe, identity ?? throw Invalid(), thumbprint, protectedPath);
-        }
-        catch (Exception) { throw Invalid(); }
+        var ep = ExtensionSlotDiscovery.ValidateEndpoint(pipe, service, sid, thumbprint, protectedPath);
+        return new(ep.Pipe, ep.Sid, ep.Thumbprint, ep.ProtectedPath);
     }
 
     internal virtual ConsoleIpcEndpoint? Find()
     {
+        ExtensionSlotRegistration? external;
         try
         {
-            using var hive = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-            using var key = hive.OpenSubKey(Subkey, writable: false);
-            if (key == null) return null;
-            var names = key.GetValueNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
-            string? Read(string name) => !names.Contains(name) ? null : key.GetValueKind(name) == RegistryValueKind.String
-                ? (string?)key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) : throw Invalid();
-            const string policy = "AllowProtectedSystemPathOnly";
-            bool protect = !names.Contains(policy) || (key.GetValueKind(policy) == RegistryValueKind.DWord
-                ? key.GetValue(policy) switch { 1 => true, 0 => false, _ => throw Invalid() } : throw Invalid());
-            return Validate(Read("PipeName"), Read("ServiceName"), Read("ServiceSid"), Read("SignerThumbprint"), protect);
+            external = slots.Discover().SingleOrDefault(s =>
+                s.SlotId.Equals(ExtensionSlotDiscovery.LegacyExternalSlotId, StringComparison.OrdinalIgnoreCase));
         }
         catch (Exception) { throw Invalid(); }
+        if (external == null) return null;
+        if (external.Status != ExtensionSlotStatus.Valid || external.Endpoint is not { } ep)
+            throw new UnauthorizedAccessException(external.DiagnosticId);
+
+        // A merged registration still supports the original console handshake.
+        if (external.Source == ExtensionSlotSource.MultiSlot &&
+            (external.ProtocolFamily != ExtensionSlotDiscovery.LegacyProtocolFamily ||
+             !external.Capabilities.Contains("console.session", StringComparer.OrdinalIgnoreCase)))
+            return null;
+        return new(ep.Pipe, ep.Sid, ep.Thumbprint, ep.ProtectedPath);
     }
 
     private static UnauthorizedAccessException Invalid() => new("EXT-TRUST-01");
