@@ -53,14 +53,11 @@ public sealed class ConsoleVisionAndWaitTests
             gridPng.Content.OfType<ImageContentBlock>().Single().DecodedData.ToArray());
 
         // waitForIdleMs + cropToChanged auto-crops around merged dirty rects + padding (10px).
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(30);
-            fake.EmitDeltaFrame(320, 160, 2, new ConsoleFrameRegion(40, 20, 60, 40));
-            await Task.Delay(30);
-            fake.EmitDeltaFrame(320, 160, 3, new ConsoleFrameRegion(80, 40, 80, 40));
-        });
-        var idleReply = ToolReply.Normalize(await suite.Vision.Screenshot(sessionId, format: "png", maxWidth: 0, cropToChanged: true, cropPadding: 10, sinceSequence: 1, waitForIdleMs: 2000, settleMs: 90));
+        var capture = suite.Vision.Screenshot(sessionId, format: "png", maxWidth: 0, cropToChanged: true, cropPadding: 10,
+            sinceSequence: 1, waitForIdleMs: 2000, settleMs: 90);
+        fake.EmitDeltaFrame(320, 160, 2, new ConsoleFrameRegion(40, 20, 60, 40));
+        fake.EmitDeltaFrame(320, 160, 3, new ConsoleFrameRegion(80, 40, 80, 40));
+        var idleReply = ToolReply.Normalize(await capture);
         Assert.IsFalse(idleReply.IsError == true);
         var idleData = idleReply.StructuredContent!.Value.GetProperty("data");
         Assert.IsTrue(idleData.GetProperty("changed").GetBoolean());
@@ -132,6 +129,10 @@ public sealed class ConsoleVisionAndWaitTests
         int callsBefore = fakeOcr.RecognizeCallCount;
         var ocrReply1 = ToolReply.Normalize(await suite.Vision.Ocr(sessionId));
         var ocrReply2 = ToolReply.Normalize(await suite.Vision.Ocr(sessionId));
+        var filtered = ToolReply.Normalize(await suite.Vision.Ocr(sessionId, search: "NoSuchLabel-0834"));
+        var filteredData = filtered.StructuredContent!.Value.GetProperty("data");
+        Assert.AreEqual(0, filteredData.GetProperty("lines").GetArrayLength());
+        Assert.IsFalse(filteredData.TryGetProperty("fullText", out _));
         Assert.IsFalse(ocrReply1.IsError == true);
         Assert.IsFalse(ocrReply2.IsError == true);
         Assert.AreEqual("Setup Complete 100%", ocrReply1.StructuredContent!.Value.GetProperty("data").GetProperty("fullText").GetString());
@@ -259,24 +260,6 @@ public sealed class ConsoleVisionAndWaitTests
 
         Assert.IsTrue(ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", markId: firstMarkId)).IsError, "覆盖变更后的旧 markId 默认应拒绝点击。");
         Assert.IsFalse(ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", markId: firstMarkId, allowStaleMark: true)).IsError == true);
-
-        // 3b. In lite profile, stale mark error omits non-existent allowStaleMark hint.
-        var liteFake = new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false)
-        {
-            OnStart = conn => { conn.EmitConnected(); conn.EmitPatternFrame(1000, 500, 1); }
-        };
-        var liteSuite = new ConsoleToolSuite(
-            new ConsoleSessions(new ApiObjects(), (_, _) => liteFake),
-            fakeOcr,
-            launch: McpLaunchOptions.Parse(["--profile", "lite"]));
-        var liteConn = ToolReply.Normalize(await liteSuite.Session.Connect(Guid.NewGuid(), showMarks: true));
-        Guid liteSessionId = liteConn.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
-        long liteSeq = liteConn.StructuredContent!.Value.GetProperty("data").GetProperty("image").GetProperty("frameSequence").GetInt64();
-        liteFake.EmitDeltaFrame(1000, 500, liteSeq + 1, new ConsoleFrameRegion(mx, my, 80, 40));
-        var liteStale = ToolReply.Normalize(await liteSuite.Input.Mouse(liteSessionId, "click", markId: 1));
-        Assert.IsTrue(liteStale.IsError);
-        Assert.IsFalse(liteStale.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!.Contains("allowStaleMark", StringComparison.Ordinal));
-        await liteSuite.Session.Disconnect(liteSessionId);
 
         // 4. showMarks=true + cropToChanged=true updates cached marks to newly rendered marks!
         fakeOcr.NextLines = [new ConsoleOcrLine("新确定", 560, 290, 80, 24, 560, 580, 80, 48, 600, 604, null)];

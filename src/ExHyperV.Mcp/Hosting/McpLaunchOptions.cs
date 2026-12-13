@@ -7,12 +7,32 @@ namespace ExHyperV.Mcp.Hosting;
 
 public sealed class McpLaunchOptions
 {
+    private readonly Lazy<IReadOnlyList<ToolRegistry.Definition>> definitions;
+    internal IReadOnlyList<ToolRegistry.Definition> Definitions => definitions.Value;
+    internal bool SchemasLoaded => definitions.IsValueCreated && Definitions.Any(t => t.IsCreated);
+    private readonly Lazy<IReadOnlyList<ModelContextProtocol.Server.McpServerTool>> targets;
+    private readonly Lazy<IReadOnlyList<ModelContextProtocol.Server.McpServerTool>> surface;
+    internal IReadOnlyList<ModelContextProtocol.Server.McpServerTool> Surface => surface.Value;
+
+    public McpLaunchOptions()
+    {
+        definitions = new(() => ToolRegistry.Select(this));
+        targets = new(() => ToolRegistry.BuildTargets(this));
+        surface = new(() => Discover ? CapabilityCatalog.Expose(this) : Targets);
+    }
+    internal IReadOnlyList<ModelContextProtocol.Server.McpServerTool> Targets => targets.Value;
+
     public string Transport { get; private init; } = "stdio";
     public Uri? Url { get; private init; }
     public bool LoopbackOnly { get; private init; }
-    public bool ReadOnly { get; private init; }
-    public string Profile { get; private init; } = "full";
-    public bool IsLite => Profile == "lite";
+    public bool ReadOnly => Access == "read";
+    internal ToolProfile Preset { get; private init; } = ToolProfile.Parse("full");
+    public string Profile => Preset.Name;
+    public IReadOnlySet<string>? Tools { get; private init; }
+    public string Access { get; private init; } = "read";
+    public string Loading { get; private init; } = "auto";
+    internal bool IncludeQueries => Tools?.Contains("@read") == true;
+    internal bool Discover => Loading == "auto";
     public bool TextOnlyVision { get; private init; }
     public string Language { get; private init; } = "auto";
     public IReadOnlySet<string> Toolsets { get; private init; } = new HashSet<string>(["core", "host", "vm", "devices", "console", "utilities"], StringComparer.Ordinal);
@@ -26,23 +46,26 @@ public sealed class McpLaunchOptions
     {
         string transport = "stdio";
         string? url = null;
-        bool readOnly = false;
-        string profile = "full";
+        string access = "read", loading = "auto";
+        ToolProfile profile = ToolProfile.Parse("full");
+        HashSet<string>? tools = null;
         bool textOnlyVision = IsTruthyEnv(Environment.GetEnvironmentVariable("EXHYPERV_MCP_TEXT_ONLY"));
         string? langArg = null;
         string? allowedIsoArg = null;
         string? vmAllowlistArg = null;
         var toolsets = new HashSet<string>(["core", "host", "vm", "devices", "console", "utilities"], StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         for (int index = 0; index < args.Length; index++)
         {
             string name = args[index];
-            if (name == "--read-only") { readOnly = true; continue; }
             if (name == "--text-only-vision") { textOnlyVision = true; continue; }
-            if (name is not ("--transport" or "--url" or "--toolsets" or "--profile" or "--allowed-iso-paths" or "--vm-allowlist" or "--lang"))
+            if (name is not ("--transport" or "--url" or "--toolsets" or "--tools" or "--profile" or "--access" or "--loading" or "--allowed-iso-paths" or "--vm-allowlist" or "--lang"))
                 throw new ArgumentException(L.Format("Err_UnknownArg", name));
+            if (!seen.Add(name))
+                throw new ArgumentException(L.Format("Access_Duplicate", name));
             if (++index >= args.Length) throw new ArgumentException(L.Format("Err_MissingArgValue", name));
-            if (args[index] is "--read-only" or "--text-only-vision" or "--transport" or "--url" or "--toolsets"
-                or "--profile" or "--allowed-iso-paths" or "--vm-allowlist" or "--lang" or "--verify-contracts"
+            if (args[index] is "--text-only-vision" or "--transport" or "--url" or "--toolsets" or "--tools"
+                or "--profile" or "--access" or "--loading" or "--allowed-iso-paths" or "--vm-allowlist" or "--lang" or "--verify-contracts"
                 or "--contract-fingerprint" or "--api-catalog" or "--version" or "-v" or "--help" or "-h")
                 throw new ArgumentException(L.Format("Err_MissingArgValue", name));
             if (name == "--transport") transport = args[index].ToLowerInvariant();
@@ -50,11 +73,26 @@ public sealed class McpLaunchOptions
             else if (name == "--allowed-iso-paths") allowedIsoArg = args[index];
             else if (name == "--vm-allowlist") vmAllowlistArg = args[index];
             else if (name == "--lang") langArg = args[index];
+            else if (name == "--access")
+            {
+                if (args[index] is not ("read" or "manage"))
+                    throw new ArgumentException(L.Get("Access_Invalid"));
+                access = args[index];
+            }
+            else if (name == "--loading")
+            {
+                if (args[index] is not ("auto" or "all"))
+                    throw new ArgumentException(L.Get("Loading_Invalid"));
+                loading = args[index];
+            }
             else if (name == "--profile")
             {
-                profile = args[index].Trim().ToLowerInvariant();
-                if (profile is not ("full" or "computer-use" or "lite" or "vm-ops"))
-                    throw new ArgumentException(L.Get("Err_InvalidProfile"));
+                profile = ToolProfile.Parse(args[index].Trim().ToLowerInvariant());
+            }
+            else if (name == "--tools")
+            {
+                tools = new(args[index].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+                if (tools.Count == 0) throw new ArgumentException(L.Format("Err_InvalidTools", args[index]));
             }
             else
             {
@@ -65,7 +103,7 @@ public sealed class McpLaunchOptions
             }
         }
 
-        if (profile == "vm-ops")
+        if (profile.ExcludesConsole)
             toolsets.Remove("console");
 
         string normalizedLang = L.NormalizePreference(langArg ?? Environment.GetEnvironmentVariable("EXHYPERV_MCP_LANG"));
@@ -94,7 +132,7 @@ public sealed class McpLaunchOptions
         if (transport == "stdio")
         {
             if (url is not null) throw new ArgumentException(L.Get("Err_UrlRequiresHttp"));
-            return new() { ReadOnly = readOnly, Profile = profile, TextOnlyVision = textOnlyVision, Language = normalizedLang, Toolsets = toolsets, AllowedIsoPaths = explicitIsoRoots, VmAllowlist = vmAllowlist };
+            return new() { Loading = loading, Access = access, Preset = profile, Tools = tools, TextOnlyVision = textOnlyVision, Language = normalizedLang, Toolsets = toolsets, AllowedIsoPaths = explicitIsoRoots, VmAllowlist = vmAllowlist };
         }
 
         if (!Uri.TryCreate(url ?? "http://127.0.0.1:5188", UriKind.Absolute, out var address)
@@ -124,7 +162,7 @@ public sealed class McpLaunchOptions
         return new()
         {
             Transport = transport, Url = address, LoopbackOnly = loopback,
-            ReadOnly = readOnly, Profile = profile, TextOnlyVision = textOnlyVision, Language = normalizedLang, Toolsets = toolsets,
+            Loading = loading, Access = access, Preset = profile, Tools = tools, TextOnlyVision = textOnlyVision, Language = normalizedLang, Toolsets = toolsets,
             AllowedIsoPaths = effectiveIsoRoots, VmAllowlist = vmAllowlist,
             TokenHash = token is null ? null : SHA256.HashData(Encoding.UTF8.GetBytes(token))
         };

@@ -23,7 +23,12 @@ public sealed record ConsoleSessionSnapshot(
     string? BoundCheckpointId,
     DateTimeOffset CreatedAt,
     uint? LastDisconnectCode,
-    string? LastDisconnectError);
+    string? LastDisconnectError)
+{
+    // A basic Hyper-V connection can complete even with no OS installed.
+    public string LoginCompletedScope => "consoleConnection";
+    public string GuestLoginStatus => "unknown";
+}
 
 public sealed record ConsoleClipboardSnapshot(
     bool Available,
@@ -256,51 +261,10 @@ internal static class ConsoleGeometry
     public static int ToNormalized(int value, int total)
         => total <= 1 ? 0 : Math.Clamp((int)Math.Round((double)value / (total - 1) * 1000.0), 0, 1000);
 
-    public static string ResolveEffectiveSpace(
-        string? coordinateSpace,
-        bool isLite,
-        double x,
-        double y,
-        double? toX = null,
-        double? toY = null)
-    {
-        if (!string.IsNullOrWhiteSpace(coordinateSpace))
-            return coordinateSpace.Trim().ToLowerInvariant();
-        if (!isLite)
-            return "image";
+    public static string ResolveEffectiveSpace(string? coordinateSpace) =>
+        string.IsNullOrWhiteSpace(coordinateSpace) ? "image" : coordinateSpace.Trim().ToLowerInvariant();
 
-        bool primaryNormalized = x is >= 0 and <= 1000 && y is >= 0 and <= 1000;
-        bool destNormalized = (!toX.HasValue || toX.Value is >= 0 and <= 1000)
-            && (!toY.HasValue || toY.Value is >= 0 and <= 1000);
-        return primaryNormalized && destNormalized ? "normalized" : "image";
-    }
-
-    public static object DescribeSession(ConsoleSessionSnapshot snapshot, bool isLite) => !isLite
-        ? snapshot
-        : new
-        {
-            sessionId = snapshot.SessionId,
-            backend = snapshot.Backend,
-            connected = snapshot.Connected,
-            guestWidth = snapshot.GuestWidth,
-            guestHeight = snapshot.GuestHeight,
-            frameSequence = snapshot.LastFrameSequence,
-            cursor = snapshot.Cursor.Shape,
-            boundCheckpointId = snapshot.BoundCheckpointId
-        };
-
-    public static object? DescribeMarks(ConsoleScreenMark[]? marks, bool isLite) => !isLite
-        ? marks
-        : marks?.Select(m => (object)new
-        {
-            markId = m.MarkId,
-            kind = m.Kind,
-            text = m.Text,
-            centerX = m.CenterX,
-            centerY = m.CenterY
-        }).ToArray();
-
-    public static object? DescribeRegion(ConsoleFrameRegion? region, int guestWidth, int guestHeight, bool isLite = false)
+    public static object? DescribeRegion(ConsoleFrameRegion? region, int guestWidth, int guestHeight)
     {
         if (region is not { IsEmpty: false } r || guestWidth <= 0 || guestHeight <= 0) return null;
         int denomX = Math.Max(1, guestWidth - 1);
@@ -309,16 +273,6 @@ internal static class ConsoleGeometry
         int normY = Math.Clamp((int)Math.Round((double)r.Y / denomY * 1000), 0, 1000);
         int normW = Math.Clamp((int)Math.Round((double)r.Width / guestWidth * 1000), 0, 1000);
         int normH = Math.Clamp((int)Math.Round((double)r.Height / guestHeight * 1000), 0, 1000);
-        if (isLite)
-        {
-            return new
-            {
-                normalizedX = normX,
-                normalizedY = normY,
-                normalizedWidth = normW,
-                normalizedHeight = normH
-            };
-        }
         return new
         {
             x = r.X,
@@ -332,17 +286,7 @@ internal static class ConsoleGeometry
         };
     }
 
-    public static object? DescribeImage(EncodedConsoleImage? image, bool isLite = false) => image is null ? null : isLite
-        ? new
-        {
-            mimeType = image.MimeType,
-            imageWidth = image.ImageWidth,
-            imageHeight = image.ImageHeight,
-            frameSequence = image.FrameSequence,
-            marksOverlay = image.MarksOverlay,
-            isBlank = image.IsBlank
-        }
-        : new
+    public static object? DescribeImage(EncodedConsoleImage? image) => image is null ? null : new
         {
             mimeType = image.MimeType,
             byteLength = image.Bytes.Length,

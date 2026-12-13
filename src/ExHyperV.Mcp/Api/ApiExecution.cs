@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -278,6 +279,8 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         }
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Core signatures retain their parameter and delegate types. Out value types are default-initialized.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Core signatures retain their parameter and delegate types. Out value types are default-initialized.")]
     private object? Argument(ParameterInfo parameter, Dictionary<string, JsonElement> inputs, ApiOperation operation)
     {
         Type type = parameter.ParameterType;
@@ -313,6 +316,7 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
     private sealed class ProgressSink<T>(ApiFeed feed, string name) : IProgress<T>
     { public void Report(T value) => feed.Publish(name, [value]); }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "The delegate signature is a dependency of the preserved Core event or callback.")]
     internal static Delegate DelegateFor(Type type, Func<object?[], object?> callback)
     {
         var invoke = type.GetMethod("Invoke")!;
@@ -322,6 +326,7 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         return Expression.Lambda(type, body, parameters).Compile();
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2067", Justification = "Only the explicitly preserved ValueTask<T>(Task<T>) constructor is selected.")]
     private object? Callback(ApiOperation operation, string name, Type returnType, object?[] arguments)
     {
         if (returnType == typeof(void)) { operation.Feed.Publish(name, arguments); return null; }
@@ -379,6 +384,7 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         }
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "ValueTask<T>.AsTask and the inherited Task<T>.Result are explicitly preserved.")]
     public static async Task<object?> AwaitResult(object? value)
     {
         if (value is ValueTask nonGeneric) { await nonGeneric; return null; }
@@ -393,13 +399,16 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
     public object Status(Guid id, int eventLimit)
     {
         var operation = Get(id);
+        bool completed = operation.Task.IsCompleted;
         return new
         {
-            operationId = id, state = operation.Task.IsCompleted ? operation.FinalState ?? "Failed"
+            completed,
+            nextTool = completed ? null : "core_operation_status",
+            operationId = id, state = completed ? operation.FinalState ?? "Failed"
                 : !operation.Started ? "Queued" : operation.Decisions.IsEmpty ? "Running" : "AwaitingInput",
             createdAt = operation.CreatedAt, completedAt = operation.CompletedAt,
             cancellationRequested = operation.Cancellation.IsCancellationRequested,
-            result = operation.Task.IsCompletedSuccessfully ? operation.Task.Result.StructuredContent : null,
+            result = completed && operation.Task.IsCompletedSuccessfully ? operation.Task.Result.StructuredContent : null,
             events = operation.Feed.Read(eventLimit),
             pendingCallbacks = operation.Decisions.Select(pair => new { requestId = pair.Key, pair.Value.Name, pair.Value.Arguments, returnType = ApiCatalog.TypeName(pair.Value.ReturnType) }).ToArray()
         };

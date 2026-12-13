@@ -18,7 +18,6 @@ public sealed class ConsoleVisionTools
     private readonly ConsoleInputExecutor executor;
     private readonly Action requireAdministrator;
     private readonly Func<Guid, CancellationToken, Task<object?>> queryHostVmDiagnostic;
-    private readonly bool isLite;
     private readonly bool textOnlyVision;
 
     public ConsoleVisionTools(
@@ -49,7 +48,6 @@ public sealed class ConsoleVisionTools
         this.executor = executor;
         this.requireAdministrator = requireAdministrator;
         this.queryHostVmDiagnostic = queryHostVmDiagnostic ?? ((_, _) => Task.FromResult<object?>(null));
-        this.isLite = launch?.IsLite == true;
         this.textOnlyVision = launch?.TextOnlyVision == true;
     }
 
@@ -87,11 +85,6 @@ public sealed class ConsoleVisionTools
         if (minChangedArea < 0) throw new ArgumentException(L.Get("Vis_MinAreaNegative"));
         if (cropPadding is < 0 or > 200) throw new ArgumentException(L.Get("Vis_CropPaddingRange"));
         ConsoleCropRect? explicitCrop = ConsoleGeometry.ParseCrop(cropX, cropY, cropWidth, cropHeight);
-        if (isLite)
-        {
-            if (quality == 85) quality = 75;
-            if (maxWidth == 1280) maxWidth = 1024;
-        }
 
         using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
@@ -109,7 +102,7 @@ public sealed class ConsoleVisionTools
             {
                 error = L.Format("Vis_DisconnectedStatus", closed.LastDisconnectCode ?? 0, closed.LastDisconnectError ?? L.Get("Vis_ClosedFallback")),
                 errorKind = "InvalidState",
-                session = ConsoleGeometry.DescribeSession(closed, isLite),
+                session = closed,
                 hostDiagnostic = hostDiag
             }, failed: true);
         }
@@ -119,7 +112,7 @@ public sealed class ConsoleVisionTools
             var unchangedSnap = session.Snapshot();
             return ToolReply.Result(new
             {
-                session = ConsoleGeometry.DescribeSession(unchangedSnap, isLite),
+                session = unchangedSnap,
                 hasImage = false,
                 changed = false,
                 skippedUnchanged = true,
@@ -145,13 +138,13 @@ public sealed class ConsoleVisionTools
         bool changed = !session.IsDisconnected && (image is not null ? image.FrameSequence : snapshot.LastFrameSequence) > baseline;
         var payload = new
         {
-            session = ConsoleGeometry.DescribeSession(snapshot, isLite),
+            session = snapshot,
             hasImage = image is not null,
             changed,
             skippedUnchanged = false,
-            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight, isLite),
-            marks = ConsoleGeometry.DescribeMarks(marks, isLite),
-            image = ConsoleGeometry.DescribeImage(image, isLite)
+            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight),
+            marks = marks,
+            image = ConsoleGeometry.DescribeImage(image)
         };
         return image is not null
             ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
@@ -168,6 +161,7 @@ public sealed class ConsoleVisionTools
         [Description("Optional crop width in guest pixels.")] int? cropWidth = null,
         [Description("Optional crop height in guest pixels.")] int? cropHeight = null,
         [Description("Include word-level bounding boxes in each line, default false.")] bool includeWords = false,
+        string? search = null,
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         ConsoleCropRect? crop = ConsoleGeometry.ParseCrop(cropX, cropY, cropWidth, cropHeight);
@@ -181,6 +175,12 @@ public sealed class ConsoleVisionTools
             return ToolReply.Error(L.Get("Vis_NoFrameYet"), ApiErrorKind.InvalidState);
         session.RecordScreenInspection();
 
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var matches = result.Lines.Where(line => line.Text.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+            return ToolReply.Result(new { result.FrameSequence, result.GuestWidth, result.GuestHeight,
+                lineCount = matches.Length, lines = matches.Take(20), truncated = matches.Length > 20 });
+        }
         return ToolReply.Result(new
         {
             usedLanguage = result.UsedLanguage,
@@ -232,26 +232,13 @@ public sealed class ConsoleVisionTools
         if (minChangedArea < 0) throw new ArgumentException(L.Get("Vis_MinAreaNegative"));
         if (pollIntervalMs is < 100 or > 5000) throw new ArgumentException(L.Get("Vis_PollIntervalRange"));
         if (cropPadding is < 0 or > 200) throw new ArgumentException(L.Get("Vis_CropPaddingRange"));
-        if (isLite)
-        {
-            if (imageQuality == 85) imageQuality = 75;
-            if (maxImageWidth == 1280) maxImageWidth = 1024;
-        }
 
         string[] appearTargets = ConsoleVisualDetector.ParseTargetCandidates(untilTextContains, untilTextAnyOf);
         string[] disappearTargets = ConsoleVisualDetector.ParseTargetCandidates(untilTextDisappears);
         bool hasTextCond = appearTargets.Length > 0 || disappearTargets.Length > 0;
         if (!untilNonBlank && !untilChanged && !untilIdle && !hasTextCond)
         {
-            if (isLite)
-            {
-                untilIdle = true;
-                if (minWaitMs == 0) minWaitMs = Math.Min(timeoutMs, 800);
-            }
-            else
-            {
-                throw new ArgumentException(L.Get("Vis_WaitCondRequired"));
-            }
+            throw new ArgumentException(L.Get("Vis_WaitCondRequired"));
         }
 
         using var lease = await sessions.UseAsync(sessionId, cancellationToken);
@@ -366,12 +353,12 @@ public sealed class ConsoleVisionTools
             reason,
             ocrText = lastOcrText,
             hostDiagnostic,
-            session = ConsoleGeometry.DescribeSession(snapshot, isLite),
+            session = snapshot,
             hasImage = image is not null,
             changed = !session.IsDisconnected && (image is not null ? image.FrameSequence : snapshot.LastFrameSequence) > baseline,
-            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight, isLite),
-            marks = ConsoleGeometry.DescribeMarks(marks, isLite),
-            image = ConsoleGeometry.DescribeImage(image, isLite)
+            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight),
+            marks = marks,
+            image = ConsoleGeometry.DescribeImage(image)
         };
         return image is not null
             ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)

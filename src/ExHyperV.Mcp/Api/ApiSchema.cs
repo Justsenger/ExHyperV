@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections;
 using System.Reflection;
 using System.Text.Json;
@@ -28,11 +29,12 @@ internal static class ApiSchema
                 shape = new() { ["anyOf"] = new JsonArray(shape, new JsonObject { ["type"] = "null" }) };
             shape["description"] = description(parameter);
             properties[parameter.Name!] = shape;
-            if (!parameter.HasDefaultValue && !ApiCatalog.IsCallback(parameter.ParameterType)) required.Add(parameter.Name);
+            if (!parameter.HasDefaultValue && !ApiCatalog.IsCallback(parameter.ParameterType)) required.Add((JsonNode?)parameter.Name);
         }
         return new() { ["type"] = "object", ["properties"] = properties, ["required"] = required, ["additionalProperties"] = false };
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Schema traversal uses the rooted Core model and the framework members in TrimmerRoots.xml. The package test compares every field.")]
     internal static JsonObject Type(Type type, bool input, int depth = 0, HashSet<Type>? path = null)
     {
         if (type.IsByRef) type = type.GetElementType()!;

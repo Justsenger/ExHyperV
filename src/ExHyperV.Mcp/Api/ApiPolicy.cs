@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -10,6 +11,23 @@ namespace ExHyperV.Mcp.Api;
 
 public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
 {
+    internal bool ReadOnly => launch.ReadOnly || (launch.IncludeQueries &&
+        !launch.Tools!.Overlaps(["core_api_call", "core_api_set", "core_event_subscribe"]));
+    private readonly Lazy<HashSet<string>> registered = new(() =>
+        launch.Definitions.Select(t => t.Name).ToHashSet(StringComparer.Ordinal));
+    internal bool HasTool(string name) => registered.Value.Contains(name);
+
+    // Build the index only from registered tools, so a disabled shortcut can never be advertised.
+    private readonly Lazy<ILookup<(Type, string), (CoreBindingAttribute Binding, string Tool)>> shortcuts = new(() =>
+        launch.Definitions.SelectMany(t => t.Method.GetCustomAttributes<CoreBindingAttribute>()
+            .Select(b => (Binding: b, Tool: t.Name))).ToLookup(pair => pair.Binding.Key));
+
+    internal string? PreferredTool(MemberInfo member) =>
+        member is MethodInfo { DeclaringType: { } type } method
+            ? shortcuts.Value[(type, method.Name)].Where(b => b.Binding.Matches(method))
+                .Select(b => b.Tool).SingleOrDefault()
+            : null;
+
     public bool Visible(MemberInfo member)
     {
         if (!catalog.IsClassified(member)) return false;
@@ -22,7 +40,7 @@ public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
 
     public void DemandSecretEnvironment()
     {
-        if (launch.ReadOnly) throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyBlocked"));
+        if (ReadOnly) throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyBlocked"));
     }
 
     public void Demand(MemberInfo member, bool write = false)
@@ -33,7 +51,7 @@ public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
         if (launch.HasVmAllowlist && IsBlockedByVmScope(member, group, write))
             throw new UnauthorizedAccessException(L.Get("Policy_VmScopeReflectionBlocked"));
         if (!Visible(member)) throw new UnauthorizedAccessException(L.Format("Policy_GroupDisabled", group));
-        if (launch.ReadOnly && (write || !catalog.ContractReviewed || !catalog.IsReadOnly(member)))
+        if (ReadOnly && (write || !catalog.ContractReviewed || !catalog.IsReadOnly(member)))
             throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyBlocked"));
     }
 
@@ -41,7 +59,7 @@ public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
     public void DemandConstruction(ConstructorInfo constructor)
     {
         if (!Visible(constructor)) throw new UnauthorizedAccessException(L.Get("Policy_ModelGroupDisabled"));
-        if (launch.ReadOnly && ApiValuePolicy.HasIdentity(constructor.DeclaringType!))
+        if (ReadOnly && ApiValuePolicy.HasIdentity(constructor.DeclaringType!))
             throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyIdentityBlocked"));
     }
 
@@ -79,6 +97,7 @@ internal static class ApiValuePolicy
         (method.IsDefined(typeof(CompilerGeneratedAttribute), false) || method.Name is "<Clone>$") &&
         method.Name is "Equals" or "GetHashCode" or "ToString" or "Deconstruct" or "<Clone>$" or "op_Equality" or "op_Inequality";
 
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Only methods of interfaces in the rooted Core assembly are inspected.")]
     internal static bool HasIdentity(Type type) => Identities.GetOrAdd(type, static candidate =>
         typeof(IDisposable).IsAssignableFrom(candidate) || typeof(IAsyncDisposable).IsAssignableFrom(candidate)
         || typeof(Delegate).IsAssignableFrom(candidate)

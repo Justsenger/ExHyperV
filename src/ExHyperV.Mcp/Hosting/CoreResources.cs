@@ -18,12 +18,13 @@ public sealed class CoreResources(ApiCatalog catalog)
 
     private static readonly JsonSerializerOptions CoverageJson = new()
     {
+        TypeInfoResolver = McpJson.ModelResolver,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
     [McpServerResource(UriTemplate = "exhyperv://core/coverage", Name = "core_coverage", Title = "Core API Coverage", MimeType = "application/json")]
     [Description("Core version, public type and member counts, and transport signature coverage.")]
-    public string Coverage() => JsonSerializer.Serialize(catalog.Coverage(), CoverageJson);
+    public string Coverage() => McpJson.Serialize(catalog.Coverage(), CoverageJson);
 
     public static IReadOnlyList<McpServerResource> Create()
     {
@@ -34,7 +35,7 @@ public sealed class CoreResources(ApiCatalog catalog)
             {
                 var attr = method.GetCustomAttribute<McpServerResourceAttribute>()!;
                 string keyName = attr.Name ?? method.Name;
-                var resource = McpServerResource.Create(method, ctx => ctx.Services!.GetRequiredService<CoreResources>());
+                var resource = McpServerResource.Create(method, ctx => ctx.Services!.GetRequiredService<CoreResources>(), new() { SerializerOptions = McpJson.Protocol });
                 if (resource.ProtocolResource is { } proto)
                 {
                     proto.Title = L.TryGet($"Res_{keyName}_Title") ?? proto.Title;

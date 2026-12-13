@@ -14,10 +14,7 @@ namespace ExHyperV.Mcp.Hosting;
 // A restarted process reports interrupted work for reconciliation instead of replaying writes.
 public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
 {
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-    };
+    private static readonly StoreJsonContext Json = new(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 
     private readonly string directory;
     private readonly string instance = Guid.NewGuid().ToString("N");
@@ -185,7 +182,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
             McpTaskInfo? info;
             try
             {
-                info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(file), Json);
+                info = JsonSerializer.Deserialize(File.ReadAllText(file), Json.McpTaskInfo);
             }
             catch (JsonException)
             {
@@ -200,13 +197,13 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
                     McpTaskStatus.Failed,
                     fileTime,
                     fileTime,
-                    Error: JsonSerializer.SerializeToElement(new { code = -32603, message = L.Get("Task_OwnerExited") }, Json)));
+                    Error: JsonSerializer.SerializeToElement(new JsonObject { ["code"] = -32603, ["message"] = L.Get("Task_OwnerExited") }, Json.JsonObject)));
             }
 
             if (!Terminal(info.Status)) info = info with
             {
                 Status = McpTaskStatus.Failed, InputRequests = null,
-                Error = JsonSerializer.SerializeToElement(new { code = -32603, message = L.Get("Task_OwnerExited") }, Json)
+                Error = JsonSerializer.SerializeToElement(new JsonObject { ["code"] = -32603, ["message"] = L.Get("Task_OwnerExited") }, Json.JsonObject)
             };
             return Task.FromResult<McpTaskInfo?>(info);
         }
@@ -267,7 +264,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
             bool corrupted = false;
             try
             {
-                diskInfo = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(file), Json);
+                diskInfo = JsonSerializer.Deserialize(File.ReadAllText(file), Json.McpTaskInfo);
                 if (diskInfo is null) corrupted = true;
             }
             catch (JsonException)
@@ -308,7 +305,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
         try
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            { JsonSerializer.Serialize(stream, diskCopy, Json); stream.Flush(flushToDisk: true); }
+            { JsonSerializer.Serialize(stream, diskCopy, Json.McpTaskInfo); stream.Flush(flushToDisk: true); }
             File.Move(temporary, file, overwrite: true);
         }
         finally
@@ -362,7 +359,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
             }
         }
 
-        return info with { Result = JsonSerializer.SerializeToElement(cloned, Json) };
+        return info with { Result = JsonSerializer.SerializeToElement(cloned, Json.JsonObject) };
     }
 
     private void SweepForCreation()
@@ -382,7 +379,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
                 bool corrupted = false;
                 try
                 {
-                    info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(file), Json);
+                    info = JsonSerializer.Deserialize(File.ReadAllText(file), Json.McpTaskInfo);
                     if (info is null) corrupted = true;
                 }
                 catch (JsonException)
@@ -417,7 +414,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
             string id = Path.GetFileNameWithoutExtension(receipt.Name);
             if (id.Length != 65 || (!tasks.ContainsKey(id) && OwnerAlive(id[..32]))) continue;
             McpTaskInfo? info;
-            try { info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(receipt.FullName), Json); }
+            try { info = JsonSerializer.Deserialize(File.ReadAllText(receipt.FullName), Json.McpTaskInfo); }
             catch (JsonException) { continue; }
             if (info?.TaskId != id || !Terminal(info.Status)) continue;
             File.Delete(receipt.FullName);

@@ -19,11 +19,20 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(SelfContained)' == 'true'">
     <PublishSingleFile>true</PublishSingleFile>
-    <!-- Keep false so conditional PublishSingleFile does not inject Microsoft.NET.ILLink.Tasks and break RestoreLockedMode=true. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.trimmed.lock.json</NuGetLockFilePath>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
+  <ItemGroup Condition="'$(PublishTrimmed)' == 'true'">
+    <!-- Core members are discovered by API id; MCP tools and DTOs also use reflection. -->
+    <TrimmerRootAssembly Include="ExHyperV.Core;ExHyperV.Mcp;ModelContextProtocol.Core" />
+    <TrimmerRootDescriptor Include="TrimmerRoots.xml" />
+  </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../ExHyperV.Core/ExHyperV.Core.csproj">

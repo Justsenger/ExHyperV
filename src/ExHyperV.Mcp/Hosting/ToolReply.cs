@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Security.Principal;
 using System.Text.Encodings.Web;
@@ -16,15 +17,14 @@ internal static class ToolReply
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
+        TypeInfoResolver = McpJson.ModelResolver,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         Converters = { new JsonStringEnumConverter(), new ExceptionConverter() }
     };
 
     public static CallToolResult Result(object? value, bool failed = false)
     {
-        JsonElement data = value is null
-            ? JsonSerializer.SerializeToElement<object?>(null, Json)
-            : JsonSerializer.SerializeToElement(value, value.GetType(), Json);
+        JsonElement data = McpJson.Element(value, Json);
         return new()
         {
             IsError = failed,
@@ -81,6 +81,7 @@ internal static class ToolReply
     public static CallToolResult From(VmCreationResult result) =>
         Result(result, !result.Success);
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The generic definition is checked to be the fully preserved Core ApiResponse<T>.")]
     internal static object? PrepareCoreValue(object? original, out PresentedError? presented)
     {
         presented = null;
@@ -103,9 +104,9 @@ internal static class ToolReply
             var exception = type.GetProperty(nameof(ApiResponse.Exception))?.GetValue(original) as Exception;
             var source = type.GetProperty(nameof(ApiResponse.ErrorSource))?.GetValue(original) is ApiErrorSource s ? s : ApiErrorSource.None;
             presented = CoreErrorPresenter.PresentDiagnostic(diagCode, diagArgs, exception, error, errorKind, source: source);
-            var withError = type.GetMethod("WithError", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var withError = typeof(ApiResponse<>).GetMethod("WithError", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
             if (withError != null)
-                return withError.Invoke(original, [presented.Summary]);
+                return type.GetMemberWithSameMetadataDefinitionAs(withError) is MethodInfo closed ? closed.Invoke(original, [presented.Summary]) : original;
         }
 
         return original;
@@ -143,17 +144,17 @@ internal static class ToolReply
         if (errorSource != ApiErrorSource.None)
             obj["errorSource"] = errorSource.ToString();
         if (diagnosticArgs is { Count: > 0 })
-            obj["diagnosticArgs"] = JsonSerializer.SerializeToNode(diagnosticArgs, Json);
+            obj["diagnosticArgs"] = McpJson.Node(diagnosticArgs, Json);
         if (steps is { Count: > 0 })
-            obj["steps"] = JsonSerializer.SerializeToNode(steps, Json);
+            obj["steps"] = McpJson.Node(steps, Json);
         if (requiresRestart)
             obj["requiresRestart"] = true;
         if (restartReasons is { Count: > 0 })
-            obj["restartReasons"] = JsonSerializer.SerializeToNode(restartReasons, Json);
+            obj["restartReasons"] = McpJson.Node(restartReasons, Json);
         if (HasCoreExceptionProperties(exception))
-            obj["exception"] = JsonSerializer.SerializeToNode(ApiExceptionDetails.Capture(exception!), Json);
+            obj["exception"] = McpJson.Node(ApiExceptionDetails.Capture(exception!), Json);
 
-        JsonElement data = JsonSerializer.SerializeToElement(obj, Json);
+        JsonElement data = McpJson.Element(obj, Json);
         return new()
         {
             IsError = true,
@@ -162,6 +163,7 @@ internal static class ToolReply
         };
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The assembly check limits traversal to preserved Core exception properties.")]
     private static bool HasCoreExceptionProperties(Exception? exception)
     {
         for (Type? type = exception?.GetType(); type != null && type.Assembly == ApiCatalog.Core; type = type.BaseType)
@@ -212,7 +214,7 @@ internal static class ToolReply
             if (!string.IsNullOrWhiteSpace(rawSource) && !rawSource.Equals(nameof(ApiErrorSource.None), StringComparison.OrdinalIgnoreCase))
                 error["errorSource"] = rawSource;
             if (rawDiagArgs is { Length: > 0 })
-                error["diagnosticArgs"] = JsonSerializer.SerializeToNode(rawDiagArgs, Json);
+                error["diagnosticArgs"] = McpJson.Node(rawDiagArgs, Json);
         }
 
         var normalized = Result(new
@@ -267,7 +269,7 @@ internal static class ToolReply
         }
 
         if (!changed) return rawData;
-        return clone.Count == 0 ? null : JsonSerializer.SerializeToElement(clone, Json);
+        return clone.Count == 0 ? null : McpJson.Element(clone, Json);
     }
 
     internal static string? FailureField(JsonElement data, string name, int depth = 0)
@@ -542,6 +544,6 @@ internal static class ToolReply
         public override Exception Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
             throw new NotSupportedException();
         public override void Write(Utf8JsonWriter writer, Exception value, JsonSerializerOptions options) =>
-            JsonSerializer.Serialize(writer, ApiExceptionDetails.Capture(value), options);
+            JsonSerializer.Serialize(writer, ApiExceptionDetails.Capture(value), options.GetTypeInfo(typeof(Dictionary<string, object?>)));
     }
 }

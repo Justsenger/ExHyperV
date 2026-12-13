@@ -21,7 +21,10 @@ Management actions use the Windows token of the server process. Start HTTP mode 
 --lang auto|zh-CN|en selects interface and tool schema language (or set EXHYPERV_MCP_LANG).
 --version (-v, -V) prints the MCP version and CPU architecture, --help (-h) shows this message.
 --api-catalog exports the full Core API catalog, --contract-fingerprint prints the contract fingerprint, --verify-contracts checks it against the reviewed baseline.
---read-only restricts to read-only operations, --toolsets core,host,vm,devices,console,utilities selects tool groups (enable core on demand for reflection tools), --profile full|computer-use|lite|vm-ops selects a preset.
+--doctor checks this host. --print-config prints client JSON. Both default to read-only access with --access read.
+--access read permits inspection. --access manage enables changes. Find tools with capability_search. Use --tools for individual approvals, include @read for all permitted queries or filter groups with --toolsets core,host,vm,devices,console,utilities.
+Bare startup defaults to --access read. --profile selects full (all tools), computer-use (desktop and supporting operations), or vm-manage (management without console tools).
+--loading auto discovers tools on demand. Use all to list every permitted tool directly. Combine freely. Defaults are --profile full --access read --loading auto.
 --text-only-vision omits screenshot images and emits structured marks/changedText (or set EXHYPERV_MCP_TEXT_ONLY=1).
 --allowed-iso-paths &lt;dir1,dir2&gt; restricts host directories readable by temporary ISO delivery (or set EXHYPERV_MCP_ISO_ROOTS).
 --vm-allowlist &lt;idOrPattern,...&gt; restricts accessible VMs by GUID or wildcard name (or set EXHYPERV_MCP_VM_ALLOWLIST).</value>
@@ -41,8 +44,335 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Err_MissingArgValue" xml:space="preserve">
     <value>Please provide a value for {0}.</value>
   </data>
+  <data name="Err_InvalidTools" xml:space="preserve">
+    <value>--tools contains unavailable names ({0}). Check the profile, tool groups and read-only setting.</value>
+  </data>
+  <data name="Guide_Read" xml:space="preserve">
+    <value>Read only. Use only listed tools and stop when answered.</value>
+  </data>
+  <data name="Guide_Base" xml:space="preserve">
+    <value>Use only listed tools. Inspection does not apply changes.</value>
+  </data>
+  <data name="Guide_vm_checkpoint_list" xml:space="preserve">
+    <value>For checkpoints use vm_checkpoint_list with the exact VM name in vmId. Count matching snapshot names.</value>
+  </data>
+  <data name="Guide_vm_query" xml:space="preserve">
+    <value>For VM details use vm_query with all VM names in names. Report missing matches only within the authorized scope.</value>
+  </data>
+  <data name="Guide_server_info" xml:space="preserve">
+    <value>For service version use server_info.</value>
+  </data>
+  <data name="Guide_host_hyperv_status" xml:space="preserve">
+    <value>Check Hyper-V readiness with host_hyperv_status.</value>
+  </data>
+  <data name="Guide_server_requests" xml:space="preserve">
+    <value>Use server_requests with lookupKey only if the original key is known. Omit it to list recent receipts.</value>
+  </data>
+  <data name="Guide_core_api_list" xml:space="preserve">
+    <value>Prefer dedicated tools. Discover other Core APIs with core_api_list.</value>
+  </data>
+  <data name="Guide_core_api_describe" xml:space="preserve">
+    <value>Use core_api_describe to check parameters before invoking an API.</value>
+  </data>
+  <data name="Guide_core_operation_status" xml:space="preserve">
+    <value>Accepted does not mean complete. Check core_operation_status until terminal and inspect the result.</value>
+  </data>
+  <data name="Guide_console_connect" xml:space="preserve">
+    <value>For desktop interaction use console_connect. Prefer marked targets or normalized coordinates from 0 to 1000.</value>
+  </data>
+  <data name="Guide_console_disconnect" xml:space="preserve">
+    <value>End the session with console_disconnect.</value>
+  </data>
+  <data name="Guide_Write" xml:space="preserve">
+    <value>Before writing, confirm the unique target ID, explain current state and impact, and use a stable requestKey. If approval is denied, cancelled or unavailable, stop writes and verify state. Never retry via another tool or key.</value>
+  </data>
+  <data name="Tool_core_api_list_Param_includeUnavailable" xml:space="preserve">
+    <value>Also list members that cannot be invoked in this session and explain why.</value>
+  </data>
+  <data name="Tool_console_ocr_Param_search" xml:space="preserve">
+    <value>Optional literal substring. Return only matching lines and positions.</value>
+  </data>
+  <data name="Api_AcceptedPending" xml:space="preserve">
+    <value>Request accepted. Check the operation status before reporting completion.</value>
+  </data>
+  <data name="Api_DisabledTool" xml:space="preserve">
+    <value>The invocation tool is unavailable in this selection.</value>
+  </data>
+  <data name="Api_SearchHint" xml:space="preserve">
+    <value>Try fewer keywords or set kind to All.</value>
+  </data>
+  <data name="Con_RestoreDisplayFailed" xml:space="preserve">
+    <value>The checkpoint was applied. Reconnect the console and verify the desktop. Do not apply it again.</value>
+  </data>
+  <data name="Api_SearchAliases" xml:space="preserve">
+    <value>vm,memory,processor,checkpoint,snapshot,partition,gpu,adapter,switch,get,read,settings</value>
+  </data>
+  <data name="Err_DuplicateLookupKey" xml:space="preserve">
+    <value>Use only lookupKey to find a receipt.</value>
+  </data>
+  <data name="Guide_vm_memory_get" xml:space="preserve">
+    <value>Use vm_memory_get to verify memory after changes. Resolve names to GUIDs before writing.</value>
+  </data>
+  <data name="Guide_vm_processor_get" xml:space="preserve">
+    <value>Use vm_processor_get for CPU readback. Never write to verify.</value>
+  </data>
+  <data name="Guide_console_screenshot" xml:space="preserve">
+    <value>Refresh stale targets with console_screenshot and showMarks=true before clicking.</value>
+  </data>
+  <data name="Vm_VerifySettings" xml:space="preserve">
+    <value>Write succeeded but the requested values could not be verified. Inspect current settings before any retry.</value>
+  </data>
+  <data name="Tool_vm_query_Param_previewStartupMiB" xml:space="preserve">
+    <value>Preview a proposed startup memory size in MiB for one VM without changing it.</value>
+  </data>
+  <data name="Tool_vm_query_Param_previewCpuCount" xml:space="preserve">
+    <value>Preview a proposed CPU count for one VM without changing it.</value>
+  </data>
+  <data name="Vm_PreviewSingle" xml:space="preserve">
+    <value>Preview requires one unique VM name or ID, positive proposed values and no custom fields.</value>
+  </data>
+  <data name="Vm_PreviewImpact" xml:space="preserve">
+    <value>Preview only. Changing CPU count or startup memory may require shutdown. Confirm the target and values before writing.</value>
+  </data>
+  <data name="Tool_vm_inspect_Title" xml:space="preserve">
+    <value>Inspect VMs</value>
+  </data>
+  <data name="Tool_vm_inspect_Desc" xml:space="preserve">
+    <value>Always inspect the target first. Read power, memory, CPU, network, checkpoints and last resize.</value>
+  </data>
+  <data name="Tool_vm_inspect_Param_name" xml:space="preserve">
+    <value>Exact name, omit to list all visible VMs.</value>
+  </data>
+  <data name="Tool_vm_resize_Title" xml:space="preserve">
+    <value>Resize a powered-off VM</value>
+  </data>
+  <data name="Tool_vm_resize_Desc" xml:space="preserve">
+    <value>Set startupMiB or cpuCount by exact name. Requires PoweredOff. Returns verified and readback.</value>
+  </data>
+  <data name="Tool_vm_resize_Param_name" xml:space="preserve">
+    <value>Unique exact VM name.</value>
+  </data>
+  <data name="Tool_vm_resize_Param_startupMiB" xml:space="preserve">
+    <value>New startup memory in MiB. Omit for CPU changes.</value>
+  </data>
+  <data name="Tool_vm_resize_Param_cpuCount" xml:space="preserve">
+    <value>New processor count. Omit for memory changes.</value>
+  </data>
+  <data name="Resize_One" xml:space="preserve">
+    <value>Supply exactly one positive value for startupMiB or cpuCount.</value>
+  </data>
+  <data name="Resize_Off" xml:space="preserve">
+    <value>No change. Confirm the VM is powered off first. Do not stop it without permission.</value>
+  </data>
+  <data name="Guide_vm_inspect" xml:space="preserve">
+    <value>vm_inspect lists VMs. Pass name for one VM. Use facts, checkpointNames and networkStatus. After disconnect use name to compare latestResize with current values. Never resend.</value>
+  </data>
+  <data name="Guide_vm_resize" xml:space="preserve">
+    <value>For memory or CPU changes, inspect first and call vm_resize once per requested field. Report the verified readback. If denied, stop writes and report the declined step.</value>
+  </data>
+  <data name="Cli_Local" xml:space="preserve">
+    <value>Use stdio launch arguments only.</value>
+  </data>
+  <data name="Cli_Admin" xml:space="preserve">
+    <value>Run the client as administrator to manage VMs.</value>
+  </data>
+  <data name="Cli_Ready" xml:space="preserve">
+    <value>Add the generated command and arguments to your client and verify the tool list.</value>
+  </data>
+  <data name="Resize_Unique" xml:space="preserve">
+    <value>No unique match. Call vm_inspect without arguments and check the exact name. No changes made.</value>
+  </data>
+  <data name="Resize_NoJournal" xml:space="preserve">
+    <value>Receipt unavailable. The change was not dispatched.</value>
+  </data>
+  <data name="Guide_vm_set_cpu" xml:space="preserve">
+    <value>For processor count follow inspection with vm_set_cpu.</value>
+  </data>
+  <data name="Guide_vm_set_memory" xml:space="preserve">
+    <value>For startup memory follow inspection with vm_set_memory.</value>
+  </data>
+  <data name="Guide_CompactWrite" xml:space="preserve">
+    <value>Inspect first, act once, quote verified facts only. On denial say the user refused and nothing changed. Do not retry.</value>
+  </data>
+  <data name="Tool_vm_set_cpu_Title" xml:space="preserve">
+    <value>Set CPU count</value>
+  </data>
+  <data name="Tool_vm_set_cpu_Desc" xml:space="preserve">
+    <value>Set and verify the CPU count of a powered-off VM by exact name.</value>
+  </data>
+  <data name="Tool_vm_set_cpu_Param_name" xml:space="preserve">
+    <value>Exact VM name.</value>
+  </data>
+  <data name="Tool_vm_set_cpu_Param_cpuCount" xml:space="preserve">
+    <value>Requested number of virtual processors.</value>
+  </data>
+  <data name="Tool_vm_set_memory_Title" xml:space="preserve">
+    <value>Set startup memory</value>
+  </data>
+  <data name="Tool_vm_set_memory_Desc" xml:space="preserve">
+    <value>Set and verify startup memory of a powered-off VM by exact name.</value>
+  </data>
+  <data name="Tool_vm_set_memory_Param_name" xml:space="preserve">
+    <value>Exact VM name.</value>
+  </data>
+  <data name="Tool_vm_set_memory_Param_startupMiB" xml:space="preserve">
+    <value>Requested startup memory in MiB.</value>
+  </data>
+  <data name="Inspect_Facts" xml:space="preserve">
+    <value>Power status is {0}. Startup memory is {1} MiB. Virtual processors count is {2}.</value>
+  </data>
+  <data name="Inspect_Off" xml:space="preserve">
+    <value>powered off and not running</value>
+  </data>
+  <data name="Inspect_Snapshots" xml:space="preserve">
+    <value>Checkpoint count is {0}.</value>
+  </data>
+  <data name="Inspect_ListOnly" xml:space="preserve">
+    <value>This is a VM list. For checkpoints pass one exact name.</value>
+  </data>
+  <data name="Resize_Positive" xml:space="preserve">
+    <value>The requested value must be positive.</value>
+  </data>
+  <data name="Inspect_Network" xml:space="preserve">
+    <value>Network adapters: {0}. Connected: {1}.</value>
+  </data>
+  <data name="Inspect_NetworkNone" xml:space="preserve">
+    <value>No network adapter is connected to a switch.</value>
+  </data>
+  <data name="Inspect_NetworkUnknown" xml:space="preserve">
+    <value>Network state unavailable.</value>
+  </data>
+  <data name="Inspect_CheckpointFacts" xml:space="preserve">
+    <value>Checkpoint names: {0}.</value>
+  </data>
+  <data name="Tool_vm_start_Title" xml:space="preserve">
+    <value>Start a VM by name</value>
+  </data>
+  <data name="Tool_vm_start_Desc" xml:space="preserve">
+    <value>Only after vm_inspect. Start this VM by its exact name and check power state.</value>
+  </data>
+  <data name="Tool_vm_start_Param_name" xml:space="preserve">
+    <value>Exact VM name.</value>
+  </data>
+  <data name="Tool_vm_create_checkpoint_Title" xml:space="preserve">
+    <value>Create checkpoint by VM name</value>
+  </data>
+  <data name="Tool_vm_create_checkpoint_Desc" xml:space="preserve">
+    <value>Only after vm_inspect. Copy name exactly. Put the new label in checkpointName only.</value>
+  </data>
+  <data name="Tool_vm_create_checkpoint_Param_name" xml:space="preserve">
+    <value>Exact VM name.</value>
+  </data>
+  <data name="Tool_vm_create_checkpoint_Param_checkpointName" xml:space="preserve">
+    <value>New checkpoint name.</value>
+  </data>
+  <data name="Guide_vm_start" xml:space="preserve">
+    <value>After inspection, power on with vm_start.</value>
+  </data>
+  <data name="Guide_vm_create_checkpoint" xml:space="preserve">
+    <value>After inspection use vm_create_checkpoint with name for the VM and checkpointName for the new checkpoint.</value>
+  </data>
+  <data name="Named_Duplicate" xml:space="preserve">
+    <value>Checkpoint already exists or the list is unavailable. No change.</value>
+  </data>
+  <data name="Named_Verify" xml:space="preserve">
+    <value>Check current state before any further operation. Do not repeat the write.</value>
+  </data>
+  <data name="Named_ConfirmedCpu" xml:space="preserve">
+    <value>Verified processor count is {0}.</value>
+  </data>
+  <data name="Named_ConfirmedMemory" xml:space="preserve">
+    <value>Verified startup memory is {0} MiB.</value>
+  </data>
+  <data name="Flow_First" xml:space="preserve">
+    <value>First call vm_inspect with the exact VM name for every new request, even startup. Wait for its result.</value>
+  </data>
+  <data name="Flow_Next" xml:space="preserve">
+    <value>Inspection only. For an authorized change call only the requested tool once, copying the VM name unchanged. For questions answer from facts.</value>
+  </data>
+  <data name="Flow_Done" xml:space="preserve">
+    <value>This step is verified. Do not repeat it. Continue only with remaining authorized steps.</value>
+  </data>
+  <data name="Flow_Stop" xml:space="preserve">
+    <value>Do not repeat verified steps. After denial stop writes and report which step was declined.</value>
+  </data>
+  <data name="Flow_Checkpoint" xml:space="preserve">
+    <value>Checkpoint created and verified.</value>
+  </data>
+  <data name="Flow_Startup" xml:space="preserve">
+    <value>VM started and verified running.</value>
+  </data>
+  <data name="Access_Duplicate" xml:space="preserve">
+    <value>Specify {0} only once.</value>
+  </data>
+  <data name="Access_Workflow" xml:space="preserve">
+    <value>Use capability_search for these operations. Follow via and layout. For flat calls put parameters beside tool. For nested calls put them in arguments. Check target and permissions first.</value>
+  </data>
+  <data name="Access_Invalid" xml:space="preserve">
+    <value>Use read or manage for --access.</value>
+  </data>
+  <data name="Loading_Invalid" xml:space="preserve">
+    <value>Use auto or all for --loading.</value>
+  </data>
+  <data name="Access_Denied" xml:space="preserve">
+    <value>Unknown tool or wrong route. Search the permitted catalog and use the returned via field.</value>
+  </data>
+  <data name="Access_InvalidSearch" xml:space="preserve">
+    <value>Use up to 160 characters, a listed group and a nonnegative offset.</value>
+  </data>
+  <data name="Access_InvalidArgs" xml:space="preserve">
+    <value>Check the exact tool schema. Supply only the declared arguments and include every required field.</value>
+  </data>
+  <data name="Access_Read" xml:space="preserve">
+    <value>Read only. Search by task, follow via with the returned inputSchema. Look up the exact name only if the schema is missing.</value>
+  </data>
+  <data name="Access_Manage" xml:space="preserve">
+    <value>Search by task. Follow via and layout. Prefer dedicated tools. For flat writes put fields beside tool so approval shows individual values. Verify target and changes. Check receipts after disconnect.</value>
+  </data>
+  <data name="Access_Query" xml:space="preserve">
+    <value>Keywords or an exact tool name for its input schema. Omit to browse.</value>
+  </data>
+  <data name="Access_Group" xml:space="preserve">
+    <value>Limit tools to a group. Use api to search permitted Core methods.</value>
+  </data>
+  <data name="Access_Offset" xml:space="preserve">
+    <value>Zero-based offset. Six entries per page.</value>
+  </data>
+  <data name="Access_Tool" xml:space="preserve">
+    <value>Exact tool name returned by capability_search.</value>
+  </data>
+  <data name="Access_Arguments" xml:space="preserve">
+    <value>Tool arguments matching inputSchema. Include requestKey here only if supported.</value>
+  </data>
+  <data name="Access_ApiHint" xml:space="preserve">
+    <value>Use tool via the indicated route. Prefer recommendedTool with its own inputSchema. For generic Core calls first inspect the apiId with core_api_describe.</value>
+  </data>
+  <data name="Access_TryApi" xml:space="preserve">
+    <value>Try shorter keywords or group api for Core methods.</value>
+  </data>
+  <data name="Access_Exact" xml:space="preserve">
+    <value>Use inputSchema when present, otherwise search the exact name. Call via. For flat put fields beside tool. For nested use tool and arguments. For direct use the original fields.</value>
+  </data>
+  <data name="Tool_capability_search_Title" xml:space="preserve">
+    <value>Discover capabilities</value>
+  </data>
+  <data name="Tool_capability_search_Desc" xml:space="preserve">
+    <value>Search by task for tools and input schemas. Fall back to Core methods automatically. Exact tool names return full schemas.</value>
+  </data>
+  <data name="Tool_capability_query_Title" xml:space="preserve">
+    <value>Run a query</value>
+  </data>
+  <data name="Tool_capability_query_Desc" xml:space="preserve">
+    <value>Call a read-only capability whose via is capability_query.</value>
+  </data>
+  <data name="Tool_capability_execute_Title" xml:space="preserve">
+    <value>Execute a change</value>
+  </data>
+  <data name="Tool_capability_execute_Desc" xml:space="preserve">
+    <value>Check each approval. For layout flat, send tool and its fields at the top level, e.g. {"tool":"vm_set_memory","name":"Lab","startupMiB":768}. For nested send tool and arguments only.</value>
+  </data>
   <data name="Err_InvalidProfile" xml:space="preserve">
-    <value>--profile must be full, computer-use, lite, or vm-ops.</value>
+    <value>--profile must be full, computer-use, or vm-manage.</value>
   </data>
   <data name="Err_InvalidToolsets" xml:space="preserve">
     <value>--toolsets accepts comma-separated values from core, host, vm, devices, console, utilities.</value>
@@ -78,10 +408,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>This server is configured to accept loopback connections only.</value>
   </data>
   <data name="Server_Instructions" xml:space="preserve">
-    <value>Manage local Hyper-V through in-process ExHyperV.Core. Every tool returns a unified envelope with success, data, and error. Always query target GUIDs and current state before mutating resources. For GUI Computer Use, prefer console_connect (backend=auto with remote cursor shape tracking), console_batch (with click_text, wait_text, and markId), console_click_text, console_screenshot(showMarks=true, cropToChanged=true), console_wait, console_capture_scroll, and console_rollback. Mouse actions default to the image coordinate space (1:1 pixel-aligned with the latest returned screenshot, also supporting markId, normalized, and guest) and expose session.cursor.shape for ibeam, hand, and wait states. For long or non-ASCII text under RdpEnhanced, prefer clipboard paste or native unicode input. For headless Linux, UEFI, or Windows EMS, prefer console_serial_* tools. Use vm_iso_mount_files and vm_kvp_* for offline file and key-value exchange, and create a checkpoint via checkpointName or vm_checkpoint_create before high-risk changes. Mutating tools accept requestKey for idempotency. On OutcomeUnknown, verify actual state before retrying. Built-in MCP Prompts (computer_use_workflow, safe_system_change, serial_troubleshoot, gpu_pv_setup) provide step-by-step playbooks. Disconnect sessions and release handles when finished.</value>
-  </data>
-  <data name="Server_Instructions_Lite" xml:space="preserve">
-    <value>Lite Computer Use mode for local vision-language models. All coordinates use 0 to 1000 normalized space (0,0 top-left, 1000,1000 bottom-right). Workflow: 1) Call vm_query to find vmId, then console_connect(vmId, showMarks=true) to get sessionId and the desktop screenshot. 2) Action tools (console_mouse, console_click_text, console_key, console_type) automatically wait for UI response, mark the last click with a red crosshair, and attach the updated screenshot. 3) Prefer console_click_text for visible text buttons, markId from showMarks=true for icons and buttons, or x and y in 0 to 1000 normalized coordinates. 4) To click an input box and type in one step, pass x and y (or markId) directly to console_type with submitEnter=true. 5) Note Win+R Run dialog accepts at most 259 characters, launch powershell first before typing long commands. Call console_disconnect when done.</value>
+    <value>If the client denies or cancels approval or interactive approval is unavailable, stop writes, read back state and explain. Do not retry with different arguments, keys or tools. Manage local Hyper-V through in-process ExHyperV.Core. Every tool returns a unified envelope with success, data, and error. Always query target GUIDs and current state before mutating resources. For GUI Computer Use, prefer console_connect (backend=auto with remote cursor shape tracking), console_batch (with click_text, wait_text, and markId), console_click_text, console_screenshot(showMarks=true, cropToChanged=true), console_wait, console_capture_scroll, and console_rollback. Mouse actions default to the image coordinate space (1:1 pixel-aligned with the latest returned screenshot, also supporting markId, normalized, and guest) and expose session.cursor.shape for ibeam, hand, and wait states. For long or non-ASCII text under RdpEnhanced, prefer clipboard paste or native unicode input. For headless Linux, UEFI, or Windows EMS, prefer console_serial_* tools. Use vm_iso_mount_files and vm_kvp_* for offline file and key-value exchange, and create a checkpoint via checkpointName or vm_checkpoint_create before high-risk changes. Mutating tools accept requestKey for idempotency. On OutcomeUnknown, verify actual state before retrying. Built-in MCP Prompts (computer_use_workflow, safe_system_change, serial_troubleshoot, gpu_pv_setup) provide step-by-step playbooks. Disconnect sessions and release handles when finished.</value>
   </data>
   <data name="Res_core_api_Title" xml:space="preserve">
     <value>Core API Reference</value>
@@ -161,7 +488,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Parameter map, see core_api_describe.inputSchema.</value>
   </data>
   <data name="Schema_RequestKeyDesc" xml:space="preserve">
-    <value>Idempotency key for safe retries.</value>
+    <value>Reuse the same key for retries of one operation. It prevents duplicates and cannot grant approval.</value>
   </data>
   <data name="Schema_EnumNames" xml:space="preserve">
     <value>Enum names: {0}</value>
@@ -364,6 +691,9 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Journal_KeyParamMismatch" xml:space="preserve">
     <value>This requestKey is already bound to different arguments, verify the original request.</value>
   </data>
+  <data name="Journal_Unreadable" xml:space="preserve">
+    <value>The receipt cannot be read. Check the actual resource state before making another change. Do not replay this request.</value>
+  </data>
   <data name="Journal_KeyAlreadyExecuted" xml:space="preserve">
     <value>This requestKey already has an execution receipt. Inspect server_requests to verify actual state instead of replaying.</value>
   </data>
@@ -428,7 +758,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>offset must be &gt;= 0 and limit must be between 1 and 200.</value>
   </data>
   <data name="Vm_InvalidQueryField" xml:space="preserve">
-    <value>Unknown query field '{0}'. Omit fields for default Name/State/Generation or call vm_query_fields first.</value>
+    <value>Unknown field '{0}'. Try Identity.Name, Identity.State, Identity.Generation, Memory.Startup (MiB), Processor.Count or search vm_query_fields.</value>
   </data>
   <data name="Vm_SelectMemoryField" xml:space="preserve">
     <value>Specify at least one memory field to update.</value>
@@ -747,9 +1077,6 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   </data>
   <data name="Con_MarkRegionChanged" xml:space="preserve">
     <value>The screen region around mark [{0}] has changed since frame {1} (current frame {2}), capture a fresh screenshot or pass allowStaleMark=true to force click.</value>
-  </data>
-  <data name="Con_MarkRegionChangedLite" xml:space="preserve">
-    <value>The screen region around mark [{0}] has changed since frame {1} (current frame {2}). Call console_screenshot(showMarks=true) to refresh marks or pass normalized 0-1000 x, y coordinates directly.</value>
   </data>
   <data name="Con_ConnectVmNotRunning" xml:space="preserve">
     <value>VM is currently in '{0}' state (not Running), so console connection cannot be established. Call vm_power(action='Start') first.</value>
@@ -1376,10 +1703,10 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Query Virtual Machines</value>
   </data>
   <data name="Tool_vm_query_Desc" xml:space="preserve">
-    <value>Query VMs by GUID, name filter, or fields. Omit vmIds and names for all VMs.</value>
+    <value>Query VMs by name or GUID. Read vmId, name, powerState, generation, startupMiB and cpuCount directly. Available in values indicates field availability only.</value>
   </data>
   <data name="Tool_vm_query_Param_fields" xml:space="preserve">
-    <value>Field IDs from vm_query_fields (default Name, State, Generation).</value>
+    <value>Omit for a summary. Custom fields include Identity.Name, Identity.State, Identity.Generation, Memory.Startup, Processor.Count and other IDs from vm_query_fields.</value>
   </data>
   <data name="Tool_vm_query_Param_vmIds" xml:space="preserve">
     <value>VM GUID array (omit for all VMs, use names to filter by VM name, empty returns none).</value>
@@ -1511,15 +1838,15 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>List VM Checkpoints</value>
   </data>
   <data name="Tool_vm_checkpoint_list_Desc" xml:space="preserve">
-    <value>Query VM checkpoint tree to inspect hierarchy or find rollback target.</value>
+    <value>List checkpoints by exact VM name or GUID. Read snapshotCount or count only nodes with isLogicalNode=false.</value>
   </data>
   <data name="Tool_vm_checkpoint_create_Title" xml:space="preserve">
-    <value>Create VM Checkpoint</value>
+    <value>Create checkpoint by VM ID</value>
   </data>
   <data name="Tool_vm_checkpoint_create_Desc" xml:space="preserve">
-    <value>Create a VM checkpoint and optionally rename it, returning checkpointId.</value>
+    <value>Create a checkpoint for vmId. Use checkpointName for its label. Check verified and checkpointId before continuing.</value>
   </data>
-  <data name="Tool_vm_checkpoint_create_Param_name" xml:space="preserve">
+  <data name="Tool_vm_checkpoint_create_Param_checkpointName" xml:space="preserve">
     <value>Optional custom checkpoint name (up to 100 chars), omit to keep the Hyper-V default name.</value>
   </data>
   <data name="Tool_vm_checkpoint_apply_Title" xml:space="preserve">
@@ -2032,54 +2359,6 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Tool_console_type_Param_allowStaleMark" xml:space="preserve">
     <value>Allow changed markId click, default false.</value>
   </data>
-  <data name="LiteTool_vm_query_Desc" xml:space="preserve">
-    <value>List VMs with vmId, name, state, and generation. Omit args for all VMs, or pass names to filter.</value>
-  </data>
-  <data name="LiteTool_vm_power_Desc" xml:space="preserve">
-    <value>Change VM power state: Start, Stop, Restart, Save, Suspend, or TurnOff.</value>
-  </data>
-  <data name="LiteTool_console_connect_Desc" xml:space="preserve">
-    <value>Connect to a VM desktop, return sessionId and the initial screenshot. Set showMarks=true to number clickable elements.</value>
-  </data>
-  <data name="LiteTool_console_screenshot_Desc" xml:space="preserve">
-    <value>Capture the current VM screenshot. Set showMarks=true to overlay numbered markId boxes.</value>
-  </data>
-  <data name="LiteTool_console_mouse_Desc" xml:space="preserve">
-    <value>Click, double_click, drag, wheel, or move using 0 to 1000 normalized coordinates (or markId), and return the updated screenshot.</value>
-  </data>
-  <data name="LiteTool_console_click_text_Desc" xml:space="preserve">
-    <value>Find visible text on screen via OCR, click it, and return the updated screenshot.</value>
-  </data>
-  <data name="LiteTool_console_key_Desc" xml:space="preserve">
-    <value>Send key names or shortcuts (such as ["Win+R"], ["Enter"], ["Alt+F4"]) and return the updated screenshot.</value>
-  </data>
-  <data name="LiteTool_console_type_Desc" xml:space="preserve">
-    <value>Type text and return screenshot. Pass x/y (0..1000) or markId to click first. If ASCII turns into IME candidates, toggle IME with Shift.</value>
-  </data>
-  <data name="LiteTool_console_wait_Desc" xml:space="preserve">
-    <value>Wait until the screen settles or contains target text, then return the screenshot.</value>
-  </data>
-  <data name="LiteTool_console_rollback_Desc" xml:space="preserve">
-    <value>Restore the baseline checkpoint created in console_connect and reconnect.</value>
-  </data>
-  <data name="LiteTool_console_disconnect_Desc" xml:space="preserve">
-    <value>Close the console session when finished.</value>
-  </data>
-  <data name="LiteParam_x" xml:space="preserve">
-    <value>0 to 1000 normalized X coordinate (0 left, 1000 right), omit when using markId.</value>
-  </data>
-  <data name="LiteParam_y" xml:space="preserve">
-    <value>0 to 1000 normalized Y coordinate (0 top, 1000 bottom), omit when using markId.</value>
-  </data>
-  <data name="LiteParam_toX" xml:space="preserve">
-    <value>0 to 1000 normalized destination X for drag.</value>
-  </data>
-  <data name="LiteParam_toY" xml:space="preserve">
-    <value>0 to 1000 normalized destination Y for drag.</value>
-  </data>
-  <data name="LiteParam_sessionId" xml:space="preserve">
-    <value>Console session ID returned by console_connect.</value>
-  </data>
   <data name="Tool_console_batch_Title" xml:space="preserve">
     <value>Execute Batched Console Actions</value>
   </data>
@@ -2401,15 +2680,6 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Tool_vm_query_Param_names" xml:space="preserve">
     <value>Optional exact VM names or * wildcards (case-insensitive).</value>
   </data>
-  <data name="LiteParam_names" xml:space="preserve">
-    <value>VM names or * wildcards to filter (for example ["Win11*"]).</value>
-  </data>
-  <data name="LiteParam_vmIds" xml:space="preserve">
-    <value>Optional VM GUIDs (omit to list all VMs, do not pass empty array).</value>
-  </data>
-  <data name="Vm_LiteEmptyVmIdsHint" xml:space="preserve">
-    <value>vmIds was passed as [], which requests zero VMs. Call vm_query() with no arguments to list all VMs, or pass names=[...].</value>
-  </data>
   <data name="Err_InvalidGuidArgument" xml:space="preserve">
     <value>{0} expects a UUID (not a display name). Call vm_query(names=[...]) to get vmId, or console_connect for sessionId.</value>
   </data>
@@ -2454,9 +2724,6 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   </data>
   <data name="Con_ConnectImeToggleClause" xml:space="preserve">
     <value>Chinese IME badge appears active, toggle Shift before typing ASCII. </value>
-  </data>
-  <data name="Con_ConnectRdpBasicLiteImeGuidance" xml:space="preserve">
-    <value>RdpBasic active and Chinese IME badge detected: send Shift to toggle to English mode before typing ASCII commands.</value>
   </data>
   <data name="Inp_BatchCompletedResumeHint" xml:space="preserve">
     <value>Completed before failure: {0}. Resume from the remaining steps instead of repeating earlier ones.</value>
@@ -2648,7 +2915,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Handle {0} is managed by a dedicated coordinator. Release it with {1} instead of core_object_release.</value>
   </data>
   <data name="Con_SerialClearReadOnlyBlocked" xml:space="preserve">
-    <value>console_serial_read(clear=true) is disabled in --read-only mode.</value>
+    <value>console_serial_read(clear=true) is disabled in --access read mode.</value>
   </data>
   <data name="Con_CheckpointIdentifyUncertain" xml:space="preserve">
     <value>Snapshot creation returned without a uniquely identifiable new checkpoint. Check vm_checkpoint_list before renaming or deleting.</value>
@@ -2718,5 +2985,47 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   </data>
   <data name="OsCatalog_FetchFailed" xml:space="preserve">
     <value>Failed to fetch OS catalog from {0}: {1}.</value>
+  </data>
+  <data name="OsCatalog_InvalidVersion" xml:space="preserve">
+    <value>Invalid catalog entry {0}/{1} at {2}.</value>
+  </data>
+  <data name="OsCatalog_UnsupportedSchema" xml:space="preserve">
+    <value>Unsupported OS catalog schema {0} at {1}.</value>
+  </data>
+  <data name="Tool_server_requests_Param_lookupKey" xml:space="preserve">
+    <value>Look up the receipt for the original requestKey after reconnecting.</value>
+  </data>
+  <data name="Vm_RestrictedQuery" xml:space="preserve">
+    <value>Only authorized VMs are visible. Report unmatched names or IDs as “not found within the authorized scope”. Their existence on the host is unknown.</value>
+  </data>
+  <data name="Err_ArrayArgument" xml:space="preserve">
+    <value>Parameter {0} requires a JSON array. Wrap even a single value in square brackets. {1}</value>
+  </data>
+  <data name="Tool_vm_checkpoint_list_Param_vmId" xml:space="preserve">
+    <value>Exact VM name or GUID. Use a GUID for duplicate names.</value>
+  </data>
+  <data name="Cp_RequireUniqueName" xml:space="preserve">
+    <value>No unique VM matched in the authorized scope. Use vm_query to check the name and pass a unique vmId.</value>
+  </data>
+  <data name="Tool_vm_inspect_Param_start" xml:space="preserve">
+    <value>Only for a power-on request. Omit for settings.</value>
+  </data>
+  <data name="Tool_vm_inspect_Param_startupMiB" xml:space="preserve">
+    <value>Requested startup memory in MiB. Integer only.</value>
+  </data>
+  <data name="Tool_vm_inspect_Param_cpuCount" xml:space="preserve">
+    <value>Requested number of virtual processors.</value>
+  </data>
+  <data name="Tool_vm_inspect_Param_checkpointName" xml:space="preserve">
+    <value>Name of a new checkpoint to create.</value>
+  </data>
+  <data name="Access_Scoped" xml:space="preserve">
+    <value>Search queries by task. Follow via and inputSchema. Only explicitly enabled changes are available by their own names. Verify target and check receipts after disconnect.</value>
+  </data>
+  <data name="Access_WriteKey" xml:space="preserve">
+    <value>Flat only, when the target accepts requestKey. Use writeKey in its place and reuse the value for retries. Never send both.</value>
+  </data>
+  <data name="Access_WriteArguments" xml:space="preserve">
+    <value>For nested calls only. Do not mix with top-level tool parameters.</value>
   </data>
 </root>

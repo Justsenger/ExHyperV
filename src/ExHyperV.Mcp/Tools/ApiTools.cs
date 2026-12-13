@@ -38,6 +38,7 @@ public sealed class ApiTools
     }
     private static readonly JsonSerializerOptions RelaxedJson = new()
     {
+        TypeInfoResolver = McpJson.ModelResolver,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
@@ -69,31 +70,99 @@ public sealed class ApiTools
     [Description("Search all public Core APIs by description, category, type name, or member name across host, VM, network, PCIe, GPU, import/export, console, monitoring, and utilities. Pass the returned apiId to core_api_describe.")]
     public CallToolResult List(string? search = null, string kind = "Method", int offset = 0, int limit = 30,
         [Description("Include compiler-generated equality/clone helper members.")] bool includeAuxiliary = false,
-        [Description("Toolset filter: host, vm, devices, console, utilities, or core.")] string? group = null)
+        [Description("Toolset filter: host, vm, devices, console, utilities, or core.")] string? group = null,
+        bool includeUnavailable = false)
     {
         if (offset < 0 || limit is < 1 or > 100) return ToolReply.Error(L.Get("Api_OffsetLimit100"));
         if (!new[] { "All", "Type", "Method", "Constructor", "Property", "Field", "Event" }.Contains(kind, StringComparer.OrdinalIgnoreCase))
             return ToolReply.Error(L.Get("Api_InvalidListKind"));
+        var terms = SearchTerms(search);
         var items = catalog.Members.Values.Where(member => policy.Visible(member) && (includeAuxiliary || !ApiValuePolicy.IsHelper(member))
             && (group == null || catalog.Group(member) == group)).Where(member => kind.Equals("All", StringComparison.OrdinalIgnoreCase)
             || kind.Equals("Type", StringComparison.OrdinalIgnoreCase) && member is Type
             || kind.Equals("Method", StringComparison.OrdinalIgnoreCase) && member is MethodBase
             || member.MemberType.ToString().Equals(kind, StringComparison.OrdinalIgnoreCase))
-            .Select(member => catalog.Describe(member, detail: false))
-            .Where(item => string.IsNullOrWhiteSpace(search) || JsonSerializer.Serialize(item, RelaxedJson).Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
+            .Where(member => includeUnavailable || !policy.ReadOnly || member is Type ||
+                catalog.ContractReviewed && catalog.IsReadOnly(member))
+            .Select(member => (member, score: Rank(member, terms)))
+            .Where(item => item.score >= 0)
+            .OrderByDescending(item => item.score).ThenBy(item => item.member.Name, StringComparer.Ordinal).ToArray();
         return ToolReply.Result(new
         {
             total = items.Length,
             offset,
             limit,
             coreModuleId = ApiCatalog.Core.ManifestModule.ModuleVersionId,
-            entries = items.Skip(offset).Take(limit).Select(CompactListEntry)
+            hint = items.Length == 0 ? L.Get("Api_SearchHint") : null,
+            entries = items.Skip(offset).Take(limit).Select(item => SearchEntry(item.member))
         });
     }
 
-    private static JsonObject CompactListEntry(object item)
+    private static string[] SearchTerms(string? search)
     {
-        var obj = JsonSerializer.SerializeToNode(item)!.AsObject();
+        string query = (search ?? "").Trim();
+        string[] tokens = ["vm", "memory", "processor", "checkpoint", "checkpoint", "partition",
+            "gpu", "adapter", "switch", "get", "get", "settings"];
+        foreach (var (key, value) in L.SearchAliases.Zip(tokens))
+            query = query.Replace(key, " " + value + " ", StringComparison.Ordinal);
+        return query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(t => t.Equals("cpu", StringComparison.OrdinalIgnoreCase) ? "processor" : t).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private int Rank(MemberInfo member, string[] terms)
+    {
+        int score = 0;
+        string? summary = null;
+        foreach (var term in terms)
+        {
+            if (member.Name.Equals(term, StringComparison.OrdinalIgnoreCase)) score += 100;
+            else if (member.Name.Contains(term, StringComparison.OrdinalIgnoreCase)) score += 10;
+            else if (catalog.MemberId(member).Contains(term, StringComparison.OrdinalIgnoreCase)) score += 4;
+            else
+            {
+                summary ??= catalog.SearchText(member);
+                if (!summary.Contains(term, StringComparison.OrdinalIgnoreCase)) return -1;
+                score++;
+            }
+        }
+        return score;
+    }
+
+    private JsonObject SearchEntry(MemberInfo member)
+    {
+        var entry = DescribeMember(member, detail: false);
+        bool read = catalog.ContractReviewed && catalog.IsReadOnly(member);
+        string? invoke = member switch
+        {
+            MethodBase => read && policy.HasTool("core_api_query") ? "core_api_query" : "core_api_call",
+            PropertyInfo or FieldInfo when entry["canRead"]?.GetValue<bool>() == true => "core_api_get",
+            _ => null
+        };
+        if (policy.ReadOnly && !read || invoke == null || !policy.HasTool(invoke))
+            entry["unavailableReason"] = L.Get(policy.ReadOnly && !read ? "Policy_ReadOnlyBlocked" : "Api_DisabledTool");
+        else entry["invokeTool"] = invoke;
+        if (member is MethodBase method)
+        {
+            entry["requiresTarget"] = !method.IsStatic && !method.IsConstructor;
+            entry["requiredArguments"] = new JsonArray(method.GetParameters().Where(p => !p.HasDefaultValue && !p.IsOut &&
+                p.ParameterType != typeof(CancellationToken) && !ApiCatalog.IsCallback(p.ParameterType))
+                .Select(p => (JsonNode?)JsonValue.Create(p.Name)).ToArray());
+        }
+        string? shortcut = policy.PreferredTool(member);
+        if (shortcut != null) entry["recommendedTool"] = shortcut;
+        return entry;
+    }
+
+    private JsonObject DescribeMember(MemberInfo member, bool detail)
+    {
+        var obj = McpJson.Node(catalog.Describe(member, detail), McpJson.Default)!.AsObject();
+        // Property accessors do not describe whether a method is safe to invoke.
+        if (member is not (PropertyInfo or FieldInfo))
+        {
+            obj.Remove("canRead");
+            obj.Remove("canWrite");
+        }
+        if (detail) return obj;
         foreach (var pair in obj.ToArray())
         {
             if (pair.Value is null || (pair.Value is JsonArray arr && arr.Count == 0))
@@ -109,7 +178,7 @@ public sealed class ApiTools
         var member = catalog.Find(apiId);
         if (!policy.Visible(member))
             throw new UnauthorizedAccessException(L.Format("Policy_GroupDisabled", catalog.Group(member)));
-        return Task.FromResult(ToolReply.Result(catalog.Describe(member)));
+        return Task.FromResult(ToolReply.Result(DescribeMember(member, detail: true)));
     });
 
     [McpServerTool(Name = "core_api_call", Title = "Invoke Core API or Constructor", Destructive = true, OpenWorld = true)]
@@ -126,7 +195,8 @@ public sealed class ApiTools
             requireAdministrator();
         JsonElement inputs = (arguments ?? default).CloneOrDefault();
         var operation = execution.Start(current => execution.InvokeAsync(apiId, inputs, target, typeArguments, methodArguments, current), retainResult || member is ConstructorInfo, apiId);
-        if (background) return ToolReply.Result(new { accepted = true, operationId = operation.Id });
+        if (background) return ToolReply.Result(new { accepted = true, operationId = operation.Id,
+            status = "accepted", completed = false, nextTool = "core_operation_status", message = L.Get("Api_AcceptedPending") });
         using var cancellation = cancellationToken.Register(() => execution.CancelIfRunning(operation.Id));
         CallToolResult result = await operation.Task;
         // Keep the operation ID even for a synchronous call: progress and callbacks remain inspectable.
@@ -245,7 +315,7 @@ public sealed class ApiTools
             return ToolReply.Result(new { operationId, requestId, state = "AwaitingInput", replyWith = "core_callback_reply", decision.Arguments });
         var answer = await server.ElicitAsync(new ElicitRequestParams
         {
-            Message = decision.Name + "\n" + JsonSerializer.Serialize(decision.Arguments, RelaxedJson),
+            Message = decision.Name + "\n" + McpJson.Serialize(decision.Arguments, RelaxedJson),
             RequestedSchema = new ElicitRequestParams.RequestSchema
             {
                 Properties = new Dictionary<string, ElicitRequestParams.PrimitiveSchemaDefinition>
@@ -255,7 +325,7 @@ public sealed class ApiTools
         }, cancellationToken);
         if (answer.Action == "accept" && answer.Content?.TryGetValue("accepted", out var accepted) == true)
             execution.Reply(operationId, requestId, accepted);
-        else if (answer.Action == "decline") execution.Reply(operationId, requestId, JsonSerializer.SerializeToElement(false));
+        else if (answer.Action == "decline") execution.Reply(operationId, requestId, McpJson.Element(false));
         return ToolReply.Result(new { operationId, requestId, action = answer.Action });
     });
 

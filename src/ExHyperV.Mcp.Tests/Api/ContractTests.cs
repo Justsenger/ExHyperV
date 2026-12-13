@@ -13,6 +13,31 @@ namespace ExHyperV.Mcp.Tests.Api;
 public sealed class ContractTests
 {
     [TestMethod]
+    public async Task CoreIndexLoadsOnceOnDemandWithoutOpeningTheGuide()
+    {
+        var catalog = new ApiCatalog();
+        Assert.IsFalse(catalog.IsIndexLoaded);
+        Assert.IsFalse(catalog.IsGuideLoaded);
+        var readers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
+            (Members: catalog.Members, Reviewed: catalog.ContractReviewed, Fingerprint: catalog.ContractFingerprint))));
+        Assert.IsTrue(catalog.IsIndexLoaded);
+        Assert.IsFalse(catalog.AreCommentsLoaded);
+        foreach (var (id, member) in catalog.Members)
+            Assert.AreEqual(id, catalog.MemberId(member));
+        _ = catalog.Describe(catalog.Members.Values.First());
+        Assert.IsTrue(catalog.AreCommentsLoaded);
+        foreach (var result in readers)
+        {
+            Assert.AreSame(readers[0].Members, result.Members);
+            Assert.AreSame(readers[0].Fingerprint, result.Fingerprint);
+            Assert.IsTrue(result.Reviewed);
+        }
+        Assert.IsFalse(catalog.IsGuideLoaded);
+        Assert.IsFalse(string.IsNullOrEmpty(catalog.Guide));
+        Assert.IsTrue(catalog.IsGuideLoaded);
+    }
+
+    [TestMethod]
     public void CorePublicContractHasBeenReviewed()
     {
         var catalog = new ApiCatalog();
@@ -24,7 +49,7 @@ public sealed class ContractTests
     [TestMethod]
     public void EveryToolHasAnOutputContractAndStableOrdering()
     {
-        var tools = ToolRegistry.Create(McpLaunchOptions.Parse([]));
+        var tools = ToolRegistry.Create(McpLaunchOptions.Parse(["--access", "manage", "--loading", "all", "--profile", "full"]));
         foreach (var tool in tools)
         {
             Assert.IsNotNull(tool.ProtocolTool.OutputSchema, tool.ProtocolTool.Name);
@@ -38,12 +63,12 @@ public sealed class ContractTests
     [TestMethod]
     public void ReadOnlyAndToolsetFiltersRemoveWriteAndUnrelatedTools()
     {
-        var hostOnly = ToolRegistry.Create(McpLaunchOptions.Parse(["--toolsets", "host"]));
+        var hostOnly = ToolRegistry.Create(McpLaunchOptions.Parse(["--access", "manage", "--loading", "all", "--toolsets", "host"]));
         Assert.IsTrue(hostOnly.Any(tool => tool.ProtocolTool.Name == "host_hyperv_status"));
         Assert.IsFalse(hostOnly.Any(tool => tool.ProtocolTool.Name.StartsWith("core_", StringComparison.Ordinal)),
             "--toolsets host must never expose core_* reflection tools.");
 
-        var tools = ToolRegistry.Create(McpLaunchOptions.Parse(["--read-only", "--toolsets", "core,host"]));
+        var tools = ToolRegistry.Create(McpLaunchOptions.Parse(["--access", "read", "--loading", "all", "--toolsets", "core,host"]));
         Assert.IsTrue(tools.Any(tool => tool.ProtocolTool.Name == "host_hyperv_status"));
         Assert.IsFalse(tools.Any(tool => tool.ProtocolTool.Name is "vm_power" or "gpu_deployment_start" or "core_api_call" or "core_api_set"));
         Assert.IsTrue(tools.All(tool => tool.ProtocolTool.Annotations?.ReadOnlyHint == true || ToolRegistry.IsCleanup(tool.ProtocolTool.Name)));
@@ -55,11 +80,11 @@ public sealed class ContractTests
     public void GenericApiCannotBypassDomainOrReadonlyPolicy()
     {
         var catalog = new ApiCatalog();
-        var policy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--read-only", "--toolsets", "host"]));
+        var policy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--access", "read", "--loading", "all", "--toolsets", "host"]));
         var start = catalog.Find("M:ExHyperV.Services.ArpSnoopService.Start");
         Assert.IsFalse(catalog.IsReadOnly(start));
         Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(start));
-        var vmPolicy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--read-only", "--toolsets", "vm"]));
+        var vmPolicy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--access", "read", "--loading", "all", "--toolsets", "vm"]));
         foreach (var memberName in new[] { "GetVtpmStateAsync", "InspectDiskAsync", "InspectDifferencingChainAsync" })
             vmPolicy.Demand(catalog.Members.Values.Single(member => member.Name == memberName));
         foreach (var memberName in new[] { "ExportLocalGuardianAsync", "SetVtpmPolicyAsync", "InspectResizeSafetyAsync",
@@ -134,6 +159,20 @@ public sealed class ContractTests
     }
 
     [TestMethod]
+    public void ChangingAMutationToReadOnlyInvalidatesTheReviewedContract()
+    {
+        var data = System.Text.Json.Nodes.JsonNode.Parse(ApiCatalog.ReadResource("Core.API.json"))!;
+        var setter = typeof(VmMemoryService).GetMethod("SetVmMemorySettingsAsync")!;
+        var entry = data["types"]!.AsArray().SelectMany(t => t!["members"]!.AsArray())
+            .Single(m => m!["uid"]!.GetValue<string>() == ApiCatalog.Id(setter))!;
+        Assert.IsFalse(entry["readOnly"]!.GetValue<bool>());
+        entry["readOnly"] = true;
+        var changed = new ApiCatalog("", data.ToJsonString());
+        Assert.IsTrue(changed.IsReadOnly(setter));
+        Assert.IsFalse(changed.ContractReviewed);
+    }
+
+    [TestMethod]
     public void ReadOnlyPolicyIncludesPreparationQueriesAndExcludesWrites()
     {
         var catalog = new ApiCatalog();
@@ -154,7 +193,7 @@ public sealed class ContractTests
     {
         var catalog = new ApiCatalog();
         var objects = new ApiObjects();
-        var policy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--read-only", "--toolsets", "console"]));
+        var policy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--access", "read", "--loading", "all", "--toolsets", "console"]));
         var codec = new ApiCodec(catalog, objects, policy);
         var stage = new ConsoleExtensionStage(821);
         var snapshot = new ConsoleExtensionSnapshot(8, stage, stage, stage, stage, (ConsoleTransportKind)72, 2,
@@ -195,10 +234,10 @@ public sealed class ContractTests
     }
 
     [TestMethod]
-    public void VmOpsProfileBlocksConsoleServiceAndAllConsoleCoreMembers()
+    public void VmManageProfileBlocksConsoleServiceAndAllConsoleCoreMembers()
     {
         var catalog = new ApiCatalog();
-        var policy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--profile", "vm-ops"]));
+        var policy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--access", "manage", "--loading", "all", "--profile", "vm-manage"]));
 
         var consoleMembers = catalog.Members.Values
             .Where(member => catalog.Group(member) == "console")
@@ -210,8 +249,8 @@ public sealed class ContractTests
         foreach (var member in consoleMembers)
         {
             string id = ApiCatalog.Id(member);
-            Assert.IsFalse(policy.Visible(member), $"vm-ops profile must hide console member {id}.");
-            Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(member), $"vm-ops profile must deny console member {id}.");
+            Assert.IsFalse(policy.Visible(member), $"vm-manage profile must hide console member {id}.");
+            Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(member), $"vm-manage profile must deny console member {id}.");
         }
     }
 

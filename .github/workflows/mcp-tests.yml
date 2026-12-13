@@ -57,7 +57,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: mcp-${{ matrix.runtime }}-nuget-${{ hashFiles('src/ExHyperV.Core**/packages.lock.json', 'src/ExHyperV.Mcp**/packages.lock.json', 'src/ExHyperV.Core/*.csproj', 'src/ExHyperV.Mcp*/*.csproj', '.github/build/winui-publish/*.csproj', '.github/build/winui-publish/packages.lock.json') }}
+          key: mcp-${{ matrix.runtime }}-nuget-${{ hashFiles('src/ExHyperV.Core**/packages.lock.json', 'src/ExHyperV.Mcp**/packages*.lock.json', 'src/ExHyperV.Core/*.csproj', 'src/ExHyperV.Mcp*/*.csproj', '.github/build/winui-publish/*.csproj', '.github/build/winui-publish/packages.lock.json') }}
           restore-keys: |
             mcp-${{ matrix.runtime }}-nuget-
       - name: 运行 MCP 测试
@@ -80,7 +80,7 @@ jobs:
             throw "Forbidden files in MCP publish output: $($forbidden.FullName -join ', ')"
           }
 
-          foreach ($required in @('README.md', 'README_zh.md', 'LICENSE', 'THIRD-PARTY-NOTICES.txt')) {
+          foreach ($required in @('README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.txt')) {
             if (-not (Test-Path -LiteralPath (Join-Path $out $required))) {
               throw "Missing required publish file: $required"
             }
@@ -125,6 +125,19 @@ jobs:
           if ($lanExit -ne 2) {
             throw "Expected exit code 2 for unauthenticated LAN HTTP bind, got $lanExit"
           }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: website/.node-version
+      - name: 使用旧版协议验收单文件包和目录查询
+        shell: pwsh
+        run: |
+          $runtime = '${{ matrix.runtime }}'
+          $env:EXHYPERV_TEST_MCP_PACKAGE = (Resolve-Path ".cache/mcp/$runtime/ExHyperV.Mcp.exe").Path
+          & ".cache/mcp/tests/$runtime/bin/ExHyperV.Mcp.Tests/release_$runtime/ExHyperV.Mcp.Tests.exe" --filter "FullyQualifiedName~TransportTests" --minimum-expected-tests 6
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:EXHYPERV_TEST_TOOL_SNAPSHOTS = ".cache/mcp/tests/$runtime/results/tool-schemas"
+          $env:EXHYPERV_TEST_MCP_REFERENCE = (Resolve-Path ".cache/mcp/tests/$runtime/bin/ExHyperV.Mcp/release_$runtime/ExHyperV.Mcp.exe").Path
+          node src/ExHyperV.Mcp.Tests/Catalog/check-package.mjs $env:EXHYPERV_TEST_MCP_PACKAGE
       - name: 上传测试报告
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

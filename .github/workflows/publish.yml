@@ -399,12 +399,12 @@ jobs:
           $mcpExtract = 'verify-extract/ExHyperV.Mcp'
           $mcpExe = Join-Path $mcpExtract 'ExHyperV.Mcp.exe'
           $mcpRoot = [IO.Path]::GetFullPath($mcpExtract)
-          foreach ($required in @('ExHyperV.Mcp.exe', 'README.md', 'README_zh.md', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'licenses/ModelContextProtocol.txt')) {
+          foreach ($required in @('ExHyperV.Mcp.exe', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.txt')) {
             if (-not (Test-Path -LiteralPath (Join-Path $mcpExtract $required))) {
               throw "Signed MCP package is missing required file: $required"
             }
           }
-          $allowedPattern = '^(ExHyperV\.Mcp\.exe|README\.md|README_zh\.md|LICENSE|THIRD-PARTY-NOTICES\.txt|licenses/[^/]+\.txt|ThirdPartyNotices/[^/]+\.txt|(en|zh-Hans|zh-CN)/[^/]+\.resources\.dll)$'
+          $allowedPattern = '^(ExHyperV\.Mcp\.exe|README\.md|LICENSE|THIRD-PARTY-NOTICES\.txt)$'
           $unexpected = @(Get-ChildItem -LiteralPath $mcpRoot -Recurse -File | ForEach-Object {
             [IO.Path]::GetRelativePath($mcpRoot, $_.FullName).Replace('\', '/')
           } | Where-Object { $_ -notmatch $allowedPattern })

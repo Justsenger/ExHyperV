@@ -15,10 +15,10 @@ namespace ExHyperV.Mcp.Tools;
 [McpServerToolType]
 public sealed class ServerAndHostTools(McpLaunchOptions launch, InvocationJournal journal, PersistentTaskStore tasks, VmScopeGuard? scopeGuard = null)
 {
-    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web) { TypeInfoResolver = McpJson.ModelResolver };
     private readonly VmScopeGuard scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
 
-    private static bool IsCurrentProcessAdministrator()
+    internal static bool IsCurrentProcessAdministrator()
     {
         using var identity = WindowsIdentity.GetCurrent();
         return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
@@ -39,6 +39,10 @@ public sealed class ServerAndHostTools(McpLaunchOptions launch, InvocationJourna
             responseContract = 2,
             readOnly = launch.ReadOnly,
             profile = launch.Profile,
+            loading = launch.Loading,
+            access = launch.Access,
+            capabilityCount = launch.Definitions.Count,
+            availableTools = ToolRegistry.Create(launch).Select(tool => tool.ProtocolTool.Name).ToArray(),
             vmScopeRestricted = launch.HasVmAllowlist,
             toolsets = launch.Toolsets,
             version = typeof(ServerAndHostTools).Assembly.GetName().Version?.ToString(),
@@ -52,10 +56,11 @@ public sealed class ServerAndHostTools(McpLaunchOptions launch, InvocationJourna
 
     [McpServerTool(Name = "server_requests", Title = "List Request Receipts", ReadOnly = true, OpenWorld = false)]
     [Description("List durable mutation request receipts for the current Windows user. Cross-process receipts are for state reconciliation only, handles belong to the originating process.")]
-    public Task<CallToolResult> Requests(int offset = 0, int limit = 50, CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
+    public Task<CallToolResult> Requests(int offset = 0, int limit = 50, CancellationToken cancellationToken = default,
+        [Description("Find a receipt by its original requestKey after reconnecting.")] string? lookupKey = null) => ToolReply.Run(async () =>
     {
         if (!scopeGuard.IsRestricted)
-            return ToolReply.Result(journal.List(offset, limit));
+            return ToolReply.Result(journal.List(offset, limit, lookupKey));
 
         if (offset < 0 || limit is < 1 or > 100)
             throw new ArgumentException(L.Get("Api_OffsetLimit100"));
@@ -66,7 +71,7 @@ public sealed class ServerAndHostTools(McpLaunchOptions launch, InvocationJourna
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            JsonElement page = JsonSerializer.SerializeToElement(journal.List(pageOffset, 100), WebJson);
+            JsonElement page = McpJson.Element(journal.List(pageOffset, 100, lookupKey), WebJson);
             int total = page.TryGetProperty("total", out var totalProp) ? totalProp.GetInt32() : 0;
             if (!page.TryGetProperty("entries", out var entriesProp) || entriesProp.ValueKind != JsonValueKind.Array)
                 break;
@@ -151,6 +156,7 @@ public sealed class ServerAndHostTools(McpLaunchOptions launch, InvocationJourna
         return ToolReply.Result(new { released = true, taskId });
     }
 
+    [CoreBinding(typeof(HyperVHostService), nameof(HyperVHostService.GetHyperVDiagnosticsAsync))]
     [McpServerTool(Name = "host_hyperv_status", Title = "Check Hyper-V Status", ReadOnly = true, OpenWorld = false)]
     [Description("Check hypervisor, VMMS service, and WMI readiness in order, returning staged Core diagnostics, first issue, and raw errors.")]
     public static Task<CallToolResult> HyperVStatus() => ToolReply.Run(async () =>
@@ -169,11 +175,13 @@ public sealed class ServerAndHostTools(McpLaunchOptions launch, InvocationJourna
         });
     });
 
+    [CoreBinding(typeof(HostSystemInfoService), nameof(HostSystemInfoService.GetSystemInfoAsync))]
     [McpServerTool(Name = "host_system_info", Title = "Get Host System Info", ReadOnly = true, OpenWorld = false)]
     [Description("Read host OS, CPU model, and physical memory summary cached in-process by Core.")]
     public static Task<CallToolResult> SystemInfo() => ToolReply.Run(async () =>
         ToolReply.Result(await HostSystemInfoService.GetSystemInfoAsync()));
 
+    [CoreBinding(typeof(HostDiskService), nameof(HostDiskService.GetHostDisksAsync))]
     [McpServerTool(Name = "host_disks", Title = "List Host Disks", ReadOnly = true, OpenWorld = false)]
     [Description("List physical host disks, identities, and operational status.")]
     public Task<CallToolResult> Disks(CancellationToken cancellationToken = default) => ToolReply.Management(async () =>
@@ -239,14 +247,17 @@ public sealed class ServerAndHostTools(McpLaunchOptions launch, InvocationJourna
         return result;
     }
 
+    [CoreBinding(typeof(HostDiskService), nameof(HostDiskService.GetHostOpticalDrivesAsync))]
     [McpServerTool(Name = "host_optical_drives", Title = "List Host Optical Drives", ReadOnly = true, OpenWorld = false)]
     [Description("List physical optical/DVD drives on the host.")]
     public static Task<CallToolResult> OpticalDrives() => ToolReply.Management(async () => ToolReply.From(await HostDiskService.GetHostOpticalDrivesAsync()));
 
+    [CoreBinding(typeof(HostGpuService), nameof(HostGpuService.GetHostGpusAsync))]
     [McpServerTool(Name = "host_gpus", Title = "List Host GPUs", ReadOnly = true, OpenWorld = false)]
     [Description("Read host GPU InstanceId, driver version, and IsPartitionable capability used by GPU-PV deployment.")]
     public static Task<CallToolResult> Gpus() => ToolReply.Management(async () => ToolReply.From(await HostGpuService.GetHostGpusAsync()));
 
+    [CoreBinding(typeof(VmNetworkService), nameof(VmNetworkService.GetAvailableSwitchesAsync))]
     [McpServerTool(Name = "host_switches", Title = "List Virtual Switches", ReadOnly = true, OpenWorld = false)]
     [Description("Read available Hyper-V virtual switches mapped from GUID to display name. Use switch GUIDs when creating or connecting adapters.")]
     public static Task<CallToolResult> Switches() => ToolReply.Management(async () => ToolReply.From(await VmNetworkService.GetAvailableSwitchesAsync()));

@@ -28,7 +28,9 @@ public sealed class ConsoleSessionAndLifecycleTests
         var sessions = new ConsoleSessions(objects, (_, _) => fake);
         var suite = new ConsoleToolSuite(sessions);
 
+        var start = System.Diagnostics.Stopwatch.StartNew();
         var connected = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpEnhancedBackendId, waitForFirstFrameMs: 2000));
+        System.Console.WriteLine($"Synthetic console connect to first image: {start.Elapsed.TotalMilliseconds:F1} ms");
         Assert.IsFalse(connected.IsError == true);
         var data = connected.StructuredContent!.Value.GetProperty("data");
         Assert.IsTrue(data.GetProperty("hasImage").GetBoolean());
@@ -383,7 +385,7 @@ public sealed class ConsoleSessionAndLifecycleTests
 
         await textOnlySuite.Session.Disconnect(sessionId);
 
-        // 3. RdpBasic connect emits channel guidance (and omits hidden non-lite tool names in lite profile).
+        // 3. RdpBasic connect emits channel guidance.
         var basicObjects = new ApiObjects();
         var basic = new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false)
         {
@@ -406,18 +408,6 @@ public sealed class ConsoleSessionAndLifecycleTests
         Assert.Contains("Shift", fbGuide);
         await fullBasicSuite.Session.Disconnect(fbData.GetProperty("session").GetProperty("sessionId").GetGuid());
 
-        var liteSuite = new ConsoleToolSuite(
-            new ConsoleSessions(new ApiObjects(), (_, _) => basic),
-            imeOcr,
-            launch: McpLaunchOptions.Parse(["--profile", "lite"]));
-        var liteBasic = ToolReply.Normalize(await liteSuite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpBasicBackendId, includeScreenshot: false));
-        var lbData = liteBasic.StructuredContent!.Value.GetProperty("data");
-        Assert.IsTrue(lbData.GetProperty("capabilities").ValueKind == System.Text.Json.JsonValueKind.Null);
-        string lbGuide = lbData.GetProperty("guidance").GetString()!;
-        Assert.Contains("Shift", lbGuide);
-        Assert.IsFalse(lbGuide.Contains("vm_kvp_set", StringComparison.Ordinal));
-        Assert.IsFalse(lbGuide.Contains("console_serial_connect", StringComparison.Ordinal));
-        await liteSuite.Session.Disconnect(lbData.GetProperty("session").GetProperty("sessionId").GetGuid());
     }
 
     [TestMethod]
@@ -541,9 +531,13 @@ public sealed class ConsoleSessionAndLifecycleTests
         var sessions = new ConsoleSessions(objects, (_, _) => Interlocked.Increment(ref call) == 1 ? first : hangingSecond);
 
         var session = await sessions.ConnectAsync(new ConsoleConnectionOptions { VmId = Guid.NewGuid() }, ConsoleService.RdpBasicBackendId, 1000, CancellationToken.None);
-        using var cts = new CancellationTokenSource(80);
+        using var cts = new CancellationTokenSource();
+        var cancelTime = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+        cts.CancelAfter(80);
+        using var registration = cts.Token.Register(() => cancelTime.TrySetResult(System.Diagnostics.Stopwatch.GetTimestamp()));
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
             sessions.ReconnectAsync(session.SessionId, ConsoleService.RdpBasicBackendId, null, null, null, null, 5000, cts.Token));
+        System.Console.WriteLine($"Synthetic reconnect cancellation: {System.Diagnostics.Stopwatch.GetElapsedTime(await cancelTime.Task).TotalMilliseconds:F1} ms");
 
         Assert.AreEqual(1, first.DisposeCount, "Old connection must be disposed exactly once.");
         await sessions.DisconnectAsync(session.SessionId);

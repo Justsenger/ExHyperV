@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using ExHyperV.Mcp.Localization;
+using ExHyperV.Tools;
 using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.Protocol;
 
@@ -15,12 +16,11 @@ public sealed class InvocationJournal : IHostedService, IDisposable
 {
     public sealed record Receipt(string Id, string Fingerprint, string Tool, string State, DateTimeOffset StartedAt,
         DateTimeOffset? EndedAt = null, Guid? OperationId = null, string? ApiId = null, IReadOnlyDictionary<string, string>? ResourceIds = null,
-        string? OwnerProcess = null);
+        string? OwnerProcess = null, string? ResizeField = null);
 
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-    };
+    private readonly AsyncLocal<Action<Guid, string>?> resizeBinding = new();
+
+    private static readonly StoreJsonContext Json = new(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
     private static readonly TimeSpan DiskGateTimeout = TimeSpan.FromSeconds(15);
 
     private readonly string directory;
@@ -160,7 +160,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                 }
                 string? apiId = arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("apiId", out var api) ? api.GetString() : null;
                 receipt = new Receipt(id, fingerprint, tool, "Running", DateTimeOffset.UtcNow, ApiId: apiId,
-                    ResourceIds: ResourceIds(arguments), OwnerProcess: ProcessSignature.Current);
+                    ResourceIds: IsNamedWrite(tool) ? null : ResourceIds(arguments), OwnerProcess: ProcessSignature.Current);
                 Write(file, receipt, overwrite: false);
                 running.Add(id, (fingerprint, completion.Task));
             }
@@ -175,7 +175,27 @@ public sealed class InvocationJournal : IHostedService, IDisposable
     {
         try
         {
-            var result = await action();
+            if (IsNamedWrite(receipt.Tool))
+            {
+                // Resolve the name once, then persist the scoped identity before dispatching the setter.
+                resizeBinding.Value = (vmId, field) =>
+                {
+                    var bound = receipt with
+                    {
+                        ResourceIds = new Dictionary<string, string> { ["vmId"] = vmId.ToString() },
+                        ResizeField = field
+                    };
+                    using (AcquireDiskGateScope())
+                    {
+                        if (receipt.ResizeField != null || !TryUpdate(file, receipt, bound))
+                            throw new InvalidOperationException(L.Get("Journal_KeyAlreadyExecuted"));
+                        receipt = bound;
+                    }
+                };
+            }
+            CallToolResult result;
+            try { result = await action(); }
+            finally { resizeBinding.Value = null; }
             var data = result.StructuredContent;
             Guid? operation = data is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("operationId", out var id) && id.TryGetGuid(out var parsed) ? parsed : null;
             bool accepted = operation.HasValue && data is { ValueKind: JsonValueKind.Object } obj && obj.TryGetProperty("accepted", out var flag) && flag.ValueKind == JsonValueKind.True;
@@ -183,6 +203,12 @@ public sealed class InvocationJournal : IHostedService, IDisposable
             if (accepted)
             {
                 state = "Accepted";
+            }
+            else if (data is { ValueKind: JsonValueKind.Object } settings &&
+                settings.TryGetProperty("verified", out var verified) && verified.ValueKind == JsonValueKind.False &&
+                settings.TryGetProperty("writeApplied", out var applied) && applied.ValueKind == JsonValueKind.True)
+            {
+                state = "RequiresVerification";
             }
             else if (result.IsError == true)
             {
@@ -200,8 +226,17 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                 try { pending = operationResult(operationId); }
                 catch { /* Preserve the Accepted receipt if the operation is no longer available. */ }
             }
+            var identifiers = new Dictionary<string, string>(receipt.ResourceIds ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase);
+            if (data is { ValueKind: JsonValueKind.Object } payload)
+            {
+                foreach (var field in new[] { "checkpointId", "vmId" })
+                    if (payload.TryGetProperty(field, out var resource) && resource.ValueKind == JsonValueKind.String
+                        && resource.GetString() is { Length: > 0 and <= 512 } identifier)
+                        identifiers.TryAdd(field, identifier);
+            }
             var updated = receipt with
             {
+                ResourceIds = identifiers,
                 State = state, EndedAt = DateTimeOffset.UtcNow, OperationId = operation,
                 OwnerProcess = accepted && pending is null ? null : receipt.OwnerProcess
             };
@@ -266,16 +301,50 @@ public sealed class InvocationJournal : IHostedService, IDisposable
         }
     }
 
-    public object List(int offset = 0, int limit = 50)
+    private static bool IsNamedWrite(string tool) => IsResize(tool) || tool is "vm_start" or "vm_create_checkpoint";
+
+    private static bool IsResize(string tool) => tool is "vm_resize" or "vm_set_cpu" or "vm_set_memory";
+
+    internal void BindTarget(Guid vmId, string field) =>
+        (resizeBinding.Value ?? throw new InvalidOperationException(L.Get("Resize_NoJournal")))(vmId, field);
+
+    // Keep the durable state unchanged. A lost owner cannot finish updating its receipt.
+    private static Receipt Reconcile(Receipt receipt) =>
+        receipt.State is "Running" or "Accepted" &&
+        (receipt.OwnerProcess is not { } owner || !ProcessSignature.IsAlive(owner))
+            ? receipt with { State = "RequiresVerification" } : receipt;
+
+    internal Receipt? LatestResize(Guid vmId)
+    {
+        using (AcquireDiskGateScope())
+        {
+            var latest = ReadAll().Where(r => IsResize(r.Tool) && r.ResizeField is ("cpuCount" or "startupMiB") &&
+                    r.ResourceIds != null && r.ResourceIds.TryGetValue("vmId", out var value) &&
+                    Guid.TryParse(value, out var id) && id == vmId)
+                .MaxBy(r => r.StartedAt);
+            return latest == null ? null : Reconcile(latest);
+        }
+    }
+
+    public object List(int offset = 0, int limit = 50, string? lookupKey = null)
     {
         if (offset < 0 || limit is < 1 or > 100) throw new ArgumentException(L.Get("Api_OffsetLimit100"));
+        if (lookupKey?.Length > 128) throw new ArgumentException(L.Get("Journal_KeyTooLong"));
         using (AcquireDiskGateScope())
         {
             lock (gate)
             {
-                var records = ReadAll().OrderByDescending(record => record.StartedAt).ToArray();
-                return new { total = records.Length, offset, entries = records.Skip(offset).Take(limit)
-                    .Select(record => new { record.Id, record.Tool, record.ApiId, record.ResourceIds, record.State, record.StartedAt, record.EndedAt, record.OperationId,
+                var records = ReadAll(lookupKey is null ? "*.json" : Hash(lookupKey) + ".json")
+                    .OrderByDescending(record => record.StartedAt).ToArray();
+                return new { total = records.Length, offset, entries = records.Skip(offset).Take(limit).Select(Reconcile)
+                    .Select(record => new { record.Id, record.Tool, record.ApiId, record.ResizeField, record.ResourceIds, record.State, record.StartedAt, record.EndedAt, record.OperationId,
+                        retryAllowed = false,
+                        nextAction = record.State switch
+                        {
+                            "Running" or "Accepted" => "waitAndCheckReceipt",
+                            "Completed" or "Failed" => "none",
+                            _ => "verifyBeforeAnyNewRequest"
+                        },
                         sameProcess = running.ContainsKey(record.Id), needsVerification = record.State is "Running" or "Accepted" or "RequiresVerification" }) };
             }
         }
@@ -290,7 +359,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
             foreach (var property in input.EnumerateObject())
             {
                 if (property.Name.Equals("arguments", StringComparison.OrdinalIgnoreCase)) { Read(property.Value, depth + 1); continue; }
-                if (!new[] { "vmId", "sessionId", "handle", "target", "diskId", "gpuInstanceId", "operationId", "subscriptionId" }.Contains(property.Name, StringComparer.OrdinalIgnoreCase)) continue;
+                if (!new[] { "vmId", "checkpointId", "sessionId", "handle", "target", "diskId", "gpuInstanceId", "operationId", "subscriptionId" }.Contains(property.Name, StringComparer.OrdinalIgnoreCase)) continue;
                 if (property.Value.ValueKind is not (JsonValueKind.String or JsonValueKind.Number)) continue;
                 string value = property.Value.ToString();
                 if (value.Length <= 512) result[property.Name] = value;
@@ -318,7 +387,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
                 bool corrupted = false;
                 try
                 {
-                    receipt = JsonSerializer.Deserialize<Receipt>(File.ReadAllText(file), Json);
+                    receipt = ReadReceipt(file);
                     if (receipt is null) corrupted = true;
                 }
                 catch (JsonException)
@@ -345,16 +414,27 @@ public sealed class InvocationJournal : IHostedService, IDisposable
         }
     }
 
-    private IEnumerable<Receipt> ReadAll()
+    private static Receipt? ReadReceipt(string file)
+    {
+        var receipt = JsonSerializer.Deserialize(File.ReadAllText(file), Json.Receipt);
+        return receipt != null && receipt.Id == Path.GetFileNameWithoutExtension(file) &&
+            !string.IsNullOrWhiteSpace(receipt.Tool) && !string.IsNullOrWhiteSpace(receipt.Fingerprint) &&
+            receipt.StartedAt != default && receipt.State is "Running" or "Accepted" or "Completed" or "Failed" or "RequiresVerification"
+            ? receipt : null;
+    }
+
+    private IEnumerable<Receipt> ReadAll(string pattern = "*.json")
     {
         if (!Directory.Exists(directory)) yield break;
         LocalFilePaths.EnsurePrivateDirectory(directory);
-        foreach (string file in Directory.EnumerateFiles(directory, "*.json"))
+        foreach (string file in Directory.EnumerateFiles(directory, pattern))
         {
             Receipt? parsed = null;
-            try { parsed = JsonSerializer.Deserialize<Receipt>(File.ReadAllText(file), Json); }
-            catch { continue; }
+            try { parsed = ReadReceipt(file); }
+            catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }
             if (parsed is not null) yield return parsed;
+            else if (pattern != "*.json")
+                throw new CoreOperationException(ApiResponse.Fail(L.Get("Journal_Unreadable"), kind: ApiErrorKind.OutcomeUnknown));
         }
     }
 
@@ -388,7 +468,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
             bool corrupted = false;
             try
             {
-                parsed = JsonSerializer.Deserialize<Receipt>(File.ReadAllText(file), Json);
+                parsed = ReadReceipt(file);
                 if (parsed is null) corrupted = true;
             }
             catch (JsonException)
@@ -427,10 +507,24 @@ public sealed class InvocationJournal : IHostedService, IDisposable
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                JsonSerializer.Serialize(stream, receipt, Json);
+                JsonSerializer.Serialize(stream, receipt, Json.Receipt);
                 stream.Flush(flushToDisk: true);
             }
-            File.Move(temporary, file, overwrite);
+            // Windows can briefly deny replacement while a reader still holds the old file.
+            // Retry only the atomic rename, while the journal mutex still protects this receipt.
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    File.Move(temporary, file, overwrite);
+                    break;
+                }
+                catch (Exception error) when (overwrite && attempt < 4 &&
+                    (error is UnauthorizedAccessException || error is IOException { HResult: unchecked((int)0x80070020) }))
+                {
+                    Thread.Sleep(25 << attempt);
+                }
+            }
         }
         finally
         {
@@ -442,7 +536,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
     private static bool TryUpdate(string file, Receipt expected, Receipt next)
     {
         if (!File.Exists(file)) return false;
-        var current = JsonSerializer.Deserialize<Receipt>(File.ReadAllText(file), Json);
+        var current = JsonSerializer.Deserialize(File.ReadAllText(file), Json.Receipt);
         if (current is null || current.Id != expected.Id || current.Fingerprint != expected.Fingerprint ||
             current.StartedAt != expected.StartedAt || current.OwnerProcess != expected.OwnerProcess ||
             current.State != expected.State || current.OperationId != expected.OperationId)
@@ -458,7 +552,7 @@ public sealed class InvocationJournal : IHostedService, IDisposable
             throw new ArgumentException(L.Format("Codec_MaxDepthExceeded", 64));
         return value.ValueKind switch
         {
-            JsonValueKind.Object => "{" + string.Join(",", value.EnumerateObject().OrderBy(property => property.Name, StringComparer.Ordinal).Select(property => JsonSerializer.Serialize(property.Name, Json) + ":" + Canonical(property.Value, depth + 1))) + "}",
+            JsonValueKind.Object => "{" + string.Join(",", value.EnumerateObject().OrderBy(property => property.Name, StringComparer.Ordinal).Select(property => JsonSerializer.Serialize(property.Name, Json.String) + ":" + Canonical(property.Value, depth + 1))) + "}",
             JsonValueKind.Array => "[" + string.Join(",", value.EnumerateArray().Select(item => Canonical(item, depth + 1))) + "]",
             JsonValueKind.Undefined => "null", _ => value.GetRawText()
         };

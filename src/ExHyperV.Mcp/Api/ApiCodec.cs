@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections;
 using System.Reflection;
 using System.Text.Json;
@@ -14,12 +15,14 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
     internal const int MaxBinaryBytes = 4 * 1024 * 1024;
     internal bool CanRetain => objects.Count < 4096;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    { IncludeFields = true, Converters = { new JsonStringEnumConverter() } };
+    { TypeInfoResolver = McpJson.ModelResolver, IncludeFields = true, Converters = { new JsonStringEnumConverter() } };
 
     private static bool IsForbiddenHostEnv(string name) =>
         name.StartsWith("EXHYPERV_MCP_", StringComparison.OrdinalIgnoreCase)
         || name.StartsWith("EXHYPERV_SERVER_", StringComparison.OrdinalIgnoreCase);
 
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Core constructors and writable members are rooted. TrimmerRoots.xml also retains constructors for the supported framework collections.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2067", Justification = "Core constructors and writable members are rooted. TrimmerRoots.xml also retains constructors for the supported framework collections.")]
     internal object? Decode(JsonElement input, Type type, ApiOperation? operation = null, int depth = 0, string? memberName = null)
     {
         if (depth > MaxDecodeDepth)
@@ -86,7 +89,7 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         }
         if (type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal) || type == typeof(Guid)
             || type == typeof(TimeSpan) || type == typeof(DateTime) || type == typeof(DateTimeOffset))
-            return input.Deserialize(type, Json);
+            return input.Deserialize(Json.GetTypeInfo(type));
         if (type.IsArray)
         {
             if (input.ValueKind != JsonValueKind.Array) throw new ArgumentException(L.Format("Codec_ValueRequired", type.Name));
@@ -273,6 +276,8 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
     internal object? Snapshot(object? value, int depth = 4) =>
         Pack(value, false, depth, false, null, true, new(ReferenceEqualityComparer.Instance));
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The Core result models and implemented Core interfaces inspected here are preserved.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "The Core result models and implemented Core interfaces inspected here are preserved.")]
     private object? Pack(object? value, bool owned, int depth, bool retain, Guid? parent, bool snapshot, HashSet<object> parents)
     {
         if (value == null) return null;
@@ -345,7 +350,8 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         finally { parents.Remove(value); }
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Success belongs to a preserved Core response model.")]
     internal static bool Failed(object? result) => result is ExHyperV.Models.GpuDeploymentSnapshot gpu
         ? gpu.State is ExHyperV.Models.GpuDeploymentState.Failed or ExHyperV.Models.GpuDeploymentState.CleanupRequired || gpu.OutcomeUnknown
-        : result?.GetType().GetProperty("Success")?.GetValue(result) is false;
+        : result != null && result.GetType().GetProperty("Success")?.GetValue(result) is false;
 }

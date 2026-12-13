@@ -15,6 +15,22 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
     private readonly SemaphoreSlim queryGate = new(1, 1);
     private readonly VmScopeGuard scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
 
+    private static readonly Dictionary<string, string> QueryAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Name"] = "Identity.Name", ["State"] = "Identity.State", ["Generation"] = "Identity.Generation",
+        ["ProcessorCount"] = "Processor.Count", ["CpuCount"] = "Processor.Count", ["vCPU"] = "Processor.Count",
+        ["StartupMiB"] = "Memory.Startup", ["MemoryMiB"] = "Memory.Startup"
+    };
+
+    internal static string ResolveField(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException(L.Format("Vm_InvalidQueryField", id));
+        string key = id.Trim();
+        string canonical = QueryAliases.GetValueOrDefault(key, key);
+        return VmQueryFields.All.FirstOrDefault(field => field.Id.Equals(canonical, StringComparison.OrdinalIgnoreCase))?.Id
+            ?? throw new ArgumentException(L.Format("Vm_InvalidQueryField", id));
+    }
+
     private async Task<Guid> RequireScopedVmIdAsync(Guid vmId, CancellationToken cancellationToken = default)
     {
         Guid valid = ToolReply.VmId(vmId);
@@ -30,8 +46,12 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         [Description("Items per page, 1 to 200.")] int limit = 50)
     {
         if (offset < 0 || limit is < 1 or > 200) return ToolReply.Error(L.Get("Vm_OffsetLimit200"));
-        var fields = VmQueryFields.All.Where(field => string.IsNullOrWhiteSpace(search)
-            || $"{field.Id} {field.Name} {field.Category}".Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
+        search = search?.Trim();
+        string? preferred = string.Equals(search, "CPU", StringComparison.OrdinalIgnoreCase)
+            ? "Processor.Count" : QueryAliases.GetValueOrDefault(search ?? "");
+        var fields = VmQueryFields.All.Where(field => field.Id == preferred || string.IsNullOrWhiteSpace(search)
+            || $"{field.Id} {field.Name} {field.Category}".Contains(search, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(field => field.Id == preferred).ToArray();
         return ToolReply.Result(new
         {
             total = fields.Length,
@@ -48,21 +68,27 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         });
     }
 
+    [CoreBinding(typeof(VmQueryService), nameof(VmQueryService.QueryAsync), typeof(VmQueryRequest), typeof(CancellationToken))]
     [McpServerTool(Name = "vm_query", Title = "Query Virtual Machines", ReadOnly = true, OpenWorld = false)]
-    [Description("Query VMs by GUID, name filter, or selected field IDs. Omitting fields returns Name, State, and Generation. Omitting both vmIds and names queries all VMs.")]
+    [Description("Query VMs by GUID, name filter, or selected field IDs. Omitting fields returns name, power state, generation, startup memory and processor count. Omitting both vmIds and names queries all VMs.")]
     public Task<CallToolResult> Query(
         [Description("Array of field IDs returned by vm_query_fields.")] string[]? fields = null,
         [Description("Array of VM GUIDs, omit for all VMs, empty array for none.")] Guid[]? vmIds = null,
         [Description("Optional exact VM names or wildcard patterns (case-insensitive, such as *Win11*).")] string[]? names = null,
+        long? previewStartupMiB = null,
+        int? previewCpuCount = null,
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
-        bool isLite = launch?.IsLite == true;
+        bool preview = previewStartupMiB.HasValue || previewCpuCount.HasValue;
+        if (preview && (previewStartupMiB is <= 0 || previewCpuCount is <= 0 || fields != null ||
+            !((vmIds is { Length: 1 } && names == null) || (vmIds == null && names is { Length: 1 }
+              && !string.IsNullOrWhiteSpace(names[0]) && names[0].IndexOfAny(['*', '?']) < 0))))
+            throw new ArgumentException(L.Get("Vm_PreviewSingle"));
         string[] namePatterns = names?.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).ToArray() ?? [];
-        if (isLite && vmIds is { Length: 0 } && namePatterns.Length == 0)
-            return ToolReply.Result(new { total = 0, vms = Array.Empty<object>(), warning = L.Get("Vm_LiteEmptyVmIdsHint") });
 
         Guid[]? effectiveVmIds = (vmIds is { Length: 0 } && namePatterns.Length > 0) ? null : vmIds;
-        string[] requestedIds = fields ?? ["Identity.Name", "Identity.State", "Identity.Generation"];
+        string[] requestedIds = fields?.Select(ResolveField).Distinct().ToArray()
+            ?? ["Identity.Name", "Identity.State", "Identity.Generation", "Memory.Startup", "Processor.Count"];
         bool needNameField = namePatterns.Length > 0 || scopeGuard.IsRestricted;
         string[] queryIds = needNameField && !requestedIds.Contains("Identity.Name", StringComparer.OrdinalIgnoreCase)
             ? [.. requestedIds, "Identity.Name"]
@@ -96,16 +122,34 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         if (!response.Success || response.Data is null) return ToolReply.From(response);
         var scopedRows = scopeGuard.FilterRows(response.Data.VirtualMachines);
         var filteredRows = FilterRowsByName(scopedRows, namePatterns);
-        if (isLite)
-            return ToolReply.Result(ProjectLiteResult(filteredRows));
-        if (namePatterns.Length == 0 && !scopeGuard.IsRestricted)
-            return ToolReply.From(response);
-        return ToolReply.From(ApiResponse<VmQueryResult>.Ok(new VmQueryResult(
-            filteredRows,
-            scopeGuard.IsRestricted ? [] : response.Data.MissingVmIds,
-            response.Data.StartedAtUtc,
-            response.Data.CompletedAtUtc,
-            response.Data.Timings)));
+        if (preview && filteredRows.Count != 1)
+            throw new ArgumentException(L.Get("Vm_PreviewSingle"));
+        string? warning = scopeGuard.IsRestricted ? L.Get("Vm_RestrictedQuery") : null;
+        return ToolReply.Result(new
+        {
+            scopeRestricted = scopeGuard.IsRestricted,
+            warning,
+            virtualMachines = filteredRows.Select(row => new
+            {
+                vmId = row.Key,
+                name = ReadQueryCell(row, "Identity.Name"),
+                powerState = ReadQueryCell(row, "Identity.State"),
+                generation = ReadQueryCell(row, "Identity.Generation"),
+                startupMiB = ReadQueryCell(row, "Memory.Startup"),
+                cpuCount = ReadQueryCell(row, "Processor.Count"),
+                changePreview = preview ? new
+                {
+                    applied = false,
+                    current = new { startupMiB = ReadQueryCell(row, "Memory.Startup"), cpuCount = ReadQueryCell(row, "Processor.Count") },
+                    proposed = new { startupMiB = (object?)previewStartupMiB ?? ReadQueryCell(row, "Memory.Startup"),
+                        cpuCount = (object?)previewCpuCount ?? ReadQueryCell(row, "Processor.Count") },
+                    impact = L.Get("Vm_PreviewImpact")
+                } : null,
+                row.Key, row.Values, row.Collections
+            }),
+            missingVmIds = scopeGuard.IsRestricted ? [] : response.Data.MissingVmIds,
+            response.Data.StartedAtUtc, response.Data.CompletedAtUtc, response.Data.Timings
+        });
     });
 
     internal static IReadOnlyList<VmQueryRow> FilterRowsByName(IReadOnlyList<VmQueryRow> rows, string[] namePatterns)
@@ -129,26 +173,29 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         }).ToArray();
     }
 
-    internal static object ProjectLiteResult(IReadOnlyList<VmQueryRow> rows)
+    internal static string FormatVmState(VmState? state) => state switch
     {
-        var vms = rows.Select(row => new
-        {
-            vmId = row.Key,
-            name = ReadQueryCell(row, "Identity.Name"),
-            state = ReadQueryCell(row, "Identity.State"),
-            generation = ReadQueryCell(row, "Identity.Generation")
-        }).ToArray();
-        return new { total = vms.Length, vms };
-    }
+        VmState.PoweredOff => L.Get("VmState_PoweredOff"),
+        VmState.Saved => L.Get("VmState_Saved"),
+        VmState.Suspended => L.Get("VmState_Suspended"),
+        VmState.FastSaved => L.Get("VmState_FastSaved"),
+        VmState.Hibernated => L.Get("VmState_Hibernated"),
+        VmState.Running => L.Get("VmState_Running"),
+        VmState.Starting => L.Get("VmState_Starting"),
+        VmState.Stopping => L.Get("VmState_Stopping"),
+        _ => L.Get("VmState_Other")
+    };
 
-    private static object? ReadQueryCell(VmQueryRow row, string fieldId) =>
+    internal static object? ReadQueryCell(VmQueryRow row, string fieldId) =>
         row.Values.TryGetValue(fieldId, out var cell) && cell.HasValue ? cell.UntypedValue : null;
 
+    [CoreBinding(typeof(VmMemoryService), nameof(VmMemoryService.GetVmMemorySettingsAsync), typeof(Guid))]
     [McpServerTool(Name = "vm_memory_get", Title = "Get VM Memory Settings", ReadOnly = true, OpenWorld = false)]
     [Description("Read VM memory configuration and host editability conditions. Startup, Minimum, and Maximum are in MiB.")]
     public Task<CallToolResult> MemoryGet(Guid vmId) => ToolReply.Run(async () =>
         ToolReply.From(await VmMemoryService.GetVmMemorySettingsAsync(await RequireScopedVmIdAsync(vmId))));
 
+    [CoreBinding(typeof(VmMemoryService), nameof(VmMemoryService.SetVmMemorySettingsAsync), typeof(Guid), typeof(VmMemorySettings), typeof(IReadOnlyCollection<string>))]
     [McpServerTool(Name = "vm_memory_set", Title = "Update VM Memory Settings", Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Update only the specified memory fields while preserving unspecified ones. Sizes are in MiB and validated by Core.")]
     public Task<CallToolResult> MemorySet(
@@ -169,14 +216,45 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         if (bufferPercent.HasValue) { settings.Buffer = bufferPercent.Value; changed.Add(nameof(settings.Buffer)); }
         if (weight.HasValue) { settings.Weight = weight.Value; changed.Add(nameof(settings.Weight)); }
         if (changed.Count == 0) return ToolReply.Error(L.Get("Vm_SelectMemoryField"));
-        return ToolReply.From(await VmMemoryService.SetVmMemorySettingsAsync(await RequireScopedVmIdAsync(vmId), settings, changedProperties: changed));
+        var write = await VmMemoryService.SetVmMemorySettingsAsync(await RequireScopedVmIdAsync(vmId), settings, changedProperties: changed);
+        if (!write.Success) return ToolReply.From(write);
+        return await VerifySettings(vmId, write, async () =>
+        {
+            var snapshot = await VmMemoryService.GetVmMemorySettingsAsync(await RequireScopedVmIdAsync(vmId));
+            if (!snapshot.HasData) return (null, false);
+            var actual = snapshot.Data.Values;
+            return (new { startupMiB = actual.Startup, actual.DynamicMemoryEnabled, minimumMiB = actual.Minimum,
+                maximumMiB = actual.Maximum, bufferPercent = actual.Buffer, actual.Weight },
+                (!startupMiB.HasValue || actual.Startup == settings.Startup) &&
+                (!dynamicMemory.HasValue || actual.DynamicMemoryEnabled == settings.DynamicMemoryEnabled) &&
+                (!minimumMiB.HasValue || actual.Minimum == settings.Minimum) &&
+                (!maximumMiB.HasValue || actual.Maximum == settings.Maximum) &&
+                (!bufferPercent.HasValue || actual.Buffer == settings.Buffer) &&
+                (!weight.HasValue || actual.Weight == settings.Weight));
+        });
     });
 
+    internal static async Task<CallToolResult> VerifySettings(Guid vmId, ApiResponse write,
+        Func<Task<(object? Values, bool Matches)>> read)
+    {
+        (object? Values, bool Matches) result;
+        try { result = await read(); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The setter already succeeded. Do not turn a failed read into a retryable write.
+            result = (null, false);
+        }
+        return ToolReply.Result(new { vmId, writeApplied = true, verified = result.Matches, readback = result.Values,
+            warning = result.Matches ? null : L.Get("Vm_VerifySettings"), write.RequiresRestart, write.RestartReasons, write.Steps });
+    }
+
+    [CoreBinding(typeof(VmProcessorService), nameof(VmProcessorService.GetVmProcessorAsync), typeof(Guid))]
     [McpServerTool(Name = "vm_processor_get", Title = "Get VM Processor Settings", ReadOnly = true, OpenWorld = false)]
     [Description("Read virtual processor configuration. Reservation and Limit use 0.001% units where 100000 equals 100%.")]
     public Task<CallToolResult> ProcessorGet(Guid vmId) => ToolReply.Run(async () =>
         ToolReply.From(await VmProcessorService.GetVmProcessorAsync(await RequireScopedVmIdAsync(vmId))));
 
+    [CoreBinding(typeof(VmProcessorService), nameof(VmProcessorService.SetVmProcessorAsync), typeof(Guid), typeof(VmProcessorSettings), typeof(IReadOnlyCollection<string>))]
     [McpServerTool(Name = "vm_processor_set", Title = "Update VM Processor Settings", Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Update only the specified processor fields. Ratios use 0.001% units where 100000 equals 100%.")]
     public Task<CallToolResult> ProcessorSet(
@@ -197,14 +275,85 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         if (exposeVirtualizationExtensions.HasValue) { settings.ExposeVirtualizationExtensions = exposeVirtualizationExtensions; changed.Add(nameof(settings.ExposeVirtualizationExtensions)); }
         if (compatibilityForMigrationEnabled.HasValue) { settings.CompatibilityForMigrationEnabled = compatibilityForMigrationEnabled; changed.Add(nameof(settings.CompatibilityForMigrationEnabled)); }
         if (changed.Count == 0) return ToolReply.Error(L.Get("Vm_SelectProcessorField"));
-        return ToolReply.From(await VmProcessorService.SetVmProcessorAsync(await RequireScopedVmIdAsync(vmId), settings, changed));
+        var write = await VmProcessorService.SetVmProcessorAsync(await RequireScopedVmIdAsync(vmId), settings, changed);
+        if (!write.Success) return ToolReply.From(write);
+        return await VerifySettings(vmId, write, async () =>
+        {
+            var snapshot = await VmProcessorService.GetVmProcessorAsync(await RequireScopedVmIdAsync(vmId));
+            if (!snapshot.HasData) return (null, false);
+            var actual = snapshot.Data.Values;
+            return (new { actual.Count, actual.Reservation, actual.Limit, actual.RelativeWeight,
+                actual.ExposeVirtualizationExtensions, actual.CompatibilityForMigrationEnabled },
+                (!count.HasValue || actual.Count == settings.Count) &&
+                (!reservation.HasValue || actual.Reservation == settings.Reservation) &&
+                (!limit.HasValue || actual.Limit == settings.Limit) &&
+                (!relativeWeight.HasValue || actual.RelativeWeight == settings.RelativeWeight) &&
+                (!exposeVirtualizationExtensions.HasValue || actual.ExposeVirtualizationExtensions == settings.ExposeVirtualizationExtensions) &&
+                (!compatibilityForMigrationEnabled.HasValue || actual.CompatibilityForMigrationEnabled == settings.CompatibilityForMigrationEnabled));
+        });
     });
 
+    [CoreBinding(typeof(VmPowerService), nameof(VmPowerService.ExecuteControlActionAsync), typeof(Guid), typeof(VmPowerAction))]
     [McpServerTool(Name = "vm_power", Title = "Control VM Power State", Destructive = true, OpenWorld = false)]
     [Description("Execute an explicit power transition: Start, Stop (graceful shutdown), Restart, Save, Suspend, or TurnOff (hard power off).")]
     public Task<CallToolResult> Power(Guid vmId, VmPowerAction action) => ToolReply.Run(async () =>
-        ToolReply.From(await VmPowerService.ExecuteControlActionAsync(await RequireScopedVmIdAsync(vmId), action)));
+    {
+        var result = await VmPowerService.ExecuteControlActionAsync(await RequireScopedVmIdAsync(vmId), action);
+        if (!result.Success) return ToolReply.From(result);
+        return await ReadBackPowerAsync(vmId, action, async token =>
+        {
+            await scopeGuard.DemandVmIdAsync(vmId, token);
+            await queryGate.WaitAsync(token);
+            try
+            {
+                var current = await query.QueryAsync(new VmQueryRequest([VmIdentityFields.State], [vmId]), token);
+                if (!current.Success) return null;
+                var row = current.Data?.VirtualMachines.FirstOrDefault(r => Guid.TryParse(r.Key, out var id) && id == vmId);
+                var cell = row?.Get(VmIdentityFields.State);
+                return cell is { HasValue: true } ? cell.Value : null;
+            }
+            finally { queryGate.Release(); }
+        }, result);
+    });
 
+    internal static async Task<CallToolResult> ReadBackPowerAsync(Guid vmId, VmPowerAction action,
+        Func<CancellationToken, Task<VmState?>> read, ApiResponse result, int intervalMs = 400)
+    {
+        VmState? observed = null;
+        bool verified = false, restarting = false;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        try
+        {
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                if (attempt > 0) await Task.Delay(intervalMs, timeout.Token);
+                observed = await read(timeout.Token);
+                // A running guest alone cannot prove a restart.
+                restarting |= observed is VmState.ForceRestarting or VmState.PoweredOff or VmState.Starting;
+                verified = action switch
+                {
+                    VmPowerAction.Start => observed == VmState.Running,
+                    VmPowerAction.Restart => restarting && observed == VmState.Running,
+                    VmPowerAction.Stop or VmPowerAction.TurnOff => observed == VmState.PoweredOff,
+                    VmPowerAction.Save => observed is VmState.Saved or VmState.FastSaved,
+                    VmPowerAction.Suspend => observed == VmState.Suspended,
+                    _ => false
+                };
+                if (verified) break;
+            }
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { observed = null; }
+        return ToolReply.Result(new
+        {
+            vmId, action = action.ToString(), writeApplied = true, verified,
+            powerState = observed?.ToString(), powerStatus = FormatVmState(observed),
+            facts = verified && action == VmPowerAction.Start ? L.Get("Flow_Startup") : null,
+            next = verified ? L.Get("Flow_Done") : L.Get("Named_Verify"),
+            result.RequiresRestart, result.RestartReasons, result.Steps
+        });
+    }
+
+    [CoreBinding(typeof(VmEditService), nameof(VmEditService.RenameVmAsync), typeof(Guid), typeof(string))]
     [McpServerTool(Name = "vm_rename", Title = "Rename Virtual Machine", Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Locate a virtual machine by its stable GUID and rename it.")]
     public Task<CallToolResult> Rename(Guid vmId, string newName) => ToolReply.Run(async () =>
@@ -214,10 +363,12 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         return ToolReply.From(await VmEditService.RenameVmAsync(valid, newName));
     });
 
+    [CoreBinding(typeof(VmCreateService), nameof(VmCreateService.GetCreationOptionsAsync))]
     [McpServerTool(Name = "vm_creation_options", Title = "Get VM Creation Options", ReadOnly = true, OpenWorld = false)]
     [Description("Read host default VM/VHD paths, supported configuration versions, isolation modes, and virtual switches before calling vm_create.")]
     public static Task<CallToolResult> CreationOptions() => ToolReply.Management(async () => ToolReply.From(await VmCreateService.GetCreationOptionsAsync()));
 
+    [CoreBinding(typeof(VmCreateService), nameof(VmCreateService.CreateVirtualMachineAsync), typeof(VmCreationParameters), typeof(IProgress<VmCreationProgress>))]
     [McpServerTool(Name = "vm_create", Title = "Create Virtual Machine", Destructive = true, OpenWorld = false)]
     [Description("Create a virtual machine after checking vm_creation_options. Path is the configuration root, MemoryMiB is in MiB, DiskSizeGiB is in GiB, DiskMode is 0 (new), 1 (existing), or 2 (attach later). SwitchId takes a switch GUID or null for disconnected.")]
     public Task<CallToolResult> Create(
@@ -253,11 +404,13 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         return ToolReply.Result(result, !result.Success);
     });
 
+    [CoreBinding(typeof(VmDeleteService), nameof(VmDeleteService.PreviewPurgeAsync), typeof(Guid))]
     [McpServerTool(Name = "vm_delete_preview", Title = "Preview VM File Purge", ReadOnly = true, OpenWorld = false)]
     [Description("Preview configuration files, virtual disks, and retained shared paths that vm_purge would remove or preserve.")]
     public Task<CallToolResult> DeletePreview(Guid vmId) => ToolReply.Run(async () =>
         ToolReply.From(await VmDeleteService.PreviewPurgeAsync(await RequireScopedVmIdAsync(vmId))));
 
+    [CoreBinding(typeof(VmDeleteService), nameof(VmDeleteService.DeleteVmAsync), typeof(string), typeof(Guid))]
     [McpServerTool(Name = "vm_unregister", Title = "Unregister VM (Keep Disks)", Destructive = true, OpenWorld = false)]
     [Description("Unregister the VM identified by vmId while keeping its virtual disk files.")]
     public Task<CallToolResult> Unregister(Guid vmId, string displayName) => ToolReply.Run(async () =>
@@ -266,6 +419,7 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         return ToolReply.Result(result, !result.Success);
     });
 
+    [CoreBinding(typeof(VmDeleteService), nameof(VmDeleteService.PurgeVmAsync), typeof(string), typeof(Guid))]
     [McpServerTool(Name = "vm_purge", Title = "Purge VM and Owned Files", Destructive = true, OpenWorld = false)]
     [Description("Unregister the VM and delete configuration and disk files exclusively owned by it. Inspect vm_delete_preview and confirm scope with the user first.")]
     public Task<CallToolResult> Purge(Guid vmId, string displayName) => ToolReply.Run(async () =>
@@ -274,6 +428,7 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         return ToolReply.Result(result, !result.Success);
     });
 
+    [CoreBinding(typeof(VmNetworkService), nameof(VmNetworkService.GetNetworkAdaptersAsync), typeof(Guid))]
     [McpServerTool(Name = "vm_network_adapters", Title = "Get VM Network Adapters", ReadOnly = true, OpenWorld = false)]
     [Description("Read VM network adapter identities, switch connections, and IP configuration.")]
     public Task<CallToolResult> Network(Guid vmId) => ToolReply.Run(async () =>

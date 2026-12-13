@@ -1,0 +1,20 @@
+<linker>
+  <!-- Framework properties reachable via the public Core catalog's reflected DTO schemas. -->
+  <assembly fullname="System.Private.CoreLib">
+    <!-- Collections and callback types constructed from Core API signatures. -->
+    <type fullname="System.Collections.Generic.List`1"><method name=".ctor" /></type>
+    <type fullname="System.Collections.Generic.Dictionary`2"><method name=".ctor" /></type>
+    <type fullname="System.Collections.Generic.HashSet`1"><method name=".ctor" /></type>
+    <type fullname="System.Threading.Tasks.Task`1"><property name="Result" /></type>
+    <type fullname="System.Threading.Tasks.ValueTask`1"><method name=".ctor" /><method name="AsTask" /></type>
+    <type fullname="System.Exception"><property name="HelpLink" /></type>
+    <type fullname="System.Version" preserve="all" />
+    <type fullname="System.Collections.IDictionary" preserve="all" />
+    <type fullname="System.Reflection.MemberInfo" preserve="all" />
+    <type fullname="System.Reflection.MethodBase" preserve="all" />
+    <type fullname="System.Reflection.MethodInfo" preserve="all" />
+    <type fullname="System.Reflection.Module" preserve="all" />
+    <type fullname="System.ModuleHandle" preserve="all" />
+    <type fullname="System.Reflection.Assembly" preserve="all" />
+  </assembly>
+</linker>

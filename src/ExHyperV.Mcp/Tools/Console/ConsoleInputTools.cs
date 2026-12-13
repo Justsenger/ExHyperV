@@ -15,7 +15,6 @@ public sealed class ConsoleInputTools
     private readonly ConsoleInputExecutor executor;
     private readonly IConsoleOcrEngine ocrEngine;
     private readonly Action requireAdministrator;
-    private readonly bool isLite;
     private readonly bool textOnlyVision;
 
     public ConsoleInputTools(
@@ -37,7 +36,6 @@ public sealed class ConsoleInputTools
         this.executor = executor;
         this.ocrEngine = ocrEngine;
         this.requireAdministrator = requireAdministrator;
-        this.isLite = launch?.IsLite == true;
         this.textOnlyVision = launch?.TextOnlyVision == true;
     }
 
@@ -85,16 +83,6 @@ public sealed class ConsoleInputTools
         if (!markId.HasValue && (!x.HasValue || !y.HasValue))
             throw new ArgumentException(L.Get("Inp_MouseCoordOrMarkRequired"));
 
-        if (isLite)
-        {
-            if (!captureAfterMs.HasValue && !waitForIdleMs.HasValue)
-            {
-                if (op == "move") captureAfterMs = 150;
-                else { waitForIdleMs = 2000; showLastAction = true; }
-            }
-            if (imageQuality == 85) imageQuality = 75;
-            if (maxImageWidth == 1280) maxImageWidth = 1024;
-        }
 
         using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
@@ -110,7 +98,7 @@ public sealed class ConsoleInputTools
         string effectiveSpace;
         if (markId.HasValue)
         {
-            var mark = session.GetMark(markId.Value, allowStaleMark, isLite);
+            var mark = session.GetMark(markId.Value, allowStaleMark);
             effectiveX = mark.X + mark.Width / 2.0;
             effectiveY = mark.Y + mark.Height / 2.0;
             effectiveSpace = "guest";
@@ -119,14 +107,14 @@ public sealed class ConsoleInputTools
         {
             effectiveX = x!.Value;
             effectiveY = y!.Value;
-            effectiveSpace = ConsoleGeometry.ResolveEffectiveSpace(coordinateSpace, isLite, effectiveX, effectiveY, toX, toY);
+            effectiveSpace = ConsoleGeometry.ResolveEffectiveSpace(coordinateSpace);
         }
         var (px, py, endX, endY) = await executor.ExecuteMouseAsync(session, op, effectiveX, effectiveY, effectiveSpace, button, toX, toY, steps, wheelDelta, holdMs, modifiers, cancellationToken);
 
         var (image, marks) = await executor.CaptureAfterActionWithMarksAsync(
             session, seqBefore, captureAfterMs, waitForIdleMs, settleMs, minWaitMs, minChangedArea,
             cropToChanged, cropPadding, imageFormat, imageQuality, maxImageWidth, showGrid, showMarks, includeIcons: true, ocrLanguage: null, showLastAction, cancellationToken,
-            firstChangeTimeoutMs: isLite ? 650 : 900, textOnlyVision: textOnlyVision);
+            firstChangeTimeoutMs: 900, textOnlyVision: textOnlyVision);
         var snapshot = session.Snapshot();
         bool changed = session.LastFrameSequence > seqBefore;
         bool cursorChanged = session.CursorChangeCount > cursorBefore;
@@ -153,12 +141,12 @@ public sealed class ConsoleInputTools
             hint,
             warning,
             error = circuitBroken ? warning : null,
-            session = ConsoleGeometry.DescribeSession(snapshot, isLite),
+            session = snapshot,
             hasImage = image is not null,
             changed,
-            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight, isLite),
-            marks = ConsoleGeometry.DescribeMarks(marks, isLite),
-            image = ConsoleGeometry.DescribeImage(image, isLite)
+            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight),
+            marks = marks,
+            image = ConsoleGeometry.DescribeImage(image)
         };
         return image is not null
             ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType, failed: circuitBroken)
@@ -208,16 +196,6 @@ public sealed class ConsoleInputTools
         if (cropPadding is < 0 or > 200) throw new ArgumentException(L.Get("Vis_CropPaddingRange"));
         ConsoleGeometry.ValidateCaptureTiming(captureAfterMs, waitForIdleMs, settleMs);
         ConsoleCropRect? searchCrop = ConsoleGeometry.ParseCrop(cropX, cropY, cropWidth, cropHeight);
-        if (isLite)
-        {
-            if (!captureAfterMs.HasValue && !waitForIdleMs.HasValue)
-            {
-                waitForIdleMs = 2000;
-                showLastAction = true;
-            }
-            if (imageQuality == 85) imageQuality = 75;
-            if (maxImageWidth == 1280) maxImageWidth = 1024;
-        }
 
         using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
@@ -233,7 +211,7 @@ public sealed class ConsoleInputTools
         var (image, marks) = await executor.CaptureAfterActionWithMarksAsync(
             session, seqBefore, captureAfterMs, waitForIdleMs, settleMs, minWaitMs, 0,
             cropToChanged, cropPadding, imageFormat, imageQuality, maxImageWidth, showGrid, showMarks, includeIcons: true, language, showLastAction, cancellationToken,
-            firstChangeTimeoutMs: isLite ? 650 : 900, textOnlyVision: textOnlyVision);
+            firstChangeTimeoutMs: 900, textOnlyVision: textOnlyVision);
         var snapshot = session.Snapshot();
         bool changed = session.LastFrameSequence > seqBefore;
         bool cursorChanged = session.CursorChangeCount > cursorBefore;
@@ -260,12 +238,12 @@ public sealed class ConsoleInputTools
             hint,
             warning,
             error = circuitBroken ? warning : null,
-            session = ConsoleGeometry.DescribeSession(snapshot, isLite),
+            session = snapshot,
             hasImage = image is not null,
             changed,
-            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight, isLite),
-            marks = ConsoleGeometry.DescribeMarks(marks, isLite),
-            image = ConsoleGeometry.DescribeImage(image, isLite)
+            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight),
+            marks = marks,
+            image = ConsoleGeometry.DescribeImage(image)
         };
         return image is not null
             ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType, failed: circuitBroken)
@@ -294,13 +272,6 @@ public sealed class ConsoleInputTools
         requireAdministrator();
         ConsoleGeometry.ValidateCaptureTiming(captureAfterMs, waitForIdleMs, settleMs);
         if (cropPadding is < 0 or > 200) throw new ArgumentException(L.Get("Vis_CropPaddingRange"));
-        if (isLite)
-        {
-            if (!captureAfterMs.HasValue && !waitForIdleMs.HasValue)
-                waitForIdleMs = 2000;
-            if (imageQuality == 85) imageQuality = 75;
-            if (maxImageWidth == 1280) maxImageWidth = 1024;
-        }
 
         using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
@@ -321,7 +292,7 @@ public sealed class ConsoleInputTools
         var (image, _) = await executor.CaptureAfterActionWithMarksAsync(
             session, seqBefore, captureAfterMs, waitForIdleMs, settleMs, 0, 0,
             cropToChanged, cropPadding, imageFormat, imageQuality, maxImageWidth, showGrid, showMarks: false, includeIcons: false, ocrLanguage: null, showLastClick: false, cancellationToken,
-            firstChangeTimeoutMs: isLite ? 650 : 900, textOnlyVision: textOnlyVision);
+            firstChangeTimeoutMs: 900, textOnlyVision: textOnlyVision);
         var snapshot = session.Snapshot();
         bool changed = session.LastFrameSequence > seqBefore;
         string? changedText = await executor.CaptureChangedTextSummaryAsync(session, seqBefore, changed, null, cancellationToken);
@@ -339,11 +310,11 @@ public sealed class ConsoleInputTools
             changedText,
             warning,
             error = circuitBroken ? stuckWarning : null,
-            session = ConsoleGeometry.DescribeSession(snapshot, isLite),
+            session = snapshot,
             hasImage = image is not null,
             changed,
-            changedRegion = ConsoleGeometry.DescribeRegion(session.GetChangedRegionSince(seqBefore), snapshot.GuestWidth, snapshot.GuestHeight, isLite),
-            image = ConsoleGeometry.DescribeImage(image, isLite)
+            changedRegion = ConsoleGeometry.DescribeRegion(session.GetChangedRegionSince(seqBefore), snapshot.GuestWidth, snapshot.GuestHeight),
+            image = ConsoleGeometry.DescribeImage(image)
         };
         return image is not null
             ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType, failed: circuitBroken)
@@ -370,7 +341,7 @@ public sealed class ConsoleInputTools
         [Description("Optional X coordinate to click and focus before typing, omit to type at current focus.")] double? x = null,
         [Description("Optional Y coordinate to click and focus before typing, omit to type at current focus.")] double? y = null,
         [Description("Optional Set-of-Mark ID to click and focus before typing.")] int? markId = null,
-        [Description("Coordinate space when x and y are set: image (default, or normalized in lite profile), guest, or normalized (0 to 1000).")] string? coordinateSpace = null,
+        [Description("Coordinate space when x and y are set: image (default), guest, or normalized (0 to 1000).")] string? coordinateSpace = null,
         [Description("Overlay numbered Set-of-Mark boxes on the attached screenshot, default false.")] bool showMarks = false,
         [Description("Overlay a red crosshair at the clicked focus position on the attached screenshot, default false.")] bool showLastAction = false,
         [Description("Allow clicking a markId whose surrounding screen region changed since annotation, default false.")] bool allowStaleMark = false,
@@ -383,15 +354,6 @@ public sealed class ConsoleInputTools
             throw new ArgumentException(L.Get("Inp_TypeBothXYRequired"));
 
         bool hasClickTarget = markId.HasValue || (x.HasValue && y.HasValue);
-        if (isLite)
-        {
-            if (!captureAfterMs.HasValue && !waitForIdleMs.HasValue)
-                waitForIdleMs = 2000;
-            if (hasClickTarget)
-                showLastAction = true;
-            if (imageQuality == 85) imageQuality = 75;
-            if (maxImageWidth == 1280) maxImageWidth = 1024;
-        }
 
         using var lease = await sessions.UseAsync(sessionId, cancellationToken);
         var session = (ManagedConsoleSession)lease.Value;
@@ -407,7 +369,7 @@ public sealed class ConsoleInputTools
             string effectiveSpace;
             if (markId.HasValue)
             {
-                var mark = session.GetMark(markId.Value, allowStaleMark, isLite);
+                var mark = session.GetMark(markId.Value, allowStaleMark);
                 effectiveX = mark.X + mark.Width / 2.0;
                 effectiveY = mark.Y + mark.Height / 2.0;
                 effectiveSpace = "guest";
@@ -416,7 +378,7 @@ public sealed class ConsoleInputTools
             {
                 effectiveX = x!.Value;
                 effectiveY = y!.Value;
-                effectiveSpace = ConsoleGeometry.ResolveEffectiveSpace(coordinateSpace, isLite, effectiveX, effectiveY);
+                effectiveSpace = ConsoleGeometry.ResolveEffectiveSpace(coordinateSpace);
             }
             var (px, py, _, _) = await executor.ExecuteMouseAsync(
                 session, "click", effectiveX, effectiveY, effectiveSpace,
@@ -431,7 +393,7 @@ public sealed class ConsoleInputTools
         var (image, marks) = await executor.CaptureAfterActionWithMarksAsync(
             session, seqBefore, captureAfterMs, waitForIdleMs, settleMs, 0, 0,
             cropToChanged, cropPadding, imageFormat, imageQuality, maxImageWidth, showGrid, showMarks, includeIcons: true, ocrLanguage: null, showLastClick: showLastAction, cancellationToken,
-            firstChangeTimeoutMs: isLite ? 650 : 900, textOnlyVision: textOnlyVision);
+            firstChangeTimeoutMs: 900, textOnlyVision: textOnlyVision);
         var snapshot = session.Snapshot();
         bool changed = session.LastFrameSequence > seqBefore;
         string? changedText = await executor.CaptureChangedTextSummaryAsync(session, seqBefore, changed, null, cancellationToken);
@@ -460,12 +422,12 @@ public sealed class ConsoleInputTools
             changedText,
             warning,
             error = circuitBroken ? stuckWarning : null,
-            session = ConsoleGeometry.DescribeSession(snapshot, isLite),
+            session = snapshot,
             hasImage = image is not null,
             changed,
-            changedRegion = ConsoleGeometry.DescribeRegion(session.GetChangedRegionSince(seqBefore), snapshot.GuestWidth, snapshot.GuestHeight, isLite),
-            marks = ConsoleGeometry.DescribeMarks(marks, isLite),
-            image = ConsoleGeometry.DescribeImage(image, isLite)
+            changedRegion = ConsoleGeometry.DescribeRegion(session.GetChangedRegionSince(seqBefore), snapshot.GuestWidth, snapshot.GuestHeight),
+            marks = marks,
+            image = ConsoleGeometry.DescribeImage(image)
         };
         return image is not null
             ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType, failed: circuitBroken)

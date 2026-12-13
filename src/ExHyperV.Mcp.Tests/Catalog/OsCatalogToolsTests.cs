@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -102,6 +103,7 @@ public sealed class OsCatalogToolsTests
                   "label": "Microsoft Official",
                   "href": "https://example.invalid/win11-x64-en.iso",
                   "kind": "direct",
+                  "variantLabel": { "zh-CN": "商业版", "en": "Business" },
                   "match": "exact",
                   "language": "en-US",
                   "fileName": "Win11_24H2_English_x64.iso",
@@ -137,6 +139,7 @@ public sealed class OsCatalogToolsTests
                   "provider": "microsoft",
                   "label": "Microsoft Official",
                   "href": "https://example.invalid/win11-arm64.iso",
+                  "variantLabel": "Legacy",
                   "kind": "direct",
                   "match": "exact",
                   "language": "en-US",
@@ -150,12 +153,12 @@ public sealed class OsCatalogToolsTests
     }
     """;
 
-    private static (OsCatalogTools Tools, FakeCatalogHandler Handler) CreateSuite()
+    private static (OsCatalogTools Tools, FakeCatalogHandler Handler) CreateSuite(string windows = SampleWindowsJson, string index = SampleIndexJson)
     {
         var handler = new FakeCatalogHandler(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["/api/os/index.json"] = SampleIndexJson,
-            ["/api/os/windows.json"] = SampleWindowsJson
+            ["/api/os/index.json"] = index,
+            ["/api/os/windows.json"] = windows
         });
         var http = new HttpClient(handler);
         var service = new OsCatalogService(http, new Uri("https://exhyperv.com"), TimeSpan.FromMinutes(30));
@@ -234,6 +237,47 @@ public sealed class OsCatalogToolsTests
         var badArch = ParseEnvelope(await tools.Get("windows-11-24h2", architecture: "x86"));
         Assert.IsFalse(badArch.GetProperty("success").GetBoolean());
         StringAssert.Contains(badArch.GetProperty("error").GetProperty("message").GetString()!, "x64");
+    }
+
+    [TestMethod]
+    public async Task MalformedSiblingDoesNotBlockValidVersions()
+    {
+        var index = System.Text.Json.Nodes.JsonNode.Parse(SampleIndexJson)!;
+        var versions = index["versions"]!.AsArray();
+        var sibling = versions[0]!.DeepClone();
+        sibling["id"] = "broken";
+        versions.Add(sibling);
+        var windows = System.Text.Json.Nodes.JsonNode.Parse(SampleWindowsJson)!;
+        windows["versions"]!.AsArray().Insert(0, System.Text.Json.Nodes.JsonNode.Parse("""{"id":"broken","panels":{"x64":{"sources":false}}}"""));
+        var (tools, handler) = CreateSuite(windows.ToJsonString(), index.ToJsonString());
+        Assert.IsTrue(ParseEnvelope(await tools.Get("windows-11-24h2")).GetProperty("success").GetBoolean());
+        var error = ParseEnvelope(await tools.Get("broken")).GetProperty("error").GetProperty("message").GetString()!;
+        StringAssert.Contains(error, "windows/broken");
+        StringAssert.Contains(error, "$.panels.x64.sources");
+        Assert.AreEqual(1, handler.RequestCount("/api/os/windows.json"));
+    }
+
+    [TestMethod]
+    public async Task VariantLabelFollowsUiLanguageAcrossCachedRequests()
+    {
+        var (tools, handler) = CreateSuite();
+        var previousCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var (culture, expected) in new[] { ("en-US", "Business"), ("zh-CN", "商业版") })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+                var reply = ParseEnvelope(await tools.Get("windows-11-24h2", language: "en-US"));
+                Assert.AreEqual(expected, reply.GetProperty("data").GetProperty("sources")[0].GetProperty("variantLabel").GetString());
+            }
+            var legacy = ParseEnvelope(await tools.Get("win11-arm64"));
+            Assert.AreEqual("Legacy", legacy.GetProperty("data").GetProperty("sources")[0].GetProperty("variantLabel").GetString());
+            Assert.AreEqual(1, handler.RequestCount("/api/os/windows.json"));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
     }
 
     private sealed class FakeCatalogHandler(Dictionary<string, string> responses) : HttpMessageHandler

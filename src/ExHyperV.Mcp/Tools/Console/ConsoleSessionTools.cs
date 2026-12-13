@@ -24,7 +24,6 @@ public sealed class ConsoleSessionTools
     private readonly Func<Guid, string, Task> deleteCheckpoint;
     private readonly Func<Guid, CancellationToken, Task<VmState?>>? queryVmState;
     private readonly VmScopeGuard scopeGuard;
-    private readonly bool isLite;
     private readonly bool textOnlyVision;
 
     public ConsoleSessionTools(
@@ -76,7 +75,6 @@ public sealed class ConsoleSessionTools
         this.isoDeliveries = isoDeliveries;
         this.queryVmState = queryVmState;
         this.scopeGuard = scopeGuard ?? sessions.ScopeGuard;
-        this.isLite = launch?.IsLite == true;
         this.textOnlyVision = launch?.TextOnlyVision == true;
     }
 
@@ -156,11 +154,6 @@ public sealed class ConsoleSessionTools
         var session = outcome.Session;
         if (createdCheckpoint && boundCpId is not null) session.BindCheckpoint(boundCpId, boundCpName);
 
-        if (isLite)
-        {
-            if (imageQuality == 85) imageQuality = 75;
-            if (maxImageWidth == 1280) maxImageWidth = 1024;
-        }
 
         bool completed = false;
         try
@@ -174,9 +167,7 @@ public sealed class ConsoleSessionTools
             bool isRdpBasic = string.Equals(session.BackendId, ConsoleService.RdpBasicBackendId, StringComparison.Ordinal);
             bool chineseImeActive = isRdpBasic
                 && await ConsoleVisualDetector.DetectChineseImeBadgeAsync(session, ocrEngine, connectSnap, cancellationToken);
-            object? capabilities = isLite
-                ? null
-                : new
+            object? capabilities = new
                 {
                     clipboard = session.Connection.Clipboard is not null,
                     unicode = string.Equals(session.BackendId, ConsoleService.RdpEnhancedBackendId, StringComparison.Ordinal),
@@ -189,14 +180,12 @@ public sealed class ConsoleSessionTools
                     alternateChannels = new[] { "serial", "kvp", "iso" }
                 };
             string? guidance = isRdpBasic
-                ? isLite
-                    ? (chineseImeActive ? L.Get("Con_ConnectRdpBasicLiteImeGuidance") : null)
-                    : L.Format("Con_ConnectRdpBasicGuidance", chineseImeActive ? L.Get("Con_ConnectImeToggleClause") : string.Empty)
+                ? L.Format("Con_ConnectRdpBasicGuidance", chineseImeActive ? L.Get("Con_ConnectImeToggleClause") : string.Empty)
                 : null;
 
             var payload = new
             {
-                session = ConsoleGeometry.DescribeSession(connectSnap, isLite),
+                session = connectSnap,
                 requestedBackend = outcome.RequestedBackend,
                 fallbackUsed = outcome.FallbackUsed,
                 fallbackReason = outcome.FallbackReason,
@@ -206,8 +195,8 @@ public sealed class ConsoleSessionTools
                 capabilities,
                 guidance,
                 hasImage = image is not null,
-                marks = ConsoleGeometry.DescribeMarks(marks, isLite),
-                image = ConsoleGeometry.DescribeImage(image, isLite)
+                marks = marks,
+                image = ConsoleGeometry.DescribeImage(image)
             };
             var result = image is not null
                 ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
@@ -301,26 +290,38 @@ public sealed class ConsoleSessionTools
             : session.BoundCheckpointId ?? throw new ArgumentException(L.Get("Con_NoBoundCheckpoint"));
 
         string appliedName = await applyCheckpoint(vmId, targetCheckpointId);
-        var reconnected = await sessions.ReconnectAsync(session, backend, null, null, null, null, waitForFirstFrameMs, cancellationToken, wakeOnBlank: true);
-        reconnected.RecordScreenInspection();
-        int quality = isLite ? 75 : 85;
-        int maxWidth = isLite ? 1024 : 1280;
-        var (image, marks) = await CaptureSessionVisualAsync(
-            reconnected, includeScreenshot, "jpeg", quality, maxWidth,
-            showGrid: false, showMarks, includeIcons: true, ocrLanguage: null, cancellationToken);
-
-        var payload = new
+        try
         {
-            checkpointId = targetCheckpointId,
-            checkpointName = appliedName,
-            session = ConsoleGeometry.DescribeSession(reconnected.Snapshot(), isLite),
-            hasImage = image is not null,
-            marks = ConsoleGeometry.DescribeMarks(marks, isLite),
-            image = ConsoleGeometry.DescribeImage(image, isLite)
-        };
-        return image is not null
-            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
-            : ToolReply.Result(payload);
+            // Prefer the known working basic transport when restoring a basic console.
+            string reconnectBackend = string.Equals(backend, "auto", StringComparison.OrdinalIgnoreCase)
+                && session.BackendId == ConsoleService.RdpBasicBackendId ? session.BackendId : backend;
+            var reconnected = await sessions.ReconnectAsync(session, reconnectBackend, null, null, null, null, waitForFirstFrameMs, cancellationToken, wakeOnBlank: true);
+            reconnected.RecordScreenInspection();
+            int quality = 85;
+            int maxWidth = 1280;
+            var (image, marks) = await CaptureSessionVisualAsync(
+                reconnected, includeScreenshot, "jpeg", quality, maxWidth,
+                showGrid: false, showMarks, includeIcons: true, ocrLanguage: null, cancellationToken);
+
+            var payload = new
+            {
+                vmId, checkpointApplied = true, consoleReady = true, checkpointId = targetCheckpointId,
+                checkpointName = appliedName,
+                session = reconnected.Snapshot(),
+                hasImage = image is not null,
+                marks = marks,
+                image = ConsoleGeometry.DescribeImage(image)
+            };
+            return image is not null
+                ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
+                : ToolReply.Result(payload);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Display failure after a successful restore must not trigger another apply.
+            return ToolReply.Result(new { vmId, checkpointId = targetCheckpointId, checkpointApplied = true,
+                consoleReady = false, warning = L.Get("Con_RestoreDisplayFailed") });
+        }
     });
 
     [McpServerTool(Name = "console_sessions", Title = "List Active Console and Media Sessions", ReadOnly = true, OpenWorld = false)]
@@ -474,18 +475,7 @@ public sealed class ConsoleSessionTools
         return (image, marksWithImage);
     }
 
-    private static string FormatVmState(VmState state) => state switch
-    {
-        VmState.PoweredOff => L.Get("VmState_PoweredOff"),
-        VmState.Saved => L.Get("VmState_Saved"),
-        VmState.Suspended => L.Get("VmState_Suspended"),
-        VmState.FastSaved => L.Get("VmState_FastSaved"),
-        VmState.Hibernated => L.Get("VmState_Hibernated"),
-        VmState.Running => L.Get("VmState_Running"),
-        VmState.Starting => L.Get("VmState_Starting"),
-        VmState.Stopping => L.Get("VmState_Stopping"),
-        _ => L.Get("VmState_Other")
-    };
+    private static string FormatVmState(VmState state) => VmTools.FormatVmState(state);
 
     private static async Task<VmState?> QueryVmStateCoreAsync(VmQueryService queryService, Guid vmId, CancellationToken cancellationToken)
     {

@@ -47,11 +47,41 @@ $build = Join-Path ([IO.Path]::GetTempPath()) "exhyperv-mcp-stage-$([guid]::NewG
 $stage = Join-Path $build 'publish'
 [IO.Directory]::CreateDirectory($stage) | Out-Null
 try {
-    & $msbuild (Join-Path $PSScriptRoot 'ExHyperV.Mcp.csproj') /restore /t:Publish /nologo /nr:false `
+    & $msbuild (Join-Path $PSScriptRoot 'ExHyperV.Mcp.csproj') /restore /t:Publish /warnaserror /nologo /nr:false `
         /p:Configuration=Release "/p:RuntimeIdentifier=$Runtime" "/p:SelfContained=$selfContained" `
         /p:RestoreLockedMode=true /p:UseArtifactsOutput=true "/p:ArtifactsPath=$(Join-Path $build 'artifacts')" `
         "/p:PublishDir=$stage" '/clp:ErrorsOnly;Summary'
     if ($LASTEXITCODE -ne 0) { throw "MCP 构建失败，退出码 $LASTEXITCODE。" }
+
+    # Consolidate the published documents, preserving the upstream texts verbatim.
+    $utf8 = [Text.UTF8Encoding]::new($false)
+    $noticesPath = Join-Path $stage 'THIRD-PARTY-NOTICES.txt'
+    $notices = [IO.File]::ReadAllText($noticesPath)
+    foreach ($name in @('ModelContextProtocol.txt', 'SharpZipLib.txt', 'LICENSE-IronRDP-MIT.txt')) {
+        $path = Join-Path $stage "licenses/$name"
+        $notices = $notices.Replace("licenses/$name", "the $name appendix below")
+        $notices += "`r`n----- $name -----`r`n" + [IO.File]::ReadAllText($path)
+        [IO.File]::Delete($path)
+    }
+    [IO.File]::WriteAllText($noticesPath, $notices, $utf8)
+    [IO.Directory]::Delete((Join-Path $stage 'licenses'))
+    $coreNotice = Join-Path $stage 'ThirdPartyNotices/SharpZipLib.txt'
+    if ((Get-FileHash -LiteralPath $coreNotice).Hash -ne (Get-FileHash -LiteralPath (Join-Path $repo 'src/ExHyperV.Core/ThirdPartyNotices/SharpZipLib.txt')).Hash) {
+        throw 'Unexpected SharpZipLib notice in the publish output.'
+    }
+    [IO.File]::Delete($coreNotice)
+    [IO.Directory]::Delete((Join-Path $stage 'ThirdPartyNotices'))
+
+    $guide = Join-Path $stage 'README.md'
+    $zhGuide = Join-Path $stage 'README_zh.md'
+    $sections = foreach ($entry in @(@('zh', $zhGuide), @('en', $guide))) {
+        $body = [IO.File]::ReadAllText($entry[1]).Replace('](README.md)', '](#en)').Replace('](README_zh.md)', '](#zh)')
+        $body = $body -replace '(?m)^\*\*(Standalone Windows download|下载 Windows 独立版)\*\*.*\r?\n', ''
+        $body = $body -replace '(?s)<!-- source-only -->.*?<!-- /source-only -->\r?\n', ''
+        '<a id="' + $entry[0] + '"></a>' + "`r`n`r`n" + $body
+    }
+    [IO.File]::WriteAllText($guide, ($sections -join "`r`n"), $utf8)
+    [IO.File]::Delete($zhGuide)
 
     [IO.Directory]::CreateDirectory($OutputDirectory) | Out-Null
     if ($isManagedOutput) {

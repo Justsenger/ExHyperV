@@ -560,7 +560,7 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
         }
     }
 
-    public ConsoleScreenMark GetMark(int markId, bool allowStale = false, bool isLite = false)
+    public ConsoleScreenMark GetMark(int markId, bool allowStale = false)
     {
         lock (gate)
         {
@@ -580,7 +580,7 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
                     bool overlapsTarget = r.X < match.X + match.Width && r.X + r.Width > match.X
                         && r.Y < match.Y + match.Height && r.Y + r.Height > match.Y;
                     if (coversWhole || overlapsTarget)
-                        throw new InvalidOperationException(L.Format(isLite ? "Con_MarkRegionChangedLite" : "Con_MarkRegionChanged", markId, lastMarksFrameSequence, lastFrameSequence));
+                        throw new InvalidOperationException(L.Format("Con_MarkRegionChanged", markId, lastMarksFrameSequence, lastFrameSequence));
                 }
             }
             return match;

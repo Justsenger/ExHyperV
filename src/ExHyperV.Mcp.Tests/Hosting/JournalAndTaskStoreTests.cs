@@ -24,6 +24,70 @@ public sealed class JournalAndTaskStoreTests
     public void Cleanup() => TestStorage.Delete(directory);
 
     [TestMethod]
+    public async Task AnonymousResizePersistsResolvedIdentityBeforeDispatch()
+    {
+        using var writer = new InvocationJournal(directory);
+        using var reader = new InvocationJournal(directory);
+        Guid vmId = Guid.NewGuid(), other = Guid.NewGuid();
+        var response = await writer.RunAsync(null, "vm_resize",
+            JsonSerializer.SerializeToElement(new { name = "not-persisted", vmId = other }), async () =>
+            {
+                await Task.Yield();
+                writer.BindTarget(vmId, "cpuCount");
+                var pending = reader.LatestResize(vmId);
+                Assert.AreEqual("Running", pending?.State);
+                Assert.AreEqual("cpuCount", pending?.ResizeField);
+                Assert.IsNull(reader.LatestResize(other));
+                return ToolReply.Result(new { vmId, verified = true });
+            });
+        Assert.IsFalse(response.IsError == true);
+        var saved = reader.LatestResize(vmId);
+        Assert.AreEqual("Completed", saved?.State);
+        Assert.AreEqual(32, saved?.Id.Length);
+        Assert.IsNull(reader.LatestResize(other));
+        Assert.IsFalse(File.ReadAllText(Directory.GetFiles(directory, "*.json").Single()).Contains("not-persisted"));
+        Assert.Throws<InvalidOperationException>(() => writer.BindTarget(vmId, "cpuCount"));
+    }
+
+    [TestMethod]
+    public async Task LatestResizeSeparatesMachinesAndDoesNotMistakeAnOlderCompletionForThePendingWrite()
+    {
+        using var writer = new InvocationJournal(directory);
+        using var reader = new InvocationJournal(directory);
+        Guid one = Guid.NewGuid(), two = Guid.NewGuid();
+        var input = JsonSerializer.SerializeToElement(new { });
+        Task<CallToolResult> Submit(Guid id, string field, Task<CallToolResult> response) =>
+            writer.RunAsync(null, field == "cpuCount" ? "vm_set_cpu" : "vm_set_memory", input, () =>
+            {
+                writer.BindTarget(id, field);
+                return response;
+            });
+        var success = Task.FromResult(ToolReply.Result(new { verified = true }));
+        await Submit(one, "cpuCount", success);
+        var older = reader.LatestResize(one);
+        Assert.AreEqual("Completed", older?.State);
+        await Task.Delay(20);
+        var pending = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var next = Submit(one, "startupMiB", pending.Task);
+        try
+        {
+            await Submit(two, "cpuCount", success);
+            Assert.AreEqual("cpuCount", reader.LatestResize(two)?.ResizeField);
+            var current = reader.LatestResize(one);
+            Assert.AreNotEqual(older?.Id, current?.Id);
+            Assert.AreEqual("Running", current?.State);
+            Assert.AreEqual("startupMiB", current?.ResizeField);
+        }
+        finally
+        {
+            pending.SetResult(ToolReply.Result(new { writeApplied = true, verified = false }));
+            await next;
+        }
+        Assert.AreEqual("RequiresVerification", reader.LatestResize(one)?.State);
+        Assert.AreEqual("Completed", reader.LatestResize(two)?.State);
+    }
+
+    [TestMethod]
     public void StateReadersRejectDirectoryWritableByBuiltinUsers()
     {
         var acl = LocalFilePaths.CreatePrivateDirectorySecurity();
@@ -100,6 +164,47 @@ public sealed class JournalAndTaskStoreTests
     }
 
     [TestMethod]
+    public async Task BriefReceiptReadLockDoesNotReplayCompletedMutation()
+    {
+        using var journal = new InvocationJournal(directory);
+        int calls = 0;
+        Task release = Task.CompletedTask;
+        Task<CallToolResult> Action()
+        {
+            calls++;
+            var reader = File.OpenRead(Directory.GetFiles(directory, "*.json").Single());
+            release = Task.Run(async () => { await Task.Delay(100); reader.Dispose(); });
+            return Task.FromResult(ToolReply.Result(new { success = true }));
+        }
+        await journal.RunAsync("locked", "test", JsonSerializer.SerializeToElement(new { }), Action);
+        await release;
+        Assert.AreEqual(1, calls);
+        var receipt = JsonSerializer.SerializeToElement(journal.List(lookupKey: "locked")).GetProperty("entries")[0];
+        Assert.AreEqual("Completed", receipt.GetProperty("State").GetString());
+    }
+
+    [TestMethod]
+    public async Task ReconnectedClientCanReconcileOnlyItsAllowedVmByKey()
+    {
+        var allowed = Guid.NewGuid();
+        using (var writer = new InvocationJournal(Path.Combine(directory, "requests")))
+        {
+            foreach (var (key, vmId) in new[] { ("allowed", allowed), ("blocked", Guid.NewGuid()) })
+                await writer.RunAsync(key, "vm_checkpoint_create", JsonSerializer.SerializeToElement(new { vmId }),
+                    () => Task.FromResult(ToolReply.Result(new { success = true })));
+        }
+        using var reader = new InvocationJournal(Path.Combine(directory, "requests"));
+        using var tasks = new PersistentTaskStore(Path.Combine(directory, "tasks"));
+        var launch = McpLaunchOptions.Parse(["--access", "read", "--loading", "all", "--vm-allowlist", allowed.ToString()]);
+        var tools = new ExHyperV.Mcp.Tools.ServerAndHostTools(launch, reader, tasks, new VmScopeGuard(launch.VmAllowlist));
+        foreach (var (key, count) in new[] { ("allowed", 1), ("blocked", 0), ("missing", 0) })
+        {
+            var result = ToolReply.Normalize(await tools.Requests(lookupKey: key));
+            Assert.AreEqual(count, result.StructuredContent!.Value.GetProperty("data").GetProperty("total").GetInt32());
+        }
+    }
+
+    [TestMethod]
     public async Task ConcurrentRetriesExecuteOnceAndArgumentsStayPrivate()
     {
         var journal = new InvocationJournal(directory);
@@ -118,7 +223,11 @@ public sealed class JournalAndTaskStoreTests
         var row = JsonSerializer.SerializeToElement(journal.List()).GetProperty("entries")[0];
         Assert.AreEqual("query-target", row.GetProperty("ApiId").GetString());
         Assert.AreEqual("target-vm", row.GetProperty("ResourceIds").GetProperty("vmId").GetString());
-        await Assert.ThrowsAsync<InvalidOperationException>(() => new InvocationJournal(directory).RunAsync("same-request", "test", args, Execute));
+        using var restarted = new InvocationJournal(directory);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => restarted.RunAsync("same-request", "test", args, Execute));
+        var recovered = JsonSerializer.SerializeToElement(restarted.List(lookupKey: "same-request"));
+        Assert.AreEqual("Completed", recovered.GetProperty("entries")[0].GetProperty("State").GetString());
+        Assert.AreEqual(0, JsonSerializer.SerializeToElement(restarted.List(lookupKey: "unrelated")).GetProperty("total").GetInt32());
         Assert.AreEqual(1, calls);
     }
 
@@ -191,6 +300,37 @@ public sealed class JournalAndTaskStoreTests
     }
 
     [TestMethod]
+    public async Task UntrackedAcceptanceNeverPromisesAnUpdate()
+    {
+        using var journal = new InvocationJournal(directory);
+        await journal.RunAsync("untracked", "test", JsonSerializer.SerializeToElement(new { }),
+            () => Task.FromResult(ToolReply.Result(new { accepted = true, operationId = Guid.NewGuid() })));
+        var row = JsonSerializer.SerializeToElement(journal.List()).GetProperty("entries")[0];
+        Assert.AreEqual("RequiresVerification", row.GetProperty("State").GetString());
+        Assert.AreEqual("verifyBeforeAnyNewRequest", row.GetProperty("nextAction").GetString());
+    }
+
+    [TestMethod]
+    [DataRow("{")]
+    [DataRow("{}")]
+    [DataRow("null")]
+    public async Task UnreadableKeyCannotLookLikeNoWrite(string invalid)
+    {
+        using (var journal = new InvocationJournal(directory))
+        {
+            await journal.RunAsync("damaged", "test", JsonSerializer.SerializeToElement(new { }),
+                () => Task.FromResult(ToolReply.Result(new { })));
+        }
+        var file = Directory.GetFiles(directory, "*.json").Single();
+        File.WriteAllText(file, invalid);
+        using var reader = new InvocationJournal(directory);
+        var error = Assert.Throws<CoreOperationException>(() => reader.List(lookupKey: "damaged"));
+        Assert.AreEqual(ApiErrorKind.OutcomeUnknown, error.Result.ErrorKind);
+        Assert.Throws<InvalidOperationException>(() => reader.Forget(Path.GetFileNameWithoutExtension(file)));
+        Assert.AreEqual(invalid, File.ReadAllText(file));
+    }
+
+    [TestMethod]
     public async Task BackgroundReceiptTracksCompletionAndKeepsActiveWork()
     {
         var journal = new InvocationJournal(directory);
@@ -209,6 +349,8 @@ public sealed class JournalAndTaskStoreTests
             await Task.Delay(10);
         }
         Assert.AreEqual("Completed", row.GetProperty("State").GetString());
+        Assert.AreEqual("none", row.GetProperty("nextAction").GetString());
+        Assert.IsFalse(row.GetProperty("needsVerification").GetBoolean());
         journal.Forget(id);
     }
 
@@ -232,6 +374,8 @@ public sealed class JournalAndTaskStoreTests
                 () => throw new AssertFailedException("The other journal replayed the request")));
             Assert.AreEqual(original, File.ReadAllText(file));
             Assert.AreEqual(ProcessSignature.Current, receipt.OwnerProcess);
+            var active = JsonSerializer.SerializeToElement(other.List()).GetProperty("entries")[0];
+            Assert.AreEqual("waitAndCheckReceipt", active.GetProperty("nextAction").GetString());
         }
         finally
         {
@@ -254,6 +398,12 @@ public sealed class JournalAndTaskStoreTests
             OwnerProcess: legacy ? null : $"{Environment.ProcessId}:1");
         var json = new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
         File.WriteAllText(file, JsonSerializer.Serialize(receipt, json));
+        var orphan = JsonSerializer.SerializeToElement(journal.List()).GetProperty("entries")[0];
+        Assert.AreEqual("RequiresVerification", orphan.GetProperty("State").GetString());
+        Assert.AreEqual("verifyBeforeAnyNewRequest", orphan.GetProperty("nextAction").GetString());
+        Assert.IsTrue(orphan.GetProperty("needsVerification").GetBoolean());
+        Assert.IsFalse(orphan.GetProperty("retryAllowed").GetBoolean());
+        Assert.AreEqual(JsonSerializer.Serialize(receipt, json), File.ReadAllText(file));
         Assert.Throws<InvalidOperationException>(() => journal.Forget(id));
         journal.Forget(id, verified: true);
         Assert.IsFalse(File.Exists(file));

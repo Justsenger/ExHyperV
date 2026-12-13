@@ -1,3 +1,4 @@
+using ExHyperV.Mcp;
 // Hosting pattern adapted from the official MCP C# QuickstartWeatherServer.
 // Source and license are recorded in THIRD-PARTY-NOTICES.txt.
 using System.Reflection;
@@ -14,6 +15,7 @@ using ExHyperV.Mcp.Vm;
 using ExHyperV.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -23,6 +25,45 @@ using SysConsole = System.Console;
 
 try { SysConsole.OutputEncoding = new System.Text.UTF8Encoding(false); } catch (IOException) { }
 L.TryApplyEarlyFromArgs(args);
+
+if (args.Length > 0 && args[0] is "--doctor" or "--print-config")
+{
+    try
+    {
+        string[] options = args[1..];
+        if (!options.Contains("--access"))
+            options = ["--access", "read", .. options];
+        if (options.Contains("--url") || options.Contains("--transport"))
+            throw new ArgumentException(L.Get("Cli_Local"));
+        var settings = McpLaunchOptions.Parse(options);
+        if (settings.Tools != null) _ = settings.Definitions;
+        var config = new { mcpServers = new { exhyperv = new { command = Environment.ProcessPath, args = options } } };
+        var json = new System.Text.Json.JsonSerializerOptions { TypeInfoResolver = McpJson.ModelResolver, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        if (args[0] == "--print-config")
+            SysConsole.WriteLine(McpJson.Serialize(config, json));
+        else
+        {
+            var names = ToolRegistry.Create(settings).Select(t => t.ProtocolTool.Name).ToArray();
+            bool contractReviewed = new ApiCatalog().ContractReviewed;
+            var host = await HyperVHostService.GetHyperVDiagnosticsAsync();
+            bool admin = ServerAndHostTools.IsCurrentProcessAdministrator();
+            SysConsole.WriteLine(McpJson.Serialize(new
+            {
+                version = GetInformationalVersion(), architecture = RuntimeInformation.ProcessArchitecture.ToString(),
+                isAdministrator = admin, isReady = host.IsReady, isInstalled = host.IsInstalled, statusText = host.StatusText, contractReviewed,
+                profile = settings.Profile, loading = settings.Loading, access = settings.Access, readOnly = settings.ReadOnly, tools = names,
+                next = !contractReviewed ? L.Get("Cli_ContractChanged") : !host.IsReady ? host.StatusText : L.Get(admin ? "Cli_Ready" : "Cli_Admin"), config
+            }, json));
+            if (!host.IsReady || !admin || !contractReviewed) Environment.ExitCode = 1;
+        }
+    }
+    catch (ArgumentException error)
+    {
+        SysConsole.Error.WriteLine(error.Message);
+        Environment.ExitCode = 2;
+    }
+    return;
+}
 
 if (TryParseUtilityCommand(args, out string? utilityCommand, out string? utilityError))
 {
@@ -49,13 +90,13 @@ if (TryParseUtilityCommand(args, out string? utilityCommand, out string? utility
         case "api-catalog":
             {
                 var catalog = new ApiCatalog();
-                SysConsole.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+                SysConsole.WriteLine(McpJson.Serialize(new
                 {
                     types = catalog.Types.Count,
                     members = catalog.Members.Count,
                     coverage = catalog.Coverage(),
                     entries = catalog.Members.Values.Select(member => catalog.Describe(member))
-                }, new System.Text.Json.JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+                }, new System.Text.Json.JsonSerializerOptions { TypeInfoResolver = McpJson.ModelResolver, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
                 return;
             }
     }
@@ -68,7 +109,11 @@ else if (utilityError is not null)
 }
 
 McpLaunchOptions launch;
-try { launch = McpLaunchOptions.Parse(args); }
+try
+{
+    launch = McpLaunchOptions.Parse(args);
+    if (launch.Tools != null) _ = launch.Definitions;
+}
 catch (ArgumentException error)
 {
     SysConsole.Error.WriteLine(error.Message);
@@ -79,10 +124,17 @@ Environment.SetEnvironmentVariable("EXHYPERV_MCP_TOKEN", null);
 
 if (launch.Transport == "http")
 {
-    var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory });
+    // The portable executable may share its folder with unrelated apps. Do not
+    // discover appsettings files or watch the installation directory for changes.
+    var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory });
+    builder.Configuration.AddEnvironmentVariables().AddEnvironmentVariables("ASPNETCORE_");
+    builder.Services.AddRoutingCore();
+    builder.WebHost.UseKestrelCore();
+    builder.WebHost.UseKestrelHttpsConfiguration();
     builder.WebHost.UseUrls(launch.Url!.GetLeftPart(UriPartial.Authority));
     builder.WebHost.ConfigureKestrel(options =>
     {
+        options.Configure(builder.Configuration.GetSection("Kestrel"), reloadOnChange: false);
         options.AddServerHeader = false;
         options.Limits.MaxRequestBodySize = 24L * 1024 * 1024;
         options.Limits.MaxRequestHeadersTotalSize = 16 * 1024;
@@ -110,7 +162,7 @@ else
 {
     if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WLOG_LEVEL")))
         Environment.SetEnvironmentVariable("WLOG_LEVEL", "OFF");
-    var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = [], ContentRootPath = AppContext.BaseDirectory });
+    var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true, ContentRootPath = AppContext.BaseDirectory });
     ConfigureServices(builder, launch);
     await builder.Build().RunAsync();
 }
@@ -186,6 +238,7 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
     builder.Services.AddSingleton<ServerAndHostTools>();
     builder.Services.AddSingleton<OsCatalogTools>();
     builder.Services.AddSingleton<VmTools>();
+    builder.Services.AddSingleton<CompactVmTools>();
     builder.Services.AddSingleton<VmIsoTools>();
     builder.Services.AddSingleton<VmCheckpointTools>();
     builder.Services.AddSingleton<VmKvpTools>();
@@ -197,11 +250,26 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
     builder.Services.AddSingleton<ConsoleSerialTools>();
     builder.Services.AddSingleton<ApiTools>();
 
+    var toolNames = launch.Definitions.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+    var exposed = new Lazy<Dictionary<string, ModelContextProtocol.Server.McpServerTool>>(
+        () => launch.Surface.ToDictionary(t => t.ProtocolTool.Name, StringComparer.Ordinal));
     var mcp = builder.Services.AddMcpServer(options =>
     {
         options.ServerInfo = new() { Name = "ExHyperV", Version = GetInformationalVersion() };
-        options.ServerInstructions = L.Get(launch.IsLite ? "Server_Instructions_Lite" : "Server_Instructions");
-    }).WithTools(ToolRegistry.Create(launch)).WithResources(CoreResources.Create()).WithPrompts(McpPrompts.Create()).WithTasks(taskStore);
+        options.ServerInstructions = ToolRegistry.Instructions(launch);
+    }).WithListToolsHandler((_, _) => ValueTask.FromResult(new ModelContextProtocol.Protocol.ListToolsResult
+    {
+        Tools = launch.Surface.Select(t => t.ProtocolTool).ToArray()
+    })).WithCallToolHandler((request, token) =>
+    {
+        // Resolve against the public surface even if the client calls before listing.
+        if (request.Params?.Name is not { } name || !exposed.Value.TryGetValue(name, out var target))
+            return ValueTask.FromResult(ToolReply.Normalize(ToolReply.Error(L.Get("Access_Denied"))));
+        request.MatchedPrimitive = target;
+        return target.InvokeAsync(request, token);
+    }).WithPrompts(McpPrompts.Create(toolNames, launch.Discover)).WithTasks(taskStore);
+    if (toolNames.Contains("core_api_list") && toolNames.Contains("core_api_describe"))
+        mcp.WithResources(CoreResources.Create());
 
     if (launch.Transport == "http") mcp.WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless);
     else mcp.WithStdioServerTransport();
@@ -291,7 +359,7 @@ static bool TryParseUtilityCommand(string[] args, out string? command, out strin
 
         sawNonUtilityArg = true;
         firstNonUtilityArg ??= arg;
-        if (arg is "--transport" or "--url" or "--toolsets" or "--profile" or "--allowed-iso-paths" or "--vm-allowlist")
+        if (arg is "--transport" or "--url" or "--toolsets" or "--tools" or "--profile" or "--access" or "--loading" or "--allowed-iso-paths" or "--vm-allowlist")
         {
             if (i + 1 < args.Length) i++;
         }

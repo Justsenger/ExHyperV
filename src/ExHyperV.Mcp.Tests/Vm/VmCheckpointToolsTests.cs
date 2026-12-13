@@ -10,6 +10,40 @@ namespace ExHyperV.Mcp.Tests.Vm;
 public sealed class VmCheckpointToolsTests
 {
     [TestMethod]
+    [DataRow("rename-exception")]
+    [DataRow("unchanged")]
+    [DataRow("unavailable")]
+    [DataRow("different-id")]
+    public async Task AcknowledgedRenameNeedsMatchingCheckpointReadback(string mode)
+    {
+        int reads = 0, creates = 0;
+        var coordinator = new VmCheckpointCoordinator(
+            _ => Task.FromResult(ApiResponse<bool>.Ok(true)),
+            _ =>
+            {
+                reads++;
+                if (reads == 3 && mode == "unavailable") throw new IOException();
+                var wrong = reads == 3 && mode == "different-id";
+                return Task.FromResult(ApiResponse<List<CheckpointNode>>.Ok(reads == 1 ? [] :
+                    [new CheckpointNode { Id = wrong ? "other" : "created", Name = wrong ? "Before" : "Default",
+                        NodeType = CheckpointNodeType.Snapshot }]));
+            },
+            _ => { creates++; return Task.FromResult(ApiResponse.Ok()); },
+            (_, _, _) => mode == "rename-exception" ? throw new IOException() : Task.FromResult(ApiResponse.Ok()),
+            (_, _, _) => Task.FromResult(ApiResponse.Ok()),
+            (_, _) => Task.FromResult(ApiResponse.Ok()));
+        var reply = await new VmCheckpointTools(coordinator, static () => { }).Create(Guid.NewGuid(), "Before");
+        var data = reply.StructuredContent!.Value;
+        Assert.AreEqual(1, creates);
+        Assert.AreEqual(mode == "rename-exception" ? 2 : 3, reads);
+        Assert.AreEqual("created", data.GetProperty("checkpointId").GetString());
+        Assert.IsTrue(data.GetProperty("writeApplied").GetBoolean());
+        Assert.IsFalse(data.GetProperty("verified").GetBoolean());
+        Assert.IsFalse(data.GetProperty("renamed").GetBoolean());
+        Assert.AreNotEqual("Before", data.GetProperty("checkpointName").GetString());
+    }
+
+    [TestMethod]
     public async Task VmCheckpointCoordinatorAndToolsSupportListCreateRenameApplyAndDelete()
     {
         Guid vmId = Guid.NewGuid();
@@ -54,6 +88,7 @@ public sealed class VmCheckpointToolsTests
         var cpTools = new VmCheckpointTools(coordinator, static () => { });
 
         var list1 = ToolReply.Normalize(await cpTools.List(vmId));
+        Assert.AreEqual(2, list1.StructuredContent!.Value.GetProperty("data").GetProperty("nodes").GetArrayLength());
         Assert.AreEqual(0, list1.StructuredContent!.Value.GetProperty("data").GetProperty("snapshotCount").GetInt32());
 
         var created = ToolReply.Normalize(await cpTools.Create(vmId, "BeforeRegistryEdit"));
@@ -62,6 +97,12 @@ public sealed class VmCheckpointToolsTests
         Assert.AreEqual("cp-001", crData.GetProperty("checkpointId").GetString());
         Assert.AreEqual("BeforeRegistryEdit", crData.GetProperty("name").GetString());
         Assert.IsTrue(crData.GetProperty("renamed").GetBoolean());
+        Assert.IsTrue(crData.GetProperty("verified").GetBoolean());
+        Assert.AreEqual("BeforeRegistryEdit", crData.GetProperty("checkpointName").GetString());
+        await Assert.ThrowsAsync<ArgumentException>(() => coordinator.CreateAsync(vmId, "beforeregistryedit", requireUniqueName: true));
+        var snapshots = ToolReply.Normalize(await cpTools.List(vmId)).StructuredContent!.Value.GetProperty("data").GetProperty("nodes");
+        Assert.AreEqual(3, snapshots.GetArrayLength());
+        Assert.AreEqual("cp-001", snapshots.EnumerateArray().Single(n => !n.GetProperty("isLogicalNode").GetBoolean()).GetProperty("id").GetString());
 
         Assert.IsFalse(ToolReply.Normalize(await cpTools.Apply(vmId, "cp-001")).IsError == true);
         Assert.AreEqual("cp-001", appliedId);

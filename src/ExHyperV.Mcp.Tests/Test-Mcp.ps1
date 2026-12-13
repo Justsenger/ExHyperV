@@ -31,7 +31,8 @@ function Invoke-McpTests([string[]]$TestArguments, [string]$Log) {
     return $LASTEXITCODE
 }
 $log = Join-Path $results 'test.log'
-$testExit = Invoke-McpTests ($arguments + '--report-trx') $log
+$reportName = "ExHyperV.Mcp.Tests_$Runtime-$(Get-Date -Format yyyyMMdd-HHmmss-fff).trx"
+$testExit = Invoke-McpTests ($arguments + @('--report-trx', '--report-trx-filename', $reportName)) $log
 if ($testExit -ne 0) {
     $output = Get-Content -Raw -LiteralPath $log
     # The TRX controller failed before discovery. Run the same selection in process.

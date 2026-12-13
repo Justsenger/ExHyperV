@@ -16,10 +16,11 @@ internal static class HttpAccess
     private const int AuthFailureLimitPerWindow = 20;
     private const int AuthFailureWindowSeconds = 60;
     private const int MaxTrackedClientBuckets = 1024;
-    private static readonly JsonSerializerOptions ErrorJsonOptions = new()
+
+    private static readonly StoreJsonContext ErrorJson = new(new JsonSerializerOptions()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-    };
+    });
 
     private sealed class FailureBucket
     {
@@ -205,6 +206,6 @@ internal static class HttpAccess
     {
         context.Response.StatusCode = status;
         ApplySecurityHeaders(context.Response);
-        return context.Response.WriteAsJsonAsync(new { error = message }, ErrorJsonOptions, context.RequestAborted);
+        return context.Response.WriteAsJsonAsync(new AccessError(message), ErrorJson.AccessError, cancellationToken: context.RequestAborted);
     }
 }

@@ -11,10 +11,7 @@ public sealed class OsCatalogService : IDisposable
 {
     public const string DefaultBaseUrl = "https://exhyperv.com";
     private static readonly TimeSpan DefaultCacheTtl = TimeSpan.FromMinutes(30);
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        PropertyNameCaseInsensitive = true
-    };
+    private static readonly CatalogJsonContext Json = new(new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
     private readonly HttpClient httpClient;
     private readonly bool ownsHttpClient;
@@ -197,10 +194,21 @@ public sealed class OsCatalogService : IDisposable
         }
 
         OsCatalogCategoryPayload categoryPayload = await GetCategoryAsync(indexEntry.CategoryId, refresh, cancellationToken);
-        OsCatalogVersionDetail? detail = categoryPayload.Versions.FirstOrDefault(v =>
-            string.Equals(v.Id, indexEntry.Id, StringComparison.OrdinalIgnoreCase));
-        if (detail is null)
-            throw new ArgumentException(L.Format("OsCatalog_NotFound", lookup));
+        JsonElement row = categoryPayload.Versions.FirstOrDefault(v => v.ValueKind == JsonValueKind.Object
+            && v.TryGetProperty("id", out var rowId) && rowId.ValueKind == JsonValueKind.String
+            && string.Equals(rowId.GetString(), indexEntry.Id, StringComparison.OrdinalIgnoreCase));
+        OsCatalogVersionDetail detail;
+        try
+        {
+            if (row.ValueKind == JsonValueKind.Undefined) throw new JsonException("$.versions[].id");
+            detail = row.Deserialize(Json.OsCatalogVersionDetail)!;
+            if (detail.Panels is not { Count: > 0 }) throw new JsonException("$.panels");
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException(L.Format("OsCatalog_InvalidVersion", indexEntry.CategoryId, indexEntry.Id,
+                error.Path ?? error.Message), error);
+        }
 
         string requestedArch = NormalizeArchitecture(architecture)
             ?? NormalizeArchitecture(aliasArchitecture)
@@ -264,7 +272,8 @@ public sealed class OsCatalogService : IDisposable
             if (!refresh && indexCache is { } secondCheck && DateTimeOffset.UtcNow - secondCheck.FetchedAt < cacheTtl)
                 return secondCheck.Value;
 
-            var payload = await FetchJsonAsync<OsCatalogIndexPayload>("/api/os/index.json", cancellationToken);
+            var payload = await FetchJsonAsync("/api/os/index.json", Json.OsCatalogIndexPayload, cancellationToken);
+            ValidateSchema(payload.SchemaVersion, "/api/os/index.json");
             indexCache = new CacheEntry<OsCatalogIndexPayload>(payload, DateTimeOffset.UtcNow);
             return payload;
         }
@@ -286,7 +295,8 @@ public sealed class OsCatalogService : IDisposable
             if (!refresh && categoryCache.TryGetValue(categoryId, out var secondCheck) && DateTimeOffset.UtcNow - secondCheck.FetchedAt < cacheTtl)
                 return secondCheck.Value;
 
-            var payload = await FetchJsonAsync<OsCatalogCategoryPayload>($"/api/os/{Uri.EscapeDataString(categoryId)}.json", cancellationToken);
+            var payload = await FetchJsonAsync($"/api/os/{Uri.EscapeDataString(categoryId)}.json", Json.OsCatalogCategoryPayload, cancellationToken);
+            ValidateSchema(payload.SchemaVersion, categoryId);
             categoryCache[categoryId] = new CacheEntry<OsCatalogCategoryPayload>(payload, DateTimeOffset.UtcNow);
             return payload;
         }
@@ -296,7 +306,12 @@ public sealed class OsCatalogService : IDisposable
         }
     }
 
-    private async Task<T> FetchJsonAsync<T>(string relativePath, CancellationToken cancellationToken)
+    private static void ValidateSchema(int version, string source)
+    {
+        if (version != 1) throw new InvalidDataException(L.Format("OsCatalog_UnsupportedSchema", version, source));
+    }
+
+    private async Task<T> FetchJsonAsync<T>(string relativePath, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
     {
         var requestUri = new Uri(baseUri, relativePath);
         try
@@ -308,7 +323,7 @@ public sealed class OsCatalogService : IDisposable
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            T? parsed = await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, cancellationToken);
+            T? parsed = await JsonSerializer.DeserializeAsync(stream, typeInfo, cancellationToken);
             return parsed ?? throw new InvalidOperationException(L.Format("OsCatalog_FetchFailed", requestUri.AbsoluteUri, "Empty JSON payload"));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -472,7 +487,7 @@ public sealed class OsCatalogService : IDisposable
             mediaRole = selectedVariant?.MediaRole ?? source.MediaRole,
             authRequired = selectedVariant?.AuthRequired ?? source.AuthRequired,
             variantSlot = source.VariantSlot,
-            variantLabel = source.VariantLabel,
+            variantLabel = ResolveVariantLabel(source.VariantLabel),
             fileName = selectedVariant?.FileName ?? source.FileName,
             sha256 = selectedVariant?.Sha256 ?? source.Sha256,
             verification = selectedVariant?.Verification ?? source.Verification,
@@ -480,6 +495,23 @@ public sealed class OsCatalogService : IDisposable
                 ? source.Variants.Select(v => v.Language).Where(l => !string.IsNullOrWhiteSpace(l)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
                 : null
         };
+    }
+
+    private static string? ResolveVariantLabel(JsonElement? value)
+    {
+        if (value is not { } label) return null;
+        if (label.ValueKind == JsonValueKind.String) return label.GetString();
+        if (label.ValueKind != JsonValueKind.Object) return null;
+
+        string preferred = L.CurrentLanguageCode;
+        string fallback = preferred == "en" ? "zh-CN" : "en";
+        foreach (string key in new[] { preferred, fallback })
+        {
+            if (label.TryGetProperty(key, out var text) && text.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(text.GetString()))
+                return text.GetString();
+        }
+        return null;
     }
 
     public void Dispose()
@@ -553,7 +585,7 @@ public sealed class OsCatalogCategoryPayload
     public int SchemaVersion { get; set; }
     public string? CheckedOn { get; set; }
     public OsCatalogCategorySummary Category { get; set; } = new();
-    public List<OsCatalogVersionDetail> Versions { get; set; } = [];
+    public List<JsonElement> Versions { get; set; } = [];
 }
 
 public sealed class OsCatalogVersionDetail
@@ -608,7 +640,7 @@ public sealed class OsCatalogSource
     public string? MediaRole { get; set; }
     public bool? AuthRequired { get; set; }
     public string? VariantSlot { get; set; }
-    public string? VariantLabel { get; set; }
+    public JsonElement? VariantLabel { get; set; }
     public string? FileName { get; set; }
     public string? Sha256 { get; set; }
     public OsCatalogVerification? Verification { get; set; }
@@ -631,3 +663,8 @@ public sealed class OsCatalogSourceVariant
     public string? Sha256 { get; set; }
     public OsCatalogVerification? Verification { get; set; }
 }
+
+[System.Text.Json.Serialization.JsonSerializable(typeof(OsCatalogIndexPayload))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(OsCatalogCategoryPayload))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(OsCatalogVersionDetail))]
+internal partial class CatalogJsonContext : System.Text.Json.Serialization.JsonSerializerContext;

@@ -16,13 +16,43 @@ namespace ExHyperV.Mcp.Tests.Hosting;
 public sealed class TransportTests
 {
     private string directory = null!;
-    private static string Exe => Path.ChangeExtension(typeof(ApiCatalog).Assembly.Location, ".exe");
+    private string? isolatedExecutable;
+    private static string Exe => Environment.GetEnvironmentVariable("EXHYPERV_TEST_MCP_PACKAGE")
+        ?? Path.ChangeExtension(typeof(ApiCatalog).Assembly.Location, ".exe");
+
+    // Package runs also cover extraction into a folder shared with another application.
+    // The framework-dependent test host needs its original sibling assemblies.
+    private string ExecutableBesideUnrelatedSettings()
+    {
+        if (Environment.GetEnvironmentVariable("EXHYPERV_TEST_MCP_PACKAGE") is not { } package)
+            return Exe;
+        string folder = Directory.CreateDirectory(Path.Combine(directory, "共享 目录")).FullName;
+        string executable = Path.Combine(folder, Path.GetFileName(package));
+        File.Copy(package, executable);
+        isolatedExecutable = executable;
+        File.WriteAllText(Path.Combine(folder, "appsettings.json"), "{ invalid neighboring application configuration");
+        return executable;
+    }
 
     [TestInitialize]
     public void Initialize() => directory = TestStorage.CreatePath();
 
     [TestCleanup]
-    public void Cleanup() => TestStorage.Delete(directory);
+    public void Cleanup()
+    {
+        // Windows may still hold the executable image briefly after WaitForExitAsync.
+        // Only retry deleting the test-owned copy, and propagate a persistent failure.
+        if (isolatedExecutable != null)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try { File.Delete(isolatedExecutable); break; }
+                catch (UnauthorizedAccessException) when (attempt < 10) { Thread.Sleep(50); }
+                catch (IOException) when (attempt < 10) { Thread.Sleep(50); }
+            }
+        }
+        TestStorage.Delete(directory);
+    }
 
     [TestMethod]
     public async Task StdioListsContractsReturnsStructuredDataAndFiltersTools()
@@ -31,7 +61,7 @@ public sealed class TransportTests
         await using var client = await McpClient.CreateAsync(new StdioClientTransport(new()
         {
             Command = Exe,
-            Arguments = ["--read-only", "--toolsets", "vm,core"],
+            Arguments = ["--access", "read", "--loading", "all", "--toolsets", "vm,core"],
             EnvironmentVariables = new Dictionary<string, string?> { ["EXHYPERV_MCP_STATE_DIRECTORY"] = directory }
         }), cancellationToken: timeout.Token);
 
@@ -63,14 +93,14 @@ public sealed class TransportTests
         listener.Stop();
 
         string token = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
-        var start = new ProcessStartInfo(Exe)
+        var start = new ProcessStartInfo(ExecutableBesideUnrelatedSettings())
         {
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        foreach (string argument in new[] { "--transport", "http", "--url", $"http://127.0.0.1:{port}", "--read-only" })
+        foreach (string argument in new[] { "--profile", "full", "--transport", "http", "--url", $"http://127.0.0.1:{port}", "--access", "read", "--loading", "all" })
             start.ArgumentList.Add(argument);
         start.Environment["EXHYPERV_MCP_TOKEN"] = token;
         start.Environment["EXHYPERV_MCP_STATE_DIRECTORY"] = directory;
@@ -112,6 +142,9 @@ public sealed class TransportTests
             Assert.IsFalse(result.IsError == true);
             Assert.IsTrue(result.StructuredContent!.Value.GetProperty("success").GetBoolean());
             Assert.IsTrue(Directory.EnumerateFiles(Path.Combine(directory, "tasks"), "*.json").Any());
+            var receipts = await client.CallToolAsync("server_requests",
+                new Dictionary<string, object?> { ["lookupKey"] = "unsubmitted" }, cancellationToken: timeout.Token);
+            Assert.AreEqual(0, receipts.StructuredContent!.Value.GetProperty("data").GetProperty("total").GetInt32());
         }
         finally
         {
@@ -253,7 +286,7 @@ public sealed class TransportTests
             ?? typeof(ApiCatalog).Assembly.GetName().Version?.ToString()
             ?? string.Empty;
 
-        var psi = new ProcessStartInfo(Exe)
+        var psi = new ProcessStartInfo(ExecutableBesideUnrelatedSettings())
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -286,6 +319,23 @@ public sealed class TransportTests
 
             string initializedNotif = """{"jsonrpc":"2.0","method":"notifications/initialized","params":{}}""";
             await proc.StandardInput.WriteLineAsync(initializedNotif.AsMemory(), timeout.Token);
+            // A direct call must obey the same public surface before the first tools/list.
+            string hiddenRequest = """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"core_api_list","arguments":{}}}""";
+            await proc.StandardInput.WriteLineAsync(hiddenRequest.AsMemory(), timeout.Token);
+            await proc.StandardInput.FlushAsync(timeout.Token);
+            using (var rejected = JsonDocument.Parse((await proc.StandardOutput.ReadLineAsync(timeout.Token))!))
+            {
+                var result = rejected.RootElement.GetProperty("result");
+                Assert.IsTrue(result.GetProperty("isError").GetBoolean());
+                Assert.IsFalse(result.GetProperty("structuredContent").GetProperty("success").GetBoolean());
+            }
+
+            string allowedRequest = """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"server_requests","arguments":{}}}""";
+            await proc.StandardInput.WriteLineAsync(allowedRequest.AsMemory(), timeout.Token);
+            await proc.StandardInput.FlushAsync(timeout.Token);
+            using (var accepted = JsonDocument.Parse((await proc.StandardOutput.ReadLineAsync(timeout.Token))!))
+                Assert.IsTrue(accepted.RootElement.GetProperty("result").GetProperty("structuredContent").GetProperty("success").GetBoolean());
+
             string listRequest = """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""";
             await proc.StandardInput.WriteLineAsync(listRequest.AsMemory(), timeout.Token);
             await proc.StandardInput.FlushAsync(timeout.Token);
@@ -294,7 +344,11 @@ public sealed class TransportTests
             Assert.IsNotNull(listLine, "Expected tools/list response line on stdout.");
             using (var listDoc = JsonDocument.Parse(listLine))
             {
-                Assert.IsTrue(listDoc.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength() >= 60);
+                var initial = listDoc.RootElement.GetProperty("result").GetProperty("tools");
+                Assert.AreEqual(10, initial.GetArrayLength());
+                Assert.IsFalse(initial.EnumerateArray().Any(t => t.GetProperty("name").ValueEquals("capability_execute")));
+                Assert.IsTrue(initial.EnumerateArray().Any(t => t.GetProperty("name").ValueEquals("vm_inspect")));
+                Assert.IsTrue(initial.EnumerateArray().Any(t => t.GetProperty("name").ValueEquals("server_requests")));
             }
 
             proc.StandardInput.Close();

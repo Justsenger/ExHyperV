@@ -6,6 +6,8 @@ namespace ExHyperV.Mcp.Localization;
 internal static class L
 {
     private static readonly ResourceManager Manager = new("ExHyperV.Mcp.Localization.Strings", typeof(L).Assembly);
+    // Search must recognize Chinese keywords even when the client selected English.
+    internal static readonly string[] SearchAliases = Manager.GetString("Api_SearchAliases", CultureInfo.GetCultureInfo("zh-CN"))!.Split(',');
 
     public static string NormalizePreference(string? value)
     {
@@ -129,24 +131,19 @@ internal static class L
     public static string Format(string key, params object?[] args)
         => string.Format(CultureInfo.CurrentUICulture, Get(key), args);
 
+    internal static string SearchText(string name, CultureInfo culture) =>
+        Manager.GetString($"Tool_{name}_Title", culture) + " " + Manager.GetString($"Tool_{name}_Desc", culture);
+
     public static string? ToolTitle(string toolName, string? fallback)
         => TryGet($"Tool_{toolName}_Title") ?? fallback;
 
     public static string? ToolDescription(string toolName, string? fallback)
         => TryGet($"Tool_{toolName}_Desc") ?? fallback;
 
-    public static string? LiteToolDescription(string toolName, string? fallback)
-        => TryGet($"LiteTool_{toolName}_Desc") ?? ToolDescription(toolName, fallback);
-
     public static string? ParamDescription(string toolName, string paramName, string? fallback)
         => TryGet($"Tool_{toolName}_Param_{paramName}")
             ?? TryGet($"Param_{paramName}")
             ?? fallback;
-
-    public static string? LiteParamDescription(string toolName, string paramName, string? fallback)
-        => TryGet($"LiteTool_{toolName}_Param_{paramName}")
-            ?? TryGet($"LiteParam_{paramName}")
-            ?? ParamDescription(toolName, paramName, fallback);
 
     public static string? BatchStepFieldDescription(string fieldName, string? fallback)
         => TryGet($"BatchStep_{fieldName}") ?? fallback;

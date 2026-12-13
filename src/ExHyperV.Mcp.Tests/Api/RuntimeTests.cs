@@ -35,7 +35,7 @@ public sealed class RuntimeTests
         var objects = new ApiObjects();
         var codec = new ApiCodec(catalog, objects);
         var execution = new ApiExecution(catalog, objects, codec, NullLogger<ApiExecution>.Instance);
-        var tools = new ApiTools(catalog, objects, codec, execution, new ApiPolicy(catalog, McpLaunchOptions.Parse([])));
+        var tools = new ApiTools(catalog, objects, codec, execution, new ApiPolicy(catalog, McpLaunchOptions.Parse(["--access", "manage", "--loading", "all", "--profile", "full"])));
         using var retained = new SizedMemoryStream(binaryBudget - payloadBytes);
         if (limitByObjectCount)
         {
@@ -90,7 +90,7 @@ public sealed class RuntimeTests
             objects,
             codec,
             new ApiExecution(catalog, objects, codec, NullLogger<ApiExecution>.Instance),
-            new ApiPolicy(catalog, McpLaunchOptions.Parse(["--read-only"])));
+            new ApiPolicy(catalog, McpLaunchOptions.Parse(["--access", "read"])));
         byte[] pixels = [0, 0, 255, 255, 0, 255, 0, 128, 99, 99, 99, 99,
                          255, 0, 0, 255, 31, 42, 53, 200, 99, 99, 99, 99];
         using var frame = new ConsoleFrame(2, 2, 12, pixels, 1);
@@ -212,6 +212,8 @@ public sealed class RuntimeTests
         await operation.Task;
         var status = JsonSerializer.SerializeToElement(execution.Status(operation.Id, 1));
         Assert.AreEqual("Cancelled", status.GetProperty("state").GetString());
+        Assert.IsTrue(status.GetProperty("completed").GetBoolean());
+        Assert.AreEqual(JsonValueKind.Null, status.GetProperty("nextTool").ValueKind);
         execution.Forget(operation.Id);
     }
 
@@ -254,9 +256,15 @@ public sealed class RuntimeTests
         var (_, _, execution) = Runtime();
         var stop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var accepted = Enumerable.Range(0, 256).Select(_ => execution.Start(async operation => { await stop.Task.WaitAsync(operation.Cancellation.Token); return null; })).ToArray();
+        var active = JsonSerializer.SerializeToElement(execution.Status(accepted[0].Id, 1));
+        Assert.IsFalse(active.GetProperty("completed").GetBoolean());
+        Assert.AreEqual("core_operation_status", active.GetProperty("nextTool").GetString());
         Assert.Throws<InvalidOperationException>(() => execution.Start(_ => Task.FromResult<object?>(null)));
         stop.SetResult();
         await Task.WhenAll(accepted.Select(operation => operation.Task));
+        var finished = JsonSerializer.SerializeToElement(execution.Status(accepted[0].Id, 1));
+        Assert.IsTrue(finished.GetProperty("completed").GetBoolean());
+        Assert.AreEqual(JsonValueKind.Null, finished.GetProperty("nextTool").ValueKind);
         foreach (var operation in accepted) execution.Forget(operation.Id);
         var next = execution.Start(_ => Task.FromResult<object?>(null));
         await next.Task;
@@ -279,9 +287,9 @@ public sealed class RuntimeTests
     {
         var catalog = new ApiCatalog();
         var objects = new ApiObjects();
-        var coreOnlyPolicy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--toolsets", "core"]));
+        var coreOnlyPolicy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--access", "manage", "--loading", "all", "--toolsets", "core"]));
         var rwCodec = new ApiCodec(catalog, objects, coreOnlyPolicy);
-        var roPolicy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--read-only", "--toolsets", "core"]));
+        var roPolicy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--access", "read", "--loading", "all", "--toolsets", "core"]));
         var roCodec = new ApiCodec(catalog, objects, roPolicy);
 
         string prevMcp = Environment.GetEnvironmentVariable("EXHYPERV_MCP_TOKEN") ?? "";
@@ -472,7 +480,7 @@ public sealed class RuntimeTests
         var objects = new ApiObjects();
         var codec = new ApiCodec(catalog, objects);
         var execution = new ApiExecution(catalog, objects, codec, NullLogger<ApiExecution>.Instance);
-        var policy = new ApiPolicy(catalog, McpLaunchOptions.Parse([]));
+        var policy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--access", "manage", "--loading", "all", "--profile", "full"]));
         var nonAdminTools = new ApiTools(
             catalog,
             objects,

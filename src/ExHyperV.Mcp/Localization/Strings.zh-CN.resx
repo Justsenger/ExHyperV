@@ -21,7 +21,10 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
 --lang auto|zh-CN|en 选择提示与工具描述语言（也可通过 EXHYPERV_MCP_LANG 设置）。
 --version（-v、-V）查看版本与 CPU 架构，--help（-h）查看本帮助。
 --api-catalog 导出当前 Core 的完整 API 目录，--contract-fingerprint 输出契约指纹，--verify-contracts 校验契约基线。
---read-only 仅开放只读操作，--toolsets core,host,vm,devices,console,utilities 选择工具组（按需启用 core 反射工具组），--profile full|computer-use|lite|vm-ops 选择精简模式。
+--doctor 检查本机，--print-config 生成客户端配置。两者默认使用 --access read 只读接入。
+--access read 只读，--access manage 允许管理。使用 capability_search 按需查找工具。--tools 按名称授权，清单加 @read 可保留允许范围内的全部查询，--toolsets core,host,vm,devices,console,utilities 按组筛选。
+无参数启动与 --access read 一致。--profile 可选 full（全部工具）、computer-use（桌面操控及配套管理）、vm-manage（不含控制台的虚拟机管理）。
+--loading auto 按需发现，all 直接列出授权范围内的工具。默认 --profile full --access read --loading auto，三项可自由组合。
 --text-only-vision 省略截图像素并输出结构化编号与变化文本（也可设 EXHYPERV_MCP_TEXT_ONLY=1）。
 --allowed-iso-paths &lt;目录1,目录2&gt; 限制临时 ISO 可读取的宿主机目录（也可通过 EXHYPERV_MCP_ISO_ROOTS 设置）。
 --vm-allowlist &lt;GUID或通配名,...&gt; 按 GUID 或名称通配符限制可访问的虚拟机范围（也可通过 EXHYPERV_MCP_VM_ALLOWLIST 设置）。</value>
@@ -41,8 +44,335 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Err_MissingArgValue" xml:space="preserve">
     <value>请为 {0} 填写值。</value>
   </data>
+  <data name="Err_InvalidTools" xml:space="preserve">
+    <value>--tools 中的名称不可用（{0}）。请检查模式、工具组和只读设置。</value>
+  </data>
+  <data name="Guide_Read" xml:space="preserve">
+    <value>只读模式。只用清单中的工具，拿到结果就回答。</value>
+  </data>
+  <data name="Guide_Base" xml:space="preserve">
+    <value>只用清单中的工具。查询不代表修改成功。</value>
+  </data>
+  <data name="Guide_vm_checkpoint_list" xml:space="preserve">
+    <value>查检查点只用 vm_checkpoint_list，vmId 填用户给出的虚拟机全名，按检查点名称计数。</value>
+  </data>
+  <data name="Guide_vm_query" xml:space="preserve">
+    <value>查虚拟机用 vm_query，names 数组填全部虚拟机名称。未匹配时只说当前授权范围内未查到。</value>
+  </data>
+  <data name="Guide_server_info" xml:space="preserve">
+    <value>查服务版本用 server_info。</value>
+  </data>
+  <data name="Guide_host_hyperv_status" xml:space="preserve">
+    <value>查 Hyper-V 就绪状态用 host_hyperv_status。</value>
+  </data>
+  <data name="Guide_server_requests" xml:space="preserve">
+    <value>用 server_requests 查近期回执。仅已知原请求键时才填 lookupKey。</value>
+  </data>
+  <data name="Guide_core_api_list" xml:space="preserve">
+    <value>优先用专用工具，其他底层接口用 core_api_list 搜索。</value>
+  </data>
+  <data name="Guide_core_api_describe" xml:space="preserve">
+    <value>用 core_api_describe 核对底层参数后再调用。</value>
+  </data>
+  <data name="Guide_core_operation_status" xml:space="preserve">
+    <value>受理不代表完成。用 core_operation_status 查询直到结束并核对结果。</value>
+  </data>
+  <data name="Guide_console_connect" xml:space="preserve">
+    <value>桌面操作用 console_connect，优先选择标记编号或 0 至 1000 的归一化坐标。</value>
+  </data>
+  <data name="Guide_console_disconnect" xml:space="preserve">
+    <value>结束时用 console_disconnect 关闭会话。</value>
+  </data>
+  <data name="Guide_Write" xml:space="preserve">
+    <value>写入前核实唯一目标 ID，说明当前状态和影响，使用稳定的 requestKey。审批被拒、取消或无法交互时停止写入并读回核对，不要换工具或请求键重试。</value>
+  </data>
+  <data name="Tool_core_api_list_Param_includeUnavailable" xml:space="preserve">
+    <value>同时列出当前会话不可调用的成员及原因。</value>
+  </data>
+  <data name="Tool_console_ocr_Param_search" xml:space="preserve">
+    <value>可选文字片段。仅返回匹配行和对应位置。</value>
+  </data>
+  <data name="Api_AcceptedPending" xml:space="preserve">
+    <value>请求已受理。请查询操作状态，确认后再报告完成。</value>
+  </data>
+  <data name="Api_DisabledTool" xml:space="preserve">
+    <value>当前工具选择未开放此调用入口。</value>
+  </data>
+  <data name="Api_SearchHint" xml:space="preserve">
+    <value>请减少关键词或将 kind 设为 All。</value>
+  </data>
+  <data name="Con_RestoreDisplayFailed" xml:space="preserve">
+    <value>检查点已恢复。请重新连接控制台并核对桌面，不要重复恢复。</value>
+  </data>
+  <data name="Api_SearchAliases" xml:space="preserve">
+    <value>虚拟机,内存,处理器,检查点,快照,分区,显卡,网卡,交换机,查询,读取,设置</value>
+  </data>
+  <data name="Err_DuplicateLookupKey" xml:space="preserve">
+    <value>请只用 lookupKey 查询原收据。</value>
+  </data>
+  <data name="Guide_vm_memory_get" xml:space="preserve">
+    <value>修改后核对内存只用 vm_memory_get。只有名称时先查出 GUID。</value>
+  </data>
+  <data name="Guide_vm_processor_get" xml:space="preserve">
+    <value>修改后读回核实处理器只用 vm_processor_get。禁止用写操作核对结果。</value>
+  </data>
+  <data name="Guide_console_screenshot" xml:space="preserve">
+    <value>标记失效先用 console_screenshot 重新截屏，设 showMarks=true，禁止直接点击。</value>
+  </data>
+  <data name="Vm_VerifySettings" xml:space="preserve">
+    <value>写入已成功，但读回结果未能确认目标值。请先核实当前设置，不要重复写入。</value>
+  </data>
+  <data name="Tool_vm_query_Param_previewStartupMiB" xml:space="preserve">
+    <value>仅预览一台虚拟机拟设置的启动内存（MiB），不执行修改。</value>
+  </data>
+  <data name="Tool_vm_query_Param_previewCpuCount" xml:space="preserve">
+    <value>仅预览一台虚拟机拟设置的处理器数，不执行修改。</value>
+  </data>
+  <data name="Vm_PreviewSingle" xml:space="preserve">
+    <value>预览需要一个唯一的虚拟机名称或 ID，拟设置值必须为正数，不能指定自定义字段。</value>
+  </data>
+  <data name="Vm_PreviewImpact" xml:space="preserve">
+    <value>仅预览。修改处理器数或启动内存可能需要关机。写入前请核对目标和数值。</value>
+  </data>
+  <data name="Tool_vm_inspect_Title" xml:space="preserve">
+    <value>查看虚拟机</value>
+  </data>
+  <data name="Tool_vm_inspect_Desc" xml:space="preserve">
+    <value>首先查询目标。返回状态、内存、CPU、网络、检查点和最近调整回执。</value>
+  </data>
+  <data name="Tool_vm_inspect_Param_name" xml:space="preserve">
+    <value>完整名称，省略列出全部可见虚拟机。</value>
+  </data>
+  <data name="Tool_vm_resize_Title" xml:space="preserve">
+    <value>调整关机虚拟机配置</value>
+  </data>
+  <data name="Tool_vm_resize_Desc" xml:space="preserve">
+    <value>按名称修改启动内存或 CPU 数。必须已关机，返回核验结果 verified 和读回值 readback。</value>
+  </data>
+  <data name="Tool_vm_resize_Param_name" xml:space="preserve">
+    <value>唯一的完整虚拟机名称。</value>
+  </data>
+  <data name="Tool_vm_resize_Param_startupMiB" xml:space="preserve">
+    <value>新的启动内存，单位 MiB。改 CPU 时省略。</value>
+  </data>
+  <data name="Tool_vm_resize_Param_cpuCount" xml:space="preserve">
+    <value>新的 CPU 数。改内存时省略。</value>
+  </data>
+  <data name="Resize_One" xml:space="preserve">
+    <value>只填写 startupMiB 或 cpuCount 其中一项，必须为正数。</value>
+  </data>
+  <data name="Resize_Off" xml:space="preserve">
+    <value>未修改。请先确认虚拟机已关机，未经许可不要关机。</value>
+  </data>
+  <data name="Guide_vm_inspect" xml:space="preserve">
+    <value>vm_inspect 列出虚拟机。传 name 查单台。照 facts 回答状态，检查点名称见 checkpointNames，网络见 networkStatus。断线后按名称查 latestResize 回执，对照当前值，勿重发。</value>
+  </data>
+  <data name="Guide_vm_resize" xml:space="preserve">
+    <value>调整内存或处理器前先查询，每次只用 vm_resize 调整一项，报告核实后的值。若被拒绝，停止写入并说明哪一步被拒绝。</value>
+  </data>
+  <data name="Cli_Local" xml:space="preserve">
+    <value>请只使用本机 stdio 启动参数。</value>
+  </data>
+  <data name="Cli_Admin" xml:space="preserve">
+    <value>需要管理虚拟机时请以管理员身份运行客户端。</value>
+  </data>
+  <data name="Cli_Ready" xml:space="preserve">
+    <value>将生成的命令和参数填入客户端并核对工具清单。</value>
+  </data>
+  <data name="Resize_Unique" xml:space="preserve">
+    <value>未找到唯一目标，未修改。请不带参数调用 vm_inspect，核对完整名称。</value>
+  </data>
+  <data name="Resize_NoJournal" xml:space="preserve">
+    <value>无法保存操作回执，未执行修改。</value>
+  </data>
+  <data name="Guide_vm_set_cpu" xml:space="preserve">
+    <value>查完要改 CPU 数就调用 vm_set_cpu。</value>
+  </data>
+  <data name="Guide_vm_set_memory" xml:space="preserve">
+    <value>查完要改启动内存就调用 vm_set_memory。</value>
+  </data>
+  <data name="Guide_CompactWrite" xml:space="preserve">
+    <value>先查询再执行。直接引用核验结果，不编造理由。拒绝时说明已拒绝、未修改，不重试。</value>
+  </data>
+  <data name="Tool_vm_set_cpu_Title" xml:space="preserve">
+    <value>设置处理器数</value>
+  </data>
+  <data name="Tool_vm_set_cpu_Desc" xml:space="preserve">
+    <value>按名称设置关机虚拟机的 CPU 数并核实。</value>
+  </data>
+  <data name="Tool_vm_set_cpu_Param_name" xml:space="preserve">
+    <value>虚拟机完整名称。</value>
+  </data>
+  <data name="Tool_vm_set_cpu_Param_cpuCount" xml:space="preserve">
+    <value>目标虚拟处理器数量。</value>
+  </data>
+  <data name="Tool_vm_set_memory_Title" xml:space="preserve">
+    <value>设置启动内存</value>
+  </data>
+  <data name="Tool_vm_set_memory_Desc" xml:space="preserve">
+    <value>按名称设置关机虚拟机的启动内存并核实。</value>
+  </data>
+  <data name="Tool_vm_set_memory_Param_name" xml:space="preserve">
+    <value>虚拟机完整名称。</value>
+  </data>
+  <data name="Tool_vm_set_memory_Param_startupMiB" xml:space="preserve">
+    <value>目标启动内存，单位 MiB。</value>
+  </data>
+  <data name="Inspect_Facts" xml:space="preserve">
+    <value>虚拟机{0}。启动内存为 {1} MiB，虚拟处理器为 {2} 个。</value>
+  </data>
+  <data name="Inspect_Off" xml:space="preserve">
+    <value>已关机，当前没有运行</value>
+  </data>
+  <data name="Inspect_Snapshots" xml:space="preserve">
+    <value>共有 {0} 个检查点。</value>
+  </data>
+  <data name="Inspect_ListOnly" xml:space="preserve">
+    <value>这里仅列出虚拟机。查询检查点请传单台虚拟机的完整名称。</value>
+  </data>
+  <data name="Resize_Positive" xml:space="preserve">
+    <value>目标值必须大于零。</value>
+  </data>
+  <data name="Inspect_Network" xml:space="preserve">
+    <value>网卡共 {0} 个，已连接 {1} 个。</value>
+  </data>
+  <data name="Inspect_NetworkNone" xml:space="preserve">
+    <value>没有网卡连接到虚拟交换机。</value>
+  </data>
+  <data name="Inspect_NetworkUnknown" xml:space="preserve">
+    <value>网络状态未知。</value>
+  </data>
+  <data name="Inspect_CheckpointFacts" xml:space="preserve">
+    <value>检查点名称为 {0}。</value>
+  </data>
+  <data name="Tool_vm_start_Title" xml:space="preserve">
+    <value>按名称开机</value>
+  </data>
+  <data name="Tool_vm_start_Desc" xml:space="preserve">
+    <value>仅在 vm_inspect 查询后使用。按原名开机并核实运行状态。</value>
+  </data>
+  <data name="Tool_vm_start_Param_name" xml:space="preserve">
+    <value>虚拟机完整名称。</value>
+  </data>
+  <data name="Tool_vm_create_checkpoint_Title" xml:space="preserve">
+    <value>按虚拟机名称创建检查点</value>
+  </data>
+  <data name="Tool_vm_create_checkpoint_Desc" xml:space="preserve">
+    <value>仅在 vm_inspect 查询后使用。name 照抄虚拟机原名，检查点名只填 checkpointName。</value>
+  </data>
+  <data name="Tool_vm_create_checkpoint_Param_name" xml:space="preserve">
+    <value>虚拟机完整名称。</value>
+  </data>
+  <data name="Tool_vm_create_checkpoint_Param_checkpointName" xml:space="preserve">
+    <value>新检查点名称。</value>
+  </data>
+  <data name="Guide_vm_start" xml:space="preserve">
+    <value>查完要开机就调用 vm_start。</value>
+  </data>
+  <data name="Guide_vm_create_checkpoint" xml:space="preserve">
+    <value>查询后用 vm_create_checkpoint。name 填虚拟机原名，checkpointName 填新检查点名。</value>
+  </data>
+  <data name="Named_Duplicate" xml:space="preserve">
+    <value>检查点已存在或清单无法读取，未修改。</value>
+  </data>
+  <data name="Named_Verify" xml:space="preserve">
+    <value>请核对当前状态，不要重复执行写入。</value>
+  </data>
+  <data name="Named_ConfirmedCpu" xml:space="preserve">
+    <value>已修改并核实，当前虚拟处理器数为 {0} 个。</value>
+  </data>
+  <data name="Named_ConfirmedMemory" xml:space="preserve">
+    <value>已修改并核实，当前启动内存为 {0} MiB。</value>
+  </data>
+  <data name="Flow_First" xml:space="preserve">
+    <value>每个新任务第一步必须调用 vm_inspect，传入虚拟机原名，等待结果。开机也一样。</value>
+  </data>
+  <data name="Flow_Next" xml:space="preserve">
+    <value>本次只查询，尚未修改。用户要求操作时，下一步只调用对应工具一次，照抄原机名。仅查询时直接回答。</value>
+  </data>
+  <data name="Flow_Done" xml:space="preserve">
+    <value>本步已核实，无需重复。仅继续用户已授权的后续步骤。</value>
+  </data>
+  <data name="Flow_Stop" xml:space="preserve">
+    <value>已核实的步骤无需重复。若审批被拒绝，停止写入并说明哪一步被拒绝。</value>
+  </data>
+  <data name="Flow_Checkpoint" xml:space="preserve">
+    <value>已创建检查点并核实名称。</value>
+  </data>
+  <data name="Flow_Startup" xml:space="preserve">
+    <value>已开机，核实虚拟机正在运行。</value>
+  </data>
+  <data name="Access_Duplicate" xml:space="preserve">
+    <value>请只指定一次 {0}。</value>
+  </data>
+  <data name="Access_Workflow" xml:space="preserve">
+    <value>用 capability_search 查询以下操作。按 via 和 layout 调用。flat 将参数与 tool 并列，nested 放在 arguments 中。先核对目标和权限。</value>
+  </data>
+  <data name="Access_Invalid" xml:space="preserve">
+    <value>--access 请使用 read 或 manage。</value>
+  </data>
+  <data name="Loading_Invalid" xml:space="preserve">
+    <value>--loading 请使用 auto 或 all。</value>
+  </data>
+  <data name="Access_Denied" xml:space="preserve">
+    <value>工具不可用或调用入口不匹配。请先搜索已授权工具，并按 via 指定的入口调用。</value>
+  </data>
+  <data name="Access_InvalidSearch" xml:space="preserve">
+    <value>搜索词最多 160 个字符，分组请使用列出的名称，偏移量不能为负。</value>
+  </data>
+  <data name="Access_InvalidArgs" xml:space="preserve">
+    <value>请按完整工具名查看参数定义，只填已声明的参数并补齐必填项。</value>
+  </data>
+  <data name="Access_Read" xml:space="preserve">
+    <value>只读接入。按任务搜索，按 via 和 inputSchema 调用。仅缺少参数定义时再查完整名称。</value>
+  </data>
+  <data name="Access_Manage" xml:space="preserve">
+    <value>按任务搜索。按 via 和 layout 调用。优先用专用工具。flat 写入参数与 tool 并列，便于审批时逐项核对目标和改动。断线后查收据。</value>
+  </data>
+  <data name="Access_Query" xml:space="preserve">
+    <value>关键词或完整工具名。完整名称返回参数定义，省略则浏览目录。</value>
+  </data>
+  <data name="Access_Group" xml:space="preserve">
+    <value>按组筛选工具。用 api 搜索已授权的 Core 方法。</value>
+  </data>
+  <data name="Access_Offset" xml:space="preserve">
+    <value>从零开始的偏移量，每页六项。</value>
+  </data>
+  <data name="Access_Tool" xml:space="preserve">
+    <value>填写 capability_search 返回的完整工具名。</value>
+  </data>
+  <data name="Access_Arguments" xml:space="preserve">
+    <value>按 inputSchema 填写工具参数。仅在支持时将 requestKey 放在此对象内。</value>
+  </data>
+  <data name="Access_ApiHint" xml:space="preserve">
+    <value>按 via 调用 tool。优先用 recommendedTool 和它自己的参数定义。使用通用入口时先用 core_api_describe 查看 apiId 的签名。</value>
+  </data>
+  <data name="Access_TryApi" xml:space="preserve">
+    <value>可缩短关键词，或用 api 分组搜索 Core 方法。</value>
+  </data>
+  <data name="Access_Exact" xml:space="preserve">
+    <value>按 via 调用。缺少 inputSchema 时查完整名称。flat 将参数与 tool 并列，nested 用 tool 和 arguments，direct 直接传原参数。</value>
+  </data>
+  <data name="Tool_capability_search_Title" xml:space="preserve">
+    <value>发现可用能力</value>
+  </data>
+  <data name="Tool_capability_search_Desc" xml:space="preserve">
+    <value>按任务搜索工具和参数，未命中时自动查找底层方法。完整工具名返回全部参数定义。</value>
+  </data>
+  <data name="Tool_capability_query_Title" xml:space="preserve">
+    <value>执行查询</value>
+  </data>
+  <data name="Tool_capability_query_Desc" xml:space="preserve">
+    <value>调用 via 为 capability_query 的只读工具。</value>
+  </data>
+  <data name="Tool_capability_execute_Title" xml:space="preserve">
+    <value>执行变更</value>
+  </data>
+  <data name="Tool_capability_execute_Desc" xml:space="preserve">
+    <value>逐次核对审批。flat 按此格式传参 {"tool":"vm_set_memory","name":"Lab","startupMiB":768}。nested 仅传 tool 和 arguments。</value>
+  </data>
   <data name="Err_InvalidProfile" xml:space="preserve">
-    <value>--profile 请使用 full、computer-use、lite 或 vm-ops。</value>
+    <value>--profile 请使用 full、computer-use 或 vm-manage。</value>
   </data>
   <data name="Err_InvalidToolsets" xml:space="preserve">
     <value>--toolsets 使用 core, host, vm, devices, console, utilities，可用逗号组合。</value>
@@ -78,10 +408,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>当前配置仅接受本机连接。</value>
   </data>
   <data name="Server_Instructions" xml:space="preserve">
-    <value>通过进程内 ExHyperV.Core 管理本机 Hyper-V。所有工具统一返回 success、data、error，先查询目标 GUID 与状态再执行修改。桌面操控优先使用 console_connect（默认 backend=auto 且开启远端光标形态感知）、console_batch（含 click_text、wait_text、markId）、console_click_text、console_screenshot(showMarks=true, cropToChanged=true)、console_wait、console_capture_scroll 与 console_rollback。鼠标默认使用 image 坐标空间（与最近返回截图 1:1 像素对齐，也支持 markId、normalized 与 guest），并可通过 session.cursor.shape 感知 ibeam 输入态、hand 链接与 wait 繁忙状态。长文本与中文在 RdpEnhanced 下优先剪贴板粘贴或原生 unicode 键入，无头 Linux/UEFI/EMS 优先用 console_serial_* 串口控制台。文件与键值交换可用 vm_iso_mount_files 与 vm_kvp_*，高风险修改前用 checkpointName 或 vm_checkpoint_create 存档。资源变更工具支持 requestKey 去重，OutcomeUnknown 时先核对实际状态再决策。详细操作剧本可按需读取内置 MCP Prompts（computer_use_workflow、safe_system_change、serial_troubleshoot、gpu_pv_setup），结束后及时断开会话并清理资源。</value>
-  </data>
-  <data name="Server_Instructions_Lite" xml:space="preserve">
-    <value>面向本地与轻量多模态模型的极简桌面操控模式。所有坐标统一使用 0 至 1000 归一化空间（左上角 0,0，右下角 1000,1000）。标准流程：1) 先调用 vm_query 获取 vmId，再调用 console_connect(vmId, showMarks=true) 获取 sessionId 与首屏画面。2) 操控工具（console_mouse、console_click_text、console_key、console_type）会自动等待界面响应、绘制上一击红十字准星并直接附带返回最新截图，无需额外调用截屏。3) 点击文字按钮优先用 console_click_text，点击图标与按钮可用 showMarks=true 的 markId 或 0 至 1000 的 x、y 坐标。4) 点击输入框并打字可在 console_type 中直接同时传入 x、y（或 markId）与 text、submitEnter=true 一步完成。5) 注意 Win+R 运行框最多接受 259 个字符，长命令请先启动 powershell 再输入。任务结束后调用 console_disconnect。</value>
+    <value>客户端提示审批被拒、取消或无法交互时，停止写入，读回状态并报告原因。不要换参数、请求键或工具重试。通过进程内 ExHyperV.Core 管理本机 Hyper-V。所有工具统一返回 success、data、error，先查询目标 GUID 与状态再执行修改。桌面操控优先使用 console_connect（默认 backend=auto 且开启远端光标形态感知）、console_batch（含 click_text、wait_text、markId）、console_click_text、console_screenshot(showMarks=true, cropToChanged=true)、console_wait、console_capture_scroll 与 console_rollback。鼠标默认使用 image 坐标空间（与最近返回截图 1:1 像素对齐，也支持 markId、normalized 与 guest），并可通过 session.cursor.shape 感知 ibeam 输入态、hand 链接与 wait 繁忙状态。长文本与中文在 RdpEnhanced 下优先剪贴板粘贴或原生 unicode 键入，无头 Linux/UEFI/EMS 优先用 console_serial_* 串口控制台。文件与键值交换可用 vm_iso_mount_files 与 vm_kvp_*，高风险修改前用 checkpointName 或 vm_checkpoint_create 存档。资源变更工具支持 requestKey 去重，OutcomeUnknown 时先核对实际状态再决策。详细操作剧本可按需读取内置 MCP Prompts（computer_use_workflow、safe_system_change、serial_troubleshoot、gpu_pv_setup），结束后及时断开会话并清理资源。</value>
   </data>
   <data name="Res_core_api_Title" xml:space="preserve">
     <value>Core API 手册</value>
@@ -161,7 +488,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>参数映射，类型见 core_api_describe。</value>
   </data>
   <data name="Schema_RequestKeyDesc" xml:space="preserve">
-    <value>重试幂等键。</value>
+    <value>同一次操作重试时沿用原键。此键仅用于去重，不能代替审批。</value>
   </data>
   <data name="Schema_EnumNames" xml:space="preserve">
     <value>枚举名称：{0}</value>
@@ -364,6 +691,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Journal_KeyParamMismatch" xml:space="preserve">
     <value>此 requestKey 已用于其他参数，请核对原请求。</value>
   </data>
+  <data name="Journal_Unreadable" xml:space="preserve">
+    <value>无法读取这条收据。请核实资源现状，切勿重复提交原请求。</value>
+  </data>
   <data name="Journal_KeyAlreadyExecuted" xml:space="preserve">
     <value>此 requestKey 已有执行记录。请用 server_requests 核对实际状态，原进程结果无法直接重放。</value>
   </data>
@@ -428,7 +758,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>offset 至少为 0，limit 为 1 至 200。</value>
   </data>
   <data name="Vm_InvalidQueryField" xml:space="preserve">
-    <value>未知查询字段“{0}”。省略 fields 可使用默认名称/状态/代数，或先调用 vm_query_fields。</value>
+    <value>未知字段“{0}”。常用字段为 Identity.Name、Identity.State、Identity.Generation、Memory.Startup（MiB）、Processor.Count。其他字段用 vm_query_fields 的 search 查找。</value>
   </data>
   <data name="Vm_SelectMemoryField" xml:space="preserve">
     <value>请至少选择一项内存字段。</value>
@@ -747,9 +1077,6 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="Con_MarkRegionChanged" xml:space="preserve">
     <value>编号 [{0}] 所在区域在标注后已发生画面更新（标注帧 {1}，当前帧 {2}），请重新截屏确认，或传 allowStaleMark=true 强制点击。</value>
-  </data>
-  <data name="Con_MarkRegionChangedLite" xml:space="preserve">
-    <value>编号 [{0}] 所在区域在标注后已发生画面更新（标注帧 {1}，当前帧 {2}）。请先调用 console_screenshot(showMarks=true) 刷新编号，或直接传入 0 至 1000 归一化 x、y 坐标。</value>
   </data>
   <data name="Con_ConnectVmNotRunning" xml:space="preserve">
     <value>虚拟机当前处于 {0} 状态（尚未运行），无法建立控制台连接。请先调用 vm_power(action="Start") 开机后再连接。</value>
@@ -1376,10 +1703,10 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>查询虚拟机</value>
   </data>
   <data name="Tool_vm_query_Desc" xml:space="preserve">
-    <value>按 GUID、名称筛选或字段查询虚拟机。省略 vmIds 与 names 则查询全部。</value>
+    <value>按名称或 GUID 查询虚拟机。默认直接返回 vmId、name、powerState（电源状态）、generation、startupMiB（启动内存）、cpuCount。values 中的 Available 仅表示字段读取成功。</value>
   </data>
   <data name="Tool_vm_query_Param_fields" xml:space="preserve">
-    <value>来自 vm_query_fields 的字段 ID（默认返回名称、状态、代数）。</value>
+    <value>常规查询请省略。自定义字段可用 Identity.Name、Identity.State、Identity.Generation、Memory.Startup、Processor.Count 或 vm_query_fields 返回的 ID。</value>
   </data>
   <data name="Tool_vm_query_Param_vmIds" xml:space="preserve">
     <value>虚拟机 GUID 数组（省略查全部，按名称过滤请用 names，空数组返回 0 台）。</value>
@@ -1511,15 +1838,15 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>列出虚拟机检查点</value>
   </data>
   <data name="Tool_vm_checkpoint_list_Desc" xml:space="preserve">
-    <value>查询虚拟机检查点树，定位要恢复或删除的检查点。</value>
+    <value>直接传虚拟机完整名称或 GUID 查询检查点。snapshotCount 是实际数量，nodes 中只统计 isLogicalNode=false 的检查点。</value>
   </data>
   <data name="Tool_vm_checkpoint_create_Title" xml:space="preserve">
-    <value>创建虚拟机检查点</value>
+    <value>按虚拟机 ID 创建检查点</value>
   </data>
   <data name="Tool_vm_checkpoint_create_Desc" xml:space="preserve">
-    <value>创建虚拟机检查点并可选立即重命名，返回 checkpointId。</value>
+    <value>为 vmId 指定的虚拟机创建检查点。checkpointName 填检查点名。继续前核对 verified 和 checkpointId。</value>
   </data>
-  <data name="Tool_vm_checkpoint_create_Param_name" xml:space="preserve">
+  <data name="Tool_vm_checkpoint_create_Param_checkpointName" xml:space="preserve">
     <value>可选自定义检查点名称（不超过 100 字符），省略则保留 Hyper-V 默认名称。</value>
   </data>
   <data name="Tool_vm_checkpoint_apply_Title" xml:space="preserve">
@@ -2032,54 +2359,6 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Tool_console_type_Param_allowStaleMark" xml:space="preserve">
     <value>允许点击画面已变的旧 markId，默认 false。</value>
   </data>
-  <data name="LiteTool_vm_query_Desc" xml:space="preserve">
-    <value>列出虚拟机（含 vmId、name、state、generation）。省略参数查全部，或传 names 筛选。</value>
-  </data>
-  <data name="LiteTool_vm_power_Desc" xml:space="preserve">
-    <value>控制虚拟机电源：Start、Stop、Restart、Save、Suspend 或 TurnOff。</value>
-  </data>
-  <data name="LiteTool_console_connect_Desc" xml:space="preserve">
-    <value>连接虚拟机桌面并返回 sessionId 与初始截图，showMarks=true 可叠加可点击元素编号。</value>
-  </data>
-  <data name="LiteTool_console_screenshot_Desc" xml:space="preserve">
-    <value>截取当前虚拟机画面，showMarks=true 可叠加编号框并返回 0 至 1000 坐标。</value>
-  </data>
-  <data name="LiteTool_console_mouse_Desc" xml:space="preserve">
-    <value>使用 0 至 1000 归一化坐标（或 markId）执行单击、双击、拖拽、滚轮或移动，并自动返回最新截图。</value>
-  </data>
-  <data name="LiteTool_console_click_text_Desc" xml:space="preserve">
-    <value>通过离线 OCR 查找画面上的可见文字并直接点击，自动返回最新截图。</value>
-  </data>
-  <data name="LiteTool_console_key_Desc" xml:space="preserve">
-    <value>发送按键或组合快捷键（如 ["Win+R"]、["Enter"]、["Alt+F4"]）并自动返回最新截图。</value>
-  </data>
-  <data name="LiteTool_console_type_Desc" xml:space="preserve">
-    <value>输入文本并返回截图，可传 x/y（0..1000）或 markId 先点击聚焦。若纯英文输入变成拼音候选字，请按 Shift 切英文输入法。</value>
-  </data>
-  <data name="LiteTool_console_wait_Desc" xml:space="preserve">
-    <value>等待画面稳定或出现指定文字后返回最新截图。</value>
-  </data>
-  <data name="LiteTool_console_rollback_Desc" xml:space="preserve">
-    <value>一键回滚到 console_connect 创建的基准检查点并重连返回画面。</value>
-  </data>
-  <data name="LiteTool_console_disconnect_Desc" xml:space="preserve">
-    <value>操作完成后断开控制台会话。</value>
-  </data>
-  <data name="LiteParam_x" xml:space="preserve">
-    <value>0 至 1000 归一化横坐标（0 最左，1000 最右），使用 markId 时省略。</value>
-  </data>
-  <data name="LiteParam_y" xml:space="preserve">
-    <value>0 至 1000 归一化纵坐标（0 最上，1000 最下），使用 markId 时省略。</value>
-  </data>
-  <data name="LiteParam_toX" xml:space="preserve">
-    <value>拖拽终点横坐标（0 至 1000）。</value>
-  </data>
-  <data name="LiteParam_toY" xml:space="preserve">
-    <value>拖拽终点纵坐标（0 至 1000）。</value>
-  </data>
-  <data name="LiteParam_sessionId" xml:space="preserve">
-    <value>由 console_connect 返回的控制台会话编号。</value>
-  </data>
   <data name="Tool_console_batch_Title" xml:space="preserve">
     <value>批量执行虚拟机控制台动作序列</value>
   </data>
@@ -2401,15 +2680,6 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Tool_vm_query_Param_names" xml:space="preserve">
     <value>可选虚拟机精确名称或 * 通配符筛选（不区分大小写）。</value>
   </data>
-  <data name="LiteParam_names" xml:space="preserve">
-    <value>要筛选的虚拟机名称或 * 通配符（如 ["Win11*"]）。</value>
-  </data>
-  <data name="LiteParam_vmIds" xml:space="preserve">
-    <value>可选虚拟机 GUID 列表（省略即可查全部，勿传空数组）。</value>
-  </data>
-  <data name="Vm_LiteEmptyVmIdsHint" xml:space="preserve">
-    <value>传入了空数组 vmIds=[]（语义为查 0 台）。请不带参数调用 vm_query() 查看全部虚拟机，或传入 names=[...]。</value>
-  </data>
   <data name="Err_InvalidGuidArgument" xml:space="preserve">
     <value>{0} 需要标准 UUID（不能直接传名称）。请先调用 vm_query(names=[...]) 获取 vmId，或调用 console_connect 获取 sessionId。</value>
   </data>
@@ -2454,9 +2724,6 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="Con_ConnectImeToggleClause" xml:space="preserve">
     <value>检测到任务栏可能为中文输入法，输入英文命令前可先按 Shift 切换。</value>
-  </data>
-  <data name="Con_ConnectRdpBasicLiteImeGuidance" xml:space="preserve">
-    <value>RdpBasic 下检测到中文输入法可能开启，输入英文命令前建议先发送一次 Shift 切回英文模式。</value>
   </data>
   <data name="Inp_BatchCompletedResumeHint" xml:space="preserve">
     <value>失败前已完成步骤：{0}。请从剩余步骤继续，不要重复执行前面已成功的步骤。</value>
@@ -2718,5 +2985,47 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="OsCatalog_FetchFailed" xml:space="preserve">
     <value>从 {0} 获取系统图鉴失败：{1}。</value>
+  </data>
+  <data name="OsCatalog_InvalidVersion" xml:space="preserve">
+    <value>图鉴条目 {0}/{1} 的字段 {2} 无法读取。</value>
+  </data>
+  <data name="OsCatalog_UnsupportedSchema" xml:space="preserve">
+    <value>无法读取 {1} 的图鉴格式版本 {0}。</value>
+  </data>
+  <data name="Tool_server_requests_Param_lookupKey" xml:space="preserve">
+    <value>重连后使用原请求的 requestKey 查询执行收据。</value>
+  </data>
+  <data name="Vm_RestrictedQuery" xml:space="preserve">
+    <value>仅显示获授权的虚拟机。对未匹配的名称或 ID，请回答“当前授权范围内未查到”，无法确认宿主机上是否存在。</value>
+  </data>
+  <data name="Err_ArrayArgument" xml:space="preserve">
+    <value>参数 {0} 必须是 JSON 数组，单个值也要用方括号包裹。{1}</value>
+  </data>
+  <data name="Tool_vm_checkpoint_list_Param_vmId" xml:space="preserve">
+    <value>虚拟机完整名称或 GUID。重名时请用 GUID。</value>
+  </data>
+  <data name="Cp_RequireUniqueName" xml:space="preserve">
+    <value>当前授权范围内未匹配到唯一虚拟机。请调用 vm_query 核对名称并传入唯一的 vmId。</value>
+  </data>
+  <data name="Tool_vm_inspect_Param_start" xml:space="preserve">
+    <value>仅在要求开机时填 true。设置启动内存时省略。</value>
+  </data>
+  <data name="Tool_vm_inspect_Param_startupMiB" xml:space="preserve">
+    <value>要求的新启动内存，单位 MiB，只填整数。</value>
+  </data>
+  <data name="Tool_vm_inspect_Param_cpuCount" xml:space="preserve">
+    <value>要设置的虚拟处理器个数。</value>
+  </data>
+  <data name="Tool_vm_inspect_Param_checkpointName" xml:space="preserve">
+    <value>要创建的新检查点名称。</value>
+  </data>
+  <data name="Access_Scoped" xml:space="preserve">
+    <value>按任务查询，按 via 和 inputSchema 调用。写入只可用已授权的独立工具。核对目标，断线后先查收据。</value>
+  </data>
+  <data name="Access_WriteKey" xml:space="preserve">
+    <value>仅 flat 且目标支持 requestKey 时，可用 writeKey 代替它。重试复用同一值，两个键不能同时传。</value>
+  </data>
+  <data name="Access_WriteArguments" xml:space="preserve">
+    <value>仅在 nested 调用时使用。不能与外层业务参数混用。</value>
   </data>
 </root>

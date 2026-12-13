@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -14,77 +15,158 @@ using ModelContextProtocol.Server;
 
 namespace ExHyperV.Mcp.Hosting;
 
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class CoreBindingAttribute(Type service, string method, params Type[] signature) : Attribute
+{
+    internal (Type Service, string Method) Key => (service, method);
+
+    // A new overload must never inherit the recommendation of an existing signature.
+    internal bool Matches(MethodInfo candidate) =>
+        candidate.DeclaringType == service && candidate.Name == method && !candidate.IsGenericMethod &&
+        candidate.GetParameters().Select(p => p.ParameterType).SequenceEqual(signature);
+}
+
 // The same registered tools serve listing, authorization, execution and contract verification.
 public static class ToolRegistry
 {
     private static readonly JsonSerializerOptions SchemaJson = new()
     {
+        TypeInfoResolver = McpJson.ModelResolver,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
-    public static IReadOnlyList<McpServerTool> Create(McpLaunchOptions launch)
+    public static IReadOnlyList<McpServerTool> Create(McpLaunchOptions launch) =>
+        launch.Surface;
+
+    internal sealed class Definition
     {
-        Type[] types =
-        [
-            typeof(ServerAndHostTools),
-            typeof(OsCatalogTools),
-            typeof(VmTools),
-            typeof(VmIsoTools),
-            typeof(VmCheckpointTools),
-            typeof(VmKvpTools),
-            typeof(GpuTools),
-            typeof(ConsoleSessionTools),
-            typeof(ConsoleVisionTools),
-            typeof(ConsoleInputTools),
-            typeof(ConsoleMediaTools),
-            typeof(ConsoleSerialTools),
-            typeof(ApiTools)
-        ];
-        return types.SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance))
-            .Where(method => method.GetCustomAttribute<McpServerToolAttribute>() != null)
-            .Select(method => Create(method, launch)).Where(tool => tool != null).Cast<McpServerTool>()
-            .OrderBy(tool => tool.ProtocolTool.Name, StringComparer.Ordinal).ToArray();
+        private readonly Lazy<McpServerTool> tool;
+        internal MethodInfo Method { get; }
+        internal string Name { get; }
+        internal bool ReadOnly { get; }
+        internal string? Title { get; }
+        internal bool IsCreated => tool.IsValueCreated;
+        internal McpServerTool Tool => tool.Value;
+
+        internal Definition(MethodInfo method, McpServerToolAttribute attribute)
+        {
+            Method = method;
+            Name = attribute.Name ?? method.Name;
+            ReadOnly = attribute.ReadOnly;
+            Title = attribute.Title;
+            // One instance per authorized definition, shared by search, execution and native listing.
+            tool = new(() => Create(this));
+        }
+
+        internal bool Journaled => !ReadOnly && !IsCleanup(Name) && !IsInteractiveIo(Name)
+            && Name != "server_request_release";
     }
 
-    private static McpServerTool? Create(MethodInfo method, McpLaunchOptions launch)
+    internal static IReadOnlyList<McpServerTool> BuildTargets(McpLaunchOptions launch) =>
+        launch.Definitions.Select(definition => definition.Tool).ToArray();
+
+    internal static IReadOnlyList<Definition> Select(McpLaunchOptions launch)
     {
-        var attribute = method.GetCustomAttribute<McpServerToolAttribute>()!;
-        string name = attribute.Name ?? method.Name;
-        string group = Group(name);
-        bool allowedByToolset = group == "server" || launch.Toolsets.Contains(group);
-        if (!allowedByToolset || !MatchesProfile(name, group, launch.Profile) || launch.ReadOnly && !attribute.ReadOnly && !IsCleanup(name)) return null;
-        var inner = method.IsStatic ? McpServerTool.Create(method, (object?)null) : McpServerTool.Create(method,
-            context => context.Services!.GetRequiredService(method.DeclaringType!));
+        IEnumerable<MethodInfo>[] methods =
+        [
+            PublicMethods<ServerAndHostTools>(),
+            PublicMethods<OsCatalogTools>(),
+            PublicMethods<VmTools>(),
+            PublicMethods<CompactVmTools>(),
+            PublicMethods<VmIsoTools>(),
+            PublicMethods<VmCheckpointTools>(),
+            PublicMethods<VmKvpTools>(),
+            PublicMethods<GpuTools>(),
+            PublicMethods<ConsoleSessionTools>(),
+            PublicMethods<ConsoleVisionTools>(),
+            PublicMethods<ConsoleInputTools>(),
+            PublicMethods<ConsoleMediaTools>(),
+            PublicMethods<ConsoleSerialTools>(),
+            PublicMethods<ApiTools>()
+        ];
+        bool Allowed(Definition definition)
+        {
+            string group = Group(definition.Name);
+            return (group == "server" || launch.Toolsets.Contains(group))
+                && launch.Preset.Allows(definition.Name, group)
+                && (!launch.ReadOnly || definition.ReadOnly || IsCleanup(definition.Name));
+        }
+        var available = methods.SelectMany(group => group)
+            .Select(method => method.GetCustomAttribute<McpServerToolAttribute>() is { } attr
+                ? new Definition(method, attr) : null)
+            .OfType<Definition>().Where(Allowed).OrderBy(t => t.Name, StringComparer.Ordinal).ToArray();
+        if (launch.Tools is not { } selected) return available;
+        var names = selected.ToHashSet(StringComparer.Ordinal);
+        if (launch.IncludeQueries)
+        {
+            names.Remove("@read");
+            names.UnionWith(available.Where(t => t.ReadOnly ||
+                IsCleanup(t.Name)).Select(t => t.Name));
+        }
+        var invalid = names.Except(available.Select(t => t.Name)).ToArray();
+        if (invalid.Length > 0) throw new ArgumentException(L.Format("Err_InvalidTools", string.Join(", ", invalid)));
+        // Keep the inspection and recovery paths for explicitly selected operations.
+        if (available.Any(t => names.Contains(t.Name) && t.Journaled))
+            names.Add("server_requests");
+        if (names.Overlaps(["core_api_call", "core_api_query", "core_api_get", "core_api_set"]))
+            names.UnionWith(["core_operation_status", "core_operation_release", "core_object_release"]);
+        if (names.Overlaps(["vm_resize", "vm_set_memory", "vm_set_cpu", "vm_start", "vm_create_checkpoint"])) names.Add("vm_inspect");
+        if (names.Contains("console_connect")) names.Add("console_disconnect");
+        if (names.Contains("console_serial_connect")) names.Add("console_serial_disconnect");
+        return available.Where(t => names.Contains(t.Name)).ToArray();
+    }
+
+    private static MethodInfo[] PublicMethods<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods)] T>() =>
+        typeof(T).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance);
+
+    internal static string Instructions(McpLaunchOptions launch)
+    {
+        var selected = launch.Definitions;
+        if (launch.Discover)
+            return DiscoveryInstructions(selected.Any(t => !t.ReadOnly && !IsCleanup(t.Name)), launch.Tools != null);
+        return NativeInstructions(selected.Select(t => t.Name).ToHashSet(StringComparer.Ordinal),
+            launch.ReadOnly, selected.Any(t => t.Journaled));
+    }
+
+    private static string DiscoveryInstructions(bool writes, bool scoped) =>
+        L.Get(!writes ? "Access_Read" : scoped ? "Access_Scoped" : "Access_Manage");
+
+    private static string NativeInstructions(HashSet<string> names, bool readOnly, bool journaled)
+    {
+        bool namedWrites = !readOnly && names.Contains("vm_inspect") && !names.Contains("vm_query") &&
+            names.Overlaps(["vm_set_cpu", "vm_set_memory", "vm_start", "vm_create_checkpoint"]);
+        var lines = new List<string> { L.Get(namedWrites ? "Flow_First" : readOnly ? "Guide_Read" : "Guide_Base") };
+        foreach (string name in new[] { "vm_inspect", "vm_start", "vm_create_checkpoint", "vm_set_cpu", "vm_set_memory", "vm_resize", "vm_checkpoint_list", "vm_query", "server_info", "host_hyperv_status",
+            "server_requests", "vm_memory_get", "vm_processor_get", "core_api_list", "core_api_describe",
+            "core_operation_status", "console_connect", "console_screenshot", "console_disconnect" })
+        {
+            if (name == "vm_resize" && names.Contains("vm_set_memory") && names.Contains("vm_set_cpu")) continue;
+            if (names.Contains(name)) lines.Add(L.Get("Guide_" + name));
+        }
+        if (namedWrites) lines.Add(L.Get("Flow_Stop"));
+        else if ((!names.Contains("vm_resize") || names.Contains("vm_query")) && journaled)
+            lines.Add(L.Get("Guide_Write"));
+        return string.Join("\n", lines);
+    }
+
+    private static McpServerTool Create(Definition definition)
+    {
+        var method = definition.Method;
+        string name = definition.Name;
+        var inner = method.IsStatic ? McpServerTool.Create(method, (object?)null, new() { SerializerOptions = McpJson.Protocol }) : McpServerTool.Create(method,
+            context => context.Services!.GetRequiredService(method.DeclaringType!), new() { SerializerOptions = McpJson.Protocol });
         var protocol = inner.ProtocolTool;
         protocol.Title = L.ToolTitle(name, protocol.Title);
         if (protocol.Annotations is not null)
             protocol.Annotations.Title = null;
-        protocol.Description = launch.IsLite
-            ? L.LiteToolDescription(name, protocol.Description)
-            : L.ToolDescription(name, protocol.Description);
-        protocol.OutputSchema = JsonSerializer.SerializeToElement(OutputSchema(name), SchemaJson);
+        protocol.Description = L.ToolDescription(name, protocol.Description);
+        protocol.OutputSchema = McpJson.Element(OutputSchema(name), SchemaJson);
 
-        HashSet<string>? liteAllowed = launch.IsLite ? LiteAllowedParameters(name) : null;
         var input = JsonNode.Parse(protocol.InputSchema.GetRawText())!.AsObject();
-        if (liteAllowed is not null && input["required"] is JsonArray requiredArray)
-        {
-            for (int i = requiredArray.Count - 1; i >= 0; i--)
-            {
-                string? reqName = requiredArray[i]?.GetValue<string>();
-                if (reqName is null || !liteAllowed.Contains(reqName))
-                    requiredArray.RemoveAt(i);
-            }
-        }
         if (input["properties"] is JsonObject properties)
         {
             foreach (var pair in properties.ToArray())
             {
-                if (liteAllowed is not null && !liteAllowed.Contains(pair.Key))
-                {
-                    properties.Remove(pair.Key);
-                    continue;
-                }
-
                 if (pair.Key == "arguments")
                 {
                     properties["arguments"] = new JsonObject
@@ -99,9 +181,7 @@ public static class ToolRegistry
                 if (pair.Value is JsonObject propObj)
                 {
                     string? fallback = propObj["description"]?.GetValue<string>();
-                    string? localized = launch.IsLite
-                        ? L.LiteParamDescription(name, pair.Key, fallback)
-                        : L.ParamDescription(name, pair.Key, fallback);
+                    string? localized = L.ParamDescription(name, pair.Key, fallback);
                     if (localized is not null)
                         propObj["description"] = localized;
 
@@ -127,17 +207,17 @@ public static class ToolRegistry
                 }
                 else
                 {
-                    string? localizedAny = launch.IsLite
-                        ? L.LiteParamDescription(name, pair.Key, null)
-                        : L.ParamDescription(name, pair.Key, null);
+                    string? localizedAny = L.ParamDescription(name, pair.Key, null);
                     if (localizedAny is not null)
                         properties[pair.Key] = new JsonObject { ["description"] = localizedAny };
                 }
             }
         }
 
-        bool journaled = !launch.IsLite && !attribute.ReadOnly && !IsCleanup(name) && !IsInteractiveIo(name)
-            && name is not ("server_request_release" or "vm_iso_eject_files" or "console_disconnect" or "console_serial_disconnect");
+        if (name is "vm_memory_set" or "vm_processor_set" && input["properties"] is JsonObject fields)
+            input["anyOf"] = new JsonArray(fields.Where(p => p.Key != "vmId")
+                .Select(p => (JsonNode?)new JsonObject { ["required"] = new JsonArray(p.Key) }).ToArray());
+        bool journaled = definition.Journaled;
         if (journaled && input["properties"] is JsonObject inputs)
         {
             inputs["requestKey"] = new JsonObject
@@ -149,8 +229,9 @@ public static class ToolRegistry
         }
         bool hasConsoleSessionId = name.StartsWith("console_", StringComparison.Ordinal)
             && input["properties"] is JsonObject propsObj && propsObj.ContainsKey("sessionId");
-        protocol.InputSchema = JsonSerializer.SerializeToElement(input, SchemaJson);
-        return new RegisteredTool(inner, protocol, journaled, launch.IsLite, hasConsoleSessionId, liteAllowed);
+        protocol.InputSchema = McpJson.Element(input, SchemaJson);
+        return new RegisteredTool(inner, protocol, journaled, hasConsoleSessionId,
+            method.GetCustomAttribute<CoreBindingAttribute>());
     }
 
     private static void ConstrainToolProperty(string toolName, string propertyName, JsonObject propObj)
@@ -173,38 +254,7 @@ public static class ToolRegistry
         }
     }
 
-    private static bool MatchesProfile(string name, string group, string profile) => profile switch
-    {
-        "computer-use" => group == "console" || name is
-            "server_info" or "host_hyperv_status" or "vm_query" or "vm_query_fields" or "vm_power" or
-            "vm_iso_mount_files" or "vm_iso_eject_files" or
-            "vm_kvp_read" or "vm_kvp_set" or "vm_kvp_remove" or
-            "vm_checkpoint_list" or "vm_checkpoint_create" or "vm_checkpoint_apply" or "vm_checkpoint_delete",
-        "lite" => name is
-            "vm_query" or "vm_power" or
-            "console_connect" or "console_screenshot" or "console_mouse" or "console_click_text" or
-            "console_key" or "console_type" or "console_wait" or "console_rollback" or "console_disconnect",
-        "vm-ops" => group != "console",
-        _ => true
-    };
-
-    internal static HashSet<string>? LiteAllowedParameters(string name) => name switch
-    {
-        "vm_query" => new(["names", "vmIds"], StringComparer.Ordinal),
-        "vm_power" => new(["vmId", "action"], StringComparer.Ordinal),
-        "console_connect" => new(["vmId", "checkpointName", "showMarks"], StringComparer.Ordinal),
-        "console_screenshot" => new(["sessionId", "showMarks", "cropToChanged"], StringComparer.Ordinal),
-        "console_mouse" => new(["sessionId", "action", "x", "y", "button", "toX", "toY", "wheelDelta", "markId"], StringComparer.Ordinal),
-        "console_click_text" => new(["sessionId", "text", "doubleClick", "button"], StringComparer.Ordinal),
-        "console_key" => new(["sessionId", "keys"], StringComparer.Ordinal),
-        "console_type" => new(["sessionId", "text", "submitEnter", "x", "y", "markId"], StringComparer.Ordinal),
-        "console_wait" => new(["sessionId", "timeoutMs", "untilIdle", "untilTextContains"], StringComparer.Ordinal),
-        "console_rollback" => new(["sessionId"], StringComparer.Ordinal),
-        "console_disconnect" => new(["sessionId"], StringComparer.Ordinal),
-        _ => null
-    };
-
-    private static string Group(string name) => name.StartsWith("server_", StringComparison.Ordinal) ? "server"
+    internal static string Group(string name) => name.StartsWith("server_", StringComparison.Ordinal) ? "server"
         : name.StartsWith("core_", StringComparison.Ordinal) ? "core"
         : name.StartsWith("console_", StringComparison.Ordinal) ? "console"
         : name.Contains("gpu", StringComparison.Ordinal) ? "devices"
@@ -214,7 +264,8 @@ public static class ToolRegistry
     internal static bool IsCleanup(string name) => name is "core_operation_release" or "core_object_release" or "core_operation_cancel" or "server_task_release";
 
     // High-frequency interactive console I/O bypasses disk-fsync InvocationJournal to avoid 1024-entry lockup and latency amplification.
-    internal static bool IsInteractiveIo(string name) => name.StartsWith("console_", StringComparison.Ordinal);
+    internal static bool IsInteractiveIo(string name) => name.StartsWith("console_", StringComparison.Ordinal)
+        && name is not ("console_connect" or "console_rollback");
 
     // Keep a compact uniform v2 envelope schema so tools/list stays token-efficient across all profiles.
     public static JsonObject OutputSchema(string name) => new()
@@ -229,30 +280,56 @@ public static class ToolRegistry
         }
     };
 
+    // The GUID-based tool originally used "name" for the checkpoint, while the
+    // name-based tool uses it for the VM. Keep the old wire spelling input-only.
+    internal static string CanonicalField(string tool, string field) =>
+        tool == "vm_checkpoint_create" && field == "name" ? "checkpointName" : field;
+
     private sealed class RegisteredTool(
         McpServerTool inner,
         Tool protocol,
         bool journaled,
-        bool isLite,
         bool hasConsoleSessionId,
-        HashSet<string>? liteAllowed) : McpServerTool
+        CoreBindingAttribute? binding) : McpServerTool
     {
-        public override IReadOnlyList<object> Metadata => inner.Metadata;
+        public override IReadOnlyList<object> Metadata { get; } = binding == null ? inner.Metadata :
+            [.. inner.Metadata.Where(item => item is not CoreBindingAttribute), binding];
         public override Tool ProtocolTool => protocol;
         public override async ValueTask<CallToolResult> InvokeAsync(RequestContext<CallToolRequestParams> request, CancellationToken cancellationToken = default)
         {
             var result = await ToolReply.Run(async () =>
             {
-                if (FilterLiteArguments(request.Params?.Arguments, isLite, liteAllowed) is { } filteredArgs)
-                    request.Params!.Arguments = filteredArgs;
+
+                if (protocol.Name == "vm_checkpoint_create" && request.Params?.Arguments is { } checkpoint)
+                {
+                    var canonical = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+                    foreach (var field in checkpoint)
+                    {
+                        string key = CanonicalField(protocol.Name, field.Key);
+                        if (!protocol.InputSchema.GetProperty("properties").TryGetProperty(key, out _) ||
+                            !canonical.TryAdd(key, field.Value))
+                            throw new ArgumentException(L.Get("Access_InvalidArgs"));
+                    }
+                    request.Params.Arguments = canonical;
+                }
+
+                if (protocol.Name == "server_requests" && request.Params?.Arguments is { } lookup &&
+                    lookup.TryGetValue("requestKey", out var original))
+                {
+                    if (lookup.ContainsKey("lookupKey")) throw new ArgumentException(L.Get("Err_DuplicateLookupKey"));
+                    var normalized = new Dictionary<string, JsonElement>(lookup) { ["lookupKey"] = original };
+                    normalized.Remove("requestKey");
+                    request.Params.Arguments = normalized;
+                }
+
+                if (protocol.Name is "vm_inspect" or "vm_set_cpu" or "vm_set_memory" or "vm_start" or "vm_create_checkpoint" && request.Params?.Arguments is { } supplied &&
+                    supplied.Keys.Any(k => !protocol.InputSchema.GetProperty("properties").TryGetProperty(k, out _)))
+                    throw new ArgumentException(L.Get("Resize_One"));
+                ValidateArrayArguments(protocol.InputSchema, request.Params?.Arguments);
 
                 if (hasConsoleSessionId)
                 {
-                    if (PrepareConsoleSessionArguments(request.Params?.Arguments, request.Services?.GetService<ConsoleSessions>(), isLite) is { } updatedArgs)
-                    {
-                        request.Params ??= new CallToolRequestParams { Name = protocol.Name };
-                        request.Params.Arguments = updatedArgs;
-                    }
+                    ValidateConsoleSession(request.Params?.Arguments, request.Services?.GetService<ConsoleSessions>());
                 }
 
                 try
@@ -261,13 +338,16 @@ public static class ToolRegistry
                     var args = request.Params!.Arguments?.ToDictionary(pair => pair.Key, pair => pair.Value) ?? [];
                     string? key = args.Remove("requestKey", out var value) ? value.GetString() : null;
                     request.Params.Arguments = args;
+                    if (protocol.Name == "console_connect" && string.IsNullOrWhiteSpace(key) &&
+                        (!args.TryGetValue("checkpointName", out var cp) || string.IsNullOrWhiteSpace(cp.GetString())))
+                        return await inner.InvokeAsync(request, cancellationToken);
                     bool hasExplicitKey = !string.IsNullOrWhiteSpace(key);
                     CancellationToken innerToken = hasExplicitKey
                         ? request.Services?.GetService<IHostApplicationLifetime>()?.ApplicationStopping ?? CancellationToken.None
                         : cancellationToken;
                     var execution = request.Services?.GetService<ApiExecution>();
                     var runTask = request.Services!.GetRequiredService<InvocationJournal>().RunAsync(key, protocol.Name,
-                        JsonSerializer.SerializeToElement(args), async () => await inner.InvokeAsync(request, innerToken),
+                        McpJson.Element(args), async () => await inner.InvokeAsync(request, innerToken),
                         execution == null ? null : id => execution.Get(id).Task);
                     return hasExplicitKey ? await runTask.WaitAsync(cancellationToken) : await runTask;
                 }
@@ -280,42 +360,31 @@ public static class ToolRegistry
         }
     }
 
-    internal static Dictionary<string, JsonElement>? FilterLiteArguments(
-        IDictionary<string, JsonElement>? rawArgs,
-        bool isLite,
-        HashSet<string>? liteAllowed)
+    internal static void ValidateArrayArguments(JsonElement schema, IDictionary<string, JsonElement>? arguments)
     {
-        if (!isLite || liteAllowed is null || rawArgs is not { Count: > 0 })
-            return null;
-        var filtered = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        foreach (var pair in rawArgs)
+        if (arguments is not { Count: > 0 } || !schema.TryGetProperty("properties", out var properties)) return;
+        foreach (var (key, value) in arguments)
         {
-            if (liteAllowed.Contains(pair.Key))
-                filtered[pair.Key] = pair.Value;
+            if (value.ValueKind is JsonValueKind.Array or JsonValueKind.Null ||
+                !properties.TryGetProperty(key, out var property) || !property.TryGetProperty("type", out var type)) continue;
+            bool arrayOnly = type.ValueKind == JsonValueKind.String ? type.ValueEquals("array")
+                : type.ValueKind == JsonValueKind.Array && type.EnumerateArray().Any(t => t.ValueEquals("array"))
+                    && type.EnumerateArray().All(t => t.ValueEquals("array") || t.ValueEquals("null"));
+            if (!arrayOnly) continue;
+            string hint = property.TryGetProperty("description", out var description) ? description.GetString() ?? "" : "";
+            throw new ArgumentException(L.Format("Err_ArrayArgument", key, hint));
         }
-        return filtered;
     }
 
-    internal static Dictionary<string, JsonElement>? PrepareConsoleSessionArguments(
-        IDictionary<string, JsonElement>? rawArgs,
-        ConsoleSessions? sessions,
-        bool isLite)
+    internal static void ValidateConsoleSession(IDictionary<string, JsonElement>? rawArgs, ConsoleSessions? sessions)
     {
         bool missingSessionId = rawArgs is null
             || !rawArgs.TryGetValue("sessionId", out var sidEl)
             || sidEl.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
             || (sidEl.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(sidEl.GetString()));
-        if (!missingSessionId) return null;
+        if (!missingSessionId) return;
 
         var active = sessions?.List() ?? [];
-        if (isLite && active.Length == 1)
-        {
-            var updated = rawArgs is null
-                ? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
-                : new Dictionary<string, JsonElement>(rawArgs, StringComparer.Ordinal);
-            updated["sessionId"] = JsonSerializer.SerializeToElement(active[0].SessionId);
-            return updated;
-        }
         if (active.Length > 0)
         {
             string activeList = string.Join(", ", active.Select(s => s.SessionId.ToString("D")));

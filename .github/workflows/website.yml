@@ -97,9 +97,33 @@ jobs:
         with:
           path: website/dist-pages/
 
+  catalog-consumer:
+    name: 用 MCP 读取官网构建的镜像目录
+    needs: build
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+        with:
+          dotnet-version: '11.0.x'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: website/.node-version
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: exhyperv-website
+          path: website/dist/
+      - shell: pwsh
+        run: |
+          ./src/ExHyperV.Mcp/Build.ps1 -Runtime win-x64
+          node src/ExHyperV.Mcp.Tests/Catalog/check-package.mjs .cache/mcp/win-x64/ExHyperV.Mcp.exe website/dist/api/os
+
   deploy-cloudflare:
     if: github.repository == 'Justsenger/ExHyperV' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/2.0.0') && ((github.event_name == 'workflow_dispatch' && inputs.deploy) || (github.event_name == 'push' && vars.WEBSITE_DEPLOY_ENABLED == 'true'))
-    needs: build
+    needs: [build, catalog-consumer]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -139,7 +163,7 @@ jobs:
 
   deploy-pages:
     if: github.repository == 'Justsenger/ExHyperV' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/2.0.0') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: build
+    needs: [build, catalog-consumer]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

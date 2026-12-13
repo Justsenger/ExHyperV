@@ -28,7 +28,8 @@ public sealed record VmCheckpointCreateResult(
     string? Name,
     DateTime? CreatedDate,
     bool Renamed,
-    string? RenameError);
+    string? RenameError,
+    bool Verified = false);
 
 public sealed record VmCheckpointMutationResult(
     Guid VmId,
@@ -88,10 +89,10 @@ public sealed class VmCheckpointCoordinator
         return ApiResponse<VmCheckpointListResult>.Ok(new(vmId, enabledReply.Data, snapshotCount, nodes));
     }
 
-    public async Task<ApiResponse<VmCheckpointCreateResult>> CreateAsync(Guid vmId, string? name = null)
-        => (await CreateCoreAsync(vmId, name)).Typed;
+    public async Task<ApiResponse<VmCheckpointCreateResult>> CreateAsync(Guid vmId, string? name = null, bool requireUniqueName = false)
+        => (await CreateCoreAsync(vmId, name, requireUniqueName)).Typed;
 
-    private async Task<(ApiResponse<VmCheckpointCreateResult> Typed, ApiResponse? RawFailure)> CreateCoreAsync(Guid vmId, string? name)
+    private async Task<(ApiResponse<VmCheckpointCreateResult> Typed, ApiResponse? RawFailure)> CreateCoreAsync(Guid vmId, string? name, bool requireUniqueName = false)
     {
         if (name is not null)
         {
@@ -108,6 +109,11 @@ public sealed class VmCheckpointCoordinator
             if (!beforeReply.Success)
                 return (PropagateFailure<List<CheckpointNode>, VmCheckpointCreateResult>(beforeReply, L.Get("Cp_NodesQueryFailed")),
                     ToNonGenericFailure(beforeReply, L.Get("Cp_NodesQueryFailed")));
+
+            // Check and create under the same per-VM lock, including calls from other MCP tools.
+            if (requireUniqueName && (beforeReply.Data == null || beforeReply.Data.Any(n =>
+                n.NodeType == CheckpointNodeType.Snapshot && string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase))))
+                throw new ArgumentException(L.Get("Named_Duplicate"));
 
             var beforeIds = new HashSet<string>(
                 (beforeReply.Data ?? []).Where(n => n.NodeType == CheckpointNodeType.Snapshot).Select(n => n.Id),
@@ -145,28 +151,46 @@ public sealed class VmCheckpointCoordinator
 
             var created = newNodes[0];
             bool renamed = false;
+            string? observedName = created.Name;
+            bool verified = !string.IsNullOrEmpty(created.Id);
             string? renameError = null;
             if (!string.IsNullOrEmpty(name) && !string.Equals(created.Name, name, StringComparison.Ordinal))
             {
-                var renameReply = await renameSnapshot(vmId, created, name);
-                if (renameReply.Success)
+                ApiResponse? renameReply;
+                try { renameReply = await renameSnapshot(vmId, created, name); }
+                catch (Exception e) when (e is not OutOfMemoryException) { renameReply = null; }
+                if (renameReply?.Success == true)
                 {
-                    created.Name = name;
-                    renamed = true;
+                    // A successful rename request is not a readback. Preserve the checkpoint ID
+                    // if confirmation fails, so callers can reconcile without creating a second one.
+                    observedName = null;
+                    try
+                    {
+                        var readback = await getCheckpointNodes(vmId);
+                        if (readback.Success)
+                            observedName = readback.Data?.SingleOrDefault(n => n.NodeType == CheckpointNodeType.Snapshot &&
+                                string.Equals(n.Id, created.Id, StringComparison.OrdinalIgnoreCase))?.Name;
+                    }
+                    catch (Exception e) when (e is not OutOfMemoryException) { }
+                    renamed = verified && string.Equals(observedName, name, StringComparison.Ordinal);
+                    verified = renamed;
+                    if (!verified) renameError = L.Get("Named_Verify");
                 }
                 else
                 {
-                    renameError = renameReply.Error ?? L.Get("Cp_RenameFailed");
+                    verified = false;
+                    observedName = null;
+                    renameError = renameReply == null ? L.Get("Named_Verify") : renameReply.Error ?? L.Get("Cp_RenameFailed");
                 }
             }
 
             return (ApiResponse<VmCheckpointCreateResult>.Ok(new(
                 vmId,
                 created.Id,
-                created.Name,
+                observedName,
                 created.CreatedDate,
                 renamed,
-                renameError)), null);
+                renameError, verified)), null);
         }
         finally
         {

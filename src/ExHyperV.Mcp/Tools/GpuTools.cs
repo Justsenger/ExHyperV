@@ -43,6 +43,7 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
         return Snapshot(await operation(session));
     });
 
+    [CoreBinding(typeof(VmGpuService), nameof(VmGpuService.GetVmGpuAssignmentsAsync), typeof(Guid))]
     [McpServerTool(Name = "vm_gpu_assignments", Title = "Get VM GPU Assignments", ReadOnly = true, OpenWorld = false)]
     [Description("Read current GPU-P partition assignments on the target VM.")]
     public Task<CallToolResult> Assignments(Guid vmId) => ToolReply.Run(async () =>
@@ -52,6 +53,7 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
         return ToolReply.From(await gpu.GetVmGpuAssignmentsAsync(valid));
     });
 
+    [CoreBinding(typeof(VmGpuService), nameof(VmGpuService.RemoveGpuPartitionAsync), typeof(Guid), typeof(VmGpuAssignment))]
     [McpServerTool(Name = "vm_gpu_remove", Title = "Remove VM GPU Partition", Destructive = true, OpenWorld = false)]
     [Description("Remove a GPU-P partition assignment from the target VM by adapterId.")]
     public Task<CallToolResult> Remove(Guid vmId,
@@ -158,6 +160,7 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
                 new GpuLinuxBundleSelection(requestId, source, localBundlePath),
                 launch?.AllowedIsoPaths)!), cancellationToken);
 
+    [CoreBinding(typeof(VmGpuService), nameof(VmGpuService.InspectLinuxGpuPvBundleAsync), typeof(string), typeof(CancellationToken))]
     [McpServerTool(Name = "gpu_linux_bundle_inspect", Title = "Inspect Local Linux GPU-PV Bundle", ReadOnly = true, OpenWorld = false)]
     [Description("Validate manifest, architecture, ELF64 binaries, and SHA-256 checksums of a local Linux GPU-PV .zip bundle.")]
     public Task<CallToolResult> InspectLinuxBundle(string bundlePath, CancellationToken cancellationToken = default) =>

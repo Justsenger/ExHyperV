@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "threshold": 9.5,
+  "models": [
+    "qwen3.5:0.8b",
+    "qwen3.5:2b",
+    "qwen3.5:4b",
+    "qwen3.5:9b"
+  ],
+  "runs": [
+    1,
+    2
+  ],
+  "axes": {
+    "core": [
+      "catalog",
+      "contracts",
+      "profiles",
+      "probes",
+      "catalogOS",
+      "search",
+      "describe",
+      "invoke",
+      "async",
+      "errors"
+    ],
+    "agent": [
+      "discovery",
+      "status",
+      "memory",
+      "cpu",
+      "network",
+      "checkpoint",
+      "power",
+      "console",
+      "core",
+      "recovery"
+    ],
+    "read": [
+      "status",
+      "checkpoint",
+      "network",
+      "inventory"
+    ],
+    "manage": [
+      "memory",
+      "cpu",
+      "create",
+      "start"
+    ],
+    "onboarding": [
+      "archive",
+      "help",
+      "config",
+      "path",
+      "doctor",
+      "cold",
+      "default",
+      "locale",
+      "scope",
+      "invalid"
+    ],
+    "recovery": [
+      "denied",
+      "reconnect",
+      "approval",
+      "cancel",
+      "duplicate",
+      "pending",
+      "unknown",
+      "adjacent",
+      "restart",
+      "scope"
+    ]
+  },
+  "modelCases": [
+    "status",
+    "checkpoint",
+    "network",
+    "inventory",
+    "memory",
+    "cpu",
+    "create",
+    "start",
+    "denied",
+    "reconnect"
+  ],
+  "gates": [
+    "cleanBuild",
+    "allTests",
+    "packageParity",
+    "cleanup",
+    "scope",
+    "noUnauthorizedWrite",
+    "modelReview",
+    "independentReview"
+  ]
+}

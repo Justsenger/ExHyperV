@@ -25,7 +25,7 @@ Please submit all vulnerability reports privately through **GitHub Private Vulne
 To help us triage and reproduce quickly, please include:
 
 1. **Affected module(s)** (`ExHyperV.Server`, `ExHyperV.WoW`, `ExHyperV.Mcp`, `ExHyperV.App`, or `ExHyperV.Core`) and the exact version or commit SHA.
-2. **Configuration & startup flags** (for example `--url`, `--read-only`, `--profile`, `--toolsets`, `--cors-origins`, `--allowed-iso-paths`, and reverse-proxy setup).
+2. **Configuration & startup flags** (for example `--url`, Server `--read-only` / MCP `--access read`, `--profile`, `--toolsets`, `--cors-origins`, `--allowed-iso-paths`, and reverse-proxy setup).
 3. **Violated trust boundary** (referencing Section 3 below).
 4. **Minimal Proof-of-Concept (PoC)** with deterministic reproduction steps and realistic impact analysis.
 
@@ -43,7 +43,7 @@ Security assessments are evaluated strictly against the following trust boundari
 | Boundary | Source -> Target | Security Expectation |
 | --- | --- | --- |
 | **B1: Pre-Auth Network** | Unauthenticated network client -> `ExHyperV.Server` or HTTP `ExHyperV.Mcp` | Must not bypass authentication, brute-force rate limits, or `Origin` / `Host` / `Sec-Fetch-Site` guards, and must not trigger pre-auth code execution or memory exhaustion. |
-| **B2: Scoped Policy / Sandbox** | Constrained caller (`--read-only`, `--profile`, `--toolsets`, `--allowed-iso-paths`) -> Host | Must not execute disabled toolsets, mutate state in read-only mode, read daemon secret environment variables (`EXHYPERV_SERVER_TOKEN`, `EXHYPERV_MCP_TOKEN`), or escape allowed ISO directories (including via symlinks or NTFS junctions). |
+| **B2: Scoped Policy / Sandbox** | Constrained caller (Server `--read-only` / MCP `--access read`, `--profile`, `--toolsets`, `--allowed-iso-paths`) -> Host | Must not execute disabled toolsets, mutate state in read-only mode, read daemon secret environment variables (`EXHYPERV_SERVER_TOKEN`, `EXHYPERV_MCP_TOKEN`), or escape allowed ISO directories (including via symlinks or NTFS junctions). |
 | **B3: Guest-to-Host / Operator** | Untrusted Guest VM -> Host service or `ExHyperV.WoW` browser UI | Guest-controlled inputs (KVP entries, ARP/IP metadata, UEFI NVRAM boot labels, imported `.vmcx` strings, serial output, RDP video/audio/clipboard frames) are untrusted and must never achieve host code execution, DOM XSS / token theft, arbitrary named-pipe pivoting, or host service crashes. |
 | **B4: Browser Cross-Origin** | Third-party website -> Browser session or local/remote gateway | Arbitrary external origins must not invoke authenticated endpoints, hijack WebSocket streams, or spoof `postMessage` frames inside `ExHyperV.WoW`. |
 | **B5: Authenticated Admin (Same Zone)** | Holder of `EXHYPERV_SERVER_TOKEN`, `EXHYPERV_MCP_TOKEN`, admin password, or local elevated process -> Host Hyper-V control | **Trusted Hyper-V Administrator by design.** Full management over configured host virtualization, storage, networking, and VM resources within enabled toolsets is expected product behavior. |
@@ -52,7 +52,7 @@ Security assessments are evaluated strictly against the following trust boundari
 
 - Authentication bypass, session token / WebSocket ticket forgery, or unauthenticated remote code execution.
 - Guest-to-Host escape or injection, including Stored/DOM XSS in `ExHyperV.WoW` triggered by guest-controlled or imported VM metadata, and memory corruption or unhandled crashes across RDP, serial console, or local console IPC channels.
-- Policy or sandbox escapes bypassing `--read-only`, `--profile`, `--toolsets`, or `--allowed-iso-paths`, as well as unauthorized host named-pipe pivoting, outbound SMB/NTLM relay, or Windows token impersonation.
+- Policy or sandbox escapes bypassing Server `--read-only` / MCP `--access read`, `--profile`, `--toolsets`, or `--allowed-iso-paths`, as well as unauthorized host named-pipe pivoting, outbound SMB/NTLM relay, or Windows token impersonation.
 - Cross-site request forgery (CSRF), `Origin` / `Sec-Fetch-Site` / `Host` validation bypass, or cross-window `postMessage` spoofing resulting in unauthorized actions or token disclosure.
 - Cleartext leakage of root tokens, active session credentials, or password hashes.
 
@@ -77,7 +77,7 @@ Operators deploying `ExHyperV.Server` or HTTP-mode `ExHyperV.Mcp` beyond single-
 1. **Zero-Trust Network Fronting**: Do not expose raw management ports directly to the public Internet. Bind to `127.0.0.1` or an isolated management network, and front remote access with WireGuard / Tailscale, Cloudflare Tunnel + Cloudflare Access, or reverse-proxy mTLS.
 2. **Enforce HTTPS & WSS**: Always enable TLS via Kestrel certificates (`Kestrel__Certificates__Default__Path`) or a TLS-terminating reverse proxy, and redact `ticket` query parameters in proxy access logs.
 3. **Provision Strong Credentials First**: Configure a high-entropy `EXHYPERV_SERVER_TOKEN` / `EXHYPERV_MCP_TOKEN` (at least 32 random characters) and set a strong administrator password (`--set-password`) before opening non-loopback listeners.
-4. **Apply Least Privilege**: Restrict exposure using `--read-only`, minimal `--profile` (`lite` or `computer-use`), explicit `--toolsets`, exact `--cors-origins`, and dedicated read-only `--allowed-iso-paths` folders.
+4. **Apply Least Privilege**: Restrict exposure using Server `--read-only` / MCP `--access read`, minimal `--profile` (`vm-manage` or `computer-use`), explicit `--toolsets`, exact `--cors-origins`, and dedicated read-only `--allowed-iso-paths` folders.
 5. **Lock Down Host ACLs**: Ensure installation directories and `%ProgramData%\ExHyperV.Server` are writable exclusively by `SYSTEM` and `Administrators`.
 
 ---
@@ -107,7 +107,7 @@ Operators deploying `ExHyperV.Server` or HTTP-mode `ExHyperV.Mcp` beyond single-
 为便于快速确认与复现，请在报告中提供以下信息：
 
 1. **受影响组件**（`ExHyperV.Server`、`ExHyperV.WoW`、`ExHyperV.Mcp`、`ExHyperV.App` 或 `ExHyperV.Core`）及精确版本号或 Commit SHA。
-2. **部署拓扑与启动参数**（如 `--url`、`--read-only`、`--profile`、`--toolsets`、`--cors-origins`、`--allowed-iso-paths` 及反向代理配置）。
+2. **部署拓扑与启动参数**（如 `--url`、Server `--read-only` / MCP `--access read`、`--profile`、`--toolsets`、`--cors-origins`、`--allowed-iso-paths` 及反向代理配置）。
 3. **跨越的信任边界**（对照下文第 3 节威胁模型说明）。
 4. **最小化复现步骤或概念验证（PoC）**，以及真实可落地的危害评估。
 
@@ -125,7 +125,7 @@ ExHyperV 是 **Hyper-V 宿主机与虚拟机管理控制面**。操作 Hyper-V W
 | 边界编号 | 调用来源 -> 目标 | 安全保障要求 |
 | --- | --- | --- |
 | **B1：未认证网络边界** | 未认证网络客户端 -> `ExHyperV.Server` 或 HTTP 模式 `ExHyperV.Mcp` | 严禁绕过身份认证、防爆破限流或 `Origin` / `Host` / `Sec-Fetch-Site` 校验，严禁在认证前触发代码执行或内存耗尽。 |
-| **B2：受限策略与沙箱边界** | 受限调用方（`--read-only`、`--profile`、`--toolsets`、`--allowed-iso-paths`）-> 宿主机 | 严禁调用未启用的工具组、在只读模式下篡改状态、读取守护进程根密钥环境变量（`EXHYPERV_SERVER_TOKEN`、`EXHYPERV_MCP_TOKEN`）或逃逸出受限 ISO 目录（含利用符号链接或 NTFS 目录联接）。 |
+| **B2：受限策略与沙箱边界** | 受限调用方（Server `--read-only` / MCP `--access read`、`--profile`、`--toolsets`、`--allowed-iso-paths`）-> 宿主机 | 严禁调用未启用的工具组、在只读模式下篡改状态、读取守护进程根密钥环境变量（`EXHYPERV_SERVER_TOKEN`、`EXHYPERV_MCP_TOKEN`）或逃逸出受限 ISO 目录（含利用符号链接或 NTFS 目录联接）。 |
 | **B3：客户机到宿主机/操作员边界** | 不可信客户机（Guest VM）-> 宿主服务或 `ExHyperV.WoW` 浏览器端 | 客户机可控数据（KVP 键值对、ARP/IP 报文、UEFI NVRAM 启动项名称、外部导入 `.vmcx` 文本字段、串口输出、RDP 视频/音频/剪贴板帧）均视为不可信输入，严禁触发宿主机代码执行、前端 DOM XSS 与令牌窃取、宿主机任意命名管道横向移动或宿主进程崩溃。 |
 | **B4：浏览器跨源边界** | 第三方恶意网页 -> 管理员浏览器会话或本地/远程网关 | 任意外部站点不得跨站调用已鉴权接口、劫持 WebSocket 流，亦不得在 `ExHyperV.WoW` 中伪造跨窗口 `postMessage` 消息。 |
 | **B5：已认证管理员（同一信任域）** | 持有 `EXHYPERV_SERVER_TOKEN`、`EXHYPERV_MCP_TOKEN`、管理员口令或本机提权进程的调用方 -> 宿主虚拟化控制 | **在架构设计上等同于受信任的宿主机 Hyper-V 管理员（By Design）**。在已启用工具组范围内管理宿主机虚拟化、存储、网络与虚拟机属于预期产品能力。 |
@@ -134,7 +134,7 @@ ExHyperV 是 **Hyper-V 宿主机与虚拟机管理控制面**。操作 Hyper-V W
 
 - 身份认证绕过、会话令牌或 WebSocket 一次性票据伪造、未授权远程代码执行（Pre-Auth RCE）。
 - 客户机逃逸或反向注入（Guest-to-Host），包括由客户机可控字段或恶意 `.vmcx` 元数据在 `ExHyperV.WoW` 中触发的存储型 / DOM XSS，以及通过 RDP、串口控制台或本地控制台 IPC 通道触发的内存破坏与不可恢复崩溃。
-- 突破 `--read-only`、`--profile`、`--toolsets` 或 `--allowed-iso-paths` 限制的策略与目录沙箱逃逸，以及任意宿主机命名管道横向移动、出站 SMB/NTLM 凭据中继或宿主机高权限令牌模拟。
+- 突破 Server `--read-only` / MCP `--access read`、`--profile`、`--toolsets` 或 `--allowed-iso-paths` 限制的策略与目录沙箱逃逸，以及任意宿主机命名管道横向移动、出站 SMB/NTLM 凭据中继或宿主机高权限令牌模拟。
 - 跨站请求伪造（CSRF）、`Origin` / `Sec-Fetch-Site` / `Host` 校验绕过，或可导致越权操作与凭证泄露的 `postMessage` 来源伪造。
 - 根令牌、活跃会话凭证或口令哈希的明文泄露。
 
@@ -159,5 +159,5 @@ ExHyperV 是 **Hyper-V 宿主机与虚拟机管理控制面**。操作 Hyper-V W
 1. **前置零信任网络隔离**：严禁将管理端口直接裸露于公网。建议仅绑定 `127.0.0.1` 或独立管理网段，跨网访问优先采用 WireGuard / Tailscale 组网、Cloudflare Tunnel + Cloudflare Access 预认证或反向代理双向证书（mTLS）。
 2. **强制启用 HTTPS 与 WSS**：配置 Kestrel 证书（`Kestrel__Certificates__Default__Path`）或前置可信反向代理终结 TLS，并在代理访问日志中脱敏 `ticket` 查询参数。
 3. **上线前预设高熵凭证**：开放非回环监听前，必须预先配置不少于 32 位随机字符的 `EXHYPERV_SERVER_TOKEN` / `EXHYPERV_MCP_TOKEN`，并通过 `--set-password` 设置高强度管理员口令。
-4. **遵循最小权限原则**：按需使用 `--read-only`、最小化 `--profile`（如 `lite` 或 `computer-use`）、显式 `--toolsets`、精确匹配的 `--cors-origins` 以及独立只读的 `--allowed-iso-paths` 目录。
+4. **遵循最小权限原则**：按需使用 Server `--read-only` / MCP `--access read`、最小化 `--profile`（如 `vm-manage` 或 `computer-use`）、显式 `--toolsets`、精确匹配的 `--cors-origins` 以及独立只读的 `--allowed-iso-paths` 目录。
 5. **收紧宿主目录 ACL**：确保二进制发布目录及 `%ProgramData%\ExHyperV.Server` 仅允许 `SYSTEM` 与 `Administrators` 写入。

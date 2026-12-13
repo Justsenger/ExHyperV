@@ -3,6 +3,7 @@ using System.Reflection;
 using ExHyperV.Mcp.Localization;
 using Microsoft.Extensions.AI;
 using ModelContextProtocol.Server;
+using ModelContextProtocol.Protocol;
 
 namespace ExHyperV.Mcp.Hosting;
 
@@ -36,16 +37,36 @@ public sealed class McpPrompts
         [Description("Target virtual machine GUID.")] string vmId) =>
         new(ChatRole.User, L.Format("Prompt_gpu_pv_setup_Body", vmId));
 
-    public static IReadOnlyList<McpServerPrompt> Create()
+    internal static bool ReferencesAvailable(string text, IReadOnlySet<string> names) =>
+        System.Text.RegularExpressions.Regex.Matches(text, @"(?<![a-z0-9_])(?:vm|console|gpu|host|core|server|os)_[a-z0-9_]+")
+            .All(m => names.Contains(m.Value));
+
+    private sealed class DiscoveryPrompt(McpServerPrompt inner) : McpServerPrompt
+    {
+        public override Prompt ProtocolPrompt => inner.ProtocolPrompt;
+        public override IReadOnlyList<object> Metadata => inner.Metadata;
+
+        public override async ValueTask<GetPromptResult> GetAsync(RequestContext<GetPromptRequestParams> request,
+            CancellationToken cancellationToken = default)
+        {
+            var result = await inner.GetAsync(request, cancellationToken);
+            if (result.Messages.FirstOrDefault()?.Content is TextContentBlock text)
+                text.Text = L.Get("Access_Workflow") + "\n" + text.Text;
+            return result;
+        }
+    }
+
+    public static IReadOnlyList<McpServerPrompt> Create(IReadOnlySet<string>? tools = null, bool discover = false)
     {
         return typeof(McpPrompts)
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Where(m => m.GetCustomAttribute<McpServerPromptAttribute>() is not null)
+            .Where(m => tools == null || ReferencesAvailable(L.Get($"Prompt_{m.GetCustomAttribute<McpServerPromptAttribute>()!.Name}_Body"), tools))
             .Select(method =>
             {
                 var attr = method.GetCustomAttribute<McpServerPromptAttribute>()!;
                 string promptName = attr.Name ?? method.Name;
-                var prompt = McpServerPrompt.Create(method);
+                var prompt = McpServerPrompt.Create(method, options: new() { SerializerOptions = McpJson.Protocol });
                 prompt.ProtocolPrompt.Description = L.TryGet($"Prompt_{promptName}_Desc") ?? prompt.ProtocolPrompt.Description;
                 if (prompt.ProtocolPrompt.Arguments is { } args)
                 {
@@ -55,7 +76,7 @@ public sealed class McpPrompts
                             arg.Description = localizedArg;
                     }
                 }
-                return prompt;
+                return discover ? new DiscoveryPrompt(prompt) : prompt;
             })
             .ToArray();
     }

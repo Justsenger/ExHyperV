@@ -29,10 +29,10 @@ public sealed class SecurityAndRecognitionTests
     [DataRow("--vm-allowlist")]
     public void ValueOptionsDoNotConsumeReadOnlySwitch(string option)
     {
-        var error = Assert.Throws<ArgumentException>(() => McpLaunchOptions.Parse([option, "--read-only"]));
+        var error = Assert.Throws<ArgumentException>(() => McpLaunchOptions.Parse([option, "--access"]));
         Assert.AreEqual(L.Format("Err_MissingArgValue", option), error.Message);
 
-        var launch = McpLaunchOptions.Parse(["--allowed-iso-paths", @".\iso-share", "--vm-allowlist", "lab-*", "--read-only"]);
+        var launch = McpLaunchOptions.Parse(["--allowed-iso-paths", @".\iso-share", "--vm-allowlist", "lab-*", "--access", "read"]);
         Assert.IsTrue(launch.ReadOnly);
         Assert.AreEqual(Path.GetFullPath(@".\iso-share"), launch.AllowedIsoPaths!.Single());
         Assert.AreEqual("lab-*", launch.VmAllowlist!.Single());
@@ -302,7 +302,7 @@ public sealed class SecurityAndRecognitionTests
         var codec = new ApiCodec(catalog, objects);
         var api = new ApiTools(catalog, objects, codec,
             new ApiExecution(catalog, objects, codec, Microsoft.Extensions.Logging.Abstractions.NullLogger<ApiExecution>.Instance),
-            new ApiPolicy(catalog, McpLaunchOptions.Parse([])));
+            new ApiPolicy(catalog, McpLaunchOptions.Parse(["--access", "manage", "--loading", "all", "--profile", "full"])));
         var property = typeof(VmImportArchiveOptions).GetProperty(nameof(VmImportArchiveOptions.Password))!;
         var reply = ToolReply.Normalize(await api.Get(ApiCatalog.Id(property), objects.Add(new VmImportArchiveOptions { Password = "private" })));
         string redacted = ExHyperV.Mcp.Localization.L.Get("Codec_RedactedSecret");
@@ -324,7 +324,7 @@ public sealed class SecurityAndRecognitionTests
             Assert.Throws<UnauthorizedAccessException>(() => LocalFilePaths.ValidateIsoSource(path, [root]));
         var catalog = new ApiCatalog();
         var policy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--allowed-iso-paths", root]));
-        var unrestricted = new ApiPolicy(catalog, McpLaunchOptions.Parse([]));
+        var unrestricted = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--access", "manage", "--loading", "all", "--profile", "full"]));
         foreach (var method in new System.Reflection.MethodInfo[] { typeof(VmStorageService).GetMethod(nameof(VmStorageService.ModifyDvdDrivePathAsync))!,
             typeof(VmStorageService).GetMethod(nameof(VmStorageService.AddDriveAsync))!,
             typeof(VmStorageService).GetMethod(nameof(VmStorageService.ModifyHardDrivePathAsync))!,
@@ -1041,7 +1041,7 @@ public sealed class SecurityAndRecognitionTests
         Directory.CreateDirectory(tempRoot);
         try
         {
-            // 1. --read-only server_task_release refuses to delete another exited process's task file.
+            // 1. --access read server_task_release refuses to delete another exited process's task file.
             string tasksDir = Path.Combine(tempRoot, "tasks");
             string otherTaskId;
             using (var exitedProcessStore = new PersistentTaskStore(tasksDir))
@@ -1053,11 +1053,11 @@ public sealed class SecurityAndRecognitionTests
 
             using var journal = new InvocationJournal(Path.Combine(tempRoot, "journal"));
             using var readOnlyStore = new PersistentTaskStore(tasksDir);
-            var serverTools = new ServerAndHostTools(McpLaunchOptions.Parse(["--read-only"]), journal, readOnlyStore);
+            var serverTools = new ServerAndHostTools(McpLaunchOptions.Parse(["--access", "read"]), journal, readOnlyStore);
             Assert.Throws<UnauthorizedAccessException>(() => serverTools.ReleaseTask(otherTaskId, verified: true));
             Assert.IsTrue(File.Exists(Path.Combine(tasksDir, otherTaskId + ".json")));
 
-            // 2. console_serial_read(clear: true) is blocked in --read-only mode while clear: false succeeds.
+            // 2. console_serial_read(clear: true) is blocked in --access read mode while clear: false succeeds.
             var objects = new ApiObjects();
             var (clientStream, vmStream) = LoopbackDuplexStream.CreatePair();
             var serialSessions = new SerialConsoleSessions(
@@ -1065,7 +1065,7 @@ public sealed class SecurityAndRecognitionTests
                 _ => Task.FromResult(ApiResponse<List<VmSerialPort>>.Ok([new VmSerialPort { PortNumber = 1, Name = "COM 1", PipePath = @"\\.\pipe\ro-com1" }])),
                 (_, _, _) => Task.FromResult<Stream>(clientStream));
             var serialSession = await serialSessions.ConnectAsync(Guid.NewGuid(), 1, null, 1000, CancellationToken.None);
-            var roSerialTools = new ConsoleSerialTools(serialSessions, static () => { }, launch: McpLaunchOptions.Parse(["--read-only"]));
+            var roSerialTools = new ConsoleSerialTools(serialSessions, static () => { }, launch: McpLaunchOptions.Parse(["--access", "read"]));
             var blockedClear = ToolReply.Normalize(await roSerialTools.Read(serialSession.SerialSessionId, clear: true));
             Assert.IsTrue(blockedClear.IsError == true);
             Assert.AreEqual("AccessDenied", blockedClear.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
@@ -1101,7 +1101,7 @@ public sealed class SecurityAndRecognitionTests
 
             var catalog = new ApiCatalog();
             var codec = new ApiCodec(catalog, objects);
-            var apiTools = new ApiTools(catalog, objects, codec, new ApiExecution(catalog, objects, codec, NullLogger<ApiExecution>.Instance), new ApiPolicy(catalog, McpLaunchOptions.Parse([])));
+            var apiTools = new ApiTools(catalog, objects, codec, new ApiExecution(catalog, objects, codec, NullLogger<ApiExecution>.Instance), new ApiPolicy(catalog, McpLaunchOptions.Parse(["--access", "manage", "--loading", "all", "--profile", "full"])));
 
             var releaseConsole = ToolReply.Normalize(await apiTools.Release(consoleSession.SessionId));
             Assert.IsTrue(releaseConsole.IsError == true);
