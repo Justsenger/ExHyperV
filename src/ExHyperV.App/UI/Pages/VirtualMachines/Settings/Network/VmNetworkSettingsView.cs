@@ -130,11 +130,11 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         switchModes.Clear();
         switches = data.Switches;
         iovCapacities = data.Capacities;
-        // IP enrichment and policy editors mutate their adapters. Keep the cached configuration pristine.
-        adapters = data.Devices.Items.Select(adapter => adapter.Clone()).ToArray();
         generation = data.Devices.Context.Generation;
         power = powerDuringLoad ?? data.Devices.Context.State;
+        var previous = running && power == VmState.Running ? adapters : [];
         running = power == VmState.Running;
+        adapters = data.Devices.Items.Select(adapter => VmNetworkAddressRefresh.ForDisplay(adapter, previous)).ToArray();
         loadedSnapshot = true;
         ipRead = IpReadState.Pending;
         var current = adapters.FirstOrDefault(a => a.DeviceId == editing);
@@ -225,7 +225,8 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
     {
         // FillDynamicIpsAsync mutates its input. Publish results only for the current boot and snapshot.
         int version = ++ipReadVersion;
-        var connected = snapshot.Where(a => a.IsConnected).Select(a => (Adapter: a, Read: a.Clone())).ToArray();
+        var connected = snapshot.Where(a => a.IsConnected)
+            .Select(a => (Adapter: a, Read: VmNetworkAddressRefresh.ForLookup(a))).ToArray();
         string? error = null;
         try
         {
@@ -235,7 +236,8 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         catch (OperationCanceledException) when (IsStopped) { return; }
         catch (Exception ex) { error = CoreMessageResolver.ResolveException(ex); }
         if (IsStopped || !ReferenceEquals(snapshot, adapters) || ipRead != IpReadState.Reading || version != ipReadVersion) return;
-        foreach (var (adapter, read) in connected) adapter.IpAddresses = read.IpAddresses;
+        foreach (var (adapter, read) in connected)
+            VmNetworkAddressRefresh.Publish(adapter, read, success: error == null);
         ipRead = IpReadState.Finished;
         if (error != null) ShowInformation(L10n.Get("Net_IpQueryIncomplete") + "\n" + error);
         if (policy == null && !adding)
@@ -437,7 +439,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             void Update()
             {
                 bool readingIps = ipRead == IpReadState.Reading;
-                var ips = running && adapter.IsConnected && !readingIps
+                var ips = running && adapter.IsConnected
                     ? adapter.IpAddresses.Where(s => IPAddress.TryParse(s, out var ip) && ip.AddressFamily == family).ToArray()
                     : [];
                 string value = ips.Length == 0 ? (readingIps && adapter.IsConnected ? L10n.Get("Net_Querying") : L10n.Get("Common_NotRetrieved"))

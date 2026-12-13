@@ -184,6 +184,64 @@ public sealed class NetworkPolicyTests
     }
 
     [TestMethod]
+    public void AddressRefreshKeepsBothFamiliesVisibleWithoutSeedingTheNextGuestQuery()
+    {
+        var config = new VmNetworkAdapter
+        {
+            Id = $@"Microsoft:{Guid.NewGuid()}\{Guid.NewGuid()}", SwitchId = Guid.NewGuid(),
+            IsConnected = true, MacAddress = "00:15:5D:01:2A:01", VlanMode = VlanOperationMode.Off
+        };
+        var previous = config.Clone();
+        previous.IpAddresses = ["192.0.2.1", "fe80::1"];
+        var card = VmNetworkAddressRefresh.ForDisplay(config, [previous]);
+        var read = VmNetworkAddressRefresh.ForLookup(card);
+        Assert.IsEmpty(read.IpAddresses);
+        Assert.IsEmpty(config.IpAddresses);
+        Assert.AreNotSame(previous.IpAddresses, card.IpAddresses);
+        CollectionAssert.AreEqual(previous.IpAddresses, card.IpAddresses);
+
+        VmNetworkAddressRefresh.Publish(card, read, success: false);
+        CollectionAssert.AreEqual(previous.IpAddresses, card.IpAddresses);
+        read.IpAddresses = ["192.0.2.2"];
+        VmNetworkAddressRefresh.Publish(card, read, success: true);
+        CollectionAssert.AreEqual(new[] { "192.0.2.2" }, card.IpAddresses);
+        VmNetworkAddressRefresh.Publish(card, VmNetworkAddressRefresh.ForLookup(card), success: true);
+        Assert.IsEmpty(card.IpAddresses);
+        Assert.IsEmpty(config.IpAddresses);
+    }
+
+    [TestMethod]
+    public void AddressRefreshNeverBorrowsFromAnotherAdapterOrNetwork()
+    {
+        var config = new VmNetworkAdapter
+        {
+            Id = $@"Microsoft:{Guid.NewGuid()}\{Guid.NewGuid()}", SwitchId = Guid.NewGuid(), IsConnected = true,
+            MacAddress = "00:15:5D:01:2A:01", VlanMode = VlanOperationMode.Access, AccessVlanId = 20
+        };
+        var previous = config.Clone();
+        previous.IpAddresses = ["192.0.2.1"];
+        var other = config.Clone();
+        other.Id = $@"Microsoft:{Guid.NewGuid()}\{Guid.NewGuid()}";
+        other.IpAddresses = ["192.0.2.2"];
+        CollectionAssert.AreEqual(previous.IpAddresses, VmNetworkAddressRefresh.ForDisplay(config, [other, previous]).IpAddresses);
+        Assert.IsEmpty(VmNetworkAddressRefresh.ForDisplay(config, [other]).IpAddresses);
+        Assert.IsEmpty(VmNetworkAddressRefresh.ForDisplay(config, []).IpAddresses);
+
+        void CheckChange(Action<VmNetworkAdapter> change)
+        {
+            var next = config.Clone();
+            change(next);
+            Assert.IsEmpty(VmNetworkAddressRefresh.ForDisplay(next, [previous]).IpAddresses);
+        }
+        CheckChange(a => a.IsConnected = false);
+        CheckChange(a => a.SwitchId = Guid.NewGuid());
+        CheckChange(a => a.MacAddress = "00:15:5D:01:2A:02");
+        CheckChange(a => a.AccessVlanId = 21);
+        previous.IsConnected = false;
+        Assert.IsEmpty(VmNetworkAddressRefresh.ForDisplay(config, [previous]).IpAddresses);
+    }
+
+    [TestMethod]
     public void CardExpansionRestoresEachVmIncludingAllCollapsedAndNewlyAdded()
     {
         var cache = new VmNetworkCardExpansion();

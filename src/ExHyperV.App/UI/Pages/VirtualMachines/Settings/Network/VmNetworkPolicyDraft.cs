@@ -20,6 +20,47 @@ internal sealed class VmNetworkCardExpansion
     internal void ExpandNew(Guid vmId, Guid deviceId) => expandedByVm[vmId] = [deviceId];
 }
 
+internal static class VmNetworkAddressRefresh
+{
+    // The settings cache contains configuration only. Keep the last sample on the same live connection.
+    internal static VmNetworkAdapter ForDisplay(VmNetworkAdapter source, IReadOnlyList<VmNetworkAdapter> previous)
+    {
+        var adapter = source.Clone();
+        if (!adapter.IsConnected || adapter.DeviceId == Guid.Empty || adapter.SwitchId == null ||
+            !adapter.HasReportedMac || string.IsNullOrEmpty(adapter.MacAddress) || adapter.IpAddresses.Count != 0) return adapter;
+
+        var last = previous.FirstOrDefault(a => a.DeviceId == adapter.DeviceId);
+        if (last is { IsConnected: true, HasReportedMac: true } && last.SwitchId == adapter.SwitchId &&
+            string.Equals(last.MacAddress, adapter.MacAddress, StringComparison.OrdinalIgnoreCase) && SameVlan(last, adapter))
+            adapter.IpAddresses = [.. last.IpAddresses];
+        return adapter;
+    }
+
+    private static bool SameVlan(VmNetworkAdapter a, VmNetworkAdapter b) => a.VlanMode == b.VlanMode && a.VlanMode switch
+    {
+        VlanOperationMode.Off => true,
+        VlanOperationMode.Access => a.AccessVlanId == b.AccessVlanId,
+        VlanOperationMode.Trunk => a.NativeVlanId == b.NativeVlanId && a.TrunkAllowedVlanIds.SequenceEqual(b.TrunkAllowedVlanIds),
+        VlanOperationMode.Private => a.PvlanMode == b.PvlanMode && a.PvlanPrimaryId == b.PvlanPrimaryId &&
+            a.PvlanSecondaryId == b.PvlanSecondaryId && a.PvlanSecondaryIds.SequenceEqual(b.PvlanSecondaryIds),
+        _ => false
+    };
+
+    internal static VmNetworkAdapter ForLookup(VmNetworkAdapter adapter)
+    {
+        // Core treats prefilled addresses as a fresh guest report and skips the guest query.
+        var read = adapter.Clone();
+        read.IpAddresses.Clear();
+        return read;
+    }
+
+    internal static void Publish(VmNetworkAdapter adapter, VmNetworkAdapter read, bool success)
+    {
+        // A successful empty result removes the addresses. A failed lookup can still return partial data.
+        if (success || read.IpAddresses.Count > 0) adapter.IpAddresses = read.IpAddresses;
+    }
+}
+
 // Keep text edits (including temporarily invalid input) separate from the queried adapter.
 internal sealed class VmNetworkPolicyDraft
 {
