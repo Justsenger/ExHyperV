@@ -1719,6 +1719,15 @@
       ],
       "group": "console"
     },
+    "ExHyperV.Services.ConsoleEnhancedQuality": {
+      "title": "增强会话画质偏好",
+      "role": "contract",
+      "path": [
+        "业务层面",
+        "连接"
+      ],
+      "group": "console"
+    },
     "ExHyperV.Services.ConsoleConnectionState": {
       "title": "连接状态",
       "role": "contract",
@@ -9534,6 +9543,39 @@
     },
     "F:ExHyperV.Services.ConsoleCapabilities.AudioInput": {
       "title": "AudioInput",
+      "paths": [
+        [
+          "业务层面",
+          "连接"
+        ]
+      ],
+      "group": "console",
+      "readOnly": false
+    },
+    "F:ExHyperV.Services.ConsoleEnhancedQuality.Balanced": {
+      "title": "Balanced",
+      "paths": [
+        [
+          "业务层面",
+          "连接"
+        ]
+      ],
+      "group": "console",
+      "readOnly": false
+    },
+    "F:ExHyperV.Services.ConsoleEnhancedQuality.FrameRate": {
+      "title": "FrameRate",
+      "paths": [
+        [
+          "业务层面",
+          "连接"
+        ]
+      ],
+      "group": "console",
+      "readOnly": false
+    },
+    "F:ExHyperV.Services.ConsoleEnhancedQuality.Quality": {
+      "title": "Quality",
       "paths": [
         [
           "业务层面",
@@ -29035,6 +29077,17 @@
     },
     "P:ExHyperV.Services.ConsoleConnectionOptions.RedirectAudioOutput": {
       "title": "声音输出重定向",
+      "paths": [
+        [
+          "业务层面",
+          "连接"
+        ]
+      ],
+      "group": "console",
+      "readOnly": false
+    },
+    "P:ExHyperV.Services.ConsoleConnectionOptions.EnhancedQuality": {
+      "title": "增强会话画质偏好",
       "paths": [
         [
           "业务层面",

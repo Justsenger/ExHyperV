@@ -94,6 +94,7 @@ static BOOL input_valid(UINT32 kind,const BYTE* b,UINT32 n) {
     case 8:return n==4&&get32(b)<=1u;
     case 9:return n==4&&get16(b)!=0&&b[2]<=1&&b[3]==0;
     case 10:{if(n!=8)return FALSE;UINT16 buttons=get16(b+4);INT16 wheel=(INT16)get16(b+6);return !(buttons&~15)&&((buttons&7)==0||(buttons&7)==1||(buttons&7)==2||(buttons&7)==4)&&buttons!=8&&(!wheel||buttons==0)&&wheel>=-255&&wheel<=255;}
+    case 20:case 21:case 22:case 23:return console_rail_input_valid(kind,b,n);
     default:return FALSE;
     }
 }
@@ -127,7 +128,8 @@ int EXHV_CALL exhv_send(void* handle,UINT32 kind,const BYTE* b,UINT32 n) {
     if(kind==10&&(!c->enhanced||!freerdp_settings_get_bool(c->common.context.settings,FreeRDP_HasRelativeMouseEvent)))return 0;
     if(kind==2){EnterCriticalSection(&c->outputGate);BOOL inside=get16(b)<c->frameWidth&&get16(b+2)<c->frameHeight;LeaveCriticalSection(&c->outputGate);if(!inside)return 0;}
     if(kind==3&&(!c->enhanced||!InterlockedCompareExchange(&c->resizeReady,0,0)))return 0;
-    if(kind==4||kind>=11){
+    if(kind>=20&&kind<=23&&(!c->railMode||!InterlockedCompareExchange(&c->railReady,0,0)))return 0;
+    if(kind==4||(kind>=11&&kind<=14)){
         EnterCriticalSection(&c->clipGate);
         BOOL ready=c->enhanced&&c->clipReady&&(kind==4||(c->fileCaps&CB_STREAM_FILECLIP_ENABLED));
         if(kind==14)ready=ready&&console_clip_can_paste(c,get32(b));
@@ -201,7 +203,8 @@ static BOOL process_input(ConsoleContext* c) {
             }
             LeaveCriticalSection(&c->clipGate);
         }
-        else if(entry.kind>=11){console_file_input(c,entry.kind,b,entry.size,entry.revision);}
+        else if(entry.kind>=11&&entry.kind<=14){console_file_input(c,entry.kind,b,entry.size,entry.revision);}
+        else if(entry.kind>=20&&entry.kind<=23){ok=console_rail_process_input(c,entry.kind,b,entry.size);}
         else if(entry.kind==5){ok=freerdp_input_send_focus_in_event(ctx->input,(UINT16)get32(b));}
         else if(entry.kind==6){ok=freerdp_input_send_keyboard_pause_event(ctx->input);}
         else if(entry.kind==9){
@@ -258,13 +261,38 @@ static BOOL save_session_info(rdpContext* ctx,UINT32 type,const void* data){
     if(result&&type<=2){InterlockedExchange(&c->loginComplete,TRUE);notify_login(c);}
     return result;
 }
+// MS-RDPBCGR TS_LOGON_ERRORS_INFO. For LOGON_MSG_* notifications 'data' is a
+// session ID, not a password result. Never turn session contention into a retry.
+static UINT32 rail_logon_failure(UINT32 data,UINT32 type){
+    if(type==ERROR_CODE_ACCESS_DENIED)return FREERDP_ERROR_CONNECT_ACCESS_DENIED;
+    if(type==LOGON_MSG_NO_PERMISSION)return FREERDP_ERROR_CONNECT_LOGON_TYPE_NOT_GRANTED;
+    if(type>=LOGON_MSG_SESSION_BUSY_OPTIONS)return 0;
+    switch(data){
+    case LOGON_FAILED_BAD_PASSWORD:return FREERDP_ERROR_CONNECT_LOGON_FAILURE;
+    case LOGON_FAILED_UPDATE_PASSWORD:return FREERDP_ERROR_CONNECT_PASSWORD_MUST_CHANGE;
+    case LOGON_FAILED_OTHER:return FREERDP_ERROR_CONNECT_ACCOUNT_RESTRICTION;
+    default:return 0;
+    }
+}
+static int rail_logon_error(freerdp* instance,UINT32 data,UINT32 type){
+    ConsoleContext* c=instance?(ConsoleContext*)instance->context:NULL;
+    if(!c||!c->railMode||InterlockedCompareExchange(&c->loginComplete,0,0)||
+       InterlockedCompareExchange(&c->railReady,0,0))return 1;
+    UINT32 error=rail_logon_failure(data,type);
+    if(!error)return 1;
+    // End this attempt before the desktop host opens a fresh native prompt.
+    console_fail(c,error);
+    return -1;
+}
 static void channel_connected(void* context,const ChannelConnectedEventArgs* e){ConsoleContext* c=context;if(strcmp(e->name,DISP_DVC_CHANNEL_NAME)==0){EnterCriticalSection(&c->displayGate);c->disp=e->pInterface;InterlockedExchange(&c->resizeReady,TRUE);LeaveCriticalSection(&c->displayGate);}
     if(c->enhanced&&strcmp(e->name,CLIPRDR_SVC_CHANNEL_NAME)==0)console_clip_connect(c,e->pInterface);
+    if(c->railMode&&strcmp(e->name,RAIL_SVC_CHANNEL_NAME)==0){console_rail_connect(c,(RailClientContext*)e->pInterface);return;}
     if(c->gfx&&strcmp(e->name,RDPGFX_DVC_CHANNEL_NAME)==0){console_gfx_connect(c,(RdpgfxClientContext*)e->pInterface);return;}
     freerdp_client_OnChannelConnectedEventHandler(&c->common,e);
 }
 static void channel_disconnected(void* context,const ChannelDisconnectedEventArgs* e){ConsoleContext* c=context;if(strcmp(e->name,DISP_DVC_CHANNEL_NAME)==0){EnterCriticalSection(&c->displayGate);c->disp=NULL;InterlockedExchange(&c->resizeReady,FALSE);LeaveCriticalSection(&c->displayGate);}
     if(strcmp(e->name,CLIPRDR_SVC_CHANNEL_NAME)==0)console_clip_disconnect(c);
+    if(c->railMode&&strcmp(e->name,RAIL_SVC_CHANNEL_NAME)==0){console_rail_disconnect(c,(RailClientContext*)e->pInterface);return;}
     if(c->gfx&&strcmp(e->name,RDPGFX_DVC_CHANNEL_NAME)==0){console_gfx_disconnect(c,(RdpgfxClientContext*)e->pInterface);return;}
     freerdp_client_OnChannelDisconnectedEventHandler(&c->common,e);
 }
@@ -274,6 +302,7 @@ static BOOL pre_connect(freerdp* i){
 static BOOL post_connect(freerdp* i){
     if(!vmms_peer(TRUE)||!gdi_init(i,PIXEL_FORMAT_BGRA32))return FALSE;
     i->context->update->BeginPaint=begin_paint;i->context->update->EndPaint=end_paint;i->context->update->DesktopResize=desktop_resize;
+    console_rail_register_window_orders((ConsoleContext*)i->context,i->context);
     register_pointer(i->context);return TRUE;
 }
 static void post_disconnect(freerdp* i){ConsoleContext* c=(ConsoleContext*)i->context;InterlockedExchange(&c->connected,FALSE);console_audio_disconnect(c);gdi_free(i);}
@@ -347,12 +376,16 @@ static BOOL local_product_id(char* result,size_t capacity){
     if(RegGetValueW(HKEY_LOCAL_MACHINE,L"SYSTEM\\CurrentControlSet\\Control\\Terminal Server",L"InstanceID",RRF_RT_REG_SZ,NULL,value,&bytes)!=ERROR_SUCCESS||bytes!=sizeof(value)||value[31]!=0||wcslen(value)!=31)return FALSE;
     return WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,value,-1,result,(int)capacity,NULL,NULL)>0;
 }
-void* EXHV_CALL exhv_create(const char* id,UINT32 enhanced,UINT32 w,UINT32 h,UINT32 scale,UINT32 timeout,exhv_callback callback,void* user){
+static void* create_connection(const char* id,UINT32 enhanced,UINT32 w,UINT32 h,UINT32 scale,UINT32 timeout,
+    BOOL railMode,const char* domain,const char* username,const char* password,const char* program,const char* arguments,
+    exhv_callback callback,void* user){
     BOOL isEnhanced=(enhanced&EXHV_SESSION_ENHANCED)!=0;
     BOOL allowClipboard=isEnhanced&&(enhanced&EXHV_SESSION_NO_CLIPBOARD)==0;
     BOOL allowAudioOutput=isEnhanced&&(enhanced&EXHV_SESSION_NO_AUDIO_OUTPUT)==0;
     BOOL allowAudioInput=isEnhanced&&(enhanced&EXHV_SESSION_NO_AUDIO_INPUT)==0;
-    if(!valid_guid(id)||(enhanced&~EXHV_SESSION_MASK)||(!isEnhanced&&enhanced!=0u)||!dimensions(w,h)||scale<100||scale>500||!timeout||timeout>120000||!callback||!InitOnceExecuteOnce(&initializeOnce,initialize_library,NULL,NULL))return NULL;
+    UINT32 qualityMode=(enhanced&EXHV_SESSION_QUALITY_MASK)>>EXHV_SESSION_QUALITY_SHIFT;
+    if(railMode&&!isEnhanced)return NULL;
+    if(!valid_guid(id)||(enhanced&~EXHV_SESSION_MASK)||qualityMode>2u||(!isEnhanced&&enhanced!=0u)||!dimensions(w,h)||scale<100||scale>500||!timeout||timeout>120000||!callback||!InitOnceExecuteOnce(&initializeOnce,initialize_library,NULL,NULL))return NULL;
     // The CLI client_context_new helper overwrites the process addin provider
     // on every call. Use the core allocator so concurrent console creation can
     // never replace our FBR provider while another connection loads its DVCs.
@@ -360,8 +393,8 @@ void* EXHV_CALL exhv_create(const char* id,UINT32 enhanced,UINT32 w,UINT32 h,UIN
     instance->ContextSize=sizeof(ConsoleContext);instance->ContextNew=client_new;
     if(!freerdp_context_new(instance)){freerdp_free(instance);return NULL;}
     rdpContext* ctx=instance->context;ConsoleContext* c=(ConsoleContext*)ctx;
-    c->callback=callback;c->user=user;c->enhanced=isEnhanced;c->stop=CreateEventW(NULL,TRUE,FALSE,NULL);c->outputReady=CreateEventW(NULL,FALSE,FALSE,NULL);c->inputReady=CreateEventW(NULL,FALSE,FALSE,NULL);
-    InitializeCriticalSection(&c->outputGate);InitializeCriticalSection(&c->inputGate);InitializeCriticalSection(&c->clipGate);InitializeCriticalSection(&c->displayGate);console_audio_init(c);
+    c->callback=callback;c->user=user;c->enhanced=isEnhanced;c->railMode=railMode;c->stop=CreateEventW(NULL,TRUE,FALSE,NULL);c->outputReady=CreateEventW(NULL,FALSE,FALSE,NULL);c->inputReady=CreateEventW(NULL,FALSE,FALSE,NULL);
+    InitializeCriticalSection(&c->outputGate);InitializeCriticalSection(&c->inputGate);InitializeCriticalSection(&c->clipGate);InitializeCriticalSection(&c->displayGate);InitializeCriticalSection(&c->railGate);console_audio_init(c);
     if(!console_frames_init(c)){exhv_destroy(c);return NULL;}
     char pcb[80];snprintf(pcb,sizeof(pcb),"%s%s",id,isEnhanced?";EnhancedMode=1":"");rdpSettings* s=ctx->settings;BOOL ok=TRUE;
 #define SET_BOOL(k,v) ok=freerdp_settings_set_bool(s,FreeRDP_##k,v)&&ok
@@ -373,29 +406,53 @@ void* EXHV_CALL exhv_create(const char* id,UINT32 enhanced,UINT32 w,UINT32 h,UIN
     char productId[128];if(local_product_id(productId,sizeof(productId)))SET_STR(ClientProductId,productId);else ok=FALSE;
     // VMMS is always local; never inherit a host application's HTTPS proxy.
     SET_INT(ProxyType,PROXY_TYPE_IGNORE);
-    SET_BOOL(NegotiateSecurityLayer,FALSE);SET_BOOL(NlaSecurity,TRUE);SET_BOOL(TlsSecurity,FALSE);SET_BOOL(RdpSecurity,FALSE);SET_BOOL(DisableCredentialsDelegation,TRUE);
+    BOOL hasGuestCreds=railMode&&username&&username[0];
+    SET_BOOL(NegotiateSecurityLayer,FALSE);SET_BOOL(NlaSecurity,TRUE);SET_BOOL(TlsSecurity,FALSE);SET_BOOL(RdpSecurity,FALSE);SET_BOOL(DisableCredentialsDelegation,!hasGuestCreds);
+    if(hasGuestCreds){
+        SET_BOOL(AutoLogonEnabled,TRUE);
+        if(domain&&domain[0])SET_STR(Domain,domain);
+        SET_STR(Username,username);
+        if(password&&password[0])SET_STR(Password,password);
+    }
     // VMMS uses HYBRID, not HYBRID_EX's additional Early User Authorization PDU.
     SET_BOOL(ExtSecurity,FALSE);
     SET_STR(AuthenticationServiceClass,"Microsoft Virtual Console Service");SET_BOOL(AutoReconnectionEnabled,FALSE);SET_BOOL(CertificateCallbackPreferPEM,TRUE);
     SET_BOOL(ExternalCertificateManagement,TRUE);SET_BOOL(IgnoreCertificate,FALSE);SET_BOOL(UseCommonStdioCallbacks,FALSE);
-    BOOL useH264=isEnhanced&&h264_available();
+    BOOL allowVideoCodec=isEnhanced&&qualityMode!=2u;
+    BOOL useThinClient=isEnhanced&&qualityMode==0u;
+    BOOL useH264=allowVideoCodec&&h264_available();
     BOOL useD3D11Gfx=isEnhanced&&!InterlockedCompareExchange(&gfxForceDisable,0,0)&&console_gfx_init(c);
-    BOOL useHevc=isEnhanced&&useD3D11Gfx&&!InterlockedCompareExchange(&hevcForceDisable,0,0)&&console_gfx_supports_hevc(c);
+    BOOL useHevc=isEnhanced&&qualityMode==0u&&useD3D11Gfx&&!InterlockedCompareExchange(&hevcForceDisable,0,0)&&console_gfx_supports_hevc(c);
+    BOOL useAvcMm=isEnhanced&&qualityMode==1u&&useH264;
     SET_INT(DesktopWidth,w);SET_INT(DesktopHeight,h);SET_INT(DesktopScaleFactor,scale);SET_INT(DeviceScaleFactor,100);SET_INT(TcpConnectTimeout,timeout);SET_INT(ColorDepth,32);
     SET_BOOL(SoftwareGdi,!useD3D11Gfx);SET_BOOL(SupportGraphicsPipeline,TRUE);
-    // Keep ThinClient paired with H.264 so Windows selects AVC444 (Avc444FullScreenProfile)
-    // instead of BalancedProfile, which spends 90-286 ms/frame in ClearCodec/CacheToSurface
-    // software encoding during desktop window drags even on 1080p sessions.
-    SET_BOOL(GfxThinClient,useH264);SET_BOOL(GfxSmallCache,FALSE);
+    // Quality mode 0 (FrameRate): pair ThinClient with H.264/HEVC for full-screen video (Avc444FullScreenProfile / HEVC420).
+    // Quality mode 1 (Balanced): disable ThinClient and HEVC420, enable AVC mixed mode so static text uses ClearCodec alongside AVC video.
+    // Quality mode 2 (Quality): disable lossy H.264/HEVC video codecs so Windows delivers ClearCodec + Progressive lossless refinement.
+    SET_BOOL(GfxThinClient,useThinClient&&useH264);SET_BOOL(GfxSmallCache,FALSE);
     SET_BOOL(GfxProgressive,TRUE);SET_BOOL(GfxProgressiveV2,TRUE);
     SET_BOOL(GfxH264,useH264);SET_BOOL(GfxAVC444,useH264);SET_BOOL(GfxAVC444v2,useH264);
     SET_BOOL(GfxCodecHEVC,useHevc);
+    SET_BOOL(GfxCodecAVCMM,useAvcMm);
     SET_BOOL(GfxSendQoeAck,TRUE);SET_BOOL(GfxSuspendFrameAck,FALSE);SET_INT(FrameAcknowledge,2);
     SET_INT(ConnectionType,CONNECTION_TYPE_LAN);
     SET_BOOL(RemoteFxCodec,TRUE);
     SET_BOOL(AllowDesktopComposition,isEnhanced);SET_BOOL(DisableFullWindowDrag,!isEnhanced);SET_BOOL(DisableMenuAnims,!isEnhanced);
-    SET_BOOL(DisableThemes,FALSE);SET_BOOL(DisableWallpaper,FALSE);
-    SET_BOOL(DynamicResolutionUpdate,isEnhanced);SET_BOOL(RedirectClipboard,allowClipboard);SET_BOOL(LogonNotify,TRUE);SET_BOOL(AllowFontSmoothing,TRUE);
+    SET_BOOL(DisableThemes,FALSE);SET_BOOL(DisableWallpaper,railMode);
+    SET_BOOL(DynamicResolutionUpdate,isEnhanced&&!railMode);SET_BOOL(RedirectClipboard,allowClipboard);SET_BOOL(LogonNotify,TRUE);SET_BOOL(AllowFontSmoothing,TRUE);
+    if(railMode){
+        instance->LogonErrorInfo=rail_logon_error;
+        SET_BOOL(RemoteApplicationMode,TRUE);
+        // Only our GFX backend delivers per-window surfaces. GDI needs classic RAIL.
+        SET_BOOL(HiDefRemoteApp,useD3D11Gfx);
+        SET_BOOL(RemoteAppLanguageBarSupported,FALSE);
+        SET_BOOL(Workarea,TRUE);
+        SET_STR(AlternateShell,"rdpinit.exe");
+        if(program&&program[0]){
+            SET_STR(RemoteApplicationProgram,program);
+            if(arguments&&arguments[0])SET_STR(RemoteApplicationCmdLine,arguments);
+        }
+    }
     // Match mstscax.dll client OS identification (Windows / Windows NT, RdpCoreTS Event 169).
     SET_INT(OsMajorType,OSMAJORTYPE_WINDOWS);SET_INT(OsMinorType,OSMINORTYPE_WINDOWS_NT);
     // Enable RDP8 bandwidth auto-detection for enhanced sessions so TermService detects real
@@ -410,9 +467,11 @@ void* EXHV_CALL exhv_create(const char* id,UINT32 enhanced,UINT32 w,UINT32 h,UIN
     SET_BOOL(HasRelativeMouseEvent,isEnhanced);
     char systemPath[MAX_PATH+32];UINT length=GetSystemDirectoryA(systemPath,MAX_PATH);if(!length||length>=MAX_PATH)ok=FALSE;else{strcat(systemPath,"\\secur32.dll");SET_STR(SspiModule,systemPath);}
     const char* fbr[]={"exhv-fbr"};const char* gfx[]={"rdpgfx"};const char* disp[]={"disp"};const char* clip[]={"cliprdr"};
+    const char* rail[]={RAIL_SVC_CHANNEL_NAME};
     const char* snd[]={"rdpsnd","sys:exhv-audio","latency:200"};const char* mic[]={"audin","sys:exhv-audio"};
     ok=freerdp_client_add_dynamic_channel(s,1,fbr)&&freerdp_client_add_dynamic_channel(s,1,gfx)&&ok;
-    if(isEnhanced)ok=freerdp_client_add_dynamic_channel(s,1,disp)&&ok;
+    if(isEnhanced&&!railMode)ok=freerdp_client_add_dynamic_channel(s,1,disp)&&ok;
+    if(railMode)ok=freerdp_client_add_static_channel(s,1,rail)&&ok;
     if(allowClipboard)ok=freerdp_client_add_static_channel(s,1,clip)&&ok;
     if(allowAudioOutput)ok=freerdp_client_add_static_channel(s,3,snd)&&freerdp_client_add_dynamic_channel(s,3,snd)&&ok;
     if(allowAudioInput)ok=freerdp_client_add_dynamic_channel(s,2,mic)&&ok;
@@ -420,6 +479,14 @@ void* EXHV_CALL exhv_create(const char* id,UINT32 enhanced,UINT32 w,UINT32 h,UIN
 #undef SET_INT
 #undef SET_STR
     if(!ok||!c->stop||!c->inputReady||!c->outputReady){exhv_destroy(c);return NULL;}return c;
+}
+void* EXHV_CALL exhv_create(const char* id,UINT32 enhanced,UINT32 w,UINT32 h,UINT32 scale,UINT32 timeout,exhv_callback callback,void* user){
+    return create_connection(id,enhanced,w,h,scale,timeout,FALSE,NULL,NULL,NULL,NULL,NULL,callback,user);
+}
+void* EXHV_CALL exhv_create_rail(const char* id,UINT32 enhanced,UINT32 w,UINT32 h,UINT32 scale,UINT32 timeout,
+    const char* domain,const char* username,const char* password,const char* program,const char* arguments,
+    exhv_callback callback,void* user){
+    return create_connection(id,enhanced,w,h,scale,timeout,TRUE,domain,username,password,program,arguments,callback,user);
 }
 UINT32 EXHV_CALL exhv_run(void* handle){ConsoleContext* c=handle;if(!c||InterlockedCompareExchange(&c->runStarted,1,0))return ERROR_INVALID_PARAMETER;rdpContext* ctx=&c->common.context;UINT32 result=0;
     if(WaitForSingleObject(c->stop,0)==WAIT_OBJECT_0)goto cleanup;
@@ -444,7 +511,7 @@ void EXHV_CALL exhv_stop(void* handle){ConsoleContext* c=handle;if(!c)return;Int
 void EXHV_CALL exhv_destroy(void* handle){ConsoleContext* c=handle;if(!c)return;exhv_stop(c);if(c->runStarted&&!c->runFinished)return;
     for(unsigned i=0;i<INPUT_COUNT;i++)free(c->input[i].data);console_gfx_free(c);console_frames_free(c);free(c->pendingClipboard);console_clip_free(c);console_audio_free(c);
     if(c->stop)CloseHandle(c->stop);if(c->inputReady)CloseHandle(c->inputReady);if(c->outputReady)CloseHandle(c->outputReady);
-    DeleteCriticalSection(&c->inputGate);DeleteCriticalSection(&c->outputGate);DeleteCriticalSection(&c->clipGate);DeleteCriticalSection(&c->displayGate);if(c->audioInit){DeleteCriticalSection(&c->audioGate);c->audioInit=FALSE;}
+    DeleteCriticalSection(&c->inputGate);DeleteCriticalSection(&c->outputGate);DeleteCriticalSection(&c->clipGate);DeleteCriticalSection(&c->displayGate);DeleteCriticalSection(&c->railGate);if(c->audioInit){DeleteCriticalSection(&c->audioGate);c->audioInit=FALSE;}
     freerdp* instance=c->common.context.instance;freerdp_context_free(instance);freerdp_free(instance);
 }
 static void EXHV_CALL selftest_callback(UINT32 kind,const BYTE* data,UINT32 length,UINT32 a,UINT32 b,void* user){(void)kind;(void)data;(void)length;(void)a;(void)b;(void)user;}
@@ -605,7 +672,7 @@ UINT32 EXHV_CALL exhv_selftest(void){
     if(!pre_connect(actual->common.context.instance)){exhv_destroy(actual);return 54;}exhv_stop(actual);stopped=exhv_run(actual);exhv_destroy(actual);if(stopped)return 55;
     if(exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_NO_CLIPBOARD,1024,768,100,2000,selftest_callback,NULL)||
         exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_MASK+1u,1024,768,100,2000,selftest_callback,NULL))return 71;
-    actual=exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_MASK,1024,768,100,2000,selftest_callback,NULL);
+    actual=exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_ENHANCED|EXHV_SESSION_NO_CLIPBOARD|EXHV_SESSION_NO_AUDIO_OUTPUT|EXHV_SESSION_NO_AUDIO_INPUT,1024,768,100,2000,selftest_callback,NULL);
     if(!actual)return 72;
     InterlockedExchange(&actual->connected,TRUE);InterlockedExchange(&actual->displayReady,TRUE);
     BOOL enhUnicodeOk=exhv_send(actual,9,unicodeA,sizeof(unicodeA))&&!exhv_send(actual,9,unicodeZero,sizeof(unicodeZero))&&!exhv_send(actual,9,unicodeBad,sizeof(unicodeBad));
@@ -643,6 +710,46 @@ UINT32 EXHV_CALL exhv_selftest(void){
     if(!freerdp_settings_get_bool(gfxFb->common.context.settings,FreeRDP_SoftwareGdi)||exhv_is_gfx_d3d11(gfxFb)||
         freerdp_settings_get_bool(gfxFb->common.context.settings,FreeRDP_GfxCodecHEVC)){exhv_destroy(gfxFb);return 86;}
     exhv_destroy(gfxFb);
+    InterlockedExchange(&gfxForceDisable,1);
+    ConsoleContext* railFb=exhv_create_rail("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_ENHANCED,
+        1024,768,100,2000,NULL,NULL,NULL,"explorer.exe",NULL,selftest_callback,NULL);
+    InterlockedExchange(&gfxForceDisable,0);
+    if(!railFb)return 94;
+    // The CLI channel handler expects a different context. Exercise both routes
+    // through our bridge without running a connection or starting an application.
+    RailClientContext rail={0};
+    ChannelConnectedEventArgs attach={.name=RAIL_SVC_CHANNEL_NAME,.pInterface=&rail};
+    ChannelDisconnectedEventArgs detach={.name=RAIL_SVC_CHANNEL_NAME,.pInterface=&rail};
+    channel_connected(railFb,&attach);
+    BOOL railOk=railFb->rail==&rail&&rail.custom==railFb&&rail.ServerHandshakeEx&&
+        !freerdp_settings_get_bool(railFb->common.context.settings,FreeRDP_HiDefRemoteApp)&&
+        !freerdp_settings_get_bool(railFb->common.context.settings,FreeRDP_GfxCodecHEVC);
+    channel_disconnected(railFb,&detach);
+    railOk=railOk&&!railFb->rail&&!rail.custom;
+    if(rail_logon_failure(0,LOGON_MSG_SESSION_CONTINUE)||rail_logon_failure(0,LOGON_MSG_BUMP_OPTIONS)||
+       rail_logon_failure(LOGON_WARNING,0)||
+       rail_logon_failure(0,ERROR_CODE_ACCESS_DENIED)!=FREERDP_ERROR_CONNECT_ACCESS_DENIED||
+       rail_logon_failure(LOGON_FAILED_UPDATE_PASSWORD,0)!=FREERDP_ERROR_CONNECT_PASSWORD_MUST_CHANGE)
+       railOk=FALSE;
+    freerdp* railInstance=railFb->common.context.instance;
+    if(!railInstance->LogonErrorInfo||railInstance->LogonErrorInfo(railInstance,LOGON_FAILED_BAD_PASSWORD,0)>=0||
+       final_error(railFb,0)!=FREERDP_ERROR_CONNECT_LOGON_FAILURE)railOk=FALSE;
+    exhv_destroy(railFb);
+    if(!railOk)return 95;
+    ConsoleContext* railIdle=exhv_create_rail("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_ENHANCED,
+        1024,768,100,2000,NULL,NULL,NULL,NULL,NULL,selftest_callback,NULL);
+    if(!railIdle)return 96;
+    rdpSettings* railIdleSettings=railIdle->common.context.settings;
+    BOOL railIdleOk=freerdp_settings_get_bool(railIdleSettings,FreeRDP_RemoteApplicationMode)&&
+        !freerdp_settings_get_string(railIdleSettings,FreeRDP_RemoteApplicationProgram)&&
+        freerdp_settings_get_bool(railIdleSettings,FreeRDP_HiDefRemoteApp)==exhv_is_gfx_d3d11(railIdle)&&
+        freerdp_settings_get_bool(railIdleSettings,FreeRDP_GfxThinClient)==expectedH264&&
+        freerdp_settings_get_bool(railIdleSettings,FreeRDP_GfxH264)==expectedH264&&
+        freerdp_settings_get_bool(railIdleSettings,FreeRDP_GfxAVC444)==expectedH264&&
+        freerdp_settings_get_bool(railIdleSettings,FreeRDP_GfxAVC444v2)==expectedH264&&
+        freerdp_settings_get_bool(railIdleSettings,FreeRDP_GfxCodecHEVC)==expectedHevc;
+    exhv_destroy(railIdle);
+    if(!railIdleOk)return 97;
     InterlockedExchange(&hevcForceDisable,1);
     ConsoleContext* hevcFb=exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_ENHANCED,1024,768,100,2000,selftest_callback,NULL);
     InterlockedExchange(&hevcForceDisable,0);
@@ -654,6 +761,36 @@ UINT32 EXHV_CALL exhv_selftest(void){
         freerdp_settings_get_bool(hevcFbSettings,FreeRDP_GfxAVC444v2)!=expectedH264){exhv_destroy(hevcFb);return 91;}
     if(!pre_connect(hevcFb->common.context.instance)){exhv_destroy(hevcFb);return 92;}
     exhv_stop(hevcFb);stopped=exhv_run(hevcFb);exhv_destroy(hevcFb);if(stopped)return 93;
+    if(exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_ENHANCED|EXHV_SESSION_QUALITY_MASK,1024,768,100,2000,selftest_callback,NULL))return 98;
+    if(exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_QUALITY_SHARP,1024,768,100,2000,selftest_callback,NULL))return 99;
+    ConsoleContext* balanced=exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_ENHANCED|EXHV_SESSION_QUALITY_BALANCED,1024,768,100,2000,selftest_callback,NULL);
+    if(!balanced)return 200;
+    rdpSettings* balancedSettings=balanced->common.context.settings;
+    BOOL balancedOk=!freerdp_settings_get_bool(balancedSettings,FreeRDP_GfxThinClient)&&
+        freerdp_settings_get_bool(balancedSettings,FreeRDP_GfxH264)==expectedH264&&
+        freerdp_settings_get_bool(balancedSettings,FreeRDP_GfxAVC444)==expectedH264&&
+        freerdp_settings_get_bool(balancedSettings,FreeRDP_GfxAVC444v2)==expectedH264&&
+        !freerdp_settings_get_bool(balancedSettings,FreeRDP_GfxCodecHEVC)&&
+        freerdp_settings_get_bool(balancedSettings,FreeRDP_GfxCodecAVCMM)==expectedH264&&
+        freerdp_settings_get_bool(balancedSettings,FreeRDP_GfxProgressive)&&
+        freerdp_settings_get_bool(balancedSettings,FreeRDP_GfxProgressiveV2)&&
+        freerdp_settings_get_bool(balancedSettings,FreeRDP_RemoteFxCodec);
+    exhv_destroy(balanced);
+    if(!balancedOk)return 201;
+    ConsoleContext* sharp=exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_ENHANCED|EXHV_SESSION_QUALITY_SHARP,1024,768,100,2000,selftest_callback,NULL);
+    if(!sharp)return 202;
+    rdpSettings* sharpSettings=sharp->common.context.settings;
+    BOOL sharpOk=!freerdp_settings_get_bool(sharpSettings,FreeRDP_GfxThinClient)&&
+        !freerdp_settings_get_bool(sharpSettings,FreeRDP_GfxH264)&&
+        !freerdp_settings_get_bool(sharpSettings,FreeRDP_GfxAVC444)&&
+        !freerdp_settings_get_bool(sharpSettings,FreeRDP_GfxAVC444v2)&&
+        !freerdp_settings_get_bool(sharpSettings,FreeRDP_GfxCodecHEVC)&&
+        !freerdp_settings_get_bool(sharpSettings,FreeRDP_GfxCodecAVCMM)&&
+        freerdp_settings_get_bool(sharpSettings,FreeRDP_GfxProgressive)&&
+        freerdp_settings_get_bool(sharpSettings,FreeRDP_GfxProgressiveV2)&&
+        freerdp_settings_get_bool(sharpSettings,FreeRDP_RemoteFxCodec);
+    exhv_destroy(sharp);
+    if(!sharpOk)return 203;
     int gfxErr=console_gfx_selftest();if(gfxErr)return (uint32_t)gfxErr;
     return 0;
 }

@@ -1,0 +1,1340 @@
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using ExHyperV.Services;
+
+namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
+
+internal sealed class ConsoleRailWindowManager : IDisposable
+{
+    private const string WindowClassName = "ExHyperV.RailProxyWindow";
+    private const uint WmAppDispatch = 0x8001;
+    private const uint WmQuit = 0x0012;
+    private const uint WmClose = 0x0010;
+    private const uint WmNcDestroy = 0x0082;
+    private const uint WmActivate = 0x0006;
+    private const uint WmSysCommand = 0x0112;
+    private const uint WmEraseBkgnd = 0x0014;
+    private const uint WmSetIcon = 0x0080;
+    private const uint WmKeyDown = 0x0100;
+    private const uint WmKeyUp = 0x0101;
+    private const uint WmSysKeyDown = 0x0104;
+    private const uint WmSysKeyUp = 0x0105;
+    private const uint WmMouseMove = 0x0200;
+    private const uint WmLButtonDown = 0x0201;
+    private const uint WmLButtonUp = 0x0202;
+    private const uint WmRButtonDown = 0x0204;
+    private const uint WmRButtonUp = 0x0205;
+    private const uint WmMButtonDown = 0x0207;
+    private const uint WmMButtonUp = 0x0208;
+    private const uint WmMouseWheel = 0x020A;
+    private const uint WmExitSizeMove = 0x0232;
+    private const uint WmSetCursor = 0x0020;
+
+    private const uint WsPopup = 0x80000000;
+    private const uint WsChild = 0x40000000;
+    private const uint WsClipChildren = 0x02000000;
+    private const uint WsExLayered = 0x00080000;
+    private const uint WsExNoRedirectionBitmap = 0x00200000;
+    private const uint WsExTransparent = 0x00000020;
+    private const uint WsExAppWindow = 0x00040000;
+    private const uint WsExToolWindow = 0x00000080;
+    private const uint WsExNoActivate = 0x08000000;
+    private const uint WsExTopMost = 0x00000008;
+
+    private const uint SwHide = 0;
+    private const uint SwShowMinimized = 2;
+    private const uint SwShowNoActivate = 4;
+
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoZOrder = 0x0004;
+    private const uint SwpNoActivate = 0x0010;
+    private const uint SwpShowWindow = 0x0040;
+
+    private const uint UlwAlpha = 0x00000002;
+    private const byte AcSrcOver = 0x00;
+    private const byte AcSrcAlpha = 0x01;
+
+    private const uint ScMinimize = 0xF020;
+    private const uint ScMaximize = 0xF030;
+    private const uint ScClose = 0xF060;
+    private const uint ScRestore = 0xF120;
+    private const uint ScMove = 0xF010;
+
+    private const uint FieldOwner = 0x00000002;
+    private const uint FieldTitle = 0x00000004;
+    private const uint FieldStyle = 0x00000008;
+    private const uint FieldShow = 0x00000010;
+    private const uint FieldVisibility = 0x00000200;
+    private const uint FieldWndSize = 0x00000400;
+    private const uint FieldWndOffset = 0x00000800;
+    private const uint FieldVisOffset = 0x00001000;
+
+    // Static pinned delegates so Win32 window classes never point to a GC'd instance delegate.
+    private static readonly object ClassGate = new();
+    private static bool classesRegistered;
+    private static readonly WndProcDelegate StaticProxyWndProcDelegate = StaticProxyWndProc;
+    private static readonly ConcurrentDictionary<nint, ConsoleRailWindowManager> HwndOwners = new();
+
+    private readonly IConsoleAppSession session;
+    private readonly Guid vmId;
+    private nint launcher;
+    private long activationDeadline;
+    private readonly string vmTitle;
+    private readonly int desktopWidth;
+    private readonly int desktopHeight;
+    private readonly ConcurrentQueue<Action> actions = new();
+    private readonly Dictionary<uint, PendingFrame> pendingFrames = [];
+    private readonly ManualResetEventSlim ready = new(false);
+    private readonly Thread uiThread;
+    private readonly Dictionary<uint, ProxyWindow> windows = [];
+    private readonly Dictionary<nint, uint> hwndToId = [];
+    private readonly HashSet<uint> activeUserWindowIds = [];
+    private readonly Queue<(RailAppIdentity Identity, long ExpiresAt)> pendingIdentities = new();
+    private readonly ConsoleRailInitialWindowFilter initialWindowFilter = new();
+
+    private uint uiThreadId;
+    private byte[]? desktopBgra;
+    private int desktopBgraW, desktopBgraH;
+    private nint defaultArrowCursor;
+    private nint ownedCursor;
+    private bool cursorHidden;
+    private bool hasReceivedCursorShape;
+    private ConsoleCursor? lastCursorShape;
+    private volatile bool railHiDef;
+    private volatile bool receivedPreRailDesktop;
+    private volatile bool receivedInitialWindowSnapshot;
+    private volatile int pendingMinimizeCount;
+    private long lastInitialSurfaceTick;
+    private long lastWindowCreateTick;
+    private long lastSuppressedActivityTick;
+    private long lastMinimizeSentTick;
+    private int activeUserWindowCount;
+    internal bool ReceivedPreRailDesktop => receivedPreRailDesktop;
+    internal bool HasReceivedInitialWindowSnapshot => receivedInitialWindowSnapshot;
+    internal bool HasPendingMinimizes => pendingMinimizeCount > 0;
+    internal int ActiveUserWindowCount => Volatile.Read(ref activeUserWindowCount);
+    internal long LastInitialSurfaceTick => Volatile.Read(ref lastInitialSurfaceTick);
+    internal long LastWindowCreateTick => Volatile.Read(ref lastWindowCreateTick);
+    internal long LastSuppressedActivityTick => Volatile.Read(ref lastSuppressedActivityTick);
+    internal long LastMinimizeSentTick => Volatile.Read(ref lastMinimizeSentTick);
+    internal event Action<uint>? UserWindowPresented;
+    internal event Action<int>? ActiveUserWindowCountChanged;
+    private volatile bool disposed;
+
+    internal ConsoleRailWindowManager(IConsoleAppSession session, Guid vmId, string vmTitle, int desktopWidth, int desktopHeight, nint launcher = 0)
+    {
+        this.session = session;
+        this.vmId = vmId;
+        this.launcher = launcher;
+        this.vmTitle = vmTitle;
+        this.desktopWidth = desktopWidth;
+        this.desktopHeight = desktopHeight;
+
+        uiThread = new Thread(RunMessageLoop)
+        {
+            IsBackground = true,
+            Name = "ExHyperV.RailWindows"
+        };
+        uiThread.SetApartmentState(ApartmentState.STA);
+        uiThread.Start();
+        ready.Wait(TimeSpan.FromSeconds(5));
+
+        session.Connected += OnConnected;
+        session.LoginCompleted += OnLoginCompleted;
+        session.RailReady += OnRailReady;
+        session.WindowStateUpdated += OnWindowStateUpdated;
+        session.WindowDeleted += OnWindowDeleted;
+        session.WindowSurfaceUpdated += OnWindowSurfaceUpdated;
+        session.WindowGpuSurfaceReady += OnWindowGpuSurfaceReady;
+        session.WindowIconUpdated += OnWindowIconUpdated;
+        session.LocalMoveSizeReceived += OnLocalMoveSizeReceived;
+        session.DesktopFrameReceived += OnDesktopFrameReceived;
+        session.ExecuteResultReceived += OnExecuteResult;
+        session.CursorChanged += OnCursorChanged;
+    }
+
+    internal static (int Width, int Height, uint Scale) GetHostWorkDesktopMetrics()
+    {
+        int w = GetSystemMetrics(0); // SM_CXSCREEN
+        int h = GetSystemMetrics(1); // SM_CYSCREEN
+        if (w < 800 || h < 600) { w = 1920; h = 1080; }
+        if (w > 3840) w = 3840;
+        if (h > 2160) h = 2160;
+        w &= ~1;
+        uint dpi = 96;
+        try
+        {
+            nint dc = GetDC(0);
+            if (dc != 0)
+            {
+                int logPixelsX = GetDeviceCaps(dc, 88); // LOGPIXELSX
+                ReleaseDC(0, dc);
+                if (logPixelsX >= 96) dpi = (uint)logPixelsX;
+            }
+        }
+        catch { }
+        uint scale = Math.Clamp((uint)Math.Round(dpi * 100.0 / 96.0 / 25.0) * 25u, 100u, 300u);
+        return (w, h, scale);
+    }
+
+    private void Post(Action action)
+    {
+        if (disposed || uiThreadId == 0) return;
+        actions.Enqueue(action);
+        PostThreadMessageW(uiThreadId, WmAppDispatch, 0, 0);
+    }
+
+    private void OnConnected() => Diagnostics.AppDiagnostics.Write("Rail", "Connected", $"size={desktopWidth}x{desktopHeight}");
+
+    private void OnLoginCompleted()
+    {
+        Diagnostics.AppDiagnostics.Write("Rail", "LoginCompleted", "");
+    }
+
+    private void OnRailReady(bool hiDef)
+    {
+        railHiDef = hiDef;
+        Diagnostics.AppDiagnostics.Write("Rail", "Ready", $"hiDef={hiDef} gpu={session.GpuPresentationEnabled}");
+        Post(() =>
+        {
+            if (!hiDef) return;
+            foreach (var pw in windows.Values)
+                if (!pw.HasOwnSurface && pw.Hwnd != 0) ShowWindow(pw.Hwnd, SwHide);
+        });
+    }
+
+    internal void SetLauncherHwnd(nint hwnd) => Volatile.Write(ref launcher, hwnd);
+
+    internal void RegisterPendingLaunch(RailAppIdentity identity) => Post(() =>
+    {
+        long now = Environment.TickCount64;
+        while (pendingIdentities.Count > 0 && pendingIdentities.Peek().ExpiresAt <= now)
+            pendingIdentities.Dequeue();
+        pendingIdentities.Enqueue((identity, now + 15_000));
+        activationDeadline = now + 8_000;
+    });
+
+    internal void BeginUserAppPresentation() => Post(() =>
+    {
+        Diagnostics.AppDiagnostics.Write("Rail", "InitialSweepComplete",
+            $"snapshot={receivedInitialWindowSnapshot} suppressed={initialWindowFilter.PendingSuppressedCount} pendingMin={initialWindowFilter.PendingMinimizeCount}");
+        initialWindowFilter.EndSuppression();
+        pendingMinimizeCount = initialWindowFilter.PendingMinimizeCount;
+    });
+
+    private void OnExecuteResult(uint execResult, uint rawResult)
+    {
+        Diagnostics.AppDiagnostics.Write("Rail", "ExecuteResult", $"execResult={execResult} raw=0x{rawResult:X8}");
+        Post(() =>
+        {
+            if (initialWindowFilter.IsSuppressing) return;
+            activationDeadline = execResult == 0 ? Environment.TickCount64 + 8000 : 0;
+        });
+    }
+
+    private void OnWindowStateUpdated(RailWindowState state, bool isNew) =>
+        Post(() => ApplyWindowState(state, isNew));
+
+    private void OnWindowDeleted(uint windowId)
+    {
+        lock (pendingFrames)
+        {
+            pendingFrames.Remove(windowId);
+            Post(() => DestroyProxyWindow(windowId));
+        }
+    }
+
+    private void OnWindowSurfaceUpdated(uint windowId, int width, int height, byte[] bgra) =>
+        QueueFrame(windowId, width, height, bgra);
+
+    private void OnWindowGpuSurfaceReady(uint windowId, int width, int height) =>
+        Post(() => ApplyWindowGpuSurface(windowId, width, height));
+
+    private void OnWindowIconUpdated(uint windowId, int width, int height, byte[] bgra) =>
+        Post(() => ApplyWindowIcon(windowId, width, height, bgra));
+
+    private void OnLocalMoveSizeReceived(uint windowId, bool isStart, ushort moveSizeType, int posX, int posY) =>
+        Post(() => HandleLocalMoveSize(windowId, isStart, moveSizeType));
+
+    private void OnCursorChanged(ConsoleCursor? cursor) =>
+        Post(() => ApplyCursorShape(cursor));
+
+    private void OnDesktopFrameReceived(ConsoleFrame frame)
+    {
+        // A desktop received before RAIL is ready is never application content.
+        // Keep only the fact that it arrived. Do not copy, queue or display it.
+        if (!session.IsReady)
+        {
+            receivedPreRailDesktop = true;
+            return;
+        }
+        if (railHiDef) return;
+        // Classic RAIL still needs the desktop as a source for individual window regions.
+        int stride = checked(frame.Width * 4);
+        byte[] pixels;
+        if (frame.Stride == stride) pixels = frame.CopyPixels();
+        else
+        {
+            pixels = new byte[checked(stride * frame.Height)];
+            for (int row = 0; row < frame.Height; row++)
+                frame.Pixels.Slice(row * frame.Stride, stride).CopyTo(pixels.AsSpan(row * stride));
+        }
+        QueueFrame(0, frame.Width, frame.Height, pixels);
+    }
+
+    // Both sources supply complete snapshots. Keep one pending snapshot per window
+    // (zero is the desktop) and never reuse its slot across a WindowDelete.
+    private sealed class PendingFrame
+    {
+        internal (int Width, int Height, byte[] Pixels) Snapshot;
+    }
+
+    private void QueueFrame(uint windowId, int width, int height, byte[] pixels)
+    {
+        lock (pendingFrames)
+        {
+            if (disposed) return;
+            if (pendingFrames.TryGetValue(windowId, out var pending))
+            {
+                pending.Snapshot = (width, height, pixels);
+                return;
+            }
+            pending = new PendingFrame { Snapshot = (width, height, pixels) };
+            pendingFrames.Add(windowId, pending);
+            Post(() =>
+            {
+                lock (pendingFrames)
+                {
+                    if (pendingFrames.GetValueOrDefault(windowId) != pending) return;
+                    pendingFrames.Remove(windowId);
+                }
+                var (w, h, bgra) = pending.Snapshot;
+                if (windowId == 0) ApplyDesktopFrame(w, h, bgra);
+                else ApplyWindowSurface(windowId, w, h, bgra);
+            });
+        }
+    }
+
+    private void RunMessageLoop()
+    {
+        uiThreadId = GetCurrentThreadId();
+        defaultArrowCursor = LoadCursorW(0, 32512);
+        EnsureWindowClassesRegistered();
+        // Create the thread message queue before the first frame or an immediate close can arrive.
+        PeekMessageW(out _, 0, 0, 0, 0);
+        ready.Set();
+
+        while (GetMessageW(out var msg, 0, 0, 0) > 0)
+        {
+            if (msg.hwnd == 0 && msg.message == WmAppDispatch)
+            {
+                // Each Post wakes the loop once. Yield to input between batches.
+                for (int i = 0; i < 16 && actions.TryDequeue(out var act); i++)
+                {
+                    if (disposed) break;
+                    try { act(); }
+                    catch (Exception ex) { Diagnostics.AppDiagnostics.Failure("Rail", "WindowUpdateFailed", ex); }
+                }
+                continue;
+            }
+            TranslateMessage(ref msg);
+            DispatchMessageW(ref msg);
+        }
+
+        foreach (var pw in windows.Values.ToArray())
+        {
+            DetachGpuHwnd(pw);
+            if (pw.Hwnd != 0)
+            {
+                ConsoleAppShortcutService.ClearWindowTaskbarIdentity(pw.Hwnd);
+                HwndOwners.TryRemove(pw.Hwnd, out _);
+            }
+            pw.Dispose();
+        }
+        activeUserWindowIds.Clear();
+        Volatile.Write(ref activeUserWindowCount, 0);
+        if (ownedCursor != 0)
+        {
+            DestroyCursor(ownedCursor);
+            ownedCursor = 0;
+        }
+        windows.Clear();
+        hwndToId.Clear();
+    }
+
+    private static void EnsureWindowClassesRegistered()
+    {
+        lock (ClassGate)
+        {
+            if (classesRegistered) return;
+            nint hInst = GetModuleHandleW(null);
+            nint arrow = LoadCursorW(0, 32512); // IDC_ARROW
+            var proxyClass = new WndClassExW
+            {
+                Size = (uint)Marshal.SizeOf<WndClassExW>(),
+                WndProc = Marshal.GetFunctionPointerForDelegate(StaticProxyWndProcDelegate),
+                Instance = hInst,
+                Cursor = arrow,
+                ClassName = WindowClassName
+            };
+            RegisterClassExW(ref proxyClass);
+            classesRegistered = true;
+        }
+    }
+
+    private bool ShouldShowProxyWindow(ProxyWindow pw)
+    {
+        if (pw.Width <= 0 || pw.Height <= 0) return false;
+        if (pw.ShowState is SwHide or SwShowMinimized) return false;
+        // RAIL transmits showState separately. Explorer sends WINDOW_SHOW with
+        // style 0x000F0000, which deliberately lacks the local WS_VISIBLE bit.
+        if (pw.HasStyleField && (pw.RemoteStyle & WsChild) != 0 &&
+            !(pw.HasOwnSurface && ConsoleRailWindowPolicy.IsFloatingChild(pw.RemoteStyle, pw.RemoteExStyle)))
+            return false;
+        if (pw.HasOwnSurface) return pw.UseGpuSurface ? (pw.SurfaceWidth > 0 && pw.SurfaceHeight > 0) : pw.SurfacePixels != null;
+        // HiDef desktop frames can still contain LogonUI or the black session background.
+        if (railHiDef) return false;
+        // Classic RAIL: only show if visibility rects are non-empty (0 rects means fully occluded/hidden).
+        return pw.HasVisibilityField && pw.VisibilityRects is { Length: > 0 };
+    }
+
+    private void ApplyWindowState(RailWindowState st, bool isNew)
+    {
+        if (!windows.TryGetValue(st.WindowId, out var pw))
+        {
+            pw = new ProxyWindow(st.WindowId);
+            windows[st.WindowId] = pw;
+        }
+        pw.HasWindowOrder = true;
+
+        if ((st.FieldFlags & FieldOwner) != 0) pw.OwnerWindowId = st.OwnerWindowId;
+        if ((st.FieldFlags & FieldStyle) != 0)
+        {
+            pw.HasStyleField = true;
+            pw.RemoteStyle = st.Style;
+            pw.RemoteExStyle = st.ExtendedStyle;
+        }
+        if ((st.FieldFlags & FieldShow) != 0) pw.ShowState = st.ShowState;
+        if ((st.FieldFlags & FieldWndOffset) != 0) { pw.X = st.OffsetX; pw.Y = st.OffsetY; }
+        if ((st.FieldFlags & FieldWndSize) != 0) { pw.Width = (int)st.Width; pw.Height = (int)st.Height; }
+        if ((st.FieldFlags & FieldVisOffset) != 0) { pw.HasVisOffset = true; pw.VisOffsetX = st.VisibleOffsetX; pw.VisOffsetY = st.VisibleOffsetY; }
+        if ((st.FieldFlags & FieldTitle) != 0 && st.Title != null) pw.Title = st.Title;
+        if ((st.FieldFlags & FieldVisibility) != 0)
+        {
+            pw.HasVisibilityField = true;
+            pw.VisibilityRects = st.VisibilityRects;
+        }
+
+        if (isNew || (st.FieldFlags & FieldTitle) != 0)
+        {
+            Diagnostics.AppDiagnostics.Write("Rail", isNew ? "WindowCreate" : "WindowTitle",
+                $"id=0x{pw.WindowId:X} show={pw.ShowState} style=0x{pw.RemoteStyle:X} ex=0x{pw.RemoteExStyle:X} pos={pw.X},{pw.Y} size={pw.Width}x{pw.Height} vis={pw.VisibilityRects?.Length ?? -1} own={pw.HasOwnSurface}");
+        }
+        if (isNew && initialWindowFilter.IsSuppressing)
+        {
+            receivedInitialWindowSnapshot = true;
+            Volatile.Write(ref lastWindowCreateTick, Environment.TickCount64);
+        }
+
+        if ((st.FieldFlags & FieldTitle) != 0 && pw.Hwnd != 0 && pw.Title != null)
+            SetWindowTextW(pw.Hwnd, pw.Title);
+        PresentProxyWindow(pw);
+    }
+
+    private void PresentProxyWindow(ProxyWindow pw)
+    {
+        if (ConsoleRailWindowPolicy.IsGuestSnapStrip(pw.RemoteStyle, pw.RemoteExStyle,
+                pw.X, pw.Y, pw.Width, pw.Height, desktopWidth, desktopHeight))
+        {
+            if (pw.Hwnd != 0 && IsWindowVisible(pw.Hwnd)) ShowWindow(pw.Hwnd, SwHide);
+            if (!pw.SnapStripSuppressed)
+                Diagnostics.AppDiagnostics.Write("Rail", "SnapStripSuppressed", $"id=0x{pw.WindowId:X} size={pw.Width}x{pw.Height}");
+            pw.SnapStripSuppressed = true;
+            return;
+        }
+        pw.SnapStripSuppressed = false;
+        var (suppressInitial, sendMinimize) = initialWindowFilter.Evaluate(
+            pw.WindowId, pw.ShowState, pw.OwnerWindowId, pw.RemoteStyle, pw.RemoteExStyle, pw.Width, pw.Height);
+        pendingMinimizeCount = initialWindowFilter.PendingMinimizeCount;
+        if (sendMinimize)
+        {
+            Volatile.Write(ref lastMinimizeSentTick, Environment.TickCount64);
+            Diagnostics.AppDiagnostics.Write("Rail", "PreExistingMinimized",
+                $"id=0x{pw.WindowId:X} show={pw.ShowState} size={pw.Width}x{pw.Height}");
+            session.SendSystemCommand(pw.WindowId, ScMinimize);
+        }
+        if (suppressInitial)
+        {
+            Volatile.Write(ref lastSuppressedActivityTick, Environment.TickCount64);
+            if (pw.Hwnd != 0 && IsWindowVisible(pw.Hwnd)) ShowWindow(pw.Hwnd, SwHide);
+            return;
+        }
+        if (pw.ShowState == SwShowMinimized)
+        {
+            if (pw.Hwnd != 0 && !IsIconic(pw.Hwnd)) ShowWindow(pw.Hwnd, SwShowMinimized);
+            return;
+        }
+
+        if (!ShouldShowProxyWindow(pw))
+        {
+            if (pw.Hwnd != 0) ShowWindow(pw.Hwnd, SwHide);
+            return;
+        }
+
+        if (pw.Hwnd != 0 && pw.IsGpuHwnd != pw.UseGpuSurface)
+        {
+            DetachGpuHwnd(pw);
+            ConsoleAppShortcutService.ClearWindowTaskbarIdentity(pw.Hwnd);
+            hwndToId.Remove(pw.Hwnd);
+            HwndOwners.TryRemove(pw.Hwnd, out _);
+            pw.DisposeHwnd();
+        }
+        if (pw.Hwnd == 0) CreateProxyHwnd(pw);
+        if (pw.Hwnd == 0) return;
+
+        if (pw.UseGpuSurface)
+        {
+            if (!pw.GpuAttached)
+            {
+                pw.GpuAttached = session.AttachWindowHwnd(pw.WindowId, pw.Hwnd);
+                if (!pw.GpuAttached) return;
+            }
+        }
+        else
+        {
+            // UpdateLayeredWindow commits pixels, position and size together. Applying the
+            // window order's size again can stretch an older surface during a resize.
+            if (!(pw.HasOwnSurface ? PresentOwnSurface(pw) : PresentFromDesktop(pw))) return;
+        }
+        bool wasRestored = IsIconic(pw.Hwnd);
+        if (wasRestored) ShowWindow(pw.Hwnd, SwShowNoActivate);
+        bool topmost = (pw.RemoteExStyle & WsExTopMost) != 0;
+        bool firstShow = !IsWindowVisible(pw.Hwnd);
+        bool moved = pw.UseGpuSurface && (pw.X != pw.CommittedX || pw.Y != pw.CommittedY);
+        bool resized = pw.UseGpuSurface && (pw.SurfaceWidth != pw.CommittedW || pw.SurfaceHeight != pw.CommittedH);
+        if (firstShow || wasRestored || pw.Topmost != topmost || moved || resized)
+        {
+            uint flags = SwpNoActivate;
+            if (!moved) flags |= SwpNoMove;
+            if (!resized) flags |= SwpNoSize;
+            if (firstShow) flags |= SwpShowWindow;
+            var foreground = GetForegroundWindow();
+            nint currentLauncher = Volatile.Read(ref launcher);
+            bool activate = (firstShow || wasRestored) && Environment.TickCount64 < activationDeadline &&
+                pw.OwnerWindowId == 0 && (pw.RemoteExStyle & (WsExToolWindow | WsExNoActivate | WsExTopMost)) == 0 &&
+                (currentLauncher == 0 || foreground == currentLauncher || hwndToId.ContainsKey(foreground));
+            if (activate) flags &= ~SwpNoActivate;
+            else if (topmost == pw.Topmost) flags |= SwpNoZOrder;
+            if (!SetWindowPos(pw.Hwnd, activate ? 0 : topmost ? -1 : -2, pw.X, pw.Y, pw.SurfaceWidth, pw.SurfaceHeight, flags)) return;
+            if (pw.UseGpuSurface)
+            {
+                if (moved) { pw.CommittedX = pw.X; pw.CommittedY = pw.Y; }
+                if (resized) { pw.CommittedW = pw.SurfaceWidth; pw.CommittedH = pw.SurfaceHeight; }
+            }
+            if (activate) SetForegroundWindow(pw.Hwnd);
+            pw.Topmost = topmost;
+        }
+        if ((firstShow || wasRestored) && !initialWindowFilter.IsSuppressing &&
+            pw.OwnerWindowId == 0 && (pw.RemoteExStyle & (WsExToolWindow | WsExNoActivate)) == 0)
+        {
+            if (activeUserWindowIds.Add(pw.WindowId))
+            {
+                int count = activeUserWindowIds.Count;
+                Volatile.Write(ref activeUserWindowCount, count);
+                ActiveUserWindowCountChanged?.Invoke(count);
+            }
+            UserWindowPresented?.Invoke(pw.WindowId);
+        }
+    }
+
+    private RailAppIdentity ResolveTaskbarIdentity(ProxyWindow pw)
+    {
+        if (pw.AppIdentity is { } existing) return existing;
+        long now = Environment.TickCount64;
+        while (pendingIdentities.Count > 0 && pendingIdentities.Peek().ExpiresAt <= now)
+            pendingIdentities.Dequeue();
+        RailAppIdentity identity = pendingIdentities.Count > 0
+            ? pendingIdentities.Dequeue().Identity
+            : new RailAppIdentity(
+                ConsoleAppShortcutService.BuildFallbackAppUserModelId(vmId, pw.WindowId),
+                null,
+                pw.Title,
+                null);
+        pw.AppIdentity = identity;
+        return identity;
+    }
+
+    private void CreateProxyHwnd(ProxyWindow pw)
+    {
+        bool useGpu = pw.UseGpuSurface;
+        bool isPopup = pw.OwnerWindowId != 0
+            || (pw.RemoteExStyle & WsExToolWindow) != 0
+            || (pw.RemoteExStyle & WsExNoActivate) != 0;
+        // An owned dialog can still receive keyboard input. Only the guest's
+        // explicit NOACTIVATE flag makes a menu or tooltip non-activating.
+        uint exStyle = (useGpu ? WsExNoRedirectionBitmap : WsExLayered)
+            | (isPopup ? WsExToolWindow : WsExAppWindow)
+            | (pw.RemoteExStyle & (WsExNoActivate | WsExTopMost | (useGpu ? WsExTransparent : 0u)));
+        if (ConsoleRailWindowPolicy.IsFloatingChild(pw.RemoteStyle, pw.RemoteExStyle))
+            exStyle |= WsExNoActivate;
+        nint ownerHwnd = pw.OwnerWindowId != 0 && windows.TryGetValue(pw.OwnerWindowId, out var owner) ? owner.Hwnd : 0;
+        int initW = Math.Max(1, pw.HasOwnSurface && pw.SurfaceWidth > 0 ? pw.SurfaceWidth : pw.Width);
+        int initH = Math.Max(1, pw.HasOwnSurface && pw.SurfaceHeight > 0 ? pw.SurfaceHeight : pw.Height);
+        nint hwnd = CreateWindowExW(
+            exStyle,
+            WindowClassName,
+            pw.Title ?? vmTitle,
+            WsPopup | WsClipChildren,
+            pw.X, pw.Y,
+            initW, initH,
+            ownerHwnd,
+            0,
+            GetModuleHandleW(null),
+            0);
+        if (hwnd == 0) return;
+        pw.Hwnd = hwnd;
+        pw.IsGpuHwnd = useGpu;
+        pw.CommittedX = pw.X;
+        pw.CommittedY = pw.Y;
+        pw.CommittedW = initW;
+        pw.CommittedH = initH;
+        pw.Topmost = (exStyle & WsExTopMost) != 0;
+        hwndToId[hwnd] = pw.WindowId;
+        HwndOwners[hwnd] = this;
+        if (!isPopup)
+            ConsoleAppShortcutService.ApplyWindowTaskbarIdentity(hwnd, ResolveTaskbarIdentity(pw));
+        if (useGpu)
+        {
+            pw.GpuAttached = session.AttachWindowHwnd(pw.WindowId, hwnd);
+            if (!pw.GpuAttached)
+                Diagnostics.AppDiagnostics.Write("Rail", "GpuAttachFailed", $"id=0x{pw.WindowId:X}");
+        }
+        if (pw.PendingIcon != 0)
+        {
+            SendMessageW(hwnd, WmSetIcon, 0, pw.PendingIcon);
+            SendMessageW(hwnd, WmSetIcon, 1, pw.PendingIcon);
+        }
+    }
+
+    private void DetachGpuHwnd(ProxyWindow pw)
+    {
+        if (!pw.GpuAttached) return;
+        pw.GpuAttached = false;
+        session.AttachWindowHwnd(pw.WindowId, 0);
+    }
+
+    private void DestroyProxyWindow(uint windowId)
+    {
+        initialWindowFilter.OnWindowDeleted(windowId);
+        pendingMinimizeCount = initialWindowFilter.PendingMinimizeCount;
+        if (activeUserWindowIds.Remove(windowId))
+        {
+            int count = activeUserWindowIds.Count;
+            Volatile.Write(ref activeUserWindowCount, count);
+            ActiveUserWindowCountChanged?.Invoke(count);
+        }
+        if (!windows.Remove(windowId, out var pw)) return;
+        DetachGpuHwnd(pw);
+        if (pw.Hwnd != 0)
+        {
+            ConsoleAppShortcutService.ClearWindowTaskbarIdentity(pw.Hwnd);
+            hwndToId.Remove(pw.Hwnd);
+            HwndOwners.TryRemove(pw.Hwnd, out _);
+        }
+        pw.Dispose();
+    }
+
+    private void ApplyWindowGpuSurface(uint windowId, int width, int height)
+    {
+        if (!windows.TryGetValue(windowId, out var pw))
+        {
+            pw = new ProxyWindow(windowId) { Width = width, Height = height, ShowState = 0 };
+            windows[windowId] = pw;
+        }
+        if (initialWindowFilter.IsSuppressing && !pw.HasWindowOrder)
+        {
+            initialWindowFilter.ObservePreExistingSurface(windowId);
+            Volatile.Write(ref lastInitialSurfaceTick, Environment.TickCount64);
+        }
+        bool firstSurface = !pw.HasOwnSurface;
+        pw.HasOwnSurface = true;
+        pw.UseGpuSurface = true;
+        pw.SurfacePixels = null;
+        pw.SurfaceWidth = width;
+        pw.SurfaceHeight = height;
+        if (firstSurface)
+            Diagnostics.AppDiagnostics.Write("Rail", "WindowSurface",
+                $"id=0x{windowId:X} size={width}x{height} show={pw.ShowState} style=0x{pw.RemoteStyle:X} gpu=True");
+
+        if (pw.HasWindowOrder) PresentProxyWindow(pw);
+    }
+
+    private void ApplyWindowSurface(uint windowId, int width, int height, byte[] bgra)
+    {
+        if (!windows.TryGetValue(windowId, out var pw))
+        {
+            pw = new ProxyWindow(windowId) { Width = width, Height = height, ShowState = 0 };
+            windows[windowId] = pw;
+        }
+        if (initialWindowFilter.IsSuppressing && !pw.HasWindowOrder)
+        {
+            initialWindowFilter.ObservePreExistingSurface(windowId);
+            Volatile.Write(ref lastInitialSurfaceTick, Environment.TickCount64);
+        }
+        bool firstSurface = !pw.HasOwnSurface;
+        pw.HasOwnSurface = true;
+        pw.SurfaceWidth = width;
+        pw.SurfaceHeight = height;
+        pw.SurfacePixels = bgra;
+        if (firstSurface)
+            Diagnostics.AppDiagnostics.Write("Rail", "WindowSurface", $"id=0x{windowId:X} size={width}x{height} show={pw.ShowState} style=0x{pw.RemoteStyle:X}");
+
+        if (pw.HasWindowOrder) PresentProxyWindow(pw);
+    }
+
+    private void ApplyWindowIcon(uint windowId, int width, int height, byte[] bgra)
+    {
+        if (!windows.TryGetValue(windowId, out var pw)) return;
+        nint icon = CreateIconFromBgra(width, height, bgra);
+        if (icon == 0) return;
+        pw.SetIcon(icon);
+        if (pw.Hwnd != 0)
+        {
+            SendMessageW(pw.Hwnd, WmSetIcon, 0, icon);
+            SendMessageW(pw.Hwnd, WmSetIcon, 1, icon);
+        }
+    }
+
+    private void HandleLocalMoveSize(uint windowId, bool isStart, ushort moveSizeType)
+    {
+        if (!isStart || !windows.TryGetValue(windowId, out var pw) || pw.Hwnd == 0) return;
+        if (moveSizeType == 1)
+        {
+            ReleaseCapture();
+            PostMessageW(pw.Hwnd, WmSysCommand, (nint)(ScMove | 0x0002u), 0);
+        }
+    }
+
+    private void ApplyDesktopFrame(int width, int height, byte[] bgra)
+    {
+        if (railHiDef || !session.IsReady) return;
+        desktopBgraW = width;
+        desktopBgraH = height;
+        desktopBgra = bgra;
+
+        foreach (var pw in windows.Values)
+            if (!pw.HasOwnSurface) PresentProxyWindow(pw);
+    }
+
+    private static bool PresentOwnSurface(ProxyWindow pw)
+    {
+        if (pw.Hwnd == 0 || pw.SurfacePixels == null || pw.SurfaceWidth <= 0 || pw.SurfaceHeight <= 0) return false;
+        pw.EnsureDib(pw.SurfaceWidth, pw.SurfaceHeight);
+        if (pw.DibBits == 0 || pw.MemDc == 0) return false;
+        Marshal.Copy(pw.SurfacePixels, 0, pw.DibBits, pw.SurfacePixels.Length);
+        return CommitLayeredWindow(pw.Hwnd, pw.MemDc, pw.X, pw.Y, pw.SurfaceWidth, pw.SurfaceHeight);
+    }
+
+    private bool PresentFromDesktop(ProxyWindow pw)
+    {
+        if (desktopBgra == null || pw.Hwnd == 0 || pw.Width <= 0 || pw.Height <= 0 ||
+            pw.Width > 8192 || pw.Height > 8192 || (long)pw.Width * pw.Height * 4 > ConsolePayload.MaxFrameBytes) return false;
+        if (!pw.HasVisibilityField || pw.VisibilityRects is not { Length: > 0 } rects) return false;
+        int w = pw.Width;
+        int h = pw.Height;
+        pw.EnsureDib(w, h);
+        if (pw.DibBits == 0 || pw.MemDc == 0) return false;
+
+        int byteCount = w * h * 4;
+        byte[] buf = new byte[byteCount];
+        // Per MS-RDPERP 2.2.1.3.1.2.1, visibilityRects are relative to (visibleOffsetX, visibleOffsetY).
+        int visOriginX = pw.HasVisOffset ? pw.VisOffsetX : pw.X;
+        int visOriginY = pw.HasVisOffset ? pw.VisOffsetY : pw.Y;
+        bool anyCopied = false;
+        foreach (var r in rects)
+        {
+            int rw = r.Right - r.Left;
+            int rh = r.Bottom - r.Top;
+            if (rw <= 0 || rh <= 0) continue;
+            int deskX = visOriginX + r.Left;
+            int deskY = visOriginY + r.Top;
+            int dstX = deskX - pw.X;
+            int dstY = deskY - pw.Y;
+            if (CopyDesktopSubRect(buf, w, h, deskX, deskY, dstX, dstY, rw, rh))
+                anyCopied = true;
+        }
+        if (!anyCopied) return false;
+
+        Marshal.Copy(buf, 0, pw.DibBits, byteCount);
+        return CommitLayeredWindow(pw.Hwnd, pw.MemDc, pw.X, pw.Y, w, h);
+    }
+
+    private bool CopyDesktopSubRect(byte[] dst, int dstW, int dstH, int srcX, int srcY, int dstX, int dstY, int copyW, int copyH)
+    {
+        if (desktopBgra == null) return false;
+        int srcStride = desktopBgraW * 4;
+        int dstStride = dstW * 4;
+        bool copied = false;
+        for (int row = 0; row < copyH; row++)
+        {
+            int sy = srcY + row;
+            int dy = dstY + row;
+            if (sy < 0 || sy >= desktopBgraH || dy < 0 || dy >= dstH) continue;
+            int clipLeft = Math.Max(0, Math.Max(-srcX, -dstX));
+            int clipRight = Math.Min(copyW, Math.Min(desktopBgraW - srcX, dstW - dstX));
+            int validW = clipRight - clipLeft;
+            if (validW <= 0) continue;
+            int srcOff = sy * srcStride + (srcX + clipLeft) * 4;
+            int dstOff = dy * dstStride + (dstX + clipLeft) * 4;
+            Buffer.BlockCopy(desktopBgra, srcOff, dst, dstOff, validW * 4);
+            for (int i = 3; i < validW * 4; i += 4) dst[dstOff + i] = 0xFF;
+            copied = true;
+        }
+        return copied;
+    }
+
+    private static bool CommitLayeredWindow(nint hwnd, nint memDc, int x, int y, int w, int h)
+    {
+        nint screenDc = GetDC(0);
+        if (screenDc == 0) return false;
+        try
+        {
+            var dstPos = new Point { X = x, Y = y };
+            var size = new Size { Cx = w, Cy = h };
+            var srcPos = new Point { X = 0, Y = 0 };
+            var blend = new BlendFunction
+            {
+                BlendOp = AcSrcOver,
+                BlendFlags = 0,
+                SourceConstantAlpha = 255,
+                AlphaFormat = AcSrcAlpha
+            };
+            return UpdateLayeredWindow(hwnd, screenDc, ref dstPos, ref size, memDc, ref srcPos, 0, ref blend, UlwAlpha);
+        }
+        finally
+        {
+            ReleaseDC(0, screenDc);
+        }
+    }
+
+    private static nint StaticProxyWndProc(nint hwnd, uint msg, nint wParam, nint lParam)
+    {
+        try
+        {
+            if (HwndOwners.TryGetValue(hwnd, out var owner))
+                return owner.ProxyWndProc(hwnd, msg, wParam, lParam);
+        }
+        catch { }
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
+    }
+
+    private nint ProxyWndProc(nint hwnd, uint msg, nint wParam, nint lParam)
+    {
+        if (!hwndToId.TryGetValue(hwnd, out uint windowId))
+            return DefWindowProcW(hwnd, msg, wParam, lParam);
+
+        switch (msg)
+        {
+            case WmNcDestroy:
+                // DestroyWindow on an owner also tears down its owned HWNDs. The
+                // guest may not send their WindowDelete orders until later.
+                ConsoleAppShortcutService.ClearWindowTaskbarIdentity(hwnd);
+                HwndOwners.TryRemove(hwnd, out _);
+                hwndToId.Remove(hwnd);
+                if (windows.TryGetValue(windowId, out var destroyed))
+                {
+                    DetachGpuHwnd(destroyed);
+                    destroyed.Hwnd = 0;
+                    destroyed.IsGpuHwnd = false;
+                }
+                break;
+            case WmActivate:
+            {
+                bool active = (wParam.ToInt64() & 0xFFFF) != 0;
+                session.ActivateWindow(windowId, active);
+                if (active) SyncHostKeyboardLocks();
+                return 0;
+            }
+            case WmClose:
+                session.SendSystemCommand(windowId, ScClose);
+                return 0;
+            case WmSysCommand:
+            {
+                uint cmd = (uint)(wParam.ToInt64() & 0xFFF0);
+                if (cmd is ScMinimize or ScMaximize or ScRestore or ScClose)
+                {
+                    session.SendSystemCommand(windowId, cmd);
+                    if (cmd == ScClose) return 0;
+                }
+                break;
+            }
+            case WmExitSizeMove:
+                if (GetWindowRect(hwnd, out var rect))
+                {
+                    if (windows.TryGetValue(windowId, out var pw))
+                    {
+                        pw.X = rect.Left;
+                        pw.Y = rect.Top;
+                        pw.CommittedX = rect.Left;
+                        pw.CommittedY = rect.Top;
+                    }
+                    session.MoveWindow(windowId,
+                        (short)Math.Clamp(rect.Left, short.MinValue, short.MaxValue),
+                        (short)Math.Clamp(rect.Top, short.MinValue, short.MaxValue),
+                        (short)Math.Clamp(rect.Right, short.MinValue, short.MaxValue),
+                        (short)Math.Clamp(rect.Bottom, short.MinValue, short.MaxValue));
+                }
+                return 0;
+            case WmMouseMove:
+                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.None, false, 0);
+                return 0;
+            case WmLButtonDown:
+                SetCapture(hwnd);
+                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Left, true, 0);
+                return 0;
+            case WmLButtonUp:
+                ReleaseCapture();
+                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Left, false, 0);
+                return 0;
+            case WmRButtonDown:
+                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Right, true, 0);
+                return 0;
+            case WmRButtonUp:
+                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Right, false, 0);
+                return 0;
+            case WmMButtonDown:
+                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Middle, true, 0);
+                return 0;
+            case WmMButtonUp:
+                ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Middle, false, 0);
+                return 0;
+            case WmMouseWheel:
+            {
+                short delta = (short)((wParam.ToInt64() >> 16) & 0xFFFF);
+                short clamped = (short)Math.Clamp((int)delta, -255, 255);
+                if (GetCursorPos(out var pt))
+                    ForwardScreenPointer(pt.X, pt.Y, ConsolePointerButton.None, false, clamped);
+                return 0;
+            }
+            case WmKeyDown:
+            case WmSysKeyDown:
+                ForwardKey(lParam, down: true);
+                return 0;
+            case WmKeyUp:
+            case WmSysKeyUp:
+                ForwardKey(lParam, down: false);
+                return 0;
+            case WmEraseBkgnd:
+                return 1;
+            case WmSetCursor:
+                SetCursor(ActiveCursorHandle);
+                return 1;
+        }
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
+    }
+
+    private nint ActiveCursorHandle => ownedCursor != 0 ? ownedCursor : (cursorHidden ? 0 : defaultArrowCursor);
+
+    private void ApplyCursorShape(ConsoleCursor? cursor)
+    {
+        if (SameCursor(lastCursorShape, cursor)) return;
+        nint previous = ownedCursor;
+        if (cursor == null)
+        {
+            lastCursorShape = null;
+            ownedCursor = 0;
+            cursorHidden = hasReceivedCursorShape;
+        }
+        else
+        {
+            nint next = CreateCursorFromBgra(cursor);
+            if (next == 0) return;
+            lastCursorShape = cursor;
+            ownedCursor = next;
+            hasReceivedCursorShape = true;
+            cursorHidden = false;
+        }
+
+        nint captured = GetCapture();
+        bool overProxy = (captured != 0 && hwndToId.ContainsKey(captured)) ||
+            (GetCursorPos(out var pt) && hwndToId.ContainsKey(WindowFromPoint(pt)));
+        if (overProxy) SetCursor(ActiveCursorHandle);
+        if (previous != 0) DestroyCursor(previous);
+    }
+
+    private static bool SameCursor(ConsoleCursor? a, ConsoleCursor? b) =>
+        ReferenceEquals(a, b) || (a != null && b != null &&
+            a.Width == b.Width && a.Height == b.Height &&
+            a.HotX == b.HotX && a.HotY == b.HotY &&
+            a.Pixels.AsSpan().SequenceEqual(b.Pixels));
+
+    private static nint CreateCursorFromBgra(ConsoleCursor cursor)
+    {
+        int width = cursor.Width, height = cursor.Height;
+        if (width is <= 0 or > 384 || height is <= 0 or > 384 ||
+            cursor.HotX < 0 || cursor.HotX >= width ||
+            cursor.HotY < 0 || cursor.HotY >= height ||
+            cursor.Pixels.Length != width * height * 4)
+            return 0;
+
+        var bmi = new BitmapInfoHeader
+        {
+            Size = (uint)Marshal.SizeOf<BitmapInfoHeader>(),
+            Width = width,
+            Height = -height,
+            Planes = 1,
+            BitCount = 32,
+            Compression = 0
+        };
+        nint screenDc = GetDC(0);
+        if (screenDc == 0) return 0;
+        nint colorBmp = 0, maskBmp = 0;
+        try
+        {
+            colorBmp = CreateDIBSection(screenDc, ref bmi, 0, out nint bits, 0, 0);
+            if (colorBmp == 0 || bits == 0) return 0;
+
+            int maskStride = ((width + 15) / 16) * 2;
+            byte[] andMask = new byte[maskStride * height];
+            byte[] premul = new byte[cursor.Pixels.Length];
+            byte[] src = cursor.Pixels;
+            for (int y = 0; y < height; y++)
+            {
+                int maskRow = y * maskStride;
+                int pixelRow = y * width * 4;
+                for (int x = 0; x < width; x++)
+                {
+                    int i = pixelRow + x * 4;
+                    byte a = src[i + 3];
+                    if (a == 0)
+                    {
+                        andMask[maskRow + (x >> 3)] |= (byte)(0x80 >> (x & 7));
+                    }
+                    else if (a == 255)
+                    {
+                        premul[i] = src[i];
+                        premul[i + 1] = src[i + 1];
+                        premul[i + 2] = src[i + 2];
+                        premul[i + 3] = 255;
+                    }
+                    else
+                    {
+                        premul[i] = (byte)((src[i] * a + 127) / 255);
+                        premul[i + 1] = (byte)((src[i + 1] * a + 127) / 255);
+                        premul[i + 2] = (byte)((src[i + 2] * a + 127) / 255);
+                        premul[i + 3] = a;
+                    }
+                }
+            }
+            Marshal.Copy(premul, 0, bits, premul.Length);
+
+            maskBmp = CreateBitmapMask(width, height, 1, 1, andMask);
+            if (maskBmp == 0) return 0;
+            var info = new IconInfo
+            {
+                IsIcon = false,
+                HotX = (uint)cursor.HotX,
+                HotY = (uint)cursor.HotY,
+                MaskBitmap = maskBmp,
+                ColorBitmap = colorBmp
+            };
+            return CreateIconIndirect(ref info);
+        }
+        finally
+        {
+            if (colorBmp != 0) DeleteObject(colorBmp);
+            if (maskBmp != 0) DeleteObject(maskBmp);
+            ReleaseDC(0, screenDc);
+        }
+    }
+
+    private void ForwardProxyPointer(nint hwnd, nint lParam, ConsolePointerButton button, bool down, short wheel)
+    {
+        var pt = new Point { X = (short)(lParam.ToInt64() & 0xFFFF), Y = (short)((lParam.ToInt64() >> 16) & 0xFFFF) };
+        if (ClientToScreen(hwnd, ref pt))
+            ForwardScreenPointer(pt.X, pt.Y, button, down, wheel);
+    }
+
+    private void ForwardScreenPointer(int screenX, int screenY, ConsolePointerButton button, bool down, short wheel)
+    {
+        int gx = Math.Clamp(screenX, 0, Math.Max(0, desktopWidth - 1));
+        int gy = Math.Clamp(screenY, 0, Math.Max(0, desktopHeight - 1));
+        session.SendPointer((ushort)gx, (ushort)gy, button, down, wheel);
+    }
+
+    private void ForwardKey(nint lParam, bool down)
+    {
+        long lp = lParam.ToInt64();
+        ushort scan = (ushort)((lp >> 16) & 0xFF);
+        bool ext = (lp & (1L << 24)) != 0;
+        if (scan is > 0 and <= 255)
+            session.SendKey(scan, ext, down);
+    }
+
+    private void SyncHostKeyboardLocks()
+    {
+        ConsoleKeyboardToggleState flags = ConsoleKeyboardToggleState.None;
+        if ((GetKeyState(0x91) & 1) != 0) flags |= ConsoleKeyboardToggleState.ScrollLock;
+        if ((GetKeyState(0x90) & 1) != 0) flags |= ConsoleKeyboardToggleState.NumLock;
+        if ((GetKeyState(0x14) & 1) != 0) flags |= ConsoleKeyboardToggleState.CapsLock;
+        session.SynchronizeKeyboard(flags);
+    }
+
+    private static nint CreateIconFromBgra(int width, int height, byte[] bgra)
+    {
+        var bmi = new BitmapInfoHeader
+        {
+            Size = (uint)Marshal.SizeOf<BitmapInfoHeader>(),
+            Width = width,
+            Height = -height,
+            Planes = 1,
+            BitCount = 32,
+            Compression = 0
+        };
+        nint screenDc = GetDC(0);
+        if (screenDc == 0) return 0;
+        nint colorBmp = 0, maskBmp = 0;
+        try
+        {
+            colorBmp = CreateDIBSection(screenDc, ref bmi, 0, out nint bits, 0, 0);
+            if (colorBmp == 0 || bits == 0) return 0;
+            Marshal.Copy(bgra, 0, bits, bgra.Length);
+            maskBmp = CreateBitmap(width, height, 1, 1, 0);
+            if (maskBmp == 0) return 0;
+            var info = new IconInfo { IsIcon = true, ColorBitmap = colorBmp, MaskBitmap = maskBmp };
+            return CreateIconIndirect(ref info);
+        }
+        finally
+        {
+            if (colorBmp != 0) DeleteObject(colorBmp);
+            if (maskBmp != 0) DeleteObject(maskBmp);
+            ReleaseDC(0, screenDc);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        session.Connected -= OnConnected;
+        session.LoginCompleted -= OnLoginCompleted;
+        session.RailReady -= OnRailReady;
+        session.WindowStateUpdated -= OnWindowStateUpdated;
+        session.WindowDeleted -= OnWindowDeleted;
+        session.WindowSurfaceUpdated -= OnWindowSurfaceUpdated;
+        session.WindowGpuSurfaceReady -= OnWindowGpuSurfaceReady;
+        session.WindowIconUpdated -= OnWindowIconUpdated;
+        session.LocalMoveSizeReceived -= OnLocalMoveSizeReceived;
+        session.DesktopFrameReceived -= OnDesktopFrameReceived;
+        session.ExecuteResultReceived -= OnExecuteResult;
+        session.CursorChanged -= OnCursorChanged;
+        lock (pendingFrames) pendingFrames.Clear();
+        actions.Clear();
+        if (uiThreadId != 0) PostThreadMessageW(uiThreadId, WmQuit, 0, 0);
+        if (uiThread.IsAlive && Thread.CurrentThread != uiThread)
+            uiThread.Join(TimeSpan.FromSeconds(2));
+        ready.Dispose();
+    }
+
+    private sealed class ProxyWindow(uint windowId) : IDisposable
+    {
+        internal uint WindowId { get; } = windowId;
+        internal nint Hwnd;
+        internal uint OwnerWindowId;
+        internal bool HasWindowOrder, HasStyleField, HasVisOffset, HasVisibilityField;
+        internal uint RemoteStyle, RemoteExStyle, ShowState;
+        internal int X, Y, Width, Height, VisOffsetX, VisOffsetY;
+        internal string? Title;
+        internal RailRect16[]? VisibilityRects;
+        internal bool HasOwnSurface, UseGpuSurface, IsGpuHwnd, GpuAttached, Topmost, SnapStripSuppressed;
+        internal int SurfaceWidth, SurfaceHeight, CommittedX, CommittedY, CommittedW, CommittedH;
+        internal byte[]? SurfacePixels;
+        internal nint MemDc, DibBmp, OldBmp, DibBits;
+        internal RailAppIdentity? AppIdentity;
+        internal nint PendingIcon => ownedIcon;
+        private int dibW, dibH;
+        private nint ownedIcon;
+
+        internal void EnsureDib(int w, int h)
+        {
+            if (w <= 0 || h <= 0) return;
+            if (dibW == w && dibH == h && DibBmp != 0 && MemDc != 0) return;
+            FreeDib();
+            nint screenDc = GetDC(0);
+            if (screenDc == 0) return;
+            try
+            {
+                MemDc = CreateCompatibleDC(screenDc);
+                if (MemDc == 0) return;
+                var bmi = new BitmapInfoHeader
+                {
+                    Size = (uint)Marshal.SizeOf<BitmapInfoHeader>(),
+                    Width = w,
+                    Height = -h,
+                    Planes = 1,
+                    BitCount = 32,
+                    Compression = 0
+                };
+                DibBmp = CreateDIBSection(MemDc, ref bmi, 0, out DibBits, 0, 0);
+                if (DibBmp == 0) { FreeDib(); return; }
+                OldBmp = SelectObject(MemDc, DibBmp);
+                dibW = w;
+                dibH = h;
+            }
+            finally
+            {
+                ReleaseDC(0, screenDc);
+            }
+        }
+
+        internal void SetIcon(nint hIcon)
+        {
+            if (ownedIcon != 0) DestroyIcon(ownedIcon);
+            ownedIcon = hIcon;
+        }
+
+        private void FreeDib()
+        {
+            if (MemDc != 0 && OldBmp != 0) SelectObject(MemDc, OldBmp);
+            if (DibBmp != 0) DeleteObject(DibBmp);
+            if (MemDc != 0) DeleteDC(MemDc);
+            MemDc = DibBmp = OldBmp = DibBits = 0;
+            dibW = dibH = 0;
+        }
+
+        internal void DisposeHwnd()
+        {
+            if (Hwnd != 0) { DestroyWindow(Hwnd); Hwnd = 0; }
+            IsGpuHwnd = false;
+            GpuAttached = false;
+        }
+
+        public void Dispose()
+        {
+            FreeDib();
+            if (ownedIcon != 0) { DestroyIcon(ownedIcon); ownedIcon = 0; }
+            DisposeHwnd();
+        }
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate nint WndProcDelegate(nint hwnd, uint msg, nint wParam, nint lParam);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WndClassExW
+    {
+        public uint Size, Style;
+        public nint WndProc;
+        public int ClassExtra, WindowExtra;
+        public nint Instance, Icon, Cursor, Background;
+        public string? MenuName, ClassName;
+        public nint SmallIcon;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Msg { public nint hwnd; public uint message; public nint wParam, lParam; public uint time; public Point pt; public uint lPrivate; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Size { public int Cx, Cy; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BlendFunction { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BitmapInfoHeader { public uint Size; public int Width, Height; public ushort Planes, BitCount; public uint Compression, SizeImage; public int XPelsPerMeter, YPelsPerMeter; public uint ClrUsed, ClrImportant; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IconInfo { [MarshalAs(UnmanagedType.Bool)] public bool IsIcon; public uint HotX, HotY; public nint MaskBitmap, ColorBitmap; }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", ExactSpelling = true)]
+    private static extern uint GetCurrentThreadId();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern nint GetModuleHandleW(string? name);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern ushort RegisterClassExW(ref WndClassExW wc);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern nint CreateWindowExW(uint exStyle, string className, string windowName, uint style, int x, int y, int w, int h, nint parent, nint menu, nint instance, nint param);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DestroyWindow(nint hwnd);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool ShowWindow(nint hwnd, uint cmd);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsIconic(nint hwnd);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindowVisible(nint hwnd);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetForegroundWindow();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetForegroundWindow(nint hwnd);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool PeekMessageW(out Msg msg, nint hwnd, uint min, uint max, uint remove);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetWindowTextW(nint hwnd, string text);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern int GetMessageW(out Msg msg, nint hwnd, uint min, uint max);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool TranslateMessage(ref Msg msg);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint DispatchMessageW(ref Msg msg);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool PostThreadMessageW(uint threadId, uint msg, nint wParam, nint lParam);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool PostMessageW(nint hwnd, uint msg, nint wParam, nint lParam);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint SendMessageW(nint hwnd, uint msg, nint wParam, nint lParam);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint DefWindowProcW(nint hwnd, uint msg, nint wParam, nint lParam);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern int GetSystemMetrics(int index);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetDC(nint hwnd);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern int ReleaseDC(nint hwnd, nint hdc);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
+    private static extern int GetDeviceCaps(nint hdc, int index);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
+    private static extern nint CreateCompatibleDC(nint hdc);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DeleteDC(nint hdc);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
+    private static extern nint CreateDIBSection(nint hdc, ref BitmapInfoHeader bmi, uint usage, out nint bits, nint section, uint offset);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
+    private static extern nint CreateBitmap(int w, int h, uint planes, uint bpp, nint bits);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", EntryPoint = "CreateBitmap", ExactSpelling = true)]
+    private static extern nint CreateBitmapMask(int w, int h, uint planes, uint bpp, byte[] bits);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
+    private static extern nint SelectObject(nint hdc, nint obj);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DeleteObject(nint obj);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool UpdateLayeredWindow(nint hwnd, nint dstDc, ref Point dstPos, ref Size size, nint srcDc, ref Point srcPos, uint key, ref BlendFunction blend, uint flags);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool ClientToScreen(nint hwnd, ref Point pt);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetCursorPos(out Point pt);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetWindowRect(nint hwnd, out Rect rect);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint SetCapture(nint hwnd);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetCapture();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint WindowFromPoint(Point pt);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool ReleaseCapture();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern short GetKeyState(int vk);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint LoadCursorW(nint instance, nint name);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint SetCursor(nint cursor);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint CreateIconIndirect(ref IconInfo iconInfo);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DestroyIcon(nint hIcon);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DestroyCursor(nint hCursor);
+}

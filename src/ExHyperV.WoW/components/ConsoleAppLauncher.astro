@@ -1,0 +1,93 @@
+---
+// The desktop-only app session uses guest icons. The design workbench has no guest.
+const apps = ['计算器', '记事本', '画图', '截图工具', '文件资源管理器', '设置', '时钟', '照片',
+  'Microsoft Edge', 'Microsoft Store', 'Microsoft To Do', '便笺', '控制面板', '任务管理器', '终端', '相机'];
+---
+<template id="console-apps-template">
+  <section class="console-apps" aria-label="应用会话">
+    <header>
+      <strong>全部应用</strong>
+      <span class="apps-total">{apps.length}</span>
+      <input type="search" placeholder="搜索应用" aria-label="搜索应用" />
+      <button type="button" class="apps-reload" title="刷新应用" aria-label="刷新应用"><span class="fi">&#xE72C;</span></button>
+    </header>
+    <div class="apps-list">
+      {apps.map(name => <button type="button" class="apps-item" title={name}>
+        <span class="fi">&#xECAA;</span><span>{name}</span>
+      </button>)}
+    </div>
+    <div class="apps-empty" hidden>未找到匹配的应用</div>
+  </section>
+</template>
+<style is:global>
+  .console-apps {
+    display: grid; grid-template-rows: 34px minmax(0, 1fr); gap: 20px;
+    box-sizing: border-box; width: 100%; height: 100%; padding: 24px 28px 16px;
+    font: 14px "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    background: #202020; color: #fff; --apps-hover: #ffffff12;
+  }
+  [data-theme=light] .console-apps { background: #f3f3f3; color: #1a1a1a; --apps-hover: #0000000a; }
+  .console-apps header { display:flex; gap: 10px; align-items:center; }
+  .console-apps strong { font-size: 22px; font-weight: 600; line-height: 30px; white-space:nowrap; }
+  .console-apps .apps-total { font-size:13px; line-height:20px; opacity: .7; }
+  .console-apps input {
+    border: 1px solid #8883; border-bottom-color: #888a; font:inherit; color:inherit;
+    background:var(--apps-hover); width:248px; min-width:80px; height:34px; padding:0 11px; margin-left:auto; border-radius:4px;
+  }
+  .console-apps input::placeholder { color:inherit; opacity:.65; }
+  [data-theme=light] .console-apps input { background: #ffffffb3; }
+  .console-apps button { color:inherit; border:none; padding:0; font:inherit; cursor:pointer; background:transparent; }
+  .console-apps button:hover { background:var(--apps-hover); }
+  .console-apps button:active { opacity:.7; }
+  .console-apps .fi { font-family:"Segoe Fluent Icons"; }
+  .console-apps .apps-reload { display:grid; place-items:center; flex:none; width:34px; height:34px; border-radius:50%; }
+  .console-apps .apps-list { display:flex; gap:8px; flex-wrap:wrap; align-content:start; overflow-y:auto; }
+  .console-apps .apps-item { display:flex; width:112px; height:104px; border-radius:8px; flex-direction:column;
+    align-items:center; justify-content:start; gap:8px; padding:10px 4px 0; box-sizing:border-box; }
+  .console-apps .apps-item .fi { display:grid;place-items:center; width:44px; height:44px; font-size:32px; color:var(--accent); }
+  .console-apps .apps-item span:last-child { font-size:13px; line-height:18px; text-align:center;
+    width:104px; overflow:hidden; max-height:36px; overflow-wrap:anywhere; }
+  .console-apps .apps-empty { align-self:center; justify-self:center; }
+  .console-apps [hidden] { display:none !important; }
+  .console-apps-switch { position:absolute; inset:0; background:#0d0d0d center / contain no-repeat; }
+  .console-apps-switch .console-empty-state {
+    background:rgba(13,13,13,.533); animation:apps-switch-in 120ms ease-out 250ms backwards;
+  }
+  @keyframes apps-switch-in { from { opacity:0; } to { opacity:1; } }
+</style>
+<script>
+  const template = document.querySelector<HTMLTemplateElement>('#console-apps-template');
+  template?.addEventListener('console-apps-preview', (event) => {
+    const { host, query = '', loading = false } = (event as CustomEvent).detail;
+    if (loading) {
+      const spinner = document.getElementById('consoleEmptySpinner')?.cloneNode(true) as HTMLElement;
+      const cover = document.createElement('div');
+      cover.className = 'console-apps-switch';
+      cover.innerHTML = '<div class="console-empty-state"><div class="console-empty-card is-minimal"><div class="console-empty-title">正在读取应用列表…</div></div></div>';
+      spinner.removeAttribute('id');
+      spinner.hidden = false;
+      cover.querySelector('.console-empty-card')!.prepend(spinner);
+      host.replaceChildren(cover);
+      return;
+    }
+    host.replaceChildren(template.content.cloneNode(true));
+    const panel = host.querySelector('.console-apps');
+    const input = panel.querySelector('input');
+    const tiles = [...panel.querySelectorAll('.apps-item')];
+    const filter = () => {
+      const term = input.value.trim().toLocaleLowerCase();
+      let shown = 0;
+      for (const tile of tiles) {
+        tile.hidden = !tile.title.toLocaleLowerCase().includes(term);
+        if (!tile.hidden) shown++;
+      }
+      panel.querySelector('.apps-total').textContent = String(shown);
+      panel.querySelector('.apps-list').hidden = !shown;
+      panel.querySelector('.apps-empty').hidden = !!shown;
+    };
+    input.value = query;
+    input.addEventListener('input', filter);
+    panel.querySelector('.apps-reload').addEventListener('click', () => { input.value = ''; filter(); });
+    filter();
+  });
+</script>

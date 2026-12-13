@@ -5,9 +5,9 @@ export const WOW_CORE_METADATA = Object.freeze({
   "schemaVersion": 1,
   "uiSchemaSha256": "e6fca62ebb0a41eb98e453484f04b87a27e19707269bf5656b2560582fb1fadf",
   "tokenGlyphCount": 37,
-  "resxEntryCount": 4495,
+  "resxEntryCount": 4548,
   "overrideEntryCount": 55,
-  "coreDictCount": 1272
+  "coreDictCount": 1277
 });
 
 export const CORE_EN_DICT = Object.freeze({
@@ -512,7 +512,9 @@ export const CORE_EN_DICT = Object.freeze({
   "\u5DF2\u9000\u51FA\u7CFB\u7EDF\u5B89\u88C5": "Exited OS installation",
   "\u5DF2\u9009 {0} \u9879\uFF0C\u5C06\u4ECE\u6240\u9009\u63D2\u69FD\u8D77\u4F9D\u6B21\u6302\u8F7D": "{0} selected, attaching sequentially from the chosen slot",
   "\u5DF2\u914D\u7F6E\u542F\u7528 Hyper-V\uFF0C\u91CD\u542F\u5BBF\u4E3B\u673A\u540E\u751F\u6548": "Hyper-V is configured to start. Restart the host to finish enabling it.",
+  "\u5E27\u7387\u4F18\u5148": "Frame rate",
   "\u5E38\u89C4": "General",
+  "\u5E73\u8861": "Balanced",
   "\u5E76\u5165": "Will merge",
   "\u5E8F\u5217\u53F7": "Serial number",
   "\u5E94\u7528": "Apply",
@@ -905,6 +907,8 @@ export const CORE_EN_DICT = Object.freeze({
   "\u7531\u7CFB\u7EDF\u5185\u6838\u8C03\u5EA6\uFF0C\u80FD\u8BC6\u522B\u5927\u5C0F\u6838\u5E76\u52A8\u6001\u8C03\u8282\u529F\u8017\u4E0E\u6027\u80FD\u3002\u4E0D\u652F\u6301 CPU \u7EC4\u3001CPU \u914D\u989D\u3001\u6743\u91CD\u548C\u9884\u7559\uFF0C\u6838\u5FC3\u7ED1\u5B9A\u901A\u8FC7\u5BBF\u4E3B\u673A\u8FDB\u7A0B\u4EB2\u548C\u6027\u5B9E\u73B0\u3002": "Scheduled by the Windows kernel scheduler with full hybrid P/E core awareness and dynamic power scaling. CPU groups, cap, weight, and reserve are unsupported, and affinity uses process pinning.",
   "\u7535\u6C60\u900F\u4F20": "Battery passthrough",
   "\u7535\u6E90": "Power",
+  "\u753B\u8D28\u4F18\u5148": "Quality",
+  "\u753B\u8D28\u504F\u597D": "Image quality",
   "\u753B\u9762\u7F29\u653E": "Zoom",
   "\u754C\u9762\u8BED\u8A00": "Display language",
   "\u7559\u7A7A\u5219\u514D\u5BC6\u767B\u5F55": "Leave blank to sign in without a password",
@@ -1174,6 +1178,7 @@ export const CORE_EN_DICT = Object.freeze({
   "\u9009\u62E9\u53EA\u8BFB\u7236\u76D8\u6587\u4EF6 (.vhd / .vhdx)": "Select a read-only parent disk (.vhd / .vhdx)",
   "\u9009\u62E9\u56FA\u4EF6\u9A8C\u8BC1\u542F\u52A8\u7A0B\u5E8F\u65F6\u4FE1\u4EFB\u7684\u8BC1\u4E66\u9881\u53D1\u673A\u6784": "Select the certificate authorities the firmware trusts when verifying boot software",
   "\u9009\u62E9\u56FA\u5B9A\u7684\u6700\u5C0F\u7279\u5F81\u96C6\uFF0C\u6216\u7FA4\u96C6\u8282\u70B9\u5171\u540C\u652F\u6301\u7684\u7279\u5F81\u96C6": "Choose a fixed minimal feature set, or the common feature set supported by all cluster nodes",
+  "\u9009\u62E9\u589E\u5F3A\u4F1A\u8BDD\u7684\u5BBF\u4E3B\u7AEF\u753B\u8D28\u4E0E\u5E27\u7387\u504F\u597D\u3002\u5E27\u7387\u4F18\u5148\u4F7F\u7528\u5168\u5C4F\u89C6\u9891\u6D41\u4EE5\u83B7\u5F97\u9AD8\u5237\u65B0\u7387\uFF0C\u5E73\u8861\u517C\u987E\u6587\u5B57\u6E05\u6670\u4E0E\u89C6\u9891\u6D41\u7545\uFF0C\u753B\u8D28\u4F18\u5148\u7981\u7528\u6709\u635F\u89C6\u9891\u7F16\u7801\u4EE5\u5448\u73B0\u6700\u9510\u5229\u753B\u9762\uFF0C\u4FEE\u6539\u5C06\u5728\u91CD\u8FDE\u6216\u4E0B\u6B21\u8FDE\u63A5\u589E\u5F3A\u4F1A\u8BDD\u65F6\u751F\u6548": "Choose how enhanced sessions balance frame rate and image sharpness. Frame rate uses full-screen video for higher refresh rates, Balanced keeps static text crisp alongside video, and Quality disables lossy video codecs for maximum sharpness. Changes apply on reconnect or next connection",
   "\u9009\u62E9\u5BBF\u4E3B\u673A XML": "Select host XML",
   "\u9009\u62E9\u5BBF\u4E3B\u673A\u73B0\u6709\u865A\u62DF\u786C\u76D8 (.vhdx / .vhd / .avhdx / .avhd)": "Select existing host virtual hard disk (.vhdx / .vhd / .avhdx / .avhd)",
   "\u9009\u62E9\u5E38\u7528\u5206\u8FA8\u7387": "Select preset resolution",

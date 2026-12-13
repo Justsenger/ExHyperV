@@ -422,6 +422,7 @@ public sealed partial class MainWindow : Window
     private void RestoreWindow()
     {
         if (closed || closeAfterCleanup || cleanupInProgress) return;
+        ((App)Application.Current).MarkMainWindowShown();
         PerfCounterWarmup.Start();
         tray?.Dispose();
         tray = null;
@@ -473,6 +474,7 @@ public sealed partial class MainWindow : Window
             if (!closeAfterCleanup)
             {
                 await ConsoleWindow.CloseAllAsync();
+                await ((App)Application.Current).AppSessions.StopAllAsync();
                 foreach (var page in pages.Values.OfType<VirtualMachinesPage>().ToArray())
                 {
                     try { await page.StopAsync(); }
@@ -522,6 +524,9 @@ public sealed partial class MainWindow : Window
         await CloseAfterCleanupAsync();
     });
 
+    internal Task CloseFromShortcutIdleAsync() =>
+        closed || closeAfterCleanup || cleanupInProgress ? Task.CompletedTask : CloseAfterCleanupAsync();
+
     private async Task CloseAfterCleanupAsync()
     {
         if (cleanupInProgress) return;
@@ -542,6 +547,7 @@ public sealed partial class MainWindow : Window
             await Task.WhenAll(active.Select(page => page.StopAsync()));
             await Task.WhenAll(hostPages.Select(page => page.StopAsync()));
             await ConsoleWindow.CloseAllAsync();
+            await ((App)Application.Current).AppSessions.StopAllAsync();
             closeAfterCleanup = true;
             AppWindow.Closing -= OnClosing;
             if (!Root.DispatcherQueue.TryEnqueue(Close)) Close();

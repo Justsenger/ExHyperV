@@ -3,7 +3,7 @@
   "version": "2.0.0-Alpha",
   "source": {
     "revision": null,
-    "contentSha256": "32a4db179070e426db82c9a9315b25b6edc4c3212e46998c2f23b0e56433fb99"
+    "contentSha256": "7ff00a00d494a56ccc10478761a3091329dceae5915435688fe303e451a4a3d8"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -58768,7 +58768,7 @@
           "source": "Business/Connection/ConsoleConnectionOptions.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 42,
+          "order": 53,
           "signature": "public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(2);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(\u003Cspan class=\u0022literal\u0022\u003E2\u003C/span\u003E);",
           "presentation": {
@@ -58821,7 +58821,7 @@
           "source": "Business/Connection/ConsoleConnectionOptions.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 35,
+          "order": 46,
           "signature": "public uint DesktopScale { get; init; } = 100;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Euint\u003C/span\u003E DesktopScale { get; init; } = \u003Cspan class=\u0022literal\u0022\u003E100\u003C/span\u003E;",
           "presentation": {
@@ -58854,6 +58854,61 @@
           "summaryText": "\u8BF7\u6C42\u7684\u6765\u5BBE\u684C\u9762\u7F29\u653E\u6BD4\u4F8B\u3002"
         },
         {
+          "id": "api-9c319c58d2a8131e",
+          "uid": "P:ExHyperV.Services.ConsoleConnectionOptions.EnhancedQuality",
+          "toolGroup": "console",
+          "readOnly": false,
+          "name": "EnhancedQuality",
+          "displayName": "\u589E\u5F3A\u4F1A\u8BDD\u753B\u8D28\u504F\u597D",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u4E1A\u52A1\u5C42\u9762",
+            "\u8FDE\u63A5"
+          ],
+          "navigationPaths": [
+            [
+              "\u4E1A\u52A1\u5C42\u9762",
+              "\u8FDE\u63A5"
+            ]
+          ],
+          "source": "Business/Connection/ConsoleConnectionOptions.cs",
+          "kind": "\u5C5E\u6027",
+          "group": "\u5C5E\u6027",
+          "order": 83,
+          "signature": "public ConsoleEnhancedQuality EnhancedQuality { get; init; } = ConsoleEnhancedQuality.FrameRate;",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-eb9353826e006f0f\u0022\u003EConsoleEnhancedQuality\u003C/a\u003E EnhancedQuality { get; init; } = \u003Ca href=\u0022#api-eb9353826e006f0f\u0022\u003EConsoleEnhancedQuality\u003C/a\u003E.FrameRate;",
+          "presentation": {
+            "expression": "ConsoleConnectionOptions.EnhancedQuality",
+            "valueType": "ConsoleEnhancedQuality",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-eb9353826e006f0f\u0022\u003EConsoleEnhancedQuality\u003C/a\u003E",
+            "enumTypeId": "api-eb9353826e006f0f",
+            "callable": false,
+            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EFrameRate\uFF08\u9ED8\u8BA4\uFF0C\u5E27\u7387\u4F18\u5148\uFF09\u3001Balanced\uFF08\u5E73\u8861\uFF09\u3001Quality\uFF08\u753B\u8D28\u4F18\u5148\uFF09\u3002\u003C/div\u003E",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u4EC5\u5BF9\u589E\u5F3A\u4F1A\u8BDD\u751F\u6548\uFF0C\u63A7\u5236\u5BBF\u4E3B\u7AEF\u534F\u5546\u7684\u56FE\u5F62\u7F16\u7801\u6A21\u5F0F\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-eb9353826e006f0f"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u589E\u5F3A\u4F1A\u8BDD\u7684\u5BBF\u4E3B\u7AEF\u753B\u8D28\u4E0E\u5E27\u7387\u504F\u597D\u3002",
+          "summaryText": "\u589E\u5F3A\u4F1A\u8BDD\u7684\u5BBF\u4E3B\u7AEF\u753B\u8D28\u4E0E\u5E27\u7387\u504F\u597D\u3002"
+        },
+        {
           "id": "api-9588f922040c059c",
           "uid": "P:ExHyperV.Services.ConsoleConnectionOptions.Height",
           "toolGroup": "console",
@@ -58874,7 +58929,7 @@
           "source": "Business/Connection/ConsoleConnectionOptions.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 29,
+          "order": 40,
           "signature": "public int Height { get; init; } = 768;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Height { get; init; } = \u003Cspan class=\u0022literal\u0022\u003E768\u003C/span\u003E;",
           "presentation": {
@@ -58927,7 +58982,7 @@
           "source": "Business/Connection/ConsoleConnectionOptions.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 48,
+          "order": 59,
           "signature": "public bool HostCursor { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E HostCursor { get; init; }",
           "presentation": {
@@ -58980,7 +59035,7 @@
           "source": "Business/Connection/ConsoleConnectionOptions.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 66,
+          "order": 77,
           "signature": "public bool RedirectAudioInput { get; init; } = true;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E RedirectAudioInput { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Etrue\u003C/span\u003E;",
           "presentation": {
@@ -59033,7 +59088,7 @@
           "source": "Business/Connection/ConsoleConnectionOptions.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 60,
+          "order": 71,
           "signature": "public bool RedirectAudioOutput { get; init; } = true;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E RedirectAudioOutput { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Etrue\u003C/span\u003E;",
           "presentation": {
@@ -59086,7 +59141,7 @@
           "source": "Business/Connection/ConsoleConnectionOptions.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 54,
+          "order": 65,
           "signature": "public bool RedirectClipboard { get; init; } = true;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E RedirectClipboard { get; init; } = \u003Cspan class=\u0022keyword\u0022\u003Etrue\u003C/span\u003E;",
           "presentation": {
@@ -59139,7 +59194,7 @@
           "source": "Business/Connection/ConsoleConnectionOptions.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 70,
+          "order": 87,
           "signature": "public string? ViewerContextId { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? ViewerContextId { get; init; }",
           "presentation": {
@@ -59192,7 +59247,7 @@
           "source": "Business/Connection/ConsoleConnectionOptions.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 17,
+          "order": 28,
           "signature": "public Guid VmId { get; init; }",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Guid VmId { get; init; }",
           "presentation": {
@@ -59245,7 +59300,7 @@
           "source": "Business/Connection/ConsoleConnectionOptions.cs",
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
-          "order": 23,
+          "order": 34,
           "signature": "public int Width { get; init; } = 1024;",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Width { get; init; } = \u003Cspan class=\u0022literal\u0022\u003E1024\u003C/span\u003E;",
           "presentation": {
@@ -61475,6 +61530,203 @@
           "instanceEntry": null,
           "summaryHtml": "\u5F53\u524D\u53EF\u786E\u8BA4\u7684\u5B9E\u9645\u6A21\u5F0F\uFF0C\u5C1A\u672A\u786E\u8BA4\u65F6\u4E3A null\u3002",
           "summaryText": "\u5F53\u524D\u53EF\u786E\u8BA4\u7684\u5B9E\u9645\u6A21\u5F0F\uFF0C\u5C1A\u672A\u786E\u8BA4\u65F6\u4E3A null\u3002"
+        }
+      ]
+    },
+    {
+      "id": "api-eb9353826e006f0f",
+      "uid": "T:ExHyperV.Services.ConsoleEnhancedQuality",
+      "name": "ExHyperV.Services.ConsoleEnhancedQuality",
+      "toolGroup": "console",
+      "displayName": "\u589E\u5F3A\u4F1A\u8BDD\u753B\u8D28\u504F\u597D",
+      "role": "contract",
+      "shortName": "ConsoleEnhancedQuality",
+      "namespace": "ExHyperV.Services",
+      "kind": "\u679A\u4E3E",
+      "area": "\u4E1A\u52A1\u5C42\u9762 / \u8FDE\u63A5",
+      "navigationPaths": [
+        [
+          "\u4E1A\u52A1\u5C42\u9762",
+          "\u8FDE\u63A5"
+        ]
+      ],
+      "signature": "public enum ConsoleEnhancedQuality",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eenum\u003C/span\u003E \u003Ca href=\u0022#api-eb9353826e006f0f\u0022\u003EConsoleEnhancedQuality\u003C/a\u003E",
+      "baseTypeHtml": "",
+      "interfacesHtml": "",
+      "derivedTypesHtml": "",
+      "source": "Business/Connection/ConsoleConnectionOptions.cs",
+      "sources": [
+        "Business/Connection/ConsoleConnectionOptions.cs"
+      ],
+      "summaryHtml": "\u589E\u5F3A\u4F1A\u8BDD\u7684\u5BBF\u4E3B\u7AEF\u753B\u8D28\u4E0E\u5E27\u7387\u504F\u597D\u3002",
+      "descriptionHtml": "",
+      "examplesHtml": "",
+      "members": [
+        {
+          "id": "api-7fe39e40a142c1b8",
+          "uid": "F:ExHyperV.Services.ConsoleEnhancedQuality.Balanced",
+          "toolGroup": "console",
+          "readOnly": false,
+          "name": "Balanced",
+          "displayName": "Balanced",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u4E1A\u52A1\u5C42\u9762",
+            "\u8FDE\u63A5"
+          ],
+          "navigationPaths": [
+            [
+              "\u4E1A\u52A1\u5C42\u9762",
+              "\u8FDE\u63A5"
+            ]
+          ],
+          "source": "Business/Connection/ConsoleConnectionOptions.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 9,
+          "signature": "Balanced = 1",
+          "signatureHtml": "Balanced = \u003Cspan class=\u0022literal\u0022\u003E1\u003C/span\u003E",
+          "presentation": {
+            "expression": "ConsoleEnhancedQuality.Balanced",
+            "valueType": "ConsoleEnhancedQuality",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-eb9353826e006f0f\u0022\u003EConsoleEnhancedQuality\u003C/a\u003E",
+            "enumTypeId": "api-eb9353826e006f0f",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5E73\u8861\u6A21\u5F0F\uFF0C\u9759\u6001\u6587\u5B57\u4F18\u5148\u6E05\u6670\u663E\u793A\uFF0C\u52A8\u6001\u533A\u57DF\u7EE7\u7EED\u4F7F\u7528\u89C6\u9891\u7F16\u7801\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-eb9353826e006f0f"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u5E73\u8861\u6A21\u5F0F\uFF0C\u9759\u6001\u6587\u5B57\u4F18\u5148\u6E05\u6670\u663E\u793A\uFF0C\u52A8\u6001\u533A\u57DF\u7EE7\u7EED\u4F7F\u7528\u89C6\u9891\u7F16\u7801\u3002",
+          "summaryText": "\u5E73\u8861\u6A21\u5F0F\uFF0C\u9759\u6001\u6587\u5B57\u4F18\u5148\u6E05\u6670\u663E\u793A\uFF0C\u52A8\u6001\u533A\u57DF\u7EE7\u7EED\u4F7F\u7528\u89C6\u9891\u7F16\u7801\u3002"
+        },
+        {
+          "id": "api-e712d580aea143ff",
+          "uid": "F:ExHyperV.Services.ConsoleEnhancedQuality.FrameRate",
+          "toolGroup": "console",
+          "readOnly": false,
+          "name": "FrameRate",
+          "displayName": "FrameRate",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u4E1A\u52A1\u5C42\u9762",
+            "\u8FDE\u63A5"
+          ],
+          "navigationPaths": [
+            [
+              "\u4E1A\u52A1\u5C42\u9762",
+              "\u8FDE\u63A5"
+            ]
+          ],
+          "source": "Business/Connection/ConsoleConnectionOptions.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 7,
+          "signature": "FrameRate = 0",
+          "signatureHtml": "FrameRate = \u003Cspan class=\u0022literal\u0022\u003E0\u003C/span\u003E",
+          "presentation": {
+            "expression": "ConsoleEnhancedQuality.FrameRate",
+            "valueType": "ConsoleEnhancedQuality",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-eb9353826e006f0f\u0022\u003EConsoleEnhancedQuality\u003C/a\u003E",
+            "enumTypeId": "api-eb9353826e006f0f",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u5E27\u7387\u4F18\u5148\uFF0C\u91C7\u7528\u5168\u5C4F\u89C6\u9891\u6D41\u4EE5\u83B7\u5F97\u9AD8\u5237\u65B0\u7387\u4E0E\u4F4E\u5EF6\u8FDF\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-eb9353826e006f0f"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u5E27\u7387\u4F18\u5148\uFF0C\u91C7\u7528\u5168\u5C4F\u89C6\u9891\u6D41\u4EE5\u83B7\u5F97\u9AD8\u5237\u65B0\u7387\u4E0E\u4F4E\u5EF6\u8FDF\u3002",
+          "summaryText": "\u5E27\u7387\u4F18\u5148\uFF0C\u91C7\u7528\u5168\u5C4F\u89C6\u9891\u6D41\u4EE5\u83B7\u5F97\u9AD8\u5237\u65B0\u7387\u4E0E\u4F4E\u5EF6\u8FDF\u3002"
+        },
+        {
+          "id": "api-69963b3bff25567a",
+          "uid": "F:ExHyperV.Services.ConsoleEnhancedQuality.Quality",
+          "toolGroup": "console",
+          "readOnly": false,
+          "name": "Quality",
+          "displayName": "Quality",
+          "isPrimary": false,
+          "navigationPath": [
+            "\u4E1A\u52A1\u5C42\u9762",
+            "\u8FDE\u63A5"
+          ],
+          "navigationPaths": [
+            [
+              "\u4E1A\u52A1\u5C42\u9762",
+              "\u8FDE\u63A5"
+            ]
+          ],
+          "source": "Business/Connection/ConsoleConnectionOptions.cs",
+          "kind": "\u679A\u4E3E\u503C",
+          "group": "\u679A\u4E3E\u503C",
+          "order": 11,
+          "signature": "Quality = 2",
+          "signatureHtml": "Quality = \u003Cspan class=\u0022literal\u0022\u003E2\u003C/span\u003E",
+          "presentation": {
+            "expression": "ConsoleEnhancedQuality.Quality",
+            "valueType": "ConsoleEnhancedQuality",
+            "valueTypeHtml": "\u003Ca href=\u0022#api-eb9353826e006f0f\u0022\u003EConsoleEnhancedQuality\u003C/a\u003E",
+            "enumTypeId": "api-eb9353826e006f0f",
+            "callable": false,
+            "valuesHtml": "",
+            "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u753B\u8D28\u4F18\u5148\uFF0C\u7981\u7528\u6709\u635F\u89C6\u9891\u7F16\u7801\u5E76\u91C7\u7528\u65E0\u635F\u6E05\u6670\u56FE\u5757\uFF0C\u6587\u5B57\u6700\u9510\u5229\u4F46\u52A8\u6001\u5E27\u7387\u8F83\u4F4E\u3002\u003C/div\u003E",
+            "notesHtml": "",
+            "parametersHtml": "",
+            "returnsHtml": "",
+            "exceptionsHtml": "",
+            "examplesHtml": ""
+          },
+          "usage": {
+            "parameters": [],
+            "returns": [],
+            "value": [
+              "api-eb9353826e006f0f"
+            ],
+            "exceptions": []
+          },
+          "queryField": null,
+          "hostEntry": null,
+          "modification": null,
+          "editEntry": null,
+          "queryEntry": null,
+          "instanceEntry": null,
+          "summaryHtml": "\u753B\u8D28\u4F18\u5148\uFF0C\u7981\u7528\u6709\u635F\u89C6\u9891\u7F16\u7801\u5E76\u91C7\u7528\u65E0\u635F\u6E05\u6670\u56FE\u5757\uFF0C\u6587\u5B57\u6700\u9510\u5229\u4F46\u52A8\u6001\u5E27\u7387\u8F83\u4F4E\u3002",
+          "summaryText": "\u753B\u8D28\u4F18\u5148\uFF0C\u7981\u7528\u6709\u635F\u89C6\u9891\u7F16\u7801\u5E76\u91C7\u7528\u65E0\u635F\u6E05\u6670\u56FE\u5757\uFF0C\u6587\u5B57\u6700\u9510\u5229\u4F46\u52A8\u6001\u5E27\u7387\u8F83\u4F4E\u3002"
         }
       ]
     },

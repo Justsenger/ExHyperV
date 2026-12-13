@@ -12,6 +12,11 @@ internal interface IConsoleBackend
     Task<bool> AllowsFallbackAsync(Guid vmId, string targetBackend, CancellationToken token);
     IReadOnlyList<ConsoleDisplayMode> GetExtensionModes(Guid vmId);
     Task<IConsoleConnection> ConnectAsync(string backend, ConsoleConnectionOptions options, CancellationToken token);
+    IConsoleAppSession CreateAppSession(ConsoleConnectionOptions options, string? domain, string user,
+        string password, string? program, string? arguments);
+    Task<IReadOnlyList<ConsoleGuestApp>> ListAppsAsync(Guid vmId, string account, string password,
+        CancellationToken token, IProgress<IReadOnlyList<ConsoleGuestApp>> names);
+    void ReleaseAppCatalogSession(Guid vmId);
     IConsoleDesktopControls? GetDesktopControls(IConsoleConnection? connection);
     IConsoleGpuSource? GetGpuSource(IConsoleConnection connection, IConsoleVideoSource? video);
 

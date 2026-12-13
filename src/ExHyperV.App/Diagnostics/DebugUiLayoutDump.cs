@@ -104,6 +104,8 @@ internal static class DebugUiLayoutDump
         var rootBounds = new Rect(0, 0, Math.Max(1, rootW), Math.Max(1, rootH));
 
         var contentElement = FindByName(root, "PageContent") ?? FindByName(root, "ShellFrame") ?? FindByName(root, "Viewport");
+        if (contentElement?.Visibility == Visibility.Collapsed && FindByName(root, "SwitchFreezeHost") is { Visibility: Visibility.Visible } transition)
+            contentElement = transition;
         Rect contentRect = new(48, 48, Math.Max(0, rootW - 48), Math.Max(0, rootH - 48));
         if (contentElement != null && contentElement.ActualWidth > 0 && contentElement.ActualHeight > 0)
         {
@@ -210,7 +212,7 @@ internal static class DebugUiLayoutDump
             if (fe.Name == "AppTitleBar") region = "titlebar";
             else if (fe.Name is "PaneRoot" or "PaneToggleButtonGrid" or "ItemsContainerGrid" or "FooterContentBorder") region = "nav";
             else if (fe.Name is "ShellFrame" or "PageContent") region = "content";
-            else if (fe.Name == "ShellNotice" || fe is ContentDialog || fe.GetType().Name.Contains("Flyout", StringComparison.Ordinal)) region = "overlay";
+            else if (fe.Name is "ShellNotice" or "SwitchFreezeHost" || fe is ContentDialog || fe.GetType().Name.Contains("Flyout", StringComparison.Ordinal)) region = "overlay";
 
             if (fe.ActualWidth > 0.5 && fe.ActualHeight > 0.5)
             {

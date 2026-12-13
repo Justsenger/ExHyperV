@@ -2,7 +2,8 @@
     x:Class="ExHyperV.App.UI.Pages.VirtualMachines.Console.ConsoleWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:ExHyperV.App.UI.Pages.VirtualMachines.Console">
+    xmlns:local="using:ExHyperV.App.UI.Pages.VirtualMachines.Console"
+    xmlns:controls="using:ExHyperV.App.UI.Shared.Controls">
     <Window.SystemBackdrop><MicaBackdrop/></Window.SystemBackdrop>
     <Grid x:Name="Root" PreviewKeyDown="OnRootKeyDown">
         <Grid.Resources>
@@ -105,15 +106,6 @@
             </ScrollViewer>
             <Image x:Name="ResizeFreeze" Stretch="Fill" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                    Visibility="Collapsed" IsHitTestVisible="False"/>
-            <Grid x:Name="SwitchFreezeHost" Background="#0D0D0D" Visibility="Collapsed" IsHitTestVisible="False">
-                <Image x:Name="SwitchFreeze" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                <Grid x:Name="SwitchOverlay" Background="#880D0D0D" Padding="24" Opacity="0" Visibility="Collapsed">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18">
-                        <local:ConsoleDotsRing x:Name="SwitchSpinner"/>
-                        <TextBlock x:Name="SwitchConnectingText" HorizontalAlignment="Center" FontSize="18" FontWeight="Normal" Foreground="#F5FFFFFF"/>
-                    </StackPanel>
-                </Grid>
-            </Grid>
             <Grid x:Name="Overlay" Background="#0D0D0D" Padding="24">
                 <StackPanel x:Name="StateCard" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,28">
                     <Image x:Name="StateIcon" Width="64" Height="64" HorizontalAlignment="Center" Margin="0,0,0,16"/>
@@ -132,6 +124,46 @@
                     <local:ConsoleDotsRing x:Name="Spinner"/>
                     <TextBlock x:Name="ConnectingText" HorizontalAlignment="Center" FontSize="18" FontWeight="Normal" Foreground="#F5FFFFFF"/>
                 </StackPanel>
+            </Grid>
+            <Grid x:Name="PageContent" Visibility="Collapsed" Padding="28,24,28,16" RowSpacing="20"
+                  Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+                <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="34"/>
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="AppsScope" Style="{StaticResource SubtleButtonStyle}"
+                            Padding="8,4" Margin="-8,0,0,0" BorderThickness="0" CornerRadius="6"
+                            VerticalAlignment="Center" Click="OnAppsScopeMenu">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock x:Name="AppsHeading" VerticalAlignment="Center" FontSize="22" FontWeight="SemiBold"/>
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70D;" FontSize="11"
+                                      VerticalAlignment="Center" Margin="0,3,0,0"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        </StackPanel>
+                    </Button>
+                    <TextBlock x:Name="AppsCount" Grid.Column="1" FontSize="13" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <TextBox x:Name="AppsSearch" Grid.Column="2" Width="248" Height="34" HorizontalAlignment="Right"
+                             TextChanged="OnAppsSearch" KeyDown="OnAppsSearchKey"/>
+                    <Grid Grid.Column="3" x:Name="AppsRefreshHost"/>
+                </Grid>
+                <ScrollViewer x:Name="AppsScroll" Grid.Row="1" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto"
+                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top">
+                    <controls:WrapPanel x:Name="AppTiles" Spacing="8"/>
+                </ScrollViewer>
+                <TextBlock x:Name="AppsMessage" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center"
+                           MaxWidth="440" TextAlignment="Center" TextWrapping="Wrap" Visibility="Collapsed"/>
+            </Grid>
+            <Grid x:Name="SwitchFreezeHost" Background="#0D0D0D" Visibility="Collapsed" IsHitTestVisible="False">
+                <Image x:Name="SwitchFreeze" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Grid x:Name="SwitchOverlay" Background="#880D0D0D" Padding="24" Opacity="0" Visibility="Collapsed">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18">
+                        <local:ConsoleDotsRing x:Name="SwitchSpinner"/>
+                        <TextBlock x:Name="SwitchConnectingText" HorizontalAlignment="Center" FontSize="18" FontWeight="Normal" Foreground="#F5FFFFFF"/>
+                    </StackPanel>
+                </Grid>
             </Grid>
             <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" Spacing="6" Orientation="Horizontal" IsHitTestVisible="False">
                 <Border x:Name="FpsBadge" Padding="8,3"

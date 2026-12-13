@@ -39,6 +39,7 @@ public sealed partial class ConsoleWindow
     private void Localize()
     {
         Root.Language = L10n.UiCulture.Name;
+        LocalizeLauncher();
         Tip(PowerDrop, L10n.Get("Dash_MorePowerActions"));
         Tip(Resolution, L10n.Get("Console_Resolution"));
         Tip(CapsuleResolution, L10n.Get("Console_Resolution"));
@@ -56,7 +57,8 @@ public sealed partial class ConsoleWindow
         Tip(CapsuleFps, L10n.Get("Console_FpsTip"));
         Tip(Pin, L10n.Get("Console_Pin"));
         FpsButtonLabel.Text = CapsuleFpsLabel.Text = L10n.Get("Console_Fps");
-        ConnectingText.Text = SwitchConnectingText.Text = L10n.Get("Console_Connecting");
+        ConnectingText.Text = L10n.Get("Console_Connecting");
+        SwitchConnectingText.Text = ConnectingText.Text;
     }
 
     private void Render()
@@ -113,15 +115,17 @@ public sealed partial class ConsoleWindow
         string zoomTip = L10n.Get(usesGuestScale ? "Console_EnhancedScale" : "Console_Zoom");
         Tip(Zoom, zoomTip);
         Tip(CapsuleZoom, zoomTip);
-        string modeText = L10n.Get(displayedBackend switch
-        {
-            ConsoleBackendIds.External => "Settings_SuperSession", "RdpEnhanced" => "Settings_Enhanced", _ => "Settings_Basic"
-        });
+        string modeText = IsAppSession
+            ? L10n.Get("Settings_AppSession")
+            : L10n.Get(displayedBackend switch
+            {
+                ConsoleBackendIds.External => "Settings_SuperSession", "RdpEnhanced" => "Settings_Enhanced", _ => "Settings_Basic"
+            });
         SessionMode.IsEnabled = CapsuleMode.IsEnabled = running && !disabled;
         SessionModeLabel.Text = CapsuleModeLabel.Text = modeText;
-        Tip(SessionMode, L10n.Get("Console_SessionMode") + " / " + modeText);
-        Tip(CapsuleMode, L10n.Get("Console_SessionMode") + " / " + modeText);
-        CapsuleMode.Background = displayedBackend is "RdpEnhanced" or ConsoleBackendIds.External ? SelectedFill : null;
+        Tip(SessionMode, L10n.Get("Console_SessionMode"));
+        Tip(CapsuleMode, L10n.Get("Console_SessionMode"));
+        CapsuleMode.Background = IsAppSession || displayedBackend is "RdpEnhanced" or ConsoleBackendIds.External ? SelectedFill : null;
         bool external = sessionState.ActiveBackend == ConsoleBackendIds.External;
         bool basic = sessionState.ActiveBackend == ConsoleBackendIds.RdpBasic;
         Audio.IsEnabled = CapsuleAudio.IsEnabled = connected && playback != null;
@@ -154,17 +158,20 @@ public sealed partial class ConsoleWindow
         Pin.Background = pinned ? SelectedFill : null;
         Scroll.Visibility = ShowWhen(connected || view == View.WaitingForFrame);
         bool freezeCoversConnecting = switchFreezeActive && connecting;
-        Overlay.Visibility = ShowWhen(!connected && !freezeCoversConnecting);
+        bool appFailedState = IsAppSession && appCatalogFailed && !appCatalogBusy;
+        // Only loading the catalog uses the switch animation. Launching a tile never hides the grid.
+        PageContent.Visibility = ShowWhen(IsAppSession && !appCatalogBusy && !appCatalogFailed);
+        Overlay.Visibility = ShowWhen(!connected && !freezeCoversConnecting && (!IsAppSession || appFailedState));
         Connecting.Visibility = ShowWhen(connecting && !freezeCoversConnecting);
         Spinner.IsActive = connecting && !freezeCoversConnecting;
         bool showingState = !connecting && !connected;
         Viewport.Background = showingState ? TransparentBackdrop : VideoBackdrop;
         Overlay.Background = showingState ? TransparentBackdrop : VideoBackdrop;
         TitleStrip.Background = showingState && Root.ActualTheme == ElementTheme.Dark ? TransparentBackdrop : TitleChromeBackdrop;
-        StateCard.Visibility = ShowWhen(showingState);
+        StateCard.Visibility = ShowWhen(showingState && (!IsAppSession || appFailedState));
         bool isResumeState = view == View.Stopped && powerState is VmState.Saved or VmState.Suspended;
         StateIcon.Opacity = view == View.Disabled ? 0.45 : 1.0;
-        StateTitle.Text = L10n.Get(view switch
+        StateTitle.Text = L10n.Get(appFailedState ? "Console_Disconnected" : view switch
         {
             View.Disconnected => "Console_Disconnected",
             View.Disabled => "Console_Disabled",
@@ -176,7 +183,7 @@ public sealed partial class ConsoleWindow
                 _ => "Console_Stopped"
             }
         });
-        StateActionWrap.Visibility = ShowWhen(view is View.Disconnected or View.Stopped or View.Disabled);
+        StateActionWrap.Visibility = ShowWhen(view is View.Disconnected or View.Stopped or View.Disabled || appFailedState);
         if (view == View.Disabled)
         {
             var enableCondition = firstGenKnown != null && powerState is { } ps && shieldedKnown is { } sh
@@ -463,7 +470,7 @@ public sealed partial class ConsoleWindow
         return panel;
     }
 
-    private static void ShowCompactFlyout(FrameworkElement anchor, IEnumerable<CompactMenuOption> options)
+    private static void ShowCompactFlyout(FrameworkElement anchor, IEnumerable<CompactMenuOption> options, Action? onClosed = null)
     {
         var presenterStyle = CreateCompactFlyoutPresenterStyle();
         var ownedTips = new List<ToolTip>();
@@ -480,7 +487,7 @@ public sealed partial class ConsoleWindow
             Content = BuildCompactMenuPanel(options, () => { CloseTips(); flyout?.Hide(); }, ownedTips)
         };
         flyout.Closing += (_, _) => CloseTips();
-        flyout.Closed += (_, _) => CloseTips();
+        flyout.Closed += (_, _) => { CloseTips(); onClosed?.Invoke(); };
         flyout.ShowAt(anchor);
     }
 
@@ -711,7 +718,10 @@ public sealed partial class ConsoleWindow
         return false;
     }
 
-    private void OnSessionModeMenu(object sender, RoutedEventArgs args)
+    private void OnSessionModeMenu(object sender, RoutedEventArgs args) =>
+        ShowCompactFlyout((FrameworkElement)sender, SessionModeOptions());
+
+    private List<CompactMenuOption> SessionModeOptions()
     {
         bool canEnhanced = powerState == VmState.Running && view != View.Disabled && enhancedAvailable;
         string enhancedUnavailableReason = hostEnhancedEnabled switch
@@ -720,21 +730,23 @@ public sealed partial class ConsoleWindow
             true => L10n.Get("Console_EnhancedGuestUnavailable"),
             null => L10n.Get("Console_EnhancedUnavailable")
         };
-        var options = new List<CompactMenuOption>(3)
+        var options = new List<CompactMenuOption>(4)
         {
-            new(L10n.Get("Settings_Basic"), sessionState.ActiveBackend == "RdpBasic", true, () => SwitchSessionMode(ConsoleSessionMode.RdpBasic)),
-            new(L10n.Get("Settings_Enhanced"), IsEnhanced, canEnhanced, () => SwitchSessionMode(ConsoleSessionMode.RdpEnhanced),
+            new(L10n.Get("Settings_Basic"), !IsAppSession && sessionState.ActiveBackend == "RdpBasic", true, () => SwitchSessionMode(ConsoleSessionMode.RdpBasic)),
+            new(L10n.Get("Settings_Enhanced"), !IsAppSession && IsEnhanced, canEnhanced, () => SwitchSessionMode(ConsoleSessionMode.RdpEnhanced),
+                canEnhanced ? null : enhancedUnavailableReason),
+            new(L10n.Get("Settings_AppSession"), IsAppSession, canEnhanced, () => EnterAppSession(forcePrompt: false),
                 canEnhanced ? null : enhancedUnavailableReason)
         };
         if (AppBackend.Current.Extensions.Current?.Console == null || Appearance.Settings.ShowsConsole || sessionState.ActiveBackend == ConsoleBackendIds.External || sessionState.Target == ConsoleSessionMode.External)
         {
-            bool activeExternal = sessionState.ActiveBackend == ConsoleBackendIds.External;
+            bool activeExternal = !IsAppSession && sessionState.ActiveBackend == ConsoleBackendIds.External;
             string? externalReason = null;
             bool canExternal = activeExternal || CanSelectExternalSession(out externalReason);
             options.Add(new(L10n.Get("Settings_SuperSession"), activeExternal, canExternal,
                 () => SwitchSessionMode(ConsoleSessionMode.External), canExternal ? null : externalReason));
         }
-        ShowCompactFlyout((FrameworkElement)sender, options);
+        return options;
     }
 
 
@@ -842,6 +854,7 @@ public sealed partial class ConsoleWindow
     {
         if (view == View.Stopped) RunPower(VmPowerAction.Start);
         else if (view == View.Disabled) RunEnableConsole();
+        else if (view == View.AppSession) EnterAppSession(forcePrompt: appSignInRejected, refresh: true);
         else
         {
             BeginManualSwitch(sessionState.Preference);
@@ -953,6 +966,7 @@ public sealed partial class ConsoleWindow
             }
             if (action is VmPowerAction.Start or VmPowerAction.Restart)
             {
+                CancelAppSessionWatchImmediate();
                 await DropConnectionAsync();
                 if (!CurrentOperation()) return;
                 reconnect = true;

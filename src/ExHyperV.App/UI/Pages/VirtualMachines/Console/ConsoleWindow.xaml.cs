@@ -90,6 +90,7 @@ public sealed partial class ConsoleWindow : Window
         relativeExitTimer.Tick += OnRelativeExitTick;
         manualHandshake.Tick += ManualHandshakeExpired;
         firstFrameTimer.Tick += FirstFrameExpired;
+        InitializeLauncher();
         Localize();
         Render();
     }
@@ -155,6 +156,10 @@ public sealed partial class ConsoleWindow : Window
         if (WindowsByVm.ContainsKey(target.Id)) { Open(target); return; }
         long requestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         ++powerGeneration;
+        ++appSessionGeneration;
+        appAccount = null;
+        appHasSavedCredentials = false;
+        appSignInRejected = false;
         busyPower = false;
         busyEnableConsole = false;
         consoleEnablePending = false;
@@ -162,6 +167,8 @@ public sealed partial class ConsoleWindow : Window
         confirmation?.Hide();
         Switcher.IsEnabled = false;
         SetView(View.Connecting);
+        DetachAppSessionKeepRunning();
+        await UiEvent.WaitBoundedAsync(appListWork, UiEvent.ShutdownDrainTimeout, "Console.AppList");
         await StopMonitoringAsync();
         if (closing || exiting) return;
         await externalMuteSave;
@@ -186,10 +193,43 @@ public sealed partial class ConsoleWindow : Window
             WindowsByVm.Remove(id);
     }
 
+    internal static bool HasOpenWindows => WindowsByVm.Count > 0;
+
     internal static Task CloseAllAsync()
     {
         exiting = true;
         return Task.WhenAll(WindowsByVm.Values.Distinct().ToArray().Select(w => w.RequestClose()));
+    }
+
+    internal static Task PrepareForExternalAppLaunchAsync(Guid vmId, Microsoft.UI.Dispatching.DispatcherQueue dispatcher)
+    {
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!dispatcher.TryEnqueue(async () =>
+        {
+            try
+            {
+                if (WindowsByVm.TryGetValue(vmId, out var win) && !win.closing && !win.IsAppSession)
+                {
+                    ++win.switchVersion;
+                    win.opening?.Cancel();
+                    win.manualHandshake.Stop();
+                    win.reconnect = false;
+                    win.retryPending = false;
+                    win.fastModeSwitch = false;
+                    await win.DropConnectionAsync();
+                    if (!win.closing && win.vm.Id == vmId && !win.IsAppSession)
+                        win.SetView(View.Disconnected);
+                }
+            }
+            finally
+            {
+                tcs.TrySetResult();
+            }
+        }))
+        {
+            tcs.TrySetResult();
+        }
+        return tcs.Task;
     }
 
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
@@ -208,6 +248,8 @@ public sealed partial class ConsoleWindow : Window
         Volatile.Write(ref fpsTracking, 0);
         fpsTimer.Stop();
         ++powerGeneration;
+        ++appSessionGeneration;
+        appAccount = null;
         busyPower = false;
         busyEnableConsole = false;
         consoleEnablePending = false;
@@ -218,6 +260,9 @@ public sealed partial class ConsoleWindow : Window
         AppWindow.Hide();
         pollLifetime?.Cancel();
         await UiEvent.WaitBoundedAsync(switchWork, UiEvent.ShutdownDrainTimeout, "Console.Switch");
+        if (exiting) await StopAppSessionWatchAsync();
+        else DetachAppSessionKeepRunning();
+        await UiEvent.WaitBoundedAsync(appListWork, UiEvent.ShutdownDrainTimeout, "Console.AppList");
         await StopMonitoringAsync();
         await UiEvent.WaitBoundedAsync(externalMuteSave, UiEvent.ShutdownDrainTimeout, "Console.MuteSave");
         AppWindow.Closing -= OnClosing;

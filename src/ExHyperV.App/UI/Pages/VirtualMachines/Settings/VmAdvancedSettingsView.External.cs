@@ -45,6 +45,7 @@ public sealed partial class VmAdvancedSettingsView
             bool nextAuto = prefs.GetAutoOpenConsole(VmId);
             if (autoConsole.IsOn != nextAuto) autoConsole.IsOn = nextAuto;
             defaultSessionPill.SelectedValue = mode;
+            enhancedQualityPill.SelectedValue = prefs.GetEnhancedQuality(VmId);
         }
         finally
         {

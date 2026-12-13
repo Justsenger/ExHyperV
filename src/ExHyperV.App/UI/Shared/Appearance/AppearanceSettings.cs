@@ -43,6 +43,7 @@ internal sealed partial record AppearanceSettings
                 AutoStart = Enum.IsDefined(value.AutoStart) ? value.AutoStart : StartupMode.Off,
                 CloseBehavior = Enum.IsDefined(value.CloseBehavior) ? value.CloseBehavior : WindowCloseBehavior.Exit,
                 DefaultConsoleSession = defaultSession,
+                EnhancedQuality = Enum.IsDefined(value.EnhancedQuality) ? value.EnhancedQuality : ExHyperV.Services.ConsoleEnhancedQuality.FrameRate,
                 VerboseDiagnostics = value.LoggingEnabled && value.VerboseDiagnostics,
                 DefaultPowerAction = NormalizePowerAction(value.DefaultPowerAction),
                 VmConsolePreferences = NormalizeVmConsolePreferences(value.VmConsolePreferences, allowExternal: true)

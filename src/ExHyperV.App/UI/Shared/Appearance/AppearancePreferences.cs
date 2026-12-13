@@ -1,4 +1,5 @@
 using ExHyperV.Extensions;
+using ExHyperV.Services;
 using System.Text.Json.Serialization;
 
 namespace ExHyperV.App.UI.Shared.Appearance;
@@ -29,6 +30,7 @@ internal sealed record VmConsolePreference
 {
     public bool? AutoOpenConsole { get; init; }
     public ConsoleSessionMode? DefaultConsoleSession { get; init; }
+    public ConsoleEnhancedQuality? EnhancedQuality { get; init; }
 }
 
 internal sealed partial record AppearanceSettings
@@ -44,6 +46,7 @@ internal sealed partial record AppearanceSettings
     public StartupMode AutoStart { get; init; }
     public WindowCloseBehavior CloseBehavior { get; init; }
     public ConsoleSessionMode DefaultConsoleSession { get; init; }
+    public ConsoleEnhancedQuality EnhancedQuality { get; init; } = ConsoleEnhancedQuality.FrameRate;
     public Dictionary<string, bool>? ExtensionEntries { get; init; }
 
     internal bool ShowsExtension(string slot) => ExtensionEntries?.GetValueOrDefault(slot) == true;
@@ -85,6 +88,17 @@ internal sealed partial record AppearanceSettings
         return mode;
     }
 
+    internal ConsoleEnhancedQuality GetEnhancedQuality(Guid vmId)
+    {
+        ConsoleEnhancedQuality quality = Enum.IsDefined(EnhancedQuality) ? EnhancedQuality : ConsoleEnhancedQuality.FrameRate;
+        if (vmId != Guid.Empty && TryGetVmConsolePreference(vmId, out var pref)
+            && pref.EnhancedQuality is { } vmQuality && Enum.IsDefined(vmQuality))
+        {
+            quality = vmQuality;
+        }
+        return quality;
+    }
+
     internal AppearanceSettings WithVmAutoOpenConsole(Guid vmId, bool enabled)
     {
         if (vmId == Guid.Empty) return this with { AutoOpenConsole = enabled };
@@ -103,6 +117,17 @@ internal sealed partial record AppearanceSettings
         if (TryGetVmConsolePreference(vmId, out var current) && current.DefaultConsoleSession == mode) return this;
         var map = CloneVmPreferences();
         map[key] = (current ?? new VmConsolePreference()) with { DefaultConsoleSession = mode };
+        return this with { VmConsolePreferences = map };
+    }
+
+    internal AppearanceSettings WithVmEnhancedQuality(Guid vmId, ConsoleEnhancedQuality quality)
+    {
+        if (!Enum.IsDefined(quality)) quality = ConsoleEnhancedQuality.FrameRate;
+        if (vmId == Guid.Empty) return this with { EnhancedQuality = quality };
+        string key = FormatVmPreferenceKey(vmId);
+        if (TryGetVmConsolePreference(vmId, out var current) && current.EnhancedQuality == quality) return this;
+        var map = CloneVmPreferences();
+        map[key] = (current ?? new VmConsolePreference()) with { EnhancedQuality = quality };
         return this with { VmConsolePreferences = map };
     }
 
@@ -125,12 +150,14 @@ internal sealed partial record AppearanceSettings
             ConsoleSessionMode? mode = rawValue.DefaultConsoleSession is { } m && Enum.IsDefined(m)
                 ? (!allowExternal && m == ConsoleSessionMode.External ? ConsoleSessionMode.RdpBasic : m)
                 : null;
-            if (!rawValue.AutoOpenConsole.HasValue && !mode.HasValue) continue;
+            ConsoleEnhancedQuality? quality = rawValue.EnhancedQuality is { } q && Enum.IsDefined(q) ? q : null;
+            if (!rawValue.AutoOpenConsole.HasValue && !mode.HasValue && !quality.HasValue) continue;
             result ??= new Dictionary<string, VmConsolePreference>(StringComparer.OrdinalIgnoreCase);
             result[FormatVmPreferenceKey(vmId)] = new VmConsolePreference
             {
                 AutoOpenConsole = rawValue.AutoOpenConsole,
-                DefaultConsoleSession = mode
+                DefaultConsoleSession = mode,
+                EnhancedQuality = quality
             };
         }
         return result;

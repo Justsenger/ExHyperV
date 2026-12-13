@@ -29,6 +29,17 @@ internal sealed class LocalConsoleBackend : IConsoleBackend
     public Task<IConsoleConnection> ConnectAsync(string backend, ConsoleConnectionOptions options, CancellationToken token) =>
         BackendMapping.RunAsync(() => ConsoleExtensionCatalog.Local.ConnectAsync(backend, options, token));
 
+    public IConsoleAppSession CreateAppSession(ConsoleConnectionOptions options, string? domain, string user,
+        string password, string? program, string? arguments) =>
+        new FreeRdpRailSession(options, domain, user, password, program, arguments);
+
+    public Task<IReadOnlyList<ConsoleGuestApp>> ListAppsAsync(Guid vmId, string account, string password,
+        CancellationToken token, IProgress<IReadOnlyList<ConsoleGuestApp>> names) =>
+        LocalConsoleAppCatalog.ReadAsync(vmId, account, password, token, names);
+
+    public void ReleaseAppCatalogSession(Guid vmId) =>
+        LocalConsoleAppCatalog.ReleaseSession(vmId);
+
     public IConsoleDesktopControls? GetDesktopControls(IConsoleConnection? connection) =>
         connection is ConsoleIpcSession session
             ? desktopControls.GetValue(session, static value => new LocalConsoleDesktopControls(value))

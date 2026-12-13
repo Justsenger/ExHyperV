@@ -13,9 +13,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 // exact KeyTimes, -6 deg per-dot angular offsets, and cubic KeySplines).
 internal sealed partial class ConsoleDotsRing : Grid
 {
-    private const double RingSize = 48.0;
-    private const double DotDiameter = RingSize / 10.0; // 4.8 px (matches ProgressRingTemplateSettings for > 40 px)
-    private const double DotTopOffset = (RingSize - DotDiameter) / 2.0; // concentric 9-o'clock origin
+    private const double DefaultRingSize = 48.0;
     private static readonly Duration LoopDuration = new(TimeSpan.FromSeconds(4.305)); // E6 end: 0.835 + 3.47
     private static readonly SolidColorBrush DefaultDotBrush = new(Color.FromArgb(245, 255, 255, 255));
 
@@ -37,10 +35,16 @@ internal sealed partial class ConsoleDotsRing : Grid
     };
     private bool active;
 
-    public ConsoleDotsRing()
+    public ConsoleDotsRing() : this(DefaultRingSize) { }
+
+    public ConsoleDotsRing(double ringSize, Brush? dotBrush = null)
     {
-        Width = RingSize;
-        Height = RingSize;
+        double dotDiameter = ringSize / 10.0; // matches ProgressRingTemplateSettings
+        double dotTopOffset = (ringSize - dotDiameter) / 2.0; // concentric 9-o'clock origin
+        Brush fill = dotBrush ?? DefaultDotBrush;
+
+        Width = ringSize;
+        Height = ringSize;
         FlowDirection = FlowDirection.LeftToRight;
         RenderTransformOrigin = new Point(0.5, 0.5);
         IsHitTestVisible = false;
@@ -53,20 +57,20 @@ internal sealed partial class ConsoleDotsRing : Grid
             var rotate = new RotateTransform { Angle = angles[0] };
             var canvas = new Canvas
             {
-                Width = RingSize,
-                Height = RingSize,
+                Width = ringSize,
+                Height = ringSize,
                 RenderTransformOrigin = new Point(0.5, 0.5),
                 RenderTransform = rotate
             };
             var dot = new Ellipse
             {
-                Width = DotDiameter,
-                Height = DotDiameter,
-                Fill = DefaultDotBrush,
+                Width = dotDiameter,
+                Height = dotDiameter,
+                Fill = fill,
                 Opacity = 0,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, DotTopOffset, 0, 0)
+                Margin = new Thickness(0, dotTopOffset, 0, 0)
             };
             canvas.Children.Add(dot);
             Children.Add(canvas);
@@ -78,6 +82,11 @@ internal sealed partial class ConsoleDotsRing : Grid
 
         Loaded += (_, _) => { if (active) StartAnimation(); };
         Unloaded += (_, _) => StopAnimation();
+    }
+
+    public void SetDotBrush(Brush brush)
+    {
+        foreach (var dot in dots) dot.Fill = brush;
     }
 
     public bool IsActive

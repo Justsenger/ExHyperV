@@ -207,9 +207,25 @@ export function createVmSettingsConsole({ appCtx }) {
       `
       : '';
 
+    const vmEnhancedQuality = appCtx.getVmEnhancedQuality?.(vm) || 'FrameRate';
     const enhancedBodyHtml = `
       ${enhancedNoticeHtml}
       <div class="isa-grid-2x2">
+        <div class="isa-card uniform-1row span-2${enhancedLocked ? ' is-disabled' : ''}">
+          <div class="isa-card-row">
+            ${appCtx.renderSettingLabelHtml(
+              t('画质偏好'),
+              t('选择增强会话的宿主端画质与帧率偏好。帧率优先使用全屏视频流以获得高刷新率，平衡兼顾文字清晰与视频流畅，画质优先禁用有损视频编码以呈现最锐利画面，修改将在重连或下次连接增强会话时生效'),
+              enhancedEffectiveReason,
+              enhancedTone
+            )}
+            <div class="isa-pill-track cols-3" id="consoleEnhancedQualitySeg" style="min-width:288px;width:fit-content;max-width:100%;grid-template-columns:repeat(3,minmax(max-content,auto));flex-shrink:0;" role="radiogroup" aria-label="${t('画质偏好')}">
+              <button type="button" class="isa-pill-btn ${vmEnhancedQuality === 'FrameRate' ? 'active' : ''}" data-enhanced-quality="FrameRate" ${enhancedLocked ? 'disabled' : ''}>${t('帧率优先')}</button>
+              <button type="button" class="isa-pill-btn ${vmEnhancedQuality === 'Balanced' ? 'active' : ''}" data-enhanced-quality="Balanced" ${enhancedLocked ? 'disabled' : ''}>${t('平衡')}</button>
+              <button type="button" class="isa-pill-btn ${vmEnhancedQuality === 'Quality' ? 'active' : ''}" data-enhanced-quality="Quality" ${enhancedLocked ? 'disabled' : ''}>${t('画质优先')}</button>
+            </div>
+          </div>
+        </div>
         <div class="isa-card uniform-1row span-2${enhancedLocked ? ' is-disabled' : ''}">
           <div class="isa-card-row">
             ${appCtx.renderSettingLabelHtml(
@@ -429,6 +445,17 @@ export function createVmSettingsConsole({ appCtx }) {
       }
       addChoice(t('刷新率'), 'refresh', [['60 Hz', '60 Hz'], ['144 Hz', '144 Hz']]);
       addChoice(t('传输模式'), 'transport', [['Auto', t('自动')], ['CPU', 'CPU'], ['GPU', 'GPU']]);
+      return;
+    }
+    if (consoleSubTab === 'enhanced') {
+      host.querySelectorAll('#consoleEnhancedQualitySeg [data-enhanced-quality]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (btn.disabled) return;
+          const nextQuality = btn.getAttribute('data-enhanced-quality') || 'FrameRate';
+          appCtx.setVmEnhancedQuality?.(vm?.id, nextQuality);
+          appCtx.renderSettingsArea();
+        });
+      });
       return;
     }
     if (consoleSubTab !== 'basic') return;

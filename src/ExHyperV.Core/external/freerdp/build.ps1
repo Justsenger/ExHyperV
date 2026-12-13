@@ -60,6 +60,8 @@ $vmConnectPatch=Join-Path $PSScriptRoot 'patches/freerdp-vmconnect-accept-rdp.pa
 if(!(Test-Path -LiteralPath $vmConnectPatch)){throw "Missing FreeRDP patch: $vmConnectPatch"}
 $rdpgfx11xPatch=Join-Path $PSScriptRoot 'patches/freerdp-rdpgfx-11x-without-scaling.patch'
 if(!(Test-Path -LiteralPath $rdpgfx11xPatch)){throw "Missing FreeRDP patch: $rdpgfx11xPatch"}
+$vmConnectAutoLogonPatch=Join-Path $PSScriptRoot 'patches/freerdp-vmconnect-autologon.patch'
+if(!(Test-Path -LiteralPath $vmConnectAutoLogonPatch)){throw "Missing FreeRDP patch: $vmConnectAutoLogonPatch"}
 $llvm="$dep/tools/llvm-mingw-20261020-ucrt-aarch64/bin"
 $cmake="$dep/tools/cmake-4.4.4-windows-arm64/bin/cmake.exe"
 # Runtime defaults must describe the distributable application, not a developer's
@@ -177,6 +179,7 @@ RunTool 'freerdp-reset' 'git.exe' @('-C',$source,'checkout','--quiet',$freerdpRe
 # clean and Windows PowerShell 5.1 never aborts on check stderr.
 RunTool 'freerdp-patch' 'git.exe' @('-C',$source,'apply','--whitespace=nowarn',$vmConnectPatch)
 RunTool 'freerdp-patch-rdpgfx' 'git.exe' @('-C',$source,'apply','--whitespace=nowarn',$rdpgfx11xPatch)
+RunTool 'freerdp-patch-autologon' 'git.exe' @('-C',$source,'apply','--whitespace=nowarn',$vmConnectAutoLogonPatch)
 
 $options=@('--preset','minimal-library','-S',$source,'-B',$build,'-G','MinGW Makefiles',
     "-DCMAKE_TOOLCHAIN_FILE=$toolchain","-DCMAKE_INSTALL_PREFIX=$runtimePrefix","-DCMAKE_PREFIX_PATH=$prefix",'-DCMAKE_BUILD_TYPE=MinSizeRel',
@@ -186,7 +189,7 @@ $options=@('--preset','minimal-library','-S',$source,'-B',$build,'-G','MinGW Mak
     '-DWITH_SERVER=OFF','-DWITH_WINPR_TOOLS=OFF','-DWITH_NATIVE_SSPI=ON','-DBUILD_TESTING=OFF','-DWITH_MANPAGES=OFF','-DWITH_CHANNELS=ON',
     '-DWITH_SMARTCARD_EMULATE=OFF','-DWITH_KRB5=OFF','-DWITH_MEDIA_FOUNDATION=ON','-DWITH_GFX_AZURE=ON','-DUSE_UNWIND=OFF','-DWITH_WINMM=OFF')
 foreach($channel in Get-ChildItem -LiteralPath "$source/channels" -Directory){if(Test-Path -LiteralPath "$($channel.FullName)/ChannelOptions.cmake"){
-    $enabled=if($channel.Name -in @('drdynvc','disp','rdpgfx','cliprdr','rdpsnd','audin','rdpdr')){'ON'}else{'OFF'}
+    $enabled=if($channel.Name -in @('drdynvc','disp','rdpgfx','cliprdr','rdpsnd','audin','rdpdr','rail')){'ON'}else{'OFF'}
     $options+="-DCHANNEL_$($channel.Name.ToUpperInvariant())=$enabled"
     $options+="-DCHANNEL_$($channel.Name.ToUpperInvariant())_CLIENT=$enabled"
     $options+="-DCHANNEL_$($channel.Name.ToUpperInvariant())_SERVER=OFF"

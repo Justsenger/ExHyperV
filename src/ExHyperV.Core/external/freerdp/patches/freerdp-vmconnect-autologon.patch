@@ -1,0 +1,54 @@
+FreeRDP 3.34.2 - keep Hyper-V VmConnect outer NLA authenticated with the host
+process SSPI identity when inner guest credentials are supplied for
+INFO_AUTOLOGON (e.g. Enhanced Session RAIL / App session), and negotiate
+PROTOCOL_SSL on the post-NLA VMBus X.224 exchange so guest rdpserverbase.dll
+(WDWConnect -> SM_Init -> SMSecurityExchangeInfo) preserves the Client Info
+password instead of zeroing cbPassword when SelectedProtocol >= PROTOCOL_HYBRID.
+
+Apply from the FreeRDP source root (after freerdp-vmconnect-accept-rdp.patch):
+
+    git apply freerdp-vmconnect-autologon.patch
+
+diff --git a/libfreerdp/core/nla.c b/libfreerdp/core/nla.c
+index 8e858c0..a75e1f2 100644
+--- a/libfreerdp/core/nla.c
++++ b/libfreerdp/core/nla.c
+@@ -327,6 +327,17 @@ static BOOL nla_client_setup_identity(rdpNla* nla)
+ 	freerdp* instance = nla->rdpcontext->instance;
+ 	WINPR_ASSERT(instance);
+ 
++	/* Hyper-V VmConnect outer NLA authenticates against local VMMS using the
++	 * host process SSPI token; guest credentials configured with AutoLogonEnabled
++	 * belong to the inner Client Info PDU sent after VMBus bridging. */
++	if (settings->VmConnectMode && settings->AutoLogonEnabled)
++	{
++		sspi_FreeAuthIdentity(nla->identity);
++		free(nla->identity);
++		nla->identity = nullptr;
++		return TRUE;
++	}
++
+ 	/* */
+ 	if ((utils_str_is_empty(settings->Username) ||
+ 	     (utils_str_is_empty(settings->Password) &&
+diff --git a/libfreerdp/core/rdp.c b/libfreerdp/core/rdp.c
+--- a/libfreerdp/core/rdp.c
++++ b/libfreerdp/core/rdp.c
+@@ -2092,8 +2092,15 @@ static state_run_t rdp_recv_callback_int(WINPR_ATTR_UNUSED rdpTransport* transpo
+ 							status = STATE_RUN_FAILED;
+ 						else if (!nego_set_state(rdp->nego, NEGO_STATE_NLA))
+ 							status = STATE_RUN_FAILED;
+-						else if (!nego_set_requested_protocols(rdp->nego,
+-						                                       PROTOCOL_HYBRID | PROTOCOL_SSL))
++						/* When AutoLogonEnabled carries guest credentials in Client Info,
++						 * request PROTOCOL_SSL rather than PROTOCOL_HYBRID on the inner
++						 * VMBus X.224 exchange. Guest rdpserverbase.dll zeroes cbPassword
++						 * in SMSecurityExchangeInfo whenever SelectedProtocol >= 2. */
++						else if (!nego_set_requested_protocols(
++						             rdp->nego,
++						             rdp->settings->AutoLogonEnabled
++						                 ? PROTOCOL_SSL
++						                 : (PROTOCOL_HYBRID | PROTOCOL_SSL)))
+ 							status = STATE_RUN_FAILED;
+ 						else if (!nego_send_negotiation_request(rdp->nego))
+ 							status = STATE_RUN_FAILED;

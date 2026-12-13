@@ -39,6 +39,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         IsEnabled = true
     };
     private readonly SettingsSegmentedPill defaultSessionPill = new() { MinWidth = 288 };
+    private readonly SettingsSegmentedPill enhancedQualityPill = new() { MinWidth = 288 };
     private readonly ToggleSwitch console = Switch();
     private readonly ToggleSwitch numLock = Switch();
     private readonly ToggleSwitch lockOnDisconnect = Switch();
@@ -144,6 +145,19 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         var panel = new SettingsFieldPanel { Spacing = 12 };
         void AddEnhancedFeatureCards(SettingsFieldPanel target)
         {
+            SettingOption[] qualityOptions =
+            [
+                new(ConsoleEnhancedQuality.FrameRate, L10n.Get("Advanced_EnhancedQualityFps")),
+                new(ConsoleEnhancedQuality.Balanced, L10n.Get("Advanced_EnhancedQualityBalanced")),
+                new(ConsoleEnhancedQuality.Quality, L10n.Get("Advanced_EnhancedQualitySharp"))
+            ];
+            enhancedQualityPill.SetOptions(qualityOptions);
+            string qualityTitle = L10n.Get("Advanced_EnhancedQuality");
+            string qualityDesc = L10n.Get("Advanced_EnhancedQualityHelp");
+            var qualityCard = UniformCard(qualityTitle, qualityDesc, enhancedQualityPill, out var qualityLabel, out var qualityInfo, span2: true);
+            cardMeta[enhancedQualityPill] = new(qualityTitle, qualityDesc, qualityLabel, qualityInfo);
+            AutomationProperties.SetName(enhancedQualityPill, qualityTitle);
+            target.Children.Add(qualityCard);
             target.Children.Add(MakeToggleCard(
                 L10n.Get("Advanced_EnhancedClipboard"),
                 L10n.Get("Advanced_EnhancedClipboardHelp"),
@@ -201,6 +215,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
 
                 var enhancedPanel = new SettingsFieldPanel { Spacing = 12 };
                 AddEnhancedFeatureCards(enhancedPanel);
+                RefreshGeneralConsolePreferences();
                 enhancedConsoleHost.Children.Add(consoleEnhancedNoticeHost);
                 enhancedConsoleHost.Children.Add(enhancedPanel);
 
@@ -253,6 +268,11 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         {
             if (value is not ConsoleSessionMode mode) return;
             SaveConsolePreference(prefs => prefs.WithVmDefaultConsoleSession(VmId, mode), () => ConsoleWindow.SyncPreferredMode(VmId, mode));
+        };
+        enhancedQualityPill.SelectionChanged += value =>
+        {
+            if (value is not ConsoleEnhancedQuality quality) return;
+            SaveConsolePreference(prefs => prefs.WithVmEnhancedQuality(VmId, quality), () => ConsoleWindow.SyncEnhancedQuality(VmId));
         };
         console.Toggled += async (_, _) => await ApplyAsync(() => AppBackend.Current.Settings.SetConsoleSupportAsync(VmId, console.IsOn));
         lockOnDisconnect.Toggled += async (_, _) => await ApplyAsync(() => AppBackend.Current.Settings.SetLockOnDisconnectAsync(VmId, lockOnDisconnect.IsOn));
@@ -514,6 +534,17 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                     ? Visibility.Collapsed
                     : Visibility.Visible;
                 SetSwitch(enhancedClipboard, enhancedClipValue, clipCondition.CanModify && enhancedLockedReason == null, errors, enhancedLockedReason);
+                if (cardMeta.TryGetValue(enhancedQualityPill, out var qualityMeta))
+                {
+                    bool qualityEditable = enhancedLockedReason == null;
+                    string? qualityReason = string.IsNullOrWhiteSpace(enhancedLockedReason)
+                        ? null
+                        : CoreMessageResolver.CleanDisplayText(enhancedLockedReason);
+                    ApplyCardState(qualityMeta.Label, qualityMeta.Info, enhancedQualityPill, qualityMeta.Description,
+                        available: context.Generation != 1, editable: qualityEditable,
+                        context.Generation == 1 ? qualityReason : null,
+                        qualityEditable ? null : qualityReason);
+                }
                 savedEnhancedAudioOutput = row.Get(VmConsoleFields.EnhancedAudioOutput) is not { HasValue: true, Value: false };
                 savedEnhancedAudioInput = row.Get(VmConsoleFields.EnhancedAudioInput) is not { HasValue: true, Value: false };
                 RenderConsoleTabs();

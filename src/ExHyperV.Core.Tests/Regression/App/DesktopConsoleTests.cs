@@ -15,6 +15,315 @@ namespace ExHyperV.Core.Tests;
 [TestClass, TestCategory("Regression")]
 public sealed class DesktopConsoleTests
 {
+    private sealed class AppNames : IProgress<IReadOnlyList<ConsoleGuestApp>>
+    {
+        public IReadOnlyList<ConsoleGuestApp>? Items { get; private set; }
+        public void Report(IReadOnlyList<ConsoleGuestApp> value) => Items = value;
+    }
+
+    [TestMethod]
+    public async Task GuestAppNamesAreReadyBeforeIconsAndCannotBeRetargeted()
+    {
+        const string rows = """
+            [{"Name":"Calculator","Id":"Calc!App"},{"Name":"Event Viewer","Id":"EventVwr"},{"Name":"Custom App","Id":"CustomApp"}]
+            [{"Name":"Changed","Id":"Calc!App","Icon":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","Category":1},{"Name":"Event Viewer","Id":"EventVwr","Icon":"","Category":2},{"Name":"Custom App","Id":"CustomApp","Icon":"","Category":0},{"Name":"Extra","Id":"Other","Category":0}]
+            """;
+        var names = new AppNames();
+        using var input = new StringReader(rows);
+        var apps = await LocalConsoleAppCatalog.ReadOutputAsync(input, names, CancellationToken.None);
+        Assert.IsNotNull(names.Items);
+        Assert.HasCount(3, names.Items);
+        Assert.HasCount(3, apps);
+        var calc = apps.Single(a => a.Id == "Calc!App");
+        var eventVwr = apps.Single(a => a.Id == "EventVwr");
+        var custom = apps.Single(a => a.Id == "CustomApp");
+        Assert.AreEqual("Calculator", calc.Name);
+        Assert.AreEqual(names.Items.Single(a => a.Id == "Calc!App").Arguments, calc.Arguments);
+        Assert.IsNotNull(calc.Icon);
+        Assert.AreEqual(ConsoleGuestAppCategory.BuiltIn, calc.Category);
+        Assert.AreEqual(ConsoleGuestAppCategory.SystemTool, eventVwr.Category);
+        Assert.AreEqual(ConsoleGuestAppCategory.Installed, custom.Category);
+    }
+
+    [TestMethod]
+    public async Task GuestAppCatalogHandlesEmptyMissingAndCancelledReads()
+    {
+        var names = new AppNames();
+        using var empty = new StringReader("[]");
+        Assert.HasCount(0, await LocalConsoleAppCatalog.ReadOutputAsync(empty, names, CancellationToken.None));
+        using var missing = new StringReader("");
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            LocalConsoleAppCatalog.ReadOutputAsync(missing, names, CancellationToken.None));
+        using var pending = new StringReader("""[{"Name":"Calculator","Id":"Calc!App"}]""");
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            LocalConsoleAppCatalog.ReadOutputAsync(pending, names, new CancellationToken(true)));
+        Assert.IsNull(names.Items);
+    }
+
+    [TestMethod]
+    public void ApplicationTilesLaunchOnlyRegisteredGuestIds()
+    {
+        const string apps = """
+            [
+                {"Name":"Calculator","Id":"Microsoft.WindowsCalculator_8wekyb3d8bbwe!App","Icon":"bad"},
+                {"Name":"Duplicate","Id":"microsoft.windowscalculator_8wekyb3d8bbwe!app"},
+                {"Name":"System utility","Id":"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\charmap.exe"},
+                {"Name":"Local path","Id":"C:\\ignored.exe"},
+                {"Name":"Path traversal","Id":"..\\file"},
+                {"Name":"Quoted","Id":"fake\" /select,xyz"},
+                {"Name":"Missing"}
+            ]
+            """;
+        var result = ConsoleGuestApp.Parse(apps);
+        Assert.HasCount(2, result);
+        var calculator = result.Single(a => a.Name == "Calculator");
+        Assert.IsNull(calculator.Icon);
+        Assert.AreEqual("\"shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App\"", calculator.Arguments);
+        Assert.AreEqual("\"shell:AppsFolder\\{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\charmap.exe\"", result.Single(a => a.Name == "System utility").Arguments);
+    }
+
+    [TestMethod]
+    public void HyperVSocketEndPointSerializesSockAddrHvLayout()
+    {
+        var vmId = Guid.Parse("3b92533f-bb6a-42a1-abb2-52ed18fd7974");
+        var serviceId = Guid.Parse("999e53d4-3d5c-4c3e-8779-bed06ec056e1");
+        var endpoint = new HyperVSocketEndPoint(vmId, serviceId);
+        var raw = endpoint.Serialize();
+        Assert.AreEqual(36, raw.Size);
+        Assert.AreEqual(HyperVSocketEndPoint.AfHyperV, raw.Family);
+        Assert.AreEqual(0, raw[2]);
+        Assert.AreEqual(0, raw[3]);
+        var restored = (HyperVSocketEndPoint)endpoint.Create(raw);
+        Assert.AreEqual(vmId, restored.VmId);
+        Assert.AreEqual(serviceId, restored.ServiceId);
+    }
+
+    [TestMethod]
+    public void HvDirectSessionEscapesAndUnescapesCliXmlStrings()
+    {
+        const string sample = "Line1\r\nLine2\t<tag attr=\"v\" & 'x'> literal _x000A_ 中文";
+        string escaped = HvDirectSession.EscapeCliXmlString(sample);
+        Assert.IsFalse(escaped.Contains('\r'));
+        Assert.IsFalse(escaped.Contains('\n'));
+        Assert.IsTrue(escaped.Contains("_x000D__x000A_"));
+        Assert.IsTrue(escaped.Contains("_x005F_x000A_"));
+        string xmlDecoded = System.Xml.Linq.XElement.Parse($"<S>{escaped}</S>").Value;
+        Assert.AreEqual(sample, HvDirectSession.UnescapeCliXmlString(xmlDecoded));
+    }
+
+    [TestMethod]
+    public void FreeRdpRailSessionAllowsGpuPresentationRequestBeforeStartAndRejectsZeroWindowAttach()
+    {
+        var options = new ConsoleConnectionOptions
+        {
+            VmId = Guid.NewGuid(),
+            Width = 1280,
+            Height = 720,
+            DesktopScale = 100
+        };
+        using var session = new FreeRdpRailSession(options, null, "user", "pass", program: null, arguments: null);
+        Assert.IsFalse(session.IsReady);
+        Assert.IsFalse(session.GpuPresentationEnabled);
+        Assert.IsTrue(session.EnableGpuPresentation(true));
+        Assert.IsFalse(session.GpuPresentationEnabled); // Only becomes active once native RAIL connection initializes DComp.
+        Assert.IsFalse(session.AttachWindowHwnd(0, 1234));
+        Assert.IsFalse(session.AttachWindowHwnd(1, 0));
+        Assert.IsFalse(session.EnableGpuPresentation(false));
+    }
+
+    [TestMethod]
+    public void RailInitialWindowFilterMinimizesPreExistingWindowsAndAllowsLaterRestore()
+    {
+        var filter = new ConsoleRailInitialWindowFilter();
+        Assert.IsTrue(filter.IsSuppressing);
+
+        // Pre-existing top-level window is suppressed and minimized once.
+        var first = filter.Evaluate(0x704BA, showState: 5, ownerWindowId: 0, style: 0x800F0000, extendedStyle: 0, width: 1125, height: 634);
+        Assert.AreEqual((true, true), first);
+        Assert.AreEqual(1, filter.PendingSuppressedCount);
+        Assert.AreEqual(1, filter.PendingMinimizeCount);
+
+        // Subsequent title/position update before minimize completes stays suppressed without re-sending SC_MINIMIZE.
+        var second = filter.Evaluate(0x704BA, showState: 5, ownerWindowId: 0, style: 0x800F0000, extendedStyle: 0, width: 1125, height: 634);
+        Assert.AreEqual((true, false), second);
+        Assert.AreEqual(1, filter.PendingMinimizeCount);
+
+        // Owned/tool windows and 0x0 shell windows during initial sweep are suppressed without SC_MINIMIZE
+        // and must not keep PendingMinimizeCount non-zero.
+        var popup = filter.Evaluate(0x80001, showState: 5, ownerWindowId: 0x704BA, style: 0x80000000, extendedStyle: 0x80, width: 300, height: 200);
+        Assert.AreEqual((true, false), popup);
+        var zeroShell = filter.Evaluate(0x504B6, showState: 5, ownerWindowId: 0, style: 0x80000000, extendedStyle: 0x8000088, width: 0, height: 0);
+        Assert.AreEqual((true, false), zeroShell);
+        Assert.AreEqual(1, filter.PendingMinimizeCount);
+
+        // Guest confirms the pre-existing window is now minimized (SW_SHOWMINIMIZED = 2).
+        var minimized = filter.Evaluate(0x704BA, showState: 2, ownerWindowId: 0, style: 0x800F0000, extendedStyle: 0, width: 146, height: 28);
+        Assert.AreEqual((false, false), minimized);
+        Assert.AreEqual(0, filter.PendingMinimizeCount);
+        Assert.AreEqual(2, filter.PendingSuppressedCount); // popup + zero-size shell window remain suppressed
+
+        filter.EndSuppression();
+        Assert.IsFalse(filter.IsSuppressing);
+
+        // A newly launched user app appears immediately.
+        var launched = filter.Evaluate(0x9011C, showState: 5, ownerWindowId: 0, style: 0x000F0000, extendedStyle: 0, width: 800, height: 600);
+        Assert.AreEqual((false, false), launched);
+
+        // Re-launching the minimized single-instance app restores it cleanly onto the host.
+        var restored = filter.Evaluate(0x704BA, showState: 5, ownerWindowId: 0, style: 0x800F0000, extendedStyle: 0, width: 1125, height: 634);
+        Assert.AreEqual((false, false), restored);
+
+        // A stubborn pre-existing popup that never minimized stays suppressed until deleted.
+        var stubborn = filter.Evaluate(0x80001, showState: 5, ownerWindowId: 0x704BA, style: 0x80000000, extendedStyle: 0x80, width: 300, height: 200);
+        Assert.AreEqual((true, false), stubborn);
+        filter.OnWindowDeleted(0x80001);
+        filter.OnWindowDeleted(0x504B6);
+        Assert.AreEqual(0, filter.PendingSuppressedCount);
+    }
+
+    [TestMethod]
+    public void RailInitialWindowFilterSuppressesPreExistingSurfaceBeforeLateWindowCreateAndWaitsForStreamingSurfaces()
+    {
+        var filter = new ConsoleRailInitialWindowFilter();
+        // HiDef RAIL sends WindowSurface frames for pre-existing windows before WindowCreate.
+        filter.ObservePreExistingSurface(0x9011C);
+        filter.ObservePreExistingSurface(0x704BA);
+
+        // Even if suppression ends before WindowCreate arrives, a window whose surface was seen
+        // during suppression is still suppressed and minimized when its WindowCreate arrives.
+        filter.EndSuppression();
+        var lateVisible = filter.Evaluate(0x9011C, showState: 5, ownerWindowId: 0, style: 0x000F0000, extendedStyle: 0, width: 1580, height: 1046);
+        Assert.AreEqual((true, true), lateVisible);
+
+        // A pre-existing window whose WindowCreate arrives already minimized releases cleanly.
+        var lateAlreadyMinimized = filter.Evaluate(0x704BA, showState: 2, ownerWindowId: 0, style: 0x000F0000, extendedStyle: 0, width: 292, height: 56);
+        Assert.AreEqual((false, false), lateAlreadyMinimized);
+        var laterRestore = filter.Evaluate(0x704BA, showState: 5, ownerWindowId: 0, style: 0x000F0000, extendedStyle: 0, width: 1100, height: 700);
+        Assert.AreEqual((false, false), laterRestore);
+
+        // Sweep settle policy must NOT expire at +2500ms while initial WindowSurface frames are still arriving.
+        Assert.IsFalse(ConsoleRailInitialWindowFilter.IsSweepSettled(
+            nowTick: 12_550, loginCompletedTick: 10_000,
+            hasWindowCreateSnapshot: false, hasPendingMinimizes: false,
+            lastInitialSurfaceTick: 12_480, lastWindowCreateTick: 0,
+            lastSuppressedActivityTick: 0, lastMinimizeSentTick: 0));
+
+        // Once WindowCreate snapshot arrives and SC_MINIMIZE is in flight, keep waiting.
+        Assert.IsFalse(ConsoleRailInitialWindowFilter.IsSweepSettled(
+            nowTick: 12_700, loginCompletedTick: 10_000,
+            hasWindowCreateSnapshot: true, hasPendingMinimizes: true,
+            lastInitialSurfaceTick: 12_580, lastWindowCreateTick: 12_650,
+            lastSuppressedActivityTick: 12_650, lastMinimizeSentTick: 12_650));
+
+        // After minimizes complete and activity has been quiet for 300ms, sweep settles.
+        Assert.IsTrue(ConsoleRailInitialWindowFilter.IsSweepSettled(
+            nowTick: 13_000, loginCompletedTick: 10_000,
+            hasWindowCreateSnapshot: true, hasPendingMinimizes: false,
+            lastInitialSurfaceTick: 12_580, lastWindowCreateTick: 12_650,
+            lastSuppressedActivityTick: 12_680, lastMinimizeSentTick: 12_650));
+
+        // Clean guest desktop with zero surfaces/windows settles after emptyDesktopFallbackMs.
+        Assert.IsTrue(ConsoleRailInitialWindowFilter.IsSweepSettled(
+            nowTick: 12_550, loginCompletedTick: 10_000,
+            hasWindowCreateSnapshot: false, hasPendingMinimizes: false,
+            lastInitialSurfaceTick: 0, lastWindowCreateTick: 0,
+            lastSuppressedActivityTick: 0, lastMinimizeSentTick: 0));
+    }
+
+    [TestMethod]
+    public void RailKeepsFloatingComboListsSeparateFromOrdinaryChildren()
+    {
+        Assert.IsTrue(ConsoleRailWindowPolicy.IsFloatingChild(0x40000000, 0x88));
+        Assert.IsFalse(ConsoleRailWindowPolicy.IsFloatingChild(0x40000000, 0x80));
+        Assert.IsFalse(ConsoleRailWindowPolicy.IsFloatingChild(0x40000000, 0x08));
+        Assert.IsFalse(ConsoleRailWindowPolicy.IsFloatingChild(0x80000000, 0x80088));
+    }
+
+    [TestMethod]
+    public void RailSuppressesGuestSnapStripWithoutHidingAppWindowsOrMenus()
+    {
+        static bool Suppressed(int x, int y, int w, int h, uint style = 0x80000000, uint ex = 0x80088) =>
+            ConsoleRailWindowPolicy.IsGuestSnapStrip(style, ex, x, y, w, h, 2880, 1920);
+
+        Assert.IsTrue(Suppressed(0, 0, 2880, 720));
+        Assert.IsTrue(ConsoleRailWindowPolicy.IsGuestSnapStrip(0x90000000, 0x80088, 0, 0, 1920, 360, 1920, 1080));
+        Assert.IsFalse(Suppressed(2140, 808, 78, 35));
+        Assert.IsFalse(Suppressed(1954, 953, 412, 268));
+        Assert.IsFalse(Suppressed(0, 0, 412, 268));
+        Assert.IsFalse(Suppressed(0, 0, 2880, 720, 0x80C00000));
+        Assert.IsFalse(Suppressed(0, 0, 2880, 720, ex: 0x80080));
+        Assert.IsFalse(Suppressed(0, 0, 2880, 1920));
+        Assert.IsFalse(Suppressed(0, 1200, 2880, 720));
+    }
+
+    [TestMethod]
+    public void AppLauncherQueuesDistinctSelectionsUntilReadyOnlyOnce()
+    {
+        var queue = new ConsoleAppLaunchQueue();
+        var first = new ConsoleGuestApp("SoundRecorder", "Recorder", null);
+        var second = new ConsoleGuestApp("Calc", "Calculator", null);
+        var third = new ConsoleGuestApp("Notepad", "Notepad", null);
+        queue.Begin(first);
+        queue.Enqueue(first);
+        queue.Enqueue(second);
+        queue.Enqueue(second with { Id = "CALC" });
+        queue.Enqueue(third);
+        CollectionAssert.AreEqual(new[] { second, third }, queue.Drain());
+        Assert.HasCount(0, queue.Drain());
+        queue.Begin(first);
+        queue.Enqueue(second);
+        queue.Clear();
+        Assert.HasCount(0, queue.Drain());
+        queue.Begin(first);
+        queue.Enqueue(second);
+        queue.Begin(third);
+        Assert.HasCount(0, queue.Drain());
+    }
+
+    [TestMethod]
+    public void AppLaunchTimeoutRequiresAnUnconfirmedDesktopAndNeverTreatsItAsAnApp()
+    {
+        Assert.IsFalse(ConsoleSessionState.AppSignInTimedOut(true, false, false, null));
+        Assert.IsFalse(ConsoleSessionState.AppSignInTimedOut(true, false, false, 19_999));
+        Assert.IsTrue(ConsoleSessionState.AppSignInTimedOut(true, false, false, 20_000));
+        Assert.IsFalse(ConsoleSessionState.AppSignInTimedOut(false, false, false, 30_000));
+        Assert.IsFalse(ConsoleSessionState.AppSignInTimedOut(true, true, false, 30_000));
+        Assert.IsFalse(ConsoleSessionState.AppSignInTimedOut(true, false, true, 30_000));
+    }
+
+    [TestMethod]
+    public void AppSessionWaitsForRemoteAppAndAcceptsALateHandshake()
+    {
+        Assert.AreEqual(ConsoleAppPhase.Connecting, ConsoleSessionState.AppPhase(true, false, false, null));
+        Assert.AreEqual(ConsoleAppPhase.Waiting, ConsoleSessionState.AppPhase(true, false, false, 0));
+        Assert.AreEqual(ConsoleAppPhase.Waiting, ConsoleSessionState.AppPhase(true, false, false, 9999));
+        Assert.AreEqual(ConsoleAppPhase.Delayed, ConsoleSessionState.AppPhase(true, false, false, 10000));
+        Assert.AreEqual(ConsoleAppPhase.Waiting, ConsoleSessionState.AppPhase(true, false, true, 50));
+        Assert.AreEqual(ConsoleAppPhase.SignIn, ConsoleSessionState.AppPhase(false, false, true, null));
+        Assert.AreEqual(ConsoleAppPhase.Ready, ConsoleSessionState.AppPhase(true, true, true, 30001));
+        Assert.AreEqual(ConsoleAppPhase.Ended, ConsoleSessionState.AppPhase(false, false, false, null));
+    }
+
+    [TestMethod]
+    public void AppSessionOnlyPromptsAgainForRejectedGuestCredentials()
+    {
+        foreach (uint code in new uint[] { 0x20014, 0x20015, 0x2001B })
+        {
+            Assert.IsTrue(ConsoleSessionState.CredentialsRejected(code));
+            Assert.IsFalse(ConsoleSessionState.NeedsInteractiveSignIn(code));
+        }
+        foreach (uint code in new uint[] { 0x2000E, 0x20013, 0x20016, 0x20018, 0x2001A })
+        {
+            Assert.IsFalse(ConsoleSessionState.CredentialsRejected(code));
+            Assert.IsTrue(ConsoleSessionState.NeedsInteractiveSignIn(code));
+        }
+        foreach (uint code in new uint[] { 0, 0x10005, 0x20009, 0x2000D, 0xFFFFFFFE })
+        {
+            Assert.IsFalse(ConsoleSessionState.CredentialsRejected(code));
+            Assert.IsFalse(ConsoleSessionState.NeedsInteractiveSignIn(code));
+        }
+    }
+
     [TestMethod]
     public unsafe void WaveHeaderStaysOwnedUntilUnprepareSucceeds()
     {
@@ -433,6 +742,33 @@ public sealed class DesktopConsoleTests
         var clamped = roundTrip.WithExtension("console", false);
         Assert.AreEqual(ConsoleSessionMode.RdpBasic, clamped.GetDefaultConsoleSession(vmA));
         Assert.AreEqual(ConsoleSessionMode.RdpEnhanced, clamped.GetDefaultConsoleSession(vmB));
+    }
+
+    [TestMethod]
+    public void EnhancedQualityDefaultsToFrameRateAndRoundTripsPerVm()
+    {
+        var type = DesktopJson.Default.AppearanceSettings;
+        Guid vmA = Guid.Parse("3b92533f-bb6a-42a1-abb2-52ed18fd7974");
+        Guid vmB = Guid.Parse("911f5d4d-b477-445b-bf5f-28e17cdecab4");
+
+        var initial = new AppearanceSettings();
+        Assert.AreEqual(ConsoleEnhancedQuality.FrameRate, initial.EnhancedQuality);
+        Assert.AreEqual(ConsoleEnhancedQuality.FrameRate, initial.GetEnhancedQuality(vmA));
+
+        var updated = initial
+            .WithVmEnhancedQuality(vmA, ConsoleEnhancedQuality.Quality)
+            .WithVmEnhancedQuality(vmB, ConsoleEnhancedQuality.Balanced);
+        Assert.AreSame(updated, updated.WithVmEnhancedQuality(vmA, ConsoleEnhancedQuality.Quality));
+
+        var roundTrip = JsonSerializer.Deserialize(JsonSerializer.Serialize(updated, type), type)!;
+        Assert.AreEqual(ConsoleEnhancedQuality.Quality, roundTrip.GetEnhancedQuality(vmA));
+        Assert.AreEqual(ConsoleEnhancedQuality.Balanced, roundTrip.GetEnhancedQuality(vmB));
+        Assert.AreEqual(ConsoleEnhancedQuality.FrameRate, roundTrip.GetEnhancedQuality(Guid.NewGuid()));
+
+        var validOptions = new ConsoleConnectionOptions { VmId = vmA, EnhancedQuality = ConsoleEnhancedQuality.Quality };
+        validOptions.Validate();
+        var invalidOptions = new ConsoleConnectionOptions { VmId = vmA, EnhancedQuality = (ConsoleEnhancedQuality)99 };
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => invalidOptions.Validate());
     }
 
     [TestMethod]
@@ -1343,6 +1679,71 @@ public sealed class DesktopConsoleTests
             pixels[i + 3] = 255;
         }
         Assert.IsFalse(ConsoleDisplayPolicy.IsTransitionalBlankFrame(w, h, stride, pixels));
+    }
+
+    [TestMethod]
+    public void AppShortcutLaunchArgumentsRoundTripAndValidateIds()
+    {
+        var vmId = Guid.Parse("3b92533f-bb6a-42a1-abb2-52ed18fd7974");
+        const string appId = "Microsoft.Paint_8wekyb3d8bbwe!App";
+        const string name = "画图";
+
+        string cmdLine = ConsoleAppShortcutService.BuildLaunchArguments(vmId, appId, name);
+        Assert.IsTrue(ConsoleAppShortcutService.TryParseLaunchCommandLine(cmdLine, out var parsed));
+        Assert.AreEqual(vmId, parsed.VmId);
+        Assert.AreEqual(appId, parsed.AppId);
+        Assert.AreEqual(name, parsed.DisplayName);
+
+        string aumid1 = ConsoleAppShortcutService.BuildAppUserModelId(vmId, appId);
+        string aumid2 = ConsoleAppShortcutService.BuildAppUserModelId(vmId, appId.ToUpperInvariant());
+        Assert.AreEqual(aumid1, aumid2);
+        Assert.IsTrue(aumid1.Length <= 128);
+        Assert.AreEqual("Microsoft Edge (test)", ConsoleAppShortcutService.BuildDefaultShortcutName("Microsoft Edge", "test"));
+        Assert.AreEqual("画图", ConsoleAppShortcutService.BuildDefaultShortcutName("画图", ""));
+
+        Assert.IsFalse(ConsoleAppShortcutService.TryParseLaunchCommandLine("--launch-app --vm 3b92533f-bb6a-42a1-abb2-52ed18fd7974 --app \"..\\evil.exe\"", out _));
+        Assert.IsFalse(ConsoleAppShortcutService.TryParseLaunchCommandLine("--launch-app --vm 3b92533f-bb6a-42a1-abb2-52ed18fd7974 --app \"foo;calc.exe\"", out _));
+        Assert.IsFalse(ConsoleAppShortcutService.TryParseLaunchCommandLine("--launch-app --vm not-a-guid --app \"Microsoft.Paint_8wekyb3d8bbwe!App\"", out _));
+    }
+
+    [TestMethod]
+    public void AppShortcutExportsLosslessIcoAndCreatesShellLink()
+    {
+        var vmId = Guid.NewGuid();
+        byte[] png;
+        using (var bmp = new System.Drawing.Bitmap(48, 48, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+        {
+            using var g = System.Drawing.Graphics.FromImage(bmp);
+            g.Clear(System.Drawing.Color.FromArgb(255, 0, 120, 215));
+            using var ms = new MemoryStream();
+            bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+            png = ms.ToArray();
+        }
+
+        Assert.IsTrue(ConsoleAppShortcutService.TryBuildIcoFromPng(png, out byte[] ico));
+        Assert.AreEqual(22 + png.Length, ico.Length);
+        Assert.AreEqual(1, ico[2]); // ICON type
+        Assert.AreEqual(48, ico[6]);
+        Assert.AreEqual(48, ico[7]);
+
+        string tempRoot = Path.Combine(Path.GetTempPath(), "ExHyperV.ShortcutTests." + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string iconDir = Path.Combine(tempRoot, "icons");
+            string lnkPath = Path.Combine(tempRoot, "Paint.lnk");
+            var app = new ExHyperV.App.Backend.ConsoleGuestApp("Microsoft.Paint_8wekyb3d8bbwe!App", "画图", png);
+            string created = ConsoleAppShortcutService.CreateShortcut(
+                lnkPath, vmId, "test", app, iconRootDirectory: iconDir, targetExePath: Environment.ProcessPath);
+            Assert.AreEqual(lnkPath, created);
+            Assert.IsTrue(File.Exists(lnkPath), "ShellLink .lnk file must be written.");
+            Assert.IsTrue(new FileInfo(lnkPath).Length > 100);
+            string expectedIcon = ConsoleAppShortcutService.EnsureIconFile(vmId, app, iconDir);
+            Assert.IsTrue(File.Exists(expectedIcon), "Cached .ico file must be written.");
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
     }
 
     private sealed class Connector : IConsoleHostExtensionConnector

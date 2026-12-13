@@ -517,20 +517,7 @@ public sealed partial class ConsoleWindow
             }
             SizeSurface();
         }
-        if (switchFreezeActive)
-        {
-            long fadeToken = switchFreezeToken;
-            if (!DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-            {
-                if (!closing && fadeToken == switchFreezeToken)
-                    FadeOutSwitchFreeze();
-            }))
-                FadeOutSwitchFreeze();
-        }
-        else
-        {
-            ClearSwitchFreeze();
-        }
+        RevealSwitchTarget();
         if (connectRequestedAt != 0)
         {
             var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(connectRequestedAt);
@@ -985,7 +972,7 @@ public sealed partial class ConsoleWindow
         }
     }
 
-    private void ShowSwitchFreeze(WriteableBitmap bitmapImage)
+    private void ShowSwitchFreeze(WriteableBitmap? bitmapImage)
     {
         if (closing || SwitchFreezeHost == null || SwitchFreeze == null) return;
         if (switchFadeStoryboard != null)
@@ -1015,8 +1002,10 @@ public sealed partial class ConsoleWindow
     private void OnSwitchSpinnerTick()
     {
         switchSpinnerTimer.Stop();
-        if (closing || !switchFreezeActive || view is not (View.Connecting or View.WaitingForFrame) ||
+        bool loadingApps = IsAppSession && appCatalogBusy;
+        if (closing || !switchFreezeActive || (!loadingApps && view is not (View.Connecting or View.WaitingForFrame)) ||
             SwitchOverlay == null || SwitchSpinner == null) return;
+        SwitchConnectingText.Text = L10n.Get("Console_Connecting");
         if (switchOverlayFadeStoryboard != null)
         {
             switchOverlayFadeStoryboard.Stop();
@@ -1041,6 +1030,24 @@ public sealed partial class ConsoleWindow
         Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(anim, "Opacity");
         switchOverlayFadeStoryboard = sb;
         sb.Begin();
+    }
+
+    private void RevealSwitchTarget()
+    {
+        switchSpinnerTimer.Stop();
+        if (!switchFreezeActive)
+        {
+            ClearSwitchFreeze();
+            return;
+        }
+        // Commit the first desktop frame or launcher layout underneath the frozen picture.
+        long fadeToken = switchFreezeToken;
+        if (!DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (!closing && fadeToken == switchFreezeToken)
+                FadeOutSwitchFreeze();
+        }))
+            FadeOutSwitchFreeze();
     }
 
     private void FadeOutSwitchFreeze()

@@ -60,6 +60,9 @@ internal static class L10n
         return Manager.GetString(key, uiCulture) ?? key;
     }
 
+    // CredUI renders its own labels in the Windows display language.
+    internal static string GetSystem(string key) => Manager.GetString(key, ResolveSystemCulture()) ?? key;
+
     // Windows can return a localized power-setting unit independently of the app language.
     internal static bool MatchesSystemLabel(string? value, string key) =>
         value != null && (value == Manager.GetString(key, ZhCnCulture) || value == Manager.GetString(key, EnUsCulture));

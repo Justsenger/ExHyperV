@@ -206,4 +206,32 @@ public sealed class SingleInstanceCoordinatorTests
         });
         Assert.IsTrue(recovered, "Coordinator must recover abandoned mutexes after a crash.");
     }
+
+    [TestMethod]
+    public void CommandPipeDeliversLaunchCommandWithoutActivatingMainWindow()
+    {
+        var (mutexName, eventName) = UniqueNames();
+        string pipeName = "ExHyperV.Tests.Command." + Guid.NewGuid().ToString("N");
+        var primary = SingleInstanceCoordinator.TryAcquire(mutexName, eventName, activateExisting: false, TimeSpan.FromMilliseconds(500));
+        Assert.IsNotNull(primary.Coordinator);
+
+        using var coordinator = primary.Coordinator;
+        using var activated = new ManualResetEventSlim(false);
+        using var received = new ManualResetEventSlim(false);
+        string? receivedCommand = null;
+
+        coordinator.StartListening(activated.Set);
+        coordinator.StartCommandListening(cmd =>
+        {
+            receivedCommand = cmd;
+            received.Set();
+        }, pipeName: pipeName);
+
+        string sent = "--launch-app --vm 3b92533f-bb6a-42a1-abb2-52ed18fd7974 --app \"Microsoft.Paint_8wekyb3d8bbwe!App\" --name \"画图\"";
+        bool ok = SingleInstanceCoordinator.TrySendCommand(sent, TimeSpan.FromSeconds(2), pipeName);
+        Assert.IsTrue(ok, "TrySendCommand should connect to primary pipe listener.");
+        Assert.IsTrue(received.Wait(TimeSpan.FromSeconds(2)), "Primary must receive the forwarded launch command.");
+        Assert.AreEqual(sent, receivedCommand);
+        Assert.IsFalse(activated.Wait(TimeSpan.FromMilliseconds(150)), "Command handoff must not fire normal window activation.");
+    }
 }

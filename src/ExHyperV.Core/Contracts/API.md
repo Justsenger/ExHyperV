@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 32a4db179070e426db82c9a9315b25b6edc4c3212e46998c2f23b0e56433fb99 -->
+<!-- source-sha256: 7ff00a00d494a56ccc10478761a3091329dceae5915435688fe303e451a4a3d8 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -1260,6 +1260,7 @@ RdpBasic 已提供视频和键鼠，RdpEnhanced 还提供剪贴板、分辨率�
 | [` ConsoleConnectionState `](#api-ea5482a340e8774c) | ` ExHyperV.Services ` | 控制台连接当前处于连接中、已连接还是断开阶段。 |
 | [` ConsoleControlState `](#api-ed17d78637b85727) | ` ExHyperV.Services ` | 观众当前有效权限和控制代次。 |
 | [` ConsoleDisconnectInfo `](#api-29568228a14c6559) | ` ExHyperV.Services ` | 连接结束时提供的诊断信息，用于显示原因或记录日志。 |
+| [` ConsoleEnhancedQuality `](#api-eb9353826e006f0f) | ` ExHyperV.Services ` | 增强会话的宿主端画质与帧率偏好。 |
 | [` ConsoleExtensionActionId `](#api-0b6cdde59dce365d) | ` ExHyperV.Services ` | 本地登记的固定动作。 |
 | [` ConsoleExtensionActionRequest `](#api-1209f692c88b30a9) | ` ExHyperV.Services ` | 宿主按主体和请求 ID 去重，执行前复核目标、权限及版本。 |
 | [` ConsoleExtensionActionResult `](#api-6cece37796989512) | ` ExHyperV.Services ` | 动作结果用于重新查询权威快照。 |
@@ -17368,6 +17369,7 @@ public Guid VmId { get; init; } = RequireVm(VmId);
 | --- | --- |
 | [` public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(2) `](#api-7763df3391afb936) | 等待底层连接建立的最长时间。 |
 | [` public uint DesktopScale { get; init; } = 100 `](#api-83de64b0ed6709f2) | 请求的来宾桌面缩放比例。 |
+| [` public ConsoleEnhancedQuality EnhancedQuality { get; init; } = ConsoleEnhancedQuality.FrameRate `](#api-9c319c58d2a8131e) | 增强会话的宿主端画质与帧率偏好。 |
 | [` public int Height { get; init; } = 768 `](#api-9588f922040c059c) | 请求的来宾桌面高度。 |
 | [` public bool HostCursor { get; init; } `](#api-f2eee5f9aa94a329) | 是否将光标形状通过独立事件通知，而不在视频帧像素内合成。 |
 | [` public bool RedirectAudioInput { get; init; } = true `](#api-aefc2ac5d436bd6d) | 是否在增强会话中启用麦克风输入重定向。 |
@@ -17426,6 +17428,23 @@ public uint DesktopScale { get; init; } = 100;
 | --- | --- |
 | 详细含义 | 请求的来宾桌面缩放比例。 |
 | 取值与默认 | 100～500%，默认 100%。 |
+
+<a id="api-9c319c58d2a8131e"></a>
+
+##### 增强会话画质偏好（属性）
+
+```csharp
+public ConsoleEnhancedQuality EnhancedQuality { get; init; } = ConsoleEnhancedQuality.FrameRate;
+```
+
+增强会话的宿主端画质与帧率偏好。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | 仅对增强会话生效，控制宿主端协商的图形编码模式。 |
+| 取值与默认 | FrameRate（默认，帧率优先）、Balanced（平衡）、Quality（画质优先）。 |
 
 <a id="api-9588f922040c059c"></a>
 
@@ -18448,6 +18467,68 @@ public ConsoleDisplayMode? ActiveMode { get; init; }
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | 当前可确认的实际模式，尚未确认时为 null。 |
+
+<a id="api-eb9353826e006f0f"></a>
+
+### `ConsoleEnhancedQuality` 枚举
+
+增强会话的宿主端画质与帧率偏好。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 枚举 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 业务层面 / 连接 |
+| 源文件 | ` Business/Connection/ConsoleConnectionOptions.cs ` |
+
+#### 成员概览
+
+**枚举值**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` Balanced = 1 `](#api-7fe39e40a142c1b8) | 平衡模式，静态文字优先清晰显示，动态区域继续使用视频编码。 |
+| [` FrameRate = 0 `](#api-e712d580aea143ff) | 帧率优先，采用全屏视频流以获得高刷新率与低延迟。 |
+| [` Quality = 2 `](#api-69963b3bff25567a) | 画质优先，禁用有损视频编码并采用无损清晰图块，文字最锐利但动态帧率较低。 |
+
+#### 详细说明
+
+```csharp
+public enum ConsoleEnhancedQuality
+```
+
+#### 枚举值说明
+
+<a id="api-7fe39e40a142c1b8"></a>
+
+##### Balanced（枚举值）
+
+```csharp
+Balanced = 1
+```
+
+平衡模式，静态文字优先清晰显示，动态区域继续使用视频编码。
+
+<a id="api-e712d580aea143ff"></a>
+
+##### FrameRate（枚举值）
+
+```csharp
+FrameRate = 0
+```
+
+帧率优先，采用全屏视频流以获得高刷新率与低延迟。
+
+<a id="api-69963b3bff25567a"></a>
+
+##### Quality（枚举值）
+
+```csharp
+Quality = 2
+```
+
+画质优先，禁用有损视频编码并采用无损清晰图块，文字最锐利但动态帧率较低。
 
 <a id="api-0b6cdde59dce365d"></a>
 

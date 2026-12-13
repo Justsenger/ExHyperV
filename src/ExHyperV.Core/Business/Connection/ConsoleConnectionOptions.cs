@@ -1,5 +1,16 @@
 namespace ExHyperV.Services;
 
+/// <summary>增强会话的宿主端画质与帧率偏好。</summary>
+public enum ConsoleEnhancedQuality
+{
+    /// <summary>帧率优先，采用全屏视频流以获得高刷新率与低延迟。</summary>
+    FrameRate = 0,
+    /// <summary>平衡模式，静态文字优先清晰显示，动态区域继续使用视频编码。</summary>
+    Balanced = 1,
+    /// <summary>画质优先，禁用有损视频编码并采用无损清晰图块，文字最锐利但动态帧率较低。</summary>
+    Quality = 2
+}
+
 /// <summary>连接目标、初始桌面尺寸、缩放比例和连接超时。</summary>
 /// <remarks>
 /// <para>后端由 <see cref="ConsoleService.CreateConnection"/> 的 backendId 参数选择。
@@ -64,6 +75,12 @@ public sealed record ConsoleConnectionOptions
     /// <values kind="options">true（默认）允许宿主机向来宾发送麦克风音频，false 禁用麦克风通道，仅对增强会话生效。</values>
     /// </fielddoc>
     public bool RedirectAudioInput { get; init; } = true;
+    /// <summary>增强会话的宿主端画质与帧率偏好。</summary>
+    /// <fielddoc>
+    /// <meaning>仅对增强会话生效，控制宿主端协商的图形编码模式。</meaning>
+    /// <values kind="options">FrameRate（默认，帧率优先）、Balanced（平衡）、Quality（画质优先）。</values>
+    /// </fielddoc>
+    public ConsoleEnhancedQuality EnhancedQuality { get; init; } = ConsoleEnhancedQuality.FrameRate;
 
     /// <summary>宿主提供的不透明观众关联标识。Optional viewer correlation ID.</summary>
     /// <fielddoc><meaning>缺省为 null，仅用于关联上下文，本身不授予权限。</meaning></fielddoc>
@@ -74,5 +91,7 @@ public sealed record ConsoleConnectionOptions
         if (VmId == Guid.Empty) throw new ArgumentException("A VM ID is required.", nameof(VmId));
         if (ConnectTimeout <= TimeSpan.Zero || ConnectTimeout > TimeSpan.FromMinutes(2))
             throw new ArgumentOutOfRangeException(nameof(ConnectTimeout));
+        if (!Enum.IsDefined(EnhancedQuality))
+            throw new ArgumentOutOfRangeException(nameof(EnhancedQuality));
     }
 }

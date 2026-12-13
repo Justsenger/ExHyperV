@@ -220,6 +220,13 @@ export function initUiDesignWorkbench() {
     return raw === 'External' || raw === 'RdpEnhanced' ? raw : 'RdpBasic';
   }
 
+  function getVmEnhancedQuality(vmItem) {
+    const id = vmItem?.id ? String(vmItem.id) : '';
+    const pref = id ? state.vmConsolePrefs?.[id] : null;
+    const raw = pref?.enhancedQuality || state.enhancedQuality || 'FrameRate';
+    return raw === 'Balanced' || raw === 'Quality' ? raw : 'FrameRate';
+  }
+
   function persistVmConsolePrefs() {
     appCtx.extensions.persist();
   }
@@ -243,6 +250,18 @@ export function initUiDesignWorkbench() {
     }
     const id = String(vmId);
     state.vmConsolePrefs = { ...(state.vmConsolePrefs || {}), [id]: { ...(state.vmConsolePrefs?.[id] || {}), defaultConsoleMode: safeMode } };
+    persistVmConsolePrefs();
+  }
+
+  function setVmEnhancedQuality(vmId, quality) {
+    const safeQuality = quality === 'Balanced' || quality === 'Quality' ? quality : 'FrameRate';
+    if (!vmId) {
+      state.enhancedQuality = safeQuality;
+      persistVmConsolePrefs();
+      return;
+    }
+    const id = String(vmId);
+    state.vmConsolePrefs = { ...(state.vmConsolePrefs || {}), [id]: { ...(state.vmConsolePrefs?.[id] || {}), enhancedQuality: safeQuality } };
     persistVmConsolePrefs();
   }
 
@@ -923,6 +942,7 @@ export function initUiDesignWorkbench() {
     getRecommendedSecureBootTemplate,
     getVmAutoOpenConsole,
     getVmDefaultConsoleMode,
+    getVmEnhancedQuality,
     loadCheckpointMod,
     loadComputeMod,
     loadDevicesMod,
@@ -938,6 +958,7 @@ export function initUiDesignWorkbench() {
     resolveAppDefaultVmPath,
     setVmAutoOpenConsole,
     setVmDefaultConsoleMode,
+    setVmEnhancedQuality,
     showNotice,
     state,
     switchNavigationTarget,

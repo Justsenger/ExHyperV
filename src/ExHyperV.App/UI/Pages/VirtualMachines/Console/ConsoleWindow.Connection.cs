@@ -11,7 +11,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
 public sealed partial class ConsoleWindow
 {
-    private enum View { Connecting, WaitingForFrame, Connected, Stopped, Disconnected, Disabled }
+    private enum View { Connecting, WaitingForFrame, Connected, Stopped, Disconnected, Disabled, AppSession }
     private int viewState = (int)View.Connecting;
     private View view { get => (View)Volatile.Read(ref viewState); set => Volatile.Write(ref viewState, (int)value); }
     private volatile IConsoleConnection? connection;
@@ -128,6 +128,17 @@ public sealed partial class ConsoleWindow
             Preferences[id] = remembered with { Mode = mode };
     }
 
+    internal static void SyncEnhancedQuality(Guid id)
+    {
+        if (!WindowsByVm.TryGetValue(id, out var window)) return;
+        window.DispatcherQueue.TryEnqueue(() =>
+        {
+            if (window.closing || window.vm.Id != id || window.powerState != VmState.Running) return;
+            if (window.IsEnhanced && window.view is View.Connected or View.WaitingForFrame or View.Connecting)
+                window.SwitchSessionMode(ConsoleSessionMode.RdpEnhanced, forceReconnect: true);
+        });
+    }
+
     private static ConsoleSessionMode PreferredMode(Guid id)
     {
         if (Preferences.TryGetValue(id, out var remembered) &&
@@ -145,6 +156,7 @@ public sealed partial class ConsoleWindow
         fastModeSwitch = false;
         busyEnableConsole = false;
         consoleEnablePending = false;
+        DetachAppSessionKeepRunning();
         ClearSwitchFreeze();
         sessionState.Clear();
         enhancedAvailable = false;
@@ -365,6 +377,7 @@ public sealed partial class ConsoleWindow
                     if (disabled || powerState != VmState.Running)
                     {
                         await DropConnectionAsync();
+                        await StopAppSessionWatchAsync();
                         token.ThrowIfCancellationRequested();
                         if (version != switchVersion) continue;
                         reconnect = true;
@@ -374,6 +387,24 @@ public sealed partial class ConsoleWindow
                         enhancedAvailable = false;
                         sessionState.ResetFallback();
                         SetView(disabled ? View.Disabled : View.Stopped);
+                    }
+                    else if (view == View.AppSession)
+                    {
+                        if (railSession is { } app && ConsoleSessionState.AppSignInTimedOut(
+                            railWindows?.ReceivedPreRailDesktop == true, appSignInConfirmed, app.IsReady,
+                            Environment.TickCount64 - appSessionConnectedAt))
+                        {
+                            Diagnostics.AppDiagnostics.Write("Rail", "SignInTimeout", "preRailDesktop=True");
+                            Notify(L10n.Get("Console_AppSessionSignInTimeout"));
+                            await StopAppSessionWatchAsync(keepLauncher: true);
+                            token.ThrowIfCancellationRequested();
+                            if (version != switchVersion) continue;
+                        }
+                        else if (appUserLaunched && !appDelayReported && AppPhase == ConsoleAppPhase.Delayed)
+                        {
+                            appDelayReported = true;
+                            Notify(L10n.Get(appSignInConfirmed ? "Console_AppSessionDelayed" : "Console_AppSessionPendingSignIn"));
+                        }
                     }
                     else if (retryPending)
                     {
@@ -386,6 +417,11 @@ public sealed partial class ConsoleWindow
                         if (version != switchVersion) continue;
                         reconnect = true;
                         continue;
+                    }
+                    else if (previous == null && reconnect && enhancedAvailable && AppSessions.HasRunningSession(id))
+                    {
+                        reconnect = false;
+                        EnterAppSession();
                     }
                     else if (reconnect || previous is not (null or VmState.Running))
                     {
@@ -483,14 +519,18 @@ public sealed partial class ConsoleWindow
         if (mode == ConsoleSessionMode.RdpEnhanced) requestedSize = initialSize;
         uint initialScale = mode == ConsoleSessionMode.RdpEnhanced ? EffectiveDesktopScale(initialSize.Width) : 100u;
         appliedGuestScale = initialScale;
+        var enhancedQuality = mode == ConsoleSessionMode.RdpEnhanced ? Appearance.Settings.GetEnhancedQuality(id) : ConsoleEnhancedQuality.FrameRate;
         var options = new ConsoleConnectionOptions
         {
             VmId = id, Width = initialSize.Width, Height = initialSize.Height,
             DesktopScale = initialScale,
             HostCursor = true, RedirectClipboard = features.Clipboard && sessionState.FallbackLimit.HasFlag(ConsoleCapabilities.Clipboard),
             RedirectAudioOutput = features.AudioOutput && sessionState.FallbackLimit.HasFlag(ConsoleCapabilities.AudioOutput),
-            RedirectAudioInput = features.AudioInput && sessionState.FallbackLimit.HasFlag(ConsoleCapabilities.AudioInput)
+            RedirectAudioInput = features.AudioInput && sessionState.FallbackLimit.HasFlag(ConsoleCapabilities.AudioInput),
+            EnhancedQuality = enhancedQuality
         };
+        if (mode == ConsoleSessionMode.RdpEnhanced)
+            Diagnostics.AppDiagnostics.Write("Console", "EnhancedConnect", $"vmId={id:D} quality={enhancedQuality}");
         if (mode == ConsoleSessionMode.RdpEnhanced) options = options with { ConnectTimeout = EnhancedHandshakeLimit };
         IConsoleConnection session;
         try { session = await sessions.OpenAsync(t => ConsoleBackend.ConnectAsync(backend, options, t), attempt); }
@@ -834,13 +874,13 @@ public sealed partial class ConsoleWindow
         RefreshSoon();
     }
 
-    private void SwitchSessionMode(ConsoleSessionMode mode)
+    private void SwitchSessionMode(ConsoleSessionMode mode, bool forceReconnect = false)
     {
         if (closing || !switchWork.IsCompleted) return;
         if (mode == ConsoleSessionMode.RdpEnhanced && !enhancedAvailable) return;
         if (mode == ConsoleSessionMode.External && sessionState.ActiveBackend != ConsoleBackendIds.External && !CanSelectExternalSession(out _)) return;
         if (mode == ConsoleSessionMode.External && Appearance.Settings.ShowsConsole) openedPreferenceRevision = consolePreferenceRevision;
-        if (sessionState.ActiveBackend == mode.ToString() && view == View.Connected)
+        if (!forceReconnect && sessionState.ActiveBackend == mode.ToString() && view == View.Connected)
         {
             sessionState.ResetFallback();
             sessionState.Preference = mode;
@@ -856,7 +896,7 @@ public sealed partial class ConsoleWindow
             {
                 using var frame = liveSession.Video?.CaptureFrame();
                 if (frame != null) ShowSwitchFreeze(BuildFreezeBitmap(frame));
-                CommitSessionModeSwitch(mode);
+                CommitSessionModeSwitch(mode, forceReconnect);
                 return;
             }
             long captureToken = ++switchFreezeToken;
@@ -864,24 +904,25 @@ public sealed partial class ConsoleWindow
             {
                 await CaptureSwitchFreezeAsync(liveSession, captureToken);
                 if (!closing && captureToken == switchFreezeToken)
-                    CommitSessionModeSwitch(mode);
+                    CommitSessionModeSwitch(mode, forceReconnect);
             }, Notify);
             return;
         }
         ClearSwitchFreeze();
-        CommitSessionModeSwitch(mode);
+        CommitSessionModeSwitch(mode, forceReconnect);
     }
 
-    private void CommitSessionModeSwitch(ConsoleSessionMode mode)
+    private void CommitSessionModeSwitch(ConsoleSessionMode mode, bool forceReconnect = false)
     {
         if (closing || !switchWork.IsCompleted) return;
         if (mode == ConsoleSessionMode.RdpEnhanced && !enhancedAvailable) return;
         if (mode == ConsoleSessionMode.External && sessionState.ActiveBackend != ConsoleBackendIds.External && !CanSelectExternalSession(out _)) return;
+        CancelAppSessionWatchImmediate();
         opening?.Cancel();
         sessionState.ResetFallback();
         sessionState.Preference = mode;
         RememberDisplay();
-        if (sessionState.ActiveBackend == mode.ToString() && view == View.Connected) { ClearSwitchFreeze(); Render(); FocusGuestSurface(); return; }
+        if (!forceReconnect && sessionState.ActiveBackend == mode.ToString() && view == View.Connected) { ClearSwitchFreeze(); Render(); FocusGuestSurface(); return; }
         BeginManualSwitch(mode);
         externalRecoveryUntil = 0;
         extensionStatus = false;
