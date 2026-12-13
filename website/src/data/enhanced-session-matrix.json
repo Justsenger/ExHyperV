@@ -32,12 +32,12 @@
     },
     {
       "tier": "4",
-      "codec": "H.264 软件编码",
+      "codec": "H.264 软件编码或 RemoteFX",
       "fps_cap": "30",
       "state": "unknown",
       "guest_req": "",
       "host_req": "",
-      "plain_req": "默认配置或其他情况"
+      "plain_req": "默认"
     }
   ],
   "notes": [

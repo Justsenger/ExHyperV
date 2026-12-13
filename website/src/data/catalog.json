@@ -1,5 +1,5 @@
 {
-  "checked_on": "2026-12-07",
+  "checked_on": "2026-12-10",
   "counts": {
     "Windows": {
       "Windows Desktop": 91,
@@ -122,7 +122,7 @@
       "openFyde": 8
     }
   },
-  "total": 993,
+  "total": 995,
   "scope": "Released PC Windows product lines, official feature/LTSC/LTSB releases and documented service packs and Windows 8.1 Update; Ubuntu Desktop/Server releases and archived image revisions. No monthly KB updates, preview-only product versions, mobile/CE platforms or package revisions. Architecture options can include documented Insider builds of a released version; architecture_channels distinguishes the channel. Navigation groups Windows by Desktop, Server, PE and IoT; the Embedded category and its nineteen records and routes are deleted. Other legacy routes are retained. PE entries include the documented legacy selection and fifteen separately identified Windows 10/11 ADK base builds; this is not an exhaustive development-build inventory. Architecture choices belong to each canonical version; old architecture-qualified URLs are compatibility aliases and not separate version-directory entries. Product editions are not selectable or independently listed; former edition URLs resolve to the matching build. ARM32 architecture options and routes are excluded.",
   "ubuntu_expected_base_releases": 45,
   "ubuntu_missing_bases": {
@@ -138,6 +138,44 @@
           "name": "Windows Desktop",
           "key": "desktop",
           "devices": [
+            {
+              "codename": "windows-11-canary-27xxx",
+              "name": "Windows 11 Canary 27924",
+              "release_version": "Canary 27xxx",
+              "release_date": "2025-08-08",
+              "build_number": "27924",
+              "build_sources": [
+                "https://blogs.windows.com/windows-insider/"
+              ],
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_channels": {
+                "x64": "insider",
+                "arm64": "insider"
+              }
+            },
+            {
+              "codename": "windows-11-canary-29xxx",
+              "name": "Windows 11 Canary 29531",
+              "release_version": "Canary 29xxx",
+              "release_date": "2026-02-06",
+              "build_number": "29531",
+              "build_sources": [
+                "https://blogs.windows.com/windows-insider/"
+              ],
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_channels": {
+                "x64": "insider",
+                "arm64": "insider"
+              }
+            },
             {
               "name": "Windows 11 26H2",
               "codename": "windows-11-26h2",
@@ -1832,6 +1870,8 @@
               "name": "Windows 11",
               "key": "windows-11",
               "version_ids": [
+                "windows-11-canary-27xxx",
+                "windows-11-canary-29xxx",
                 "windows-11-26h2",
                 "windows-11-26h1",
                 "windows-11-25h2",
@@ -2165,7 +2205,11 @@
               "build_status": "mapped_base",
               "build_sources": [
                 "https://support.microsoft.com/en-us/servicing/os/windows-server/2026/01/january-13-2026-kb5073450-os-build-25398-2092"
-              ]
+              ],
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Windows Server IoT 2022",
@@ -2208,7 +2252,11 @@
               "build_status": "mapped_base",
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows-hardware/drivers/display/iddcx-versions"
-              ]
+              ],
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Windows Server, version 2004",
@@ -2221,7 +2269,11 @@
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows-hardware/drivers/install/inf-manufacturer-section"
               ],
-              "build_note": "Server SAC version 2004 shares the 19041 OS base; primary INF table names the matching client release."
+              "build_note": "Server SAC version 2004 shares the 19041 OS base; primary INF table names the matching client release.",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Windows Server, version 1909",
@@ -2233,7 +2285,11 @@
               "build_status": "mapped_base",
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows-hardware/drivers/display/iddcx-versions"
-              ]
+              ],
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Windows Server, version 1903",
@@ -2246,7 +2302,11 @@
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows-hardware/drivers/install/inf-manufacturer-section"
               ],
-              "build_note": "Server SAC version 1903 shares the 18362 OS base; primary INF table names the matching client release."
+              "build_note": "Server SAC version 1903 shares the 18362 OS base; primary INF table names the matching client release.",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Windows Server IoT 2019 for Storage",
@@ -2317,7 +2377,11 @@
               "build_status": "mapped_base",
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info"
-              ]
+              ],
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Windows Server, version 1803",
@@ -2329,7 +2393,11 @@
               "build_status": "mapped_base",
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows-hardware/drivers/install/inf-manufacturer-section"
-              ]
+              ],
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Windows Server, version 1709",
@@ -2341,7 +2409,11 @@
               "build_status": "mapped_base",
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows-hardware/drivers/install/inf-manufacturer-section"
-              ]
+              ],
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Windows Storage Server 2016",
@@ -19600,7 +19672,7 @@
       "architecture": "arm64"
     }
   ],
-  "route_total": 1049,
+  "route_total": 1051,
   "version_aliases": [
     {
       "codename": "windows-xp-tablet-pc-edition",
@@ -19718,8 +19790,8 @@
   "windows_build_audit": {
     "checked_on": "2026-12-06",
     "definition": "Base OS build; string for a single base, array only for a product family spanning multiple documented bases. Product version, SKU suite number and ADK package version are not substituted for OS build.",
-    "windows_records": 204,
-    "visible_windows_records": 152,
+    "windows_records": 206,
+    "visible_windows_records": 154,
     "pe10_base_builds": [
       "28000",
       "26100",
@@ -19737,7 +19809,7 @@
       "10586",
       "10240"
     ],
-    "known_build_records": 194,
+    "known_build_records": 196,
     "unverified_build_ids": [
       "windows-3-0a",
       "windows-3-0",

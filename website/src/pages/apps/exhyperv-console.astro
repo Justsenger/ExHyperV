@@ -35,7 +35,7 @@ import '../../shells/win11/win11-tokens.css';
       import { createWowClient } from '../../wow/runtime/protocol';
       import { normalizeServerUrl } from '../../../../src/ExHyperV.WoW/scripts/server-client.js';
       import { createConsoleController } from '../../../../src/ExHyperV.WoW/scripts/ui-design-console.js';
-      import { tf } from '../../../../src/ExHyperV.WoW/scripts/i18n.js';
+      import { t, tf } from '../../../../src/ExHyperV.WoW/scripts/i18n.js';
 
       let currentTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
       let accentHex = '#4CC2FF';
@@ -77,6 +77,7 @@ import '../../shells/win11/win11-tokens.css';
       let unusedInitialTicket: string | null = null;
       let initialTicketVmId = '';
       let nextRequestSeq = 1;
+      const pendingChecks = new Map<string, (reason: string) => void>();
       const pendingTicketRequests = new Map<
         string,
         {
@@ -111,6 +112,23 @@ import '../../shells/win11/win11-tokens.css';
         getAccentHex: () => accentHex,
         getDefaultPowerAction: () => defaultPowerAction,
         getOpenVmIds: () => openVmIds,
+        checkExternalSession: async (vmId: string) => {
+          if (serverMode !== 'live') return '';
+          const unavailable = t('极致会话暂时不可用');
+          if (!client.isEmbedded) return unavailable;
+          const requestId = `check-${nextRequestSeq++}`;
+          return new Promise<string>((resolve) => {
+            const timer = setTimeout(() => finish(unavailable), 5000);
+            function finish(reason: string) {
+              clearTimeout(timer);
+              pendingChecks.delete(requestId);
+              resolve(reason);
+            }
+            pendingChecks.set(requestId, finish);
+            client.request('app.event', { channel: 'exhyperv:console-check', payload: { requestId, vmId } })
+              .catch(() => finish(unavailable));
+          });
+        },
         getServerConnection: async (targetVm: { id?: string } | undefined, mode: string, watchOnly: boolean, ceiling: string[] | null) => {
           if (serverMode !== 'live' || !serverUrl) return null;
           const targetId = String(targetVm?.id || vmSnapshot.id || '');
@@ -356,6 +374,9 @@ import '../../shells/win11/win11-tokens.css';
               } else {
                 ctrl.openTab(vmSnapshot, advSnapshot);
               }
+            } else if (msg.channel === 'exhyperv:console-check-reply' && msg.payload) {
+              const { requestId, reason } = msg.payload;
+              if (typeof requestId === 'string' && typeof reason === 'string') pendingChecks.get(requestId)?.(reason);
             } else if (msg.channel === 'exhyperv:console-ticket-reply' && msg.payload) {
               const reqId = typeof msg.payload.requestId === 'string' ? msg.payload.requestId : '';
               const pending = pendingTicketRequests.get(reqId);

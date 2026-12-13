@@ -5,6 +5,9 @@
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
+/_astro/*
+  Cross-Origin-Embedder-Policy: credentialless
+
 /desktop/*
   ! Permissions-Policy
   Permissions-Policy: camera=(), microphone=(self), geolocation=()

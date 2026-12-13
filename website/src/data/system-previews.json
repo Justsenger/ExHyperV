@@ -1296,6 +1296,12 @@
       "build_number": "25398",
       "wddm": null,
       "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": "25398",
+      "wddm": null,
+      "description": ""
     }
   },
   "windows-server-iot-2022": {
@@ -1320,10 +1326,22 @@
       "build_number": "19042",
       "wddm": null,
       "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": "19042",
+      "wddm": null,
+      "description": ""
     }
   },
   "windows-server-version-2004": {
     "default": {
+      "image": null,
+      "build_number": "19041",
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
       "image": null,
       "build_number": "19041",
       "wddm": null,
@@ -1336,10 +1354,22 @@
       "build_number": "18363",
       "wddm": null,
       "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": "18363",
+      "wddm": null,
+      "description": ""
     }
   },
   "windows-server-version-1903": {
     "default": {
+      "image": null,
+      "build_number": "18362",
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
       "image": null,
       "build_number": "18362",
       "wddm": null,
@@ -1384,6 +1414,12 @@
       "build_number": "17763",
       "wddm": null,
       "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": "17763",
+      "wddm": null,
+      "description": ""
     }
   },
   "windows-server-version-1803": {
@@ -1392,10 +1428,22 @@
       "build_number": "17134",
       "wddm": null,
       "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": "17134",
+      "wddm": null,
+      "description": ""
     }
   },
   "windows-server-version-1709": {
     "default": {
+      "image": null,
+      "build_number": "16299",
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
       "image": null,
       "build_number": "16299",
       "wddm": null,
@@ -12574,6 +12622,38 @@
       "build_number": null,
       "wddm": null,
       "description": ""
+    }
+  },
+  "windows-11-canary-29xxx": {
+    "x64": {
+      "image": null,
+      "build_number": "29531",
+      "wddm": "3.2",
+      "description": "",
+      "wddm_scope": "os-supported"
+    },
+    "arm64": {
+      "image": null,
+      "build_number": "29531",
+      "wddm": "3.2",
+      "description": "",
+      "wddm_scope": "os-supported"
+    }
+  },
+  "windows-11-canary-27xxx": {
+    "x64": {
+      "image": null,
+      "build_number": "27924",
+      "wddm": "3.2",
+      "description": "",
+      "wddm_scope": "os-supported"
+    },
+    "arm64": {
+      "image": null,
+      "build_number": "27924",
+      "wddm": "3.2",
+      "description": "",
+      "wddm_scope": "os-supported"
     }
   }
 }

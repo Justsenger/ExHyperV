@@ -526,6 +526,11 @@ test('builtin settings and placeholder apps implement WinAppModule cleanly', () 
   assert.ok(stubContainer.innerHTML.includes('PID 1004'));
 });
 
+test('Astro workers can run inside the isolated desktop', async () => {
+  const headers = await readFile(path.join(websiteRoot, 'public/_headers'), 'utf8');
+  assert.match(headers, /^\/_astro\/\*\r?\n[ \t]+Cross-Origin-Embedder-Policy: credentialless\r?$/m);
+});
+
 test('public/_headers permits same-origin framing under /apps/* and /wow/apps/* while denying global framing', async () => {
   const headersText = await readFile(path.join(websiteRoot, 'public/_headers'), 'utf8');
   assert.match(headersText, /\/\*\s+[\s\S]*X-Frame-Options:\s*DENY/);

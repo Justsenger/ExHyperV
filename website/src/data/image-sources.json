@@ -1,5 +1,5 @@
 {
-  "checked_on": "2026-12-08",
+  "checked_on": "2026-12-10",
   "verification_scope": "Public source pages, directory/file lists, metadata APIs and optional HEAD or limited prefix probes. No complete ISO download, integrity/hash validation, installation or boot verification. Family collections and search candidates are explicitly recorded.",
   "summary": {
     "record_count": 993,
@@ -1197,6 +1197,34 @@
             "status": "page_accessible",
             "http_status": 200,
             "checked_on": "2026-12-06"
+          }
+        },
+        {
+          "url": "https://archive.org/download/win1126h2_10.0.26300.8697/26300.8697.260613-0805.GE_PRERELEASE_IM_CLIENTMULTI_X64FRE_EN-US.ISO",
+          "direct_download_url": "https://archive.org/download/win1126h2_10.0.26300.8697/26300.8697.260613-0805.GE_PRERELEASE_IM_CLIENTMULTI_X64FRE_EN-US.ISO",
+          "source_page_url": "https://archive.org/details/win1126h2_10.0.26300.8697",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "en-US",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "26300.8697.260613-0805.GE_PRERELEASE_IM_CLIENTMULTI_X64FRE_EN-US.ISO",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://uupdump.net/selectlang.php?id=ece31378-7abf-486e-8e0a-22629c1b9982",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Windows 11, version 26H2 (26300.10248)"
           }
         }
       ],
@@ -2466,6 +2494,34 @@
               }
             }
           ]
+        },
+        {
+          "url": "https://archive.org/download/WIN11_V26H1_AIO_UPDATEDAPR2026_X64_ZH-CN_ISO/28000.1764.260329-1031.BR_RELEASE_SVC_PROD3_CLIENTMULTI_X64FRE_ZH-CN.ISO",
+          "direct_download_url": "https://archive.org/download/WIN11_V26H1_AIO_UPDATEDAPR2026_X64_ZH-CN_ISO/28000.1764.260329-1031.BR_RELEASE_SVC_PROD3_CLIENTMULTI_X64FRE_ZH-CN.ISO",
+          "source_page_url": "https://archive.org/details/WIN11_V26H1_AIO_UPDATEDAPR2026_X64_ZH-CN_ISO",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "zh-CN",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "28000.1764.260329-1031.BR_RELEASE_SVC_PROD3_CLIENTMULTI_X64FRE_ZH-CN.ISO",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://uupdump.net/selectlang.php?id=6a2c90b2-3677-4dac-92bb-6460a9871eef",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Windows 11, version 26H1 (28000.3779)"
+          }
         }
       ],
       "arm64": [
@@ -3596,6 +3652,34 @@
             "status": "page_accessible",
             "http_status": 200,
             "checked_on": "2026-12-06"
+          }
+        },
+        {
+          "url": "https://archive.org/download/WIN11_V25H2_AIO_UPDATEDAPR2026_X64_ZH-CN_ISO/26200.8116.260323-2207.25H2_GE_RELEASE_SVC_PROD3_CLIENTMULTI_X64FRE_ZH-CN.ISO",
+          "direct_download_url": "https://archive.org/download/WIN11_V25H2_AIO_UPDATEDAPR2026_X64_ZH-CN_ISO/26200.8116.260323-2207.25H2_GE_RELEASE_SVC_PROD3_CLIENTMULTI_X64FRE_ZH-CN.ISO",
+          "source_page_url": "https://archive.org/details/WIN11_V25H2_AIO_UPDATEDAPR2026_X64_ZH-CN_ISO",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "zh-CN",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "26200.8116.260323-2207.25H2_GE_RELEASE_SVC_PROD3_CLIENTMULTI_X64FRE_ZH-CN.ISO",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://uupdump.net/selectlang.php?id=e3486175-25f5-40c9-bd6b-c9c8a0b44356",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Windows 11, version 25H2 (26200.10248)"
           }
         }
       ],
@@ -5514,6 +5598,24 @@
             ],
             "reason": "为此版本/架构新增简体中文 ISO 备选，文件名、大小和 SHA-1 已与独立目录逐项核对一致；保留 P2P 可用性未验证状态。"
           }
+        },
+        {
+          "url": "https://archive.org/download/WIN11_24H2/Win11_24H2_Chinese_Simplified_x64.iso",
+          "direct_download_url": "https://archive.org/download/WIN11_24H2/Win11_24H2_Chinese_Simplified_x64.iso",
+          "source_page_url": "https://archive.org/details/WIN11_24H2",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "zh-CN",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "Win11_24H2_Chinese_Simplified_x64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
         }
       ],
       "arm64": [
@@ -6063,6 +6165,24 @@
               "https://files.rg-adguard.net/file/7ee1315b-a244-ed0e-05ac-0e37ce50c0a4"
             ],
             "reason": "为此版本/架构新增简体中文 ISO 备选，文件名、大小和 SHA-1 已与独立目录逐项核对一致；保留 P2P 可用性未验证状态。"
+          }
+        },
+        {
+          "url": "https://archive.org/download/SW_DVD9_Win_Pro_11_23H2_Arm64_ChnSimp_Pro_Ent_EDU_N_MLF_X23-59518/zh-cn_windows_11_business_editions_version_23h2_x64_dvd_2a79e0f1.iso",
+          "direct_download_url": "https://archive.org/download/SW_DVD9_Win_Pro_11_23H2_Arm64_ChnSimp_Pro_Ent_EDU_N_MLF_X23-59518/zh-cn_windows_11_business_editions_version_23h2_x64_dvd_2a79e0f1.iso",
+          "source_page_url": "https://archive.org/details/SW_DVD9_Win_Pro_11_23H2_Arm64_ChnSimp_Pro_Ent_EDU_N_MLF_X23-59518",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "zh-CN",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "zh-cn_windows_11_business_editions_version_23h2_x64_dvd_2a79e0f1.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
           }
         }
       ],
@@ -8593,6 +8713,24 @@
             ],
             "reason": "为此版本/架构新增简体中文 ISO 备选，文件名、大小和 SHA-1 已与独立目录逐项核对一致；保留 P2P 可用性未验证状态。"
           }
+        },
+        {
+          "url": "https://archive.org/download/windows-11-version-22h2-updated-nov-2022-simplified-chinese/zh-cn_windows_11_business_editions_version_22h2_updated_nov_2022_x64_dvd_3623b3e1.iso",
+          "direct_download_url": "https://archive.org/download/windows-11-version-22h2-updated-nov-2022-simplified-chinese/zh-cn_windows_11_business_editions_version_22h2_updated_nov_2022_x64_dvd_3623b3e1.iso",
+          "source_page_url": "https://archive.org/details/windows-11-version-22h2-updated-nov-2022-simplified-chinese",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "zh-CN",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "zh-cn_windows_11_business_editions_version_22h2_updated_nov_2022_x64_dvd_3623b3e1.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
         }
       ],
       "arm64": [
@@ -11053,6 +11191,24 @@
             "http_status": 200,
             "checked_on": "2026-12-06"
           }
+        },
+        {
+          "url": "https://archive.org/download/win11build220001zhcn/22000.1.210604-1628.CO_RELEASE_CLIENTPRO_OEMRET_X64FRE_ZH-CN.iso",
+          "direct_download_url": "https://archive.org/download/win11build220001zhcn/22000.1.210604-1628.CO_RELEASE_CLIENTPRO_OEMRET_X64FRE_ZH-CN.iso",
+          "source_page_url": "https://archive.org/details/win11build220001zhcn",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "zh-CN",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "22000.1.210604-1628.CO_RELEASE_CLIENTPRO_OEMRET_X64FRE_ZH-CN.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
         }
       ],
       "arm64": [
@@ -11538,6 +11694,42 @@
               "https://files.rg-adguard.net/file/0da29747-67ef-bb3e-a04f-aa7340a31253"
             ],
             "reason": "为此版本/架构新增简体中文 ISO 备选，文件名、大小和 SHA-1 已与独立目录逐项核对一致；保留 P2P 可用性未验证状态。"
+          }
+        },
+        {
+          "url": "https://archive.org/download/windows-10-home-china-21h1/Win10_21H1_China_GGK_Chinese(Simplified)_x64.iso",
+          "direct_download_url": "https://archive.org/download/windows-10-home-china-21h1/Win10_21H1_China_GGK_Chinese(Simplified)_x64.iso",
+          "source_page_url": "https://archive.org/details/windows-10-home-china-21h1",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "zh-CN",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "Win10_21H1_China_GGK_Chinese(Simplified)_x64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://archive.org/download/windows-10-32-bit-64-bit-1709-1803-20h2-21h1-21h2-22h2/21H1/Win10_21H1_English_x64.iso",
+          "direct_download_url": "https://archive.org/download/windows-10-32-bit-64-bit-1709-1803-20h2-21h1-21h2-22h2/21H1/Win10_21H1_English_x64.iso",
+          "source_page_url": "https://archive.org/details/windows-10-32-bit-64-bit-1709-1803-20h2-21h1-21h2-22h2",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "en-US",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "Win10_21H1_English_x64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
           }
         }
       ],
@@ -42768,6 +42960,36 @@
           ],
           "original_label": "Internet Archive 搜索候选"
         }
+      ],
+      "x64": [
+        {
+          "url": "https://archive.org/download/windows-11-zinc-archive/Windows%20Server%20build%2025398.1.iso",
+          "direct_download_url": "https://archive.org/download/windows-11-zinc-archive/Windows%20Server%20build%2025398.1.iso",
+          "source_page_url": "https://archive.org/details/windows-11-zinc-archive",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "en-US",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "Windows Server build 25398.1.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://uupdump.net/selectlang.php?id=032c5c24-c579-4e18-b730-a23246319f17",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Windows Server, version 23H2 (25398.2330)"
+          }
+        }
       ]
     },
     "windows-server-iot-2022": {
@@ -43495,6 +43717,26 @@
             "checked_on": "2026-12-08"
           }
         }
+      ],
+      "x64": [
+        {
+          "url": "https://archive.org/download/microsoft-windows-server-version-20h2/en_window_server_version_20h2_x64_dvd_a932282f.iso",
+          "direct_download_url": "https://archive.org/download/microsoft-windows-server-version-20h2/en_window_server_version_20h2_x64_dvd_a932282f.iso",
+          "source_page_url": "https://archive.org/details/microsoft-windows-server-version-20h2",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "en-US",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "en_window_server_version_20h2_x64_dvd_a932282f.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        }
       ]
     },
     "windows-server-version-2004": {
@@ -43566,6 +43808,36 @@
           ],
           "original_label": "Internet Archive 搜索候选"
         }
+      ],
+      "x64": [
+        {
+          "url": "https://archive.org/download/en_windows_server_version_2004_updated_aug_2020_x64_dvd_1f6b0779/en_windows_server_version_2004_updated_aug_2020_x64_dvd_1f6b0779.iso",
+          "direct_download_url": "https://archive.org/download/en_windows_server_version_2004_updated_aug_2020_x64_dvd_1f6b0779/en_windows_server_version_2004_updated_aug_2020_x64_dvd_1f6b0779.iso",
+          "source_page_url": "https://archive.org/details/en_windows_server_version_2004_updated_aug_2020_x64_dvd_1f6b0779",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "en-US",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "en_windows_server_version_2004_updated_aug_2020_x64_dvd_1f6b0779.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://uupdump.net/selectlang.php?id=a8b9ff06-1e6f-4758-ba97-6f5660902b94",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Feature update to Windows Server, version 2004 (19041.1415)"
+          }
+        }
       ]
     },
     "windows-server-version-1909": {
@@ -43634,6 +43906,36 @@
             "https://archive.org/advancedsearch.php?q=title%3A%28%22Windows+Server+1909%22%29+AND+mediatype%3Asoftware&fl%5B%5D=identifier&fl%5B%5D=title&rows=100&output=json"
           ],
           "original_label": "Internet Archive 搜索候选"
+        }
+      ],
+      "x64": [
+        {
+          "url": "https://archive.org/download/win-server-1909/en_windows_server_version_1909_updated_april_2020_x64_dvd_c2324f4e.iso",
+          "direct_download_url": "https://archive.org/download/win-server-1909/en_windows_server_version_1909_updated_april_2020_x64_dvd_c2324f4e.iso",
+          "source_page_url": "https://archive.org/details/win-server-1909",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "en-US",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "en_windows_server_version_1909_updated_april_2020_x64_dvd_c2324f4e.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://uupdump.net/selectlang.php?id=6cca1438-2aa5-465c-bc28-7a067efd2a1a",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Cumulative Update for Windows Server 2019 (1909) (18363.1556)"
+          }
         }
       ]
     },
@@ -43793,6 +44095,36 @@
           "verification": {
             "status": "reviewed_metadata",
             "checked_on": "2026-10-24"
+          }
+        }
+      ],
+      "x64": [
+        {
+          "url": "https://archive.org/download/windows_10_version_1903/Windows%20Server%2C%20version%201903%20%5B18362.30%5D%20(Updated%20March%202019)/en_windows_server_version_1903_x64_dvd_58ddff4b.iso",
+          "direct_download_url": "https://archive.org/download/windows_10_version_1903/Windows%20Server%2C%20version%201903%20%5B18362.30%5D%20(Updated%20March%202019)/en_windows_server_version_1903_x64_dvd_58ddff4b.iso",
+          "source_page_url": "https://archive.org/details/windows_10_version_1903",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "en-US",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "en_windows_server_version_1903_x64_dvd_58ddff4b.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://uupdump.net/selectlang.php?id=786778f9-1255-4b21-9841-81875c15f76a",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Cumulative Update for Windows Server 2019 (1903) (18362.1256)"
           }
         }
       ]
@@ -44622,6 +44954,36 @@
           ],
           "original_label": "Internet Archive 搜索候选"
         }
+      ],
+      "x64": [
+        {
+          "url": "https://archive.org/download/windows_10_version_1809/Windows%20Server%202019%20%5B17763.1%5D/en_windows_server_2019_x64_dvd_3c2cf1202.iso",
+          "direct_download_url": "https://archive.org/download/windows_10_version_1809/Windows%20Server%202019%20%5B17763.1%5D/en_windows_server_2019_x64_dvd_3c2cf1202.iso",
+          "source_page_url": "https://archive.org/details/windows_10_version_1809",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "en-US",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "en_windows_server_2019_x64_dvd_3c2cf1202.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://uupdump.net/selectlang.php?id=71b63ff7-8c84-4957-8cab-c4783657beb2",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Cumulative Update for Windows Server 2019 (1809) (17763.9488)"
+          }
+        }
       ]
     },
     "windows-server-version-1803": {
@@ -44680,6 +45042,36 @@
             "https://archive.org/advancedsearch.php?q=title%3A%28%22Windows+Server+1803%22%29+AND+mediatype%3Asoftware&fl%5B%5D=identifier&fl%5B%5D=title&rows=100&output=json"
           ],
           "original_label": "Internet Archive 搜索候选"
+        }
+      ],
+      "x64": [
+        {
+          "url": "https://archive.org/download/windows_10_version_1803/Windows%20Server%2C%20version%201803%20%5B17134.1%5D/en_windows_server_version_1803_x64_dvd_12063476.iso",
+          "direct_download_url": "https://archive.org/download/windows_10_version_1803/Windows%20Server%2C%20version%201803%20%5B17134.1%5D/en_windows_server_version_1803_x64_dvd_12063476.iso",
+          "source_page_url": "https://archive.org/details/windows_10_version_1803",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "en-US",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "en_windows_server_version_1803_x64_dvd_12063476.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://uupdump.net/selectlang.php?id=b1af9f0f-423e-4e5d-b469-760f69f9dd73",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Cumulative Update for Windows Server 2016 (1803) (17134.1345)"
+          }
         }
       ]
     },
@@ -44741,6 +45133,36 @@
             "https://archive.org/advancedsearch.php?q=title%3A%28%22Windows+Server+1709%22%29+AND+mediatype%3Asoftware&fl%5B%5D=identifier&fl%5B%5D=title&rows=100&output=json"
           ],
           "original_label": "Internet Archive 搜索候选"
+        }
+      ],
+      "x64": [
+        {
+          "url": "https://archive.org/download/windows_10_version_1709/Windows%20Server%2C%20version%201709%20%5B16299.15%5D/en_windows_server_version_1709_x64_dvd_100090904.iso",
+          "direct_download_url": "https://archive.org/download/windows_10_version_1709/Windows%20Server%2C%20version%201709%20%5B16299.15%5D/en_windows_server_version_1709_x64_dvd_100090904.iso",
+          "source_page_url": "https://archive.org/details/windows_10_version_1709",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "en-US",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "en_windows_server_version_1709_x64_dvd_100090904.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://uupdump.net/selectlang.php?id=776cf122-23c2-4ced-8d18-d975cd199cd9",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Cumulative Update for Windows Server 2016 (1709) (16299.1127)"
+          }
         }
       ]
     },
@@ -471327,6 +471749,112 @@
             "https://github.com/openFyde/overlay-amd64-openfyde_vmware/releases/tag/r102"
           ],
           "notes": "openFyde r102 开源构建（VMware x64）。"
+        }
+      ]
+    },
+    "windows-11-canary-29xxx": {
+      "x64": [
+        {
+          "url": "https://archive.org/download/win1126h2_29531/29531.1000.260206-1841.RS_PRERELEASE_CLIENTMULTI_X64FRE_EN-US.ISO",
+          "direct_download_url": "https://archive.org/download/win1126h2_29531/29531.1000.260206-1841.RS_PRERELEASE_CLIENTMULTI_X64FRE_EN-US.ISO",
+          "source_page_url": "https://archive.org/details/win1126h2_29531",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "en-US",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "29531.1000.260206-1841.RS_PRERELEASE_CLIENTMULTI_X64FRE_EN-US.ISO",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://uupdump.net/selectlang.php?id=19f7f5a8-e7f9-457e-8f8f-94d6846c43bc",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Windows 11 Insider Preview 29599.1000 (rs_prerelease)"
+          }
+        }
+      ],
+      "arm64": [
+        {
+          "url": "https://uupdump.net/selectlang.php?id=08cd97f5-f40e-43ca-bd32-bf8fca0d2a17",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Windows 11 Insider Preview 29599.1000 (rs_prerelease)"
+          }
+        }
+      ]
+    },
+    "windows-11-canary-27xxx": {
+      "x64": [
+        {
+          "url": "https://archive.org/download/win1125h2_27924/27924.1000.250808-1602.RS_PRERELEASE_CLIENTMULTI_X64FRE_ZH-CN.ISO",
+          "direct_download_url": "https://archive.org/download/win1125h2_27924/27924.1000.250808-1602.RS_PRERELEASE_CLIENTMULTI_X64FRE_ZH-CN.ISO",
+          "source_page_url": "https://archive.org/details/win1125h2_27924",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "zh-CN",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "27924.1000.250808-1602.RS_PRERELEASE_CLIENTMULTI_X64FRE_ZH-CN.ISO",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://archive.org/download/win1125h2_27924/27924.1000.250808-1602.RS_PRERELEASE_CLIENTMULTI_X64FRE_EN-US.ISO",
+          "direct_download_url": "https://archive.org/download/win1125h2_27924/27924.1000.250808-1602.RS_PRERELEASE_CLIENTMULTI_X64FRE_EN-US.ISO",
+          "source_page_url": "https://archive.org/details/win1125h2_27924",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "language": "en-US",
+          "media_format": "iso",
+          "declared_file": {
+            "name": "27924.1000.250808-1602.RS_PRERELEASE_CLIENTMULTI_X64FRE_EN-US.ISO",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "checked_on": "2026-12-10",
+            "http_status": 200
+          }
+        },
+        {
+          "url": "https://uupdump.net/selectlang.php?id=c21f7505-7161-4156-9ba2-4029943ba6a0",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Windows 11 Insider Preview 27982.1 (br_release)"
+          }
+        }
+      ],
+      "arm64": [
+        {
+          "url": "https://uupdump.net/selectlang.php?id=b10c9765-87eb-4921-b45a-5e401cf95041",
+          "kind": "uup_build",
+          "match": "exact_version_arch",
+          "verification": {
+            "status": "metadata_verified",
+            "checked_on": "2026-12-10",
+            "note": "Windows 11 Insider Preview 27982.1 (br_release)"
+          }
         }
       ]
     }

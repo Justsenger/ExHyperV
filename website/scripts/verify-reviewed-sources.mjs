@@ -59,7 +59,7 @@ test('keeps catalog visibility, architecture boundaries and Microsoft brand labe
   const baselineTotal = catalog.categories
     .filter(c => c.name === 'Windows' || c.name === 'Ubuntu')
     .reduce((sum, c) => sum + c.groups.reduce((gSum, g) => gSum + g.devices.length, 0), 0);
-  assert.equal(baselineTotal, 410);
+  assert.equal(baselineTotal, 412);
   const actualTotal = catalog.categories.reduce((sum, c) => sum + c.groups.reduce((gSum, g) => gSum + g.devices.length, 0), 0);
   assert.equal(catalog.total, actualTotal);
   const server = catalog.categories.find(c => c.name === 'Windows').groups.find(g => g.name === 'Windows Server');

@@ -1667,3 +1667,44 @@ test('G5-4: sync-winonweb.mjs enforces 40-hex pinned commit SHA in release/stric
   assert.throws(() => syncMod.resolveSyncConfig({ WINONWEB_REQUIRE_PINNED_REF: '1', WINONWEB_REF: 'main' }, []), /40-character hex commit SHA/);
   assert.throws(() => syncMod.resolveSyncConfig({ WINONWEB_REF: '9fdb7263' }, ['--require-pinned-ref']), /40-character hex commit SHA/);
 });
+
+test('G5-5: public repository sources contain no private keys, hardcoded tokens, or personal user profile paths', () => {
+  const skipDirs = new Set(['bin', 'obj', 'node_modules', 'dist', 'dist-pages', '.astro', '.cache', '.git']);
+  const allowedExts = new Set(['.cs', '.js', '.mjs', '.ts', '.astro', '.json', '.yml', '.yaml', '.ps1', '.sh', '.c', '.h', '.cpp', '.mdx', '.md', '.xaml', '.resx']);
+  const neutralUsers = new Set(['administrator', 'default', 'public', 'demo', 'user', 'test', 'runner', 'runneradmin', 'containeradministrator']);
+  const privateKeyRe = new RegExp('-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP |PRIVATE )?PRIVATE KEY-----');
+  const tokenRe = /\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35})\b/;
+  const userPathRe = /C:[\\/]Users[\\/]([A-Za-z0-9._-]+)[\\/]/gi;
+  const localDevToolRe = /(?:\.codex[\\/]worktrees|\.gemini[\\/]antigravity[\\/]brain)/i;
+  const violations = [];
+
+  const scanDir = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!skipDirs.has(entry.name)) scanDir(full);
+        continue;
+      }
+      if (!allowedExts.has(path.extname(entry.name).toLowerCase())) continue;
+      const rel = path.relative(repoRoot, full).replace(/\\/g, '/');
+      if (rel.endsWith('packages.lock.json') || rel.endsWith('packages.trimmed.lock.json')
+        || rel === 'website/scripts/test-architecture-gates.mjs'
+        || rel === 'src/ExHyperV.Core.Tests/Regression/Core/ArchitectureTests.cs') continue;
+      const text = fs.readFileSync(full, 'utf8');
+      if (privateKeyRe.test(text)) violations.push(`${rel}: private key header`);
+      if (tokenRe.test(text)) violations.push(`${rel}: hardcoded token`);
+      if (localDevToolRe.test(text)) violations.push(`${rel}: local agent path`);
+      for (const m of text.matchAll(userPathRe)) {
+        if (!neutralUsers.has(m[1].toLowerCase())) {
+          violations.push(`${rel}: personal user path C:\\Users\\${m[1]}\\`);
+        }
+      }
+    }
+  };
+
+  scanDir(path.join(repoRoot, 'src'));
+  scanDir(path.join(repoRoot, 'website'));
+  scanDir(path.join(repoRoot, '.github'));
+  assert.deepEqual(violations, [], `Open-source hygiene violations:\n${violations.join('\n')}`);
+});

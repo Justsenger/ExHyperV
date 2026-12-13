@@ -57,6 +57,27 @@ const showCandidatePanel =
   <body data-module="uiDesign" data-page-title="桌面体验">
     {!cleanMode && <Topbar module="uiDesign" />}
     <Win11Desktop hostConfig={EXHYPERV_HOST_CONFIG} />
+    {import.meta.env.DEV && (
+      <script is:inline>
+        // 在桌面启动前，仅将预览参数传给 ExHyperV 主窗口。
+        (() => {
+          const query = new URLSearchParams(location.search);
+          const preview = new URLSearchParams();
+          for (const key of ['mockGpuCount', 'mockVmCount']) {
+            const value = query.get(key);
+            if (value && /^\d+$/.test(value)) preview.set(key, value);
+          }
+          if (!preview.size) return;
+          const root = document.querySelector('[data-win11-root]');
+          const config = JSON.parse(root.dataset.hostConfig);
+          const app = config.apps.find(item => item.id === 'exhyperv');
+          const url = new URL(app.iframe.entryUrl, location.origin);
+          preview.forEach((value, key) => url.searchParams.set(key, value));
+          app.iframe.entryUrl = url.pathname + url.search;
+          root.dataset.hostConfig = JSON.stringify(config);
+        })();
+      </script>
+    )}
     {showCandidatePanel && (
       <aside
         class="w11-dcp-panel"
@@ -213,7 +234,7 @@ const showCandidatePanel =
             return;
           }
           if (
-            (channel === 'exhyperv:console-ticket-reply' || channel === 'exhyperv:console-power-reply') &&
+            (channel === 'exhyperv:console-ticket-reply' || channel === 'exhyperv:console-power-reply' || channel === 'exhyperv:console-check-reply') &&
             payload &&
             typeof payload === 'object'
           ) {
@@ -268,11 +289,11 @@ const showCandidatePanel =
                 const enriched = cPayload && typeof cPayload === 'object' ? { ...(cPayload as Record<string, unknown>), cid } : cPayload;
                 api.sendToInstance(hostId, 'exhyperv:console-power', enriched);
               }
-            } else if (cChannel === 'exhyperv:console-need-ticket') {
+            } else if (cChannel === 'exhyperv:console-need-ticket' || cChannel === 'exhyperv:console-check') {
               const hostId = resolveExhypervInstance(true);
               if (hostId) {
                 const enriched = cPayload && typeof cPayload === 'object' ? { ...(cPayload as Record<string, unknown>), cid } : { cid };
-                api.sendToInstance(hostId, 'exhyperv:console-need-ticket', enriched);
+                api.sendToInstance(hostId, cChannel, enriched);
               }
             } else if (cChannel === 'exhyperv:console-active-vm' && cPayload && typeof cPayload === 'object') {
               const nextId = (cPayload as { vmId?: string }).vmId;

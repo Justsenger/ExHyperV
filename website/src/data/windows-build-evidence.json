@@ -1,11 +1,11 @@
 {
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-10",
   "definition": "Base OS build; string for a single base, array only for a product family spanning multiple documented bases. Product version, SKU suite number and ADK package version are not substituted for OS build.",
   "summary": {
-    "checked_on": "2026-12-06",
+    "checked_on": "2026-12-10",
     "definition": "Base OS build; string for a single base, array only for a product family spanning multiple documented bases. Product version, SKU suite number and ADK package version are not substituted for OS build.",
-    "windows_records": 204,
-    "visible_windows_records": 152,
+    "windows_records": 206,
+    "visible_windows_records": 154,
     "pe10_base_builds": [
       "28000",
       "26100",
@@ -23,7 +23,7 @@
       "10586",
       "10240"
     ],
-    "known_build_records": 194,
+    "known_build_records": 196,
     "unverified_build_ids": [
       "windows-3-0a",
       "windows-3-0",
@@ -48,6 +48,24 @@
     "protected_scope": "Server navigation remains ten mainline/R2 entries; 65 hidden Server records remain hidden. IoT Core names/architectures/directory and all Ubuntu data are unchanged. No image/Hyper-V-test relation model is introduced."
   },
   "records": [
+    {
+      "id": "windows-11-canary-27xxx",
+      "name": "Windows 11 Canary 27924",
+      "build_number": "27924",
+      "status": "confirmed",
+      "sources": [
+        "https://blogs.windows.com/windows-insider/"
+      ]
+    },
+    {
+      "id": "windows-11-canary-29xxx",
+      "name": "Windows 11 Canary 29531",
+      "build_number": "29531",
+      "status": "confirmed",
+      "sources": [
+        "https://blogs.windows.com/windows-insider/"
+      ]
+    },
     {
       "id": "windows-11-26h2",
       "name": "Windows 11 26H2",

@@ -28,7 +28,7 @@ const MAX_NEW_MODELS_PER_SOURCE_HOUR = 6;
 const INDEX_FULL_REBUILD_THROTTLE_MS = 60_000;
 
 const BLACKLISTED_VENDOR_IDS = new Set(['1414', '1234', '15AD', '80EE', '1AF4', '1AB8']);
-const BLACKLISTED_MODEL_RE = /microsoft basic|microsoft virtual render driver|hyper-v|remote display|warp|vmware|virtualbox|qxl|paravirtual|virtual display|parsec|nimue/i;
+const BLACKLISTED_MODEL_RE = /microsoft basic|microsoft virtual render driver|hyper-v|remote display|warp|vmware|virtualbox|qxl|paravirtual|virtual display|parsec/i;
 const URL_LIKE_RE = /https?:\/\/|www\.|\.(com|cn|net|org|io|top|xyz)\b/i;
 
 const KNOWN_VENDORS = new Set([
