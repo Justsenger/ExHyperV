@@ -173,6 +173,8 @@ Connect to `GET /ws/v1/console/{vmId}`, where `vmId` is a non-empty GUID. Requir
 
 Server `state` messages include `state`, `errorCode`, and `error`. Typical progression is `Connecting`, `Connected`, `LoginCompleted`, and `Disconnected`. `capabilities` reports `backendId`, `supportsResize`, `clipboardAvailable`, `audioOutputAvailable`, `audioInputAvailable`, and `audioInputFormat`. Capabilities may change after connection. When `hostCursor` is enabled, pointer changes emit `cursor` messages (`visible`, plus `width`, `height`, `hotX`, `hotY`, and PNG Base64 when visible). `resizeRejected` carries `errorCode` (`0` for local rejection). `clipboard` matches the client format. `error` carries an error description.
 
+For enhanced sessions, `capabilities.requiresLocalDesktopScale` defaults to `false` when absent. When it becomes `true`, a viewer with display control should divide the requested viewport dimensions by the desired zoom factor, send the resulting frame size with `desktopScale: 100`, and fit the frame to the original viewport. Recalculate from the requested dimensions on each change. When the flag returns to `false`, send the original dimensions and desired desktop scale again.
+
 | Client `type` | Fields and Behavior |
 | --- | --- |
 | key | `scanCode` (UInt16), `down` (boolean), optional `extended` (default `false`) |

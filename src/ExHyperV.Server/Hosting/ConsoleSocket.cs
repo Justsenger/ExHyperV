@@ -73,6 +73,9 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     {
         cancelled = peer.Token.Register(ClearQueue);
         Control(new State("Connecting"));
+        // A shared source may already have negotiated a mode. Subscribe before reading it.
+        if (connection.Video is IConsoleDesktopScaleSource scale)
+            scale.DesktopScaleModeChanged += ScaleModeChanged;
         Capabilities(false);
         source.Controller.Join(this);
         Bind(true);
@@ -206,6 +209,8 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
             if (hostCursor) source.ObserveCursor(Cursor, add);
             if (add) video.ResizeRejected += ResizeRejected; else video.ResizeRejected -= ResizeRejected;
         }
+        if (!add && connection.Video is IConsoleDesktopScaleSource scale)
+            scale.DesktopScaleModeChanged -= ScaleModeChanged;
         if (V2 && connection.Video is IConsoleCursorStateSource positions)
         {
             if (add) positions.CursorStateChanged += CursorState;
@@ -257,6 +262,8 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
         }
     }
 
+    private void ScaleModeChanged() => Capabilities(false);
+
     private void Capabilities(bool _)
     {
         string currentEncoding;
@@ -270,6 +277,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
             type = "capabilities",
             connection.BackendId,
             supportsResize = Has(ConsoleRights.DisplayMode) && connection.Video?.SupportsResize == true,
+            requiresLocalDesktopScale = connection.Video is IConsoleDesktopScaleSource { RequiresLocalDesktopScale: true },
             clipboardAvailable = Has(ConsoleRights.Clipboard) && connection.Clipboard?.IsAvailable == true,
             audioOutputAvailable = Has(ConsoleRights.AudioOutput) && connection.AudioOutput?.IsAvailable == true,
             audioInputAvailable = audioInputFormat != null,

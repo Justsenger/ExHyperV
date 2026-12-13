@@ -55,12 +55,13 @@ public sealed partial class ConsoleFanoutTests
         public string BackendId => "External";
         internal readonly CancellationTokenSource Permission = new();
         internal ulong Version = 1;
+        internal ConsoleExtensionStateCode Transport = ConsoleExtensionStateCode.Ready;
         internal string? ViewerContext;
         public ExtensionAccess Inspect(Guid vm, SocketAuthorization viewer)
         {
             var ready = new ConsoleExtensionStage((int)ConsoleExtensionStateCode.Ready);
             var caps = ConsoleCapabilities.Video | ConsoleCapabilities.Input | ConsoleCapabilities.DisplayResize;
-            return new(new(Version, ready, ready, ready, ready, ConsoleTransportKind.GpuShared, 7, caps, caps,
+            return new(new(Version, ready, ready, ready, new((int)Transport), ConsoleTransportKind.GpuShared, 7, caps, caps,
                 new(true, false, 0), [ConsoleExtensionActionId.MaintainHost], "private provider text", "EXT-700"), [console.Mode],
                 "guest-session-1", "web-distribution", Permission.Token);
         }
@@ -78,6 +79,13 @@ public sealed partial class ConsoleFanoutTests
         var provider = new Provider(fake);
         await using var host = await SocketHost.Start(configure: s => { s.AddSingleton<IConsoleExtensionProvider>(provider); s.AddSingleton<IConsoleSessionFactory>(fake); }, root: Root);
         var login = await Login(host);
+        host.Http.DefaultRequestHeaders.Authorization = new("Bearer", login.Token);
+        provider.Transport = ConsoleExtensionStateCode.Unverified;
+        var pending = await host.Http.GetFromJsonAsync<JsonElement>($"vms/{vm}/console/backends");
+        var pendingEntry = pending.GetProperty("backends")[2];
+        Assert.AreEqual(0, pendingEntry.GetProperty("rights").GetArrayLength());
+        Assert.AreEqual(1, pendingEntry.GetProperty("extension").GetProperty("transport").GetProperty("rawCode").GetInt32());
+        provider.Transport = ConsoleExtensionStateCode.Ready;
         string stale = await Ticket(host, login, "External", "Watch");
         provider.Version++;
         await host.Reject($"v2/console/{vm}?backend=External&ticket={stale}", HttpStatusCode.Forbidden);

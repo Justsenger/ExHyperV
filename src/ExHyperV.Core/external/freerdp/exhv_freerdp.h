@@ -28,6 +28,7 @@ extern "C" {
  * sampleFormat: 0=Signed16LittleEndian, 1=Float32LittleEndian.
  * Kind 11 (native host cursor mode enabled): length=width*height*4 BGRA8 cursor pixels,
  * a=width|(height<<16), b=hotX|(hotY<<16). A hidden cursor has zero length, a and b.
+ * Kind 17: graphics capabilities confirmed (a=negotiated RDPGFX version).
  * No API accesses the host OS clipboard or audio devices.
  * Snapshot: u32 count (0..3), followed by u32 formatId,nameLength,dataLength,
  * UTF-8 name (no terminator), bytes. Allowed formats: CF_UNICODETEXT=13,

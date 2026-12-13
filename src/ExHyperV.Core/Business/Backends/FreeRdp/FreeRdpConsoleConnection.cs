@@ -16,11 +16,14 @@ using NativeBinderDelegate = Func<Action, (Func<(long Adapter, ulong Epoch, long
 /// 事件在后台线程触发；调用方须自行调度界面更新，不得阻塞回调线程。
 /// 此对象不读取或写入宿主剪贴板。连接停止后如需重连，应创建新对象。
 /// </remarks>
-internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVideoSource, IConsoleInput, IConsoleClipboard, IConsoleFileClipboard, IServiceProvider
+internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVideoSource, IConsoleInput, IConsoleClipboard, IConsoleFileClipboard, IServiceProvider, IConsoleDesktopScaleSource
 {
     private readonly object gate = new();
     private readonly ConsoleConnectionOptions options;
     private readonly bool enhanced;
+    public bool RequiresLocalDesktopScale => Volatile.Read(ref localDesktopScale);
+    private bool localDesktopScale;
+    public event Action? DesktopScaleModeChanged;
     private readonly IConsoleNativeBackend backend;
     private readonly TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private IConsoleNativeConnection? native;
@@ -297,6 +300,15 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
                 break;
             case >= 12 and <= 16:
                 if (enhanced && options.RedirectClipboard) OnFileEvent(kind, data, a, b);
+                break;
+            case 17:
+                const uint gfx81 = 0x00080105;
+                bool local = enhanced && a == gfx81;
+                if (local != RequiresLocalDesktopScale)
+                {
+                    Volatile.Write(ref localDesktopScale, local);
+                    Raise(DesktopScaleModeChanged);
+                }
                 break;
         }
     }

@@ -34,9 +34,11 @@ internal class ConsoleIpcDiscovery(ExtensionSlotDiscovery? catalog = null, strin
     internal virtual void Verify(SafePipeHandle pipe, ConsoleIpcEndpoint endpoint, long openedAfter) =>
         slots.Verify(pipe, new(endpoint.Pipe, endpoint.Sid, endpoint.Thumbprint, endpoint.ProtectedPath), openedAfter);
 
+    internal sealed class MissingRegistrationException() : IOException("EXT-001");
+
     internal virtual Stream Open()
     {
-        var endpoint = Find() ?? throw new IOException("EXT-001");
+        var endpoint = Find() ?? throw new MissingRegistrationException();
         var stream = base.Open(new(endpoint.Pipe, endpoint.Sid, endpoint.Thumbprint, endpoint.ProtectedPath));
         ConnectedEndpoint = endpoint;
         return stream;

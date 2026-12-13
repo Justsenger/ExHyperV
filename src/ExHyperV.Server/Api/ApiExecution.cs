@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.Json;
+using ExHyperV.Models;
 using ExHyperV.Server.Hosting;
 using ExHyperV.Server.Localization;
 using ExHyperV.Services;
@@ -187,6 +188,10 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
             foreach (string name in inputs.Keys)
                 if (!parameters.Any(parameter => string.Equals(parameter.Name, name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException(L.Format("Exec_InvalidParamName", name));
             object?[] values = parameters.Select(parameter => Argument(parameter, inputs, operation)).ToArray();
+            // Keep the existing creation contract while forwarding this operation's cancellation.
+            if (callable.DeclaringType == typeof(VmCreateService) && callable.Name == nameof(VmCreateService.CreateVirtualMachineAsync))
+                return await VmCreateService.CreateCancellableAsync((VmCreationParameters)values[0]!,
+                    (IProgress<VmCreationProgress>?)values[1], operation.Cancellation.Token);
             object? result = InvokeMember(callable, target, values);
             result = await AwaitResult(result);
             var outputs = parameters.Select((parameter, index) => (parameter, index)).Where(item => item.parameter.ParameterType.IsByRef)

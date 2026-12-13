@@ -5,8 +5,15 @@ using ExHyperV.Services;
 namespace ExHyperV.Server.Tests;
 
 internal class FakeConsole : IConsoleConnection, IConsoleVideoSource, IConsoleInput, IConsoleClipboard,
-    IConsoleAudioInput, IConsoleAudioOutput, IConsoleSessionFactory
+    IConsoleAudioInput, IConsoleAudioOutput, IConsoleSessionFactory, IConsoleDesktopScaleSource
 {
+    public bool RequiresLocalDesktopScale { get; private set; }
+    public event Action? DesktopScaleModeChanged;
+    internal void SetLocalScale(bool local)
+    {
+        RequiresLocalDesktopScale = local;
+        DesktopScaleModeChanged?.Invoke();
+    }
     private static readonly ConstructorInfo FrameConstructor = typeof(ConsoleFrame).GetConstructor(
         BindingFlags.Instance | BindingFlags.NonPublic, null, [typeof(int), typeof(int), typeof(int), typeof(ReadOnlyMemory<byte>),
         typeof(long), typeof(long), typeof(ConsoleFrameRegion), typeof(bool), typeof(IDisposable)], null)!;

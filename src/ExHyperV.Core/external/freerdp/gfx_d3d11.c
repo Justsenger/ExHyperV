@@ -1996,7 +1996,10 @@ static UINT gfx_SurfaceToCache(RdpgfxClientContext* context, const RDPGFX_SURFAC
             if (!cs->tex || cs->width != w || cs->height != h) {
                 UINT64 bytes = bgra_bytes(w, h);
                 UINT64 replaced = bgra_bytes(cs->width, cs->height);
-                if (gfx->surfaceBytes + gfx->cacheBytes - replaced + bytes > GFX_TEXTURE_BUDGET) {
+                UINT64 cacheLimit = (context->ConfirmedCaps.flags & RDPGFX_CAPS_FLAG_SMALL_CACHE)
+                    ? 16u * 1024u * 1024u : 100u * 1024u * 1024u;
+                if (gfx->cacheBytes - replaced + bytes > cacheLimit ||
+                    gfx->surfaceBytes + gfx->cacheBytes - replaced + bytes > GFX_TEXTURE_BUDGET) {
                     LeaveCriticalSection(&gfx->lock);
                     return CHANNEL_RC_NO_MEMORY;
                 }
@@ -2701,12 +2704,26 @@ BOOL console_gfx_supports_hevc(ConsoleContext* c) {
     return InterlockedCompareExchange(&g_hevcMftAvailable, 0, 0) != 0;
 }
 
+static UINT gfx_confirm_caps(RdpgfxClientContext* rdpgfx,const RDPGFX_CAPS_CONFIRM_PDU* pdu) {
+    ConsoleGfx* gfx = rdpgfx->custom;
+    return console_confirm_gfx_caps(gfx ? gfx->c : NULL,rdpgfx,pdu);
+}
+
+static UINT gfx_advertise_caps(RdpgfxClientContext* rdpgfx,const RDPGFX_CAPS_ADVERTISE_PDU* pdu) {
+    ConsoleGfx* gfx = rdpgfx->custom;
+    return console_advertise_gfx_caps(gfx ? gfx->c : NULL,rdpgfx,pdu);
+}
+
 BOOL console_gfx_connect(ConsoleContext* c, RdpgfxClientContext* rdpgfx) {
     if (!c || !c->gfx || !rdpgfx) return FALSE;
     ConsoleGfx* gfx = c->gfx;
     EnterCriticalSection(&gfx->lock);
     gfx->rdpgfx = rdpgfx;
     rdpgfx->custom = gfx;
+    c->sendGfxCaps = rdpgfx->CapsAdvertise;
+    rdpgfx->CapsAdvertise = gfx_advertise_caps;
+    c->confirmGfxCaps = rdpgfx->CapsConfirm;
+    rdpgfx->CapsConfirm = gfx_confirm_caps;
     rdpgfx->ResetGraphics = gfx_ResetGraphics;
     rdpgfx->StartFrame = gfx_StartFrame;
     rdpgfx->EndFrame = gfx_EndFrame;
@@ -2734,6 +2751,8 @@ void console_gfx_disconnect(ConsoleContext* c, RdpgfxClientContext* rdpgfx) {
     ConsoleGfx* gfx = c->gfx;
     EnterCriticalSection(&gfx->lock);
     if (rdpgfx && rdpgfx->custom == gfx) {
+        rdpgfx->CapsAdvertise = c->sendGfxCaps;
+        rdpgfx->CapsConfirm = c->confirmGfxCaps;
         rdpgfx->custom = NULL;
     }
     if (gfx->rdpgfx == rdpgfx) gfx->rdpgfx = NULL;

@@ -94,7 +94,10 @@ public sealed partial class ConsoleFanoutTests
                 }
                 var rendering = Frame(i, sequence);
                 if (rendezvous == null && await Task.WhenAny(rendering, profiles[i].Process.WaitForExitAsync(deadline.Token)) != rendering)
+                {
+                    deadline.Token.ThrowIfCancellationRequested();
                     Assert.Fail($"浏览器在呈现前退出，退出码 {profiles[i].Process.ExitCode}。");
+                }
                 var displayed = await rendering;
                 Assert.IsTrue(displayed.GetProperty("idr").GetBoolean());
                 Assert.AreEqual(128, displayed.GetProperty("width").GetInt32());

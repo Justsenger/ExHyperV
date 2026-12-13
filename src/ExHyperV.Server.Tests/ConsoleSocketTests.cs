@@ -112,6 +112,25 @@ public sealed class ConsoleSocketTests
     }
 
     [TestMethod]
+    public async Task ConsoleForwardsNegotiatedScaleChanges()
+    {
+        var console = new FakeConsole();
+        await using var host = await Start(console);
+        using var ws = await host.Connect(Path + "?backend=RdpEnhanced");
+        Assert.IsFalse((await ws.Json("capabilities")).GetProperty("requiresLocalDesktopScale").GetBoolean());
+        console.SetLocalScale(true);
+        // Connected, audio and clipboard can each queue a capability snapshot before negotiation.
+        bool local = false;
+        for (int i = 0; i < 4 && !local; i++)
+            local = (await ws.Json("capabilities")).GetProperty("requiresLocalDesktopScale").GetBoolean();
+        Assert.IsTrue(local);
+        console.SetLocalScale(false);
+        for (int i = 0; i < 4 && local; i++)
+            local = (await ws.Json("capabilities")).GetProperty("requiresLocalDesktopScale").GetBoolean();
+        Assert.IsFalse(local);
+    }
+
+    [TestMethod]
     public async Task ConsoleStatesKeyboardPointerAndResizeReachCore()
     {
         var console = new FakeConsole();

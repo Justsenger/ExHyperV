@@ -119,7 +119,8 @@ internal sealed class ConsoleDirectory(IConsoleSessionFactory builtin, IEnumerab
         access = Inspect(id, vm, viewer);
         if (!access.Snapshot.Control.CanView || access.Revoked.IsCancellationRequested
             || access.Snapshot.Host.Code != ConsoleExtensionStateCode.Ready || access.Snapshot.Authorization.Code != ConsoleExtensionStateCode.Ready
-            || access.Snapshot.Guest.Code != ConsoleExtensionStateCode.Ready) return ConsoleRights.None;
+            || access.Snapshot.Guest.Code != ConsoleExtensionStateCode.Ready
+            || access.Snapshot.Transport.Code != ConsoleExtensionStateCode.Ready) return ConsoleRights.None;
         if (!secure) allowed &= ConsoleRights.Watch | ConsoleRights.AudioOutput;
         return allowed & Rights(access.Snapshot.Granted & access.Snapshot.Supported);
     }

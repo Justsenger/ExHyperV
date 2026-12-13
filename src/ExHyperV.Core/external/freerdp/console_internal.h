@@ -58,6 +58,8 @@ typedef struct {
     ClipStream outgoing[FILE_CLIP_SLOTS], incoming[FILE_CLIP_SLOTS];
     UINT64 remoteRequestAt, listAckAt;
     pSaveSessionInfo previousSaveSessionInfo;
+    pcRdpgfxCapsAdvertise sendGfxCaps;
+    pcRdpgfxCapsConfirm confirmGfxCaps;
     void* audioDevs; void* activePlayback; void* activeCapture;
     void* audinReceive; void* audinUserData;
     UINT32 audioInputRate; UINT16 audioInputChannels, audioInputSampleFormat; UINT16 audioInputPad;
@@ -95,6 +97,8 @@ BOOL console_frame_promote_front(ConsoleContext*);
 BOOL console_gfx_init(ConsoleContext*);
 BOOL console_gfx_supports_hevc(ConsoleContext*);
 BOOL console_gfx_connect(ConsoleContext*,RdpgfxClientContext*);
+UINT console_advertise_gfx_caps(ConsoleContext*,RdpgfxClientContext*,const RDPGFX_CAPS_ADVERTISE_PDU*);
+UINT console_confirm_gfx_caps(ConsoleContext*,RdpgfxClientContext*,const RDPGFX_CAPS_CONFIRM_PDU*);
 void console_gfx_disconnect(ConsoleContext*,RdpgfxClientContext*);
 void console_gfx_free(ConsoleContext*);
 BOOL console_gfx_sync_cpu_if_needed(ConsoleContext*);

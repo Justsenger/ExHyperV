@@ -97,7 +97,7 @@ public sealed partial class ConsoleFanoutTests
         await host.Reject($"v2/console/{vm}?requiredFeatures=1&ticket={await Ticket(host, login, "RdpBasic", "Watch")}", HttpStatusCode.BadRequest);
         var summary = await host.Http.GetFromJsonAsync<JsonElement>($"vms/{vm}/console/backends");
         var extension = summary.GetProperty("backends")[2].GetProperty("extension");
-        Assert.AreEqual((int)ConsoleExtensionStateCode.Unreachable, extension.GetProperty("host").GetProperty("rawCode").GetInt32());
+        Assert.AreEqual((int)ConsoleExtensionStateCode.Missing, extension.GetProperty("host").GetProperty("rawCode").GetInt32());
         Assert.AreEqual((int)ConsoleExtensionStateCode.Unverified, extension.GetProperty("authorization").GetProperty("rawCode").GetInt32());
     }
 

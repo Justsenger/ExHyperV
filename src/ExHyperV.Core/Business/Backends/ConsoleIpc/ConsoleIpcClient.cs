@@ -222,6 +222,7 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
         catch (UnauthorizedAccessException e) { access = IpcAccess.Offline(e.Message == "EXT-TRUST-01" ? e.Message : "EXT-TRUST-02", ConsoleExtensionStateCode.AccessDenied); }
         catch (IpcFailure e) when (e.Code == IpcFailure.Incompatible) { access = IpcAccess.Offline("EXT-IPC-02", ConsoleExtensionStateCode.Incompatible); }
         catch (IpcFailure e) when (e.Code == IpcFailure.Denied) { access = IpcAccess.Offline("EXT-403", ConsoleExtensionStateCode.AccessDenied); }
+        catch (ConsoleIpcDiscovery.MissingRegistrationException) { access = IpcAccess.Offline(host: ConsoleExtensionStateCode.Missing); }
         catch (Exception) { access = IpcAccess.Offline(); }
         bool changed;
         lock (gate)

@@ -261,6 +261,46 @@ static BOOL save_session_info(rdpContext* ctx,UINT32 type,const void* data){
     if(result&&type<=2){InterlockedExchange(&c->loginComplete,TRUE);notify_login(c);}
     return result;
 }
+static UINT32 advertised_gfx_flags(UINT32 version, UINT32 flags, BOOL thinClient) {
+    // The 8.1 AVC encoder can disconnect on a later resize beyond 2048 pixels.
+    // Negotiate Progressive from the start, even for a small initial window.
+    if (version == RDPGFX_CAPVERSION_81)
+        return RDPGFX_CAPS_FLAG_SMALL_CACHE;
+    if (thinClient && version >= RDPGFX_CAPVERSION_103 && version <= RDPGFX_CAPVERSION_115 &&
+        !(flags & RDPGFX_CAPS_FLAG_AVC_DISABLED))
+        flags |= RDPGFX_CAPS_FLAG_AVC_THINCLIENT;
+    return flags;
+}
+
+UINT console_advertise_gfx_caps(ConsoleContext* c,RdpgfxClientContext* gfx,const RDPGFX_CAPS_ADVERTISE_PDU* pdu) {
+    if (!c || !c->sendGfxCaps || !pdu) return ERROR_INVALID_PARAMETER;
+    const BOOL thinClient = freerdp_settings_get_bool(c->common.context.settings,FreeRDP_GfxThinClient) &&
+        freerdp_settings_get_bool(c->common.context.settings,FreeRDP_GfxAVC444);
+    for (UINT16 i = 0; i < pdu->capsSetCount; i++) {
+        RDPGFX_CAPSET* cap = &pdu->capsSets[i];
+        cap->flags = advertised_gfx_flags(cap->version, cap->flags, thinClient);
+    }
+    return c->sendGfxCaps(gfx,pdu);
+}
+
+UINT console_confirm_gfx_caps(ConsoleContext* c,RdpgfxClientContext* gfx,const RDPGFX_CAPS_CONFIRM_PDU* pdu) {
+    if (!c || !pdu) return ERROR_INVALID_PARAMETER;
+    UINT result = c->confirmGfxCaps ? c->confirmGfxCaps(gfx,pdu) : CHANNEL_RC_OK;
+    if (result == CHANNEL_RC_OK)
+        console_emit(c,17,NULL,0,gfx->ConfirmedCaps.version,0);
+    return result;
+}
+
+static UINT gdi_confirm_caps(RdpgfxClientContext* gfx,const RDPGFX_CAPS_CONFIRM_PDU* pdu) {
+    rdpGdi* gdi = gfx->custom;
+    return console_confirm_gfx_caps(gdi ? (ConsoleContext*)gdi->context : NULL,gfx,pdu);
+}
+
+static UINT gdi_advertise_caps(RdpgfxClientContext* gfx,const RDPGFX_CAPS_ADVERTISE_PDU* pdu) {
+    rdpGdi* gdi = gfx->custom;
+    return console_advertise_caps(gdi ? (ConsoleContext*)gdi->context : NULL,gfx,pdu);
+}
+
 // MS-RDPBCGR TS_LOGON_ERRORS_INFO. For LOGON_MSG_* notifications 'data' is a
 // session ID, not a password result. Never turn session contention into a retry.
 static UINT32 rail_logon_failure(UINT32 data,UINT32 type){
@@ -289,11 +329,25 @@ static void channel_connected(void* context,const ChannelConnectedEventArgs* e){
     if(c->railMode&&strcmp(e->name,RAIL_SVC_CHANNEL_NAME)==0){console_rail_connect(c,(RailClientContext*)e->pInterface);return;}
     if(c->gfx&&strcmp(e->name,RDPGFX_DVC_CHANNEL_NAME)==0){console_gfx_connect(c,(RdpgfxClientContext*)e->pInterface);return;}
     freerdp_client_OnChannelConnectedEventHandler(&c->common,e);
+    if(strcmp(e->name,RDPGFX_DVC_CHANNEL_NAME)==0 && e->pInterface){
+        RdpgfxClientContext* gfx=e->pInterface;
+        c->sendGfxCaps=gfx->CapsAdvertise;
+        gfx->CapsAdvertise=gdi_advertise_caps;
+        c->confirmGfxCaps=gfx->CapsConfirm;
+        gfx->CapsConfirm=gdi_confirm_caps;
+    }
 }
 static void channel_disconnected(void* context,const ChannelDisconnectedEventArgs* e){ConsoleContext* c=context;if(strcmp(e->name,DISP_DVC_CHANNEL_NAME)==0){EnterCriticalSection(&c->displayGate);c->disp=NULL;InterlockedExchange(&c->resizeReady,FALSE);LeaveCriticalSection(&c->displayGate);}
     if(strcmp(e->name,CLIPRDR_SVC_CHANNEL_NAME)==0)console_clip_disconnect(c);
     if(c->railMode&&strcmp(e->name,RAIL_SVC_CHANNEL_NAME)==0){console_rail_disconnect(c,(RailClientContext*)e->pInterface);return;}
     if(c->gfx&&strcmp(e->name,RDPGFX_DVC_CHANNEL_NAME)==0){console_gfx_disconnect(c,(RdpgfxClientContext*)e->pInterface);return;}
+    if (strcmp(e->name,RDPGFX_DVC_CHANNEL_NAME)==0 && e->pInterface) {
+        RdpgfxClientContext* gfx=e->pInterface;
+        if (gfx->CapsAdvertise == gdi_advertise_caps)
+            gfx->CapsAdvertise = c->sendGfxCaps;
+        if (gfx->CapsConfirm == gdi_confirm_caps)
+            gfx->CapsConfirm = c->confirmGfxCaps;
+    }
     freerdp_client_OnChannelDisconnectedEventHandler(&c->common,e);
 }
 static BOOL pre_connect(freerdp* i){
@@ -582,6 +636,14 @@ static DWORD WINAPI h264_com_selftest_thread(void* param){
     return 0;
 }
 UINT32 EXHV_CALL exhv_selftest(void){
+    const UINT32 avc = RDPGFX_CAPS_FLAG_AVC420_ENABLED;
+    if (advertised_gfx_flags(RDPGFX_CAPVERSION_81, avc | RDPGFX_CAPS_FLAG_THINCLIENT, TRUE) != RDPGFX_CAPS_FLAG_SMALL_CACHE ||
+        advertised_gfx_flags(RDPGFX_CAPVERSION_81, 0, FALSE) != RDPGFX_CAPS_FLAG_SMALL_CACHE ||
+        advertised_gfx_flags(RDPGFX_CAPVERSION_8, 0, TRUE) != 0 ||
+        advertised_gfx_flags(RDPGFX_CAPVERSION_102, avc, TRUE) != avc ||
+        advertised_gfx_flags(RDPGFX_CAPVERSION_103, avc, TRUE) != (avc | RDPGFX_CAPS_FLAG_AVC_THINCLIENT) ||
+        advertised_gfx_flags(RDPGFX_CAPVERSION_115, RDPGFX_CAPS_FLAG_AVC_DISABLED, TRUE) != RDPGFX_CAPS_FLAG_AVC_DISABLED ||
+        advertised_gfx_flags(RDPGFX_CAPVERSION_115, 0, FALSE) != 0) return 94;
     BYTE key[]={30,0,0,1};if(!input_valid(1,key,4))return 1;key[2]=2;if(input_valid(1,key,4))return 2;
     BYTE pointer[8]={0};put16(pointer+4,8);if(input_valid(2,pointer,8))return 3;put16(pointer+4,0);put16(pointer+6,(UINT16)-120);if(!input_valid(2,pointer,8))return 4;
     if(!input_valid(10,pointer,8))return 73;put16(pointer+4,8);if(input_valid(10,pointer,8))return 74;
@@ -629,7 +691,7 @@ UINT32 EXHV_CALL exhv_selftest(void){
     BOOL expectedH264=h264_available();
     BOOL expectedHevc=exhv_is_gfx_d3d11(actual)&&console_gfx_supports_hevc(actual);
     if(freerdp_settings_get_bool(settings,FreeRDP_GfxSmallCache)||
-        freerdp_settings_get_bool(settings,FreeRDP_GfxThinClient)!=expectedH264||
+        freerdp_settings_get_bool(settings,FreeRDP_GfxThinClient)||
         !freerdp_settings_get_bool(settings,FreeRDP_GfxProgressive)||!freerdp_settings_get_bool(settings,FreeRDP_GfxProgressiveV2)||
         !freerdp_settings_get_bool(settings,FreeRDP_GfxSendQoeAck)||freerdp_settings_get_bool(settings,FreeRDP_GfxSuspendFrameAck)||
         freerdp_settings_get_uint32(settings,FreeRDP_FrameAcknowledge)!=2u||
