@@ -856,8 +856,9 @@ internal sealed class ConsoleAppSessionService
         {
             try
             {
-                while (!IsDisposed && !lifetimeCts.IsCancellationRequested && !IsInitialWindowSweepSettled())
-                    await Task.Delay(60, lifetimeCts.Token).ConfigureAwait(false);
+                while (!IsDisposed && !lifetimeCts.IsCancellationRequested &&
+                    (!Session.IsReady || !IsInitialWindowSweepSettled()))
+                    await Task.Delay(50, lifetimeCts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -871,14 +872,17 @@ internal sealed class ConsoleAppSessionService
             bool justDone = false;
             lock (stateGate)
             {
-                if (IsDisposed || initialSweepDone || !userLaunched) return;
+                if (IsDisposed || initialSweepDone) return;
                 initialSweepDone = true;
                 justDone = true;
             }
             if (justDone)
             {
+                Diagnostics.AppDiagnostics.Write("Rail", "AppSessionReady",
+                    $"gpu={Session.GpuPresentationEnabled}");
                 Windows.BeginUserAppPresentation();
                 FlushPendingLaunches();
+                ForwardRender();
             }
         }
 
@@ -939,7 +943,7 @@ internal sealed class ConsoleAppSessionService
                 CancelSignInWatchdogLocked();
                 credsToSave = pendingCredentialsToSave;
                 pendingCredentialsToSave = null;
-                if (userLaunched && !initialSweepDone && !sweepReleaseInFlight)
+                if (!initialSweepDone && !sweepReleaseInFlight)
                 {
                     sweepReleaseInFlight = true;
                     triggerSweepRelease = true;

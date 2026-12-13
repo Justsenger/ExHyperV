@@ -47,6 +47,7 @@ public sealed partial class ConsoleWindow
         if (!closing && extensionStatus && (changedVm == Guid.Empty || changedVm == vm.Id)) RefreshSoon();
     });
     private Guid connectedVmId;
+    private Guid prewarmedAppCatalogVmId;
     private readonly ConsoleSessionLifetime sessions = new();
     private CancellationTokenSource? opening;
     private Action? detachSessionEvents;
@@ -161,6 +162,7 @@ public sealed partial class ConsoleWindow
         ClearSwitchFreeze();
         sessionState.Clear();
         enhancedAvailable = false;
+        prewarmedAppCatalogVmId = Guid.Empty;
         liveSize = null;
         Preferences.TryGetValue(vm.Id, out var preferences);
         fixedSize = preferences?.FixedSize;
@@ -332,7 +334,11 @@ public sealed partial class ConsoleWindow
                             enhancedAvailable = avail;
                             Render();
                         }
-                        if (avail) hostEnhancedEnabled = true;
+                        if (avail)
+                        {
+                            hostEnhancedEnabled = true;
+                            MaybePrewarmAppCatalog(id);
+                        }
                         else await RefreshHostEnhancedPolicyAsync(token);
                         await refresh.WaitAsync(TimeSpan.FromSeconds(3), token);
                         continue;
@@ -344,6 +350,7 @@ public sealed partial class ConsoleWindow
                         if (version != switchVersion) continue;
 
                         enhancedAvailable = false;
+                        prewarmedAppCatalogVmId = Guid.Empty;
                         cachedSettingsRow = null;
                         fastModeSwitch = false;
                         retryPending = false;
@@ -394,6 +401,7 @@ public sealed partial class ConsoleWindow
                         retryBudget = StartupRetryLimit;
 
                         enhancedAvailable = false;
+                        prewarmedAppCatalogVmId = Guid.Empty;
                         sessionState.ResetFallback();
                         if (disabled)
                         {
@@ -655,6 +663,7 @@ public sealed partial class ConsoleWindow
             frames?.Start();
             UpdateCursor();
             if (!FocusGuestSurface()) DispatcherQueue.TryEnqueue(() => FocusGuestSurface());
+            if (enhancedAvailable) MaybePrewarmAppCatalog(id);
         });
         void Login() => Post(() =>
         {
@@ -957,7 +966,7 @@ public sealed partial class ConsoleWindow
         if (closing || !switchWork.IsCompleted) return;
         if (mode == ConsoleSessionMode.RdpEnhanced && !enhancedAvailable) return;
         if (mode == ConsoleSessionMode.External && sessionState.ActiveBackend != ConsoleBackendIds.External && !CanSelectExternalSession(out _)) return;
-        CancelAppSessionWatchImmediate();
+        CancelAppSessionWatchImmediate(releaseCatalogSession: false);
         opening?.Cancel();
         sessionState.ResetFallback();
         sessionState.Preference = mode;

@@ -34,8 +34,17 @@ internal sealed class LocalConsoleBackend : IConsoleBackend
         new FreeRdpRailSession(options, domain, user, password, program, arguments);
 
     public Task<IReadOnlyList<ConsoleGuestApp>> ListAppsAsync(Guid vmId, string account, string password,
-        CancellationToken token, IProgress<IReadOnlyList<ConsoleGuestApp>> names) =>
+        CancellationToken token, IProgress<IReadOnlyList<ConsoleGuestApp>>? names = null) =>
         LocalConsoleAppCatalog.ReadAsync(vmId, account, password, token, names);
+
+    public bool TryGetCachedApps(Guid vmId, string account, string password, out IReadOnlyList<ConsoleGuestApp> apps) =>
+        LocalConsoleAppCatalog.TryGetCached(vmId, account, password, out apps);
+
+    public bool IsAppGuestConfigured(Guid vmId) =>
+        LocalConsoleAppCatalog.IsGuestConfigured(vmId);
+
+    public void PrewarmApps(Guid vmId, string account, string password) =>
+        LocalConsoleAppCatalog.Prewarm(vmId, account, password);
 
     public void ReleaseAppCatalogSession(Guid vmId) =>
         LocalConsoleAppCatalog.ReleaseSession(vmId);

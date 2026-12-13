@@ -15,7 +15,10 @@ internal interface IConsoleBackend
     IConsoleAppSession CreateAppSession(ConsoleConnectionOptions options, string? domain, string user,
         string password, string? program, string? arguments);
     Task<IReadOnlyList<ConsoleGuestApp>> ListAppsAsync(Guid vmId, string account, string password,
-        CancellationToken token, IProgress<IReadOnlyList<ConsoleGuestApp>> names);
+        CancellationToken token, IProgress<IReadOnlyList<ConsoleGuestApp>>? names = null);
+    bool TryGetCachedApps(Guid vmId, string account, string password, out IReadOnlyList<ConsoleGuestApp> apps);
+    bool IsAppGuestConfigured(Guid vmId);
+    void PrewarmApps(Guid vmId, string account, string password);
     void ReleaseAppCatalogSession(Guid vmId);
     IConsoleDesktopControls? GetDesktopControls(IConsoleConnection? connection);
     IConsoleGpuSource? GetGpuSource(IConsoleConnection connection, IConsoleVideoSource? video);

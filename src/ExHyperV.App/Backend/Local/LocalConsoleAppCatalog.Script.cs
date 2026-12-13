@@ -283,55 +283,97 @@ for($i=0; $i -lt $ids.Count; $i++){
 
 if($missing.Count -gt 0){
     try {
-        if(-not ('ExHvShellIcon' -as [type])){
-            Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
-using System;using System.Drawing;using System.Drawing.Imaging;using System.IO;using System.Runtime.InteropServices;
-public static class ExHvShellIcon {
-    [StructLayout(LayoutKind.Sequential)] struct SIZE { public int cx, cy; }
-    [StructLayout(LayoutKind.Sequential)] struct BITMAP { public int bmType, bmWidth, bmHeight, bmWidthBytes; public ushort bmPlanes, bmBitsPixel; public IntPtr bmBits; }
-    [StructLayout(LayoutKind.Sequential)] struct BIH { public uint biSize; public int biWidth, biHeight; public ushort biPlanes, biBitCount; public uint biCompression, biSizeImage; public int biXPelsPerMeter, biYPelsPerMeter; public uint biClrUsed, biClrImportant; }
-    [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface ISIIF { [PreserveSig] int GetImage(SIZE sz, int flags, out IntPtr hbm); }
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHCreateItemFromParsingName(string p, IntPtr bc, ref Guid id, out ISIIF f);
-    [DllImport("gdi32.dll")] static extern int GetObject(IntPtr h, int cb, out BITMAP bm);
-    [DllImport("gdi32.dll")] static extern int GetDIBits(IntPtr hdc, IntPtr hbm, uint s, uint l, byte[] bits, ref BIH bi, uint u);
-    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
-    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
-    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
-    public static string GetB64(string aumid) {
-        Guid g = new Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"); ISIIF f;
-        if (SHCreateItemFromParsingName("shell:AppsFolder\\" + aumid, IntPtr.Zero, ref g, out f) != 0 || f == null) return "";
-        try {
-            IntPtr hbm;
-            if (f.GetImage(new SIZE { cx = 96, cy = 96 }, 5, out hbm) != 0 || hbm == IntPtr.Zero)
-                if (f.GetImage(new SIZE { cx = 96, cy = 96 }, 1, out hbm) != 0 || hbm == IntPtr.Zero) return "";
-            try {
-                BITMAP bm; if (GetObject(hbm, Marshal.SizeOf(typeof(BITMAP)), out bm) == 0 || bm.bmWidth <= 0 || bm.bmHeight <= 0) return "";
-                int w = bm.bmWidth, h = bm.bmHeight; byte[] px = new byte[w * h * 4];
-                BIH bi = new BIH { biSize = (uint)Marshal.SizeOf(typeof(BIH)), biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
-                IntPtr dc = GetDC(IntPtr.Zero);
-                try { if (GetDIBits(dc, hbm, 0, (uint)h, px, ref bi, 0) == 0) return ""; } finally { ReleaseDC(IntPtr.Zero, dc); }
-                bool hasAlpha = false; for (int i = 3; i < px.Length; i += 4) if (px[i] != 0) { hasAlpha = true; break; }
-                if (!hasAlpha) for (int i = 3; i < px.Length; i += 4) px[i] = 255;
-                using (var raw = new Bitmap(w, h, PixelFormat.Format32bppPArgb)) {
-                    var bd = raw.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
-                    try { Marshal.Copy(px, 0, bd.Scan0, px.Length); } finally { raw.UnlockBits(bd); }
-                    Bitmap dst = (w > 96 || h > 96) ? new Bitmap(raw, 96, 96) : raw;
-                    try {
-                        using (var ms = new MemoryStream()) {
-                            dst.Save(ms, ImageFormat.Png);
-                            return ms.Length <= 65536 ? Convert.ToBase64String(ms.ToArray()) : "";
-                        }
-                    } finally { if (!ReferenceEquals(dst, raw)) dst.Dispose(); }
-                }
-            } finally { DeleteObject(hbm); }
-        } finally { Marshal.ReleaseComObject(f); }
-    }
-}
-'@
+        $nativeT='ExHvIconNative' -as [type]
+        $szT='ExHvIconSize' -as [type]
+        $delT='ExHvIconGetImg' -as [type]
+        if($null -eq $nativeT -or $null -eq $szT -or $null -eq $delT){
+            $ab=[AppDomain]::CurrentDomain.DefineDynamicAssembly([Reflection.AssemblyName]::new('ExHvIconDyn'),[Reflection.Emit.AssemblyBuilderAccess]::Run)
+            $mb=$ab.DefineDynamicModule('M')
+            $nt=$mb.DefineType('ExHvIconNative','Public,Abstract,Sealed')
+            $piAttr=[Reflection.MethodAttributes]'Public,Static,PinvokeImpl'
+            $csU=[Runtime.InteropServices.CharSet]::Unicode
+            $cc=[Runtime.InteropServices.CallingConvention]::Winapi
+            function Add-ExHvPI($fnName,$dll,$retType,$pTypes){
+                $m=$nt.DefinePInvokeMethod($fnName,$dll,$piAttr,[Reflection.CallingConventions]::Standard,$retType,$pTypes,$cc,$csU)
+                $m.SetImplementationFlags($m.GetMethodImplementationFlags() -bor [Reflection.MethodImplAttributes]::PreserveSig)
+            }
+            Add-ExHvPI 'SHCreateItemFromParsingName' 'shell32.dll' ([int]) @([string],[IntPtr],[Guid].MakeByRefType(),[IntPtr].MakeByRefType())
+            Add-ExHvPI 'GetObjectW' 'gdi32.dll' ([int]) @([IntPtr],[int],[IntPtr])
+            Add-ExHvPI 'GetDIBits' 'gdi32.dll' ([int]) @([IntPtr],[IntPtr],[uint32],[uint32],[byte[]],[IntPtr],[uint32])
+            Add-ExHvPI 'DeleteObject' 'gdi32.dll' ([bool]) @([IntPtr])
+            Add-ExHvPI 'GetDC' 'user32.dll' ([IntPtr]) @([IntPtr])
+            Add-ExHvPI 'ReleaseDC' 'user32.dll' ([int]) @([IntPtr],[IntPtr])
+            $szTb=$mb.DefineType('ExHvIconSize','Public,SequentialLayout,Sealed',[ValueType])
+            [void]$szTb.DefineField('cx',[int],'Public');[void]$szTb.DefineField('cy',[int],'Public')
+            $szT=$szTb.CreateType()
+            $dt=$mb.DefineType('ExHvIconGetImg','Class,Public,Sealed,AnsiClass,AutoClass',[MulticastDelegate])
+            $dt.SetCustomAttribute([Reflection.Emit.CustomAttributeBuilder]::new([Runtime.InteropServices.UnmanagedFunctionPointerAttribute].GetConstructor(@([Runtime.InteropServices.CallingConvention])),@([Runtime.InteropServices.CallingConvention]::StdCall)))
+            $dc=$dt.DefineConstructor('RTSpecialName,HideBySig,Public',[Reflection.CallingConventions]::Standard,@([object],[IntPtr]))
+            $dc.SetImplementationFlags('Runtime,Managed')
+            $dm=$dt.DefineMethod('Invoke','Public,HideBySig,NewSlot,Virtual',[int],@([IntPtr],$szT,[int],[IntPtr].MakeByRefType()))
+            $dm.SetImplementationFlags('Runtime,Managed')
+            $delT=$dt.CreateType()
+            $nativeT=$nt.CreateType()
         }
-        foreach($idx in $missing){
-            try { $icons[$idx]=[ExHvShellIcon]::GetB64($ids[$idx]) } catch {}
+        $iidSiif=[Guid]'bcc18b79-ba16-442f-80c4-8a59c30c463b'
+        $bmBuf=[Runtime.InteropServices.Marshal]::AllocHGlobal(32)
+        $bihBuf=[Runtime.InteropServices.Marshal]::AllocHGlobal(40)
+        try {
+            foreach($idx in $missing){
+                try {
+                    $iid=$iidSiif
+                    $ptr=[IntPtr]::Zero
+                    if($nativeT::SHCreateItemFromParsingName("shell:AppsFolder\$($ids[$idx])",[IntPtr]::Zero,[ref]$iid,[ref]$ptr) -ne 0 -or $ptr -eq [IntPtr]::Zero){ continue }
+                    try {
+                        $vt=[Runtime.InteropServices.Marshal]::ReadIntPtr($ptr)
+                        $fp=[Runtime.InteropServices.Marshal]::ReadIntPtr($vt, 3 * [IntPtr]::Size)
+                        $fn=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($fp, $delT)
+                        $sz=[Activator]::CreateInstance($szT); $sz.cx=96; $sz.cy=96
+                        $hbm=[IntPtr]::Zero
+                        if($fn.Invoke($ptr,$sz,5,[ref]$hbm) -ne 0 -or $hbm -eq [IntPtr]::Zero){
+                            if($fn.Invoke($ptr,$sz,1,[ref]$hbm) -ne 0 -or $hbm -eq [IntPtr]::Zero){ continue }
+                        }
+                        try {
+                            if($nativeT::GetObjectW($hbm,32,$bmBuf) -eq 0){ continue }
+                            $w=[Runtime.InteropServices.Marshal]::ReadInt32($bmBuf,4)
+                            $h=[Runtime.InteropServices.Marshal]::ReadInt32($bmBuf,8)
+                            if($w -le 0 -or $h -le 0){ continue }
+                            $px=[byte[]]::new($w*$h*4)
+                            for($o=0;$o -lt 40;$o+=4){ [Runtime.InteropServices.Marshal]::WriteInt32($bihBuf,$o,0) }
+                            [Runtime.InteropServices.Marshal]::WriteInt32($bihBuf,0,40)
+                            [Runtime.InteropServices.Marshal]::WriteInt32($bihBuf,4,$w)
+                            [Runtime.InteropServices.Marshal]::WriteInt32($bihBuf,8,-$h)
+                            [Runtime.InteropServices.Marshal]::WriteInt16($bihBuf,12,1)
+                            [Runtime.InteropServices.Marshal]::WriteInt16($bihBuf,14,32)
+                            $dc=$nativeT::GetDC([IntPtr]::Zero)
+                            try { $gr=$nativeT::GetDIBits($dc,$hbm,0,[uint32]$h,$px,$bihBuf,0) } finally { [void]$nativeT::ReleaseDC([IntPtr]::Zero,$dc) }
+                            if($gr -eq 0){ continue }
+                            $hasAlpha=$false
+                            $step=[Math]::Max(4,[int]($px.Length/256)*4)
+                            for($a=3;$a -lt $px.Length;$a+=$step){ if($px[$a] -ne 0){ $hasAlpha=$true; break } }
+                            if(!$hasAlpha){ for($a=3;$a -lt $px.Length;$a+=4){ if($px[$a] -ne 0){ $hasAlpha=$true; break } } }
+                            if(!$hasAlpha){ for($a=3;$a -lt $px.Length;$a+=4){ $px[$a]=255 } }
+                            $raw=[Drawing.Bitmap]::new($w,$h,[Drawing.Imaging.PixelFormat]::Format32bppPArgb)
+                            $dst=$null;$ms=$null
+                            try {
+                                $bd=$raw.LockBits([Drawing.Rectangle]::new(0,0,$w,$h),[Drawing.Imaging.ImageLockMode]::WriteOnly,[Drawing.Imaging.PixelFormat]::Format32bppPArgb)
+                                try { [Runtime.InteropServices.Marshal]::Copy($px,0,$bd.Scan0,$px.Length) } finally { $raw.UnlockBits($bd) }
+                                $dst=if($w -gt 96 -or $h -gt 96){ [Drawing.Bitmap]::new($raw,96,96) }else{ $raw }
+                                $ms=[IO.MemoryStream]::new()
+                                $dst.Save($ms,[Drawing.Imaging.ImageFormat]::Png)
+                                if($ms.Length -le 65536){ $icons[$idx]=[Convert]::ToBase64String($ms.ToArray()) }
+                            } finally {
+                                if($ms){$ms.Dispose()}
+                                if($dst -and -not [object]::ReferenceEquals($dst,$raw)){$dst.Dispose()}
+                                $raw.Dispose()
+                            }
+                        } finally { [void]$nativeT::DeleteObject($hbm) }
+                    } finally { [void][Runtime.InteropServices.Marshal]::Release($ptr) }
+                } catch {}
+            }
+        } finally {
+            [Runtime.InteropServices.Marshal]::FreeHGlobal($bihBuf)
+            [Runtime.InteropServices.Marshal]::FreeHGlobal($bmBuf)
         }
     } catch {}
 }

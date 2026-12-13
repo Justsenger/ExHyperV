@@ -118,6 +118,7 @@ public sealed partial class ConsoleWindow
         if (appCatalogBusy || IsAppSession) ClearSwitchFreeze();
         appListRequest?.Cancel();
         appListRequest = null;
+        CancelBackgroundCatalogRefresh();
 #if DEBUG
         debugLaunchAppOverride = null;
 #endif

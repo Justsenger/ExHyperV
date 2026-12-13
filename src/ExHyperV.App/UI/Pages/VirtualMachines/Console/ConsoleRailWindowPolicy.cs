@@ -68,10 +68,10 @@ internal sealed class ConsoleRailInitialWindowFilter
         long lastSuppressedActivityTick,
         long lastMinimizeSentTick)
     {
-        const long quietAfterSnapshotMs = 300;
+        const long quietAfterSnapshotMs = 150;
         const long minimizeWaitCapMs = 2000;
-        const long surfaceSilenceFallbackMs = 2000;
-        const long emptyDesktopFallbackMs = 2500;
+        const long surfaceSilenceFallbackMs = 1000;
+        const long emptyDesktopFallbackMs = 1200;
         const long hardMaxAfterLoginMs = 10000;
 
         if (nowTick - loginCompletedTick >= hardMaxAfterLoginMs) return true;

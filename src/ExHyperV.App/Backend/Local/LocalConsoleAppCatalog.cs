@@ -7,10 +7,14 @@ namespace ExHyperV.App.Backend.Local;
 internal static partial class LocalConsoleAppCatalog
 {
     private static readonly TimeSpan SessionIdleTtl = TimeSpan.FromMinutes(5);
+    private static readonly long CacheTtlMs = (long)TimeSpan.FromMinutes(5).TotalMilliseconds;
     private static readonly byte[] SessionHmacKey = RandomNumberGenerator.GetBytes(32);
 
     private static readonly object poolGate = new();
     private static readonly Dictionary<Guid, PooledSession> sessionPool = new();
+    private static readonly Dictionary<Guid, CachedCatalog> catalogCache = new();
+    private static readonly Dictionary<Guid, InFlightRead> inFlightReads = new();
+    private static readonly HashSet<Guid> configuredVms = [];
 
     private sealed class PooledSession(byte[] fingerprint, HvDirectSession session, Timer idleTimer)
     {
@@ -19,30 +23,168 @@ internal static partial class LocalConsoleAppCatalog
         public Timer IdleTimer { get; } = idleTimer;
     }
 
+    private sealed class CachedCatalog(byte[] fingerprint, IReadOnlyList<ConsoleGuestApp> apps, long capturedTick)
+    {
+        public byte[] Fingerprint { get; } = fingerprint;
+        public IReadOnlyList<ConsoleGuestApp> Apps { get; } = apps;
+        public long CapturedTick { get; } = capturedTick;
+    }
+
+    private sealed class InFlightRead(byte[] fingerprint, Task<IReadOnlyList<ConsoleGuestApp>> task)
+    {
+        public byte[] Fingerprint { get; } = fingerprint;
+        public Task<IReadOnlyList<ConsoleGuestApp>> Task { get; } = task;
+        private readonly object listenerGate = new();
+        private IReadOnlyList<ConsoleGuestApp>? firstBatch;
+        private List<IProgress<IReadOnlyList<ConsoleGuestApp>>>? listeners;
+
+        public void SubscribeNames(IProgress<IReadOnlyList<ConsoleGuestApp>>? progress)
+        {
+            if (progress == null) return;
+            IReadOnlyList<ConsoleGuestApp>? snapshot;
+            lock (listenerGate)
+            {
+                snapshot = firstBatch;
+                if (snapshot == null)
+                {
+                    listeners ??= [];
+                    listeners.Add(progress);
+                }
+            }
+            if (snapshot is { Count: > 0 }) progress.Report(snapshot);
+        }
+
+        public void PublishNames(IReadOnlyList<ConsoleGuestApp> batch)
+        {
+            if (batch.Count == 0) return;
+            List<IProgress<IReadOnlyList<ConsoleGuestApp>>>? targets;
+            lock (listenerGate)
+            {
+                if (firstBatch != null) return;
+                firstBatch = batch;
+                targets = listeners;
+                listeners = null;
+            }
+            if (targets == null) return;
+            foreach (var target in targets)
+            {
+                try { target.Report(batch); } catch { }
+            }
+        }
+    }
+
+    internal static bool IsGuestConfigured(Guid vmId)
+    {
+        lock (poolGate) return configuredVms.Contains(vmId);
+    }
+
+    internal static bool TryGetCached(Guid vmId, string account, string password, out IReadOnlyList<ConsoleGuestApp> apps)
+    {
+        byte[] fingerprint = ComputeSessionFingerprint(vmId, account, password);
+        long now = Environment.TickCount64;
+        lock (poolGate)
+        {
+            if (catalogCache.TryGetValue(vmId, out var entry) &&
+                now - entry.CapturedTick <= CacheTtlMs &&
+                CryptographicOperations.FixedTimeEquals(entry.Fingerprint, fingerprint))
+            {
+                apps = entry.Apps;
+                return true;
+            }
+        }
+        apps = [];
+        return false;
+    }
+
+    internal static void Prewarm(Guid vmId, string account, string password)
+    {
+        if (string.IsNullOrWhiteSpace(account) || string.IsNullOrEmpty(password)) return;
+        byte[] fingerprint = ComputeSessionFingerprint(vmId, account, password);
+        long now = Environment.TickCount64;
+        lock (poolGate)
+        {
+            if (catalogCache.TryGetValue(vmId, out var cached) &&
+                now - cached.CapturedTick <= CacheTtlMs &&
+                CryptographicOperations.FixedTimeEquals(cached.Fingerprint, fingerprint))
+                return;
+            if (inFlightReads.TryGetValue(vmId, out var active) &&
+                !active.Task.IsCompleted &&
+                CryptographicOperations.FixedTimeEquals(active.Fingerprint, fingerprint))
+                return;
+        }
+        _ = StartOrJoinReadAsync(vmId, account, password, fingerprint, names: null, joinInFlight: true, CancellationToken.None)
+            .ContinueWith(static _ => { }, TaskScheduler.Default);
+    }
+
     internal static Task<IReadOnlyList<ConsoleGuestApp>> ReadAsync(
         Guid vmId,
         string account,
         string password,
         CancellationToken token,
-        IProgress<IReadOnlyList<ConsoleGuestApp>> names)
+        IProgress<IReadOnlyList<ConsoleGuestApp>>? names = null)
     {
         token.ThrowIfCancellationRequested();
-        return Task.Run(() => ReadCore(vmId, account, password, token, names), token);
+        byte[] fingerprint = ComputeSessionFingerprint(vmId, account, password);
+        return StartOrJoinReadAsync(vmId, account, password, fingerprint, names, joinInFlight: true, token);
+    }
+
+    private static Task<IReadOnlyList<ConsoleGuestApp>> StartOrJoinReadAsync(
+        Guid vmId,
+        string account,
+        string password,
+        byte[] fingerprint,
+        IProgress<IReadOnlyList<ConsoleGuestApp>>? names,
+        bool joinInFlight,
+        CancellationToken token)
+    {
+        InFlightRead? entry = null;
+        lock (poolGate)
+        {
+            if (joinInFlight &&
+                inFlightReads.TryGetValue(vmId, out var existing) &&
+                !existing.Task.IsCompleted &&
+                CryptographicOperations.FixedTimeEquals(existing.Fingerprint, fingerprint))
+            {
+                entry = existing;
+            }
+            else
+            {
+                InFlightRead? created = null;
+                var sharedTask = Task.Run(() =>
+                {
+                    try
+                    {
+                        return ReadCore(vmId, account, password, fingerprint, batch => created?.PublishNames(batch));
+                    }
+                    finally
+                    {
+                        lock (poolGate)
+                        {
+                            if (inFlightReads.TryGetValue(vmId, out var current) && ReferenceEquals(current, created))
+                                inFlightReads.Remove(vmId);
+                        }
+                    }
+                });
+                created = new InFlightRead(fingerprint, sharedTask);
+                inFlightReads[vmId] = created;
+                entry = created;
+            }
+        }
+        entry.SubscribeNames(names);
+        return token.CanBeCanceled ? entry.Task.WaitAsync(token) : entry.Task;
     }
 
     private static IReadOnlyList<ConsoleGuestApp> ReadCore(
         Guid vmId,
         string account,
         string password,
-        CancellationToken token,
-        IProgress<IReadOnlyList<ConsoleGuestApp>> names)
+        byte[] fingerprint,
+        Action<IReadOnlyList<ConsoleGuestApp>>? onNames)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(45));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         var ct = timeout.Token;
 
         SplitAccount(account, out string? domain, out string user);
-        byte[] fingerprint = ComputeSessionFingerprint(vmId, account, password);
 
         HvDirectSession? session = TryCheckoutSession(vmId, fingerprint);
 
@@ -63,8 +205,9 @@ internal static partial class LocalConsoleAppCatalog
                     lineIndex++;
                     if (lineIndex == 1)
                     {
+                        lock (poolGate) configuredVms.Add(vmId);
                         firstBatch = ConsoleGuestApp.Parse(line);
-                        if (firstBatch.Count != 0) names.Report(firstBatch);
+                        if (firstBatch.Count != 0) onNames?.Invoke(firstBatch);
                     }
                     else if (lineIndex == 2)
                     {
@@ -82,6 +225,10 @@ internal static partial class LocalConsoleAppCatalog
 
                 keepSession = true;
                 ReturnSession(vmId, fingerprint, session);
+                lock (poolGate)
+                {
+                    catalogCache[vmId] = new CachedCatalog(fingerprint, result, Environment.TickCount64);
+                }
                 return result;
             }
             catch (OperationCanceledException)
@@ -90,6 +237,7 @@ internal static partial class LocalConsoleAppCatalog
             }
             catch (UnauthorizedAccessException)
             {
+                lock (poolGate) catalogCache.Remove(vmId);
                 throw;
             }
             catch (Exception ex) when (attempt == 0 &&
@@ -114,6 +262,7 @@ internal static partial class LocalConsoleAppCatalog
         lock (poolGate)
         {
             sessionPool.Remove(vmId, out removed);
+            catalogCache.Remove(vmId);
         }
         DisposePooled(removed);
     }

@@ -18,6 +18,7 @@ public sealed partial class ConsoleWindow
     private bool appDelayReported;
     private bool appSessionLaunching;
     private long appSessionGeneration;
+    private CancellationTokenSource? appBackgroundRefreshCts;
 #if DEBUG
     private readonly ConsoleAppLaunchQueue appLaunchQueue = new();
 #endif
@@ -146,6 +147,7 @@ public sealed partial class ConsoleWindow
             using var request = CancellationTokenSource.CreateLinkedTokenSource(closingToken);
             appListRequest?.Cancel();
             appListRequest = request;
+            CancelBackgroundCatalogRefresh();
             appCatalogBusy = !keepLauncherVisible;
             appsRefresh.IsEnabled = false;
             var closingDesktop = keepLauncherVisible ? Task.CompletedTask : DropConnectionAsync();
@@ -187,16 +189,47 @@ public sealed partial class ConsoleWindow
 
             void EnsureRailStarted()
             {
-                if (railStartTask != null || reuseHosted || railSession != null || appSignInRejected) return;
+                if (reuseHosted || railSession != null || appSignInRejected) return;
+                if (railStartTask is { IsCompleted: false }) return;
                 railStartTask = StartRailAfterDesktopDropAsync();
             }
 
             try
             {
-                // Catalog reads run over AF_HYPERV (vmicvmsession), independent of RDP port 2179,
-                // so do not serialize behind DropConnectionAsync. Once guest auth and fInheritAutoLogon=1
-                // succeed (first batch), start RAIL in parallel with icon extraction while keeping the
-                // blocking connect overlay up until both catalog icons and RAIL initial sweep complete.
+                // Fast path: if the in-memory catalog is already warm (prewarmed while browsing
+                // desktop or from an earlier App Session), reveal the grid right after dropping
+                // the outgoing RDP session, dial RAIL in parallel, and refresh silently in place.
+                if (!refresh && !keepLauncherVisible &&
+                    ConsoleBackend.TryGetCachedApps(targetVmId, credentials.Username, credentials.Password, out var cachedApps) &&
+                    cachedApps.Count > 0)
+                {
+                    ConfirmCatalogAuth();
+                    if (!reuseHosted) EnsureRailStarted();
+                    if (railStartTask != null) await railStartTask;
+                    else await closingDesktop.WaitAsync(request.Token);
+                    if (!CanPublish()) return;
+                    if (appSignInRejected)
+                    {
+                        DisplayApps([], failed: true);
+                        return;
+                    }
+                    DisplayApps(cachedApps);
+                    if (sameAccount && retryApp != null &&
+                        cachedApps.FirstOrDefault(a => string.Equals(a.Id, retryApp.Id, StringComparison.OrdinalIgnoreCase)) is { } selectedCached)
+                        LaunchApp(selectedCached);
+                    StartBackgroundCatalogRefresh(targetVmId, generation, credentials);
+                    return;
+                }
+
+                // Cold / refresh path: catalog reads run over AF_HYPERV (vmicvmsession),
+                // independent of RDP port 2179. When saved credentials exist or this VM was
+                // already configured, start RAIL immediately in parallel instead of waiting
+                // for guest PowerShell startup; reveal the grid as soon as icons arrive while
+                // RAIL finishes login and initial window sweep in the background.
+                if (!reuseHosted && !keepLauncherVisible &&
+                    (useSaved || ConsoleBackend.IsAppGuestConfigured(targetVmId)))
+                    EnsureRailStarted();
+
                 var names = new Progress<IReadOnlyList<ConsoleGuestApp>>(_ =>
                 {
                     if (!CanPublish()) return;
@@ -217,14 +250,18 @@ public sealed partial class ConsoleWindow
                     {
                         EnsureRailStarted();
                         if (railStartTask != null) await railStartTask;
-                        if (!CanPublish()) return;
-                        await WaitForInitialRailReadyAsync(targetVmId, generation, apps.Count, request.Token);
+                        else await closingDesktop.WaitAsync(request.Token);
                         if (!CanPublish()) return;
                         if (appSignInRejected)
                         {
                             DisplayApps([], failed: true);
                             return;
                         }
+                    }
+                    else
+                    {
+                        await closingDesktop.WaitAsync(request.Token);
+                        if (!CanPublish()) return;
                     }
                     DisplayApps(apps);
                     if (sameAccount && retryApp != null &&
@@ -297,6 +334,8 @@ public sealed partial class ConsoleWindow
             return false;
         }
         appHasSavedCredentials = false;
+        prewarmedAppCatalogVmId = Guid.Empty;
+        ConsoleBackend.ReleaseAppCatalogSession(targetVmId);
         return true;
     }
 
@@ -335,9 +374,15 @@ public sealed partial class ConsoleWindow
                 {
                     appSignInRejected = true;
                     Notify(L10n.Get("Console_AppSessionSignInHint"));
+                    if (view == View.AppSession) Render();
                     return;
                 }
                 if (!userHadLaunched && info.ErrorCode == 0)
+                {
+                    if (view == View.AppSession) Render();
+                    return;
+                }
+                if (appCatalogBusy && appListRequest != null)
                 {
                     if (view == View.AppSession) Render();
                     return;
@@ -398,28 +443,69 @@ public sealed partial class ConsoleWindow
         }
     }
 
-    private async Task WaitForInitialRailReadyAsync(Guid targetVmId, long generation, int appCount, CancellationToken token)
+    private void MaybePrewarmAppCatalog(Guid id)
     {
-        long deadline = Environment.TickCount64 + 18_000;
-        while (!closing && vm.Id == targetVmId && generation == appSessionGeneration &&
-               IsAppSession && powerState == VmState.Running && !token.IsCancellationRequested)
+        if (closing || id == Guid.Empty || prewarmedAppCatalogVmId == id || !enhancedAvailable || IsAppSession || appSignInRejected)
+            return;
+        if (ConsoleAppSessionCredentials.TryLoad(id, allowSaved: true, out _, out var saved) && saved != null)
         {
-            if (hostedAppSession is not { IsLive: true } hosted) return;
-            if (hosted.InitialSweepDone) return;
-            if (hosted.TryMarkInitialSweepDone())
-            {
-                Diagnostics.AppDiagnostics.Write("Rail", "AppSessionReady",
-                    $"gpu={hosted.Session.GpuPresentationEnabled} apps={appCount}");
+            prewarmedAppCatalogVmId = id;
+            ConsoleBackend.PrewarmApps(id, saved.Username, saved.Password);
+        }
+    }
+
+    private void CancelBackgroundCatalogRefresh()
+    {
+        var previous = appBackgroundRefreshCts;
+        appBackgroundRefreshCts = null;
+        if (previous == null) return;
+        try { previous.Cancel(); } catch { }
+        previous.Dispose();
+    }
+
+    private void StartBackgroundCatalogRefresh(Guid targetVmId, long generation, ConsoleAppSessionCredentials.Credentials credentials)
+    {
+        CancelBackgroundCatalogRefresh();
+        var refreshCts = CancellationTokenSource.CreateLinkedTokenSource(closingToken);
+        appBackgroundRefreshCts = refreshCts;
+        _ = RefreshCatalogInBackgroundAsync(targetVmId, generation, credentials, refreshCts);
+    }
+
+    private async Task RefreshCatalogInBackgroundAsync(
+        Guid targetVmId,
+        long generation,
+        ConsoleAppSessionCredentials.Credentials credentials,
+        CancellationTokenSource refreshCts)
+    {
+        try
+        {
+            var freshApps = await ConsoleBackend.ListAppsAsync(
+                targetVmId, credentials.Username, credentials.Password, refreshCts.Token, names: null);
+            if (closing || refreshCts.IsCancellationRequested || vm.Id != targetVmId ||
+                generation != appSessionGeneration || !IsAppSession || powerState != VmState.Running)
                 return;
-            }
-            if (Environment.TickCount64 >= deadline)
-            {
-                Diagnostics.AppDiagnostics.Write("Rail", "AppSessionReadyTimeout",
-                    $"ready={hosted.Session.IsReady} login={hosted.LoginCompletedAt != null}");
+            UpdateAppsInPlace(freshApps);
+        }
+        catch (OperationCanceledException) when (refreshCts.IsCancellationRequested || closing) { }
+        catch (UnauthorizedAccessException)
+        {
+            if (closing || refreshCts.IsCancellationRequested || vm.Id != targetVmId ||
+                generation != appSessionGeneration || !IsAppSession)
                 return;
-            }
-            try { await Task.Delay(50, token); }
-            catch (OperationCanceledException) { return; }
+            appSignInRejected = true;
+            if (!appSignInConfirmed)
+                await StopAppSessionWatchAsync(keepLauncher: true, releaseCatalogSession: true);
+            Notify(L10n.Get("Console_AppSessionSignInHint"));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Diagnostics.AppDiagnostics.Write("Rail", "BackgroundCatalogRefreshFailed", $"error={ex.GetType().Name}");
+        }
+        finally
+        {
+            if (ReferenceEquals(appBackgroundRefreshCts, refreshCts))
+                appBackgroundRefreshCts = null;
+            refreshCts.Dispose();
         }
     }
 
@@ -438,7 +524,7 @@ public sealed partial class ConsoleWindow
             AppSessions.DetachOwner(current.VmId, this, stopIfNoUserWindows: true);
     }
 
-    private void CancelAppSessionWatchImmediate()
+    private void CancelAppSessionWatchImmediate(bool releaseCatalogSession = true)
     {
 #if DEBUG
         appLaunchQueue.Clear();
@@ -448,7 +534,9 @@ public sealed partial class ConsoleWindow
         appSessionLaunching = false;
         appDelayReported = false;
         hostedAppSession = null;
-        AppSessions.StopImmediate(vm.Id, releaseCatalogSession: true);
+        if (releaseCatalogSession)
+            prewarmedAppCatalogVmId = Guid.Empty;
+        AppSessions.StopImmediate(vm.Id, releaseCatalogSession);
     }
 
     private async Task StopAppSessionWatchAsync(bool keepLauncher = false, bool releaseCatalogSession = true)
@@ -459,6 +547,8 @@ public sealed partial class ConsoleWindow
         if (!keepLauncher) ClearLauncher();
         appDelayReported = false;
         hostedAppSession = null;
+        if (releaseCatalogSession)
+            prewarmedAppCatalogVmId = Guid.Empty;
         await AppSessions.StopAsync(vm.Id, releaseCatalogSession);
     }
 }
