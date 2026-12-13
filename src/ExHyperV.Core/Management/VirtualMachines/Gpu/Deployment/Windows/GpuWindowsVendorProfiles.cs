@@ -685,15 +685,6 @@ internal sealed class QualcommWindowsGpuProfile : IGpuWindowsVendorProfile
 
     public GpuWindowsVendorPlan BuildVendorPlan(GpuDriverPackagePlan packagePlan, GpuWindowsHostSnapshot hostSnapshot)
     {
-        // The silicon-audited 8380 encoder family exports a class factory but failed IMFTransform
-        // creation on GPU-P (E_FAIL). Suppress only primary-package encoder-only 8380 transforms
-        // across driver versions without preemptively blocking unaudited future Qualcomm SoCs.
-        var mfts = hostSnapshot.MftSpecs.Where(m => !(
-            m.IsEncoder && !m.IsDecoder &&
-            m.PackageName.Equals(packagePlan.PrimaryPackageName, StringComparison.OrdinalIgnoreCase) &&
-            System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(
-                "qcvidenc*mft*8380.dll", Path.GetFileName(m.PackageRelativeDllPath), ignoreCase: true))).ToArray();
-
         // The native ICDs are already discoverable through WDDM. Appx supplies the mapped
         // runtimes independently in each view. Neither source needs a synthetic global ICD.
         return new(
@@ -702,7 +693,7 @@ internal sealed class QualcommWindowsGpuProfile : IGpuWindowsVendorProfile
             GpuDriverPromotionBuilder.GetVendorPromotions(packagePlan),
             NvidiaServiceSpec: null,
             IntelRuntimeSpec: null,
-            mfts,
+            hostSnapshot.MftSpecs,
             hostSnapshot.VulkanSpecs,
             hostSnapshot.OpenClSpecs,
             NvidiaNgxSpec: null,

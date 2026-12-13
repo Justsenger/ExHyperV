@@ -1467,7 +1467,7 @@ public sealed class WindowsGpuPvCustomizationTests
     }
 
     [TestMethod]
-    public void QualcommProfile_FiltersAuditedEncodersAndPreservesBothGuestHives()
+    public void QualcommProfile_RegistersBothGuestViewsAndPrefersHardwareAvc()
     {
         var package = AdrenoPlan(Path.GetTempPath());
         var profile = new QualcommWindowsGpuProfile();
@@ -1489,9 +1489,9 @@ public sealed class WindowsGpuPvCustomizationTests
             }
         }
         var snapshot = GpuWindowsHostSnapshot.Empty with { MftSpecs = mfts };
-        var limited = profile.BuildVendorPlan(package, snapshot);
-        Assert.AreEqual(0, limited.MftSpecs.Count);
-        // A newer 8380 package (different hash/version, no version hardcoding) still filters audited 8380 encoders.
+        var adreno = profile.BuildVendorPlan(package, snapshot);
+        CollectionAssert.AreEquivalent(mfts, adreno.MftSpecs.ToArray());
+        // Driver updates and nested DLL paths must not change the registration policy.
         const string updated8380 = "qcdx8380.inf_arm64_abcdef0123456789";
         GpuMftRegistrationSpec EncoderFor(string pkg, string dll) => new(GpuRegistryView.Native64, mfts[0].Clsid, "Encoder",
             pkg, dll, $@"C:\Windows\System32\HostDriverStore\FileRepository\{pkg}\{dll}",
@@ -1501,7 +1501,7 @@ public sealed class WindowsGpuPvCustomizationTests
         var other8380Encoder = EncoderFor(updated8380, "otherencoder.dll");
         var updated8380Plan = profile.BuildVendorPlan(AdrenoPlan(package.HostFileRepository, updated8380),
             snapshot with { MftSpecs = [updated8380Encoder, other8380Encoder, mfts[0]] });
-        CollectionAssert.AreEquivalent(new[] { other8380Encoder, mfts[0] }, updated8380Plan.MftSpecs.ToArray());
+        CollectionAssert.AreEquivalent(new[] { updated8380Encoder, other8380Encoder, mfts[0] }, updated8380Plan.MftSpecs.ToArray());
 
         // An unaudited future SoC package (purwa) is NOT preemptively suppressed.
         const string unauditedPurwa = "qcdxpurwa.inf_arm64_1234567812345678";
@@ -1514,7 +1514,8 @@ public sealed class WindowsGpuPvCustomizationTests
         var decoder = new GpuMftRegistrationSpec(GpuRegistryView.Native64, "{23A4DB05-3465-4340-894B-58D98EF3D995}",
             "Decoder", AdrenoPackage, "other.dll", @"C:\driver\other.dll", PeBinaryArchitecture.Arm64, "Both", 4,
             null, null, null, [GpuWindowsHostCollector.VideoDecoderCategoryGuid], false, true);
-        Assert.AreSame(decoder, profile.BuildVendorPlan(package, snapshot with { MftSpecs = [.. mfts, decoder] }).MftSpecs.Single());
+        var withDecoder = profile.BuildVendorPlan(package, snapshot with { MftSpecs = [.. mfts, decoder] });
+        CollectionAssert.AreEquivalent(mfts.Append(decoder).ToArray(), withDecoder.MftSpecs.ToArray());
 
         var caps = new GuestWindowsCapabilities(GuestWindowsArchitecture.Arm64, true, true, true);
         var otherPackage = new GpuDriverPackagePlan
@@ -1525,7 +1526,23 @@ public sealed class WindowsGpuPvCustomizationTests
         var otherDecoder = new GpuMftRegistrationSpec(GpuRegistryView.Native64, decoder.Clsid, "Second adapter", "other",
             "decode.dll", @"C:\driver\decode.dll", PeBinaryArchitecture.Arm64, "Both", 4, null, null, null,
             [GpuWindowsHostCollector.VideoDecoderCategoryGuid], false, true);
-        var other = limited with { PackagePlan = otherPackage, VendorFileRules = [], MftSpecs = [otherDecoder] };
+        var other = adreno with { PackagePlan = otherPackage, VendorFileRules = [], MftSpecs = [otherDecoder] };
+        var single = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [adreno]);
+        bool hasAvc = GpuWindowsPlanMergerAndExecutor.HasHardwareAvcEncoderMft(single);
+        bool hasHevc = GpuWindowsPlanMergerAndExecutor.HasHardwareHevcEncoderMft(single);
+        Assert.IsTrue(hasAvc);
+        Assert.IsTrue(hasHevc);
+        var policy = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
+            new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
+                28000, 120, 4, GpuDriverVendor.Qualcomm, hasAvc,
+                HasHardwareHevcEncoderMft: hasHevc, HasUnsupportedHevcDisplayGpu: true));
+        Assert.IsTrue(policy.PreferHardwareAvcEncode);
+        Assert.IsFalse(policy.PreferHardwareHevcEncode);
+        Assert.IsFalse(policy.DisableSoftwareMftEncode);
+        var x86Only = adreno with { MftSpecs = mfts.Where(m => m.View == GpuRegistryView.Wow64X86).ToArray() };
+        Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.HasHardwareAvcEncoderMft(
+            GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [x86Only])));
+        const string unrelatedClsid = "{96E4B23E-20BD-4F23-982A-AC4C4BEFF05C}";
         var scratch = $@"Software\ExHyperV-Qualcomm-{Guid.NewGuid():N}";
         string kernel = $@"\REGISTRY\USER\{WindowsIdentity.GetCurrent().User!.Value}\{scratch}";
         try
@@ -1538,13 +1555,13 @@ public sealed class WindowsGpuPvCustomizationTests
             {
                 using var store = soft.CreateSubKey(prefix + @"Khronos\Vulkan\Drivers");
                 store.SetValue("existing.json", 1);
-                using var existing = soft.CreateSubKey(@"Classes\" + prefix + @"CLSID\" + mfts[2].Clsid);
+                using var existing = soft.CreateSubKey($@"Classes\{prefix}CLSID\{unrelatedClsid}");
                 existing.SetValue("", "Guest registration");
             }
-            foreach (var ordered in new[] { new[] { limited, other }, new[] { other, limited } })
+            foreach (var ordered in new[] { new[] { adreno, other }, new[] { other, adreno } })
             {
                 var merged = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, ordered);
-                Assert.AreSame(otherDecoder, merged.MftSpecs.Single());
+                CollectionAssert.AreEquivalent(mfts.Append(otherDecoder).ToArray(), merged.MftSpecs.ToArray());
                 Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(merged));
                 GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(sys, kernel + @"\SYSTEM", merged);
                 GpuWindowsPlanMergerAndExecutor.ApplySoftwareHivePlan(soft, kernel + @"\SOFTWARE", merged, false);
@@ -1555,11 +1572,16 @@ public sealed class WindowsGpuPvCustomizationTests
                 using var store = soft.OpenSubKey(prefix + @"Khronos\Vulkan\Drivers")!;
                 Assert.AreEqual(1, store.GetValue("existing.json"));
                 Assert.AreEqual(1, store.ValueCount);
-                Assert.IsNull(soft.OpenSubKey(@"Classes\" + prefix + @"CLSID\" + mfts[0].Clsid));
-                using var existing = soft.OpenSubKey(@"Classes\" + prefix + @"CLSID\" + mfts[2].Clsid)!;
+                var view = prefix.Length == 0 ? GpuRegistryView.Native64 : GpuRegistryView.Wow64X86;
+                foreach (var mft in mfts.Where(m => m.View == view))
+                {
+                    using var inproc = soft.OpenSubKey($@"Classes\{prefix}CLSID\{mft.Clsid}\InprocServer32");
+                    Assert.AreEqual(mft.GuestDllPath, inproc?.GetValue(""));
+                }
+                using var existing = soft.OpenSubKey($@"Classes\{prefix}CLSID\{unrelatedClsid}")!;
                 Assert.AreEqual("Guest registration", existing.GetValue(""));
                 using var hardware = soft.OpenSubKey(prefix + @"Microsoft\Windows Media Foundation\HardwareMFT");
-                Assert.IsNull(hardware?.GetValue("EnableEncoders"));
+                Assert.AreEqual(1, hardware?.GetValue("EnableEncoders"));
             }
         }
         finally { Registry.CurrentUser.DeleteSubKeyTree(scratch, false); }
@@ -3155,7 +3177,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 Assert.AreEqual(8, ws.GetValue("DWMFRAMEINTERVAL"));
             }
 
-            // Case 4: No usable HW AVC MFT (e.g. Qualcomm 8380 after profile filter) -> clears stale HW encode & HW-only H264Encoding keys,
+            // Case 4: No native HW AVC MFT registration -> clears stale HW encode & HW-only H264Encoding keys,
             // enables DisableSoftwareMFTEncode=1 (AvcSoftWareEncoder) while preserving full 4:4:4 clarity.
             using (var softUser = Registry.CurrentUser.CreateSubKey(scratch + @"\SOFTUSER"))
             using (var sysUser = Registry.CurrentUser.CreateSubKey(scratch + @"\SYSUSER"))
@@ -3627,8 +3649,7 @@ public sealed class WindowsGpuPvCustomizationTests
         if (liveHz.HasValue)
             Assert.IsTrue(liveHz.Value is >= Win32Api.MinValidDisplayRefreshRateHz and <= Win32Api.MaxValidDisplayRefreshRateHz, $"Unexpected liveHz={liveHz}");
 
-        // 7) Verify Surface Pro 11 (Qualcomm 8380, filtered encoder MFT -> HasHardwareAvcEncoderMft=false) 12-vCPU Win11 28000 recommendation
-        //    produces DisplayRefreshRate=120 with built-in AvcSoftWareEncoder fallback; when a usable HW AVC MFT exists, enables safe HW encode.
+        // 7) ARM64 without an AVC encoder registration uses software. A registered AVC encoder enables hardware preference.
         var surfaceRec = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
             new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
                 GuestBuildNumber: 28000,

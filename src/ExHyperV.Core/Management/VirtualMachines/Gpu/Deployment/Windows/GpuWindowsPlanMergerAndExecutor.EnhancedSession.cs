@@ -124,11 +124,11 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
 
     /// <summary>
     /// 结合宿主机显示器刷新率、目标虚拟机 vCPU 数量、来宾 Windows Build 号与可用硬件 AVC 编码器能力，
-    /// 推导跨系统、零厂商白名单的增强会话（RDP）策略参数。
+    /// 根据来宾版本、显示设备与编码器注册信息推导增强会话（RDP）策略。
     /// </summary>
     /// <remarks>
     /// 跨系统与实机压测及反汇编定位结论（Win10 19041、Win11 26300 x64 与 Win11 28000 ARM64，RTX 2060 / Iris Xe / Adreno X1-85）：
-    /// 1. 存在可用硬件 AVC 编码器 MFT（HasHardwareAvcEncoderMft=true，且已经过 VendorProfile 过滤已知故障编码 MFT）时，
+    /// 1. 合并计划包含原生硬件 AVC 编码器 MFT 注册时，优先硬编，来宾在会话中尝试初始化。
     ///    在 Win10 与 Win11 统一启用安全单路硬件编码组合：
     ///    - AVCHardwareEncodePreferred=1、bEnumerateHWBeforeSW=1、AVC444ModePreferred=1，配合 H264Encoding\DisableChroma=1，
     ///      规避 NVENC 单 MFT 复用 2 槽 LTR 双流（Luma+Chroma）触发的紫色宏块与残影，同时保留 AVC444 路径的 GPU D3D11 Shader 色彩转换（CSC），
@@ -138,7 +138,7 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
     ///    - Win10（Build &lt; 22000）配合 ApplySoftwareHivePlan 的通用 HasAdapterClassCategory 分类去重，消除旧版 MFTEnumEx 重复计数对 FindBestFitEncoder 的干扰。
     ///    - 严格删除 H264Encoding\DisableSoftwareMFTEncode（该键在 rdpcorets!AvcCompressor::InitializeHelper 中优先级高于 AVCHardwareEncodePreferred，
     ///      同时为 1 会覆盖硬件编码导致其失效）。
-    /// 2. 无可用硬件 AVC 编码器 MFT（如高通 Adreno 8380 已被过滤故障编码 MFT，或无硬编 MFT 的显卡）时，
+    /// 2. 合并计划中没有原生硬件 AVC 编码器 MFT 注册时，
     ///    关闭硬编（删除 AVCHardwareEncodePreferred）并清理硬编专属子键（DisableChroma、HwEnc444PerfThresholdinMilliSec、NumLowPerfConsecFramesForFallback），
     ///    以保留完整 4:4:4 软件画质，并在 GuestBuild &gt;= 17763 时写入 DisableSoftwareMFTEncode=1 切换至 rdpcorets.dll 内置 AvcSoftWareEncoder（mode=0）兜底。
     /// 3. ImageQuality=1（无损）在 Win10/Win11、软编/硬编下均不可用，永不自动写入，所有场景统一采用 ImageQuality=2（高画质）。
