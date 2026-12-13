@@ -844,7 +844,7 @@
     <value>目标虚拟机已不存在。</value>
   </data>
   <data name="Gpu_TemporaryDiskNotRestoredCallRetry" xml:space="preserve">
-    <value>临时磁盘资源尚未恢复，请调用 RetryCleanupAsync。</value>
+    <value>虚拟磁盘尚未卸载，请重试清理。</value>
   </data>
   <data name="Gpu_TemporaryDiskNotRestoredVerifyCleanup" xml:space="preserve">
     <value>临时磁盘资源尚未恢复，请核实后重试清理。</value>
@@ -901,7 +901,7 @@
     <value>虚拟机必须处于关闭状态。</value>
   </data>
   <data name="Gpu_VmMustBeOffForDiskRestore" xml:space="preserve">
-    <value>恢复磁盘前需要虚拟机保持关闭，Core 未自动关机。</value>
+    <value>请先关闭虚拟机，再恢复磁盘。</value>
   </data>
   <data name="Gpu_VmMustBeOffForPartitionScan" xml:space="preserve">
     <value>扫描分区前必须关闭虚拟机。</value>

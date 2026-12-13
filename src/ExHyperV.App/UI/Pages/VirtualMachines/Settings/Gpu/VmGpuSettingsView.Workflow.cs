@@ -163,13 +163,6 @@ public sealed partial class VmGpuSettingsView
         if (!suppressCleanCancelNotice
             && (value.State is GpuDeploymentState.Failed or GpuDeploymentState.CleanupRequired or GpuDeploymentState.Cancelled || hasErrors))
         {
-            string title = value.State switch
-            {
-                GpuDeploymentState.Failed => L10n.Get("Gpu_DeploymentFailed"),
-                GpuDeploymentState.CleanupRequired => value.OutcomeUnknown ? L10n.Get("Gpu_OutcomeUnknown") : L10n.Get("Gpu_CleanupRequired"),
-                GpuDeploymentState.Cancelled => L10n.Get("Gpu_DeploymentCancelled"),
-                _ => L10n.Get("Gpu_StatusNotice")
-            };
             var severity = value.State switch
             {
                 GpuDeploymentState.Failed or GpuDeploymentState.CleanupRequired => InfoBarSeverity.Error,
@@ -178,12 +171,11 @@ public sealed partial class VmGpuSettingsView
             };
             var rawErrors = new[] { value.Error, value.CleanupError }.Where(text => !string.IsNullOrWhiteSpace(text)).Distinct().ToArray();
             var presentedErrors = rawErrors.Select(text => CoreMessageResolver.PresentRaw(text)).ToArray();
-            string summaryText = presentedErrors.Length > 0
-                ? L10n.Format("Common_LabeledValue", title, string.Join(" ", presentedErrors.Select(p => p.Summary).Distinct()))
-                : title;
+            string rawDetail = string.Join("\n", rawErrors);
             string? detailText = presentedErrors.Length > 0
-                ? L10n.Format("Common_LabeledValue", title, string.Join("\n", presentedErrors.Select(p => p.Detail).Distinct()))
+                ? string.Join("\n", presentedErrors.Select(p => p.Detail).Distinct())
                 : null;
+            string summaryText = CoreMessageResolver.ResolveGpuDeployFailureSummary(value, rawDetail);
             Notice(summaryText, severity, detailText);
         }
 
@@ -201,7 +193,7 @@ public sealed partial class VmGpuSettingsView
 
         string structureSignature = string.Join("|", value.Steps.Select(s =>
             $"{s.Type}:{s.Name}:{s.Status}:{value.IsDriverSkipped}"))
-            + $"#state={value.State}#prog={showActiveProgress}#dec={value.PendingDecision?.Id}:{value.PendingDecision?.Kind}:{value.PendingDecision?.Message}#cmd={!string.IsNullOrWhiteSpace(value.GuestSetupCommand)}#berr={value.BundleError}";
+            + $"#state={value.State}#prog={showActiveProgress}#dec={value.PendingDecision?.Id}:{value.PendingDecision?.Kind}:{value.PendingDecision?.AllowFullRepositoryFallback}:{value.PendingDecision?.AllowSkipDriver}:{value.PendingDecision?.Message}#cmd={!string.IsNullOrWhiteSpace(value.GuestSetupCommand)}#berr={value.BundleError}";
 
         if (string.Equals(structureSignature, renderedStructureSignature, StringComparison.Ordinal))
         {
@@ -338,7 +330,9 @@ public sealed partial class VmGpuSettingsView
             stepsPanel.Children.Add(taskCard);
 
             bool attachInlineDecision = isActive && value.State == GpuDeploymentState.WaitingForDecision && value.PendingDecision != null
-                && ((step.Type == GpuDeploymentStepKind.Driver && value.PendingDecision.Kind == GpuDecisionKind.SelectPartition)
+                && ((step.Type == GpuDeploymentStepKind.Driver
+                        && (value.PendingDecision.Kind == GpuDecisionKind.SelectPartition
+                            || (value.PendingDecision.Kind == GpuDecisionKind.DriverFallback && value.PendingDecision.AllowFullRepositoryFallback)))
                     || (step.Type == GpuDeploymentStepKind.SelectBundle && value.PendingDecision.Kind == GpuDecisionKind.SelectLinuxBundle));
             if (attachInlineDecision)
             {
@@ -350,7 +344,8 @@ public sealed partial class VmGpuSettingsView
         }
 
         if (value.State == GpuDeploymentState.WaitingForDecision && value.PendingDecision != null && !placedDecisionCard
-            && value.PendingDecision.Kind is GpuDecisionKind.SelectPartition or GpuDecisionKind.SelectLinuxBundle)
+            && (value.PendingDecision.Kind is GpuDecisionKind.SelectPartition or GpuDecisionKind.SelectLinuxBundle
+                || (value.PendingDecision.Kind == GpuDecisionKind.DriverFallback && value.PendingDecision.AllowFullRepositoryFallback)))
         {
             var (decisionCard, decisionActions) = BuildDecisionPanel(value.PendingDecision, value);
             fallbackDecisionPanel.Children.Add(decisionCard);
@@ -742,6 +737,29 @@ public sealed partial class VmGpuSettingsView
                 GuestSetupCommand = "sudo mount -L GPUPV /mnt && sudo sh /mnt/setup"
             },
 
+            "vm-gpu-full-fallback" => new GpuDeploymentSnapshot(
+                sessionId, 1, GpuDeploymentState.WaitingForDecision,
+                Array.AsReadOnly(new[]
+                {
+                    new GpuDeploymentStep(GpuDeploymentStepKind.PowerCheck, stepPowerOff, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Optimization, stepOptimize, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Assign, stepAssign, "", GpuDeploymentStepStatus.Success),
+                    new GpuDeploymentStep(GpuDeploymentStepKind.Driver, stepInstallDrivers, "", GpuDeploymentStepStatus.Running)
+                }),
+                new GpuDecisionRequest(
+                    reqId,
+                    GpuDecisionKind.DriverFallback,
+                    stepInstallDrivers,
+                    ExHyperV.Properties.Resources.Gpu_ConfirmFullDriverFallback,
+                    Array.Empty<GpuDeploymentPartition>())
+                {
+                    AllowFullRepositoryFallback = true,
+                    AllowSkipDriver = true,
+                    FallbackReasonCode = "DEPENDENCY_AMBIGUOUS"
+                },
+                Array.AsReadOnly(new[] { GpuDeploymentAction.SubmitDecision, GpuDeploymentAction.Cancel }),
+                true, true),
+
             "vm-gpu-failed" => new GpuDeploymentSnapshot(
                 sessionId, 1, GpuDeploymentState.Failed,
                 Array.AsReadOnly(new[]
@@ -773,13 +791,15 @@ public sealed partial class VmGpuSettingsView
         snapshot = previewSnapshot;
         if (previewSnapshot.State == GpuDeploymentState.Failed)
         {
-            var errors = new[] { previewSnapshot.Error, previewSnapshot.CleanupError }
+            var rawErrors = new[] { previewSnapshot.Error, previewSnapshot.CleanupError }
                 .Where(text => !string.IsNullOrWhiteSpace(text))
-                .Select(text => CoreMessageResolver.PresentRaw(text).Summary)
                 .Distinct()
                 .ToArray();
-            string title = L10n.Get("Gpu_DeploymentFailed");
-            Notice(errors.Length > 0 ? L10n.Format("Common_LabeledValue", title, string.Join(" ", errors)) : title, InfoBarSeverity.Error);
+            string rawDetail = string.Join("\n", rawErrors);
+            string? detailText = rawErrors.Length > 0
+                ? string.Join("\n", rawErrors.Select(text => CoreMessageResolver.PresentRaw(text).Detail).Distinct())
+                : null;
+            Notice(CoreMessageResolver.ResolveGpuDeployFailureSummary(previewSnapshot, rawDetail), InfoBarSeverity.Error, detailText);
         }
         RenderTaskSteps(previewSnapshot);
         RefreshActions();

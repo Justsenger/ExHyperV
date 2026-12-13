@@ -32,6 +32,7 @@ public sealed partial class GpuDeploymentSession
     private string? error, cleanupError;
     private string? retainedDiskCleanupError;
     private bool isDriverSkipped;
+    private bool pendingFullRepositoryFallback;
     private bool outcomeUnknown;
     private bool assignmentNeedsReconciliation;
     private int? stepProgressPercent;
@@ -183,6 +184,7 @@ public sealed partial class GpuDeploymentSession
                         }
                         break;
                     case GpuPartitionSelection choice:
+                        pendingFullRepositoryFallback = false;
                         selected = ClonePartition(partitions[choice.PartitionId]);
                         if (selected.OsType == OperatingSystemType.Linux)
                             EnterLinuxBundleSelection();
@@ -194,13 +196,25 @@ public sealed partial class GpuDeploymentSession
                         break;
                     case GpuDriverFallbackSelection fallback:
                         await VerifyTargetAsync();
-                        if (fallback.Action != GpuDriverFallbackAction.SkipDriver)
+                        if (fallback.Action == GpuDriverFallbackAction.FullRepositoryFallback)
+                        {
+                            pendingFullRepositoryFallback = true;
+                            await ExecuteWindowsDriverSyncAsync();
+                        }
+                        else if (fallback.Action == GpuDriverFallbackAction.SkipDriver)
+                        {
+                            pendingFullRepositoryFallback = false;
+                            isDriverSkipped = true;
+                            selected = null;
+                            CompleteDrivers(R.Msg_Gpu_DriverSkipped);
+                        }
+                        else
+                        {
                             throw new ArgumentException(R.Gpu_DecisionExpired);
-                        isDriverSkipped = true;
-                        selected = null;
-                        CompleteDrivers(R.Msg_Gpu_DriverSkipped);
+                        }
                         break;
                     case GpuBackToPartitions:
+                        pendingFullRepositoryFallback = false;
                         HandleBackToPartitions();
                         break;
                 }
@@ -503,17 +517,37 @@ public sealed partial class GpuDeploymentSession
         }
         await VerifyPartitionAsync();
         cancellation.Token.ThrowIfCancellationRequested();
-        var synced = await backend.SyncWindowsAsync(selected!, DriverProgress);
+        var synced = await backend.SyncWindowsExAsync(selected!, DriverProgress, pendingFullRepositoryFallback);
         if (!synced.Success)
         {
+            if (synced.RequiresFullFallback && !pendingFullRepositoryFallback)
+            {
+                Ask(
+                    GpuDecisionKind.DriverFallback,
+                    R.Task_Gpu_Driver,
+                    backend.IsNpuOnly ? R.Gpu_ConfirmFullDriverFallbackNpu : R.Gpu_ConfirmFullDriverFallback,
+                    canGoBack: false,
+                    allowFullRepositoryFallback: true,
+                    allowSkipDriver: mode != GpuDeploymentMode.UpdateDrivers,
+                    fallbackReasonCode: synced.FallbackReasonCode);
+                return;
+            }
             if (IsPartitionFallbackReason(synced.Message))
             {
+                pendingFullRepositoryFallback = false;
                 selected = null;
-                Ask(GpuDecisionKind.DriverFallback, R.Task_Gpu_Driver, synced.Message!, canGoBack: partitions.Count > 1);
+                Ask(
+                    GpuDecisionKind.DriverFallback,
+                    R.Task_Gpu_Driver,
+                    synced.Message!,
+                    canGoBack: partitions.Count > 1,
+                    allowFullRepositoryFallback: false,
+                    allowSkipDriver: mode != GpuDeploymentMode.UpdateDrivers);
                 return;
             }
             throw new InvalidOperationException(synced.Message);
         }
+        pendingFullRepositoryFallback = false;
         await backend.RecordGuestDriverVersionsAsync();
         CompleteDrivers(R.Msg_Gpu_DriverOk);
     }
@@ -653,9 +687,16 @@ public sealed partial class GpuDeploymentSession
                     throw new ArgumentException(R.Error_Gpu_LinuxInvalidBundleDecision);
             }
         }
-        if (decision is GpuDriverFallbackSelection fallback && !Enum.IsDefined(fallback.Action))
+        if (decision is GpuDriverFallbackSelection fallback)
         {
-            throw new ArgumentException(R.Gpu_DecisionExpired);
+            if (!Enum.IsDefined(fallback.Action))
+                throw new ArgumentException(R.Gpu_DecisionExpired);
+            if (fallback.Action == GpuDriverFallbackAction.FullRepositoryFallback && !pending.AllowFullRepositoryFallback)
+                throw new InvalidOperationException(R.Gpu_DecisionExpired);
+            if (fallback.Action == GpuDriverFallbackAction.SkipDriver
+                && pending.Kind == GpuDecisionKind.DriverFallback
+                && !pending.AllowSkipDriver)
+                throw new InvalidOperationException(R.Gpu_DecisionExpired);
         }
     }
 
@@ -671,13 +712,25 @@ public sealed partial class GpuDeploymentSession
         return parts.Length > 0 && parts.All(part => message.Contains(part, StringComparison.OrdinalIgnoreCase));
     }
 
-    private void Ask(GpuDecisionKind kind, string title, string message, bool canGoBack = false)
+    private void Ask(
+        GpuDecisionKind kind,
+        string title,
+        string message,
+        bool canGoBack = false,
+        bool allowFullRepositoryFallback = false,
+        bool allowSkipDriver = true,
+        string? fallbackReasonCode = null)
     {
         cancellation.Token.ThrowIfCancellationRequested();
         var options = Array.AsReadOnly(partitions.Select(p => new GpuDeploymentPartition(p.Key, p.Value.PartitionNumber,
             p.Value.SizeInBytes, p.Value.OsType, p.Value.TypeDescription, p.Value.DiskPath, p.Value.DiskDisplayName,
             p.Value.IsPhysicalDisk, p.Value.IsBitLocker)).ToArray());
-        pending = new(Guid.NewGuid(), kind, title, message, options, canGoBack);
+        pending = new(Guid.NewGuid(), kind, title, message, options, canGoBack)
+        {
+            AllowFullRepositoryFallback = allowFullRepositoryFallback,
+            AllowSkipDriver = allowSkipDriver,
+            FallbackReasonCode = fallbackReasonCode
+        };
         state = GpuDeploymentState.WaitingForDecision;
         if (kind == GpuDecisionKind.SelectPartition)
             steps[index] = steps[index] with { Name = R.Task_Gpu_SelectPartition };
@@ -833,6 +886,11 @@ internal interface IGpuDeploymentBackend
     Task<bool> RemoveAsync(string adapterId);
     Task<List<DiskPartitionInfo>> GetPartitionsAsync();
     Task<(bool Success, string Message)> SyncWindowsAsync(DiskPartitionInfo partition, Action<string> log);
+    async Task<GpuWindowsSyncOutcome> SyncWindowsExAsync(DiskPartitionInfo partition, Action<string> log, bool allowFullRepositoryFallback)
+    {
+        var (ok, message) = await SyncWindowsAsync(partition, log);
+        return new(ok, message);
+    }
     Task RecordGuestDriverVersionsAsync() => Task.CompletedTask;
     string? GetPrimaryDriverVersion() => null;
     Task<string> DownloadLinuxBundleAsync(Action<int, string> progress, CancellationToken cancellationToken)
@@ -842,6 +900,12 @@ internal interface IGpuDeploymentBackend
     Task MountLinuxIsoAsync(string isoPath, CancellationToken cancellationToken)
         => throw new NotSupportedException();
 }
+
+internal readonly record struct GpuWindowsSyncOutcome(
+    bool Success,
+    string Message,
+    bool RequiresFullFallback = false,
+    string? FallbackReasonCode = null);
 
 internal sealed class GpuDeploymentCleanupException(string message) : Exception(message);
 
@@ -979,15 +1043,23 @@ internal sealed class NativeGpuDeploymentBackend(
         return result.Partitions.ToList();
     });
 
-    public Task<(bool Success, string Message)> SyncWindowsAsync(DiskPartitionInfo partition, Action<string> log) => recovery.RunAsync("WindowsDrivers", async () =>
+    public async Task<(bool Success, string Message)> SyncWindowsAsync(DiskPartitionInfo partition, Action<string> log)
+    {
+        var outcome = await SyncWindowsExAsync(partition, log, allowFullRepositoryFallback: false);
+        return (outcome.Success, outcome.Message);
+    }
+
+    public Task<GpuWindowsSyncOutcome> SyncWindowsExAsync(DiskPartitionInfo partition, Action<string> log, bool allowFullRepositoryFallback) => recovery.RunAsync("WindowsDrivers", async () =>
     {
         var flow = mode == GpuDeploymentMode.UpdateDrivers
             ? ExHyperV.Extensions.GpuQuotaFlow.Update
             : ExHyperV.Extensions.GpuQuotaFlow.Install;
-        var result = await gpu.SyncWindowsDriversCoreAsync(vmId, selectedGpus, partition, log, quotaFlow: flow);
+        var result = await gpu.SyncWindowsDriversCoreAsync(vmId, selectedGpus, partition, log, quotaFlow: flow, allowFullRepositoryFallback: allowFullRepositoryFallback);
         OperationOutcomeUnknownException.ThrowIfUnknown(result);
         if (result.ErrorKind == ApiErrorKind.CleanupRequired) throw new GpuDeploymentCleanupException(result.Error);
-        return (result.Success, result.Error);
+        if (!result.Success && result.Exception is VmGpuService.GpuDriverFullFallbackRequiredException fallbackEx)
+            return new GpuWindowsSyncOutcome(false, fallbackEx.Message, RequiresFullFallback: true, FallbackReasonCode: fallbackEx.ReasonCode);
+        return new GpuWindowsSyncOutcome(result.Success, result.Error);
     });
 
     public Task RecordGuestDriverVersionsAsync() => recovery.RunAsync("GpuDriverVersions", async () =>

@@ -2743,8 +2743,7 @@ Page kept open so you can return after reviewing</value>
     <value>Host NPU not found, unable to verify the driver version to sync</value>
   </data>
   <data name="Gpu_RemovalUnknown" xml:space="preserve">
-    <value>The final outcome of the removal is unconfirmed and will not be retried automatically. Verify the underlying operation first.
-</value>
+    <value>Unable to confirm whether removal succeeded, refresh to check</value>
   </data>
   <data name="Gpu_RefreshAssignmentsFailed" xml:space="preserve">
     <value>Failed to refresh assignment list: {0}</value>
@@ -2828,10 +2827,46 @@ Page kept open so you can return after reviewing</value>
     <value>Deployment failed</value>
   </data>
   <data name="Gpu_OutcomeUnknown" xml:space="preserve">
-    <value>Previous operation outcome unconfirmed</value>
+    <value>Unable to confirm whether the operation succeeded, refresh to check</value>
   </data>
   <data name="Gpu_CleanupRequired" xml:space="preserve">
-    <value>Resources still require cleanup</value>
+    <value>Some temporary files were not cleaned up</value>
+  </data>
+  <data name="Gpu_Err_RepoMissing" xml:space="preserve">
+    <value>Host driver folder not found, unable to install</value>
+  </data>
+  <data name="Gpu_Err_RepoAbnormal" xml:space="preserve">
+    <value>Host driver folder is abnormal, installation stopped</value>
+  </data>
+  <data name="Gpu_Err_PrimaryDriverMissing" xml:space="preserve">
+    <value>Host driver for this GPU was not found, reinstall the host driver first</value>
+  </data>
+  <data name="Gpu_Err_VmDiskFull" xml:space="preserve">
+    <value>Not enough space on the VM disk to install drivers</value>
+  </data>
+  <data name="Gpu_Err_DriverWriteFailed" xml:space="preserve">
+    <value>Failed to write driver files</value>
+  </data>
+  <data name="Gpu_Err_PartitionInvalid" xml:space="preserve">
+    <value>The selected partition is no longer valid, please try again</value>
+  </data>
+  <data name="Gpu_Err_NoSystemPartition" xml:space="preserve">
+    <value>No usable system partition found</value>
+  </data>
+  <data name="Gpu_Err_LinuxDownloadFailed" xml:space="preserve">
+    <value>Failed to download the driver bundle</value>
+  </data>
+  <data name="Gpu_Err_LinuxVerifyFailed" xml:space="preserve">
+    <value>Driver bundle verification failed</value>
+  </data>
+  <data name="Gpu_Err_LinuxSynthFailed" xml:space="preserve">
+    <value>Failed to build the driver disc</value>
+  </data>
+  <data name="Gpu_Err_LinuxMountFailed" xml:space="preserve">
+    <value>Failed to mount the driver disc</value>
+  </data>
+  <data name="Gpu_Err_DriverInstallFailed" xml:space="preserve">
+    <value>Driver installation failed</value>
   </data>
   <data name="Gpu_DeploymentCancelled" xml:space="preserve">
     <value>Deployment canceled</value>
@@ -2843,10 +2878,10 @@ Page kept open so you can return after reviewing</value>
     <value>Skipped</value>
   </data>
   <data name="Gpu_UnfinishedDeployment" xml:space="preserve">
-    <value>An existing GPU deployment still needs cleanup — resolve it first</value>
+    <value>Some temporary files from the previous setup were not cleaned up. Retry cleanup first.</value>
   </data>
   <data name="Gpu_CleanupPending" xml:space="preserve">
-    <value>GPU deployment cleanup pending</value>
+    <value>Some temporary files were not cleaned up</value>
   </data>
   <data name="Net_InvalidVlanId" xml:space="preserve">
     <value>VLAN ID must be an integer between 1 and 4094</value>

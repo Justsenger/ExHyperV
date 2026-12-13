@@ -203,6 +203,7 @@ internal static partial class DebugUiSnapshot
         "vm-gpu-bundle-online",
         "vm-gpu-bundle-local",
         "vm-gpu-linux-done",
+        "vm-gpu-full-fallback",
         "vm-gpu-failed",
 
         // 6. VM Devices: Storage (11 stages)

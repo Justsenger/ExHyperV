@@ -501,6 +501,68 @@ internal static class GpuWorkflowChecks
         var mountStep = linuxMetaResult.Steps.Single(s => s.Type == GpuDeploymentStepKind.MountIso);
         check(linuxMetaResult.State == GpuDeploymentState.Failed && mountStep.Status == GpuDeploymentStepStatus.Failed,
             "Linux metadata write failure marks MountIso step Failed rather than Success");
+
+        // Plan B: Tier-2 closure blocker pauses for explicit confirmation and retries with full fallback on acceptance.
+        var fullFallbackBackend = new Backend { RequireFullFallback = true };
+        var fullFallbackSession = new GpuDeploymentSession(fullFallbackBackend);
+        var fullFallbackWait = await fullFallbackSession.StartAsync();
+        check(fullFallbackWait.State == GpuDeploymentState.WaitingForDecision
+            && fullFallbackWait.PendingDecision?.Kind == GpuDecisionKind.DriverFallback
+            && fullFallbackWait.PendingDecision.AllowFullRepositoryFallback
+            && fullFallbackWait.PendingDecision.AllowSkipDriver
+            && !fullFallbackWait.PendingDecision.CanGoBack
+            && fullFallbackWait.PendingDecision.FallbackReasonCode == "DEPENDENCY_AMBIGUOUS"
+            && fullFallbackWait.PendingDecision.Message == R.Gpu_ConfirmFullDriverFallback
+            && fullFallbackBackend.Removed.Count == 0,
+            "Tier-2 closure blocker pauses in DriverFallback with AllowFullRepositoryFallback and AllowSkipDriver");
+        var fullFallbackDone = await fullFallbackSession.SubmitDecisionAsync(
+            new GpuDriverFallbackSelection(fullFallbackWait.PendingDecision!.Id, GpuDriverFallbackAction.FullRepositoryFallback));
+        check(fullFallbackDone.State == GpuDeploymentState.Completed
+            && fullFallbackBackend.WindowsFullFallbackCalls == 1
+            && fullFallbackBackend.MetadataRecordedCount == 1,
+            "Confirming FullRepositoryFallback retries Windows driver sync with full fallback and completes");
+
+        // Plan B: UpdateDrivers hides SkipDriver and rejects it while allowing FullRepositoryFallback.
+        var updateFallbackBackend = new Backend { RequireFullFallback = true };
+        var updateFallbackSession = new GpuDeploymentSession(updateFallbackBackend, GpuDeploymentMode.UpdateDrivers);
+        var updateFallbackWait = await updateFallbackSession.StartAsync();
+        check(updateFallbackWait.State == GpuDeploymentState.WaitingForDecision
+            && updateFallbackWait.PendingDecision?.Kind == GpuDecisionKind.DriverFallback
+            && updateFallbackWait.PendingDecision.AllowFullRepositoryFallback
+            && !updateFallbackWait.PendingDecision.AllowSkipDriver,
+            "UpdateDrivers full fallback exposes Continue without AllowSkipDriver");
+        check(await Rejected(() => updateFallbackSession.SubmitDecisionAsync(
+                new GpuDriverFallbackSelection(updateFallbackWait.PendingDecision!.Id, GpuDriverFallbackAction.SkipDriver))),
+            "UpdateDrivers rejects SkipDriver when AllowSkipDriver is false");
+        var updateFallbackDone = await updateFallbackSession.SubmitDecisionAsync(
+            new GpuDriverFallbackSelection(updateFallbackWait.PendingDecision!.Id, GpuDriverFallbackAction.FullRepositoryFallback));
+        check(updateFallbackDone.State == GpuDeploymentState.Completed && updateFallbackBackend.WindowsFullFallbackCalls == 1,
+            "UpdateDrivers completes after confirming FullRepositoryFallback");
+
+        // Plan B: BitLocker fallback rejects FullRepositoryFallback because AllowFullRepositoryFallback is false.
+        var bitLockerRejectFull = new Backend { BitLockerAtSync = true };
+        var bitLockerRejectSession = new GpuDeploymentSession(bitLockerRejectFull);
+        var bitLockerWait = await bitLockerRejectSession.StartAsync();
+        check(bitLockerWait.PendingDecision?.Kind == GpuDecisionKind.DriverFallback
+            && !bitLockerWait.PendingDecision.AllowFullRepositoryFallback,
+            "Mount-time BitLocker fallback does not allow FullRepositoryFallback");
+        check(await Rejected(() => bitLockerRejectSession.SubmitDecisionAsync(
+                new GpuDriverFallbackSelection(bitLockerWait.PendingDecision!.Id, GpuDriverFallbackAction.FullRepositoryFallback))),
+            "Submitting FullRepositoryFallback on BitLocker DriverFallback is rejected");
+        await bitLockerRejectSession.CancelAsync();
+
+        // Plan B: VM restarted while waiting for full-fallback confirmation still preserves full fallback after renewed power-off.
+        var powerRaceFallback = new Backend { RequireFullFallback = true };
+        var powerRaceSession = new GpuDeploymentSession(powerRaceFallback);
+        var powerRaceWait = await powerRaceSession.StartAsync();
+        powerRaceFallback.Off = false;
+        var powerRacePrompt = await powerRaceSession.SubmitDecisionAsync(
+            new GpuDriverFallbackSelection(powerRaceWait.PendingDecision!.Id, GpuDriverFallbackAction.FullRepositoryFallback));
+        check(powerRacePrompt.PendingDecision?.Kind == GpuDecisionKind.PowerOff,
+            "Accepting FullRepositoryFallback on a restarted VM re-prompts PowerOff first");
+        var powerRaceDone = await Yes(powerRaceSession);
+        check(powerRaceDone.State == GpuDeploymentState.Completed && powerRaceFallback.WindowsFullFallbackCalls == 1,
+            "Renewed power-off consent preserves approved FullRepositoryFallback");
     }
 
     internal sealed class Backend : IGpuDeploymentBackend
@@ -511,7 +573,8 @@ internal static class GpuWorkflowChecks
         public int FailAssignAtIndex { get; set; } = -1;
         public int UnidentifiedAssignmentAtIndex { get; set; } = -1;
         public int MetadataRecordedCount { get; private set; }
-        public bool FailDrivers, FailRecordMetadata, MultiplePartitions, IncludeEfiPartition, UnidentifiedAssignment, TargetChanged, FailRemoval, BitLocker, BitLockerAtSync, InvalidSystemPartAtSync;
+        public bool FailDrivers, FailRecordMetadata, MultiplePartitions, IncludeEfiPartition, UnidentifiedAssignment, TargetChanged, FailRemoval, BitLocker, BitLockerAtSync, InvalidSystemPartAtSync, RequireFullFallback;
+        public int WindowsFullFallbackCalls { get; private set; }
         public bool FailNextBundleOnce;
         public bool ExtraWindowsPartition { get; set; } = true;
         public bool ConcurrentAssignment, FailAssignmentBeforeCreation, FailAssignmentAfterCreation, ThrowAssignment;
@@ -581,11 +644,19 @@ internal static class GpuWorkflowChecks
         }
         public async Task<(bool Success, string Message)> SyncWindowsAsync(DiskPartitionInfo partition, Action<string> log)
         {
+            var outcome = await SyncWindowsExAsync(partition, log, allowFullRepositoryFallback: false);
+            return (outcome.Success, outcome.Message);
+        }
+        public async Task<GpuWindowsSyncOutcome> SyncWindowsExAsync(DiskPartitionInfo partition, Action<string> log, bool allowFullRepositoryFallback)
+        {
             Calls.Add("Windows");
+            if (allowFullRepositoryFallback) WindowsFullFallbackCalls++;
             if (WindowsPause != null) await WindowsPause();
-            if (BitLockerAtSync) return (false, R.Error_Gpu_BitLocker);
-            if (InvalidSystemPartAtSync) return (false, string.Format(R.Error_Gpu_InvalidSystemPart, @"Z:\"));
-            return (!FailDrivers, FailDrivers ? "failed" : "OK");
+            if (BitLockerAtSync) return new(false, R.Error_Gpu_BitLocker);
+            if (InvalidSystemPartAtSync) return new(false, string.Format(R.Error_Gpu_InvalidSystemPart, @"Z:\"));
+            if (RequireFullFallback && !allowFullRepositoryFallback)
+                return new(false, "[GPU DriverStore] DEPENDENCY_AMBIGUOUS: ambiguous", RequiresFullFallback: true, FallbackReasonCode: "DEPENDENCY_AMBIGUOUS");
+            return new(!FailDrivers, FailDrivers ? "failed" : "OK");
         }
         public Task RecordGuestDriverVersionsAsync()
         {

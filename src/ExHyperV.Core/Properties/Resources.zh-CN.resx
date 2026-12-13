@@ -875,7 +875,7 @@
     <value>物理磁盘已成功回挂至虚拟机。</value>
   </data>
   <data name="Error_Gpu_RemountFailed" xml:space="preserve">
-    <value>[严重警告] 物理磁盘自动回挂失败: {0}</value>
+    <value>物理磁盘自动回挂失败：{0}</value>
   </data>
   <data name="Msg_Gpu_Unmounting" xml:space="preserve">
     <value>正在卸载虚拟磁盘...</value>
@@ -1346,7 +1346,7 @@
     <value>NPU 分区已成功创建</value>
   </data>
   <data name="Warn_Gpu_RollbackAdapterNotIdentified" xml:space="preserve">
-    <value>[警告] 无法识别本次创建的 GPU 分区，如果后续步骤失败，将跳过自动回滚</value>
+    <value>无法识别本次创建的 GPU 分区，如果后续步骤失败，将跳过自动回滚</value>
   </data>
   <data name="Msg_Gpu_Scanning" xml:space="preserve">
     <value>正在扫描所有挂载硬盘的分区…</value>
@@ -1379,7 +1379,7 @@
     <value>正在同步驱动至分区 {0}...</value>
   </data>
   <data name="Error_Gpu_Rollback" xml:space="preserve">
-    <value>[回滚] 驱动同步失败: {0}</value>
+    <value>驱动同步失败：{0}</value>
   </data>
   <data name="Msg_Gpu_SelectPart" xml:space="preserve">
     <value>请选择目标分区进行适配...</value>
@@ -3874,6 +3874,12 @@
   </data>
   <data name="Gpu_ConfirmPowerOff" xml:space="preserve">
     <value>部署 GPU 驱动需要关闭虚拟机。现在强制关机吗？虚拟机内未保存的数据可能丢失。</value>
+  </data>
+  <data name="Gpu_ConfirmFullDriverFallback" xml:space="preserve">
+    <value>无法精确识别所选显卡需要的驱动。是否继续？</value>
+  </data>
+  <data name="Gpu_ConfirmFullDriverFallbackNpu" xml:space="preserve">
+    <value>无法精确识别所选 NPU 需要的驱动。是否继续？</value>
   </data>
   <data name="Gpu_ConfirmWindowsInstall" xml:space="preserve">
     <value>要向 {0} 安装 GPU 驱动吗？这会写入所选 Windows 分区。</value>

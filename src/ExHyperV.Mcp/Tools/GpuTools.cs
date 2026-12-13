@@ -141,7 +141,7 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
         Change(sessionId, session => session.SubmitDecisionAsync(new GpuPartitionSelection(requestId, partitionId)), cancellationToken);
 
     [McpServerTool(Name = "gpu_deployment_fallback", Title = "Submit GPU Driver Fallback", Destructive = true, OpenWorld = false)]
-    [Description("Submit SkipDriver when waiting on SelectPartition or DriverFallback.")]
+    [Description("Submit SkipDriver or FullRepositoryFallback when waiting on SelectPartition or DriverFallback.")]
     public Task<CallToolResult> Fallback(Guid sessionId, Guid requestId, GpuDriverFallbackAction action, CancellationToken cancellationToken = default) =>
         Change(sessionId, session => session.SubmitDecisionAsync(new GpuDriverFallbackSelection(requestId, action)), cancellationToken);
 

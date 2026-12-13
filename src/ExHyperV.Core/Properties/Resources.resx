@@ -875,7 +875,7 @@ The existing NAT switch is: '{0}'</value>
     <value>Physical disk successfully remounted to VM.</value>
   </data>
   <data name="Error_Gpu_RemountFailed" xml:space="preserve">
-    <value>[Critical Warning] Passthrough disk remount failed: {0}</value>
+    <value>Passthrough disk remount failed: {0}</value>
   </data>
   <data name="Msg_Gpu_Unmounting" xml:space="preserve">
     <value>Unmounting virtual disk...</value>
@@ -1346,7 +1346,7 @@ The existing NAT switch is: '{0}'</value>
     <value>NPU partition created.</value>
   </data>
   <data name="Warn_Gpu_RollbackAdapterNotIdentified" xml:space="preserve">
-    <value>[Warning] The GPU partition created by this operation could not be identified. If a later step fails, automatic rollback will be skipped.</value>
+    <value>The GPU partition created by this operation could not be identified. If a later step fails, automatic rollback will be skipped.</value>
   </data>
   <data name="Msg_Gpu_Scanning" xml:space="preserve">
     <value>Scanning all mounted disk partitions...</value>
@@ -1379,7 +1379,7 @@ The existing NAT switch is: '{0}'</value>
     <value>Syncing drivers to partition {0}...</value>
   </data>
   <data name="Error_Gpu_Rollback" xml:space="preserve">
-    <value>[Rollback] Driver sync failed: {0}</value>
+    <value>Driver sync failed: {0}</value>
   </data>
   <data name="Msg_Gpu_SelectPart" xml:space="preserve">
     <value>Select target partition...</value>
@@ -3874,6 +3874,12 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
   </data>
   <data name="Gpu_ConfirmPowerOff" xml:space="preserve">
     <value>GPU driver deployment requires the virtual machine to be off. Turn it off now? Unsaved guest data may be lost.</value>
+  </data>
+  <data name="Gpu_ConfirmFullDriverFallback" xml:space="preserve">
+    <value>Could not identify the exact driver required for the selected graphics card. Continue?</value>
+  </data>
+  <data name="Gpu_ConfirmFullDriverFallbackNpu" xml:space="preserve">
+    <value>Could not identify the exact driver required for the selected NPU. Continue?</value>
   </data>
   <data name="Gpu_ConfirmWindowsInstall" xml:space="preserve">
     <value>Install GPU drivers to {0}? This will write files to the selected Windows partition.</value>

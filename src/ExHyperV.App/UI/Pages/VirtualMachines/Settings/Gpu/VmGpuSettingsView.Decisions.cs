@@ -52,7 +52,7 @@ public sealed partial class VmGpuSettingsView
             return actions;
         }
 
-        if (step.Type == GpuDeploymentStepKind.Driver && request.Kind == GpuDecisionKind.DriverFallback)
+        if (step.Type == GpuDeploymentStepKind.Driver && request.Kind == GpuDecisionKind.DriverFallback && !request.AllowFullRepositoryFallback)
         {
             var actions = new StackPanel
             {
@@ -69,10 +69,13 @@ public sealed partial class VmGpuSettingsView
                 reselectBtn.Click += async (_, _) => await SubmitDecisionAsync(new GpuBackToPartitions(request.Id));
                 actions.Children.Add(reselectBtn);
             }
-            var skipBtn = new Button { Content = L10n.Get("Gpu_SkipDriver") };
-            skipBtn.Click += async (_, _) => await SubmitDecisionAsync(
-                new GpuDriverFallbackSelection(request.Id, GpuDriverFallbackAction.SkipDriver));
-            actions.Children.Add(skipBtn);
+            if (request.AllowSkipDriver)
+            {
+                var skipBtn = new Button { Content = L10n.Get("Gpu_SkipDriver") };
+                skipBtn.Click += async (_, _) => await SubmitDecisionAsync(
+                    new GpuDriverFallbackSelection(request.Id, GpuDriverFallbackAction.SkipDriver));
+                actions.Children.Add(skipBtn);
+            }
             return actions;
         }
 
@@ -83,8 +86,47 @@ public sealed partial class VmGpuSettingsView
     {
         GpuDecisionKind.SelectPartition => BuildPartitionsDecisionPanel(request),
         GpuDecisionKind.SelectLinuxBundle => BuildLinuxBundleDecisionPanel(request, value),
+        GpuDecisionKind.DriverFallback when request.AllowFullRepositoryFallback => BuildFullFallbackDecisionPanel(request),
         _ => (new Border(), null)
     };
+
+    private (UIElement Body, FrameworkElement HeaderActions) BuildFullFallbackDecisionPanel(GpuDecisionRequest request)
+    {
+        string bannerText = string.IsNullOrWhiteSpace(request.Message)
+            ? ExHyperV.Properties.Resources.Gpu_ConfirmFullDriverFallback
+            : request.Message;
+        var banner = DeviceWorkbench.InlineBanner(this, bannerText, InfoBarSeverity.Warning);
+        banner.Margin = new Thickness(0);
+
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var backBtn = new Button { Content = L10n.Get("Pcie_Back") };
+        backBtn.Click += async (_, _) => await CancelDeploymentAndReturnAsync();
+        actions.Children.Add(backBtn);
+
+        if (request.AllowSkipDriver)
+        {
+            var skipBtn = new Button { Content = L10n.Get("Pcie_Skip") };
+            skipBtn.Click += async (_, _) => await SubmitDecisionAsync(
+                new GpuDriverFallbackSelection(request.Id, GpuDriverFallbackAction.SkipDriver));
+            actions.Children.Add(skipBtn);
+        }
+
+        var continueBtn = new Button
+        {
+            Content = L10n.Get("Common_Continue"),
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["AccentButtonStyle"]
+        };
+        continueBtn.Click += async (_, _) => await SubmitDecisionAsync(
+            new GpuDriverFallbackSelection(request.Id, GpuDriverFallbackAction.FullRepositoryFallback));
+        actions.Children.Add(continueBtn);
+
+        return (banner, actions);
+    }
 
     private (UIElement Body, FrameworkElement HeaderActions) BuildPartitionsDecisionPanel(GpuDecisionRequest request)
     {

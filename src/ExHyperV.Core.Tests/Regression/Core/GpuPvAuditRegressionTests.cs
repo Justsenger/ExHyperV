@@ -389,4 +389,135 @@ public sealed class GpuPvAuditRegressionTests
                 Directory.Delete(tempRepo, recursive: true);
         }
     }
+
+    [TestMethod]
+    public void ClosureResolver_ClassifiesTwoTierFallbackEligibilityAndHardBlocks()
+    {
+        string tempRoot = Path.Combine(Path.GetTempPath(), "ExHyperV-ClosureTier-" + Guid.NewGuid().ToString("N"));
+        string tempRepo = Path.Combine(tempRoot, "FileRepository");
+        string outsideDir = Path.Combine(tempRoot, "OutsideTarget");
+        try
+        {
+            Directory.CreateDirectory(tempRepo);
+            Directory.CreateDirectory(outsideDir);
+
+            // Tier 1 hard-blocks: missing repo, empty plan, missing/escaping primary package, escaping companion package, reparse root.
+            var missingRepo = GpuDriverClosureResolver.Resolve(Path.Combine(tempRoot, "DoesNotExist"), []);
+            Assert.AreEqual(GpuDriverClosureMode.Unresolved, missingRepo.Mode);
+            Assert.AreEqual("REPOSITORY_MISSING", missingRepo.ReasonCode);
+            Assert.IsFalse(missingRepo.AllowsFullRepositoryFallback);
+
+            var noPlans = GpuDriverClosureResolver.Resolve(tempRepo, []);
+            Assert.AreEqual("NO_GPU_PLAN", noPlans.ReasonCode);
+            Assert.IsFalse(noPlans.AllowsFullRepositoryFallback);
+
+            var missingPrimary = GpuDriverClosureResolver.Resolve(tempRepo, [new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Nvidia,
+                DisplayClassSubKeyName = "0000",
+                HostFileRepository = tempRepo,
+                PrimaryPackageName = "missing_primary.inf_amd64_1111",
+                PackageNames = ["missing_primary.inf_amd64_1111"],
+                HostPnpExtensionsProbed = true
+            }]);
+            Assert.AreEqual("PRIMARY_PACKAGE_INVALID", missingPrimary.ReasonCode);
+            Assert.IsFalse(missingPrimary.AllowsFullRepositoryFallback);
+
+            // Tier 2 fallback-eligible: unknown vendor, unprobed extensions, unparseable primary INF, missing dependency, ambiguous dependency, missing companion.
+            string validMain = "main.inf_amd64_1111111111111111";
+            Directory.CreateDirectory(Path.Combine(tempRepo, validMain));
+            File.WriteAllText(Path.Combine(tempRepo, validMain, "main.inf"),
+                "[Version]\nSignature=\"$WINDOWS NT$\"\nClass=Display\nDriverVer=01/01/2026,32.0.1.1\n\n[Install.NTamd64]\nCopyINF=missing_dep.inf\n");
+
+            var unknownVendor = GpuDriverClosureResolver.Resolve(tempRepo, [new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Unknown,
+                DisplayClassSubKeyName = "0000",
+                HostFileRepository = tempRepo,
+                PrimaryPackageName = validMain,
+                PackageNames = [validMain],
+                HostPnpExtensionsProbed = true
+            }]);
+            Assert.AreEqual("UNKNOWN_VENDOR", unknownVendor.ReasonCode);
+            Assert.IsTrue(unknownVendor.AllowsFullRepositoryFallback);
+
+            var unprobed = GpuDriverClosureResolver.Resolve(tempRepo, [new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Nvidia,
+                DisplayClassSubKeyName = "0000",
+                HostFileRepository = tempRepo,
+                PrimaryPackageName = validMain,
+                PackageNames = [validMain],
+                HostPnpExtensionsProbed = false
+            }]);
+            Assert.AreEqual("HOST_EXTENSIONS_UNPROBED", unprobed.ReasonCode);
+            Assert.IsTrue(unprobed.AllowsFullRepositoryFallback);
+
+            var missingDep = GpuDriverClosureResolver.Resolve(tempRepo, [new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Nvidia,
+                DisplayClassSubKeyName = "0000",
+                HostFileRepository = tempRepo,
+                PrimaryPackageName = validMain,
+                PackageNames = [validMain],
+                HostPnpExtensionsProbed = true
+            }]);
+            Assert.AreEqual("DEPENDENCY_MISSING", missingDep.ReasonCode);
+            Assert.IsTrue(missingDep.AllowsFullRepositoryFallback);
+
+            // Ambiguous dependency (two identical-version candidates) -> Tier 2 fallback-eligible.
+            string ambigA = "missing_dep.inf_amd64_aaaa111111111111";
+            string ambigB = "missing_dep.inf_amd64_bbbb222222222222";
+            Directory.CreateDirectory(Path.Combine(tempRepo, ambigA));
+            Directory.CreateDirectory(Path.Combine(tempRepo, ambigB));
+            File.WriteAllText(Path.Combine(tempRepo, ambigA, "missing_dep.inf"), "[Version]\nSignature=\"$WINDOWS NT$\"\nClass=Extension\nDriverVer=01/01/2026,32.0.1.1\n");
+            File.WriteAllText(Path.Combine(tempRepo, ambigB, "missing_dep.inf"), "[Version]\nSignature=\"$WINDOWS NT$\"\nClass=Extension\nDriverVer=01/01/2026,32.0.1.1\n");
+
+            var ambiguousDep = GpuDriverClosureResolver.Resolve(tempRepo, [new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Nvidia,
+                DisplayClassSubKeyName = "0000",
+                HostFileRepository = tempRepo,
+                PrimaryPackageName = validMain,
+                PackageNames = [validMain],
+                HostPnpExtensionsProbed = true
+            }]);
+            Assert.AreEqual("DEPENDENCY_AMBIGUOUS", ambiguousDep.ReasonCode);
+            Assert.IsTrue(ambiguousDep.AllowsFullRepositoryFallback);
+
+            // Clean companion missing vs escaping companion path.
+            string cleanMain = "clean.inf_amd64_3333333333333333";
+            Directory.CreateDirectory(Path.Combine(tempRepo, cleanMain));
+            File.WriteAllText(Path.Combine(tempRepo, cleanMain, "clean.inf"), "[Version]\nSignature=\"$WINDOWS NT$\"\nClass=Display\nDriverVer=01/01/2026,32.0.1.1\n");
+
+            var missingCompanion = GpuDriverClosureResolver.Resolve(tempRepo, [new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Nvidia,
+                DisplayClassSubKeyName = "0000",
+                HostFileRepository = tempRepo,
+                PrimaryPackageName = cleanMain,
+                PackageNames = [cleanMain, "gone_ext.inf_amd64_4444444444444444"],
+                HostPnpExtensionsProbed = true
+            }]);
+            Assert.AreEqual("PACKAGE_INVALID", missingCompanion.ReasonCode);
+            Assert.IsTrue(missingCompanion.AllowsFullRepositoryFallback);
+
+            var escapingCompanion = GpuDriverClosureResolver.Resolve(tempRepo, [new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Nvidia,
+                DisplayClassSubKeyName = "0000",
+                HostFileRepository = tempRepo,
+                PrimaryPackageName = cleanMain,
+                PackageNames = [cleanMain, "..\\OutsideTarget"],
+                HostPnpExtensionsProbed = true
+            }]);
+            Assert.AreEqual("PACKAGE_INVALID", escapingCompanion.ReasonCode);
+            Assert.IsFalse(escapingCompanion.AllowsFullRepositoryFallback);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+                Directory.Delete(tempRoot, recursive: true);
+        }
+    }
 }

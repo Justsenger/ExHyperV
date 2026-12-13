@@ -59,35 +59,20 @@ export function renderGpuDeployment({
     : true;
 
   if (decision === 'PowerOff') {
-    inlineDecisionTargetStep = t('关闭虚拟机');
-    decisionBoxHtml = renderStorageInlineBannerHtml({
-      severity: 'warning',
-      text: t('需要强制关机才能继续，未保存的数据将丢失。是否继续？')
-    }).replace('class="winui-floating-banner is-inline', 'style="margin-top:0;" class="winui-floating-banner is-inline');
     ctx.setPageTabsTrailingAction?.(
       `<button class="winui-btn" id="gpuDecisionCancelBtn" type="button">${t('返回')}</button><button class="winui-btn accent" id="gpuDecisionPowerOffBtn" type="button">${t('关机并继续')}</button>`,
       null
     );
   } else if (decision === 'FallbackOptions') {
-    inlineDecisionTargetStep = driverStepLabel;
-    const rawMsg = isLiveMode ? String(pendingDecision?.message ?? pendingDecision?.Message ?? '') : '';
-    const isBitLockerFallback = isLiveMode
-      ? /bitlocker/i.test(rawMsg)
-      : state.gpuDeployFallbackReason === 'bitlocker';
-    const fallbackBannerText = isBitLockerFallback
-      ? t('所选分区已开启 BitLocker，无法安装驱动')
-      : t('所选分区不是有效的 Windows 系统分区');
-    decisionBoxHtml = renderStorageInlineBannerHtml({
-      severity: 'warning',
-      text: fallbackBannerText
-    }).replace('class="winui-floating-banner is-inline', 'style="margin-top:0;" class="winui-floating-banner is-inline');
+    const allowSkip = isLiveMode
+      ? Boolean(pendingDecision?.allowSkipDriver ?? pendingDecision?.AllowSkipDriver ?? true)
+      : deployMode !== 'update-drivers';
     const reselectBtnHtml = canGoBackDecision
       ? `<button class="winui-btn" id="gpuDecisionReselectPartBtn" type="button">${t('重选分区')}</button>`
       : '';
-    const skipBtnHtml =
-      deployMode !== 'update-drivers'
-        ? `<button class="winui-btn" id="gpuDecisionSkipDriversBtn" type="button">${t('跳过')}</button>`
-        : '';
+    const skipBtnHtml = allowSkip
+      ? `<button class="winui-btn" id="gpuDecisionSkipDriversBtn" type="button">${t('跳过驱动')}</button>`
+      : '';
     ctx.setPageTabsTrailingAction?.(
       `<button class="winui-btn" id="gpuDecisionCancelBtn" type="button">${t('返回')}</button>${reselectBtnHtml}${skipBtnHtml}`,
       null
@@ -324,9 +309,7 @@ export function renderGpuDeployment({
             : tf('合成驱动 {0}%', stepPct);
       const iconHtml = renderDeviceStepIconHtml({ skipped: isSkipped, done, failed: isRowError, active });
       const liveStepDesc = liveStep && liveStep.description ? liveStep.description : '';
-      const hideStepDesc =
-        (active && (decision === 'PowerOff' || decision === 'FallbackOptions' || decision === 'FullFallback')) ||
-        isRowError;
+      const hideStepDesc = (active && decision === 'FullFallback') || isRowError;
       const rowRightHtml = isSkipped
         ? `<span class="dev-status-muted">${t('已跳过')}</span>`
         : showStepProgress
@@ -344,9 +327,8 @@ export function renderGpuDeployment({
           !placedDecisionCard &&
           (liveStep
             ? active &&
-              (decision === 'PowerOff' ||
-                (isLiveStepType(liveStep, 'Driver', '3') &&
-                  (decision === 'SelectPartition' || decision === 'FallbackOptions' || decision === 'FullFallback')) ||
+              ((isLiveStepType(liveStep, 'Driver', '3') &&
+                (decision === 'SelectPartition' || decision === 'FullFallback')) ||
                 (isLiveStepType(liveStep, 'SelectBundle', '4') && decision === 'SelectBundle'))
             : label === inlineDecisionTargetStep || t(label) === inlineDecisionTargetStep)
       );
@@ -430,7 +412,7 @@ export function renderGpuDeployment({
           }
         }
       } catch (err) {
-        showNotice?.(err?.message || t('GPU 部署尚未完成清理'), 'error');
+        showNotice?.(err?.message || t('部分文件未清理完毕'), 'error');
       }
       state.gpuLiveSession = null;
       await s.release().catch(() => {});

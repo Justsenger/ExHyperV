@@ -22,6 +22,9 @@ internal sealed record GpuDriverClosureResult(
         new Dictionary<GpuDriverPackagePlan, string[]>();
 
     internal bool IsMinimal => Mode == GpuDriverClosureMode.MinimalClosure;
+
+    /// <summary>为 true 表示精准闭包受阻但宿主机驱动库与主驱动包未触发硬拦截，可在用户明确确认后降级为全量同步。</summary>
+    internal bool AllowsFullRepositoryFallback { get; init; }
 }
 
 /// <summary>从已验证的 Windows 驱动计划计算 FileRepository 目录闭包，区分候选歧义与无法复制的依赖。</summary>
@@ -68,14 +71,14 @@ internal static class GpuDriverClosureResolver
         var walkedInfs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string repository = Path.GetFullPath(hostFileRepository);
         if (!Directory.Exists(repository))
-            return Unresolved("REPOSITORY_MISSING", SR.Gpu_FileRepositoryNotFound(repository), diagnostics);
+            return Unresolved("REPOSITORY_MISSING", SR.Gpu_FileRepositoryNotFound(repository), diagnostics, allowsFullFallback: false);
         if (IsReparsePoint(repository))
-            return Unresolved("REPARSE_POINT", SR.Gpu_FileRepositoryIsReparsePoint(repository), diagnostics);
+            return Unresolved("REPARSE_POINT", SR.Gpu_FileRepositoryIsReparsePoint(repository), diagnostics, allowsFullFallback: false);
         if (packagePlans.Count == 0)
-            return Unresolved("NO_GPU_PLAN", SR.Gpu_DriverPlanUnavailable, diagnostics);
+            return Unresolved("NO_GPU_PLAN", SR.Gpu_DriverPlanUnavailable, diagnostics, allowsFullFallback: false);
 
         if (packagePlans.Any(plan => !plan.HostPnpExtensionsProbed))
-            return Unresolved("HOST_EXTENSIONS_UNPROBED", SR.Gpu_PnpDependencyDiscoveryIncomplete, diagnostics);
+            return Unresolved("HOST_EXTENSIONS_UNPROBED", SR.Gpu_PnpDependencyDiscoveryIncomplete, diagnostics, allowsFullFallback: true);
 
         var primaryPackageNames = packagePlans
             .Select(plan => plan.PrimaryPackageName)
@@ -88,15 +91,15 @@ internal static class GpuDriverClosureResolver
             var owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (plan.Vendor == GpuDriverVendor.Unknown)
-                return Unresolved("UNKNOWN_VENDOR", SR.Gpu_UnknownVendorRefusingCopy, diagnostics);
+                return Unresolved("UNKNOWN_VENDOR", SR.Gpu_UnknownVendorRefusingCopy, diagnostics, allowsFullFallback: true);
 
             string rootName = plan.PrimaryPackageName;
             if (!TryGetPackageDirectory(repository, rootName, out DirectoryInfo? root, out string failure, out _))
-                return Unresolved("PRIMARY_PACKAGE_INVALID", failure, diagnostics);
+                return Unresolved("PRIMARY_PACKAGE_INVALID", failure, diagnostics, allowsFullFallback: false);
 
             string primaryInf = FindPrimaryInf(root!, rootName);
             if (primaryInf.Length == 0)
-                return Unresolved("PRIMARY_INF_UNPARSEABLE", SR.Gpu_PrimaryInfNotUnique(rootName), diagnostics);
+                return Unresolved("PRIMARY_INF_UNPARSEABLE", SR.Gpu_PrimaryInfNotUnique(rootName), diagnostics, allowsFullFallback: true);
 
             var knownPackages = new HashSet<string>(
                 plan.PackageNames
@@ -110,17 +113,17 @@ internal static class GpuDriverClosureResolver
             if (!string.IsNullOrWhiteSpace(plan.PrimaryInfRelativePath) &&
                 primaryInf.Equals(Path.Combine(root!.FullName, plan.PrimaryInfRelativePath), StringComparison.OrdinalIgnoreCase))
                 installed = new(() => ReadInstallationRecord(repository, rootName, primaryInf));
-            if (!WalkPackage(repository, root!, primaryInf, plan.PrimaryInfSection, plan.PrimaryInfSectionExt, knownPackages, owned, visited, diagnostics, out failure, installed))
-                return Unresolved(ClassifyWalkFailure(failure), failure, diagnostics);
+            if (!WalkPackage(repository, root!, primaryInf, plan.PrimaryInfSection, plan.PrimaryInfSectionExt, knownPackages, owned, visited, diagnostics, out failure, out WalkFailureKind primaryWalkFailure, installed))
+                return UnresolvedFromWalk(primaryWalkFailure, failure, diagnostics);
 
             foreach (string packageName in knownPackages)
             {
                 if (packageName.Equals(rootName, StringComparison.OrdinalIgnoreCase) || primaryPackageNames.Contains(packageName))
                     continue;
-                if (!TryGetPackageDirectory(repository, packageName, out DirectoryInfo? package, out failure, out _))
-                    return Unresolved("PACKAGE_INVALID", failure, diagnostics);
-                if (!WalkPackage(repository, package!, FindPrimaryInf(package!, packageName), null, null, knownPackages, owned, visited, diagnostics, out failure))
-                    return Unresolved(ClassifyWalkFailure(failure), failure, diagnostics);
+                if (!TryGetPackageDirectory(repository, packageName, out DirectoryInfo? package, out failure, out bool companionMissingOnly))
+                    return Unresolved("PACKAGE_INVALID", failure, diagnostics, allowsFullFallback: companionMissingOnly);
+                if (!WalkPackage(repository, package!, FindPrimaryInf(package!, packageName), null, null, knownPackages, owned, visited, diagnostics, out failure, out WalkFailureKind companionWalkFailure))
+                    return UnresolvedFromWalk(companionWalkFailure, failure, diagnostics);
             }
             selected.UnionWith(owned);
             ownership[plan] = owned.ToArray();
@@ -137,12 +140,12 @@ internal static class GpuDriverClosureResolver
             if (!TryGetPackageDirectory(repository, packageName, out DirectoryInfo? package, out string mergedFailure, out bool missingOnly))
             {
                 if (missingOnly)
-                    return Unresolved("STALE_UNVERIFIED", SR.Gpu_MergePlanPackageDirectoryMissing(packageName), diagnostics);
-                return Unresolved("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics);
+                    return Unresolved("STALE_UNVERIFIED", SR.Gpu_MergePlanPackageDirectoryMissing(packageName), diagnostics, allowsFullFallback: true);
+                return Unresolved("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics, allowsFullFallback: false);
             }
 
-            if (!WalkPackage(repository, package!, FindPrimaryInf(package!, packageName), null, null, emptyKnown, selected, walkedInfs, diagnostics, out mergedFailure))
-                return Unresolved("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics);
+            if (!WalkPackage(repository, package!, FindPrimaryInf(package!, packageName), null, null, emptyKnown, selected, walkedInfs, diagnostics, out mergedFailure, out WalkFailureKind mergedWalkFailure))
+                return Unresolved("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics, allowsFullFallback: mergedWalkFailure != WalkFailureKind.SecurityViolation);
         }
 
         return new GpuDriverClosureResult(
@@ -156,12 +159,20 @@ internal static class GpuDriverClosureResolver
     private static string ReferenceKey(string reference) =>
         (reference.StartsWith(@".\", StringComparison.Ordinal) ? reference[2..] : reference).ToLowerInvariant();
 
-    private static string ClassifyWalkFailure(string failure) =>
-        failure.StartsWith("AMBIGUOUS", StringComparison.Ordinal)
-            ? "DEPENDENCY_AMBIGUOUS"
-            : failure.StartsWith("REPARSE", StringComparison.Ordinal)
-                ? "REPARSE_POINT"
-                : "DEPENDENCY_MISSING";
+    private enum WalkFailureKind
+    {
+        Missing,
+        Ambiguous,
+        SecurityViolation
+    }
+
+    private static GpuDriverClosureResult UnresolvedFromWalk(WalkFailureKind kind, string failure, List<string> diagnostics) =>
+        kind switch
+        {
+            WalkFailureKind.SecurityViolation => Unresolved("REPARSE_POINT", failure, diagnostics, allowsFullFallback: false),
+            WalkFailureKind.Ambiguous => Unresolved("DEPENDENCY_AMBIGUOUS", failure, diagnostics, allowsFullFallback: true),
+            _ => Unresolved("DEPENDENCY_MISSING", failure, diagnostics, allowsFullFallback: true)
+        };
 
     private static bool WalkPackage(
         string repository,
@@ -174,10 +185,12 @@ internal static class GpuDriverClosureResolver
         HashSet<string> walkedInfs,
         List<string> diagnostics,
         out string failure,
+        out WalkFailureKind failureKind,
         Lazy<DriverImportRecord>? installed = null,
         string sourcePrefix = "")
     {
         failure = string.Empty;
+        failureKind = WalkFailureKind.Missing;
         if (infPath.Length == 0)
         {
             failure = SR.Gpu_PackageInfParseFailed(package.Name);
@@ -186,6 +199,7 @@ internal static class GpuDriverClosureResolver
         if (IsReparsePoint(package.FullName) || !IsWithin(repository, package.FullName))
         {
             failure = SR.Gpu_ReparsePackageDirectoryInvalid(package.FullName);
+            failureKind = WalkFailureKind.SecurityViolation;
             return false;
         }
 
@@ -291,6 +305,7 @@ internal static class GpuDriverClosureResolver
                         if (IsReparsePoint(relativePath))
                         {
                             failure = SR.Gpu_ReparseDependencyFile(relativePath);
+                            failureKind = WalkFailureKind.SecurityViolation;
                             return false;
                         }
                         candidates.Add(relativePath);
@@ -387,14 +402,19 @@ internal static class GpuDriverClosureResolver
                 if (candidates.Count != 1)
                 {
                     failure = SR.Gpu_DriverCandidateAmbiguous(kind,name,candidates.Count);
-                    if (candidates.Count > 1) failure = "AMBIGUOUS: " + failure;
+                    if (candidates.Count > 1)
+                    {
+                        failure = "AMBIGUOUS: " + failure;
+                        failureKind = WalkFailureKind.Ambiguous;
+                    }
                     return false;
                 }
 
                 string targetInf = candidates[0];
-                if (!TryGetTopLevelPackageDirectory(repository, targetInf, out DirectoryInfo? targetPackage, out string topFailure))
+                if (!TryGetTopLevelPackageDirectory(repository, targetInf, out DirectoryInfo? targetPackage, out string topFailure, out bool isSecurityViolation))
                 {
                     failure = topFailure;
+                    failureKind = isSecurityViolation ? WalkFailureKind.SecurityViolation : WalkFailureKind.Missing;
                     return false;
                 }
 
@@ -411,7 +431,7 @@ internal static class GpuDriverClosureResolver
                     }
                 }
                 if (!WalkPackage(repository, targetPackage!, targetInf, null, null, knownHostPackages, selected, walkedInfs,
-                        diagnostics, out failure, childRecord, childPrefix))
+                        diagnostics, out failure, out failureKind, childRecord, childPrefix))
                     return false;
             }
 
@@ -718,14 +738,24 @@ internal static class GpuDriverClosureResolver
     }
 
     private static bool TryGetTopLevelPackageDirectory(string repository, string filePath, out DirectoryInfo? packageDir, out string failure)
+        => TryGetTopLevelPackageDirectory(repository, filePath, out packageDir, out failure, out _);
+
+    private static bool TryGetTopLevelPackageDirectory(
+        string repository,
+        string filePath,
+        out DirectoryInfo? packageDir,
+        out string failure,
+        out bool isSecurityViolation)
     {
         packageDir = null;
         failure = string.Empty;
+        isSecurityViolation = false;
         string fullRepo = Path.GetFullPath(repository).TrimEnd(Path.DirectorySeparatorChar);
         string fullFile = Path.GetFullPath(filePath);
         if (!IsWithin(fullRepo, fullFile))
         {
             failure = SR.Gpu_ReparseDependencyPathEscapes(fullFile);
+            isSecurityViolation = true;
             return false;
         }
 
@@ -734,6 +764,7 @@ internal static class GpuDriverClosureResolver
         if (firstSep <= 0)
         {
             failure = SR.Gpu_DependencyOutsidePackageDirectory(fullFile);
+            isSecurityViolation = true;
             return false;
         }
 
@@ -742,6 +773,7 @@ internal static class GpuDriverClosureResolver
         if (!Directory.Exists(topPackagePath) || IsReparsePoint(topPackagePath))
         {
             failure = SR.Gpu_ReparseTopLevelPackageDirectoryInvalid(topPackagePath);
+            isSecurityViolation = true;
             return false;
         }
 
@@ -864,7 +896,10 @@ internal static class GpuDriverClosureResolver
     }
     private static bool IsWithin(string root, string path) =>
         Path.GetFullPath(path).StartsWith(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-    private static GpuDriverClosureResult Unresolved(string code, string reason, List<string> diagnostics) =>
+    private static GpuDriverClosureResult Unresolved(string code, string reason, List<string> diagnostics, bool allowsFullFallback = false) =>
         new(GpuDriverClosureMode.Unresolved,
-            Array.Empty<string>(), code, reason, diagnostics);
+            Array.Empty<string>(), code, reason, diagnostics)
+        {
+            AllowsFullRepositoryFallback = allowsFullFallback
+        };
 }

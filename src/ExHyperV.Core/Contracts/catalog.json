@@ -7369,6 +7369,19 @@
       "group": "devices",
       "readOnly": false
     },
+    "F:ExHyperV.Models.GpuDriverFallbackAction.FullRepositoryFallback": {
+      "title": "FullRepositoryFallback",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": false
+    },
     "F:ExHyperV.Models.GpuDriverFallbackAction.SkipDriver": {
       "title": "SkipDriver",
       "paths": [
@@ -22157,8 +22170,47 @@
       "group": "devices",
       "readOnly": false
     },
+    "P:ExHyperV.Models.GpuDecisionRequest.AllowFullRepositoryFallback": {
+      "title": "允许全量驱动兜底",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": false
+    },
+    "P:ExHyperV.Models.GpuDecisionRequest.AllowSkipDriver": {
+      "title": "允许跳过驱动",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": false
+    },
     "P:ExHyperV.Models.GpuDecisionRequest.CanGoBack": {
       "title": "允许返回",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": false
+    },
+    "P:ExHyperV.Models.GpuDecisionRequest.FallbackReasonCode": {
+      "title": "驱动回退原因码",
       "paths": [
         [
           "管理层面",

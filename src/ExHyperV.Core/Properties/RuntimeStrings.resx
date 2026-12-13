@@ -844,7 +844,7 @@
     <value>The target VM no longer exists.</value>
   </data>
   <data name="Gpu_TemporaryDiskNotRestoredCallRetry" xml:space="preserve">
-    <value>Temporary disk resources have not been restored yet. Please call RetryCleanupAsync.</value>
+    <value>Virtual disk is still mounted. Retry cleanup.</value>
   </data>
   <data name="Gpu_TemporaryDiskNotRestoredVerifyCleanup" xml:space="preserve">
     <value>Temporary disk resources have not been restored yet. Please verify and retry cleanup.</value>
@@ -901,7 +901,7 @@
     <value>The VM must be turned off.</value>
   </data>
   <data name="Gpu_VmMustBeOffForDiskRestore" xml:space="preserve">
-    <value>The VM must remain turned off before restoring the disk. Core did not shut it down automatically.</value>
+    <value>Turn off the VM before restoring the disk.</value>
   </data>
   <data name="Gpu_VmMustBeOffForPartitionScan" xml:space="preserve">
     <value>The VM must be turned off before scanning partitions.</value>

@@ -28,6 +28,13 @@ namespace ExHyperV.Services
         private sealed class WindowsSyncCleanupException(string message, Exception? inner = null)
             : IOException(message, inner);
 
+        internal sealed class GpuDriverFullFallbackRequiredException(string reasonCode, string reason)
+            : InvalidOperationException($"[GPU DriverStore] {reasonCode}: {reason}")
+        {
+            internal string ReasonCode { get; } = reasonCode;
+            internal string Reason { get; } = reason;
+        }
+
         private static readonly SecurityIdentifier BuiltinUsersSid =
             new(WellKnownSidType.BuiltinUsersSid, null);
 
@@ -244,7 +251,8 @@ namespace ExHyperV.Services
             Action<string>? progressCallback = null,
             GpuQuotaFlow quotaFlow = GpuQuotaFlow.Install,
             IReadOnlyList<GpuQuotaItem>? requestedQuotas = null,
-            GpuQuotaExtensionCoordinator? quotaCoordinator = null)
+            GpuQuotaExtensionCoordinator? quotaCoordinator = null,
+            bool allowFullRepositoryFallback = false)
         {
             LastGpuQuotaResult = null;
             if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
@@ -274,8 +282,9 @@ namespace ExHyperV.Services
             try
             {
                 return await InjectWindowsDriversAsync(vmId, diskTarget, selectedPartition, gpus, progressCallback,
-                    quotaFlow, requestedQuotas, quotaCoordinator);
+                    quotaFlow, requestedQuotas, quotaCoordinator, allowFullRepositoryFallback);
             }
+            catch (GpuDriverFullFallbackRequiredException ex) { return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed); }
             catch (OperationOutcomeUnknownException ex) { return ex.Result; }
             catch (OfflineHiveStillMountedException ex) { return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.CleanupRequired); }
             catch (WindowsSyncCleanupException ex) { return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.CleanupRequired); }
@@ -291,14 +300,15 @@ namespace ExHyperV.Services
             Action<string>? progressCallback = null,
             GpuQuotaFlow quotaFlow = GpuQuotaFlow.Install,
             IReadOnlyList<GpuQuotaItem>? requestedQuotas = null,
-            GpuQuotaExtensionCoordinator? quotaCoordinator = null)
+            GpuQuotaExtensionCoordinator? quotaCoordinator = null,
+            bool allowFullRepositoryFallback = false)
         {
             if (diskTarget.IsPhysical)
                 return await HostDiskService.WithDiskLockAsync(diskTarget.PhysicalDiskNumber, async () =>
                 {
                     await VerifyDiskTargetAsync(vmId, diskTarget);
                     return await InjectWindowsDriversCoreAsync(vmId, diskTarget, partition, gpus, -1, progressCallback,
-                        quotaFlow, requestedQuotas, quotaCoordinator);
+                        quotaFlow, requestedQuotas, quotaCoordinator, allowFullRepositoryFallback);
                 });
             var cleanup = new List<ApiResponse>();
             ApiResponse result;
@@ -306,7 +316,7 @@ namespace ExHyperV.Services
             {
                 result = await WithTemporaryImageAsync(vmId, diskTarget, false,
                     number => InjectWindowsDriversCoreAsync(vmId, diskTarget, partition, gpus, number, progressCallback,
-                        quotaFlow, requestedQuotas, quotaCoordinator),
+                        quotaFlow, requestedQuotas, quotaCoordinator, allowFullRepositoryFallback),
                     cleanup.Add);
             }
             catch (Exception error)
@@ -336,7 +346,8 @@ namespace ExHyperV.Services
             int mountedDiskNumber, Action<string>? progressCallback,
             GpuQuotaFlow quotaFlow = GpuQuotaFlow.Install,
             IReadOnlyList<GpuQuotaItem>? requestedQuotas = null,
-            GpuQuotaExtensionCoordinator? quotaCoordinator = null)
+            GpuQuotaExtensionCoordinator? quotaCoordinator = null,
+            bool allowFullRepositoryFallback = false)
         {
             string? assignedDriveLetter = null;
             GpuRecoveryWork? letterRecovery = null;
@@ -514,7 +525,7 @@ namespace ExHyperV.Services
                 Log(Properties.Resources.Msg_Gpu_SyncingFiles);
                 foreach (var repoGroup in packagePlans.GroupBy(p => Path.GetFullPath(p.HostFileRepository), StringComparer.OrdinalIgnoreCase))
                 {
-                    await CopyDriverRepositoryAsync(context.Volume, repoGroup.Key, destFolder, repoGroup.ToList(), mergedPlan, Log, update);
+                    await CopyDriverRepositoryAsync(context.Volume, repoGroup.Key, destFolder, repoGroup.ToList(), mergedPlan, Log, update, allowFullRepositoryFallback);
                 }
 
                 bool registryApplied = true;
@@ -766,6 +777,10 @@ namespace ExHyperV.Services
                 }
                 return ApiResponse.Ok();
             }
+            catch (GpuDriverFullFallbackRequiredException)
+            {
+                throw;
+            }
             catch (OperationOutcomeUnknownException)
             {
                 mutationUnknown = true;
@@ -882,7 +897,8 @@ namespace ExHyperV.Services
             IReadOnlyList<GpuDriverPackagePlan> packagePlans,
             GpuWindowsMergedPlan mergedPlan,
             Action<string> log,
-            GpuDriverStoreUpdate? transaction = null)
+            GpuDriverStoreUpdate? transaction = null,
+            bool allowFullRepositoryFallback = false)
         {
             if (!Directory.Exists(hostFileRepository))
                 throw new DirectoryNotFoundException($"Host DriverStore FileRepository was not found: {hostFileRepository}");
@@ -900,7 +916,18 @@ namespace ExHyperV.Services
                 log($"[GPU DriverStore] {diagnostic}");
 
             if (closure.Mode == GpuDriverClosureMode.Unresolved)
-                throw new InvalidOperationException($"[GPU DriverStore] {closure.ReasonCode}: {closure.Reason}");
+            {
+                if (closure.AllowsFullRepositoryFallback)
+                {
+                    if (!allowFullRepositoryFallback)
+                        throw new GpuDriverFullFallbackRequiredException(closure.ReasonCode, closure.Reason);
+                    closure = closure with { Mode = GpuDriverClosureMode.FullRepositoryFallback };
+                }
+                else
+                {
+                    throw new InvalidOperationException($"[GPU DriverStore] {closure.ReasonCode}: {closure.Reason}");
+                }
+            }
 
             using var standalone = transaction == null ? new GpuDriverStoreUpdate(volume, guestFileRepository, log) : null;
             var update = transaction ?? standalone!;

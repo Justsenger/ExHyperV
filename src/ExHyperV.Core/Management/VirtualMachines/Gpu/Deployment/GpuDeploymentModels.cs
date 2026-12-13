@@ -60,11 +60,13 @@ public enum GpuLinuxBundleSource
     /// <summary>使用本地磁盘上已有的 linuxpv .zip 部署包。</summary>
     LocalFile
 }
-/// <summary>无法直接写入离线驱动或用户选择不直接注入时的回退动作。</summary>
+/// <summary>无法直接写入离线驱动或无法精确识别所需驱动时的回退动作。</summary>
 public enum GpuDriverFallbackAction
 {
     /// <summary>跳过驱动安装，仅保留已分配的显卡分区与优化配置。</summary>
-    SkipDriver
+    SkipDriver,
+    /// <summary>改为全量同步宿主机驱动库继续安装，不自动清理虚拟机内旧版驱动。</summary>
+    FullRepositoryFallback
 }
 /// <summary>当前部署状态允许调用方发起的动作。</summary>
 public enum GpuDeploymentAction
@@ -165,6 +167,12 @@ public sealed record GpuDecisionRequest(Guid Id, GpuDecisionKind Kind, string Ti
     };
     /// <summary>是否为直接关闭虚拟机等具有破坏性的确认；其他步骤仍可能有配置副作用。</summary>
     public bool IsDestructive => Kind == GpuDecisionKind.PowerOff;
+    /// <summary>在 DriverFallback 决策中，是否允许用户选择 FullRepositoryFallback 继续全量同步宿主机驱动库。</summary>
+    public bool AllowFullRepositoryFallback { get; init; }
+    /// <summary>在 DriverFallback 决策中，是否允许用户选择 SkipDriver 跳过驱动安装。</summary>
+    public bool AllowSkipDriver { get; init; } = true;
+    /// <summary>触发驱动回退确认时的内部诊断原因码；无原因码时为 null。</summary>
+    public string? FallbackReasonCode { get; init; }
 }
 
 /// <summary>部署会话发布的状态视图。步骤、动作和分区集合为只读，手动构造时应传入不可变集合。</summary>
@@ -234,7 +242,7 @@ public sealed record GpuConfirmation(Guid RequestId, bool Accepted) : GpuDeploym
 /// <param name="RequestId">当前 PendingDecision.Id；过期或不匹配的 ID 会被拒绝。</param>
 /// <param name="PartitionId">当前 PendingDecision.Partitions 中的分区 Id。</param>
 public sealed record GpuPartitionSelection(Guid RequestId, string PartitionId) : GpuDeploymentDecision(RequestId);
-/// <summary>当分区已启用 BitLocker、不受支持或无法直接写入时，提交跳过驱动的回退决定。</summary>
+/// <summary>当分区无法直接写入或无法精确识别所需驱动时，提交跳过驱动或全量同步驱动的回退决定。</summary>
 /// <param name="RequestId">当前 PendingDecision.Id；过期或不匹配的 ID 会被拒绝。</param>
 /// <param name="Action">要执行的替代动作。</param>
 public sealed record GpuDriverFallbackSelection(Guid RequestId, GpuDriverFallbackAction Action) : GpuDeploymentDecision(RequestId);

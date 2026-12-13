@@ -506,17 +506,29 @@ export function renderGpuWorkbench(host, ctx) {
         state.gpuSelectedPartitionId = preferred.id;
       }
     } else if (rawKind === 'DriverFallback' || rawKind === '2') {
-      const fb = pending?.fallback ?? pending?.Fallback ?? null;
-      const allowFull = Boolean(fb?.allowFullRepositoryFallback ?? fb?.AllowFullRepositoryFallback);
+      const allowFull = Boolean(
+        pending?.allowFullRepositoryFallback ??
+          pending?.AllowFullRepositoryFallback ??
+          pending?.fallback?.allowFullRepositoryFallback ??
+          pending?.Fallback?.AllowFullRepositoryFallback
+      );
       if (allowFull) {
+        const allowSkipRaw =
+          pending?.allowSkipDriver ??
+          pending?.AllowSkipDriver ??
+          pending?.fallback?.allowSkipDriver ??
+          pending?.Fallback?.AllowSkipDriver;
         state.gpuDeployDecision = 'FullFallback';
         state.gpuDeployFullFallback = {
-          reasonCode: String(fb?.reasonCode ?? fb?.ReasonCode ?? ''),
+          reasonCode: String(
+            pending?.fallbackReasonCode ??
+              pending?.FallbackReasonCode ??
+              pending?.fallback?.reasonCode ??
+              pending?.Fallback?.ReasonCode ??
+              ''
+          ),
           message: String(pending?.message ?? pending?.Message ?? ''),
-          diagnosticDetail: String(fb?.diagnosticDetail ?? fb?.DiagnosticDetail ?? ''),
-          packageCount: Number(fb?.packageCount ?? fb?.PackageCount ?? 0) || 0,
-          estimatedSizeBytes: Number(fb?.estimatedSizeBytes ?? fb?.EstimatedSizeBytes ?? 0) || 0,
-          allowSkipDriver: Boolean(fb?.allowSkipDriver ?? fb?.AllowSkipDriver)
+          allowSkipDriver: allowSkipRaw === undefined ? true : Boolean(allowSkipRaw)
         };
       } else {
         state.gpuDeployFullFallback = null;
@@ -703,19 +715,6 @@ export function renderGpuWorkbench(host, ctx) {
       }
     }
 
-    if (curLabel === driverStepLabel && state.gpuDeployTargetOs === 'windows' && !state.gpuDeployFullSyncAccepted) {
-      state.gpuDeployTimer = setTimeout(() => {
-        if (state.gpuMode !== 'deploy') return;
-        state.gpuDeployFullFallback = {
-          reasonCode: 'DEPENDENCY_AMBIGUOUS',
-          allowSkipDriver: mode !== 'update-drivers'
-        };
-        state.gpuDeployDecision = 'FullFallback';
-        rerender();
-      }, 360);
-      return;
-    }
-
     state.gpuDeployTimer = setTimeout(() => {
       if (state.gpuMode !== 'deploy') return;
       const nextIdx = curIdx + 1;
@@ -788,111 +787,6 @@ export function renderGpuWorkbench(host, ctx) {
   // =========================================================================
   // View 3: 显卡配置与驱动部署工作台 (Restrained WinUI 3)
   // =========================================================================
-  const previewStage = !isLiveMode && typeof window !== 'undefined'
-    ? (new URLSearchParams(window.location?.search || '').get('gpuStage')
-        || (() => { try { return new URLSearchParams(window.parent?.location?.search || '').get('gpuStage'); } catch { return null; } })())
-    : null;
-  if (previewStage && state._gpuStageApplied !== previewStage) {
-    state._gpuStageApplied = previewStage;
-    clearDeployTimer();
-    state.gpuMode = 'deploy';
-    state.gpuDeployMode = 'add-with-drivers';
-    state.gpuDeployTargetOs = 'windows';
-    state.gpuDeployPartitionResolved = previewStage !== 'poweroff';
-    state.gpuDeployFullFallback = null;
-    state.gpuDeployFullSyncAccepted = false;
-    state.gpuDeployFallbackReason = null;
-    state.gpuDeployProgressPct = null;
-    state.gpuDeployProgressPhase = null;
-    state.gpuDeployFailedStepIdx = -1;
-    const previewSteps = getDeployStepsForMode('add-with-drivers', 'windows', 'online', isNpuTab);
-    const previewErrors = {
-      hardblock: {
-        state: 'Failed',
-        detail: '注入失败: [GPU DriverStore] REPARSE_POINT: FileRepository 是重解析点: C:\\Windows\\System32\\DriverStore\\FileRepository'
-      },
-      hardblock_modal: {
-        state: 'Failed',
-        detail: '注入失败: [GPU DriverStore] REPARSE_POINT: FileRepository 是重解析点: C:\\Windows\\System32\\DriverStore\\FileRepository',
-        openDetails: true
-      },
-      repomissing: {
-        state: 'Failed',
-        detail: '注入失败: [GPU DriverStore] REPOSITORY_MISSING: FileRepository 不存在: C:\\Windows\\System32\\DriverStore\\FileRepository'
-      },
-      primarymissing: {
-        state: 'Failed',
-        detail: '注入失败: [GPU DriverStore] PRIMARY_PACKAGE_INVALID: 未找到宿主机主驱动包目录 nv_dispig.inf_amd64_9d2f3c18a620b1f0'
-      },
-      diskfull: {
-        state: 'Failed',
-        detail: '注入失败: 磁盘空间不足。（HRESULT 0x80070070）'
-      },
-      writefail: {
-        state: 'Failed',
-        detail: '注入失败: 拒绝访问目标文件 C:\\Windows\\System32\\HostDriverStore\\FileRepository\\nv_dispig.inf_amd64_9d2f3c18a620b1f0\\nvldumdx.dll'
-      },
-      cleanup: {
-        state: 'CleanupRequired',
-        detail:
-          '注入失败: 磁盘空间不足。\n离线注册表 HKLM\\ExHyperVOfflineSoftware_a1b2c3d4 尚未卸载（访问被拒绝），已暂停释放临时磁盘以保护卷状态。\n虚拟磁盘尚未卸载，请重试清理。'
-      },
-      unknown: {
-        state: 'CleanupRequired',
-        outcomeUnknown: true,
-        detail: '部署操作仍有未确认结束的底层任务，请先核实原任务。\n作业路径：Msvm_ConcreteJob.InstanceID="9A3B12E0-4F2C-4D8E-9C1B-77A8D3F01234"'
-      },
-      partinvalid: {
-        state: 'Failed',
-        detail:
-          '所选分区不可用、已经变化，或不是支持的 Windows 系统分区\n[GPU Partition] partition identity changed, attempt=1, expected=test.vhdx#1'
-      },
-      nopart: {
-        state: 'Failed',
-        stepIdx: 3,
-        detail: '未能在任何硬盘上识别到有效分区。请确保系统已安装。'
-      },
-      linuxverify: {
-        state: 'Failed',
-        os: 'linux',
-        stepIdx: 5,
-        detail: 'SHA-256 校验失败：linuxpv-bundle-x86_64-v0.1.1.zip / kernels/6.8.0-generic/dxgkrnl.ko'
-      }
-    };
-    if (previewStage === 'poweroff') {
-      state.gpuDeploySimIdx = 0;
-      state.gpuDeployDecision = 'PowerOff';
-    } else if (previewStage === 'bitlocker' || previewStage === 'invalidpart') {
-      state.gpuDeploySimIdx = previewSteps.length - 1;
-      state.gpuDeployFallbackReason = previewStage;
-      state.gpuDeployDecision = 'FallbackOptions';
-    } else if (Object.hasOwn(previewErrors, previewStage)) {
-      const spec = previewErrors[previewStage];
-      if (spec.os === 'linux') {
-        state.gpuDeployTargetOs = 'linux';
-        state.gpuLinuxBundleSource = 'local';
-      }
-      const errSteps = getDeployStepsForMode(
-        'add-with-drivers',
-        state.gpuDeployTargetOs,
-        state.gpuLinuxBundleSource || 'online',
-        isNpuTab
-      );
-      const idx = Number.isInteger(spec.stepIdx) ? Math.min(spec.stepIdx, errSteps.length - 1) : errSteps.length - 1;
-      state.gpuDeploySimIdx = idx;
-      state.gpuDeployFailedStepIdx = idx;
-      state.gpuDeployDecision = 'Failed';
-      const summary = resolveGpuDeployFailureSummary(spec.state, spec.detail, Boolean(spec.outcomeUnknown));
-      queueMicrotask(() => {
-        showNotice?.({ summary, detail: spec.detail }, 'error');
-        if (spec.openDetails) {
-          setTimeout(() => {
-            document.getElementById('vmNoticeDetailsBtn')?.click();
-          }, 80);
-        }
-      });
-    }
-  }
   if (state.gpuMode === 'deploy') {
     return renderGpuDeployment({
       ctx,

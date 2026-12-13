@@ -79,8 +79,23 @@ export function createGpuPcieOps(context) {
       const pendingId = pickField(pendingRaw, 'Id', 'id') ?? null;
       if (pendingId) lastPendingRequestId = pendingId;
       else lastPendingRequestId = null;
+      const allowFullFallback = Boolean(pickField(pendingRaw, 'AllowFullRepositoryFallback', 'allowFullRepositoryFallback'));
+      const allowSkipRaw = pickField(pendingRaw, 'AllowSkipDriver', 'allowSkipDriver');
+      const allowSkipDriver = allowSkipRaw === undefined ? true : Boolean(allowSkipRaw);
+      const fallbackReasonCode = pickField(pendingRaw, 'FallbackReasonCode', 'fallbackReasonCode') ?? null;
       const normalizedPending = pendingRaw && typeof pendingRaw === 'object'
-        ? { ...pendingRaw, id: pendingId, canGoBack, CanGoBack: canGoBack }
+        ? {
+            ...pendingRaw,
+            id: pendingId,
+            canGoBack,
+            CanGoBack: canGoBack,
+            allowFullRepositoryFallback: allowFullFallback,
+            AllowFullRepositoryFallback: allowFullFallback,
+            allowSkipDriver,
+            AllowSkipDriver: allowSkipDriver,
+            fallbackReasonCode,
+            FallbackReasonCode: fallbackReasonCode
+          }
         : null;
       const stepPct = toNullableNumber(pickField(snap, 'StepProgressPercent', 'stepProgressPercent'));
       return {

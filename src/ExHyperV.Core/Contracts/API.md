@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 1939719b740cedfd693d1663535dea11c2b05279c19377dbfb9b525545fb4a1b -->
+<!-- source-sha256: 138cb35ed61dbfd653e8e00a14eda16afa0205bc2d7e5a201f8630e0d8157dd3 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -830,8 +830,8 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | [` GpuDeploymentStep `](#api-456c5ce4936ed611) | ` ExHyperV.Models ` | 部署步骤的显示状态视图。 |
 | [` GpuDeploymentStepKind `](#api-6beb4e13dec8c4b8) | ` ExHyperV.Models ` | GPU 部署流程中的步骤类别。 |
 | [` GpuDeploymentStepStatus `](#api-499dc8bdf05041ca) | ` ExHyperV.Models ` | 单个 GPU 部署步骤的执行状态。 |
-| [` GpuDriverFallbackAction `](#api-ef78e8b1f703128b) | ` ExHyperV.Models ` | 无法直接写入离线驱动或用户选择不直接注入时的回退动作。 |
-| [` GpuDriverFallbackSelection `](#api-1b34235597c26248) | ` ExHyperV.Models ` | 当分区已启用 BitLocker、不受支持或无法直接写入时，提交跳过驱动的回退决定。 |
+| [` GpuDriverFallbackAction `](#api-ef78e8b1f703128b) | ` ExHyperV.Models ` | 无法直接写入离线驱动或无法精确识别所需驱动时的回退动作。 |
+| [` GpuDriverFallbackSelection `](#api-1b34235597c26248) | ` ExHyperV.Models ` | 当分区无法直接写入或无法精确识别所需驱动时，提交跳过驱动或全量同步驱动的回退决定。 |
 | [` GpuLinuxBundleSelection `](#api-326a75b5df0c00c6) | ` ExHyperV.Models ` | 为 Linux 系统分区选择在线获取或本地 .zip GPU-PV 部署包。 |
 | [` GpuLinuxBundleSource `](#api-8b901521391226ef) | ` ExHyperV.Models ` | Linux GPU-PV 部署包获取方式。 |
 | [` GpuPartitionSelection `](#api-bb8b2e9014baee53) | ` ExHyperV.Models ` | 通过 PartitionId 从当前候选列表中选择分区。 |
@@ -2448,7 +2448,10 @@ SelectPartition = 1
 
 | 成员 | 说明 |
 | --- | --- |
+| [` public bool AllowFullRepositoryFallback { get; init; } `](#api-c05ee1169934b4e6) | 在 DriverFallback 决策中，是否允许用户选择 FullRepositoryFallback 继续全量同步宿主机驱动库。 |
+| [` public bool AllowSkipDriver { get; init; } = true `](#api-95c0061c6967856f) | 在 DriverFallback 决策中，是否允许用户选择 SkipDriver 跳过驱动安装。 |
 | [` public bool CanGoBack { get; init; } `](#api-7f1293746d9ac0a3) | 是否允许从当前事项返回分区选择。 |
+| [` public string? FallbackReasonCode { get; init; } `](#api-2b9ad584b4afc03c) | 触发驱动回退确认时的内部诊断原因码；无原因码时为 null。 |
 | [` public Guid Id { get; init; } `](#api-6447be23505377ce) | 提交决定时必须原样携带的请求 ID。 |
 | [` public GpuDecisionInput Input { get; } `](#api-3d77add0d29ac681) | 由 Kind 推导出的输入结构类别。 |
 | [` public bool IsDestructive { get; } `](#api-12a4fe0905f6c470) | 是否为直接关闭虚拟机等具有破坏性的确认；其他步骤仍可能有配置副作用。 |
@@ -2494,6 +2497,26 @@ public GpuDecisionRequest(Guid Id, GpuDecisionKind Kind, string Title, string Me
 
 #### 属性说明
 
+<a id="api-c05ee1169934b4e6"></a>
+
+##### 允许全量驱动兜底（属性）
+
+```csharp
+public bool AllowFullRepositoryFallback { get; init; }
+```
+
+在 DriverFallback 决策中，是否允许用户选择 FullRepositoryFallback 继续全量同步宿主机驱动库。
+
+<a id="api-95c0061c6967856f"></a>
+
+##### 允许跳过驱动（属性）
+
+```csharp
+public bool AllowSkipDriver { get; init; } = true;
+```
+
+在 DriverFallback 决策中，是否允许用户选择 SkipDriver 跳过驱动安装。
+
 <a id="api-7f1293746d9ac0a3"></a>
 
 ##### 允许返回（record 属性）
@@ -2503,6 +2526,16 @@ public bool CanGoBack { get; init; }
 ```
 
 是否允许从当前事项返回分区选择。
+
+<a id="api-2b9ad584b4afc03c"></a>
+
+##### 驱动回退原因码（属性）
+
+```csharp
+public string? FallbackReasonCode { get; init; }
+```
+
+触发驱动回退确认时的内部诊断原因码；无原因码时为 null。
 
 <a id="api-6447be23505377ce"></a>
 
@@ -3920,7 +3953,7 @@ Npu = 1
 
 ### `GpuDriverFallbackAction` 枚举
 
-无法直接写入离线驱动或用户选择不直接注入时的回退动作。
+无法直接写入离线驱动或无法精确识别所需驱动时的回退动作。
 
 | 项目 | 内容 |
 | --- | --- |
@@ -3936,6 +3969,7 @@ Npu = 1
 
 | 成员 | 说明 |
 | --- | --- |
+| [` FullRepositoryFallback = 1 `](#api-756f7dfc656788c5) | 改为全量同步宿主机驱动库继续安装，不自动清理虚拟机内旧版驱动。 |
 | [` SkipDriver = 0 `](#api-a41264c4936172fd) | 跳过驱动安装，仅保留已分配的显卡分区与优化配置。 |
 
 #### 详细说明
@@ -3945,6 +3979,16 @@ public enum GpuDriverFallbackAction
 ```
 
 #### 枚举值说明
+
+<a id="api-756f7dfc656788c5"></a>
+
+##### FullRepositoryFallback（枚举值）
+
+```csharp
+FullRepositoryFallback = 1
+```
+
+改为全量同步宿主机驱动库继续安装，不自动清理虚拟机内旧版驱动。
 
 <a id="api-a41264c4936172fd"></a>
 
@@ -3960,7 +4004,7 @@ SkipDriver = 0
 
 ### `GpuDriverFallbackSelection` record 类
 
-当分区已启用 BitLocker、不受支持或无法直接写入时，提交跳过驱动的回退决定。
+当分区无法直接写入或无法精确识别所需驱动时，提交跳过驱动或全量同步驱动的回退决定。
 
 | 项目 | 内容 |
 | --- | --- |

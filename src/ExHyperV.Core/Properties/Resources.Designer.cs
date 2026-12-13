@@ -9355,6 +9355,8 @@ namespace ExHyperV.Properties {
         public static string Tray_Open => ResourceManager.GetString("Tray_Open", resourceCulture);
         public static string Tray_Exit => ResourceManager.GetString("Tray_Exit", resourceCulture);
         public static string Gpu_ConfirmPowerOff => ResourceManager.GetString("Gpu_ConfirmPowerOff", resourceCulture);
+        public static string Gpu_ConfirmFullDriverFallback => ResourceManager.GetString("Gpu_ConfirmFullDriverFallback", resourceCulture);
+        public static string Gpu_ConfirmFullDriverFallbackNpu => ResourceManager.GetString("Gpu_ConfirmFullDriverFallbackNpu", resourceCulture);
         public static string Gpu_ConfirmWindowsInstall => ResourceManager.GetString("Gpu_ConfirmWindowsInstall", resourceCulture);
         public static string Gpu_DecisionExpired => ResourceManager.GetString("Gpu_DecisionExpired", resourceCulture);
         public static string Gpu_InvalidPartition => ResourceManager.GetString("Gpu_InvalidPartition", resourceCulture);

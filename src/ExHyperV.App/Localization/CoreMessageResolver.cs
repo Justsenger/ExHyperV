@@ -68,4 +68,25 @@ internal static class CoreMessageResolver
 
     internal static string ResolveException(Exception exception) =>
         PresentException(exception).Summary;
+
+    internal static string ResolveGpuDeployFailureSummary(GpuDeploymentSnapshot snapshot, string? rawDetail) =>
+        GpuDeploymentErrorClassifier.Classify(snapshot, rawDetail) switch
+        {
+            GpuDeploymentFailureCategory.OutcomeUnknown => L10n.Get("Gpu_OutcomeUnknown"),
+            GpuDeploymentFailureCategory.CleanupRequired => L10n.Get("Gpu_CleanupRequired"),
+            GpuDeploymentFailureCategory.Cancelled => L10n.Get("Gpu_DeploymentCancelled"),
+            GpuDeploymentFailureCategory.RepoMissing => L10n.Get("Gpu_Err_RepoMissing"),
+            GpuDeploymentFailureCategory.RepoAbnormal => L10n.Get("Gpu_Err_RepoAbnormal"),
+            GpuDeploymentFailureCategory.PrimaryDriverMissing => L10n.Get("Gpu_Err_PrimaryDriverMissing"),
+            GpuDeploymentFailureCategory.VmDiskFull => L10n.Get("Gpu_Err_VmDiskFull"),
+            GpuDeploymentFailureCategory.NoSystemPartition => L10n.Get("Gpu_Err_NoSystemPartition"),
+            GpuDeploymentFailureCategory.PartitionInvalid => L10n.Get("Gpu_Err_PartitionInvalid"),
+            GpuDeploymentFailureCategory.LinuxDownloadFailed => L10n.Get("Gpu_Err_LinuxDownloadFailed"),
+            GpuDeploymentFailureCategory.LinuxVerifyFailed => L10n.Get("Gpu_Err_LinuxVerifyFailed"),
+            GpuDeploymentFailureCategory.LinuxSynthFailed => L10n.Get("Gpu_Err_LinuxSynthFailed"),
+            GpuDeploymentFailureCategory.LinuxMountFailed => L10n.Get("Gpu_Err_LinuxMountFailed"),
+            GpuDeploymentFailureCategory.DriverWriteFailed => L10n.Get("Gpu_Err_DriverWriteFailed"),
+            GpuDeploymentFailureCategory.DriverInstallFailed => L10n.Get("Gpu_Err_DriverInstallFailed"),
+            _ => L10n.Get("Gpu_StatusNotice")
+        };
 }

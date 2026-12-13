@@ -2744,8 +2744,7 @@
     <value>找不到对应的宿主机 NPU，无法确认可同步的驱动版本</value>
   </data>
   <data name="Gpu_RemovalUnknown" xml:space="preserve">
-    <value>移除操作的最终结果尚未确认，不会自动重试，请先核实底层操作。
-</value>
+    <value>无法确认是否移除成功，请刷新查看</value>
   </data>
   <data name="Gpu_RefreshAssignmentsFailed" xml:space="preserve">
     <value>刷新分配列表失败：{0}</value>
@@ -2829,10 +2828,46 @@
     <value>部署失败</value>
   </data>
   <data name="Gpu_OutcomeUnknown" xml:space="preserve">
-    <value>原操作结果尚未确认</value>
+    <value>无法确认是否成功，请刷新查看</value>
   </data>
   <data name="Gpu_CleanupRequired" xml:space="preserve">
-    <value>仍有资源需要清理</value>
+    <value>部分文件未清理完毕</value>
+  </data>
+  <data name="Gpu_Err_RepoMissing" xml:space="preserve">
+    <value>找不到宿主机驱动目录，无法安装</value>
+  </data>
+  <data name="Gpu_Err_RepoAbnormal" xml:space="preserve">
+    <value>宿主机驱动目录异常，已停止安装</value>
+  </data>
+  <data name="Gpu_Err_PrimaryDriverMissing" xml:space="preserve">
+    <value>未找到该显卡的宿主机驱动，请先重装驱动</value>
+  </data>
+  <data name="Gpu_Err_VmDiskFull" xml:space="preserve">
+    <value>虚拟机磁盘空间不足，无法安装驱动</value>
+  </data>
+  <data name="Gpu_Err_DriverWriteFailed" xml:space="preserve">
+    <value>驱动文件写入失败</value>
+  </data>
+  <data name="Gpu_Err_PartitionInvalid" xml:space="preserve">
+    <value>所选分区已失效，请重新尝试</value>
+  </data>
+  <data name="Gpu_Err_NoSystemPartition" xml:space="preserve">
+    <value>未找到可用的系统分区</value>
+  </data>
+  <data name="Gpu_Err_LinuxDownloadFailed" xml:space="preserve">
+    <value>驱动包下载失败</value>
+  </data>
+  <data name="Gpu_Err_LinuxVerifyFailed" xml:space="preserve">
+    <value>驱动包校验失败</value>
+  </data>
+  <data name="Gpu_Err_LinuxSynthFailed" xml:space="preserve">
+    <value>驱动光盘生成失败</value>
+  </data>
+  <data name="Gpu_Err_LinuxMountFailed" xml:space="preserve">
+    <value>驱动光盘挂载失败</value>
+  </data>
+  <data name="Gpu_Err_DriverInstallFailed" xml:space="preserve">
+    <value>驱动安装失败</value>
   </data>
   <data name="Gpu_DeploymentCancelled" xml:space="preserve">
     <value>部署已取消</value>
@@ -2844,10 +2879,10 @@
     <value>已跳过</value>
   </data>
   <data name="Gpu_UnfinishedDeployment" xml:space="preserve">
-    <value>当前已有尚未清理完成的 GPU 部署，请先处理清理结果</value>
+    <value>上次配置有部分文件未清理完毕，请先重试清理</value>
   </data>
   <data name="Gpu_CleanupPending" xml:space="preserve">
-    <value>GPU 部署尚未完成清理</value>
+    <value>部分文件未清理完毕</value>
   </data>
   <data name="Net_InvalidVlanId" xml:space="preserve">
     <value>VLAN ID 必须是 1 至 4094 之间的整数</value>
