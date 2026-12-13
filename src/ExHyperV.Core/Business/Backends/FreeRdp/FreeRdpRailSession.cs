@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Text;
@@ -27,7 +28,9 @@ internal interface IConsoleAppSession : IAsyncDisposable, IDisposable
 {
     bool IsReady { get; }
     bool GpuPresentationEnabled { get; }
+    IConsoleClipboard? Clipboard { get; }
     IConsoleAudioOutput? AudioOutput { get; }
+    IConsoleAudioInput? AudioInput { get; }
     event Action? Connected;
     event Action? LoginCompleted;
     event Action<bool>? RailReady;
@@ -49,12 +52,14 @@ internal interface IConsoleAppSession : IAsyncDisposable, IDisposable
     bool MoveWindow(uint windowId, short left, short top, short right, short bottom);
     bool SendSystemCommand(uint windowId, uint command);
     bool SendKey(ushort scanCode, bool extended, bool down);
+    bool SendPause();
     bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0);
     bool SynchronizeKeyboard(ConsoleKeyboardToggleState flags);
+    bool ReleaseAllInputs();
     Task DisconnectAsync();
 }
 
-internal sealed class FreeRdpRailSession : IConsoleAppSession
+internal sealed partial class FreeRdpRailSession : IConsoleAppSession, IConsoleClipboard, IConsoleFileClipboard, IConsoleRemoteFileSource
 {
     private readonly object gate = new();
     private readonly ConsoleConnectionOptions options;
@@ -70,11 +75,12 @@ internal sealed class FreeRdpRailSession : IConsoleAppSession
     private bool started, stopping, connected, railReady, connectTimedOut;
     private bool gpuPresentationRequested, gpuPresentationEnabled;
     private uint clipboardRevision;
-    private bool clipboardAvailable, audioOutputAvailable;
-    private ConsoleAudioFormat? lastAudioOutputFormat;
+    private bool clipboardAvailable, audioOutputAvailable, audioInputAvailable;
+    private ConsoleAudioFormat? lastAudioOutputFormat, audioInputFormat;
     private long audioOutputSequence, audioStartStamp;
     private TimeSpan lastAudioOutputTimestamp;
     private readonly AudioOutputEndpoint? audioOutput;
+    private readonly AudioInputEndpoint? audioInput;
 
     internal FreeRdpRailSession(
         ConsoleConnectionOptions options,
@@ -98,6 +104,7 @@ internal sealed class FreeRdpRailSession : IConsoleAppSession
         initialProgram = string.IsNullOrWhiteSpace(program) ? null : program;
         initialArguments = initialProgram == null ? null : arguments;
         if (options.RedirectAudioOutput) audioOutput = new(this);
+        if (options.RedirectAudioInput) audioInput = new(this);
         inputs = new((kind, data) => native is not null && native.Send(kind, data))
         {
             Width = options.Width,
@@ -109,7 +116,10 @@ internal sealed class FreeRdpRailSession : IConsoleAppSession
     internal int DesktopHeight => options.Height;
     public bool IsReady { get { lock (gate) return CanSendInput && railReady; } }
     public bool GpuPresentationEnabled { get { lock (gate) return gpuPresentationEnabled; } }
+    public IConsoleClipboard? Clipboard => options.RedirectClipboard ? this : null;
     public IConsoleAudioOutput? AudioOutput => audioOutput;
+    public IConsoleAudioInput? AudioInput => audioInput;
+    bool IConsoleClipboard.IsAvailable { get { lock (gate) return clipboardAvailable && !stopping && connected; } }
 
     public event Action? Connected;
     public event Action? LoginCompleted;
@@ -124,8 +134,8 @@ internal sealed class FreeRdpRailSession : IConsoleAppSession
     public event Action<uint, bool, ushort, int, int>? LocalMoveSizeReceived;
     public event Action<ConsoleFrame>? DesktopFrameReceived;
     public event Action<ConsoleCursor?>? CursorChanged;
-    internal event Action<ConsoleClipboardData>? ClipboardReceived;
-    internal event Action<bool>? ClipboardAvailabilityChanged;
+    public event Action<ConsoleClipboardData>? ClipboardReceived;
+    public event Action<bool>? ClipboardAvailabilityChanged;
 
     public bool EnableGpuPresentation(bool enable)
     {
@@ -180,6 +190,7 @@ internal sealed class FreeRdpRailSession : IConsoleAppSession
             lock (gate)
             {
                 native = owned;
+                if (!stopping && filesReceived != null) owned.Send(15, [1, 0, 0, 0]);
                 wantGpu = gpuPresentationRequested && !stopping;
                 if (stopping) owned.Stop();
             }
@@ -218,23 +229,28 @@ internal sealed class FreeRdpRailSession : IConsoleAppSession
                 connected = false;
                 railReady = false;
                 gpuPresentationEnabled = false;
+                ClearFileState();
                 inputRetry?.Dispose();
                 inputRetry = null;
                 inputs.Clear();
             }
             try { owned?.Dispose(); }
             catch (Exception ex) { error = 0xffffffff; message ??= ex.Message; }
-            bool notifyClip, notifyAudio;
+            bool notifyClip, notifyAudio, notifyAudioInput;
             lock (gate)
             {
                 if (connectTimedOut) { error = 0xfffffffe; message = "The Hyper-V RAIL app session timed out."; }
                 notifyClip = clipboardAvailable;
                 notifyAudio = audioOutputAvailable;
+                notifyAudioInput = audioInputAvailable;
                 clipboardAvailable = false;
                 audioOutputAvailable = false;
+                audioInputAvailable = false;
+                audioInputFormat = null;
             }
             if (notifyClip) Raise(ClipboardAvailabilityChanged, false);
             if (notifyAudio) audioOutput?.RaiseAvailabilityChanged(false);
+            if (notifyAudioInput) audioInput?.RaiseAvailabilityChanged(false);
             completion.TrySetResult();
             Raise(Disconnected, new ConsoleDisconnectInfo(error, message));
         }
@@ -281,8 +297,11 @@ internal sealed class FreeRdpRailSession : IConsoleAppSession
                 break;
             case 5:
                 bool avail = options.RedirectClipboard && a != 0;
-                lock (gate) { if (stopping || clipboardAvailable == avail) return; clipboardAvailable = avail; }
+                lock (gate) { if (stopping || clipboardAvailable == avail) return; clipboardAvailable = avail; if (!avail) ClearFileState(); }
                 Raise(ClipboardAvailabilityChanged, avail);
+                break;
+            case 6:
+                if (a == 7) CoreDiagnostics.Report("AudioInputWriteFailed", TraceEventType.Warning, details: $"error={b}", vmId: options.VmId);
                 break;
             case 8:
                 bool outAvail = a != 0;
@@ -307,13 +326,32 @@ internal sealed class FreeRdpRailSession : IConsoleAppSession
                 }
                 audioOutput.RaiseAudioReceived(packet);
                 break;
+            case 10:
+            {
+                bool inAvail = a != 0;
+                ConsoleAudioFormat? inFmt = null;
+                if (inAvail && !ConsolePayload.TryDecodeAudioFormat(a, b, out inFmt)) return;
+                lock (gate)
+                {
+                    if (stopping || audioInput is null) return;
+                    if (!inAvail && !audioInputAvailable && audioInputFormat is null) return;
+                    audioInputAvailable = inAvail;
+                    audioInputFormat = inAvail ? inFmt : null;
+                }
+                audioInput.RaiseAvailabilityChanged(inAvail);
+                break;
+            }
             case 11:
                 int cw = (int)(a & 0xFFFF), ch = (int)(a >> 16);
                 int hx = (int)(b & 0xFFFF), hy = (int)(b >> 16);
-                if (cw > 0 && ch > 0 && cw <= 384 && ch <= 384 && data.Length == cw * ch * 4 && hx < cw && hy < ch)
+                if (cw > 0 && ch > 0 && cw <= 384 && ch <= 384 && data.Length == cw * ch * 4 && hx < cw && hy < ch &&
+                    !FreeRdpConsoleConnection.IsFullyTransparentCursor(data))
                     Raise(CursorChanged, new ConsoleCursor(cw, ch, hx, hy, data));
                 else
                     Raise(CursorChanged, null);
+                break;
+            case >= 12 and <= 16:
+                if (options.RedirectClipboard) OnFileEvent(kind, data, a, b);
                 break;
             case 20:
                 if (TryParseWindowState(data, out var state))
@@ -474,6 +512,19 @@ internal sealed class FreeRdpRailSession : IConsoleAppSession
         }
     }
 
+    public bool SendPause() => SendRaw(6, ReadOnlySpan<byte>.Empty);
+
+    public bool ReleaseAllInputs()
+    {
+        lock (gate)
+        {
+            if (!CanSendInput) return false;
+            inputs.ReleaseAll();
+            ScheduleInputRetry();
+            return true;
+        }
+    }
+
     public bool SynchronizeKeyboard(ConsoleKeyboardToggleState flags)
     {
         if (((uint)flags & ~15u) != 0) return false;
@@ -482,13 +533,14 @@ internal sealed class FreeRdpRailSession : IConsoleAppSession
         return SendRaw(5, data);
     }
 
-    internal bool SetClipboard(ConsoleClipboardData clipboard)
+    public bool SetClipboard(ConsoleClipboardData clipboard)
     {
         if (!ConsolePayload.TryWriteClipboard(clipboard, out var data)) return false;
         lock (gate)
         {
             if (!clipboardAvailable || stopping || !connected || native is null || !native.Send(4, data)) return false;
             unchecked { clipboardRevision++; }
+            ClearFileState();
             return true;
         }
     }
@@ -532,6 +584,7 @@ internal sealed class FreeRdpRailSession : IConsoleAppSession
             if (!stopping)
             {
                 stopping = true;
+                ClearFileState();
                 if (!started)
                 {
                     password = null;
@@ -547,6 +600,34 @@ internal sealed class FreeRdpRailSession : IConsoleAppSession
     public void Dispose() => _ = DisconnectAsync();
 
     private bool IsAudioOutputAvailable { get { lock (gate) return audioOutputAvailable && !stopping && connected; } }
+    private bool IsAudioInputAvailable { get { lock (gate) return audioInputAvailable && !stopping && connected; } }
+    private ConsoleAudioFormat? CurrentAudioInputFormat { get { lock (gate) return audioInputAvailable && !stopping && connected ? audioInputFormat : null; } }
+
+    private bool SendAudio(ConsoleAudioFormat format, ReadOnlySpan<byte> samples)
+    {
+        ArgumentNullException.ThrowIfNull(format);
+        if (samples.IsEmpty || samples.Length > ConsolePayload.MaxAudioPacketBytes
+            || !ConsolePayload.TryGetAudioFrameAlignment(format, out int alignment)
+            || samples.Length % alignment != 0) return false;
+
+        int packetLength = 12 + samples.Length;
+        byte[]? rented = packetLength > 4096 ? ArrayPool<byte>.Shared.Rent(packetLength) : null;
+        try
+        {
+            Span<byte> packet = rented is not null ? rented.AsSpan(0, packetLength) : stackalloc byte[packetLength];
+            ConsolePayload.WriteAudioInputHeader(packet, format, samples.Length);
+            samples.CopyTo(packet[12..]);
+            lock (gate)
+            {
+                if (!CanSendInput || !audioInputAvailable || format != audioInputFormat) return false;
+                return native!.Send(7, packet);
+            }
+        }
+        finally
+        {
+            if (rented is not null) ArrayPool<byte>.Shared.Return(rented);
+        }
+    }
 
     private sealed class AudioOutputEndpoint(FreeRdpRailSession owner) : IConsoleAudioOutput
     {
@@ -555,6 +636,15 @@ internal sealed class FreeRdpRailSession : IConsoleAppSession
         public event Action<ConsoleAudioPacket>? AudioReceived;
         internal void RaiseAvailabilityChanged(bool available) => Raise(AvailabilityChanged, available);
         internal void RaiseAudioReceived(ConsoleAudioPacket packet) => Raise(AudioReceived, packet);
+    }
+
+    private sealed class AudioInputEndpoint(FreeRdpRailSession owner) : IConsoleAudioInput
+    {
+        public bool IsAvailable => owner.IsAudioInputAvailable;
+        public ConsoleAudioFormat? Format => owner.CurrentAudioInputFormat;
+        public event Action<bool>? AvailabilityChanged;
+        public bool SendAudio(ConsoleAudioFormat format, ReadOnlySpan<byte> samples) => owner.SendAudio(format, samples);
+        internal void RaiseAvailabilityChanged(bool available) => Raise(AvailabilityChanged, available);
     }
 
     private static void Raise(Action? handlers)

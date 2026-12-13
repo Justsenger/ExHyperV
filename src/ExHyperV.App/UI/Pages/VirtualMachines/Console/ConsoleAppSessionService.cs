@@ -80,7 +80,7 @@ internal sealed class ConsoleAppSessionService
             HostCursor = true,
             RedirectClipboard = enhancedFeatures.Clipboard,
             RedirectAudioOutput = enhancedFeatures.AudioOutput,
-            RedirectAudioInput = false,
+            RedirectAudioInput = enhancedFeatures.AudioInput,
             EnhancedQuality = appearance.Settings.GetEnhancedQuality(vmId)
         };
 
@@ -491,6 +491,8 @@ internal sealed class ConsoleAppSessionService
         private object? attachedOwner;
         private HostedAppSessionCallbacks? callbacks;
         private ConsolePlayback? playback;
+        private ConsoleCapture? capture;
+        private ConsoleClipboardBridge? clipboard;
         private ConsoleAppSessionCredentials.Credentials? activeCredentials;
         private ConsoleAppSessionCredentials.Credentials? pendingCredentialsToSave;
         private Timer? idleTimer;
@@ -504,6 +506,9 @@ internal sealed class ConsoleAppSessionService
         private bool sweepReleaseInFlight;
         private bool userLaunched;
         private bool presentedAnyUserWindow;
+        private bool audioMuted;
+        private bool droppingFiles;
+        private Task dropWork = Task.CompletedTask;
         private int disposed;
 
         internal Guid VmId { get; }
@@ -514,6 +519,10 @@ internal sealed class ConsoleAppSessionService
         internal bool IsDisposed => Volatile.Read(ref disposed) != 0;
         internal bool IsLive => !IsDisposed;
 
+        internal bool HasAudioPlayback { get { lock (stateGate) return playback != null; } }
+        internal bool IsAudioMuted { get { lock (stateGate) return audioMuted; } }
+        internal bool HasMicrophone { get { lock (stateGate) return capture != null; } }
+        internal bool IsMicrophoneEnabled { get { lock (stateGate) return capture?.IsEnabled == true; } }
         internal ConsoleAppSessionCredentials.Credentials? ActiveCredentials { get { lock (stateGate) return activeCredentials; } }
         internal long? ConnectedAt { get { lock (stateGate) return connectedAt; } }
         internal long? LoginCompletedAt { get { lock (stateGate) return loginCompletedAt; } }
@@ -550,6 +559,7 @@ internal sealed class ConsoleAppSessionService
             this.callbacks = callbacks;
             this.pendingCredentialsToSave = pendingCredentialsToSave;
             this.shortcutRetryRequest = shortcutRetryRequest;
+            audioMuted = muted;
 
             if (initialApp != null)
             {
@@ -561,9 +571,33 @@ internal sealed class ConsoleAppSessionService
 
             if (session.AudioOutput is { } audioOut)
                 playback = new ConsolePlayback(audioOut, uiDispatcher, muted, ForwardRender, msg => _ = ForwardNotify(msg));
+            if (session.AudioInput is { } audioIn)
+                capture = new ConsoleCapture(audioIn, uiDispatcher, ForwardRender, msg => _ = ForwardNotify(msg));
+
+            void BindClipboard()
+            {
+                if (IsDisposed || session.Clipboard is not { } clipChannel) return;
+                nint ownerHwnd = ((App)Application.Current).MainWindowHwnd;
+                var bridge = new ConsoleClipboardBridge(
+                    clipChannel,
+                    uiDispatcher,
+                    ownerHwnd,
+                    vmId,
+                    () => !IsDisposed && (Windows.HasActiveProxyWindow || Volatile.Read(ref droppingFiles)),
+                    msg => _ = ForwardNotify(msg));
+                lock (stateGate)
+                {
+                    if (IsDisposed) { bridge.Dispose(); return; }
+                    clipboard = bridge;
+                }
+            }
+            if (uiDispatcher.HasThreadAccess) BindClipboard();
+            else uiDispatcher.TryEnqueue(BindClipboard);
 
             windows.UserWindowPresented += OnUserWindowPresented;
             windows.ActiveUserWindowCountChanged += OnActiveUserWindowCountChanged;
+            windows.ProxyActivationChanged += OnProxyActivationChanged;
+            windows.FilesDropped += OnProxyFilesDropped;
             session.Connected += OnConnected;
             session.RailReady += OnRailReady;
             session.LoginCompleted += OnLoginCompleted;
@@ -579,6 +613,85 @@ internal sealed class ConsoleAppSessionService
                     signInWatchdog = new Timer(OnSignInWatchdogTick, null, DetachedSignInPollMs, DetachedSignInPollMs);
             }
             Session.Start();
+        }
+
+        internal void SetAudioMuted(bool value)
+        {
+            ConsolePlayback? pb;
+            lock (stateGate)
+            {
+                audioMuted = value;
+                pb = playback;
+            }
+            pb?.SetMuted(value);
+            ForwardRender();
+        }
+
+        internal void ToggleMicrophone()
+        {
+            ConsoleCapture? cap;
+            lock (stateGate) cap = capture;
+            if (cap == null) return;
+            cap.SetEnabled(!cap.IsEnabled);
+            ForwardRender();
+        }
+
+        private void OnProxyActivationChanged(bool active)
+        {
+            if (!active || IsDisposed) return;
+            uiDispatcher.TryEnqueue(() =>
+            {
+                if (IsDisposed || Volatile.Read(ref droppingFiles)) return;
+                ConsoleClipboardBridge? bridge;
+                lock (stateGate) bridge = clipboard;
+                bridge?.Activated();
+            });
+        }
+
+        private void OnProxyFilesDropped(nint hwnd, uint windowId, string[] paths)
+        {
+            if (IsDisposed || paths.Length == 0) return;
+            uiDispatcher.TryEnqueue(() =>
+            {
+                if (IsDisposed || !dropWork.IsCompleted) return;
+                dropWork = UiEvent.RunAsync(
+                    () => DropFilesAsync(hwnd, windowId, paths),
+                    _ => ForwardNotify(L10n.Get("Console_ClipboardFailed")));
+            });
+        }
+
+        private async Task DropFilesAsync(nint hwnd, uint windowId, string[] paths)
+        {
+            ConsoleClipboardBridge? bridge;
+            lock (stateGate) bridge = clipboard;
+            if (IsDisposed || bridge == null || Session is not IConsoleFileClipboard fileClip) return;
+            Volatile.Write(ref droppingFiles, true);
+            try
+            {
+                if (!await Windows.FocusWindowForDropAsync(hwnd, windowId)) return;
+                if (!fileClip.IsFileClipboardReady)
+                {
+                    long waitUntil = Environment.TickCount64 + 1500;
+                    while (!fileClip.IsFileClipboardReady && Environment.TickCount64 < waitUntil)
+                    {
+                        if (IsDisposed) return;
+                        await Task.Delay(25);
+                    }
+                }
+                if (IsDisposed || !fileClip.IsFileClipboardReady) return;
+                await Task.Delay(60);
+                if (IsDisposed) return;
+                bool pasted = await bridge.DropAsync(paths, () => !IsDisposed && (Windows.HasActiveProxyWindow || Volatile.Read(ref droppingFiles)));
+                if (!pasted && !IsDisposed)
+                {
+                    string msg = L10n.Get("Console_ClipboardFailed");
+                    if (!ForwardNotify(msg)) ShowShortcutError(msg);
+                }
+            }
+            finally
+            {
+                Volatile.Write(ref droppingFiles, false);
+            }
         }
 
         internal void AttachOwner(object owner, nint launcherHwnd, HostedAppSessionCallbacks nextCallbacks)
@@ -1021,6 +1134,8 @@ internal sealed class ConsoleAppSessionService
         private void DetachEventsAndStopLocal()
         {
             ConsolePlayback? pb;
+            ConsoleCapture? cap;
+            ConsoleClipboardBridge? clip;
             lock (stateGate)
             {
                 attachedOwner = null;
@@ -1033,17 +1148,33 @@ internal sealed class ConsoleAppSessionService
                 queuedIdentities.Clear();
                 pb = playback;
                 playback = null;
+                cap = capture;
+                capture = null;
+                clip = clipboard;
+                clipboard = null;
             }
             try { lifetimeCts.Cancel(); } catch { }
             lifetimeCts.Dispose();
             Windows.UserWindowPresented -= OnUserWindowPresented;
             Windows.ActiveUserWindowCountChanged -= OnActiveUserWindowCountChanged;
+            Windows.ProxyActivationChanged -= OnProxyActivationChanged;
+            Windows.FilesDropped -= OnProxyFilesDropped;
             Session.Connected -= OnConnected;
             Session.RailReady -= OnRailReady;
             Session.LoginCompleted -= OnLoginCompleted;
             Session.ExecuteResultReceived -= OnExecuteResult;
             Session.Disconnected -= OnDisconnected;
-            pb?.Dispose();
+            cap?.Dispose();
+            if (pb != null || clip != null)
+            {
+                void DisposeUiResources()
+                {
+                    pb?.Dispose();
+                    clip?.Dispose();
+                }
+                if (uiDispatcher.HasThreadAccess) DisposeUiResources();
+                else uiDispatcher.TryEnqueue(DisposeUiResources);
+            }
             Windows.Dispose();
         }
     }

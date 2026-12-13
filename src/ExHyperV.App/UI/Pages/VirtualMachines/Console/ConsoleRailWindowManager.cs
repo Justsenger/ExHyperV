@@ -27,6 +27,7 @@ internal sealed class ConsoleRailWindowManager : IDisposable
     private const uint WmMButtonDown = 0x0207;
     private const uint WmMButtonUp = 0x0208;
     private const uint WmMouseWheel = 0x020A;
+    private const uint WmCaptureChanged = 0x0215;
     private const uint WmExitSizeMove = 0x0232;
     private const uint WmSetCursor = 0x0020;
 
@@ -44,6 +45,7 @@ internal sealed class ConsoleRailWindowManager : IDisposable
     private const uint SwHide = 0;
     private const uint SwShowMinimized = 2;
     private const uint SwShowNoActivate = 4;
+    private const uint SwRestore = 9;
 
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoMove = 0x0002;
@@ -100,6 +102,8 @@ internal sealed class ConsoleRailWindowManager : IDisposable
     private nint ownedCursor;
     private bool cursorHidden;
     private bool hasReceivedCursorShape;
+    private bool leftButtonDown;
+    private bool releasingCapture;
     private ConsoleCursor? lastCursorShape;
     private volatile bool railHiDef;
     private volatile bool receivedPreRailDesktop;
@@ -110,16 +114,20 @@ internal sealed class ConsoleRailWindowManager : IDisposable
     private long lastSuppressedActivityTick;
     private long lastMinimizeSentTick;
     private int activeUserWindowCount;
+    private nint activeProxyHwnd;
     internal bool ReceivedPreRailDesktop => receivedPreRailDesktop;
     internal bool HasReceivedInitialWindowSnapshot => receivedInitialWindowSnapshot;
     internal bool HasPendingMinimizes => pendingMinimizeCount > 0;
     internal int ActiveUserWindowCount => Volatile.Read(ref activeUserWindowCount);
+    internal bool HasActiveProxyWindow => Volatile.Read(ref activeProxyHwnd) != 0;
     internal long LastInitialSurfaceTick => Volatile.Read(ref lastInitialSurfaceTick);
     internal long LastWindowCreateTick => Volatile.Read(ref lastWindowCreateTick);
     internal long LastSuppressedActivityTick => Volatile.Read(ref lastSuppressedActivityTick);
     internal long LastMinimizeSentTick => Volatile.Read(ref lastMinimizeSentTick);
     internal event Action<uint>? UserWindowPresented;
     internal event Action<int>? ActiveUserWindowCountChanged;
+    internal event Action<bool>? ProxyActivationChanged;
+    internal event Action<nint, uint, string[]>? FilesDropped;
     private volatile bool disposed;
 
     internal ConsoleRailWindowManager(IConsoleAppSession session, Guid vmId, string vmTitle, int desktopWidth, int desktopHeight, nint launcher = 0)
@@ -205,6 +213,38 @@ internal sealed class ConsoleRailWindowManager : IDisposable
     }
 
     internal void SetLauncherHwnd(nint hwnd) => Volatile.Write(ref launcher, hwnd);
+
+    internal Task<bool> FocusWindowForDropAsync(nint hwnd, uint windowId)
+    {
+        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (disposed || uiThreadId == 0 || hwnd == 0)
+        {
+            tcs.TrySetResult(false);
+            return tcs.Task;
+        }
+        Post(() =>
+        {
+            try
+            {
+                if (disposed || !hwndToId.TryGetValue(hwnd, out uint id) || id != windowId || !IsWindowVisible(hwnd))
+                {
+                    tcs.TrySetResult(false);
+                    return;
+                }
+                if (IsIconic(hwnd)) ShowWindow(hwnd, SwRestore);
+                SetForegroundWindow(hwnd);
+                if (GetForegroundWindow() == hwnd)
+                    Volatile.Write(ref activeProxyHwnd, hwnd);
+                session.ActivateWindow(windowId, true);
+                tcs.TrySetResult(true);
+            }
+            catch
+            {
+                tcs.TrySetResult(false);
+            }
+        });
+        return tcs.Task;
+    }
 
     internal void RegisterPendingLaunch(RailAppIdentity identity) => Post(() =>
     {
@@ -354,6 +394,7 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         }
         activeUserWindowIds.Clear();
         Volatile.Write(ref activeUserWindowCount, 0);
+        Volatile.Write(ref activeProxyHwnd, 0);
         if (ownedCursor != 0)
         {
             DestroyCursor(ownedCursor);
@@ -604,6 +645,11 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         HwndOwners[hwnd] = this;
         if (!isPopup)
             ConsoleAppShortcutService.ApplyWindowTaskbarIdentity(hwnd, ResolveTaskbarIdentity(pw));
+        if ((exStyle & (WsExNoActivate | WsExTransparent)) == 0 && (pw.RemoteExStyle & WsExToolWindow) == 0)
+        {
+            uint dropWindowId = pw.WindowId;
+            pw.DropHost = new ConsoleFileDropHost(hwnd, paths => FilesDropped?.Invoke(hwnd, dropWindowId, paths));
+        }
         if (useGpu)
         {
             pw.GpuAttached = session.AttachWindowHwnd(pw.WindowId, hwnd);
@@ -638,6 +684,8 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         DetachGpuHwnd(pw);
         if (pw.Hwnd != 0)
         {
+            if (Volatile.Read(ref activeProxyHwnd) == pw.Hwnd)
+                Volatile.Write(ref activeProxyHwnd, 0);
             ConsoleAppShortcutService.ClearWindowTaskbarIdentity(pw.Hwnd);
             hwndToId.Remove(pw.Hwnd);
             HwndOwners.TryRemove(pw.Hwnd, out _);
@@ -711,7 +759,10 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         if (!isStart || !windows.TryGetValue(windowId, out var pw) || pw.Hwnd == 0) return;
         if (moveSizeType == 1)
         {
-            ReleaseCapture();
+            leftButtonDown = false;
+            releasingCapture = true;
+            try { ReleaseCapture(); }
+            finally { releasingCapture = false; }
             PostMessageW(pw.Hwnd, WmSysCommand, (nint)(ScMove | 0x0002u), 0);
         }
     }
@@ -839,12 +890,16 @@ internal sealed class ConsoleRailWindowManager : IDisposable
             case WmNcDestroy:
                 // DestroyWindow on an owner also tears down its owned HWNDs. The
                 // guest may not send their WindowDelete orders until later.
+                if (Volatile.Read(ref activeProxyHwnd) == hwnd)
+                    Volatile.Write(ref activeProxyHwnd, 0);
                 ConsoleAppShortcutService.ClearWindowTaskbarIdentity(hwnd);
                 HwndOwners.TryRemove(hwnd, out _);
                 hwndToId.Remove(hwnd);
                 if (windows.TryGetValue(windowId, out var destroyed))
                 {
                     DetachGpuHwnd(destroyed);
+                    destroyed.DropHost?.Dispose();
+                    destroyed.DropHost = null;
                     destroyed.Hwnd = 0;
                     destroyed.IsGpuHwnd = false;
                 }
@@ -852,10 +907,32 @@ internal sealed class ConsoleRailWindowManager : IDisposable
             case WmActivate:
             {
                 bool active = (wParam.ToInt64() & 0xFFFF) != 0;
-                session.ActivateWindow(windowId, active);
-                if (active) SyncHostKeyboardLocks();
+                if (active)
+                {
+                    Volatile.Write(ref activeProxyHwnd, hwnd);
+                    session.ActivateWindow(windowId, true);
+                    SyncHostKeyboardLocks();
+                    ProxyActivationChanged?.Invoke(true);
+                }
+                else
+                {
+                    if (Volatile.Read(ref activeProxyHwnd) == hwnd)
+                        Volatile.Write(ref activeProxyHwnd, 0);
+                    leftButtonDown = false;
+                    session.ReleaseAllInputs();
+                    session.ActivateWindow(windowId, false);
+                    ProxyActivationChanged?.Invoke(false);
+                }
                 return 0;
             }
+            case WmCaptureChanged:
+                if (!releasingCapture && leftButtonDown)
+                {
+                    leftButtonDown = false;
+                    if ((lParam == 0 || !hwndToId.ContainsKey(lParam)) && GetCursorPos(out var pt))
+                        ForwardScreenPointer(pt.X, pt.Y, ConsolePointerButton.Left, false, 0);
+                }
+                break;
             case WmClose:
                 session.SendSystemCommand(windowId, ScClose);
                 return 0;
@@ -890,11 +967,15 @@ internal sealed class ConsoleRailWindowManager : IDisposable
                 ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.None, false, 0);
                 return 0;
             case WmLButtonDown:
+                leftButtonDown = true;
                 SetCapture(hwnd);
                 ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Left, true, 0);
                 return 0;
             case WmLButtonUp:
-                ReleaseCapture();
+                leftButtonDown = false;
+                releasingCapture = true;
+                try { ReleaseCapture(); }
+                finally { releasingCapture = false; }
                 ForwardProxyPointer(hwnd, lParam, ConsolePointerButton.Left, false, 0);
                 return 0;
             case WmRButtonDown:
@@ -919,11 +1000,11 @@ internal sealed class ConsoleRailWindowManager : IDisposable
             }
             case WmKeyDown:
             case WmSysKeyDown:
-                ForwardKey(lParam, down: true);
+                ForwardKey(wParam, lParam, down: true);
                 return 0;
             case WmKeyUp:
             case WmSysKeyUp:
-                ForwardKey(lParam, down: false);
+                ForwardKey(wParam, lParam, down: false);
                 return 0;
             case WmEraseBkgnd:
                 return 1;
@@ -1063,8 +1144,13 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         session.SendPointer((ushort)gx, (ushort)gy, button, down, wheel);
     }
 
-    private void ForwardKey(nint lParam, bool down)
+    private void ForwardKey(nint wParam, nint lParam, bool down)
     {
+        if (wParam == 0x13) // VK_PAUSE
+        {
+            if (down) session.SendPause();
+            return;
+        }
         long lp = lParam.ToInt64();
         ushort scan = (ushort)((lp >> 16) & 0xFF);
         bool ext = (lp & (1L << 24)) != 0;
@@ -1152,6 +1238,7 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         internal byte[]? SurfacePixels;
         internal nint MemDc, DibBmp, OldBmp, DibBits;
         internal RailAppIdentity? AppIdentity;
+        internal ConsoleFileDropHost? DropHost;
         internal nint PendingIcon => ownedIcon;
         private int dibW, dibH;
         private nint ownedIcon;
@@ -1205,6 +1292,8 @@ internal sealed class ConsoleRailWindowManager : IDisposable
 
         internal void DisposeHwnd()
         {
+            DropHost?.Dispose();
+            DropHost = null;
             if (Hwnd != 0) { DestroyWindow(Hwnd); Hwnd = 0; }
             IsGpuHwnd = false;
             GpuAttached = false;

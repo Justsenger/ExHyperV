@@ -39,6 +39,7 @@ public partial class App : Microsoft.UI.Xaml.Application
     private bool shortcutTrayAvailable;
     internal Microsoft.UI.WindowId MainWindowId => window?.AppWindow.Id
         ?? throw new InvalidOperationException(L10n.Get("Main_WindowNotCreated"));
+    internal nint MainWindowHwnd => window != null ? WinRT.Interop.WindowNative.GetWindowHandle(window) : 0;
 
     internal HostInventoryCache HostInventory { get; } = new();
     internal ConsoleAppSessionService AppSessions { get; } = new();

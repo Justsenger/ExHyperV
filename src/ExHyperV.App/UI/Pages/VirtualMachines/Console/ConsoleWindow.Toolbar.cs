@@ -128,20 +128,31 @@ public sealed partial class ConsoleWindow
         CapsuleMode.Background = IsAppSession || displayedBackend is "RdpEnhanced" or ConsoleBackendIds.External ? SelectedFill : null;
         bool external = sessionState.ActiveBackend == ConsoleBackendIds.External;
         bool basic = sessionState.ActiveBackend == ConsoleBackendIds.RdpBasic;
-        Audio.IsEnabled = CapsuleAudio.IsEnabled = connected && playback != null;
-        AudioIcon.Glyph = CapsuleAudioIcon.Glyph = PlaybackMuted ? "\uEB4B" : "\uEB43";
+        bool appAudioReady = IsAppSession && hostedAppSession is { IsLive: true, HasAudioPlayback: true };
+        bool shownAudioMuted = appAudioReady ? hostedAppSession!.IsAudioMuted : PlaybackMuted;
+        Audio.IsEnabled = CapsuleAudio.IsEnabled = (connected && playback != null) || appAudioReady;
+        AudioIcon.Glyph = CapsuleAudioIcon.Glyph = shownAudioMuted ? "\uEB4B" : "\uEB43";
         Audio.Background = CapsuleAudio.Background = null;
-        string audioTip = L10n.Get(!connected || basic || (external && playback == null) ? "Console_AudioSessionUnavailable"
-            : playback == null ? "Console_AudioDisabledInSettings" : PlaybackMuted ? "Console_Unmute" : "Console_Mute");
+        string audioTip = L10n.Get(appAudioReady
+            ? (shownAudioMuted ? "Console_Unmute" : "Console_Mute")
+            : IsAppSession && hostedAppSession is { IsLive: true }
+                ? "Console_AudioDisabledInSettings"
+                : !connected || basic || (external && playback == null) ? "Console_AudioSessionUnavailable"
+                : playback == null ? "Console_AudioDisabledInSettings" : PlaybackMuted ? "Console_Unmute" : "Console_Mute");
         Tip(Audio, audioTip);
         Tip(CapsuleAudio, audioTip);
-        bool micReady = connected && CanSendMicrophone && capture != null;
-        bool micLive = micReady && capture!.IsEnabled;
+        bool appMicReady = IsAppSession && hostedAppSession is { IsLive: true, HasMicrophone: true };
+        bool micReady = (connected && CanSendMicrophone && capture != null) || appMicReady;
+        bool micLive = appMicReady ? hostedAppSession!.IsMicrophoneEnabled : (micReady && capture!.IsEnabled);
         Mic.IsEnabled = CapsuleMic.IsEnabled = micReady;
         MicIcon.Glyph = CapsuleMicIcon.Glyph = micLive ? "\uE720" : "\uF781";
         Mic.Background = CapsuleMic.Background = micLive ? SelectedFill : null;
-        string micTip = L10n.Get(!connected || basic || (external && !micReady) ? "Console_MicSessionUnavailable"
-            : capture == null ? "Console_MicDisabledInSettings" : micLive ? "Console_MicMute" : "Console_MicUnmute");
+        string micTip = L10n.Get(appMicReady
+            ? (micLive ? "Console_MicMute" : "Console_MicUnmute")
+            : IsAppSession && hostedAppSession is { IsLive: true }
+                ? "Console_MicDisabledInSettings"
+                : !connected || basic || (external && !micReady) ? "Console_MicSessionUnavailable"
+                : capture == null ? "Console_MicDisabledInSettings" : micLive ? "Console_MicMute" : "Console_MicUnmute");
         Tip(Mic, micTip);
         Tip(CapsuleMic, micTip);
         Fps.IsEnabled = CapsuleFps.IsEnabled = connected && !disabled;
@@ -993,7 +1004,17 @@ public sealed partial class ConsoleWindow
 
     private void OnMute(object sender, RoutedEventArgs args)
     {
-        if (!Audio.IsEnabled || playback == null) return;
+        if (!Audio.IsEnabled) return;
+        if (IsAppSession && hostedAppSession is { IsLive: true, HasAudioPlayback: true } hosted)
+        {
+            bool nextAppMuted = !hosted.IsAudioMuted;
+            muted = nextAppMuted;
+            RememberDisplay();
+            hosted.SetAudioMuted(nextAppMuted);
+            Render();
+            return;
+        }
+        if (playback == null) return;
         bool external = sessionState.ActiveBackend == ConsoleBackendIds.External;
         bool nextMuted = !PlaybackMuted;
         if (external)
@@ -1037,6 +1058,12 @@ public sealed partial class ConsoleWindow
 
     private void OnMicToggle(object sender, RoutedEventArgs args)
     {
+        if (IsAppSession && hostedAppSession is { IsLive: true, HasMicrophone: true } hosted)
+        {
+            hosted.ToggleMicrophone();
+            Render();
+            return;
+        }
         if (!CanSendMicrophone || capture == null) return;
         capture.SetEnabled(!capture.IsEnabled);
         Render();
