@@ -383,15 +383,24 @@ public sealed class DesktopConsoleTests
     }
 
     [TestMethod]
-    public void ExtensionEntryPreferenceDefaultsOnAndHidesCleanly()
+    public void ExtensionsStartHiddenAndOnlyResetTheirOwnDefaultsOnClose()
     {
         var type = DesktopJson.Default.AppearanceSettings;
-        var legacy = JsonSerializer.Deserialize("""{"DefaultConsoleSession":"External"}""", type)!;
-        Assert.IsTrue(legacy.ShowExtensionEntries);
-        Assert.AreEqual(ConsoleSessionMode.External, legacy.DefaultConsoleSession);
-        var hidden = legacy with { ShowExtensionEntries = false };
-        var roundTrip = JsonSerializer.Deserialize(JsonSerializer.Serialize(hidden, type), type)!;
-        Assert.IsFalse(roundTrip.ShowExtensionEntries);
+        var vm = Guid.NewGuid();
+        var initial = new AppearanceSettings();
+        Assert.IsFalse(initial.ShowsConsole);
+        var prefs = initial.WithExtension("console", true).WithExtension("storage", true)
+            .WithVmDefaultConsoleSession(Guid.Empty, ConsoleSessionMode.External)
+            .WithVmDefaultConsoleSession(vm, ConsoleSessionMode.External);
+        var other = prefs.WithExtension("storage", false);
+        Assert.AreEqual(ConsoleSessionMode.External, other.GetDefaultConsoleSession(vm));
+        var saved = prefs.WithExtension("console", false);
+        var restored = JsonSerializer.Deserialize(JsonSerializer.Serialize(saved, type), type)!;
+        Assert.IsTrue(restored.ShowsExtension("storage"));
+        Assert.IsFalse(restored.ShowsConsole);
+        var enabled = restored.WithExtension("console", true);
+        Assert.AreEqual(ConsoleSessionMode.RdpBasic, enabled.DefaultConsoleSession);
+        Assert.AreEqual(ConsoleSessionMode.RdpBasic, enabled.GetDefaultConsoleSession(vm));
     }
 
     [TestMethod]
@@ -405,7 +414,7 @@ public sealed class DesktopConsoleTests
         {
             AutoOpenConsole = true,
             DefaultConsoleSession = ConsoleSessionMode.RdpEnhanced,
-            ShowExtensionEntries = true
+            ExtensionEntries = new() { ["console"] = true }
         };
         Assert.IsTrue(basePrefs.GetAutoOpenConsole(vmA));
         Assert.AreEqual(ConsoleSessionMode.RdpEnhanced, basePrefs.GetDefaultConsoleSession(vmA));
@@ -421,7 +430,7 @@ public sealed class DesktopConsoleTests
         Assert.IsTrue(roundTrip.GetAutoOpenConsole(vmB));
         Assert.AreEqual(ConsoleSessionMode.RdpEnhanced, roundTrip.GetDefaultConsoleSession(vmB));
 
-        var clamped = (roundTrip with { ShowExtensionEntries = false }).WithoutExternalConsoleDefaults();
+        var clamped = roundTrip.WithExtension("console", false);
         Assert.AreEqual(ConsoleSessionMode.RdpBasic, clamped.GetDefaultConsoleSession(vmA));
         Assert.AreEqual(ConsoleSessionMode.RdpEnhanced, clamped.GetDefaultConsoleSession(vmB));
     }

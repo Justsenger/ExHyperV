@@ -86,6 +86,8 @@ async function openStream(path, token) {
 | 方法与路径 | 请求和返回 |
 | --- | --- |
 | GET /health | 返回 status、version、authRequired |
+| GET /extensions?language=zh-CN | 返回当前登录用户可见的扩展目录、模块信息、能力和授权摘要。需要 console 工具组，支持只读模式，匿名回环不可用。语言可选 en 或 zh-CN |
+| GET /extensions/{slot}/icon/{hash} | 按目录返回的模块 ID 和 SHA-256 读取 PNG 图标，权限与目录相同 |
 | GET /server/info | 返回管理员状态、鉴权模式、工具组、只读模式、监听地址、架构、进程号和 Core 契约指纹 |
 | GET /openapi.json | OpenAPI 3.0.3 路由文档，支持 `?lang=zh-CN`、`?lang=en` 与 `Accept-Language` |
 | GET /meta/guide | Core 原始 Markdown 指南 |

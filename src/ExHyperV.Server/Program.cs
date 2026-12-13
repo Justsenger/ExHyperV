@@ -128,6 +128,9 @@ internal static class Program
         builder.Services.AddSingleton<ConsoleTransport>();
         builder.Services.AddSingleton<ConsoleSlots>();
         builder.Services.AddSingleton<ConsoleDirectory>();
+        builder.Services.TryAddSingleton<ExHyperV.Extensions.ExtensionSlotDiscovery>();
+        builder.Services.AddSingleton(p => new ExHyperV.Extensions.ExtensionDirectory(2,
+            p.GetRequiredService<ExHyperV.Extensions.ExtensionSlotDiscovery>()));
         builder.Services.AddSingleton<ConsoleSources>();
         builder.Services.AddSingleton<Func<ITelemetrySampler>>(() => new CoreTelemetrySampler());
         configure?.Invoke(builder.Services);

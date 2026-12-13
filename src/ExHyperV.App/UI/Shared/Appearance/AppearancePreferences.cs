@@ -1,3 +1,4 @@
+using ExHyperV.Extensions;
 using System.Text.Json.Serialization;
 
 namespace ExHyperV.App.UI.Shared.Appearance;
@@ -43,7 +44,18 @@ internal sealed partial record AppearanceSettings
     public StartupMode AutoStart { get; init; }
     public WindowCloseBehavior CloseBehavior { get; init; }
     public ConsoleSessionMode DefaultConsoleSession { get; init; }
-    public bool ShowExtensionEntries { get; init; } = true;
+    public Dictionary<string, bool>? ExtensionEntries { get; init; }
+
+    internal bool ShowsExtension(string slot) => ExtensionEntries?.GetValueOrDefault(slot) == true;
+
+    internal bool ShowsConsole => ShowsExtension(ExtensionFeatures.ConsoleSlot);
+
+    internal AppearanceSettings WithExtension(string slot, bool show)
+    {
+        var entries = new Dictionary<string, bool>(ExtensionEntries ?? [], StringComparer.OrdinalIgnoreCase) { [slot] = show };
+        var result = this with { ExtensionEntries = entries };
+        return !show && slot == ExtensionFeatures.ConsoleSlot ? result.WithoutExternalConsoleDefaults() : result;
+    }
     public bool AutoCheckUpdate { get; init; } = true;
     public string DefaultPowerAction { get; init; } = "Shutdown";
     public int? ConsoleFullscreenBarMask { get; init; }
@@ -69,7 +81,7 @@ internal sealed partial record AppearanceSettings
             mode = vmMode;
         }
         if (!Enum.IsDefined(mode)) mode = ConsoleSessionMode.RdpBasic;
-        if (!ShowExtensionEntries && mode == ConsoleSessionMode.External) mode = ConsoleSessionMode.RdpBasic;
+        if (!ShowsConsole && mode == ConsoleSessionMode.External) mode = ConsoleSessionMode.RdpBasic;
         return mode;
     }
 

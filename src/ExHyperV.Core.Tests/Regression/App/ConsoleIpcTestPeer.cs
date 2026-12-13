@@ -7,7 +7,7 @@ using ExHyperV.Services;
 
 namespace ExHyperV.ConsoleIpc.Tests;
 
-// Each native transfer targets the client process pinned on the authenticated session pipe.
+// Only native handle transfers need the destination process pinned to the session pipe.
 internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
 {
     private readonly string name;
@@ -110,10 +110,10 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
             if (stream is NamedPipeServerStream pipe)
             {
                 await pipe.WaitForConnectionAsync(stop.Token);
-                if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out uint pid) || pid != expectedClient)
-                    throw new UnauthorizedAccessException("Unexpected test client");
                 if (dedicated)
                 {
+                    if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out uint pid) || pid != expectedClient)
+                        throw new UnauthorizedAccessException("Unexpected transfer destination");
                     target = OpenProcess(0x1040, false, pid);
                     if (target.IsInvalid || !GetNamedPipeClientProcessId(pipe.SafePipeHandle, out uint again) || again != pid)
                         throw new UnauthorizedAccessException("Test client process unavailable");
@@ -136,7 +136,7 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
                             if (dedicated && DirectCpu) selected |= offered & ConsoleIpcWire.DirectCpuFrames;
                             if (dedicated) selected |= offered & DirectFeatures;
                         }
-                        reply = w => { w.Write(instance.ToByteArray()); w.Write(selected); };
+                        reply = w => { w.Write(instance.ToByteArray()); w.Write(selected); w.Text("console"); };
                         break;
                     case IpcMessage.InspectSnapshot:
                         await SnapshotReply.WaitAsync(stop.Token);

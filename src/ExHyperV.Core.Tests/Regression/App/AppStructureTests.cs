@@ -283,6 +283,7 @@ public sealed class AppStructureTests
         public IVmQueryBackend Query => this;
         public IVmLifecycleBackend Lifecycle => throw new NotSupportedException();
         public IVmSettingsBackend Settings => throw new NotSupportedException();
+        public IExtensionBackend Extensions => throw new NotSupportedException();
         public ExHyperV.App.Backend.IConsoleBackend Console => throw new NotSupportedException();
 
         public IVmQueryScope CreateScope() => new QueryScope(MissingId);

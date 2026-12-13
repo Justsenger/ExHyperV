@@ -1275,6 +1275,7 @@ export function createVmDataSync(appCtx) {
         }
       },
       onModeSwitched: (nextMode, meta) => {
+        appCtx.extensions?.start();
         prevVmStateById.clear();
         pendingStateRefreshVmIds.clear();
         if (typeof appCtx.clearLiveVmScreenshotCache === 'function') {

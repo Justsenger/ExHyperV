@@ -34,6 +34,7 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
     private readonly SemaphoreSlim connect = new(1);
     private readonly CancellationTokenSource lifetime = new();
     private ConsoleIpcChannel? control;
+    private ConsoleIpcEndpoint? controlEndpoint;
     private Timer? retry;
     internal event Action<Guid>? SnapshotChanged;
 
@@ -42,16 +43,29 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
         await connect.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            if (discovery.SlotId != Extensions.ExtensionFeatures.Owner(Extensions.ExtensionFeatures.Session))
+                throw new UnauthorizedAccessException();
+            ConsoleIpcEndpoint? current = null;
+            if (controlEndpoint != null)
+            {
+                try { current = discovery.Find(); }
+                catch
+                {
+                    lock (gate) { control?.Dispose(); control = null; controlEndpoint = null; Invalidate(null); }
+                    throw;
+                }
+            }
             lock (gate)
             {
-                if (control is { Closed: false }) return control;
-                if (control != null) { control = null; Invalidate(null); }
+                if (control is { Closed: false } && current == controlEndpoint) return control;
+                if (control != null) { control.Dispose(); control = null; Invalidate(null); }
             }
             var pipe = await ConsoleIpcChannel.Open(discovery, role, false, OnPush, token).ConfigureAwait(false);
             lock (gate)
             {
                 if (lifetime.IsCancellationRequested) { pipe.Dispose(); throw new ObjectDisposedException(nameof(ConsoleIpcClient)); }
                 control = pipe;
+                controlEndpoint = discovery.ConnectedEndpoint;
             }
             _ = Observe(pipe);
             return pipe;
@@ -73,7 +87,7 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
 
     private void OnPush(IpcPacket packet)
     {
-        if (packet.Session != 0 || packet.Type != IpcMessage.SnapshotChanged) throw new IpcFailure(IpcFailure.Incompatible);
+        if (packet.Session != 0 || packet.Type is not (IpcMessage.SnapshotChanged or IpcMessage.Revoked)) throw new IpcFailure(IpcFailure.Incompatible);
         using var reader = new IpcReader(packet.Body);
         Guid vm = reader.Id();
         string? subject = reader.BaseStream.Position == reader.BaseStream.Length ? null : reader.Text();

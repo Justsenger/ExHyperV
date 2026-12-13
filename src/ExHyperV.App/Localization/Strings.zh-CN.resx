@@ -3923,8 +3923,33 @@
   <data name="Extension_Incompatible" xml:space="preserve"><value>版本不兼容</value></data>
   <data name="Extension_Ready" xml:space="preserve"><value>已就绪</value></data>
   <data name="Extension_Unknown" xml:space="preserve"><value>未知（{0}）</value></data>
-  <data name="Settings_ShowExtensionEntries" xml:space="preserve"><value>显示功能</value></data>
-  <data name="Settings_ShowExtensionEntriesHelp" xml:space="preserve"><value>在控制台与设置等界面中显示极致会话等扩展功能入口，关闭后将隐藏对应入口，可随时再次开启</value></data>
+  <data name="Extension_Show" xml:space="preserve"><value>显示功能入口</value></data>
+  <data name="Extension_Get" xml:space="preserve"><value>获取</value></data>
+  <data name="Extension_Preview" xml:space="preserve"><value>此页为扩展预览，暂不提供下载</value></data>
+  <data name="Extension_Return" xml:space="preserve"><value>返回扩展列表</value></data>
+  <data name="Extension_Loading" xml:space="preserve"><value>正在读取扩展…</value></data>
+  <data name="Extension_Error" xml:space="preserve"><value>无法读取扩展列表</value></data>
+  <data name="Extension_Reset" xml:space="preserve"><value>关闭后，使用此扩展的默认会话将改为基本会话</value></data>
+  <data name="Extension_ServiceState" xml:space="preserve"><value>服务状态</value></data>
+  <data name="Extension_Grant" xml:space="preserve"><value>授权状态</value></data>
+  <data name="Extension_Capabilities" xml:space="preserve"><value>支持的功能</value></data>
+  <data name="Extension_Diagnostic" xml:space="preserve"><value>诊断编号</value></data>
+  <data name="Extension_Granted" xml:space="preserve"><value>已授权</value></data>
+  <data name="Extension_Denied" xml:space="preserve"><value>未授权</value></data>
+  <data name="Extension_Expired" xml:space="preserve"><value>授权已过期</value></data>
+  <data name="Extension_Target" xml:space="preserve"><value>按虚拟机确认</value></data>
+  <data name="Extension_UnknownGrant" xml:space="preserve"><value>未确认</value></data>
+  <data name="Extension_Partial" xml:space="preserve"><value>部分可用</value></data>
+  <data name="Extension_Invalid" xml:space="preserve"><value>扩展登记异常</value></data>
+  <data name="Extension_Storage" xml:space="preserve"><value>存储分析</value></data>
+  <data name="Extension_ComputeQuota" xml:space="preserve"><value>GPU 算力配额</value></data>
+  <data name="Extension_MemoryQuota" xml:space="preserve"><value>GPU 显存配额</value></data>
+  <data name="Extension_RunMode" xml:space="preserve"><value>运行方式</value></data>
+  <data name="Extension_OnDemand" xml:space="preserve"><value>按需运行</value></data>
+  <data name="Extension_SaveError" xml:space="preserve"><value>无法保存扩展设置</value></data>
+  <data name="Extension_Unavailable" xml:space="preserve"><value>（不可用）</value></data>
+  <data name="Extension_DemoConsole" xml:space="preserve"><value>提供极致会话、USB 和摄像头重定向</value></data>
+  <data name="Extension_DemoStorage" xml:space="preserve"><value>查看虚拟磁盘的空间使用情况</value></data>
   <data name="Console_Fps" xml:space="preserve"><value>FPS</value></data>
   <data name="Console_FpsTip" xml:space="preserve"><value>显示或隐藏控制台输出帧率</value></data>
   <data name="Console_FpsReadout" xml:space="preserve"><value>{0} FPS</value></data>

@@ -24,7 +24,7 @@ public sealed partial class VmDashboardView
     private sealed record SubNavItem(string? Key, string Title, string? Glyph = null, string? FontFamily = null, bool IsSeparator = false, bool IsNpuIcon = false);
 
     private string[] topTabKeys = [];
-    private bool ShowDevicePage => (Application.Current as App)?.Appearance.Settings.ShowExtensionEntries == true;
+    private bool ShowDevicePage => AppBackend.Current.Extensions.Current?.Console == null || (Application.Current as App)?.Appearance.Settings.ShowsConsole == true;
 
     private SubNavItem[] GetDeviceSubItems() =>
     [

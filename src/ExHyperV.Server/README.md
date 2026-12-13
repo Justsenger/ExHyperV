@@ -86,6 +86,8 @@ All paths below are relative to `/api/v1`. Request bodies and normal response bo
 | Method and Path | Request and Response |
 | --- | --- |
 | GET /health | Returns `status`, `version`, and `authRequired` |
+| GET /extensions?language=en | Lists module metadata, capabilities and status for the signed-in viewer. Requires the console toolset, supports read-only mode and excludes anonymous loopback. Language is en or zh-CN |
+| GET /extensions/{slot}/icon/{hash} | Returns image/png for the slot and SHA-256 from the directory with the same access checks |
 | GET /server/info | Returns administrator state, authentication mode, toolsets, read-only mode, listen URL, architecture, process ID, and Core contract fingerprint |
 | GET /openapi.json | OpenAPI 3.0.3 route document (supports `?lang=en`, `?lang=zh-CN`, and `Accept-Language`) |
 | GET /meta/guide | Raw Markdown guide for Core |

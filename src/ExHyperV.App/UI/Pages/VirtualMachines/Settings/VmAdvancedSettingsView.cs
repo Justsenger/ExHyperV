@@ -210,6 +210,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                     Loaded += (_, _) =>
                     {
                         appearance.Changed += OnConsoleAppearanceChanged;
+                        AppBackend.Current.Extensions.Changed += OnExtensionDirectoryChanged;
                         AppBackend.Current.Console.ExtensionChanged += OnExternalExtensionChanged;
                         RefreshGeneralConsolePreferences();
                         RenderConsoleTabs();
@@ -217,6 +218,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                     Unloaded += (_, _) =>
                     {
                         appearance.Changed -= OnConsoleAppearanceChanged;
+                        AppBackend.Current.Extensions.Changed -= OnExtensionDirectoryChanged;
                         AppBackend.Current.Console.ExtensionChanged -= OnExternalExtensionChanged;
                     };
                 }

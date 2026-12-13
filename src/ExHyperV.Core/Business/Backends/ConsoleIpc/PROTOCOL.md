@@ -1,10 +1,10 @@
-# ExHyperV local console IPC v1
+# ExHyperV local extension IPC
 
-Desktop and Server discover the external backend on the Windows host. The service owns VM authorization, control arbitration and resource production. Server is a trusted cleartext distributor and enforces each WebSocket viewer's admission and revocation at its final send gate.
+Desktop and Server discover independent modules on the Windows host. This is the single wire contract for all local extensions. Update the installer and service together. No legacy key, alternate handshake, compatibility listener or protocol-family switch is supported. The service owns VM authorization, control arbitration and resource production. Server is a trusted cleartext distributor and enforces each WebSocket viewer's admission and revocation at its final send gate.
 
-## Registration and authentication
+## Registration and service verification
 
-An administrator provisions the **64-bit** registry key `HKLM\SOFTWARE\ExHyperV\ConsoleExtensions\External`. Grant consumers read access. Only trusted administrators and the installer may change the key, its ancestors, service configuration, executable or installation directory. Consumers open the key read-only on every new connection. An absent key or stopped service gives host 2, authorization 1 and diagnostic `EXT-001`.
+An administrator provisions the **64-bit** registry key `HKLM\SOFTWARE\ExHyperV\Extensions\<SlotId>`. Use a stable, lowercase ASCII slot identifier (1 to 64 letters, digits, periods, underscores or hyphens, excluding consecutive periods and the reserved name `anonymous`). Slot comparison is case-insensitive. Use **`console`** for the module that owns `console.session`, `device.usb` and `device.camera`. `External` identifies the console mode in the UI and Web transport only. The installer owns registration and removal. Do not register UI metadata, protocol family, entitlement or capability values. Grant consumers read access. Only trusted administrators and the installer may change the key, its ancestors, service configuration, executable or installation directory. Consumers open the key read-only on every new connection. An absent key or stopped service gives host 2, authorization 1 and diagnostic `EXT-001`.
 
 | Value | Type | Meaning |
 | --- | --- | --- |
@@ -18,9 +18,23 @@ Invalid values produce host 3, authorization 1 and `EXT-TRUST-01` before opening
 
 The service creates a byte-mode duplex named pipe with an explicit DACL, first-instance protection, remote clients rejected, bounded simultaneous instances and handshake deadlines. Maintain a listening instance while publishing. Grant approved clients read data, write data, read attributes and synchronize. Reserve create-instance rights to the service. The client uses overlapped CreateFileW with identification SQOS. For each connected handle it obtains the server PID, opens the process with limited query access, and checks its creation time against the pipe-open time. It checks the token user or an enabled service SID group, pins the executable file for reading, resolves its final path and runs WinVerifyTrust. It compares the SHA-256 of the first leaf from the verified signer chain and rechecks the process instance. Verification precedes Hello on both channels.
 
-The service obtains the client PID from the connected pipe and fixes the target process instance before admitting transfers. Authenticate its Windows token and login or service identity, check the consumer role and authorize every VM, operation and delivery domain. Identification-level impersonation permits inspection of the client identity. Revert on the same thread even on error. The role, viewer subject, requested VM, context string and numeric handles are never proof of identity. Disconnect when either identity check fails. Repeat authentication after reconnection.
+ExHyperV verifies the extension on each connection. The service accepts local callers through the pipe DACL. Hello and directory queries require no client process lookup, executable check, token inspection or impersonation. Validate the role and fields as protocol data. A role, subject, VM ID or handle supplied in a message cannot establish identity or grant access.
 
-If using ImpersonateNamedPipeClient, read the bounded Hello first to establish the last-message security context, then verify the client before HelloAck. Open the destination process for handle duplication only on the authenticated service side. Installations should use a SID specific to their service. [Windows named pipe access rights](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights)
+The extension owns license checks and independently authorizes each operation and delivery. Keep resource ownership and destination checks specific to the operation that needs them. Installations should use a SID specific to their service. See [Windows named pipe access rights](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights)
+
+## On-demand directory snapshots
+
+The registry root also accepts a display-only registration for an on-demand module. Register `DirectoryImage` (absolute local path to the signed .exe), `SignerThumbprint` (SHA-256 of its Authenticode signer) and `DirectorySha256` (SHA-256 of the snapshot), all REG_SZ. The image must be in a protected location. Do not set PipeName, ServiceName or ServiceSid, or relax protected-path checks. The console slot always requires a service. A mixed or incomplete registration is invalid.
+
+The module publishes a file beside the executable with `.directory` appended to its full name. Replace the file atomically, then update its registered digest on installation, activation, return or explicit local refresh. Only an administrator or trusted installer may write these files or registration. ExHyperV verifies the executable, both resolved paths and the digest before rendering. A refresh never starts the executable. A module with no running process can report ready.
+
+The snapshot is at most 192 KiB. Use the encodings below without the pipe header, in this order:
+
+1. Four bytes `EXDR`, u32 revision 1, slotId as text, i64 UTC display validity in Unix seconds (0 for no deadline).
+2. Two Describe response bodies, zh-CN then en. Both must agree on version, icon digest and capabilities.
+3. An InspectHost response body for machine-wide display only, followed by the ReadIcon blob (zero length if absent). No trailing bytes, per-user data, activation material or arbitrary commands.
+
+The resulting module has `onDemand=true`. After the display deadline, authorization becomes unknown until the module republishes its state. A snapshot cannot authorize any operation. An extension must decide eligibility independently at execution time.
 
 ## Framing
 
@@ -28,8 +42,8 @@ All integers are little-endian. There is no alignment or padding in messages. Th
 
 | Offset | Field | Value or encoding |
 | --- | --- | --- |
-| 0 | Magic | u32 0x43485845, bytes 45 58 48 43 |
-| 4 | Major, Minor | u16 each, writers send 1 and 0 |
+| 0 | Magic | u32 0x45485845, bytes 45 58 48 45 (`EXHE`) |
+| 4 | Revision | u32, exactly 1 |
 | 8 | HeaderSize, MessageType | u16 each, HeaderSize is 32 |
 | 12 | TotalLength | u32 including header and flags, range 40 through 16777216 |
 | 16 | RequestId | u64 positive for a request or response, zero for a notification |
@@ -37,7 +51,7 @@ All integers are little-endian. There is no alignment or padding in messages. Th
 | 32 | RequiredFlags, OptionalFlags | u32 each, writers send zero |
 | 40 | Body | Type-specific fields followed by any optional trailing data |
 
-Read exact lengths across arbitrary pipe boundaries. Reject wrong magic, header size, major, unknown required bits or invalid lengths and close the channel. Version 1.0 is the minimum. A higher minor is acceptable with an understood mandatory layout. Ignore unknown optional bits and skip trailing optional bytes within TotalLength. Concurrent requests may complete out of order. A response uses the original request and session IDs and the request type with bit 15 set. A correlated error uses type 65535 and body `code:u32`. A truncated record, unrecognized push, wrong session or unsolicited response terminates the channel.
+Read exact lengths across arbitrary pipe boundaries. Reject wrong magic, header size, revision, unknown required bits or invalid lengths and close the channel. A revision mismatch terminates the channel. Negotiate optional features independently of the product version. Ignore unknown optional bits and skip trailing optional bytes within TotalLength. Concurrent requests may complete out of order. A response uses the original request and session IDs and the request type with bit 15 set. A correlated error uses type 65535 and body `code:u32`. A truncated record, unrecognized push, wrong session or unsolicited response terminates the channel.
 
 In the tables, unmarked integers are i32. A flag is one byte, 0 or 1. A GUID is the 16 bytes produced by Windows GUID memory layout or Guid.ToByteArray. Text is a signed i32 UTF-8 byte count and exactly that many bytes. A count of -1 encodes null, 0 encodes empty, maximum 4096. Binary blobs are an i32 count and bytes. Lists begin with an i32 count. Opaque diagnostic fields allow null or 1 to 32 ASCII alphanumeric characters or hyphens. Public `reason` fields allow null or up to 512 UTF-8 characters of localized, sanitized status text without file paths, accounts, tokens, control/bidi characters, semicolons, or middle dots. A target is `VmId:guid, ViewerSubject:text, IsDesktop:flag`. An empty VM requests host-only status. A mode is `id:text, width, height, refreshNumerator:u32, refreshDenominator:u32`. A control state is `CanView:flag, HasControl:flag, Generation:u64`.
 
@@ -45,14 +59,30 @@ In the tables, unmarked integers are i32. A flag is one byte, 0 or 1. A GUID is 
 
 | ID | Request or push | Body | Response body |
 | --- | --- | --- | --- |
-| 1 | Hello | role:i32 (1 Desktop, 2 Server), dedicatedSession:flag, offeredFeatures:u64 | ServiceInstanceId:guid, selectedFeatures:u64 |
+| 1 | Hello | role:i32 (1 Desktop, 2 Server), dedicatedSession:flag, offeredFeatures:u64, slotId:text | serviceInstanceId:guid, selectedFeatures:u64, slotId:text |
 | 2 | InspectSnapshot | target | snapshot specified below |
 | 3 | Reserved | — | — |
 | 4 | GetModes | target, snapshotVersion:u64 | list of modes |
 | 5 | AllowsFallback | target, targetBackend:text | allowed:flag |
 | 6 | SnapshotChanged | vm:guid, subject:nullable text | push |
+| 7 | Describe | language:text (`zh-CN` or `en`) | name:text, description:text, productVersion:text, iconSHA256:nullable text, capabilities:list of text |
+| 8 | InspectHost | subject:text | service:i32, authorization:i32, restricted:list of text, diagnosticId:nullable text |
+| 9 | ReadIcon | iconSHA256:text | PNG:blob |
+| 10 | Revoked | vm:guid, subject:nullable text | push |
 
-HelloAck is 0x8001. Generate a nonempty service instance ID at process startup. Feature bit 0 is the required CPU ring, bit 1 is keyed-mutex NT texture delivery, bit 2 selects per-VM device operations on a control connection, bit 3 selects independent display settings and source transport policy, bit 4 selects desktop local video files, bit 5 selects desktop USB inventory details, bit 6 selects the physical host USB inventory on desktop control connections, bit 7 selects USB recovery, bits 8–13 select the direct delivery modes below, bits 14–16 select extended clipboard, dynamic control and dynamic display respectively, and dedicated session bit 17 (DynamicGpuUpgrade) selects GPU availability notifications. Bits 18–63 are reserved. Select a subset of the offered bits. Session and control connections must agree on the service instance. Keep the verified control connection open for concurrent queries and invalidations. ExHyperV reads extension status and can request the explicitly negotiated device operations. Activation, host maintenance and VM component deployment belong to the extension installer and management tools. The extension's background Windows service should run automatically so status and activation state are always queryable, while the management application owns driver start and stop. Opening a session never starts a stopped driver.
+### Module directory
+
+Reply to Hello with the canonical slot ID of the connected service. Reject a requested slot that does not match. The directory uses a non-session channel with **zero offered and selected features**. It does not require any console features. All calls below use session ID zero. Keep this connection open and allow repeated queries for different subjects.
+
+1. Return a localized, plain-text name (1–96 UTF-16 code units), description (0–320), version (1–48) and optional uppercase hexadecimal SHA-256 of the PNG bytes. Use the module's default language if necessary. Do not send HTML, script, file paths, URLs, control characters, account information or secrets. Capabilities are up to 32 distinct, lowercase, dot-separated ASCII names (maximum 64 characters, letters, digits, hyphen and underscore within each nonempty segment). A capability has one owner. Other modules cannot take over a known capability.
+2. InspectHost carries a subject reference from Desktop or Server and no VM ID. Report only status that the extension can establish independently. Return authorization 0 when entitlement is unconfirmed. Never disclose another user's license details based on the supplied reference. Service codes are 6 ready, 5 incompatible, 3 denied and 2 offline. Authorization codes are 0 unknown, 1 granted, 2 denied, 3 expired, 4 check per VM and 5 partial. List the unavailable declared capabilities under restricted. Partial requires at least one restriction. Send null for a missing diagnostic. Recheck the target and action on each operation. Do not use the visibility switch as an authorization decision.
+3. ReadIcon returns a length-prefixed PNG of at most 128 KiB and at most 256 by 256 pixels. Only respond for the advertised hash. A missing or invalid image uses a host glyph.
+4. Send SnapshotChanged when the status or description changes. Send Revoked to invalidate grants immediately on the affected control channels. An empty GUID applies to all VMs, a null subject to all subjects. Recheck the current state before any new delivery. Generate a new instance ID on every service restart.
+5. For example, the console module may return name “Extreme session”, description “Console, USB and camera redirection”, version “1.0.0”, null hash and the three names listed under registration. A fully authorized service then returns 6, 1, an empty list and null diagnostic. Desktop and Server both consume this shape.
+
+### Console capabilities
+
+HelloAck is 0x8001. Generate a nonempty service instance ID at process startup. On console and device channels, feature bit 0 is the required CPU ring, bit 1 is keyed-mutex NT texture delivery, bit 2 selects per-VM device operations on a control connection, bit 3 selects independent display settings and source transport policy, bit 4 selects desktop local video files, bit 5 selects desktop USB inventory details, bit 6 selects the physical host USB inventory on desktop control connections, bit 7 selects USB recovery, bits 8–13 select the direct delivery modes below, bits 14–16 select extended clipboard, dynamic control and dynamic display respectively, and dedicated session bit 17 (DynamicGpuUpgrade) selects GPU availability notifications. Bits 18–63 are reserved. Select a subset of the offered bits. Session and control connections must agree on the service instance. Keep the verified control connection open for concurrent queries and invalidations. ExHyperV reads extension status and can request the explicitly negotiated device operations. Activation, host maintenance and VM component deployment belong to the extension installer and management tools. The extension's background Windows service should run automatically so status and activation state are always queryable, while the management application owns driver start and stop. Opening a session never starts a stopped driver.
 
 A Desktop control Hello with request ID 1 and both transports offered has these 53 bytes.
 
@@ -78,7 +108,7 @@ epoch:u64, sectionBytes:i32, slots:i32, slotBytes:i32`. Both handles belong
 to the verified consumer process. The section grants map-read and the
 auto-reset event grants synchronization only. Send one TransferAck for the
 attachment. A negotiated direct CPU source sends no FrameConsumedAck or
-per-frame pipe message. Earlier peers retain the v1 acknowledged delivery.
+per-frame pipe message. Without this feature, use acknowledged frame delivery.
 
 The data producer publishes complete frames using the existing CPU slot
 layout and commit protocol. It signals the event after publishing, including
@@ -100,7 +130,7 @@ the attachment once. A selected upload has no per-packet pipe fallback.
 
 The 64-byte header starts with consumed and published signed 64-bit counts
 at offsets 0 and 8. Each aligned slot starts with a one-based sequence (i64),
-v1 message kind (u16), zero (u16), body length (i32), and its v1 payload.
+message kind (u16), zero (u16), body length (i32), and the corresponding payload.
 Counts are initially zero. Use slot `(sequence - 1) % slots`. The consumer
 publishes complete records with a release store to published, then signals
 the event. The receiving endpoint copies and validates untrusted records
@@ -114,7 +144,7 @@ batch (at least 4136 bytes). A microphone call spanning slots commits only
 if the full group fits. A full keyboard queue terminates the session so that
 the owner releases held keys. A full microphone queue returns backpressure.
 
-Open another instance of the same registered pipe and authenticate again. Hello uses dedicatedSession=1. Each open connection owns a separate stream of requests, events and resource IDs. Successful responses have empty bodies unless a layout is given.
+ExHyperV opens another instance of the same registered pipe and verifies the service again. Hello uses dedicatedSession=1. Each open connection owns a separate stream of requests, events and resource IDs. Successful responses have empty bodies unless a layout is given.
 
 Dedicated feature bit 11 enables direct speaker delivery. After AudioAvailability
 announces output readiness, message 96 SpeakerRingAttach transfers the same fields as
@@ -151,7 +181,7 @@ and read-only consumer handles. After TransferAck for each surface, send 98
 GpuLeaseAttach with transferId:u64, section:u64, readyEvent:u64,
 completionEvent:u64, deliveryId:u64, epoch:u64. Duplicate an 8192-byte
 read/write section, a wait-only auto-reset event and a set-only event into
-the verified peer. Acknowledge the attachment once using 72.
+the destination process bound to that session. Acknowledge the attachment once using 72.
 
 Offsets 0, 8, 16, 24, 28 and 32 store commit:i64, epoch:u64, sequence:i64,
 slot:u32, stopped:u32 and lastCompleted:i64. A producer waits for its GPU
@@ -199,7 +229,7 @@ Input prefix is generation:u64, sequence:u64. Input messages are client notifica
 
 ## Directed resources
 
-The trusted sender uses DuplicateHandle on the process fixed to the verified pipe connection. Disable inheritance and restrict access. Never ask a client to open arbitrary named objects or to supply a destination PID. Raw handles are positive zero-extended Windows handle values in u64 fields. The first two fields of each attach are transferId:u64 and rawHandle:u64. Transfer IDs start positive and strictly increase across **all** new transfers on a session. A retry must repeat the identical ID and already-transferred value in stream order. Process a new ID exactly once and immediately take ownership. A repeated ID must never close a recycled handle. TransferAck acknowledges receipt only. The service must bound outstanding transfers and stop transferring after an uncertain write. It may retransmit an identical notification on the same live stream. Never remotely close a reported client handle. Process exit closes outstanding destination handles.
+For handle delivery only, the sender binds the destination process to the connected session pipe before using DuplicateHandle. Disable inheritance and restrict access. Never ask a client to open arbitrary named objects or to supply a destination PID. Raw handles are positive zero-extended Windows handle values in u64 fields. The first two fields of each attach are transferId:u64 and rawHandle:u64. Transfer IDs start positive and strictly increase across **all** new transfers on a session. A retry must repeat the identical ID and already-transferred value in stream order. Process a new ID exactly once and immediately take ownership. A repeated ID must never close a recycled handle. TransferAck acknowledges receipt only. The service must bound outstanding transfers and stop transferring after an uncertain write. It may retransmit an identical notification on the same live stream. Never remotely close a reported client handle. Process exit closes outstanding destination handles.
 
 | ID | Operation | Body |
 | --- | --- | --- |
@@ -245,7 +275,7 @@ Only an independently authorized fallback may follow unavailability or incompati
 
 ### Optional per-VM device operations
 
-On a separate control connection, Hello bit 2 negotiates messages 80 through 87 below. Messages 88 through 90 also require bit 3 on that connection. Older peers can select bit 0 alone. Each request carries the same Target as InspectSnapshot. The VM must be nonempty. Queries take no additional fields. A change takes one previously returned opaque selection ID (64 ASCII hexadecimal characters). Do not accept a path, device address, arbitrary command, installation action or activation action. The service checks the authenticated subject, VM, applicable entitlement and current resource ownership on every operation.
+On a separate control connection, Hello bit 2 negotiates messages 80 through 87 below. Messages 88 through 90 also require bit 3 on that connection. Peers without device operations may select bit 0 alone. Each request carries the same Target as InspectSnapshot. The VM must be nonempty. Queries take no additional fields. A change takes one previously returned opaque selection ID (64 ASCII hexadecimal characters). Do not accept a path, device address, arbitrary command, installation action or activation action. The service checks the authenticated subject, VM, applicable entitlement and current resource ownership on every operation.
 
 | ID | Request |
 | --- | --- |
@@ -267,7 +297,7 @@ All replies in this group contain canChange:flag, count:i32 (0–256), then coun
 
 On desktop control connections with Hello bits 2 and 5 negotiated, operation 83 appends the following read-only display fields after each entry's active flag, in order. They are the USB VID:PID pair (text, four hex digits per ID), USB class (i32, -1 if unknown), hub and port numbers (two i32, 0 if unknown), host disk model (text, up to 120 printable characters), capacity in bytes (i64, 0 if unknown), and mounted drive letters (text, up to 26 uppercase ASCII letters). Missing text is empty. Without bit 6 the list is limited to devices published for this VM. With bit 6, the desktop device list includes unavailable physical devices and hubs. Composite functions are grouped under their physical device. Each entry in reply 83 ends with an i32 availability value after any bit-5 fields: 0 available, 1 attached here, 2 owned by another VM, 3 hub, 4 missing physical interface, 5 restricted, 6 no read-only support, 7 unsupported, 8 disconnected, 9 busy, 10 recovery required, 11 unknown, 12 access denied, 13 system disk, 14 in use by a running VM. Unknown values disable selection. Mutations with bit 6 still require VM control and are revalidated against current device state. Assigning an unpublished device requires a verified elevated local administrator. Other clients retain the published device policy. Earlier clients and services retain the original entry layout. Operations 84 and 85 continue to select a device exclusively by its opaque ID.
 
-Desktop clients that negotiate Hello bits 2 and 4 can also issue 92 (start local video). The target is followed by the display basename (text) and an already-open synchronous, seekable, read-only disk file handle (u64) belonging to that authenticated desktop process. The caller keeps the file open until the reply. The service validates the target's camera entitlement and control permission and duplicates the read capability from the verified peer. It never reopens a path provided by the caller. Playback loops until operation 82, revocation or shutdown. The response is the same device list as operation 81. A legacy service still supports the published-source list without bit 4.
+Desktop clients that negotiate Hello bits 2 and 4 can also issue 92 (start local video). The target is followed by the display basename (text) and an already-open synchronous, seekable, read-only disk file handle (u64) belonging to the desktop process bound to that pipe. The caller keeps the file open until the reply. The service validates the target's camera entitlement and control permission and checks file ownership and duplicates the read capability from that process. It never reopens a path provided by the caller. Playback loops until operation 82, revocation or shutdown. The response is the same device list as operation 81. A legacy service still supports the published-source list without bit 4.
 
 For display modes, the label is WIDTHxHEIGHT@HZ in ASCII decimal and the active flag identifies the mode read from the VM. Clients group these pairs by resolution. A change requires control permission and must return the applied mode. Operations 86 and 87 may return Incompatible on older services.
 

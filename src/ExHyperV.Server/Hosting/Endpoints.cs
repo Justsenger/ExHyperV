@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using ExHyperV.Server.Api;
+using ExHyperV.Extensions;
 using ExHyperV.Server.Localization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -61,6 +62,26 @@ internal static class Endpoints
                     extension = access?.Snapshot, modes = access?.Modes ?? [] };
             }) };
         });
+        string ExtensionSubject(HttpContext context)
+        {
+            var viewer = (SocketAuthorization)context.Items[HttpAccess.SessionKey]!;
+            if (viewer.Subject == "loopback" || !options.Toolsets.Contains("console"))
+                throw new UnauthorizedAccessException(L.Get("Endpoints_LoginRequiredForConsole"));
+            context.Response.Headers.CacheControl = "private, no-store";
+            return viewer.Subject;
+        }
+        api.MapGet("/extensions", (HttpContext context, ExtensionDirectory extensions, string? language) =>
+            extensions.InspectAsync(ExtensionSubject(context), language == "en" ? "en" : "zh-CN", context.RequestAborted));
+        api.MapGet("/extensions/{slot}/icon/{hash}", async (HttpContext context, ExtensionDirectory extensions, string slot, string hash) =>
+        {
+            var subject = ExtensionSubject(context);
+            if (!ExtensionSlotDiscovery.IsValidSlotId(slot) || hash.Length != 64 || !hash.All(char.IsAsciiHexDigit))
+                return Results.NotFound();
+            var snapshot = await extensions.InspectAsync(subject, "en", context.RequestAborted);
+            if (!snapshot.Modules.Any(m => m.SlotId == slot && m.IconHash == hash)) return Results.NotFound();
+            var icon = await extensions.IconAsync(slot, hash, context.RequestAborted);
+            return icon == null ? Results.NotFound() : Results.Bytes(icon, "image/png");
+        });
         api.MapGet("/server/info", (ApiCatalog catalog, ConsoleDirectory directory) =>
         {
             using var identity = WindowsIdentity.GetCurrent();
@@ -68,8 +89,8 @@ internal static class Endpoints
             return new { version = Program.Version, isAdministrator = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator),
                 authenticationMode = auth.Mode, readOnly = options.ReadOnly, toolsets = options.Toolsets, url = options.Url.GetLeftPart(UriPartial.Authority),
                 catalog.ContractFingerprint, catalog.ContractReviewed, osArchitecture = RuntimeInformation.OSArchitecture.ToString(), processId = Environment.ProcessId,
-                consoleProtocolVersions = new[] { 1, 2 }, consoleBackends = directory.Backends, extensionBackends = directory.ExtensionIds,
-                extensionSummary = directory.HostSummary(), consoleCapabilities = new { scopedTickets = true, viewOnly = true, dirtyRegions = true,
+                consoleProtocolVersions = new[] { 1, 2 }, consoleBackends = directory.Backends,
+                consoleCapabilities = new { scopedTickets = true, viewOnly = true, dirtyRegions = true,
                     moveRegions = true, independentCursor = true, displayModes = true },
                 supportedConsoleEncodings = h264.SupportedEncodings, h264VideoProcessorStatus = h264.VideoProcessorStatus, h264VideoProcessorAvailable = h264.VideoProcessorAvailable, h264HardwareAvailable = h264.HardwareAvailable };
         });

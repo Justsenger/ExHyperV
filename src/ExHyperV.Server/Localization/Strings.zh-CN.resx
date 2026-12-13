@@ -702,6 +702,8 @@ EXHYPERV_SERVER_TOKEN 支持 32 至 512 位字母、数字或 -._~+/= 字符。
   <data name="OpenApi_GetHealth" xml:space="preserve">
     <value>查看服务健康状态。</value>
   </data>
+  <data name="OpenApi_GetExtensions" xml:space="preserve"><value>读取扩展目录</value></data>
+  <data name="OpenApi_GetExtensionIcon" xml:space="preserve"><value>读取扩展图标</value></data>
   <data name="OpenApi_GetServerInfo" xml:space="preserve">
     <value>查看权限、运行配置和 Core 契约。</value>
   </data>

@@ -117,16 +117,20 @@ public sealed partial class ConsoleFanoutTests
         finally
         {
             if (rendezvous != null) File.Delete(rendezvous);
-            foreach (var (process, directory) in profiles)
+            // Finish both viewers before deleting either profile. A delayed file release in one
+            // profile must not leave the other browser running after the test.
+            foreach (var (process, _) in profiles)
             {
                 if (!process.HasExited) process.Kill(entireProcessTree: true);
                 await process.WaitForExitAsync();
                 process.Dispose();
-                // Chrome's crash reporter can release its profile after the browser exits.
+            }
+            foreach (var (_, directory) in profiles)
+            {
                 for (int attempt = 0; ; attempt++)
                 {
                     try { TestStorage.Delete(directory); break; }
-                    catch (IOException) when (attempt < 20) { await Task.Delay(100); }
+                    catch (IOException) when (attempt < 50) { await Task.Delay(200); }
                 }
             }
         }

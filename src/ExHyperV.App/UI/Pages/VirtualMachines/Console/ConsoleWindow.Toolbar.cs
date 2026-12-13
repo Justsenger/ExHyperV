@@ -702,7 +702,7 @@ public sealed partial class ConsoleWindow
     private bool CanSelectExternalSession(out string? disabledReason)
     {
         var snapshot = ConsoleBackend.InspectExtension(vm.Id);
-        if (ConsoleBackendIds.CanSelectExtension(ConsoleBackend.ExtensionRegistered, snapshot, out string? reasonKey))
+        if (ConsoleBackendIds.CanSelectExtension(ConsoleBackend.ExtensionRegistered && AppBackend.Current.Extensions.Current?.Console?.Allows(Extensions.ExtensionFeatures.Session) == true, snapshot, out string? reasonKey))
         {
             disabledReason = null;
             return true;
@@ -726,7 +726,7 @@ public sealed partial class ConsoleWindow
             new(L10n.Get("Settings_Enhanced"), IsEnhanced, canEnhanced, () => SwitchSessionMode(ConsoleSessionMode.RdpEnhanced),
                 canEnhanced ? null : enhancedUnavailableReason)
         };
-        if (Appearance.Settings.ShowExtensionEntries || sessionState.ActiveBackend == ConsoleBackendIds.External || sessionState.Target == ConsoleSessionMode.External)
+        if (AppBackend.Current.Extensions.Current?.Console == null || Appearance.Settings.ShowsConsole || sessionState.ActiveBackend == ConsoleBackendIds.External || sessionState.Target == ConsoleSessionMode.External)
         {
             bool activeExternal = sessionState.ActiveBackend == ConsoleBackendIds.External;
             string? externalReason = null;

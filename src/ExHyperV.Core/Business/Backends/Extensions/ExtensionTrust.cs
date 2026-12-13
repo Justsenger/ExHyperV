@@ -63,7 +63,7 @@ internal static unsafe class ExtensionTrust
             if (!QueryFullProcessImageNameW(process, 0, buffer, ref length)) throw Denied();
             string image = new(buffer, 0, (int)length);
             using var file = File.OpenHandle(image, FileMode.Open, FileAccess.Read, FileShare.Read);
-            string finalPath = VerifyPath(file, image, endpoint);
+            string finalPath = VerifyPath(file, image, endpoint.ProtectedPath);
             if (!GetFileInformationByHandle(file, out var info)) throw Denied();
             bool cacheable = TryReadFileRevision(file, out ulong journalId, out long fileUsn);
             var signature = new SignatureIdentity(pid, created, image, finalPath, info.VolumeSerialNumber,
@@ -82,11 +82,35 @@ internal static unsafe class ExtensionTrust
     internal static void VerifyImage(string image, ExtensionEndpoint endpoint)
     {
         using var file = File.OpenHandle(image, FileMode.Open, FileAccess.Read, FileShare.Read);
-        _ = VerifyPath(file, image, endpoint);
+        _ = VerifyPath(file, image, endpoint.ProtectedPath);
         if (!VerifySignature(file, image, endpoint.Thumbprint)) throw Denied();
     }
 
-    private static string VerifyPath(SafeFileHandle file, string image, ExtensionEndpoint endpoint)
+    // Read a bounded, public directory snapshot. No process is launched by discovery.
+    internal static byte[] ReadDirectory(ExtensionDirectoryFile entry)
+    {
+        using var image = File.OpenHandle(entry.Image, FileMode.Open, FileAccess.Read, FileShare.Read);
+        string final = VerifyPath(image, entry.Image, true);
+        if (!GetFileInformationByHandle(image, out var info)) throw Denied();
+        bool cacheable = TryReadFileRevision(image, out ulong journal, out long usn);
+        var identity = new SignatureIdentity(0, 0, entry.Image, final, info.VolumeSerialNumber,
+            info.FileIndexHigh, info.FileIndexLow, Combine(info.LastWriteHigh, info.LastWriteLow),
+            Combine(info.SizeHigh, info.SizeLow), "", entry.Thumbprint, true, journal, usn);
+        if (!cacheable || !signatures.Contains(identity))
+        {
+            if (!VerifySignature(image, entry.Image, entry.Thumbprint)) throw Denied();
+            if (cacheable) signatures.AddVerified(identity);
+        }
+        string path = entry.Image + ".directory";
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        _ = VerifyPath(stream.SafeFileHandle, path, true);
+        if (stream.Length is <= 0 or > 196608) throw new InvalidDataException();
+        byte[] data = new byte[(int)stream.Length];
+        stream.ReadExactly(data);
+        return data;
+    }
+
+    private static string VerifyPath(SafeFileHandle file, string image, bool protectedPath)
     {
         char* buffer = stackalloc char[32768];
         uint length = GetFinalPathNameByHandleW(file, buffer, 32768, 0);
@@ -94,7 +118,7 @@ internal static unsafe class ExtensionTrust
         string resolved = new(buffer, 0, (int)length);
         if (!resolved.StartsWith(@"\\?\", StringComparison.Ordinal) ||
             !image.Equals(resolved[4..], StringComparison.OrdinalIgnoreCase) ||
-            endpoint.ProtectedPath && !IsProtected(image)) throw Denied();
+            protectedPath && !IsProtected(image)) throw Denied();
         return resolved;
     }
 

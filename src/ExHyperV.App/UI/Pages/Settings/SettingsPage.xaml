@@ -5,7 +5,7 @@
     xmlns:feedback="using:ExHyperV.App.UI.Shared.Feedback">
     <Grid Margin="20,20,24,0" ColumnSpacing="18">
         <Grid.ColumnDefinitions><ColumnDefinition Width="152"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-        <ListView x:Name="Categories" SelectionMode="Single" Margin="0,0,0,24" SelectionChanged="OnCategoryChanged"/>
+        <ListView x:Name="Categories" SelectionMode="Single" Margin="0,6,0,24" SelectionChanged="OnCategoryChanged"/>
         <ScrollViewer x:Name="Body" Grid.Column="1" HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Stretch">
             <Grid Margin="0,0,4,32">
                 <StackPanel x:Name="AppearanceSection" Spacing="10">
@@ -45,9 +45,7 @@
                     </Border>
                 </StackPanel>
                 <StackPanel x:Name="SystemSection" Spacing="10" Visibility="Collapsed"/>
-                <StackPanel x:Name="ExtensionsSection" Spacing="10" Visibility="Collapsed">
-                    <Border x:Name="ExtensionStatusHost" Style="{StaticResource SectionBorderStyle}" Padding="17,16"/>
-                </StackPanel>
+                <StackPanel x:Name="ExtensionsSection" Spacing="10" Visibility="Collapsed"/>
                 <StackPanel x:Name="LogsSection" Spacing="10" Visibility="Collapsed"/>
                 <StackPanel x:Name="AboutSection" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24,0,24,20" Spacing="28">
                     <StackPanel HorizontalAlignment="Center" Spacing="14">

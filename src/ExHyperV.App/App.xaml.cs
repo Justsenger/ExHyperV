@@ -6,6 +6,7 @@ using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.App.Backend.Local;
+using ExHyperV.App.Backend;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.App.UI.Shell;
 using ExHyperV.App.UI.Pages.VirtualMachines;
@@ -94,6 +95,10 @@ public partial class App : Microsoft.UI.Xaml.Application
         if (!silentLogin) PerfCounterWarmup.Start();
 #endif
         Appearance = new AppAppearance(settings);
+#if DEBUG
+        if (!isDebugSnapshot)
+#endif
+            AppBackend.Current.Extensions.Start();
         NativeTheme.Sync(0, settings.Theme);
         window = new MainWindow();
 #if DEBUG
@@ -171,6 +176,7 @@ public partial class App : Microsoft.UI.Xaml.Application
         watchdog.Start();
         ReleaseSingleInstance();
         WindowsInstallCoordinator.Shutdown();
+        try { AppBackend.Current.Extensions.Dispose(); } catch (Exception) { }
         try { ipcClient.Dispose(); } catch (Exception) { }
         try { SharedBackgroundServices.ShutdownAsync().GetAwaiter().GetResult(); } catch (Exception) { }
         try { Exit(); } catch (Exception) { }

@@ -34,8 +34,10 @@ export function createVmSettingsConsole({ appCtx }) {
     const enhancedLocked = !enhancedCond.canModify;
     const enhancedEffectiveReason = enhancedLocked ? ((enhancedCond.source === 'server' && enhancedCond.reason) ? enhancedCond.reason : (enhancedCond.reason || enhancedBlockedReason)) : '';
     const enhancedTone = enhancedCond.isHardUnsupported ? 'hard' : (isGen1 ? 'hard' : 'action');
-    const showExternal = appCtx.state.showExtensionEntries && (appCtx.serverAdapter.state.mode === 'demo' || appCtx.serverAdapter.isLive);
-    if (!showExternal && appCtx.state.consoleSubTab === 'external') appCtx.state.consoleSubTab = 'general';
+    const showExternal = appCtx.extensions.visible() && (appCtx.serverAdapter.state.mode === 'demo' || appCtx.serverAdapter.isLive);
+    const usable = appCtx.extensions.available();
+    const disabled = usable ? '' : 'disabled title="' + appCtx.extensions.reason() + '"';
+    if (!usable && appCtx.state.consoleSubTab === 'external') appCtx.state.consoleSubTab = 'general';
     const consoleSubTab = appCtx.state.consoleSubTab || 'general';
     const resPresets = [
       t('默认'),
@@ -224,7 +226,7 @@ export function createVmSettingsConsole({ appCtx }) {
 
     const vmAutoOpen = appCtx.getVmAutoOpenConsole(vm);
     const vmDefaultMode = appCtx.getVmDefaultConsoleMode(vm);
-    const showExternalPref = Boolean(appCtx.state.showExtensionEntries || vmDefaultMode === 'External');
+    const showExternalPref = Boolean(appCtx.extensions.visible() || vmDefaultMode === 'External');
     const generalBodyHtml = `
       <div class="isa-grid-2x2">
         <div class="isa-card uniform-1row span-2">
@@ -236,7 +238,7 @@ export function createVmSettingsConsole({ appCtx }) {
             <div class="isa-pill-track ${showExternalPref ? 'cols-3' : ''}" id="consoleDefaultSessionSeg" style="min-width:${showExternalPref ? 288 : 220}px;width:fit-content;max-width:100%;grid-template-columns:repeat(${showExternalPref ? 3 : 2},minmax(max-content,auto));flex-shrink:0;" role="radiogroup" aria-label="${t('默认控制台会话')}">
               <button type="button" class="isa-pill-btn ${vmDefaultMode === 'RdpBasic' ? 'active' : ''}" data-console-val="RdpBasic">${t('基本会话')}</button>
               <button type="button" class="isa-pill-btn ${vmDefaultMode === 'RdpEnhanced' ? 'active' : ''}" data-console-val="RdpEnhanced">${t('增强会话')}</button>
-              ${showExternalPref ? `<button type="button" class="isa-pill-btn ${vmDefaultMode === 'External' ? 'active' : ''}" data-console-val="External">${t('极致会话')}</button>` : ''}
+              ${showExternalPref ? `<button type="button" class="isa-pill-btn ${vmDefaultMode === 'External' ? 'active' : ''}" data-console-val="External" ${disabled}>${t('极致会话')}</button>` : ''}
             </div>
           </div>
         </div>
@@ -288,7 +290,7 @@ export function createVmSettingsConsole({ appCtx }) {
             <span>${t('增强会话')}</span>
           </button>
           ${showExternal ? `
-          <button class="st-pivot-btn ${consoleSubTab === 'external' ? 'active' : ''}" data-console-subtab="external" type="button" role="tab"
+          <button class="st-pivot-btn ${consoleSubTab === 'external' ? 'active' : ''}" data-console-subtab="external" ${disabled} type="button" role="tab"
             aria-selected="${consoleSubTab === 'external'}">
             <span class="fi" style="font-size:15px;">&#xEC4A;</span>
             <span>${t('极致会话')}</span>
@@ -309,14 +311,14 @@ export function createVmSettingsConsole({ appCtx }) {
       });
     });
 
-    if (showExternal && appCtx.serverAdapter.isLive && vm && !vm._empty) {
+    if (usable && appCtx.serverAdapter.isLive && vm && !vm._empty) {
       const extBtn = host.querySelector('[data-console-subtab="external"]');
       if (extBtn) {
         const token = appCtx.settingsRenderToken;
         const client = appCtx.serverAdapter.client;
         const origin = client.baseUrl;
         const info = client.serverInfo;
-        const extBackendId = info?.extensionBackends?.[0] || 'External';
+        const extBackendId = 'External';
         const readStageCode = (stage) => stage?.rawCode ?? stage?.RawCode ?? stage?.code ?? stage?.Code;
         const isStageReady = (code) => code === 6 || String(code ?? '').toLowerCase() === 'ready';
         const isStageDenied = (code) => code === 3 || String(code ?? '').toLowerCase() === 'accessdenied';
@@ -346,18 +348,7 @@ export function createVmSettingsConsole({ appCtx }) {
           extBtn.style.opacity = ok ? '' : '0.45';
           extBtn.title = ok ? '' : (reason || t('未检测到可用的极致会话扩展服务'));
         };
-        const summaryEntry = Array.isArray(info?.extensionSummary)
-          ? info.extensionSummary.find((item) => item.backendId === extBackendId || item.backendId === 'External')
-          : null;
-        if (summaryEntry) {
-          const initial = evaluateExtAccess(summaryEntry, {
-            requireAuthReady: false,
-            registered: summaryEntry.connectorRegistered !== false
-          });
-          setExtState(initial.enabled, initial.reason);
-        } else if (Array.isArray(info?.extensionSummary)) {
-          setExtState(false, t('未检测到可用的极致会话扩展服务'));
-        }
+        setExtState(false, t('正在读取扩展…'));
         const canQueryBackends = typeof client.consoleBackends === 'function'
           && info?.consoleProtocolVersions?.includes(2)
           && info?.authenticationMode !== 'loopback';
@@ -365,13 +356,13 @@ export function createVmSettingsConsole({ appCtx }) {
           client.consoleBackends(vm.id)
             .then((directory) => {
               if (token !== appCtx.settingsRenderToken || !extBtn.isConnected || !appCtx.serverAdapter.isLive || client.baseUrl !== origin) return;
-              const entry = directory?.backends?.find((item) => item.backendId === extBackendId || item.backendId === 'External');
+              const entry = directory?.backends?.find((item) => item.backendId === extBackendId);
               if (!entry?.extension) return;
               const checked = evaluateExtAccess(entry.extension, { requireAuthReady: true });
               setExtState(checked.enabled, checked.reason);
             })
             .catch(() => {
-              // Preserve extension host-summary state on transient endpoint failures without kicking user back to general.
+              if (extBtn.isConnected) setExtState(false, t('扩展不可用'));
             });
         }
       }

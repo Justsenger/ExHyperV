@@ -1,3 +1,5 @@
+using ExHyperV.ConsoleIpc;
+using ExHyperV.Extensions;
 using ExHyperV.Server.Localization;
 using ExHyperV.Services;
 
@@ -13,6 +15,7 @@ internal sealed record ExtensionAccess(ConsoleExtensionSnapshot Snapshot, IReadO
 internal interface IConsoleExtensionProvider
 {
     string BackendId { get; }
+    string? SlotId => BackendId == ConsoleDirectory.ExtensionSlot ? ExtensionFeatures.ConsoleSlot : null;
     ExtensionAccess Inspect(Guid vm, SocketAuthorization viewer);
     IConsoleConnection Connect(ConsoleConnectionOptions options, ExtensionAccess access);
 }
@@ -37,18 +40,13 @@ internal sealed class ConsoleDirectory(IConsoleSessionFactory builtin, IEnumerab
     internal string[] Backends => ["RdpBasic", "RdpEnhanced", .. ExtensionIds];
     internal string[] ExtensionIds => extensions.Count == 0 ? [ExtensionSlot] : extensions.Keys.Order(StringComparer.Ordinal).ToArray();
 
-    internal object[] HostSummary() => ExtensionIds.Select(id =>
+    internal string DeviceBackend(IpcMessage operation)
     {
-        bool registered = extensions.TryGetValue(id, out var provider);
-        var local = (provider as ConsoleIpcServerProvider)?.HostStatus;
-        return (object)new
-        {
-            backendId = id, connectorRegistered = registered,
-            host = local?.Host ?? new ConsoleExtensionStage((int)(registered ? ConsoleExtensionStateCode.Unverified : ConsoleExtensionStateCode.Unreachable)),
-            authorization = local?.Authorization ?? new ConsoleExtensionStage((int)ConsoleExtensionStateCode.Unverified),
-            diagnosticId = local?.DiagnosticId ?? (registered ? null : "EXT-001")
-        };
-    }).ToArray();
+        string? slot = ExtensionFeatures.Owner(ConsoleDeviceClient.Capability(operation));
+        var owners = extensions.Values.Where(p => slot != null && p.SlotId == slot).Take(2).ToArray();
+        if (owners.Length != 1) throw new UnauthorizedAccessException(L.Get("Device_ExtensionUnavailable"));
+        return owners[0].BackendId;
+    }
 
     private static ExtensionAccess Offline(ConsoleExtensionStateCode code)
     {

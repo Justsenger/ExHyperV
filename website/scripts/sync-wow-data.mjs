@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = new URL('../../src/', import.meta.url);
 const modules = [
+  ['ExHyperV.Core/Contracts/ExtensionCatalog.json', 'ExHyperV.WoW/data/extension-catalog.js'],
+  ['ExHyperV.Core/Contracts/Fixtures/extensions.json', 'ExHyperV.WoW/data/extensions.js'],
   ['ExHyperV.Core/Contracts/Fixtures/workspace-fixtures.json', 'ExHyperV.WoW/data/workspace-fixtures.js'],
   ['ExHyperV.Core/Contracts/UiSchema.json', 'ExHyperV.WoW/data/ui-schema.js']
 ];

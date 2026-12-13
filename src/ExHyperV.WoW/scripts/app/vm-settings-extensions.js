@@ -13,7 +13,7 @@ export function createVmSettingsExtensions({
     const vmId = vm.id;
     const demo = appCtx.serverAdapter.state.mode === 'demo';
     const origin = appCtx.serverAdapter.client.baseUrl;
-    const current = () => appCtx.settingsRenderToken === renderToken && appCtx.getVm()?.id === vmId && appCtx.state.showExtensionEntries
+    const current = () => appCtx.settingsRenderToken === renderToken && appCtx.getVm()?.id === vmId && appCtx.extensions.visible()
       && appCtx.state.navTarget === 'vm' && (demo ? appCtx.serverAdapter.state.mode === 'demo' : appCtx.serverAdapter.isLive && appCtx.serverAdapter.client.baseUrl === origin)
       && (tool === 'display'
         ? appCtx.state.activeTabKey === 'advanced' && appCtx.state.advancedSubKey === 'console' && appCtx.state.consoleSubTab === 'external'

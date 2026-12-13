@@ -436,7 +436,7 @@ public sealed partial class VmDashboardView
             return;
         }
 
-        // Extension Camera & USB stages (force open even when ShowExtensionEntries is false)
+        // Extension Camera & USB stages (show both controls regardless of saved preferences)
         if (key is "vm-dev-camera" or "vm-dev-usb" or "vm-usb-picker")
         {
             string extKey = key is "vm-dev-usb" or "vm-usb-picker" ? "usb" : "camera";

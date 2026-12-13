@@ -98,6 +98,8 @@ public sealed partial class VmDashboardView
         if (Application.Current is App { Appearance: { } appearance })
         {
             appearance.Changed += OnAppAppearanceChanged;
+            AppBackend.Current.Extensions.Changed += OnExtensionDirectoryChanged;
+            OnAppAppearanceChanged(this, EventArgs.Empty);
             appearanceHooked = true;
         }
     }
@@ -107,7 +109,15 @@ public sealed partial class VmDashboardView
         if (!appearanceHooked) return;
         if (Application.Current is App { Appearance: { } appearance })
             appearance.Changed -= OnAppAppearanceChanged;
+        AppBackend.Current.Extensions.Changed -= OnExtensionDirectoryChanged;
         appearanceHooked = false;
+    }
+
+    private void OnExtensionDirectoryChanged()
+    {
+        if (activeTopKey == "devices" && current != null && ShowDevicePage && FindDeviceRow("camera") != null)
+            BeginDeviceAccess(current);
+        else OnAppAppearanceChanged(this, EventArgs.Empty);
     }
 
     private void OnAppAppearanceChanged(object? sender, EventArgs e)

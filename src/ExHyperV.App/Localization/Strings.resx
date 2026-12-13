@@ -3922,8 +3922,33 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Extension_Incompatible" xml:space="preserve"><value>Incompatible version</value></data>
   <data name="Extension_Ready" xml:space="preserve"><value>Ready</value></data>
   <data name="Extension_Unknown" xml:space="preserve"><value>Unknown ({0})</value></data>
-  <data name="Settings_ShowExtensionEntries" xml:space="preserve"><value>Show extension entries</value></data>
-  <data name="Settings_ShowExtensionEntriesHelp" xml:space="preserve"><value>Show extension entries such as Extreme session in console and settings views. Turn off to hide them without affecting active connections</value></data>
+  <data name="Extension_Show" xml:space="preserve"><value>Show feature entries</value></data>
+  <data name="Extension_Get" xml:space="preserve"><value>Get</value></data>
+  <data name="Extension_Preview" xml:space="preserve"><value>This is a preview. Downloads are not available yet</value></data>
+  <data name="Extension_Return" xml:space="preserve"><value>Back to extensions</value></data>
+  <data name="Extension_Loading" xml:space="preserve"><value>Loading extensions…</value></data>
+  <data name="Extension_Error" xml:space="preserve"><value>Cannot read the extension list</value></data>
+  <data name="Extension_Reset" xml:space="preserve"><value>Turning this off resets default sessions that use this extension to Basic session</value></data>
+  <data name="Extension_ServiceState" xml:space="preserve"><value>Service status</value></data>
+  <data name="Extension_Grant" xml:space="preserve"><value>Authorization</value></data>
+  <data name="Extension_Capabilities" xml:space="preserve"><value>Supported features</value></data>
+  <data name="Extension_Diagnostic" xml:space="preserve"><value>Diagnostic ID</value></data>
+  <data name="Extension_Granted" xml:space="preserve"><value>Authorized</value></data>
+  <data name="Extension_Denied" xml:space="preserve"><value>Not authorized</value></data>
+  <data name="Extension_Expired" xml:space="preserve"><value>Authorization expired</value></data>
+  <data name="Extension_Target" xml:space="preserve"><value>Checked per VM</value></data>
+  <data name="Extension_UnknownGrant" xml:space="preserve"><value>Unconfirmed</value></data>
+  <data name="Extension_Partial" xml:space="preserve"><value>Partially available</value></data>
+  <data name="Extension_Invalid" xml:space="preserve"><value>Invalid registration</value></data>
+  <data name="Extension_Storage" xml:space="preserve"><value>Storage analysis</value></data>
+  <data name="Extension_ComputeQuota" xml:space="preserve"><value>GPU compute quota</value></data>
+  <data name="Extension_MemoryQuota" xml:space="preserve"><value>GPU memory quota</value></data>
+  <data name="Extension_RunMode" xml:space="preserve"><value>Run mode</value></data>
+  <data name="Extension_OnDemand" xml:space="preserve"><value>On demand</value></data>
+  <data name="Extension_SaveError" xml:space="preserve"><value>Cannot save extension preferences</value></data>
+  <data name="Extension_Unavailable" xml:space="preserve"><value> (unavailable)</value></data>
+  <data name="Extension_DemoConsole" xml:space="preserve"><value>Extreme sessions, USB and camera redirection</value></data>
+  <data name="Extension_DemoStorage" xml:space="preserve"><value>View virtual disk space usage</value></data>
   <data name="Console_Fps" xml:space="preserve"><value>FPS</value></data>
   <data name="Console_FpsTip" xml:space="preserve"><value>Show or hide console output frame rate</value></data>
   <data name="Console_FpsReadout" xml:space="preserve"><value>{0} FPS</value></data>

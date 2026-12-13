@@ -36,10 +36,12 @@ internal static class OpenApiDocument
             ["ServerInfo"] = Shape(("version", Text), ("isAdministrator", Flag), ("authenticationMode", Text), ("readOnly", Flag),
                 ("toolsets", ArrayOf(Text)), ("url", Text), ("contractFingerprint", Text), ("contractReviewed", Flag), ("osArchitecture", Text), ("processId", Number),
                 ("supportedConsoleEncodings", ArrayOf(Text)), ("h264HardwareAvailable", Flag), ("h264VideoProcessorAvailable", Flag), ("h264VideoProcessorStatus", Text), ("consoleBackends", ArrayOf(Text)),
-                ("consoleProtocolVersions", ArrayOf(Number)), ("extensionBackends", ArrayOf(Text)),
-                ("extensionSummary", ArrayOf(Shape(("backendId", Text), ("connectorRegistered", Flag), ("host", Ref("Stage")), ("authorization", Ref("Stage")), ("diagnosticId?", Text)))),
+                ("consoleProtocolVersions", ArrayOf(Number)),
                 ("consoleCapabilities", Shape(("scopedTickets", Flag), ("viewOnly", Flag), ("dirtyRegions", Flag), ("moveRegions", Flag),
                     ("independentCursor", Flag), ("displayModes", Flag)))),
+            ["ExtensionModule"] = Shape(("slotId", Text), ("name", Text), ("description", Text), ("version", Text),
+                ("service", Text), ("authorization", Text), ("capabilities", ArrayOf(Text)), ("restricted", ArrayOf(Text)),
+                ("diagnosticId?", Text), ("iconHash?", Text)),
             ["Login"] = new { oneOf = new[] { Shape(("password", Text), ("clientName?", Text)), Shape(("token", Text), ("clientName?", Text)) } },
             ["Session"] = Shape(("sessionId", Id), ("expiresAt", Time), ("clientName", Text)),
             ["LoginReply"] = Shape(("sessionId", Id), ("expiresAt", Time), ("clientName", Text), ("token", Text)),
@@ -75,7 +77,7 @@ internal static class OpenApiDocument
         {
             List<object> parameters = [..queries ?? []];
             foreach (var segment in path.Split('/').Where(part => part.StartsWith('{')))
-                parameters.Add(new { name = segment.Trim('{', '}'), @in = "path", required = true, schema = Id });
+                parameters.Add(new { name = segment.Trim('{', '}'), @in = "path", required = true, schema = segment is "{slot}" or "{hash}" ? Text : Id });
             var responses = new Dictionary<string, object>();
             if (result == null) responses["204"] = new { description = L.Get("OpenApi_Resp_Completed") };
             else responses["200"] = new { description = L.Get("OpenApi_Resp_Completed"), content = Content(media, result) };
@@ -105,6 +107,9 @@ internal static class OpenApiDocument
         }
         Route("get", "/health", L.Get("OpenApi_GetHealth"), Ref("Health"), anonymous: true);
         Route("get", "/server/info", L.Get("OpenApi_GetServerInfo"), Ref("ServerInfo"));
+        Route("get", "/extensions", L.Get("OpenApi_GetExtensions"),
+            Shape(("revision", Number), ("modules", ArrayOf(Ref("ExtensionModule")))), queries: [Query("language", Text)]);
+        Route("get", "/extensions/{slot}/icon/{hash}", L.Get("OpenApi_GetExtensionIcon"), new { type = "string", format = "binary" }, media: "image/png");
         Route("get", "/openapi.json", L.Get("OpenApi_GetOpenApi"), Map);
         Route("get", "/meta/guide", L.Get("OpenApi_GetMetaGuide"), Text, media: "text/markdown");
         Route("get", "/meta/field-help", L.Get("OpenApi_GetMetaFieldHelp"), Map);

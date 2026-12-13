@@ -438,7 +438,7 @@ public sealed class DeviceAndBrowseTests
                                 _ = r.Flag();
                                 offered = r.ReadUInt64();
                             }
-                            await WriteReply(stream, p, w => { w.Write(instance.ToByteArray()); w.Write(offered); });
+                            await WriteReply(stream, p, w => { w.Write(instance.ToByteArray()); w.Write(offered); w.Text("console"); });
                             break;
                         case IpcMessage.InspectSnapshot:
                             await WriteReply(stream, p, w =>

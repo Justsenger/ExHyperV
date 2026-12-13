@@ -6,16 +6,8 @@ namespace ExHyperV.Server.Hosting;
 internal sealed class ConsoleIpcServerProvider(ConsoleIpcDiscovery discovery) : IConsoleExtensionProvider, IDisposable
 {
     private readonly ConsoleIpcClient client = new(discovery, 2);
+    public string SlotId { get; } = discovery.SlotId;
     public string BackendId => ConsoleDirectory.ExtensionSlot;
-    internal ConsoleExtensionSnapshot HostStatus
-    {
-        get
-        {
-            try { return client.Inspect(Guid.Empty, "", wait: true).Snapshot; }
-            catch { return IpcAccess.Offline().Snapshot; }
-        }
-    }
-
     public ExtensionAccess Inspect(Guid vm, SocketAuthorization viewer)
     {
         var access = client.Inspect(vm, viewer.Subject, wait: true);

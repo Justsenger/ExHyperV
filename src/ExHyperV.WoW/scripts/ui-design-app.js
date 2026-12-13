@@ -1,3 +1,4 @@
+import { createExtensions } from './app/extensions.js';
 import { createAppSettings } from './app/app-settings.js';
 import { createShellSync } from './app/shell-sync.js';
 import { createVmAddRunner } from './app/vm-add-runner.js';
@@ -215,12 +216,12 @@ export function initUiDesignWorkbench() {
     const id = vmItem?.id ? String(vmItem.id) : '';
     const pref = id ? state.vmConsolePrefs?.[id] : null;
     const raw = pref?.defaultConsoleMode || state.defaultConsoleMode || 'RdpBasic';
-    if (!state.showExtensionEntries && raw === 'External') return 'RdpBasic';
+    if (raw === 'External' && !appCtx.extensions.available()) return 'RdpBasic';
     return raw === 'External' || raw === 'RdpEnhanced' ? raw : 'RdpBasic';
   }
 
   function persistVmConsolePrefs() {
-    try { localStorage.setItem('exhyperv.console.vmPreferences', JSON.stringify(state.vmConsolePrefs || {})); } catch {}
+    appCtx.extensions.persist();
   }
 
   function setVmAutoOpenConsole(vmId, enabled) {
@@ -237,7 +238,7 @@ export function initUiDesignWorkbench() {
     const safeMode = mode === 'External' || mode === 'RdpEnhanced' ? mode : 'RdpBasic';
     if (!vmId) {
       state.defaultConsoleMode = safeMode;
-      try { localStorage.setItem('exhyperv.console.defaultBackend', safeMode); } catch {}
+      persistVmConsolePrefs();
       return;
     }
     const id = String(vmId);
@@ -268,13 +269,14 @@ export function initUiDesignWorkbench() {
           },
           getTheme: () => winEl.getAttribute('data-theme') || 'dark',
           getAccentHex: () => state.accentHex,
-          getShowExtensionEntries: () => state.showExtensionEntries,
+          getShowExtensionEntries: () => appCtx.extensions.visible(),
           getDefaultPowerAction: () => state.defaultPowerAction || 'Shutdown',
           getServerConnection: (vm, mode, watchOnly, ceiling) => (serverAdapter.isLive ? serverAdapter.issueConsoleTicket(vm.id, mode, watchOnly, ceiling) : Promise.resolve(null)),
           getHostEnhancedSessionEnabled: () => (serverAdapter.isLive
             ? (serverAdapter.state?.liveHostSnapshot?.saved?.enhancedSession ?? serverAdapter.state?.liveHostSnapshot?.policy?.enhancedSession ?? null)
             : true),
-          isExternalExtensionAvailable: () => !serverAdapter.isLive || Boolean(serverAdapter.state.serverInfo?.extensionBackends?.length > 0),
+          isExternalExtensionAvailable: () => appCtx.extensions.available(),
+          getExtensionReason: () => appCtx.extensions.reason(),
           executeVmPowerAction: async (vmId, action) => {
             if (!serverAdapter.isLive) return false;
             await serverAdapter.executeVmPower(vmId, action);
@@ -658,6 +660,7 @@ export function initUiDesignWorkbench() {
   }
 
   function switchNavigationTarget(target) {
+    if (target !== 'settings') appCtx.extensions?.leave();
     state.navTarget = target;
     document.querySelectorAll('[data-nav-target]').forEach((item) => {
       item.classList.toggle('selected', item.getAttribute('data-nav-target') === target);
@@ -962,10 +965,12 @@ export function initUiDesignWorkbench() {
   createVmSettingsTabs(appCtx);
   createVmAddRunner(appCtx);
   const vmAddView = createVmAddView(appCtx);
+  appCtx.extensions = createExtensions(appCtx);
   const appSettings = createAppSettings(appCtx);
   const shellSync = createShellSync(appCtx);
 
   vmDataSync.mount();
+  appCtx.extensions.start();
 
   vmList.mount();
 

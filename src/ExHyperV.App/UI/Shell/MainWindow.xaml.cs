@@ -371,9 +371,7 @@ public sealed partial class MainWindow : Window
                 "virtual-machines" => CreateVirtualMachinesPage(),
                 "settings" => new SettingsPage
                 {
-                    PrepareLanguageChange = PrepareLanguageChangeAsync,
-                    ExtensionTarget = () => pages.GetValueOrDefault("virtual-machines") is VirtualMachinesPage { ViewModel.Selected: { } vm }
-                        ? (vm.Id, vm.Name) : (Guid.Empty, null)
+                    PrepareLanguageChange = PrepareLanguageChangeAsync
                 },
                 "host" => CreateHostPage(),
 #if DEBUG

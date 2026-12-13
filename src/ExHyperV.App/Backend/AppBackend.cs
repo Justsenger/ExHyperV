@@ -22,4 +22,5 @@ internal interface IHyperVBackend
     IVmLifecycleBackend Lifecycle { get; }
     IVmSettingsBackend Settings { get; }
     IConsoleBackend Console { get; }
+    IExtensionBackend Extensions { get; }
 }

@@ -702,6 +702,8 @@ Non-loopback listening requires a configured token or password. Use HTTPS for re
   <data name="OpenApi_GetHealth" xml:space="preserve">
     <value>Check service health status.</value>
   </data>
+  <data name="OpenApi_GetExtensions" xml:space="preserve"><value>Read the extension directory</value></data>
+  <data name="OpenApi_GetExtensionIcon" xml:space="preserve"><value>Read an extension icon</value></data>
   <data name="OpenApi_GetServerInfo" xml:space="preserve">
     <value>View permissions, runtime configuration, and Core contract.</value>
   </data>

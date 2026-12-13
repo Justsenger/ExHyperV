@@ -1,5 +1,5 @@
 using ExHyperV.App.Backend;
-using System.Security.Principal;
+using ExHyperV.App.Localization;
 using ExHyperV.ConsoleIpc;
 using Microsoft.UI.Xaml.Controls;
 
@@ -36,6 +36,15 @@ public sealed partial class VmDashboardView
         if (!ShowDevicePage || FindDeviceRow("camera") is not { } camera || FindDeviceRow("usb") is not { } usb) return;
         SetDeviceAccess(camera, false);
         SetDeviceAccess(usb, false);
+        var directory = AppBackend.Current.Extensions;
+        string? reason = directory.Current?.Console == null ? L10n.Get(directory.Current != null
+            ? "Console_ExternalExtensionRequired" : directory.Failed ? "Extension_Error" : "Extension_Loading") : null;
+        foreach (var row in new[] { camera, usb })
+        {
+            ToolTipService.SetToolTip(row, reason);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(row, reason ?? "");
+        }
+        if (reason != null) return;
         var source = new CancellationTokenSource();
         deviceAccess = source;
         work.RemoveAll(task => task.IsCompleted);
@@ -67,11 +76,9 @@ public sealed partial class VmDashboardView
                 bool allowed;
                 try
                 {
-                    using var identity = WindowsIdentity.GetCurrent();
                     using var deadline = CancellationTokenSource.CreateLinkedTokenSource(source.Token);
                     deadline.CancelAfter(TimeSpan.FromSeconds(3));
-                    var list = await ConsoleDeviceClient.Call(vm.Id, identity.User!.Value, 1, query, null,
-                        deadline.Token);
+                    var list = await AppBackend.Current.Extensions.DeviceAsync(vm.Id, query, null, deadline.Token).WaitAsync(deadline.Token);
                     allowed = list.CanChange;
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException) { allowed = false; }

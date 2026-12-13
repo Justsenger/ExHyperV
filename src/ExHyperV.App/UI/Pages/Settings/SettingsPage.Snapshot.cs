@@ -1,5 +1,9 @@
 #if DEBUG
 using ExHyperV.App.Localization;
+using ExHyperV.Extensions;
+using ExHyperV.App.Backend;
+using ExHyperV.App.Backend.Local;
+using System.Text.Json;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 #endif
@@ -26,13 +30,43 @@ public sealed partial class SettingsPage
         int catIdx = key switch
         {
             "settings-system" => 1,
-            "settings-ext" => 2,
+            "settings-ext" or "settings-ext-open" or "settings-ext-empty" or "settings-ext-error"
+                or "settings-ext-single" or "settings-ext-installed" or "settings-ext-mixed" => 2,
             "settings-logs" or "settings-logs-confirm" => 3,
             "settings-about" => 4,
             _ => 0
         };
 
+        fixtureModules = null;
+        expandedSlots.Clear();
+        if (catIdx == 2)
+        {
+            using var stream = typeof(SettingsPage).Assembly.GetManifestResourceStream("ExHyperV.Extensions.Fixture.json")!;
+            using var doc = JsonDocument.Parse(stream);
+            var samples = doc.RootElement.GetProperty("modules").EnumerateArray().Select(m =>
+                new ExtensionModule(m.GetProperty("slotId").GetString()!, m.GetProperty("name").GetString()!,
+                    m.GetProperty("description").GetString()!, m.GetProperty("version").GetString()!,
+                    m.GetProperty("service").GetString()!, m.GetProperty("authorization").GetString()!,
+                    m.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()!).ToArray(), [], null, null)).ToArray();
+            fixtureModules = key switch
+            {
+                "settings-ext-installed" => [samples[0]],
+                "settings-ext-mixed" or "settings-ext-open" or "settings-ext-error" => samples,
+                _ => []
+            };
+            var products = ExtensionCatalogClient.Parse(doc.RootElement.GetProperty("catalog"),
+                L10n.UiCulture.TwoLetterISOLanguageName == "en", ["https://example.invalid"]);
+            offers = key switch
+            {
+                "settings-ext-single" => new(CatalogState.Ready, [products[0]]),
+                "settings-ext-mixed" or "settings-ext-open" => new(CatalogState.Ready, products),
+                "settings-ext-error" => new(CatalogState.Failed, []),
+                _ => new(CatalogState.Disabled, [])
+            };
+            if (key == "settings-ext-open") expandedSlots.Add(ExtensionFeatures.ConsoleSlot);
+        }
         SelectCategoryForSnapshot(catIdx);
+        if (catIdx == 2) RenderExtensions();
         UpdateLayout();
         await Task.Delay(120);
 

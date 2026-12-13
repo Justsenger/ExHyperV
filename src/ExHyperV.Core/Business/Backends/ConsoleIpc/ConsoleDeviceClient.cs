@@ -22,6 +22,13 @@ internal sealed record ConsoleDeviceList(bool CanChange, ConsoleDeviceItem[] Ite
 
 internal static class ConsoleDeviceClient
 {
+    internal static string Capability(IpcMessage operation) => operation switch
+    {
+        IpcMessage.CameraSources or IpcMessage.CameraStart or IpcMessage.CameraStop or IpcMessage.CameraStartFile => Extensions.ExtensionFeatures.Camera,
+        IpcMessage.UsbDevices or IpcMessage.UsbAssign or IpcMessage.UsbReturn or IpcMessage.UsbRecover => Extensions.ExtensionFeatures.Usb,
+        _ => Extensions.ExtensionFeatures.Session
+    };
+
     private const uint GenericRead = 0x80000000u;
     private const int MaxPooledChannelsPerDiscovery = 16;
 
@@ -223,6 +230,8 @@ internal static class ConsoleDeviceClient
             (!query && !fromFile && !ValidId(selection)) || (query && selection != null)) throw new ArgumentException(SR.Console_InvalidDeviceRequest);
 
         var targetDiscovery = discovery ?? DefaultDiscovery;
+        if (targetDiscovery.SlotId != Extensions.ExtensionFeatures.Owner(Capability(operation)))
+            throw new UnauthorizedAccessException();
         var pool = Pools.GetOrCreateValue(targetDiscovery);
         ulong offeredFeatures = operation switch
         {

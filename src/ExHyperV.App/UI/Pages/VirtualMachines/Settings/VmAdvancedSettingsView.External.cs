@@ -1,5 +1,4 @@
 using ExHyperV.App.Backend;
-using System.Security.Principal;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
@@ -16,7 +15,7 @@ public sealed partial class VmAdvancedSettingsView
 {
     private readonly StackPanel displayCards = new() { Spacing = 12, Visibility = Visibility.Collapsed };
     private bool? lastRenderedShowExternal;
-    private static bool ShowExternalTab => (Application.Current as App)?.Appearance.Settings.ShowExtensionEntries == true;
+    private static bool ShowExternalTab => AppBackend.Current.Extensions.Current?.Console == null || (Application.Current as App)?.Appearance.Settings.ShowsConsole == true;
 
     private void RefreshGeneralConsolePreferences()
     {
@@ -26,7 +25,7 @@ public sealed partial class VmAdvancedSettingsView
         {
             var prefs = appearance.Settings;
             var mode = prefs.GetDefaultConsoleSession(VmId);
-            bool includeExternal = prefs.ShowExtensionEntries || mode == ConsoleSessionMode.External;
+            bool includeExternal = ShowExternalTab;
             if (includeExternal != defaultSessionIncludesExternal)
             {
                 defaultSessionIncludesExternal = includeExternal;
@@ -34,7 +33,7 @@ public sealed partial class VmAdvancedSettingsView
                     ? [
                         new(ConsoleSessionMode.RdpBasic, L10n.Get("Settings_Basic")),
                         new(ConsoleSessionMode.RdpEnhanced, L10n.Get("Settings_Enhanced")),
-                        new(ConsoleSessionMode.External, L10n.Get("Settings_SuperSession"))
+                        new(ConsoleSessionMode.External, L10n.Get("Settings_SuperSession"), AppBackend.Current.Extensions.Current?.Console?.Allows(Extensions.ExtensionFeatures.Session) == true)
                     ]
                     : [
                         new(ConsoleSessionMode.RdpBasic, L10n.Get("Settings_Basic")),
@@ -74,6 +73,14 @@ public sealed partial class VmAdvancedSettingsView
             RenderConsoleTabs();
     });
 
+    private void OnExtensionDirectoryChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (IsStopped || !IsLoaded) return;
+        defaultSessionIncludesExternal = null;
+        RefreshGeneralConsolePreferences();
+        RenderConsoleTabs();
+    });
+
     private void OnExternalExtensionChanged(Guid changedVmId)
     {
         if (changedVmId != Guid.Empty && changedVmId != VmId) return;
@@ -89,7 +96,12 @@ public sealed partial class VmAdvancedSettingsView
     private (bool Enabled, string? DisabledReason, ConsoleExtensionSnapshot Snapshot) EvaluateExternalTabAccess()
     {
         var snap = AppBackend.Current.Console.InspectExtension(VmId);
-        if (!AppBackend.Current.Console.ExtensionRegistered)
+        var directory = AppBackend.Current.Extensions;
+        if (directory.Current == null)
+            return (false, L10n.Get(directory.Failed ? "Extension_Error" : "Extension_Loading"), snap);
+        if (directory.Current.Console == null)
+            return (false, L10n.Get("Console_ExternalExtensionRequired"), snap);
+        if (directory.Current.Console.Allows(Extensions.ExtensionFeatures.Session) != true || !AppBackend.Current.Console.ExtensionRegistered)
             return (false, DisplayText("ExtensionNotAvailable"), snap);
 
         if (snap.Host.Code != ConsoleExtensionStateCode.Ready)
@@ -194,8 +206,7 @@ public sealed partial class VmAdvancedSettingsView
     private sealed record ModeChoice(string Id, string Resolution, int Hz, bool Active);
     private async Task ReadDisplay(string? selection, string? transportSelection = null)
     {
-        using var user = WindowsIdentity.GetCurrent();
-        var who = user.User!.Value;
+
         displayCards.IsHitTestVisible = false;
         try
         {
@@ -210,13 +221,13 @@ public sealed partial class VmAdvancedSettingsView
             {
                 try
                 {
-                    displayList = await ConsoleDeviceClient.Call(VmId, who, 1,
+                    displayList = await AppBackend.Current.Extensions.DeviceAsync(VmId,
                         selection == null ? IpcMessage.DisplayModes : IpcMessage.DisplayRefresh, selection, CancellationToken);
                 }
                 catch (Exception) when (selection != null && !IsStopped)
                 {
                     displayProblem = DisplayText("ModeRejected");
-                    displayList = await ConsoleDeviceClient.Call(VmId, who, 1, IpcMessage.DisplayModes, null, CancellationToken);
+                    displayList = await AppBackend.Current.Extensions.DeviceAsync(VmId, IpcMessage.DisplayModes, null, CancellationToken);
                 }
                 if (IsStopped) return;
                 modes = displayList.Items.Select(item =>
@@ -243,13 +254,13 @@ public sealed partial class VmAdvancedSettingsView
             {
                 try
                 {
-                    transportList = await ConsoleDeviceClient.Call(VmId, who, 1,
+                    transportList = await AppBackend.Current.Extensions.DeviceAsync(VmId,
                         transportSelection == null ? IpcMessage.TransportModes : IpcMessage.TransportApply, transportSelection, CancellationToken);
                 }
                 catch (Exception ex) when (transportSelection != null && !IsStopped && ex is not OutOfMemoryException)
                 {
                     transportProblem = DisplayText("TransportRejected");
-                    transportList = await ConsoleDeviceClient.Call(VmId, who, 1, IpcMessage.TransportModes, null, CancellationToken);
+                    transportList = await AppBackend.Current.Extensions.DeviceAsync(VmId, IpcMessage.TransportModes, null, CancellationToken);
                 }
                 if (IsStopped) return;
                 activeTransport = Array.FindIndex(transportList.Items, item => item.Active);

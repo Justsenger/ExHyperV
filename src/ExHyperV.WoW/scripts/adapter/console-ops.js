@@ -11,7 +11,7 @@ import { pickField } from '../server-client.js';
  */
 export async function requestConsoleConnection(client, vmId, mode, watchOnly = false, ceiling = null) {
   const info = client.serverInfo;
-  const backendId = mode === 'enhanced' ? 'RdpEnhanced' : mode === 'external' ? info.extensionBackends?.[0] || 'External' : 'RdpBasic';
+  const backendId = mode === 'enhanced' ? 'RdpEnhanced' : mode === 'external' ? 'External' : 'RdpBasic';
   const scoped = Boolean(vmId && info.consoleProtocolVersions?.includes(2) && info.authenticationMode !== 'loopback');
   if (!scoped && (watchOnly || ceiling || info.readOnly || mode === 'external')) {
     throw new Error(mode === 'external' ? t('宿主扩展不可达（EXT-001），请在宿主桌面端查看扩展状态') : t('此连接无法授权仅观看会话'));

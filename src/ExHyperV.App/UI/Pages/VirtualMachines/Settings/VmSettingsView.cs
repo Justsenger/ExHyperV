@@ -130,44 +130,42 @@ public abstract partial class VmSettingsView : UserControl
         int version = operationVersion;
         silentRevalidators.RemoveAll(r => r.Version != version);
         var cached = peek();
-        if (cached != null)
-        {
-            Draw(cached.Value);
-            if (!cached.IsFresh) TrackBackground(RefreshAsync(version));
-            return;
-        }
+        var displayed = cached != null ? cached.Value : await read().WaitAsync(CancellationToken);
+        if (stopped || version != operationVersion || (cached == null && !IsCurrent(displayed))) return;
+        apply(displayed);
 
-        var value = await read().WaitAsync(CancellationToken);
-        if (!stopped && version == operationVersion && IsCurrent(value)) Draw(value);
+        // Register once per data source. Redrawing must not keep callbacks for older snapshots alive.
+        silentRevalidators.Add((version, RevalidateAsync));
+        if (recheckOnActivation) revisitSettings = () =>
+        {
+            var latest = peek();
+            if (latest == null) { _ = RunAsync(LoadAsync); return; }
+            DrawIfChanged(latest.Value);
+            if (!latest.IsFresh) TrackBackground(RefreshAsync(operationVersion));
+        };
+        if (cached is { IsFresh: false }) TrackBackground(RefreshAsync(version));
 
         bool IsCurrent(T snapshot) => peek() is { } current && Equals(current.Value, snapshot);
 
-        void Draw(T snapshot)
+        void DrawIfChanged(T snapshot)
         {
+            if (Equals(displayed, snapshot)) return;
             apply(snapshot);
-            silentRevalidators.RemoveAll(r => r.Version != operationVersion);
-            silentRevalidators.Add((version, async () =>
-            {
-                if (stopped || version != operationVersion || IsBusy || HasActiveSettingsWrite || !canRefresh())
-                    return;
-                var latest = await (forceRead ?? read)().WaitAsync(CancellationToken);
-                if (!stopped && version == operationVersion && !IsBusy && !HasActiveSettingsWrite && canRefresh() &&
-                    !Equals(latest, snapshot))
-                    Draw(latest);
-            }));
-            if (recheckOnActivation) revisitSettings = () =>
-            {
-                var latest = peek();
-                if (latest == null) { _ = RunAsync(LoadAsync); return; }
-                if (!Equals(latest.Value, snapshot)) Draw(latest.Value);
-                if (!latest.IsFresh) TrackBackground(RefreshAsync(operationVersion));
-            };
+            displayed = snapshot;
+        }
+
+        async Task RevalidateAsync()
+        {
+            if (stopped || version != operationVersion || IsBusy || HasActiveSettingsWrite || !canRefresh()) return;
+            var latest = await (forceRead ?? read)().WaitAsync(CancellationToken);
+            if (!stopped && version == operationVersion && !IsBusy && !HasActiveSettingsWrite && canRefresh() && IsCurrent(latest))
+                DrawIfChanged(latest);
         }
 
         async Task RefreshAsync(int expectedVersion)
         {
             var updated = await read().WaitAsync(CancellationToken);
-            if (!stopped && expectedVersion == operationVersion && canRefresh() && IsCurrent(updated)) Draw(updated);
+            if (!stopped && expectedVersion == operationVersion && canRefresh() && IsCurrent(updated)) DrawIfChanged(updated);
         }
     }
 

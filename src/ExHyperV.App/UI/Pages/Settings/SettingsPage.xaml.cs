@@ -17,7 +17,7 @@ public sealed partial class SettingsPage : Page
     private readonly AppAppearance appearance = ((App)Application.Current).Appearance;
     private readonly ComboBox language = new() { Width = 220 };
     private readonly ComboBox theme = new() { Width = 220 };
-    private readonly ToggleSwitch accent = Switch(), showExtensions = Switch(), logging = Switch(), verbose = Switch();
+    private readonly ToggleSwitch accent = Switch(), logging = Switch(), verbose = Switch();
     private readonly SettingsSegmentedPill startup = new() { MinWidth = 264 }, close = new() { MinWidth = 220 };
     private readonly List<(string Hex, Button Button, FontIcon Check)> colors = [];
     private readonly List<StackPanel> sections = [];
@@ -51,7 +51,6 @@ public sealed partial class SettingsPage : Page
         close.SetOptions((SettingOption[])[Option(WindowCloseBehavior.Exit, "Settings_Exit"), Option(WindowCloseBehavior.Tray, "Settings_ToTray")]);
         SystemSection.Children.Add(Card("Settings_AutoStart", "Settings_AutoStartHelp", startup));
         SystemSection.Children.Add(Card("Settings_OnClose", "Settings_OnCloseHelp", close));
-        ExtensionsSection.Children.Insert(0, Card("Settings_ShowExtensionEntries", "Settings_ShowExtensionEntriesHelp", showExtensions));
         BuildLogs();
         BuildAbout();
 
@@ -61,19 +60,14 @@ public sealed partial class SettingsPage : Page
         accent.Toggled += (_, _) => Apply(appearance.Settings with { AccentEnabled = accent.IsOn });
         startup.SelectionChanged += value => Apply(appearance.Settings with { AutoStart = (StartupMode)value! });
         close.SelectionChanged += value => Apply(appearance.Settings with { CloseBehavior = (WindowCloseBehavior)value! });
-        showExtensions.Toggled += (_, _) =>
-        {
-            var next = appearance.Settings with { ShowExtensionEntries = showExtensions.IsOn };
-            Apply(showExtensions.IsOn ? next : next.WithoutExternalConsoleDefaults());
-        };
         logging.Toggled += (_, _) => Apply(appearance.Settings with
             { LoggingEnabled = logging.IsOn, VerboseDiagnostics = logging.IsOn && appearance.Settings.VerboseDiagnostics });
         verbose.Toggled += (_, _) => Apply(appearance.Settings with { VerboseDiagnostics = logging.IsOn && verbose.IsOn });
 
         toastTimer.Tick += (_, _) => { toastTimer.Stop(); Success.Hide(); };
-        Unloaded += (_, _) => { toastTimer.Stop(); Success.Hide(); };
-        Loaded += (_, _) => { Refresh(); if (ExtensionsSection.Visibility == Visibility.Visible) RefreshExtensions(); };
-        ActualThemeChanged += (_, _) => { RefreshPalette(); RefreshAboutTheme(); };
+        Unloaded += (_, _) => { toastTimer.Stop(); Success.Hide(); StopExtensions(); };
+        Loaded += (_, _) => { Refresh(); if (ExtensionsSection.Visibility == Visibility.Visible) StartExtensions(); };
+        ActualThemeChanged += (_, _) => { RefreshPalette(); RefreshAboutTheme(); if (extensionSource != null) RenderExtensions(); };
         Refresh();
     }
 
@@ -90,9 +84,10 @@ public sealed partial class SettingsPage : Page
             MinHeight = 44,
             Margin = new(0, 1, 0, 1),
             CornerRadius = new(4),
-            Padding = new(14, 6, 8, 6)
+            Padding = new(18, 6, 4, 6)
         };
         AutomationProperties.SetName(item, title);
+        AutomationProperties.SetAutomationId(item, "settings-nav-" + key);
         sections.Add(section);
         Categories.Items.Add(item);
     }
@@ -101,8 +96,8 @@ public sealed partial class SettingsPage : Page
     {
         for (int i = 0; i < sections.Count; i++)
             sections[i].Visibility = i == Categories.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
-        if (ExtensionsSection.Visibility == Visibility.Visible) RefreshExtensions();
-        else ExtensionStatusHost.Child = null;
+        if (ExtensionsSection.Visibility == Visibility.Visible && IsLoaded) StartExtensions();
+        else StopExtensions();
         Body.ChangeView(null, 0, null, true);
     }
 
@@ -182,7 +177,6 @@ public sealed partial class SettingsPage : Page
         accent.IsOn = prefs.AccentEnabled;
         startup.SelectedValue = prefs.AutoStart;
         close.SelectedValue = prefs.CloseBehavior;
-        showExtensions.IsOn = prefs.ShowExtensionEntries;
         logging.IsOn = prefs.LoggingEnabled;
         verbose.IsOn = prefs.VerboseDiagnostics;
         verbose.IsEnabled = prefs.LoggingEnabled;

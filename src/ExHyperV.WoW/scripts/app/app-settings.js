@@ -179,6 +179,7 @@ export function createAppSettings(appCtx) {
     const root = document.getElementById('pageSettings');
     if (!root) return;
 
+    if (appCtx.state.appSettingsSub !== 'extensions') appCtx.extensions.leave();
     const prevScroll = root.querySelector('.app-settings-body')?.scrollTop || 0;
     const c = buildAppSettingsControlsHtml();
 
@@ -220,30 +221,7 @@ export function createAppSettings(appCtx) {
         ${rowCard(t('开机自启动'), t('登录 Windows 时自动启动 ExHyperV，可选择显示主窗口或静默进入托盘。Windows 可能会请求管理员授权。'), c.autoStartCtrl)}
         ${rowCard(t('关闭主窗口时'), t('选择关闭主窗口后直接退出应用，或最小化到系统托盘继续运行'), c.closeBehaviorCtrl)}`;
     } else if (appCtx.state.appSettingsSub === 'extensions') {
-      const extension = appCtx.serverAdapter.isLive
-        ? appCtx.serverAdapter.client.serverInfo?.extensionSummary?.find(item => item.backendId === 'External')
-        : null;
-      const demo = appCtx.serverAdapter.state.mode === 'demo';
-      const rawHost = extension?.host?.rawCode;
-      const serviceStatus = demo
-        ? t('未连接')
-        : !appCtx.serverAdapter.isLive
-          ? t('未连接')
-          : rawHost === 6
-            ? t('已就绪')
-            : rawHost === 5
-              ? t('版本不兼容')
-              : rawHost === 3
-                ? t('访问被拒绝')
-                : t('未连接');
-      const statusRow = (label, value) => `<div class="isa-card-row">
-        <span class="setting-label-title">${label}</span><span class="app-settings-ext-status-val">${value}</span>
-      </div>`;
-      bodyHtml = `
-        ${rowCard(t('显示功能'), t('在控制台与设置等界面中显示极致会话等扩展功能入口，关闭后将隐藏对应入口，可随时再次开启'), c.switchHtml('settingsShowExtensionsSwitch', appCtx.state.showExtensionEntries, false, t('显示功能')))}
-        <section class="isa-card" aria-label="${t('扩展服务状态')}">
-          ${statusRow(t('扩展服务'), serviceStatus)}
-        </section>`;
+      bodyHtml = appCtx.extensions.render(c.switchHtml);
     } else if (appCtx.state.appSettingsSub === 'diagnostics') {
       bodyHtml = `
         ${rowCard(t('运行日志'), t('在本地记录操作日志与异常信息，滚动日志最多占用 12 MiB'), c.switchHtml('settingsLoggingSwitch', appCtx.state.loggingEnabled))}
@@ -422,29 +400,7 @@ export function createAppSettings(appCtx) {
       });
     };
 
-    bindToggle('settingsShowExtensionsSwitch', () => appCtx.state.showExtensionEntries, (v) => {
-      appCtx.state.showExtensionEntries = v;
-      appCtx.renderPageTabs();
-      if (appCtx.state.activeTabKey === 'devices' || appCtx.state.activeTabKey === 'advanced') appCtx.renderActiveWorkspace();
-      try { localStorage.setItem('exhyperv.extensions.showEntries', v ? '1' : '0'); } catch {}
-      if (!v) {
-        if (appCtx.state.defaultConsoleMode === 'External') {
-          appCtx.state.defaultConsoleMode = 'RdpBasic';
-          try { localStorage.setItem('exhyperv.console.defaultBackend', 'RdpBasic'); } catch {}
-        }
-        if (appCtx.state.vmConsolePrefs && typeof appCtx.state.vmConsolePrefs === 'object') {
-          let changed = false;
-          Object.keys(appCtx.state.vmConsolePrefs).forEach((vmId) => {
-            if (appCtx.state.vmConsolePrefs[vmId]?.defaultConsoleMode === 'External') {
-              appCtx.state.vmConsolePrefs[vmId] = { ...appCtx.state.vmConsolePrefs[vmId], defaultConsoleMode: 'RdpBasic' };
-              changed = true;
-            }
-          });
-          if (changed) appCtx.persistVmConsolePrefs();
-        }
-      }
-      appCtx.consoleCtrl?.syncVmState?.();
-    });
+    if (appCtx.state.appSettingsSub === 'extensions') appCtx.extensions.bind(root);
     bindToggle('settingsAutoUpdateSwitch', () => appCtx.state.autoCheckUpdate, (v) => { appCtx.state.autoCheckUpdate = v; });
     bindToggle('settingsLoggingSwitch', () => appCtx.state.loggingEnabled, (v) => {
       appCtx.state.loggingEnabled = v;

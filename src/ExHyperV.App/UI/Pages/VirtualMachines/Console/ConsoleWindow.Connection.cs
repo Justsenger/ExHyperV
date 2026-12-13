@@ -87,7 +87,25 @@ public sealed partial class ConsoleWindow
             ? (vpW, vpH)
             : ConsoleDisplayPolicy.ComputeDefaultAutoSize(HostScaleFactor(), requestedSize));
 
-    private void RememberDisplay() => Preferences[vm.Id] = new(fixedSize, requestedSize, zoom, desktopScale, muted, sessionState.Preference);
+    private static long consolePreferenceRevision;
+    private long openedPreferenceRevision;
+
+    // Active sessions survive hiding the module. Their later size/zoom updates must not restore the old default.
+    internal static void ResetExtensionDefaults()
+    {
+        consolePreferenceRevision++;
+        foreach (var id in Preferences.Keys.ToArray())
+            if (Preferences[id].Mode == ConsoleSessionMode.External)
+                SyncPreferredMode(id, Appearance.Settings.GetDefaultConsoleSession(id));
+    }
+
+    private void RememberDisplay()
+    {
+        var mode = sessionState.Preference;
+        if (mode == ConsoleSessionMode.External && (!Appearance.Settings.ShowsConsole || openedPreferenceRevision != consolePreferenceRevision))
+            mode = Appearance.Settings.GetDefaultConsoleSession(vm.Id);
+        Preferences[vm.Id] = new(fixedSize, requestedSize, zoom, desktopScale, muted, mode);
+    }
 
     private void ResetWindowFit(bool preserveManual = false)
     {
@@ -112,7 +130,8 @@ public sealed partial class ConsoleWindow
 
     private static ConsoleSessionMode PreferredMode(Guid id)
     {
-        if (Preferences.TryGetValue(id, out var remembered)) return remembered.Mode;
+        if (Preferences.TryGetValue(id, out var remembered) &&
+            (remembered.Mode != ConsoleSessionMode.External || Appearance.Settings.ShowsConsole)) return remembered.Mode;
         return Appearance.Settings.GetDefaultConsoleSession(id);
     }
 
@@ -136,6 +155,7 @@ public sealed partial class ConsoleWindow
         zoom = preferences?.Zoom ?? 0;
         desktopScale = preferences?.DesktopScale ?? 0;
         muted = preferences?.Muted ?? false;
+        openedPreferenceRevision = consolePreferenceRevision;
         sessionState.Preference = PreferredMode(vm.Id);
         extensionStatus = false;
         reconnect = true;
@@ -152,7 +172,7 @@ public sealed partial class ConsoleWindow
         externalRecoveryUntil = 0;
         retriedExtension = false;
         ConsoleBackend.ExtensionChanged += ExtensionChanged;
-        if (Appearance.Settings.ShowExtensionEntries) _ = ConsoleBackend.InspectExtension(vm.Id);
+        if (Appearance.Settings.ShowsConsole) _ = ConsoleBackend.InspectExtension(vm.Id);
         monitor = MonitorAsync(vm.Id, pollLifetime.Token);
     }
 
@@ -819,6 +839,7 @@ public sealed partial class ConsoleWindow
         if (closing || !switchWork.IsCompleted) return;
         if (mode == ConsoleSessionMode.RdpEnhanced && !enhancedAvailable) return;
         if (mode == ConsoleSessionMode.External && sessionState.ActiveBackend != ConsoleBackendIds.External && !CanSelectExternalSession(out _)) return;
+        if (mode == ConsoleSessionMode.External && Appearance.Settings.ShowsConsole) openedPreferenceRevision = consolePreferenceRevision;
         if (sessionState.ActiveBackend == mode.ToString() && view == View.Connected)
         {
             sessionState.ResetFallback();

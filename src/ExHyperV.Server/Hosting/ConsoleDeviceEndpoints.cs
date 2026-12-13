@@ -89,7 +89,7 @@ internal static class ConsoleDeviceEndpoints
                 !HttpAccess.SecureConsole(context) || !query && options.ReadOnly)
                 throw new UnauthorizedAccessException(L.Get("Device_Unauthorized"));
             var vm = await directory.InspectVm(vmId, context.RequestAborted);
-            var rights = directory.Allowed(ConsoleDirectory.ExtensionSlot, vmId, grant, options, vm, true, out var access);
+            var rights = directory.Allowed(directory.DeviceBackend(operation), vmId, grant, options, vm, true, out var access);
             rights &= grant.Rights;
             if (!rights.HasFlag(ConsoleRights.Watch) || access?.Ipc == null || access.Revoked.IsCancellationRequested)
                 throw new UnauthorizedAccessException(L.Get("Device_ExtensionUnavailable"));

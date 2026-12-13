@@ -63,8 +63,6 @@ export interface ServerInfo {
   processId: number
   consoleProtocolVersions: number[]
   consoleBackends: string[]
-  extensionBackends: string[]
-  extensionSummary: unknown[]
   consoleCapabilities: {
     scopedTickets: boolean
     viewOnly: boolean
@@ -368,6 +366,7 @@ export interface ConsoleControllerOptions {
   getTheme?: () => string
   getAccentHex?: () => string
   getShowExtensionEntries?: () => boolean
+  getExtensionReason?: () => string
   getOpenVmIds?: () => Set<string>
   getDefaultPowerAction?: () => string
   getServerConnection?: (vm: ConsoleVm, mode: ConsoleMode, watchOnly?: boolean, ceiling?: string[]) => Promise<ConsoleConnection | null>

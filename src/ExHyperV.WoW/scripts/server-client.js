@@ -662,6 +662,12 @@ export function createServerClient(hooks = {}) {
     },
     getProp,
     setProp,
+    get extensionScope() { return baseUrl + '/' + (sessionId || authMode); },
+    extensions: (language, signal) => requestJson('/api/v1/extensions?language=' + encodeURIComponent(language), 'GET', undefined, {}, null, signal),
+    extensionIcon: async (slot, hash, signal) => {
+      const response = await executeFetch('/api/v1/extensions/' + encodeURIComponent(slot) + '/icon/' + encodeURIComponent(hash), 'GET', { signal });
+      return response.blob();
+    },
     /** @returns {Promise<import('../types/contracts.js').ConsoleBackendDirectory>} */
     consoleBackends: (vmId) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/console/backends`, 'GET'),
     consoleDevices: (vm, kind, signal) => requestJson(`/api/v1/vms/${encodeURIComponent(vm)}/console/devices/${kind}`, 'GET', undefined, {}, null, signal),

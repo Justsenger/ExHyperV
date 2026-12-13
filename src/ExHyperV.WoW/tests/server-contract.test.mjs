@@ -30,8 +30,8 @@ const info = {
   version: '2.0.0', isAdministrator: true, authenticationMode: 'loopback', readOnly: false,
   toolsets: ['host', 'vm', 'devices', 'console'], url: origin, contractFingerprint: 'abcd',
   contractReviewed: true, osArchitecture: 'Arm64', processId: 123,
-  consoleProtocolVersions: [1, 2], consoleBackends: ['RdpBasic', 'RdpEnhanced'], extensionBackends: ['External'],
-  extensionSummary: [], consoleCapabilities: {
+  consoleProtocolVersions: [1, 2], consoleBackends: ['RdpBasic', 'RdpEnhanced'],
+  consoleCapabilities: {
     scopedTickets: true, viewOnly: true, dirtyRegions: true, moveRegions: true, independentCursor: true, displayModes: true
   },
   supportedConsoleEncodings: ['raw', 'regions'], h264VideoProcessorStatus: 'Unsupported',

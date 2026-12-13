@@ -8,6 +8,7 @@ internal enum UsbAvailability { Available, AttachedHere, OtherVm, Hub, NoInterfa
 internal enum IpcMessage : ushort
 {
     Hello = 1, InspectSnapshot = 2, GetModes = 4, AllowsFallback = 5, SnapshotChanged = 6,
+    Describe = 7, InspectHost = 8, ReadIcon = 9, Revoked = 10,
     OpenSession = 16, StartSession, CloseSession, SessionConnected, SessionLoginCompleted, SessionDisconnected,
     ControlChanged, SetMode, CursorShape, CursorState, ClipboardAvailability, ClipboardData, SetClipboard,
     AudioAvailability, AudioOutput, AudioInput,
@@ -48,7 +49,7 @@ internal static class ConsoleIpcWire
     internal const ulong DynamicGpuUpgrade = 1UL << 17;
     internal const int MaxClipboardSliceBytes = 1 << 20;
     internal const int HeaderSize = 32, PrefixSize = 40, Limit = 16 << 20;
-    internal const uint Magic = 0x43485845;
+    internal const uint Magic = 0x45485845;
     internal static readonly Encoding Utf8 = new UTF8Encoding(false, true);
     internal static IpcMessage Reply(IpcMessage type) => (IpcMessage)((ushort)type | 0x8000);
 
@@ -58,7 +59,7 @@ internal static class ConsoleIpcWire
         await stream.ReadExactlyAsync(head.AsMemory(0, HeaderSize), token).ConfigureAwait(false);
         uint total = BinaryPrimitives.ReadUInt32LittleEndian(head.AsSpan(12));
         if (BinaryPrimitives.ReadUInt32LittleEndian(head) != Magic ||
-            BinaryPrimitives.ReadUInt16LittleEndian(head.AsSpan(4)) != 1 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(head.AsSpan(4)) != 1 ||
             BinaryPrimitives.ReadUInt16LittleEndian(head.AsSpan(8)) != HeaderSize || total is < PrefixSize or > Limit)
             throw new IpcFailure(IpcFailure.Incompatible);
         await stream.ReadExactlyAsync(head.AsMemory(HeaderSize), token).ConfigureAwait(false);

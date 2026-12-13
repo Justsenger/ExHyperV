@@ -14,16 +14,19 @@ internal sealed class ConsoleIpcChannel : IDisposable
     private const ulong DefaultOfferedFeatures = 3ul | ConsoleIpcWire.DirectGpuLease;
     private readonly Action<IpcPacket> push;
     private readonly ulong offered;
+    private readonly string slotId;
     private long serial;
     private int closed;
+    private IpcFailure? protocolFailure;
     internal bool Closed => Volatile.Read(ref closed) != 0;
     internal Task Completion { get; }
     internal Guid Instance { get; private set; }
     internal ulong Features { get; private set; }
 
-    private ConsoleIpcChannel(Stream stream, ulong offered, Action<IpcPacket> push)
+    private ConsoleIpcChannel(Stream stream, ulong offered, Action<IpcPacket> push, string slotId)
     {
         this.stream = stream;
+        this.slotId = slotId;
         this.offered = offered;
         this.push = push;
         Completion = Pump();
@@ -40,12 +43,17 @@ internal sealed class ConsoleIpcChannel : IDisposable
             _ = open.ContinueWith(t => { if (t.IsCompletedSuccessfully) t.Result.Dispose(); else _ = t.Exception; }, TaskScheduler.Default);
             throw;
         }
-        var channel = new ConsoleIpcChannel(stream, offeredFeatures, push);
+        var channel = new ConsoleIpcChannel(stream, offeredFeatures, push, discovery.SlotId);
         try
         {
             using var hello = await channel.Call(IpcMessage.Hello, 0, w =>
-                { w.Write(role); w.Write(session); w.Write(offeredFeatures); }, token).ConfigureAwait(false);
+                { w.Write(role); w.Write(session); w.Write(offeredFeatures); w.Text(discovery.SlotId); }, token).ConfigureAwait(false);
             return channel;
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested && channel.protocolFailure is { } failure)
+        {
+            channel.Dispose();
+            throw failure;
         }
         catch { channel.Dispose(); throw; }
     }
@@ -181,13 +189,13 @@ internal sealed class ConsoleIpcChannel : IDisposable
                     using var hello = new IpcReader(packet.Body);
                     Instance = hello.Id();
                     Features = hello.ReadUInt64();
-                    if (Instance == Guid.Empty || (Features & 1ul) == 0 || (Features & ~offered) != 0)
+                    if (hello.String() != slotId || Instance == Guid.Empty || (offered != 0 && (Features & 1ul) == 0) || (Features & ~offered) != 0)
                         throw new IpcFailure(IpcFailure.Incompatible);
                 }
                 if (!request.Completion.TrySetResult(packet)) throw new IpcFailure(IpcFailure.Incompatible);
             }
         }
-        catch (Exception error) { end = error; }
+        catch (Exception error) { end = error; protocolFailure = error as IpcFailure; }
         finally
         {
             foreach (var request in pending.Values) request.Completion.TrySetException(end);

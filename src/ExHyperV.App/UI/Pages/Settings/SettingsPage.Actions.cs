@@ -3,7 +3,6 @@ using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
-using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.App.UI.Shared.Feedback;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -15,14 +14,6 @@ namespace ExHyperV.App.UI.Pages.Settings;
 
 public sealed partial class SettingsPage
 {
-    internal Func<(Guid Id, string? Name)>? ExtensionTarget { get; init; }
-
-    private void RefreshExtensions()
-    {
-        var target = ExtensionTarget?.Invoke() ?? (Guid.Empty, null);
-        ExtensionStatusHost.Child = new ConsoleExtensionPanel(target.Item1, target.Item2);
-    }
-
     private void BuildLogs()
     {
         LogsSection.Children.Add(Card("Settings_EnableLogging", "Settings_LoggingHelp", logging));

@@ -130,6 +130,7 @@ public sealed class TransportTests
         Assert.AreEqual(3, health.EnumerateObject().Count());
         Assert.AreEqual("ok", health.GetProperty("status").GetString());
         Assert.IsTrue(health.GetProperty("authRequired").GetBoolean());
+        Assert.AreEqual(HttpStatusCode.Unauthorized, (await http.GetAsync("extensions")).StatusCode);
         using var denied = await http.GetAsync("server/info");
         Assert.AreEqual(HttpStatusCode.Unauthorized, denied.StatusCode);
         Assert.IsTrue(denied.Headers.CacheControl!.NoStore);
@@ -161,6 +162,13 @@ public sealed class TransportTests
         using var info = await http.GetAsync("server/info");
         Assert.AreEqual("https://trusted.test", info.Headers.GetValues("Access-Control-Allow-Origin").Single());
         var settings = await Json(info);
+        Assert.IsFalse(settings.TryGetProperty("extensionSummary", out _));
+        using var directory = await http.GetAsync("extensions?language=en");
+        Assert.IsTrue(directory.Headers.CacheControl!.NoStore);
+        var extensions = await Json(directory);
+        Assert.AreEqual(JsonValueKind.Array, extensions.GetProperty("modules").ValueKind);
+        Assert.IsTrue(extensions.GetProperty("revision").GetInt64() > 0);
+        Assert.AreEqual(HttpStatusCode.NotFound, (await http.GetAsync("extensions/console/icon/bad")).StatusCode);
         Assert.IsTrue(settings.GetProperty("readOnly").GetBoolean());
         Assert.IsTrue(settings.GetProperty("contractReviewed").GetBoolean());
         Assert.AreEqual("token+password", settings.GetProperty("authenticationMode").GetString());

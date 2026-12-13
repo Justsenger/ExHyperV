@@ -219,7 +219,7 @@ public sealed class DesktopConsoleIpcTests
     public async Task EnvelopeOffsetsAndMandatoryFeaturesAreInteroperable()
     {
         const ulong request = 0x0807060504030201, session = 0x100f0e0d0c0b0a09;
-        byte[] golden = Convert.FromHexString("455848430100000020001000290000000102030405060708090A0B0C0D0E0F10000000000000000055");
+        byte[] golden = Convert.FromHexString("455848450100000020001000290000000102030405060708090A0B0C0D0E0F10000000000000000055");
         CollectionAssert.AreEqual(golden, ConsoleIpcWire.Encode(IpcMessage.OpenSession, request, session, w => w.Write((byte)0x55)));
         foreach (int offset in new[] { 4, 8, 32, 12 })
         {

@@ -56,6 +56,8 @@
     <ProjectReference Include="..\ExHyperV.Core\ExHyperV.Core.csproj">
       <AdditionalProperties Condition="'$(PublishAot)' == 'true'">ExHyperVConsoleRuntime=$(RuntimeIdentifier)</AdditionalProperties>
     </ProjectReference>
+    <EmbeddedResource Include="..\ExHyperV.Core\Contracts\ExtensionCatalog.json" LogicalName="ExHyperV.Extensions.Catalog.json" />
+    <EmbeddedResource Condition="'$(Configuration)' == 'Debug'" Include="..\ExHyperV.Core\Contracts\Fixtures\extensions.json" LogicalName="ExHyperV.Extensions.Fixture.json" />
   </ItemGroup>
   <ItemGroup>
     <None Remove="Assets\AppIcon.ico;Assets\AppIcon.png" />

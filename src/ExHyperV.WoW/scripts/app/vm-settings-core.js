@@ -376,10 +376,16 @@ export function createVmSettingsCore(appCtx) {
 
   function checkDeviceNavigation(subnav, host, vm, renderToken, item) {
     const button = subnav.querySelector(`[data-subnav-id="${item.key}"]`);
+    if (!appCtx.extensions.available('device.' + item.key)) {
+      button.disabled = true;
+      button.title = appCtx.extensions.reason();
+      button.setAttribute('aria-description', button.title);
+      return;
+    }
     const demo = appCtx.serverAdapter.state.mode === 'demo';
     const origin = appCtx.serverAdapter.client.baseUrl;
     const current = () => renderToken === appCtx.settingsRenderToken && button.isConnected && appCtx.state.navTarget === 'vm'
-      && appCtx.state.activeTabKey === 'devices' && appCtx.state.showExtensionEntries && appCtx.getVm()?.id === vm.id
+      && appCtx.state.activeTabKey === 'devices' && appCtx.extensions.visible() && appCtx.getVm()?.id === vm.id
       && (demo ? appCtx.serverAdapter.state.mode === 'demo' : appCtx.serverAdapter.isLive && appCtx.serverAdapter.client.baseUrl === origin);
     let opened = false;
     async function check() {
@@ -456,7 +462,7 @@ export function createVmSettingsCore(appCtx) {
       renderCheckpointsTab(host, renderToken);
     } else if (key === 'devices' || key === 'advanced') {
       const enteredDevicesTab = key === 'devices' && appCtx.state._lastSettingsTabKey !== 'devices';
-      const showDevices = appCtx.state.showExtensionEntries && (appCtx.serverAdapter.state.mode === 'demo' || appCtx.serverAdapter.isLive);
+      const showDevices = appCtx.extensions.visible() && (appCtx.serverAdapter.state.mode === 'demo' || appCtx.serverAdapter.isLive);
       const items = MERGED_SUBNAV_GROUPS[key].filter(item => !item.extension || showDevices);
       const subProp = key === 'devices' ? 'deviceSubKey' : 'advancedSubKey';
       if (enteredDevicesTab && (appCtx.state.deviceSubKey === 'usb' || appCtx.state.deviceSubKey === 'camera')) {

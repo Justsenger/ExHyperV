@@ -1,4 +1,4 @@
-using System.Security.Principal;
+using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.ConsoleIpc;
@@ -34,8 +34,8 @@ public sealed partial class VmDeviceOperationsView : VmSettingsView
     {
         try
         {
-            using var user = WindowsIdentity.GetCurrent();
-            var list = await ConsoleDeviceClient.Call(VmId, user.User!.Value, 1, operation, id, CancellationToken, media);
+
+            var list = await AppBackend.Current.Extensions.DeviceAsync(VmId, operation, id, CancellationToken, media);
             if (IsStopped) return;
             ShowCameraDevices(list);
         }

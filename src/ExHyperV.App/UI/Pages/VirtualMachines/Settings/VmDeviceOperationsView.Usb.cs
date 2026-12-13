@@ -1,4 +1,4 @@
-using System.Security.Principal;
+using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
@@ -15,10 +15,10 @@ public sealed partial class VmDeviceOperationsView
     private async Task LoadUsb(bool picker)
     {
         SetHeaderTrailingAction(null);
-        using var user = WindowsIdentity.GetCurrent();
+
         try
         {
-            var list = await ConsoleDeviceClient.Call(VmId, user.User!.Value, 1, IpcMessage.UsbDevices, null, CancellationToken);
+            var list = await AppBackend.Current.Extensions.DeviceAsync(VmId, IpcMessage.UsbDevices, null, CancellationToken);
             if (IsStopped) return;
             cards.Children.Clear();
             cards.Spacing = 10;
@@ -248,7 +248,7 @@ public sealed partial class VmDeviceOperationsView
 
     private async Task ChangeUsb(IpcMessage operation, ConsoleDeviceItem[] devices, bool stayInPicker)
     {
-        using var user = WindowsIdentity.GetCurrent();
+
         SetHeaderTrailingAction(null);
         string? problem = null;
         foreach (var device in devices)
@@ -256,7 +256,7 @@ public sealed partial class VmDeviceOperationsView
             if (IsStopped) return;
             try
             {
-                await ConsoleDeviceClient.Call(VmId, user.User!.Value, 1, operation, device.Id, CancellationToken);
+                await AppBackend.Current.Extensions.DeviceAsync(VmId, operation, device.Id, CancellationToken);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException && !IsStopped)
             {

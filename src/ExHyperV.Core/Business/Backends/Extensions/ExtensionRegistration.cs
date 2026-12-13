@@ -4,48 +4,32 @@ namespace ExHyperV.Extensions;
 
 internal sealed record ExtensionEndpoint(string Pipe, SecurityIdentifier Sid, string Thumbprint, bool ProtectedPath);
 
-internal enum ExtensionSlotSource
-{
-    LegacyExternal = 0,
-    MultiSlot = 1,
-    Merged = 2
-}
-
-internal enum ExtensionSlotStatus
-{
-    Valid = 0,
-    Conflict = 1,
-    Invalid = 2
-}
+internal enum ExtensionSlotStatus { Valid, Invalid, Conflict }
 
 internal sealed record ExtensionRawRegistration(
-    string SlotId,
-    string? PipeName,
-    string? ServiceName,
-    string? ServiceSid,
-    string? SignerThumbprint,
-    bool ProtectedPath,
-    string? ProtocolFamily,
-    IReadOnlyList<string>? Capabilities,
-    bool Malformed = false);
+    string SlotId, string? PipeName, string? ServiceName, string? ServiceSid,
+    string? SignerThumbprint, bool ProtectedPath, bool Malformed = false,
+    string? DirectoryImage = null, string? DirectorySha256 = null);
+
+internal sealed record ExtensionDirectoryFile(string Image, string Thumbprint, string Digest);
 
 internal sealed record ExtensionSlotRegistration(
-    string SlotId,
-    ExtensionEndpoint? Endpoint,
-    string ProtocolFamily,
-    IReadOnlyList<string> Capabilities,
-    ExtensionSlotSource Source,
-    ExtensionSlotStatus Status,
-    string DiagnosticId);
+    string SlotId, ExtensionEndpoint? Endpoint, ExtensionSlotStatus Status, string? DiagnosticId,
+    ExtensionDirectoryFile? DirectoryFile = null);
 
-internal enum ExtensionCapabilityLookupStatus
+internal static class ExtensionFeatures
 {
-    Resolved = 0,
-    NotFound = 1,
-    Ambiguous = 2
+    internal const string ConsoleSlot = "console";
+    internal const string Session = "console.session";
+    internal const string Usb = "device.usb";
+    internal const string Camera = "device.camera";
+    internal const string GpuQuotaSlot = "gpu-quota";
+    internal const string ComputeQuota = "gpu.compute-quota";
+    internal const string MemoryQuota = "gpu.memory-quota";
+    internal static string? Owner(string capability) => capability switch
+    {
+        Session or Usb or Camera => ConsoleSlot,
+        ComputeQuota or MemoryQuota => GpuQuotaSlot,
+        _ => null
+    };
 }
-
-internal sealed record ExtensionCapabilityLookup(
-    ExtensionCapabilityLookupStatus Status,
-    ExtensionSlotRegistration? Slot,
-    IReadOnlyList<ExtensionSlotRegistration> Candidates);

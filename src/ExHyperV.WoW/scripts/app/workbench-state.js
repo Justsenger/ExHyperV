@@ -275,29 +275,11 @@ export function createWorkbenchState({ initialSelectedVmId, fixtureTransport, re
     autoStartMode: 'off', // 'off' | 'normal' | 'silent'
     closeBehavior: 'exit', // 'exit' | 'tray'
     autoOpenConsole: false,
-    showExtensionEntries: (() => {
-      try {
-        return localStorage.getItem('exhyperv.extensions.showEntries') !== '0';
-      } catch {}
-      return true;
-    })(),
-    defaultConsoleMode: (() => {
-      try {
-        const showExt = localStorage.getItem('exhyperv.extensions.showEntries') !== '0';
-        const saved = localStorage.getItem('exhyperv.console.defaultBackend');
-        if (saved === 'External' && showExt) return 'External';
-        if (saved === 'RdpEnhanced') return 'RdpEnhanced';
-      } catch {}
-      return 'RdpBasic';
-    })(),
-    vmConsolePrefs: (() => {
-      try {
-        const raw = localStorage.getItem('exhyperv.console.vmPreferences');
-        const parsed = raw ? JSON.parse(raw) : null;
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
-      } catch {}
-      return {};
-    })(),
+    extensionEntries: {},
+    extensionModules: null,
+    extensionError: false,
+    defaultConsoleMode: 'RdpBasic',
+    vmConsolePrefs: {},
     defaultPowerAction: (() => {
       try {
         const saved = localStorage.getItem('exhyperv.defaultPowerAction') || localStorage.getItem('exhyperv.console.defaultPowerAction');

@@ -14,132 +14,178 @@ public sealed class ExtensionCatalogTests
     private static readonly string PinB = new('b', 64);
     private static readonly string DeviceId = new('1', 64);
 
-    private sealed class Catalog(ExtensionRawRegistration? legacy, params ExtensionRawRegistration[] slots)
-        : ExtensionSlotDiscovery
+    private static ExtensionRawRegistration Registration(string id, string pipe) =>
+        new(id, pipe, null, "S-1-5-18", PinA, true);
+
+    private static ExtensionRawRegistration FileRegistration(byte[] bytes) =>
+        new(ExtensionFeatures.GpuQuotaSlot, null, null, null, PinA, true,
+            DirectoryImage: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "TestExtension", "Directory.exe"),
+            DirectorySha256: Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)));
+
+    private sealed class PublishedDirectory(byte[] data) : ExtensionSlotDiscovery
     {
-        internal override IReadOnlyList<ExtensionSlotRegistration> Discover() => Resolve(legacy, slots);
+        internal byte[] Data = data;
+        internal bool Installed = true;
+        internal int Opens;
+        internal override IReadOnlyList<ExtensionSlotRegistration> Discover() =>
+            Installed ? Resolve([FileRegistration(Data)]) : [];
+        internal override byte[] ReadDirectory(ExtensionDirectoryFile file) => Data;
+        internal override Stream Open(ExtensionEndpoint endpoint) { Opens++; throw new InvalidOperationException(); }
+    }
+
+    private static byte[] PublishedData(int authorization, long until = 0, string? slot = null)
+    {
+        using var bytes = new MemoryStream();
+        using var writer = new BinaryWriter(bytes);
+        writer.Write(0x52445845u);
+        writer.Write(1u);
+        writer.Text(slot ?? ExtensionFeatures.GpuQuotaSlot);
+        writer.Write(until);
+        byte[] icon = CountingDevicePeer.Png;
+        foreach (var label in new[] { "配额管理", "Quota manager" })
+        {
+            writer.Text(label);
+            writer.Text("GPU");
+            writer.Text("1.0");
+            writer.Text(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(icon)));
+            writer.Write(2);
+            writer.Text(ExtensionFeatures.ComputeQuota);
+            writer.Text(ExtensionFeatures.MemoryQuota);
+        }
+        writer.Write(6);
+        writer.Write(authorization);
+        writer.Write(0);
+        writer.Text(null);
+        writer.Write(icon.Length);
+        writer.Write(icon);
+        return bytes.ToArray();
     }
 
     [TestMethod]
-    public void ConsoleLookupUsesResolvedExternalSlotAndHonorsConflicts()
+    public async Task OnDemandDiscoveryReadsPublishedStateWithoutStartingAProcessOrOpeningAPipe()
     {
-        var registration = new ExtensionRawRegistration("External", "exhyperv.console", null, "S-1-5-18",
-            PinA, true, ExtensionSlotDiscovery.LegacyProtocolFamily, ["console.session"]);
-        var legacy = new ConsoleIpcDiscovery(new Catalog(registration)).Find();
-        Assert.IsNotNull(legacy);
-        Assert.AreEqual(legacy, new ConsoleIpcDiscovery(new Catalog(null, registration)).Find());
-        var v2 = registration with { ProtocolFamily = ExtensionSlotDiscovery.DefaultProtocolFamily };
-        Assert.AreEqual(legacy, new ConsoleIpcDiscovery(new Catalog(registration, v2)).Find());
-        Assert.IsNull(new ConsoleIpcDiscovery(new Catalog(null, v2)).Find());
-        Assert.IsNull(new ConsoleIpcDiscovery(new Catalog(null, registration with { Capabilities = ["storage.audit"] })).Find());
-
-        var conflict = new ConsoleIpcDiscovery(new Catalog(registration, registration with { ProtectedPath = false }));
-        var error = Assert.ThrowsExactly<UnauthorizedAccessException>(() => conflict.Find());
-        Assert.AreEqual(ExtensionSlotDiscovery.ConflictDiagnostic, error.Message);
+        var discovery = new PublishedDirectory(PublishedData(2));
+        using var directory = new ExtensionDirectory(1, discovery);
+        var initial = (await directory.InspectAsync("desktop", "zh-CN", default)).Modules.Single();
+        Assert.IsTrue(initial.OnDemand);
+        Assert.AreEqual("配额管理", initial.Name);
+        Assert.AreEqual("denied", initial.Authorization);
+        discovery.Data = PublishedData(1, DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds());
+        var activated = (await directory.InspectAsync("desktop", "en", default)).Modules.Single();
+        Assert.AreEqual("Quota manager", activated.Name);
+        Assert.AreEqual("granted", activated.Authorization);
+        Assert.IsFalse(activated.Allows(ExtensionFeatures.ComputeQuota));
+        var image = await directory.IconAsync(activated.SlotId, activated.IconHash!, default);
+        CollectionAssert.AreEqual(CountingDevicePeer.Png, image);
+        discovery.Data = PublishedData(1, 1);
+        var stale = (await directory.InspectAsync("desktop", "en", default)).Modules.Single();
+        Assert.AreEqual("unknown", stale.Authorization);
+        discovery.Installed = false;
+        Assert.IsEmpty((await directory.InspectAsync("desktop", "en", default)).Modules);
+        Assert.AreEqual(0, discovery.Opens);
     }
 
     [TestMethod]
-    public void LegacyOnlyRegistrationMapsToExternalWithDefaultCapabilities()
+    public void PublishedDirectoryRejectsAmbiguousRegistrationsAndUntrustedData()
     {
-        var legacy = new ExtensionRawRegistration(
-            ExtensionSlotDiscovery.LegacyExternalSlotId,
-            "exhyperv.legacy.pipe",
-            null,
-            "S-1-5-18",
-            PinA,
-            true,
-            ExtensionSlotDiscovery.LegacyProtocolFamily,
-            ExtensionSlotDiscovery.LegacyDefaultCapabilities);
+        var bytes = PublishedData(1);
+        var raw = FileRegistration(bytes);
+        var valid = ExtensionSlotDiscovery.Resolve([raw]).Single();
+        Assert.AreEqual(ExtensionSlotStatus.Valid, valid.Status);
+        foreach (var invalid in new[] { raw with { PipeName = "other" }, raw with { SlotId = "console" },
+            raw with { DirectoryImage = @"\\invalid\share\file.exe" }, raw with { ProtectedPath = false },
+            raw with { DirectorySha256 = null }, raw with { DirectoryImage = @"C:\temp\file.exe" } })
+            Assert.AreEqual(ExtensionSlotStatus.Invalid, ExtensionSlotDiscovery.Resolve([invalid]).Single().Status);
+        bytes[^1] ^= 1;
+        Assert.Throws<InvalidDataException>(() => ExtensionDirectory.ParseDirectory(valid, bytes, "en", DateTimeOffset.UtcNow, out _));
+        var other = PublishedData(1, slot: "different");
+        var wrong = ExtensionSlotDiscovery.Resolve([FileRegistration(other)]).Single();
+        Assert.Throws<InvalidDataException>(() => ExtensionDirectory.ParseDirectory(wrong, other, "en", DateTimeOffset.UtcNow, out _));
+    }
 
-        var slots = ExtensionSlotDiscovery.Resolve(legacy, []);
-        Assert.HasCount(1, slots);
-        var slot = slots[0];
-        Assert.AreEqual(ExtensionSlotDiscovery.LegacyExternalSlotId, slot.SlotId);
-        Assert.AreEqual(ExtensionSlotStatus.Valid, slot.Status);
-        Assert.AreEqual(ExtensionSlotSource.LegacyExternal, slot.Source);
-        Assert.AreEqual(ExtensionSlotDiscovery.LegacyProtocolFamily, slot.ProtocolFamily);
-        Assert.AreEqual(@"\\.\pipe\exhyperv.legacy.pipe", slot.Endpoint?.Pipe);
-        CollectionAssert.AreEquivalent(
-            new[] { "console.session", "device.usb", "device.camera" },
-            slot.Capabilities.ToArray());
+    private sealed class Catalog(CountingDevicePeer peer, params ExtensionRawRegistration[] slots) : ExtensionSlotDiscovery
+    {
+        internal override IReadOnlyList<ExtensionSlotRegistration> Discover() => Resolve(slots);
+        internal override Stream Open(ExtensionEndpoint endpoint) => peer.Open();
     }
 
     [TestMethod]
-    public void LegacyAndIdenticalMultiSlotExternalMergeCleanly()
+    public void UniqueOwnerAndEndpointConflictsAreIndependentOfEnumerationOrder()
     {
-        var legacy = new ExtensionRawRegistration(
-            "External", "exhyperv.shared", null, "S-1-5-18", PinA, true,
-            ExtensionSlotDiscovery.LegacyProtocolFamily, ExtensionSlotDiscovery.LegacyDefaultCapabilities);
-        var multi = new ExtensionRawRegistration(
-            "External", @"\\.\pipe\exhyperv.shared", null, "S-1-5-18", PinA.ToUpperInvariant(), true,
-            "console.ipc.v1", ["console.session", "device.usb"]);
-
-        var slots = ExtensionSlotDiscovery.Resolve(legacy, [multi]);
-        Assert.HasCount(1, slots);
-        Assert.AreEqual(ExtensionSlotStatus.Valid, slots[0].Status);
-        Assert.AreEqual(ExtensionSlotSource.Merged, slots[0].Source);
-        Assert.IsTrue(slots[0].Capabilities.Contains("device.camera"));
+        using var peer = new CountingDevicePeer();
+        var catalog = new Catalog(peer, Registration("Other", "shared"), Registration("dup", "shared"),
+            Registration("bad", "invalid..pipe"), Registration("Console", "ok"));
+        var slots = catalog.Discover();
+        Assert.AreEqual(2, slots.Count(s => s.Status == ExtensionSlotStatus.Conflict));
+        Assert.AreEqual(ExtensionSlotStatus.Invalid, slots.Single(s => s.SlotId == "bad").Status);
+        Assert.AreEqual(@"\\.\pipe\ok", new ConsoleIpcDiscovery(catalog).Find()!.Pipe);
+        Assert.IsNull(new ConsoleIpcDiscovery(new Catalog(peer, Registration("External", "old"))).Find());
+        Assert.AreEqual("console", ExtensionFeatures.Owner("device.usb"));
+        Assert.IsNull(ExtensionFeatures.Owner("unknown.function"));
     }
 
     [TestMethod]
-    public void ConflictingLegacyAndMultiSlotExternalNeverFallsBackToWeakerPolicy()
+    public async Task MetadataIsReusedButAuthorizationIsScopedAndBadSlotsAreIsolated()
     {
-        var legacy = new ExtensionRawRegistration(
-            "External", "exhyperv.shared", null, "S-1-5-18", PinA, true,
-            ExtensionSlotDiscovery.LegacyProtocolFamily, ExtensionSlotDiscovery.LegacyDefaultCapabilities);
-        var weakenedMulti = new ExtensionRawRegistration(
-            "External", "exhyperv.shared", null, "S-1-5-18", PinA, false,
-            "console.ipc.v1", ["console.session"]);
-        var healthyOther = new ExtensionRawRegistration(
-            "slot-two", "exhyperv.slot.two", null, "S-1-5-19", PinB, true,
-            "extension.ipc.v2", ["storage.audit"]);
-
-        var slots = ExtensionSlotDiscovery.Resolve(legacy, [weakenedMulti, healthyOther]);
-        var external = slots.Single(s => s.SlotId == "External");
-        var other = slots.Single(s => s.SlotId == "slot-two");
-
-        Assert.AreEqual(ExtensionSlotStatus.Conflict, external.Status);
-        Assert.AreEqual(ExtensionSlotDiscovery.ConflictDiagnostic, external.DiagnosticId);
-        Assert.IsNull(external.Endpoint);
-
-        Assert.AreEqual(ExtensionSlotStatus.Valid, other.Status);
-        Assert.AreEqual(@"\\.\pipe\exhyperv.slot.two", other.Endpoint?.Pipe);
+        using var peer = new CountingDevicePeer();
+        using var directory = new ExtensionDirectory(2, new Catalog(peer, Registration("console", "test"), Registration("bad", "..")));
+        var first = await directory.InspectAsync("owner", "en", default);
+        Assert.HasCount(2, first.Modules);
+        Assert.AreEqual("invalid", first.Modules[0].Service);
+        Assert.AreEqual("Console", first.Console!.Name);
+        Assert.IsTrue(first.Console.Allows(ExtensionFeatures.Session));
+        var second = await directory.InspectAsync("viewer", "en", default);
+        Assert.AreEqual("denied", second.Console!.Authorization);
+        Assert.IsFalse(second.Console.Allows(ExtensionFeatures.Session));
+        Assert.AreEqual(1, peer.OpenCount);
+        Assert.AreEqual(1, peer.Descriptions);
     }
 
     [TestMethod]
-    public void InvalidOrDuplicatePipeSlotsAreIsolatedWithoutBreakingHealthySlots()
+    public async Task DuplicateClaimsOnlyBlockOneCapabilityAndRegistrationChangesEvictTheChannel()
     {
-        var dupA = new ExtensionRawRegistration("slot-a", "shared.pipe", null, "S-1-5-18", PinA, true, "extension.ipc.v2", ["domain.alpha"]);
-        var dupB = new ExtensionRawRegistration("slot-b", "shared.pipe", null, "S-1-5-19", PinB, true, "extension.ipc.v2", ["domain.beta"]);
-        var invalid = new ExtensionRawRegistration("slot-bad", @"..\escape", null, "S-1-5-18", PinA, true, "extension.ipc.v2", ["domain.gamma"]);
-        var healthy = new ExtensionRawRegistration("slot-ok", "healthy.pipe", null, "S-1-5-20", PinA, true, "extension.ipc.v2", ["domain.ok"]);
-
-        var slots = ExtensionSlotDiscovery.Resolve(null, [dupA, dupB, invalid, healthy]);
-        Assert.AreEqual(ExtensionSlotStatus.Conflict, slots.Single(s => s.SlotId == "slot-a").Status);
-        Assert.AreEqual(ExtensionSlotStatus.Conflict, slots.Single(s => s.SlotId == "slot-b").Status);
-        Assert.AreEqual(ExtensionSlotStatus.Invalid, slots.Single(s => s.SlotId == "slot-bad").Status);
-        Assert.AreEqual(ExtensionSlotDiscovery.InvalidDiagnostic, slots.Single(s => s.SlotId == "slot-bad").DiagnosticId);
-        Assert.AreEqual(ExtensionSlotStatus.Valid, slots.Single(s => s.SlotId == "slot-ok").Status);
+        using var peer = new CountingDevicePeer { EchoSlot = true };
+        var slots = new[] { Registration("console", "first"), Registration("storage", "second") };
+        using var directory = new ExtensionDirectory(1, new Catalog(peer, slots));
+        var both = await directory.InspectAsync("owner", "en", default);
+        Assert.HasCount(2, both.Modules);
+        Assert.IsFalse(both.Console!.Allows("console.session"));
+        Assert.IsTrue(both.Console.Allows("device.usb"));
+        Assert.AreEqual("EXT-CAP-01", both.Console.DiagnosticId);
+        slots[1] = Registration("storage", "changed");
+        await directory.InspectAsync("owner", "en", default);
+        Assert.AreEqual(3, peer.OpenCount);
     }
 
     [TestMethod]
-    public void CapabilityRoutingRejectsAmbiguousMultiProviderUnlessExplicitlyBound()
+    public async Task DirectoryCanBeCancelledAndIconsRequireTheAdvertisedDigest()
     {
-        var first = new ExtensionRawRegistration("slot-a", "pipe.a", null, "S-1-5-18", PinA, true, "extension.ipc.v2", ["device.audit"]);
-        var second = new ExtensionRawRegistration("slot-b", "pipe.b", null, "S-1-5-19", PinB, true, "extension.ipc.v2", ["device.audit"]);
-        var slots = ExtensionSlotDiscovery.Resolve(null, [first, second]);
+        using var peer = new CountingDevicePeer();
+        using var directory = new ExtensionDirectory(1, new Catalog(peer, Registration("console", "test")));
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => directory.InspectAsync("viewer", "en", cancelled.Token));
+        var result = await directory.InspectAsync("owner", "en", default);
+        string hash = result.Console!.IconHash!;
+        Assert.IsNull(await directory.IconAsync("console", PinA, default));
+        var icon = await directory.IconAsync("console", hash, default);
+        CollectionAssert.AreEqual(CountingDevicePeer.Png, icon);
+        Assert.IsFalse(ExtensionDirectory.ValidIcon(icon!, PinA));
+        var large = icon!.ToArray();
+        large[18] = 2;
+        Assert.IsFalse(ExtensionDirectory.ValidIcon(large, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(large))));
+    }
 
-        var ambiguous = ExtensionSlotDiscovery.FindByCapability(slots, "device.audit");
-        Assert.AreEqual(ExtensionCapabilityLookupStatus.Ambiguous, ambiguous.Status);
-        Assert.IsNull(ambiguous.Slot);
-        Assert.HasCount(2, ambiguous.Candidates);
-
-        var explicitHit = ExtensionSlotDiscovery.FindByCapability(slots, "device.audit", explicitSlotId: "slot-b");
-        Assert.AreEqual(ExtensionCapabilityLookupStatus.Resolved, explicitHit.Status);
-        Assert.AreEqual("slot-b", explicitHit.Slot?.SlotId);
-
-        var missing = ExtensionSlotDiscovery.FindByCapability(slots, "nonexistent.domain");
-        Assert.AreEqual(ExtensionCapabilityLookupStatus.NotFound, missing.Status);
+    [TestMethod]
+    public async Task OldEnvelopeIsRejectedAndUnknownSlotsCannotImpersonateConsole()
+    {
+        byte[] frame = ConsoleIpcWire.Encode(IpcMessage.Hello, 1, 0, null);
+        frame[3] = 0x43;
+        await Assert.ThrowsExactlyAsync<IpcFailure>(async () => await ConsoleIpcWire.Read(new MemoryStream(frame), default));
+        using var peer = new CountingDevicePeer();
+        using var directory = new ExtensionDirectory(1, new Catalog(peer, Registration("other", "test")));
+        var result = await directory.InspectAsync("owner", "en", default);
+        Assert.AreEqual("incompatible", result.Modules.Single().Service);
     }
 
     [TestMethod]
@@ -186,6 +232,9 @@ public sealed class ExtensionCatalogTests
         private readonly ConcurrentBag<Task> loops = [];
         private int openCount;
 
+        internal static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+        internal bool EchoSlot;
+        internal int Descriptions;
         internal int OpenCount => Volatile.Read(ref openCount);
         internal string EndpointThumbprint { get; set; } = PinA;
         internal bool DropNextRequest { get; set; }
@@ -206,6 +255,7 @@ public sealed class ExtensionCatalogTests
 
         private async Task ServeAsync(DuplexStream stream)
         {
+            string slot = "console";
             try
             {
                 while (!stop.IsCancellationRequested)
@@ -219,16 +269,44 @@ public sealed class ExtensionCatalogTests
                             _ = r.ReadInt32();
                             _ = r.Flag();
                             offered = r.ReadUInt64();
+                            string requested = r.String();
+                            if (EchoSlot) slot = requested;
                         }
                         byte[] reply = ConsoleIpcWire.Encode(ConsoleIpcWire.Reply(packet.Type), packet.Request, packet.Session, w =>
                         {
                             w.Write(instance.ToByteArray());
                             w.Write(offered);
+                            w.Text(slot);
                         });
                         await stream.WriteAsync(reply, stop.Token).ConfigureAwait(false);
                         continue;
                     }
 
+                    if (packet.Type is IpcMessage.Describe or IpcMessage.InspectHost or IpcMessage.ReadIcon)
+                    {
+                        using var reader = new IpcReader(packet.Body);
+                        var response = ConsoleIpcWire.Encode(ConsoleIpcWire.Reply(packet.Type), packet.Request, 0, w =>
+                        {
+                            if (packet.Type == IpcMessage.Describe)
+                            {
+                                Interlocked.Increment(ref Descriptions);
+                                w.Text("Console"); w.Text("Display"); w.Text("1.0");
+                                w.Text(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Png)));
+                                w.Write(slot == "console" ? 2 : 1); w.Text("console.session");
+                                if (slot == "console") w.Text("device.usb");
+                            }
+                            else if (packet.Type == IpcMessage.ReadIcon)
+                            {
+                                w.Write(Png.Length); w.Write(Png);
+                            }
+                            else
+                            {
+                                w.Write(6); w.Write(reader.String() == "owner" ? 1 : 2); w.Write(0); w.Text(null);
+                            }
+                        });
+                        await stream.WriteAsync(response, stop.Token);
+                        continue;
+                    }
                     if (DropNextRequest)
                     {
                         DropNextRequest = false;

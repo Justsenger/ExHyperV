@@ -438,6 +438,11 @@ internal static class DebugUiLayoutDump
                     text = s.Trim();
                 switch (ctrl)
                 {
+                    case ListViewItem nav when autoId.StartsWith("settings-nav-", StringComparison.Ordinal):
+                        controlKind = "button";
+                        isChecked = nav.IsSelected;
+                        label = autoName;
+                        break;
                     case SettingsSegmentedPill:
                         controlKind = "pill-group";
                         label = autoName ?? FindEnclosingRowLabel(ctrl);

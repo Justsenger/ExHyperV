@@ -11,7 +11,7 @@ import { evaluateLocalFieldCondition } from '../vm-conditions.js';
 /** @param {import("../../types/console.js").ConsoleContext} context */
 export function createViewRender(context) {
   const {
-    getShowExtensionEntries, getHostEnhancedSessionEnabled, isExternalExtensionAvailable, getTheme, getAccentHex, onDragSpacerRect, onFullscreenChange
+    getShowExtensionEntries, getExtensionReason, getHostEnhancedSessionEnabled, isExternalExtensionAvailable, getTheme, getAccentHex, onDragSpacerRect, onFullscreenChange
   } = context.options;
   const { runtime } = context;
   const {
@@ -35,7 +35,7 @@ export function createViewRender(context) {
   let fpsSampleTs = 0;
   const showExtensionEntriesEnabled = () => {
     if (typeof getShowExtensionEntries === 'function') return Boolean(getShowExtensionEntries());
-    try { return localStorage.getItem('exhyperv.extensions.showEntries') !== '0'; } catch { return true; }
+    return true;
   };
 
   function ensureRenderer() {
@@ -393,7 +393,7 @@ export function createViewRender(context) {
         if (row) (/** @type {HTMLElement} */ (row)).hidden = hideExternal;
         else (/** @type {HTMLElement} */ (item)).hidden = hideExternal;
         (/** @type {HTMLInputElement} */ (item)).disabled = !canExternal;
-        const reason = canExternal ? '' : t('需要先安装扩展');
+        const reason = canExternal ? '' : getExtensionReason?.() || t('需要先安装扩展');
         (/** @type {HTMLElement} */ (item)).title = '';
         if (badge) {
           (/** @type {HTMLElement} */ (badge)).hidden = !reason;
