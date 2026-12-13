@@ -375,7 +375,7 @@ namespace ExHyperV.Services
                 Log(Properties.Resources.Msg_Gpu_SyncingFiles);
                 foreach (var repoGroup in packagePlans.GroupBy(p => Path.GetFullPath(p.HostFileRepository), StringComparer.OrdinalIgnoreCase))
                 {
-                    await CopyDriverRepositoryAsync(context, repoGroup.Key, destFolder, repoGroup.ToList(), mergedPlan, Log);
+                    await CopyDriverRepositoryAsync(context.Volume, repoGroup.Key, destFolder, repoGroup.ToList(), mergedPlan, Log);
                 }
 
                 bool hasDisplayGpu = packagePlans.Any(plan => !plan.IsComputeAccelerator);
@@ -719,8 +719,8 @@ namespace ExHyperV.Services
             SizeBytes = snapshot.SizeBytes
         };
 
-        private static async Task CopyDriverRepositoryAsync(
-            WindowsSyncContext context,
+        internal static async Task CopyDriverRepositoryAsync(
+            GuestVolumeFiles volume,
             string hostFileRepository,
             string guestFileRepository,
             IReadOnlyList<GpuDriverPackagePlan> packagePlans,
@@ -748,7 +748,7 @@ namespace ExHyperV.Services
             if (closure.Mode == GpuDriverClosureMode.FullRepositoryFallback)
             {
                 log($"[GPU DriverStore] FullRepositoryFallback reason={closure.ReasonCode}: {closure.Reason}");
-                await CopyDirectoryTreeAsync(context.Volume, hostFileRepository, guestFileRepository, readOnly: true);
+                await CopyDirectoryTreeAsync(volume, hostFileRepository, guestFileRepository, readOnly: true);
                 return;
             }
 
@@ -757,8 +757,8 @@ namespace ExHyperV.Services
             {
                 string source = Path.Combine(hostFileRepository, packageName);
                 string destination = Path.Combine(guestFileRepository, packageName);
-                var references = GpuDriverPackageInventory.RequiredSources(mergedPlan, hostFileRepository, packageName);
-                await CopyDirectoryTreeAsync(context.Volume, source, destination, readOnly: true, packageSources: references, log: log);
+                // Select packages by dependency. Keep each selected tree intact, including files not listed by its INF.
+                await CopyDirectoryTreeAsync(volume, source, destination, readOnly: true);
             }
         }
 
@@ -766,9 +766,7 @@ namespace ExHyperV.Services
             GuestVolumeFiles volume,
             string sourceDirectory,
             string destinationDirectory,
-            bool readOnly = false,
-            IEnumerable<string>? packageSources = null,
-            Action<string>? log = null) =>
+            bool readOnly = false) =>
             Task.Run(() =>
             {
                 string sourceRoot = Path.GetFullPath(sourceDirectory);
@@ -787,7 +785,7 @@ namespace ExHyperV.Services
                 while (pendingDirs.Count > 0)
                 {
                     var (currentSource, currentDestination) = pendingDirs.Pop();
-                    using var directory = packageSources == null ? volume.PinDirectory(currentDestination, create: true) : null;
+                    using var directory = volume.PinDirectory(currentDestination, create: true);
 
                     foreach (FileInfo fileInfo in new DirectoryInfo(currentSource).EnumerateFiles())
                     {
@@ -803,19 +801,6 @@ namespace ExHyperV.Services
                         if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
                             continue;
                         pendingDirs.Push((subDir, Path.Combine(currentDestination, info.Name)));
-                    }
-                }
-
-                if (packageSources != null)
-                {
-                    string Relative(string file) => Path.GetRelativePath(sourceRoot, file);
-                    var inventory = GpuDriverPackageInventory.Select(sourceRoot, filesToCopy.Select(f => Relative(f.Source)), packageSources);
-                    if (inventory == null)
-                        log?.Invoke($"[GPU DriverStore] {rootInfo.Name}: no reliable file list, retaining selected package");
-                    else
-                    {
-                        int skipped = filesToCopy.RemoveAll(f => !inventory.Contains(Relative(f.Source)));
-                        log?.Invoke($"[GPU DriverStore] {rootInfo.Name}: selected={filesToCopy.Count}, skipped={skipped}");
                     }
                 }
 
