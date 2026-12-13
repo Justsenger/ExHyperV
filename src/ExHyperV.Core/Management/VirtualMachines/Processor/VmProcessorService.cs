@@ -459,7 +459,7 @@ public static partial class VmProcessorService
                         .WithDiagnostic(CoreErrorCode.ReadBackUnavailable, name);
                 if (!Equals(actual, expected))
                     return ApiResponse.Fail($"{name} read back as {actual}, expected {expected}.", kind: ApiErrorKind.Conflict)
-                        .WithDiagnostic(CoreErrorCode.ReadBackMismatch, name, actual.ToString() ?? "", expected.ToString() ?? "");
+                        .WithDiagnostic(CoreErrorCode.ReadBackMismatch, name, actual?.ToString() ?? "", expected?.ToString() ?? "");
             }
             return result;
         }

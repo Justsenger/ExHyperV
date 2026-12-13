@@ -1497,6 +1497,7 @@
   <data name="Memory_DynamicBoundsMustBePositive" xml:space="preserve">
     <value>Minimum and maximum dynamic memory must be greater than 0 MiB.</value>
   </data>
+  <data name="Memory_LiveMaximumDecrease" xml:space="preserve"><value>Maximum memory can only be increased while running. Shut down the VM before reducing it.</value></data>
   <data name="Memory_DynamicMinimumExceedsMaximum" xml:space="preserve">
     <value>Minimum dynamic memory cannot exceed maximum dynamic memory.</value>
   </data>
@@ -2650,6 +2651,9 @@ Device restore failed: {1}</value>
   </data>
   <data name="Query_GpuPerformance_AdapterGpu3d" xml:space="preserve">
     <value>Per-GPU 3D engine utilization</value>
+  </data>
+  <data name="Query_GpuPerformance_AdapterGpuNodes" xml:space="preserve">
+    <value>Adapter utilization by GPU node</value>
   </data>
   <data name="Query_GpuPerformance_AdapterGpuCompute" xml:space="preserve">
     <value>Per-GPU compute engine utilization</value>
@@ -3947,6 +3951,12 @@ Device restore failed: {1}</value>
   <data name="Storage_VirtualDiskFileRequired" xml:space="preserve">
     <value>Select a virtual disk file.</value>
   </data>
+  <data name="Storage_VhdBlockSizeInvalid" xml:space="preserve">
+    <value>Use the default block size for VHD. To customize the block size, use dynamic VHDX.</value>
+  </data>
+  <data name="Storage_VhdDefaultSectorOnly" xml:space="preserve">
+    <value>Use the default sector format for VHD. To specify a sector format, use VHDX.</value>
+  </data>
   <data name="Storage_VirtualDiskFormatOptionsInvalid" xml:space="preserve">
     <value>The virtual disk type, sector format, or block size is invalid.</value>
   </data>
@@ -4782,4 +4792,105 @@ Restore failed: </value>
   <data name="Wmi_SubmittedJobIdMissing" xml:space="preserve">
     <value>{0} was submitted, but no job ID was returned.</value>
   </data>
+  <data name="GpuEngine_Other" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="GpuEngine_ThreeD" xml:space="preserve">
+    <value>3D rendering</value>
+  </data>
+  <data name="GpuEngine_VideoDecode" xml:space="preserve">
+    <value>Video decode</value>
+  </data>
+  <data name="GpuEngine_VideoEncode" xml:space="preserve">
+    <value>Video encode</value>
+  </data>
+  <data name="GpuEngine_VideoProcessing" xml:space="preserve">
+    <value>Video processing</value>
+  </data>
+  <data name="GpuEngine_SceneAssembly" xml:space="preserve">
+    <value>Scene assembly</value>
+  </data>
+  <data name="GpuEngine_Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="GpuEngine_LegacyOverlay" xml:space="preserve">
+    <value>Legacy overlay</value>
+  </data>
+  <data name="GpuEngine_Crypto" xml:space="preserve">
+    <value>Cryptography</value>
+  </data>
+  <data name="GpuEngine_VideoCodec" xml:space="preserve">
+    <value>Video codec</value>
+  </data>
+  <data name="GpuEngine_Compute" xml:space="preserve">
+    <value>Compute</value>
+  </data>
+  <data name="GpuEngine_Priority3D" xml:space="preserve">
+    <value>High priority 3D</value>
+  </data>
+  <data name="GpuEngine_PriorityCompute" xml:space="preserve">
+    <value>High priority compute</value>
+  </data>
+  <data name="GpuEngine_Internal" xml:space="preserve">
+    <value>Internal</value>
+  </data>
+  <data name="GpuEngine_Security" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="GpuEngine_Transfer" xml:space="preserve">
+    <value>Data transfer</value>
+  </data>
+  <data name="GpuEngine_Timer" xml:space="preserve">
+    <value>Timer</value>
+  </data>
+  <data name="GpuEngine_SecondAudio" xml:space="preserve">
+    <value>2nd True Audio</value>
+  </data>
+  <data name="GpuEngine_Audio" xml:space="preserve">
+    <value>True Audio</value>
+  </data>
+  <data name="GpuEngine_PriorityCodec" xml:space="preserve">
+    <value>High priority video codec</value>
+  </data>
+  <data name="GpuEngine_Jpeg" xml:space="preserve">
+    <value>JPEG image</value>
+  </data>
+  <data name="GpuEngine_VideoScheduler" xml:space="preserve">
+    <value>Video scheduling</value>
+  </data>
+  <data name="GpuEngine_GdiRender" xml:space="preserve">
+    <value>GDI rendering</value>
+  </data>
+  <data name="GpuEngine_Neural" xml:space="preserve">
+    <value>Neural</value>
+  </data>
+  <data name="GpuEngine_Paging" xml:space="preserve">
+    <value>Memory paging</value>
+  </data>
+  <data name="GpuEngine_Cuda" xml:space="preserve">
+    <value>CUDA compute</value>
+  </data>
+  <data name="GpuEngine_Graphics" xml:space="preserve">
+    <value>Graphics</value>
+  </data>
+  <data name="GpuEngine_JpegDecode" xml:space="preserve">
+    <value>JPEG decode</value>
+  </data>
+  <data name="GpuEngine_NvEnc" xml:space="preserve">
+    <value>NVENC encode</value>
+  </data>
+  <data name="GpuEngine_Decryption" xml:space="preserve">
+    <value>Decryption</value>
+  </data>
+  <data name="GpuEngine_Rotator" xml:space="preserve">
+    <value>Image rotation</value>
+  </data>
+  <data name="GpuEngine_VideoEngine" xml:space="preserve">
+    <value>Video engine</value>
+  </data>
+  <data name="GpuEngine_Unnamed" xml:space="preserve">
+    <value>Engine {0}</value>
+  </data>
+  <data name="Storage_ParentAlreadyAttached" xml:space="preserve"><value>A parent disk and its differencing disk cannot be attached to the same VM.</value></data>
+  <data name="Storage_DiskAlreadyAttached" xml:space="preserve"><value>This disk is already attached to this virtual machine.</value></data>
 </root>

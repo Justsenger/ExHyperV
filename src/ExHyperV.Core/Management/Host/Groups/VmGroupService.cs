@@ -41,14 +41,14 @@ public static class VmGroupService
         foreach (var (cls, kind) in new[] { ("Msvm_VirtualSystemCollection", VmGroupKind.VirtualMachines),
                      ("Msvm_ManagementCollection", VmGroupKind.Groups) })
             groups.AddRange(Query($"SELECT * FROM {cls}", o => new VmGroup(
-                Guid.Parse((string)o["CollectionID"]), (string)o["ElementName"], kind, o.Path.Path)));
+                Guid.Parse(o.Required<string>("CollectionID")), o.Required<string>("ElementName"), kind, o.Path.Path)));
         var lookup = groups.ToDictionary(g => g.Id);
         foreach (var cls in new[] { "Msvm_CollectedVirtualSystems", "Msvm_CollectedCollections" })
         {
             bool vmMember = cls == "Msvm_CollectedVirtualSystems";
             foreach (var edge in Query($"SELECT * FROM {cls}", o => (
-                         Parent: ReferenceId((string)o["Collection"], "CollectionID"),
-                         Member: ReferenceId((string)o["Member"], vmMember ? "Name" : "CollectionID"))))
+                         Parent: ReferenceId(o.Required<string>("Collection"), "CollectionID"),
+                         Member: ReferenceId(o.Required<string>("Member"), vmMember ? "Name" : "CollectionID"))))
                 if (edge.Member != Guid.Empty && lookup.TryGetValue(edge.Parent, out var group))
                     (vmMember ? group.VmIds : group.ChildIds).Add(edge.Member);
         }
@@ -228,7 +228,7 @@ public static class VmGroupService
         if (path.ClassName != "Msvm_PlannedComputerSystem") throw new ArgumentException(nameof(plannedPath));
         using var planned = new ManagementObject(plannedPath);
         planned.Get();
-        var plannedId = Guid.Parse((string)planned["Name"]);
+        var plannedId = Guid.Parse(planned.Required<string>("Name"));
         var errors = await VmImportService.ValidatePlannedSystemAsync(plannedPath, guard, cancellationToken,
             allowValidationErrors: true, timeout: TimeSpan.FromMinutes(2));
         var missing = ParseMissingGroups(errors, plannedId);

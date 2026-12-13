@@ -13,7 +13,85 @@ namespace ExHyperV.Core.Tests;
 [TestCategory("Regression")]
 public sealed class VmStorageMaintenanceTests
 {
+    [TestMethod]
+    public async Task MediaChangeChecksBothDirectionsAndExcludesOnlyTheReplacedDrive()
+    {
+        var child = new VmStorageAttachment { DriveType = "HardDisk", DiskType = "Virtual",
+            DeviceToken = "child", PathOrDiskNumber = Leaf, VhdType = "Differencing", ParentPath = Mid };
+        var root = new VmStorageAttachment { DriveType = "HardDisk", DiskType = "Virtual",
+            DeviceToken = "root", PathOrDiskNumber = Root, VhdType = "Dynamic" };
+        const string sibling = @"C:\vm\sibling.vhdx";
+        static Task<VmDiskChainInspection> InspectChain(string path) =>
+            Task.FromResult(new VmDiskChainInspection(VmDiskChainStatus.Complete, path == Leaf || path == sibling
+                ? [new(0, path), new(1, Mid), new(2, Root)] : [new(0, path)], ""));
+        Task<bool> Check(VmStorageAttachment existing, string target, string? replacing = "other") =>
+            DiskAttachmentConflict.HasConflictAsync([existing], target, false, replacing, InspectChain);
+
+        Assert.IsTrue(DiskAttachmentConflict.IsAttached([root], Root.ToUpperInvariant(), null));
+        Assert.IsTrue(DiskAttachmentConflict.IsAttached([root], Root, "other"));
+        Assert.IsFalse(DiskAttachmentConflict.IsAttached([root], Root, "root"));
+        Assert.IsFalse(DiskAttachmentConflict.IsAttached([root], sibling, null));
+        Assert.IsTrue(await Check(child, Mid.ToUpperInvariant()));
+        Assert.IsTrue(await Check(child, Root));
+        Assert.IsTrue(await Check(root, Leaf));
+        Assert.IsTrue(await Check(root, Leaf, null));
+        Assert.IsFalse(await Check(child, Mid, "child"));
+        Assert.IsFalse(await Check(root, Leaf, "root"));
+        Assert.IsFalse(await Check(child, sibling));
+        Assert.IsTrue(await DiskAttachmentConflict.HasConflictAsync([root], Leaf, true, null, InspectChain));
+    }
+
     private const long GiB = 1L << 30;
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void NewVhdRejectsAttachedParentEvenWhenSlotIsFree(bool running)
+    {
+        var parent = Disk();
+        var request = new VmStorageAddRequest
+        {
+            IsNew = true, VhdType = "Differencing", ParentPath = Leaf.ToUpperInvariant(),
+            PathOrNumber = @"C:\vm\new.vhdx", Location = 3
+        };
+        Assert.AreEqual(SR.Storage_ParentAlreadyAttached, GetAddSlotError(2, running, request, [parent]));
+        Assert.IsNull(GetAddSlotError(2, running, request with { ParentPath = Mid }, [parent]));
+        Assert.IsNull(GetAddSlotError(2, running, request, []));
+    }
+
+    [TestMethod]
+    [DataRow("Dynamic")]
+    [DataRow("Fixed")]
+    public void NewVhdBlockSizeMatchesDiskType(string type)
+    {
+        foreach (uint size in new uint[] { 0, 1, 2, 4, 8, 16, 32, 64, 128, 256 })
+        {
+            var request = new VmStorageAddRequest
+            {
+                IsNew = true, SizeGiB = 16, VhdType = type, PathOrNumber = @"C:\vm\test.VHD",
+                BlockSizeBytes = size == 0 ? null : size * 1048576
+            };
+            var result = ValidateAddRequest(request);
+            Assert.AreEqual(size == 0 || type == "Dynamic" && size == 2, result.Success);
+            if (!result.Success) Assert.AreEqual(SR.Storage_VhdBlockSizeInvalid, result.Error);
+            Assert.IsTrue(ValidateAddRequest(request with { PathOrNumber = Leaf }).Success);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("Default")]
+    [DataRow("512n")]
+    [DataRow("512e")]
+    [DataRow("4kn")]
+    public void NewVhdOnlyAllowsDefaultSectorFormat(string sector)
+    {
+        var request = new VmStorageAddRequest { IsNew = true, SizeGiB = 16, SectorFormat = sector, PathOrNumber = @"C:\vm\test.VHD" };
+        var result = ValidateAddRequest(request);
+        Assert.AreEqual(sector == "Default", result.Success);
+        if (!result.Success) Assert.AreEqual(SR.Storage_VhdDefaultSectorOnly, result.Error);
+        Assert.IsTrue(ValidateAddRequest(request with { PathOrNumber = Leaf }).Success);
+    }
+
     private const string Leaf = @"C:\vm\leaf.vhdx", Mid = @"C:\vm\mid.vhdx", Root = @"C:\vm\root.vhdx";
     private static VmStorageAttachment Disk(string type = "Dynamic", string ext = ".vhdx", string controller = "SCSI") =>
         new() { DriveType = "HardDisk", DiskType = "Virtual", PathOrDiskNumber = Path.ChangeExtension(Leaf, ext),

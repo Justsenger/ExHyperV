@@ -9,6 +9,7 @@ namespace ExHyperV.Services
         /// <summary>按 GPU 引擎类别与物理适配器聚合的实时采样结构。</summary>
         internal struct GpuAdapterUsageData
         {
+            public Dictionary<int, double>? NodePercentages;
             public double Gpu3d;
             public double GpuCopy;
             public double GpuEncode;
@@ -191,7 +192,7 @@ namespace ExHyperV.Services
                             data.ByDeviceId = vmAdapters;
                         }
                         var measured = matching.Where(name => TryGpuInstance(name, out _, out var category)
-                            && category != GpuEngineCategory.Unknown).ToArray();
+                            && (includePerAdapter || category != GpuEngineCategory.Unknown)).ToArray();
                         if (measured.Distinct(StringComparer.OrdinalIgnoreCase).Count() != measured.Length)
                             data.Sample = new(PerformanceSampleState.Ambiguous, observedAt, SR.Query_DuplicateGpuCounterInstance);
                         else if (measured.Length == 0)

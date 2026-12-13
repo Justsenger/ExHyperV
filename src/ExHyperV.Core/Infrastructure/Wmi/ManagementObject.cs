@@ -35,6 +35,9 @@ internal unsafe class ManagementBaseObject : IDisposable
     {
         lock (Sync) { disposed = true; instance?.Dispose(); instance = null; }
     }
+    internal T Required<T>(string name) => this[name] is T value
+        ? value : throw new InvalidDataException($"Missing or invalid WMI property: {name}");
+
     internal object? this[string name]
     {
         get => Read(name, true).Value;
@@ -221,6 +224,9 @@ internal unsafe class ManagementObject : ManagementBaseObject
         using var schema = Scope.GetObject(Path.ClassName.Length != 0 ? Path.ClassName : ClassPath.ClassName);
         return GetSignatures(schema, methodName);
     }
+    internal ManagementBaseObject GetRequiredMethodParameters(string methodName) =>
+        GetMethodParameters(methodName) ?? throw new InvalidDataException($"Missing WMI input parameters: {methodName}");
+
     internal ManagementBaseObject? GetMethodParameters(string methodName)
     {
         var signatures = Method(methodName);

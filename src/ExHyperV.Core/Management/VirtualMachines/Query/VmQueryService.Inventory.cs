@@ -179,7 +179,7 @@ namespace ExHyperV.Services
             AddInventoryIssue(issues, pciMapTask.Result, "VideoControllerNames");
             AddInventoryIssue(issues, allSwitchesTask.Result, "SwitchNames");
             AddInventoryIssue(issues, guestNetTask.Result, "GuestIpAddresses");
-            var metadataRows = metadataTask.Result.Data.ToDictionary(row => row.Id, row => row.Items,
+            var metadataRows = (metadataTask.Result.Data ?? throw new InvalidDataException("VirtualMachineMetadata")).ToDictionary(row => row.Id, row => row.Items,
                 StringComparer.OrdinalIgnoreCase);
 
             // ── 取出数据 ──────────────────────────────────────────
@@ -236,7 +236,7 @@ namespace ExHyperV.Services
 
             // Win10 早期 HostResource 只写读空 → 拿不到 PCI 名。用主机第一块可分区 GPU 的名字兜底
             // （与 GetVmGpuAdaptersAsync 的 Win10 兜底同源；单卡场景就是它）。
-            string fallbackGpuName = null;
+            string? fallbackGpuName = null;
             foreach (var pg in (partGpuTask.Result.Data ?? new List<string>()))
             {
                 string pid = ExtractPciId(pg) ?? "";
@@ -255,7 +255,7 @@ namespace ExHyperV.Services
                     continue;
                 }
                 gpuOwners.Add(ownerId);
-                string gpuName = null;
+                string? gpuName = null;
                 if (setting.HostResources.Length > 0)
                 {
                     string pciId = ExtractPciId(setting.HostResources[0]) ?? "";
@@ -524,7 +524,7 @@ namespace ExHyperV.Services
 
         // --- 私有辅助方法：字符串解析与格式化 ---
 
-        private string ExtractPciId(string input) =>
+        private string? ExtractPciId(string input) =>
             string.IsNullOrEmpty(input) ? null :
             Regex.Match(input, @"(VEN_[0-9A-Z]{4}&DEV_[0-9A-Z]{4})", RegexOptions.IgnoreCase).Value.ToUpper();
 
@@ -534,7 +534,7 @@ namespace ExHyperV.Services
             return ids.Count >= 2 ? $"{ids[0].Value}/{ids[1].Value}".ToUpperInvariant() : null;
         }
 
-        private string ExtractFirstGuid(string input) =>
+        private string? ExtractFirstGuid(string input) =>
             string.IsNullOrEmpty(input) ? null :
             Regex.Match(input, @"[0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}").Value.ToUpper();
 

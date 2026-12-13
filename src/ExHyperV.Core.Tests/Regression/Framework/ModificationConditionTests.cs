@@ -12,6 +12,22 @@ public sealed class ModificationConditionTests
     private static readonly VmProcessorService.HostCapabilities Intel = new(true, false, true);
 
     [TestMethod]
+    public void LiveDynamicMaximumCannotDecreaseButMinimumCan()
+    {
+        var current = new VmMemorySettings { Startup = 1024, Minimum = 512, Maximum = 4096, Buffer = 20, Weight = 5000, DynamicMemoryEnabled = true };
+        var requested = current.Clone();
+        requested.Maximum = 3072;
+        Assert.IsFalse(VmMemoryService.ValidateMemoryChange(current, requested, VmState.Running).Success);
+        Assert.IsFalse(VmMemoryService.ValidateMemoryChange(current, requested, VmState.Running, nameof(current.Maximum)).Success);
+        Assert.IsTrue(VmMemoryService.ValidateMemoryChange(current, requested, VmState.PoweredOff).Success);
+        requested.Maximum = 8192;
+        Assert.IsTrue(VmMemoryService.ValidateMemoryChange(current, requested, VmState.Running).Success);
+        requested.Maximum = current.Maximum;
+        requested.Minimum = 256;
+        Assert.IsTrue(VmMemoryService.ValidateMemoryChange(current, requested, VmState.Running).Success);
+    }
+
+    [TestMethod]
     public void OfflineProcessorConditionMatchesSubmissionForEveryPowerState()
     {
         var current = new VmProcessorSettings { Count = 4, SupportedProps = ["VirtualQuantity"] };

@@ -106,6 +106,11 @@ internal static class DeviceWorkflowChecks
         check(state.Step == PcieAssignmentStep.Completed && backend.Calls.SequenceEqual(["mmio", "execute:GPU"]),
             "Declining companion devices still assigns the main PCIe device");
 
+        backend = new PcieBackend { FailMmio = true };
+        state = await new PcieAssignmentSession(audio, [audio], HostPcieService.HostKey, backend.Create()).AdvanceAsync();
+        check(state.Step == PcieAssignmentStep.Completed && backend.Calls.SequenceEqual(["execute:Audio"]),
+            "Returning a single PCIe audio function to the host skips VM preparation and companion devices");
+
         backend = new PcieBackend(); backend.Failures.Add("GPU");
         session = new(gpu, [gpu, audio], TargetId, backend.Create());
         await session.AdvanceAsync(); await session.AdvanceAsync(new(session.State.RequestId!.Value, true));

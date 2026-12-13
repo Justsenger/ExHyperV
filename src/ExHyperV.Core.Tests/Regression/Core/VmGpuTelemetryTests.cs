@@ -132,7 +132,8 @@ public sealed class VmGpuTelemetryTests
         [
             "pid_77_luid_0x0_0x10_phys_0_eng_0_engtype_3D",
             "pid_77_luid_0x0_0x20_phys_0_eng_0_engtype_3D",
-            "pid_77_luid_0x0_0x20_phys_0_eng_2_engtype_VideoDecode"
+            "pid_77_luid_0x0_0x20_phys_0_eng_2_engtype_VideoDecode",
+            "pid_77_luid_0x0_0x20_phys_0_eng_4_engtype_FutureEngine"
         ];
         await using var query = new VmQueryService(
             category => category == "GPU Engine",
@@ -155,6 +156,9 @@ public sealed class VmGpuTelemetryTests
         _ = await query.SampleProjectionGpuAsync([vm], includeMemory: false, includePerAdapter: true);
         var steady = await query.SampleProjectionGpuAsync([vm], includeMemory: false, includePerAdapter: true);
         var byDev = steady[vm.Id].ByDeviceId!;
+        Assert.AreEqual(30d, byDev[@"PCI\VEN_10DE&DEV_2684\0"].NodePercentages![0]);
+        Assert.AreEqual(12d, byDev[@"ACPI\VEN_QCOM&DEV_0C36\0"].NodePercentages![0]);
+        Assert.AreEqual(45d, byDev[@"ACPI\VEN_QCOM&DEV_0C36\0"].NodePercentages![4]);
         Assert.AreEqual(42d, steady[vm.Id].Gpu3d, 0.001);
         Assert.AreEqual(45d, steady[vm.Id].GpuDecode, 0.001);
         Assert.AreEqual(30d, byDev[@"PCI\VEN_10DE&DEV_2684\0"].Gpu3d, 0.001);

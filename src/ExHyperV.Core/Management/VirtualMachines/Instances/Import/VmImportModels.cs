@@ -39,7 +39,7 @@ public sealed class VmImportDiskPreview
     public ulong VirtualSize { get; init; }
     /// <summary>源文件实际大小，单位为字节。</summary>
     public long ActualSize { get; init; }
-    /// <summary>差分磁盘的父盘路径；未取得或非差分盘时为 null。</summary>
+    /// <summary>差异磁盘的父盘路径；未取得或非差异盘时为 null。</summary>
     public string? ParentPath { get; init; }
     /// <summary>扫描时源磁盘文件是否存在。</summary>
     public bool Exists { get; init; }

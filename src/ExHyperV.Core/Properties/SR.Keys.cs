@@ -998,6 +998,7 @@ internal static partial class SR
     /// <summary>动态内存最小值与最大值必须大于 0 MiB。</summary>
     internal static string Memory_DynamicBoundsMustBePositive => Get(nameof(Memory_DynamicBoundsMustBePositive));
     /// <summary>动态内存最小值不能大于最大值。</summary>
+    internal static string Memory_LiveMaximumDecrease => Get(nameof(Memory_LiveMaximumDecrease));
     internal static string Memory_DynamicMinimumExceedsMaximum => Get(nameof(Memory_DynamicMinimumExceedsMaximum));
     /// <summary>开启 CXL 失败，Hyper-V 服务已自动恢复且配置未发生变更。</summary>
     internal static string Memory_EnableCxlFailedServiceRecovered => Get(nameof(Memory_EnableCxlFailedServiceRecovered));
@@ -1697,9 +1698,9 @@ internal static partial class SR
     internal static string Query_Console_LockOnDisconnect => Get(nameof(Query_Console_LockOnDisconnect));
     /// <summary>计数器缺失或超出有效范围。</summary>
     internal static string Query_CounterMissingOrOutOfRange => Get(nameof(Query_CounterMissingOrOutOfRange));
-    /// <summary>未能计算差分链深度。</summary>
+    /// <summary>未能计算差异链深度。</summary>
     internal static string Query_DifferencingChainDepthUnavailable => Get(nameof(Query_DifferencingChainDepthUnavailable));
-    /// <summary>未能读取差分盘父路径。</summary>
+    /// <summary>未能读取差异盘父路径。</summary>
     internal static string Query_DifferencingParentPathReadFailed => Get(nameof(Query_DifferencingParentPathReadFailed));
     /// <summary>未取得虚拟磁盘分配类型。</summary>
     internal static string Query_DiskAllocationTypeUnavailable => Get(nameof(Query_DiskAllocationTypeUnavailable));
@@ -1767,6 +1768,7 @@ internal static partial class SR
     internal static string Query_GpuPerformance_AdapterGpu3d => Get(nameof(Query_GpuPerformance_AdapterGpu3d));
     /// <summary>单卡计算引擎使用率</summary>
     internal static string Query_GpuPerformance_AdapterGpuCompute => Get(nameof(Query_GpuPerformance_AdapterGpuCompute));
+    internal static string Query_GpuPerformance_AdapterGpuNodes => Get(nameof(Query_GpuPerformance_AdapterGpuNodes));
     /// <summary>单卡 GPU 复制引擎使用率</summary>
     internal static string Query_GpuPerformance_AdapterGpuCopy => Get(nameof(Query_GpuPerformance_AdapterGpuCopy));
     /// <summary>单卡 GPU 解码引擎使用率</summary>
@@ -2023,9 +2025,9 @@ internal static partial class SR
     internal static string Query_NotVirtualDiskFile => Get(nameof(Query_NotVirtualDiskFile));
     /// <summary>未找到当前对象记录。</summary>
     internal static string Query_ObjectRecordNotFound => Get(nameof(Query_ObjectRecordNotFound));
-    /// <summary>光盘映像没有差分链。</summary>
+    /// <summary>光盘映像没有差异链。</summary>
     internal static string Query_OpticalNoDifferencingChain => Get(nameof(Query_OpticalNoDifferencingChain));
-    /// <summary>光盘映像没有差分父盘。</summary>
+    /// <summary>光盘映像没有差异父盘。</summary>
     internal static string Query_OpticalNoDifferencingParent => Get(nameof(Query_OpticalNoDifferencingParent));
     /// <summary>光盘映像没有根基盘。</summary>
     internal static string Query_OpticalNoRootBaseDisk => Get(nameof(Query_OpticalNoRootBaseDisk));
@@ -2629,6 +2631,12 @@ internal static partial class SR
     internal static string Storage_VhdCreateOptionsSourceMismatch => Get(nameof(Storage_VhdCreateOptionsSourceMismatch));
     /// <summary>请选择虚拟硬盘文件。</summary>
     internal static string Storage_VirtualDiskFileRequired => Get(nameof(Storage_VirtualDiskFileRequired));
+    internal static string Storage_DiskAlreadyAttached => Get(nameof(Storage_DiskAlreadyAttached));
+    internal static string Storage_ParentAlreadyAttached => Get(nameof(Storage_ParentAlreadyAttached));
+    /// <summary>VHD 虚拟块大小无效。</summary>
+    internal static string Storage_VhdBlockSizeInvalid => Get(nameof(Storage_VhdBlockSizeInvalid));
+    /// <summary>VHD 仅允许默认扇区格式。</summary>
+    internal static string Storage_VhdDefaultSectorOnly => Get(nameof(Storage_VhdDefaultSectorOnly));
     /// <summary>虚拟磁盘类型、扇区格式或块大小无效。</summary>
     internal static string Storage_VirtualDiskFormatOptionsInvalid => Get(nameof(Storage_VirtualDiskFormatOptionsInvalid));
     /// <summary>虚拟磁盘身份已变化。</summary>
@@ -2673,7 +2681,7 @@ internal static partial class SR
     internal static string Vhd_CompactMountedFailed => Get(nameof(Vhd_CompactMountedFailed));
     /// <summary>压缩阶段仍在进行。</summary>
     internal static string Vhd_CompactStageInProgress => Get(nameof(Vhd_CompactStageInProgress));
-    /// <summary>无法确认差分磁盘的父盘，父盘可能缺失或身份不匹配。</summary>
+    /// <summary>无法确认差异磁盘的父盘，父盘可能缺失或身份不匹配。</summary>
     internal static string Vhd_DifferencingParentUnconfirmed => Get(nameof(Vhd_DifferencingParentUnconfirmed));
     /// <summary>虚拟磁盘路径必须为完整路径。</summary>
     internal static string Vhd_FullPathRequired => Get(nameof(Vhd_FullPathRequired));
@@ -3184,4 +3192,70 @@ internal static partial class SR
     internal static string Wmi_OriginalJobStillRunning => Get(nameof(Wmi_OriginalJobStillRunning));
     /// <summary>{0} 已提交，但没有返回作业身份。</summary>
     internal static string Wmi_SubmittedJobIdMissing(object? arg0) => Format(nameof(Wmi_SubmittedJobIdMissing), arg0);
+    /// <summary>其他</summary>
+    internal static string GpuEngine_Other => Get(nameof(GpuEngine_Other));
+    /// <summary>3D 渲染</summary>
+    internal static string GpuEngine_ThreeD => Get(nameof(GpuEngine_ThreeD));
+    /// <summary>视频解码</summary>
+    internal static string GpuEngine_VideoDecode => Get(nameof(GpuEngine_VideoDecode));
+    /// <summary>视频编码</summary>
+    internal static string GpuEngine_VideoEncode => Get(nameof(GpuEngine_VideoEncode));
+    /// <summary>视频处理</summary>
+    internal static string GpuEngine_VideoProcessing => Get(nameof(GpuEngine_VideoProcessing));
+    /// <summary>场景组装</summary>
+    internal static string GpuEngine_SceneAssembly => Get(nameof(GpuEngine_SceneAssembly));
+    /// <summary>数据复制</summary>
+    internal static string GpuEngine_Copy => Get(nameof(GpuEngine_Copy));
+    /// <summary>传统叠加层</summary>
+    internal static string GpuEngine_LegacyOverlay => Get(nameof(GpuEngine_LegacyOverlay));
+    /// <summary>加密处理</summary>
+    internal static string GpuEngine_Crypto => Get(nameof(GpuEngine_Crypto));
+    /// <summary>视频编解码</summary>
+    internal static string GpuEngine_VideoCodec => Get(nameof(GpuEngine_VideoCodec));
+    /// <summary>通用计算</summary>
+    internal static string GpuEngine_Compute => Get(nameof(GpuEngine_Compute));
+    /// <summary>高优先级 3D</summary>
+    internal static string GpuEngine_Priority3D => Get(nameof(GpuEngine_Priority3D));
+    /// <summary>高优先级计算</summary>
+    internal static string GpuEngine_PriorityCompute => Get(nameof(GpuEngine_PriorityCompute));
+    /// <summary>内部节点</summary>
+    internal static string GpuEngine_Internal => Get(nameof(GpuEngine_Internal));
+    /// <summary>安全处理</summary>
+    internal static string GpuEngine_Security => Get(nameof(GpuEngine_Security));
+    /// <summary>数据传输</summary>
+    internal static string GpuEngine_Transfer => Get(nameof(GpuEngine_Transfer));
+    /// <summary>计时器</summary>
+    internal static string GpuEngine_Timer => Get(nameof(GpuEngine_Timer));
+    /// <summary>第二路 True Audio</summary>
+    internal static string GpuEngine_SecondAudio => Get(nameof(GpuEngine_SecondAudio));
+    /// <summary>True Audio 音频</summary>
+    internal static string GpuEngine_Audio => Get(nameof(GpuEngine_Audio));
+    /// <summary>高优先级视频编解码</summary>
+    internal static string GpuEngine_PriorityCodec => Get(nameof(GpuEngine_PriorityCodec));
+    /// <summary>JPEG 图像</summary>
+    internal static string GpuEngine_Jpeg => Get(nameof(GpuEngine_Jpeg));
+    /// <summary>视频调度</summary>
+    internal static string GpuEngine_VideoScheduler => Get(nameof(GpuEngine_VideoScheduler));
+    /// <summary>GDI 绘制</summary>
+    internal static string GpuEngine_GdiRender => Get(nameof(GpuEngine_GdiRender));
+    /// <summary>神经网络</summary>
+    internal static string GpuEngine_Neural => Get(nameof(GpuEngine_Neural));
+    /// <summary>内存分页</summary>
+    internal static string GpuEngine_Paging => Get(nameof(GpuEngine_Paging));
+    /// <summary>CUDA 计算</summary>
+    internal static string GpuEngine_Cuda => Get(nameof(GpuEngine_Cuda));
+    /// <summary>图形处理</summary>
+    internal static string GpuEngine_Graphics => Get(nameof(GpuEngine_Graphics));
+    /// <summary>JPEG 解码</summary>
+    internal static string GpuEngine_JpegDecode => Get(nameof(GpuEngine_JpegDecode));
+    /// <summary>NVENC 编码</summary>
+    internal static string GpuEngine_NvEnc => Get(nameof(GpuEngine_NvEnc));
+    /// <summary>解密</summary>
+    internal static string GpuEngine_Decryption => Get(nameof(GpuEngine_Decryption));
+    /// <summary>图像旋转</summary>
+    internal static string GpuEngine_Rotator => Get(nameof(GpuEngine_Rotator));
+    /// <summary>视频引擎</summary>
+    internal static string GpuEngine_VideoEngine => Get(nameof(GpuEngine_VideoEngine));
+    /// <summary>引擎 {0}</summary>
+    internal static string GpuEngine_Unnamed(object? arg0) => Format(nameof(GpuEngine_Unnamed), arg0);
 }

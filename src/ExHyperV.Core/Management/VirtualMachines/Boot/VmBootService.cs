@@ -94,7 +94,7 @@ public static partial class VmBootService
                 bool isGen2 = settings["VirtualSystemSubType"]?.ToString() == "Microsoft:Hyper-V:SubType:2";
                 allHardware = GetVmHardware(settings);
                 var hardwareMap = allHardware.ToDictionary(
-                    h => NormalizeId(h["InstanceID"]?.ToString()), h => h);
+                    h => h.Required<string>("InstanceID").Replace("\\\\", "\\"), h => h);
                 var childrenMap = BuildChildrenMap(allHardware);
 
                 if (!isGen2)
@@ -113,7 +113,7 @@ public static partial class VmBootService
                 }
                 else
                 {
-                    var bootPaths = (string[])settings["BootSourceOrder"];
+                    var bootPaths = (string[]?)settings["BootSourceOrder"];
                     if (bootPaths != null)
                     {
                         var osDiskModels = BuildOsDiskModels();
@@ -138,7 +138,7 @@ public static partial class VmBootService
 
                                 var item = new BootOrderItem
                                 {
-                                    Name = string.IsNullOrWhiteSpace(bs.Desc) ? bs.Element : bs.Desc,
+                                    Name = string.IsNullOrWhiteSpace(bs.Desc) ? bs.Element ?? string.Empty : bs.Desc,
                                     Reference = path,
                                     OwnerVmId = vmId,
                                     FwPath = bs.FwPath
@@ -172,7 +172,8 @@ public static partial class VmBootService
 
     private static async Task<ApiResponse> WriteBootOrderAsync(Guid vmId, List<BootOrderItem> items, string[]? expected)
     {
-        var requestedItems = items?.ToArray();
+        if (items == null) return ApiResponse.Fail(SR.Boot_VmGuidAndOrderRequired, kind: ApiErrorKind.InvalidArgument);
+        var requestedItems = items.ToArray();
         var validation = ValidateBootOrderItems(vmId, requestedItems);
         if (!validation.Success) return validation;
         // Snapshot the caller's selection before waiting for the VM-wide settings lock.
@@ -215,15 +216,15 @@ public static partial class VmBootService
                     }
 
                     // Installation recovery may re-enable a verified network source omitted during Setup.
-                    var restored = expected == null ? [] : requestedItems!.Where(i => i.Kind == BootDeviceKind.Network &&
+                    var restored = expected == null ? [] : requestedItems.Where(i => i.Kind == BootDeviceKind.Network &&
                         !currentFw.Contains(i.FwPath) && !currentPaths.Contains(i.Reference)).ToArray();
-                    var ordered = OrderCurrentBootSources(requestedItems!, [.. currentPaths, .. restored.Select(i => (string)i.Reference)],
+                    var ordered = OrderCurrentBootSources(requestedItems, [.. currentPaths, .. restored.Select(i => (string)i.Reference)],
                         [.. currentFw, .. restored.Select(i => i.FwPath)]);
                     if (!ordered.HasData)
                         return ApiResponse.Fail(ordered.Error, ordered.Code, ordered.ErrorSource, ordered.Exception, ordered.ErrorKind);
                     if (expected != null && !expected.SequenceEqual(currentFw.Select((fw, i) => fw ?? currentPaths[i])))
                         return ApiResponse.Fail("Boot order changed.", kind: ApiErrorKind.Conflict);
-                    settings["BootSourceOrder"] = expected == null ? ordered.Data : ordered.Data![..requestedItems!.Length];
+                    settings["BootSourceOrder"] = expected == null ? ordered.Data : ordered.Data![..requestedItems.Length];
                 }
                 else
                 {
@@ -231,7 +232,7 @@ public static partial class VmBootService
                         return ApiResponse.Fail(SR.Boot_DeviceOrderUnavailable, kind: ApiErrorKind.Unsupported);
                     if (expected != null && !expected.SequenceEqual(currentOrder.Select(code => code.ToString())))
                         return ApiResponse.Fail("Boot order changed.", kind: ApiErrorKind.Conflict);
-                    if (requestedItems!.Any(item => item.Reference is not int code || code < 0 || code > ushort.MaxValue || (!currentOrder.Contains((ushort)code) && !(expected != null && code == 3))))
+                    if (requestedItems.Any(item => item.Reference is not int code || code < 0 || code > ushort.MaxValue || (!currentOrder.Contains((ushort)code) && !(expected != null && code == 3))))
                         return ApiResponse.Fail(SR.Boot_DevicesChanged, kind: ApiErrorKind.Conflict);
                     settings["BootOrder"] = requestedItems.Select(item => (ushort)(int)item.Reference).ToArray();
                 }
@@ -294,24 +295,40 @@ public static partial class VmBootService
     /// <param name="vmId">目标虚拟机的稳定 GUID。</param>
     /// <returns>已处于首位或没有可提升的 ISO 光驱时也视为成功；否则返回调整结果。</returns>
     /// <editentry label="优先从光驱引导" category="引导"/>
-    public static async Task<ApiResponse> SetIsoFirstAsync(Guid vmId)
+    public static Task<ApiResponse> SetIsoFirstAsync(Guid vmId) =>
+        PrioritizeBootMediaAsync(vmId, preferIso: true, preferDisk: false);
+
+    internal static async Task<ApiResponse> PrioritizeBootMediaAsync(Guid vmId, bool preferIso, bool preferDisk)
     {
         var response = await GetBootOrderAsync(vmId);
         if (!response.HasData)
             return ApiResponse.Fail(response.Error, response.Code, response.ErrorSource, response.Exception, response.ErrorKind);
         var order = response.Data;
-        if (order.Count == 0) return ApiResponse.Ok();
-
-        int idx = order.FindIndex(i =>
-            i.Description?.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) == true);
-
-        if (idx <= 0) return ApiResponse.Ok(); // 没有 ISO 引导项，或它已在首位：无需改动
-
-        var iso = order[idx];
-        order.RemoveAt(idx);
-        order.Insert(0, iso);
-
+        if (!PrioritizeBootMedia(order, preferIso, preferDisk)) return ApiResponse.Ok();
         return await SetBootOrderAsync(vmId, order);
+    }
+
+    internal static bool PrioritizeBootMedia(List<BootOrderItem> order, bool preferIso, bool preferDisk)
+    {
+        // 新建时只有一块系统盘。保留原始固件对象和其余引导项的相对次序。
+        int target = 0;
+        bool changed = false;
+        void Promote(Predicate<BootOrderItem> match)
+        {
+            int index = order.FindIndex(target, match);
+            if (index < 0) return;
+            if (index != target)
+            {
+                var item = order[index];
+                order.RemoveAt(index);
+                order.Insert(target, item);
+                changed = true;
+            }
+            target++;
+        }
+        if (preferIso) Promote(i => i.Description?.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) == true);
+        if (preferDisk) Promote(i => i.Kind == BootDeviceKind.HardDisk);
+        return changed;
     }
 
     // ── 启动时 NumLock（BIOSNumLock 固件设置）──────────────────────────
@@ -395,12 +412,12 @@ public static partial class VmBootService
         Dictionary<string, ManagementObject> map,
         Dictionary<string, List<ManagementObject>> children)
     {
-        if (code == 3) return Properties.Resources.BootOrderItem_PxeNetworkBoot;
+        if (code == 3) return string.Empty;
 
         var matchedDevices = all.Where(dev =>
         {
             ushort resType = Convert.ToUInt16(dev["ResourceType"]);
-            string pId = GetParentId(dev);
+            string? pId = GetParentId(dev);
             var ctrl = (pId != null && map.ContainsKey(pId)) ? map[pId] : null;
             ushort ctrlResType = ctrl != null ? Convert.ToUInt16(ctrl["ResourceType"]) : (ushort)0;
 
@@ -416,7 +433,7 @@ public static partial class VmBootService
         var sorted = matchedDevices
             .OrderBy(d =>
             {
-                string pId = GetParentId(d);
+                string? pId = GetParentId(d);
                 return (pId != null && map.ContainsKey(pId))
                     ? Convert.ToInt32(map[pId]["Address"] ?? 0) : 0;
             })
@@ -426,7 +443,7 @@ public static partial class VmBootService
         return GetMediaFile(sorted.First(), children) ?? string.Empty;
     }
 
-    private static void ParseGen2BootInfo(BootOrderItem item, string fwPath,
+    private static void ParseGen2BootInfo(BootOrderItem item, string? fwPath,
         List<ManagementObject> all,
         Dictionary<string, ManagementObject> map,
         Dictionary<string, List<ManagementObject>> children,
@@ -447,7 +464,7 @@ public static partial class VmBootService
                     int resType = Convert.ToInt32(d["ResourceType"] ?? 0);
                     if (resType != 16 && resType != 17 && resType != 22) return false;
                     if (Convert.ToInt32(d["AddressOnParent"] ?? -1) != sIdx) return false;
-                    string pId = GetParentId(d);
+                    string? pId = GetParentId(d);
                     if (pId != null && map.ContainsKey(pId))
                         return Convert.ToInt32(map[pId]["Address"] ?? 0) == cIdx;
                     return false;
@@ -547,8 +564,8 @@ public static partial class VmBootService
         Dictionary<string, List<ManagementObject>> children)
     {
         if (drive == null) return null;
-        string dId = NormalizeId(drive["InstanceID"]?.ToString());
-        if (!children.ContainsKey(dId)) return null;
+        string? dId = NormalizeId(drive["InstanceID"]?.ToString());
+        if (dId == null || !children.ContainsKey(dId)) return null;
 
         foreach (var media in children[dId])
         {

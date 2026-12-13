@@ -68,10 +68,10 @@ internal sealed class VmStorageCreationOwnership
             catch (Exception ex) { return CleanupFailure(owned.InstanceId, ex.Message); }
         }
 
-        if (VhdPath != null)
+        if (VhdPath is string ownedPath)
         {
-            try { await deleteVhd(VhdPath); VhdPath = null; }
-            catch (Exception ex) { return CleanupFailure(VhdPath, ex.Message); }
+            try { await deleteVhd(ownedPath); VhdPath = null; }
+            catch (Exception ex) { return CleanupFailure(ownedPath, ex.Message); }
         }
         return ApiResponse.Ok();
     }

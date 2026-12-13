@@ -10,6 +10,17 @@ namespace ExHyperV.Core.Tests;
 public sealed class HostPcieIncludedDevicesTests
 {
     [TestMethod]
+    [DataRow("Sound", "Controller", true)]
+    [DataRow("AudioEndpoint", "Speakers", true)]
+    [DataRow(" media ", "High Definition AUDIO", true)]
+    [DataRow("Media", "高清音频设备", true)]
+    [DataRow("Media", "Video Capture", false)]
+    [DataRow("USB", "USB Audio", false)]
+    [DataRow("", "音频", false)]
+    public void AudioClassificationUsesNameOnlyForMedia(string classType, string name, bool expected)
+        => Assert.AreEqual(expected, PcieIncludedDevice.IsAudio(classType, name));
+
+    [TestMethod]
     public void ResolveIncludedDevices_FiltersNoiseOrdersByPriorityAndStopsAtNestedPci()
     {
         const string root = @"PCI\VEN_17CB&DEV_0308&SUBSYS_030817CB&REV_00\4&2F7DE55&0&0000";

@@ -5,20 +5,6 @@ namespace ExHyperV.Services;
 
 public sealed partial class GpuDeploymentSession
 {
-    private void SetDriverStepAsSelectPartition()
-    {
-        int driverIdx = FindStepIndex(GpuDeploymentStepKind.Driver);
-        if (driverIdx >= 0)
-            steps[driverIdx] = steps[driverIdx] with { Name = R.Task_Gpu_SelectPartition };
-    }
-
-    private void SetDriverStepAsWindowsInstall()
-    {
-        int driverIdx = FindStepIndex(GpuDeploymentStepKind.Driver);
-        if (driverIdx >= 0)
-            steps[driverIdx] = steps[driverIdx] with { Name = R.Task_Gpu_Driver };
-    }
-
     private int FindStepIndex(GpuDeploymentStepKind kind)
     {
         for (int i = 0; i < steps.Count; i++)
@@ -48,7 +34,6 @@ public sealed partial class GpuDeploymentSession
         {
             TrimLinuxStepsFrom(driverIdx + 1);
             index = driverIdx;
-            SetDriverStepAsSelectPartition();
         }
         Ask(GpuDecisionKind.SelectPartition, R.Label_SelectPart, BuildPartitionSelectMessageForCurrentPartitions());
     }
@@ -74,7 +59,6 @@ public sealed partial class GpuDeploymentSession
         int driverIdx = FindStepIndex(GpuDeploymentStepKind.Driver);
         if (driverIdx < 0) throw new InvalidOperationException();
 
-        SetDriverStepAsSelectPartition();
         steps[driverIdx] = steps[driverIdx] with
         {
             Status = GpuDeploymentStepStatus.Success,

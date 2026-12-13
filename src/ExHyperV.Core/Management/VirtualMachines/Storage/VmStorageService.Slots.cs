@@ -84,6 +84,8 @@ public static partial class VmStorageService
                 var selected = Require(VmStorageRemoval.Select(vmId, t.Drive.SelectionToken, fresh));
                 string? changed = ValidateMove(Require(await VmConfigurationState.ReadAsync(vmId)), selected, target, Require(fresh));
                 if (changed != null) return Conflict(changed);
+                if (selected is { DriveType: "HardDisk", DiskType: "Virtual" })
+                    return await MoveVirtualDiskAsync(vmId, settings, selected, controller, target, ownership);
                 using var slot = new ManagementObject(selected.Selection!.Slot.ObjectPath);
                 slot.Get();
                 slot["Parent"] = controller.Path;
@@ -100,6 +102,100 @@ public static partial class VmStorageService
                 return confirmed ? ApiResponse.Ok() : ApiResponse.Fail(SR.Storage_SlotMoveSubmittedVerify, kind: ApiErrorKind.CleanupRequired);
             }
         }, slotOnly: true);
+
+    // Hyper-V accepts changes to AddressOnParent and Parent without moving the disk.
+    // Keep the original slot until the same medium has been verified on the new one.
+    private static async Task<ApiResponse> MoveVirtualDiskAsync(Guid vmId, ManagementObject settings,
+        VmStorageAttachment disk, VmCreatedStorageResource controller, VmStorageSlot target,
+        VmStorageCreationOwnership ownership)
+    {
+        var source = disk.Selection!;
+        if (source.Media.Length != 1 || source.Media[0].HostResources.Length != 1)
+            return Conflict(SR.Storage_OriginalAttachmentChanged);
+        var media = source.Media[0];
+        using var slot = new ManagementObject(source.Slot.ObjectPath);
+        using var medium = new ManagementObject(media.ObjectPath);
+        slot.Get();
+        medium.Get();
+        string location = target.Location.ToString(CultureInfo.InvariantCulture);
+        slot["InstanceID"] = "";
+        slot["Parent"] = controller.Path;
+        slot["AddressOnParent"] = location;
+        medium["InstanceID"] = "";
+        string originalXml = medium.GetText(TextFormat.CimDtd20);
+        string slotXml = slot.GetText(TextFormat.CimDtd20);
+        var added = await WmiApi.InvokeCreationAsync(VmManagement, "AddResourceSettings",
+            "Msvm_ResourceAllocationSettingData", p => Configure(p, slotXml));
+        var slots = await ReadCreatedStorageResourcesAsync(settings);
+        var dest = ownership.RecordCreation(added, slots.Data, 17);
+        if (ownership.IsUncertain) return Unconfirmed();
+        if (!added.Response.Success) return StorageWriteResult(added.Response);
+        if (dest == null || !VmStorageCreationOwnership.MatchesConfiguration(dest, dest with
+            { Parent = controller.Path, AddressOnParent = location, ResourceSubType = source.Slot.ResourceSubType, HostResources = [] }))
+            return Unconfirmed();
+
+        medium["Parent"] = dest.Path;
+        string targetXml = medium.GetText(TextFormat.CimDtd20);
+        var before = Require(await GetVmStorageItemsAsync(vmId));
+        if (!Require(await VmConfigurationState.ReadAsync(vmId)).IsPoweredOff ||
+            !before.Any(d => d.SelectionToken == disk.SelectionToken) ||
+            !before.Any(d => AtSlot(d, target) && d.Selection?.Slot.InstanceId == dest.InstanceId &&
+                d.Selection.Media.Length == 0))
+            return Conflict(SR.Storage_VmConfigurationChanged);
+
+        // After detaching, never let generic rollback remove the only remaining attachment.
+        try
+        {
+            var detach = await Remove(media.ObjectPath);
+            if (!detach.Success) return detach;
+            var attach = await AddMedium(targetXml);
+            if (!attach.Success)
+            {
+                if (attach.ErrorKind is ApiErrorKind.OutcomeUnknown or ApiErrorKind.CleanupRequired)
+                    return attach;
+                var current = Require(await GetVmStorageItemsAsync(vmId));
+                if (!current.Any(EmptySource) || current.Any(d =>
+                    string.Equals(d.PathOrDiskNumber, disk.PathOrDiskNumber, StringComparison.OrdinalIgnoreCase)) ||
+                    !Require(await VmConfigurationState.ReadAsync(vmId)).IsPoweredOff)
+                    return Unconfirmed();
+                var restore = await AddMedium(originalXml);
+                if (!restore.Success || !Require(await GetVmStorageItemsAsync(vmId))
+                    .Any(d => d.SelectionToken == disk.SelectionToken)) return Unconfirmed();
+                return attach;
+            }
+            var moved = Require(await GetVmStorageItemsAsync(vmId));
+            if (!moved.Any(EmptySource) || !moved.Any(MatchesTarget) ||
+                !Require(await VmConfigurationState.ReadAsync(vmId)).IsPoweredOff) return Unconfirmed();
+            var release = await Remove(source.Slot.ObjectPath);
+            if (!release.Success) return Unconfirmed();
+            var final = Require(await GetVmStorageItemsAsync(vmId));
+            return final.Any(MatchesTarget) && !final.Any(d => d.ControllerType == disk.ControllerType &&
+                d.ControllerNumber == disk.ControllerNumber && d.ControllerLocation == disk.ControllerLocation)
+                ? ApiResponse.Ok() : Unconfirmed();
+        }
+        catch (Exception ex)
+        {
+            return ApiResponse.Fail(SR.Storage_SlotMoveSubmittedVerify, exception: ex, kind: ApiErrorKind.OutcomeUnknown);
+        }
+
+        bool EmptySource(VmStorageAttachment item) => item.Selection is { } selection &&
+            source.Matches(selection, mediaRemoved: true);
+        bool MatchesTarget(VmStorageAttachment item) => AtSlot(item, target) &&
+            item.Selection is { } selection && selection.Slot.InstanceId == dest.InstanceId &&
+            selection.Controller.InstanceId == controller.InstanceId && selection.Media.Length == 1 &&
+            selection.Media[0].ResourceSubType == media.ResourceSubType &&
+            selection.Media[0].HostResources.SequenceEqual(media.HostResources, StringComparer.OrdinalIgnoreCase);
+        void Configure(ManagementBaseObject p, string xml)
+        {
+            p["AffectedConfiguration"] = settings.Path.Path;
+            p["ResourceSettings"] = new[] { xml };
+        }
+        async Task<ApiResponse> AddMedium(string xml) => StorageWriteResult(await WmiApi.InvokeAsync(
+            VmManagement, "AddResourceSettings", p => Configure(p, xml)));
+        static async Task<ApiResponse> Remove(string path) => StorageWriteResult(await WmiApi.InvokeAsync(
+            VmManagement, "RemoveResourceSettings", p => p["ResourceSettings"] = new[] { path }));
+        static ApiResponse Unconfirmed() => ApiResponse.Fail(SR.Storage_SlotMoveSubmittedVerify, kind: ApiErrorKind.CleanupRequired);
+    }
 
     private static bool AtSlot(VmStorageAttachment drive, VmStorageSlot slot) => drive.ControllerType == slot.ControllerType &&
         drive.ControllerNumber == slot.ControllerNumber && drive.ControllerLocation == slot.Location;

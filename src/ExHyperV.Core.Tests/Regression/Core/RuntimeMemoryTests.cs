@@ -63,6 +63,22 @@ public sealed class RuntimeMemoryTests
     }
 
     [TestMethod]
+    public void PausedVmReportsResidentAssignedMemoryWithoutGuestDemand()
+    {
+        var observed = DateTimeOffset.UtcNow;
+        var paused = VmQueryService.MapRuntimeMemory(4968L, 20, 32768, true, observed, 40);
+        Assert.IsTrue(paused.AssignedSample!.IsValid);
+        Assert.AreEqual(4968L, paused.AssignedMiB);
+        Assert.IsFalse(paused.AvailableSample!.IsValid);
+        Assert.IsFalse(paused.DemandSample!.IsValid);
+        Assert.IsFalse(paused.PressureSample!.IsValid);
+
+        var waiting = VmQueryService.MapRuntimeMemory(4968L, 20, 32771, true, observed, 40);
+        Assert.IsFalse(waiting.AssignedSample!.IsValid);
+        Assert.AreEqual(0L, waiting.AssignedMiB);
+    }
+
+    [TestMethod]
     public void BalancerCountersPopulatePressureGuestSizesAndSmartPagingWithoutOverwritingDynamicSummary()
     {
         var observed = DateTimeOffset.UtcNow;

@@ -30,7 +30,11 @@ internal sealed class D3dkmtTelemetryReader
 
     private sealed record CachedAdapterMeta(uint SegmentCount, uint NodeCount, int[] NodeCategories);
 
-    internal static unsafe IReadOnlyList<WddmAdapterSnapshot> EnumerateWddmAdapters()
+    internal static IReadOnlyList<WddmAdapterSnapshot> EnumerateWddmAdapters() => EnumerateAdapters(null);
+
+    // Enumerate names only on request, while the adapter handle is already open.
+    internal static unsafe IReadOnlyList<WddmAdapterSnapshot> EnumerateAdapters(
+        Action<WddmAdapterSnapshot, uint, int?, string>? visitNode)
     {
         var results = new List<WddmAdapterSnapshot>();
         try
@@ -71,14 +75,23 @@ internal sealed class D3dkmtTelemetryReader
                         shared = shSys;
                     }
 
-                    results.Add(new WddmAdapterSnapshot(
+                    var adapter = new WddmAdapterSnapshot(
                         unchecked((uint)info.AdapterLuid.High),
                         info.AdapterLuid.Low,
                         instanceId,
                         isParavirt,
                         isComputeOnly,
                         ded,
-                        shared));
+                        shared);
+                    results.Add(adapter);
+                    if (visitNode is not null && TryQueryAdapterCounts(adapter.LuidHigh, adapter.LuidLow, out _, out uint nodeCount))
+                    {
+                        for (uint node = 0; node < nodeCount; node++)
+                        {
+                            bool found = TryQueryNodeMetadata(info.Handle, node, out int type, out string name);
+                            visitNode(adapter, node, found ? type : null, name);
+                        }
+                    }
                 }
                 finally
                 {
@@ -374,7 +387,7 @@ internal sealed class D3dkmtTelemetryReader
         return segmentCount <= 64 && nodeCount <= 128;
     }
 
-    private static unsafe bool TryQueryNodeRunningTime(uint high, uint low, uint nodeId, out long runningTime100ns)
+    internal static unsafe bool TryQueryNodeRunningTime(uint high, uint low, uint nodeId, out long runningTime100ns)
     {
         runningTime100ns = 0;
         byte* buf = stackalloc byte[QueryStatisticsBufferSize];

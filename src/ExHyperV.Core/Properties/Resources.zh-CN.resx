@@ -3927,6 +3927,9 @@
   <data name="PCIePage_Msg_ConfirmMmioUpdate" xml:space="preserve">
     <value>更新 MMIO 会关闭虚拟机“{0}”。如果宿主机没有已保存的上限，还会修改 MMIO 配置并启停虚拟机进行探测。结束后虚拟机保持关机，之后拒绝其他设备确认，不会撤销这些修改。是否继续？</value>
   </data>
+  <data name="Task_Gpu_DetectPartition" xml:space="preserve">
+    <value>查找系统分区</value>
+  </data>
   <data name="Task_Gpu_SelectPartition" xml:space="preserve">
     <value>选择分区</value>
   </data>

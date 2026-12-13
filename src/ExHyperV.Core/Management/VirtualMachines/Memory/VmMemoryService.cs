@@ -269,6 +269,10 @@ public static class VmMemoryService
             var condition = GetModificationConditionCore(current, property.Name, state, isIntel, vmVersion, generation);
             if (!condition.CanModify) return condition.ToResponse();
         }
+        if (state == VmState.Running && current.DynamicMemoryEnabled && requested.DynamicMemoryEnabled &&
+            (changedProperty == null || changedProperty == nameof(VmMemorySettings.Maximum)) &&
+            requested.Maximum < current.Maximum)
+            return ApiResponse.Fail(SR.Memory_LiveMaximumDecrease, kind: ApiErrorKind.InvalidArgument);
         return ValidateMemoryValues(current, requested);
     }
 

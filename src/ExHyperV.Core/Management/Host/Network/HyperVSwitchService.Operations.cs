@@ -39,7 +39,7 @@ public static partial class HyperVSwitchService
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException(SR.Switch_NameRequired, nameof(name));
         var response = await WmiApi.QueryAsync(
             $"SELECT Name FROM Msvm_VirtualEthernetSwitch WHERE ElementName = '{WmiApi.Escape(name)}'",
-            p => Guid.Parse(p["Name"].ToString()!), WmiScope.HyperV);
+            p => Guid.Parse(p.Required<string>("Name")), WmiScope.HyperV);
         RequireSuccess(response);
         return SelectSwitchId(response.Data ?? []);
     }

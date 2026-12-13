@@ -56,7 +56,7 @@ namespace ExHyperV.Services
                     if (!dm.Success) continue;
                     string deviceId = dm.Groups[1].Value.Replace("\\\\", "\\");
                     if (!diskDeviceIds.TryGetValue(deviceId, out int dn)) continue;
-                    string vmName = string.Empty;
+                    string? vmName = string.Empty;
                     var gm = System.Text.RegularExpressions.Regex.Match(a.Inst, "([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})");
                     if (gm.Success) vmNames.TryGetValue(gm.Groups[1].Value.ToUpperInvariant(), out vmName);
                     assignedTo[dn] = vmName ?? string.Empty;
@@ -612,7 +612,7 @@ namespace ExHyperV.Services
                 var scope = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);
                 using var svc = WmiApi.GetImageManagementService();
                 if (svc == null) return ApiResponse.Fail(SR.HostStorage_VirtualDiskServiceNotFound, kind: ApiErrorKind.NotFound);
-                using var input = svc.GetMethodParameters("FindMountedStorageImageInstance");
+                using var input = svc.GetRequiredMethodParameters("FindMountedStorageImageInstance");
                 input["CriterionType"] = (ushort)2;
                 input["SelectionCriterion"] = attachedPath;
                 using var output = svc.InvokeMethod("FindMountedStorageImageInstance", input, null);

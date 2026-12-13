@@ -29,7 +29,19 @@ public sealed record HostGpuActivity(
     ulong? SharedMemoryUsedBytes = null,
     ulong? LocalMemoryUsedBytes = null,
     ulong? CommittedMemoryBytes = null,
-    double? PctCompute = null);
+    double? PctCompute = null)
+{
+    /// <summary>该适配器按物理节点区分的引擎读数，包括驱动自定义类型。</summary>
+    public IReadOnlyList<HostGpuNodeActivity> Nodes { get; init; } = [];
+}
+
+/// <summary>单个物理引擎的读数。节点号仅在当前适配器内唯一。</summary>
+/// <param name="Index">Windows 节点号。</param>
+/// <param name="RawName">驱动或计数器原名。</param>
+/// <param name="Family">不依赖显示语言的分组标识。</param>
+/// <param name="Label">本地化类别名称。</param>
+/// <param name="Percent">该节点上所有进程的合计占用率，缺测为空。</param>
+public sealed record HostGpuNodeActivity(int Index, string RawName, string Family, string Label, double? Percent);
 
 /// <summary>单个 GPU 物理适配器上的实时显存计数聚合（单位为字节）。</summary>
 internal sealed record HostGpuMemoryReading(
@@ -54,6 +66,7 @@ public sealed class HostDeviceTelemetryService : IDisposable
     private readonly Dictionary<string, RawSample> diskWrite = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, RawSample> gpuEngineBaselines = new(StringComparer.OrdinalIgnoreCase);
     private readonly GpuEngineOccurrences gpuOccurrences = new();
+    private readonly HostGpuNodeSampler gpuNodes = new();
     private readonly D3dkmtTelemetryReader d3dkmtFallback = new();
     private readonly List<string> staleKeys = [];
     private ulong generation;
@@ -90,6 +103,7 @@ public sealed class HostDeviceTelemetryService : IDisposable
         }
 
         var gpuReadings = new List<(string Device, int Engine, int Kind, double? Percent)>();
+        var counterNames = new Dictionary<(string Device, int Engine), string>();
         var identities = new Dictionary<(uint High, uint Low), string?>();
         string? ResolveDevice((uint High, uint Low) luid)
         {
@@ -118,7 +132,9 @@ public sealed class HostDeviceTelemetryService : IDisposable
         foreach (var k in memory.Keys) pdhCoveredDevices.Add(k);
         d3dkmtFallback.ReadMissingAdapters(pdhCoveredDevices, gpuReadings, memory);
 
-        return (frequency, disks, GroupGpuReadings(gpuReadings, memory));
+        var activities = GroupGpuReadings(gpuReadings, memory);
+        gpuNodes.Append(activities, gpuReadings, counterNames);
+        return (frequency, disks, activities);
 
         void ReadDisk(PdhCounterSlot slot, Dictionary<string, RawSample> baselines)
         {
@@ -136,9 +152,10 @@ public sealed class HostDeviceTelemetryService : IDisposable
 
         void VisitEngine(ReadOnlySpan<char> name, in PdhRawCounter raw, ref PdhCounterSlot slot)
         {
-            if (GpuPerformanceCounterParser.TryParseEngineInstance(name, out _, out var luid, out int engine, out _, out var kind)
-                && kind != GpuEngineCategory.Unknown && engine >= 0 && ResolveDevice(luid) is { } id)
+            if (GpuPerformanceCounterParser.TryParseEngineInstance(name, out _, out var luid, out int engine, out var rawType, out var kind)
+                && engine >= 0 && ResolveDevice(luid) is { } id)
             {
+                if (!counterNames.ContainsKey((id, engine))) counterNames[(id, engine)] = rawType.ToString();
                 Span<char> buffer = stackalloc char[256];
                 var key = gpuOccurrences.Key(name, generation, buffer);
                 gpuReadings.Add((id, engine, (int)kind, SampleRate(gpuEngineBaselines, slot, key, raw)));

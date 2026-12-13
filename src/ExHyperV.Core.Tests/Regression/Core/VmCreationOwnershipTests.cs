@@ -87,6 +87,38 @@ public sealed class VmCreationOwnershipTests
     }
 
     [TestMethod]
+    public async Task CancelledCreationLeavesNoArtifactsBeforeReservation()
+    {
+        using var fixture = new DirectoryFixture();
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var result = await VmCreateService.CreateCancellableAsync(new() { Name = "guest", Path = fixture.Root }, null, source.Token);
+        Assert.IsTrue(result.CancelledCleanly);
+        Assert.IsFalse(Directory.Exists(Path.Combine(fixture.Root, "guest")));
+        Assert.IsFalse((result with { CleanupError = "failed" }).CancelledCleanly);
+        Assert.IsFalse((result with { OutcomeUnknown = true }).CancelledCleanly);
+        Assert.IsFalse((result with { RetainedPaths = [fixture.Root] }).CancelledCleanly);
+    }
+
+    [TestMethod]
+    public async Task RollbackRemovesOnlyOwnedEmptyConfigurationDirectory()
+    {
+        using var fixture = new DirectoryFixture();
+        var reserved = await VmCreateService.ReserveVmDirectoryAsync("guest", fixture.Root, _ => Task.FromResult(false));
+        string config = Path.Combine(reserved.Directory, "Virtual Machines");
+        Assert.IsTrue(VmCreationDirectory.TryCreateLeaf(config));
+        string other = Path.Combine(config, "other.txt");
+        await File.WriteAllTextAsync(other, "unrelated");
+        Assert.IsNotEmpty(await VmCreateService.CleanupOwnedCreationArtifactsAsync(null, null, reserved.Directory, true, true));
+        Assert.IsTrue(File.Exists(other));
+        File.Delete(other);
+        Assert.IsNotEmpty(await VmCreateService.CleanupOwnedCreationArtifactsAsync(null, null, reserved.Directory, true, false));
+        Assert.IsTrue(Directory.Exists(config));
+        Assert.IsEmpty(await VmCreateService.CleanupOwnedCreationArtifactsAsync(null, null, reserved.Directory, true, true));
+        Assert.IsFalse(Directory.Exists(reserved.Directory));
+    }
+
+    [TestMethod]
     public async Task CleanupRemovesRecordedDiskButPreservesUnrelatedFiles()
     {
         using var fixture = new DirectoryFixture();
@@ -140,6 +172,25 @@ public sealed class VmCreationOwnershipTests
         remaining = await VmCreateService.CleanupOwnedCreationArtifactsAsync(null, null, existing, false);
         Assert.IsEmpty(remaining);
         Assert.IsTrue(Directory.Exists(existing));
+    }
+
+    [TestMethod]
+    public void CreationValidatesVhdxCapacityIndependentlyOfSliderStops()
+    {
+        using var fixture = new DirectoryFixture();
+        var p = new ExHyperV.Models.VmCreationParameters { Name = "guest", Path = fixture.Root, DiskMode = 0 };
+        foreach (int size in new[] { 1, 13, 128, 4096, 5000, 65536 })
+        {
+            p.DiskSizeGiB = size;
+            Assert.IsNull(VmCreateService.GetCreationError(p), $"Rejected {size} GiB");
+        }
+        foreach (long size in new[] { 0L, 65537L, long.MaxValue })
+        {
+            p.DiskSizeGiB = size;
+            Assert.IsNotNull(VmCreateService.GetCreationError(p));
+        }
+        p.DiskMode = 2;
+        Assert.IsNull(VmCreateService.GetCreationError(p));
     }
 
     [TestMethod]

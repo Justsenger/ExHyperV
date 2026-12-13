@@ -187,10 +187,7 @@ public sealed partial class GpuDeploymentSession
                         if (selected.OsType == OperatingSystemType.Linux)
                             EnterLinuxBundleSelection();
                         else
-                        {
-                            SetDriverStepAsWindowsInstall();
                             await PrepareSelectedPartitionAsync();
-                        }
                         break;
                     case GpuLinuxBundleSelection bundleChoice:
                         await ExecuteLinuxBundleAsync(bundleChoice);
@@ -472,10 +469,7 @@ public sealed partial class GpuDeploymentSession
             if (selected.OsType == OperatingSystemType.Linux)
                 EnterLinuxBundleSelection();
             else
-            {
-                SetDriverStepAsWindowsInstall();
                 await PrepareSelectedPartitionAsync();
-            }
         }
         else Ask(GpuDecisionKind.SelectPartition, R.Label_SelectPart, BuildPartitionSelectMessage(usable.Count, hasLinux, hasBitLocker));
     }
@@ -493,7 +487,8 @@ public sealed partial class GpuDeploymentSession
 
     private async Task PrepareSelectedPartitionAsync()
     {
-        SetDriverStepAsWindowsInstall();
+        steps[index] = steps[index] with { Name = R.Task_Gpu_Driver };
+        DriverProgress(R.Task_Gpu_Driver);
         await VerifyTargetAsync();
         if (!(await ReadPowerAsync()).IsOff) AskPowerOff(AfterPowerOff.Windows);
         else await ExecuteWindowsDriverSyncAsync();
@@ -684,6 +679,8 @@ public sealed partial class GpuDeploymentSession
             p.Value.IsPhysicalDisk, p.Value.IsBitLocker)).ToArray());
         pending = new(Guid.NewGuid(), kind, title, message, options, canGoBack);
         state = GpuDeploymentState.WaitingForDecision;
+        if (kind == GpuDecisionKind.SelectPartition)
+            steps[index] = steps[index] with { Name = R.Task_Gpu_SelectPartition };
         SetStep(GpuDeploymentStepStatus.Running, message);
     }
 
@@ -808,7 +805,7 @@ public sealed partial class GpuDeploymentSession
             Add(GpuDeploymentStepKind.Assign, isNpuOnly ? R.Task_Npu_Assign : R.Task_Gpu_Assign, isNpuOnly ? R.Msg_Npu_Creating : R.Msg_Gpu_Creating);
         }
         if (mode != GpuDeploymentMode.AddWithoutDrivers)
-            Add(GpuDeploymentStepKind.Driver, R.Task_Gpu_SelectPartition, R.Msg_Gpu_WaitingScan);
+            Add(GpuDeploymentStepKind.Driver, R.Task_Gpu_DetectPartition, R.Msg_Gpu_WaitingScan);
         return result;
     }
 }

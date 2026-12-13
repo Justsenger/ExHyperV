@@ -1,4 +1,4 @@
-﻿namespace ExHyperV.Models
+namespace ExHyperV.Models
 {
     /// <summary>创建虚拟机的输入；调用时复制，并按最终名称解析目录。</summary>
     public class VmCreationParameters
@@ -65,9 +65,9 @@
         public bool UseFixedDisk { get; set; }
         /// <summary>新建模式下为磁盘目录，可留空以使用虚拟机目录；已有磁盘模式下为磁盘文件路径。</summary>
         public string VhdPath { get; set; } = string.Empty; // 对应 NewVmNewDiskPath 或 NewVmExistingDiskPath
-        /// <summary>使用已有磁盘时，是否基于该磁盘创建差分盘；由调用方明确选择，Core 不根据创建次数改变此选项。</summary>
+        /// <summary>使用已有磁盘时，是否基于该磁盘创建差异盘；由调用方明确选择，Core 不根据创建次数改变此选项。</summary>
         public bool CreateDifferencingDisk { get; set; }
-        /// <summary>新差分盘的根目录；空值按虚拟机目录解析，最终还会追加虚拟机名称子目录。</summary>
+        /// <summary>新差异盘的根目录；空值按虚拟机目录解析，最终还会追加虚拟机名称子目录。</summary>
         public string DifferencingDiskRoot { get; set; } = string.Empty;
         /// <summary>要挂载的 ISO 文件路径；空字符串表示不挂载安装介质。</summary>
         public string IsoPath { get; set; } = string.Empty;

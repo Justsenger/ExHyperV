@@ -31,7 +31,7 @@ internal sealed class HgsGuardians : IDisposable
     private ManagementBaseObject Invoke(string type, string method, params (string Name, object Value)[] arguments)
     {
         using var cls = new ManagementClass(scope, new ManagementPath(type), null);
-        using var input = cls.GetMethodParameters(method);
+        using var input = cls.GetRequiredMethodParameters(method);
         foreach (var (name, value) in arguments) input.Properties[name].Value = value;
         var result = cls.InvokeMethod(method, input, null) ?? throw new InvalidDataException(SR.Security_HgsNoResultsReturned(method));
         if (result["ReturnValue"] is uint code && code == 0) return result;
@@ -61,8 +61,8 @@ internal sealed class HgsGuardians : IDisposable
     }
 
     private static bool SameIdentity(ManagementBaseObject left, ManagementBaseObject right) =>
-        ((byte[])left["SigningCertificate"]).AsSpan().SequenceEqual((byte[])right["SigningCertificate"]) &&
-        ((byte[])left["EncryptionCertificate"]).AsSpan().SequenceEqual((byte[])right["EncryptionCertificate"]);
+        (left.Required<byte[]>("SigningCertificate")).AsSpan().SequenceEqual(right.Required<byte[]>("SigningCertificate")) &&
+        (left.Required<byte[]>("EncryptionCertificate")).AsSpan().SequenceEqual(right.Required<byte[]>("EncryptionCertificate"));
 
     private static bool Local(ManagementBaseObject guardian) => guardian["HasPrivateSigningKey"] is true &&
         HasEncryptionKey(Thumbprint(guardian, "EncryptionCertificate"));
@@ -94,8 +94,8 @@ internal sealed class HgsGuardians : IDisposable
                 }
             }
         }
-        return registered.FirstOrDefault(g => (string)g["Name"] == DefaultName && Local(g))
-            ?? registered.FirstOrDefault(g => ((string)g["Name"]).StartsWith("ExHyperV-Local-", StringComparison.Ordinal) && Local(g));
+        return registered.FirstOrDefault(g => g.Required<string>("Name") == DefaultName && Local(g))
+            ?? registered.FirstOrDefault(g => (g.Required<string>("Name")).StartsWith("ExHyperV-Local-", StringComparison.Ordinal) && Local(g));
     }
 
     internal ManagementBaseObject EnsureLocal(ManagementBaseObject? key)
@@ -137,7 +137,7 @@ internal sealed class HgsGuardians : IDisposable
                 var name = (known ?? guardian)["Name"] as string;
                 if (string.IsNullOrWhiteSpace(name))
                 {
-                    using var cert = X509CertificateLoader.LoadCertificate((byte[])guardian["SigningCertificate"]);
+                    using var cert = X509CertificateLoader.LoadCertificate(guardian.Required<byte[]>("SigningCertificate"));
                     name = cert.GetNameInfo(X509NameType.SimpleName, false);
                 }
                 hosts.Add(new(string.IsNullOrEmpty(name) ? signing : name, signing, encryption, known != null && Local(known), owner));
@@ -219,8 +219,8 @@ internal sealed class HgsGuardians : IDisposable
     }
 
     private static bool MatchesCertificate(ManagementBaseObject guardian, X509Certificate2Collection certificates) =>
-        certificates.Any(c => c.RawDataMemory.Span.SequenceEqual((byte[])guardian["SigningCertificate"]) ||
-            c.RawDataMemory.Span.SequenceEqual((byte[])guardian["EncryptionCertificate"]));
+        certificates.Any(c => c.RawDataMemory.Span.SequenceEqual(guardian.Required<byte[]>("SigningCertificate")) ||
+            c.RawDataMemory.Span.SequenceEqual(guardian.Required<byte[]>("EncryptionCertificate")));
 
     private ManagementBaseObject ImportXml(string path, X509Certificate2Collection? certificates = null)
     {
@@ -232,7 +232,7 @@ internal sealed class HgsGuardians : IDisposable
         if (certificates != null && !certificates.Any(c => c.RawDataMemory.Span.SequenceEqual(pair.Signing)
                 || c.RawDataMemory.Span.SequenceEqual(pair.Encryption)))
             throw new InvalidDataException(SR.Security_SelectedCertificateXmlMismatch);
-        var known = registered.SingleOrDefault(g => string.Equals((string)g["Name"], name, StringComparison.OrdinalIgnoreCase));
+        var known = registered.SingleOrDefault(g => string.Equals(g.Required<string>("Name"), name, StringComparison.OrdinalIgnoreCase));
         var guardian = known != null ? (ManagementBaseObject)known.Clone() :
             Output(GuardianClass, "Import", ("Name", name), ("Path", path), ("AllowUntrustedRoot", true));
         if (MatchesPair(pair, guardian["SigningCertificate"] as byte[], guardian["EncryptionCertificate"] as byte[])) return guardian;
@@ -278,7 +278,7 @@ internal sealed class HgsGuardians : IDisposable
             }
             else
             {
-                using var certificate = X509CertificateLoader.LoadCertificate((byte[])guardian["SigningCertificate"]);
+                using var certificate = X509CertificateLoader.LoadCertificate(guardian.Required<byte[]>("SigningCertificate"));
                 File.WriteAllBytes(temp, certificate.Export(X509ContentType.Cert));
             }
             File.Move(temp, path, overwrite: true);

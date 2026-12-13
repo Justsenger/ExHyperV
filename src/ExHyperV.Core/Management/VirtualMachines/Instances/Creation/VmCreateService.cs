@@ -150,6 +150,8 @@ namespace ExHyperV.Services
             if (p.SecureBootTemplateId == Guid.Empty) return SR.VmCreate_SecureBootTemplateGuidAllZeros;
             if (GetDirectorySafeNameError(p.Name) is string nameError)
                 return nameError;
+            if (string.IsNullOrWhiteSpace(p.Path))
+                return SR.VmCreate_HostDefaultDirectoryNotFound;
             if (p.DiskMode is < 0 or > 2)
                 return SR.VmCreate_InvalidDiskMode;
 
@@ -188,6 +190,8 @@ namespace ExHyperV.Services
             }
             if (p.DiskMode == 0 && p.DiskSizeGiB < 1)
                 return Properties.Resources.VmPage_InvalidDiskSize;
+            if (p.DiskMode == 0 && p.DiskSizeGiB > 65536)
+                return SR.Storage_CapacityOutOfRange(65536);
             return null;
         }
 
@@ -201,17 +205,24 @@ namespace ExHyperV.Services
         /// <step>调用 <c>CreateVirtualMachineAsync</c>。如需提交前显示校验结果，可先调用 <c>GetCreationError</c>。</step>
         /// <step>读取结果的 GUID、<c>ActualName</c>、<c>ConfigurationDirectory</c> 和 <c>DiskPath</c>。创建成功但发生自动避让时，<c>NameAdjusted</c> 为 true，<c>Notice</c> 提供说明；可选配置问题见 <c>ConfigurationIssues</c>。</step>
         /// </instanceentry>
-        public static async Task<VmCreationResult> CreateVirtualMachineAsync(
+        public static Task<VmCreationResult> CreateVirtualMachineAsync(
             VmCreationParameters p,
-            IProgress<VmCreationProgress>? progress = null)
+            IProgress<VmCreationProgress>? progress = null) => CreateCancellableAsync(p, progress, CancellationToken.None);
+
+        internal static async Task<VmCreationResult> CreateCancellableAsync(
+            VmCreationParameters p, IProgress<VmCreationProgress>? progress, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(p);
             p = p.Copy();
+            VmCreationResult Cancelled() => new(false, null, null, VmRegistrationState.Unregistered, [], Properties.Resources.Err_Cancelled)
+                { RequestedName = p.Name, ErrorKind = ApiErrorKind.Cancelled };
+            if (cancellationToken.IsCancellationRequested) return Cancelled();
             Guid? selectedSwitchId = p.SwitchId;
             if (GetCreationError(p) is string error)
                 return new(false, null, null, VmRegistrationState.Unregistered, [], error) { RequestedName = p.Name };
 
             var hvStatus = await HyperVHostService.GetHyperVDiagnosticsAsync().ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested) return Cancelled();
             if (!hvStatus.IsReady)
             {
                 string hvError = string.IsNullOrWhiteSpace(hvStatus.StatusText)
@@ -220,6 +231,7 @@ namespace ExHyperV.Services
                 return new(false, null, null, VmRegistrationState.Unregistered, [], hvError)
                 {
                     RequestedName = p.Name,
+                    EnvironmentIssue = hvStatus.FirstIssue,
                     ErrorKind = ApiErrorKind.Unsupported
                 };
             }
@@ -241,6 +253,7 @@ namespace ExHyperV.Services
             try
             {
                 progress?.Report(new(VmCreationStage.ReservingDirectory, 12));
+                if (cancellationToken.IsCancellationRequested) return Cancelled();
                 (finalVmName, vmHomeFolder) = await ReserveVmDirectoryAsync(p.Name, p.Path, VmNameExistsAsync,
                     p.DiskMode == 0 || (p.DiskMode == 1 && p.CreateDifferencingDisk)
                         ? name => File.Exists(p.GetDiskPath(name)) || Directory.Exists(p.GetDiskPath(name))
@@ -255,6 +268,7 @@ namespace ExHyperV.Services
             bool defineSystemInvoked = false;
             bool defineSystemOutcomeUnknown = false;
             bool vmHomeFolderCreated = true;
+            bool configDirectoryCreated = false;
             bool storageCleanupRequired = false;
             bool configurationOutcomeUnknown = false;
             string? retainedConfigurationCleanupError = null;
@@ -285,6 +299,7 @@ namespace ExHyperV.Services
 
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 // Step 1 已在名称选择时原子创建目录；成功返回即取得此叶目录的归属，
                 // 但这不意味着后来出现在其中的所有文件都属于本次创建。
 
@@ -300,6 +315,7 @@ namespace ExHyperV.Services
 
                 // ── Step 2: DefineSystem 创建 VM ──────────────────
                 progress?.Report(new(VmCreationStage.WritingConfiguration, 28));
+                cancellationToken.ThrowIfCancellationRequested();
                 using var svcForScope = WmiApi.GetVirtualSystemManagementService();
 
                 var vssdResp = await WmiApi.WithFirstAsync(
@@ -345,6 +361,10 @@ namespace ExHyperV.Services
                         "Hyper-V did not provide the default virtual system settings template.");
                 string vssdXml = vssdResp.Data!;
 
+                // 已提交的操作必须等到回执确认归属后才能响应取消。
+                cancellationToken.ThrowIfCancellationRequested();
+                // VMMS 注销后会留下空的 Virtual Machines。先原子创建，回滚只收回自己取得的空目录。
+                configDirectoryCreated = VmCreationDirectory.TryCreateLeaf(Path.Combine(vmHomeFolder, "Virtual Machines"));
                 defineSystemInvoked = true;
                 defineSystemOutcomeUnknown = true;
                 var defineResp = await DefineAtExactLocationAsync(vssdXml);
@@ -377,6 +397,7 @@ namespace ExHyperV.Services
                 // 错误，让回滚处理这个确定对象；真正未知的作业不会进入此分支。
                 if (!defineResp.Response.Success)
                     throw new InvalidOperationException(defineResp.Response.Error);
+                cancellationToken.ThrowIfCancellationRequested();
 
                 // New-VM 的 OpenHCL 枚举只写入隔离类型。微软 openvmm 的
                 // Set-OpenHCL-HyperV-VM.ps1 还会在已实现 VSSD 上启用相应功能并指定 IGVM 固件；
@@ -407,6 +428,7 @@ namespace ExHyperV.Services
 
                 // ── Step 4: 处理器设置 ────────────────────────────
                 progress?.Report(new(VmCreationStage.ApplyingHardware, 46));
+                cancellationToken.ThrowIfCancellationRequested();
                 var procSettings = new VmProcessorSettings { Count = p.ProcessorCount };
                 var procResult = await VmProcessorService.SetVmProcessorAsync(createdVmId, procSettings, [nameof(VmProcessorSettings.Count)]);
                 RequireCreationMutation(procResult);
@@ -424,12 +446,14 @@ namespace ExHyperV.Services
                     Buffer = 20,
                     Weight = 5000
                 };
+                cancellationToken.ThrowIfCancellationRequested();
                 var memResult = await VmMemoryService.SetVmMemorySettingsAsync(createdVmId, memSettings, false,
                     [nameof(VmMemorySettings.Startup), nameof(VmMemorySettings.DynamicMemoryEnabled),
                      nameof(VmMemorySettings.Minimum), nameof(VmMemorySettings.Maximum), nameof(VmMemorySettings.Buffer), nameof(VmMemorySettings.Weight)]);
                 RequireCreationMutation(memResult);
 
                 // ── Step 6: 网卡 ──────────────────────────────────
+                cancellationToken.ThrowIfCancellationRequested();
                 var addNicResult = await VmNetworkService.AddNetworkAdapterAsync(createdVmId);
                 if (!addNicResult.Success)
                 {
@@ -441,12 +465,14 @@ namespace ExHyperV.Services
                 }
                 if (selectedSwitchId is not null)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var adapters = await VmNetworkService.GetNetworkAdaptersAsync(createdVmId);
                     if (!adapters.HasData) throw new InvalidOperationException(adapters.Error);
                     var adapter = adapters.Data.FirstOrDefault();
                     if (adapter != null)
                     {
                         adapter.IsConnected = true;
+                        cancellationToken.ThrowIfCancellationRequested();
                         var connResult = await VmNetworkService.UpdateConnectionAsync(createdVmId, adapter, selectedSwitchId);
                         RequireCreationMutation(connResult);
                     }
@@ -454,6 +480,7 @@ namespace ExHyperV.Services
 
                 // ── Step 7: 磁盘 ──────────────────────────────────
                 if (p.DiskMode is 0 or 1) progress?.Report(new(VmCreationStage.CreatingDisk, 64));
+                cancellationToken.ThrowIfCancellationRequested();
                 if (p.DiskMode == 0)
                 {
                     var diskResult = await VmStorageService.AddDriveAsync(
@@ -492,6 +519,7 @@ namespace ExHyperV.Services
                 if (!string.IsNullOrWhiteSpace(p.IsoPath) && File.Exists(p.IsoPath))
                 {
                     progress?.Report(new(VmCreationStage.AttachingMedia, 78));
+                    cancellationToken.ThrowIfCancellationRequested();
                     string dvdCtrl = p.Generation == 1 ? "IDE" : "SCSI";
                     int dvdCtrlNum = p.Generation == 1 ? 1 : 0;
                     int dvdLoc = p.Generation == 1 ? 0 : 1;
@@ -508,6 +536,7 @@ namespace ExHyperV.Services
                 // ── Step 9: Gen2 安全启动 ─────────────────────────
                 if (p.Generation == 2 || (!string.IsNullOrWhiteSpace(p.IsoPath) && File.Exists(p.IsoPath)))
                     progress?.Report(new(VmCreationStage.ConfiguringSecurity, 88));
+                    cancellationToken.ThrowIfCancellationRequested();
                 if (p.Generation == 2)
                 {
                     string settingsWql = $"SELECT * FROM Msvm_VirtualSystemSettingData " +
@@ -535,24 +564,27 @@ namespace ExHyperV.Services
                 }
 
                 // ── Step 10: TPM ──────────────────────────────────
+                cancellationToken.ThrowIfCancellationRequested();
                 if (p.Generation == 2 && effectiveTpm)
                 {
                     RequireCreationMutation(await EnableTpmAsync(vmGuid, svcForScope.Scope));
                 }
 
-                // ── Step 11: ISO 优先引导 ─────────────────────────
-                // 带安装介质时把光盘引导项提到引导首位(Gen1/Gen2 通用)，避免默认网络(PXE)优先
-                // 导致首次开机空等/落到空盘。须在此(VM 已配置完、Step 8~10 设置不再覆盖引导序、
-                // 且调用方启动 VM 之前)设置才能在首次开机生效。复用 VmBootService；尽力而为：
+                // ── Step 11: 首次引导顺序 ─────────────────────────
+                // 最后一次固件配置完成后再排序。安装 ISO 优先，其次是系统盘，避免先等待 PXE。
                 // 已确认失败只影响首启顺序并作为可选配置问题返回；结果未知则先保留现场。
-                if (!string.IsNullOrWhiteSpace(p.IsoPath) && File.Exists(p.IsoPath))
+                bool preferIso = !string.IsNullOrWhiteSpace(p.IsoPath) && File.Exists(p.IsoPath);
+                bool preferDisk = p.DiskMode is 0 or 1;
+                if (preferIso || preferDisk)
                 {
-                    var isoFirst = await VmBootService.SetIsoFirstAsync(createdVmId);
-                    if (MustPreserveCreation(isoFirst.ErrorKind)) RequireCreationMutation(isoFirst);
-                    if (!isoFirst.Success) configurationIssues.Add(isoFirst);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var boot = await VmBootService.PrioritizeBootMediaAsync(createdVmId, preferIso, preferDisk);
+                    if (MustPreserveCreation(boot.ErrorKind)) RequireCreationMutation(boot);
+                    if (!boot.Success) configurationIssues.Add(boot);
                 }
 
                 // 创建与启动是两个操作，由调用方决定是否继续启动。
+                cancellationToken.ThrowIfCancellationRequested();
                 return new(true, createdVmId, finalVmName, VmRegistrationState.Registered, [])
                 {
                     RequestedName = p.Name,
@@ -565,6 +597,7 @@ namespace ExHyperV.Services
             }
             catch (Exception ex)
             {
+                bool cancelled = ex is OperationCanceledException && cancellationToken.IsCancellationRequested;
                 var mutationFailure = (ex as CreationMutationException)?.Response;
                 bool mutationUnknown = mutationFailure?.ErrorKind == ApiErrorKind.OutcomeUnknown;
                 var retainedPaths = new[] { ownedVhdPath, unconfirmedVhdPath, ownedVhdDirectoryPath,
@@ -574,11 +607,13 @@ namespace ExHyperV.Services
                 VmCreationResult Failure(VmRegistrationState state, string? cleanupError,
                     IReadOnlyList<string> retained, ApiErrorKind cleanupKind = ApiErrorKind.CleanupRequired) => new(false,
                         createdVmId == Guid.Empty ? null : createdVmId,
-                        vmCreated ? finalVmName : null, state, retained, ex.Message, cleanupError)
+                        vmCreated ? finalVmName : null, state, retained, cancelled ? Properties.Resources.Err_Cancelled : ex.Message, cleanupError)
                     {
                         RequestedName = p.Name,
                         ErrorKind = defineSystemOutcomeUnknown || mutationUnknown ? ApiErrorKind.OutcomeUnknown
-                            : mutationFailure?.ErrorKind ?? ApiErrorKind.OperationFailed,
+                            : !cancelled ? mutationFailure?.ErrorKind ?? ApiErrorKind.OperationFailed
+                            : state == VmRegistrationState.Unregistered && cleanupError == null && retained.Count == 0
+                                ? ApiErrorKind.Cancelled : cleanupKind,
                         OutcomeUnknown = defineSystemOutcomeUnknown || mutationUnknown || configurationOutcomeUnknown
                             || cleanupKind == ApiErrorKind.OutcomeUnknown,
                         CleanupErrorKind = cleanupError == null ? ApiErrorKind.None : cleanupKind,
@@ -612,7 +647,7 @@ namespace ExHyperV.Services
                 }
 
                 var cleanupErrors = await CleanupOwnedCreationArtifactsAsync(
-                    ownedVhdPath, ownedVhdDirectoryPath, vmHomeFolder, vmHomeFolderCreated);
+                    ownedVhdPath, ownedVhdDirectoryPath, vmHomeFolder, vmHomeFolderCreated, configDirectoryCreated);
                 if (cleanupErrors.Count > 0)
                 {
                     string cleanupError = string.Format(Properties.Resources.Error_VmCreate_ArtifactCleanupFailed,
@@ -632,7 +667,7 @@ namespace ExHyperV.Services
             string? ownedVhdPath,
             string? ownedVhdDirectoryPath,
             string vmHomeFolder,
-            bool vmHomeFolderCreated)
+            bool vmHomeFolderCreated, bool configDirectoryCreated = false)
         {
             var errors = new List<string>();
 
@@ -655,6 +690,8 @@ namespace ExHyperV.Services
             // 留在原处并报告，不能为了清理目录而扩大删除范围。
             if (vmHomeFolderCreated)
             {
+                if (configDirectoryCreated)
+                    await TryDeleteOwnedDirectoryAsync(Path.Combine(vmHomeFolder, "Virtual Machines"));
                 bool deleted = await TryDeleteOwnedDirectoryAsync(vmHomeFolder);
                 if (!deleted)
                     errors.Add(vmHomeFolder);

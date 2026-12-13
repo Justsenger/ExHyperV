@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: b4d605935bc380618860bf63d6301ec3f73fc81945af7af594ee6577fd57ed7a -->
+<!-- source-sha256: 1939719b740cedfd693d1663535dea11c2b05279c19377dbfb9b525545fb4a1b -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -1115,7 +1115,10 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | --- | --- | --- |
 | [` GpuDeviceKind `](#api-96dcb79dd79219c8) | ` ExHyperV.Models ` | 宿主可分区显示适配器或计算加速器的硬件类别。 |
 | [` HostGpuInfo `](#api-7e834c339070727a) | ` ExHyperV.Models ` | 宿主当前存在的显示适配器或可分区计算加速器，由 HostGpuService.GetHostGpusAsync 查询产生；IsPartitionable 表示当前是否存在可分区资源。 |
+| [` GpuEngineNames `](#api-300d874d3462e4b3) | ` ExHyperV.Services ` | 按 Windows 类型和设备厂商解析 GPU 引擎名称。 |
 | [` HostGpuActivity `](#api-578b881883fc969a) | ` ExHyperV.Services ` | 与同一 PnP 设备精确关联的 GPU 引擎占用率与显存用量，缺测引擎或显存指标保留空值。 |
+| [` HostGpuEngineName `](#api-cfee435e356b6cfb) | ` ExHyperV.Services ` | 一个 Windows 图形适配器节点的名称。 |
+| [` HostGpuNodeActivity `](#api-4a3f941526ac15bd) | ` ExHyperV.Services ` | 单个物理引擎的读数。 |
 | [` HostGpuService `](#api-9579b5f504d1fb87) | ` ExHyperV.Services ` | 读取宿主 GPU 及分区能力，并配置宿主 GPU 分配策略。 |
 
 **PCIe**
@@ -8389,8 +8392,8 @@ public string VmName { get; init; } = string.Empty;
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public bool CreateDifferencingDisk { get; set; } `](#api-e5e82ba7fa1d867e) | 使用已有磁盘时，是否基于该磁盘创建差分盘；由调用方明确选择，Core 不根据创建次数改变此选项。 |
-| [` public string DifferencingDiskRoot { get; set; } = string.Empty `](#api-8ff89ad5c8032e53) | 新差分盘的根目录；空值按虚拟机目录解析，最终还会追加虚拟机名称子目录。 |
+| [` public bool CreateDifferencingDisk { get; set; } `](#api-e5e82ba7fa1d867e) | 使用已有磁盘时，是否基于该磁盘创建差异盘；由调用方明确选择，Core 不根据创建次数改变此选项。 |
+| [` public string DifferencingDiskRoot { get; set; } = string.Empty `](#api-8ff89ad5c8032e53) | 新差异盘的根目录；空值按虚拟机目录解析，最终还会追加虚拟机名称子目录。 |
 | [` public int DiskMode { get; set; } = 0 `](#api-94c1f8bcca0dea68) | 磁盘来源模式：0 新建、1 使用已有磁盘、2 稍后添加；默认 0。 |
 | [` public long DiskSizeGiB { get; set; } = 128 `](#api-ccdf98a569c5caca) | 新建虚拟磁盘的容量，单位为 GiB（1024&#179; 字节），默认 128。 |
 | [` public bool EnableDynamicMemory { get; set; } = true `](#api-a0be124258ed28f2) | 是否启用动态内存，默认 true。 |
@@ -8422,23 +8425,23 @@ public class VmCreationParameters
 
 <a id="api-e5e82ba7fa1d867e"></a>
 
-##### 创建差分磁盘（属性）
+##### 创建差异磁盘（属性）
 
 ```csharp
 public bool CreateDifferencingDisk { get; set; }
 ```
 
-使用已有磁盘时，是否基于该磁盘创建差分盘；由调用方明确选择，Core 不根据创建次数改变此选项。
+使用已有磁盘时，是否基于该磁盘创建差异盘；由调用方明确选择，Core 不根据创建次数改变此选项。
 
 <a id="api-8ff89ad5c8032e53"></a>
 
-##### 差分磁盘目录（属性）
+##### 差异磁盘目录（属性）
 
 ```csharp
 public string DifferencingDiskRoot { get; set; } = string.Empty;
 ```
 
-新差分盘的根目录；空值按虚拟机目录解析，最终还会追加虚拟机名称子目录。
+新差异盘的根目录；空值按虚拟机目录解析，最终还会追加虚拟机名称子目录。
 
 <a id="api-94c1f8bcca0dea68"></a>
 
@@ -9326,7 +9329,7 @@ Unavailable = 7
 | [` public bool CanEditSlot { get; } `](#api-cbb9f8172e1c95fe) | 是否允许迁移控制器槽位。 |
 | [` public bool CanExpand { get; } `](#api-eab1e6c406ba0b91) | 当前条件是否允许扩展容量。 |
 | [` public bool CanExport { get; } `](#api-db26a78e3db348b1) | 是否允许导出独立磁盘。 |
-| [` public bool CanMerge { get; } `](#api-97a4090e5ea7b491) | 是否允许合并差分磁盘。 |
+| [` public bool CanMerge { get; } `](#api-97a4090e5ea7b491) | 是否允许合并差异磁盘。 |
 | [` public bool CanOpenFile { get; } `](#api-95d8dd8a7cd82d5e) | 当前条件是否允许打开介质文件。 |
 | [` public bool CanShrink { get; } `](#api-d32ebf1ddf342064) | 当前条件是否允许收缩容量。 |
 | [` public bool CanUpgradeVhdx { get; } `](#api-23928e2c3efb2265) | 是否允许转换为 VHDX。 |
@@ -9452,7 +9455,7 @@ public bool CanExport { get; }
 public bool CanMerge { get; }
 ```
 
-是否允许合并差分磁盘。
+是否允许合并差异磁盘。
 
 <a id="api-95d8dd8a7cd82d5e"></a>
 
@@ -10592,7 +10595,7 @@ public HashSet<Guid> GetVmIds(Guid groupId);
 | [` public bool Exists { get; init; } `](#api-dad40075ae8d4573) | 扫描时源磁盘文件是否存在。 |
 | [` public string Format { get; init; } = string.Empty `](#api-a753ff7a9632959b) | 虚拟磁盘格式标识，例如 VHD 或 VHDX。 |
 | [` public string Name { get; init; } = string.Empty `](#api-7673d388f78b1b84) | 磁盘显示名称。 |
-| [` public string? ParentPath { get; init; } `](#api-da79a26be33179f7) | 差分磁盘的父盘路径；未取得或非差分盘时为 null。 |
+| [` public string? ParentPath { get; init; } `](#api-da79a26be33179f7) | 差异磁盘的父盘路径；未取得或非差异盘时为 null。 |
 | [` public string SourcePath { get; init; } = string.Empty `](#api-783651d659da1598) | 源磁盘文件路径。 |
 | [` public string Type { get; init; } = string.Empty `](#api-1189fa7562d6c569) | 虚拟磁盘分配类型的显示描述。 |
 | [` public ulong VirtualSize { get; init; } `](#api-0d11b8d96517a744) | 虚拟磁盘的标称容量，单位为字节。 |
@@ -10663,7 +10666,7 @@ public string Name { get; init; } = string.Empty;
 public string? ParentPath { get; init; }
 ```
 
-差分磁盘的父盘路径；未取得或非差分盘时为 null。
+差异磁盘的父盘路径；未取得或非差异盘时为 null。
 
 <a id="api-783651d659da1598"></a>
 
@@ -15270,12 +15273,12 @@ VM 存储清单项：物理磁盘或虚拟磁盘均统一表达。 提供介质�
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public string? BasePath { get; } `](#api-85eaf605123928b9) | 沿差分链向上追溯到的根基盘路径；无法完整追溯根基盘或非差分盘时为空。 |
+| [` public string? BasePath { get; } `](#api-85eaf605123928b9) | 沿差异链向上追溯到的根基盘路径；无法完整追溯根基盘或非差异盘时为空。 |
 | [` public int ControllerLocation { get; set; } `](#api-c2bc67d033829454) | 磁盘在控制器上的槽位编号。 |
 | [` public int ControllerNumber { get; set; } `](#api-b4ba7a82a21ca97c) | 控制器编号。 |
 | [` public string ControllerType { get; set; } `](#api-eb632a38f93b026c) | 控制器类型标识，例如 IDE 或 SCSI。 |
 | [` public string DeviceToken { get; init; } `](#api-d57671d37b442124) | VM、控制器和驱动器的身份摘要；修改介质路径时原样回传，可序列化。 |
-| [` public int? DiffDepth { get; } `](#api-e68b3b0193742343) | 差分链深度；独立磁盘或光驱为 0，一层差分盘为 1，依此类推；无法读取元数据时为空。 |
+| [` public int? DiffDepth { get; } `](#api-e68b3b0193742343) | 差异链深度；独立磁盘或光驱为 0，一层差异盘为 1，依此类推；无法读取元数据时为空。 |
 | [` public string DiskModel { get; set; } `](#api-83ebea6f08e86fbd) | 物理磁盘型号的显示名称。 |
 | [` public int DiskNumber { get; set; } `](#api-199e7a4545566f31) | 宿主物理磁盘编号，用于物理盘来源。 |
 | [` public double DiskSizeGiB { get; set; } `](#api-3715fa6fea736708) | 物理设备的宿主磁盘容量或文件介质的文件长度，单位 GiB（1024&#179; 字节）；0 也可能表示未读到。 |
@@ -15288,7 +15291,7 @@ VM 存储清单项：物理磁盘或虚拟磁盘均统一表达。 提供介质�
 | [` public string? MediaFileToken { get; init; } `](#api-d19592a5a2e3135e) | 查询时的介质文件身份。 |
 | [` public string MetadataMessage { get; } = string.Empty `](#api-e01d61f079eb3360) | 元数据读取遇到问题时的说明。 |
 | [` public VmDiskMetadataState MetadataState { get; } `](#api-3edb945502bbb82d) | 当前介质元数据的读取结果。 |
-| [` public string? ParentPath { get; } `](#api-8ffb861bf6f7a7ab) | 差分盘记录的直接父路径，其可访问性和身份由链检查确认。 |
+| [` public string? ParentPath { get; } `](#api-8ffb861bf6f7a7ab) | 差异盘记录的直接父路径，其可访问性和身份由链检查确认。 |
 | [` public string PassthroughStatus { get; } `](#api-9d857dab8e59b2ae) | 物理直通挂接状态说明。 |
 | [` public string PathOrDiskNumber { get; set; } `](#api-770913173f000731) | 虚拟介质文件路径，或 PhysicalDisk 加宿主磁盘编号的文本；空光驱可为空。 |
 | [` public string SelectionToken { get; init; } `](#api-472909aef47bc144) | 当前 VM、挂接和介质配置的不透明身份摘要；移除时原样回传，可随模型序列化，不得自行构造或修改。 |
@@ -15314,7 +15317,7 @@ public partial class VmStorageAttachment
 public string? BasePath { get; }
 ```
 
-沿差分链向上追溯到的根基盘路径；无法完整追溯根基盘或非差分盘时为空。
+沿差异链向上追溯到的根基盘路径；无法完整追溯根基盘或非差异盘时为空。
 
 <a id="api-c2bc67d033829454"></a>
 
@@ -15366,7 +15369,7 @@ VM、控制器和驱动器的身份摘要；修改介质路径时原样回传，
 public int? DiffDepth { get; }
 ```
 
-差分链深度；独立磁盘或光驱为 0，一层差分盘为 1，依此类推；无法读取元数据时为空。
+差异链深度；独立磁盘或光驱为 0，一层差异盘为 1，依此类推；无法读取元数据时为空。
 
 <a id="api-83ebea6f08e86fbd"></a>
 
@@ -15496,7 +15499,7 @@ public VmDiskMetadataState MetadataState { get; }
 public string? ParentPath { get; }
 ```
 
-差分盘记录的直接父路径，其可访问性和身份由链检查确认。
+差异盘记录的直接父路径，其可访问性和身份由链检查确认。
 
 <a id="api-9d857dab8e59b2ae"></a>
 
@@ -21700,6 +21703,67 @@ public async Task<GpuDeploymentSnapshot> SubmitDecisionAsync(GpuDeploymentDecisi
 - 异常 `InvalidOperationException`：没有待确认事项，或请求 ID、输入种类与当前事项不匹配。
 - 异常 `ArgumentException`：分区不在当前列表、分区不受支持（非 Windows/Linux 系统分区）或已开启 BitLocker，或 Linux 本地包路径无效。
 
+<a id="api-300d874d3462e4b3"></a>
+
+### `GpuEngineNames` 类
+
+按 Windows 类型和设备厂商解析 GPU 引擎名称。名称不参与占用率计算。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 类 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 宿主 / GPU |
+| 源文件 | ` Management/Host/System/GpuEngineNames.cs ` |
+
+#### 成员概览
+
+**静态方法**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public static string GetDisplayName(string? deviceInstanceId, string? rawName, uint nodeIndex) `](#api-b1ca7cf7302cd811) | 解析 Windows 计数器的原始引擎名，未知名称原样返回，空名称仅按节点号区分。 |
+| [` public static IReadOnlyList<HostGpuEngineName> Read() `](#api-9c761aa8d36ad744) | 按需读取当前硬件节点，保留不同适配器标识和同名节点。 |
+
+#### 详细说明
+
+```csharp
+public static class GpuEngineNames
+```
+
+#### 静态方法说明
+
+<a id="api-b1ca7cf7302cd811"></a>
+
+##### 解析 GPU 引擎显示名称（方法）
+
+```csharp
+public static string GetDisplayName(string? deviceInstanceId, string? rawName, uint nodeIndex);
+```
+
+解析 Windows 计数器的原始引擎名，未知名称原样返回，空名称仅按节点号区分。
+
+| 参数 | 说明 |
+| --- | --- |
+| `deviceInstanceId` | 设备实例路径，用于区分厂商。 |
+| `rawName` | 不含计数器实例前缀与重复实例后缀的原名。 |
+| `nodeIndex` | 节点号，仅在原名为空时使用。 |
+
+返回：当前语言的引擎名称，未匹配时保留原名。
+
+<a id="api-9c761aa8d36ad744"></a>
+
+##### 枚举宿主 GPU 引擎名称（方法）
+
+```csharp
+public static IReadOnlyList<HostGpuEngineName> Read();
+```
+
+按需读取当前硬件节点，保留不同适配器标识和同名节点。无需开始性能采样。
+
+返回：当前可枚举的图形适配器节点及其原名、显示名称。
+
 <a id="api-cf4bd5ffb7a2e5ec"></a>
 
 ### `HostAdapterAddress` record 类
@@ -23295,6 +23359,7 @@ public static async Task<ApiResponse> SetDiskReadOnlyAsync(HostDiskReference dis
 | [` public ulong? CommittedMemoryBytes { get; init; } `](#api-3469dd60fbb4717d) | 该物理适配器当前总提交显存字节数，缺测时为 null。 |
 | [` public ulong? DedicatedMemoryUsedBytes { get; init; } `](#api-d330653983ab4f0e) | 该物理适配器当前已占用的专用显存字节数，缺测时为 null。 |
 | [` public ulong? LocalMemoryUsedBytes { get; init; } `](#api-a4d9ec39175fe63b) | 该物理适配器本地段当前已占用显存字节数，缺测时为 null。 |
+| [` public IReadOnlyList<HostGpuNodeActivity> Nodes { get; init; } = [] `](#api-33e6d2c2e028f806) | 该适配器按物理节点区分的引擎读数，包括驱动自定义类型。 |
 | [` public double? Pct3D { get; init; } `](#api-9a0ba1be68fc1a58) | 最忙 3D 引擎的占用百分比，缺测时为 null。 |
 | [` public double? PctCompute { get; init; } `](#api-28ccf4bead0810c2) | 最忙计算引擎（含 NPU）的占用百分比，缺测时为 null。 |
 | [` public double? PctCopy { get; init; } `](#api-6b3c64d3e5efc20e) | 最忙复制引擎的占用百分比，缺测时为 null。 |
@@ -23383,6 +23448,16 @@ public ulong? LocalMemoryUsedBytes { get; init; }
 
 该物理适配器本地段当前已占用显存字节数，缺测时为 null。
 
+<a id="api-33e6d2c2e028f806"></a>
+
+##### 物理引擎读数（属性）
+
+```csharp
+public IReadOnlyList<HostGpuNodeActivity> Nodes { get; init; } = [];
+```
+
+该适配器按物理节点区分的引擎读数，包括驱动自定义类型。
+
 <a id="api-9a0ba1be68fc1a58"></a>
 
 ##### 三维引擎占用（record 属性）
@@ -23442,6 +23517,265 @@ public ulong? SharedMemoryUsedBytes { get; init; }
 ```
 
 该物理适配器当前已占用的共享系统显存字节数，缺测时为 null。
+
+<a id="api-cfee435e356b6cfb"></a>
+
+### `HostGpuEngineName` record 类
+
+一个 Windows 图形适配器节点的名称。使用适配器标识和节点号关联计数器，勿以显示名作为主键。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | record 类 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 宿主 / GPU |
+| 源文件 | ` Management/Host/System/GpuEngineNames.cs ` |
+
+#### 成员概览
+
+**构造函数**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public HostGpuEngineName(string? DeviceInstanceId, uint LuidHigh, uint LuidLow, uint NodeIndex, int? EngineType, string RawName, string DisplayName) `](#api-1e8ff390f97d6180) |  |
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public string? DeviceInstanceId { get; init; } `](#api-0790e3419430ab04) | 设备实例路径，无法确定时为空。 |
+| [` public string DisplayName { get; init; } `](#api-bc5920a61506f9bf) | 当前界面语言的名称。 |
+| [` public int? EngineType { get; init; } `](#api-9934863bb2168996) | Windows 引擎类型，元数据查询失败时为空。 |
+| [` public uint LuidHigh { get; init; } `](#api-b2f807666ba3bfc2) | 适配器本地标识高位。 |
+| [` public uint LuidLow { get; init; } `](#api-4ce6455caea73022) | 适配器本地标识低位。 |
+| [` public uint NodeIndex { get; init; } `](#api-48fb2bbd3eaadc57) | 驱动返回的节点号。 |
+| [` public string RawName { get; init; } `](#api-c0f68f2357f3a3ea) | Windows 标准计数器名或驱动自定义原名。 |
+
+#### 详细说明
+
+```csharp
+public sealed record HostGpuEngineName(string? DeviceInstanceId, uint LuidHigh, uint LuidLow,
+    uint NodeIndex, int? EngineType, string RawName, string DisplayName)
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `DeviceInstanceId` | 设备实例路径，无法确定时为空。 |
+| `LuidHigh` | 适配器本地标识高位。 |
+| `LuidLow` | 适配器本地标识低位。 |
+| `NodeIndex` | 驱动返回的节点号。 |
+| `EngineType` | Windows 引擎类型，元数据查询失败时为空。 |
+| `RawName` | Windows 标准计数器名或驱动自定义原名。 |
+| `DisplayName` | 当前界面语言的名称。 |
+
+#### 构造函数说明
+
+<a id="api-1e8ff390f97d6180"></a>
+
+##### 创建宿主 GPU 引擎名称（主构造器）
+
+```csharp
+public HostGpuEngineName(string? DeviceInstanceId, uint LuidHigh, uint LuidLow, uint NodeIndex, int? EngineType, string RawName, string DisplayName);
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `DeviceInstanceId` | 设备实例路径，无法确定时为空。 |
+| `LuidHigh` | 适配器本地标识高位。 |
+| `LuidLow` | 适配器本地标识低位。 |
+| `NodeIndex` | 驱动返回的节点号。 |
+| `EngineType` | Windows 引擎类型，元数据查询失败时为空。 |
+| `RawName` | Windows 标准计数器名或驱动自定义原名。 |
+| `DisplayName` | 当前界面语言的名称。 |
+
+#### 属性说明
+
+<a id="api-0790e3419430ab04"></a>
+
+##### 设备实例路径（record 属性）
+
+```csharp
+public string? DeviceInstanceId { get; init; }
+```
+
+设备实例路径，无法确定时为空。
+
+<a id="api-bc5920a61506f9bf"></a>
+
+##### 引擎显示名称（record 属性）
+
+```csharp
+public string DisplayName { get; init; }
+```
+
+当前界面语言的名称。
+
+<a id="api-9934863bb2168996"></a>
+
+##### Windows 引擎类型（record 属性）
+
+```csharp
+public int? EngineType { get; init; }
+```
+
+Windows 引擎类型，元数据查询失败时为空。
+
+<a id="api-b2f807666ba3bfc2"></a>
+
+##### 适配器标识高位（record 属性）
+
+```csharp
+public uint LuidHigh { get; init; }
+```
+
+适配器本地标识高位。
+
+<a id="api-4ce6455caea73022"></a>
+
+##### 适配器标识低位（record 属性）
+
+```csharp
+public uint LuidLow { get; init; }
+```
+
+适配器本地标识低位。
+
+<a id="api-48fb2bbd3eaadc57"></a>
+
+##### 物理节点号（record 属性）
+
+```csharp
+public uint NodeIndex { get; init; }
+```
+
+驱动返回的节点号。
+
+<a id="api-c0f68f2357f3a3ea"></a>
+
+##### 引擎原名（record 属性）
+
+```csharp
+public string RawName { get; init; }
+```
+
+Windows 标准计数器名或驱动自定义原名。
+
+<a id="api-4a3f941526ac15bd"></a>
+
+### `HostGpuNodeActivity` record 类
+
+单个物理引擎的读数。节点号仅在当前适配器内唯一。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | record 类 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 宿主 / GPU |
+| 源文件 | ` Management/Host/System/HostDeviceTelemetryService.cs ` |
+
+#### 成员概览
+
+**构造函数**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public HostGpuNodeActivity(int Index, string RawName, string Family, string Label, double? Percent) `](#api-0bfc3e1e2d542ac6) |  |
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public string Family { get; init; } `](#api-933842b884eb22dc) | 不依赖显示语言的分组标识。 |
+| [` public int Index { get; init; } `](#api-a6a492593b0577c8) | Windows 节点号。 |
+| [` public string Label { get; init; } `](#api-a07b82f8a286b78c) | 本地化类别名称。 |
+| [` public double? Percent { get; init; } `](#api-9a09488e320d69dd) | 该节点上所有进程的合计占用率，缺测为空。 |
+| [` public string RawName { get; init; } `](#api-b312c258a05e05c1) | 驱动或计数器原名。 |
+
+#### 详细说明
+
+```csharp
+public sealed record HostGpuNodeActivity(int Index, string RawName, string Family, string Label, double? Percent)
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `Index` | Windows 节点号。 |
+| `RawName` | 驱动或计数器原名。 |
+| `Family` | 不依赖显示语言的分组标识。 |
+| `Label` | 本地化类别名称。 |
+| `Percent` | 该节点上所有进程的合计占用率，缺测为空。 |
+
+#### 构造函数说明
+
+<a id="api-0bfc3e1e2d542ac6"></a>
+
+##### 创建宿主 GPU 物理引擎读数（主构造器）
+
+```csharp
+public HostGpuNodeActivity(int Index, string RawName, string Family, string Label, double? Percent);
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `Index` | Windows 节点号。 |
+| `RawName` | 驱动或计数器原名。 |
+| `Family` | 不依赖显示语言的分组标识。 |
+| `Label` | 本地化类别名称。 |
+| `Percent` | 该节点上所有进程的合计占用率，缺测为空。 |
+
+#### 属性说明
+
+<a id="api-933842b884eb22dc"></a>
+
+##### 引擎类别标识（record 属性）
+
+```csharp
+public string Family { get; init; }
+```
+
+不依赖显示语言的分组标识。
+
+<a id="api-a6a492593b0577c8"></a>
+
+##### 引擎节点号（record 属性）
+
+```csharp
+public int Index { get; init; }
+```
+
+Windows 节点号。
+
+<a id="api-a07b82f8a286b78c"></a>
+
+##### 引擎类别显示名称（record 属性）
+
+```csharp
+public string Label { get; init; }
+```
+
+本地化类别名称。
+
+<a id="api-9a09488e320d69dd"></a>
+
+##### 节点占用率（record 属性）
+
+```csharp
+public double? Percent { get; init; }
+```
+
+该节点上所有进程的合计占用率，缺测为空。
+
+<a id="api-b312c258a05e05c1"></a>
+
+##### 引擎原名（record 属性）
+
+```csharp
+public string RawName { get; init; }
+```
+
+驱动或计数器原名。
 
 <a id="api-9579b5f504d1fb87"></a>
 
@@ -29350,7 +29684,7 @@ public static readonly VmQueryField<bool> NumLock;
 | [` public static VmModificationCondition GetNumLockModificationCondition(VmState state) `](#api-1d3fa5dd7f8cbaff) | 评估引导 Num Lock 的修改条件。 |
 | [` public static async Task<ApiResponse> SetBootNumLockAsync(Guid vmId, bool enable) `](#api-684b166a8ccb7168) | 在虚拟机未运行时写入引导 Num Lock 设置。 |
 | [` public static async Task<ApiResponse> SetBootOrderAsync(Guid vmId, List<BootOrderItem> items) `](#api-a779b5a43e874523) | 写入启动顺序；第二代按稳定固件设备路径匹配当前设备，并保留未列出的设备。 |
-| [` public static async Task<ApiResponse> SetIsoFirstAsync(Guid vmId) `](#api-b77d3623b7ba7724) | 将已挂载 ISO 的光驱调整到启动顺序首位。 |
+| [` public static Task<ApiResponse> SetIsoFirstAsync(Guid vmId) `](#api-b77d3623b7ba7724) | 将已挂载 ISO 的光驱调整到启动顺序首位。 |
 
 #### 详细说明
 
@@ -29476,7 +29810,7 @@ public static async Task<ApiResponse> SetBootOrderAsync(Guid vmId, List<BootOrde
 ##### 优先从光驱引导（方法）
 
 ```csharp
-public static async Task<ApiResponse> SetIsoFirstAsync(Guid vmId);
+public static Task<ApiResponse> SetIsoFirstAsync(Guid vmId);
 ```
 
 功能归属：管理层面 / 虚拟机 / 引导。
@@ -29967,7 +30301,7 @@ public static Task<ApiResponse> MountHistoricalDiskAsync(Guid vmId, CheckpointNo
 
 返回：挂接结果，失败可能发生在部分文件和配置变更之后。
 
-调用约定：只处理节点 VhdPath 指定的一个磁盘，不挂接该快照的全部磁盘。流程可能将 .avhdx 改名为 _renamed.vhdx，再创建同目录 _historical_disk_tmp.vhdx 差分盘并挂到 SCSI。卸载时移除临时盘并恢复文件名。当前运行磁盘父链上的节点不能这样挂接。
+调用约定：只处理节点 VhdPath 指定的一个磁盘，不挂接该快照的全部磁盘。流程可能将 .avhdx 改名为 _renamed.vhdx，再创建同目录 _historical_disk_tmp.vhdx 差异盘并挂到 SCSI。卸载时移除临时盘并恢复文件名。当前运行磁盘父链上的节点不能这样挂接。
 
 
 
@@ -30709,7 +31043,7 @@ public static Task<ApiResponse> SetLockOnDisconnectAsync(Guid vmId, bool enabled
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public static async Task<VmCreationResult> CreateVirtualMachineAsync(VmCreationParameters p, IProgress<VmCreationProgress>? progress = null) `](#api-4fb4ed6b37b50261) | 根据一份配置创建并注册一台虚拟机，返回实际 GUID 和名称。 |
+| [` public static Task<VmCreationResult> CreateVirtualMachineAsync(VmCreationParameters p, IProgress<VmCreationProgress>? progress = null) `](#api-4fb4ed6b37b50261) | 根据一份配置创建并注册一台虚拟机，返回实际 GUID 和名称。 |
 | [` public static string? GetCreationError(VmCreationParameters p) `](#api-40bec9581168d915) | 校验一台虚拟机的名称、代数、内存、磁盘和部分隔离选项，不创建资源。 |
 | [` public static async Task<ApiResponse<VmCreationOptions>> GetCreationOptionsAsync() `](#api-cdefab5cc16adfad) | 并行读取创建所需的宿主能力；不代选配置版本、交换机或创建参数。 |
 | [` public static async Task<ApiResponse<VmHostDefaultPaths>> GetHostDefaultPathsAsync() `](#api-8a3eeeadb1c92070) | 读取 Hyper-V 宿主的默认配置目录和虚拟硬盘目录。 |
@@ -30748,7 +31082,7 @@ public static bool SupportsGeneration1 { get; }
 ##### 创建虚拟机（方法）
 
 ```csharp
-public static async Task<VmCreationResult> CreateVirtualMachineAsync(VmCreationParameters p, IProgress<VmCreationProgress>? progress = null);
+public static Task<VmCreationResult> CreateVirtualMachineAsync(VmCreationParameters p, IProgress<VmCreationProgress>? progress = null);
 ```
 
 根据一份配置创建并注册一台虚拟机，返回实际 GUID 和名称。
@@ -33228,6 +33562,7 @@ GPU 性能的独立可查询字段；可以任意选择其中一项，不要求�
 | [` public static readonly VmQueryField<double> AdapterGpuCopy `](#api-55efa7cc991c9e9c) | 单卡 GPU 复制引擎使用率：该已分配 GPU 适配器上复制引擎的合计使用率，单位为 %。 |
 | [` public static readonly VmQueryField<double> AdapterGpuDecode `](#api-0c1533b56ee93984) | 单卡 GPU 解码引擎使用率：该已分配 GPU 适配器上视频解码引擎的合计使用率，单位为 %。 |
 | [` public static readonly VmQueryField<double> AdapterGpuEncode `](#api-adc865b075188cb4) | 单卡 GPU 编码引擎使用率：该已分配 GPU 适配器上视频编码引擎的合计使用率，单位为 %。 |
+| [` public static readonly VmQueryField<IReadOnlyDictionary<int, double>> AdapterGpuNodes `](#api-77e248f0c9eecd85) | 当前虚拟机在该适配器上各物理引擎的占用率，按 Windows 节点号索引。 |
 | [` public static readonly VmQueryField<bool> AdapterHasEngineInstance `](#api-57554f2ddf9c4ee6) | 单卡引擎实例可见：本次是否枚举到归属于该已分配 GPU 或 NPU 的引擎计数器实例。 |
 | [` public static readonly VmQueryField<ulong> AdapterLocalMemoryUsedBytes `](#api-2b4c32ae0adf2489) | 单卡 GPU 本地显存占用：虚拟机进程在该已分配 GPU 上的本地显存占用，单位为字节。 |
 | [` public static readonly VmQueryField<ulong> AdapterSharedMemoryUsedBytes `](#api-9103fc4a766cd44a) | 单卡 GPU 共享显存占用：虚拟机进程在该已分配 GPU 上的共享显存占用，单位为字节。 |
@@ -33333,6 +33668,20 @@ public static readonly VmQueryField<double> AdapterGpuEncode;
 按适配器 LUID 归属到当前 GPU 分区条目的视频编码引擎合计使用率。
 
 **单位与格式：** %
+
+<a id="api-77e248f0c9eecd85"></a>
+
+##### 单卡各物理引擎占用率（字段）
+
+```csharp
+public static readonly VmQueryField<IReadOnlyDictionary<int, double>> AdapterGpuNodes;
+```
+
+按节点号汇总属于同一虚拟机的进程，仅包含采样到的节点。
+
+**单位与格式：** %
+
+**取值说明：** 键为节点号，值为 0 到 100 的占用百分比。
 
 <a id="api-57554f2ddf9c4ee6"></a>
 
@@ -44578,12 +44927,12 @@ Request 不为 null，表示准备完成。
 | [` public string? IsoSourcePath { get; init; } `](#api-112ecbd03c4e65e7) | 制作 ISO 时的源目录；非新建光盘模式可为 null。 |
 | [` public string? IsoVolumeLabel { get; init; } `](#api-0c976de18eb04a85) | 新 ISO 的卷标；null 使用制作器默认值，其他来源必须为 null。 |
 | [` public int Location { get; init; } `](#api-fdf92506efb42f98) | 控制器内从零开始的槽位；IDE 为 0 至 1，SCSI 为 0 至 63。 |
-| [` public string? ParentPath { get; init; } `](#api-e09fce4f2b87d2f0) | 新建差分磁盘的父磁盘路径；其他模式可为 null。 |
+| [` public string? ParentPath { get; init; } `](#api-e09fce4f2b87d2f0) | 新建差异磁盘的父磁盘路径；其他模式可为 null。 |
 | [` public string? PathOrNumber { get; init; } `](#api-8f95b1b405fece14) | 介质文件路径或物理设备编号字符串；现有虚拟光驱可为空表示无介质。 |
 | [` public HostDiskInfo? PhysicalDisk { get; init; } `](#api-9d66098f29435d6a) | GetHostDisksAsync 取得的物理硬盘信息，必须包含编号、正数字节容量及唯一标识或序列号。 |
-| [` public string SectorFormat { get; init; } = "Default" `](#api-337d1b1b04ab0532) | 新虚拟磁盘扇区格式：Default、512n、512e 或 4kn；非新建虚拟磁盘仅允许 Default。 |
-| [` public int? SizeGiB { get; init; } `](#api-602751760bb56101) | 新建非差分虚拟磁盘的容量，单位为 GiB（1024&#179; 字节）；其余来源必须为 null。 |
-| [` public string VhdType { get; init; } = "Dynamic" `](#api-760986605d426a74) | 新虚拟磁盘类型，默认 Dynamic；差分磁盘使用 Differencing。 |
+| [` public string SectorFormat { get; init; } = "Default" `](#api-337d1b1b04ab0532) | 新建 VHDX 可选 Default、512n、512e 或 4kn。 |
+| [` public int? SizeGiB { get; init; } `](#api-602751760bb56101) | 新建非差异虚拟磁盘的容量，单位为 GiB（1024&#179; 字节）；其余来源必须为 null。 |
+| [` public string VhdType { get; init; } = "Dynamic" `](#api-760986605d426a74) | 新虚拟磁盘类型，默认 Dynamic；差异磁盘使用 Differencing。 |
 
 #### 详细说明
 
@@ -44703,7 +45052,7 @@ public int Location { get; init; }
 public string? ParentPath { get; init; }
 ```
 
-新建差分磁盘的父磁盘路径；其他模式可为 null。
+新建差异磁盘的父磁盘路径；其他模式可为 null。
 
 <a id="api-8f95b1b405fece14"></a>
 
@@ -44733,7 +45082,7 @@ GetHostDisksAsync 取得的物理硬盘信息，必须包含编号、正数字�
 public string SectorFormat { get; init; } = "Default";
 ```
 
-新虚拟磁盘扇区格式：Default、512n、512e 或 4kn；非新建虚拟磁盘仅允许 Default。
+新建 VHDX 可选 Default、512n、512e 或 4kn。VHD 和非新建虚拟磁盘仅允许 Default。
 
 <a id="api-602751760bb56101"></a>
 
@@ -44743,7 +45092,7 @@ public string SectorFormat { get; init; } = "Default";
 public int? SizeGiB { get; init; }
 ```
 
-新建非差分虚拟磁盘的容量，单位为 GiB（1024&#179; 字节）；其余来源必须为 null。
+新建非差异虚拟磁盘的容量，单位为 GiB（1024&#179; 字节）；其余来源必须为 null。
 
 <a id="api-760986605d426a74"></a>
 
@@ -44753,7 +45102,7 @@ public int? SizeGiB { get; init; }
 public string VhdType { get; init; } = "Dynamic";
 ```
 
-新虚拟磁盘类型，默认 Dynamic；差分磁盘使用 Differencing。
+新虚拟磁盘类型，默认 Dynamic；差异磁盘使用 Differencing。
 
 <a id="api-e23425c9bb2d0bc5"></a>
 
@@ -44781,7 +45130,7 @@ public string VhdType { get; init; } = "Dynamic";
 | [` public static readonly VmQueryField<int> ControllerLocation `](#api-ae813c2650489917) | 控制器槽位：设备在所属控制器上的槽位编号，从 0 开始。 |
 | [` public static readonly VmQueryField<int> ControllerNumber `](#api-6dec1c0b93401211) | 控制器编号：同类存储控制器中的编号，从 0 开始。 |
 | [` public static readonly VmQueryField<string> ControllerType `](#api-a9cb687d9fa61d81) | 控制器类型：挂接槽位所属的控制器类型，例如 IDE 或 SCSI。 |
-| [` public static readonly VmQueryField<int> DiffDepth `](#api-4c9e3037139f3b6d) | 差异深度：从当前差异盘向上追溯到基盘的层级数，独立磁盘为 0，首层差分盘为 1。 |
+| [` public static readonly VmQueryField<int> DiffDepth `](#api-4c9e3037139f3b6d) | 差异深度：从当前差异盘向上追溯到基盘的层级数，独立磁盘为 0，首层差异盘为 1。 |
 | [` public static readonly VmQueryField<string> DiskModel `](#api-d9e0b68e39f5d623) | 宿主磁盘型号：物理直通盘对应的宿主磁盘型号。 |
 | [` public static readonly VmQueryField<int> DiskNumber `](#api-ef04025f80055eb9) | 宿主物理磁盘编号：物理直通盘对应的宿主磁盘编号。 |
 | [` public static readonly VmQueryField<string> DiskType `](#api-718dccc22f411245) | 挂接来源类型：槽位的介质来源类型：虚拟磁盘、物理磁盘或空槽位。 |
@@ -44789,14 +45138,14 @@ public string VhdType { get; init; } = "Dynamic";
 | [` public static readonly VmQueryField<long> ErrorCount `](#api-4c186ae3b5f54c19) | 磁盘错误计数：虚拟存储设备累计发生的 IO 错误次数。 |
 | [` public static readonly VmQueryField<long> FileSizeBytes `](#api-4be25331f6b1240c) | 磁盘文件大小：虚拟磁盘映像文件当前的长度，单位为字节。 |
 | [` public static readonly VmQueryField<bool> IsPassthroughStale `](#api-0b703edfa9822c90) | 物理磁盘挂接失效：当前物理磁盘挂接目标是否已从 Hyper-V 物理磁盘清单中消失。 |
-| [` public static readonly VmQueryField<string> ParentPath `](#api-2836704dbea36508) | 父盘路径：差分虚拟磁盘记录的直接上级父盘文件完整路径。 |
+| [` public static readonly VmQueryField<string> ParentPath `](#api-2836704dbea36508) | 父盘路径：差异虚拟磁盘记录的直接上级父盘文件完整路径。 |
 | [` public static readonly VmQueryField<string> Path `](#api-deb0ab5b07658929) | 挂接目标路径：槽位当前挂接的映像文件路径或宿主设备引用。 |
 | [` public static readonly VmQueryField<string> PnpDeviceId `](#api-a620c20cce4cdaff) | 宿主磁盘设备身份：物理直通盘对应的宿主 PnP 设备标识。 |
 | [` public static readonly VmQueryField<long> QueueLength `](#api-fcca8426c35e7e82) | 磁盘队列深度：当前虚拟存储设备的平均 IO 队列长度。 |
 | [` public static readonly VmQueryField<long> ReadBytesPerSecond `](#api-537997a327a2db1c) | 磁盘读取速率：磁盘当前的读取速率，单位为字节每秒。 |
 | [` public static readonly VmQueryField<long> ReadOperationsPerSecond `](#api-bd21f870574c94df) | 磁盘读取 IOPS：磁盘当前每秒发生的读取操作次数。 |
 | [` public static readonly VmQueryField<string> SerialNumber `](#api-f136f8ff301b9625) | 宿主磁盘序列号：物理直通盘对应的宿主磁盘序列号。 |
-| [` public static readonly VmQueryField<string> VirtualDiskType `](#api-4b7c31cc73cad6ba) | 虚拟磁盘分配类型：虚拟磁盘的空间分配方式：固定磁盘预先分配容量，动态磁盘随写入增长，差分磁盘保存相对父盘的变化。 |
+| [` public static readonly VmQueryField<string> VirtualDiskType `](#api-4b7c31cc73cad6ba) | 虚拟磁盘分配类型：虚拟磁盘的空间分配方式：固定磁盘预先分配容量，动态磁盘随写入增长，差异磁盘保存相对父盘的变化。 |
 | [` public static readonly VmQueryField<long> WriteBytesPerSecond `](#api-d5e61ae4a382ef8a) | 磁盘写入速率：磁盘当前的写入速率，单位为字节每秒。 |
 | [` public static readonly VmQueryField<long> WriteOperationsPerSecond `](#api-9508a3069fa10990) | 磁盘写入 IOPS：磁盘当前每秒发生的写入操作次数。 |
 
@@ -44826,11 +45175,11 @@ public static readonly VmQueryField<string> AttachmentId;
 public static readonly VmQueryField<string> BasePath;
 ```
 
-沿差分盘父链逐级追溯到终点后得到的根基盘完整路径。
+沿差异盘父链逐级追溯到终点后得到的根基盘完整路径。
 
 **适用条件：** 仅适用于类型为 Differencing 且父链完整可读的虚拟磁盘。
 
-**缺测与错误：** 非差分磁盘返回 NotApplicable，父链断裂或存在文件不可读时返回 Unavailable。
+**缺测与错误：** 非差异磁盘返回 NotApplicable，父链断裂或存在文件不可读时返回 Unavailable。
 
 <a id="api-4b1182beb09d2a44"></a>
 
@@ -44890,9 +45239,9 @@ public static readonly VmQueryField<string> ControllerType;
 public static readonly VmQueryField<int> DiffDepth;
 ```
 
-虚拟磁盘在差分继承链中所处的层级深度。
+虚拟磁盘在差异继承链中所处的层级深度。
 
-**取值说明：** 非负整数，0 表示独立固定或动态磁盘，1 及以上表示差分盘深度。
+**取值说明：** 非负整数，0 表示独立固定或动态磁盘，1 及以上表示差异盘深度。
 
 **适用条件：** 适用于虚拟磁盘文件。
 
@@ -44998,11 +45347,11 @@ public static readonly VmQueryField<bool> IsPassthroughStale;
 public static readonly VmQueryField<string> ParentPath;
 ```
 
-差分虚拟磁盘直接引用的上级父盘文件路径。
+差异虚拟磁盘直接引用的上级父盘文件路径。
 
 **适用条件：** 仅适用于类型为 Differencing 的虚拟磁盘，固定磁盘、动态磁盘与光驱不适用。
 
-**缺测与错误：** 非差分磁盘返回 NotApplicable，磁盘缺失或无法读取元数据时返回 Unavailable。
+**缺测与错误：** 非差异磁盘返回 NotApplicable，磁盘缺失或无法读取元数据时返回 Unavailable。
 
 <a id="api-deb0ab5b07658929"></a>
 
@@ -45084,7 +45433,7 @@ public static readonly VmQueryField<string> SerialNumber;
 public static readonly VmQueryField<string> VirtualDiskType;
 ```
 
-虚拟磁盘的空间分配方式：固定磁盘预先分配容量，动态磁盘随写入增长，差分磁盘保存相对父盘的变化。
+虚拟磁盘的空间分配方式：固定磁盘预先分配容量，动态磁盘随写入增长，差异磁盘保存相对父盘的变化。
 
 **适用条件：** 适用于虚拟磁盘文件。
 
@@ -45183,7 +45532,7 @@ public static readonly VmQueryField<bool> AllowFullScsiCommandSet;
 | [` public static Task<ApiResponse> ConvertVirtualDiskTypeAsync(Guid vmId, VmStorageAttachment drive, string targetVhdType) `](#api-ee7ff3bfa422602f) | 转换到同目录的新文件并切换原槽位。 |
 | [` public static Task<ApiResponse> DeleteAttachedMediaFileAsync(Guid vmId, VmStorageAttachment drive) `](#api-80b90a88faefac5a) | 先移除已核实的挂接，再按文件身份删除介质。 |
 | [` public static async Task<ApiResponse<VmStorageSlot>> DetachPhysicalDiskAsync(Guid vmId, HostDiskInfo disk) `](#api-3baa807ff7202cde) | 按物理磁盘查询结果核对身份，并从指定虚拟机移除其直通挂接。 |
-| [` public static Task<ApiResponse> ExportDifferencingDiskAsync(Guid vmId, VmStorageAttachment drive, string destinationPath, IProgress<(int StepIndex, int Percent, string Message)>? progress = null) `](#api-a168f4535ba8296b) | 将验证后的整条差分链导出为独立动态磁盘。 |
+| [` public static Task<ApiResponse> ExportDifferencingDiskAsync(Guid vmId, VmStorageAttachment drive, string destinationPath, IProgress<(int StepIndex, int Percent, string Message)>? progress = null) `](#api-a168f4535ba8296b) | 将验证后的整条差异链导出为独立动态磁盘。 |
 | [` public static async Task<ApiResponse<List<VmStorageAttachment>>> FindStalePassthroughDisksAsync(Guid vmId) `](#api-bda4c2d7782ca304) | 查找主机物理磁盘身份或编号已变化的直通挂接，供启动修复流程处理。 |
 | [` public static string? GetAddSlotError(int generation, bool isRunning, VmStorageAddRequest request, IEnumerable<VmStorageAttachment> items) `](#api-e4e83234f4558d6c) | 校验新增设备请求的控制器类型、编号、槽位及运行状态限制。 |
 | [` public static IReadOnlyList<int> GetAvailableLocations(string type, int number, IEnumerable<VmStorageAttachment> items) `](#api-5be5567371bf61be) | 从已有挂接记录中排除占用位置，计算指定控制器的空闲槽位。 |
@@ -45366,7 +45715,7 @@ public static Task<ApiResponse> ExportDifferencingDiskAsync(Guid vmId, VmStorage
 
 功能归属：管理层面 / 虚拟机 / 存储。
 
-将验证后的整条差分链导出为独立动态磁盘。保留原挂接和原链。
+将验证后的整条差异链导出为独立动态磁盘。保留原挂接和原链。
 
 | 参数 | 说明 |
 | --- | --- |
@@ -45694,7 +46043,7 @@ public static Task<ApiResponse<List<VmStorageAttachment>>> GetVmStorageItemsAsyn
 
 <a id="api-c8ab73543830561d"></a>
 
-##### 检查差分磁盘父链（方法）
+##### 检查差异磁盘父链（方法）
 
 ```csharp
 public static Task<ApiResponse<VmDiskChainInspection>> InspectDifferencingChainAsync(string diskPath, string? overrideParentPath = null, bool ignoreParentIdMismatch = false);
@@ -45875,7 +46224,7 @@ public static Task<ApiResponse> ReconnectParentDiskAsync(Guid vmId, VmStorageAtt
 | `newParentPath` | 候选父盘的完整路径。 |
 | `ignoreIdMismatch` | 是否明确允许候选父盘标识不匹配。 |
 
-返回：差分盘父路径重连结果。
+返回：差异盘父路径重连结果。
 
 <a id="api-ac191a2f4bce7362"></a>
 
@@ -49164,7 +49513,7 @@ public static bool IsServiceUnavailable(int code, ApiErrorSource source, Excepti
 | 成员 | 说明 |
 | --- | --- |
 | [` AccessDenied = 7 `](#api-180e6ef952e853f7) | 调用方缺少执行操作所需的权限。 |
-| [` DifferencingParentNotFound = 25 `](#api-381ea8233b135f62) | 差分虚拟硬盘的父级磁盘缺失或磁盘链已断开（如 0xC03A000D）。 |
+| [` DifferencingParentNotFound = 25 `](#api-381ea8233b135f62) | 差异虚拟硬盘的父级磁盘缺失或磁盘链已断开（如 0xC03A000D）。 |
 | [` DiskFull = 22 `](#api-f52b4f8e12fc7516) | 宿主机磁盘空间不足（如 0x80070070 / 0x80070027 / 32794）。 |
 | [` FileInUse = 20 `](#api-95a15866c0c14937) | 目标虚拟磁盘、镜像或文件正被占用（如 0x80070020）。 |
 | [` FileNotFound = 21 `](#api-70fd27c6b7f23183) | 找不到启动或操作所需的磁盘、镜像或配置文件（如 0x80070002 / 0x80070003）。 |
@@ -49221,7 +49570,7 @@ AccessDenied = 7
 DifferencingParentNotFound = 25
 ```
 
-差分虚拟硬盘的父级磁盘缺失或磁盘链已断开（如 0xC03A000D）。
+差异虚拟硬盘的父级磁盘缺失或磁盘链已断开（如 0xC03A000D）。
 
 <a id="api-f52b4f8e12fc7516"></a>
 

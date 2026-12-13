@@ -108,7 +108,7 @@ internal static class CoreErrorPresenter
         [0x80070490u] = ("找不到目标元素", "Element not found"),
         [0x800705AAu] = ("系统资源不足", "Insufficient system resources exist to complete the requested service"),
         [0xC0350005u] = ("虚拟机监控程序参数无效或不受支持", "The hypervisor could not perform the operation because an invalid parameter was specified"),
-        [0xC03A000Du] = ("虚拟硬盘差分链已断开", "The virtual hard disk chain is broken")
+        [0xC03A000Du] = ("虚拟硬盘差异链已断开", "The virtual hard disk chain is broken")
     };
 
     private readonly record struct CleanedLine(string Text, bool IsGenericWrapper);

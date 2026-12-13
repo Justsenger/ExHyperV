@@ -2169,6 +2169,39 @@
       ],
       "group": "host"
     },
+    "ExHyperV.Services.HostGpuNodeActivity": {
+      "title": "宿主 GPU 物理引擎读数",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "宿主",
+        "查询",
+        "GPU"
+      ],
+      "group": "host"
+    },
+    "ExHyperV.Services.HostGpuEngineName": {
+      "title": "宿主 GPU 引擎名称",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "宿主",
+        "查询",
+        "GPU"
+      ],
+      "group": "host"
+    },
+    "ExHyperV.Services.GpuEngineNames": {
+      "title": "GPU 引擎名称解析",
+      "role": "entry",
+      "path": [
+        "管理层面",
+        "宿主",
+        "查询",
+        "GPU"
+      ],
+      "group": "host"
+    },
     "ExHyperV.Services.HostGpuActivity": {
       "title": "宿主 GPU 引擎活动",
       "role": "contract",
@@ -5659,6 +5692,32 @@
           "宿主",
           "查询",
           "存储"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
+    "C:ExHyperV.Services.HostGpuNodeActivity": {
+      "title": "创建宿主 GPU 物理引擎读数",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
+    "C:ExHyperV.Services.HostGpuEngineName": {
+      "title": "创建宿主 GPU 引擎名称",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
         ]
       ],
       "group": "host",
@@ -11692,6 +11751,19 @@
       "group": "devices",
       "readOnly": true
     },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.AdapterGpuNodes": {
+      "title": "单卡各物理引擎占用率",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
     "F:ExHyperV.Services.VmGpuPerformanceFields.AdapterGpuCompute": {
       "title": "单卡 GPU 计算引擎使用率",
       "paths": [
@@ -17228,6 +17300,32 @@
       "group": "devices",
       "readOnly": true
     },
+    "M:ExHyperV.Services.GpuEngineNames.GetDisplayName(System.String,System.String,System.UInt32)": {
+      "title": "解析 GPU 引擎显示名称",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.GpuEngineNames.Read": {
+      "title": "枚举宿主 GPU 引擎名称",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
     "M:ExHyperV.Services.HostGpuService.GetHostGpusAsync": {
       "title": "设备清单",
       "paths": [
@@ -21037,7 +21135,7 @@
       "readOnly": true
     },
     "M:ExHyperV.Services.VmStorageService.InspectDifferencingChainAsync(System.String,System.String,System.Boolean)": {
-      "title": "检查差分磁盘父链",
+      "title": "检查差异磁盘父链",
       "paths": [
         [
           "管理层面",
@@ -24600,7 +24698,7 @@
       "readOnly": true
     },
     "P:ExHyperV.Models.VmCreationParameters.CreateDifferencingDisk": {
-      "title": "创建差分磁盘",
+      "title": "创建差异磁盘",
       "paths": [
         [
           "管理层面",
@@ -24613,7 +24711,7 @@
       "readOnly": false
     },
     "P:ExHyperV.Models.VmCreationParameters.DifferencingDiskRoot": {
-      "title": "差分磁盘目录",
+      "title": "差异磁盘目录",
       "paths": [
         [
           "管理层面",
@@ -30911,6 +31009,175 @@
     },
     "P:ExHyperV.Services.HostGpuActivity.PctEnc": {
       "title": "视频编码引擎占用",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuActivity.Nodes": {
+      "title": "物理引擎读数",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuNodeActivity.Index": {
+      "title": "引擎节点号",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuNodeActivity.RawName": {
+      "title": "引擎原名",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuNodeActivity.Family": {
+      "title": "引擎类别标识",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuNodeActivity.Label": {
+      "title": "引擎类别显示名称",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuNodeActivity.Percent": {
+      "title": "节点占用率",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuEngineName.DeviceInstanceId": {
+      "title": "设备实例路径",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuEngineName.LuidHigh": {
+      "title": "适配器标识高位",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuEngineName.LuidLow": {
+      "title": "适配器标识低位",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuEngineName.NodeIndex": {
+      "title": "物理节点号",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuEngineName.EngineType": {
+      "title": "Windows 引擎类型",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuEngineName.RawName": {
+      "title": "引擎原名",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuEngineName.DisplayName": {
+      "title": "引擎显示名称",
       "paths": [
         [
           "管理层面",
@@ -38375,6 +38642,20 @@
       "category": "网络",
       "label": "动态 MAC 地址池",
       "related": "HyperVHostSettings.MinimumMacAddress"
+    },
+    {
+      "owner": "GpuEngineNames",
+      "member": "Read",
+      "area": "查询",
+      "category": "GPU",
+      "label": "枚举物理引擎名称"
+    },
+    {
+      "owner": "GpuEngineNames",
+      "member": "GetDisplayName",
+      "area": "查询",
+      "category": "GPU",
+      "label": "解析引擎显示名称"
     },
     {
       "owner": "HostGpuService",

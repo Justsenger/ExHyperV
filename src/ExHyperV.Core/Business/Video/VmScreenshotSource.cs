@@ -101,7 +101,7 @@ namespace ExHyperV.Services
             long byteLength = (long)width * height * 2;
             if (byteLength > Array.MaxLength) return (null, null);
 
-            using var inParams = svc.GetMethodParameters("GetVirtualSystemThumbnailImage");
+            using var inParams = svc.GetRequiredMethodParameters("GetVirtualSystemThumbnailImage");
             inParams["TargetSystem"] = targetPath;
             inParams["WidthPixels"] = (ushort)width;
             inParams["HeightPixels"] = (ushort)height;

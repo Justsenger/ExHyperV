@@ -3927,6 +3927,9 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
   <data name="PCIePage_Msg_ConfirmMmioUpdate" xml:space="preserve">
     <value>Updating MMIO will turn off virtual machine “{0}”. If this host has no saved limit, the operation will also change MMIO settings and start and turn off the VM to probe the limit. The VM will remain off. Declining a later device confirmation will not undo these changes. Continue?</value>
   </data>
+  <data name="Task_Gpu_DetectPartition" xml:space="preserve">
+    <value>Detect system partition</value>
+  </data>
   <data name="Task_Gpu_SelectPartition" xml:space="preserve">
     <value>Select partition</value>
   </data>

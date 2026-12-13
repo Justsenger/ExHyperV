@@ -80,7 +80,7 @@ public static partial class VmSecurityService
     private static byte[] ReadKey(string securityXml)
     {
         using var service = ReadInstance(SecurityServiceWql);
-        using var input = service.GetMethodParameters("GetKeyProtector");
+        using var input = service.GetRequiredMethodParameters("GetKeyProtector");
         input["SecuritySettingData"] = securityXml;
         using var output = service.InvokeMethod("GetKeyProtector", input, null);
         if (output?["ReturnValue"] is not uint code) throw new InvalidDataException(SR.Security_UnlockKeyReadStatusMissing);
@@ -123,15 +123,15 @@ public static partial class VmSecurityService
                 var local = hgs.LocalGuardian(key);
                 if (local != null)
                 {
-                    name = (string)local["Name"];
+                    name = local.Required<string>("Name");
                     thumb = HgsGuardians.Thumbprint(local);
                 }
             }
             catch (Exception e) { keyError = SR.Security_HostKeyInfoReadFailed(e.Message); }
 
             var (file, description) = GuestStateLocation(system);
-            return ApiResponse<VmVtpmInfo>.Ok(new((bool)security["TpmEnabled"], (bool)security["EncryptStateAndVmMigrationTraffic"],
-                (bool)security["ShieldingRequested"], configured, name, thumb, hosts, previous, keyError, file, description,
+            return ApiResponse<VmVtpmInfo>.Ok(new(security.Required<bool>("TpmEnabled"), security.Required<bool>("EncryptStateAndVmMigrationTraffic"),
+                security.Required<bool>("ShieldingRequested"), configured, name, thumb, hosts, previous, keyError, file, description,
                 security.TryGet<bool>("BindToHostTpm"), security.TryGet<bool>("VirtualizationBasedSecurityOptOut"),
                 security.TryGet<byte>("MigratablePolicy")));
         }

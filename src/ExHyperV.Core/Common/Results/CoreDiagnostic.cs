@@ -102,7 +102,7 @@ public enum CoreErrorCode
     StartUnsupportedWithSuspects,
     /// <summary>启动虚拟机因宿主机不支持而被拒绝。</summary>
     StartFailedUnsupported,
-    /// <summary>差分虚拟硬盘的父级磁盘缺失或磁盘链已断开（如 0xC03A000D）。</summary>
+    /// <summary>差异虚拟硬盘的父级磁盘缺失或磁盘链已断开（如 0xC03A000D）。</summary>
     DifferencingParentNotFound,
     /// <summary>虚拟机网卡绑定的虚拟交换机已不存在（如 32788 / 0x800705AA）。</summary>
     VirtualSwitchNotFound,

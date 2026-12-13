@@ -14,6 +14,8 @@ public sealed record VmCreationResult(bool Success, Guid? VmId, string? ActualNa
     VmRegistrationState RegistrationState, IReadOnlyList<string> RetainedPaths,
     string? Error = null, string? CleanupError = null)
 {
+    internal bool CancelledCleanly => !Success && ErrorKind == ApiErrorKind.Cancelled && !OutcomeUnknown
+        && RegistrationState == VmRegistrationState.Unregistered && CleanupError == null && RetainedPaths.Count == 0;
     internal InstallDiskReceipt? NewInstallDisk { get; init; }
     internal string? InitialPowerChange { get; init; }
     /// <summary>调用方请求的原始名称；可与 ActualName 对照。</summary>
@@ -30,6 +32,7 @@ public sealed record VmCreationResult(bool Success, Guid? VmId, string? ActualNa
         ? SR.Vm_NameOrPathAutoAdjusted(RequestedName,ActualName) : null;
     /// <summary>主操作失败类别；成功时为 None。</summary>
     public ApiErrorKind ErrorKind { get; init; } = Success ? ApiErrorKind.None : ApiErrorKind.OperationFailed;
+    internal HyperVCheckResult? EnvironmentIssue { get; init; }
     /// <summary>至少一个已提交操作的结果尚未确认，可能仍在执行；不得盲目重试创建或清理保留资源。</summary>
     public bool OutcomeUnknown { get; init; }
     /// <summary>回滚或清理失败类别；没有清理错误时为 None，与主操作错误分别保留。</summary>

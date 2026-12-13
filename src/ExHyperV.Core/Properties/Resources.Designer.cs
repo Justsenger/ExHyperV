@@ -9372,6 +9372,7 @@ namespace ExHyperV.Properties {
         public static string ConsoleWindow_FrameStatisticsHint => ResourceManager.GetString("ConsoleWindow_FrameStatisticsHint", resourceCulture);
         public static string ConsoleWindow_FrameStatisticsFormat => ResourceManager.GetString("ConsoleWindow_FrameStatisticsFormat", resourceCulture);
         public static string PCIePage_Msg_ConfirmMmioUpdate => ResourceManager.GetString("PCIePage_Msg_ConfirmMmioUpdate", resourceCulture);
+        public static string Task_Gpu_DetectPartition => ResourceManager.GetString("Task_Gpu_DetectPartition", resourceCulture);
         public static string Task_Gpu_SelectPartition => ResourceManager.GetString("Task_Gpu_SelectPartition", resourceCulture);
         public static string Task_Gpu_SelectBundle => ResourceManager.GetString("Task_Gpu_SelectBundle", resourceCulture);
         public static string Task_Gpu_DownloadBundle => ResourceManager.GetString("Task_Gpu_DownloadBundle", resourceCulture);

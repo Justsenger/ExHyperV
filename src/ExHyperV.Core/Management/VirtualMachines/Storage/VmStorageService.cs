@@ -241,8 +241,8 @@ namespace ExHyperV.Services
                                         driveItem.PathOrDiskNumber = $"PhysicalDisk{dNum}";
                                         if (!driveItem.IsPassthroughStale && osDiskMap != null && osDiskMap.TryGetValue(dNum, out var hostInfo))
                                         {
-                                            driveItem.DiskModel = hostInfo.Model;
-                                            driveItem.SerialNumber = hostInfo.SerialNumber;
+                                            driveItem.DiskModel = hostInfo.Model ?? string.Empty;
+                                            driveItem.SerialNumber = hostInfo.SerialNumber ?? string.Empty;
                                             driveItem.DiskSizeGiB = hostInfo.SizeGiB;
                                         }
                                     }
@@ -467,8 +467,8 @@ namespace ExHyperV.Services
         /// <param name="isPhysical">是否挂接宿主物理设备，而非虚拟介质文件。</param>
         /// <param name="isNew">是否先创建新 VHD 或 ISO；默认 false 表示复用现有来源。</param>
         /// <param name="sizeGb">新虚拟磁盘容量，单位 GB；默认 256，非新建磁盘时不使用。</param>
-        /// <param name="vhdType">新磁盘类型字符串，默认 Dynamic；差分磁盘使用 Differencing。</param>
-        /// <param name="parentPath">新差分磁盘的父磁盘路径；其他模式可为空字符串。</param>
+        /// <param name="vhdType">新磁盘类型字符串，默认 Dynamic；差异磁盘使用 Differencing。</param>
+        /// <param name="parentPath">新差异磁盘的父磁盘路径；其他模式可为空字符串。</param>
         /// <param name="sectorFormat">新磁盘扇区格式选择字符串；Default 使用创建器默认配置。</param>
         /// <param name="blockSize">新磁盘块大小选择字符串；Default 使用创建器默认配置。</param>
         /// <param name="isoSourcePath">制作新 ISO 的来源目录；无需制作 ISO 时可为 null。</param>
@@ -477,14 +477,14 @@ namespace ExHyperV.Services
         /// <param name="expectedDiskSerial">预期的磁盘序列号；null 跳过此项核对。</param>
         /// <param name="expectedDiskSize">物理磁盘预期字节容量；0 表示未提供。</param>
         /// <returns>成功标记、说明及实际控制器类型、编号、槽位；失败时尝试清理本次新增资源，并按记录恢复物理磁盘的联机和只读状态。</returns>
-        /// <remarks>物理磁盘路径可能要求将宿主磁盘置为离线或修改只读状态；新介质可能创建 VHD、差分盘或 ISO。身份参数用于防止宿主磁盘编号变化后连接错误设备。返回的 ActualType、ActualNumber、ActualLocation 才是最终挂接位置。</remarks>
+        /// <remarks>物理磁盘路径可能要求将宿主磁盘置为离线或修改只读状态；新介质可能创建 VHD、差异盘或 ISO。身份参数用于防止宿主磁盘编号变化后连接错误设备。返回的 ActualType、ActualNumber、ActualLocation 才是最终挂接位置。</remarks>
         internal static async Task<(bool Success, string Message, string ActualType, int ActualNumber, int ActualLocation)>
             AddDriveAsync(
                 string vmName, string controllerType, int controllerNumber, int location, string driveType,
                 string pathOrNumber, bool isPhysical, bool isNew = false, int sizeGb = 256,
                 string vhdType = "Dynamic", string parentPath = "", string sectorFormat = "Default",
-                string blockSize = "Default", string isoSourcePath = null, string isoVolumeLabel = null,
-                string expectedDiskUniqueId = null, string expectedDiskSerial = null, long expectedDiskSize = 0)
+                string blockSize = "Default", string? isoSourcePath = null, string? isoVolumeLabel = null,
+                string? expectedDiskUniqueId = null, string? expectedDiskSerial = null, long expectedDiskSize = 0)
         {
             var identity = await VmIdentity.ResolveAsync(vmName);
             if (!identity.HasData) return (false, identity.Error, controllerType, controllerNumber, location);
@@ -650,6 +650,15 @@ namespace ExHyperV.Services
                 string? slotError = GetAddSlotError(generation, VmMapper.IsActiveState((ushort)enabledState), request, inventory.Data!);
                 if (slotError != null)
                     return ApiResponse<VmStorageSlot>.Fail(slotError, kind: ApiErrorKind.InvalidState);
+
+                if (!isPhysical && driveType == "HardDisk" && (!isNew || request.VhdType == "Differencing"))
+                {
+                    if (!isNew && DiskAttachmentConflict.IsAttached(inventory.Data!, pathOrNumber, null))
+                        return ApiResponse<VmStorageSlot>.Fail(SR.Storage_DiskAlreadyAttached, kind: ApiErrorKind.InvalidState);
+                    if (await DiskAttachmentConflict.HasConflictAsync(inventory.Data!, isNew ? request.ParentPath! : pathOrNumber,
+                        isNew, null, path => ReadChain(FullPath(path))))
+                        return ApiResponse<VmStorageSlot>.Fail(SR.Storage_ParentAlreadyAttached, kind: ApiErrorKind.InvalidState);
+                }
 
                 if (isPhysical && driveType == "DvdDrive")
                 {
@@ -1027,7 +1036,7 @@ namespace ExHyperV.Services
 
         private static async Task<WmiCreationResult> CreateVhdAsync(
             string path, string vhdType, int sizeGb,
-            string sectorFormat, string blockSize, string parentPathStr)
+            string sectorFormat, string blockSize, string? parentPathStr)
         {
             try
             {
@@ -1255,7 +1264,8 @@ namespace ExHyperV.Services
             using var settings = WmiApi.GetVmSettings(vmObj);
             if (settings == null) return ApiResponse.Fail(Properties.Resources.Error_Vm_GetSettings, kind: ApiErrorKind.NotFound);
 
-            var selected = VmStorageRemoval.SelectDevice(vmId, token, await GetVmStorageItemsAsync(vmId));
+            var inventory = await GetVmStorageItemsAsync(vmId);
+            var selected = VmStorageRemoval.SelectDevice(vmId, token, inventory);
             if (!selected.HasData) return VmStorageRemoval.Failure(selected);
             var current = selected.Data;
             if (current.DriveType != driveType)
@@ -1264,6 +1274,12 @@ namespace ExHyperV.Services
                 return Invalid(SR.Storage_OpticalDriveIsoOnly);
             var condition = GetMediaModificationCondition(current, VmMapper.MapState(Convert.ToUInt16(vmObj["EnabledState"])));
             if (!condition.CanModify) return condition.ToResponse();
+            if (driveType == "HardDisk" && !string.IsNullOrWhiteSpace(newPath) &&
+                DiskAttachmentConflict.IsAttached(inventory.Data!, newPath, token))
+                return ApiResponse.Fail(SR.Storage_DiskAlreadyAttached, kind: ApiErrorKind.InvalidState);
+            if (driveType == "HardDisk" && !string.IsNullOrWhiteSpace(newPath) &&
+                await DiskAttachmentConflict.HasConflictAsync(inventory.Data!, newPath, false, token, path => ReadChain(FullPath(path))))
+                return ApiResponse.Fail(SR.Storage_ParentAlreadyAttached, kind: ApiErrorKind.InvalidState);
             var selection = current.Selection!;
             if (selection.Media.Length > 0)
             {
@@ -1296,7 +1312,7 @@ namespace ExHyperV.Services
         // ISO 镜像生成
 
         private static async Task<(bool Success, string Message)> CreateIsoFromDirectoryAsync(
-            string sourceDirectory, string targetIsoPath, string volumeLabel)
+            string sourceDirectory, string targetIsoPath, string? volumeLabel)
         {
             var sourceDirInfo = new DirectoryInfo(sourceDirectory);
             if (!sourceDirInfo.Exists) return (false, Properties.Resources.Error_Storage_SourceNoExist);

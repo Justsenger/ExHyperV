@@ -41,7 +41,7 @@ public sealed record VmDiskInspection(VmDiskAccessKind Kind, string Message, VmS
     public bool CanUpgradeVhdx { get; internal init; }
     /// <summary>是否允许导出独立磁盘。</summary>
     public bool CanExport { get; internal init; }
-    /// <summary>是否允许合并差分磁盘。</summary>
+    /// <summary>是否允许合并差异磁盘。</summary>
     public bool CanMerge { get; internal init; }
     /// <summary>是否允许更改父盘路径。</summary>
     public bool CanEditParentPath { get; internal init; }

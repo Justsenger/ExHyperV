@@ -221,6 +221,19 @@ public partial class VmQueryService
             && id != Guid.Empty;
     }
 
+    private static (long MiB, PerformanceSampleInfo Info) MapAssignedMemory(object? assigned, DateTimeOffset observed, PerformanceSampleInfo missing)
+    {
+        if (assigned == null) return (0, missing);
+        try
+        {
+            long mib = Convert.ToInt64(assigned);
+            return mib > 0
+                ? (mib, new(PerformanceSampleState.Valid, observed))
+                : (0, new(PerformanceSampleState.Unavailable, observed, SR.Query_AssignedMemoryNotPositive));
+        }
+        catch (Exception error) { return (0, new(PerformanceSampleState.Failed, observed, error.Message)); }
+    }
+
     internal static VmDynamicMemoryData MapRuntimeMemory(object? assigned, object? available,
         ushort state, bool? dynamicEnabled, DateTimeOffset observed, object? availableBuffer = null)
     {
@@ -250,8 +263,13 @@ public partial class VmQueryService
         }
         if (!VmMapper.IsActiveState(state))
         {
+            // 暂停（Suspended）态的来宾 CPU 已停止，但物理内存仍保持驻留，必须如实报告已分配容量；
+            // 来宾内部需求与平衡器计数在暂停期间无法刷新，保持不可用。
+            if (VmMapper.MapState(state) == VmState.Suspended)
+                (assignedMiB, assignedInfo) = MapAssignedMemory(assigned, observed, assignedInfo);
             return new()
             {
+                AssignedMiB = assignedInfo.IsValid ? assignedMiB : 0,
                 AssignedSample = assignedInfo,
                 AvailableSample = availableInfo,
                 AvailableBufferSample = bufferInfo,
@@ -263,17 +281,7 @@ public partial class VmQueryService
             };
         }
 
-        if (assigned != null)
-        {
-            try
-            {
-                assignedMiB = Convert.ToInt64(assigned);
-                assignedInfo = assignedMiB > 0
-                    ? new(PerformanceSampleState.Valid, observed)
-                    : new(PerformanceSampleState.Unavailable, observed, SR.Query_AssignedMemoryNotPositive);
-            }
-            catch (Exception error) { assignedInfo = new(PerformanceSampleState.Failed, observed, error.Message); }
-        }
+        (assignedMiB, assignedInfo) = MapAssignedMemory(assigned, observed, assignedInfo);
         if (dynamicEnabled == false)
         {
             availableInfo = new(PerformanceSampleState.NotApplicable, observed, SR.Query_DynamicMemoryNotEnabled);

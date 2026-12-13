@@ -1497,6 +1497,7 @@
   <data name="Memory_DynamicBoundsMustBePositive" xml:space="preserve">
     <value>动态内存最小值与最大值必须大于 0 MiB。</value>
   </data>
+  <data name="Memory_LiveMaximumDecrease" xml:space="preserve"><value>运行时只能调高最大内存。请先关机再调低。</value></data>
   <data name="Memory_DynamicMinimumExceedsMaximum" xml:space="preserve">
     <value>动态内存最小值不能大于最大值。</value>
   </data>
@@ -2550,10 +2551,10 @@
     <value>计数器缺失或超出有效范围。</value>
   </data>
   <data name="Query_DifferencingChainDepthUnavailable" xml:space="preserve">
-    <value>未能计算差分链深度。</value>
+    <value>未能计算差异链深度。</value>
   </data>
   <data name="Query_DifferencingParentPathReadFailed" xml:space="preserve">
-    <value>未能读取差分盘父路径。</value>
+    <value>未能读取差异盘父路径。</value>
   </data>
   <data name="Query_DiskAllocationTypeUnavailable" xml:space="preserve">
     <value>未取得虚拟磁盘分配类型。</value>
@@ -2650,6 +2651,9 @@
   </data>
   <data name="Query_GpuPerformance_AdapterGpu3d" xml:space="preserve">
     <value>单卡 GPU 三维引擎使用率</value>
+  </data>
+  <data name="Query_GpuPerformance_AdapterGpuNodes" xml:space="preserve">
+    <value>适配器各物理引擎占用率</value>
   </data>
   <data name="Query_GpuPerformance_AdapterGpuCompute" xml:space="preserve">
     <value>单卡计算引擎使用率</value>
@@ -3039,10 +3043,10 @@
     <value>未找到当前对象记录。</value>
   </data>
   <data name="Query_OpticalNoDifferencingChain" xml:space="preserve">
-    <value>光盘映像没有差分链。</value>
+    <value>光盘映像没有差异链。</value>
   </data>
   <data name="Query_OpticalNoDifferencingParent" xml:space="preserve">
-    <value>光盘映像没有差分父盘。</value>
+    <value>光盘映像没有差异父盘。</value>
   </data>
   <data name="Query_OpticalNoRootBaseDisk" xml:space="preserve">
     <value>光盘映像没有根基盘。</value>
@@ -3947,6 +3951,12 @@
   <data name="Storage_VirtualDiskFileRequired" xml:space="preserve">
     <value>请选择虚拟硬盘文件。</value>
   </data>
+  <data name="Storage_VhdBlockSizeInvalid" xml:space="preserve">
+    <value>VHD 请使用默认虚拟块大小。如需自定义，请使用动态扩展的 VHDX。</value>
+  </data>
+  <data name="Storage_VhdDefaultSectorOnly" xml:space="preserve">
+    <value>VHD 仅允许默认扇区格式。如需指定扇区格式，请使用 VHDX。</value>
+  </data>
   <data name="Storage_VirtualDiskFormatOptionsInvalid" xml:space="preserve">
     <value>虚拟磁盘类型、扇区格式或块大小无效。</value>
   </data>
@@ -4015,7 +4025,7 @@
     <value>压缩阶段仍在进行。</value>
   </data>
   <data name="Vhd_DifferencingParentUnconfirmed" xml:space="preserve">
-    <value>无法确认差分磁盘的父盘，父盘可能缺失或身份不匹配。</value>
+    <value>无法确认差异磁盘的父盘，父盘可能缺失或身份不匹配。</value>
   </data>
   <data name="Vhd_FullPathRequired" xml:space="preserve">
     <value>虚拟磁盘路径必须为完整路径。</value>
@@ -4782,4 +4792,105 @@
   <data name="Wmi_SubmittedJobIdMissing" xml:space="preserve">
     <value>{0} 已提交，但没有返回作业身份。</value>
   </data>
+  <data name="GpuEngine_Other" xml:space="preserve">
+    <value>其他</value>
+  </data>
+  <data name="GpuEngine_ThreeD" xml:space="preserve">
+    <value>3D 渲染</value>
+  </data>
+  <data name="GpuEngine_VideoDecode" xml:space="preserve">
+    <value>视频解码</value>
+  </data>
+  <data name="GpuEngine_VideoEncode" xml:space="preserve">
+    <value>视频编码</value>
+  </data>
+  <data name="GpuEngine_VideoProcessing" xml:space="preserve">
+    <value>视频处理</value>
+  </data>
+  <data name="GpuEngine_SceneAssembly" xml:space="preserve">
+    <value>场景组装</value>
+  </data>
+  <data name="GpuEngine_Copy" xml:space="preserve">
+    <value>数据复制</value>
+  </data>
+  <data name="GpuEngine_LegacyOverlay" xml:space="preserve">
+    <value>传统叠加层</value>
+  </data>
+  <data name="GpuEngine_Crypto" xml:space="preserve">
+    <value>加密处理</value>
+  </data>
+  <data name="GpuEngine_VideoCodec" xml:space="preserve">
+    <value>视频编解码</value>
+  </data>
+  <data name="GpuEngine_Compute" xml:space="preserve">
+    <value>通用计算</value>
+  </data>
+  <data name="GpuEngine_Priority3D" xml:space="preserve">
+    <value>高优先级 3D</value>
+  </data>
+  <data name="GpuEngine_PriorityCompute" xml:space="preserve">
+    <value>高优先级计算</value>
+  </data>
+  <data name="GpuEngine_Internal" xml:space="preserve">
+    <value>内部节点</value>
+  </data>
+  <data name="GpuEngine_Security" xml:space="preserve">
+    <value>安全处理</value>
+  </data>
+  <data name="GpuEngine_Transfer" xml:space="preserve">
+    <value>数据传输</value>
+  </data>
+  <data name="GpuEngine_Timer" xml:space="preserve">
+    <value>计时器</value>
+  </data>
+  <data name="GpuEngine_SecondAudio" xml:space="preserve">
+    <value>第二路 True Audio</value>
+  </data>
+  <data name="GpuEngine_Audio" xml:space="preserve">
+    <value>True Audio 音频</value>
+  </data>
+  <data name="GpuEngine_PriorityCodec" xml:space="preserve">
+    <value>高优先级视频编解码</value>
+  </data>
+  <data name="GpuEngine_Jpeg" xml:space="preserve">
+    <value>JPEG 图像</value>
+  </data>
+  <data name="GpuEngine_VideoScheduler" xml:space="preserve">
+    <value>视频调度</value>
+  </data>
+  <data name="GpuEngine_GdiRender" xml:space="preserve">
+    <value>GDI 绘制</value>
+  </data>
+  <data name="GpuEngine_Neural" xml:space="preserve">
+    <value>神经网络</value>
+  </data>
+  <data name="GpuEngine_Paging" xml:space="preserve">
+    <value>内存分页</value>
+  </data>
+  <data name="GpuEngine_Cuda" xml:space="preserve">
+    <value>CUDA 计算</value>
+  </data>
+  <data name="GpuEngine_Graphics" xml:space="preserve">
+    <value>图形处理</value>
+  </data>
+  <data name="GpuEngine_JpegDecode" xml:space="preserve">
+    <value>JPEG 解码</value>
+  </data>
+  <data name="GpuEngine_NvEnc" xml:space="preserve">
+    <value>NVENC 编码</value>
+  </data>
+  <data name="GpuEngine_Decryption" xml:space="preserve">
+    <value>解密</value>
+  </data>
+  <data name="GpuEngine_Rotator" xml:space="preserve">
+    <value>图像旋转</value>
+  </data>
+  <data name="GpuEngine_VideoEngine" xml:space="preserve">
+    <value>视频引擎</value>
+  </data>
+  <data name="GpuEngine_Unnamed" xml:space="preserve">
+    <value>引擎 {0}</value>
+  </data>
+  <data name="Storage_ParentAlreadyAttached" xml:space="preserve"><value>父盘和差异磁盘不能同时挂载到这台虚拟机。</value></data>
+  <data name="Storage_DiskAlreadyAttached" xml:space="preserve"><value>这块硬盘已挂载到当前虚拟机。</value></data>
 </root>

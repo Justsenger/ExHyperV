@@ -39,7 +39,7 @@ namespace ExHyperV.Services
                 return ApiResponse<string>.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             var result = await WmiApi.QueryFirstAsync(
                 $"SELECT ConfigurationDataRoot FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
-                obj => obj["ConfigurationDataRoot"]?.ToString(), WmiScope.HyperV);
+                obj => obj.Required<string>("ConfigurationDataRoot"), WmiScope.HyperV);
             return result.IsEmpty
                 ? ApiResponse<string>.Fail(Properties.Resources.Error_Net_VmNotFound, kind: ApiErrorKind.NotFound) : result;
         }

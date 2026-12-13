@@ -15,6 +15,15 @@ namespace ExHyperV.Models
         /// <values kind="format">设备类别文本，例如 Net、USB、Bluetooth、Media。</values>
         /// </fielddoc>
         public string ClassType { get; init; } = string.Empty;
+
+        // Media also covers non-audio devices. Only use the driver name to disambiguate that class.
+        internal static bool IsAudio(string classType, string name) => classType.Trim().ToUpperInvariant() switch
+        {
+            "SOUND" or "AUDIOENDPOINT" => true,
+            "MEDIA" => name.Contains("audio", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("音频", StringComparison.Ordinal),
+            _ => false
+        };
     }
 
     /// <summary>具有 DDA 位置路径的 PCIe 设备及其当前归属。</summary>

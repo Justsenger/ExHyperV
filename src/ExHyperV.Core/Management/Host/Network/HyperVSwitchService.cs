@@ -1496,7 +1496,7 @@ namespace ExHyperV.Services
                     {
                         using var peer = new ManagementObject(scope, new ManagementPath(peerPath), null);
                         var ports = await WmiApi.QueryRelatedAsync(peer, "Msvm_InternalEthernetPort",
-                            p => Guid.Parse(p["DeviceID"].ToString()!.Replace("Microsoft:", "", StringComparison.OrdinalIgnoreCase)),
+                            p => Guid.Parse(p.Required<string>("DeviceID").Replace("Microsoft:", "", StringComparison.OrdinalIgnoreCase)),
                             "Msvm_EthernetDeviceSAPImplementation");
                         if (attempt + 1 < maxAttempts && IsWbemNotFound(ports))
                         {

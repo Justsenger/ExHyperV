@@ -160,17 +160,18 @@ public static partial class VmNetworkService
                 {
                     values["SecondaryVlanId"] = pMode == 3 ? (ushort)0 : Id(target.PvlanSecondaryId == 0 ? 101 : target.PvlanSecondaryId);
                     if (pMode != 3) values["SecondaryVlanIdArray"] = null;
-                    else if (!selection.Contains(nameof(VmNetworkAdapter.PvlanSecondaryIds))
-                        && (role || raw.GetValueOrDefault("SecondaryVlanIdArray") is not ushort[] { Length: > 0 }))
-                        values["SecondaryVlanIdArray"] = new[] { primary };
                 }
-                if (pMode == 3 && selection.Contains(nameof(VmNetworkAdapter.PvlanSecondaryIds)))
+                if (pMode == 3)
                 {
-                    if (target.PvlanSecondaryIds.Count == 0)
+                    bool listSelected = selection.Contains(nameof(VmNetworkAdapter.PvlanSecondaryIds));
+                    if ((!listSelected && (current.VlanMode != VlanOperationMode.Private || current.PvlanMode != PvlanMode.Promiscuous)) ||
+                        target.PvlanSecondaryIds is not { Count: > 0 })
                         throw new ArgumentException(SR.Network_PromiscuousSecondaryVlanRequired);
+                    if (target.PvlanSecondaryIds.Any(id => id is < 1 or > 4094))
+                        throw new ArgumentException(SR.Network_VlanIdOutOfRange);
                     if (target.PvlanSecondaryIds.Contains(primary))
                         throw new ArgumentException(SR.Network_SecondaryVlanIncludesPrimary);
-                    values["SecondaryVlanIdArray"] = target.PvlanSecondaryIds.Select(Id).ToArray();
+                    if (listSelected) values["SecondaryVlanIdArray"] = target.PvlanSecondaryIds.Select(Id).ToArray();
                 }
                 break;
             default: throw new ArgumentException(SR.Network_VlanModeInvalid);

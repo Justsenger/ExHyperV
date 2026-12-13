@@ -38,17 +38,17 @@ public sealed record VmStorageAddRequest
     public bool IsPhysical { get; init; }
     /// <summary>是否先创建新 VHD 或 ISO；物理设备来源不创建新介质。</summary>
     public bool IsNew { get; init; }
-    /// <summary>新虚拟磁盘类型，默认 Dynamic；差分磁盘使用 Differencing。</summary>
+    /// <summary>新虚拟磁盘类型，默认 Dynamic；差异磁盘使用 Differencing。</summary>
     public string VhdType { get; init; } = "Dynamic";
-    /// <summary>新建差分磁盘的父磁盘路径；其他模式可为 null。</summary>
+    /// <summary>新建差异磁盘的父磁盘路径；其他模式可为 null。</summary>
     public string? ParentPath { get; init; }
     /// <summary>制作 ISO 时的源目录；非新建光盘模式可为 null。</summary>
     public string? IsoSourcePath { get; init; }
     /// <summary>新建 ISO 的输出文件路径；其他模式可为 null。</summary>
     public string? IsoOutputPath { get; init; }
-    /// <summary>新建非差分虚拟磁盘的容量，单位为 GiB（1024³ 字节）；其余来源必须为 null。</summary>
+    /// <summary>新建非差异虚拟磁盘的容量，单位为 GiB（1024³ 字节）；其余来源必须为 null。</summary>
     public int? SizeGiB { get; init; }
-    /// <summary>新虚拟磁盘扇区格式：Default、512n、512e 或 4kn；非新建虚拟磁盘仅允许 Default。</summary>
+    /// <summary>新建 VHDX 可选 Default、512n、512e 或 4kn。VHD 和非新建虚拟磁盘仅允许 Default。</summary>
     public string SectorFormat { get; init; } = "Default";
     /// <summary>新虚拟磁盘的块大小，单位为字节；null 使用后端默认值，指定时必须大于零。</summary>
     public uint? BlockSizeBytes { get; init; }
@@ -156,6 +156,8 @@ public static partial class VmStorageService
     public static string? GetAddSlotError(int generation, bool isRunning, VmStorageAddRequest request,
         IEnumerable<VmStorageAttachment> items)
     {
+        if (request.VhdType == "Differencing" && items.Any(item => IsParentAttachment(request, item)))
+            return SR.Storage_ParentAlreadyAttached;
         if (isRunning && (request.ControllerType == "IDE" || generation == 1 && request.DriveType == "DvdDrive"))
             return request.DriveType == "DvdDrive" ? Properties.Resources.Error_Storage_Gen1Dvd : Properties.Resources.Error_Storage_IdeHotAdd;
         if (items.Any(item => item.ControllerType == request.ControllerType && item.ControllerNumber == request.ControllerNumber
@@ -167,6 +169,10 @@ public static partial class VmStorageService
             return Properties.Resources.Error_Storage_NoSlots;
         return null;
     }
+
+    private static bool IsParentAttachment(VmStorageAddRequest request, VmStorageAttachment item) =>
+        item.DriveType == "HardDisk" && item.DiskType == "Virtual" &&
+        string.Equals(item.PathOrDiskNumber, request.ParentPath, StringComparison.OrdinalIgnoreCase);
 
     // Mirrors the existing wizard's error order. The only preparation side effect is
     // creating a requested ISO output directory, previously done by the desktop.
@@ -248,6 +254,12 @@ public static partial class VmStorageService
             if (request.VhdType is not ("Dynamic" or "Fixed" or "Differencing")
                 || request.SectorFormat is not ("Default" or "512n" or "512e" or "4kn") || request.BlockSizeBytes == 0)
                 return Invalid(SR.Storage_VirtualDiskFormatOptionsInvalid);
+            if (request.PathOrNumber?.Trim().EndsWith(".vhd", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                if (request.SectorFormat != "Default") return Invalid(SR.Storage_VhdDefaultSectorOnly);
+                if (request.BlockSizeBytes is uint block && (request.VhdType == "Fixed" || block != 2 * 1024 * 1024))
+                    return Invalid(SR.Storage_VhdBlockSizeInvalid);
+            }
             if (request.VhdType == "Differencing")
             {
                 if (request.SizeGiB != null || string.IsNullOrWhiteSpace(request.ParentPath))

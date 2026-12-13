@@ -209,7 +209,7 @@ namespace ExHyperV.Services
                     if (string.IsNullOrEmpty(name)) name = registryCpu;
                     double speedGHz = 0;
                     if (obj["MaxClockSpeed"] != null &&
-                        double.TryParse(obj["MaxClockSpeed"].ToString(),
+                        double.TryParse(obj["MaxClockSpeed"]?.ToString(),
                             System.Globalization.NumberStyles.Any,
                             System.Globalization.CultureInfo.InvariantCulture, out double mhz))
                         speedGHz = Math.Round(mhz / 1000, 2);
@@ -248,7 +248,7 @@ namespace ExHyperV.Services
                 foreach (ManagementObject obj in searcher.Get())
                 {
                     if (obj["Capacity"] != null &&
-                        double.TryParse(obj["Capacity"].ToString(),
+                        double.TryParse(obj["Capacity"]?.ToString(),
                             System.Globalization.NumberStyles.Any,
                             System.Globalization.CultureInfo.InvariantCulture, out double cap))
                         totalGb += cap / (1024 * 1024 * 1024);
@@ -314,7 +314,7 @@ namespace ExHyperV.Services
                 foreach (ManagementObject obj in searcher.Get())
                 {
                     if (obj["Capacity"] == null ||
-                        !ulong.TryParse(obj["Capacity"].ToString(),
+                        !ulong.TryParse(obj["Capacity"]?.ToString(),
                             System.Globalization.NumberStyles.Any,
                             System.Globalization.CultureInfo.InvariantCulture, out ulong cap) ||
                         cap == 0)

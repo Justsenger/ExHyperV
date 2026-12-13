@@ -145,7 +145,7 @@ internal static class BcdStoreClient
             bool submitted = false;
             try
             {
-                using var input = current.GetMethodParameters("SetIntegerElement");
+                using var input = current.GetRequiredMethodParameters("SetIntegerElement");
                 input["Type"] = element;
                 input["Integer"] = value;
                 submitted = true;
@@ -161,7 +161,7 @@ internal static class BcdStoreClient
 
     private static ManagementBaseObject Invoke(ManagementObject target, string method, params (string Name, object Value)[] values)
     {
-        using var input = target.GetMethodParameters(method);
+        using var input = target.GetRequiredMethodParameters(method);
         foreach (var (name, value) in values) input[name] = value;
         ManagementBaseObject? output = target.InvokeMethod(method, input, null);
         try { RequireSuccess(output?["ReturnValue"], method); return output!; }

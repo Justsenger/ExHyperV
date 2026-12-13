@@ -84,22 +84,28 @@ public sealed class NetworkPolicyTests
         => Assert.IsFalse(VmNetworkPolicyDraft.TryParseVlanList(text, out _));
 
     [TestMethod]
-    public void PromiscuousUsesPrimaryOnlyInDraftAndPreservesExistingSecondaryArray()
+    public void PromiscuousRequiresSecondaryListAndChecksPreservedArray()
     {
         var saved = new VmNetworkAdapter { VlanMode = VlanOperationMode.Private, PvlanMode = PvlanMode.Isolated, PvlanPrimaryId = 100, PvlanSecondaryId = 101 };
         var draft = new VmNetworkPolicyDraft(saved);
         draft.Values.PvlanMode = PvlanMode.Promiscuous;
+        Assert.AreEqual("Net_SecondaryListRequired", draft.PrepareVlan());
+        draft.SecondaryVlans = "99-101";
+        Assert.AreEqual("Net_SecondaryListOverlap", draft.PrepareVlan());
+        draft.SecondaryVlans = "101-103";
         Assert.IsNull(draft.PrepareVlan());
-        CollectionAssert.AreEqual(new[] { nameof(saved.PvlanMode) }, draft.VlanChanges());
+        CollectionAssert.AreEqual(new[] { nameof(saved.PvlanMode), nameof(saved.PvlanSecondaryIds) }, draft.VlanChanges());
         var raw = VlanFeature();
         raw["OperationMode"] = 3u;
         raw["PvlanMode"] = 1u;
         raw["SecondaryVlanIdArray"] = null;
         var writes = Writes(draft.Values, raw, draft.VlanChanges().ToArray());
-        CollectionAssert.AreEqual(new ushort[] { 100 }, (ushort[])writes["SecondaryVlanIdArray"]!);
+        CollectionAssert.AreEqual(new ushort[] { 101, 102, 103 }, (ushort[])writes["SecondaryVlanIdArray"]!);
         Assert.AreEqual((ushort)0, writes["SecondaryVlanId"]);
         raw["PvlanMode"] = 3u;
         raw["SecondaryVlanIdArray"] = new ushort[] { 101, 102, 103 };
+        draft.Values.PvlanPrimaryId = 102;
+        Assert.Throws<ArgumentException>(() => Writes(draft.Values, raw, nameof(saved.PvlanPrimaryId)));
         draft.Values.PvlanPrimaryId = 200;
         Assert.IsFalse(Writes(draft.Values, raw, nameof(saved.PvlanPrimaryId)).ContainsKey("SecondaryVlanIdArray"));
     }

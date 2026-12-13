@@ -153,7 +153,7 @@ public static class VmCheckpointService
     /// <param name="targetNode">来自该虚拟机的历史节点，执行前重新核对身份和当前磁盘关系。</param>
     /// <returns>挂接结果，失败可能发生在部分文件和配置变更之后。</returns>
     /// <remarks>
-    /// <para>只处理节点 VhdPath 指定的一个磁盘，不挂接该快照的全部磁盘。流程可能将 .avhdx 改名为 _renamed.vhdx，再创建同目录 _historical_disk_tmp.vhdx 差分盘并挂到 SCSI。卸载时移除临时盘并恢复文件名。当前运行磁盘父链上的节点不能这样挂接。</para>
+    /// <para>只处理节点 VhdPath 指定的一个磁盘，不挂接该快照的全部磁盘。流程可能将 .avhdx 改名为 _renamed.vhdx，再创建同目录 _historical_disk_tmp.vhdx 差异盘并挂到 SCSI。卸载时移除临时盘并恢复文件名。当前运行磁盘父链上的节点不能这样挂接。</para>
     /// <para>临时盘或改名目标已存在时返回冲突并保留文件，不凭固定文件名认定旧文件属于本次操作。创建结果尚未确认时保留现场，失败清理只删除本次已确认创建的临时盘。</para>
     /// </remarks>
     /// <editentry label="临时挂接历史磁盘" category="快照"/>
@@ -281,8 +281,8 @@ public static class VmCheckpointService
                     InstanceId = obj["InstanceID"]?.ToString() ?? "",
                     VmId = vm.Guid!,
                     Name = obj["ElementName"]?.ToString() ?? "",
-                    CreatedDate = obj["CreationTime"] != null
-                        ? ManagementDateTimeConverter.ToDateTime(obj["CreationTime"].ToString())
+                    CreatedDate = obj["CreationTime"]?.ToString() is string creationTime
+                        ? ManagementDateTimeConverter.ToDateTime(creationTime)
                         : DateTime.MinValue,
                     ParentInstanceId = ExtractInstanceId(obj["Parent"]?.ToString()),
                     VirtualSystemType = obj["VirtualSystemType"]?.ToString() ?? "",
@@ -397,7 +397,7 @@ public static class VmCheckpointService
         {
             var vmGuidResponse = await WmiApi.QueryFirstAsync(
                 $"SELECT Name FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}",
-                obj => obj["Name"]?.ToString());
+                obj => obj.Required<string>("Name"));
             string vmGuid = RequireData(vmGuidResponse);
             var diskPaths = await GetVmScsiDiskPathsAsync(vmGuid);
 

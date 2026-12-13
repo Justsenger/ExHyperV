@@ -221,7 +221,7 @@ namespace ExHyperV.Services
             {
                 if (HyperVSchedulerService.GetSchedulerType() != HyperVSchedulerType.Root) return;
                 var vm = await WmiApi.QueryFirstAsync($"SELECT Name FROM Msvm_ComputerSystem WHERE {predicate}",
-                    obj => Guid.Parse(obj["Name"].ToString()!));
+                    obj => Guid.Parse(obj.Required<string>("Name")));
                 if (!vm.HasData) return;
                 var result = await CpuAffinityService.ApplySavedAffinityAfterStartAsync(vm.Data).ConfigureAwait(false);
                 if (result is CpuAffinityService.StartupApplyStatus.Exhausted or CpuAffinityService.StartupApplyStatus.InvalidConfiguration

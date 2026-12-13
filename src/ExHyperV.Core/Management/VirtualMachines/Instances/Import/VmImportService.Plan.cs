@@ -134,7 +134,7 @@ public static partial class VmImportService
     {
         using var service = (imageService ? WmiApi.GetImageManagementService() : WmiApi.GetVirtualSystemManagementService())
             ?? throw new InvalidOperationException(SR.VmImport_OperationServiceNotFound);
-        using var input = service.GetMethodParameters(method);
+        using var input = service.GetRequiredMethodParameters(method);
         configure(input);
         string? jobPath = null;
         uint returnCode = 0;
@@ -201,7 +201,7 @@ public static partial class VmImportService
         if (new ManagementPath(plannedPath).ClassName != "Msvm_PlannedComputerSystem")
             throw new ArgumentException(nameof(plannedPath));
         using var service = WmiApi.GetVirtualSystemManagementService();
-        using var input = service.GetMethodParameters("ValidatePlannedSystem");
+        using var input = service.GetRequiredMethodParameters("ValidatePlannedSystem");
         input["PlannedSystem"] = plannedPath;
         string? jobPath = null;
         uint result = 0;
@@ -237,7 +237,7 @@ public static partial class VmImportService
             throw new InvalidOperationException(jobCompletion?.Error ?? "ValidatePlannedSystem failed.");
         using var job = new ManagementObject(jobPath!);
         using var errorInput = job.GetMethodParameters("GetErrorEx");
-        using var errors = job.InvokeMethod("GetErrorEx", errorInput, null);
+        using var errors = job.InvokeMethod("GetErrorEx", errorInput, null) ?? throw new InvalidDataException("GetErrorEx");
         if (Convert.ToUInt32(errors["ReturnValue"]) != 0) throw new InvalidOperationException("GetErrorEx");
         return errors["Errors"] as string[] ?? [];
     }, cancellationToken);

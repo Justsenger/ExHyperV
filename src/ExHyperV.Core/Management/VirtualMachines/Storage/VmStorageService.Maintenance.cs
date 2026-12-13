@@ -319,7 +319,7 @@ public static partial class VmStorageService
     /// <param name="drive">存储查询返回的挂接记录，使用原始选择令牌核验身份。</param>
     /// <param name="newParentPath">候选父盘的完整路径。</param>
     /// <param name="ignoreIdMismatch">是否明确允许候选父盘标识不匹配。</param>
-    /// <returns>差分盘父路径重连结果。</returns>
+    /// <returns>差异盘父路径重连结果。</returns>
     public static Task<ApiResponse> ReconnectParentDiskAsync(Guid vmId, VmStorageAttachment drive, string newParentPath, bool ignoreIdMismatch)
     {
         if (!Path.IsPathFullyQualified(newParentPath ?? "")) return Task.FromResult(Invalid(SR.Storage_FullParentDiskPathRequired));
@@ -350,7 +350,7 @@ public static partial class VmStorageService
         }, includeChain: true, replacement: newParentPath, ignoreMismatch: ignoreIdMismatch);
     }
 
-    /// <summary>将验证后的整条差分链导出为独立动态磁盘。保留原挂接和原链。</summary>
+    /// <summary>将验证后的整条差异链导出为独立动态磁盘。保留原挂接和原链。</summary>
     /// <param name="vmId">目标虚拟机的稳定 GUID。</param>
     /// <param name="drive">存储查询返回的挂接记录，使用原始选择令牌核验身份。</param>
     /// <param name="destinationPath">导出的独立磁盘文件路径。</param>

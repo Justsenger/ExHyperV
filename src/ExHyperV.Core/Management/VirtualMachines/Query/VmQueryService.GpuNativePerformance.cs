@@ -259,7 +259,7 @@ namespace ExHyperV.Services
                     existing.HasEngineInstance = true;
                     adapters[device] = existing;
                 }
-                if (kind == GpuEngineCategory.Unknown) return;
+                if (kind == GpuEngineCategory.Unknown && device == null) return;
                 state.MeasuredCount++;
                 Span<char> buffer = stackalloc char[256];
                 var key = _gpuOccurrences.Key(name, tick, buffer);
@@ -297,7 +297,7 @@ namespace ExHyperV.Services
             ref Dictionary<((uint High, uint Low) Luid, int Engine, GpuEngineCategory Kind), (string? Device, double Sum)>? buckets,
             (uint High, uint Low) luid, int engineIndex, GpuEngineCategory kind, string? device, double value)
         {
-            if (kind == GpuEngineCategory.Unknown || !double.IsFinite(value) || value < 0) return;
+            if (engineIndex < 0 || !double.IsFinite(value) || value < 0) return;
             buckets ??= new();
             var bucketKey = (luid, engineIndex, kind);
             var existing = buckets.GetValueOrDefault(bucketKey);
@@ -318,6 +318,8 @@ namespace ExHyperV.Services
                 if (adapters != null && entry.Device != null)
                 {
                     var ad = adapters.GetValueOrDefault(entry.Device);
+                    var nodes = ad.NodePercentages ??= new();
+                    nodes[key.Engine] = Math.Min(100, nodes.GetValueOrDefault(key.Engine) + clamped);
                     AddLoad(ref ad, key.Kind, clamped);
                     adapters[entry.Device] = ad;
                 }

@@ -278,9 +278,28 @@ internal static class GpuWorkflowChecks
         var rejected = await new GpuDeploymentSession(changed).StartAsync();
         check(rejected.State == GpuDeploymentState.Failed && changed.Calls.Count == 0, "Changed VM identity is rejected before any action");
 
+        var single = new Backend { IncludeEfiPartition = true };
+        var singleUpdate = new GpuDeploymentSession(single, GpuDeploymentMode.UpdateDrivers);
+        var progress = new List<GpuDeploymentSnapshot>();
+        single.WindowsPause = () =>
+        {
+            check(singleUpdate.GetStatus().Steps.Last().Name == R.Task_Gpu_Driver,
+                "The installation title is published before Windows sync emits its first log");
+            return Task.CompletedTask;
+        };
+        var singleResult = await singleUpdate.StartAsync(progress.Add);
+        check(singleResult.State == GpuDeploymentState.Completed
+            && progress.Any(s => s.Steps.Last().Name == R.Task_Gpu_DetectPartition
+                && s.Steps.Last().Status == GpuDeploymentStepStatus.Running)
+            && progress.All(s => s.Steps.Last().Name != R.Task_Gpu_SelectPartition && s.PendingDecision == null),
+            "Driver-only update detects the sole Windows partition without prompting for selection");
+
         var update = new Backend { FailDrivers = true, MultiplePartitions = true };
         var updateSession = new GpuDeploymentSession(update, GpuDeploymentMode.UpdateDrivers);
         var updating = await updateSession.StartAsync();
+        check(updating.PendingDecision?.Kind == GpuDecisionKind.SelectPartition
+            && updating.Steps.Last().Name == R.Task_Gpu_SelectPartition,
+            "Multiple systems show the selection title while waiting for input");
         await updateSession.SubmitDecisionAsync(new GpuPartitionSelection(updating.PendingDecision!.Id, updating.PendingDecision.Partitions[0].Id));
         check(updating.Steps.Select(s => s.Type).SequenceEqual([GpuDeploymentStepKind.PowerCheck, GpuDeploymentStepKind.Driver])
             && !update.Calls.Contains("Assign") && update.Removed.Count == 0, "Driver-only update neither adds nor rolls back an existing GPU");

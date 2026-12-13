@@ -56,7 +56,7 @@ public partial class CheckpointNode
         internal set => _isHistoricalDiskMounted = value;
     }
 
-    /// <summary>临时差分盘路径，卸载时摘除并删除。</summary>
+    /// <summary>临时差异盘路径，卸载时摘除并删除。</summary>
     internal string HistoricalDiskTempPath { get; set; } = string.Empty;
 
     /// <summary>父盘改名后的路径（_renamed.vhdx），卸载时改回 .avhdx。</summary>

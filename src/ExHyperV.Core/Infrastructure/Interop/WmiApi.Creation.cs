@@ -47,7 +47,7 @@ internal static partial class WmiApi
                     return new WmiCreationResult(ApiResponse.Fail($"WMI object not found: {wql}"), [], false);
 
                 using var input = target.GetMethodParameters(methodName);
-                setParams?.Invoke(input);
+                if (setParams != null) setParams(input ?? throw new InvalidDataException($"Missing WMI input parameters: {methodName}"));
                 cancellationToken.ThrowIfCancellationRequested();
                 submitted = true;
                 using var output = target.InvokeMethod(methodName, input, null);
