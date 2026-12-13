@@ -16,6 +16,12 @@ internal sealed class LocalConsoleBackend : IConsoleBackend
         remove => ConsoleExtensionCatalog.Local.Changed -= value;
     }
 
+    public event Action<Guid>? AppCatalogUpdated
+    {
+        add => LocalConsoleAppCatalog.CatalogUpdated += value;
+        remove => LocalConsoleAppCatalog.CatalogUpdated -= value;
+    }
+
     public ConsoleExtensionSnapshot InspectExtension(Guid vmId) => ConsoleExtensionCatalog.Local.Inspect(vmId);
 
     public Task<ConsoleExtensionSnapshot> InspectExtensionForConnectionAsync(Guid vmId, CancellationToken token) =>
@@ -39,6 +45,9 @@ internal sealed class LocalConsoleBackend : IConsoleBackend
 
     public bool TryGetCachedApps(Guid vmId, string account, string password, out IReadOnlyList<ConsoleGuestApp> apps) =>
         LocalConsoleAppCatalog.TryGetCached(vmId, account, password, out apps);
+
+    public bool TryGetAnyCachedAppsForVm(Guid vmId, out IReadOnlyList<ConsoleGuestApp> apps) =>
+        LocalConsoleAppCatalog.TryGetAnyCachedForVm(vmId, out apps);
 
     public bool IsAppGuestConfigured(Guid vmId) =>
         LocalConsoleAppCatalog.IsGuestConfigured(vmId);

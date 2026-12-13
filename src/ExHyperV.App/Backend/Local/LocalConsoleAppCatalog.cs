@@ -15,6 +15,7 @@ internal static partial class LocalConsoleAppCatalog
     private static readonly Dictionary<Guid, CachedCatalog> catalogCache = new();
     private static readonly Dictionary<Guid, InFlightRead> inFlightReads = new();
     private static readonly HashSet<Guid> configuredVms = [];
+    internal static event Action<Guid>? CatalogUpdated;
 
     private sealed class PooledSession(byte[] fingerprint, HvDirectSession session, Timer idleTimer)
     {
@@ -76,6 +77,20 @@ internal static partial class LocalConsoleAppCatalog
     internal static bool IsGuestConfigured(Guid vmId)
     {
         lock (poolGate) return configuredVms.Contains(vmId);
+    }
+
+    internal static bool TryGetAnyCachedForVm(Guid vmId, out IReadOnlyList<ConsoleGuestApp> apps)
+    {
+        lock (poolGate)
+        {
+            if (catalogCache.TryGetValue(vmId, out var entry) && entry.Apps.Count > 0)
+            {
+                apps = entry.Apps;
+                return true;
+            }
+        }
+        apps = [];
+        return false;
     }
 
     internal static bool TryGetCached(Guid vmId, string account, string password, out IReadOnlyList<ConsoleGuestApp> apps)
@@ -229,6 +244,7 @@ internal static partial class LocalConsoleAppCatalog
                 {
                     catalogCache[vmId] = new CachedCatalog(fingerprint, result, Environment.TickCount64);
                 }
+                try { CatalogUpdated?.Invoke(vmId); } catch { }
                 return result;
             }
             catch (OperationCanceledException)

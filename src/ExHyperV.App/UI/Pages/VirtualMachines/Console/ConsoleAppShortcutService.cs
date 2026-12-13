@@ -35,6 +35,8 @@ internal static unsafe class ConsoleAppShortcutService
     private static readonly Guid IidShellLinkW = new("000214F9-0000-0000-C000-000000000046");
     private static readonly Guid IidPersistFile = new("0000010B-0000-0000-C000-000000000046");
     private static readonly Guid IidPropertyStore = new("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+    private static readonly Guid ClsidTaskbarList = new("56FDF344-FD6D-11D0-958A-006097C9A090");
+    private static readonly Guid IidTaskbarList = new("56FDF342-FD6D-11D0-958A-006097C9A090");
     private static readonly Guid IidDxgiDevice = new("54EC77FA-1377-44E6-8C32-88FD5F44C84C");
     private static readonly Guid IidD2D1DeviceContext5 = new("7836D248-68CC-4DF6-B9E8-DE991BF62EB7");
     private static readonly Guid FmtIdAppUserModel = new("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
@@ -213,19 +215,25 @@ internal static unsafe class ConsoleAppShortcutService
         !id.Contains("..", StringComparison.Ordinal) &&
         !id.Any(c => !char.IsLetterOrDigit(c) && !" .-_!{}()\\+".Contains(c));
 
-    internal static RailAppIdentity BuildIdentity(Guid vmId, ConsoleGuestApp app) =>
-        new(
+    internal static RailAppIdentity BuildIdentity(Guid vmId, ConsoleGuestApp app)
+    {
+        string iconPath = EnsureIconFile(vmId, app);
+        return new(
             BuildAppUserModelId(vmId, app.Id),
             BuildRelaunchCommand(vmId, app.Id, app.Name),
             app.Name,
-            EnsureIconFile(vmId, app));
+            IsAppSpecificIconPath(iconPath) ? iconPath : null);
+    }
 
-    internal static RailAppIdentity BuildIdentity(Guid vmId, string appId, string? displayName) =>
-        new(
+    internal static RailAppIdentity BuildIdentity(Guid vmId, string appId, string? displayName)
+    {
+        string iconPath = ResolveExistingOrFallbackIconFile(vmId, appId);
+        return new(
             BuildAppUserModelId(vmId, appId),
             BuildRelaunchCommand(vmId, appId, displayName),
             displayName,
-            ResolveExistingOrFallbackIconFile(vmId, appId));
+            IsAppSpecificIconPath(iconPath) ? iconPath : null);
+    }
 
     internal static RailAppIdentity BuildConsoleIdentity(
         Guid vmId,
@@ -405,6 +413,61 @@ internal static unsafe class ConsoleAppShortcutService
         {
             Marshal.Release(store);
         }
+    }
+
+    internal static bool IsAppSpecificIconPath(string? iconPath)
+    {
+        if (string.IsNullOrWhiteSpace(iconPath) || !File.Exists(iconPath))
+            return false;
+        string fallback = ResolveFallbackAppIconFile();
+        if (!string.IsNullOrWhiteSpace(fallback) &&
+            string.Equals(iconPath, fallback, StringComparison.OrdinalIgnoreCase))
+            return false;
+        string? processPath = Environment.ProcessPath;
+        if (!string.IsNullOrWhiteSpace(processPath) &&
+            string.Equals(iconPath, processPath, StringComparison.OrdinalIgnoreCase))
+            return false;
+        return true;
+    }
+
+    internal static (nint BigIcon, nint SmallIcon) LoadWindowIcons(string? iconPath)
+    {
+        if (!IsAppSpecificIconPath(iconPath))
+            return (0, 0);
+        const uint imageIcon = 1;
+        const uint lrLoadFromFile = 0x0010;
+        nint big = LoadImageW(0, iconPath!, imageIcon, 48, 48, lrLoadFromFile);
+        nint small = LoadImageW(0, iconPath!, imageIcon, 16, 16, lrLoadFromFile);
+        return (big, small);
+    }
+
+    internal static void RefreshWindowTaskbarButton(nint hwnd, bool activate)
+    {
+        if (hwnd == 0) return;
+        try
+        {
+            Guid clsid = ClsidTaskbarList;
+            Guid iid = IidTaskbarList;
+            if (CoCreateInstance(ref clsid, 0, ClsCtxInprocServer, ref iid, out nint taskbar) != 0 || taskbar == 0)
+                return;
+            try
+            {
+                nint* vtbl = *(nint**)taskbar;
+                var hrInit = (delegate* unmanaged[Stdcall]<nint, int>)vtbl[3];
+                var addTab = (delegate* unmanaged[Stdcall]<nint, nint, int>)vtbl[4];
+                var deleteTab = (delegate* unmanaged[Stdcall]<nint, nint, int>)vtbl[5];
+                var activateTab = (delegate* unmanaged[Stdcall]<nint, nint, int>)vtbl[6];
+                if (hrInit(taskbar) != 0) return;
+                deleteTab(taskbar, hwnd);
+                addTab(taskbar, hwnd);
+                if (activate) activateTab(taskbar, hwnd);
+            }
+            finally
+            {
+                Marshal.Release(taskbar);
+            }
+        }
+        catch { }
     }
 
     internal static void ClearWindowTaskbarIdentity(nint hwnd)
@@ -1058,6 +1121,9 @@ internal static unsafe class ConsoleAppShortcutService
         nint dxgiDevice,
         ref D2D1CreationProperties creationProperties,
         out nint d2dDevice);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern nint LoadImageW(nint hInst, string name, uint type, int cx, int cy, uint fuLoad);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("shlwapi.dll", ExactSpelling = true)]
     private static extern nint SHCreateMemStream(byte* pInit, uint cbInit);

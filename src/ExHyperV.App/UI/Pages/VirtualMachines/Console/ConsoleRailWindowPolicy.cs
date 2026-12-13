@@ -1,10 +1,13 @@
+using ExHyperV.App.Backend;
+
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
 internal static class ConsoleRailWindowPolicy
 {
-    private const uint Popup = 0x80000000, Caption = 0x00C00000, Child = 0x40000000;
+    private const uint Popup = 0x80000000, Caption = 0x00C00000, Child = 0x40000000, ThickFrame = 0x00040000;
     private const uint Topmost = 0x00000008, ToolWindow = 0x00000080, Layered = 0x00080000;
-    private const uint AppWindow = 0x00040000;
+    private const uint Transparent = 0x00000020, AppWindow = 0x00040000, NoActivate = 0x08000000;
+    private const uint SwHide = 0, SwShowMinimized = 2, SwShowMaximized = 3;
 
     // Win32 combo boxes can publish the drop-down list as a WS_CHILD with
     // its own topmost tool surface. Its shadow is a separate layered popup.
@@ -22,6 +25,146 @@ internal static class ConsoleRailWindowPolicy
                (extendedStyle & (required | AppWindow)) == required &&
                x == 0 && y == 0 && width == desktopWidth && width > 0 &&
                height > 0 && height <= desktopHeight / 2;
+    }
+
+    // HiDef RAIL crops each window surface to DWMWA_EXTENDED_FRAME_BOUNDS, omitting
+    // Windows 10/11's ~7 DIP invisible outer resize border. Attach an invisible hollow
+    // resize halo around resizable non-maximized top-level windows so grabbing edges
+    // and corners feels identical to native host windows.
+    internal static bool ShouldUseResizeHalo(
+        uint ownerWindowId, uint style, uint extendedStyle, uint showState,
+        int x, int y, int width, int height, int desktopWidth, int desktopHeight)
+    {
+        if (ownerWindowId != 0) return false;
+        if (showState is SwHide or SwShowMinimized or SwShowMaximized) return false;
+        if ((style & ThickFrame) == 0 || (style & Child) != 0) return false;
+        if ((extendedStyle & (ToolWindow | NoActivate | Transparent)) != 0) return false;
+        if (width <= 0 || height <= 0) return false;
+        if (desktopWidth > 0 && desktopHeight > 0 &&
+            x <= 0 && y <= 0 && width >= desktopWidth && height >= desktopHeight)
+            return false;
+        return true;
+    }
+
+    internal static (int Side, int Top) ComputeResizeHaloMargins(uint dpi)
+    {
+        double scale = Math.Max(96u, dpi) / 96.0;
+        int side = Math.Clamp((int)Math.Round(7.0 * scale, MidpointRounding.AwayFromZero), 7, 16);
+        int top = Math.Clamp((int)Math.Round(5.0 * scale, MidpointRounding.AwayFromZero), 5, 12);
+        return (side, top);
+    }
+
+    internal static (int GuestX, int GuestY) MapHaloPointToGuest(
+        int screenX, int screenY, int winX, int winY, int winW, int winH)
+    {
+        int maxX = winX + Math.Max(1, winW) - 1;
+        int maxY = winY + Math.Max(1, winH) - 1;
+        return (Math.Clamp(screenX, winX, maxX), Math.Clamp(screenY, winY, maxY));
+    }
+
+    internal static bool IsBlankBgra(byte[]? bgra)
+    {
+        if (bgra == null || bgra.Length < 4) return true;
+        for (int i = 3; i < bgra.Length; i += 4)
+            if (bgra[i] != 0) return false;
+        return true;
+    }
+
+    internal static ConsoleGuestApp? TryMatchCatalogApp(string? windowTitle, IReadOnlyList<ConsoleGuestApp>? catalog)
+    {
+        if (string.IsNullOrWhiteSpace(windowTitle) || catalog is not { Count: > 0 })
+            return null;
+
+        string normalized = NormalizeWindowTitle(windowTitle);
+        if (normalized.Length == 0) return null;
+
+        // Pass 1: Exact match against localized guest app name (e.g. "设置", "录音机", "控制面板").
+        foreach (var app in catalog)
+        {
+            if (string.Equals(normalized, NormalizeWindowTitle(app.Name), StringComparison.OrdinalIgnoreCase))
+                return app;
+        }
+
+        // Pass 2: Standard Windows "<Document> - <AppName>" suffix match (e.g. "无标题 - 画图").
+        string? suffix = ExtractTitleAppSuffix(normalized);
+        if (suffix is { Length: >= 2 })
+        {
+            foreach (var app in catalog)
+            {
+                if (string.Equals(suffix, NormalizeWindowTitle(app.Name), StringComparison.OrdinalIgnoreCase))
+                    return app;
+            }
+        }
+
+        // Pass 3: Unique AUMID package token match when title language differs from catalog name
+        // (e.g. "无标题 - Notepad" matching "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App").
+        string tokenCandidate = suffix is { Length: >= 4 } ? suffix : normalized;
+        if (tokenCandidate.Length >= 4)
+        {
+            ConsoleGuestApp? tokenMatch = null;
+            foreach (var app in catalog)
+            {
+                if (!MatchesAppIdToken(app.Id, tokenCandidate)) continue;
+                if (tokenMatch != null) return null; // Ambiguous
+                tokenMatch = app;
+            }
+            if (tokenMatch != null) return tokenMatch;
+        }
+
+        return null;
+    }
+
+    private static string NormalizeWindowTitle(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "";
+        Span<char> buffer = raw.Length <= 256 ? stackalloc char[raw.Length] : new char[raw.Length];
+        int len = 0;
+        foreach (char c in raw)
+        {
+            if (c is '\u200B' or '\u200C' or '\u200D' or '\u200E' or '\u200F' or '\uFEFF')
+                continue;
+            buffer[len++] = c;
+        }
+        return new string(buffer[..len]).Trim();
+    }
+
+    private static string? ExtractTitleAppSuffix(string normalizedTitle)
+    {
+        int sep = -1;
+        int sepLen = 0;
+        ReadOnlySpan<string> separators = [" - ", " — ", " – "];
+        foreach (string s in separators)
+        {
+            int idx = normalizedTitle.LastIndexOf(s, StringComparison.Ordinal);
+            if (idx > sep) { sep = idx; sepLen = s.Length; }
+        }
+        if (sep < 0 || sep + sepLen >= normalizedTitle.Length) return null;
+        string tail = normalizedTitle[(sep + sepLen)..].Trim();
+        return tail.Length > 0 ? tail : null;
+    }
+
+    private static bool MatchesAppIdToken(string appId, string candidate)
+    {
+        if (string.IsNullOrWhiteSpace(appId) || candidate.Length < 4) return false;
+        string clean = candidate.StartsWith("Microsoft ", StringComparison.OrdinalIgnoreCase)
+            ? candidate[10..].Trim()
+            : candidate;
+        if (clean.Length < 4) return false;
+
+        int bang = appId.IndexOf('!');
+        string pkg = bang > 0 ? appId[..bang] : appId;
+        int underscore = pkg.IndexOf('_');
+        if (underscore > 0) pkg = pkg[..underscore];
+
+        int dot = pkg.LastIndexOf('.');
+        string segment = dot >= 0 && dot + 1 < pkg.Length ? pkg[(dot + 1)..] : pkg;
+        if (string.Equals(segment, clean, StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (segment.StartsWith("Windows", StringComparison.OrdinalIgnoreCase) &&
+            segment.Length - 7 >= 4 &&
+            string.Equals(segment[7..], clean, StringComparison.OrdinalIgnoreCase))
+            return true;
+        return false;
     }
 }
 

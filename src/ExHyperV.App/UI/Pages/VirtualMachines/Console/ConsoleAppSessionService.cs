@@ -93,7 +93,9 @@ internal sealed class ConsoleAppSessionService
         {
             session = AppBackend.Current.Console.CreateAppSession(
                 options, domain, user, credentials.Password, RailPrewarmProbeProgram, null);
-            manager = new ConsoleRailWindowManager(session, vmId, vmName, deskW, deskH, launcherHwnd);
+            manager = new ConsoleRailWindowManager(
+                session, vmId, vmName, deskW, deskH, launcherHwnd,
+                () => AppBackend.Current.Console.TryGetAnyCachedAppsForVm(vmId, out var cached) ? cached : null);
             session.EnableGpuPresentation(true);
             entry = new HostedAppSession(
                 this,
@@ -609,6 +611,15 @@ internal sealed class ConsoleAppSessionService
             session.LoginCompleted += OnLoginCompleted;
             session.ExecuteResultReceived += OnExecuteResult;
             session.Disconnected += OnDisconnected;
+            AppBackend.Current.Console.AppCatalogUpdated += OnCatalogUpdated;
+            if (!AppBackend.Current.Console.TryGetAnyCachedAppsForVm(vmId, out _))
+                AppBackend.Current.Console.PrewarmApps(vmId, credentials.Username, credentials.Password);
+        }
+
+        private void OnCatalogUpdated(Guid updatedVmId)
+        {
+            if (!IsDisposed && updatedVmId == VmId)
+                Windows.RefreshFallbackIdentities();
         }
 
         internal void Start()
@@ -1174,6 +1185,7 @@ internal sealed class ConsoleAppSessionService
             Session.LoginCompleted -= OnLoginCompleted;
             Session.ExecuteResultReceived -= OnExecuteResult;
             Session.Disconnected -= OnDisconnected;
+            AppBackend.Current.Console.AppCatalogUpdated -= OnCatalogUpdated;
             cap?.Dispose();
             if (pb != null || clip != null)
             {

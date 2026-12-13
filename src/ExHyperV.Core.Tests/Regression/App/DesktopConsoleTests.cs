@@ -257,6 +257,56 @@ public sealed class DesktopConsoleTests
     }
 
     [TestMethod]
+    public void RailResizeHaloAppliesOnlyToResizableNonMaximizedTopLevelWindowsAndMapsOuterPointsToEdges()
+    {
+        Assert.IsTrue(ConsoleRailWindowPolicy.ShouldUseResizeHalo(0, 0x000F0000, 0, 5, 200, 200, 1200, 800, 2880, 1920));
+        Assert.IsFalse(ConsoleRailWindowPolicy.ShouldUseResizeHalo(0, 0x000F0000, 0, 3, 0, 0, 2880, 1920, 2880, 1920));
+        Assert.IsFalse(ConsoleRailWindowPolicy.ShouldUseResizeHalo(0, 0x000F0000, 0, 2, -32000, -32000, 160, 28, 2880, 1920));
+        Assert.IsFalse(ConsoleRailWindowPolicy.ShouldUseResizeHalo(0, 0x000F0000, 0, 0, 200, 200, 1200, 800, 2880, 1920));
+        Assert.IsFalse(ConsoleRailWindowPolicy.ShouldUseResizeHalo(0, 0x000F0000, 0, 5, 0, 0, 2880, 1920, 2880, 1920));
+        Assert.IsFalse(ConsoleRailWindowPolicy.ShouldUseResizeHalo(0x1234, 0x000F0000, 0, 5, 200, 200, 600, 400, 2880, 1920));
+        Assert.IsFalse(ConsoleRailWindowPolicy.ShouldUseResizeHalo(0, 0x80000000, 0, 5, 200, 200, 600, 400, 2880, 1920));
+        Assert.IsFalse(ConsoleRailWindowPolicy.ShouldUseResizeHalo(0, 0x000F0000, 0x80, 5, 200, 200, 600, 400, 2880, 1920));
+
+        Assert.AreEqual((7, 5), ConsoleRailWindowPolicy.ComputeResizeHaloMargins(96));
+        Assert.AreEqual((11, 8), ConsoleRailWindowPolicy.ComputeResizeHaloMargins(144));
+        Assert.AreEqual((14, 10), ConsoleRailWindowPolicy.ComputeResizeHaloMargins(192));
+
+        Assert.AreEqual((300, 500), ConsoleRailWindowPolicy.MapHaloPointToGuest(290, 500, 300, 200, 1000, 700));
+        Assert.AreEqual((1299, 500), ConsoleRailWindowPolicy.MapHaloPointToGuest(1310, 500, 300, 200, 1000, 700));
+        Assert.AreEqual((700, 200), ConsoleRailWindowPolicy.MapHaloPointToGuest(700, 192, 300, 200, 1000, 700));
+        Assert.AreEqual((700, 899), ConsoleRailWindowPolicy.MapHaloPointToGuest(700, 910, 300, 200, 1000, 700));
+        Assert.AreEqual((300, 200), ConsoleRailWindowPolicy.MapHaloPointToGuest(290, 192, 300, 200, 1000, 700));
+        Assert.AreEqual((1299, 899), ConsoleRailWindowPolicy.MapHaloPointToGuest(1310, 910, 300, 200, 1000, 700));
+    }
+
+    [TestMethod]
+    public void RailMatchesSpawnedGuestWindowsToCatalogAppsByTitleOrToken()
+    {
+        ConsoleGuestApp[] catalog =
+        [
+            new("windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel", "设置", null),
+            new("Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe!App", "录音机", null),
+            new("Microsoft.Paint_8wekyb3d8bbwe!App", "画图", null),
+            new("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", "记事本", null),
+            new("MSEdge", "Microsoft Edge", null),
+        ];
+
+        Assert.AreEqual("设置", ConsoleRailWindowPolicy.TryMatchCatalogApp("设置", catalog)?.Name);
+        Assert.AreEqual("画图", ConsoleRailWindowPolicy.TryMatchCatalogApp("无标题 - 画图", catalog)?.Name);
+        Assert.AreEqual("Microsoft Edge", ConsoleRailWindowPolicy.TryMatchCatalogApp("新标签页 - 个人 - Microsoft\u200B Edge", catalog)?.Name);
+        Assert.AreEqual("记事本", ConsoleRailWindowPolicy.TryMatchCatalogApp("无标题 - Notepad", catalog)?.Name);
+        Assert.AreEqual("记事本", ConsoleRailWindowPolicy.TryMatchCatalogApp("Notepad", catalog)?.Name);
+        Assert.IsNull(ConsoleRailWindowPolicy.TryMatchCatalogApp("未匹配窗口", catalog));
+        Assert.IsNull(ConsoleRailWindowPolicy.TryMatchCatalogApp("", catalog));
+
+        var noIconIdentity = ConsoleAppShortcutService.BuildIdentity(Guid.NewGuid(), catalog[0]);
+        Assert.IsNull(noIconIdentity.IconPath, "Unloaded catalog apps must not pin ExHyperV's fallback diamond icon on guest taskbar windows.");
+        Assert.IsFalse(ConsoleAppShortcutService.IsAppSpecificIconPath(ConsoleAppShortcutService.ResolveFallbackAppIconFile()));
+        Assert.IsFalse(ConsoleAppShortcutService.IsAppSpecificIconPath(Environment.ProcessPath));
+    }
+
+    [TestMethod]
     public void AppLauncherQueuesDistinctSelectionsUntilReadyOnlyOnce()
     {
         var queue = new ConsoleAppLaunchQueue();

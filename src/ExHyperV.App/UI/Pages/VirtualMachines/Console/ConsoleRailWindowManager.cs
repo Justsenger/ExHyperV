@@ -1,17 +1,21 @@
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
+using ExHyperV.App.Backend;
 using ExHyperV.Services;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
-internal sealed class ConsoleRailWindowManager : IDisposable
+internal sealed partial class ConsoleRailWindowManager : IDisposable
 {
     private const string WindowClassName = "ExHyperV.RailProxyWindow";
     private const uint WmAppDispatch = 0x8001;
+    private const uint WmSize = 0x0005;
     private const uint WmQuit = 0x0012;
     private const uint WmClose = 0x0010;
+    private const uint WmShowWindow = 0x0018;
     private const uint WmNcDestroy = 0x0082;
     private const uint WmActivate = 0x0006;
+    private const uint WmMouseActivate = 0x0021;
     private const uint WmSysCommand = 0x0112;
     private const uint WmEraseBkgnd = 0x0014;
     private const uint WmSetIcon = 0x0080;
@@ -28,8 +32,13 @@ internal sealed class ConsoleRailWindowManager : IDisposable
     private const uint WmMButtonUp = 0x0208;
     private const uint WmMouseWheel = 0x020A;
     private const uint WmCaptureChanged = 0x0215;
+    private const uint WmEnterSizeMove = 0x0231;
     private const uint WmExitSizeMove = 0x0232;
     private const uint WmSetCursor = 0x0020;
+    private const int MaNoActivate = 3;
+    private const int RgnDiff = 4;
+    private const int SizeMinimized = 1;
+    private const int SizeMaximized = 2;
 
     private const uint WsPopup = 0x80000000;
     private const uint WsChild = 0x40000000;
@@ -85,12 +94,14 @@ internal sealed class ConsoleRailWindowManager : IDisposable
     private readonly string vmTitle;
     private readonly int desktopWidth;
     private readonly int desktopHeight;
+    private readonly Func<IReadOnlyList<ConsoleGuestApp>?>? catalogProvider;
     private readonly ConcurrentQueue<Action> actions = new();
     private readonly Dictionary<uint, PendingFrame> pendingFrames = [];
     private readonly ManualResetEventSlim ready = new(false);
     private readonly Thread uiThread;
     private readonly Dictionary<uint, ProxyWindow> windows = [];
     private readonly Dictionary<nint, uint> hwndToId = [];
+    private readonly Dictionary<nint, uint> haloHwndToId = [];
     private readonly HashSet<uint> activeUserWindowIds = [];
     private readonly Queue<(RailAppIdentity Identity, long ExpiresAt)> pendingIdentities = new();
     private readonly ConsoleRailInitialWindowFilter initialWindowFilter = new();
@@ -99,11 +110,16 @@ internal sealed class ConsoleRailWindowManager : IDisposable
     private byte[]? desktopBgra;
     private int desktopBgraW, desktopBgraH;
     private nint defaultArrowCursor;
+    private nint sizeWeCursor, sizeNsCursor, sizeNwSeCursor, sizeNeSwCursor;
     private nint ownedCursor;
     private bool cursorHidden;
     private bool hasReceivedCursorShape;
     private bool leftButtonDown;
     private bool releasingCapture;
+    private bool haloDragActive;
+    private uint haloDragWindowId;
+    private int haloDragOffsetX, haloDragOffsetY;
+    private nint haloDragCursor;
     private ConsoleCursor? lastCursorShape;
     private volatile bool railHiDef;
     private volatile bool receivedPreRailDesktop;
@@ -130,7 +146,8 @@ internal sealed class ConsoleRailWindowManager : IDisposable
     internal event Action<nint, uint, string[]>? FilesDropped;
     private volatile bool disposed;
 
-    internal ConsoleRailWindowManager(IConsoleAppSession session, Guid vmId, string vmTitle, int desktopWidth, int desktopHeight, nint launcher = 0)
+    internal ConsoleRailWindowManager(IConsoleAppSession session, Guid vmId, string vmTitle, int desktopWidth, int desktopHeight,
+        nint launcher = 0, Func<IReadOnlyList<ConsoleGuestApp>?>? catalogProvider = null)
     {
         this.session = session;
         this.vmId = vmId;
@@ -138,6 +155,7 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         this.vmTitle = vmTitle;
         this.desktopWidth = desktopWidth;
         this.desktopHeight = desktopHeight;
+        this.catalogProvider = catalogProvider;
 
         uiThread = new Thread(RunMessageLoop)
         {
@@ -213,6 +231,12 @@ internal sealed class ConsoleRailWindowManager : IDisposable
     }
 
     internal void SetLauncherHwnd(nint hwnd) => Volatile.Write(ref launcher, hwnd);
+
+    internal void RefreshFallbackIdentities() => Post(() =>
+    {
+        foreach (var pw in windows.Values)
+            if (pw.UsedFallbackIdentity || !pw.HasHighResIdentityIcon) TryUpgradeWindowIdentity(pw);
+    });
 
     internal Task<bool> FocusWindowForDropAsync(nint hwnd, uint windowId)
     {
@@ -360,6 +384,10 @@ internal sealed class ConsoleRailWindowManager : IDisposable
     {
         uiThreadId = GetCurrentThreadId();
         defaultArrowCursor = LoadCursorW(0, 32512);
+        sizeNwSeCursor = LoadCursorW(0, 32642);
+        sizeNeSwCursor = LoadCursorW(0, 32643);
+        sizeWeCursor = LoadCursorW(0, 32644);
+        sizeNsCursor = LoadCursorW(0, 32645);
         EnsureWindowClassesRegistered();
         // Create the thread message queue before the first frame or an immediate close can arrive.
         PeekMessageW(out _, 0, 0, 0, 0);
@@ -385,6 +413,11 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         foreach (var pw in windows.Values.ToArray())
         {
             DetachGpuHwnd(pw);
+            if (pw.HaloHwnd != 0)
+            {
+                haloHwndToId.Remove(pw.HaloHwnd);
+                HwndOwners.TryRemove(pw.HaloHwnd, out _);
+            }
             if (pw.Hwnd != 0)
             {
                 ConsoleAppShortcutService.ClearWindowTaskbarIdentity(pw.Hwnd);
@@ -402,6 +435,7 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         }
         windows.Clear();
         hwndToId.Clear();
+        haloHwndToId.Clear();
     }
 
     private static void EnsureWindowClassesRegistered()
@@ -479,7 +513,10 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         }
 
         if ((st.FieldFlags & FieldTitle) != 0 && pw.Hwnd != 0 && pw.Title != null)
+        {
             SetWindowTextW(pw.Hwnd, pw.Title);
+            if (pw.UsedFallbackIdentity) TryUpgradeWindowIdentity(pw);
+        }
         PresentProxyWindow(pw);
     }
 
@@ -488,6 +525,7 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         if (ConsoleRailWindowPolicy.IsGuestSnapStrip(pw.RemoteStyle, pw.RemoteExStyle,
                 pw.X, pw.Y, pw.Width, pw.Height, desktopWidth, desktopHeight))
         {
+            HideResizeHalo(pw);
             if (pw.Hwnd != 0 && IsWindowVisible(pw.Hwnd)) ShowWindow(pw.Hwnd, SwHide);
             if (!pw.SnapStripSuppressed)
                 Diagnostics.AppDiagnostics.Write("Rail", "SnapStripSuppressed", $"id=0x{pw.WindowId:X} size={pw.Width}x{pw.Height}");
@@ -508,17 +546,20 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         if (suppressInitial)
         {
             Volatile.Write(ref lastSuppressedActivityTick, Environment.TickCount64);
+            HideResizeHalo(pw);
             if (pw.Hwnd != 0 && IsWindowVisible(pw.Hwnd)) ShowWindow(pw.Hwnd, SwHide);
             return;
         }
         if (pw.ShowState == SwShowMinimized)
         {
+            HideResizeHalo(pw);
             if (pw.Hwnd != 0 && !IsIconic(pw.Hwnd)) ShowWindow(pw.Hwnd, SwShowMinimized);
             return;
         }
 
         if (!ShouldShowProxyWindow(pw))
         {
+            HideResizeHalo(pw);
             if (pw.Hwnd != 0) ShowWindow(pw.Hwnd, SwHide);
             return;
         }
@@ -526,6 +567,7 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         if (pw.Hwnd != 0 && pw.IsGpuHwnd != pw.UseGpuSurface)
         {
             DetachGpuHwnd(pw);
+            DestroyResizeHalo(pw);
             ConsoleAppShortcutService.ClearWindowTaskbarIdentity(pw.Hwnd);
             hwndToId.Remove(pw.Hwnd);
             HwndOwners.TryRemove(pw.Hwnd, out _);
@@ -576,6 +618,7 @@ internal sealed class ConsoleRailWindowManager : IDisposable
             if (activate) SetForegroundWindow(pw.Hwnd);
             pw.Topmost = topmost;
         }
+        SyncResizeHalo(pw);
         if ((firstShow || wasRestored) && !initialWindowFilter.IsSuppressing &&
             pw.OwnerWindowId == 0 && (pw.RemoteExStyle & (WsExToolWindow | WsExNoActivate)) == 0)
         {
@@ -595,15 +638,107 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         long now = Environment.TickCount64;
         while (pendingIdentities.Count > 0 && pendingIdentities.Peek().ExpiresAt <= now)
             pendingIdentities.Dequeue();
-        RailAppIdentity identity = pendingIdentities.Count > 0
-            ? pendingIdentities.Dequeue().Identity
-            : new RailAppIdentity(
-                ConsoleAppShortcutService.BuildFallbackAppUserModelId(vmId, pw.WindowId),
-                null,
-                pw.Title,
-                null);
-        pw.AppIdentity = identity;
-        return identity;
+
+        // Prefer an explicit catalog match on window title so a child-spawned app
+        // (such as Voice Recorder opening Settings) gets its own icon and AppUserModelId
+        // instead of falling back to ExHyperV's icon or stealing a stale launch entry.
+        var matchedApp = ConsoleRailWindowPolicy.TryMatchCatalogApp(pw.Title, catalogProvider?.Invoke());
+        if (matchedApp != null)
+        {
+            var identity = ConsoleAppShortcutService.BuildIdentity(vmId, matchedApp);
+            ConsumeMatchingPendingIdentity(identity.AppUserModelId);
+            pw.AppIdentity = identity;
+            pw.UsedFallbackIdentity = false;
+            return identity;
+        }
+
+        if (pendingIdentities.Count > 0)
+        {
+            var identity = pendingIdentities.Dequeue().Identity;
+            pw.AppIdentity = identity;
+            pw.UsedFallbackIdentity = false;
+            return identity;
+        }
+
+        var fallback = new RailAppIdentity(
+            ConsoleAppShortcutService.BuildFallbackAppUserModelId(vmId, pw.WindowId),
+            null,
+            pw.Title,
+            null);
+        pw.AppIdentity = fallback;
+        pw.UsedFallbackIdentity = true;
+        return fallback;
+    }
+
+    private void ConsumeMatchingPendingIdentity(string appUserModelId)
+    {
+        if (pendingIdentities.Count == 0) return;
+        int count = pendingIdentities.Count;
+        bool removed = false;
+        for (int i = 0; i < count; i++)
+        {
+            var item = pendingIdentities.Dequeue();
+            if (!removed && string.Equals(item.Identity.AppUserModelId, appUserModelId, StringComparison.OrdinalIgnoreCase))
+            {
+                removed = true;
+                continue;
+            }
+            pendingIdentities.Enqueue(item);
+        }
+    }
+
+    private void TryUpgradeWindowIdentity(ProxyWindow pw)
+    {
+        if (pw.Hwnd == 0) return;
+        bool isPopup = pw.OwnerWindowId != 0
+            || (pw.RemoteExStyle & WsExToolWindow) != 0
+            || (pw.RemoteExStyle & WsExNoActivate) != 0;
+        if (isPopup) return;
+        var catalog = catalogProvider?.Invoke();
+        if (catalog is not { Count: > 0 }) return;
+
+        ConsoleGuestApp? matchedApp = null;
+        if (pw.UsedFallbackIdentity)
+        {
+            matchedApp = ConsoleRailWindowPolicy.TryMatchCatalogApp(pw.Title, catalog);
+        }
+        else if (!pw.HasHighResIdentityIcon && pw.AppIdentity is { } current)
+        {
+            foreach (var app in catalog)
+            {
+                if (app.Icon is { Length: >= 33 } &&
+                    string.Equals(ConsoleAppShortcutService.BuildAppUserModelId(vmId, app.Id), current.AppUserModelId, StringComparison.OrdinalIgnoreCase))
+                {
+                    matchedApp = app;
+                    break;
+                }
+            }
+        }
+        if (matchedApp == null) return;
+
+        var upgraded = ConsoleAppShortcutService.BuildIdentity(vmId, matchedApp);
+        pw.AppIdentity = upgraded;
+        pw.UsedFallbackIdentity = false;
+        ConsoleAppShortcutService.ApplyWindowTaskbarIdentity(pw.Hwnd, upgraded);
+        ApplyIdentityWindowIcons(pw, upgraded.IconPath);
+        if (IsWindowVisible(pw.Hwnd))
+            ConsoleAppShortcutService.RefreshWindowTaskbarButton(pw.Hwnd, GetForegroundWindow() == pw.Hwnd);
+    }
+
+    private bool ApplyIdentityWindowIcons(ProxyWindow pw, string? iconPath)
+    {
+        var (big, small) = ConsoleAppShortcutService.LoadWindowIcons(iconPath);
+        if (big == 0 && small == 0) return false;
+        nint smallHandle = small != 0 ? small : big;
+        nint bigHandle = big != 0 ? big : small;
+        if (pw.Hwnd != 0)
+        {
+            SendMessageW(pw.Hwnd, WmSetIcon, 0, smallHandle);
+            SendMessageW(pw.Hwnd, WmSetIcon, 1, bigHandle);
+        }
+        pw.SetIcons(big, small);
+        pw.HasHighResIdentityIcon = true;
+        return true;
     }
 
     private void CreateProxyHwnd(ProxyWindow pw)
@@ -644,7 +779,11 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         hwndToId[hwnd] = pw.WindowId;
         HwndOwners[hwnd] = this;
         if (!isPopup)
-            ConsoleAppShortcutService.ApplyWindowTaskbarIdentity(hwnd, ResolveTaskbarIdentity(pw));
+        {
+            var identity = ResolveTaskbarIdentity(pw);
+            ConsoleAppShortcutService.ApplyWindowTaskbarIdentity(hwnd, identity);
+            ApplyIdentityWindowIcons(pw, identity.IconPath);
+        }
         if ((exStyle & (WsExNoActivate | WsExTransparent)) == 0 && (pw.RemoteExStyle & WsExToolWindow) == 0)
         {
             uint dropWindowId = pw.WindowId;
@@ -656,10 +795,12 @@ internal sealed class ConsoleRailWindowManager : IDisposable
             if (!pw.GpuAttached)
                 Diagnostics.AppDiagnostics.Write("Rail", "GpuAttachFailed", $"id=0x{pw.WindowId:X}");
         }
-        if (pw.PendingIcon != 0)
+        if (!pw.HasHighResIdentityIcon && (pw.PendingBigIcon != 0 || pw.PendingSmallIcon != 0))
         {
-            SendMessageW(hwnd, WmSetIcon, 0, pw.PendingIcon);
-            SendMessageW(hwnd, WmSetIcon, 1, pw.PendingIcon);
+            nint small = pw.PendingSmallIcon != 0 ? pw.PendingSmallIcon : pw.PendingBigIcon;
+            nint big = pw.PendingBigIcon != 0 ? pw.PendingBigIcon : pw.PendingSmallIcon;
+            SendMessageW(hwnd, WmSetIcon, 0, small);
+            SendMessageW(hwnd, WmSetIcon, 1, big);
         }
     }
 
@@ -682,6 +823,7 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         }
         if (!windows.Remove(windowId, out var pw)) return;
         DetachGpuHwnd(pw);
+        DestroyResizeHalo(pw);
         if (pw.Hwnd != 0)
         {
             if (Volatile.Read(ref activeProxyHwnd) == pw.Hwnd)
@@ -744,14 +886,28 @@ internal sealed class ConsoleRailWindowManager : IDisposable
     private void ApplyWindowIcon(uint windowId, int width, int height, byte[] bgra)
     {
         if (!windows.TryGetValue(windowId, out var pw)) return;
+        if (pw.HasHighResIdentityIcon || ConsoleRailWindowPolicy.IsBlankBgra(bgra)) return;
         nint icon = CreateIconFromBgra(width, height, bgra);
         if (icon == 0) return;
-        pw.SetIcon(icon);
+        bool isBig = width >= 24 || height >= 24;
+        nint prevBig = pw.PendingBigIcon;
+        nint prevSmall = pw.PendingSmallIcon;
+        nint nextBig = isBig ? icon : prevBig;
+        nint nextSmall = isBig ? prevSmall : icon;
         if (pw.Hwnd != 0)
         {
-            SendMessageW(pw.Hwnd, WmSetIcon, 0, icon);
-            SendMessageW(pw.Hwnd, WmSetIcon, 1, icon);
+            if (isBig)
+            {
+                SendMessageW(pw.Hwnd, WmSetIcon, 1, icon);
+                if (nextSmall == 0) SendMessageW(pw.Hwnd, WmSetIcon, 0, icon);
+            }
+            else
+            {
+                SendMessageW(pw.Hwnd, WmSetIcon, 0, icon);
+                if (nextBig == 0) SendMessageW(pw.Hwnd, WmSetIcon, 1, icon);
+            }
         }
+        pw.ReplaceIconSlot(isBig, icon);
     }
 
     private void HandleLocalMoveSize(uint windowId, bool isStart, ushort moveSizeType)
@@ -760,11 +916,155 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         if (moveSizeType == 1)
         {
             leftButtonDown = false;
+            haloDragActive = false;
+            haloDragOffsetX = 0;
+            haloDragOffsetY = 0;
             releasingCapture = true;
             try { ReleaseCapture(); }
             finally { releasingCapture = false; }
             PostMessageW(pw.Hwnd, WmSysCommand, (nint)(ScMove | 0x0002u), 0);
         }
+    }
+
+    private static (int Width, int Height) GetGuestBoundsSize(ProxyWindow pw)
+    {
+        int w = pw.Width > 0 ? pw.Width : (pw.HasOwnSurface && pw.SurfaceWidth > 0 ? pw.SurfaceWidth : 0);
+        int h = pw.Height > 0 ? pw.Height : (pw.HasOwnSurface && pw.SurfaceHeight > 0 ? pw.SurfaceHeight : 0);
+        return (w, h);
+    }
+
+    private void SyncResizeHalo(ProxyWindow pw)
+    {
+        var (guestW, guestH) = GetGuestBoundsSize(pw);
+        if (pw.Hwnd == 0 || !IsWindowVisible(pw.Hwnd) || IsIconic(pw.Hwnd) ||
+            !ConsoleRailWindowPolicy.ShouldUseResizeHalo(
+                pw.OwnerWindowId, pw.RemoteStyle, pw.RemoteExStyle, pw.ShowState,
+                pw.X, pw.Y, guestW, guestH, desktopWidth, desktopHeight))
+        {
+            HideResizeHalo(pw);
+            return;
+        }
+
+        if (haloDragActive && haloDragWindowId == pw.WindowId && pw.HaloHwnd != 0 && GetCapture() == pw.HaloHwnd)
+            return;
+
+        uint dpi = GetDpiForWindow(pw.Hwnd);
+        if (dpi == 0) dpi = 96;
+        var (padSide, padTop) = ConsoleRailWindowPolicy.ComputeResizeHaloMargins(dpi);
+        int hx = pw.X - padSide;
+        int hy = pw.Y - padTop;
+        int hw = guestW + padSide * 2;
+        int hh = guestH + padTop + padSide;
+        int holeL = padSide;
+        int holeT = padTop;
+        int holeR = padSide + guestW;
+        int holeB = padTop + guestH;
+
+        if (pw.HaloHwnd == 0)
+        {
+            uint exStyle = WsExNoRedirectionBitmap | WsExToolWindow | WsExNoActivate
+                | (pw.Topmost ? WsExTopMost : 0u);
+            nint halo = CreateWindowExW(
+                exStyle,
+                WindowClassName,
+                "",
+                WsPopup,
+                hx, hy, hw, hh,
+                pw.Hwnd,
+                0,
+                GetModuleHandleW(null),
+                0);
+            if (halo == 0) return;
+            pw.HaloHwnd = halo;
+            haloHwndToId[halo] = pw.WindowId;
+            HwndOwners[halo] = this;
+            if (!ApplyHaloRegion(halo, hw, hh, holeL, holeT, holeR, holeB))
+            {
+                DestroyResizeHalo(pw);
+                return;
+            }
+            SetWindowPos(halo, 0, hx, hy, hw, hh, SwpNoZOrder | SwpNoActivate | SwpShowWindow);
+            pw.HaloX = hx; pw.HaloY = hy; pw.HaloW = hw; pw.HaloH = hh;
+            pw.HaloHoleL = holeL; pw.HaloHoleT = holeT; pw.HaloHoleR = holeR; pw.HaloHoleB = holeB;
+            pw.HaloVisible = true;
+            return;
+        }
+
+        bool moved = hx != pw.HaloX || hy != pw.HaloY;
+        bool resized = hw != pw.HaloW || hh != pw.HaloH;
+        bool holeChanged = holeL != pw.HaloHoleL || holeT != pw.HaloHoleT || holeR != pw.HaloHoleR || holeB != pw.HaloHoleB;
+        bool needsShow = !pw.HaloVisible || !IsWindowVisible(pw.HaloHwnd);
+        if (!moved && !resized && !holeChanged && !needsShow) return;
+
+        if (resized || holeChanged)
+        {
+            if (!ApplyHaloRegion(pw.HaloHwnd, hw, hh, holeL, holeT, holeR, holeB))
+            {
+                HideResizeHalo(pw);
+                return;
+            }
+        }
+
+        uint flags = SwpNoZOrder | SwpNoActivate;
+        if (!moved) flags |= SwpNoMove;
+        if (!resized) flags |= SwpNoSize;
+        if (needsShow) flags |= SwpShowWindow;
+        SetWindowPos(pw.HaloHwnd, 0, hx, hy, hw, hh, flags);
+        pw.HaloX = hx; pw.HaloY = hy; pw.HaloW = hw; pw.HaloH = hh;
+        pw.HaloHoleL = holeL; pw.HaloHoleT = holeT; pw.HaloHoleR = holeR; pw.HaloHoleB = holeB;
+        pw.HaloVisible = true;
+    }
+
+    private static bool ApplyHaloRegion(nint halo, int w, int h, int holeL, int holeT, int holeR, int holeB)
+    {
+        nint outer = CreateRectRgn(0, 0, w, h);
+        if (outer == 0) return false;
+        nint inner = CreateRectRgn(holeL, holeT, holeR, holeB);
+        if (inner == 0)
+        {
+            DeleteObject(outer);
+            return false;
+        }
+        CombineRgn(outer, outer, inner, RgnDiff);
+        DeleteObject(inner);
+        if (SetWindowRgn(halo, outer, true) == 0)
+        {
+            DeleteObject(outer);
+            return false;
+        }
+        return true;
+    }
+
+    private void HideResizeHalo(ProxyWindow pw)
+    {
+        if (pw.HaloHwnd == 0) return;
+        if (haloDragActive && haloDragWindowId == pw.WindowId)
+        {
+            haloDragActive = false;
+            haloDragOffsetX = 0;
+            haloDragOffsetY = 0;
+        }
+        if (pw.HaloVisible || IsWindowVisible(pw.HaloHwnd))
+            ShowWindow(pw.HaloHwnd, SwHide);
+        pw.HaloVisible = false;
+    }
+
+    private void DestroyResizeHalo(ProxyWindow pw)
+    {
+        if (pw.HaloHwnd == 0) return;
+        if (haloDragActive && haloDragWindowId == pw.WindowId)
+        {
+            haloDragActive = false;
+            haloDragOffsetX = 0;
+            haloDragOffsetY = 0;
+        }
+        nint halo = pw.HaloHwnd;
+        pw.HaloHwnd = 0;
+        pw.HaloVisible = false;
+        pw.HaloW = pw.HaloH = 0;
+        haloHwndToId.Remove(halo);
+        HwndOwners.TryRemove(halo, out _);
+        DestroyWindow(halo);
     }
 
     private void ApplyDesktopFrame(int width, int height, byte[] bgra)
@@ -880,8 +1180,12 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
 
+    private bool IsManagedHwnd(nint hwnd) => hwndToId.ContainsKey(hwnd) || haloHwndToId.ContainsKey(hwnd);
+
     private nint ProxyWndProc(nint hwnd, uint msg, nint wParam, nint lParam)
     {
+        if (haloHwndToId.TryGetValue(hwnd, out uint haloWindowId))
+            return HaloWndProc(hwnd, haloWindowId, msg, wParam, lParam);
         if (!hwndToId.TryGetValue(hwnd, out uint windowId))
             return DefWindowProcW(hwnd, msg, wParam, lParam);
 
@@ -898,11 +1202,26 @@ internal sealed class ConsoleRailWindowManager : IDisposable
                 if (windows.TryGetValue(windowId, out var destroyed))
                 {
                     DetachGpuHwnd(destroyed);
+                    if (destroyed.HaloHwnd != 0)
+                    {
+                        haloHwndToId.Remove(destroyed.HaloHwnd);
+                        HwndOwners.TryRemove(destroyed.HaloHwnd, out _);
+                        destroyed.HaloHwnd = 0;
+                        destroyed.HaloVisible = false;
+                    }
                     destroyed.DropHost?.Dispose();
                     destroyed.DropHost = null;
                     destroyed.Hwnd = 0;
                     destroyed.IsGpuHwnd = false;
                 }
+                break;
+            case WmShowWindow:
+                if (wParam == 0 && windows.TryGetValue(windowId, out var hiding))
+                    HideResizeHalo(hiding);
+                break;
+            case WmSize:
+                if ((int)wParam is SizeMinimized or SizeMaximized && windows.TryGetValue(windowId, out var sized))
+                    HideResizeHalo(sized);
                 break;
             case WmActivate:
             {
@@ -929,7 +1248,7 @@ internal sealed class ConsoleRailWindowManager : IDisposable
                 if (!releasingCapture && leftButtonDown)
                 {
                     leftButtonDown = false;
-                    if ((lParam == 0 || !hwndToId.ContainsKey(lParam)) && GetCursorPos(out var pt))
+                    if ((lParam == 0 || !IsManagedHwnd(lParam)) && GetCursorPos(out var pt))
                         ForwardScreenPointer(pt.X, pt.Y, ConsolePointerButton.Left, false, 0);
                 }
                 break;
@@ -946,6 +1265,10 @@ internal sealed class ConsoleRailWindowManager : IDisposable
                 }
                 break;
             }
+            case WmEnterSizeMove:
+                if (windows.TryGetValue(windowId, out var moving))
+                    HideResizeHalo(moving);
+                return 0;
             case WmExitSizeMove:
                 if (GetWindowRect(hwnd, out var rect))
                 {
@@ -955,6 +1278,7 @@ internal sealed class ConsoleRailWindowManager : IDisposable
                         pw.Y = rect.Top;
                         pw.CommittedX = rect.Left;
                         pw.CommittedY = rect.Top;
+                        SyncResizeHalo(pw);
                     }
                     session.MoveWindow(windowId,
                         (short)Math.Clamp(rect.Left, short.MinValue, short.MaxValue),
@@ -1015,7 +1339,155 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
 
+    private nint HaloWndProc(nint hwnd, uint windowId, uint msg, nint wParam, nint lParam)
+    {
+        switch (msg)
+        {
+            case WmNcDestroy:
+                if (haloDragActive && haloDragWindowId == windowId)
+                {
+                    haloDragActive = false;
+                    haloDragOffsetX = 0;
+                    haloDragOffsetY = 0;
+                }
+                HwndOwners.TryRemove(hwnd, out _);
+                haloHwndToId.Remove(hwnd);
+                if (windows.TryGetValue(windowId, out var destroyed) && destroyed.HaloHwnd == hwnd)
+                {
+                    destroyed.HaloHwnd = 0;
+                    destroyed.HaloVisible = false;
+                    destroyed.HaloW = destroyed.HaloH = 0;
+                }
+                break;
+            case WmMouseActivate:
+                return MaNoActivate;
+            case WmEraseBkgnd:
+                return 1;
+            case WmSetCursor:
+                SetCursor(ResolveHaloCursor(windowId));
+                return 1;
+            case WmMouseMove:
+            {
+                if (!windows.TryGetValue(windowId, out var pw)) return 0;
+                var pt = new Point { X = (short)(lParam.ToInt64() & 0xFFFF), Y = (short)((lParam.ToInt64() >> 16) & 0xFFFF) };
+                if (!ClientToScreen(hwnd, ref pt)) return 0;
+                if (haloDragActive && haloDragWindowId == windowId && GetCapture() == hwnd)
+                {
+                    ForwardScreenPointer(pt.X + haloDragOffsetX, pt.Y + haloDragOffsetY, ConsolePointerButton.None, false, 0);
+                }
+                else
+                {
+                    var (guestW, guestH) = GetGuestBoundsSize(pw);
+                    var (gx, gy) = ConsoleRailWindowPolicy.MapHaloPointToGuest(pt.X, pt.Y, pw.X, pw.Y, guestW, guestH);
+                    ForwardScreenPointer(gx, gy, ConsolePointerButton.None, false, 0);
+                }
+                return 0;
+            }
+            case WmLButtonDown:
+            {
+                if (!windows.TryGetValue(windowId, out var pw)) return 0;
+                var pt = new Point { X = (short)(lParam.ToInt64() & 0xFFFF), Y = (short)((lParam.ToInt64() >> 16) & 0xFFFF) };
+                if (!ClientToScreen(hwnd, ref pt)) return 0;
+                var (guestW, guestH) = GetGuestBoundsSize(pw);
+                var (gx, gy) = ConsoleRailWindowPolicy.MapHaloPointToGuest(pt.X, pt.Y, pw.X, pw.Y, guestW, guestH);
+                if (pw.Hwnd != 0 && GetForegroundWindow() != pw.Hwnd)
+                    SetForegroundWindow(pw.Hwnd);
+                haloDragActive = true;
+                haloDragWindowId = windowId;
+                haloDragOffsetX = gx - pt.X;
+                haloDragOffsetY = gy - pt.Y;
+                haloDragCursor = ResolveHaloCursor(windowId);
+                leftButtonDown = true;
+                SetCapture(hwnd);
+                ForwardScreenPointer(gx, gy, ConsolePointerButton.None, false, 0);
+                ForwardScreenPointer(gx, gy, ConsolePointerButton.Left, true, 0);
+                return 0;
+            }
+            case WmLButtonUp:
+            {
+                var pt = new Point { X = (short)(lParam.ToInt64() & 0xFFFF), Y = (short)((lParam.ToInt64() >> 16) & 0xFFFF) };
+                bool hasPt = ClientToScreen(hwnd, ref pt);
+                int ox = haloDragOffsetX, oy = haloDragOffsetY;
+                bool wasHaloDrag = haloDragActive && haloDragWindowId == windowId;
+                haloDragActive = false;
+                haloDragOffsetX = 0;
+                haloDragOffsetY = 0;
+                leftButtonDown = false;
+                releasingCapture = true;
+                try { ReleaseCapture(); }
+                finally { releasingCapture = false; }
+                if (hasPt)
+                {
+                    if (wasHaloDrag)
+                        ForwardScreenPointer(pt.X + ox, pt.Y + oy, ConsolePointerButton.Left, false, 0);
+                    else if (windows.TryGetValue(windowId, out var pwPt))
+                    {
+                        var (guestW, guestH) = GetGuestBoundsSize(pwPt);
+                        var (gx, gy) = ConsoleRailWindowPolicy.MapHaloPointToGuest(pt.X, pt.Y, pwPt.X, pwPt.Y, guestW, guestH);
+                        ForwardScreenPointer(gx, gy, ConsolePointerButton.Left, false, 0);
+                    }
+                }
+                if (windows.TryGetValue(windowId, out var pw))
+                    SyncResizeHalo(pw);
+                return 0;
+            }
+            case WmRButtonDown:
+            case WmRButtonUp:
+            {
+                if (!windows.TryGetValue(windowId, out var pw)) return 0;
+                var pt = new Point { X = (short)(lParam.ToInt64() & 0xFFFF), Y = (short)((lParam.ToInt64() >> 16) & 0xFFFF) };
+                if (ClientToScreen(hwnd, ref pt))
+                {
+                    var (guestW, guestH) = GetGuestBoundsSize(pw);
+                    var (gx, gy) = ConsoleRailWindowPolicy.MapHaloPointToGuest(pt.X, pt.Y, pw.X, pw.Y, guestW, guestH);
+                    ForwardScreenPointer(gx, gy, ConsolePointerButton.Right, msg == WmRButtonDown, 0);
+                }
+                return 0;
+            }
+            case WmCaptureChanged:
+                if (!releasingCapture && (haloDragActive || leftButtonDown))
+                {
+                    int ox = haloDragOffsetX, oy = haloDragOffsetY;
+                    bool wasHaloDrag = haloDragActive && haloDragWindowId == windowId;
+                    haloDragActive = false;
+                    haloDragOffsetX = 0;
+                    haloDragOffsetY = 0;
+                    leftButtonDown = false;
+                    if ((lParam == 0 || !IsManagedHwnd(lParam)) && GetCursorPos(out var pt))
+                        ForwardScreenPointer(pt.X + (wasHaloDrag ? ox : 0), pt.Y + (wasHaloDrag ? oy : 0), ConsolePointerButton.Left, false, 0);
+                    if (windows.TryGetValue(windowId, out var pw))
+                        SyncResizeHalo(pw);
+                }
+                break;
+        }
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
+    }
+
     private nint ActiveCursorHandle => ownedCursor != 0 ? ownedCursor : (cursorHidden ? 0 : defaultArrowCursor);
+
+    private nint ResolveHaloCursor(uint windowId)
+    {
+        if (haloDragActive && haloDragWindowId == windowId && haloDragCursor != 0)
+            return haloDragCursor;
+        if (!windows.TryGetValue(windowId, out var pw) || !GetCursorPos(out var pt))
+            return ActiveCursorHandle;
+        var (guestW, guestH) = GetGuestBoundsSize(pw);
+        if (guestW <= 0 || guestH <= 0) return ActiveCursorHandle;
+        int corner = Math.Max(8, pw.HaloHoleL);
+        bool left = pt.X < pw.X;
+        bool right = pt.X >= pw.X + guestW;
+        bool top = pt.Y < pw.Y;
+        bool bottom = pt.Y >= pw.Y + guestH;
+        bool nearLeft = left || pt.X < pw.X + corner;
+        bool nearRight = right || pt.X >= pw.X + guestW - corner;
+        bool nearTop = top || pt.Y < pw.Y + corner;
+        bool nearBottom = bottom || pt.Y >= pw.Y + guestH - corner;
+        if ((nearLeft && nearTop) || (nearRight && nearBottom)) return sizeNwSeCursor != 0 ? sizeNwSeCursor : ActiveCursorHandle;
+        if ((nearRight && nearTop) || (nearLeft && nearBottom)) return sizeNeSwCursor != 0 ? sizeNeSwCursor : ActiveCursorHandle;
+        if (left || right) return sizeWeCursor != 0 ? sizeWeCursor : ActiveCursorHandle;
+        if (top || bottom) return sizeNsCursor != 0 ? sizeNsCursor : ActiveCursorHandle;
+        return ActiveCursorHandle;
+    }
 
     private void ApplyCursorShape(ConsoleCursor? cursor)
     {
@@ -1038,9 +1510,22 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         }
 
         nint captured = GetCapture();
-        bool overProxy = (captured != 0 && hwndToId.ContainsKey(captured)) ||
-            (GetCursorPos(out var pt) && hwndToId.ContainsKey(WindowFromPoint(pt)));
-        if (overProxy) SetCursor(ActiveCursorHandle);
+        if (captured != 0 && haloHwndToId.TryGetValue(captured, out uint capHaloId))
+        {
+            SetCursor(ResolveHaloCursor(capHaloId));
+        }
+        else if (captured != 0 && hwndToId.ContainsKey(captured))
+        {
+            SetCursor(ActiveCursorHandle);
+        }
+        else if (GetCursorPos(out var pt))
+        {
+            nint under = WindowFromPoint(pt);
+            if (haloHwndToId.TryGetValue(under, out uint hoverHaloId))
+                SetCursor(ResolveHaloCursor(hoverHaloId));
+            else if (hwndToId.ContainsKey(under))
+                SetCursor(ActiveCursorHandle);
+        }
         if (previous != 0) DestroyCursor(previous);
     }
 
@@ -1227,6 +1712,7 @@ internal sealed class ConsoleRailWindowManager : IDisposable
     {
         internal uint WindowId { get; } = windowId;
         internal nint Hwnd;
+        internal nint HaloHwnd;
         internal uint OwnerWindowId;
         internal bool HasWindowOrder, HasStyleField, HasVisOffset, HasVisibilityField;
         internal uint RemoteStyle, RemoteExStyle, ShowState;
@@ -1235,13 +1721,17 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         internal RailRect16[]? VisibilityRects;
         internal bool HasOwnSurface, UseGpuSurface, IsGpuHwnd, GpuAttached, Topmost, SnapStripSuppressed;
         internal int SurfaceWidth, SurfaceHeight, CommittedX, CommittedY, CommittedW, CommittedH;
+        internal int HaloX, HaloY, HaloW, HaloH, HaloHoleL, HaloHoleT, HaloHoleR, HaloHoleB;
+        internal bool HaloVisible;
         internal byte[]? SurfacePixels;
         internal nint MemDc, DibBmp, OldBmp, DibBits;
         internal RailAppIdentity? AppIdentity;
+        internal bool UsedFallbackIdentity, HasHighResIdentityIcon;
         internal ConsoleFileDropHost? DropHost;
-        internal nint PendingIcon => ownedIcon;
+        internal nint PendingBigIcon => ownedBigIcon;
+        internal nint PendingSmallIcon => ownedSmallIcon;
         private int dibW, dibH;
-        private nint ownedIcon;
+        private nint ownedBigIcon, ownedSmallIcon;
 
         internal void EnsureDib(int w, int h)
         {
@@ -1275,10 +1765,26 @@ internal sealed class ConsoleRailWindowManager : IDisposable
             }
         }
 
-        internal void SetIcon(nint hIcon)
+        internal void SetIcons(nint hBig, nint hSmall)
         {
-            if (ownedIcon != 0) DestroyIcon(ownedIcon);
-            ownedIcon = hIcon;
+            if (ownedBigIcon != 0) DestroyIcon(ownedBigIcon);
+            if (ownedSmallIcon != 0 && ownedSmallIcon != ownedBigIcon) DestroyIcon(ownedSmallIcon);
+            ownedBigIcon = hBig;
+            ownedSmallIcon = hSmall;
+        }
+
+        internal void ReplaceIconSlot(bool isBig, nint icon)
+        {
+            if (isBig)
+            {
+                if (ownedBigIcon != 0 && ownedBigIcon != ownedSmallIcon) DestroyIcon(ownedBigIcon);
+                ownedBigIcon = icon;
+            }
+            else
+            {
+                if (ownedSmallIcon != 0 && ownedSmallIcon != ownedBigIcon) DestroyIcon(ownedSmallIcon);
+                ownedSmallIcon = icon;
+            }
         }
 
         private void FreeDib()
@@ -1294,6 +1800,9 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         {
             DropHost?.Dispose();
             DropHost = null;
+            if (HaloHwnd != 0) { DestroyWindow(HaloHwnd); HaloHwnd = 0; }
+            HaloVisible = false;
+            HaloW = HaloH = 0;
             if (Hwnd != 0) { DestroyWindow(Hwnd); Hwnd = 0; }
             IsGpuHwnd = false;
             GpuAttached = false;
@@ -1302,128 +1811,9 @@ internal sealed class ConsoleRailWindowManager : IDisposable
         public void Dispose()
         {
             FreeDib();
-            if (ownedIcon != 0) { DestroyIcon(ownedIcon); ownedIcon = 0; }
+            if (ownedBigIcon != 0) { DestroyIcon(ownedBigIcon); ownedBigIcon = 0; }
+            if (ownedSmallIcon != 0) { DestroyIcon(ownedSmallIcon); ownedSmallIcon = 0; }
             DisposeHwnd();
         }
     }
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate nint WndProcDelegate(nint hwnd, uint msg, nint wParam, nint lParam);
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct WndClassExW
-    {
-        public uint Size, Style;
-        public nint WndProc;
-        public int ClassExtra, WindowExtra;
-        public nint Instance, Icon, Cursor, Background;
-        public string? MenuName, ClassName;
-        public nint SmallIcon;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Msg { public nint hwnd; public uint message; public nint wParam, lParam; public uint time; public Point pt; public uint lPrivate; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Point { public int X, Y; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Size { public int Cx, Cy; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Rect { public int Left, Top, Right, Bottom; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct BlendFunction { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct BitmapInfoHeader { public uint Size; public int Width, Height; public ushort Planes, BitCount; public uint Compression, SizeImage; public int XPelsPerMeter, YPelsPerMeter; public uint ClrUsed, ClrImportant; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct IconInfo { [MarshalAs(UnmanagedType.Bool)] public bool IsIcon; public uint HotX, HotY; public nint MaskBitmap, ColorBitmap; }
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern uint GetCurrentThreadId();
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern nint GetModuleHandleW(string? name);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern ushort RegisterClassExW(ref WndClassExW wc);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
-    private static extern nint CreateWindowExW(uint exStyle, string className, string windowName, uint style, int x, int y, int w, int h, nint parent, nint menu, nint instance, nint param);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DestroyWindow(nint hwnd);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool ShowWindow(nint hwnd, uint cmd);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsIconic(nint hwnd);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindowVisible(nint hwnd);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint GetForegroundWindow();
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetForegroundWindow(nint hwnd);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool PeekMessageW(out Msg msg, nint hwnd, uint min, uint max, uint remove);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetWindowTextW(nint hwnd, string text);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern int GetMessageW(out Msg msg, nint hwnd, uint min, uint max);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool TranslateMessage(ref Msg msg);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint DispatchMessageW(ref Msg msg);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool PostThreadMessageW(uint threadId, uint msg, nint wParam, nint lParam);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool PostMessageW(nint hwnd, uint msg, nint wParam, nint lParam);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint SendMessageW(nint hwnd, uint msg, nint wParam, nint lParam);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint DefWindowProcW(nint hwnd, uint msg, nint wParam, nint lParam);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern int GetSystemMetrics(int index);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint GetDC(nint hwnd);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern int ReleaseDC(nint hwnd, nint hdc);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern int GetDeviceCaps(nint hdc, int index);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern nint CreateCompatibleDC(nint hdc);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DeleteDC(nint hdc);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern nint CreateDIBSection(nint hdc, ref BitmapInfoHeader bmi, uint usage, out nint bits, nint section, uint offset);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern nint CreateBitmap(int w, int h, uint planes, uint bpp, nint bits);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", EntryPoint = "CreateBitmap", ExactSpelling = true)]
-    private static extern nint CreateBitmapMask(int w, int h, uint planes, uint bpp, byte[] bits);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern nint SelectObject(nint hdc, nint obj);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("gdi32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DeleteObject(nint obj);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool UpdateLayeredWindow(nint hwnd, nint dstDc, ref Point dstPos, ref Size size, nint srcDc, ref Point srcPos, uint key, ref BlendFunction blend, uint flags);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool ClientToScreen(nint hwnd, ref Point pt);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetCursorPos(out Point pt);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetWindowRect(nint hwnd, out Rect rect);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint SetCapture(nint hwnd);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint GetCapture();
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint WindowFromPoint(Point pt);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool ReleaseCapture();
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern short GetKeyState(int vk);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint LoadCursorW(nint instance, nint name);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint SetCursor(nint cursor);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint CreateIconIndirect(ref IconInfo iconInfo);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DestroyIcon(nint hIcon);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DestroyCursor(nint hCursor);
 }
