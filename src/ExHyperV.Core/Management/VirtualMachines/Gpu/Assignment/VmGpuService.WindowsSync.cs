@@ -375,7 +375,7 @@ namespace ExHyperV.Services
                 Log(Properties.Resources.Msg_Gpu_SyncingFiles);
                 foreach (var repoGroup in packagePlans.GroupBy(p => Path.GetFullPath(p.HostFileRepository), StringComparer.OrdinalIgnoreCase))
                 {
-                    await CopyDriverRepositoryAsync(context, repoGroup.Key, destFolder, repoGroup.ToList(), mergedPlan, Log);
+                    await CopyDriverRepositoryAsync(context.Volume, repoGroup.Key, destFolder, repoGroup.ToList(), mergedPlan, Log);
                 }
 
                 bool hasDisplayGpu = packagePlans.Any(plan => !plan.IsComputeAccelerator);
@@ -451,31 +451,6 @@ namespace ExHyperV.Services
                                 return true;
                             }
                         });
-
-                        if (ngxFilesVerifiedInGuest && mergedPlan.NvidiaNgxSpec.OptionalBuiltinDllNamesOrEmpty.Count > 0)
-                        {
-                            int presentBuiltins = 0;
-                            foreach (string rel in mergedPlan.NvidiaNgxSpec.OptionalBuiltinDllNamesOrEmpty)
-                            {
-                                string guestBuiltin = Path.Combine(guestPkgDir, rel);
-                                if (!File.Exists(guestBuiltin)) continue;
-                                try
-                                {
-                                    using (volume.PinFile(guestBuiltin))
-                                    {
-                                        presentBuiltins++;
-                                    }
-                                }
-                                catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
-                                {
-                                    Log($"[GPU Optional] NGX optional snippet verification skipped ({rel}): {ex.Message}");
-                                }
-                            }
-                            if (presentBuiltins > 0)
-                            {
-                                Log($"[GPU NGX] Verified {presentBuiltins}/{mergedPlan.NvidiaNgxSpec.OptionalBuiltinDllNamesOrEmpty.Count} optional driver-bundled NGX feature snippet(s).");
-                            }
-                        }
 
                         if (ngxFilesVerifiedInGuest)
                         {
@@ -633,19 +608,6 @@ namespace ExHyperV.Services
                     }
                 });
 
-                try
-                {
-                    var vendors = packagePlans
-                        .Select(plan => plan.Vendor)
-                        .Where(vendor => vendor != GpuDriverVendor.Unknown)
-                        .Distinct();
-                    await CopyVendorProgramFoldersAsync(context, vendors, guestRoot, guestCaps, Log);
-                }
-                catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
-                {
-                    Log($"[GPU Optional] Vendor software directories were not copied completely: {ex.Message}");
-                }
-
                 return ApiResponse.Ok();
             }
             catch (OperationOutcomeUnknownException)
@@ -757,8 +719,8 @@ namespace ExHyperV.Services
             SizeBytes = snapshot.SizeBytes
         };
 
-        private static async Task CopyDriverRepositoryAsync(
-            WindowsSyncContext context,
+        internal static async Task CopyDriverRepositoryAsync(
+            GuestVolumeFiles volume,
             string hostFileRepository,
             string guestFileRepository,
             IReadOnlyList<GpuDriverPackagePlan> packagePlans,
@@ -780,10 +742,13 @@ namespace ExHyperV.Services
             foreach (string diagnostic in closure.Diagnostics)
                 log($"[GPU DriverStore] {diagnostic}");
 
-            if (!closure.IsMinimal)
+            if (closure.Mode == GpuDriverClosureMode.Unresolved)
+                throw new InvalidOperationException($"[GPU DriverStore] {closure.ReasonCode}: {closure.Reason}");
+
+            if (closure.Mode == GpuDriverClosureMode.FullRepositoryFallback)
             {
                 log($"[GPU DriverStore] FullRepositoryFallback reason={closure.ReasonCode}: {closure.Reason}");
-                await CopyDirectoryTreeAsync(context.Volume, hostFileRepository, guestFileRepository, readOnly: true);
+                await CopyDirectoryTreeAsync(volume, hostFileRepository, guestFileRepository, readOnly: true);
                 return;
             }
 
@@ -792,7 +757,8 @@ namespace ExHyperV.Services
             {
                 string source = Path.Combine(hostFileRepository, packageName);
                 string destination = Path.Combine(guestFileRepository, packageName);
-                await CopyDirectoryTreeAsync(context.Volume, source, destination, readOnly: true);
+                // Select packages by dependency. Keep each selected tree intact, including files not listed by its INF.
+                await CopyDirectoryTreeAsync(volume, source, destination, readOnly: true);
             }
         }
 
@@ -800,8 +766,7 @@ namespace ExHyperV.Services
             GuestVolumeFiles volume,
             string sourceDirectory,
             string destinationDirectory,
-            bool readOnly = false,
-            Func<string, bool>? shouldSkipSubdirectory = null) =>
+            bool readOnly = false) =>
             Task.Run(() =>
             {
                 string sourceRoot = Path.GetFullPath(sourceDirectory);
@@ -834,9 +799,6 @@ namespace ExHyperV.Services
                     {
                         var info = new DirectoryInfo(subDir);
                         if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
-                            continue;
-                        string relSubDir = Path.GetRelativePath(sourceRoot, subDir);
-                        if (shouldSkipSubdirectory?.Invoke(relSubDir) == true)
                             continue;
                         pendingDirs.Push((subDir, Path.Combine(currentDestination, info.Name)));
                     }

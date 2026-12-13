@@ -130,6 +130,27 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                 continue;
             }
             string khronosPrefix = vk.View == GpuRegistryView.Wow64X86 ? @"Wow6432Node\Khronos" : "Khronos";
+            // GPU-PV 已通过设备提供这份清单。重复写入全局列表会让 Vulkan 枚举出两份同一显卡。
+            // 仅移除旧部署对同一仓库文件写下的启用项，保留禁用项、第三方路径和显式全局注册。
+            if (vk.AdapterOnly)
+            {
+                string expected = Path.Join(@"C:\Windows\System32\HostDriverStore\FileRepository",
+                    vk.PackageName, vk.PackageRelativeJsonPath);
+                if (vk.GuestJsonPath.Equals(expected, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (vk.IsDriverIcd) RemoveDuplicate("Drivers");
+                    if (vk.IsImplicitLayer) RemoveDuplicate("ImplicitLayers");
+                }
+                continue;
+
+                void RemoveDuplicate(string subKey)
+                {
+                    using var key = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSoftwareRoot, mountKeyName,
+                        $@"{khronosPrefix}\Vulkan\{subKey}", writable: true);
+                    if (key?.GetValue(vk.GuestJsonPath) is 0)
+                        key.DeleteValue(vk.GuestJsonPath);
+                }
+            }
             if (vk.IsDriverIcd)
             {
                 using var driversKey = SafeOfflineRegistry.CreateVerifiedSubKey(

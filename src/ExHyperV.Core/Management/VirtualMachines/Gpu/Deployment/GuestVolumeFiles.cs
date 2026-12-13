@@ -44,7 +44,8 @@ internal sealed class GuestVolumeFiles : IDisposable
         if (!paths.Contains($"{assignedLetter}:\\", StringComparer.OrdinalIgnoreCase))
             throw new GuestVolumeBoundaryException(SR.Gpu_TemporaryDrivePartitionMismatch);
         var roots = paths.Where(p => p.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase)
-            && p.EndsWith(@"}\", StringComparison.Ordinal) && Guid.TryParseExact(p[11..^2], "D", out _)).ToArray();
+            && p.EndsWith(@"}\", StringComparison.Ordinal) && Guid.TryParseExact(p[11..^2], "D", out _))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         return roots.Length == 1 ? roots[0] : throw new GuestVolumeBoundaryException(SR.Gpu_GuestPartitionVolumeGuidAmbiguous);
     }
 

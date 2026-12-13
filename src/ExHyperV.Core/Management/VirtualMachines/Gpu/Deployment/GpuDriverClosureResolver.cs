@@ -7,7 +7,8 @@ namespace ExHyperV.Services;
 internal enum GpuDriverClosureMode
 {
     MinimalClosure,
-    FullRepositoryFallback
+    FullRepositoryFallback,
+    Unresolved
 }
 
 internal sealed record GpuDriverClosureResult(
@@ -20,7 +21,7 @@ internal sealed record GpuDriverClosureResult(
     internal bool IsMinimal => Mode == GpuDriverClosureMode.MinimalClosure;
 }
 
-/// <summary>从已验证的 Windows 驱动计划计算安全的 FileRepository 目录闭包，无法证全时回退全量。</summary>
+/// <summary>从已验证的 Windows 驱动计划计算 FileRepository 目录闭包，区分候选歧义与无法复制的依赖。</summary>
 internal static class GpuDriverClosureResolver
 {
     // Windows 内置系统 INF（随来宾操作系统提供，不位于宿主第三方 FileRepository 包内）。
@@ -54,25 +55,24 @@ internal static class GpuDriverClosureResolver
     internal static GpuDriverClosureResult Resolve(
         string hostFileRepository,
         IReadOnlyList<GpuDriverPackagePlan> packagePlans,
-        GpuWindowsMergedPlan mergedPlan)
+        GpuWindowsMergedPlan? mergedPlan = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hostFileRepository);
         ArgumentNullException.ThrowIfNull(packagePlans);
-        ArgumentNullException.ThrowIfNull(mergedPlan);
 
         var diagnostics = new List<string>();
         var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var walkedInfs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string repository = Path.GetFullPath(hostFileRepository);
         if (!Directory.Exists(repository))
-            return Fallback("REPOSITORY_MISSING", SR.Gpu_FileRepositoryNotFound(repository), diagnostics);
+            return Unresolved("REPOSITORY_MISSING", SR.Gpu_FileRepositoryNotFound(repository), diagnostics);
         if (IsReparsePoint(repository))
-            return Fallback("REPARSE_POINT", SR.Gpu_FileRepositoryIsReparsePoint(repository), diagnostics);
+            return Unresolved("REPARSE_POINT", SR.Gpu_FileRepositoryIsReparsePoint(repository), diagnostics);
         if (packagePlans.Count == 0)
-            return Fallback("NO_GPU_PLAN", SR.Gpu_DriverPlanUnavailable, diagnostics);
+            return Unresolved("NO_GPU_PLAN", SR.Gpu_DriverPlanUnavailable, diagnostics);
 
         if (packagePlans.Any(plan => !plan.HostPnpExtensionsProbed))
-            return Fallback("HOST_EXTENSIONS_UNPROBED", SR.Gpu_PnpDependencyDiscoveryIncomplete, diagnostics);
+            return Unresolved("HOST_EXTENSIONS_UNPROBED", SR.Gpu_PnpDependencyDiscoveryIncomplete, diagnostics);
 
         var primaryPackageNames = packagePlans
             .Select(plan => plan.PrimaryPackageName)
@@ -82,41 +82,44 @@ internal static class GpuDriverClosureResolver
         foreach (GpuDriverPackagePlan plan in packagePlans)
         {
             if (plan.Vendor == GpuDriverVendor.Unknown)
-                return Fallback("UNKNOWN_VENDOR", SR.Gpu_UnknownVendorRefusingCopy, diagnostics);
+                return Unresolved("UNKNOWN_VENDOR", SR.Gpu_UnknownVendorRefusingCopy, diagnostics);
 
             string rootName = plan.PrimaryPackageName;
             if (!TryGetPackageDirectory(repository, rootName, out DirectoryInfo? root, out string failure, out _))
-                return Fallback("PRIMARY_PACKAGE_INVALID", failure, diagnostics);
+                return Unresolved("PRIMARY_PACKAGE_INVALID", failure, diagnostics);
 
             string primaryInf = FindPrimaryInf(root!, rootName);
             if (primaryInf.Length == 0)
-                return Fallback("PRIMARY_INF_UNPARSEABLE", SR.Gpu_PrimaryInfNotUnique(rootName), diagnostics);
+                return Unresolved("PRIMARY_INF_UNPARSEABLE", SR.Gpu_PrimaryInfNotUnique(rootName), diagnostics);
 
             var knownPackages = new HashSet<string>(
                 plan.PackageNames
-                    .Concat(plan.AmdOpenClPackageNames)
-                    .Concat(plan.AmdWinPackageNames)
                     .Concat(plan.ExtensionPackageNames)
                     .Concat(plan.SoftwareComponentPackageNames)
                     .Where(x => !string.IsNullOrWhiteSpace(x)),
                 StringComparer.OrdinalIgnoreCase);
 
-            if (!WalkPackage(repository, root!, primaryInf, plan.PrimaryInfSection, plan.PrimaryInfSectionExt, knownPackages, selected, walkedInfs, diagnostics, out failure))
-                return Fallback(ClassifyWalkFailure(failure), failure, diagnostics);
+            // CopyINF 是宿主安装时的暂存声明。仅在已绑定的主包上核对成功安装记录；
+            Lazy<DriverImportRecord>? installed = null;
+            if (!string.IsNullOrWhiteSpace(plan.PrimaryInfRelativePath) &&
+                primaryInf.Equals(Path.Combine(root!.FullName, plan.PrimaryInfRelativePath), StringComparison.OrdinalIgnoreCase))
+                installed = new(() => ReadInstallationRecord(repository, rootName, primaryInf));
+            if (!WalkPackage(repository, root!, primaryInf, plan.PrimaryInfSection, plan.PrimaryInfSectionExt, knownPackages, selected, walkedInfs, diagnostics, out failure, installed))
+                return Unresolved(ClassifyWalkFailure(failure), failure, diagnostics);
 
             foreach (string packageName in knownPackages)
             {
                 if (packageName.Equals(rootName, StringComparison.OrdinalIgnoreCase) || primaryPackageNames.Contains(packageName))
                     continue;
                 if (!TryGetPackageDirectory(repository, packageName, out DirectoryInfo? package, out failure, out _))
-                    return Fallback("PACKAGE_INVALID", failure, diagnostics);
+                    return Unresolved("PACKAGE_INVALID", failure, diagnostics);
                 if (!WalkPackage(repository, package!, FindPrimaryInf(package!, packageName), null, null, knownPackages, selected, walkedInfs, diagnostics, out failure))
-                    return Fallback(ClassifyWalkFailure(failure), failure, diagnostics);
+                    return Unresolved(ClassifyWalkFailure(failure), failure, diagnostics);
             }
         }
 
         var emptyKnown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string packageName in GetMergedPackageNames(mergedPlan).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (string packageName in (mergedPlan == null ? Enumerable.Empty<string>() : GetMergedPackageNames(mergedPlan)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             // 已由 packagePlans 按精确激活节（或依赖遍历）校验并纳入闭包的包不再以 activeSection=null 全表重扫，
             // 避免把无关 SKU 节（如笔记本专用 CopyINF=nvpcf.inf）误判为缺失依赖而触发全量回退。
@@ -126,12 +129,12 @@ internal static class GpuDriverClosureResolver
             if (!TryGetPackageDirectory(repository, packageName, out DirectoryInfo? package, out string mergedFailure, out bool missingOnly))
             {
                 if (missingOnly)
-                    return Fallback("STALE_UNVERIFIED", SR.Gpu_MergePlanPackageDirectoryMissing(packageName), diagnostics);
-                return Fallback("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics);
+                    return Unresolved("STALE_UNVERIFIED", SR.Gpu_MergePlanPackageDirectoryMissing(packageName), diagnostics);
+                return Unresolved("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics);
             }
 
             if (!WalkPackage(repository, package!, FindPrimaryInf(package!, packageName), null, null, emptyKnown, selected, walkedInfs, diagnostics, out mergedFailure))
-                return Fallback("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics);
+                return Unresolved("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics);
         }
 
         return new GpuDriverClosureResult(
@@ -141,6 +144,9 @@ internal static class GpuDriverClosureResolver
             SR.Gpu_DriverClosureComplete,
             diagnostics);
     }
+
+    private static string ReferenceKey(string reference) =>
+        (reference.StartsWith(@".\", StringComparison.Ordinal) ? reference[2..] : reference).ToLowerInvariant();
 
     private static string ClassifyWalkFailure(string failure) =>
         failure.StartsWith("AMBIGUOUS", StringComparison.Ordinal)
@@ -159,7 +165,9 @@ internal static class GpuDriverClosureResolver
         HashSet<string> selected,
         HashSet<string> walkedInfs,
         List<string> diagnostics,
-        out string failure)
+        out string failure,
+        Lazy<DriverImportRecord>? installed = null,
+        string sourcePrefix = "")
     {
         failure = string.Empty;
         if (infPath.Length == 0)
@@ -288,7 +296,27 @@ internal static class GpuDriverClosureResolver
                 }
 
                 if (candidates.Count == 0)
+                {
                     candidates = FindInfCandidates(repository, name);
+                    if (kind == "CopyINF")
+                    {
+                        string referenceKey = Path.Combine(sourcePrefix, ReferenceKey(relativeValue));
+                        if (installed?.Value.Omitted.Contains(referenceKey) == true &&
+                            !installed.Value.CopiedTo.ContainsKey(referenceKey))
+                        {
+                            // A separately bound package can still supply a component omitted by
+                            // the original installer. An unrelated package with the same name cannot.
+                            candidates = candidates.Where(c =>
+                                TryGetTopLevelPackageDirectory(repository, c, out var pkg, out _) &&
+                                knownHostPackages.Contains(pkg!.Name)).ToList();
+                            if (candidates.Count == 0)
+                            {
+                                diagnostics.Add($"[CopyINF] {package.Name} | {relativeValue} | omitted during successful host install");
+                                continue;
+                            }
+                        }
+                    }
+                }
 
                 // CopyINF 声明中常包含伴随安装的独立硬件设备驱动（如 HDMI 音频 Class=MEDIA、USB-C 控制器 Class=UCM/USB 等），
                 // GPU-PV 仅虚拟化渲染设备，不会加载这类非显卡设备类包；仅当全部候选均明确属于非显卡独立硬件设备类时跳过。
@@ -309,6 +337,12 @@ internal static class GpuDriverClosureResolver
                         .ToList();
                     if (pnpMatched.Count > 0)
                         candidates = pnpMatched;
+                }
+
+                if (kind == "CopyINF" && candidates.Count > 1 && installed != null &&
+                    installed.Value.CopiedTo.TryGetValue(Path.Combine(sourcePrefix, ReferenceKey(relativeValue)), out var destinations))
+                {
+                    candidates = candidates.Where(path => destinations.Contains(Path.GetRelativePath(repository, path))).ToList();
                 }
 
                 if (candidates.Count > 1 && !string.IsNullOrWhiteSpace(sourceDriverVer))
@@ -356,7 +390,20 @@ internal static class GpuDriverClosureResolver
                     return false;
                 }
 
-                if (!WalkPackage(repository, targetPackage!, targetInf, null, null, knownHostPackages, selected, walkedInfs, diagnostics, out failure))
+                Lazy<DriverImportRecord>? childRecord = null;
+                string childPrefix = "";
+                if (kind == "CopyINF" && installed != null)
+                {
+                    string source = Path.Combine(sourcePrefix, ReferenceKey(relativeValue));
+                    if (installed.Value.CopiedTo.TryGetValue(source, out var copied) &&
+                        copied.Contains(Path.GetRelativePath(repository, targetInf)))
+                    {
+                        childRecord = installed;
+                        childPrefix = Path.GetDirectoryName(source) ?? "";
+                    }
+                }
+                if (!WalkPackage(repository, targetPackage!, targetInf, null, null, knownHostPackages, selected, walkedInfs,
+                        diagnostics, out failure, childRecord, childPrefix))
                     return false;
             }
 
@@ -369,6 +416,110 @@ internal static class GpuDriverClosureResolver
         }
     }
 
+    internal sealed class DriverImportRecord
+    {
+        internal HashSet<string> Omitted { get; } = new(StringComparer.OrdinalIgnoreCase);
+        internal Dictionary<string, HashSet<string>> CopiedTo { get; } = new(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static DriverImportRecord ReadInstallationRecord(string repository, string packageName, string primaryInf)
+    {
+        var store = new DirectoryInfo(repository);
+        var windows = store.Parent?.Parent?.Parent;
+        if (windows == null || !Path.Combine(windows.FullName, "System32", "DriverStore", "FileRepository")
+                .Equals(store.FullName, StringComparison.OrdinalIgnoreCase))
+            return new();
+        // Use logs from the same Windows image as the store. A standalone archive has no installation history.
+        var latest = new DriverImportRecord();
+        string logs = Path.Combine(windows.FullName, "INF");
+        if (!Directory.Exists(logs)) return latest;
+        IEnumerable<string> history;
+        try
+        {
+            history = Directory.GetFiles(logs, "setupapi.*.log").Where(path =>
+                Path.GetFileName(path).StartsWith("setupapi.dev.", StringComparison.OrdinalIgnoreCase) ||
+                Path.GetFileName(path).StartsWith("setupapi.offline.", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(File.GetLastWriteTimeUtc).ThenBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return latest; }
+        foreach (string log in history)
+        {
+            try
+            {
+                // SetupAPI emits the system ANSI code page on Windows, or a BOM for Unicode logs.
+                var encoding = System.Text.CodePagesEncodingProvider.Instance.GetEncoding(0) ?? System.Text.Encoding.UTF8;
+                latest = ReadImportRecord(File.ReadLines(log, encoding), packageName, primaryInf) ?? latest;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        return latest;
+    }
+
+    internal static DriverImportRecord? ReadImportRecord(IEnumerable<string> lines, string packageName, string primaryInf)
+    {
+        string[] headers = [">>>  [Driver Install (DrvSetupInstallDriver) - ", ">>>  [Import Driver Package - "];
+        const string missing = "CopyINF driver package '";
+        const string suffix = "' does not exist";
+        const string copyStart = "Copying '";
+        const string separator = "' to '";
+        const string storeMarker = @"\System32\DriverStore\FileRepository\";
+        DriverImportRecord? latest = null;
+        var transaction = new DriverImportRecord();
+        string? prefix = null;
+        bool registered = false;
+        foreach (string line in lines)
+        {
+            if (line.StartsWith(">>>  [", StringComparison.Ordinal))
+            {
+                prefix = null;
+                registered = false;
+                string? header = Array.Find(headers, h => line.StartsWith(h, StringComparison.Ordinal));
+                if (header != null && line.EndsWith(']'))
+                {
+                    string source = line[header.Length..^1];
+                    if (Path.IsPathFullyQualified(source) &&
+                        Path.GetFileName(source).Equals(Path.GetFileName(primaryInf), StringComparison.OrdinalIgnoreCase))
+                    {
+                        prefix = Path.GetDirectoryName(source) + Path.DirectorySeparatorChar;
+                        transaction = new();
+                    }
+                }
+                continue;
+            }
+            if (prefix == null) continue;
+            if (line.StartsWith("<<<  [Exit status:", StringComparison.Ordinal))
+            {
+                if (registered && line.TrimEnd() is "<<<  [Exit status: SUCCESS]" or "<<<  [Exit status: SUCCESS (REBOOT_REQUIRED)]")
+                    latest = transaction;
+                prefix = null;
+                continue;
+            }
+            if (line.Contains($"Registered driver package '{packageName}' with '", StringComparison.OrdinalIgnoreCase))
+                registered = true;
+            int start = line.IndexOf(missing, StringComparison.Ordinal);
+            if (start >= 0 && line.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                string path = line[(start + missing.Length)..^suffix.Length];
+                if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    transaction.Omitted.Add(ReferenceKey(path[prefix.Length..]));
+                continue;
+            }
+            if (!line.EndsWith(".inf'.", StringComparison.OrdinalIgnoreCase)) continue;
+            int copy = line.IndexOf(copyStart, StringComparison.Ordinal);
+            int split = line.IndexOf(separator, StringComparison.Ordinal);
+            if (copy < 0 || split < copy + copyStart.Length) continue;
+            string from = line[(copy + copyStart.Length)..split];
+            string to = line[(split + separator.Length)..^2];
+            int marker = to.IndexOf(storeMarker, StringComparison.OrdinalIgnoreCase);
+            if (marker < 0 || !from.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+                !Path.GetFileName(from).Equals(Path.GetFileName(to), StringComparison.OrdinalIgnoreCase)) continue;
+            string key = ReferenceKey(from[prefix.Length..]);
+            if (!transaction.CopiedTo.TryGetValue(key, out var set))
+                transaction.CopiedTo[key] = set = new(StringComparer.OrdinalIgnoreCase);
+            set.Add(to[(marker + storeMarker.Length)..]);
+        }
+        return latest;
+    }
     private static readonly HashSet<string> NonGpuHardwareClasses = new(StringComparer.OrdinalIgnoreCase)
     {
         "MEDIA",
@@ -590,7 +741,7 @@ internal static class GpuDriverClosureResolver
         return true;
     }
 
-    private static string FindPrimaryInf(DirectoryInfo package, string packageName)
+    internal static string FindPrimaryInf(DirectoryInfo package, string packageName)
     {
         // FileRepository 包目录命名遵循 <infName>_<arch>_<hash>（如 nv_dispi.inf_amd64_xxxx），
         // 不能按首个下划线拆分，必须精确截取到 ".inf_"。
@@ -705,6 +856,7 @@ internal static class GpuDriverClosureResolver
     }
     private static bool IsWithin(string root, string path) =>
         Path.GetFullPath(path).StartsWith(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-    private static GpuDriverClosureResult Fallback(string code, string reason, List<string> diagnostics) =>
-        new(GpuDriverClosureMode.FullRepositoryFallback, Array.Empty<string>(), code, reason, diagnostics);
+    private static GpuDriverClosureResult Unresolved(string code, string reason, List<string> diagnostics) =>
+        new(GpuDriverClosureMode.Unresolved,
+            Array.Empty<string>(), code, reason, diagnostics);
 }

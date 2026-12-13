@@ -35,8 +35,6 @@ internal sealed class GpuDriverPackagePlan
     public IReadOnlyList<string> SoftwareComponentPackageNames { get; init; } = Array.Empty<string>();
     public bool HostPnpExtensionsProbed { get; init; }
     public required IReadOnlyList<string> PackageNames { get; init; }
-    public IReadOnlyList<string> AmdOpenClPackageNames { get; init; } = Array.Empty<string>();
-    public IReadOnlyList<string> AmdWinPackageNames { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
 
     internal string ResolvedDeviceClassGuid =>
@@ -99,86 +97,9 @@ internal static class GpuDriverPackageResolver
             matchingDeviceId,
             adapterKey.GetValue("ProviderName")?.ToString());
 
-        var packages = new List<DriverPackage>
-        {
-            new(primaryDirectory, new FileInfo(primaryInfPath))
-        };
-        IReadOnlyList<string> openClPackages = Array.Empty<string>();
-        IReadOnlyList<string> amdWinPackages = Array.Empty<string>();
-        var warnings = new List<string>();
         string? primaryInfSection = adapterKey.GetValue("InfSection")?.ToString();
         string? primaryInfSectionExt = adapterKey.GetValue("InfSectionExt")?.ToString();
         var pnpProbe = Win32Api.ProbeGpuDriverDependencies(normalizedInstanceId);
-
-        // 完整 FileRepository 会在复制阶段统一进入来宾。此处仍要精确定位 AMD 映射实际消费的
-        // 两个独立软件组件包，供后续链接查找限定来源；CopyINF 中其他设备包无需建立 GPU 文件链接。
-        if (vendor == GpuDriverVendor.Amd)
-        {
-            HashSet<string> declaredDependencies = ReadCopyInfNames(packages[0].Inf)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            string? openClInfName = declaredDependencies.FirstOrDefault(name =>
-                name.Equals("amdocl.inf", StringComparison.OrdinalIgnoreCase));
-            string? amdWinInfName = declaredDependencies.FirstOrDefault(name =>
-                name.StartsWith("amdwin-", StringComparison.OrdinalIgnoreCase));
-            string? amdVlkInfName = declaredDependencies.FirstOrDefault(name =>
-                name.Equals("amdvlk.inf", StringComparison.OrdinalIgnoreCase));
-            string? amdOglInfName = declaredDependencies.FirstOrDefault(name =>
-                name.Equals("amdogl.inf", StringComparison.OrdinalIgnoreCase));
-
-            if (openClInfName != null)
-            {
-                try
-                {
-                    DriverPackage openCl = SelectExactCompanionPackage(
-                        fileRepository,
-                        packages[0],
-                        openClInfName);
-                    packages.Add(openCl);
-                    openClPackages = new[] { openCl.Directory.Name };
-                }
-                catch (InvalidOperationException ex)
-                {
-                    warnings.Add(string.Format(
-                        Properties.Resources.GpuDriverPackage_OptionalOpenClWarning,
-                        ex.Message));
-                }
-            }
-
-            if (amdWinInfName != null)
-            {
-                try
-                {
-                    DriverPackage amdWin = SelectExactCompanionPackage(
-                        fileRepository,
-                        packages[0],
-                        amdWinInfName);
-                    packages.Add(amdWin);
-                    amdWinPackages = new[] { amdWin.Directory.Name };
-                }
-                catch (InvalidOperationException ex)
-                {
-                    warnings.Add(string.Format(
-                        Properties.Resources.GpuDriverPackage_OptionalWindowsSupportWarning,
-                        ex.Message));
-                }
-            }
-
-            foreach (string? companionInf in new[] { amdVlkInfName, amdOglInfName })
-            {
-                if (companionInf == null) continue;
-                try
-                {
-                    DriverPackage companion = SelectExactCompanionPackage(fileRepository, packages[0], companionInf);
-                    if (packages.All(p => !p.Directory.Name.Equals(companion.Directory.Name, StringComparison.OrdinalIgnoreCase)))
-                        packages.Add(companion);
-                }
-                catch (InvalidOperationException ex)
-                {
-                    warnings.Add($"AMD companion INF {companionInf} was skipped: {ex.Message}");
-                }
-            }
-        }
 
         return new GpuDriverPackagePlan
         {
@@ -192,13 +113,10 @@ internal static class GpuDriverPackageResolver
             PrimaryInfSection = primaryInfSection,
             PrimaryInfSectionExt = primaryInfSectionExt,
             PartitionChannelGuid = partitionChannelGuid,
-            PackageNames = packages.Select(package => package.Directory.Name).ToArray(),
+            PackageNames = [primaryDirectory.Name],
             ExtensionPackageNames = pnpProbe.ExtensionPackages,
             SoftwareComponentPackageNames = pnpProbe.SoftwareComponentPackages,
-            HostPnpExtensionsProbed = pnpProbe.Success,
-            AmdOpenClPackageNames = openClPackages,
-            AmdWinPackageNames = amdWinPackages,
-            Warnings = warnings
+            HostPnpExtensionsProbed = pnpProbe.Success
         };
     }
 
@@ -317,84 +235,11 @@ internal static class GpuDriverPackageResolver
         return null;
     }
 
-    private static DriverPackage SelectExactCompanionPackage(
-        DirectoryInfo fileRepository,
-        DriverPackage primaryPackage,
-        string dependencyInfName)
-    {
-        string primaryDriverVersion = ReadDriverVersion(primaryPackage.Inf)
-            ?? throw new InvalidOperationException(string.Format(
-                Properties.Resources.GpuDriverPackage_DriverVersionMissing,
-                primaryPackage.Inf.FullName));
-        var candidates = new List<DriverPackage>();
-
-        foreach (DirectoryInfo directory in fileRepository.EnumerateDirectories())
-        {
-            if (!directory.Name.StartsWith($"{dependencyInfName}_", StringComparison.OrdinalIgnoreCase)) continue;
-
-            FileInfo[] matchingInfs;
-            try
-            {
-                matchingInfs = directory.GetFiles(dependencyInfName, SearchOption.AllDirectories);
-            }
-            catch (UnauthorizedAccessException)
-            {
-                continue;
-            }
-            if (matchingInfs.Length != 1) continue;
-
-            FileInfo inf = matchingInfs[0];
-            string? driverVersion = ReadDriverVersion(inf);
-            if (string.Equals(driverVersion, primaryDriverVersion, StringComparison.OrdinalIgnoreCase))
-                candidates.Add(new DriverPackage(directory, inf));
-        }
-
-        return candidates.Count switch
-        {
-            1 => candidates[0],
-            0 => throw new InvalidOperationException(string.Format(
-                Properties.Resources.GpuDriverPackage_CompanionNotInstalled,
-                dependencyInfName,
-                primaryDriverVersion)),
-            _ => throw new InvalidOperationException(string.Format(
-                Properties.Resources.GpuDriverPackage_CompanionAmbiguous,
-                dependencyInfName,
-                primaryDriverVersion))
-        };
-    }
-
-    private static IReadOnlyList<string> ReadCopyInfNames(FileInfo inf)
-    {
-        using var document = new DriverInfFile(inf);
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        // CopyINF 在驱动包导入时处理，保留全部节的声明，不按本机架构限定为单一安装节。
-        foreach (string[] fields in document.ReadAllFields("CopyINF"))
-        {
-            foreach (string entry in fields)
-            {
-                string path = entry.Trim().Replace('/', '\\');
-                string fileName = Path.GetFileName(path);
-                if (fileName.EndsWith(".inf", StringComparison.OrdinalIgnoreCase) &&
-                    fileName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0)
-                {
-                    names.Add(fileName);
-                }
-            }
-        }
-        return names.ToArray();
-    }
-
     internal static string? ReadNormalizedDriverVersion(DriverInfFile document)
     {
         // 匹配伴随包使用 INF 的包级版本，不读取其他安装节中的同名字段。
         string[]? fields = document.ReadFields("Version", "DriverVer");
         return fields == null ? null : Regex.Replace(string.Join(',', fields), @"\s+", string.Empty);
-    }
-
-    private static string? ReadDriverVersion(FileInfo inf)
-    {
-        using var document = new DriverInfFile(inf);
-        return ReadNormalizedDriverVersion(document);
     }
 
     private static DirectoryInfo GetPackageDirectory(string infPath)
@@ -452,5 +297,4 @@ internal static class GpuDriverPackageResolver
         return (DisplayClassGuid, string.Empty);
     }
 
-    private sealed record DriverPackage(DirectoryInfo Directory, FileInfo Inf);
 }

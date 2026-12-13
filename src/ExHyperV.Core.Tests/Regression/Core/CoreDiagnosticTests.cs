@@ -454,6 +454,27 @@ public class CoreDiagnosticTests
     }
 
     [TestMethod]
+    public async Task VmPowerService_MaintenanceTurnOffWaitsForTheNativeResult()
+    {
+        var receipt = new TaskCompletionSource<ApiResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var requests = new List<ushort>();
+        var backend = new VmPowerService.PowerActionBackend(state =>
+        {
+            requests.Add(state);
+            return receipt.Task;
+        }, () => throw new AssertFailedException("Unexpected emergency turn-off"),
+           () => throw new AssertFailedException("Unexpected start"), () => { });
+
+        var operation = VmPowerService.ExecuteControlActionForVmAsync(
+            Guid.NewGuid(), VmPowerAction.TurnOff, backend, requireSettledTurnOff: true);
+        CollectionAssert.AreEqual(new ushort[] { 3 }, requests.ToArray());
+        Assert.IsFalse(operation.IsCompleted);
+        var nativeFailure = ApiResponse.Fail("The Hyper-V job failed");
+        receipt.SetResult(nativeFailure);
+        Assert.AreSame(nativeFailure, await operation.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [TestMethod]
     public async Task VmPowerService_CoalescesConcurrentStartsAndAllowsBypassForTurnOff()
     {
         var vmId = Guid.NewGuid();

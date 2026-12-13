@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection.PortableExecutable;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
@@ -20,6 +21,7 @@ internal enum PeBinaryArchitecture : ushort
 {
     Unknown = 0,
     X86 = 0x014C,
+    Arm32 = 0x01C4, // IMAGE_FILE_MACHINE_ARMNT
     X64 = 0x8664,
     Arm64 = 0xAA64,
     Arm64Ec = 0xA641,
@@ -33,6 +35,8 @@ internal sealed record GuestWindowsCapabilities(
     bool HasSyChpe32,
     bool HasProgramData)
 {
+    internal bool HasSysArm32 { get; init; }
+
     internal static GuestWindowsCapabilities Inspect(GuestVolumeFiles volume)
     {
         string windowsDir = Path.Combine(volume.Root, "Windows");
@@ -75,7 +79,34 @@ internal sealed record GuestWindowsCapabilities(
         bool hasSyChpe32 = HasVerifiedDirectory(volume, Path.Combine(windowsDir, "SyChpe32"));
         bool hasProgramData = HasVerifiedDirectory(volume, Path.Combine(volume.Root, "ProgramData"));
 
-        return new GuestWindowsCapabilities(nativeArch, hasSysWow64, hasSyChpe32, hasProgramData);
+        return new GuestWindowsCapabilities(nativeArch, hasSysWow64, hasSyChpe32, hasProgramData)
+        {
+            HasSysArm32 = nativeArch == GuestWindowsArchitecture.Arm64 && HasArm32Runtime(volume, windowsDir)
+        };
+    }
+
+    // Older ARM64 images can run ARM32 code. A leftover directory alone does not prove support.
+    private static bool HasArm32Runtime(GuestVolumeFiles volume, string windowsDir)
+    {
+        string path = Path.Combine(windowsDir, "SysArm32");
+        if (!HasVerifiedDirectory(volume, path)) return false;
+        foreach (string probe in new[] { "ntdll.dll", "kernel32.dll" })
+        {
+            string runtime = Path.Combine(path, probe);
+            if (!File.Exists(runtime)) continue;
+            try
+            {
+                using var handle = volume.OpenReadOnlyInboxFile(runtime);
+                if (PeArchitectureInspector.ReadMachine(handle) == PeBinaryArchitecture.Arm32)
+                    return true;
+            }
+            catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex) &&
+                                       ex is IOException or UnauthorizedAccessException)
+            {
+                // Continue to the other inbox binary.
+            }
+        }
+        return false;
     }
 
     private static bool HasVerifiedDirectory(GuestVolumeFiles volume, string fullPath)
@@ -91,6 +122,9 @@ internal sealed record GuestWindowsCapabilities(
 
     internal bool SupportsTargetSubDir(string targetSubDir)
     {
+        if (targetSubDir.Equals("SysArm32", StringComparison.OrdinalIgnoreCase))
+            return NativeArchitecture == GuestWindowsArchitecture.Arm64 && HasSysArm32;
+
         if (targetSubDir.Equals("SysWOW64", StringComparison.OrdinalIgnoreCase) ||
             targetSubDir.StartsWith(@"SysWOW64\", StringComparison.OrdinalIgnoreCase))
         {
@@ -120,8 +154,10 @@ internal sealed record GuestWindowsCapabilities(
 
     internal bool MatchesTargetSubDirBinaryArchitecture(string targetSubDir, string filePath)
     {
+        string normSubDir = targetSubDir.Trim().Replace('/', '\\').Trim('\\');
+        bool arm32 = normSubDir.Equals("SysArm32", StringComparison.OrdinalIgnoreCase);
         if (!PeArchitectureInspector.RequiresPeArchitectureCheck(filePath))
-            return true;
+            return !arm32;
 
         PeBinaryArchitecture arch;
         try
@@ -136,7 +172,8 @@ internal sealed record GuestWindowsCapabilities(
         if (arch == PeBinaryArchitecture.Unknown)
             return false;
 
-        string normSubDir = targetSubDir.Trim().Replace('/', '\\').Trim('\\');
+        if (arm32)
+            return SupportsTargetSubDir(normSubDir) && arch == PeBinaryArchitecture.Arm32;
         if (normSubDir.StartsWith(@"System32\lxss", StringComparison.OrdinalIgnoreCase))
             return true;
 
@@ -153,6 +190,9 @@ internal sealed record GuestWindowsCapabilities(
                    arch is PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64X;
         }
 
+        if (arch == PeBinaryArchitecture.X86 && PeArchitectureInspector.IsPortableUserModeImage(filePath))
+            return true;
+
         return NativeArchitecture switch
         {
             GuestWindowsArchitecture.X64 => arch == PeBinaryArchitecture.X64,
@@ -164,6 +204,37 @@ internal sealed record GuestWindowsCapabilities(
 
 internal static class PeArchitectureInspector
 {
+    internal static bool IsPortableUserModeImage(string filePath)
+    {
+        string extension = Path.GetExtension(filePath);
+        if (!extension.Equals(".dll", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".exe", StringComparison.OrdinalIgnoreCase)) return false;
+        try
+        {
+            using var file = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var image = new PEReader(file);
+            var headers = image.PEHeaders;
+            var pe = headers.PEHeader;
+            var clr = headers.CorHeader;
+            if (pe == null || headers.CoffHeader.Machine != Machine.I386 || pe.Magic != PEMagic.PE32) return false;
+            // A resource-only DLL has no native code to execute when Windows maps it as data.
+            if (clr == null)
+                return headers.CoffHeader.Characteristics.HasFlag(Characteristics.Dll) &&
+                       pe.ResourceTableDirectory.Size > 0 && pe.AddressOfEntryPoint == 0 && pe.SizeOfCode == 0 &&
+                       pe.ImportTableDirectory.Size == 0 && pe.ExportTableDirectory.Size == 0 &&
+                       pe.ThreadLocalStorageTableDirectory.Size == 0 && pe.DelayImportTableDirectory.Size == 0 &&
+                       headers.SectionHeaders.All(s => (s.SectionCharacteristics &
+                           (SectionCharacteristics.ContainsCode | SectionCharacteristics.MemExecute)) == 0);
+            // AnyCPU assemblies use the same I386/PE32 header as native 32-bit images.
+            const CorFlags platformFlags = CorFlags.ILOnly | CorFlags.Requires32Bit | CorFlags.Prefers32Bit | CorFlags.NativeEntryPoint;
+            return image.HasMetadata && (clr.Flags & platformFlags) == CorFlags.ILOnly &&
+                   clr.ManagedNativeHeaderDirectory.Size == 0;
+        }
+        catch (BadImageFormatException) { return false; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
     internal static bool IsX86Compatible(PeBinaryArchitecture arch) =>
         arch is PeBinaryArchitecture.X86 or PeBinaryArchitecture.Chpe;
 
@@ -230,6 +301,10 @@ internal static class PeArchitectureInspector
         int imageBaseOffset = magic == 0x20B ? 24 : 28;
         if (optional.Length < imageBaseOffset + (magic == 0x20B ? 8 : 4))
             return PeBinaryArchitecture.Unknown;
+
+        if (machine == (ushort)PeBinaryArchitecture.Arm32)
+            return magic == 0x10B && optional.Length >= 96 && sectionCount > 0
+                ? PeBinaryArchitecture.Arm32 : PeBinaryArchitecture.Unknown;
 
         ulong imageBase = magic == 0x20B
             ? BitConverter.ToUInt64(optional, imageBaseOffset)
@@ -560,7 +635,8 @@ internal sealed record GpuVulkanManifestSpec(
     PeBinaryArchitecture BinaryArchitecture,
     bool IsDriverIcd,
     bool IsImplicitLayer,
-    bool IsVulkanSc = false);
+    bool IsVulkanSc = false,
+    bool AdapterOnly = false);
 
 internal sealed record GpuOpenClIcdSpec(
     GpuRegistryView View,
@@ -572,12 +648,7 @@ internal sealed record GpuOpenClIcdSpec(
 internal sealed record GpuNvidiaNgxSpec(
     string PrimaryPackageName,
     string GuestPackagePath,
-    IReadOnlyList<string> VerifiedHostDllNames,
-    IReadOnlyList<string>? OptionalBuiltinDllNames = null)
-{
-    internal IReadOnlyList<string> OptionalBuiltinDllNamesOrEmpty =>
-        OptionalBuiltinDllNames ?? Array.Empty<string>();
-}
+    IReadOnlyList<string> VerifiedHostDllNames);
 
 internal sealed record GpuNvidiaDrsSpec(
     string PrimaryPackageName,

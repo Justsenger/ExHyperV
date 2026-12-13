@@ -830,7 +830,9 @@ internal sealed class NativeGpuDeploymentBackend(
 
     public Task PowerAsync(string action) => recovery.RunAsync("Power:" + action, async () =>
     {
-        var result = await VmPowerService.ExecuteControlActionAsync(vmId, action);
+        var result = action == nameof(VmPowerAction.TurnOff)
+            ? await VmPowerService.ExecuteControlActionAsync(vmId, VmPowerAction.TurnOff, requireSettledTurnOff: true)
+            : await VmPowerService.ExecuteControlActionAsync(vmId, action);
         OperationOutcomeUnknownException.ThrowIfUnknown(result);
         if (!result.Success) throw new InvalidOperationException(result.Error, result.Exception);
         return true;
