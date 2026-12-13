@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { externalSessionReason } from '../scripts/adapter/console-ops.js';
+import { t } from '../scripts/i18n.js';
 import { applyNetworkReading, createServerAdapter, mapHostInterface, requestConsoleConnection, resolveDiskNumberForPath } from '../scripts/server-adapter.js';
 import { createServerClient, pickField } from '../scripts/server-client.js';
 import workspaceFixtures from '../data/workspace-fixtures.js';
@@ -12,6 +14,18 @@ const server = new URL('../../ExHyperV.Server/', import.meta.url);
 const readJson = url => JSON.parse(readFileSync(url, 'utf8'));
 const api = readJson(new URL('API.json', core));
 const vmId = '11111111-1111-1111-1111-111111111111';
+
+test('session menu checks the VM and Watch grant independently of host registration', () => {
+  const ready = { rawCode: 6 };
+  const extension = { host: ready, authorization: ready, guest: ready, transport: ready };
+  const reason = (stages, rights = ['Watch']) => externalSessionReason({ backendId: 'External', modes: [], extension: { ...extension, ...stages }, rights });
+  assert.equal(reason({}), '');
+  assert.equal(reason({ host: { rawCode: 4 } }), t('需要先安装扩展'));
+  assert.equal(reason({ host: { rawCode: 2 } }), t('极致会话暂时不可用'));
+  assert.equal(reason({ guest: { rawCode: 1 } }), t('虚拟机未就绪或不支持'));
+  assert.equal(reason({ transport: { rawCode: 1 } }), t('虚拟机未就绪或不支持'));
+  assert.equal(reason({}, []), t('当前账户没有观看此虚拟机的权限'));
+});
 const nicId = '22222222-2222-2222-2222-222222222222';
 const deviceId = '33333333-3333-3333-3333-333333333333';
 const switchId = '44444444-4444-4444-4444-444444444444';

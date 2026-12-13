@@ -498,7 +498,7 @@ public sealed partial class ConsoleWindow
         blankRevealTimerSource = null;
         switchSpinnerTimer.Stop();
         SetView(View.Connected);
-        if (SupportsDynamicExternalDisplay)
+        if (SupportsDynamicExternalDisplay || UsesLocalDesktopScale)
         {
             if (fixedSize == null) ScheduleAutoGuestResize(immediate: true);
             else RestoreGuestSizeIfNeeded();
@@ -686,6 +686,11 @@ public sealed partial class ConsoleWindow
         ConsoleBackend.GetDesktopControls(connection) is { CanDynamicDisplay: true };
 
     private bool UsesGuestDesktopScale => IsEnhanced || SupportsDynamicExternalDisplay;
+    private bool UsesLocalDesktopScale => IsEnhanced &&
+        connection?.Video is FreeRdpConsoleConnection { RequiresLocalDesktopScale: true };
+
+    private (int Width, int Height, uint Scale) GuestTarget(int width, int height) =>
+        ConsoleDisplayPolicy.GuestDisplayTarget(width, height, EffectiveDesktopScale(width), UsesLocalDesktopScale);
 
     private bool CanAutoResizeExternal => !closing && view == View.Connected && SupportsDynamicExternalDisplay &&
         CanChangeDisplay && ConsoleBackend.GetDesktopControls(connection) is { HasControl: true } && fixedSize == null;
@@ -726,10 +731,13 @@ public sealed partial class ConsoleWindow
             ConsoleDisplayPolicy.TryComputeViewportPixelSize(Viewport.ActualWidth, Viewport.ActualHeight, HostScaleFactor(), out width, out height);
     }
 
-    private bool ViewportNeedsGuestResize(int frameW, int frameH) =>
-        TryGetTargetGuestPixelSize(out int targetW, out int targetH) &&
-        (Math.Abs(frameW - targetW) > 4 || Math.Abs(frameH - targetH) > 4 ||
-         appliedGuestScale != EffectiveDesktopScale(targetW));
+    private bool ViewportNeedsGuestResize(int frameW, int frameH)
+    {
+        if (!TryGetTargetGuestPixelSize(out int width, out int height)) return false;
+        var target = GuestTarget(width, height);
+        return Math.Abs(frameW - target.Width) > 4 || Math.Abs(frameH - target.Height) > 4 ||
+            appliedGuestScale != target.Scale;
+    }
 
     private void ScheduleAutoGuestResize(bool resetAttempts = true, bool immediate = false, int? delayMs = null)
     {
@@ -764,8 +772,8 @@ public sealed partial class ConsoleWindow
             EnqueueExternalDisplayResize(connection!, matches ? 0 : w, matches ? 0 : h, scale, dynamic: true, userInitiated: false);
             return;
         }
-        if (!ShouldAutoResizeGuest() || !TryGetViewportPixelSize(out int targetW, out int targetH)) return;
-        uint targetScale = EffectiveDesktopScale(targetW);
+        if (!ShouldAutoResizeGuest() || !TryGetViewportPixelSize(out int viewportW, out int viewportH)) return;
+        var (targetW, targetH, targetScale) = GuestTarget(viewportW, viewportH);
         if (liveSize is { } live && Math.Abs(live.Width - targetW) <= 4 && Math.Abs(live.Height - targetH) <= 4 &&
             appliedGuestScale == targetScale)
             return;
@@ -783,9 +791,7 @@ public sealed partial class ConsoleWindow
                 if (token == resizeFreezeToken) ClearResizeFreeze();
                 return;
             }
-            targetW = latestW;
-            targetH = latestH;
-            targetScale = EffectiveDesktopScale(targetW);
+            (targetW, targetH, targetScale) = GuestTarget(latestW, latestH);
             if (liveSize is { } curLive && Math.Abs(curLive.Width - targetW) <= 4 && Math.Abs(curLive.Height - targetH) <= 4 &&
                 appliedGuestScale == targetScale)
             {
@@ -1229,10 +1235,10 @@ public sealed partial class ConsoleWindow
             ScheduleAutoGuestResize();
             return;
         }
-        uint scale = EffectiveDesktopScale(target.Width);
-        if (liveSize == target && appliedGuestScale == scale) return;
+        var (guestW, guestH, scale) = GuestTarget(target.Width, target.Height);
+        if (liveSize == (guestW, guestH) && appliedGuestScale == scale) return;
         userResizePending = false;
-        if (connection.Video.Resize(target.Width, target.Height, scale))
+        if (connection.Video.Resize(guestW, guestH, scale))
             appliedGuestScale = scale;
     }
 
@@ -1467,7 +1473,7 @@ public sealed partial class ConsoleWindow
         byte[] pixels;
         using (var frame = await CaptureFrameAsync(source))
         {
-            if (frame == null) { Notify(L10n.Get("Console_NoFrame")); return; }
+            if (frame == null) { Notify(L10n.Get("Console_NoFrame"), InfoBarSeverity.Informational); return; }
             width = frame.Width;
             height = frame.Height;
             if (frame.Stride == width * 4) pixels = frame.CopyPixels();
@@ -1487,6 +1493,6 @@ public sealed partial class ConsoleWindow
         data.SetBitmap(RandomAccessStreamReference.CreateFromStream(stream));
         Clipboard.SetContent(data);
         Clipboard.Flush();
-        Notify(L10n.Get("Console_Copied"));
+        Notify(L10n.Get("Console_Copied"), InfoBarSeverity.Success);
     }, Notify);
 }

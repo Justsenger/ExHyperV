@@ -64,7 +64,9 @@ public sealed partial class VmDashboardView
 
         public void ShowSuccessToast(string? text = null)
         {
-            if (IsActive) owner.ShowSuccessToast(text);
+            if (!IsActive || HasSettingsError) return;
+            ClearSettingsNotice();
+            owner.ShowSuccessToast(text);
         }
 
         public void HideSuccessToast()
@@ -730,9 +732,9 @@ public sealed partial class VmDashboardView
                     {
                         IsEnabled = false,
                         IsHitTestVisible = false,
-                        MinHeight = 9,
-                        Height = 9,
-                        Padding = new Thickness(10, 4, 10, 4),
+                        MinHeight = 19,
+                        Height = 19,
+                        Padding = new Thickness(10, 9, 10, 9),
                         Content = new Border
                         {
                             Height = 1,
@@ -1032,18 +1034,24 @@ public sealed partial class VmDashboardView
         ExHyperV.App.Diagnostics.DebugSnapshotFixtureContext fixture,
         bool preserveFeedback = false)
     {
+        var pickerActions = UnwrapSettingsView<VmGpuSettingsView>() != null ? PageTabsTrailingHost.Content as UIElement : null;
         // Stop live host WMI monitoring and active settings view first so zero host writes can trigger.
         Stop();
         var activeSettings = UnwrapSettingsView<VmSettingsView>();
         if (activeSettings != null)
         {
-            try { await activeSettings.StopAsync(); }
+            try
+            {
+                if (activeSettings is VmGpuSettingsView) await activeSettings.FreezeForSnapshotAsync();
+                else await activeSettings.StopAsync();
+            }
             catch { }
         }
 
         Body.Visibility = Visibility.Visible;
         LoadingBar.Visibility = Visibility.Collapsed;
         SetSettingsBusy(false);
+        if (pickerActions != null) SetPageTabsTrailingAction(pickerActions);
         if (!preserveFeedback)
         {
             HideSuccessToast();

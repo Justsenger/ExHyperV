@@ -55,7 +55,28 @@ internal sealed partial class SettingFieldEditor : UserControl
     public event Action<string?>? AvailabilityChanged;
     public event Action? ValueEdited;
 
-    public bool HasPendingEdit => customSlider != null ? !Equals(NormalizeCompare(currentCustomValue), NormalizeCompare(loadedValue))
+    public bool InvalidNumber { get; private set; }
+
+    private bool TryEnergyValue(string input, out decimal value)
+    {
+        var raw = input.Trim();
+        if (!decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)
+            || value < 0 || value > int.MaxValue) return false;
+        if (scale != 1000) return true;
+        int dot = raw.IndexOf('.');
+        return value <= 100 && (dot < 0 || raw.Length - dot - 1 <= 3);
+    }
+
+    private void SetInvalidNumber(bool invalid)
+    {
+        if (InvalidNumber == invalid || text == null) return;
+        InvalidNumber = invalid;
+        if (invalid) text.Foreground = new SolidColorBrush(Colors.OrangeRed);
+        else text.ClearValue(Control.ForegroundProperty);
+        ToolTipService.SetToolTip(text, invalid ? L10n.Get(scale == 1000 ? "Slider_InvalidPercent" : "Slider_InvalidInteger") : null);
+    }
+
+    public bool HasPendingEdit => customSlider != null ? InvalidNumber || !Equals(NormalizeCompare(currentCustomValue), NormalizeCompare(loadedValue))
         : text != null ? text.Text != loadedText
         : toggle != null ? toggle.IsOn != (loadedValue is true)
         : pillChoice != null && !Equals(pillChoice.SelectedValue, loadedValue);
@@ -151,14 +172,16 @@ internal sealed partial class SettingFieldEditor : UserControl
             {
                 if (loading) return;
                 loading = true;
-                try { text.Text = val.ToString(CultureInfo.InvariantCulture); }
+                try { SetInvalidNumber(false); text.Text = val.ToString(CultureInfo.InvariantCulture); }
                 finally { loading = false; }
                 ValueEdited?.Invoke();
             };
             text.TextChanged += (_, _) =>
             {
                 if (loading) return;
-                if (decimal.TryParse(text.Text.Trim(), NumberStyles.Number & ~NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out decimal parsed) && parsed is >= 0 and <= int.MaxValue)
+                bool valid = TryEnergyValue(text.Text, out decimal parsed);
+                if (scale == 1000) SetInvalidNumber(!valid);
+                if (valid)
                 {
                     loading = true;
                     try { energySlider.Value = (int)Math.Round(parsed); }
@@ -233,6 +256,7 @@ internal sealed partial class SettingFieldEditor : UserControl
                 loading = true;
                 try
                 {
+                    SetInvalidNumber(false);
                     text.Text = FormatCustomSliderValue(currentCustomValue, customSlider.AllowAutoZero);
                     if (customUnitText != null)
                         customUnitText.Visibility = string.IsNullOrEmpty(text.Text) ? Visibility.Collapsed : Visibility.Visible;
@@ -243,9 +267,10 @@ internal sealed partial class SettingFieldEditor : UserControl
             text.TextChanged += (_, _) =>
             {
                 if (loading) return;
-                string raw = text.Text.Trim();
+                string raw = text.Text.Trim().Replace((char)0xFF0C, ',');
                 if (string.IsNullOrEmpty(raw) && customSlider.AllowAutoZero)
                 {
+                    SetInvalidNumber(false);
                     currentCustomValue = ConvertSliderTypedValue(0, Property.PropertyType);
                     loading = true;
                     try { energySlider.Value = effectiveSliderMin; }
@@ -254,23 +279,31 @@ internal sealed partial class SettingFieldEditor : UserControl
                     ValueEdited?.Invoke();
                     return;
                 }
-                if (long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out long parsed))
+                // Allow thousands separators only in complete groups. Never submit a prefix.
+                if (raw.Contains(',') && System.Text.RegularExpressions.Regex.IsMatch(raw, @"\A[0-9]{1,3}(,[0-9]{3})+\z"))
+                    raw = raw.Replace(",", "");
+                if (!int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed)
+                    || (customSlider.MaxTypedValue > 0 && parsed > customSlider.MaxTypedValue))
                 {
-                    if (customSlider.MaxTypedValue > 0 && parsed > customSlider.MaxTypedValue)
-                        parsed = customSlider.MaxTypedValue;
-                    if (!customSlider.AllowAutoZero && parsed < 0)
-                        parsed = 0;
-                    currentCustomValue = ConvertSliderTypedValue(parsed, Property.PropertyType);
-                    loading = true;
-                    try
-                    {
-                        int pos = customSlider.ToSliderPos(currentCustomValue);
-                        energySlider.Value = pos;
-                    }
-                    finally { loading = false; }
-                    if (customUnitText != null) customUnitText.Visibility = Visibility.Visible;
+                    SetInvalidNumber(true);
+                    currentCustomValue = loadedValue;
                     ValueEdited?.Invoke();
+                    return;
                 }
+                try { currentCustomValue = ConvertSliderTypedValue(parsed, Property.PropertyType); }
+                catch (OverflowException)
+                {
+                    SetInvalidNumber(true);
+                    currentCustomValue = loadedValue;
+                    ValueEdited?.Invoke();
+                    return;
+                }
+                SetInvalidNumber(false);
+                loading = true;
+                try { energySlider.Value = customSlider.ToSliderPos(currentCustomValue); }
+                finally { loading = false; }
+                if (customUnitText != null) customUnitText.Visibility = Visibility.Visible;
+                ValueEdited?.Invoke();
             };
         }
         else if (kind == SettingEditorKind.Toggle)
@@ -332,6 +365,7 @@ internal sealed partial class SettingFieldEditor : UserControl
                 }
                 if (text != null)
                 {
+                    SetInvalidNumber(false);
                     text.Text = FormatCustomSliderValue(value, customSlider.AllowAutoZero);
                     if (customUnitText != null)
                         customUnitText.Visibility = string.IsNullOrEmpty(text.Text) ? Visibility.Collapsed : Visibility.Visible;
@@ -339,11 +373,12 @@ internal sealed partial class SettingFieldEditor : UserControl
             }
             else if (text != null)
             {
+                if (scale == 1000) SetInvalidNumber(value is string draft && !TryEnergyValue(draft, out _));
                 text.Text = value is string s ? s
                     : value == null ? ""
                     : scale == 1 ? Convert.ToString(value, CultureInfo.InvariantCulture) ?? ""
                     : (Convert.ToDecimal(value) / scale).ToString(CultureInfo.InvariantCulture);
-                if (energySlider != null && decimal.TryParse(text.Text, NumberStyles.Number & ~NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out decimal sliderVal) && sliderVal is >= 0 and <= int.MaxValue)
+                if (energySlider != null && TryEnergyValue(text.Text, out decimal sliderVal))
                     energySlider.Value = (int)Math.Round(sliderVal);
             }
             if (toggle != null) toggle.IsOn = value is true;
@@ -573,6 +608,7 @@ internal sealed partial class SettingFieldEditor : UserControl
                 }
                 if (text != null)
                 {
+                    SetInvalidNumber(false);
                     loadedText = FormatCustomSliderValue(value, customSlider.AllowAutoZero);
                     text.Text = loadedText;
                     if (customUnitText != null)
@@ -585,8 +621,9 @@ internal sealed partial class SettingFieldEditor : UserControl
                 if (text != null)
                 {
                     loadedText = value == null ? "" : scale == 1 ? Convert.ToString(value, CultureInfo.InvariantCulture) ?? "" : (Convert.ToDecimal(value) / scale).ToString(CultureInfo.InvariantCulture);
+                    SetInvalidNumber(false);
                     text.Text = loadedText;
-                    if (energySlider != null && decimal.TryParse(loadedText, NumberStyles.Number & ~NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out decimal sliderVal) && sliderVal is >= 0 and <= int.MaxValue)
+                    if (energySlider != null && TryEnergyValue(loadedText, out decimal sliderVal))
                         energySlider.Value = (int)Math.Round(sliderVal);
                     if (apply != null) apply.IsEnabled = false;
                 }
@@ -599,7 +636,7 @@ internal sealed partial class SettingFieldEditor : UserControl
     }
 
     public int ReadEnergyInt(int fallback) =>
-        text != null && decimal.TryParse(text.Text.Trim(), NumberStyles.Number & ~NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out decimal val) && val is >= 0 and <= int.MaxValue
+        text != null && TryEnergyValue(text.Text.Trim(), out decimal val)
             ? (int)Math.Round(val) : fallback;
 
     public void UpdateEnergyContext(int vmCoreCount, int hostLogicalCount) => energySlider?.SetContext(vmCoreCount, hostLogicalCount);
@@ -643,7 +680,8 @@ internal sealed partial class SettingFieldEditor : UserControl
         {
             if (type.IsEnum) return Enum.Parse(type, text.Text);
             if (scale == 1) return Convert.ChangeType(text.Text, type, CultureInfo.InvariantCulture);
-            decimal scaled = decimal.Parse(text.Text, CultureInfo.InvariantCulture) * scale;
+            if (!TryEnergyValue(text.Text, out decimal percent)) throw new FormatException();
+            decimal scaled = percent * scale;
             if (decimal.Truncate(scaled) != scaled) throw new FormatException();
             return Convert.ChangeType(scaled, type, CultureInfo.InvariantCulture);
         }

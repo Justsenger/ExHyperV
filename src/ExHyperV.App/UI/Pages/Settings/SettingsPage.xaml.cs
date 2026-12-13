@@ -21,7 +21,6 @@ public sealed partial class SettingsPage : Page
     private readonly SettingsSegmentedPill startup = new() { MinWidth = 264 }, close = new() { MinWidth = 220 };
     private readonly List<(string Hex, Button Button, FontIcon Check)> colors = [];
     private readonly List<StackPanel> sections = [];
-    private readonly DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromSeconds(2.6) };
     private bool updating = true;
     internal Func<Task>? PrepareLanguageChange { get; init; }
 
@@ -64,8 +63,7 @@ public sealed partial class SettingsPage : Page
             { LoggingEnabled = logging.IsOn, VerboseDiagnostics = logging.IsOn && appearance.Settings.VerboseDiagnostics });
         verbose.Toggled += (_, _) => Apply(appearance.Settings with { VerboseDiagnostics = logging.IsOn && verbose.IsOn });
 
-        toastTimer.Tick += (_, _) => { toastTimer.Stop(); Success.Hide(); };
-        Unloaded += (_, _) => { toastTimer.Stop(); Success.Hide(); StopExtensions(); };
+        Unloaded += (_, _) => StopExtensions();
         Loaded += (_, _) => { Refresh(); if (ExtensionsSection.Visibility == Visibility.Visible) StartExtensions(); };
         ActualThemeChanged += (_, _) => { RefreshPalette(); RefreshAboutTheme(); if (extensionSource != null) RenderExtensions(); };
         Refresh();
@@ -212,9 +210,7 @@ public sealed partial class SettingsPage : Page
     private void ShowSuccess(string text)
     {
         Notice.Hide();
-        Success.Show(text, false);
-        toastTimer.Stop();
-        toastTimer.Start();
+        Notice.ShowSuccess(text);
     }
 
     private void BuildPalette()

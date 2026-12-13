@@ -1,4 +1,5 @@
 #if DEBUG
+using ExHyperV.App.Backend;
 using System.Runtime.InteropServices.WindowsRuntime;
 using ExHyperV.App.Localization;
 using ExHyperV.Models;
@@ -19,11 +20,12 @@ public sealed partial class VmAddView
         step = 1;
         ResetConfiguration();
         loadingOptions = false;
+        optionsLoaded = true;
         notice.Hide();
         scroll.ChangeView(null, 0, null, true);
         mediaPath = @"D:\ISO\Win11_26H2_ARM64.iso";
         nameBox.Text = creationName = "Windows 11";
-        pathBox.Text = @"C:\Hyper-V";
+        pathBox.Text = VmStorageDefaults.Resolve(VmCreateService.DefaultVmDirectory, VmCreateService.DefaultDiskDirectory);
         versions.Items.Add("12.3");
         versions.SelectedIndex = 0;
         switches.Items.Add(new ComboBoxItem { Content = "Default Switch" });
@@ -58,10 +60,17 @@ public sealed partial class VmAddView
                 break;
             case "wizard-step2":
             case "wizard-step2-more":
+                // The Web snapshot enters configuration through Skip, without installation media.
+                mediaPath = "";
+                nameBox.Text = "NewVM";
+                memory.Value = 4;
+                disk.Value = 128;
+                dynamicMemory.IsOn = true;
                 step = 2;
                 more = stage.EndsWith("-more", StringComparison.OrdinalIgnoreCase);
                 break;
             case "wizard-step3-creating":
+                mediaPath = "";
                 step = 3;
                 creating = true;
                 progressPercent = 66;
@@ -136,7 +145,7 @@ public sealed partial class VmAddView
         snapProgress = true;
         try { Render(); }
         finally { snapProgress = false; }
-        if (step == 2 || creating) UpdateInstallAvailability(true);
+        if (creating) UpdateInstallAvailability(true);
         return Task.CompletedTask;
     }
 

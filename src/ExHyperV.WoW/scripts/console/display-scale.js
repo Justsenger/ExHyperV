@@ -80,6 +80,50 @@ export function createDisplayScale(context) {
     return computeAutoViewportResolution(cssW, cssH, getCurrentDpr(), aspect);
   }
 
+  function usesLocalScale(session) {
+    return session.mode === 'enhanced' && session.capabilities?.requiresLocalDesktopScale === true;
+  }
+
+  function guestDisplayTarget(session) {
+    const { width, height } = resolveTargetResolution(session);
+    const desktopScale = effectiveSessionScale(session, width);
+    if (!usesLocalScale(session) || desktopScale <= 100) return { width, height, desktopScale };
+    // Match ConsoleDisplayPolicy.GuestDisplayTarget. Always use the requested
+    // viewport, never the already reduced frame from a previous scale change.
+    const ratio = Math.max(100 / desktopScale, 320 / width, 200 / height);
+    const size = computeAutoViewportResolution(Math.round(width * ratio), Math.round(height * ratio), 1);
+    return { ...size, desktopScale: 100 };
+  }
+
+  function sendGuestResize(session, target = guestDisplayTarget(session)) {
+    if (!context.socketStream.sendSocketJson(session, { type: 'resize', ...target })) return false;
+    session._lastSentDesktopScale = target.desktopScale;
+    session._localScaleApplied = usesLocalScale(session);
+    return true;
+  }
+
+  function syncScaleMode(session, afterLogin = false) {
+    if (session.mode !== 'enhanced' || session.connState !== 'connected' || !session.liveStreamActive ||
+        !session.capabilities?.supportsResize || session.control?.hasControl === false ||
+        (session.protocol === 2 && !session.control?.hasControl)) return;
+    const local = usesLocalScale(session);
+    if (local === !!session._localScaleApplied && !(afterLogin && local)) return;
+    const target = guestDisplayTarget(session);
+    if (target.width === session.frameWidth && target.height === session.frameHeight &&
+        target.desktopScale === session._lastSentDesktopScale) {
+      session._localScaleApplied = local;
+      return;
+    }
+    clearAutoGuestResizeTimer(session);
+    sendGuestResize(session, target);
+  }
+
+  function cursorGuestScale(session) {
+    return usesGuestDesktopScale(session) && !usesLocalScale(session)
+      ? effectiveSessionScale(session, session.frameWidth || resolveTargetResolution(session).width)
+      : 100;
+  }
+
   function refreshSessionCursorStyle(session, msg) {
     if (!session) return;
     const ws = session.ws;
@@ -95,9 +139,7 @@ export function createDisplayScale(context) {
     }
     session.cursorReceived = true;
     const dpr = getCurrentDpr();
-    const guestScale = usesGuestDesktopScale(session)
-      ? effectiveSessionScale(session, session.frameWidth || resolveTargetResolution(session).width)
-      : 100;
+    const guestScale = cursorGuestScale(session);
     session._cursorAppliedKey = `${dpr}:${guestScale}`;
     const resolved = resolveRemoteCursorStyle(msg, { devicePixelRatio: dpr, guestScale });
     if (typeof resolved === 'string') {
@@ -140,17 +182,16 @@ export function createDisplayScale(context) {
       session._autoResizeTimer = null;
       if (!consoleState.isOpen || session !== context.sessionTabs.activeSession() || session.resolution !== 'auto') return;
       if (!session.liveStreamActive || session.connState !== 'connected') return;
-      const { width, height } = resolveTargetResolution(session);
-      const scale = effectiveSessionScale(session, width);
+      if (session.capabilities?.supportsResize === false || session.control?.hasControl === false) return;
+      const target = guestDisplayTarget(session);
       if (
-        width === session.frameWidth &&
-        height === session.frameHeight &&
-        scale === session._lastSentDesktopScale
+        target.width === session.frameWidth &&
+        target.height === session.frameHeight &&
+        target.desktopScale === session._lastSentDesktopScale
       ) {
         return;
       }
-      session._lastSentDesktopScale = scale;
-      context.socketStream.sendSocketJson(session, { type: 'resize', width, height, desktopScale: scale });
+      sendGuestResize(session, target);
     }, 180);
   }
 
@@ -170,9 +211,7 @@ export function createDisplayScale(context) {
     scheduleAutoGuestResize(session);
     if (session.liveStreamActive && session.remoteShape && !session.remotePosition) {
       const dpr = getCurrentDpr();
-      const guestScale = usesGuestDesktopScale(session)
-        ? effectiveSessionScale(session, session.frameWidth || resolveTargetResolution(session).width)
-        : 100;
+      const guestScale = cursorGuestScale(session);
       if (session._cursorAppliedKey !== `${dpr}:${guestScale}`) {
         refreshSessionCursorStyle(session, session.remoteShape);
       }
@@ -189,7 +228,7 @@ export function createDisplayScale(context) {
         session.activeDisplayModeId = modeId;
         session.resolution = nextRes;
         if (!context.socketStream.sendSocketJson(session, { type: 'setMode', id: modeId })) {
-          context.viewRender.showToast(t('虚拟机未接受分辨率调整'));
+          context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning');
         }
         context.viewRender.render();
         return;
@@ -197,23 +236,20 @@ export function createDisplayScale(context) {
       session.resolution = nextRes;
       clearAutoGuestResizeTimer(session);
       if (session.liveStreamActive) {
-        const { width, height } = resolveTargetResolution(session);
-        const scale = effectiveSessionScale(session, width);
-        session._lastSentDesktopScale = scale;
         if (modeId && session.mode === 'external' && session.capabilities?.supportsResize !== true) {
           session.activeDisplayModeId = modeId;
           if (!context.socketStream.sendSocketJson(session, { type: 'setMode', id: modeId })) {
-            context.viewRender.showToast(t('虚拟机未接受分辨率调整'));
+            context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning');
           }
-        } else if (!context.socketStream.sendSocketJson(session, { type: 'resize', width, height, desktopScale: scale })) {
-          context.viewRender.showToast(t('虚拟机未接受分辨率调整'));
+        } else if (!sendGuestResize(session)) {
+          context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning');
         }
       }
       context.viewRender.render();
     };
     if (session.liveStreamActive && context.inputClipboard.canTakeControl(session)) {
       context.inputClipboard.requestImplicitTakeover(session, sendChange, {
-        onReject: () => context.viewRender.showToast(t('虚拟机未接受分辨率调整'))
+        onReject: () => context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning')
       });
       return;
     }
@@ -277,6 +313,7 @@ export function createDisplayScale(context) {
 
   return {
     resolveTargetResolution, effectiveSessionScale, getCurrentDpr, usesGuestDesktopScale,
+    sendGuestResize, syncScaleMode, usesLocalScale, cursorGuestScale,
     refreshSessionCursorStyle, supportsDynamicExternalDisplay, scheduleAutoGuestResize,
     getDeduplicatedDisplayModes, normalizeScaleMode, formatHeaderResText, populateResFlyout,
     formatResText, parseResolutionTuple, handleViewportMetricsChange, bindResFlyoutItems,

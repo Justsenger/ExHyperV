@@ -67,6 +67,46 @@ public sealed class AppStructureTests
 
     /// <summary>Verifies that direct dashboard power-off requires an explicit choice before creating or advancing a Core session.</summary>
     [TestMethod]
+    public void AttachedDeviceTitlesKeepKeyboardFocusWithoutHoverOrPressedBackgrounds()
+    {
+        string app = FindAppDirectory();
+        string settings = Path.Combine(app, "UI", "Pages", "VirtualMachines", "Settings");
+        foreach (var page in new[] { Path.Combine("Pcie", "VmPcieSettingsView.cs"), "VmDeviceOperationsView.Usb.cs" })
+            StringAssert.Contains(File.ReadAllText(Path.Combine(settings, page)), "AttachedDeviceHeader(");
+
+        const string key = "DeviceTitleButtonStyle";
+        StringAssert.Contains(File.ReadAllText(Path.Combine(settings, "DeviceWorkbench.cs")), $"Resources[\"{key}\"]");
+        var styles = XDocument.Load(Path.Combine(app, "Assets", "Styles.xaml"));
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var style = styles.Descendants().Single(node => (string?)node.Attribute(x + "Key") == key);
+        Assert.IsTrue(style.Elements().Any(node => (string?)node.Attribute("Property") == "UseSystemFocusVisuals"
+            && (string?)node.Attribute("Value") == "True"));
+        var template = style.Descendants().Single(node => node.Name.LocalName == "ControlTemplate");
+        var presenter = template.Elements().Single();
+        Assert.AreEqual("ContentPresenter", presenter.Name.LocalName);
+        Assert.AreEqual("Transparent", (string?)presenter.Attribute("Background"));
+        Assert.IsFalse(template.Descendants().Any(node => (string?)node.Attribute(x + "Name") is "PointerOver" or "Pressed"));
+    }
+
+    [TestMethod]
+    public void PcieReturnChecksOwnershipWithoutRequiringPowerOff()
+    {
+        var path = Path.Combine(FindAppDirectory(), "UI/Pages/VirtualMachines/Settings/Pcie/VmPcieSettingsView.cs");
+        var methods = CSharpSyntaxTree.ParseText(File.ReadAllText(path)).GetRoot()
+            .DescendantNodes().OfType<MethodDeclarationSyntax>();
+        string Body(string name) => methods.Single(m => m.Identifier.ValueText == name).Body!.ToString();
+        var list = Body("RenderList");
+        var disconnect = Body("DisconnectAsync");
+        Assert.DoesNotContain("PoweredOff", list);
+        Assert.DoesNotContain("PoweredOff", disconnect);
+        Assert.Contains("DisconnectAsync(device)", list);
+        Assert.Contains("d.Assignment.VirtualMachineId == VmId", disconnect);
+        Assert.Contains("SameId(d.InstanceId, device.DeviceInstanceId)", disconnect);
+        Assert.Contains("SameId(d.Path, device.Path)", disconnect);
+        Assert.Contains("PcieAssignmentTarget.Host", disconnect);
+    }
+
+    [TestMethod]
     public void DashboardTurnOffRequiresConfirmationBeforePowerSession()
     {
         string appRoot = FindAppDirectory();

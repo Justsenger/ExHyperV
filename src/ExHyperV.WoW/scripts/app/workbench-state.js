@@ -306,7 +306,6 @@ export function createWorkbenchState({ initialSelectedVmId, fixtureTransport, re
     computeVariant: 'energy-fader',
     computeThumbStyle: 'slim-bar',
     computeActionMode: 'winui-rect',
-    noticeMode: 'toast',
     memComputeLayoutMode: '2-1-3',
     memDynamicOffMode: 'disable',
     memSmartPagingAlert: false,

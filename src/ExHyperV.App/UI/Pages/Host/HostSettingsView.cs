@@ -113,7 +113,8 @@ internal sealed partial class HostSettingsView : UserControl
             RenderSection();
         };
 
-        rightScroll.AttachScrollbarClearance(sectionHost, bottomSpacing: 0);
+        // Keep the default path and the other editors aligned when a scrollbar appears.
+        sectionHost.Margin = new Thickness(0, 0, 16, 0);
         rightScroll.Content = sectionHost;
 
         var rightPane = new Grid();
@@ -470,7 +471,7 @@ internal sealed partial class HostSettingsView : UserControl
         panel.Children.Add(CreatePathCard(
             L10n.Get("Host_Set_PathVm_Title"),
             L10n.Get("Host_Set_PathVm_Desc"),
-            inv.HostSettings?.DefaultVirtualMachinePath ?? string.Empty,
+            VmStorageDefaults.Resolve(inv.HostSettings?.DefaultVirtualMachinePath, inv.HostSettings?.DefaultVirtualHardDiskPath),
             async path =>
             {
                 var vmRes = await AppBackend.Current.Host.SetDefaultVirtualMachinePathAsync(path);

@@ -8,7 +8,6 @@ export function renderGpuSelection({
   state,
   vm,
   isNpuTab,
-  showNotice,
   resolveVendor,
   renderGpuIconBadgeHtml,
   host,
@@ -42,16 +41,6 @@ export function renderGpuSelection({
     if (!g.partitionable) return 2;
     return assignedInstanceIds.has(g.instanceId) ? 1 : 0;
   });
-
-  const emptyPickerKey = `${vm.id}:${isNpuTab ? 'npu' : 'gpu'}:${ctx.isLive ? 'live' : 'demo'}`;
-  if (sortedHostGpus.length === 0) {
-    if (state._gpuEmptyPickerNoticeKey !== emptyPickerKey) {
-      state._gpuEmptyPickerNoticeKey = emptyPickerKey;
-      showNotice?.(isNpuTab ? t('未找到宿主机 NPU') : t('未找到宿主机 GPU'), 'info');
-    }
-  } else {
-    state._gpuEmptyPickerNoticeKey = '';
-  }
 
   const hostRowsHtml = sortedHostGpus.map((g) => {
         const alreadyAdded = g.partitionable && assignedInstanceIds.has(g.instanceId);
@@ -93,7 +82,9 @@ export function renderGpuSelection({
     null
   );
 
-  host.innerHTML = `
+  host.innerHTML = !sortedHostGpus.length
+    ? `<div class="dev-gpu-empty" role="status"><span>${isNpuTab ? t('未找到可用 NPU') : t('未找到可用 GPU')}</span></div>`
+    : `
     <div class="dev-stack">
       <div class="dev-picker-list">${hostRowsHtml}</div>
     </div>
@@ -146,6 +137,8 @@ export function renderGpuSelection({
     state.gpuDeployProgressPhase = null;
     state.gpuDeployBundleError = '';
     state.gpuDeployFailedStepIdx = -1;
+    state.gpuDeployFullFallback = null;
+    state.gpuDeployFullSyncAccepted = false;
     state.gpuDeploySimIdx = 0;
     state.gpuDeployDecision = 'Running';
     state.gpuMode = 'deploy';

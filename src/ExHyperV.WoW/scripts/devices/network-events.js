@@ -1,3 +1,4 @@
+import { editVlanId, invalidVlanText } from './network-vlan-input.js';
 import { formatNicMac, getActiveHostSwitches, getVmGeneration, normalizeStaticMac, suggestStaticMac } from './network-inventory.js';
 import {
   NIC_STEPPED_SLIDER_SPECS,
@@ -165,7 +166,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
     const target = adapters[Number(idxStr)];
     if (!target || !field) return;
     const clamped = Math.max(min, Math.min(max, parseInt(rawVal || '0', 10) || min));
-    target[field] = clamped;
+    if (syncInput) editVlanId(target, field, String(clamped));
     const ratio = (clamped - min) / Math.max(1, max - min);
     const sliderEl = host.querySelector(`[data-nic-slider="${keyStr}"]`);
     if (sliderEl) {
@@ -177,6 +178,8 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
     if (syncInput) {
       const inpEl = host.querySelector(`[data-nic-slider-input="${keyStr}"]`);
       if (inpEl) {
+        inpEl.removeAttribute('aria-invalid');
+        inpEl.style.color = '';
         inpEl.value = String(clamped);
         inpEl.style.width = `${Math.max(1.8, String(clamped).length + 0.5)}ch`;
       }
@@ -259,17 +262,28 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
     const sliderEl = host.querySelector(`[data-nic-slider="${keyStr}"]`);
     const min = Number(sliderEl?.getAttribute('data-min')) || 1;
     const max = Number(sliderEl?.getAttribute('data-max')) || 4094;
-    inp.addEventListener('input', () => {
-      inp.style.width = `${Math.max(1.8, (inp.value || '0').length + 0.5)}ch`;
-      const parsed = parseInt(inp.value.trim(), 10);
-      if (!Number.isNaN(parsed)) {
-        updateNicSliderVisual(keyStr, parsed, min, max, false);
+    const [idx, field] = keyStr.split(':');
+    const draft = adapters[Number(idx)];
+    if (!draft) return;
+    const update = (sync) => {
+      inp.style.width = `${Math.max(1.8, inp.value.length + 0.5)}ch`;
+      if (!editVlanId(draft, field, inp.value)) {
+        inp.setAttribute('aria-invalid', 'true');
+        inp.style.color = 'var(--error, #e04b39)';
+        onDraftMutate?.();
+        return;
       }
-    });
-    inp.addEventListener('change', () => {
-      const parsed = parseInt(inp.value.trim(), 10);
-      updateNicSliderVisual(keyStr, Number.isNaN(parsed) ? min : parsed, min, max, true);
-    });
+      inp.removeAttribute('aria-invalid');
+      inp.style.color = '';
+      updateNicSliderVisual(keyStr, draft[field], min, max, sync);
+    };
+    const invalid = invalidVlanText(draft, field);
+    if (invalid !== undefined) {
+      inp.value = invalid;
+      update(false);
+    }
+    inp.addEventListener('input', () => update(false));
+    inp.addEventListener('change', () => update(true));
   });
 
   host.querySelectorAll('[data-nic-stepped-card]').forEach((cardEl) => {

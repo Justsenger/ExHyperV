@@ -364,7 +364,7 @@ export function renderSerialWorkbench(host, ctx) {
     <div class="dev-stack">
       ${
         ports.length === 0
-          ? `<div class="host-exp-muted" style="padding:12px 4px;">${t('未检测到虚拟串口设备')}</div>`
+          ? `<div class="host-exp-muted" style="padding:12px 4px;">${t('未找到可用虚拟串口')}</div>`
           : `<div style="display:flex;flex-direction:column;gap:10px;">${cardsHtml}</div>`
       }
       ${lockBannerHtml}

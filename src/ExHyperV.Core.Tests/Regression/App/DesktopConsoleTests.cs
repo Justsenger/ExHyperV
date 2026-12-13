@@ -402,7 +402,8 @@ public sealed class DesktopConsoleTests
     {
         using var worker = new ConsoleRenderWorker();
         var renderGate = new Lock();
-        var gateHandle = GCHandle.Alloc(renderGate);
+        var gateBox = new System.Runtime.CompilerServices.StrongBox<Lock>(renderGate);
+        var gateHandle = GCHandle.Alloc(gateBox);
         nint* vtable = stackalloc nint[3];
         vtable[2] = (nint)(delegate* unmanaged[Stdcall]<nint, uint>)&OnReadbackRelease;
         nint* context = stackalloc nint[] { (nint)vtable, GCHandle.ToIntPtr(gateHandle), 0, 0 };
@@ -432,7 +433,7 @@ public sealed class DesktopConsoleTests
     private static unsafe uint OnReadbackRelease(nint instance)
     {
         nint* reference = (nint*)instance;
-        var gate = (Lock)GCHandle.FromIntPtr(reference[1]).Target!;
+        var gate = ((System.Runtime.CompilerServices.StrongBox<Lock>)GCHandle.FromIntPtr(reference[1]).Target!).Value!;
         reference[2]++;
         reference[3] = gate.IsHeldByCurrentThread ? 1 : 0;
         return 0;
@@ -876,8 +877,14 @@ public sealed class DesktopConsoleTests
         Assert.IsFalse(ConsoleBackendIds.CanSelectExtension(registered: false, offline, out string? missingRegKey));
         Assert.AreEqual("Console_ExternalExtensionRequired", missingRegKey);
         Assert.IsFalse(ConsoleBackendIds.CanSelectExtension(registered: true, offline, out string? offlineKey));
-        Assert.AreEqual("Console_ExternalExtensionRequired", offlineKey);
+        Assert.AreEqual("Console_ExternalUnavailable", offlineKey);
         var ready = new ConsoleExtensionStage((int)ConsoleExtensionStateCode.Ready);
+        var missing = new ConsoleExtensionSnapshot(
+            2, new((int)ConsoleExtensionStateCode.Missing), ready, ready, ready,
+            ConsoleTransportKind.Unknown, 0, ConsoleCapabilities.None, ConsoleCapabilities.None,
+            new(false, false, 0), [], null, "EXT-001");
+        Assert.IsFalse(ConsoleBackendIds.CanSelectExtension(true, missing, out string? missingKey));
+        Assert.AreEqual("Console_ExternalExtensionRequired", missingKey);
         var incompatible = new ConsoleExtensionSnapshot(
             2, new((int)ConsoleExtensionStateCode.Incompatible), ready, ready, ready,
             ConsoleTransportKind.Unknown, 0, ConsoleCapabilities.None, ConsoleCapabilities.None,
@@ -890,6 +897,14 @@ public sealed class DesktopConsoleTests
             new(false, false, 1), [], null, "EXT-403");
         Assert.IsFalse(ConsoleBackendIds.CanSelectExtension(registered: true, denied, out string? deniedKey));
         Assert.AreEqual("Console_ExternalViewDenied", deniedKey);
+        foreach (var (guest, transport) in new[] { (offline.Guest, ready), (ready, offline.Transport), (offline.Guest, offline.Transport) })
+        {
+            var unavailable = new ConsoleExtensionSnapshot(
+                2, ready, ready, guest, transport, ConsoleTransportKind.GpuShared, 4,
+                ConsoleCapabilities.Video, ConsoleCapabilities.Video, new(true, false, 1), [], null, null);
+            Assert.IsFalse(ConsoleBackendIds.CanSelectExtension(true, unavailable, out string? reason));
+            Assert.AreEqual("Console_EnhancedGuestUnavailable", reason);
+        }
         Assert.IsTrue(ConsoleBackendIds.CanSelectExtension(registered: true, snapshot, out string? readyKey));
         Assert.IsNull(readyKey);
     }
@@ -1241,6 +1256,19 @@ public sealed class DesktopConsoleTests
     }
 
     [TestMethod]
+    public void EnhancedLegacyScaleFitsViewportWithoutScalingTheGuestTwice()
+    {
+        Assert.AreEqual((1440, 960, 100u), ConsoleDisplayPolicy.GuestDisplayTarget(2880, 1920, 200, true));
+        Assert.AreEqual((1024, 766, 100u), ConsoleDisplayPolicy.GuestDisplayTarget(2048, 1532, 200, true));
+        Assert.AreEqual((1280, 720, 100u), ConsoleDisplayPolicy.GuestDisplayTarget(1920, 1080, 150, true));
+        Assert.AreEqual((2880, 1920, 100u), ConsoleDisplayPolicy.GuestDisplayTarget(2880, 1920, 100, true));
+        Assert.AreEqual((2880, 1920, 200u), ConsoleDisplayPolicy.GuestDisplayTarget(2880, 1920, 200, false));
+        Assert.AreEqual((320, 200, 100u), ConsoleDisplayPolicy.GuestDisplayTarget(640, 400, 300, true));
+        Assert.AreEqual((1440.0, 960.0),
+            ConsoleDisplayPolicy.ComputeSurfaceDipSize(1440, 960, 1440, 960, 2, 0, true, preferExactPixelMatch: true));
+    }
+
+    [TestMethod]
     public void EnhancedAutoHiDpiAlignsPixelsAndScaleFromHostMonitor()
     {
         Assert.AreEqual((2048, 1152), ConsoleDisplayPolicy.ComputeDefaultAutoSize(2.0, (1280, 720)));
@@ -1403,6 +1431,35 @@ public sealed class DesktopConsoleTests
         ConsoleCompositorBoost.ReleaseCore(null, ref failCount, ref failBoosted);
         Assert.AreEqual(0, failCount);
         Assert.IsFalse(failBoosted);
+
+        // Host timer period boost (timeBeginPeriod/timeEndPeriod) ref-counts cleanly and handles failure.
+        List<bool> timerCalls = [];
+        int timerCount = 0;
+        bool timerBoosted = false;
+        bool InvokeTimer(bool enable) { timerCalls.Add(enable); return true; }
+
+        Assert.IsTrue(ConsoleCompositorBoost.AcquireTimerCore(InvokeTimer, ref timerCount, ref timerBoosted));
+        Assert.IsTrue(ConsoleCompositorBoost.AcquireTimerCore(InvokeTimer, ref timerCount, ref timerBoosted));
+        Assert.AreEqual(2, timerCount);
+        Assert.IsTrue(timerBoosted);
+        CollectionAssert.AreEqual(new[] { true }, timerCalls);
+
+        ConsoleCompositorBoost.ReleaseTimerCore(InvokeTimer, ref timerCount, ref timerBoosted);
+        Assert.AreEqual(1, timerCount);
+        Assert.IsTrue(timerBoosted);
+        CollectionAssert.AreEqual(new[] { true }, timerCalls);
+
+        ConsoleCompositorBoost.ReleaseTimerCore(InvokeTimer, ref timerCount, ref timerBoosted);
+        ConsoleCompositorBoost.ReleaseTimerCore(InvokeTimer, ref timerCount, ref timerBoosted);
+        Assert.AreEqual(0, timerCount);
+        Assert.IsFalse(timerBoosted);
+        CollectionAssert.AreEqual(new[] { true, false }, timerCalls);
+
+        int timerFailCount = 0;
+        bool timerFailBoosted = false;
+        Assert.IsFalse(ConsoleCompositorBoost.AcquireTimerCore(_ => false, ref timerFailCount, ref timerFailBoosted));
+        Assert.AreEqual(0, timerFailCount);
+        Assert.IsFalse(timerFailBoosted);
     }
 
     private sealed class DelayedConnection : IConsoleConnection

@@ -657,7 +657,7 @@
 }
 
 /* [V-05] Wizard Step 2 label single-line & inactive step number without solid circle */
-.vm-add-step-num-badge:not(.is-active):not(.is-done) {
+.vm-add-step-num-badge:not(.is-active):not(.is-done):not(.is-skipped) {
   background: transparent;
 }
 .vm-add-adv-panel .isa-card-row > .setting-label-grid,
@@ -1813,9 +1813,14 @@
   opacity: 0.85;
 }
 .vm-add-step-num-badge.is-skipped {
-  background: transparent;
+  width: 16px;
+  height: 16px;
+  background: var(--TextFillColorSecondaryBrush);
+  color: var(--VmHeaderForegroundBrush);
   font-weight: 400;
-  opacity: 0.85;
+}
+.winui-window[data-theme="light"] .vm-add-step-num-badge.is-skipped {
+  color: white;
 }
 
 /* [S-06] Caution tint on status segment only (not size text) */

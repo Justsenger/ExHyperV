@@ -403,6 +403,7 @@ internal sealed class HostTelemetrySampler
                 fields.Add(VmGpuPerformanceFields.AdapterGpuEncode);
                 fields.Add(VmGpuPerformanceFields.AdapterGpuDecode);
                 fields.Add(VmGpuPerformanceFields.AdapterGpuCompute);
+                fields.Add(VmGpuPerformanceFields.AdapterGpuNodes);
                 fields.Add(VmGpuPerformanceFields.AdapterDedicatedMemoryUsedBytes);
                 fields.Add(VmGpuPerformanceFields.AdapterSharedMemoryUsedBytes);
                 fields.Add(VmGpuPerformanceFields.AdapterLocalMemoryUsedBytes);
@@ -462,7 +463,6 @@ internal sealed class HostTelemetrySampler
             int total = res.Data!.VirtualMachines.Count;
             int running = 0;
             bool stateValid = true;
-            bool allocationComplete = true;
             var allocations = scope.IncludeVmMemory ? new List<VmMemoryAllocationEntry>() : null;
             var runningVms = scope.IncludeVmList ? new List<HostRunningVmEntry>() : null;
             var gpuList = scope.IncludeVmGpu ? new List<VmGpuUsageEntry>() : null;
@@ -500,8 +500,8 @@ internal sealed class HostTelemetrySampler
                 if (allocations != null && holdsMemory)
                 {
                     var assigned = row.Get(VmMemoryFields.AssignedMiB);
-                    if (!assigned.HasValue || assigned.Value < 0) allocationComplete = false;
-                    else if (assigned.Value > 0)
+                    // 单台虚拟机取值失败只跳过该机，不能连带丢弃其余虚拟机的内存占用。
+                    if (assigned.HasValue && assigned.Value > 0)
                     {
                         bool? isDynamic = row.Get(VmMemoryFields.DynamicMemoryEnabled) is { HasValue: true } dyn ? dyn.Value : null;
                         int? pressurePct = row.Get(VmMemoryFields.PressurePercent) is { HasValue: true } pres && pres.Value > 0 ? pres.Value : null;
@@ -544,7 +544,8 @@ internal sealed class HostTelemetrySampler
                                 ReadAdMem(VmGpuPerformanceFields.AdapterSharedMemoryUsedBytes),
                                 ReadAdMem(VmGpuPerformanceFields.AdapterLocalMemoryUsedBytes),
                                 ReadAdMem(VmGpuPerformanceFields.AdapterCommittedMemoryBytes),
-                                ReadAdPct(VmGpuPerformanceFields.AdapterGpuCompute)));
+                                ReadAdPct(VmGpuPerformanceFields.AdapterGpuCompute),
+                                gRow.Get(VmGpuPerformanceFields.AdapterGpuNodes) is { HasValue: true } nodes ? nodes.Value : null));
                         }
                     }
 
@@ -653,7 +654,7 @@ internal sealed class HostTelemetrySampler
             if (allocations != null && stateValid)
             {
                 allocations.Sort((a, b) => b.AllocatedGiB.CompareTo(a.AllocatedGiB));
-                summary = new(total, running, allocationComplete ? allocations : null);
+                summary = new(total, running, allocations);
             }
 
             return new VmScopeData(summary, runningVms, gpuList, storageList, storageDiskList, netList);

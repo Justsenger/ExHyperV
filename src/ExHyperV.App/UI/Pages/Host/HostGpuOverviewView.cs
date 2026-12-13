@@ -28,12 +28,14 @@ internal sealed partial class HostGpuOverviewView : UserControl
         double? Enc,
         double? Dec,
         double? VramGb,
-        bool IsAssigned)
+        bool IsAssigned,
+        IReadOnlyDictionary<int, double>? Nodes)
     {
         public double? PeakEngine
         {
             get
             {
+                if (Nodes is { Count: > 0 }) return Nodes.Values.Max();
                 double max = -1;
                 if (D3 is { } a) max = Math.Max(max, a);
                 if (Copy is { } b) max = Math.Max(max, b);
@@ -63,7 +65,8 @@ internal sealed partial class HostGpuOverviewView : UserControl
         double? CardEnc,
         double? CardDec,
         bool HasCounters,
-        IReadOnlyList<VmGpuAdapterLoad> VmLoads);
+        IReadOnlyList<VmGpuAdapterLoad> VmLoads,
+        GpuEngineMenu? Menu);
 
     private sealed record GpuLegendEntry(
         string Key,
@@ -76,6 +79,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
     private sealed class EngineTileVisual
     {
+        public required TextBlock Title { get; init; }
         public required Border Root { get; init; }
         public required TextBlock ValueText { get; init; }
         public required PooledSegmentedBar Bar { get; init; }
@@ -88,7 +92,6 @@ internal sealed partial class HostGpuOverviewView : UserControl
         public Border? VramBlock { get; init; }
         public TextBlock? VramReadingText { get; init; }
         public PooledSegmentedBar? VramBar { get; init; }
-        public required Grid EngineGrid { get; init; }
         public required List<EngineTileVisual> Engines { get; init; }
     }
 
@@ -133,7 +136,6 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
     private bool isNarrowStacked;
     private int lastLegendColumns = -1;
-    private int lastEngineCols = -1;
     private string lastStructSignature = string.Empty;
     private string lastLegendSignature = string.Empty;
     private string? hoveredKey;
@@ -174,12 +176,13 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
         ApplyOuterPlacement(force: true);
         Content = root;
-        root.SizeChanged += (_, _) =>
-        {
-            ApplyOuterPlacement(force: false);
-            ArrangeAllEngineGrids();
-        };
+        root.SizeChanged += (_, _) => ApplyOuterPlacement(force: false);
         ActualThemeChanged += (_, _) => Render(forceTree: true);
+        Unloaded += (_, _) => ResetEngineChoices();
+        RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
+        {
+            if (Visibility == Visibility.Collapsed) ResetEngineChoices();
+        });
     }
 
     public void UpdateTelemetry(HostInventorySnapshot? snapshot, HostLiveSample? sample)
@@ -361,7 +364,9 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
                 string vmKey = vm.VmId != Guid.Empty ? $"vm:{vm.VmId:N}" : $"vm:{vm.Name}";
                 Color col = GetVmColor(vm.VmId, vm.Name);
-                var load = new VmGpuAdapterLoad(vmKey, vm.Name, col, d3, copy, enc, dec, vramGb, assignedToCard || matchedAdapters.Count > 0);
+                // Node IDs are adapter-local. Never distribute VM-wide totals across nodes.
+                var nodes = isNpu ? null : matchedAdapters.FirstOrDefault()?.NodePercentages;
+                var load = new VmGpuAdapterLoad(vmKey, vm.Name, col, d3, copy, enc, dec, vramGb, assignedToCard || matchedAdapters.Count > 0, nodes);
                 vmLoads.Add(load);
 
                 if (!vmLegendMap.TryGetValue(vmKey, out var prev))
@@ -392,6 +397,14 @@ internal sealed partial class HostGpuOverviewView : UserControl
             double? hostCardPeak = MaxNullable(
                 MaxNullable(SubtractVm(card3d, vmLoads.Sum(v => v.D3 ?? 0)), SubtractVm(cardCopy, vmLoads.Sum(v => v.Copy ?? 0))),
                 MaxNullable(SubtractVm(cardEnc, vmLoads.Sum(v => v.Enc ?? 0)), SubtractVm(cardDec, vmLoads.Sum(v => v.Dec ?? 0))));
+            GpuEngineMenu? menu = null;
+            if (!isNpu && act?.Nodes.Count > 0)
+            {
+                menu = new GpuEngineMenu(act.Nodes,
+                    node => SumNullable(vmLoads.Select(vm => NodeReading(vm, node))),
+                    engineSelections.GetValueOrDefault(normKey));
+                hostCardPeak = menu.Groups.SelectMany(g => g.Children.Prepend(g)).Max(o => o.HostPercent);
+            }
             hostPeakAll = MaxNullable(hostPeakAll, hostCardPeak);
 
             bool hasCounters = act != null && (act.Pct3D.HasValue || act.PctCopy.HasValue || act.PctEnc.HasValue || act.PctDec.HasValue || act.PctCompute.HasValue || cardVramUsedGb.HasValue);
@@ -412,8 +425,8 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 cardCopy,
                 cardEnc,
                 cardDec,
-                hasCounters || vmLoads.Any(v => v.HasAnyReading),
-                vmLoads));
+                hasCounters || menu != null || vmLoads.Any(v => v.HasAnyReading),
+                vmLoads, menu));
         }
 
         currentCards = cards;
@@ -430,7 +443,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
         if (selectedKey != null && !validKeys.Contains(selectedKey)) selectedKey = null;
         if (hoveredKey != null && !validKeys.Contains(hoveredKey)) hoveredKey = null;
 
-        string sig = string.Join("|", cards.Select(c => $"{c.Index}:{c.HeaderTitle}:{c.ShowIndex}:{c.TotalVramGb > 0.01}"));
+        string sig = string.Join("|", cards.Select(c => $"{c.Index}:{c.NormKey}:{c.HeaderTitle}:{c.ShowIndex}:{c.TotalVramGb > 0.01}:{c.Menu?.Signature}"));
         if (forceTree || !string.Equals(sig, lastStructSignature, StringComparison.Ordinal))
         {
             BuildCardTree(cards);
@@ -450,6 +463,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
     private void BuildCardTree(IReadOnlyList<GpuCardModel> cards)
     {
+        activeEngineFlyout?.Hide();
         Brush primary = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewPrimaryBrush");
         Brush secondary = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewSecondaryBrush");
         Brush tileBg = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewTileBrush");
@@ -457,7 +471,6 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
         stageStack.Children.Clear();
         cardVisuals.Clear();
-        lastEngineCols = -1;
 
         string[] engineTitles =
         [
@@ -542,23 +555,29 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 body.Children.Add(vramBlock);
             }
 
-            var engineGrid = new Grid { ColumnSpacing = 8, RowSpacing = 10 };
-            int engineCount = card.IsNpu ? 1 : 4;
+            var engineGrid = new Grid { ColumnSpacing = 8, RowSpacing = 12 };
+            int engineCount = card.IsNpu ? 1 : card.Menu?.Slots.Count ?? engineTitles.Length;
+            int columns = card.IsNpu ? 1 : 2;
+            for (int column = 0; column < columns; column++)
+                engineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (int first = 0; first < engineCount; first += columns)
+                engineGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var engines = new List<EngineTileVisual>(engineCount);
             for (int e = 0; e < engineCount; e++)
             {
                 var tileHead = new Grid { ColumnSpacing = 4 };
                 tileHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 tileHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                tileHead.Children.Add(new TextBlock
+                var title = new TextBlock
                 {
-                    Text = card.IsNpu ? L10n.Get("Overview_GpuCompute") : engineTitles[e],
+                    Text = card.IsNpu ? L10n.Get("Overview_GpuCompute") : card.Menu?.Slots[e].Title ?? engineTitles[e],
                     FontSize = 12.5,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = secondary,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     VerticalAlignment = VerticalAlignment.Center
-                });
+                };
+                tileHead.Children.Add(card.Menu == null ? title : CreateEngineTrigger(title, card.Index, e));
                 var valText = new TextBlock
                 {
                     FontSize = 15,
@@ -584,9 +603,12 @@ internal sealed partial class HostGpuOverviewView : UserControl
                     Padding = new Thickness(11, 12, 11, 12),
                     Child = tileStack
                 };
+                Grid.SetRow(tileBorder, e / columns);
+                Grid.SetColumn(tileBorder, e % columns);
                 engineGrid.Children.Add(tileBorder);
                 engines.Add(new EngineTileVisual
                 {
+                    Title = title,
                     Root = tileBorder,
                     ValueText = valText,
                     Bar = engBar
@@ -602,42 +624,9 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 VramBlock = vramBlock,
                 VramReadingText = vramReadingText,
                 VramBar = vramBar,
-                EngineGrid = engineGrid,
                 Engines = engines
             });
             stageStack.Children.Add(sectionCard);
-        }
-
-        ArrangeAllEngineGrids();
-    }
-
-    private void ArrangeAllEngineGrids()
-    {
-        if (cardVisuals.Count == 0) return;
-        double w = stageScroll.ActualWidth > 0 ? stageScroll.ActualWidth : root.ActualWidth;
-        int cols = (w > 0 && w < 640) ? 2 : 4;
-        int rows = 4 / cols;
-
-        if (cols == lastEngineCols) return;
-        lastEngineCols = cols;
-
-        foreach (var cv in cardVisuals)
-        {
-            int cardCols = cv.Engines.Count == 1 ? 1 : cols;
-            int cardRows = cv.Engines.Count == 1 ? 1 : rows;
-            cv.EngineGrid.ColumnDefinitions.Clear();
-            for (int c = 0; c < cardCols; c++)
-                cv.EngineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            cv.EngineGrid.RowDefinitions.Clear();
-            for (int r = 0; r < cardRows; r++)
-                cv.EngineGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            for (int i = 0; i < cv.Engines.Count; i++)
-            {
-                Grid.SetRow(cv.Engines[i].Root, i / cardCols);
-                Grid.SetColumn(cv.Engines[i].Root, i % cardCols);
-            }
         }
     }
 
@@ -723,14 +712,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
         string idleLabel = L10n.Get("Host_Cpu_IdleLabel");
         string? focus = hoveredKey ?? selectedKey;
         bool hasFocus = !string.IsNullOrEmpty(focus);
-
-        string[] engineTitles =
-        [
-            L10n.Get("Host_Gpu_Engine3dFull"),
-            L10n.Get("Host_Gpu_EngineCopyFull"),
-            L10n.Get("Host_Gpu_EngineEncFull"),
-            L10n.Get("Host_Gpu_EngineDecFull")
-        ];
+        refreshEngineMenu?.Invoke();
 
         for (int i = 0; i < currentCards.Count && i < cardVisuals.Count; i++)
         {
@@ -795,7 +777,9 @@ internal sealed partial class HostGpuOverviewView : UserControl
             // Update Engine Tiles (4 for GPU, 1 Compute tile for NPU)
             for (int e = 0; e < vis.Engines.Count; e++)
             {
-                double? cardVal = e switch
+                var option = card.Menu?.Slots[e];
+                if (option != null) vis.Engines[e].Title.Text = option.Title;
+                double? cardVal = option != null ? option.Percent : e switch
                 {
                     0 => card.Card3D,
                     1 => card.CardCopy,
@@ -806,7 +790,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 var vmEngineEntries = new List<(string Key, string Name, Color Color, double Pct)>(card.VmLoads.Count);
                 foreach (var vm in card.VmLoads)
                 {
-                    double? val = e switch
+                    double? val = option != null ? NodeReading(vm, option.Node) : e switch
                     {
                         0 => vm.D3,
                         1 => vm.Copy,
@@ -857,7 +841,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
                 vis.Engines[e].Bar.UpdateToolTip(
                     ActualTheme,
-                    card.IsNpu ? L10n.Get("Overview_GpuCompute") : engineTitles[e],
+                    vis.Engines[e].Title.Text,
                     (cardVal.HasValue || vmEngineEntries.Count > 0) ? $"{Math.Clamp(totalOccupied, 0, 100):0.0}%" : "--",
                     engTipRows,
                     focus);

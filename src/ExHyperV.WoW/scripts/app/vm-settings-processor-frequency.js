@@ -1,3 +1,4 @@
+import { bindSliderKeys } from './slider-keys.js';
 import { t, tf } from '../i18n.js';
 import { PROCESSOR_SECTIONS } from '../ui-design-data.js';
 import { getVmFieldCondition } from '../vm-conditions.js';
@@ -316,9 +317,11 @@ export function renderProcessorFrequency({ sec, appCtx, host, renderProcessorSec
       applyFreqMhz(posToFreq(pos, allowAuto));
     };
 
+    bindSliderKeys(sliderEl, pos => applyFreqMhz(posToFreq(pos, allowAuto)));
     sliderEl.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || sliderEl.classList.contains('is-disabled')) return;
       e.preventDefault();
+      sliderEl.focus({ preventScroll: true });
       dragging = true;
       sliderEl.classList.add('is-dragging');
       const thumbRect = thumbEl?.getBoundingClientRect();
@@ -390,9 +393,11 @@ export function renderProcessorFrequency({ sec, appCtx, host, renderProcessorSec
       const r = Math.max(0, Math.min(1, x / usableW));
       applyEppPos(Math.round(r * 256));
     };
+    bindSliderKeys(eppSlider, applyEppPos);
     eppSlider.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
+      eppSlider.focus({ preventScroll: true });
       dragging = true;
       eppSlider.classList.add('is-dragging');
       const thumbRect = thumbEl?.getBoundingClientRect();

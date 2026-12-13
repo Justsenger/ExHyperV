@@ -1,7 +1,7 @@
 import { renderGpuDeployment } from './gpu-deployment.js';
 import { getVmExpectedLinuxArch, inspectLocalBundlePathOnly, inspectLocalLinuxPvBundle } from './gpu-linux-bundle.js';
 import { renderGpuSelection } from './gpu-selection.js';
-import { escapeDeviceHtml, formatStorageFileName, withFreshVmContext } from './shared.js';
+import { escapeDeviceHtml, fitAttachedDevices, formatStorageFileName, withFreshVmContext } from './shared.js';
 import { t, tf, tk } from '../i18n.js';
 import { isUmaSharedVram } from '../vm-conditions.js';
 
@@ -116,6 +116,47 @@ function formatGpuPartitionSize(p) {
   return `${Math.max(1, Math.round(mib * 1024))} KB`;
 }
 
+function resolveGpuDeployFailureSummary(stateName, rawText, outcomeUnknown) {
+  if (outcomeUnknown) return t('无法确认是否成功，请刷新查看');
+  if (stateName === 'CleanupRequired') return t('部分文件未清理完毕');
+  if (stateName === 'Cancelled') return t('部署已取消');
+  const text = String(rawText || '');
+  if (/REPOSITORY_MISSING|FileRepository\s*不存在|FileRepository\s+was\s+not\s+found/i.test(text)) {
+    return t('找不到宿主机驱动目录，无法安装');
+  }
+  if (/REPARSE_POINT|重解析点|MERGED_REFERENCE_UNSAFE|越界|outside\s+DriverStore|DriverStore\s*之外/i.test(text)) {
+    return t('宿主机驱动目录异常，已停止安装');
+  }
+  if (/PRIMARY_PACKAGE_INVALID/i.test(text)) {
+    return t('未找到该显卡的宿主机驱动，请先重装驱动');
+  }
+  if (/磁盘空间不足|空间不足|0x80070070|0x80070027|not\s+enough\s+space|disk\s+is\s+full/i.test(text)) {
+    return t('虚拟机磁盘空间不足，无法安装驱动');
+  }
+  if (/未能在任何硬盘上识别到有效分区|NoPartFound/i.test(text)) {
+    return t('未找到可用的系统分区');
+  }
+  if (/\[GPU Partition\]|所选分区不可用|不是支持的\s*Windows\s*系统分区|磁盘身份|映像文件身份|分区身份/i.test(text)) {
+    return t('所选分区已失效，请重新尝试');
+  }
+  if (/下载部署包失败|获取在线部署包失败|在线发布/i.test(text)) {
+    return t('驱动包下载失败');
+  }
+  if (/SHA-256|ELF64|manifest\.json|校验失败|压缩包|部署包(?:缺少|包含|架构|清单|预编译)/i.test(text)) {
+    return t('驱动包校验失败');
+  }
+  if (/Linux\s*用户态运行库|伴随驱动包|同名内容冲突|缺少映射文件|Linux\s*映射项/i.test(text)) {
+    return t('驱动光盘生成失败');
+  }
+  if (/挂载.*光盘|光驱|MountLinuxIso|MountIso/i.test(text)) {
+    return t('驱动光盘挂载失败');
+  }
+  if (/注入失败|DriverStore|写入|拒绝访问|Access\s+is\s+denied/i.test(text)) {
+    return t('驱动文件写入失败');
+  }
+  return stateName === 'Failed' ? t('驱动安装失败') : t('状态提示');
+}
+
 function normalizeGpuDeployState(raw) {
   const s = String(raw ?? '').trim();
   const map = {
@@ -199,7 +240,9 @@ function resolveGpuDriverDisplay(g, hostGpus, gpuDriverMismatch, isLive = false)
         : '');
   const guestDriver = hasRecordedGuest ? rawGuest : '--';
   const hostDriver = matchedHostVer || (hasRecordedGuest ? rawGuest : '');
-  const cardMismatch = Boolean(g.hasDriverUpdate) || Boolean(matchedHostVer && (!hasRecordedGuest || matchedHostVer !== rawGuest));
+  const isGpu = String(g.deviceKind || 'gpu').toLowerCase() === 'gpu';
+  const cardMismatch = Boolean(g.hasDriverUpdate && (!isGpu || matchedHostVer)) ||
+    Boolean(matchedHostVer && (!hasRecordedGuest || matchedHostVer !== rawGuest));
   const hasDriverUpdate = isLive
     ? cardMismatch
     : Boolean(cardMismatch || (gpuDriverMismatch && Boolean(hostDriver)));
@@ -209,6 +252,8 @@ function resolveGpuDriverDisplay(g, hostGpus, gpuDriverMismatch, isLive = false)
     hasRecordedGuest,
     hostDriver,
     hasDriverUpdate,
+    canRedeploy: !hasDriverUpdate && Boolean(targetKey && targetKey !== '--' &&
+      (isGpu || (hasRecordedGuest && matchedHostVer && matchedHostVer === rawGuest))),
     driverText,
     copyValue: hasRecordedGuest ? rawGuest : ''
   };
@@ -304,11 +349,7 @@ export function renderGpuWorkbench(host, ctx) {
   };
 
   if (ctx.isLive) {
-    const prevExp = new Map((state.gpuAssignmentsByVm[vm.id] || []).map((x) => [String(x.id || x.instanceId || ''), Boolean(x.expanded)]));
-    state.gpuAssignmentsByVm[vm.id] = (Array.isArray(vm.gpus) ? vm.gpus : []).map((g) => ({
-      ...g,
-      expanded: prevExp.get(String(g.id || g.instanceId || '')) || false
-    }));
+    state.gpuAssignmentsByVm[vm.id] = (Array.isArray(vm.gpus) ? vm.gpus : []).map(g => ({ ...g }));
   } else if (!state.gpuAssignmentsByVm[vm.id]) {
     state.gpuAssignmentsByVm[vm.id] = [];
   }
@@ -318,9 +359,6 @@ export function renderGpuWorkbench(host, ctx) {
   const assigns = allAssigns.filter(matchesKind);
   const kindHostGpus = HOST_GPUS.filter(matchesKind);
   const effectiveDriverMismatch = ctx.isLive ? false : Boolean(state.gpuDriverMismatch);
-  if (state.gpuMode !== 'select') {
-    state._gpuEmptyPickerNoticeKey = '';
-  }
 
   // =========================================================================
   // View 2: 选择宿主显卡 (Restrained WinUI 3)
@@ -375,6 +413,8 @@ export function renderGpuWorkbench(host, ctx) {
     state.gpuDeployLiveSnap = null;
     state.gpuDeployLiveSteps = null;
     state.gpuDeployLivePartitions = null;
+    state.gpuDeployFullFallback = null;
+    state.gpuDeployFullSyncAccepted = false;
     state._gpuLastSnapRevision = null;
     state._gpuLastNoticeSig = '';
     state._gpuLastBundleErrSig = '';
@@ -423,16 +463,6 @@ export function renderGpuWorkbench(host, ctx) {
       const noticeSig = `${rev ?? ''}|${stateName}|${errText}|${cleanupErr}|${outcomeUnknown ? 1 : 0}`;
       if (state._gpuLastNoticeSig !== noticeSig) {
         state._gpuLastNoticeSig = noticeSig;
-        const title =
-          stateName === 'Failed'
-            ? t('部署失败')
-            : stateName === 'CleanupRequired'
-              ? outcomeUnknown
-                ? t('原操作结果尚未确认')
-                : t('仍有资源需要清理')
-              : stateName === 'Cancelled'
-                ? t('部署已取消')
-                : t('状态提示');
         const severity =
           stateName === 'Failed' || stateName === 'CleanupRequired'
             ? 'error'
@@ -440,7 +470,9 @@ export function renderGpuWorkbench(host, ctx) {
               ? 'warning'
               : 'info';
         const errors = [...new Set([errText, cleanupErr].filter(Boolean))];
-        showNotice?.(errors.length > 0 ? tf('{0}：{1}', title, errors.join(' ')) : title, severity);
+        const detail = errors.join('\n');
+        const summary = resolveGpuDeployFailureSummary(stateName, detail, outcomeUnknown);
+        showNotice?.(detail ? { summary, detail } : summary, severity);
       }
     }
 
@@ -473,8 +505,24 @@ export function renderGpuWorkbench(host, ctx) {
         const preferred = state.gpuDeployLivePartitions.find(isEligibleGpuPartition) || state.gpuDeployLivePartitions[0];
         state.gpuSelectedPartitionId = preferred.id;
       }
-    } else if (rawKind === 'DriverFallback' || rawKind === '2') state.gpuDeployDecision = 'FallbackOptions';
-    else if (rawKind === 'SelectLinuxBundle' || rawKind === '3') {
+    } else if (rawKind === 'DriverFallback' || rawKind === '2') {
+      const fb = pending?.fallback ?? pending?.Fallback ?? null;
+      const allowFull = Boolean(fb?.allowFullRepositoryFallback ?? fb?.AllowFullRepositoryFallback);
+      if (allowFull) {
+        state.gpuDeployDecision = 'FullFallback';
+        state.gpuDeployFullFallback = {
+          reasonCode: String(fb?.reasonCode ?? fb?.ReasonCode ?? ''),
+          message: String(pending?.message ?? pending?.Message ?? ''),
+          diagnosticDetail: String(fb?.diagnosticDetail ?? fb?.DiagnosticDetail ?? ''),
+          packageCount: Number(fb?.packageCount ?? fb?.PackageCount ?? 0) || 0,
+          estimatedSizeBytes: Number(fb?.estimatedSizeBytes ?? fb?.EstimatedSizeBytes ?? 0) || 0,
+          allowSkipDriver: Boolean(fb?.allowSkipDriver ?? fb?.AllowSkipDriver)
+        };
+      } else {
+        state.gpuDeployFullFallback = null;
+        state.gpuDeployDecision = 'FallbackOptions';
+      }
+    } else if (rawKind === 'SelectLinuxBundle' || rawKind === '3') {
       state.gpuDeployTargetOs = 'linux';
       state.gpuDeployDecision = 'SelectBundle';
       if (bundleErr) {
@@ -655,6 +703,19 @@ export function renderGpuWorkbench(host, ctx) {
       }
     }
 
+    if (curLabel === driverStepLabel && state.gpuDeployTargetOs === 'windows' && !state.gpuDeployFullSyncAccepted) {
+      state.gpuDeployTimer = setTimeout(() => {
+        if (state.gpuMode !== 'deploy') return;
+        state.gpuDeployFullFallback = {
+          reasonCode: 'DEPENDENCY_AMBIGUOUS',
+          allowSkipDriver: mode !== 'update-drivers'
+        };
+        state.gpuDeployDecision = 'FullFallback';
+        rerender();
+      }, 360);
+      return;
+    }
+
     state.gpuDeployTimer = setTimeout(() => {
       if (state.gpuMode !== 'deploy') return;
       const nextIdx = curIdx + 1;
@@ -676,6 +737,8 @@ export function renderGpuWorkbench(host, ctx) {
         }
         const finalDecision = state.gpuDeployPendingFinish || 'Completed';
         state.gpuDeployPendingFinish = null;
+        state.gpuDeployFullFallback = null;
+        state.gpuDeployFullSyncAccepted = false;
         state.gpuDeployDecision = finalDecision;
         if (finalDecision === 'Completed') {
           clearDeployTimer();
@@ -710,7 +773,6 @@ export function renderGpuWorkbench(host, ctx) {
       state,
       vm,
       isNpuTab,
-      showNotice,
       resolveVendor,
       renderGpuIconBadgeHtml,
       host,
@@ -726,6 +788,111 @@ export function renderGpuWorkbench(host, ctx) {
   // =========================================================================
   // View 3: 显卡配置与驱动部署工作台 (Restrained WinUI 3)
   // =========================================================================
+  const previewStage = !isLiveMode && typeof window !== 'undefined'
+    ? (new URLSearchParams(window.location?.search || '').get('gpuStage')
+        || (() => { try { return new URLSearchParams(window.parent?.location?.search || '').get('gpuStage'); } catch { return null; } })())
+    : null;
+  if (previewStage && state._gpuStageApplied !== previewStage) {
+    state._gpuStageApplied = previewStage;
+    clearDeployTimer();
+    state.gpuMode = 'deploy';
+    state.gpuDeployMode = 'add-with-drivers';
+    state.gpuDeployTargetOs = 'windows';
+    state.gpuDeployPartitionResolved = previewStage !== 'poweroff';
+    state.gpuDeployFullFallback = null;
+    state.gpuDeployFullSyncAccepted = false;
+    state.gpuDeployFallbackReason = null;
+    state.gpuDeployProgressPct = null;
+    state.gpuDeployProgressPhase = null;
+    state.gpuDeployFailedStepIdx = -1;
+    const previewSteps = getDeployStepsForMode('add-with-drivers', 'windows', 'online', isNpuTab);
+    const previewErrors = {
+      hardblock: {
+        state: 'Failed',
+        detail: '注入失败: [GPU DriverStore] REPARSE_POINT: FileRepository 是重解析点: C:\\Windows\\System32\\DriverStore\\FileRepository'
+      },
+      hardblock_modal: {
+        state: 'Failed',
+        detail: '注入失败: [GPU DriverStore] REPARSE_POINT: FileRepository 是重解析点: C:\\Windows\\System32\\DriverStore\\FileRepository',
+        openDetails: true
+      },
+      repomissing: {
+        state: 'Failed',
+        detail: '注入失败: [GPU DriverStore] REPOSITORY_MISSING: FileRepository 不存在: C:\\Windows\\System32\\DriverStore\\FileRepository'
+      },
+      primarymissing: {
+        state: 'Failed',
+        detail: '注入失败: [GPU DriverStore] PRIMARY_PACKAGE_INVALID: 未找到宿主机主驱动包目录 nv_dispig.inf_amd64_9d2f3c18a620b1f0'
+      },
+      diskfull: {
+        state: 'Failed',
+        detail: '注入失败: 磁盘空间不足。（HRESULT 0x80070070）'
+      },
+      writefail: {
+        state: 'Failed',
+        detail: '注入失败: 拒绝访问目标文件 C:\\Windows\\System32\\HostDriverStore\\FileRepository\\nv_dispig.inf_amd64_9d2f3c18a620b1f0\\nvldumdx.dll'
+      },
+      cleanup: {
+        state: 'CleanupRequired',
+        detail:
+          '注入失败: 磁盘空间不足。\n离线注册表 HKLM\\ExHyperVOfflineSoftware_a1b2c3d4 尚未卸载（访问被拒绝），已暂停释放临时磁盘以保护卷状态。\n虚拟磁盘尚未卸载，请重试清理。'
+      },
+      unknown: {
+        state: 'CleanupRequired',
+        outcomeUnknown: true,
+        detail: '部署操作仍有未确认结束的底层任务，请先核实原任务。\n作业路径：Msvm_ConcreteJob.InstanceID="9A3B12E0-4F2C-4D8E-9C1B-77A8D3F01234"'
+      },
+      partinvalid: {
+        state: 'Failed',
+        detail:
+          '所选分区不可用、已经变化，或不是支持的 Windows 系统分区\n[GPU Partition] partition identity changed, attempt=1, expected=test.vhdx#1'
+      },
+      nopart: {
+        state: 'Failed',
+        stepIdx: 3,
+        detail: '未能在任何硬盘上识别到有效分区。请确保系统已安装。'
+      },
+      linuxverify: {
+        state: 'Failed',
+        os: 'linux',
+        stepIdx: 5,
+        detail: 'SHA-256 校验失败：linuxpv-bundle-x86_64-v0.1.1.zip / kernels/6.8.0-generic/dxgkrnl.ko'
+      }
+    };
+    if (previewStage === 'poweroff') {
+      state.gpuDeploySimIdx = 0;
+      state.gpuDeployDecision = 'PowerOff';
+    } else if (previewStage === 'bitlocker' || previewStage === 'invalidpart') {
+      state.gpuDeploySimIdx = previewSteps.length - 1;
+      state.gpuDeployFallbackReason = previewStage;
+      state.gpuDeployDecision = 'FallbackOptions';
+    } else if (Object.hasOwn(previewErrors, previewStage)) {
+      const spec = previewErrors[previewStage];
+      if (spec.os === 'linux') {
+        state.gpuDeployTargetOs = 'linux';
+        state.gpuLinuxBundleSource = 'local';
+      }
+      const errSteps = getDeployStepsForMode(
+        'add-with-drivers',
+        state.gpuDeployTargetOs,
+        state.gpuLinuxBundleSource || 'online',
+        isNpuTab
+      );
+      const idx = Number.isInteger(spec.stepIdx) ? Math.min(spec.stepIdx, errSteps.length - 1) : errSteps.length - 1;
+      state.gpuDeploySimIdx = idx;
+      state.gpuDeployFailedStepIdx = idx;
+      state.gpuDeployDecision = 'Failed';
+      const summary = resolveGpuDeployFailureSummary(spec.state, spec.detail, Boolean(spec.outcomeUnknown));
+      queueMicrotask(() => {
+        showNotice?.({ summary, detail: spec.detail }, 'error');
+        if (spec.openDetails) {
+          setTimeout(() => {
+            document.getElementById('vmNoticeDetailsBtn')?.click();
+          }, 80);
+        }
+      });
+    }
+  }
   if (state.gpuMode === 'deploy') {
     return renderGpuDeployment({
       ctx,
@@ -760,7 +927,6 @@ export function renderGpuWorkbench(host, ctx) {
   // View 1: 主视图 — 极净无技术术语、聚焦显卡自身（第一行直接对齐左侧导航）
   // =========================================================================
   const openSelect = () => {
-    state._gpuEmptyPickerNoticeKey = '';
     state.gpuMode = 'select';
     rerender();
   };
@@ -772,8 +938,7 @@ export function renderGpuWorkbench(host, ctx) {
       ? renderAddGpuRowCardHtml(true, isNpuTab)
       : assigns
           .map((g, idx) => {
-            const expanded = g.expanded === true;
-            const { hasRecordedGuest, hostDriver, hasDriverUpdate, driverText, copyValue } = resolveGpuDriverDisplay(
+            const { hasRecordedGuest, hostDriver, hasDriverUpdate, canRedeploy, driverText, copyValue } = resolveGpuDriverDisplay(
               g,
               HOST_GPUS,
               effectiveDriverMismatch,
@@ -789,7 +954,7 @@ export function renderGpuWorkbench(host, ctx) {
             ].join('');
 
             return `
-              <div class="dev-b-card ${expanded ? 'is-expanded' : ''}">
+              <div class="dev-b-card">
                 <div class="dev-b-head" data-gpu-toggle="${idx}">
                   ${renderGpuIconBadgeHtml(g, 38)}
                   <div class="dev-b-identity">
@@ -800,14 +965,16 @@ export function renderGpuWorkbench(host, ctx) {
                       ${
                         hasDriverUpdate
                           ? `<button class="round-icon-btn" title="${hasRecordedGuest ? tf('更新驱动（宿主机新版本 {0}）', escapeDeviceHtml(hostDriver)) : tf('安装/更新驱动（宿主机版本 {0}）', escapeDeviceHtml(hostDriver))}" data-gpu-update="${idx}" type="button">${renderUpdateIconSvg(15)}<span class="round-icon-dot" aria-hidden="true"></span></button>`
-                          : ''
+                          : canRedeploy
+                            ? `<button class="round-icon-btn" title="${t('重新部署驱动')}" aria-label="${t('重新部署驱动')}" data-gpu-update="${idx}" type="button"><span class="fi" style="font-size:15px;" aria-hidden="true">&#xE72C;</span></button>`
+                            : ''
                       }
                       <button class="round-icon-btn" title="${isNpuTab ? t('移除 NPU') : t('移除 GPU')}" data-gpu-remove="${idx}" type="button"><span class="fi fi-fluent" style="font-size:15.5px;">&#xF34D;</span></button>
                     </div>
-                    <button class="dev-b-chevron" type="button" data-gpu-chevron="${idx}" aria-label="${expanded ? t('折叠') : t('展开')}" aria-expanded="${expanded ? 'true' : 'false'}"><span class="fi">${expanded ? '&#xE70E;' : '&#xE70D;'}</span></button>
+                    <button class="dev-b-chevron" type="button" data-gpu-chevron="${idx}"><span class="fi"></span></button>
                   </div>
                 </div>
-                ${expanded ? `<div class="dev-b-body"><div class="dt-kv-grid is-title-first is-2col">${kvItems}</div></div>` : ''}
+                <div class="dev-b-body"><div class="dt-kv-grid is-title-first is-2col">${kvItems}</div></div>
               </div>
             `;
           })
@@ -826,23 +993,18 @@ export function renderGpuWorkbench(host, ctx) {
   host.querySelectorAll('[data-stop-prop]').forEach((el) => {
     el.addEventListener('click', (e) => e.stopPropagation());
   });
-  const toggleGpuCard = (idx) => {
-    if (!assigns[idx]) return;
-    assigns[idx].expanded = !(assigns[idx].expanded === true);
-    rerender();
-  };
-  host.querySelectorAll('[data-gpu-chevron]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleGpuCard(Number(btn.getAttribute('data-gpu-chevron')));
-    });
-  });
-  host.querySelectorAll('[data-gpu-toggle]').forEach((hdr) => {
-    hdr.addEventListener('click', (e) => {
-      if (e.target?.closest?.('[data-stop-prop], [data-gpu-chevron]')) return;
-      toggleGpuCard(Number(hdr.getAttribute('data-gpu-toggle')));
-    });
-  });
+  // Live refresh replaces the assignment objects. Keep only explicit choices in UI state.
+  const manual = state.gpuManualExpansion ??= new Map();
+  fitAttachedDevices(host, Array.from(host.querySelectorAll('[data-gpu-toggle]'), (head, idx) => {
+    const gpu = assigns[idx];
+    const key = JSON.stringify([vm.id, isNpuTab, gpu.id || gpu.instanceId || gpu.name]);
+    return {
+      card: head.parentElement, head, details: head.nextElementSibling,
+      chevron: head.querySelector('[data-gpu-chevron]'), toggleTitle: true,
+      manual: manual.get(key) ?? (isNpuTab ? false : undefined),
+      remember: open => manual.set(key, open)
+    };
+  }));
 
   host.querySelector('#gpuOpenSelectBtn')?.addEventListener('click', openSelect);
 
@@ -875,6 +1037,8 @@ export function renderGpuWorkbench(host, ctx) {
       state.gpuDeployProgressPhase = null;
       state.gpuDeployBundleError = '';
       state.gpuDeployFailedStepIdx = -1;
+      state.gpuDeployFullFallback = null;
+      state.gpuDeployFullSyncAccepted = false;
       state.gpuDeploySimIdx = 0;
       state.gpuDeployDecision = 'Running';
       state.gpuMode = 'deploy';

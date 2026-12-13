@@ -295,7 +295,7 @@ export function createAudioMic(context) {
     } catch (err) {
       stopSessionMicrophone(session);
       context.viewRender.render();
-      context.viewRender.showToast(err?.message ? tf('无法开启麦克风：{0}', err.message) : t('无法开启麦克风'));
+      context.viewRender.showToast(err?.message ? tf('无法开启麦克风：{0}', err.message) : t('无法开启麦克风'), 'error');
     }
   }
 

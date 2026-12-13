@@ -1,10 +1,14 @@
 /* VM creation and unattended OS installation runners and timers. */
 import { isEnglish, t, tf, tk } from '../i18n.js';
+import { createVmCreationCancellation } from './vm-creation-cancellation.js';
+import { showMissingVmLocation } from './vm-add-events.js';
 
 export function createVmAddRunner(appCtx) {
   let vmAddCreateStepTimer = null;
 
   let vmAddCreateTickTimer = null;
+  const cancellation = createVmCreationCancellation(appCtx, cancelVmAddCreation);
+  const { requestVmCreationCancel, closeCancelledCreation } = cancellation;
 
   function clearVmAddCreationTimers() {
     if (vmAddCreateStepTimer !== null) {
@@ -86,7 +90,8 @@ export function createVmAddRunner(appCtx) {
     return [];
   }
 
-  function ensureLiveVmCreationOptions() {
+  let optionsRequest = 0;
+  function ensureLiveVmCreationOptions(refresh = false) {
     if (!appCtx.serverAdapter.isLive) return;
     const archText = String(
       appCtx.serverAdapter.state?.liveHostSnapshot?.sys?.arch ||
@@ -96,17 +101,15 @@ export function createVmAddRunner(appCtx) {
     appCtx.state.vmAddHostArch = /arm64|aarch64/i.test(archText) ? 'arm64' : 'x64';
 
     const curUrl = appCtx.serverAdapter.client?.baseUrl || '';
-    if (
-      appCtx.state.vmAddLiveOptionsPending ||
-      (appCtx.state.vmAddLiveOptions && appCtx.state.vmAddLiveOptionsUrl === curUrl)
-    ) {
-      return;
-    }
+    if (!refresh && appCtx.state.vmAddLiveOptionsUrl === curUrl) return;
+    const request = ++optionsRequest;
+    appCtx.state.vmAddLiveOptionsUrl = curUrl;
+    appCtx.state.vmAddLiveOptions = null;
     appCtx.state.vmAddLiveOptionsPending = true;
     void (async () => {
       try {
         const raw = await appCtx.serverAdapter.getVmCreationOptions();
-        if (!appCtx.serverAdapter.isLive || appCtx.serverAdapter.client?.baseUrl !== curUrl) return;
+        if (request !== optionsRequest || !appCtx.serverAdapter.isLive || appCtx.serverAdapter.client?.baseUrl !== curUrl) return;
         const versionsRaw = raw?.Versions ?? raw?.versions ?? [];
         const isoTypesRaw = raw?.IsolationTypes ?? raw?.isolationTypes ?? ['Disabled'];
         const switchesRaw = raw?.Switches ?? raw?.switches ?? {};
@@ -118,7 +121,6 @@ export function createVmAddRunner(appCtx) {
           isolationTypes: Array.isArray(isoTypesRaw) && isoTypesRaw.length > 0 ? isoTypesRaw.map(String) : ['Disabled'],
           switches: switchesRaw
         };
-        appCtx.state.vmAddLiveOptionsUrl = curUrl;
         if (Array.isArray(raw?.secureBootTemplates) && !appCtx.serverAdapter.state.secureBootTemplates) {
           appCtx.serverAdapter.state.secureBootTemplates = raw.secureBootTemplates;
         }
@@ -136,8 +138,10 @@ export function createVmAddRunner(appCtx) {
       } catch {
         // Fallback smoothly to snapshot defaults.
       } finally {
-        appCtx.state.vmAddLiveOptionsPending = false;
-        if (appCtx.state.vmAddOpen) appCtx.renderVmAddView();
+        if (request === optionsRequest) {
+          appCtx.state.vmAddLiveOptionsPending = false;
+          if (appCtx.state.vmAddOpen) appCtx.renderVmAddView();
+        }
       }
     })();
   }
@@ -1035,12 +1039,18 @@ export function createVmAddRunner(appCtx) {
   }
 
   function startVmAddCreationRun(requestedOutcome, opts = {}) {
+    if (appCtx.state.vmAddCreate.status === 'creating') return;
+    const baseRoot = appCtx.state.vmAddDraft.path.trim();
+    if (!baseRoot) {
+      showMissingVmLocation(appCtx);
+      return;
+    }
     clearVmAddCreationTimers();
     releaseLiveCreationReceipt();
     const runToken = ++appCtx.state.vmAddCreate.runToken;
+    cancellation.begin(appCtx.state.vmAddCreate);
     const d = structuredClone(appCtx.state.vmAddDraft);
     const requestedName = (d.name || '').trim() || 'NewVM';
-    const baseRoot = (d.path || '').trim() || 'C:\\Hyper-V';
     const vmGen = Number(d.generation) === 1 ? 1 : 2;
     const cores = Math.max(1, Number(d.cpuCount) || 4);
     const memoryGb = Math.max(0.5, Number(d.memoryGb) || 4);
@@ -1163,7 +1173,13 @@ export function createVmAddRunner(appCtx) {
         appCtx.renderVmAddView();
 
         try {
-          const res = await appCtx.serverAdapter.createVm(params, applyLiveCreationProgress);
+          const res = await appCtx.serverAdapter.createVm(params, applyLiveCreationProgress,
+            (id) => cancellation.started(runToken, id), (receipt) => {
+            if (c.runToken !== runToken) return;
+            c.committed = c.partialCreation = true;
+            c.liveCreationReceipt = receipt;
+            appCtx.renderVmAddView();
+          });
           if (appCtx.state.vmAddCreate.runToken !== runToken) {
             if (res?.$handle) void appCtx.serverAdapter.releaseHandle(res.$handle);
             return;
@@ -1213,7 +1229,18 @@ export function createVmAddRunner(appCtx) {
           appCtx.renderVmAddView();
         } catch (err) {
           if (appCtx.state.vmAddCreate.runToken !== runToken) return;
-          if (err?.partialCreation || err?.vmId || err?.outcomeUnknown) {
+          const result = err?.result ?? err?.payload?.result ?? err?.payload?.Result;
+          const kind = err?.errorKind || result?.ErrorKind || result?.errorKind;
+          const cleanup = result?.CleanupError || result?.cleanupError;
+          if (result?.$handle) void appCtx.serverAdapter.releaseHandle(result.$handle);
+          const retained = result?.RetainedPaths || result?.retainedPaths || [];
+          const unknown = result?.OutcomeUnknown || result?.outcomeUnknown || err?.outcomeUnknown;
+          if (!c.committed && kind === 'Cancelled' && !cleanup && !unknown && !retained.length) {
+            closeCancelledCreation();
+            return;
+          }
+          if (err?.partialCreation || err?.vmId || err?.outcomeUnknown || result?.VmId || result?.vmId ||
+              cleanup || unknown || retained.length || (cancellation.submitted && !result && !kind) || kind === 'OutcomeUnknown' || kind === 'CleanupRequired') {
             c.partialCreation = true;
           }
           const failStage = stages.find((s) => s.state === 'running') || stages[0];
@@ -1222,7 +1249,7 @@ export function createVmAddRunner(appCtx) {
           c.progress = 100;
           c.elapsedMs = performance.now() - c.startedAt;
           c.failedStageTitle = failStage?.title || t('创建虚拟机');
-          c.errorMessage = err?.message || t('创建虚拟机失败');
+          c.errorMessage = cleanup || err?.message || t('创建虚拟机失败');
           c.errorHint = c.partialCreation
             ? t('请先核对虚拟机列表与保留的文件')
             : t('请返回修改配置后重试');
@@ -1447,6 +1474,7 @@ export function createVmAddRunner(appCtx) {
   Object.assign(appCtx, {
     canUnattendInstall,
     cancelVmAddCreation,
+    requestVmCreationCancel,
     cancelVmAddInstall,
     clearVmAddCreationTimers,
     clearVmAddInstallTimers,

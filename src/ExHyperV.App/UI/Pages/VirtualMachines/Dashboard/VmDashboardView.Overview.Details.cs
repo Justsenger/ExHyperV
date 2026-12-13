@@ -19,14 +19,12 @@ public sealed partial class VmDashboardView
     private void UpdateOverviewDetailHeader()
     {
         OverviewDetailPill.Visibility = Visibility.Collapsed;
-        OverviewDetailIcon.Visibility = Visibility.Visible;
-        OverviewDetailCustomIconHost.Visibility = Visibility.Collapsed;
+        bool showNpuIcon = false;
         OverviewDetailIconRotation.Angle = 0;
         OverviewDetailTitle.TextWrapping = TextWrapping.Wrap;
         OverviewDetailTitle.TextTrimming = TextTrimming.None;
         ToolTipService.SetToolTip(OverviewDetailTitle, null);
-        OverviewDetailDiskCapHost.Content = null;
-        OverviewDetailDiskCapHost.Visibility = Visibility.Collapsed;
+        FrameworkElement? capacityMeter = null;
         OverviewDetailHeaderBorder.BorderThickness = new Thickness(0, 0, 0, 1);
         OverviewDetailHeaderBorder.Padding = new Thickness(0, 0, 0, 10);
 
@@ -76,8 +74,7 @@ public sealed partial class VmDashboardView
             {
                 OverviewDetailHeaderBorder.BorderThickness = new Thickness(0);
                 OverviewDetailHeaderBorder.Padding = new Thickness(0);
-                OverviewDetailDiskCapHost.Content = entry.HeaderCapacityMeter;
-                OverviewDetailDiskCapHost.Visibility = Visibility.Visible;
+                capacityMeter = entry.HeaderCapacityMeter;
             }
         }
         else if (selectedOverviewKey.StartsWith("net:", StringComparison.Ordinal))
@@ -101,9 +98,8 @@ public sealed partial class VmDashboardView
             bool isNpu = entry?.DeviceKind == GpuDeviceKind.Npu;
             if (isNpu)
             {
-                OverviewDetailIcon.Visibility = Visibility.Collapsed;
-                OverviewDetailCustomIconHost.Content = AppVectorIcons.CreateNpuIcon(18, ThemeHelper.ThemeBrush(ActualTheme, "VmAccentBrush"));
-                OverviewDetailCustomIconHost.Visibility = Visibility.Visible;
+                showNpuIcon = true;
+                OverviewDetailCustomIconHost.Content ??= AppVectorIcons.CreateNpuIcon(18, ThemeHelper.ThemeBrush(ActualTheme, "VmAccentBrush"));
             }
             else
             {
@@ -118,6 +114,11 @@ public sealed partial class VmDashboardView
             OverviewDetailReading.Text = entry?.ReadingText ?? "";
             ToolTipService.SetToolTip(OverviewDetailGear, L10n.Get(isNpu ? "Dash_Gear_Npu" : "Dash_Gear_Gpu"));
         }
+        OverviewDetailIcon.Visibility = showNpuIcon ? Visibility.Collapsed : Visibility.Visible;
+        OverviewDetailCustomIconHost.Visibility = showNpuIcon ? Visibility.Visible : Visibility.Collapsed;
+        if (!ReferenceEquals(OverviewDetailDiskCapHost.Content, capacityMeter))
+            OverviewDetailDiskCapHost.Content = capacityMeter;
+        OverviewDetailDiskCapHost.Visibility = capacityMeter == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void UpdateOverviewResponsiveLayout()

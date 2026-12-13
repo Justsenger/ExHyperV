@@ -28,8 +28,8 @@ internal sealed class LocalVmLifecycleBackend : IVmLifecycleBackend
 
     public Task<VmCreationResult> CreateVirtualMachineAsync(
         VmCreationParameters p,
-        System.IProgress<VmCreationProgress>? progress = null) =>
-        BackendMapping.RunAsync(() => VmCreateService.CreateVirtualMachineAsync(p, progress));
+        System.IProgress<VmCreationProgress>? progress, CancellationToken cancellationToken) =>
+        BackendMapping.RunAsync(() => VmCreateService.CreateCancellableAsync(p, progress, cancellationToken));
 
     public string? GetCreationError(VmCreationParameters p) =>
         BackendMapping.Run(() => VmCreateService.GetCreationError(p));

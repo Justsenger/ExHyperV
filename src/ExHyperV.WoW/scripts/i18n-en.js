@@ -1024,6 +1024,7 @@ export const WOW_ONLY_EN_DICT = Object.freeze({
   "确认彻底删除 ISO 文件": "Confirm permanent ISO deletion",
   "确认彻底删除差异磁盘文件": "Confirm permanent differencing disk deletion",
   "确认彻底删除磁盘文件": "Confirm permanent disk deletion",
+  "确认调整": "Confirm adjustment",
   "磁盘 0 分区 1": "Disk 0 Partition 1",
   "磁盘 0 分区 2": "Disk 0 Partition 2",
   "磁盘 1 分区 1": "Disk 1 Partition 1",
@@ -1350,7 +1351,27 @@ export const WOW_ONLY_EN_DICT = Object.freeze({
   "当前无法读取安全设置": "Cannot read security settings right now",
   "当前虚拟机不支持电池透传": "Current VM does not support battery passthrough",
   "旧版网卡不支持网卡组队": "Legacy network adapter does not support NIC teaming",
-  "需要虚拟机配置版本 {0} 或更高": "Requires VM configuration version {0} or later"
+  "需要虚拟机配置版本 {0} 或更高": "Requires VM configuration version {0} or later",
+  "无法精确识别所选显卡需要的驱动。是否继续？": "Could not identify the exact driver required for the selected graphics card. Continue?",
+  "无法精确识别所选 NPU 需要的驱动。是否继续？": "Could not identify the exact driver required for the selected NPU. Continue?",
+  "需要强制关机才能继续，未保存的数据将丢失。是否继续？": "The VM must be forced off to continue, and unsaved data will be lost. Continue?",
+  "所选分区已开启 BitLocker，无法安装驱动": "The selected partition has BitLocker enabled and drivers cannot be installed",
+  "所选分区不是有效的 Windows 系统分区": "The selected partition is not a valid Windows system partition",
+  "部分文件未清理完毕": "Some temporary files were not cleaned up",
+  "无法确认是否成功，请刷新查看": "Unable to confirm whether the operation succeeded, refresh to check",
+  "找不到宿主机驱动目录，无法安装": "Host driver folder not found, unable to install",
+  "宿主机驱动目录异常，已停止安装": "Host driver folder is abnormal, installation stopped",
+  "未找到该显卡的宿主机驱动，请先重装驱动": "Host driver for this GPU was not found, reinstall the host driver first",
+  "虚拟机磁盘空间不足，无法安装驱动": "Not enough space on the VM disk to install drivers",
+  "驱动文件写入失败": "Failed to write driver files",
+  "所选分区已失效，请重新尝试": "The selected partition is no longer valid, please try again",
+  "未找到可用的系统分区": "No usable system partition found",
+  "驱动包下载失败": "Failed to download the driver bundle",
+  "驱动包校验失败": "Driver bundle verification failed",
+  "驱动光盘生成失败": "Failed to build the driver disc",
+  "驱动光盘挂载失败": "Failed to mount the driver disc",
+  "驱动安装失败": "Driver installation failed",
+  "配置失败": "Configuration failed"
 });
 
 export const EN_DICT = Object.freeze({

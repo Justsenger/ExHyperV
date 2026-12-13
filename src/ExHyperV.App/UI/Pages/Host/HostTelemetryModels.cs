@@ -52,7 +52,8 @@ internal sealed record VmGpuAdapterTelemetry(
     ulong? SharedMemoryUsedBytes,
     ulong? LocalMemoryUsedBytes,
     ulong? CommittedMemoryBytes,
-    double? GpuComputePct = null);
+    double? GpuComputePct = null,
+    IReadOnlyDictionary<int, double>? NodePercentages = null);
 
 internal sealed record VmGpuUsageEntry(
     Guid VmId,

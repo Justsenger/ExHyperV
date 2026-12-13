@@ -224,7 +224,6 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     private bool stateVerified;
     private bool transientServiceBanner;
     private NoticeOrigin activeNoticeOrigin;
-    private readonly DispatcherTimer successToastTimer = new() { Interval = TimeSpan.FromMilliseconds(2600) };
     private VmInfoCache? cache;
     private VmQueryRow? displayedConfiguration;
     public Task PendingWork { get; private set; } = Task.CompletedTask;
@@ -250,7 +249,11 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         .. IdentityFields, VmIdentityFields.Generation, VmIdentityFields.ConfigurationVersion,
         VmProcessorFields.Count, VmProcessorFields.ExposeVirtualizationExtensions, VmProcessorFields.SmtMode,
         VmMemoryFields.Startup, VmMemoryFields.DynamicMemoryEnabled, VmMemoryFields.Minimum, VmMemoryFields.Maximum,
-        VmMemoryFields.AssignedMiB];
+        VmMemoryFields.AssignedMiB,
+        // Enough to identify each resource without reading VHD chains, IPs or driver metadata.
+        VmStorageFields.Path, VmStorageFields.DriveType, VmStorageFields.DiskType,
+        VmNetworkFields.Name, VmNetworkFields.SwitchName, VmNetworkFields.IsConnected,
+        VmGpuFields.Name, VmGpuFields.DeviceKind];
 
     private static readonly VmQueryField[] FastMetricFields = [
         VmIdentityFields.State, VmIdentityFields.Uptime, VmProcessorFields.UsagePercent,
@@ -294,7 +297,6 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         InitializeNavigation();
         InitializeOverview();
         InitializeGpuCharts();
-        successToastTimer.Tick += (_, _) => HideSuccessToast();
         DashboardNoticeBanner.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => SyncNoticeBannerClearance());
         DashboardNoticeBanner.SizeChanged += (_, _) => SyncNoticeBannerClearance();
         Loaded += (_, _) =>
@@ -483,43 +485,65 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             VmName.Text = current.Name;
     }
 
+    private async Task LoadFirstConfigurationAsync(Guid id, long started, CancellationToken token)
+    {
+        int? revision = cache?.GetRevision(id);
+        BackendResult<VmQueryResult> first;
+        try
+        {
+            var scope = AppBackend.Current.Query.CreateScope();
+            var read = Task.Run(() => scope.QueryAsync(new VmQueryRequest(FirstSampleFields, (Guid[])[id]), token), token);
+            try { first = await read.WaitAsync(token); }
+            finally { UiEvent.DisposeAfter(read, scope); }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+        catch (Exception ex)
+        {
+            // Only the complete configuration read owns the error banner.
+            ExHyperV.App.Diagnostics.AppDiagnostics.Write("Dashboard", "FirstConfigurationFailed", ex.GetType().Name);
+            return;
+        }
+        if (token.IsCancellationRequested || current?.Id != id || displayedConfiguration != null ||
+            cache?.GetRevision(id) != revision || !first.HasData ||
+            first.Data!.VirtualMachines.FirstOrDefault() is not { } basic) return;
+
+        if (!stateVerified) ShowIdentity(basic, live: true, queryElapsed: Stopwatch.GetElapsedTime(started));
+        ShowProcessorAndMemory(basic);
+        ShowDevices(basic, preview: true);
+        ExHyperV.App.Diagnostics.AppDiagnostics.Write("Dashboard", "FirstConfiguration",
+            $"elapsedMs={Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} disks={diskEntries.Count} networks={networkEntries.Count} gpus={gpuEntries.Count}");
+        if (stateVerified && state is VmState.PoweredOff or VmState.Saved or VmState.Suspended) SetOverviewInactive();
+    }
+
     private async Task RunAsync(Guid id, CancellationTokenSource source)
     {
         var token = source.Token;
         bool acquired = false;
+        Task firstWork = Task.CompletedTask;
         Task detailWork = Task.CompletedTask;
         Task previewWork = Task.CompletedTask;
         IDisposable? warmupSubscription = null;
         bool previewStarted = false;
+        void StartPreviewIfRunning()
+        {
+            if (previewStarted || token.IsCancellationRequested || current?.Id != id ||
+                !stateVerified || state != VmState.Running) return;
+            previewStarted = true;
+            previewWork = RunPreviewAsync(id, source);
+        }
+
         try
         {
             long started = Stopwatch.GetTimestamp();
             if (displayedConfiguration == null)
             {
-                var initialQuery = AppBackend.Current.Query.CreateScope();
-                var initialTask = Task.Run(() => initialQuery.QueryAsync(new VmQueryRequest(FirstSampleFields, (Guid[])[id]), token), token);
-                BackendResult<VmQueryResult> first;
-                try
-                {
-                    first = await initialTask.WaitAsync(token);
-                }
-                finally
-                {
-                    UiEvent.DisposeAfter(initialTask, initialQuery);
-                }
-                token.ThrowIfCancellationRequested();
-                if (first.HasData && first.Data!.VirtualMachines.FirstOrDefault() is { } basic)
-                {
-                    ShowIdentity(basic, live: true, queryElapsed: Stopwatch.GetElapsedTime(started));
-                    if (displayedConfiguration == null) ShowProcessorAndMemory(basic);
-                    ExHyperV.App.Diagnostics.AppDiagnostics.Write("Dashboard", "FirstConfiguration", $"elapsedMs={Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0}");
-                    if (stateVerified && state is VmState.PoweredOff or VmState.Saved or VmState.Suspended) SetOverviewInactive();
-                }
+                firstWork = LoadFirstConfigurationAsync(id, started, token);
+                UiEvent.ObserveFault(firstWork, "DashboardFirstConfiguration");
             }
+            detailWork = LoadDeviceConfigurationAsync(id, started, token);
             await queryGate.WaitAsync(token);
             acquired = true;
             var query = sharedQuery ??= AppBackend.Current.Query.CreateScope();
-            detailWork = LoadDeviceConfigurationAsync(id, started, token);
             long nextPoll = Stopwatch.GetTimestamp();
             long lastConfigCheck = started;
             long lastDiskFileSizePoll = 0;
@@ -578,6 +602,11 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     return (sampleResult, observedSizes);
                 }, token);
                 using var sampleCancelReg = token.Register(() => UiEvent.ObserveFault(sampleTask, "DashboardSample"));
+                // Capture can start as soon as configuration confirms the VM is running,
+                // even while the first performance counters are still warming up.
+                if (!firstWork.IsCompleted && !detailWork.IsCompleted)
+                    await Task.WhenAny(firstWork, detailWork).WaitAsync(token);
+                StartPreviewIfRunning();
                 var (metrics, diskSizes) = await sampleTask.WaitAsync(token);
                 var queryElapsed = Stopwatch.GetElapsedTime(queryStarted);
                 token.ThrowIfCancellationRequested();
@@ -672,11 +701,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                             serviceUnavailable ? InfoBarSeverity.Warning : InfoBarSeverity.Error);
                     }
                 }
-                if (!previewStarted && stateVerified && state == VmState.Running)
-                {
-                    previewStarted = true;
-                    previewWork = RunPreviewAsync(id, source);
-                }
+                StartPreviewIfRunning();
                 if (retryGpuWarmup)
                 {
                     gpuWarmupRetry = true;
@@ -714,7 +739,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         {
             warmupSubscription?.Dispose();
             source.Cancel();
-            try { await UiEvent.WaitBoundedAsync(Task.WhenAll(previewWork, detailWork), UiEvent.ShutdownDrainTimeout, "Dashboard.DetailDrain"); }
+            try { await UiEvent.WaitBoundedAsync(Task.WhenAll(previewWork, firstWork, detailWork), UiEvent.ShutdownDrainTimeout, "Dashboard.DetailDrain"); }
             finally
             {
                 if (acquired) queryGate.Release();
@@ -754,6 +779,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     ?? throw new VmRemovedFromHostException(id, L10n.Get("Dash_VmNotInHost"));
             }
             token.ThrowIfCancellationRequested();
+            if (displayedConfiguration == null && !stateVerified)
+                ShowIdentity(row, live: true, queryElapsed: Stopwatch.GetElapsedTime(started));
             if (!ReferenceEquals(displayedConfiguration, row)) ShowConfiguration(row, preserveLiveIdentity: stateVerified);
             if (pendingHistoryRestoreVmId == id)
             {
@@ -804,7 +831,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
 
     private void ShowIdentity(VmQueryRow row, bool live = false, TimeSpan queryElapsed = default)
     {
-        if (row.Get(VmIdentityFields.Name) is { HasValue: true } name) VmName.Text = name.Value;
+        // The selected list item tracks renames. A cached identity can predate the rename.
+        if (current != null) VmName.Text = current.Name;
         if (row.Get(VmIdentityFields.Generation) is { HasValue: true } generation)
         {
             GenerationText.Text = L10n.Format("Dash_GenFormat", generation.Value);
@@ -1307,16 +1335,10 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             transientServiceBanner = false;
             DashboardNoticeBanner.Hide();
         }
-        successToastTimer.Stop();
-        OverlaySuccessToast.Show(text, elevated: true);
-        successToastTimer.Start();
+        DashboardNoticeBanner.ShowSuccess(text);
     }
 
-    private void HideSuccessToast()
-    {
-        successToastTimer.Stop();
-        OverlaySuccessToast.Hide();
-    }
+    private void HideSuccessToast() => DashboardNoticeBanner.HideSuccess();
 
     private void ShowError(string? message, InfoBarSeverity severity = InfoBarSeverity.Error, string? detail = null)
     {
@@ -1353,5 +1375,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     private void OnErrorClosed(object? sender, EventArgs args)
     {
         transientServiceBanner = false;
+        if (activeNoticeOrigin == NoticeOrigin.Settings)
+            activeSubView?.Feedback.ClearSettingsNotice();
     }
 }

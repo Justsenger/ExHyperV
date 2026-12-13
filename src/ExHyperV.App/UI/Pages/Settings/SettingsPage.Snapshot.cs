@@ -24,7 +24,6 @@ public sealed partial class SettingsPage
         }
         ColorFlyout.Hide();
         Notice.Hide();
-        Success.Hide();
 
         string key = target.ToLowerInvariant();
         int catIdx = key switch
@@ -98,10 +97,9 @@ public sealed partial class SettingsPage
     internal void ShowDebugFeedbackForSnapshot(string kind, string text, bool openDetails)
     {
         Notice.Hide();
-        Success.Hide();
         if (kind == "toast")
         {
-            Success.Show(text, elevated: true);
+            Notice.ShowSuccess(text);
             return;
         }
         var severity = kind switch
@@ -119,7 +117,6 @@ public sealed partial class SettingsPage
     internal void ClearDebugFeedbackForSnapshot()
     {
         Notice.Hide();
-        Success.Hide();
     }
 }
 #endif

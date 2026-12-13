@@ -18,21 +18,6 @@ public sealed partial class VmPcieSettingsView
     private int activeStep, assigned, skipped;
     private bool powerStepSkipped, needsStaticConfig;
 
-    private async Task<bool> NeedsStaticConfigAsync()
-    {
-        var token = CancellationToken;
-        var mmio = Data(await Task.Run(() => AppBackend.Current.Settings.CheckMmioSpaceAsync(VmId), token).WaitAsync(token));
-        token.ThrowIfCancellationRequested();
-        if (mmio == MmioCheckResultType.NeedsExpansion) return true;
-        var ready = Data(await Task.Run(async () =>
-        {
-            await using var query = AppBackend.Current.Query.CreateScope();
-            return await AppBackend.Current.Settings.CheckVmForGpuAsync(query, VmId);
-        }, token).WaitAsync(token));
-        token.ThrowIfCancellationRequested();
-        return !ready;
-    }
-
     private Task RunFlowSegmentAsync(Func<Task> action) => RunAsync(async () =>
     {
         try { await action(); }
@@ -60,18 +45,17 @@ public sealed partial class VmPcieSettingsView
         RenderSteps();
         power = (await ReadContextAsync()).State;
         if (IsStopped) return;
-        needsStaticConfig = await NeedsStaticConfigAsync();
+        needsStaticConfig = Data(await Task.Run(() => AppBackend.Current.Settings.CheckMmioSpaceAsync(VmId), CancellationToken)
+            .WaitAsync(CancellationToken)) == MmioCheckResultType.NeedsExpansion;
         if (IsStopped) return;
-        if (power != VmState.PoweredOff)
+        activeStep = 1;
+        powerStepSkipped = power == VmState.PoweredOff || !needsStaticConfig;
+        if (!powerStepSkipped)
         {
-            if (needsStaticConfig)
-            {
-                RenderSteps(hasHeaderAction: true);
-                SetHeaderTrailingAction(Actions(Command(T("Back"), RenderPicker),
-                    Command(L10n.Get("Gpu_ForceOffContinue"), () => _ = RunFlowSegmentAsync(PowerOffAndPrepareAsync), true)));
-                return;
-            }
-            powerStepSkipped = true;
+            RenderSteps(hasHeaderAction: true);
+            SetHeaderTrailingAction(Actions(Command(T("Back"), RenderPicker),
+                Command(L10n.Get("Gpu_ForceOffContinue"), () => _ = RunFlowSegmentAsync(PowerOffAndPrepareAsync), true)));
+            return;
         }
         await PrepareAsync();
     }
@@ -92,17 +76,16 @@ public sealed partial class VmPcieSettingsView
 
     private async Task PrepareAsync()
     {
-        activeStep = 1;
+        activeStep = 2;
         RenderSteps();
         if (needsStaticConfig)
         {
             await EnsureOffAsync(VmId);
             RequireSuccess(await Task.Run(() => AppBackend.Current.Settings.UpdateMmioSpaceAsync(VmId)));
             NotifyChanged();
-            needsStaticConfig = false;
         }
         CancellationToken.ThrowIfCancellationRequested();
-        activeStep = 2;
+        activeStep = 3;
         var related = FindRelated();
         if (related.Count > 0)
         {
@@ -196,16 +179,14 @@ public sealed partial class VmPcieSettingsView
                     {
                         case PcieAssignmentStep.ConfirmLastGpu:
                         case PcieAssignmentStep.ConfirmOfflineDisks:
+                        case PcieAssignmentStep.ConfirmMmio:
                             void Continue(bool approve) => _ = RunFlowSegmentAsync(() => DrainQueueAsync(session, new(request, approve)));
                             var panel = new StackPanel { Padding = new(16, 12, 16, 12), Spacing = 8 };
                             panel.Children.Add(new TextBlock { Text = state.Message, TextWrapping = TextWrapping.Wrap });
-                            var actions = Actions(Command(T("Skip"), () => Continue(false)), Command(L10n.Get("Common_Confirm"), () => Continue(true), true));
+                            var actions = Actions(Command(T("Skip"), () => Continue(false)), Command(state.Step == PcieAssignmentStep.ConfirmMmio && power != VmState.PoweredOff ? L10n.Get("Gpu_ForceOffContinue") : L10n.Get("Common_Confirm"), () => Continue(true), true));
                             RenderSteps(below: CardShell(this, panel), hasHeaderAction: true);
                             SetHeaderTrailingAction(actions);
                             return;
-                        case PcieAssignmentStep.ConfirmMmio:
-                            answer = new(request, true);
-                            break;
                         case PcieAssignmentStep.ConfirmCompanions:
                             // Confirmed related functions have their own queue entries and independent results.
                             answer = new(request, false);
@@ -272,11 +253,11 @@ public sealed partial class VmPcieSettingsView
         if (Brush("VmAccentBrush") is Microsoft.UI.Xaml.Media.SolidColorBrush accent)
             activeStroke = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(90, accent.Color.R, accent.Color.G, accent.Color.B));
 
-        string[] labels = [T("PowerOff"), T("Adjust"), T("AddDevices")];
+        string[] labels = [T("CheckMmio"), T("PowerOff"), T("Adjust"), T("AddDevices")];
         for (int i = 0; i < labels.Length; i++)
         {
             bool current = i == activeStep;
-            bool isSkipped = i == 0 && powerStepSkipped && !current;
+            bool isSkipped = !current && ((i == 1 && powerStepSkipped) || (i == 2 && activeStep > 2 && !needsStaticConfig));
             bool isActive = current && !finished;
             bool isDone = !isSkipped && (i < activeStep || (current && finished && !failed));
             bool isFailed = current && failed;

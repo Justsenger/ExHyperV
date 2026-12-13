@@ -209,7 +209,7 @@ public sealed class DesktopConsoleIpcTests
         var registry = new Registration(missing);
         using var client = new ConsoleIpcClient(registry, 2);
         var status = client.Inspect(Guid.NewGuid(), "viewer", true).Snapshot;
-        Assert.AreEqual(missing ? ConsoleExtensionStateCode.Unreachable : ConsoleExtensionStateCode.AccessDenied, status.Host.Code);
+        Assert.AreEqual(missing ? ConsoleExtensionStateCode.Missing : ConsoleExtensionStateCode.AccessDenied, status.Host.Code);
         Assert.AreEqual(ConsoleExtensionStateCode.Unverified, status.Authorization.Code);
         Assert.AreEqual(missing ? "EXT-001" : "EXT-TRUST-01", status.DiagnosticId);
         Assert.AreEqual(0, registry.Attempts);

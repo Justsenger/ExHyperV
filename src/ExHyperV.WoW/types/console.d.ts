@@ -7,6 +7,7 @@ type Timer = ReturnType<typeof setTimeout>
 export interface ConsoleCapabilities {
   clipboardAvailable?: boolean
   supportsResize?: boolean
+  requiresLocalDesktopScale?: boolean
   enhancedAvailable?: boolean
   canDynamicDisplay?: boolean
   audioAvailable?: boolean
@@ -62,6 +63,7 @@ export interface ConsoleSession {
   remoteShape?: { visible: boolean; png: string; width: number; height: number; hotX: number; hotY: number }
   _cursorAppliedKey: string
   _lastSentDesktopScale: number
+  _localScaleApplied?: boolean
   _autoResizeTimer: Timer | null
   _takeoverTimer: Timer | null
   _takeoverInFlight: boolean

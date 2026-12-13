@@ -1,3 +1,4 @@
+import { bindSliderKeys } from './slider-keys.js';
 import { renderProcessorAffinity } from './vm-settings-processor-affinity.js';
 import { renderProcessorFrequency } from './vm-settings-processor-frequency.js';
 import { renderProcessorInstructionSets } from './vm-settings-processor-isa.js';
@@ -393,9 +394,11 @@ export function createVmSettingsProcessor(appCtx) {
         applyAddrBits(pos <= 0 ? 0 : 35 + pos);
       };
 
+      bindSliderKeys(addrSlider, pos => applyAddrBits(pos <= 0 ? 0 : 35 + pos));
       addrSlider.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || addrSlider.classList.contains('is-disabled')) return;
         e.preventDefault();
+        addrSlider.focus({ preventScroll: true });
         dragging = true;
         addrSlider.classList.add('is-dragging');
         const thumbRect = thumbEl?.getBoundingClientRect();

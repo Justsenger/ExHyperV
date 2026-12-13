@@ -107,6 +107,10 @@ export interface ConsoleDisplayMode {
 }
 
 export interface ConsoleExtension {
+  host?: { rawCode: number }
+  authorization?: { rawCode: number }
+  guest?: { rawCode: number }
+  transport?: { rawCode: number }
   version?: number
   diagnosticId?: string
   reason?: string
@@ -342,6 +346,7 @@ export interface AdapterHooks {
   onStatusChange?: (status: AdapterStatus) => void
   onModeSwitched?: (mode: AdapterStatus['mode'], detail?: { reason: string; error: string }) => void
   onVmsUpdated?: (vms: import('./adapter.js').VmModel[]) => void
+  onVmOverviewUpdated?: (vm: import('./adapter.js').VmModel) => void
   onHostUpdated?: (snapshot: import('./adapter.js').HostSnapshot) => void
   onVmDetailsUpdated?: (vmId: string, detail: import('./adapter.js').VmDetails) => void
   onHostTelemetryTick?: (snapshot: import('./adapter.js').HostSnapshot) => void
@@ -371,7 +376,7 @@ export interface ConsoleControllerOptions {
   getDefaultPowerAction?: () => string
   getServerConnection?: (vm: ConsoleVm, mode: ConsoleMode, watchOnly?: boolean, ceiling?: string[]) => Promise<ConsoleConnection | null>
   getHostEnhancedSessionEnabled?: () => boolean | null
-  isExternalExtensionAvailable?: () => boolean
+  checkExternalSession?: (vmId: string) => Promise<string>
   executeVmPowerAction?: (vm: ConsoleVm, action: string) => Promise<unknown>
   enableConsoleSupport?: (vmId?: string) => Promise<{ vm?: ConsoleVm; adv?: ConsoleAdvancedSettings } | null | void>
   isHostedInWinOnWeb?: boolean

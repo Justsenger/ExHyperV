@@ -53,14 +53,13 @@ public sealed partial class ConsoleWindow
             Root.RequestedTheme = explicitTheme;
 
         capsuleTimer.Stop();
-        noticeTimer.Stop();
         fpsTimer.Stop();
         manualHandshake.Stop();
         firstFrameTimer.Stop();
 
         TitleStrip.Visibility = Visibility.Visible;
         Capsule.Visibility = Visibility.Collapsed;
-        Notice.Visibility = Visibility.Collapsed;
+        Notice.Hide();
         FpsBadge.Visibility = Visibility.Collapsed;
         Screen.Visibility = Visibility.Collapsed;
         GpuScreen.Visibility = Visibility.Collapsed;
@@ -130,7 +129,7 @@ public sealed partial class ConsoleWindow
                     activeTile.Spinner.Visibility != Visibility.Visible)
                     throw new InvalidOperationException("Opening a guest app must show the tile dots ring without bottom notice text.");
                 appLaunchQueue.Clear();
-                noticeTimer.Stop();
+                Notice.Hide();
             }
             else if (key == "console-apps-shortcut-menu" && appTiles.Count > 2)
             {
@@ -223,8 +222,7 @@ public sealed partial class ConsoleWindow
             TitleStrip.Visibility = Visibility.Collapsed;
             FpsBadge.Visibility = Visibility.Visible;
             FpsText.Text = L10n.Format("Console_FpsReadout", 60);
-            NoticeText.Text = L10n.Get("Console_Copied");
-            Notice.Visibility = Visibility.Visible;
+            Notify(L10n.Get("Console_Copied"), InfoBarSeverity.Success);
             Capsule.Visibility = Visibility.Visible;
         }
         else if (key == "console-session-menu")
@@ -288,9 +286,7 @@ public sealed partial class ConsoleWindow
 
     internal void ShowDebugFeedbackForSnapshot(string text)
     {
-        noticeTimer.Stop();
-        NoticeText.Text = text;
-        Notice.Visibility = Visibility.Visible;
+        Notify(text, InfoBarSeverity.Informational);
     }
 
     private void VerifyAppModeNavigation()
@@ -345,8 +341,7 @@ public sealed partial class ConsoleWindow
 
     internal void ClearDebugFeedbackForSnapshot()
     {
-        noticeTimer.Stop();
-        Notice.Visibility = Visibility.Collapsed;
+        Notice.Hide();
     }
 
     internal async Task ShutdownDebugSnapshotWindowAsync()
@@ -354,7 +349,7 @@ public sealed partial class ConsoleWindow
         if (!isDebugSnapshotInstance) return;
         closing = true;
         capsuleTimer.Stop();
-        noticeTimer.Stop();
+        Notice.Hide();
         autoResizeTimer.Stop();
         fpsTimer.Stop();
         await StopMonitoringAsync();

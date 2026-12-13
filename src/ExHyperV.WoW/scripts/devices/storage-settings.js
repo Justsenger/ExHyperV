@@ -169,7 +169,8 @@ export function renderStorageSettingsSubpageHtml({
   const exportDisabled = !canWrite || !isDifferencing || !access.canExport || !chainComplete;
   const mergeDisabled = !canWrite || !isDifferencing || !access.canMerge || !chainComplete;
   const parentEditDisabled = !canWrite || !access.canEditParentPath;
-  const mediaEditDisabled = !canWrite || !access.canEditMedia;
+  const maintenanceDirty = st.resizeDirty || st.typeDirty || st.parentDirty;
+  const mediaEditDisabled = !canWrite || !access.canEditMedia || maintenanceDirty;
   const typeChangeDisabled = !canWrite || !access.canChangeType;
   const upgradeVhdxDisabled = !canWrite || !access.canUpgradeVhdx;
 
@@ -184,7 +185,7 @@ export function renderStorageSettingsSubpageHtml({
     : (isLive && !liveResizeSafety?.data && !vmPowerLocked && access.kind === 'none')
       ? t('当前无法取得可调整的容量范围')
       : (resizeSafetyMsg || disabledReason);
-  const compactDisabled = !canWrite || !access.canCompact || isFixed;
+  const compactDisabled = !canWrite || !access.canCompact || isFixed || st.hasDirty;
   const deleteFileDisabled = !canWrite || !access.canDeleteFile;
 
   const compactDescText = isFixed
@@ -490,7 +491,9 @@ export function renderStorageSettingsSubpageHtml({
       ${unresolvedBannerHtml}
       ${settingsTabsHtml}
       ${topNoticeHtml}
-      ${activeTab === 'disk' ? diskToolsCardHtml : mountSettingsCardHtml}
+      ${activeTab === 'disk' && mediaDirty ? renderStorageInlineBannerHtml({severity:'warning', text:t('请先应用磁盘路径更改，再编辑新磁盘。')}) : ''}
+      ${activeTab === 'mount' && maintenanceDirty ? renderStorageInlineBannerHtml({severity:'warning', text:t('请先应用磁盘设置，再更换磁盘路径。')}) : ''}
+      ${activeTab === 'disk' ? (mediaDirty ? '<div inert style="opacity:0.45">' + diskToolsCardHtml + '</div>' : diskToolsCardHtml) : mountSettingsCardHtml}
     </div>
   `;
 }

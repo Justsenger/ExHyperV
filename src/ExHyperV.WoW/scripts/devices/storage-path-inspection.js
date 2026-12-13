@@ -1,5 +1,7 @@
 import { ST_PARENT_BADGE_GLYPHS, escapeDeviceHtml, formatStorageFileName } from './shared.js';
 import {
+  isAttachedAncestor,
+  isAttachedDisk,
   getStorageAddExistingDiskPath,
   getStorageAddNewDiskPath,
   isAbsoluteStoragePath,
@@ -269,7 +271,15 @@ function renderInlineChainHtml(chain) {
   };
 }
 
-export function inspectExistingPathState(f, effectiveDriveType) {
+export function duplicateDiskError() {
+  return { severity: 'error', text: t('这块硬盘已挂载到当前虚拟机。'), valid: false };
+}
+
+export function diskConflictError() {
+  return { severity: 'error', text: t('父盘和差异磁盘不能同时挂载到这台虚拟机。'), valid: false };
+}
+
+export function inspectExistingPathState(f, effectiveDriveType, items = []) {
   const isDisk = effectiveDriveType === 'HardDisk';
   const raw = String((isDisk ? getStorageAddExistingDiskPath(f) : f.isoPath) || '').trim();
   if (!raw) {
@@ -278,6 +288,8 @@ export function inspectExistingPathState(f, effectiveDriveType) {
   if (!isAbsoluteStoragePath(raw)) {
     return { severity: 'error', text: t('请输入完整的介质文件路径'), valid: false };
   }
+  if (isDisk && isAttachedDisk(raw, items)) return duplicateDiskError();
+  if (isDisk && isAttachedAncestor(raw, items)) return diskConflictError();
   if (isDisk ? /\.(?:a?vhdx?)$/i.test(raw) : /\.iso$/i.test(raw)) return null;
   return {
     severity: 'error',

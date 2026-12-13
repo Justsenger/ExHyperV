@@ -23,6 +23,7 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
 {
     // 原生任务结果未确认时，离开并重新进入页面不能解除重试限制，需显式点击刷新解锁。
     private static readonly ConcurrentDictionary<Guid, byte> unknownOperations = new();
+    private readonly Grid content = new() { RowSpacing = 14, Padding = new Thickness(0, 0, 0, 12), Visibility = Visibility.Collapsed };
     private readonly Grid processors = new() { ColumnSpacing = 8, RowSpacing = 8 };
     private readonly List<(int Index, CpuCoreType CoreType, CpuAffinityTile Choice)> choices = [];
     private readonly SettingInfoButton source = new(L10n.Get("Cpu_Group_Affinity"), L10n.Get("Affinity_Desc"));
@@ -65,7 +66,6 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
         trailingActions.Children.Add(revert);
         trailingActions.Children.Add(save);
 
-        var content = new Grid { RowSpacing = 14, Padding = new Thickness(0, 0, 0, 12) };
         content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
@@ -244,6 +244,7 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
             ArrangeProcessors();
             validRead = true;
             UpdateActions();
+            content.Visibility = Visibility.Visible;
         }
         finally { Updating = false; }
         if (reselectionRequired) ShowInformation(L10n.Get("Affinity_ReselectRequired"));

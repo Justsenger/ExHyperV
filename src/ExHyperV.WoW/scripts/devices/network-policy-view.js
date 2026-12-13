@@ -185,7 +185,10 @@ function renderNicVlanGridHtml(nic, idx, renderSettingLabelHtml) {
         renderSettingLabelHtml
       })}
       ${hideSecondary
-          ? ''
+          ? `<div class="isa-card uniform-1row span-2"><div class="isa-card-row">
+              ${renderSettingLabelHtml(t('辅助 VLAN 列表'), t('支持逗号与区间，例如 10, 20, 30-40'))}
+              <input type="text" class="winui-textbox" data-nic-field="${idx}:pvlanSecondaryVlans" style="width:240px;" value="${escapeDeviceHtml(nic.pvlanSecondaryVlans ?? '')}" placeholder="10, 20-30" />
+            </div></div>`
           : renderNicVlanSliderCardHtml({
               title: t('辅助 VLAN ID'),
               desc: t('指定次级隔离或团体 VLAN 编号，有效范围 1 至 4094'),
@@ -465,7 +468,27 @@ function buildNicInfobarHtml({ severity = 'info', title, desc = '' }) {
   return buildDeviceInlineBannerHtml({ severity, title, desc });
 }
 
+export function secondaryListError(nic) {
+  if (nic.vlanMode !== 'Private' || nic.pvlanMode !== 'Promiscuous') return null;
+  const text = String(nic.pvlanSecondaryVlans || '').trim();
+  if (!text) return t('混杂模式必须指定辅助 VLAN 列表。');
+  const parts = text.split(',');
+  const syntax = validateTrunkVlanList(text);
+  if (syntax || parts.some(p => !p.trim())) return syntax || t('VLAN 列表须使用 1 至 4094 的编号或升序区间，例如 10, 20, 30-40');
+  const primary = Number(nic.pvlanPrimaryId);
+  for (const part of parts) {
+    const [first, last = first] = part.split('-').map(Number);
+    if (primary >= first && primary <= last) return t('混杂模式的辅助 VLAN 列表不能包含主 VLAN ID。');
+  }
+  return null;
+}
+
 function buildNicVlanContextInfobarHtml(nic) {
+  const error = secondaryListError(nic);
+  return vlanContext(nic) + (error ? buildNicInfobarHtml({ severity: 'error', title: error }) : '');
+}
+
+function vlanContext(nic) {
   const mode = nic.vlanMode || 'Off';
   if (mode === 'Off') return '';
 
@@ -586,7 +609,7 @@ function renderNicOneScreenConvergedEditorHtml(
   }
   const switchOptionsHtml = switchOptions.join('');
   const switchDisabled = policyLocked || switchOptions.length <= 1;
-  const switchReason = policyLocked ? policyLockReason : (switchOptions.length <= 1 ? t('宿主机没有可用的虚拟交换机') : '');
+  const switchReason = policyLocked ? policyLockReason : (switchOptions.length <= 1 ? t('未找到可用虚拟交换机') : '');
 
   const hasSavedReportedMac = savedNic?.hasReportedMac !== false && Boolean(formatNicMac(savedNic?.macAddress));
   const reportedDynamicMac =

@@ -2,6 +2,7 @@
     x:Class="ExHyperV.App.UI.Pages.VirtualMachines.Console.ConsoleWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:feedback="using:ExHyperV.App.UI.Shared.Feedback"
     xmlns:local="using:ExHyperV.App.UI.Pages.VirtualMachines.Console"
     xmlns:controls="using:ExHyperV.App.UI.Shared.Controls">
     <Window.SystemBackdrop><MicaBackdrop/></Window.SystemBackdrop>
@@ -171,10 +172,7 @@
                     <TextBlock x:Name="FpsText" Foreground="White" FontSize="12" Typography.NumeralAlignment="Tabular"/>
                 </Border>
             </StackPanel>
-            <Border x:Name="Notice" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="12,0,12,18" Padding="14,6"
-                    CornerRadius="16" Background="#EF222222" BorderBrush="#28FFFFFF" BorderThickness="1" IsHitTestVisible="False">
-                <TextBlock x:Name="NoticeText" TextWrapping="Wrap" FontSize="12" Foreground="White"/>
-            </Border>
+            <feedback:FloatingNoticeBanner x:Name="Notice"/>
             <Border x:Name="Capsule" Visibility="Collapsed" Height="36" Padding="6,0" Margin="0" VerticalAlignment="Top"
                     HorizontalAlignment="Center" CornerRadius="0,0,10,10" BorderThickness="1,0,1,1" BorderBrush="#26FFFFFF" Background="#E81C1C1C"
                     ContextRequested="OnCapsuleContextRequested">

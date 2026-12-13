@@ -23,6 +23,8 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
     private readonly List<UIElement> sectionTrailingActions = [];
     private readonly List<(SettingFieldEditor[] Fields, Button Apply, Button Revert, bool IsMmio)> groupActions = [];
     private VmMemorySettings? snapshot;
+    private readonly CheckBox confirmAlignment = new() { Visibility = Visibility.Collapsed };
+    private string alignmentPreview = "";
     private VmMmioSettings? mmioSnapshot;
     private VmProcessorService.HostCapabilities? host;
     private Dictionary<string, VmQueryValueState> fieldStates = new(StringComparer.Ordinal);
@@ -305,6 +307,8 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             if (Updating || IsBusy || IsStopped || uncertain) return;
             if (!isMmio && snapshot == null) return;
             if (isMmio && mmioSnapshot == null) return;
+            if (grouped.Any(f => f.InvalidNumber || IsLiveMaximumDecrease(f))) return;
+            if (NeedsAlignmentConfirmation(grouped)) return;
             var submitted = grouped.Where(f => f.HasPendingEdit).ToArray();
             await RunAsync(async () =>
             {
@@ -331,6 +335,12 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
 
         var content = new StackPanel { Padding = new Thickness(0, 0, 0, 12) };
         content.Children.Add(bodyContent);
+        if (grouped.Any(f => f.Property.Name == nameof(VmMemorySettings.BackingPageSize)))
+        {
+            confirmAlignment.Margin = new Thickness(8, 8, 8, 0);
+            confirmAlignment.Click += (_, _) => UpdateGroupActions();
+            content.Children.Add(confirmAlignment);
+        }
         sections.Add((title, new Border { Child = content }));
     }
 
@@ -510,16 +520,61 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         nameof(VmMemorySettings.EnablePrivateCompressionStore)
     ];
 
+    private bool maximumWarning;
+
+    private bool NeedsAlignmentConfirmation(SettingFieldEditor[] fieldsInGroup)
+    {
+        var page = fieldsInGroup.FirstOrDefault(f => f.Property.Name == nameof(VmMemorySettings.BackingPageSize));
+        if (page == null) return false;
+        var changes = new List<string>();
+        if (snapshot is { } saved && page.HasPendingEdit && page.Read() is byte size && size == 2)
+        {
+            // Only this group's edits are submitted. Other tabs may have unsaved values.
+            void Add(string key, long before, long target)
+            {
+                if (before != target) changes.Add($"{L10n.Get(key)}  {before} → {target} MiB");
+            }
+            static long Up(long value) => value > long.MaxValue - 1024 ? value : Math.Max(1, (value + 1023) / 1024) * 1024;
+            Add("Mem_Startup_Title", saved.Startup, Up(saved.Startup));
+            Add("Mem_Min_Title", saved.Minimum, Up(saved.DynamicMemoryEnabled ? saved.Minimum : saved.Startup));
+            Add("Mem_Max_Title", saved.Maximum, Up(saved.DynamicMemoryEnabled ? saved.Maximum : saved.Startup));
+            if (saved.MaxMemoryBlocksPerNumaNode is ulong blocks && blocks <= long.MaxValue)
+                Add("Mem_NumaBlocks_Title", (long)blocks, Math.Max(1024, (long)blocks / 1024 * 1024));
+        }
+        string preview = string.Join("\n", changes);
+        if (preview != alignmentPreview)
+        {
+            alignmentPreview = preview;
+            confirmAlignment.IsChecked = false;
+            confirmAlignment.Content = new TextBlock { Text = L10n.Get("Mem_ConfirmAlignment") + "\n" + preview, TextWrapping = TextWrapping.Wrap };
+            confirmAlignment.Visibility = changes.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+        return changes.Count > 0 && confirmAlignment.IsChecked != true;
+    }
+
+    private bool IsLiveMaximumDecrease(SettingFieldEditor field) =>
+        powerState == VmState.Running && snapshot is { DynamicMemoryEnabled: true } &&
+        field.Property.Name == nameof(VmMemorySettings.Maximum) && field.HasPendingEdit && !field.InvalidNumber &&
+        Convert.ToInt64(field.Read(), CultureInfo.InvariantCulture) < snapshot.Maximum;
+
     private void UpdateGroupActions()
     {
         UpdateDependentAvailability();
+        bool showWarning = false;
         foreach (var group in groupActions)
         {
             bool dirty = group.Fields.Any(f => f.HasPendingEdit);
             group.Revert.IsEnabled = !Updating && !IsBusy && dirty;
             bool snapshotReady = group.IsMmio ? mmioSnapshot != null : snapshot != null;
-            group.Apply.IsEnabled = !Updating && !IsBusy && snapshotReady && !uncertain && dirty;
+            bool decreasing = !group.IsMmio && group.Fields.Any(IsLiveMaximumDecrease);
+            showWarning |= decreasing;
+            bool awaitingConfirmation = NeedsAlignmentConfirmation(group.Fields);
+            group.Apply.IsEnabled = !Updating && !IsBusy && snapshotReady && !uncertain && dirty && !decreasing && !awaitingConfirmation && !group.Fields.Any(f => f.InvalidNumber);
         }
+        if (Updating || uncertain || maximumWarning == showWarning) return;
+        maximumWarning = showWarning;
+        if (showWarning) ShowInformation(L10n.Get("Memory_LiveMaximumDecrease"), InfoBarSeverity.Warning);
+        else ClearOperationFeedback();
     }
 
     private void UpdateDependentAvailability()

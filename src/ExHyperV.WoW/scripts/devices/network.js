@@ -1,3 +1,4 @@
+import { hasInvalidVlanId } from './network-vlan-input.js';
 import { bindNicEvents } from './network-events.js';
 import {
   setActiveSwitchesCatalog,
@@ -11,6 +12,8 @@ import {
 } from './network-inventory.js';
 import {
   normalizeNicPolicyTab,
+  secondaryListError,
+  buildNicVlanContextInfobarHtml,
   renderNicOneScreenConvergedEditorHtml,
   renderNicReadOnlyKvBodyHtml,
   validateTrunkVlanList
@@ -99,7 +102,7 @@ function renderNicGuidedAddViewHtml(state, vm, running, renderSettingLabelHtml, 
   const activeSwitches = getActiveHostSwitches(state);
   const switchLocked = activeSwitches.length === 0;
   const switchTooltip = t('选择要连接的宿主机虚拟交换机，或设为“未连接”');
-  const switchReason = switchLocked ? t('宿主机没有可用的虚拟交换机，可以先创建未连接的网卡') : '';
+  const switchReason = switchLocked ? t('未找到可用虚拟交换机，可以先创建未连接的网卡') : '';
 
   const switchOptionsHtml =
     switchLocked
@@ -232,6 +235,7 @@ function getNicChangedSectionLabels(saved, draft, running = false) {
     (draftVlan === 'Private' &&
       ((saved.pvlanMode || 'Isolated') !== (draft.pvlanMode || 'Isolated') ||
         Number(saved.pvlanPrimaryId ?? 100) !== Number(draft.pvlanPrimaryId ?? 100) ||
+        (draft.pvlanMode === 'Promiscuous' && (saved.pvlanSecondaryVlans || '') !== (draft.pvlanSecondaryVlans || '')) ||
         ((draft.pvlanMode || 'Isolated') !== 'Promiscuous' &&
           Number(saved.pvlanSecondaryId ?? 101) !== Number(draft.pvlanSecondaryId ?? 101))));
   if (vlanChanged) labels.push('VLAN');
@@ -263,6 +267,7 @@ function formatNicPolicyAppliedToast(saved, draft, running = false) {
 }
 
 function isNicPolicyDirty(saved, draft) {
+  if (draft && hasInvalidVlanId(draft)) return true;
   if (!saved || !draft) return false;
   if (Boolean(saved.isConnected) !== Boolean(draft.isConnected)) return true;
   if (
@@ -292,6 +297,7 @@ function isNicPolicyDirty(saved, draft) {
     if (savedRole !== draftRole) return true;
     if (Number(saved.pvlanPrimaryId ?? 100) !== Number(draft.pvlanPrimaryId ?? 100)) return true;
     if (draftRole !== 'Promiscuous' && Number(saved.pvlanSecondaryId ?? 101) !== Number(draft.pvlanSecondaryId ?? 101)) return true;
+    if (draftRole === 'Promiscuous' && (saved.pvlanSecondaryVlans || '') !== (draft.pvlanSecondaryVlans || '')) return true;
   }
   if (Boolean(saved.macSpoofing) !== Boolean(draft.macSpoofing)) return true;
   if (Boolean(saved.teamingAllowed) !== Boolean(draft.teamingAllowed)) return true;
@@ -304,6 +310,14 @@ function isNicPolicyDirty(saved, draft) {
 }
 
 function validateNicPolicyConfig(target, state, vm, showNotice, rerender) {
+  if (target && hasInvalidVlanId(target)) {
+    if (normalizeNicPolicyTab(state.nicPolicyTab) !== 'vlan') {
+      state.nicPolicyTab = 'vlan';
+      rerender();
+    }
+    showNotice(t('VLAN ID 必须是 1 至 4094 之间的整数'), 'error');
+    return false;
+  }
   if (!target) return true;
   if (isVmPoweredOff(vm) && target.isStaticMac) {
     const cleanMac = normalizeStaticMac(target.macAddress);
@@ -338,6 +352,11 @@ function validateNicPolicyConfig(target, state, vm, showNotice, rerender) {
         rerender();
       }
       showNotice(t('主 VLAN ID 须为 1 至 4094 之间的整数'), 'error');
+      return false;
+    }
+    const listError = secondaryListError(target);
+    if (listError) {
+      showNotice(listError, 'error');
       return false;
     }
     if (pvRole !== 'Promiscuous') {
@@ -521,6 +540,11 @@ export function renderNetworkWorkbench(host, ctx) {
     }
     const modeChangedToPrivate = draftNic.vlanMode === 'Private' && vlanProps.includes('VlanMode');
     const pvRoleChanged = (savedNic.pvlanMode || 'Isolated') !== (draftNic.pvlanMode || 'Isolated');
+    if (draftNic.vlanMode === 'Private' && draftNic.pvlanMode === 'Promiscuous' &&
+        (modeChangedToPrivate || pvRoleChanged || draftNic.pvlanSecondaryVlans !== savedNic.pvlanSecondaryVlans)) {
+      propVals.PvlanSecondaryIds = parseTrunkVlanList(draftNic.pvlanSecondaryVlans.replace(/\s*-\s*/g, '-'));
+      vlanProps.push('PvlanSecondaryIds');
+    }
     if (Number(savedNic.pvlanPrimaryId || 0) !== Number(draftNic.pvlanPrimaryId || 0) || modeChangedToPrivate) {
       propVals.PvlanPrimaryId = Number(draftNic.pvlanPrimaryId || 0);
       if (!vlanProps.includes('PvlanPrimaryId')) vlanProps.push('PvlanPrimaryId');
@@ -631,8 +655,17 @@ export function renderNetworkWorkbench(host, ctx) {
 
     const syncPolicyApplyBtn = () => {
       const applyBtn = document.getElementById('nicSubviewApplyBtn') || host.querySelector('#nicSubviewApplyBtn');
-      if (applyBtn) applyBtn.disabled = policyLocked || !isNicPolicyDirty(savedNic, draftNic);
+      if (applyBtn) applyBtn.disabled = policyLocked || !isNicPolicyDirty(savedNic, draftNic) ||
+        !!secondaryListError(draftNic) || hasInvalidVlanId(draftNic);
+      if (draftNic.vlanMode === 'Private' && draftNic.pvlanMode === 'Promiscuous') {
+        const warn = host.querySelector('[data-nic-vlan-warn]');
+        if (warn) {
+          warn.innerHTML = buildNicVlanContextInfobarHtml(draftNic);
+          warn.hidden = !warn.innerHTML;
+        }
+      }
     };
+    syncPolicyApplyBtn();
 
     const workingAdapters = adapters.map((a, i) => (i === targetIdx ? draftNic : a));
     bindNicEvents(host, workingAdapters, state, vm, rerender, renderDashboardSummary, showNotice, syncPolicyApplyBtn, ctx);

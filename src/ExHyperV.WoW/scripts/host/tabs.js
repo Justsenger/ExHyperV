@@ -939,7 +939,7 @@ function renderPolicyTab() {
       <div class="proc-group-stack">
         <div class="isa-card uniform-1row">
           <div class="isa-card-row">
-            ${labelHtml(t('虚拟机默认位置'), t('新建虚拟机配置文件 (.vmcx) 的默认存放目录'))}
+            ${labelHtml(t('虚拟机默认位置'), t('配置文件与新创建的虚拟磁盘默认存放在同一目录'))}
             <div class="host-path-row" style="flex-shrink:0;">
               <input type="text" class="winui-textbox" id="hostDefaultVmPathInput" style="width:298px;flex:0 0 298px;height:36px;font-size:14px;" value="${esc(hostState.draft.defaultVmPath)}" readonly />
               <button type="button" class="winui-btn" data-host-pick="vm" ${isBusy ? 'disabled' : ''}>${t('选择')}</button>

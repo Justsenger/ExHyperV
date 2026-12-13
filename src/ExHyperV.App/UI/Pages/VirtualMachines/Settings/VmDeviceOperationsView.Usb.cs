@@ -20,6 +20,7 @@ public sealed partial class VmDeviceOperationsView
         {
             var list = await AppBackend.Current.Extensions.DeviceAsync(VmId, IpcMessage.UsbDevices, null, CancellationToken);
             if (IsStopped) return;
+            usbDevices!.Clear();
             cards.Children.Clear();
             cards.Spacing = 10;
             if (picker) ShowUsbPicker(list);
@@ -27,12 +28,13 @@ public sealed partial class VmDeviceOperationsView
         }
         catch (Exception ex) when (ex is not OutOfMemoryException && !IsStopped)
         {
+            usbDevices!.Clear();
             cards.Children.Clear();
             AddStatus("Status", L10n.Get(ex is UnauthorizedAccessException ? "DevicePage_Denied" : "DevicePage_Unavailable"));
         }
     }
 
-    private void ShowAttachedUsb(ConsoleDeviceList list, string? expandedId = null)
+    private void ShowAttachedUsb(ConsoleDeviceList list)
     {
         var active = list.Items.Where(item => item.Active).ToList();
         var pendingReturn = list.Items.Where(item => !item.Active && item.Availability == UsbAvailability.RecoverHere).ToList();
@@ -43,57 +45,26 @@ public sealed partial class VmDeviceOperationsView
 
         foreach (var device in active)
         {
-            var index = cards.Children.Count;
-            Border Row(bool open)
-            {
-                var release = L10n.Get("DevicePage_UsbReturn");
-                var disconnect = IconButton(this, "\uF60A", $"{release} {UsbName(device)}",
-                    () => _ = RunAsync(() => ChangeUsb(IpcMessage.UsbReturn, [device], stayInPicker: false)), useFluentFont: true);
-                disconnect.IsEnabled = list.CanChange;
-                var details = UsbDetails(device);
-                var actions = Actions(4, disconnect);
-                if (details != null)
-                    actions.Children.Add(ExpandButton(this, open, () => cards.Children[index] = Row(!open)));
-                FrameworkElement left = UsbIdentity(device);
-                if (details != null)
-                {
-                    var headerButton = new Button
-                    {
-                        Content = left, Padding = new(0), HorizontalAlignment = HorizontalAlignment.Stretch,
-                        HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                        Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"]
-                    };
-                    headerButton.Click += (_, _) => cards.Children[index] = Row(!open);
-                    left = headerButton;
-                }
-                var header = Split(left, actions);
-                header.Padding = new Thickness(16, 12, 16, 12);
-                header.MinHeight = 62;
-                return CardShell(this, header, open ? details : null);
-            }
-            cards.Children.Add(Row(string.Equals(device.Id, expandedId, StringComparison.Ordinal)));
+            var release = L10n.Get("DevicePage_UsbReturn");
+            var disconnect = IconButton(this, "\uF60A", $"{release} {UsbName(device)}",
+                () => _ = RunAsync(() => ChangeUsb(IpcMessage.UsbReturn, [device], stayInPicker: false)), useFluentFont: true);
+            disconnect.IsEnabled = list.CanChange;
+            var actions = Actions(4, disconnect);
+            usbDevices!.Add(device.Id, actions, UsbDetails(device), toggle =>
+                AttachedDeviceHeader(UsbIdentity(device), actions, toggle));
         }
 
         foreach (var device in pendingReturn)
         {
-            var index = cards.Children.Count;
-            Border Row(bool open)
-            {
-                var recover = new Button { Content = Text("UsbRecover"), IsEnabled = list.CanChange };
-                AutomationProperties.SetName(recover, $"{recover.Content} {UsbName(device)}");
-                ToolTipService.SetToolTip(recover, Text("UsbRecoverHint"));
-                recover.Click += async (_, _) => await RunAsync(() => ChangeUsb(IpcMessage.UsbRecover, [device], stayInPicker: false));
-                var details = UsbDetails(device);
-                var actions = Actions(6, Badge(this, Text("UsbReasonRecoverHere")), recover);
-                if (details != null)
-                    actions.Children.Add(ExpandButton(this, open, () => cards.Children[index] = Row(!open)));
-                var header = Split(UsbIdentity(device), actions);
-                header.Padding = new Thickness(16, 12, 16, 12);
-                header.MinHeight = 62;
-                return CardShell(this, header, open ? details : null);
-            }
-            cards.Children.Add(Row(string.Equals(device.Id, expandedId, StringComparison.Ordinal)));
+            var recover = new Button { Content = Text("UsbRecover"), IsEnabled = list.CanChange };
+            AutomationProperties.SetName(recover, $"{recover.Content} {UsbName(device)}");
+            ToolTipService.SetToolTip(recover, Text("UsbRecoverHint"));
+            recover.Click += async (_, _) => await RunAsync(() => ChangeUsb(IpcMessage.UsbRecover, [device], stayInPicker: false));
+            var actions = Actions(6, Badge(this, Text("UsbReasonRecoverHere")), recover);
+            usbDevices!.Add(device.Id, actions, UsbDetails(device), _ =>
+                AttachedDeviceHeader(UsbIdentity(device), actions, null));
         }
+        usbDevices!.Fit();
     }
 
     private void ShowUsbPicker(ConsoleDeviceList list, string? preselectedId = null, string? expandedId = null)
@@ -130,8 +101,7 @@ public sealed partial class VmDeviceOperationsView
             {
                 var check = new CheckBox
                 {
-                    Content = UsbIdentity(device), IsEnabled = selectable, IsChecked = selected.Contains(device.Id),
-                    HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
+                    IsEnabled = selectable, IsChecked = selected.Contains(device.Id)
                 };
                 AutomationProperties.SetName(check, UsbName(device));
                 var (badgeText, reason) = UsbPickerStatus(device.Availability);
@@ -147,11 +117,10 @@ public sealed partial class VmDeviceOperationsView
                     actions.Children.Add(recover);
                 }
                 var details = UsbDetails(device);
+                void Toggle() => cards.Children[index] = Row(!open);
                 if (details != null)
-                    actions.Children.Add(ExpandButton(this, open, () => cards.Children[index] = Row(!open)));
-                var header = Split(check, actions);
-                header.Padding = new(16, 12, 16, 12);
-                header.MinHeight = 62;
+                    actions.Children.Add(ExpandButton(this, open, Toggle));
+                var header = PickerHeader(check, UsbIdentity(device), actions, details != null ? Toggle : null);
                 var card = CardShell(this, header, open ? details : null);
                 card.Opacity = selectable || recoverable ? 1 : 0.48;
                 check.Click += (_, _) =>

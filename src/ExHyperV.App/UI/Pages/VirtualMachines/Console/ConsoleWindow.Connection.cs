@@ -180,7 +180,7 @@ public sealed partial class ConsoleWindow
         sessionState.ResetFallback();
         ResetWindowFit();
         retryBudget = StartupRetryLimit;
-        Notice.Visibility = Visibility.Collapsed;
+        Notice.Hide();
         SetView(View.Connecting);
         if (viewportReady) FitWindowToAspect();
         else verifyFit = true;
@@ -671,7 +671,8 @@ public sealed partial class ConsoleWindow
         {
             guestLoggedIn = true;
             SuppressAutoRelativeMouse(2500);
-            ScheduleAutoGuestResize();
+            if (UsesLocalDesktopScale) RestoreGuestSizeIfNeeded();
+            else ScheduleAutoGuestResize();
             if (Surface.FocusState != FocusState.Unfocused) SyncLocks();
         });
         void Disconnected(ConsoleDisconnectInfo info) => PostAsync(async () =>
@@ -770,6 +771,14 @@ public sealed partial class ConsoleWindow
         {
             if (!closing && !reconnect && connection == session) frames?.NotifyGpuAvailable();
         });
+        var freeRdp = session.Video as FreeRdpConsoleConnection;
+        void ScaleModeChanged() => Post(() =>
+        {
+            if (closing || reconnect || connection != session) return;
+            Diagnostics.AppDiagnostics.Write("Resize", "ScaleMode", $"local={UsesLocalDesktopScale}");
+            RestoreGuestSizeIfNeeded();
+        });
+        if (freeRdp != null) freeRdp.DesktopScaleModeChanged += ScaleModeChanged;
         session.Connected += Connected;
         session.LoginCompleted += Login;
         session.Disconnected += Disconnected;
@@ -785,6 +794,7 @@ public sealed partial class ConsoleWindow
         {
             rebindSessionChannels = null;
             session.Connected -= Connected;
+            if (freeRdp != null) freeRdp.DesktopScaleModeChanged -= ScaleModeChanged;
             session.LoginCompleted -= Login;
             session.Disconnected -= Disconnected;
             if (desktopControls != null)
@@ -1025,7 +1035,7 @@ public sealed partial class ConsoleWindow
             if (fixedSize != null) fixedSize = size;
         }
         RememberDisplay();
-        if (notifyUser) Notify(L10n.Get("Console_ResizeRejected"));
+        if (notifyUser) Notify(L10n.Get("Console_ResizeRejected"), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning);
         Render();
     }
 }

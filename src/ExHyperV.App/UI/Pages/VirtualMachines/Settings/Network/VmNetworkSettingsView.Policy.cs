@@ -23,6 +23,7 @@ public sealed partial class VmNetworkSettingsView
     private PolicyTab tab;
     private Button? apply;
     private Border? bypassNotice;
+    private ContentControl? secondaryListNotice;
     private string bandwidthText = "", stormText = "";
 
     private void OpenPolicy(VmNetworkAdapter adapter)
@@ -80,6 +81,12 @@ public sealed partial class VmNetworkSettingsView
                 BuildSecurity(draft, cards, group);
                 break;
         }
+        secondaryListNotice = null;
+        if (draft.Values.VlanMode == VlanOperationMode.Private && draft.Values.PvlanMode == PvlanMode.Promiscuous)
+        {
+            secondaryListNotice = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            group.Children.Add(secondaryListNotice);
+        }
         UpdatePolicy();
     }
 
@@ -87,6 +94,17 @@ public sealed partial class VmNetworkSettingsView
     {
         if (apply == null || policy is not { } draft) return;
         apply.IsEnabled = CanWrite && (draft.IsDirty || !TryBandwidth(out _) || !TryStorm(out _));
+        if (secondaryListNotice != null)
+        {
+            string? error = draft.HasInvalidVlanId ? "Net_InvalidVlanId" : draft.PrepareVlan();
+            if (error != null && (tab == PolicyTab.Vlan || draft.HasInvalidVlanId || draft.VlanChanges().Count > 0))
+            {
+                apply.IsEnabled = false;
+                secondaryListNotice.Content = InlineBanner(L10n.Get(error), InfoBarSeverity.Error);
+                secondaryListNotice.Visibility = Visibility.Visible;
+            }
+            else secondaryListNotice.Visibility = Visibility.Collapsed;
+        }
         var a = draft.Values;
         if (bypassNotice != null)
         {
@@ -191,6 +209,7 @@ public sealed partial class VmNetworkSettingsView
         string help = bandwidth ? L10n.Get("Net_OutboundLimitHelp") : L10n.Get("Net_StormLimitHelp");
         decimal Amount() => bandwidth ? draft.Values.BandwidthLimitBitsPerSecond / 1_000_000m : draft.Values.StormLimit;
         var box = InlineNumberBox(bandwidth ? bandwidthText : stormText, L10n.Format("Net_FieldValue", title));
+        box.MaxWidth = bandwidth ? 280 : 150;
         var slider = new SettingsEnergySlider(EnergySliderKind.Custom, compact: false);
         slider.SetRange(0, (stops.Length - 1) * PositionsPerStop);
         slider.SnapValue = pos => (pos + PositionsPerStop / 2) / PositionsPerStop * PositionsPerStop;
@@ -308,24 +327,25 @@ public sealed partial class VmNetworkSettingsView
         switch (a.VlanMode)
         {
             case VlanOperationMode.Access:
-                cards.Children.Add(VlanIdCard(L10n.Get("Net_AccessVlanId"), L10n.Get("Net_AccessVlanHelp"), a.AccessVlanId, id => a.AccessVlanId = id));
+                cards.Children.Add(VlanIdCard(draft, nameof(a.AccessVlanId), L10n.Get("Net_AccessVlanId"), L10n.Get("Net_AccessVlanHelp"), a.AccessVlanId, id => a.AccessVlanId = id));
                 break;
             case VlanOperationMode.Trunk:
-                cards.Children.Add(VlanIdCard(L10n.Get("Net_NativeVlan"), L10n.Get("Net_NativeVlanHelp"), a.NativeVlanId, id => a.NativeVlanId = id));
+                cards.Children.Add(VlanIdCard(draft, nameof(a.NativeVlanId), L10n.Get("Net_NativeVlan"), L10n.Get("Net_NativeVlanHelp"), a.NativeVlanId, id => a.NativeVlanId = id));
                 cards.Children.Add(VlanListCard(L10n.Get("Net_AllowedVlans"), draft.AllowedVlans, value => { draft.AllowedVlans = value; UpdateNotice(); }));
                 break;
             case VlanOperationMode.Private:
                 cards.Children.Add(PillCard(L10n.Get("Net_PrivateVlanRole"), L10n.Get("Net_PrivateVlanRoleHelp"), a.PvlanMode,
                     role => { a.PvlanMode = role; RenderPolicy(); },
                     (PvlanMode.Isolated, L10n.Get("Net_IsolatedPort")), (PvlanMode.Community, L10n.Get("Net_CommunityPort")), (PvlanMode.Promiscuous, L10n.Get("Net_PromiscuousPort"))));
-                var primary = VlanIdCard(L10n.Get("Net_PrimaryVlanId"), L10n.Get("Net_PrimaryVlanHelp"), a.PvlanPrimaryId, id => a.PvlanPrimaryId = id);
+                var primary = VlanIdCard(draft, nameof(a.PvlanPrimaryId), L10n.Get("Net_PrimaryVlanId"), L10n.Get("Net_PrimaryVlanHelp"), a.PvlanPrimaryId, id => a.PvlanPrimaryId = id);
                 if (a.PvlanMode == PvlanMode.Promiscuous)
                 {
                     cards.Children.Add(primary);
+                    cards.Children.Add(VlanListCard(L10n.Get("Net_SecondaryList"), draft.SecondaryVlans, value => draft.SecondaryVlans = value));
                 }
                 else
                 {
-                    var secondary = VlanIdCard(L10n.Get("Net_SecondaryVlanId"), L10n.Get("Net_SecondaryVlanHelp"), a.PvlanSecondaryId, id => a.PvlanSecondaryId = id);
+                    var secondary = VlanIdCard(draft, nameof(a.PvlanSecondaryId), L10n.Get("Net_SecondaryVlanId"), L10n.Get("Net_SecondaryVlanHelp"), a.PvlanSecondaryId, id => a.PvlanSecondaryId = id);
                     cards.Children.Add(new SettingsFieldPanel { Spacing = 12, Children = { primary, secondary } });
                 }
                 break;
@@ -338,34 +358,37 @@ public sealed partial class VmNetworkSettingsView
         group.Children.Add(notice);
     }
 
-    private Border VlanIdCard(string title, string help, int current, Action<int> set)
+    private Border VlanIdCard(VmNetworkPolicyDraft draft, string field, string title, string help, int current, Action<int> set)
     {
         var slider = new SettingsEnergySlider(EnergySliderKind.Custom, compact: false);
         slider.SetRange(1, 4094);
         slider.CustomHintFormatter = value => $"VLAN {value}";
         slider.Value = current > 0 ? current : 1;
         AutomationProperties.SetName(slider, title);
-        var box = InlineNumberBox(current.ToString(CultureInfo.InvariantCulture), L10n.Format("Net_FieldValue", title));
-        int ReadId() => int.TryParse(box.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int parsed)
-            ? Math.Clamp(parsed, 1, 4094) : 1;
-        void SetId(int id)
-        {
-            current = id;
-            set(id);
-            slider.Value = id;
-            UpdatePolicy();
-        }
+        var invalid = draft.InvalidVlanText;
+        var box = InlineNumberBox(invalid.GetValueOrDefault(field) ?? current.ToString(CultureInfo.InvariantCulture), L10n.Format("Net_FieldValue", title));
+        void MarkInvalid() => box.Foreground = ThemeHelper.ThemeBrush(this, "SystemFillColorCriticalBrush");
+        if (invalid.ContainsKey(field)) MarkInvalid();
         box.TextChanged += (_, _) =>
         {
-            // Hyper-V can report an untagged native VLAN (0). Preserve that snapshot until edited.
-            if (box.Text != current.ToString(CultureInfo.InvariantCulture)) SetId(ReadId());
+            // An existing untagged native VLAN (0) remains valid until edited.
+            if (!invalid.ContainsKey(field) && box.Text == current.ToString(CultureInfo.InvariantCulture)) return;
+            if (!int.TryParse(box.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int id) || id is < 1 or > 4094)
+            {
+                invalid[field] = box.Text;
+                MarkInvalid();
+            }
+            else
+            {
+                invalid.Remove(field);
+                box.ClearValue(Control.ForegroundProperty);
+                current = id;
+                set(id);
+                slider.Value = id;
+            }
+            UpdatePolicy();
         };
-        box.LostFocus += (_, _) => box.Text = current.ToString(CultureInfo.InvariantCulture);
-        BindSliderSteps(slider, 1, 4094, 1, id =>
-        {
-            SetId(id);
-            box.Text = id.ToString(CultureInfo.InvariantCulture);
-        });
+        BindSliderSteps(slider, 1, 4094, 1, id => box.Text = id.ToString(CultureInfo.InvariantCulture));
         return EnergyCard(title, L10n.Format("Net_VlanRangeHelp", help), box, slider);
     }
 
@@ -470,6 +493,7 @@ public sealed partial class VmNetworkSettingsView
             Invalid(PolicyTab.Connection, L10n.Get("Net_InvalidBandwidth"));
             return;
         }
+        if (draft.HasInvalidVlanId) { Invalid(PolicyTab.Vlan, L10n.Get("Net_InvalidVlanId")); return; }
         var vlan = draft.VlanChanges();
         if (vlan.Count > 0 && draft.PrepareVlan() is string vlanError) { Invalid(PolicyTab.Vlan, L10n.Get(vlanError)); return; }
         if (!TryStorm(out _)) { Invalid(PolicyTab.Security, L10n.Get("Net_InvalidStormLimit")); return; }

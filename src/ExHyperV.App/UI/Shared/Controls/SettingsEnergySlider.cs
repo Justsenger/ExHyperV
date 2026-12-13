@@ -100,6 +100,8 @@ internal sealed partial class SettingsEnergySlider : UserControl
 
     public Func<int, string>? CustomHintFormatter { get; set; }
     public Func<int, int>? SnapValue { get; set; }
+    // Pointer and arrow keys use these stops. Typed values keep their exact capacity.
+    public int[]? Stops { get; init; }
     public event Action<int>? ValueChanged;
 
     public SettingsEnergySlider(EnergySliderKind kind, bool compact = false, double trackHeightOverride = 0, double thumbHeightOverride = 0)
@@ -161,6 +163,8 @@ internal sealed partial class SettingsEnergySlider : UserControl
             UpdateVisuals();
         }
     }
+
+    internal bool InRange(int value) => value >= min && value <= max;
 
     public void SetRange(int minimum, int maximum)
     {
@@ -307,6 +311,16 @@ internal sealed partial class SettingsEnergySlider : UserControl
 
     private double ValueToRatio(int val)
     {
+        if (Stops is { Length: > 1 } stops)
+        {
+            int index = Array.BinarySearch(stops, val);
+            if (index >= 0) return (double)index / (stops.Length - 1);
+            int upper = ~index;
+            if (upper == 0) return 0;
+            if (upper == stops.Length) return 1;
+            double fraction = (double)(val - stops[upper - 1]) / (stops[upper] - stops[upper - 1]);
+            return (upper - 1 + fraction) / (stops.Length - 1);
+        }
         if (kind == EnergySliderKind.RelativeWeight)
         {
             double clamped = Math.Clamp(val, 1, 10000);
@@ -318,6 +332,8 @@ internal sealed partial class SettingsEnergySlider : UserControl
     private int RatioToValue(double ratio)
     {
         double r = Math.Clamp(ratio, 0, 1);
+        if (Stops is { Length: > 1 } stops)
+            return stops[(int)Math.Round(r * (stops.Length - 1), MidpointRounding.AwayFromZero)];
         if (kind != EnergySliderKind.RelativeWeight)
         {
             int raw = (int)Math.Round(min + r * (max - min));
@@ -541,10 +557,33 @@ internal sealed partial class SettingsEnergySlider : UserControl
         StopBubblesAndTooltip();
     }
 
+    // Snap functions are monotone. Find the nearest distinct pointer value in
+    // the requested direction, even when the current value was typed off-grid.
+    private static int AdjacentSnap(int value, int direction, int min, int max, Func<int, int> snap)
+    {
+        int low = min, high = max;
+        while (low < high)
+        {
+            int mid = low + (int)(((long)high - low + (direction < 0 ? 1 : 0)) / 2);
+            int candidate = snap(mid);
+            if (direction > 0 ? candidate <= value : candidate < value)
+                low = direction > 0 ? mid + 1 : mid;
+            else
+                high = direction > 0 ? mid : mid - 1;
+        }
+        int result = Math.Clamp(snap(low), min, max);
+        return direction > 0 ? Math.Max(value, result) : Math.Min(value, result);
+    }
+
     private void OnSliderKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (!IsEnabled) return;
-        int step = kind == EnergySliderKind.RelativeWeight ? 25 : kind == EnergySliderKind.Count ? 1 : 5;
+        int step = kind switch
+        {
+            EnergySliderKind.RelativeWeight => 25,
+            EnergySliderKind.Reservation or EnergySliderKind.Limit => 5,
+            _ => 1
+        };
         int delta = e.Key switch
         {
             VirtualKey.Left or VirtualKey.Down => -step,
@@ -554,6 +593,17 @@ internal sealed partial class SettingsEnergySlider : UserControl
         if (delta == 0) return;
         e.Handled = true;
         int rawNext = currentValue + delta;
+        if (Stops is { Length: > 1 } stops)
+        {
+            int index = Array.BinarySearch(stops, currentValue);
+            int target = index >= 0 ? index + Math.Sign(delta) : ~index - (delta < 0 ? 1 : 0);
+            if (target >= stops.Length) return;
+            rawNext = stops[Math.Max(0, target)];
+        }
+        else if (SnapValue is { } snap)
+        {
+            rawNext = AdjacentSnap(currentValue, Math.Sign(delta), min, max, snap);
+        }
         int effMin = EffectiveMin;
         int effMax = EffectiveMax;
         int next = Math.Clamp(rawNext, effMin, effMax);

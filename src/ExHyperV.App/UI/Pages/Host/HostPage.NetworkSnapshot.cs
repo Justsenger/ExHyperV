@@ -21,7 +21,7 @@ public sealed partial class HostPage
         HideSuccessToast();
         if (kind == "toast")
         {
-            OverlaySuccessToast.Show(text, elevated: true);
+            HostNoticeBanner.ShowSuccess(text);
             return;
         }
         var severity = kind switch
@@ -162,7 +162,7 @@ public sealed partial class HostPage
                     {
                         await Task.Delay(300, tok);
                         devSample = await Task.Run(
-                            () => HostTelemetrySampler.SampleDevicesAsync(inventory, devices, network, scope, refreshVms: false, tok, vmQuery),
+                            () => HostTelemetrySampler.SampleDevicesAsync(inventory, devices, network, scope, refreshVms: section == HostOverviewSection.Gpu, tok, vmQuery),
                             tok).WaitAsync(tok);
                     }
                     overviewView.ApplyDeviceSample(devSample);
@@ -250,8 +250,8 @@ public sealed partial class HostPage
         LoadedSlices = HostInventorySlices.Environment | HostInventorySlices.Settings,
         HostSettings = new HyperVHostSettings(
             EnhancedSessionModeEnabled: true,
-            DefaultVirtualMachinePath: @"D:\Hyper-V\Virtual Machines",
-            DefaultVirtualHardDiskPath: @"D:\Hyper-V\Virtual Hard Disks",
+            DefaultVirtualMachinePath: VmCreateService.DefaultVmDirectory,
+            DefaultVirtualHardDiskPath: VmCreateService.DefaultDiskDirectory,
             MinimumMacAddress: "00-15-5D-01-00-00",
             MaximumMacAddress: "00-15-5D-01-FF-FF"),
         VolumeAutoMountEnabled = true,

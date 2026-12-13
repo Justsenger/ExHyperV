@@ -831,8 +831,10 @@
     <value>添加</value>
   </data>
   <data name="Pcie_EmptyPool" xml:space="preserve">
-    <value>没有可列出的 PCIe 设备</value>
+    <value>未找到可用 PCIe 设备</value>
   </data>
+  <data name="Pcie_ShortClass_Audio" xml:space="preserve"><value>音频</value></data>
+  <data name="Pcie_CheckMmio" xml:space="preserve"><value>检查 MMIO</value></data>
   <data name="Pcie_PowerOff" xml:space="preserve">
     <value>关闭虚拟机</value>
   </data>
@@ -979,7 +981,7 @@
     <value>正在使用磁盘智能分页文件</value>
   </data>
   <data name="Overview_CpuUsageWithCores" xml:space="preserve">
-    <value>{0} {1} 核心</value>
+    <value>{0} {1}核</value>
   </data>
   <data name="Overview_GpuCardTitle" xml:space="preserve">
     <value>GPU</value>
@@ -1170,6 +1172,7 @@
   <data name="Mem_Group_Extensions" xml:space="preserve">
     <value>高级扩展</value>
   </data>
+  <data name="Mem_ConfirmAlignment" xml:space="preserve"><value>确认按 1 GB 页大小调整以下内存设置</value></data>
   <data name="Mem_Startup_Title" xml:space="preserve">
     <value>启动内存</value>
   </data>
@@ -1410,6 +1413,7 @@
   <data name="Mem_Link_1GbNeedsPhysical" xml:space="preserve">
     <value>1 GB 巨页需使用物理后备，已同步切换内存后备方式</value>
   </data>
+  <data name="Memory_LiveMaximumDecrease" xml:space="preserve"><value>运行时只能调高最大内存。请先关机再调低。</value></data>
   <data name="Mem_Cond_NeedDynRam" xml:space="preserve">
     <value>需要先开启“动态内存”</value>
   </data>
@@ -2153,7 +2157,7 @@
     <value>虚拟机默认位置</value>
   </data>
   <data name="Host_Set_PathVm_Desc" xml:space="preserve">
-    <value>新建虚拟机配置文件 (.vmcx) 的默认存放目录</value>
+    <value>配置文件与新创建的虚拟磁盘默认存放在同一目录</value>
   </data>
   <data name="Host_Set_Browse" xml:space="preserve">
     <value>选择</value>
@@ -2458,7 +2462,7 @@
     <value>仅第 2 代虚拟机支持受防护模式</value>
   </data>
   <data name="Serial_NoDevice" xml:space="preserve">
-    <value>未检测到虚拟串口设备</value>
+    <value>未找到可用虚拟串口</value>
   </data>
   <data name="Serial_ClearPipe" xml:space="preserve">
     <value>关闭并清空命名管道</value>
@@ -2706,6 +2710,9 @@
   <data name="Gpu_NotDeployed" xml:space="preserve">
     <value>未部署（宿主机 {0}）</value>
   </data>
+  <data name="Gpu_RedeployDriver" xml:space="preserve">
+    <value>重新部署驱动</value>
+  </data>
   <data name="Gpu_UpdateDriverVersion" xml:space="preserve">
     <value>更新驱动（宿主机新版本 {0}）</value>
   </data>
@@ -2719,10 +2726,10 @@
     <value>添加 NPU</value>
   </data>
   <data name="Gpu_NoHostAdapters" xml:space="preserve">
-    <value>未找到宿主机 GPU</value>
+    <value>未找到可用 GPU</value>
   </data>
   <data name="Npu_NoHostAdapters" xml:space="preserve">
-    <value>未找到宿主机 NPU</value>
+    <value>未找到可用 NPU</value>
   </data>
   <data name="Gpu_NoPartitionSupport" xml:space="preserve">
     <value>不支持分区</value>
@@ -2879,10 +2886,10 @@
     <value>{0}（当前不可用）</value>
   </data>
   <data name="Net_NoSwitchCanCreate" xml:space="preserve">
-    <value>宿主机没有可用的虚拟交换机，可以先创建未连接的网卡</value>
+    <value>未找到可用虚拟交换机，可以先创建未连接的网卡</value>
   </data>
   <data name="Net_NoSwitch" xml:space="preserve">
-    <value>宿主机没有可用的虚拟交换机</value>
+    <value>未找到可用虚拟交换机</value>
   </data>
   <data name="Net_ChooseSwitchHelp" xml:space="preserve">
     <value>选择要连接的宿主机虚拟交换机，或设为“未连接”</value>
@@ -3096,6 +3103,9 @@
   <data name="Net_PrimaryVlanHelp" xml:space="preserve">
     <value>指定主 VLAN 编号</value>
   </data>
+  <data name="Net_SecondaryList" xml:space="preserve"><value>辅助 VLAN 列表</value></data>
+  <data name="Net_SecondaryListRequired" xml:space="preserve"><value>混杂模式必须指定辅助 VLAN 列表。</value></data>
+  <data name="Net_SecondaryListOverlap" xml:space="preserve"><value>混杂模式的辅助 VLAN 列表不能包含主 VLAN ID。</value></data>
   <data name="Net_SecondaryVlanId" xml:space="preserve">
     <value>辅助 VLAN ID</value>
   </data>
@@ -3230,10 +3240,10 @@
     <value>未选择父盘</value>
   </data>
   <data name="Storage_NoHostOptical" xml:space="preserve">
-    <value>未检测到宿主机物理光驱</value>
+    <value>未找到可用物理光驱</value>
   </data>
   <data name="Storage_NoHostDisks" xml:space="preserve">
-    <value>未检测到宿主机物理磁盘</value>
+    <value>未找到可用物理磁盘</value>
   </data>
   <data name="Storage_SelectIsoFolder" xml:space="preserve">
     <value>请选择可读取的 ISO 来源目录</value>
@@ -3806,6 +3816,7 @@
   <data name="Settings_ShowWindow" xml:space="preserve"><value>显示主窗口</value></data>
   <data name="Settings_TrayUnavailable" xml:space="preserve"><value>无法添加托盘图标，主窗口已保留</value></data>
   <data name="Settings_StartupFailed" xml:space="preserve"><value>无法更新 Windows 启动项。{0}</value></data>
+  <data name="Settings_StartupConflict" xml:space="preserve"><value>其他程序或另一份 ExHyperV 已使用此启动项或启动文件</value></data>
   <data name="Settings_StartupPathUnavailable" xml:space="preserve"><value>找不到应用程序文件</value></data>
   <data name="Settings_AutoConsole" xml:space="preserve"><value>启动虚拟机后自动打开控制台</value></data>
   <data name="Settings_ConsoleSession" xml:space="preserve"><value>默认控制台会话</value></data>
@@ -3845,6 +3856,7 @@
   <data name="Console_EnhancedEnded" xml:space="preserve"><value>增强会话已连接，随后连接中断。可以重试或切换到基本会话。</value></data>
   <data name="Console_EnhancedTakenOver" xml:space="preserve"><value>会话已被其他连接接管。可以重新连接或切换到基本会话。</value></data>
   <data name="Console_Connecting" xml:space="preserve"><value>正在连接…</value></data>
+  <data name="Console_ExternalChecking" xml:space="preserve"><value>正在检查…</value></data>
   <data name="Console_ExternalUnavailable" xml:space="preserve"><value>极致会话暂时不可用</value></data>
   <data name="Console_ExternalExtensionRequired" xml:space="preserve"><value>需要先安装扩展</value></data>
   <data name="Console_ExternalViewDenied" xml:space="preserve"><value>当前账户没有观看此虚拟机的权限</value></data>
@@ -3972,6 +3984,7 @@
   <data name="VmAdd_CreateButton" xml:space="preserve"><value>创建虚拟机</value></data>
   <data name="VmAdd_FieldVmName" xml:space="preserve"><value>虚拟机名称</value></data>
   <data name="VmAdd_FieldLocation" xml:space="preserve"><value>存放位置</value></data>
+  <data name="VmAdd_LocationRequired" xml:space="preserve"><value>请填写虚拟机存放位置。</value></data>
   <data name="VmAdd_LocationHint" xml:space="preserve"><value>配置文件与新创建的虚拟磁盘默认存放在同一目录</value></data>
   <data name="VmAdd_FieldSwitch" xml:space="preserve"><value>虚拟交换机</value></data>
   <data name="VmAdd_SwitchHint" xml:space="preserve"><value>默认交换机即可让虚拟机正常访问网络</value></data>
@@ -3997,8 +4010,8 @@
   <data name="Host_Mem_ModeAllocated" xml:space="preserve"><value>已分配</value></data>
   <data name="Host_Mem_SystemTag" xml:space="preserve"><value>系统</value></data>
   <data name="Host_Mem_PagingFmt" xml:space="preserve"><value>分页 {0} MB</value></data>
-  <data name="Host_Gpu_NotDetected" xml:space="preserve"><value>未检测到物理 GPU</value></data>
-  <data name="Host_Npu_NotDetected" xml:space="preserve"><value>未检测到物理 NPU</value></data>
+  <data name="Host_Gpu_NotDetected" xml:space="preserve"><value>未找到可用 GPU</value></data>
+  <data name="Host_Npu_NotDetected" xml:space="preserve"><value>未找到可用 NPU</value></data>
   <data name="Host_Gpu_SharedVramTitle" xml:space="preserve"><value>共享显存</value></data>
   <data name="Host_Gpu_DedicatedVramTitle" xml:space="preserve"><value>专用显存</value></data>
   <data name="Host_Gpu_Engine3dFull" xml:space="preserve"><value>3D 渲染</value></data>
@@ -4050,6 +4063,7 @@
   <data name="Wizard_MediaTypes" xml:space="preserve"><value>支持 .iso、.vhd、.vhdx</value></data>
   <data name="Wizard_InvalidMedia" xml:space="preserve"><value>请选择单个 .iso、.vhd 或 .vhdx 文件</value></data>
   <data name="Wizard_Skip" xml:space="preserve"><value>跳过</value></data>
+  <data name="Wizard_Skipped" xml:space="preserve"><value>已跳过</value></data>
   <data name="Wizard_MoreSettings" xml:space="preserve"><value>更多设置</value></data>
   <data name="Wizard_HideMoreSettings" xml:space="preserve"><value>更少设置</value></data>
   <data name="Wizard_Back" xml:space="preserve"><value>返回</value></data>
@@ -4160,10 +4174,12 @@
   <data name="Wizard_CreatedName" xml:space="preserve"><value>已创建 {0}</value></data>
   <data name="Wizard_EditConfig" xml:space="preserve"><value>返回修改</value></data>
   <data name="Wizard_Retry" xml:space="preserve"><value>重新尝试</value></data>
+  <data name="Wizard_ReasonPrefix" xml:space="preserve"><value>原因：</value></data>
+  <data name="Wizard_VmmsNotRunning" xml:space="preserve"><value>Hyper-V 虚拟机管理服务未运行</value></data>
   <data name="Wizard_ExampleEdition" xml:space="preserve"><value>Windows 11 专业版</value></data>
   <data name="Wizard_CheckPartial" xml:space="preserve"><value>请先核对虚拟机列表和保留的文件，再创建其他虚拟机</value></data>
   <data name="DevicePage_Camera" xml:space="preserve"><value>摄像头</value></data>
-  <data name="DevicePage_NoCamera" xml:space="preserve"><value>此虚拟机没有可用视频源</value></data>
+  <data name="DevicePage_NoCamera" xml:space="preserve"><value>未找到可用视频源</value></data>
   <data name="DevicePage_CameraStop" xml:space="preserve"><value>停止</value></data>
   <data name="DevicePage_CameraStart" xml:space="preserve"><value>开始</value></data>
   <data name="DevicePage_UsbAssign" xml:space="preserve"><value>分配</value></data>
@@ -4192,7 +4208,7 @@
   <data name="Extreme_Looping" xml:space="preserve"><value>循环视频源已启动</value></data>
   <data name="Extreme_DeviceFailed" xml:space="preserve"><value>操作失败，已重新查询设备状态</value></data>
   <data name="Extreme_AddUsb" xml:space="preserve"><value>添加 USB 设备</value></data>
-  <data name="Extreme_NoUsbToAdd" xml:space="preserve"><value>没有可添加的 USB 设备</value></data>
+  <data name="Extreme_NoUsbToAdd" xml:space="preserve"><value>未找到可用 USB 设备</value></data>
   <data name="Extreme_UsbChangeFailed" xml:space="preserve"><value>{0}：{1}</value></data>
   <data name="Extreme_UsbClassAudio" xml:space="preserve"><value>音频设备</value></data>
   <data name="Extreme_UsbClassCommunications" xml:space="preserve"><value>通信设备</value></data>
@@ -4265,6 +4281,13 @@
   <data name="Cp_StateRequired" xml:space="preserve"><value>虚拟机当前状态不支持修改快照</value></data>
   <data name="Host_Set_PathPartialFailed" xml:space="preserve"><value>虚拟机默认位置已更新，但虚拟硬盘默认位置更新失败：{0}</value></data>
   <data name="Host_Net_SwitchPartialFailed" xml:space="preserve"><value>交换机已重命名为“{0}”，但更新配置失败：{1}</value></data>
+  <data name="Storage_ApplyPathFirst" xml:space="preserve"><value>请先应用磁盘路径更改，再编辑新磁盘。</value></data>
+  <data name="Storage_ApplyMaintenanceFirst" xml:space="preserve"><value>请先应用磁盘设置，再更换磁盘路径。</value></data>
+  <data name="Slider_InvalidPercent" xml:space="preserve"><value>请输入 0 到 100 之间的百分比，使用小数点，最多保留三位小数。</value></data>
+  <data name="Slider_InvalidInteger" xml:space="preserve"><value>请输入有效范围内的整数。</value></data>
+  <data name="Storage_DiskChainConflict" xml:space="preserve"><value>父盘和差异磁盘不能同时挂载到这台虚拟机。</value></data>
+  <data name="Storage_ParentConflict" xml:space="preserve"><value>父盘已挂载到当前虚拟机，无法添加差异磁盘。</value></data>
+  <data name="Storage_DiskAlreadyAttached" xml:space="preserve"><value>这块硬盘已挂载到当前虚拟机。</value></data>
   <data name="Settings_AppSession" xml:space="preserve"><value>应用会话</value></data>
   <data name="Console_AppSessionRunning" xml:space="preserve"><value>应用会话已就绪</value></data>
   <data name="Console_AppSessionWaiting" xml:space="preserve"><value>正在等待应用会话…</value></data>

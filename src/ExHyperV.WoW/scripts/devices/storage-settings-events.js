@@ -91,6 +91,11 @@ export function bindStorageSettingsEvents({
     if (!applyBtn) return;
     const nextSt = computeStorageSettingsApplyState({ item, draft, items, vm, generation, running, isLive, state });
     applyBtn.disabled = !nextSt.canApply;
+    const compact = host.querySelector('#stSetCompactBtn');
+    if (compact) {
+      compact.disabled = !canWrite || !initAccess.canCompact || normalizeVirtualDiskType(item).vhdType === 'Fixed' || nextSt.hasDirty;
+      compact.closest('.winui-card-row')?.classList.toggle('is-row-disabled', compact.disabled);
+    }
   };
 
   host.querySelectorAll('[data-st-settings-tab]').forEach((btn) => {
@@ -819,7 +824,7 @@ export function bindStorageSettingsEvents({
 
   const syncMediaSection = () => {
     const isDirty = String(draft.mediaPath || '').trim() !== String(item.path || '').trim();
-    const mState = inspectSettingsMediaPathState(item, draft.mediaPath, { isLive });
+    const mState = inspectSettingsMediaPathState(item, draft.mediaPath, { isLive, items });
     const mInspect = host.querySelector('#stSetMediaInspectHost');
     if (mInspect) {
       mInspect.innerHTML = isDirty && mState.text ? renderStorageInlineBannerHtml(mState) : '';

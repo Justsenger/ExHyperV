@@ -14,6 +14,8 @@ import {
   resolveVirtualDiskLockInfo,
   resolveVmStoragePowerState
 } from './storage-helpers.js';
+import { isAttachedAncestor, isAttachedDisk } from './storage-model.js';
+import { diskConflictError, duplicateDiskError } from './storage-path-inspection.js';
 import { t, tf } from '../i18n.js';
 
 function resolveStorageDisabledReason(access) {
@@ -523,7 +525,9 @@ function inspectStorageResizeState({
   };
 }
 
-function inspectSettingsMediaPathState(item, pathStr, { isLive = false } = {}) {
+function inspectSettingsMediaPathState(item, pathStr, { isLive = false, items = [] } = {}) {
+  if (item.driveType === 'HardDisk' && isAttachedDisk(pathStr, items, item)) return duplicateDiskError();
+  if (item.driveType === 'HardDisk' && isAttachedAncestor(pathStr, items, item)) return diskConflictError();
   const isDvd = item.driveType === 'DvdDrive';
   const raw = String(pathStr || '').trim();
   if (!isDvd && !raw) {
@@ -724,7 +728,7 @@ function computeStorageSettingsApplyState({
       Number(slotForm.location) !== Number(item.controllerLocation));
 
   const mediaLocked = !canWrite || !access.canEditMedia;
-  const mediaState = !meta.isPhysical ? inspectSettingsMediaPathState(item, draft.mediaPath, { isLive }) : { valid: true, text: '' };
+  const mediaState = !meta.isPhysical ? inspectSettingsMediaPathState(item, draft.mediaPath, { isLive, items }) : { valid: true, text: '' };
   const mediaDirty =
     !meta.isPhysical &&
     !mediaLocked &&
@@ -790,7 +794,8 @@ function computeStorageSettingsApplyState({
   }
 
   const hasDirty = Boolean(slotDirty || mediaDirty || parentDirty || resizeDirty || typeDirty);
-  const hasError = Boolean(mediaError || parentError || resizeError);
+  const maintenanceDirty = parentDirty || resizeDirty || typeDirty;
+  const hasError = Boolean(mediaError || parentError || resizeError || (mediaDirty && maintenanceDirty));
   return {
     meta,
     access,

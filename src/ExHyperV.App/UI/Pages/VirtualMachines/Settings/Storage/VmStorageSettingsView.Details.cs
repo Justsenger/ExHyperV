@@ -34,6 +34,9 @@ public sealed partial class VmStorageSettingsView
         public bool ParentDirty => Item.VhdType == "Differencing" && (!SamePath(Parent, Item.ParentPath) || IgnoreId);
         public bool ResizeDirty => Capacity != InitialCapacity &&
             !(long.TryParse(Capacity, out var n) && n is >= 1 and <= 65536 && n * 1073741824L == Item.VirtualCapacityBytes);
+        public bool MaintenanceDirty => ResizeDirty || TypeDirty || ParentDirty;
+        public Button? CompactButton;
+        public bool HasChanges => MaintenanceDirty || MediaDirty || SlotDirty;
         public bool TypeDirty => Type != (Item.VhdType ?? "");
         public bool SlotDirty => Slot.Type != Item.ControllerType || Slot.Number != Item.ControllerNumber || Slot.Location != Item.ControllerLocation;
     }
@@ -87,6 +90,7 @@ public sealed partial class VmStorageSettingsView
     private void RenderDetails(DetailDraft d)
     {
         mediaBox = null;
+        d.CompactButton = null;
         void Tab(bool paths)
         {
             d.PathsTab = paths;
@@ -101,6 +105,8 @@ public sealed partial class VmStorageSettingsView
                 ("\uE90F", L10n.Get("Common_Edit"), !d.PathsTab, () => Tab(false)), ("\uE71B", L10n.Get("Dev_Path"), d.PathsTab, () => Tab(true))
             ], ShowList, apply);
         var retry = Command(L10n.Get("Storage_Rescan"), () => _ = RunAsync(() => ReinspectAsync(d)));
+        if (!singleCardMode && (d.PathsTab ? d.MaintenanceDirty : d.MediaDirty))
+            page.Children.Add(Banner(L10n.Get(d.PathsTab ? "Storage_ApplyMaintenanceFirst" : "Storage_ApplyPathFirst"), InfoBarSeverity.Warning));
         if (d.InspectionError != null) page.Children.Add(Banner(d.InspectionError, InfoBarSeverity.Warning, retry));
         var access = d.Access;
         if (d.AccessKnown && access.Kind is not (VmDiskAccessKind.Normal or VmDiskAccessKind.VmRunning or VmDiskAccessKind.VmSavedOrPaused))
@@ -165,7 +171,7 @@ public sealed partial class VmStorageSettingsView
             rows.Add(SettingRow(
                 L10n.Get("Storage_ReclaimSpace"),
                 compactHint,
-                Command(L10n.Get("Storage_Compact"), () => _ = RunAsync(() => RunSingleAsync(L10n.Get("Storage_CompactDisk"),
+                d.CompactButton = Command(L10n.Get("Storage_Compact"), () => _ = RunAsync(() => RunSingleAsync(L10n.Get("Storage_CompactDisk"),
                     () => AppBackend.Current.Settings.CompactDiskAsync(VmId, d.Item), d.Item.DeviceToken)), enabled: canCompact),
                 canCompact,
                 canCompact ? null : (d.Item.VhdType == "Fixed" ? L10n.Get("Storage_FixedCannotCompact") : disabledReason)));
@@ -182,7 +188,14 @@ public sealed partial class VmStorageSettingsView
                     canUpgrade ? null : disabledReason));
             }
             AddDeleteRows(d, rows, disabledReason);
-            page.Children.Add(GroupedCard([.. rows]));
+            var tools = GroupedCard([.. rows]);
+            if (d.MediaDirty)
+            {
+                tools.Opacity = 0.45;
+                tools.IsHitTestVisible = false;
+                page.Children.Add(new ContentControl { Content = tools, IsEnabled = false, HorizontalContentAlignment = HorizontalAlignment.Stretch });
+            }
+            else page.Children.Add(tools);
         }
         UpdateApply(d);
     }
@@ -204,7 +217,8 @@ public sealed partial class VmStorageSettingsView
     private Border MediaEditorRow(DetailDraft d, string? disabledReason)
     {
         bool dvd = IsDvd(d.Item);
-        bool editable = CanWrite && d.Access.CanEditMedia;
+        bool editable = CanWrite && d.Access.CanEditMedia && !d.MaintenanceDirty;
+        if (d.MaintenanceDirty) disabledReason = L10n.Get("Storage_ApplyMaintenanceFirst");
         var feedback = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         void UpdateFeedback()
         {
@@ -222,6 +236,8 @@ public sealed partial class VmStorageSettingsView
             _ = d.MediaProbe.StartAsync(CancellationToken, async token =>
             {
                 var check = await Task.Run(() => CheckMedia(path, dvd, false), token).WaitAsync(token);
+                token.ThrowIfCancellationRequested();
+                if (!dvd) check = await CheckExistingDiskAsync(path, d.Item.DeviceToken, check, token);
                 token.ThrowIfCancellationRequested();
                 d.MediaCheck = check;
                 UpdateFeedback();
@@ -344,7 +360,8 @@ public sealed partial class VmStorageSettingsView
     }
 
     private bool ValidDetails(DetailDraft d) => CanWrite && d.AccessKnown && d.Access is { } a &&
-        (d.ResizeDirty || d.TypeDirty || d.ParentDirty || d.MediaDirty || d.SlotDirty) &&
+        !(d.MediaDirty && d.MaintenanceDirty) &&
+        (d.MaintenanceDirty || d.MediaDirty || d.SlotDirty) &&
         (!d.ResizeDirty || ResizeCheck(d).Valid) && (!d.TypeDirty || a.CanChangeType) &&
         (!d.ParentDirty || a.CanEditParentPath && d.Parent.Length > 0 && d.ParentChain?.IsComplete == true) &&
         (!d.MediaDirty || a.CanEditMedia && d.MediaCheck?.Valid == true) &&
@@ -352,6 +369,9 @@ public sealed partial class VmStorageSettingsView
 
     private void UpdateApply(DetailDraft d)
     {
-        if (editing == d && apply != null) apply.IsEnabled = ValidDetails(d);
+        if (editing != d) return;
+        if (apply != null) apply.IsEnabled = ValidDetails(d);
+        if (d.CompactButton != null)
+            d.CompactButton.IsEnabled = CanWrite && d.Access.CanCompact && !d.HasChanges;
     }
 }

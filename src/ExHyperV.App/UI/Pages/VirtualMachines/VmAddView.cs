@@ -21,13 +21,7 @@ public sealed partial class VmAddView : UserControl
         HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch
     };
     private readonly Grid pages = new() { Padding = new Thickness(16), RowSpacing = 12 };
-    private readonly FloatingNoticeBanner notice = new()
-    {
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Bottom,
-        MaxWidth = 780,
-        Margin = new Thickness(20, 0, 20, 18)
-    };
+    private readonly FloatingNoticeBanner notice = new();
     private readonly Border stepperCard = new() { MinHeight = 44, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(14, 6, 8, 6) };
     private readonly Button[] stepCrumbs = new Button[4];
     private readonly Border[] stepBadges = new Border[4];
@@ -46,6 +40,7 @@ public sealed partial class VmAddView : UserControl
     private CancellationTokenSource? loadCts;
     private Task probeTask = Task.CompletedTask;
     private Task loadTask = Task.CompletedTask;
+    private CancellationTokenSource? creationCancel;
     private Task createTask = Task.CompletedTask;
 
     public event Action? Closed;
@@ -135,7 +130,8 @@ public sealed partial class VmAddView : UserControl
         var cancel = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape, ScopeOwner = this };
         cancel.Invoked += (_, e) =>
         {
-            if (!creating) { Closed?.Invoke(); e.Handled = true; }
+            RequestCancel();
+            e.Handled = true;
         };
         KeyboardAccelerators.Add(cancel);
         Loaded += (_, _) => { ApplyTheme(); SyncInstallLivePreview(); };
@@ -143,6 +139,15 @@ public sealed partial class VmAddView : UserControl
         ActualThemeChanged += (_, _) => ApplyTheme();
         initialized = true;
         ApplyTheme();
+    }
+
+    private void RequestCancel()
+    {
+        if (!creating) { Closed?.Invoke(); return; }
+        if (creationCancel is not { IsCancellationRequested: false } source) return;
+        source.Cancel();
+        CancelProbe();
+        Render();
     }
 
     internal async Task ActivateAsync()
@@ -163,6 +168,13 @@ public sealed partial class VmAddView : UserControl
         password.Password = "";
         notice.Hide();
         scroll.ChangeView(null, 0, null, true);
+        await RefreshCreationOptionsAsync();
+    }
+
+    private async Task RefreshCreationOptionsAsync()
+    {
+        if (loadCts != null) return;
+        loadingOptions = true;
         Render();
         int current = opening;
         var cts = new CancellationTokenSource();
@@ -181,6 +193,7 @@ public sealed partial class VmAddView : UserControl
 
     internal void Deactivate()
     {
+        opening++;
         CancelLoadOptions();
         CancelProbe();
         StopInstallLivePreview(clearFrame: true);
@@ -237,7 +250,8 @@ public sealed partial class VmAddView : UserControl
         stack.Children.Add(formats);
         var button = new Button
         {
-            Content = stack, AllowDrop = true, Padding = new Thickness(16), CornerRadius = new CornerRadius(8),
+            Content = stack, AllowDrop = true, Padding = new Thickness(24, 28, 24, 28), CornerRadius = new CornerRadius(10),
+            Margin = new Thickness(0, 0, 0, 16),
             Background = BrushFor("VmCardBrush"), BorderBrush = BrushFor("VmStrokeBrush"),
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center
@@ -286,9 +300,13 @@ public sealed partial class VmAddView : UserControl
 
     private void MoveToConfiguration(string path)
     {
+        var mediaChanged = !string.Equals(mediaPath, path, StringComparison.OrdinalIgnoreCase);
         mediaPath = path;
-        diskMode.SelectedIndex = 0;
-        diffDisk.IsOn = false;
+        if (mediaChanged)
+        {
+            diskMode.SelectedIndex = 0;
+            diffDisk.IsOn = false;
+        }
         step = 2;
         notice.Hide();
         ScheduleProbe();
@@ -355,17 +373,26 @@ public sealed partial class VmAddView : UserControl
         }
         bool step1Back = step == 2;
         bool step2Back = step == 3 && !creating && !ready && !partialCreation;
-        stepCrumbs[0].IsHitTestVisible = stepCrumbs[0].IsTabStop = step1Back;
+        bool skipped = StateOf(1) == StepState.Skipped;
+        stepCrumbs[0].IsHitTestVisible = step1Back || skipped;
+        stepCrumbs[0].IsTabStop = step1Back;
         stepCrumbs[1].IsHitTestVisible = stepCrumbs[1].IsTabStop = step2Back;
-        ToolTipService.SetToolTip(stepCrumbs[0], step1Back ? T("Wizard_Back") : null);
+        ToolTipService.SetToolTip(stepCrumbs[0], skipped ? T("Wizard_Skipped") : step1Back ? T("Wizard_Back") : null);
+        AutomationProperties.SetHelpText(stepCrumbs[0], skipped ? T("Wizard_Skipped") : "");
         ToolTipService.SetToolTip(stepCrumbs[1], step2Back ? T("Wizard_EditConfig") : null);
 
+        if (step is 1 or 2 || step2Back || (step == 3 && creating && (creationCancel != null || snapProgress)))
+        {
+            bool stopping = creationCancel?.IsCancellationRequested == true;
+            ActionButton(stopping ? "VmState_Stopping" : "Common_Cancel", RequestCancel).IsEnabled = !stopping;
+        }
         if (step == 1) ActionButton("Wizard_Skip", () => MoveToConfiguration(""), true);
         if (step == 2)
         {
             RefreshControls();
-            ActionButton("Wizard_Back", () => { CancelProbe(); notice.Hide(); step = 1; Render(); });
-            ActionButton("Wizard_Next", () => Run(CreateAsync), true).IsEnabled = !loadingOptions && optionsLoaded;
+            configurationNext = ActionButton("Wizard_Next", () => Run(CreateAsync), true);
+            configurationNext.IsEnabled = !loadingOptions && invalidAmounts.Count == 0;
+            if (invalidAmounts.Count > 0) Warn(T("Slider_InvalidInteger"));
         }
         if (step == 3)
         {
@@ -375,17 +402,18 @@ public sealed partial class VmAddView : UserControl
                 : creating
                     ? (creationMessage.Length > 0 ? creationMessage : T("Wizard_StagePreparing"))
                     : T("Wizard_CreateFailedTitle");
-            string detail = state == StepState.Error
-                ? T(partialCreation ? "Wizard_CreatePartialHint" : "Wizard_CreateRetryHint")
-                : "";
-            bodies[2].Content = Preview(step3Preview, title, detail, state, state == StepState.Busy ? progressPercent : 100);
-            if (state == StepState.Error)
+            bool showReason = state == StepState.Error && !partialCreation && !string.IsNullOrWhiteSpace(createError);
+            string detail = state != StepState.Error ? ""
+                : showReason ? createError
+                : partialCreation ? T("Wizard_CreatePartialHint")
+                : T("Wizard_CreateRetryHint");
+            bodies[2].Content = Preview(step3Preview, title, detail, state,
+                state == StepState.Busy ? progressPercent : 100, showReason);
+            if (state == StepState.Error && partialCreation)
             {
-                string errorText = partialCreation && !string.IsNullOrWhiteSpace(createError)
+                string errorText = !string.IsNullOrWhiteSpace(createError)
                     ? $"{createError} {T("Wizard_CheckPartial")}"
-                    : !string.IsNullOrWhiteSpace(createError)
-                        ? createError
-                        : T("Wizard_CreateFailedTitle");
+                    : T("Wizard_CreateFailedTitle");
                 notice.Show(errorText, InfoBarSeverity.Error);
             }
             else
@@ -400,13 +428,10 @@ public sealed partial class VmAddView : UserControl
             else if (!creating)
             {
                 void ReturnToConfig() { notice.Hide(); step = 2; ScheduleProbe(); Render(); }
-                var back = ActionButton("Wizard_EditConfig", ReturnToConfig);
-                var retry = ActionButton("Wizard_Retry", () => { ReturnToConfig(); Run(CreateAsync); }, true);
                 if (partialCreation)
-                {
-                    back.IsEnabled = retry.IsEnabled = false;
                     ActionButton("Wizard_Done", () => Closed?.Invoke());
-                }
+                else
+                    ActionButton("Wizard_Retry", () => { ReturnToConfig(); Run(CreateAsync); }, true);
             }
         }
         if (step == 4) RenderInstall();

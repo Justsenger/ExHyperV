@@ -6,6 +6,17 @@ const networkId = (value) => String(value ?? '').trim().replace(/^\{|\}$/g, '').
 const ipList = (value) => Array.isArray(value) ? value.filter(Boolean) : value ? [String(value)] : [];
 const appendNetworkPoint = (series, point) => [...(series || []).slice(-59), point];
 
+function formatVlanList(values) {
+  const ids = [...new Set(values)].sort((a, b) => a - b);
+  const ranges = [];
+  for (let i = 0; i < ids.length; i++) {
+    const first = ids[i];
+    while (i + 1 < ids.length && ids[i + 1] === ids[i] + 1) i++;
+    ranges.push(first === ids[i] ? String(first) : `${first}-${ids[i]}`);
+  }
+  return ranges.join(',');
+}
+
 function previousNetworkSample(previous) {
   return {
     sample: previous?.sample ?? null,
@@ -113,6 +124,7 @@ export function createNetworkMappers(context) {
         ? Number(pickField(n, 'AccessVlanId', 'accessVlanId') || 0)
         : Number(prevNet?.accessVlanId || 0);
       const trunkArr = hasFullPolicy ? pickField(n, 'TrunkAllowedVlanIds', 'trunkAllowedVlanIds') : null;
+      const secondary = hasFullPolicy ? pickField(n, 'PvlanSecondaryIds', 'pvlanSecondaryIds') : null;
       const limitBps = hasFullPolicy
         ? Number(pickField(n, 'BandwidthLimitBitsPerSecond', 'bandwidthLimitBitsPerSecond') || 0)
         : Number(prevNet?.bandwidthLimitBitsPerSecond ?? (Number(prevNet?.bandwidthLimitMbps || 0) * 1_000_000));
@@ -138,10 +150,11 @@ export function createNetworkMappers(context) {
         vlanMode,
         accessVlanId,
         nativeVlanId: hasFullPolicy ? Number(pickField(n, 'NativeVlanId', 'nativeVlanId') ?? 0) : Number(prevNet?.nativeVlanId ?? 0),
-        trunkAllowedVlans: hasFullPolicy ? (Array.isArray(trunkArr) ? trunkArr.join(',') : '') : (prevNet?.trunkAllowedVlans || ''),
+        trunkAllowedVlans: hasFullPolicy ? (Array.isArray(trunkArr) ? formatVlanList(trunkArr) : '') : (prevNet?.trunkAllowedVlans || ''),
         pvlanMode: hasFullPolicy ? String(pickField(n, 'PvlanMode', 'pvlanMode') || 'Isolated') : (prevNet?.pvlanMode || 'Isolated'),
         pvlanPrimaryId: hasFullPolicy ? Number(pickField(n, 'PvlanPrimaryId', 'pvlanPrimaryId') ?? 0) : Number(prevNet?.pvlanPrimaryId ?? 0),
         pvlanSecondaryId: hasFullPolicy ? Number(pickField(n, 'PvlanSecondaryId', 'pvlanSecondaryId') ?? 0) : Number(prevNet?.pvlanSecondaryId ?? 0),
+        pvlanSecondaryVlans: hasFullPolicy ? (Array.isArray(secondary) ? formatVlanList(secondary) : '') : (prevNet?.pvlanSecondaryVlans || ''),
         vlanText: vlanMode === 'Access' && accessVlanId > 0
           ? `VLAN ${accessVlanId}`
           : vlanMode === 'Trunk'

@@ -360,6 +360,19 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- Device titles remain keyboard buttons without painting a second background over the card. -->
+    <Style x:Key="DeviceTitleButtonStyle" TargetType="Button">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="UseSystemFocusVisuals" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter Background="Transparent" Content="{TemplateBinding Content}"
+                                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="VmSelectorButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>

@@ -22,10 +22,7 @@
                     <ProgressBar x:Name="LoadingBar" IsIndeterminate="True" VerticalAlignment="Top" Margin="16,0,16,0"/>
                     <Grid x:Name="TabBodyHost" Visibility="Collapsed"/>
 
-                    <feedback:FloatingSuccessToast x:Name="OverlaySuccessToast" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                                                 MaxWidth="780" Margin="20,0,20,18" Visibility="Collapsed"/>
-                    <feedback:FloatingNoticeBanner x:Name="HostNoticeBanner" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                                                 MaxWidth="780" Margin="20,0,20,18" Visibility="Collapsed"/>
+                    <feedback:FloatingNoticeBanner x:Name="HostNoticeBanner"/>
                 </Grid>
             </Grid>
         </Border>

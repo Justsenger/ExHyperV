@@ -100,6 +100,50 @@ internal static class DeviceWorkbench
         return icon;
     }
 
+    internal static Grid AttachedDeviceHeader(FrameworkElement identity, FrameworkElement actions, Action? toggle)
+    {
+        FrameworkElement title = identity;
+        if (toggle != null)
+        {
+            var button = new Button
+            {
+                Content = identity,
+                Style = (Style)Application.Current.Resources["DeviceTitleButtonStyle"]
+            };
+            button.Click += (_, _) => toggle();
+            title = button;
+        }
+        var row = Split(title, actions);
+        row.Padding = new(16, 12, 16, 12);
+        row.MinHeight = 62;
+        return row;
+    }
+
+    internal static Grid PickerHeader(CheckBox check, FrameworkElement identity, FrameworkElement actions, Action? toggle)
+    {
+        check.MinWidth = 0;
+        check.Padding = new(0);
+        FrameworkElement title = identity;
+        if (toggle != null)
+        {
+            var hitArea = new Border { Background = new SolidColorBrush(Colors.Transparent), Child = identity };
+            hitArea.Tapped += (_, e) =>
+            {
+                e.Handled = true;
+                toggle();
+            };
+            title = hitArea;
+        }
+        var row = Split(title, actions);
+        row.ColumnDefinitions.Insert(0, new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(title, 1);
+        Grid.SetColumn(actions, 2);
+        row.Children.Add(check);
+        row.Padding = new(16, 12, 16, 12);
+        row.MinHeight = 62;
+        return row;
+    }
+
     internal static Grid Split(FrameworkElement left, FrameworkElement right)
     {
         var grid = new Grid { ColumnSpacing = 12 };
@@ -289,13 +333,12 @@ internal static class DeviceWorkbench
         return header;
     }
 
-    internal static Button ExpandButton(FrameworkElement scope, bool open, Action click)
+    internal static Button ExpandButton(FrameworkElement scope, bool open, Action? click = null)
     {
         var button = new Button
         {
             Content = new FontIcon
             {
-                Glyph = open ? "\uE70E" : "\uE70D",
                 FontFamily = AppFonts.SegoeFluent,
                 FontSize = 12,
                 Foreground = ThemeHelper.ThemeBrush(scope, "TextFillColorSecondaryBrush")
@@ -309,12 +352,96 @@ internal static class DeviceWorkbench
             Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
             VerticalAlignment = VerticalAlignment.Center
         };
+        SetExpandState(button, open);
+        if (click != null) button.Click += (_, _) => click();
+        return button;
+    }
+
+    private static void SetExpandState(Button button, bool open)
+    {
+        ((FontIcon)button.Content).Glyph = open ? "\uE70E" : "\uE70D";
         string label = L10n.Get(open ? "Pcie_Collapse" : "Pcie_Expand");
         AutomationProperties.SetName(button, label);
         ToolTipService.SetToolTip(button, label);
-        button.Click += (_, _) => click();
-        return button;
     }
+
+    internal sealed class AttachedDeviceList
+    {
+        private readonly ScrollViewer scroll;
+        private readonly StackPanel panel;
+        private readonly Dictionary<string, bool> manual = new(StringComparer.OrdinalIgnoreCase);
+        private readonly List<(string Key, Action<bool> ShowDetails)> rows = [];
+
+        internal AttachedDeviceList(ScrollViewer scroll, StackPanel panel)
+        {
+            this.scroll = scroll;
+            this.panel = panel;
+            scroll.Loaded += (_, _) => Fit();
+            scroll.SizeChanged += (_, _) => Fit();
+        }
+
+        internal void Clear() => rows.Clear();
+
+        internal Action Register(string key, FrameworkElement content, Action<bool> showDetails, bool autoExpand = true)
+        {
+            if (autoExpand) rows.Add((key, showDetails));
+            else showDetails(manual.GetValueOrDefault(key));
+            return () =>
+            {
+                bool open = content.Visibility != Visibility.Visible;
+                manual[key] = open;
+                showDetails(open);
+            };
+        }
+
+        internal void Add(string key, StackPanel actions, FrameworkElement? details, Func<Action?, Grid> makeHeader)
+        {
+            if (details == null)
+            {
+                panel.Children.Add(CardShell(panel, makeHeader(null)));
+                return;
+            }
+
+            var content = CardDetails(details);
+            var button = ExpandButton(panel, true);
+            actions.Children.Add(button);
+            Grid? header = null;
+            var toggle = Register(key, content, ShowDetails);
+            header = makeHeader(toggle);
+            header.BorderBrush = ThemeHelper.ThemeBrush(panel, "DividerStrokeColorDefaultBrush");
+            header.BorderThickness = new Thickness(0, 0, 0, 1);
+            void ShowDetails(bool open)
+            {
+                if (open == (content.Visibility == Visibility.Visible)) return;
+                header!.BorderThickness = new Thickness(0, 0, 0, open ? 1 : 0);
+                content.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                SetExpandState(button, open);
+            }
+            button.Click += (_, _) => toggle();
+            panel.Children.Add(CardFrame(panel, new StackPanel { Children = { header, content } }));
+        }
+
+        internal void Fit()
+        {
+            double width = scroll.ActualWidth - scroll.Padding.Left - scroll.Padding.Right;
+            double height = scroll.ActualHeight - scroll.Padding.Top - scroll.Padding.Bottom;
+            if (rows.Count == 0 || width <= 0 || height <= 0) return;
+
+            // Measure the full stack, including the add row, spacing, wrapped fields and bottom margin.
+            // Only the viewport drives resizing, so folding the content cannot trigger a feedback loop.
+            foreach (var row in rows) row.ShowDetails(true);
+            panel.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
+            bool fits = panel.DesiredSize.Height <= height;
+            foreach (var row in rows)
+                row.ShowDetails(manual.GetValueOrDefault(row.Key, fits));
+        }
+    }
+
+    private static Border CardDetails(UIElement body) => new()
+    {
+        Padding = new Thickness(16, 12, 16, 14),
+        Child = body
+    };
 
     internal static Border CardShell(
         FrameworkElement scope,
@@ -333,14 +460,14 @@ internal static class DeviceWorkbench
                 Height = 1,
                 Background = ThemeHelper.ThemeBrush(scope, "DividerStrokeColorDefaultBrush")
             });
-            stack.Children.Add(new Border
-            {
-                Padding = new Thickness(16, 12, 16, 14),
-                Child = body
-            });
+            stack.Children.Add(CardDetails(body));
         }
 
-        return new Border
+        return CardFrame(scope, stack);
+    }
+
+    private static Border CardFrame(FrameworkElement scope, StackPanel stack) =>
+        new()
         {
             Background = ThemeHelper.ThemeBrush(scope, "CardBackgroundFillColorDefaultBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(scope, "CardStrokeColorDefaultBrush"),
@@ -348,7 +475,6 @@ internal static class DeviceWorkbench
             CornerRadius = new CornerRadius(8),
             Child = stack
         };
-    }
 
     internal static Border KvTile(
         FrameworkElement scope,

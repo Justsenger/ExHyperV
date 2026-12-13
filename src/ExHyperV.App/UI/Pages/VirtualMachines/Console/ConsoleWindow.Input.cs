@@ -18,13 +18,13 @@ public sealed partial class ConsoleWindow
         {
             if (!await TryAcquireInputControlAsync())
             {
-                Notify(L10n.Get("Console_InputRejected"));
+                Notify(L10n.Get("Console_InputRejected"), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning);
                 return;
             }
         }
         if (Input?.SendKeys((ConsoleKeyEvent[])[new(0x1D, false, true), new(0x38, false, true), new(0x53, true, true),
             new(0x53, true, false), new(0x38, false, false), new(0x1D, false, false)]) != true)
-            Notify(L10n.Get("Console_InputRejected"));
+            Notify(L10n.Get("Console_InputRejected"), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning);
         else FocusGuestSurface();
     }, Notify);
 

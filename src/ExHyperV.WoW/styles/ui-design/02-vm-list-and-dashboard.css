@@ -110,6 +110,22 @@
   overflow-y: auto;
 }
 
+.winui-window .vm-listview::-webkit-scrollbar { width: 16px; }
+.winui-window .vm-listview::-webkit-scrollbar-button { display: none; }
+.winui-window .vm-listview::-webkit-scrollbar-thumb {
+  background: transparent;
+  background-clip: padding-box;
+  border: 5px solid transparent;
+  border-radius: 8px;
+}
+.winui-window .vm-listview:is(:hover, .is-scrolling)::-webkit-scrollbar-thumb {
+  background-color: var(--TextFillColorTertiaryBrush);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .vm-listview { scrollbar-width: auto; scrollbar-color: transparent transparent; }
+  .vm-listview:is(:hover, .is-scrolling) { scrollbar-color: var(--TextFillColorTertiaryBrush) transparent; }
+}
+
 .vm-list-empty {
   padding: 24px 12px;
   text-align: center;
@@ -335,10 +351,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.12s;
   cursor: pointer;
 }
-.power-main-btn:hover { opacity: 0.92; }
 
 .vm-connect-btn {
   width: 100%;
@@ -396,7 +410,6 @@
   font-size: 11px;
   cursor: pointer;
 }
-.power-drop-btn:hover { background: #E53935; }
 
 .power-flyout {
   position: absolute;
@@ -793,41 +806,7 @@ button.vm-badge:hover {
   color: inherit;
 }
 
-/* Bottom Center Floating Feedback (FloatingSuccessToast + FloatingNoticeBanner) */
-.winui-floating-toast {
-  position: absolute;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(calc(100% - 48px), 780px);
-  z-index: 160;
-  height: 28px;
-  padding: 0 12px 0 9px;
-  border-radius: 14px;
-  border: 1px solid var(--ControlStrokeColorDefaultBrush);
-  background: #393D1B;
-  color: var(--TextFillColorPrimaryBrush);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
-  pointer-events: none;
-  box-sizing: border-box;
-}
-.winui-floating-toast[hidden] {
-  display: none !important;
-}
-.winui-floating-toast > span:last-child {
-  min-width: 0;
-  line-height: 1.5;
-  padding-block: 1px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+/* Floating feedback and the wizard completion badge */
 .winui-floating-toast-badge {
   width: 16px;
   height: 16px;
@@ -899,7 +878,7 @@ button.vm-badge:hover {
 .winui-floating-banner-action-host[hidden] {
   display: none !important;
 }
-.winui-floating-banner-details {
+.winui-floating-banner .winui-floating-banner-details {
   height: 22px;
   min-height: 22px;
   padding: 0 8px;
@@ -1008,41 +987,38 @@ button.vm-badge:hover {
   background: #6CCB5F;
 }
 
-.winui-window[data-theme="light"] .winui-floating-toast {
-  background: #DFF6DD;
-}
 .winui-window[data-theme="light"] .winui-floating-toast-badge {
   background: #0F7B0F;
   color: #FFFFFF;
 }
-.winui-window[data-theme="light"] .winui-floating-banner {
+:is(.winui-window, .vm-console-window)[data-theme="light"] .winui-floating-banner {
   background: #FDE7E9;
 }
-.winui-window[data-theme="light"] .winui-floating-banner-badge {
+:is(.winui-window, .vm-console-window)[data-theme="light"] .winui-floating-banner-badge {
   background: #C42B1C;
   color: #FFFFFF;
 }
-.winui-window[data-theme="light"] .winui-floating-banner.is-warning {
+:is(.winui-window, .vm-console-window)[data-theme="light"] .winui-floating-banner.is-warning {
   background: #FFF4CE;
 }
-.winui-window[data-theme="light"] .winui-floating-banner.is-warning .winui-floating-banner-badge {
+:is(.winui-window, .vm-console-window)[data-theme="light"] .winui-floating-banner.is-warning .winui-floating-banner-badge {
   background: #9D5D00;
 }
-.winui-window[data-theme="light"] .winui-floating-banner.is-warning .winui-floating-banner-badge,
-.winui-window[data-theme="light"] .winui-floating-banner-badge.is-warning {
+:is(.winui-window, .vm-console-window)[data-theme="light"] .winui-floating-banner.is-warning .winui-floating-banner-badge,
+:is(.winui-window, .vm-console-window)[data-theme="light"] .winui-floating-banner-badge.is-warning {
   background: #9D5D00;
   color: #FFFFFF;
 }
-.winui-window[data-theme="light"] .winui-floating-banner.is-info {
+:is(.winui-window, .vm-console-window)[data-theme="light"] .winui-floating-banner.is-info {
   background: #F4F4F4;
 }
-.winui-window[data-theme="light"] .winui-floating-banner.is-info .winui-floating-banner-badge {
+:is(.winui-window, .vm-console-window)[data-theme="light"] .winui-floating-banner.is-info .winui-floating-banner-badge {
   background: #005FB8;
 }
-.winui-window[data-theme="light"] .winui-floating-banner.is-success {
+:is(.winui-window, .vm-console-window)[data-theme="light"] .winui-floating-banner.is-success {
   background: #DFF6DD;
 }
-.winui-window[data-theme="light"] .winui-floating-banner.is-success .winui-floating-banner-badge {
+:is(.winui-window, .vm-console-window)[data-theme="light"] .winui-floating-banner.is-success .winui-floating-banner-badge {
   background: #0F7B0F;
 }
 .compute-inline-status {

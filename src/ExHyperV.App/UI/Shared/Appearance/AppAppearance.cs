@@ -31,15 +31,13 @@ internal sealed class AppAppearance
     public string? Set(AppearanceSettings settings)
     {
         var previous = Settings;
-        bool registrationChanged = previous.AutoStart != settings.AutoStart;
+        bool registrationChanged = (previous.AutoStart == StartupMode.Off) != (settings.AutoStart == StartupMode.Off);
         try
         {
-            if (registrationChanged) StartupRegistration.SetEnabled(settings.AutoStart != StartupMode.Off);
-            if (settings.Save() is { } error)
-            {
-                if (registrationChanged) StartupRegistration.SetEnabled(previous.AutoStart != StartupMode.Off);
-                return error;
-            }
+            string? error = registrationChanged
+                ? StartupRegistration.Save(settings.AutoStart != StartupMode.Off, settings.Save)
+                : settings.Save();
+            if (error != null) return error;
         }
         catch (Exception exception)
         {

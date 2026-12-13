@@ -146,11 +146,11 @@ export function createVmLifecycleOps(context) {
     });
   }
 
-  async function createVm(parameters, onProgress) {
+  async function createVm(parameters, onProgress, onOperationStart, onCommitted) {
     const res = await client.call(
       'M:ExHyperV.Services.VmCreateService.CreateVirtualMachineAsync(ExHyperV.Models.VmCreationParameters,System.IProgress{ExHyperV.Models.VmCreationProgress})',
       { p: parameters, progress: { $callback: true } },
-      { background: true, retainResult: true, raw: true, onProgress, timeoutMs: 300000 }
+      { background: true, retainResult: true, raw: true, onProgress, onOperationStart, timeoutMs: 300000 }
     );
     if (pickField(res, 'Success', 'success') === false) {
       /** @type {Error & {vmId?: string, outcomeUnknown?: boolean, partialCreation?: boolean, configurationIssues?: object[], result?: unknown}} */
@@ -159,13 +159,14 @@ export function createVmLifecycleOps(context) {
       const outcomeUnknown = Boolean(pickField(res, 'OutcomeUnknown', 'outcomeUnknown'));
       err.vmId = vmIdVal;
       err.outcomeUnknown = outcomeUnknown;
-      err.partialCreation = Boolean(vmIdVal || outcomeUnknown);
+      err.partialCreation = Boolean(vmIdVal || outcomeUnknown || res.CleanupError || res.cleanupError);
       err.configurationIssues = Array.isArray(pickField(res, 'ConfigurationIssues', 'configurationIssues'))
         ? pickField(res, 'ConfigurationIssues', 'configurationIssues')
         : [];
       err.result = res;
       throw err;
     }
+    onCommitted?.(res);
     await Promise.all([context.vmQuery.refreshVmList(), context.hostOps.refreshHostSnapshot()]);
     return res;
   }

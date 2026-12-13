@@ -1,12 +1,27 @@
 import { openHostFsPicker } from '../host-fs-picker.js';
+import { selectVmAddMedia } from './vm-add-media.js';
+import { diskStops, diskRatio, diskAtRatio, diskAtKey, capacityAtKey } from './vm-add-capacity.js';
 import { t } from '../i18n.js';
 import { OS_TYPES } from '../ui-design-data.js';
+
+const invalidAmounts = new WeakMap();
+
+export function showMissingVmLocation(appCtx) {
+  if (!appCtx.state.vmAddConfigExpanded) {
+    appCtx.state.vmAddConfigExpanded = true;
+    appCtx.renderVmAddView();
+  }
+  appCtx.showNotice(appCtx.state.vmAddDraft.manualPathEdited
+    ? t('请填写虚拟机存放位置。') : t('未找到 Hyper-V 宿主默认目录配置。'), 'warning');
+  const input = /** @type {HTMLInputElement | null} */ (document.getElementById('vmAddPath'));
+  input?.focus();
+  input?.select();
+}
 
 export function bindVmAddEvents({
   appCtx,
   syncVmAddVisibility,
   d,
-  DEFAULT_WIZARD_VM_PATH,
   parseSourceFile,
   renderVmAddView,
   root,
@@ -21,7 +36,7 @@ export function bindVmAddEvents({
 }) {
   const closeAdd = () => {
     if (appCtx.state.vmAddStep === 3 && appCtx.state.vmAddCreate?.status === 'creating') {
-      appCtx.showNotice(t('正在创建虚拟机，请等待创建完成后再关闭或切换界面'), 'warning');
+      appCtx.requestVmCreationCancel();
       return;
     }
     appCtx.cancelVmAddCreation();
@@ -38,7 +53,7 @@ export function bindVmAddEvents({
         title: t('选择安装媒介（.iso / .vhd / .vhdx）'),
         mode: 'file',
         ext: '.iso,.vhd,.vhdx',
-        initialPath: d.path || DEFAULT_WIZARD_VM_PATH
+        initialPath: d.path || appCtx.resolveAppDefaultVmPath()
       });
       if (!picked) return;
       await parseSourceFile(picked);
@@ -51,23 +66,13 @@ export function bindVmAddEvents({
   root.querySelectorAll('[data-vm-skip]').forEach((btn) => {
     btn.addEventListener('click', () => {
       appCtx.cancelVmAddCreation();
-      d.sourceKind = 'empty';
-      d.sourceFile = '';
-      d.diskMode = 'new';
-      d.isoPath = '';
-      d.existingDiskPath = '';
-      d.createDiffDisk = false;
+      selectVmAddMedia(d, 'empty', '');
       appCtx.state.vmAddLiveProbe = null;
       appCtx.state.vmAddError = '';
       appCtx.state.vmAddStep = 2;
       appCtx.state.vmAddConfigExpanded = false;
       renderVmAddView();
     });
-  });
-  document.getElementById('vmAddBackStep1Btn')?.addEventListener('click', () => {
-    appCtx.cancelVmAddCreation(1);
-    appCtx.state.vmAddError = '';
-    renderVmAddView();
   });
   root.querySelectorAll('[data-vmadd-back-step1]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -91,23 +96,45 @@ export function bindVmAddEvents({
     appCtx.state.vmAddConfigExpanded = !appCtx.state.vmAddConfigExpanded;
     renderVmAddView();
   });
+  const invalid = invalidAmounts.get(d) ?? new Map();
+  invalidAmounts.set(d, invalid);
+  const syncAmounts = () => {
+    const next = /** @type {HTMLButtonElement | null} */ (document.getElementById('vmAddSubmit'));
+    if (!next) return;
+    const error = !!root.querySelector('[data-vm-energy-input][aria-invalid="true"]');
+    next.disabled = error || (appCtx.serverAdapter.isLive && Boolean(appCtx.state.vmAddLiveOptionsPending));
+    const banner = document.getElementById('vmAddUnattendErrorBanner');
+    const text = document.getElementById('vmAddUnattendErrorText');
+    const message = t('请输入有效范围内的整数。');
+    if (banner && text && (error || text.textContent === message)) {
+      banner.hidden = !error;
+      banner.classList.remove('is-error');
+      banner.classList.add('is-warning');
+      text.textContent = error ? message : '';
+    }
+  };
   const bindBarSlider = (id, min, max, stepSize, onVal, unit = '') => {
     const el = root.querySelector(`[data-vm-bar-slider="${id}"]`);
     const inputEl = root.querySelector(`[data-vm-energy-input="${id}"]`);
     const tipEl = root.querySelector(`[data-vm-energy-tooltip="${id}"]`);
     if (!el) return;
-    let currentVal = Number(el.getAttribute('aria-valuenow')) || min;
+    const isDisk = id === 'disk';
+    let currentVal = isDisk ? d.diskSizeGb : Number(el.getAttribute('aria-valuenow')) || min;
     const syncInputReadout = (val) => {
       if (!inputEl) return;
+      invalid.delete(id);
+      inputEl.removeAttribute('aria-invalid');
+      syncAmounts();
       inputEl.value = String(val);
       inputEl.style.width = `${Math.max(2, String(val).length + 0.5)}ch`;
     };
     const syncUi = (val, keepTypedInput = false) => {
-      const clamped = Math.max(min, Math.min(max, Math.round(val / stepSize) * stepSize));
+      const clamped = isDisk ? Math.max(min, Math.round(val)) : Math.max(min, Math.min(max, Math.round(val / stepSize) * stepSize));
       currentVal = clamped;
-      const ratio = max <= min ? 0 : (clamped - min) / (max - min);
+      const ratio = isDisk ? diskRatio(clamped) : max <= min ? 0 : (clamped - min) / (max - min);
       el.style.setProperty('--energy-ratio', ratio.toFixed(4));
-      el.setAttribute('aria-valuenow', String(clamped));
+      el.setAttribute('aria-valuenow', String(Math.min(max, clamped)));
+      el.setAttribute('aria-valuetext', unit ? `${clamped} ${unit}` : String(clamped));
       if (tipEl) tipEl.textContent = unit ? `${clamped} ${unit}` : String(clamped);
       if (!keepTypedInput) syncInputReadout(clamped);
       onVal(clamped);
@@ -117,11 +144,20 @@ export function bindVmAddEvents({
       const pad = 7;
       const usable = Math.max(1, rect.width - pad * 2);
       const ratio = Math.max(0, Math.min(1, (clientX - rect.left - pad) / usable));
-      syncUi(min + ratio * (max - min), false);
+      syncUi(isDisk ? diskAtRatio(ratio) : min + ratio * (max - min), false);
     };
+    el.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (el.classList.contains('is-disabled')) return;
+      const next = isDisk ? diskAtKey(currentVal, e.key) : capacityAtKey(currentVal, e.key, min, max, stepSize);
+      if (next === undefined) return;
+      e.preventDefault();
+      syncUi(next);
+    });
     el.addEventListener('pointerdown', (e) => {
       if (el.classList.contains('is-disabled')) return;
       e.preventDefault();
+      el.focus({ preventScroll: true });
       el.setPointerCapture(e.pointerId);
       el.classList.add('is-dragging');
       updateFromClientX(e.clientX);
@@ -136,39 +172,33 @@ export function bindVmAddEvents({
       el.addEventListener('pointerup', onUp);
       el.addEventListener('pointercancel', onUp);
     });
-    inputEl?.addEventListener('focus', () => {
-      inputEl.select();
-    });
-    inputEl?.addEventListener('input', () => {
-      const clean = inputEl.value.replace(/[^0-9]/g, '');
-      if (inputEl.value !== clean) inputEl.value = clean;
-      inputEl.style.width = `${Math.max(2, (clean || '0').length + 0.5)}ch`;
-      if (clean !== '') {
-        const parsed = parseInt(clean, 10);
-        if (!Number.isNaN(parsed)) syncUi(parsed, true);
-      }
-    });
+    if (!inputEl) { invalid.delete(id); return; }
+    const validate = () => {
+      const raw = inputEl.value;
+      const value = Number(raw);
+      const valid = /^\d+$/.test(raw) && value >= min && (isDisk || value <= max);
+      inputEl.style.width = `${Math.max(2, raw.length + 0.5)}ch`;
+      inputEl.setAttribute('aria-invalid', String(!valid));
+      if (valid) { invalid.delete(id); syncUi(value, true); }
+      else invalid.set(id, raw);
+      syncAmounts();
+    };
+    if (invalid.has(id)) { inputEl.value = invalid.get(id); validate(); }
+    inputEl.addEventListener('focus', () => inputEl.select());
+    inputEl.addEventListener('input', validate);
     inputEl?.addEventListener('blur', () => {
-      syncInputReadout(currentVal);
-    });
-    inputEl?.addEventListener('change', () => {
-      const parsed = parseInt(inputEl.value, 10);
-      if (!Number.isNaN(parsed)) syncUi(parsed, false);
-      else syncInputReadout(currentVal);
+      if (!invalid.has(id)) syncInputReadout(currentVal);
     });
     inputEl?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        const parsed = parseInt(inputEl.value, 10);
-        if (!Number.isNaN(parsed)) syncUi(parsed, false);
-        else syncInputReadout(currentVal);
         el.focus();
       }
     });
   };
   bindBarSlider('cpu', 1, hostCpuMax, 1, (v) => { d.cpuCount = v; }, t('核'));
   bindBarSlider('mem', 1, hostMemMaxGb, 1, (v) => { d.memoryGb = v; d.memoryEdited = true; }, 'GB');
-  bindBarSlider('disk', 20, 512, 1, (v) => { d.diskSizeGb = v; }, 'GB');
+  bindBarSlider('disk', diskStops[0], diskStops.at(-1), 1, (v) => { d.diskSizeGb = v; }, 'GiB');
   document.getElementById('vmAddDynMemSwitch')?.addEventListener('click', () => {
     d.dynamicMemory = !d.dynamicMemory;
     if (d.dynamicMemory) d.nestedVirtualization = false;
@@ -282,7 +312,7 @@ export function bindVmAddEvents({
           title: t('选择安装媒介（.iso / .vhd / .vhdx）'),
           mode: 'file',
           ext: '.iso,.vhd,.vhdx',
-          initialPath: d.path || DEFAULT_WIZARD_VM_PATH
+          initialPath: d.path || appCtx.resolveAppDefaultVmPath()
         });
         if (!picked) return;
         await parseSourceFile(picked);
@@ -415,7 +445,7 @@ export function bindVmAddEvents({
         client: appCtx.serverAdapter.client,
         title: t('选择虚拟机存放位置'),
         mode: 'dir',
-        initialPath: d.path || DEFAULT_WIZARD_VM_PATH
+        initialPath: d.path || appCtx.resolveAppDefaultVmPath()
       });
       if (!picked) return;
       d.path = picked;
@@ -430,19 +460,11 @@ export function bindVmAddEvents({
   });
 
   document.getElementById('vmAddSubmit')?.addEventListener('click', () => {
+    if (root.querySelector('[data-vm-energy-input][aria-invalid="true"]')) return;
     if (appCtx.serverAdapter.isLive && appCtx.state.vmAddLiveOptionsPending) return;
     appCtx.startVmAddCreationRun(appCtx.state.vmAddCreate.simOutcome || 'success', { loop: false });
   });
 
-  document.getElementById('vmAddCreateBackBtn')?.addEventListener('click', () => {
-    if (appCtx.state.vmAddCreate?.partialCreation) return;
-    appCtx.cancelVmAddCreation(2);
-    appCtx.state.vmAddError = '';
-    if (appCtx.serverAdapter.isLive && d.sourceKind === 'iso' && d.isoPath) {
-      appCtx.triggerLiveInstallMediaProbe(d.isoPath, d.generation);
-    }
-    renderVmAddView();
-  });
   document.getElementById('vmAddCreateRetryBtn')?.addEventListener('click', () => {
     if (appCtx.state.vmAddCreate?.partialCreation) return;
     appCtx.state.vmAddError = '';

@@ -671,6 +671,12 @@ export function createVmList(appCtx) {
 
     if (container.dataset.blankBound !== 'true') {
       container.dataset.blankBound = 'true';
+      let scrollEndTimer;
+      container.addEventListener('scroll', () => {
+        container.classList.add('is-scrolling');
+        window.clearTimeout(scrollEndTimer);
+        scrollEndTimer = window.setTimeout(() => container.classList.remove('is-scrolling'), 800);
+      }, { passive: true });
       container.addEventListener('contextmenu', (e) => {
         if ((/** @type {Element} */ (e.target)).closest('[data-vm-id]') || (/** @type {Element} */ (e.target)).closest('[data-grp-id]')) return;
         e.preventDefault();

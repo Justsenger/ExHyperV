@@ -9,6 +9,7 @@ using Microsoft.UI.Input;
 using Microsoft.UI.System;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
@@ -29,7 +30,6 @@ public sealed partial class ConsoleWindow : Window
     private readonly ThemeSettings theme;
     private readonly OverlappedPresenter windowed;
     private readonly DispatcherTimer capsuleTimer = new() { Interval = TimeSpan.FromMilliseconds(1200) };
-    private readonly DispatcherTimer noticeTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private Task switchWork = Task.CompletedTask;
     private ConsoleFileDropHost? fileDropHost;
     private bool droppingFiles;
@@ -85,7 +85,6 @@ public sealed partial class ConsoleWindow : Window
         Surface.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnWheel), true);
         GpuScreen.CompositionScaleChanged += OnGpuScreenScaleChanged;
         capsuleTimer.Tick += (_, _) => { capsuleTimer.Stop(); Capsule.Visibility = Visibility.Collapsed; };
-        noticeTimer.Tick += (_, _) => { noticeTimer.Stop(); Notice.Visibility = Visibility.Collapsed; };
         autoResizeTimer.Tick += (_, _) => OnAutoResizeTick();
         resizeSettleTimer.Tick += (_, _) => FadeOutResizeFreeze();
         resizeMaxHoldTimer.Tick += (_, _) => FadeOutResizeFreeze();
@@ -379,7 +378,7 @@ public sealed partial class ConsoleWindow : Window
         DisposeDisplay();
         closingCts.Dispose();
         capsuleTimer.Stop();
-        noticeTimer.Stop();
+        Notice.Hide();
         autoResizeTimer.Stop();
         blankFrameRevealTimer.Stop();
         ClearResizeFreeze();
@@ -426,7 +425,7 @@ public sealed partial class ConsoleWindow : Window
         var session = connection;
         if (session?.BackendId == ConsoleBackendIds.RdpBasic)
         {
-            Notify(L10n.Get("Console_DropEnhancedOnly"));
+            Notify(L10n.Get("Console_DropEnhancedOnly"), InfoBarSeverity.Informational);
             return;
         }
         if (session is not IConsoleFileClipboard fileClip || clipboard is not { } bridge ||
@@ -558,6 +557,7 @@ public sealed partial class ConsoleWindow : Window
                     : liveSize is { } live
                         ? live
                         : TargetEnhanced || sessionState.Target == ConsoleSessionMode.External ? requestedSize : (1024, 768);
+        if (UsesLocalDesktopScale && fixedSize is { } physical) (w, h) = physical;
         if (w <= 0 || h <= 0) return;
 
         double scale = HostScaleFactor();
@@ -877,13 +877,11 @@ public sealed partial class ConsoleWindow : Window
         else if (Capsule.Visibility == Visibility.Visible && !capsuleTimer.IsEnabled) capsuleTimer.Start();
     }
 
-    private void Notify(string text)
+    private void Notify(string text) => Notify(text, InfoBarSeverity.Error);
+
+    private void Notify(string text, InfoBarSeverity severity)
     {
-        if (closing) return;
-        NoticeText.Text = text;
-        Notice.Visibility = Visibility.Visible;
-        noticeTimer.Stop();
-        noticeTimer.Start();
+        if (!closing) Notice.Show(text, severity);
     }
 
     private static Visibility ShowWhen(bool value) => value ? Visibility.Visible : Visibility.Collapsed;

@@ -11,6 +11,7 @@ import {
   ST_BLOCK_STOPS,
   ST_CAPACITY_STOPS,
   ST_SECTOR_STOPS,
+  isNewDiskVhd,
   deriveMatrixFromState,
   formatCapacityEquiv,
   getCapacityStopPos,
@@ -51,6 +52,67 @@ function renderMatrixSourceRowHtml({ matrixDrive, matrixSource, generation }) {
   `;
 }
 
+export function renderSectorOptions(f, renderSettingLabelHtml) {
+  if (isNewDiskVhd(f)) {
+    return `<div class="energy-card-head">
+      ${renderSettingLabelHtml(t('物理扇区格式'), '')}
+      <div class="energy-val-inline"><span class="energy-num-input compact-num is-readonly">${t('默认')}</span></div>
+    </div>`;
+  }
+  const sectorIdx = getStopIndex(ST_SECTOR_STOPS, f.sectorFormat);
+  const sectorStop = ST_SECTOR_STOPS[sectorIdx];
+  return `
+    <div class="energy-card-head">
+      ${renderSettingLabelHtml(
+        t('物理扇区格式'),
+        t('逻辑扇区为来宾寻址单位，物理扇区为底层写入对齐单位：\n默认：不指定扇区参数，采用创建器默认配置。\n512n：逻辑 512 B / 物理 512 B\n512e：逻辑 512 B / 物理 4096 B\n4Kn：逻辑 4096 B / 物理 4096 B')
+      )}
+      <div class="energy-val-inline">
+        <span class="energy-num-input compact-num is-readonly" id="stSectorValText">${escapeDeviceHtml(sectorStop.label)}</span>
+      </div>
+    </div>
+    ${renderEnergySliderTrackHtml({
+      id: 'stSectorSlider',
+      max: ST_SECTOR_STOPS.length - 1,
+      value: sectorIdx,
+      ratio: sectorIdx / Math.max(1, ST_SECTOR_STOPS.length - 1),
+      tooltipText: sectorStop.tip,
+      tooltipId: 'stSectorTooltip'
+    })}
+  `;
+}
+
+export function renderBlockOptions(f, renderSettingLabelHtml) {
+  if (isNewDiskVhd(f)) {
+    return `<div class="energy-card-head">
+      ${renderSettingLabelHtml(t('虚拟块大小'), '')}
+      <div class="energy-val-inline"><span class="energy-num-input compact-num is-readonly">${t('默认')}</span></div>
+    </div>`;
+  }
+  const blockIdx = getStopIndex(ST_BLOCK_STOPS, f.blockSize);
+  const blockStop = ST_BLOCK_STOPS[blockIdx];
+  return `
+    <div class="energy-card-head">
+      ${renderSettingLabelHtml(
+        t('虚拟块大小'),
+        t('.vhdx 块分配表（BAT）单个有效载荷块大小：\n默认：不指定块大小参数，采用创建器默认配置。\n块越小，稀疏分配粒度越细。块越大，元数据开销越低。')
+      )}
+      <div class="energy-val-inline">
+        <span class="energy-num-input compact-num is-readonly" id="stBlockNumText">${escapeDeviceHtml(blockStop.num)}</span>
+        <span class="energy-num-unit" id="stBlockUnitText" style="${blockStop.unit ? '' : 'display:none;'}">${escapeDeviceHtml(blockStop.unit)}</span>
+      </div>
+    </div>
+    ${renderEnergySliderTrackHtml({
+      id: 'stBlockSlider',
+      max: ST_BLOCK_STOPS.length - 1,
+      value: blockIdx,
+      ratio: blockIdx / Math.max(1, ST_BLOCK_STOPS.length - 1),
+      tooltipText: blockStop.tip,
+      tooltipId: 'stBlockTooltip'
+    })}
+  `;
+}
+
 function renderStorageAddBodyRowsHtml({
   f,
   intent,
@@ -70,7 +132,7 @@ function renderStorageAddBodyRowsHtml({
   if (intent === 'existing') {
     const isDisk = effectiveDriveType === 'HardDisk';
     const activePath = isDisk ? getStorageAddExistingDiskPath(f) : String(f.isoPath || '');
-    const pathState = inspectExistingPathState(f, effectiveDriveType);
+    const pathState = inspectExistingPathState(f, effectiveDriveType, items);
     return `
       <div class="winui-card" style="margin-bottom:0;">
         ${headerRowsHtml}
@@ -96,10 +158,6 @@ function renderStorageAddBodyRowsHtml({
     const capPos = getCapacityStopPos(curSizeNum);
     const capRatio = capPos / Math.max(1, ST_CAPACITY_STOPS.length - 1);
     const capEquiv = formatCapacityEquiv();
-    const sectorIdx = getStopIndex(ST_SECTOR_STOPS, f.sectorFormat);
-    const sectorStop = ST_SECTOR_STOPS[sectorIdx];
-    const blockIdx = getStopIndex(ST_BLOCK_STOPS, f.blockSize);
-    const blockStop = ST_BLOCK_STOPS[blockIdx];
     const advOpen = Boolean(f.showAdvancedDiskOptions);
     const savePathState = inspectNewDiskPathState(f, { items, isLive });
     const capNoticeState = inspectNewDiskCapState(f);
@@ -185,44 +243,8 @@ function renderStorageAddBodyRowsHtml({
               ${advOpen
                   ? `
                     <div class="st-adv-slider-grid">
-                      <div class="st-adv-slider-col">
-                        <div class="energy-card-head">
-                          ${renderSettingLabelHtml(
-                            t('物理扇区格式'),
-                            t('逻辑扇区为来宾寻址单位，物理扇区为底层写入对齐单位：\n默认：不指定扇区参数，采用创建器默认配置。\n512n：逻辑 512 B / 物理 512 B\n512e：逻辑 512 B / 物理 4096 B\n4Kn：逻辑 4096 B / 物理 4096 B')
-                          )}
-                          <div class="energy-val-inline">
-                            <span class="energy-num-input compact-num is-readonly" id="stSectorValText">${escapeDeviceHtml(sectorStop.label)}</span>
-                          </div>
-                        </div>
-                        ${renderEnergySliderTrackHtml({
-                          id: 'stSectorSlider',
-                          max: ST_SECTOR_STOPS.length - 1,
-                          value: sectorIdx,
-                          ratio: sectorIdx / Math.max(1, ST_SECTOR_STOPS.length - 1),
-                          tooltipText: sectorStop.tip,
-                          tooltipId: 'stSectorTooltip'
-                        })}
-                      </div>
-                      <div class="st-adv-slider-col">
-                        <div class="energy-card-head">
-                          ${renderSettingLabelHtml(
-                            t('虚拟块大小'),
-                            t('.vhdx 块分配表（BAT）单个有效载荷块大小：\n默认：不指定块大小参数，采用创建器默认配置。\n块越小，稀疏分配粒度越细。块越大，元数据开销越低。')
-                          )}
-                          <div class="energy-val-inline">
-                            <span class="energy-num-input compact-num is-readonly" id="stBlockNumText">${escapeDeviceHtml(blockStop.num)}</span>
-                            <span class="energy-num-unit" id="stBlockUnitText" style="${blockStop.unit ? '' : 'display:none;'}">${escapeDeviceHtml(blockStop.unit)}</span>
-                          </div>
-                        </div>
-                        ${renderEnergySliderTrackHtml({
-                          id: 'stBlockSlider',
-                          max: ST_BLOCK_STOPS.length - 1,
-                          value: blockIdx,
-                          ratio: blockIdx / Math.max(1, ST_BLOCK_STOPS.length - 1),
-                          tooltipText: blockStop.tip,
-                          tooltipId: 'stBlockTooltip'
-                        })}
+                      <div class="st-adv-slider-col" id="stSectorColumn">${renderSectorOptions(f, renderSettingLabelHtml)}</div>
+                      <div class="st-adv-slider-col" id="stBlockColumn">${renderBlockOptions(f, renderSettingLabelHtml)}
                       </div>
                     </div>
                   `
@@ -279,7 +301,7 @@ function renderStorageAddBodyRowsHtml({
 
   const diskPickerHtml =
     sortedPhysicalDisks.length === 0
-      ? `<div class="st-phys-empty" style="font-size:13px;color:var(--TextFillColorSecondaryBrush);opacity:0.65;padding:4px 0;">${t('未检测到宿主机物理磁盘')}</div>`
+      ? `<div class="st-phys-empty" style="font-size:13px;color:var(--TextFillColorSecondaryBrush);opacity:0.65;padding:4px 0;">${t('未找到可用物理磁盘')}</div>`
       : sortedPhysicalDisks.map((d) => {
           const alreadyAddedHere = attachedDiskNums.has(d.number) || Boolean(d.ownerVmId && vm?.id && String(d.ownerVmId).toLowerCase() === String(vm.id).toLowerCase());
           const assignedElsewhere = !alreadyAddedHere && Boolean(d.ownerVmId);
@@ -334,7 +356,7 @@ function renderStorageAddBodyRowsHtml({
         </div>
       `
       : safeOpticalDrives.length === 0
-        ? `<div class="st-phys-empty" style="font-size:13px;color:var(--TextFillColorSecondaryBrush);opacity:0.65;padding:4px 0;">${t('未检测到宿主机物理光驱')}</div>`
+        ? `<div class="st-phys-empty" style="font-size:13px;color:var(--TextFillColorSecondaryBrush);opacity:0.65;padding:4px 0;">${t('未找到可用物理光驱')}</div>`
         : sortPickerByAvailability(safeOpticalDrives, (o) => {
             const added = isOpticalAttached(o);
             const assignedElsewhere = !added && Boolean(o.ownerVmId && vm?.id && String(o.ownerVmId).toLowerCase() !== String(vm.id).toLowerCase());
@@ -486,7 +508,7 @@ function renderSlotCardHtml({ f, slotMeta, activeSlot, generation, running, batc
   const autoSlotHelp = t('开启后自动分配可用控制器与位置，关闭后可手动指定控制器、编号和插槽位置');
 
   return `
-    <div class="winui-card" style="margin-bottom:0;">
+    <div class="winui-card" id="stAddSlotCard" style="margin-bottom:0;">
       <div class="winui-card-row">
         ${
           typeof renderSettingLabelHtml === 'function'

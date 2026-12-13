@@ -174,7 +174,8 @@ public sealed partial class VmDashboardView
                     Color frameBorder = highContrast
                         ? accent
                         : Color.FromArgb(0x4D, headerFg.R, headerFg.G, headerFg.B);
-                    Color selectedStroke = highContrast ? accent : headerFg;
+                    Color selectedStroke = highContrast ? accent
+                        : headerFg == Colors.Black ? ThemeHelper.Mix(headerFg, headerBg, .40) : headerFg;
                     Color selectedFill = highContrast
                         ? accentFill
                         : Color.FromArgb(0x33, headerFg.R, headerFg.G, headerFg.B);
@@ -262,15 +263,15 @@ public sealed partial class VmDashboardView
         {
             string diskKey = key["disk:".Length..];
             var entry = diskEntries.FirstOrDefault(d => string.Equals(d.Key, diskKey, StringComparison.OrdinalIgnoreCase));
-            DiskDetailContent.Children.Clear();
-            if (entry != null) DiskDetailContent.Children.Add(entry.Details);
+            if (!ReferenceEquals(DiskDetailContent.Child, entry?.Details))
+                DiskDetailContent.Child = entry?.Details;
         }
         else if (key.StartsWith("net:", StringComparison.Ordinal))
         {
             string netKey = key["net:".Length..];
             var entry = networkEntries.FirstOrDefault(n => string.Equals(n.Key, netKey, StringComparison.OrdinalIgnoreCase));
-            NetworkDetailContent.Children.Clear();
-            if (entry != null) NetworkDetailContent.Children.Add(entry.Details);
+            if (!ReferenceEquals(NetworkDetailContent.Child, entry?.Details))
+                NetworkDetailContent.Child = entry?.Details;
         }
         else if (key.StartsWith("gpu:", StringComparison.Ordinal))
         {

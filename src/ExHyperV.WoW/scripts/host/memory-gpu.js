@@ -16,6 +16,7 @@ import {
   toSelectionSet
 } from './state.js';
 import { formatStoragePairReading, formatStorageSizeGb } from './storage.js';
+import { demoGpuEngines, engineButton } from './gpu-engine-picker.js';
 
 // ============================================================================
 // Host Memory Object Model (Step 1: Pure Object Ownership without Diagrams)
@@ -1042,7 +1043,8 @@ export function buildHostGpuBreakdown(deviceKind = 'gpu') {
       };
     });
 
-    const totalPct = Math.max(...engines.map((e) => e.total), 0);
+    const picker = isNpu ? null : demoGpuEngines(gpu, engines, hostState.gpuEngineSlots[gpuIdx]);
+    const totalPct = picker?.peak ?? Math.max(...engines.map((e) => e.total), 0);
     const totalWeight = consumers.reduce((s, c) => s + (c.peakPct || 0), 0) || 1;
     const shareBar = consumers.map((c) => ({
       key: c.key,
@@ -1114,7 +1116,8 @@ export function buildHostGpuBreakdown(deviceKind = 'gpu') {
       totalPct,
       attributable: true,
       consumers,
-      engines,
+      engines: picker?.engines ?? engines,
+      engineMenu: picker?.menu,
       shareBar,
       vramCard
     };
@@ -1229,7 +1232,7 @@ export function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
   const isMultiGpu = gpuData.cards.length > 1;
 
   const isNpuView = gpuData.deviceKind === 'npu';
-  const emptyTitle = isNpuView ? t('未检测到物理 NPU') : t('未检测到物理 GPU');
+  const emptyTitle = isNpuView ? t('未找到可用 NPU') : t('未找到可用 GPU');
 
   const sectionsHtml = gpuData.cards.length === 0
     ? `
@@ -1302,6 +1305,7 @@ export function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
           'host-cpu-bar-tile',
           'host-gpu-eng-card',
           'host-gpu-bar-card',
+          isNpuView ? '' : 'is-readout',
           'host-gpu-vram-tile',
           isVramDim ? 'is-dimmed' : '',
           isVramHi ? 'is-highlighted' : '',
@@ -1321,8 +1325,8 @@ export function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
       })();
 
       const tilesHtml = card.engines
-        .map((eng) => {
-          const engFullKey = `${card.gpuIdx}:${eng.id}`;
+        .map((eng, slot) => {
+          const engFullKey = `${card.gpuIdx}:${slot}:${eng.id}`;
           const isCardSelected = activeEngKey === engFullKey;
           const matchedSlices = focusSet && card.attributable ? eng.slices.filter((s) => focusSet.has(s.key) && s.val > 0) : [];
           const matchedPct = Math.min(100, matchedSlices.reduce((sum, s) => sum + (s.val || 0), 0));
@@ -1364,6 +1368,7 @@ export function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
             'host-cpu-bar-tile',
             'host-gpu-eng-card',
             'host-gpu-bar-card',
+            isNpuView ? '' : 'is-readout',
             card.engines.length === 1 ? 'host-gpu-full-tile' : '',
             isTileDimmed ? 'is-dimmed' : '',
             isTileHighlighted ? 'is-highlighted' : '',
@@ -1376,9 +1381,7 @@ export function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
           return `
             <div class="${cls}" data-gpu-eng-card="${esc(engFullKey)}" data-gpu-tip="${esc(tipJson)}" style="--led-color:${matchedSlices[0]?.color || getHostColor()};">
               <div class="host-led-tile-head">
-                <span class="host-led-lp-wrap">
-                  <span class="host-led-lp">${esc(eng.label)}</span>
-                </span>
+                ${card.engineMenu ? engineButton(eng.label, slot) : `<span class="host-led-lp-wrap"><span class="host-led-lp">${esc(eng.label)}</span></span>`}
                 <span class="host-led-pct">${pctText}</span>
               </div>
               ${barHtml}
@@ -1388,7 +1391,8 @@ export function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
         .join('');
 
       return `
-        <section class="host-gpu-section ${sectionDimmed ? 'is-dimmed' : ''}" data-gpu-section="${card.gpuIdx}">
+        <section class="host-gpu-section ${sectionDimmed ? 'is-dimmed' : ''}" data-gpu-section="${card.gpuIdx}"
+          ${card.engineMenu ? `data-engine-menu="${esc(JSON.stringify(card.engineMenu))}"` : ''}>
           ${renderHostGpuHeaderHtml(card, isMultiGpu)}
           <div class="host-gpu-bar-grid">${vramTileHtml}${tilesHtml}</div>
         </section>

@@ -1,6 +1,7 @@
 import { escapeDeviceHtml, formatStorageFileName } from './shared.js';
 import {
   deriveMatrixFromState,
+  findAttachedParent,
   formatStorageBytesBinary,
   formatStorageFromGiBBinary,
   getStorageAddExistingDiskPath,
@@ -377,15 +378,16 @@ export function isAddStorageConfirmDisabled({
     const raw = String((isDisk ? getStorageAddExistingDiskPath(f) : f.isoPath) || '').trim();
     if (isDisk) {
       if (!raw) return true;
-      return inspectExistingPathState(f, effectiveDriveType)?.severity === 'error';
+      return inspectExistingPathState(f, effectiveDriveType, items)?.severity === 'error';
     }
     if (!raw) return false;
-    return inspectExistingPathState(f, effectiveDriveType)?.severity === 'error';
+    return inspectExistingPathState(f, effectiveDriveType, items)?.severity === 'error';
   }
   if (intent === 'new-disk') {
     const rawNew = getStorageAddNewDiskPath(f).trim();
     if (!rawNew || inspectNewDiskPathState(f, { items, isLive })?.severity === 'error') return true;
     if (f.vhdType === 'Differencing') {
+      if (findAttachedParent(f, items)) return true;
       return inspectParentDiskState(f, { isLive, liveChain: liveCreateParentChain }).severity !== 'success';
     }
     return Boolean(inspectNewDiskCapState(f));

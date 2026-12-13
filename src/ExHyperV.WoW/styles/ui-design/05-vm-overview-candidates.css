@@ -1066,7 +1066,7 @@
   justify-content: center;
 }
 .tmw-item.accent-mode.selected .tmw-thumb {
-  --spark-stroke: var(--VmHeaderForegroundBrush);
+  --spark-stroke: var(--selected-spark-stroke, var(--VmHeaderForegroundBrush));
   --spark-fill: color-mix(in srgb, var(--VmHeaderForegroundBrush) 20%, transparent);
   background: color-mix(in srgb, var(--VmHeaderForegroundBrush) 10%, transparent);
   border-color: color-mix(in srgb, var(--VmHeaderForegroundBrush) 30%, transparent);

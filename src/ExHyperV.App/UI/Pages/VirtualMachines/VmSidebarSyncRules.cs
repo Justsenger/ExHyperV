@@ -2,6 +2,14 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines;
 
 internal static class VmSidebarSyncRules
 {
+    public static bool MatchesSearch(string name, Guid id, string filter)
+    {
+        // Preserve the editable text so spaces inside a name can still be typed.
+        string query = filter.Trim();
+        return query.Length == 0 || name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            || id.ToString().Contains(query, StringComparison.OrdinalIgnoreCase);
+    }
+
     public static void ReconcileOrderedCollection<T>(IList<T> target, IReadOnlyList<T> desired, Action<int, int> moveAction)
     {
         for (int index = 0; index < desired.Count; index++)

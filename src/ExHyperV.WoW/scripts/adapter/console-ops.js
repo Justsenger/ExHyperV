@@ -1,6 +1,18 @@
 import { t } from '../i18n.js';
 import { pickField } from '../server-client.js';
 
+/** @param {import('../../types/contracts.js').ConsoleBackendDirectory['backends'][number] | undefined} entry */
+export function externalSessionReason(entry) {
+  const ext = entry?.extension;
+  const host = ext?.host?.rawCode;
+  if (host === 4) return t('需要先安装扩展');
+  if (host === 5) return t('极致会话扩展版本不兼容');
+  if (host === 3 || ext?.authorization?.rawCode === 3) return t('当前账户没有观看此虚拟机的权限');
+  if (host !== 6 || ext?.authorization?.rawCode !== 6) return t('极致会话暂时不可用');
+  if (ext.guest?.rawCode !== 6 || ext.transport?.rawCode !== 6) return t('虚拟机未就绪或不支持');
+  return entry?.rights?.includes('Watch') ? '' : t('当前账户没有观看此虚拟机的权限');
+}
+
 /**
  * @param {Pick<ReturnType<typeof import('../server-client.js').createServerClient>, 'serverInfo' | 'consoleBackends' | 'issueWsTicket'>} client
  * @param {string} vmId

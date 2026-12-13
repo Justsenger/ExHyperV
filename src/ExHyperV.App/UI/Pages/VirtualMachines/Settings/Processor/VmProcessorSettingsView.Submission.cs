@@ -116,7 +116,7 @@ public sealed partial class VmProcessorSettingsView
 
     private async Task<bool> ApplyAsync(params SettingFieldEditor[] submitted)
     {
-        if (snapshot == null || host == null) return false;
+        if (snapshot == null || host == null || submitted.Any(f => f.InvalidNumber)) return false;
         var proposed = snapshot.Clone();
         var changed = new List<string>();
         foreach (var field in submitted)

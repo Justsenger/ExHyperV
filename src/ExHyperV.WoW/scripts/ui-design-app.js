@@ -1,5 +1,7 @@
 import { createExtensions } from './app/extensions.js';
 import { createAppSettings } from './app/app-settings.js';
+import { externalSessionReason } from './adapter/console-ops.js';
+import { APP_VM_ROOT, VM_PATH_PRESETS, resolveVmRoot } from './vm-storage-defaults.js';
 import { createShellSync } from './app/shell-sync.js';
 import { createVmAddRunner } from './app/vm-add-runner.js';
 import { createVmAddView } from './app/vm-add-view.js';
@@ -17,6 +19,7 @@ import {
   bindNoticeDetailsModal,
   closeNoticeDetailsModal,
   formatNoticePayload,
+  scheduleNoticeDismiss,
   openNoticeDetailsModal,
   setLastNoticeFullText
 } from './notice-modal.js';
@@ -402,16 +405,23 @@ export function initUiDesignWorkbench() {
 
   let serverAdapter = null;
 
-  const UNIFIED_VM_PATH_KEY = 'exhyperv.unifiedVmPath';
+  async function checkExternalSession(vmId) {
+    if (!serverAdapter.isLive) return '';
+    const client = serverAdapter.client;
+    const origin = client.baseUrl;
+    const info = client.serverInfo;
+    if (info.authenticationMode === 'loopback' || !info.consoleProtocolVersions?.includes(2)) return t('极致会话暂时不可用');
+    const directory = await client.consoleBackends(vmId);
+    if (!serverAdapter.isLive || origin !== client.baseUrl) return t('极致会话暂时不可用');
+    return externalSessionReason(directory.backends.find(item => item.backendId === (info.extensionBackends?.[0] || 'External')));
+  }
 
-  const UNIFIED_VM_PATH_FALLBACKS = ['C:\\Hyper-V', 'D:\\Hyper-V', 'E:\\Hyper-V'];
+  const UNIFIED_VM_PATH_KEY = 'exhyperv.unifiedVmPath';
 
   function resolveAppDefaultVmPath() {
     if (serverAdapter?.isLive) {
-      const snapPath = serverAdapter.state?.liveHostSnapshot?.saved?.defaultVmPath;
-      if (snapPath) return snapPath;
-      const optPath = state?.vmAddLiveOptions?.defaultVmPath;
-      if (optPath) return optPath;
+      const paths = state.vmAddLiveOptions?.defaultVmPath ? state.vmAddLiveOptions : serverAdapter.state?.liveHostSnapshot?.saved;
+      return paths ? resolveVmRoot(paths) : '';
     }
     const fromHost = hostMod?.getHostDefaultVmPath?.();
     if (fromHost) return fromHost;
@@ -421,7 +431,7 @@ export function initUiDesignWorkbench() {
     } catch {
       // Ignore storage access failures in restricted environments.
     }
-    return UNIFIED_VM_PATH_FALLBACKS[0];
+    return APP_VM_ROOT;
   }
 
   function getRecommendedSecureBootTemplate(osName) {
@@ -504,7 +514,11 @@ export function initUiDesignWorkbench() {
     winEl.style.setProperty('--VmAccentBrush', effectiveAccent);
     if (state.useThemeAccentForHeader) {
       winEl.style.setProperty('--VmHeaderCheckedBrush', state.accentHex);
-      winEl.style.setProperty('--VmHeaderForegroundBrush', getContrastOnColor(state.accentHex));
+      const headerForeground = getContrastOnColor(state.accentHex);
+      winEl.style.setProperty('--VmHeaderForegroundBrush', headerForeground);
+      winEl.style.setProperty('--selected-spark-stroke', headerForeground === '#000000'
+        ? 'color-mix(in srgb, var(--VmHeaderCheckedBrush) 40%, black)'
+        : headerForeground);
     } else {
       winEl.style.setProperty('--VmHeaderCheckedBrush', isLight ? '#E9E9E9' : '#393939');
       winEl.style.setProperty('--VmHeaderForegroundBrush', isLight ? '#000000' : '#FFFFFF');
@@ -540,43 +554,21 @@ export function initUiDesignWorkbench() {
 
   let noticeTimer = null;
 
-  let inlineNoticeTimer = null;
-
   function showNotice(message, severity = 'success', options = null) {
-    const toast = document.getElementById('vmSuccessToast');
-    const toastTxt = document.getElementById('vmSuccessToastText');
     const banner = document.getElementById('vmNoticeBanner');
     const bannerTxt = document.getElementById('vmNoticeBannerText');
     const bannerIcon = document.getElementById('vmNoticeBannerIcon');
     const detailsBtn = document.getElementById('vmNoticeDetailsBtn');
-    const mode = state.noticeMode || 'toast';
 
     if (noticeTimer) {
       clearTimeout(noticeTimer);
       noticeTimer = null;
     }
-    if (inlineNoticeTimer) {
-      clearTimeout(inlineNoticeTimer);
-      inlineNoticeTimer = null;
-    }
 
     const fallbackText = options && typeof options === 'object' && options.fallback ? String(options.fallback) : t('操作失败');
     const formatted = formatNoticePayload(message, fallbackText);
     const hasAction = Boolean(options && typeof options === 'object' && options.actionLabel && typeof options.onAction === 'function');
-    const useToast = severity === 'success' && mode !== 'banner' && !hasAction;
-    if (useToast && toast && toastTxt) {
-      if (banner) banner.hidden = true;
-      closeNoticeDetailsModal();
-      toastTxt.textContent = formatted.summary;
-      toast.hidden = false;
-      noticeTimer = setTimeout(() => {
-        toast.hidden = true;
-      }, 2600);
-      if (typeof noticeTimer?.unref === 'function') noticeTimer.unref();
-      return;
-    }
-
-    if (toast) toast.hidden = true;
+    closeNoticeDetailsModal();
     if (!banner || !bannerTxt) return;
     banner.classList.remove('is-success', 'is-warning', 'is-info', 'is-error');
     banner.classList.add(`is-${severity}`);
@@ -612,14 +604,10 @@ export function initUiDesignWorkbench() {
     }
 
     banner.hidden = false;
-    if (detailsBtn) {
-      detailsBtn.hidden = !explicitOverflow;
-      requestAnimationFrame(() => {
-        if (!banner.hidden) {
-          detailsBtn.hidden = !(explicitOverflow || bannerTxt.scrollWidth > bannerTxt.clientWidth + 1);
-        }
-      });
-    }
+    noticeTimer = scheduleNoticeDismiss(banner, severity, explicitOverflow, hasAction, () => {
+      banner.hidden = true;
+      noticeTimer = null;
+    });
   }
 
   function escapeHtmlText(text = '') {
@@ -679,6 +667,7 @@ export function initUiDesignWorkbench() {
   }
 
   function switchNavigationTarget(target) {
+    const enteringHost = target === 'host' && state.navTarget !== 'host';
     if (target !== 'settings') appCtx.extensions?.leave();
     state.navTarget = target;
     document.querySelectorAll('[data-nav-target]').forEach((item) => {
@@ -713,7 +702,7 @@ export function initUiDesignWorkbench() {
     }
     if (target === 'host') {
       if (hostMod) {
-        hostMod.renderHostPage();
+        hostMod.renderHostPage({ enteringHost });
       } else {
         loadHostMod().then((mod) => {
           if (state.navTarget === 'host') mod.renderHostPage();
@@ -932,7 +921,7 @@ export function initUiDesignWorkbench() {
   Object.assign(appCtx, {
     DEFAULT_HOST_OVERVIEW_CANDIDATE,
     EMPTY_LIVE_VM,
-    UNIFIED_VM_PATH_FALLBACKS,
+    UNIFIED_VM_PATH_FALLBACKS: VM_PATH_PRESETS,
     applyAccentVariables,
     demoSnapshots,
     emitConsoleSync,
@@ -1065,6 +1054,8 @@ export function initUiDesignWorkbench() {
 
   document.getElementById('vmNoticeCloseBtn')?.addEventListener('click', () => {
     const banner = document.getElementById('vmNoticeBanner');
+    clearTimeout(noticeTimer);
+    noticeTimer = null;
     if (banner) banner.hidden = true;
     closeNoticeModal();
   });
@@ -1088,13 +1079,18 @@ export function initUiDesignWorkbench() {
   window.addEventListener('exhyperv:wow-message', (event) => {
     const msg = (/** @type {CustomEvent} */ (event)).detail;
     if (!msg || typeof msg !== 'object') return;
-    if (msg.channel === 'exhyperv:console-need-ticket' && msg.from !== 'host') return;
+    if ((msg.channel === 'exhyperv:console-need-ticket' || msg.channel === 'exhyperv:console-check') && msg.from !== 'host') return;
     if (msg.channel === 'exhyperv:host-candidate') {
       appCtx.applyHostCandidatePayload(msg.payload);
     } else if (msg.channel === 'exhyperv:gpu-candidate') {
       appCtx.applyGpuCandidateData(msg.payload);
     } else if (msg.channel === 'exhyperv:console-power') {
       void handleConsolePowerMessage(msg, { activeVms, appCtx, serverAdapter, executePowerCommand, updateDemoVmPower, renderActiveWorkspace });
+    } else if (msg.channel === 'exhyperv:console-check' && typeof msg.payload?.vmId === 'string') {
+      const { cid, requestId, vmId } = msg.payload;
+      const reply = reason => appCtx.emitHostAppEvent('exhyperv:console-check-reply', { cid, requestId, reason });
+      if (!serverAdapter.isLive || !activeVms.some(vm => vm.id === vmId)) reply(t('极致会话暂时不可用'));
+      else void checkExternalSession(vmId).then(reply, () => reply(t('极致会话暂时不可用')));
     } else if (msg.channel === 'exhyperv:console-need-ticket' && msg.payload && typeof msg.payload === 'object') {
       if (serverAdapter.isLive) {
         serverAdapter

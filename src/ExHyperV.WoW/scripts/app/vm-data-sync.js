@@ -569,8 +569,8 @@ export function createVmDataSync(appCtx) {
       const pr = detail.procRaw;
       const computeObj = {
         Count: Number(pr.Count ?? vm.cores ?? 4),
-        Reservation: Math.round(Number(pr.Reservation ?? 0) / 1000),
-        Limit: Math.min(100, Math.round(Number(pr.Limit ?? 100000) / 1000)),
+        Reservation: Number(pr.Reservation ?? 0) / 1000,
+        Limit: Math.min(100, Number(pr.Limit ?? 100000) / 1000),
         RelativeWeight: Number(pr.RelativeWeight ?? 100)
       };
       appCtx.state.computeByVm[vm.id] = { saved: { ...computeObj }, draft: { ...computeObj } };
@@ -931,8 +931,8 @@ export function createVmDataSync(appCtx) {
       const pr = detail.procRaw;
       const computeObj = {
         Count: Number(pr.Count ?? vm?.cores ?? 1),
-        Reservation: Math.round(Number(pr.Reservation ?? 0) / 1000),
-        Limit: Math.min(100, Math.round(Number(pr.Limit ?? 100000) / 1000)),
+        Reservation: Number(pr.Reservation ?? 0) / 1000,
+        Limit: Math.min(100, Number(pr.Limit ?? 100000) / 1000),
         RelativeWeight: Number(pr.RelativeWeight ?? 100)
       };
       const curComp = appCtx.state.computeByVm[vmId];
@@ -957,7 +957,7 @@ export function createVmDataSync(appCtx) {
           if (f.kind === 'toggle') {
             nextVal = Boolean(rawVal);
           } else if (f.id === 'Reservation' || f.id === 'Limit') {
-            nextVal = rawVal == null ? '' : String(Math.min(100, Math.round(Number(rawVal) / 1000)));
+            nextVal = rawVal == null ? '' : String(Math.min(100, Number(rawVal) / 1000));
           } else {
             nextVal = rawVal == null ? '' : String(rawVal);
           }
@@ -1154,6 +1154,7 @@ export function createVmDataSync(appCtx) {
         }
       });
     }
+    syncTelemetryTarget();
     if (appCtx.serverAdapter.isLive && appCtx.state.selectedVmId) {
       applyVmDetailToState(appCtx.state.selectedVmId);
       const curVm = getVm();
@@ -1178,7 +1179,6 @@ export function createVmDataSync(appCtx) {
     if (appCtx.state.navTarget === 'vm' && !editingCheckpointUi && !skipSettingsRebuild) {
       renderWorkspacePreservingScroll();
     }
-    syncTelemetryTarget();
   }
 
   Object.assign(appCtx, {
@@ -1226,6 +1226,14 @@ export function createVmDataSync(appCtx) {
       },
       onVmsUpdated: (vms) => {
         applyLiveVmListToUi(vms);
+      },
+      onVmOverviewUpdated: (vm) => {
+        requestAnimationFrame(() => {
+          if (!appCtx.serverAdapter.isLive || appCtx.state.navTarget !== 'vm' ||
+              appCtx.state.activeTabKey !== 'overview' || getVm() !== vm || getVmDetail(vm.id)) return;
+          appCtx.state.gpuAssignmentsByVm[vm.id] = vm.gpus || [];
+          renderWorkspacePreservingScroll();
+        });
       },
       onVmDetailsUpdated: (vmId, detail) => {
         const wasUnHydrated = appCtx.state._hydratedVmId !== vmId;

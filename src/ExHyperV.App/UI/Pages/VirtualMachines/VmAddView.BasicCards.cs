@@ -10,6 +10,18 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines;
 
 public sealed partial class VmAddView
 {
+    private readonly HashSet<SettingsEnergySlider> invalidAmounts = [];
+    private Button? configurationNext;
+
+    private void SetAmountValidity(SettingsEnergySlider slider, bool valid)
+    {
+        bool changed = valid ? invalidAmounts.Remove(slider) : invalidAmounts.Add(slider);
+        if (!changed || step != 2) return;
+        if (configurationNext != null) configurationNext.IsEnabled = !loadingOptions && invalidAmounts.Count == 0;
+        if (invalidAmounts.Count > 0) Warn(T("Slider_InvalidInteger"));
+        else notice.Hide();
+    }
+
     private Grid BuildBasicCards()
     {
         ConfigureOsPicker();
@@ -75,7 +87,7 @@ public sealed partial class VmAddView
 
     private Border Energy(string key, SettingsEnergySlider slider, string unitKey)
     {
-        string unit = T(unitKey);
+        string unit = slider == disk ? "GiB" : T(unitKey);
         slider.CustomHintFormatter = value => L10n.Format("Wizard_Amount", value, unit);
         AutomationProperties.SetName(slider, T(key));
         var number = new TextBox
@@ -85,21 +97,31 @@ public sealed partial class VmAddView
             Background = BrushFor("SubtleFillColorTransparentBrush")
         };
         AutomationProperties.SetName(number, L10n.Format("Wizard_Amount", T(key), unit));
-        number.BeforeTextChanging += (_, e) => e.Cancel = e.NewText.Any(c => !char.IsAsciiDigit(c));
+        bool syncing = false;
         number.TextChanged += (_, _) =>
         {
-            if (int.TryParse(number.Text, out int value)) slider.Value = value;
+            if (syncing) return;
+            number.Width = Math.Max(26, number.Text.Length * 13 + 10);
+            bool valid = int.TryParse(number.Text, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out int value) && slider.InRange(value);
+            SetAmountValidity(slider, valid);
+            if (!valid) return;
+            if (slider == memory && !populating) memoryEdited = true;
+            slider.Value = value;
         };
         void ReadSlider()
         {
-            number.Text = slider.Value.ToString();
+            syncing = true;
+            try { number.Text = slider.Value.ToString(); }
+            finally { syncing = false; }
             number.Width = Math.Max(26, number.Text.Length * 13 + 10);
+            SetAmountValidity(slider, true);
         }
         number.GotFocus += (_, _) => number.SelectAll();
-        number.LostFocus += (_, _) => ReadSlider();
+        number.LostFocus += (_, _) => { if (!invalidAmounts.Contains(slider)) ReadSlider(); };
         number.KeyDown += (_, e) =>
         {
-            if (e.Key == VirtualKey.Enter) { ReadSlider(); slider.Focus(FocusState.Keyboard); e.Handled = true; }
+            if (e.Key == VirtualKey.Enter) { slider.Focus(FocusState.Keyboard); e.Handled = true; }
         };
         slider.ValueChanged += _ => ReadSlider();
         var unitLabel = Label(unit, 14);
@@ -119,8 +141,8 @@ public sealed partial class VmAddView
         header.Children.Add(badge);
         void Refresh()
         {
-            if (number.FocusState == FocusState.Unfocused) ReadSlider();
             bool readOnly = slider == disk && DiskMode != 0;
+            if (readOnly || (number.FocusState == FocusState.Unfocused && !invalidAmounts.Contains(slider))) ReadSlider();
             badge.Visibility = Show(readOnly);
             amount.Visibility = Show(!readOnly);
             if (readOnly) tag.Text = T(HasDisk ? "Wizard_ExistingDisk" : "Wizard_EmptyDisk");

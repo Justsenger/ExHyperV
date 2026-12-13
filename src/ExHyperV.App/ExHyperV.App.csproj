@@ -67,6 +67,26 @@
     <None Remove="Assets\Fonts\*.ttf;Assets\Fonts\*-LICENSE.txt" />
     <Content Include="Assets\Fonts\*.ttf;Assets\Fonts\*-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- Use the Windows inbox framework so the sign-in launcher also works with NativeAOT releases. -->
+  <PropertyGroup>
+    <StartupLauncherDir>$(BaseIntermediateOutputPath)$(Platform)\$(Configuration)\Startup\</StartupLauncherDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="$(StartupLauncherDir)ExHyperV.Startup.exe" Link="ExHyperV.Startup.exe"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="BuildStartupLauncher" BeforeTargets="PrepareForBuild"
+          Inputs="..\ExHyperV.Startup\Program.cs;Assets\AppIcon.ico;$(MSBuildProjectFullPath)"
+          Outputs="$(StartupLauncherDir)ExHyperV.Startup.exe">
+    <MakeDir Directories="$(StartupLauncherDir)" />
+    <PropertyGroup>
+      <_StartupFramework>$(SystemRoot)\Microsoft.NET\Framework\v4.0.30319</_StartupFramework>
+    </PropertyGroup>
+    <Csc Sources="..\ExHyperV.Startup\Program.cs" OutputAssembly="$(StartupLauncherDir)ExHyperV.Startup.exe"
+         TargetType="winexe" Platform="anycpu" Win32Icon="Assets\AppIcon.ico"
+         NoStandardLib="true" NoConfig="true" Deterministic="true" Optimize="true"
+         References="$(_StartupFramework)\mscorlib.dll;$(_StartupFramework)\System.dll" />
+  </Target>
   <Target Name="ExcludeNotificationProjections" AfterTargets="ResolvePackageAssets">
     <ItemGroup>
       <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)"

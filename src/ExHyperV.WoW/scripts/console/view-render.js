@@ -1,3 +1,4 @@
+import { openNoticeDetailsModal, scheduleNoticeDismiss } from '../notice-modal.js';
 import {
   computeExactSurfaceCssDimensions,
   computeNormalizedCursorMetrics,
@@ -139,16 +140,23 @@ export function createViewRender(context) {
     updateFpsBadgeText(session, showLiveCanvas);
   }
 
-  function showToast(text) {
+  function showToast(text, severity = 'info') {
     if (!toastEl || !toastTextEl || !text) return;
-    toastEl.classList.remove('is-success', 'is-warning', 'is-error');
+    clearTimeout(runtime.toastTimer);
+    const icons = { info: '\uE946', success: '\uE73E', warning: '\uF13C', error: '\uE711' };
+    toastEl.classList.remove('is-info', 'is-success', 'is-warning', 'is-error');
+    toastEl.classList.add('is-' + severity);
+    toastEl.querySelector('.winui-floating-banner-badge .fi').textContent = icons[severity];
     toastTextEl.textContent = text;
     toastEl.hidden = false;
-    if (runtime.toastTimer) clearTimeout(runtime.toastTimer);
-    runtime.toastTimer = setTimeout(() => {
+    const close = () => {
+      clearTimeout(runtime.toastTimer);
       runtime.toastTimer = null;
       toastEl.hidden = true;
-    }, 3000);
+    };
+    (/** @type {HTMLButtonElement} */ (toastEl.querySelector('.winui-floating-banner-close'))).onclick = close;
+    (/** @type {HTMLButtonElement} */ (toastEl.querySelector('.winui-floating-banner-details'))).onclick = () => openNoticeDetailsModal(text, '', win);
+    runtime.toastTimer = scheduleNoticeDismiss(toastEl, severity, text.includes('\n'), false, close);
   }
 
   function escapeHtml(text) {
@@ -173,6 +181,10 @@ export function createViewRender(context) {
       const r = dragSpacer.getBoundingClientRect();
       onDragSpacerRect({ left: Math.round(r.left), width: Math.max(0, Math.round(r.width)) });
     });
+  }
+
+  async function refreshSessionMenu() {
+    render();
   }
 
   function render() {
@@ -218,7 +230,7 @@ export function createViewRender(context) {
       const pos = session.remotePosition, shape = session.remoteShape;
       remotePointer.hidden = !(session.liveStreamActive && pos?.visible && !pos.composited && pos.coordinateSpace === 'DesktopPixels' && shape?.png && session.frameWidth);
       if (!remotePointer.hidden) {
-        const guestScale = guestDesktopScale ? context.displayScale.effectiveSessionScale(session, session.frameWidth) : 100;
+        const guestScale = context.displayScale.cursorGuestScale(session);
         const metrics = computeNormalizedCursorMetrics(
           shape.width,
           shape.height,
@@ -295,7 +307,7 @@ export function createViewRender(context) {
 
     if (resAnchor) resAnchor.hidden = false;
     let displayedRes = '';
-    if (showLiveCanvas && session.frameWidth > 0 && session.frameHeight > 0) {
+    if (showLiveCanvas && session.frameWidth > 0 && session.frameHeight > 0 && !context.displayScale.usesLocalScale(session)) {
       displayedRes = `${session.frameWidth}x${session.frameHeight}`;
     } else if (isEnhanced) {
       if (session.resolution && session.resolution !== 'auto') {
@@ -636,7 +648,7 @@ export function createViewRender(context) {
     link.download = `${session.vm.name || session.vm.id}-${stamp}.png`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
-    showToast(t('已保存控制台截图'));
+    showToast(t('已保存控制台截图'), 'success');
   }
 
   function takeScreenshot() {
@@ -655,7 +667,7 @@ export function createViewRender(context) {
         }
         if (typeof ClipboardItem !== 'undefined' && typeof navigator?.clipboard?.write === 'function') {
           void navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
-            .then(() => showToast(t('已复制到剪贴板')))
+            .then(() => showToast(t('已复制到剪贴板'), 'success'))
             .catch(() => downloadScreenshotBlob(session, blob));
           return;
         }
@@ -663,7 +675,7 @@ export function createViewRender(context) {
       }, 'image/png');
       return;
     }
-    showToast(t('已复制到剪贴板'));
+    showToast(t('已复制到剪贴板'), 'success');
   }
 
   function setFullscreen(flag, { notifyHost = true } = {}) {
@@ -684,7 +696,7 @@ export function createViewRender(context) {
   }
 
   return {
-    showToast, render, ensureRenderer, syncTheme, stopFpsTracking, escapeHtml, notifyDragSpacerRect,
+    showToast, render, refreshSessionMenu, ensureRenderer, syncTheme, stopFpsTracking, escapeHtml, notifyDragSpacerRect,
     toggleFpsOverlay, takeScreenshot, setFullscreen
   };
 }

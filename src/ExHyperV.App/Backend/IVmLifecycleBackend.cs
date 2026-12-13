@@ -7,7 +7,7 @@ internal interface IVmLifecycleBackend
 {
     Task<VmCreationResult> CreateVirtualMachineAsync(
         VmCreationParameters p,
-        System.IProgress<VmCreationProgress>? progress = null);
+        System.IProgress<VmCreationProgress>? progress, CancellationToken cancellationToken);
     string? GetCreationError(VmCreationParameters p);
     Task<BackendResult<VmCreationOptions>> GetCreationOptionsAsync();
     bool SupportsGeneration1 { get; }

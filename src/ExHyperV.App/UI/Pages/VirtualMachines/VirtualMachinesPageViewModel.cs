@@ -102,15 +102,18 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
     public VmListItem? Selected { get => selected; set => SetProperty(ref selected, value); }
     public bool IsFilterEmpty => Filter.Length == 0;
     public bool IsSearchEmpty => !string.IsNullOrWhiteSpace(Filter) && SidebarEntries.Count == 0;
+    public event Action? SearchCleared;
     public string Filter
     {
         get => filter;
         set
         {
+            bool cleared = !string.IsNullOrWhiteSpace(filter) && string.IsNullOrWhiteSpace(value);
             if (!SetProperty(ref filter, value)) return;
             OnPropertyChanged(nameof(IsFilterEmpty));
             ApplyFilter();
             OnPropertyChanged(nameof(IsSearchEmpty));
+            if (cleared) SearchCleared?.Invoke();
         }
     }
 
@@ -324,8 +327,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject, IAs
     private void ApplyFilter(int preferredFallbackIndex = -1)
     {
         var selectedId = Selected?.Id;
-        var visible = all.Where(vm => vm.Name.Contains(Filter, StringComparison.CurrentCultureIgnoreCase)
-            || vm.Id.ToString().Contains(Filter, StringComparison.OrdinalIgnoreCase))
+        var visible = all.Where(vm => VmSidebarSyncRules.MatchesSearch(vm.Name, vm.Id, Filter))
             .OrderByDescending(vm => vm.IsRunning)
             .ThenBy(vm => vm.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         VmSidebarSyncRules.ReconcileOrderedCollection(Items, visible, Items.Move);

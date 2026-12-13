@@ -1,9 +1,11 @@
 ---
+import NoticeDetails from './NoticeDetails.astro';
 import ConsoleAppLauncher from './ConsoleAppLauncher.astro';
 ---
 <ConsoleAppLauncher />
 <!-- VM Console Window View (40px single-row: Brand + VM Switcher + Drag Spacer + Stable Action Icons) -->
 <div class="vm-console-window" id="vmConsoleWindow" data-theme="dark" hidden>
+  {!Astro.props.embedded && <NoticeDetails />}
   <!-- Fullscreen Top-Docked Connection Bar (Only visible in fullscreen; right-click to customize items) -->
   <div class="console-fs-bar" id="consoleFsBar" hidden>
     <button type="button" class="console-fs-pin" id="consoleFsPinBtn" title="固定或自动隐藏工具栏" data-i18n-title="固定或自动隐藏工具栏">
@@ -216,9 +218,15 @@ import ConsoleAppLauncher from './ConsoleAppLauncher.astro';
     <!-- Top-Left FPS Overlay Badge -->
     <div class="console-fps-badge" id="consoleFpsBadge" hidden>-- FPS</div>
 
-    <!-- Toast inside console (plain text, hit-test transparent, matching ConsoleWindow.xaml:130-133) -->
-    <div class="console-toast" id="consoleToast" role="status" aria-live="polite" hidden>
-      <span id="consoleToastText"></span>
+    <div class="winui-floating-banner" id="consoleToast" role="status" aria-live="polite" hidden>
+      <span class="winui-floating-banner-badge"><span class="fi"></span></span>
+      <span class="winui-floating-banner-text" id="consoleToastText"></span>
+      <div class="winui-floating-banner-actions">
+        <button type="button" class="winui-btn winui-floating-banner-details" data-i18n="查看详情" hidden>查看详情</button>
+        <button type="button" class="winui-floating-banner-close" title="关闭" data-i18n-title="关闭">
+          <span class="fi">&#xE711;</span>
+        </button>
+      </div>
     </div>
 
     <!-- Connected Live Screen Mock -->

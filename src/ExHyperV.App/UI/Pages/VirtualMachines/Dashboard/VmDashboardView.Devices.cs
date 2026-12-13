@@ -91,12 +91,12 @@ public sealed partial class VmDashboardView
         networkEntries.Clear();
         gpuEntries.Clear();
         networkByKey.Clear();
-        DiskDetailContent.Children.Clear();
-        NetworkDetailContent.Children.Clear();
+        DiskDetailContent.Child = null;
+        NetworkDetailContent.Child = null;
         GpuKvCard.Child = null;
     }
 
-    private void ShowDevices(VmQueryRow vm)
+    private void ShowDevices(VmQueryRow vm, bool preview = false)
     {
         var storage = vm.GetCollection(VmQueryCollection.Storage);
         var network = vm.GetCollection(VmQueryCollection.NetworkAdapters);
@@ -113,8 +113,8 @@ public sealed partial class VmDashboardView
         networkRates.Clear();
         networkAddresses.Clear();
 
-        foreach (var disk in storage.Rows) AddDisk(disk);
-        foreach (var adapter in network.Rows) AddNetwork(adapter);
+        foreach (var disk in storage.Rows) AddDisk(disk, preview);
+        foreach (var adapter in network.Rows) AddNetwork(adapter, preview);
         var guestDrivers = ReadGuestGpuDriverVersions(vm);
         foreach (var item in gpu.Rows) AddGpu(item, previousGpus, guestDrivers);
 
@@ -155,7 +155,7 @@ public sealed partial class VmDashboardView
         UpdateGpuVisibility();
     }
 
-    private void AddDisk(VmQueryRow row)
+    private void AddDisk(VmQueryRow row, bool preview)
     {
         string path = Text(row, VmStorageFields.Path);
         string kind = Text(row, VmStorageFields.DiskType);
@@ -267,7 +267,7 @@ public sealed partial class VmDashboardView
             FilePath = !isPhysical && !IsMissingText(path) ? path : "",
             CapacityBytes = capacityBytes,
             FileSizeBytes = fileSizeBytes,
-            Pill = type,
+            Pill = preview ? null : type,
             ControllerSummary = slot,
             Details = details,
             Rate = rate,
@@ -283,6 +283,11 @@ public sealed partial class VmDashboardView
             entry.HeaderCapacityMeter = meter;
         }
         details.Children.Add(rate.Charts);
+        if (preview)
+        {
+            diskEntries.Add(entry);
+            return;
+        }
 
         string serial = row.Get(VmStorageFields.SerialNumber) is { HasValue: true } sn ? sn.Value ?? "" : "";
         string pathDisplay = isPhysical
@@ -331,7 +336,7 @@ public sealed partial class VmDashboardView
         diskEntries.Add(entry);
     }
 
-    private void AddNetwork(VmQueryRow row)
+    private void AddNetwork(VmQueryRow row, bool preview)
     {
         bool connected = row.Get(VmNetworkFields.IsConnected) is not { HasValue: true, Value: false };
         string switchName = row.Get(VmNetworkFields.SwitchName) is { HasValue: true } sw ? sw.Value ?? "" : "";
@@ -381,11 +386,11 @@ public sealed partial class VmDashboardView
         if (state == VmState.Running && isConnected) rate.SetUnavailable();
         networkRates[row.Key] = rate;
         details.Children.Add(rate.Charts);
-        details.Children.Add(kvCard);
+        if (!preview) details.Children.Add(kvCard);
 
         networkEntries.Add(entry);
         networkByKey[row.Key] = entry;
-        UpdateNetworkAddress(row, initial: true);
+        if (!preview) UpdateNetworkAddress(row, initial: true);
     }
 
     private static VmUsageChart[] CreateChartsForGpu(GpuDeviceKind deviceKind) => deviceKind == GpuDeviceKind.Npu

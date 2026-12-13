@@ -102,7 +102,7 @@ export function createPowerActions(context) {
             session.connState = 'stopped';
             session.liveError = err?.message || t('启动虚拟机失败');
             context.viewRender.render();
-            context.viewRender.showToast(session.liveError);
+            context.viewRender.showToast(session.liveError, 'error');
             return;
           }
         }
@@ -126,7 +126,7 @@ export function createPowerActions(context) {
             session.connState = session.vm.running ? 'disconnected' : 'stopped';
             session.liveError = err?.message || t('重启虚拟机失败');
             context.viewRender.render();
-            context.viewRender.showToast(session.liveError);
+            context.viewRender.showToast(session.liveError, 'error');
             return;
           }
         }
@@ -163,11 +163,11 @@ export function createPowerActions(context) {
               }
             } catch (forceErr) {
               if (!isCurrent()) return;
-              context.viewRender.showToast(forceErr?.message || t('电源操作失败'));
+              context.viewRender.showToast(forceErr?.message || t('电源操作失败'), 'error');
               return;
             }
           } else {
-            context.viewRender.showToast(err?.message || t('电源操作失败'));
+            context.viewRender.showToast(err?.message || t('电源操作失败'), 'error');
             return;
           }
         }
@@ -219,7 +219,7 @@ export function createPowerActions(context) {
       }
     } catch (err) {
       if (!isCurrent()) return;
-      context.viewRender.showToast(err?.message || t('启用控制台失败'));
+      context.viewRender.showToast(err?.message || t('启用控制台失败'), 'error');
       context.viewRender.render();
     } finally {
       if (isCurrent()) {

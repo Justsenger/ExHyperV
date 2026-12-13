@@ -117,6 +117,7 @@ export function createNetworkOps(context) {
     PvlanMode: 'P:ExHyperV.Models.VmNetworkAdapter.PvlanMode',
     PvlanPrimaryId: 'P:ExHyperV.Models.VmNetworkAdapter.PvlanPrimaryId',
     PvlanSecondaryId: 'P:ExHyperV.Models.VmNetworkAdapter.PvlanSecondaryId',
+    PvlanSecondaryIds: 'P:ExHyperV.Models.VmNetworkAdapter.PvlanSecondaryIds',
     MacSpoofingAllowed: 'P:ExHyperV.Models.VmNetworkAdapter.MacSpoofingAllowed',
     TeamingAllowed: 'P:ExHyperV.Models.VmNetworkAdapter.TeamingAllowed',
     DhcpGuardEnabled: 'P:ExHyperV.Models.VmNetworkAdapter.DhcpGuardEnabled',

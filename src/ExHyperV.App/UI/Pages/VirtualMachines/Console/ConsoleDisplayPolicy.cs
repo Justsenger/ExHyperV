@@ -97,6 +97,17 @@ internal static class ConsoleDisplayPolicy
         return 100u;
     }
 
+    internal static (int Width, int Height, uint Scale) GuestDisplayTarget(
+        int width, int height, uint scale, bool localScale)
+    {
+        if (!localScale || scale <= 100) return (width, height, scale);
+        // Fit the smaller frame to the same viewport. Keep even dimensions and the
+        // aspect ratio when the minimum usable desktop size limits magnification.
+        double ratio = Math.Max(100.0 / scale, Math.Max(320.0 / width, 200.0 / height));
+        var size = ClampBufferBytes((int)Math.Round(width * ratio), (int)Math.Round(height * ratio));
+        return (size.Width, size.Height, 100u);
+    }
+
     internal static (int Width, int Height) ComputeDefaultAutoSize(double rasterizationScale, (int Width, int Height) aspect)
     {
         double scale = rasterizationScale > 0 ? rasterizationScale : 1.0;

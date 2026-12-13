@@ -1,3 +1,4 @@
+import { bindSliderKeys } from './slider-keys.js';
 import { isEnglish, t, tf } from '../i18n.js';
 import { PROCESSOR_SECTIONS } from '../ui-design-data.js';
 import { getVmFieldCondition } from '../vm-conditions.js';
@@ -583,9 +584,11 @@ export function renderProcessorTopology({ sec, appCtx, host, renderProcessorSect
         applyTopoVal(Math.round(minVal + ratio * (liveMax - minVal)));
       };
 
+      bindSliderKeys(sliderEl, applyTopoVal);
       sliderEl.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || sliderEl.classList.contains('is-disabled')) return;
         e.preventDefault();
+        sliderEl.focus({ preventScroll: true });
         sliderEl.classList.add('is-dragging');
         sliderEl.setPointerCapture(e.pointerId);
         updateFromClientX(e.clientX);

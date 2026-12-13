@@ -831,8 +831,10 @@ Reload failed: {1}</value>
     <value>Add</value>
   </data>
   <data name="Pcie_EmptyPool" xml:space="preserve">
-    <value>No PCIe devices were found</value>
+    <value>No available PCIe devices found</value>
   </data>
+  <data name="Pcie_ShortClass_Audio" xml:space="preserve"><value>Audio</value></data>
+  <data name="Pcie_CheckMmio" xml:space="preserve"><value>Check MMIO</value></data>
   <data name="Pcie_PowerOff" xml:space="preserve">
     <value>Power off virtual machine</value>
   </data>
@@ -1170,6 +1172,7 @@ Reload failed: {1}</value>
   <data name="Mem_Group_Extensions" xml:space="preserve">
     <value>Extensions</value>
   </data>
+  <data name="Mem_ConfirmAlignment" xml:space="preserve"><value>Confirm these memory changes for 1 GB pages</value></data>
   <data name="Mem_Startup_Title" xml:space="preserve">
     <value>Startup memory</value>
   </data>
@@ -1410,6 +1413,7 @@ Reload failed: {1}</value>
   <data name="Mem_Link_1GbNeedsPhysical" xml:space="preserve">
     <value>1 GB huge pages require physical backing, switched backing type automatically</value>
   </data>
+  <data name="Memory_LiveMaximumDecrease" xml:space="preserve"><value>Maximum memory can only be increased while running. Shut down the VM before reducing it.</value></data>
   <data name="Mem_Cond_NeedDynRam" xml:space="preserve">
     <value>Enable Dynamic Memory first</value>
   </data>
@@ -2152,7 +2156,7 @@ Fixed tries to hold the target MHz.</value>
     <value>Default VM Location</value>
   </data>
   <data name="Host_Set_PathVm_Desc" xml:space="preserve">
-    <value>Default host folder for storing new virtual machine configuration files (.vmcx)</value>
+    <value>Configuration files and new virtual disks are stored in the same folder by default</value>
   </data>
   <data name="Host_Set_Browse" xml:space="preserve">
     <value>Select</value>
@@ -2457,7 +2461,7 @@ Page kept open so you can return after reviewing</value>
     <value>Shielded mode is only supported on Generation 2 VMs</value>
   </data>
   <data name="Serial_NoDevice" xml:space="preserve">
-    <value>No virtual serial port detected</value>
+    <value>No available virtual serial ports found</value>
   </data>
   <data name="Serial_ClearPipe" xml:space="preserve">
     <value>Disable and clear named pipe</value>
@@ -2705,6 +2709,9 @@ Page kept open so you can return after reviewing</value>
   <data name="Gpu_NotDeployed" xml:space="preserve">
     <value>Not deployed (host {0})</value>
   </data>
+  <data name="Gpu_RedeployDriver" xml:space="preserve">
+    <value>Redeploy driver</value>
+  </data>
   <data name="Gpu_UpdateDriverVersion" xml:space="preserve">
     <value>Update driver (new host version {0})</value>
   </data>
@@ -2718,10 +2725,10 @@ Page kept open so you can return after reviewing</value>
     <value>Add NPU</value>
   </data>
   <data name="Gpu_NoHostAdapters" xml:space="preserve">
-    <value>No host GPUs found</value>
+    <value>No available GPUs found</value>
   </data>
   <data name="Npu_NoHostAdapters" xml:space="preserve">
-    <value>No host NPU found</value>
+    <value>No available NPUs found</value>
   </data>
   <data name="Gpu_NoPartitionSupport" xml:space="preserve">
     <value>Partitioning unsupported</value>
@@ -2878,10 +2885,10 @@ Page kept open so you can return after reviewing</value>
     <value>{0} (currently unavailable)</value>
   </data>
   <data name="Net_NoSwitchCanCreate" xml:space="preserve">
-    <value>No virtual switches are available on this host — you can still create a disconnected network adapter</value>
+    <value>No available virtual switches found. You can still create a disconnected network adapter.</value>
   </data>
   <data name="Net_NoSwitch" xml:space="preserve">
-    <value>No virtual switches are available on this host</value>
+    <value>No available virtual switches found</value>
   </data>
   <data name="Net_ChooseSwitchHelp" xml:space="preserve">
     <value>Select a host virtual switch to connect to, or set to Disconnected</value>
@@ -3095,6 +3102,9 @@ Refresh failed: {1}</value>
   <data name="Net_PrimaryVlanHelp" xml:space="preserve">
     <value>Specify the primary VLAN ID</value>
   </data>
+  <data name="Net_SecondaryList" xml:space="preserve"><value>Secondary VLAN list</value></data>
+  <data name="Net_SecondaryListRequired" xml:space="preserve"><value>Enter the secondary VLAN list for promiscuous mode.</value></data>
+  <data name="Net_SecondaryListOverlap" xml:space="preserve"><value>The secondary VLAN list cannot include the primary VLAN ID.</value></data>
   <data name="Net_SecondaryVlanId" xml:space="preserve">
     <value>Secondary VLAN ID</value>
   </data>
@@ -3229,10 +3239,10 @@ Refresh failed: {1}</value>
     <value>No parent disk selected</value>
   </data>
   <data name="Storage_NoHostOptical" xml:space="preserve">
-    <value>No physical optical drives detected on the host</value>
+    <value>No available physical optical drives found</value>
   </data>
   <data name="Storage_NoHostDisks" xml:space="preserve">
-    <value>No physical disks detected on the host</value>
+    <value>No available physical disks found</value>
   </data>
   <data name="Storage_SelectIsoFolder" xml:space="preserve">
     <value>Select a readable source folder for the ISO</value>
@@ -3805,6 +3815,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Settings_ShowWindow" xml:space="preserve"><value>Show main window</value></data>
   <data name="Settings_TrayUnavailable" xml:space="preserve"><value>Windows could not add the notification icon. The main window is open.</value></data>
   <data name="Settings_StartupFailed" xml:space="preserve"><value>Could not update the Windows startup entry. {0}</value></data>
+  <data name="Settings_StartupConflict" xml:space="preserve"><value>Another application or copy of ExHyperV already uses this startup entry or launcher file.</value></data>
   <data name="Settings_StartupPathUnavailable" xml:space="preserve"><value>The application executable could not be found</value></data>
   <data name="Settings_AutoConsole" xml:space="preserve"><value>Open the console after starting a virtual machine</value></data>
   <data name="Settings_ConsoleSession" xml:space="preserve"><value>Default console session</value></data>
@@ -3844,6 +3855,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Console_EnhancedEnded" xml:space="preserve"><value>The enhanced session connected and then disconnected. Retry or switch to a basic session.</value></data>
   <data name="Console_EnhancedTakenOver" xml:space="preserve"><value>This session was taken over by another connection. Retry or switch to a basic session.</value></data>
   <data name="Console_Connecting" xml:space="preserve"><value>Connecting…</value></data>
+  <data name="Console_ExternalChecking" xml:space="preserve"><value>Checking…</value></data>
   <data name="Console_ExternalUnavailable" xml:space="preserve"><value>Extreme session is currently unavailable</value></data>
   <data name="Console_ExternalExtensionRequired" xml:space="preserve"><value>Install the extension first</value></data>
   <data name="Console_ExternalViewDenied" xml:space="preserve"><value>This account does not have permission to view this virtual machine</value></data>
@@ -3971,6 +3983,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="VmAdd_CreateButton" xml:space="preserve"><value>Create VM</value></data>
   <data name="VmAdd_FieldVmName" xml:space="preserve"><value>Virtual machine name</value></data>
   <data name="VmAdd_FieldLocation" xml:space="preserve"><value>Storage location</value></data>
+  <data name="VmAdd_LocationRequired" xml:space="preserve"><value>Enter a storage location for the virtual machine.</value></data>
   <data name="VmAdd_LocationHint" xml:space="preserve"><value>Configuration files and new virtual disks are stored in the same folder by default</value></data>
   <data name="VmAdd_FieldSwitch" xml:space="preserve"><value>Virtual switch</value></data>
   <data name="VmAdd_SwitchHint" xml:space="preserve"><value>The Default Switch lets the virtual machine access the network out of the box</value></data>
@@ -3996,8 +4009,8 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Host_Mem_ModeAllocated" xml:space="preserve"><value>Allocated</value></data>
   <data name="Host_Mem_SystemTag" xml:space="preserve"><value>System</value></data>
   <data name="Host_Mem_PagingFmt" xml:space="preserve"><value>Paging {0} MB</value></data>
-  <data name="Host_Gpu_NotDetected" xml:space="preserve"><value>No physical GPU detected</value></data>
-  <data name="Host_Npu_NotDetected" xml:space="preserve"><value>No physical NPU detected</value></data>
+  <data name="Host_Gpu_NotDetected" xml:space="preserve"><value>No available GPUs found</value></data>
+  <data name="Host_Npu_NotDetected" xml:space="preserve"><value>No available NPUs found</value></data>
   <data name="Host_Gpu_SharedVramTitle" xml:space="preserve"><value>Shared GPU memory</value></data>
   <data name="Host_Gpu_DedicatedVramTitle" xml:space="preserve"><value>Dedicated GPU memory</value></data>
   <data name="Host_Gpu_Engine3dFull" xml:space="preserve"><value>3D Render</value></data>
@@ -4049,6 +4062,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Wizard_MediaTypes" xml:space="preserve"><value>Supports .iso, .vhd, .vhdx</value></data>
   <data name="Wizard_InvalidMedia" xml:space="preserve"><value>Select a single .iso, .vhd, or .vhdx file</value></data>
   <data name="Wizard_Skip" xml:space="preserve"><value>Skip</value></data>
+  <data name="Wizard_Skipped" xml:space="preserve"><value>Skipped</value></data>
   <data name="Wizard_MoreSettings" xml:space="preserve"><value>More settings</value></data>
   <data name="Wizard_HideMoreSettings" xml:space="preserve"><value>Fewer settings</value></data>
   <data name="Wizard_Back" xml:space="preserve"><value>Back</value></data>
@@ -4159,10 +4173,12 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Wizard_CreatedName" xml:space="preserve"><value>Created {0}</value></data>
   <data name="Wizard_EditConfig" xml:space="preserve"><value>Edit configuration</value></data>
   <data name="Wizard_Retry" xml:space="preserve"><value>Try again</value></data>
+  <data name="Wizard_ReasonPrefix" xml:space="preserve"><value>Reason: </value></data>
+  <data name="Wizard_VmmsNotRunning" xml:space="preserve"><value>Hyper-V Virtual Machine Management service is not running</value></data>
   <data name="Wizard_ExampleEdition" xml:space="preserve"><value>Windows 11 Pro</value></data>
   <data name="Wizard_CheckPartial" xml:space="preserve"><value>Check the VM list and any retained files before creating another virtual machine</value></data>
   <data name="DevicePage_Camera" xml:space="preserve"><value>Camera</value></data>
-  <data name="DevicePage_NoCamera" xml:space="preserve"><value>No video sources are available for this virtual machine</value></data>
+  <data name="DevicePage_NoCamera" xml:space="preserve"><value>No available video sources found</value></data>
   <data name="DevicePage_CameraStop" xml:space="preserve"><value>Stop</value></data>
   <data name="DevicePage_CameraStart" xml:space="preserve"><value>Start</value></data>
   <data name="DevicePage_UsbAssign" xml:space="preserve"><value>Assign</value></data>
@@ -4191,7 +4207,7 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Extreme_Looping" xml:space="preserve"><value>Looping source started</value></data>
   <data name="Extreme_DeviceFailed" xml:space="preserve"><value>The operation failed. Device status has been checked again.</value></data>
   <data name="Extreme_AddUsb" xml:space="preserve"><value>Add USB device</value></data>
-  <data name="Extreme_NoUsbToAdd" xml:space="preserve"><value>No USB devices available to add</value></data>
+  <data name="Extreme_NoUsbToAdd" xml:space="preserve"><value>No available USB devices found</value></data>
   <data name="Extreme_UsbChangeFailed" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="Extreme_UsbClassAudio" xml:space="preserve"><value>Audio</value></data>
   <data name="Extreme_UsbClassCommunications" xml:space="preserve"><value>Communications</value></data>
@@ -4264,6 +4280,13 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Cp_StateRequired" xml:space="preserve"><value>Checkpoints cannot be modified while the VM is in its current state</value></data>
   <data name="Host_Set_PathPartialFailed" xml:space="preserve"><value>Default VM path updated, but updating the default virtual hard disk path failed: {0}</value></data>
   <data name="Host_Net_SwitchPartialFailed" xml:space="preserve"><value>Switch renamed to “{0}”, but updating its configuration failed: {1}</value></data>
+  <data name="Storage_ApplyPathFirst" xml:space="preserve"><value>Apply the path change before editing the new disk.</value></data>
+  <data name="Storage_ApplyMaintenanceFirst" xml:space="preserve"><value>Apply disk settings before changing the disk path.</value></data>
+  <data name="Slider_InvalidPercent" xml:space="preserve"><value>Enter a percentage from 0 to 100 using a decimal point and up to three decimal places.</value></data>
+  <data name="Slider_InvalidInteger" xml:space="preserve"><value>Enter an integer within the allowed range.</value></data>
+  <data name="Storage_DiskChainConflict" xml:space="preserve"><value>A parent disk and its differencing disk cannot be attached to the same VM.</value></data>
+  <data name="Storage_ParentConflict" xml:space="preserve"><value>Cannot add the differencing disk because its parent is already attached to this VM.</value></data>
+  <data name="Storage_DiskAlreadyAttached" xml:space="preserve"><value>This disk is already attached to this virtual machine.</value></data>
   <data name="Settings_AppSession" xml:space="preserve"><value>App session</value></data>
   <data name="Console_AppSessionRunning" xml:space="preserve"><value>App session ready</value></data>
   <data name="Console_AppSessionWaiting" xml:space="preserve"><value>Waiting for the app session…</value></data>

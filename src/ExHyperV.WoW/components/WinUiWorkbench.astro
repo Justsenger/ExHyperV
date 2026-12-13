@@ -1,5 +1,6 @@
 ---
 import '../styles/ui-design.css';
+import NoticeDetails from './NoticeDetails.astro';
 import VmConsoleView from './VmConsoleView.astro';
 ---
 <div class="ui-workbench-page">
@@ -274,11 +275,7 @@ import VmConsoleView from './VmConsoleView.astro';
         <div id="pageSettings" class="app-settings-root" hidden></div>
 
         <!-- Global Bottom Center Floating Feedback (visible across VM / Host / Remote / Settings / Empty / Wizard) -->
-        <div class="winui-floating-toast" id="vmSuccessToast" role="status" hidden>
-          <span class="winui-floating-toast-badge"><span class="fi">&#xE73E;</span></span>
-          <span id="vmSuccessToastText" data-i18n="已应用">已应用</span>
-        </div>
-        <div class="winui-floating-banner is-error" id="vmNoticeBanner" hidden>
+        <div class="winui-floating-banner is-error" id="vmNoticeBanner" role="status" hidden>
           <span class="winui-floating-banner-badge"><span class="fi" id="vmNoticeBannerIcon">&#xE711;</span></span>
           <span class="winui-floating-banner-text" id="vmNoticeBannerText"></span>
           <div class="winui-floating-banner-actions">
@@ -292,19 +289,7 @@ import VmConsoleView from './VmConsoleView.astro';
       </div>
     </div>
 
-    <!-- FloatingNoticeBanner Details Dialog (FloatingFeedbackControls.cs OpenDetailsDialogAsync) -->
-    <div class="winui-dialog-backdrop" id="vmNoticeDetailsModal" hidden>
-      <div class="winui-dialog" role="dialog" aria-modal="true" aria-labelledby="vmNoticeDetailsTitle">
-        <div class="winui-dialog-title" id="vmNoticeDetailsTitle" data-i18n="详细信息">详细信息</div>
-        <div class="winui-dialog-body-box">
-          <pre class="winui-dialog-body-text" id="vmNoticeDetailsText"></pre>
-        </div>
-        <div class="winui-dialog-footer">
-          <button type="button" class="winui-btn" id="vmNoticeCopyAllBtn" data-i18n="复制全文">复制全文</button>
-          <button type="button" class="winui-btn" id="vmNoticeModalCloseBtn" data-i18n="关闭">关闭</button>
-        </div>
-      </div>
-    </div>
+    <NoticeDetails />
 
     <!-- Settings Clear Logs Confirmation Dialog -->
     <div class="winui-dialog-backdrop" id="settingsClearLogsModal" hidden>
@@ -412,7 +397,7 @@ import VmConsoleView from './VmConsoleView.astro';
   </div>
 
   <!-- Fallback VM Console Modal (used only when opened standalone outside WinOnWeb desktop) -->
-  <VmConsoleView />
+  <VmConsoleView embedded />
 </div>
 
 <script>

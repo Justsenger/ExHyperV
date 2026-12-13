@@ -3,6 +3,7 @@ using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
+using ExHyperV.Services;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -15,7 +16,10 @@ public sealed partial class VmAddView
     private readonly TextBox nameBox = new(), pathBox = new(), firmwarePath = new();
     private readonly SettingsEnergySlider cpu = new(EnergySliderKind.Custom, trackHeightOverride: 28, thumbHeightOverride: 36),
         memory = new(EnergySliderKind.Custom, trackHeightOverride: 28, thumbHeightOverride: 36),
-        disk = new(EnergySliderKind.Custom, trackHeightOverride: 28, thumbHeightOverride: 36);
+        disk = new(EnergySliderKind.Custom, trackHeightOverride: 28, thumbHeightOverride: 36)
+        {
+            Stops = [1, 2, 4, 8, 16, 32, 40, 50, 64, 80, 100, 128, 160, 200, 256, 320, 512, 768, 1024, 1536, 2048, 4096]
+        };
     private readonly SettingsSegmentedPill generation = new(), fixedDisk = new();
     private readonly ComboBox versions = new(), switches = new(), isolation = new(), templates = new(), diskMode = new();
     private readonly ToggleSwitch nested = Toggle(), dynamicMemory = Toggle(), snapshots = Toggle(), secureBoot = Toggle(), tpm = Toggle();
@@ -31,13 +35,12 @@ public sealed partial class VmAddView
     private readonly List<Action> refreshReadouts = [];
     private readonly Dictionary<FrameworkElement, (SettingInfoButton Help, string Description)> explanations = [];
     private readonly Button osPicker = new();
-    private const string DefaultVmDirectory = @"C:\Hyper-V";
     private static readonly Guid WindowsTemplateId = new("1734c6e8-3154-4dda-ba5f-a874cc483422");
     private static readonly Guid UefiCaTemplateId = new("272e7447-90a4-4563-a4b9-8e4ab00526ce");
     private static readonly Guid OpenSourceShieldedTemplateId = new("4292ae2b-ee2c-42b5-a969-dd8f8689f6f3");
     private FrameworkElement firmwareRow = null!, diffField = null!, modeField = null!, fixedField = null!;
     private string osType = "Windows", createError = "", creationName = "";
-    private bool allowInstall, templateEdited, memoryEdited, populating, hostIsolation, loadingOptions, optionsLoaded;
+    private bool allowInstall, templateEdited, memoryEdited, pathEdited, populating, hostIsolation, loadingOptions, optionsLoaded;
     private int opening;
     private int Generation => generation.SelectedValue is 1 ? 1 : 2;
     private bool IsIso => Path.GetExtension(mediaPath).Equals(".iso", StringComparison.OrdinalIgnoreCase);
@@ -51,7 +54,7 @@ public sealed partial class VmAddView
         cpu.SetRange(1, Math.Max(1, Environment.ProcessorCount));
         memory.SetRange(1, 64);
         memory.ValueChanged += _ => { if (!populating) memoryEdited = true; };
-        disk.SetRange(20, 512);
+        disk.SetRange(1, int.MaxValue);
         var basic = BuildBasicCards();
         generation.SetOptions((SettingOption[])[new(2, T("Wizard_Gen2")), new(1, T("Wizard_Gen1"), AppBackend.Current.Lifecycle.SupportsGeneration1)]);
         generation.SelectedValue = 2;
@@ -88,13 +91,16 @@ public sealed partial class VmAddView
         }
         Border Setting(string key, FrameworkElement editor, string description, bool path = false)
         {
-            var help = Info(key, description);
+            var help = path ? new SettingInfoButton(T(key), T(description)) : Info(key, description);
             explanations[editor] = (help, T(description));
             return Field(key, editor, help, path: path);
         }
+        pathBox.TextChanging += (_, _) => { if (!populating) pathEdited = true; };
         var browse = ButtonFor("Common_Browse", () => Run(async () =>
         {
-            if (await StoragePickers.FolderAsync() is { } value) pathBox.Text = value;
+            int request = opening;
+            if (await StoragePickers.FolderAsync() is { } value && request == opening && step == 2)
+                pathBox.Text = value;
         }));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pathBox, T("VmAdd_FieldLocation"));
         Row(Setting("VmAdd_FieldLocation", Columns(pathBox, browse), "VmAdd_LocationHint", path: true));
@@ -150,13 +156,15 @@ public sealed partial class VmAddView
 
     private void ResetConfiguration()
     {
+        invalidAmounts.Clear();
         opening++;
         populating = true;
         loadingOptions = true;
         optionsLoaded = false;
         templateEdited = false;
         memoryEdited = false;
-        pathBox.Text = DefaultVmDirectory;
+        pathEdited = false;
+        pathBox.Text = "";
         nameBox.Text = "NewVM";
         SetOs("Windows");
         generation.SelectedValue = 2;
@@ -231,6 +239,7 @@ public sealed partial class VmAddView
     private async Task LoadOptionsAsync(CancellationToken token)
     {
         int request = opening;
+        bool retry = step == 2;
         var optionsTask = AppBackend.Current.Lifecycle.GetCreationOptionsAsync();
         var templateTask = AppBackend.Current.Settings.GetSecureBootTemplatesAsync();
         await Task.WhenAll(optionsTask, templateTask).WaitAsync(token);
@@ -241,6 +250,12 @@ public sealed partial class VmAddView
         {
             optionsLoaded = true;
             var opts = options.Data;
+            if (!pathEdited)
+            {
+                populating = true;
+                try { pathBox.Text = VmStorageDefaults.Resolve(opts.DefaultVmPath, opts.DefaultVhdPath); }
+                finally { populating = false; }
+            }
             foreach (var v in opts.Versions) versions.Items.Add(v);
             versions.SelectedItem = opts.Versions.FirstOrDefault(v => Version.TryParse(v, out var ver) && ver.Major < 200) ?? opts.Versions.FirstOrDefault();
             foreach (var type in opts.IsolationTypes.Where(i => i != "Disabled")) isolation.Items.Add(new ComboBoxItem { Content = type, Tag = type });
@@ -250,7 +265,18 @@ public sealed partial class VmAddView
             switches.SelectedItem = switches.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Content.ToString()?.Contains("Default", StringComparison.OrdinalIgnoreCase) == true)
                 ?? switches.Items[0];
         }
-        else Warn(CoreMessageResolver.ResolveError(options));
+        else
+        {
+            // Opening the wizard is allowed even when host options are temporarily unavailable.
+            if (retry && step == 2)
+            {
+                var diagnostic = await AppBackend.Current.Host.GetHyperVDiagnosticsAsync().WaitAsync(token);
+                if (!token.IsCancellationRequested && request == opening && step == 2)
+                    Warn(string.IsNullOrWhiteSpace(diagnostic.StatusText)
+                        ? CoreMessageResolver.ResolveError(options) : diagnostic.StatusText);
+            }
+            return;
+        }
         if (available.HasData)
         {
             foreach (var t in available.Data) templates.Items.Add(new ComboBoxItem { Content = FormatSecureBootTemplateName(t.Id, t.Name), Tag = t.Id });
@@ -303,7 +329,28 @@ public sealed partial class VmAddView
 
     private async Task CreateAsync()
     {
-        if (creating || step != 2) return;
+        if (creating || loadingOptions || step != 2) return;
+        if (invalidAmounts.Count > 0) { Warn(T("Slider_InvalidInteger")); return; }
+        if (!optionsLoaded)
+        {
+            // Do not submit newly populated host defaults until the user has seen them.
+            await RefreshCreationOptionsAsync();
+            return;
+        }
+        if (pathEdited && string.IsNullOrWhiteSpace(pathBox.Text))
+        {
+            more = true;
+            RefreshControls();
+            Warn(T("VmAdd_LocationRequired"));
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!IsLoaded || step != 2 || !more || !string.IsNullOrWhiteSpace(pathBox.Text)) return;
+                pathBox.Focus(FocusState.Programmatic);
+                pathBox.SelectAll();
+                pathBox.StartBringIntoView();
+            });
+            return;
+        }
         long memoryMiB = (long)memory.Value * 1024;
         long dynamicFloorMiB = string.Equals(osType, "Windows", StringComparison.OrdinalIgnoreCase) ? 2048L : 512L;
         var template = new VmCreationParameters
@@ -321,6 +368,9 @@ public sealed partial class VmAddView
         if (AppBackend.Current.Lifecycle.GetCreationError(template) is { } invalid) { Warn(invalid); return; }
         var creationCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         createTask = creationCompletion.Task;
+        using var source = new CancellationTokenSource();
+        creationCancel = source;
+        bool cancelled = false;
         string name = template.Name;
         creating = true;
         snapProgress = false;
@@ -334,7 +384,8 @@ public sealed partial class VmAddView
         Render();
         try
         {
-            await probeTask;
+            try { await probeTask.WaitAsync(source.Token); }
+            catch (OperationCanceledException) when (source.IsCancellationRequested) { cancelled = true; return; }
             allowInstall = DiskMode == 0 && probe?.IsSupported == true;
             progressPercent = Math.Max(progressPercent, 6);
             creationMessage = T("Wizard_StageDirectory");
@@ -342,24 +393,37 @@ public sealed partial class VmAddView
 
             var creationProgress = new Progress<VmCreationProgress>(p =>
             {
-                if (!creating) return;
+                if (creationCancel != source || source.IsCancellationRequested) return;
                 SetStep3Progress(Math.Clamp(p.Percentage, 0, 100), DescribeCreationStage(p.Stage, template));
             });
-            var result = await AppBackend.Current.Lifecycle.CreateVirtualMachineAsync(template, creationProgress);
-            partialCreation |= result.VmId.HasValue || result.OutcomeUnknown;
+            var result = await AppBackend.Current.Lifecycle.CreateVirtualMachineAsync(template, creationProgress, source.Token);
+            creationCancel = null;
+            if (result.CancelledCleanly)
+            {
+                cancelled = true;
+                if (result.VmId.HasValue && Created != null) await Created(null);
+                return;
+            }
+            partialCreation |= result.VmId.HasValue || result.OutcomeUnknown
+                || result.CleanupError != null || result.RetainedPaths.Count > 0;
             if (!result.Success || result.VmId is not { } vm)
             {
                 allowInstall = false;
                 receipt = null;
                 progressPercent = 100;
                 creationMessage = "";
-                createError = string.IsNullOrWhiteSpace(result.Error)
+                createError = result.EnvironmentIssue is
+                    { Stage: HyperVCheckStage.Vmms, DiagnosticKind: HyperVDiagnosticKind.NotRunning }
+                    ? T("Wizard_VmmsNotRunning")
+                    : string.IsNullOrWhiteSpace(result.Error)
                     ? T("VmAdd_CreateFailed")
                     : CoreMessageResolver.PresentRaw(result.Error, result.ErrorKind).Summary;
+                if (result.CleanupError != null) createError += Environment.NewLine + result.CleanupError;
                 return;
             }
             creationName = result.ActualName ?? template.Name;
             SetStep3Progress(94, T("Wizard_StageFinalize"));
+            Render();
             var metadata = await AppBackend.Current.Lifecycle.SetMetadataAsync(vm, VmMetadataKeys.OsType, osType);
             if (Created != null) await Created(vm);
             Require(metadata);
@@ -383,9 +447,11 @@ public sealed partial class VmAddView
         }
         finally
         {
+            creationCancel = null;
             creating = false;
             creationCompletion.TrySetResult();
-            Render();
+            if (cancelled) Closed?.Invoke();
+            else Render();
         }
     }
 

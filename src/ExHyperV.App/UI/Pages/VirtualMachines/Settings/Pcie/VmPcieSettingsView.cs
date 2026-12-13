@@ -18,7 +18,7 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
     private enum Page { List, Picker, Workflow }
     private readonly StackPanel body = new() { Spacing = 10, Margin = new(0, 0, 0, 20) };
     private readonly ScrollViewer scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-    private readonly HashSet<string> expanded = new(StringComparer.OrdinalIgnoreCase);
+    private readonly AttachedDeviceList attached;
     private VmPcieSettings? settings;
     private VmState power = VmState.Unknown;
     private Page page;
@@ -27,6 +27,7 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
     {
         scroll.Content = body;
         scroll.Padding = new Thickness(0, 0, 16, 0);
+        attached = new(scroll, body);
         SetBody(scroll, handlesScrolling: true);
     }
 
@@ -57,9 +58,8 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
         observedPower = value;
         if (power == value || IsStopped || settings == null) return;
         power = value;
-        if (page == Page.List) RenderList();
-        else if (page == Page.Picker && pickerAddButton != null)
-            pickerAddButton.IsEnabled = power == VmState.PoweredOff && selected.Count != 0;
+        if (page == Page.Picker && pickerAddButton != null)
+            pickerAddButton.IsEnabled = CanAddSelectedDevices;
     }
 
     private void BeginPage(Page next)
@@ -67,55 +67,39 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
         bool changed = page != next;
         if (changed) scroll.ChangeView(null, 0, null, true);
         page = next;
+        attached.Clear();
         body.Children.Clear();
         if (changed || next != Page.Picker)
             SetHeaderTrailingAction(null);
     }
 
+    private bool CanAddSelectedDevices => selected.Count != 0 && VmModificationCondition.PoweredOffOrRunning(power).CanModify;
+
     private void RenderList()
     {
         BeginPage(Page.List);
         if (settings == null) return;
-        var powerCondition = VmModificationCondition.PoweredOff(power);
-        string? powerLockReason = powerCondition.CanModify ? null : CoreMessageResolver.ResolveConditionReason(powerCondition);
         bool empty = settings.Devices.Count == 0;
         var add = AddDeviceCard(this, T("AddDevice"), empty);
-        add.Click += async (_, _) =>
-        {
-            if (power != VmState.PoweredOff) return;
-            await RunAsync(OpenPickerAsync);
-        };
-        body.Children.Add(WithLock(add, powerLockReason));
+        add.Click += async (_, _) => await RunAsync(OpenPickerAsync);
+        body.Children.Add(add);
 
         foreach (var device in settings.Devices)
         {
             string key = device.DeviceInstanceId + "|" + device.Path;
-            bool open = expanded.Contains(key);
-            void Toggle() { if (!expanded.Remove(key)) expanded.Add(key); RenderList(); }
-            string? disconnectLock = string.IsNullOrEmpty(device.Path) || string.IsNullOrEmpty(device.DeviceInstanceId)
+            // Returning a device to the host does not require the VM to be powered off.
+            string? disconnectLock = string.IsNullOrWhiteSpace(device.Path) || string.IsNullOrWhiteSpace(device.DeviceInstanceId)
                 ? T("IdentityChanged")
-                : powerLockReason;
-            var disconnect = IconButton(this, "\uF60A", T("Disconnect"), () =>
-            {
-                if (power != VmState.PoweredOff) return;
-                _ = RunAsync(() => DisconnectAsync(device));
-            }, useFluentFont: true);
+                : null;
+            var disconnect = IconButton(this, "\uF60A", T("Disconnect"),
+                () => _ = RunAsync(() => DisconnectAsync(device)), useFluentFont: true);
             if (disconnectLock != null) ToolTipService.SetToolTip(disconnect, null);
-            var actions = Actions(4,
-                WithLock(disconnect, disconnectLock),
-                ExpandButton(this, open, Toggle));
-            var title = Identity(device.Name, device.ClassType);
-            var headerButton = new Button
-            {
-                Content = title, Padding = new(0), HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch, Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"]
-            };
-            headerButton.Click += (_, _) => Toggle();
-            var header = Split(headerButton, actions);
-            header.Padding = new(16, 12, 16, 12);
-            header.MinHeight = 62;
-            body.Children.Add(CardShell(this, header, open ? Details(device.ClassType, device.Vendor, device.DeviceInstanceId, device.Path, device.IncludedDevices) : null));
+            var actions = Actions(4, WithLock(disconnect, disconnectLock));
+            var details = Details(device.ClassType, device.Vendor, device.DeviceInstanceId, device.Path, device.IncludedDevices);
+            attached.Add(key, actions, details, toggle =>
+                AttachedDeviceHeader(Identity(device.Name, device.ClassType), actions, toggle));
         }
+        attached.Fit();
     }
 
     private async Task DisconnectAsync(VmPcieDeviceSetting device)
@@ -242,7 +226,7 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
             Grid.SetColumn(nameText, 1);
             row.Children.Add(nameText);
 
-            string shortLabel = ResolveShortClassLabel(item.ClassType);
+            string shortLabel = ResolveShortClassLabel(item.ClassType, item.Name);
             if (!string.IsNullOrWhiteSpace(shortLabel))
             {
                 var badge = Badge(this, shortLabel);
@@ -276,10 +260,11 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
         return suffix != null ? T("Class_" + suffix) : raw;
     }
 
-    private static string ResolveShortClassLabel(string? type)
+    private static string ResolveShortClassLabel(string? type, string name)
     {
         string raw = type?.Trim() ?? string.Empty;
         if (raw.Length == 0) return string.Empty;
+        if (PcieIncludedDevice.IsAudio(raw, name)) return T("ShortClass_Audio");
         string? suffix = ClassResourceSuffix(raw);
         return suffix != null ? T("ShortClass_" + suffix) : raw;
     }

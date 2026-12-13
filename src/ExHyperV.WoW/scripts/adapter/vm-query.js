@@ -57,6 +57,14 @@ export function createVmQuery(context) {
     return runtime.inflightVmPoll;
   }
 
+  function mapDisks(vm, storageRaw) {
+    const rawDiskStats = Array.isArray(pickField(vm?._raw, 'Disks', 'disks')) ? pickField(vm._raw, 'Disks', 'disks') : [];
+    const prevDisks = Array.isArray(vm?.disks) ? vm.disks : [];
+    return storageRaw.length > 0
+        ? storageRaw.map((st, idx) => context.storageMappers.mapStorageAttachmentPair(st, idx, rawDiskStats, prevDisks[idx]))
+        : rawDiskStats.map((stat, idx) => context.storageMappers.mapFallbackDiskPair(stat, idx, prevDisks[idx]));
+  }
+
   async function loadVmDetails(vmId, force = false) {
     if (!vmId || adapterState.mode !== 'live' || !client.isConnected || !context.connection.hasToolset('vm')) return null;
     if (!force && adapterState.vmDetailsByVm[vmId]) {
@@ -69,8 +77,32 @@ export function createVmQuery(context) {
       await inflightVmDetails.get(vmId).catch(() => {});
     }
 
+    const cache = adapterState.vmDetailsByVm;
+    const isCurrent = () => adapterState.mode === 'live' && client.isConnected && cache === adapterState.vmDetailsByVm;
     const reqPromise = (async () => {
       const args = { vmId };
+      // Share the first three requests with the complete snapshot. Only the
+      // latter can hydrate settings or replace the cached configuration.
+      const storage = context.hostOps.safeCall('M:ExHyperV.Services.VmStorageService.GetVmStorageItemsAsync(System.Guid)', args, []);
+      const network = context.hostOps.safeCall('M:ExHyperV.Services.VmNetworkService.GetNetworkAdaptersAsync(System.Guid)', args, null);
+      const gpu = context.connection.hasToolset('devices')
+        ? context.handleStore.callWithVmGpuHandle(
+            'M:ExHyperV.Services.VmGpuService.GetVmGpuAssignmentsAsync(System.Guid)',
+            args
+          ).catch(() => null)
+        : Promise.resolve(null);
+      if (!cache[vmId] && hooks.onVmOverviewUpdated) {
+        void Promise.all([storage, network, gpu]).then(([items, ports, cards]) => {
+          if (!isCurrent() || cache[vmId] || inflightVmDetails.get(vmId) !== reqPromise) return;
+          const vm = adapterState.liveVms.find(v => v.id === vmId);
+          if (!vm) return;
+          if (Array.isArray(items) && items.length)
+            vm.disks = mapDisks(vm, items).map(pair => pair.diskView);
+          if (Array.isArray(ports)) vm.adapters = context.networkMappers.mapVmAdapters(ports, vm.adapters || []);
+          if (Array.isArray(cards)) vm.gpus = context.vmMappers.mapVmGpuAssignments(cards, vm.gpus || []);
+          hooks.onVmOverviewUpdated?.(vm);
+        }).catch(() => { /* The complete request below owns error reporting. */ });
+      }
       const [
         storageRes,
         bootRes,
@@ -96,7 +128,7 @@ export function createVmQuery(context) {
         queryFieldVals,
         conditionsRes
       ] = await Promise.all([
-        context.hostOps.safeCall('M:ExHyperV.Services.VmStorageService.GetVmStorageItemsAsync(System.Guid)', args, []),
+        storage,
         context.hostOps.safeCall('M:ExHyperV.Services.VmBootService.GetBootOrderAsync(System.Guid)', args, []),
         context.hostOps.safeCall('M:ExHyperV.Services.VmBootService.GetBootNumLockAsync(System.Guid)', args, null),
         context.hostOps.safeCall('M:ExHyperV.Services.VmCheckpointService.GetCheckpointNodesAsync(System.Guid)', args, []),
@@ -105,7 +137,7 @@ export function createVmQuery(context) {
         context.hostOps.safeCall('M:ExHyperV.Services.VmMemoryService.GetVmMemorySettingsAsync(System.Guid)', args, null),
         context.hostOps.safeCall('M:ExHyperV.Services.VmMmioService.GetSettingsAsync(System.Guid)', args, null, { raw: true, retainResult: true }),
         context.hostOps.safeCall('M:ExHyperV.Services.CpuAffinityService.ReadStateAsync(System.Guid)', args, null),
-        context.hostOps.safeCall('M:ExHyperV.Services.VmNetworkService.GetNetworkAdaptersAsync(System.Guid)', args, null),
+        network,
         context.hostOps.safeCall('M:ExHyperV.Services.VmSecurityService.GetSecuritySettingsAsync(System.Guid)', args, null),
         context.hostOps.safeCall('M:ExHyperV.Services.VmSecurityService.GetVtpmStateAsync(System.Guid)', args, null),
         context.hostOps.safeCall('M:ExHyperV.Services.VmSerialPortService.GetSerialPortsAsync(System.Guid)', args, []),
@@ -115,19 +147,14 @@ export function createVmQuery(context) {
         context.hostOps.safeCall('M:ExHyperV.Services.VmDisplaySettingsService.GetResolutionAsync(System.Guid)', args, null),
         context.hostOps.safeCall('M:ExHyperV.Services.VmPowerService.GetBatteryStateAsync(System.Guid)', args, null),
         context.hostOps.safeCall('M:ExHyperV.Services.VmPcieService.GetSettingsAsync(System.Guid)', args, null),
-        context.connection.hasToolset('devices')
-          ? context.handleStore.callWithVmGpuHandle(
-              'M:ExHyperV.Services.VmGpuService.GetVmGpuAssignmentsAsync(System.Guid)',
-              args
-            ).catch(() => null)
-          : Promise.resolve(null),
+        gpu,
         adapterState.secureBootTemplates
           ? Promise.resolve(adapterState.secureBootTemplates)
           : context.hostOps.safeCall('M:ExHyperV.Services.VmSecurityService.GetSecureBootTemplatesAsync', {}, []),
         context.handleStore.readVmQueryFieldValues(vmId),
         context.hostOps.safeCall('M:ExHyperV.Services.VmWorkspaceService.GetConditionsSnapshotAsync(System.Guid,System.Threading.CancellationToken)', args, null)
       ]);
-      if (adapterState.mode !== 'live' || !client.isConnected) return null;
+      if (!isCurrent()) return null;
       const conditions = normalizeWorkspaceConditions(conditionsRes);
       const mmioRes = context.vmSettingsOps.unwrapMmioReply(mmioReply);
       const mmio = context.vmSettingsOps.normalizeMmioSettings(mmioRes);
@@ -138,12 +165,7 @@ export function createVmQuery(context) {
 
       const storageRaw = Array.isArray(storageRes) ? storageRes : [];
       const vm = adapterState.liveVms.find((v) => v.id === vmId);
-      const rawDiskStats = Array.isArray(pickField(vm?._raw, 'Disks', 'disks')) ? pickField(vm._raw, 'Disks', 'disks') : [];
-      const prevDisks = Array.isArray(vm?.disks) ? vm.disks : [];
-      const pairs =
-        storageRaw.length > 0
-          ? storageRaw.map((st, idx) => context.storageMappers.mapStorageAttachmentPair(st, idx, rawDiskStats, prevDisks[idx]))
-          : rawDiskStats.map((stat, idx) => context.storageMappers.mapFallbackDiskPair(stat, idx, prevDisks[idx]));
+      const pairs = mapDisks(vm, storageRaw);
 
       const disks = pairs.map((p) => p.diskView);
       const storageItems = pairs.map((p) => p.storageItem);
@@ -372,6 +394,7 @@ export function createVmQuery(context) {
       return detail;
     })()
       .catch((err) => {
+        if (!isCurrent()) return null;
         if (err?.status === 401) {
           context.connection.handleUnauthorizedSession(err);
           return null;

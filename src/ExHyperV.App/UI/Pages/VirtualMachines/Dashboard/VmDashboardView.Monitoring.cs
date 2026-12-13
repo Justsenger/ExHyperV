@@ -529,13 +529,15 @@ public sealed partial class VmDashboardView
         return Task.CompletedTask;
     }
 
-    internal async Task ShowGpuSelectSnapshotAsync()
+    internal async Task ShowGpuSelectSnapshotAsync(string key)
     {
-        await JumpToSettingsAsync("devices", "gpu");
+        // The preceding fixture stops its view. Reopen the tab before exercising the picker.
+        if (activeTopKey != "overview") await NavigatePageAsync(0);
+        await JumpToSettingsAsync("devices", key == "vm-npu-empty" ? "npu" : "gpu");
         var gpuView = SettingsHost.Content as Settings.Gpu.VmGpuSettingsView
             ?? (SettingsHost.Content as Microsoft.UI.Xaml.Controls.ScrollViewer)?.Content as Settings.Gpu.VmGpuSettingsView;
         if (gpuView != null)
-            await gpuView.ShowDebugSelectionSnapshotAsync();
+            await gpuView.ShowDebugSelectionSnapshotAsync(key);
     }
 
     internal async Task ShowGpuDeploymentSnapshotAsync(string stage)

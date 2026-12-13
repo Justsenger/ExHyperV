@@ -79,20 +79,15 @@ export function bindConsoleEvents(context) {
         const applyScale = () => {
           session.desktopScale = nextZoom === 'fit' ? 0 : (Number.parseInt(nextZoom, 10) || 100);
           if (session.liveStreamActive) {
-            const { width, height } = session.frameWidth > 0 && session.frameHeight > 0
-              ? { width: session.frameWidth, height: session.frameHeight }
-              : context.displayScale.resolveTargetResolution(session);
-            const scale = context.displayScale.effectiveSessionScale(session, width);
-            session._lastSentDesktopScale = scale;
-            if (!context.socketStream.sendSocketJson(session, { type: 'resize', width, height, desktopScale: scale })) {
-              context.viewRender.showToast(t('虚拟机未接受分辨率调整'));
+            if (!context.displayScale.sendGuestResize(session)) {
+              context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning');
             }
           }
           context.viewRender.render();
         };
         if (session.liveStreamActive && context.inputClipboard.canTakeControl(session)) {
           context.inputClipboard.requestImplicitTakeover(session, applyScale, {
-            onReject: () => context.viewRender.showToast(t('虚拟机未接受分辨率调整'))
+            onReject: () => context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning')
           });
           return;
         }
@@ -107,6 +102,7 @@ export function bindConsoleEvents(context) {
   modeBtn?.addEventListener('click', (e) => {
     if ((/** @type {HTMLButtonElement} */ (modeBtn)).disabled) return;
     context.flyoutMenus.toggleFlyoutMenu(modeFlyout, e, modeBtn);
+    void context.viewRender.refreshSessionMenu();
   });
   modeFlyout?.querySelectorAll('[data-console-session]').forEach((item) => {
     item.addEventListener('click', () => {
@@ -123,6 +119,7 @@ export function bindConsoleEvents(context) {
   fsModeBtn?.addEventListener('click', (e) => {
     if ((/** @type {HTMLButtonElement} */ (fsModeBtn)).disabled) return;
     context.flyoutMenus.toggleFlyoutMenu(modeFlyout, e, fsModeBtn);
+    void context.viewRender.refreshSessionMenu();
   });
 
   powerMainBtn?.addEventListener('click', () => {

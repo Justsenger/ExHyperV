@@ -418,19 +418,31 @@
   text-overflow: ellipsis;
 }
 
-/* Unified 1x4 GPU horizontal bar cards matching 4-col CPU grid */
+/* Two engine columns. VRAM and single-engine NPU tiles span both. */
 .host-gpu-bar-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 8px;
   align-content: start;
+}
+
+.host-gpu-bar-grid:has(.host-gpu-full-tile) {
+  gap: 10px;
+}
+
+.host-gpu-bar-grid:not(:has(.host-gpu-full-tile)) .host-led-tile-head {
+  min-height: 20px;
+  align-items: center;
 }
 
 .host-gpu-bar-card {
   padding: 12px 14px;
   border-radius: 6px;
   gap: 9px;
-  cursor: pointer;
+}
+
+.host-gpu-bar-card.is-readout {
+  cursor: default;
 }
 
 .host-gpu-bar-card.host-gpu-vram-tile,
@@ -463,10 +475,139 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 780px) {
-  .host-gpu-bar-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.host-gpu-bar-card:has(.gpu-engine-trigger) {
+  padding-inline: 11px;
+}
+
+/* Keep the meters aligned across the row even when a long label wraps. */
+.host-led-tile-head:has(.gpu-engine-trigger) {
+  flex: 1;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 3px 4px;
+}
+
+.host-led-lp-wrap:has(.gpu-engine-trigger) {
+  flex: 1 1 min-content;
+}
+
+.host-led-lp-wrap:has(.gpu-engine-trigger) + .host-led-pct {
+  margin-inline-start: auto;
+}
+
+.gpu-engine-trigger {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  text-align: start;
+  min-width: 0;
+  max-width: calc(100% + 6px);
+  gap: 4px;
+  padding: 4px 3px;
+  margin: -4px -3px;
+  color: var(--TextFillColorSecondaryBrush);
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gpu-engine-trigger .host-led-lp {
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.gpu-engine-trigger .fi,
+.gpu-engine-menu .fi:last-child {
+  flex: none;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.gpu-engine-trigger:is(:hover, [aria-expanded="true"]),
+.gpu-engine-menu button:enabled:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.gpu-engine-trigger:is(:hover, [aria-expanded="true"]) .host-led-lp {
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.gpu-engine-flyout {
+  inset: auto;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.gpu-engine-menu {
+  display: grid;
+  width: min(238px, calc(100vw - 16px));
+  max-height: calc(100vh - 20px);
+  padding: 4px;
+  gap: 2px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--SolidBackgroundFillColorTertiaryBrush);
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  border-radius: 8px;
+  box-shadow: 0 8px 26px rgba(0,0,0,.24), 0 2px 5px rgba(0,0,0,.09);
+}
+
+.gpu-engine-menu + .gpu-engine-menu {
+  position: fixed;
+  width: min(212px, calc(100vw - 16px));
+}
+
+.gpu-engine-menu[hidden] { display: none; }
+
+.gpu-engine-menu button {
+  display: grid;
+  grid-template-columns: 14px 1fr auto 10px;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 5px 8px;
+  text-align: start;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.gpu-engine-menu [aria-checked="true"] {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+
+.gpu-engine-menu button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.gpu-engine-menu button[aria-disabled="true"] :is(span:nth-child(2), .gpu-engine-rate) {
+  color: var(--TextFillColorDisabledBrush);
+}
+
+.gpu-engine-menu button[aria-haspopup] .fi:last-child {
+  cursor: pointer;
+}
+
+.gpu-engine-menu .fi:first-child {
+  font-size: 12px;
+  color: var(--AccentTextFillColorPrimaryBrush);
+}
+
+.gpu-engine-rate {
+  font-size: 12px;
+  color: var(--TextFillColorSecondaryBrush);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Unified interactive ring slices and tooltip active-row highlights */
@@ -494,12 +635,11 @@
 .host-led-tip-row.is-active {
   background: color-mix(in srgb, var(--VmAccentBrush, #60CDFF) 16%, transparent);
   border-radius: 4px;
-  margin: 0 -4px;
-  padding: 1.5px 4px;
+  margin-inline: -4px;
+  padding-inline: 4px;
 }
 
 .host-led-tip-row.is-active .host-led-tip-name {
-  font-weight: 600;
   color: var(--TextFillColorPrimaryBrush);
 }
 

@@ -1,7 +1,7 @@
 import { bindVmAddEvents } from './vm-add-events.js';
+import { diskStops, diskRatio } from './vm-add-capacity.js';
+import { selectVmAddMedia } from './vm-add-media.js';
 import { t, tf } from '../i18n.js';
-
-const DEFAULT_WIZARD_VM_PATH = 'C:\\Hyper-V';
 
 export function createVmAddView(appCtx) {
   function getHostCpuMax() {
@@ -31,7 +31,7 @@ export function createVmAddView(appCtx) {
     d.sourceFile = '';
     d.sourceKind = '';
     d.name = 'NewVM';
-    d.path = DEFAULT_WIZARD_VM_PATH;
+    d.path = appCtx.resolveAppDefaultVmPath();
     d.manualPathEdited = false;
     d.diskMode = 'iso';
     d.isoPath = '';
@@ -137,12 +137,7 @@ export function createVmAddView(appCtx) {
       appCtx.state.vmAddError = '';
 
       if (lower.endsWith('.iso')) {
-        d.sourceKind = 'iso';
-        d.sourceFile = clean;
-        d.diskMode = 'iso';
-        d.isoPath = clean;
-        d.existingDiskPath = '';
-        d.createDiffDisk = false;
+        selectVmAddMedia(d, 'iso', clean);
         if (appCtx.serverAdapter.isLive) {
           appCtx.triggerLiveInstallMediaProbe(clean, d.generation);
         } else {
@@ -160,13 +155,8 @@ export function createVmAddView(appCtx) {
       }
 
       if (lower.endsWith('.vhdx') || lower.endsWith('.vhd')) {
-        d.sourceKind = 'disk';
-        d.sourceFile = clean;
-        d.diskMode = 'existing';
-        d.existingDiskPath = clean;
-        d.isoPath = '';
+        selectVmAddMedia(d, 'disk', clean);
         appCtx.state.vmAddLiveProbe = null;
-        d.createDiffDisk = false;
         appCtx.state.vmAddStep = 2;
         appCtx.state.vmAddConfigExpanded = false;
         return true;
@@ -197,12 +187,12 @@ export function createVmAddView(appCtx) {
     ` : '';
 
     const renderEnergyCard = (id, title, min, max, val, unit, disabled = false, readonlyHtml = '') => {
-      const ratio = max <= min ? 0 : Math.max(0, Math.min(1, (val - min) / (max - min)));
+      const ratio = id === 'disk' ? diskRatio(val) : max <= min ? 0 : Math.max(0, Math.min(1, (val - min) / (max - min)));
       const tipText = `${val} ${unit}`;
       const sliderHtml = `
         <div class="winui-energy-slider mode-fader thumb-slim-bar is-step2-thick ${disabled ? 'is-disabled' : ''}" data-vm-bar-slider="${id}"
              style="--energy-ratio:${ratio.toFixed(4)};${disabled ? 'opacity:0.4;pointer-events:none;' : ''}"
-             role="slider" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${val}" aria-disabled="${disabled ? 'true' : 'false'}" tabindex="${disabled ? '-1' : '0'}">
+             role="slider" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${Math.min(val, max)}" aria-valuetext="${tipText}" aria-disabled="${disabled ? 'true' : 'false'}" tabindex="${disabled ? '-1' : '0'}">
           <div class="winui-energy-tooltip" data-vm-energy-tooltip="${id}">${appCtx.escapeHtmlText(tipText)}</div>
           <div class="winui-energy-track">
             <div class="winui-energy-fill">
@@ -239,8 +229,8 @@ export function createVmAddView(appCtx) {
       </button>
     `;
 
-    if (!d.manualPathEdited) {
-      d.path = DEFAULT_WIZARD_VM_PATH;
+    if (!d.manualPathEdited && step <= 2) {
+      d.path = appCtx.resolveAppDefaultVmPath();
     }
 
     const normalizeVmAddConstraints = () => {
@@ -498,7 +488,7 @@ export function createVmAddView(appCtx) {
             </div>
             ${renderEnergyCard('cpu', t('CPU 数量'), 1, hostCpuMax, d.cpuCount, t('核'))}
             ${renderEnergyCard('mem', t('内存容量'), 1, hostMemMaxGb, d.memoryGb, 'GB')}
-            ${renderEnergyCard('disk', t('磁盘容量'), 20, 512, d.diskSizeGb, 'GB', isDiskDisabled, diskReadonlyHtml)}
+            ${renderEnergyCard('disk', t('磁盘容量'), diskStops[0], diskStops.at(-1), d.diskSizeGb, 'GiB', isDiskDisabled, diskReadonlyHtml)}
           </div>
           <button type="button" class="vm-add-adv-expander ${appCtx.state.vmAddConfigExpanded ? 'is-open' : ''}" id="vmAddToggleAdv">
             <span class="vm-add-adv-expander-main">
@@ -520,6 +510,7 @@ export function createVmAddView(appCtx) {
         : c.status === 'error'
           ? 'error'
           : 'creating';
+    const cancelButton = `<button type="button" class="vm-add-btn-sm" id="vmAddCancel">${t('取消')}</button>`;
     const step3HeaderActionsHtml = step !== 3
       ? ''
       : c.status === 'success'
@@ -539,18 +530,18 @@ export function createVmAddView(appCtx) {
           ? c.partialCreation
             ? `
               <div class="vm-add-step-actions">
-                <button type="button" class="vm-add-btn-sm" id="vmAddCreateBackBtn" disabled>${t('返回修改')}</button>
-                <button type="button" class="winui-btn accent" id="vmAddCreateRetryBtn" disabled>${t('重新尝试')}</button>
                 <button type="button" class="vm-add-btn-sm" id="vmAddCreateDoneBtn">${t('完成')}</button>
               </div>
             `
             : `
               <div class="vm-add-step-actions">
-                <button type="button" class="vm-add-btn-sm" id="vmAddCreateBackBtn">${t('返回修改')}</button>
+                ${cancelButton}
                 <button type="button" class="winui-btn accent" id="vmAddCreateRetryBtn">${t('重新尝试')}</button>
               </div>
             `
-          : '';
+          : c.committed ? '' : c.cancelRequested
+            ? `<button type="button" class="vm-add-btn-sm" disabled>${t('正在停止')}</button>`
+            : cancelButton;
 
     const activeCreateStage = (c.stages || []).find((s) => s.state === 'running');
     const createTitleText = c.status === 'success'
@@ -759,7 +750,7 @@ export function createVmAddView(appCtx) {
     ` : '';
 
     const stepperBadgeHtml = (num, status) => {
-      if (status === 'skipped') return '<span class="fi" style="font-size:14px;color:var(--TextFillColorTertiaryBrush);">&#xE738;</span>';
+      if (status === 'skipped') return '<span class="vm-add-step-num-badge is-skipped"><span class="fi" style="font-size:10px;" aria-hidden="true">&#xE893;</span></span>';
       if (status === 'done') return '<span class="winui-floating-toast-badge" style="width:16px;height:16px;"><span class="fi" style="font-size:9px;">&#xE73E;</span></span>';
       if (status === 'creating') return '<span class="vm-add-step-ring" aria-hidden="true"></span>';
       if (status === 'error') return '<span class="winui-floating-banner-badge" style="width:16px;height:16px;"><span class="fi" style="font-size:9px;">&#xE711;</span></span>';
@@ -783,10 +774,10 @@ export function createVmAddView(appCtx) {
     const step2CanClick = step === 3 && c.status !== 'creating' && c.status !== 'success' && !c.partialCreation;
     const isNextDisabled = appCtx.serverAdapter.isLive && Boolean(appCtx.state.vmAddLiveOptionsPending);
     const activeHeaderActionsHtml = step === 1
-      ? `<button type="button" class="winui-btn accent" data-vm-skip>${t('跳过')}</button>`
+      ? `${cancelButton}<button type="button" class="winui-btn accent" data-vm-skip>${t('跳过')}</button>`
       : step === 2
         ? `
-          <button type="button" class="vm-add-btn-sm" id="vmAddBackStep1Btn">${t('返回')}</button>
+          ${cancelButton}
           <button type="button" class="winui-btn accent" id="vmAddSubmit" ${isNextDisabled ? 'disabled' : ''}>${t('下一步')}</button>
         `
         : step === 3
@@ -796,12 +787,12 @@ export function createVmAddView(appCtx) {
       <div class="vm-add-stepper-bar">
         <div class="vm-add-stepper-crumbs">
           ${step1CanClick ? `
-            <button type="button" class="vm-add-stepper-crumb ${crumbClassFor(step1Status)}"${crumbStyleFor(step1Status, true)} data-vmadd-back-step1 title="${t('返回')}">
+            <button type="button" class="vm-add-stepper-crumb ${crumbClassFor(step1Status)}"${crumbStyleFor(step1Status, true)} data-vmadd-back-step1 title="${isSkipped ? t('已跳过') : t('返回')}">
               ${stepperBadgeHtml(1, step1Status)}
               <span>${t('准备安装媒介')}</span>
             </button>
           ` : `
-            <span class="vm-add-stepper-crumb ${crumbClassFor(step1Status)}"${crumbStyleFor(step1Status, false)}>
+            <span class="vm-add-stepper-crumb ${crumbClassFor(step1Status)}"${crumbStyleFor(step1Status, false)} title="${step1Status === 'skipped' ? t('已跳过') : ''}">
               ${stepperBadgeHtml(1, step1Status)}
               <span>${t('准备安装媒介')}</span>
             </span>
@@ -889,7 +880,6 @@ export function createVmAddView(appCtx) {
       appCtx,
       syncVmAddVisibility,
       d,
-      DEFAULT_WIZARD_VM_PATH,
       parseSourceFile,
       renderVmAddView,
       root,
@@ -919,15 +909,11 @@ export function createVmAddView(appCtx) {
         return;
       }
       appCtx.state.vmAddOpen = true;
-      if (appCtx.serverAdapter.isLive) {
-        appCtx.ensureLiveVmCreationOptions();
-      }
       const isBusyWizard = appCtx.state.vmAddCreate?.status === 'creating' || appCtx.state.vmAddInstall?.phase === 'installing';
       if (!isBusyWizard) {
         appCtx.cancelVmAddCreation(1);
+        if (appCtx.serverAdapter.isLive) appCtx.ensureLiveVmCreationOptions(true);
         resetVmAddDraft();
-      } else if (!appCtx.state.vmAddDraft.manualPathEdited) {
-        appCtx.state.vmAddDraft.path = DEFAULT_WIZARD_VM_PATH;
       }
       renderVmAddView();
       syncVmAddVisibility();
@@ -943,7 +929,7 @@ export function createVmAddView(appCtx) {
       if (appCtx.state.vmAddStep === 3 && appCtx.state.vmAddCreate?.status === 'creating') {
         e.preventDefault();
         e.stopPropagation();
-        appCtx.showNotice(t('正在创建虚拟机，请等待创建完成后再关闭或切换界面'), 'warning');
+        appCtx.requestVmCreationCancel();
         return;
       }
       e.preventDefault();
@@ -975,16 +961,20 @@ export function createVmAddView(appCtx) {
         if (clearBtn) clearBtn.hidden = !hasVal;
         if (searchIcon) searchIcon.hidden = hasVal;
       };
-      searchBox.addEventListener('input', (e) => {
-        appCtx.state.searchQuery = (/** @type {HTMLInputElement} */ (e.target)).value;
+      const updateSearch = () => {
+        const cleared = appCtx.state.searchQuery.trim() !== '' && searchBox.value.trim() === '';
+        appCtx.state.searchQuery = searchBox.value;
         syncSearchIcons();
         appCtx.renderVmList();
-      });
+        if (cleared) {
+          document.querySelector('#vmListContainer .vm-listitem.selected')
+            ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+      };
+      searchBox.addEventListener('input', updateSearch);
       clearBtn?.addEventListener('click', () => {
         searchBox.value = '';
-        appCtx.state.searchQuery = '';
-        syncSearchIcons();
-        appCtx.renderVmList();
+        updateSearch();
         searchBox.focus();
       });
       syncSearchIcons();

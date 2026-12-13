@@ -1,3 +1,4 @@
+import { memoryPercent } from '../memory-display.js';
 import {
   BYTES_PER_GIB,
   formatBytesBinary,
@@ -237,7 +238,7 @@ export function createTelemetryStream(context) {
 
           if (assignedMiB !== null && assignedMiB > 0) {
             vm.assignedMemoryMiB = assignedMiB;
-            vm.memoryGb = Number((assignedMiB / 1024).toFixed(2));
+            vm.memoryGb = assignedMiB / 1024;
           }
           if (demandMiB !== null && demandMiB >= 0) {
             vm.demandMemoryMiB = demandMiB;
@@ -254,16 +255,17 @@ export function createTelemetryStream(context) {
 
           let nextMemPct = null;
           if (availPct !== null && vm.memoryGb > 0) {
-            nextMemPct = Math.min(100, Math.max(0, Math.round(100 - availPct)));
-            vm.usedMemoryGb = Number(((vm.memoryGb * nextMemPct) / 100).toFixed(2));
+            const usedPct = Math.min(100, Math.max(0, 100 - availPct));
+            nextMemPct = memoryPercent(usedPct);
+            vm.usedMemoryGb = vm.memoryGb * usedPct / 100;
           } else if (guestAvailMiB !== null && vm.memoryGb > 0) {
             const usedGiB = Math.max(0, Math.min(vm.memoryGb, vm.memoryGb - guestAvailMiB / 1024));
-            vm.usedMemoryGb = Number(usedGiB.toFixed(2));
-            nextMemPct = Math.min(100, Math.max(0, Math.round((usedGiB / vm.memoryGb) * 100)));
+            vm.usedMemoryGb = usedGiB;
+            nextMemPct = memoryPercent((usedGiB / vm.memoryGb) * 100);
           } else if (demandMiB !== null && vm.memoryGb > 0) {
             const clampedGiB = Math.max(0, Math.min(vm.memoryGb, demandMiB / 1024));
-            vm.usedMemoryGb = Number(clampedGiB.toFixed(2));
-            nextMemPct = Math.min(100, Math.max(0, Math.round((clampedGiB / vm.memoryGb) * 100)));
+            vm.usedMemoryGb = clampedGiB;
+            nextMemPct = memoryPercent((clampedGiB / vm.memoryGb) * 100);
           }
           if (nextMemPct !== null) {
             vm.hasMemorySample = true;

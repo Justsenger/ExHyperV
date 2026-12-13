@@ -23,17 +23,16 @@ public abstract partial class VmSettingsView : UserControl
     protected static void BeginExternalWrite() => Interlocked.Increment(ref activeOperationsCount);
     protected static void EndExternalWrite() => Interlocked.Decrement(ref activeOperationsCount);
     private readonly Grid layout = new();
-    private readonly DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromMilliseconds(2600) };
     private readonly ContentControl body = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
     private IDashboardFeedbackHost? feedbackHost;
     private UIElement? headerTrailingAction;
     private FloatingNoticeBanner? standaloneNotice;
-    private FloatingSuccessToast? standaloneToast;
     private Task running = Task.CompletedTask;
     private readonly List<Task> backgroundReads = [];
     private int operationVersion;
     private Action? revisitSettings;
-    private readonly List<(int Version, Func<Task> Callback)> silentRevalidators = [];
+    private readonly List<(int Slot, int Version, Func<Task> Callback)> silentRevalidators = [];
+    private int nextRevalidatorSlot;
     private long lastRevalidateTimestamp;
     internal VmSettingsCache SettingsCache { get; set; } = new();
     private protected static HostInventoryCache HostInventory => ((App)Application.Current).HostInventory;
@@ -60,7 +59,6 @@ public abstract partial class VmSettingsView : UserControl
     {
         VmId = vmId;
         layout.Children.Add(body);
-        toastTimer.Tick += (_, _) => HideAppliedToast();
 
         Content = layout;
         Loaded += async (_, _) =>
@@ -113,21 +111,28 @@ public abstract partial class VmSettingsView : UserControl
         powerStateStale = true;
     }
 
-    private protected Task PresentSettingsAsync<T>(SettingsDomain<T> domain, Action<T> apply) =>
+    private protected Task PresentSettingsAsync<T>(SettingsDomain<T> domain, Action<T> apply,
+        Func<T, T, bool>? areEqual = null) =>
         PresentAsync(
             () => SettingsCache.TryGet(VmId, domain),
             () => SettingsCache.LoadAsync(VmId, domain, CancellationToken),
             apply,
             () => CanRevalidate,
             recheckOnActivation: true,
-            forceRead: () => SettingsCache.LoadAsync(VmId, domain, CancellationToken, forceRefresh: true));
+            forceRead: () => SettingsCache.LoadAsync(VmId, domain, CancellationToken, forceRefresh: true),
+            areEqual: areEqual);
 
     // A cached subview keeps its editors and notices on a fresh hit. A recreated view draws immediately.
     private protected async Task PresentAsync<T>(Func<CacheSnapshot<T>?> peek, Func<Task<T>> read,
-        Action<T> apply, Func<bool> canRefresh, bool recheckOnActivation = false, Func<Task<T>>? forceRead = null)
+        Action<T> apply, Func<bool> canRefresh, bool recheckOnActivation = false, Func<Task<T>>? forceRead = null,
+        Func<T, T, bool>? areEqual = null)
     {
         if (recheckOnActivation) revisitSettings = () => _ = RunAsync(LoadAsync);
         int version = operationVersion;
+        int slot = ++nextRevalidatorSlot;
+        bool revalidating = false;
+        Func<T, T, bool> equals = areEqual ?? SnapshotsEqual;
+
         silentRevalidators.RemoveAll(r => r.Version != version);
         var cached = peek();
         var displayed = cached != null ? cached.Value : await read().WaitAsync(CancellationToken);
@@ -135,7 +140,8 @@ public abstract partial class VmSettingsView : UserControl
         apply(displayed);
 
         // Register once per data source. Redrawing must not keep callbacks for older snapshots alive.
-        silentRevalidators.Add((version, RevalidateAsync));
+        silentRevalidators.RemoveAll(r => r.Version != version || r.Slot == slot);
+        silentRevalidators.Add((slot, version, RevalidateAsync));
         if (recheckOnActivation) revisitSettings = () =>
         {
             var latest = peek();
@@ -149,17 +155,25 @@ public abstract partial class VmSettingsView : UserControl
 
         void DrawIfChanged(T snapshot)
         {
-            if (Equals(displayed, snapshot)) return;
+            if (equals(displayed, snapshot)) return;
             apply(snapshot);
             displayed = snapshot;
         }
 
         async Task RevalidateAsync()
         {
-            if (stopped || version != operationVersion || IsBusy || HasActiveSettingsWrite || !canRefresh()) return;
-            var latest = await (forceRead ?? read)().WaitAsync(CancellationToken);
-            if (!stopped && version == operationVersion && !IsBusy && !HasActiveSettingsWrite && canRefresh() && IsCurrent(latest))
-                DrawIfChanged(latest);
+            if (revalidating || stopped || version != operationVersion || IsBusy || HasActiveSettingsWrite || !canRefresh()) return;
+            revalidating = true;
+            try
+            {
+                var latest = await (forceRead ?? read)().WaitAsync(CancellationToken);
+                if (!stopped && version == operationVersion && !IsBusy && !HasActiveSettingsWrite && canRefresh() && IsCurrent(latest))
+                    DrawIfChanged(latest);
+            }
+            finally
+            {
+                revalidating = false;
+            }
         }
 
         async Task RefreshAsync(int expectedVersion)
@@ -167,6 +181,35 @@ public abstract partial class VmSettingsView : UserControl
             var updated = await read().WaitAsync(CancellationToken);
             if (!stopped && expectedVersion == operationVersion && canRefresh() && IsCurrent(updated)) DrawIfChanged(updated);
         }
+    }
+
+    internal static bool SnapshotsEqual<T>(T left, T right)
+    {
+        if (EqualityComparer<T>.Default.Equals(left, right)) return true;
+        if (left is null || right is null) return false;
+        if (left is not string && left is System.Collections.IEnumerable leftSeq &&
+            right is not string && right is System.Collections.IEnumerable rightSeq)
+        {
+            var leftEnum = leftSeq.GetEnumerator();
+            var rightEnum = rightSeq.GetEnumerator();
+            try
+            {
+                while (true)
+                {
+                    bool hasLeft = leftEnum.MoveNext();
+                    bool hasRight = rightEnum.MoveNext();
+                    if (hasLeft != hasRight) return false;
+                    if (!hasLeft) return true;
+                    if (!SnapshotsEqual(leftEnum.Current, rightEnum.Current)) return false;
+                }
+            }
+            finally
+            {
+                (leftEnum as IDisposable)?.Dispose();
+                (rightEnum as IDisposable)?.Dispose();
+            }
+        }
+        return false;
     }
 
     internal virtual void TrySilentRevalidate(bool fromFocus)
@@ -326,6 +369,17 @@ public abstract partial class VmSettingsView : UserControl
         else Changed?.Invoke(this, EventArgs.Empty);
     }
 
+#if DEBUG
+    internal async Task FreezeForSnapshotAsync()
+    {
+        // Stopping background work also disables the body. Keep its pre-stop appearance for capture.
+        bool enabled = body.IsEnabled;
+        IsHitTestVisible = false;
+        await StopAsync();
+        body.IsEnabled = enabled;
+    }
+#endif
+
     public virtual Task StopAsync()
     {
         if (stopping is { IsCompleted: false }) return stopping;
@@ -470,62 +524,23 @@ public abstract partial class VmSettingsView : UserControl
 
     protected void ShowAppliedToast(string? text = null)
     {
-        bool hasError = feedbackHost != null
-            ? feedbackHost.HasSettingsError
-            : standaloneNotice is { IsOpen: true, Severity: InfoBarSeverity.Error };
-        if (hasError) return;
-        toastTimer.Stop();
-        string applied = L10n.Get("Common_Applied");
-        string labelText = string.IsNullOrWhiteSpace(text)
-            || string.Equals(text, applied, StringComparison.Ordinal)
-            || string.Equals(text, L10n.Get("Common_Applied"), StringComparison.Ordinal)
-            ? applied
-            : text;
+        if (feedbackHost?.HasSettingsError == true) return;
         if (feedbackHost != null)
-        {
-            feedbackHost.ShowSuccessToast(labelText);
-            return;
-        }
-        standaloneNotice?.Hide();
-        EnsureStandaloneToast().Show(labelText, elevated: true);
-        toastTimer.Start();
+            feedbackHost.ShowSuccessToast(text);
+        else
+            EnsureStandaloneNotice().ShowSuccess(text);
     }
 
-    private void HideAppliedToast()
-    {
-        toastTimer.Stop();
-        standaloneToast?.Hide();
-    }
+    private void HideAppliedToast() => standaloneNotice?.HideSuccess();
 
     private FloatingNoticeBanner EnsureStandaloneNotice()
     {
         if (standaloneNotice == null)
         {
-            standaloneNotice = new FloatingNoticeBanner
-            {
-                VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(8, 0, 8, 8)
-            };
+            standaloneNotice = new FloatingNoticeBanner();
             layout.Children.Add(standaloneNotice);
         }
         return standaloneNotice;
-    }
-
-    private FloatingSuccessToast EnsureStandaloneToast()
-    {
-        if (standaloneToast == null)
-        {
-            standaloneToast = new FloatingSuccessToast
-            {
-                VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                MaxWidth = 780,
-                Margin = new Thickness(12, 0, 12, 12)
-            };
-            layout.Children.Add(standaloneToast);
-        }
-        return standaloneToast;
     }
 
     private protected static void RequireSuccess(BackendResult result)

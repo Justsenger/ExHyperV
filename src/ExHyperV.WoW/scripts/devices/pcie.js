@@ -1,6 +1,6 @@
 import { t, tf } from '../i18n.js';
 import { isVmPoweredOff } from '../vm-state.js';
-import { escapeDeviceHtml, renderDeviceStepIconHtml, withFreshVmContext } from './shared.js';
+import { escapeDeviceHtml, fitAttachedDevices, renderDeviceStepIconHtml, withFreshVmContext } from './shared.js';
 
 // ============================================================================
 // PCIe Workbench (对齐存储物理磁盘直通交互：单机列表 + 全局 PCIe 设备池选择)
@@ -61,7 +61,7 @@ function resolvePcieClassLabel(classType = '') {
   return raw;
 }
 
-function resolvePcieShortClassLabel(classType = '') {
+function resolvePcieShortClassLabel(classType = '', name = '') {
   const raw = String(classType).trim();
   const classUpper = raw.toUpperCase();
   if (!raw) return '';
@@ -73,7 +73,8 @@ function resolvePcieShortClassLabel(classType = '') {
   if (classUpper === 'USB' || classUpper === 'USBDEVICE') return 'USB';
   if (classUpper === 'DISKDRIVE') return t('磁盘');
   if (classUpper === 'SCSIADAPTER' || classUpper === 'HDC') return t('存储');
-  if (classUpper === 'MEDIA' || classUpper === 'SOUND' || classUpper === 'AUDIOENDPOINT') return t('音视频');
+  if (classUpper === 'SOUND' || classUpper === 'AUDIOENDPOINT' || (classUpper === 'MEDIA' && /audio|音频/i.test(name))) return t('音频');
+  if (classUpper === 'MEDIA') return t('音视频');
   if (classUpper === 'CAMERA' || classUpper === 'IMAGE') return t('摄像头');
   if (classUpper === 'HIDCLASS' || classUpper === 'KEYBOARD' || classUpper === 'MOUSE') return t('输入');
   if (classUpper === 'PORTS') return t('端口');
@@ -108,7 +109,7 @@ function renderPcieIncludedDevicesKvHtml(includedDevices = []) {
   const rows = grouped
     .map((item) => {
       const displayName = item.count > 1 ? `${item.name} × ${item.count}` : item.name;
-      const tag = resolvePcieShortClassLabel(item.cls);
+      const tag = resolvePcieShortClassLabel(item.cls, item.name);
       const badgeHtml = tag ? `<span class="pcie-subdev-badge">${escapeDeviceHtml(tag)}</span>` : '';
       return `
         <div class="pcie-subdev-row">
@@ -147,11 +148,11 @@ export function renderPcieWorkbench(host, ctx) {
 
   if (ctx.isLive) {
     state.hostPcieDevices = Array.isArray(HOST_PCIE_DEVICES) ? HOST_PCIE_DEVICES.map((d) => ({ ...d })) : [];
-    const prevExp = new Map(((state.pcieDevicesByVm || {})[vm.id] || []).map((x) => [x.id, Boolean(x.expanded)]));
+    const prevExp = new Map(((state.pcieDevicesByVm || {})[vm.id] || []).map((x) => [x.id, x.manualExpanded]));
     state.pcieDevicesByVm ||= {};
     state.pcieDevicesByVm[vm.id] = (Array.isArray(ctx.livePcieDevices) ? ctx.livePcieDevices : []).map((d) => ({
       ...d,
-      expanded: prevExp.get(d.id) || false
+      manualExpanded: prevExp.get(d.id)
     }));
   } else if (!Array.isArray(state.hostPcieDevices)) {
     state.hostPcieDevices = JSON.parse(JSON.stringify(HOST_PCIE_DEVICES));
@@ -280,7 +281,7 @@ export function renderPcieWorkbench(host, ctx) {
       curP.failures = failures;
       curP.failed = failures.length > 0 && succeeded.length === 0;
       curP.partialFailed = failures.length > 0 && succeeded.length > 0;
-      curP.activeIdx = curP.failed ? 2 : curP.steps.length;
+      curP.activeIdx = curP.failed ? 3 : curP.steps.length;
       curP.done = true;
       if (failures.length === 0) {
         clearPcieTimer();
@@ -380,7 +381,7 @@ export function renderPcieWorkbench(host, ctx) {
     if (!isLivePcie) return false;
     state.pcieMode = 'progress';
     state.pcieProgress = {
-      steps: [t('关闭虚拟机'), t('参数调整'), t('添加设备')],
+      steps: [t('检查 MMIO'), t('关闭虚拟机'), t('参数调整'), t('添加设备')],
       activeIdx: 0,
       done: false,
       failed: false,
@@ -432,26 +433,26 @@ export function renderPcieWorkbench(host, ctx) {
             p.decisionMessage = String(st?.message ?? st?.Message ?? t('需要确认后继续')).trim();
             p.decisionRequestId = st?.requestId ?? st?.RequestId ?? null;
             if (stepName === 'ConfirmMmio') {
-              p.activeIdx = notPoweredOff ? 0 : 1;
+              p.activeIdx = notPoweredOff ? 1 : 2;
               p.decision = 'ConfirmMmio';
               p.companions = [];
             } else if (stepName === 'ConfirmLastGpu') {
               if (!p.mmioApproved && notPoweredOff) p.powerSkipped = true;
-              p.activeIdx = 2;
+              p.activeIdx = 3;
               p.decision = 'ConfirmLastGpu';
               p.companions = [];
             } else if (stepName === 'ConfirmOfflineDisks') {
               if (!p.mmioApproved && notPoweredOff) p.powerSkipped = true;
-              p.activeIdx = 2;
+              p.activeIdx = 3;
               p.decision = 'ConfirmOfflineDisks';
               p.companions = [];
             } else if (stepName === 'ConfirmCompanions') {
               if (!p.mmioApproved && notPoweredOff) p.powerSkipped = true;
-              p.activeIdx = 2;
+              p.activeIdx = 3;
               p.decision = 'ConfirmCompanions';
               p.companions = findLivePcieCompanions(hd, hostPool, p.decisionMessage);
             } else {
-              p.activeIdx = 2;
+              p.activeIdx = 3;
               p.decision = 'ConfirmMessage';
               p.companions = [];
             }
@@ -459,7 +460,7 @@ export function renderPcieWorkbench(host, ctx) {
             return;
           }
           if (!p.mmioApproved && notPoweredOff) p.powerSkipped = true;
-          p.activeIdx = 2;
+          p.activeIdx = 3;
           await p.liveSession.release().catch(() => {});
           p.liveSession = null;
           p.liveQueue.shift();
@@ -481,7 +482,7 @@ export function renderPcieWorkbench(host, ctx) {
       }
       const hasFailure = p.failures.length > 0;
       const skippedCount = p.skippedNames.length;
-      p.activeIdx = 2;
+      p.activeIdx = 3;
       p.failed = hasFailure && p.succeededNames.length === 0;
       p.partialFailed = hasFailure && p.succeededNames.length > 0;
       p.done = true;
@@ -527,7 +528,7 @@ export function renderPcieWorkbench(host, ctx) {
 
     state.pcieMode = 'progress';
     state.pcieProgress = {
-      steps: [t('关闭虚拟机'), t('参数调整'), t('添加设备')],
+      steps: [t('检查 MMIO'), t('关闭虚拟机'), t('参数调整'), t('添加设备')],
       activeIdx: 0,
       done: false,
       failed: false,
@@ -551,7 +552,7 @@ export function renderPcieWorkbench(host, ctx) {
       const p = state.pcieProgress;
       if (!p || state.pcieMode !== 'progress' || p.decision || p.done || p.failed) return;
 
-      if (p.activeIdx === 0 && !p.powerChecked) {
+      if (p.activeIdx === 1 && !p.powerChecked) {
         p.powerChecked = true;
         if (notPoweredOff) {
           if (p.needsStaticConfig) {
@@ -563,13 +564,13 @@ export function renderPcieWorkbench(host, ctx) {
         }
       }
 
-      if (p.activeIdx === 1 && !p.mmioChecked) {
+      if (p.activeIdx === 2 && !p.mmioChecked) {
         p.mmioChecked = true;
         if (!state.pcieMmioExpandedByVm) state.pcieMmioExpandedByVm = {};
         state.pcieMmioExpandedByVm[vm.id] = true;
       }
 
-      if (p.activeIdx === 2 && !p.safetyChecked) {
+      if (p.activeIdx === 3 && !p.safetyChecked) {
         p.safetyChecked = true;
         if (!p.companionPrompted && p.companions.length > 0) {
           p.companionPrompted = true;
@@ -579,7 +580,7 @@ export function renderPcieWorkbench(host, ctx) {
         }
       }
 
-      if (p.activeIdx === 2) {
+      if (p.activeIdx === 3) {
         rerender();
         schedulePcieQueueExecution();
         return;
@@ -668,7 +669,7 @@ export function renderPcieWorkbench(host, ctx) {
         const failedStep = isLastStep && p.failed;
         const partialStep = isLastStep && p.partialFailed;
         const hasStepError = failedStep || partialStep;
-        const isSkipped = idx === 0 && Boolean(p.powerSkipped) && idx !== p.activeIdx;
+        const isSkipped = (idx === 1 && (p.powerSkipped || !notPoweredOff) && p.activeIdx > 1) || (idx === 2 && !(p.needsStaticConfig || p.mmioApproved) && p.activeIdx > 2);
         const done = !isSkipped && !hasStepError && ((p.done && idx <= p.activeIdx) || idx < p.activeIdx);
         const active = !p.done && idx === p.activeIdx;
         const iconHtml = renderDeviceStepIconHtml({ skipped: isSkipped, done, failed: hasStepError, active });
@@ -723,7 +724,7 @@ export function renderPcieWorkbench(host, ctx) {
             : true;
         if (curDecision === 'ConfirmMmio' && approve) {
           p.mmioApproved = true;
-          p.activeIdx = 1;
+          p.activeIdx = 2;
         }
         p.decision = null;
         p.nextDecision = { requestId: p.decisionRequestId, approve };
@@ -733,17 +734,17 @@ export function renderPcieWorkbench(host, ctx) {
         return;
       }
       p.decision = null;
-      if (p.activeIdx === 0) {
+      if (p.activeIdx === 1) {
         vm.running = false;
         vm.state = 'PoweredOff';
         vm.stateRaw = 'PoweredOff';
-        p.activeIdx = 1;
+        p.activeIdx = 2;
         rerender();
         state.pcieTaskTimer = setTimeout(() => {
           const curP = state.pcieProgress;
           if (!curP || state.pcieMode !== 'progress') return;
           curP.mmioChecked = true;
-          curP.activeIdx = 2;
+          curP.activeIdx = 3;
           advanceAfterDecision();
         }, 450);
         return;
@@ -876,9 +877,9 @@ export function renderPcieWorkbench(host, ctx) {
 
         return `
           <div class="dev-b-card ${expanded ? 'is-expanded' : ''} ${sel ? 'is-selected' : ''} ${!selectable ? 'is-disabled' : ''}">
-            <div class="dev-b-head" ${selectable ? `data-pcie-pick="${escapeDeviceHtml(hd.id)}" style="cursor:pointer;"` : ''}>
+            <div class="dev-b-head" data-pcie-pool-toggle="${escapeDeviceHtml(hd.id)}" style="cursor:pointer;">
               <div class="${sel ? 'is-selected' : ''}" style="display:flex;align-items:center;gap:12px;flex-shrink:0;">
-                <span class="dev-checkbox" style="${selectable ? '' : 'opacity:0.35;'}">${sel ? '<span class="fi">&#xE73E;</span>' : ''}</span>
+                <button type="button" class="dev-checkbox" data-stop-prop data-pcie-pick="${escapeDeviceHtml(hd.id)}" aria-label="${escapeDeviceHtml(hd.name)}" aria-pressed="${sel}" ${selectable ? '' : 'disabled'} style="padding:0;">${sel ? '<span class="fi">&#xE73E;</span>' : ''}</button>
                 <div class="tc-head-icon-box" style="width:38px;height:38px;font-size:17px;">
                   ${renderPcieClassIconHtml(hd.classType, hd.name)}
                 </div>
@@ -910,7 +911,7 @@ export function renderPcieWorkbench(host, ctx) {
       <div class="dev-stack">
         ${
           sortedHostPool.length === 0
-            ? `<div class="host-exp-muted" style="padding:12px 4px;">${t('没有可列出的 PCIe 设备')}</div>`
+            ? `<div class="host-exp-muted" style="padding:12px 4px;">${t('未找到可用 PCIe 设备')}</div>`
             : `<div style="display:flex;flex-direction:column;gap:8px;">${poolCardsHtml}</div>`
         }
       </div>
@@ -922,7 +923,7 @@ export function renderPcieWorkbench(host, ctx) {
 
     host.querySelectorAll('[data-pcie-pick]').forEach((el) => {
       el.addEventListener('click', (e) => {
-        if (e.target.closest('[data-stop-prop]')) return;
+        e.stopPropagation();
         const id = el.getAttribute('data-pcie-pick');
         if (!id) return;
         const cur = state.pcieSelectedHostIds;
@@ -1016,8 +1017,7 @@ export function renderPcieWorkbench(host, ctx) {
       ? addRowHtml(true)
       : devices
           .map((d, idx) => {
-            const expanded = d.expanded === true;
-
+            const disconnectLocked = !d.path && !d.instanceId;
             const kvItems = [
               renderTitleFirstKvItemHtml({ title: t('类别'), stateText: resolvePcieClassLabel(d.classType) }),
               renderTitleFirstKvItemHtml({ title: t('制造商'), stateText: d.vendor || '--' }),
@@ -1027,7 +1027,7 @@ export function renderPcieWorkbench(host, ctx) {
             ].join('');
 
             return `
-              <div class="dev-b-card ${expanded ? 'is-expanded' : ''}">
+              <div class="dev-b-card">
                 <div class="dev-b-head" data-pcie-toggle="${idx}">
                   <div class="tc-head-icon-box" style="width:38px;height:38px;font-size:17px;">
                     ${renderPcieClassIconHtml(d.classType, d.name)}
@@ -1037,16 +1037,14 @@ export function renderPcieWorkbench(host, ctx) {
                   </div>
                   <div class="dev-b-actions">
                     <div class="dev-b-actions-group" style="display:inline-flex;align-items:center;gap:6px;" data-stop-prop>
-                      <button class="round-icon-btn" title="${t('断开直通并归还宿主机')}" data-pcie-remove="${idx}" ${(!d.path && !d.instanceId) ? 'disabled' : ''} type="button">
+                      <button class="round-icon-btn" title="${t('断开直通并归还宿主机')}" data-pcie-remove="${idx}" ${disconnectLocked ? 'disabled' : ''} type="button">
                         <span class="fi fi-fluent" style="font-size:15px;">&#xF60A;</span>
                       </button>
                     </div>
-                    <button class="dev-b-chevron" type="button" aria-label="${expanded ? t('折叠') : t('展开')}" aria-expanded="${expanded ? 'true' : 'false'}"><span class="fi">${expanded ? '&#xE70E;' : '&#xE70D;'}</span></button>
+                    <button class="dev-b-chevron" type="button"><span class="fi"></span></button>
                   </div>
                 </div>
-                ${expanded
-                    ? `<div class="dev-b-body"><div class="dt-kv-grid is-title-first is-2col">${kvItems}</div></div>`
-                    : ''}
+                <div class="dev-b-body"><div class="dt-kv-grid is-title-first is-2col">${kvItems}</div></div>
               </div>
             `;
           })
@@ -1067,15 +1065,12 @@ export function renderPcieWorkbench(host, ctx) {
     rerender();
   });
 
-  host.querySelectorAll('[data-pcie-toggle]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      if (e.target.closest('[data-stop-prop]')) return;
-      const idx = Number(el.getAttribute('data-pcie-toggle'));
-      if (!Number.isFinite(idx) || !devices[idx]) return;
-      devices[idx].expanded = !devices[idx].expanded;
-      rerender();
-    });
-  });
+  fitAttachedDevices(host, Array.from(host.querySelectorAll('[data-pcie-toggle]'), (head, idx) => ({
+    card: head.parentElement, head, details: head.nextElementSibling,
+    chevron: head.querySelector('.dev-b-chevron'), toggleTitle: true,
+    manual: devices[idx].manualExpanded,
+    remember: open => { devices[idx].manualExpanded = open; }
+  })));
 
   host.querySelectorAll('[data-pcie-remove]').forEach((btn) => {
     btn.addEventListener('click', async (e) => {

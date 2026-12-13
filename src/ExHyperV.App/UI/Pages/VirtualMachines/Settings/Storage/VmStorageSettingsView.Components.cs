@@ -327,6 +327,8 @@ public sealed partial class VmStorageSettingsView
             }
             return FileCheck.Ok(L10n.Get("Storage_FormatVerified"));
         }
+        catch (FileNotFoundException) { return FileCheck.Error(L10n.Get("Storage_FileMissing")); }
+        catch (DirectoryNotFoundException) { return FileCheck.Error(L10n.Get("Storage_TargetFolderMissing")); }
         catch (IOException ex) when ((ex.HResult & 0xffff) is 32 or 33)
         {
             return new(true, L10n.Get("Storage_MediaBusyVerification"), InfoBarSeverity.Warning);

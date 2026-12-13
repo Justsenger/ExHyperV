@@ -107,7 +107,6 @@
                 </StackPanel>
             </Grid>
         </ScrollViewer>
-        <feedback:FloatingSuccessToast x:Name="Success" Grid.Column="1" Margin="0,0,0,16"/>
-        <feedback:FloatingNoticeBanner x:Name="Notice" Grid.Column="1" Margin="0,0,0,16" VerticalAlignment="Bottom"/>
+        <feedback:FloatingNoticeBanner x:Name="Notice" Grid.Column="1"/>
     </Grid>
 </Page>

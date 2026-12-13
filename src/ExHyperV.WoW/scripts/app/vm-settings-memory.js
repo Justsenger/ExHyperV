@@ -1,3 +1,5 @@
+import { parseSliderInteger } from './slider-integer.js';
+import { bindSliderKeys } from './slider-keys.js';
 import { t, tf } from '../i18n.js';
 import { MEMORY_SECTIONS, formatVmSummaryConfigText } from '../ui-design-data.js';
 import { getVmFieldCondition } from '../vm-conditions.js';
@@ -64,14 +66,24 @@ export function createVmSettingsMemory({ appCtx }) {
       if (f.savedValue === undefined) f.savedValue = f.value;
     });
     const isSecDirty = () => sec.fields.some((f) => f.value !== f.savedValue);
+    const reducingMaximum = () => {
+      const maximum = appCtx.getMemoryField('Maximum');
+      return isMemoryCompute && memVmNotOff && memVmOffOrRunning && dynEnabled &&
+        Number(maximum?.value) < Number(maximum?.savedValue);
+    };
+    const awaitingAlignment = () => !!host.querySelector('[data-confirm-alignment]:not(:checked)');
     const syncSecActionBtns = () => {
       const dirty = isSecDirty();
       const activeVmId = appCtx.getVm()?.id;
       const saving = Boolean(activeVmId && appCtx.state._memSavingByVm?.[activeVmId]);
       const rev = /** @type {HTMLButtonElement | null} */ (document.getElementById('memGroupRevertBtn'));
       const app = /** @type {HTMLButtonElement | null} */ (document.getElementById('memGroupApplyBtn'));
-      if (rev) rev.disabled = !dirty || saving;
-      if (app) app.disabled = !dirty || saving;
+      const invalid = !!host.querySelector('[data-mem-slider-input][aria-invalid="true"]');
+      if (rev) rev.disabled = (!dirty && !invalid) || saving;
+      const decreasing = reducingMaximum();
+      if (app) app.disabled = !dirty || saving || invalid || decreasing || awaitingAlignment();
+      const warning = host.querySelector('[data-maximum-warning]');
+      if (warning) warning.hidden = !decreasing;
     };
 
     const isMemoryCompute = sec.titleEnShort === 'Memory';
@@ -309,6 +321,23 @@ export function createVmSettingsMemory({ appCtx }) {
       `;
     };
 
+    const page = sec.fields.find(f => f.id === 'BackingPageSize');
+    const changes = [];
+    if (String(page?.value) === '2' && String(page?.savedValue) !== '2') {
+      const saved = id => {
+        const field = appCtx.getMemoryField(id);
+        return field?.savedValue ?? field?.value;
+      };
+      const startup = Math.ceil(Number(saved('Startup')) / 1024) * 1024;
+      for (const id of ['Startup', 'Minimum', 'Maximum', 'MaxMemoryBlocksPerNumaNode']) {
+        const before = Number(saved(id));
+        if (!Number.isFinite(before)) continue;
+        const after = id === 'MaxMemoryBlocksPerNumaNode'
+          ? Math.max(1024, Math.floor(before / 1024) * 1024)
+          : saved('DynamicMemoryEnabled') ? Math.ceil(before / 1024) * 1024 : startup;
+        if (before !== after) changes.push(t(appCtx.getMemoryField(id).title) + ' ' + before + ' → ' + after + ' MiB');
+      }
+    }
     let bodyGridHtml = '';
     if (isMemoryCompute && layoutMode === '2-1-3') {
       const byId = Object.fromEntries(sec.fields.map((f, i) => [f.id, { f, i }]));
@@ -340,6 +369,8 @@ export function createVmSettingsMemory({ appCtx }) {
       <div class="proc-group-stack">
         ${sgxInfoBannerHtml}
         ${bodyGridHtml}
+        ${changes.length ? `<label class="winui-floating-banner is-inline is-warning"><input type="checkbox" data-confirm-alignment /> <span>${appCtx.escapeHtmlText(t('确认调整') + ' · ' + changes.join(' · '))}</span></label>` : ''}
+        ${isMemoryCompute ? `<div class="winui-floating-banner is-inline is-warning" data-maximum-warning role="status" hidden><span class="winui-floating-banner-text">${t('运行时只能调高最大内存。请先关机再调低。')}</span></div>` : ''}
       </div>
     `;
     appCtx.setPageTabsTrailingAction(
@@ -347,6 +378,8 @@ export function createVmSettingsMemory({ appCtx }) {
       null
     );
 
+    syncSecActionBtns();
+    host.querySelector('[data-confirm-alignment]')?.addEventListener('change', syncSecActionBtns);
     host.querySelectorAll('[data-mem-pill-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (btn.disabled) return;
@@ -381,11 +414,11 @@ export function createVmSettingsMemory({ appCtx }) {
                 if (dep) dep.value = false;
               });
               appCtx.showNotice(t('1 GB 巨页需使用物理后备，已同步切换内存后备方式'), 'info');
-              renderMemorySection(host, sec);
-              appCtx.bindSettingsHostControls(host);
-              return;
             }
           }
+          renderMemorySection(host, sec);
+          appCtx.bindSettingsHostControls(host);
+          return;
         }
         if (fid === 'MemoryAccessTrackingState') {
           renderMemorySection(host, sec);
@@ -475,6 +508,9 @@ export function createVmSettingsMemory({ appCtx }) {
       if (syncInput) {
         const inpEl = host.querySelector(`[data-mem-slider-input="${fid}"]`);
         if (inpEl) {
+          inpEl.removeAttribute('aria-invalid');
+          inpEl.setCustomValidity('');
+          inpEl.style.color = '';
           inpEl.value = String(clamped);
           inpEl.style.width = `${Math.max(2.2, String(clamped).length + 1.1)}ch`;
         }
@@ -504,9 +540,11 @@ export function createVmSettingsMemory({ appCtx }) {
         updateMemSliderVisual(fid, snapped, true);
       };
 
+      bindSliderKeys(sliderEl, value => updateMemSliderVisual(fid, value, true), meta.step);
       sliderEl.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || sliderEl.classList.contains('is-disabled')) return;
         e.preventDefault();
+        sliderEl.focus({ preventScroll: true });
         dragging = true;
         sliderEl.classList.add('is-dragging');
         const thumbRect = thumbEl?.getBoundingClientRect();
@@ -538,14 +576,20 @@ export function createVmSettingsMemory({ appCtx }) {
       const fid = inp.getAttribute('data-mem-slider-input');
       inp.addEventListener('input', () => {
         inp.style.width = `${Math.max(2.2, (inp.value || '0').length + 1.1)}ch`;
-        const parsed = parseInt(inp.value.trim(), 10);
-        if (!Number.isNaN(parsed)) {
-          updateMemSliderVisual(fid, parsed, false);
+        const parsed = parseSliderInteger(inp.value, MEM_SLIDER_META[fid]?.maxTyped);
+        const invalid = parsed === null;
+        inp.setAttribute('aria-invalid', String(invalid));
+        inp.setCustomValidity(invalid ? t('请输入有效范围内的整数。') : '');
+        inp.style.color = invalid ? '#ec674c' : '';
+        if (invalid) {
+          syncSecActionBtns();
+          return;
         }
+        updateMemSliderVisual(fid, parsed, false);
       });
       inp.addEventListener('change', () => {
-        const parsed = parseInt(inp.value.trim(), 10);
-        updateMemSliderVisual(fid, Number.isNaN(parsed) ? MEM_SLIDER_META[fid]?.min : parsed, true);
+        const parsed = parseSliderInteger(inp.value, MEM_SLIDER_META[fid]?.maxTyped);
+        if (parsed !== null) updateMemSliderVisual(fid, parsed, true);
       });
     });
 
@@ -557,6 +601,8 @@ export function createVmSettingsMemory({ appCtx }) {
       appCtx.bindSettingsHostControls(host);
     });
     document.getElementById('memGroupApplyBtn')?.addEventListener('click', () => {
+      if (reducingMaximum() || awaitingAlignment()) return;
+      if (host.querySelector('[data-mem-slider-input][aria-invalid="true"]')) return;
       if (isMemoryCompute) {
         const startupVal = parseInt(appCtx.getMemoryField('Startup')?.value || '0', 10) || 0;
         const weightVal = parseInt(appCtx.getMemoryField('Weight')?.value || '0', 10) || 0;

@@ -26,11 +26,22 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private readonly IVmQueryScope query;
     private readonly GpuDeviceKind deviceKind;
     private bool IsNpu => deviceKind == GpuDeviceKind.Npu;
-    private readonly StackPanel panel = new() { Spacing = 12, Margin = new Thickness(0, 0, 0, 20) };
     private readonly ContentControl overview = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly StackPanel assignedList = new() { Spacing = 10 };
-    private readonly ContentControl selection = new() { Visibility = Visibility.Collapsed, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-    private readonly StackPanel selectionContent = new() { Spacing = 12 };
+    private readonly ContentControl selection = new()
+    {
+        Visibility = Visibility.Collapsed,
+        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        VerticalContentAlignment = VerticalAlignment.Stretch
+    };
+    private readonly ScrollViewer pickerScroll;
+    private readonly TextBlock emptyHostList = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        TextAlignment = TextAlignment.Center,
+        Margin = new Thickness(16)
+    };
     private readonly StackPanel hostGpuList = new() { Spacing = 8 };
     private readonly StackPanel deployment = new() { Spacing = 8, Visibility = Visibility.Collapsed };
     private readonly Button backListBtn = new() { Content = L10n.Get("Pcie_Back"), Height = 32 };
@@ -48,7 +59,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private IReadOnlyList<VmGpuAssignment> currentAssignments = [];
     private IReadOnlyList<HostGpuInfo> hostGpuCatalog = [];
     private readonly HashSet<string> selectedHostGpuIds = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> expandedCardKeys = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DeviceWorkbench.AttachedDeviceList attached;
     private VmState powerState = VmState.Unknown;
     private bool powerStateKnown;
 
@@ -146,16 +157,28 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         backListBtn.Click += (_, _) => ShowOverview();
         beginSelectBtn.Click += async (_, _) => await StartSelectedGpusDeploymentAsync(GpuDeploymentMode.AddWithDrivers);
 
-        selectionContent.Children.Add(hostGpuList);
-        selection.Content = selectionContent;
+        emptyHostList.Text = L10n.Get(IsNpu ? "Npu_NoHostAdapters" : "Gpu_NoHostAdapters");
+        emptyHostList.Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["DescriptionStyle"];
+        pickerScroll = Scrollable(hostGpuList);
 
         overview.Content = assignedList;
-
+        var panel = new StackPanel { Spacing = 12 };
         panel.Children.Add(overview);
-        panel.Children.Add(selection);
         panel.Children.Add(BuildDeploymentPanel());
 
-        SetBody(panel);
+        var root = new Grid();
+        var overviewScroll = Scrollable(panel);
+        attached = new DeviceWorkbench.AttachedDeviceList(overviewScroll, assignedList);
+        root.Children.Add(overviewScroll);
+        root.Children.Add(selection);
+        SetBody(root, handlesScrolling: true);
+
+        static ScrollViewer Scrollable(UIElement content) => new()
+        {
+            Content = content,
+            Padding = new Thickness(0, 0, 16, 20),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
     }
 
     private Task StartSelectedGpusDeploymentAsync(GpuDeploymentMode mode)
@@ -178,7 +201,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private async Task RefreshAssignmentsAsync()
     {
         var stateTask = AppBackend.Current.Settings.ReadConfigurationStateAsync(VmId).WaitAsync(CancellationToken);
-        var assignTask = PresentSettingsAsync(VmSettingsCache.GpuAssignments, ApplyAssignments);
+        var assignTask = PresentSettingsAsync(VmSettingsCache.GpuAssignments, ApplyAssignments, AreAssignmentsEqual);
         await Task.WhenAll(stateTask, assignTask).WaitAsync(CancellationToken);
         var stateResult = await stateTask;
         bool nextKnown = stateResult.HasData;
@@ -216,12 +239,14 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private void RenderAssignedList()
     {
         if (closing || IsStopped) return;
+        attached.Clear();
         assignedList.Children.Clear();
         if (unconfirmedRemovals.TryGetValue(VmId, out var pendingRemoval))
             assignedList.Children.Add(BuildUnconfirmedRemovalBanner(pendingRemoval.Detail));
         assignedList.Children.Add(BuildAddGpuRowCard(isEmpty: currentAssignments.Count == 0));
         foreach (VmGpuAssignment gpu in currentAssignments)
             assignedList.Children.Add(BuildAssignedGpuCard(gpu));
+        attached.Fit();
     }
 
     private Border BuildUnconfirmedRemovalBanner(string detail)
@@ -287,7 +312,6 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         string cardKey = string.IsNullOrWhiteSpace(gpu.AdapterId)
             ? (gpu.HostDeviceInstanceId ?? gpu.Name ?? Guid.NewGuid().ToString())
             : gpu.AdapterId;
-        bool isExpanded = expandedCardKeys.Contains(cardKey);
 
         var headerGrid = new Grid { ColumnSpacing = 12 };
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -322,9 +346,15 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         string? lockReason = canMutate ? null : ResolveMutationLockReason();
 
         UIElement? updateControl = null;
-        if (gpu.HasDriverUpdate)
+        // The deployment command refreshes the host catalog by device ID. A missing
+        // version in the assignment snapshot must not hide the GPU retry action.
+        bool knownVersion = !string.IsNullOrWhiteSpace(gpu.DriverVersion) && gpu.DriverVersion.Trim() != "--";
+        bool hasUpdate = gpu.HasDriverUpdate && (IsNpu || knownVersion);
+        bool canRedeploy = !string.IsNullOrWhiteSpace(gpu.HostDeviceInstanceId)
+            && gpu.HostDeviceInstanceId.Trim() != "--" && (!IsNpu || knownVersion);
+        if (hasUpdate || canRedeploy)
         {
-            updateControl = BuildUpdateIconButton(gpu, canMutate, lockReason, async () => await RunGpuOperationAsync(() => UpdateDriversAsync(gpu)));
+            updateControl = BuildDriverActionButton(gpu, hasUpdate, canMutate, lockReason);
             actions.Children.Add(updateControl);
         }
 
@@ -353,7 +383,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
         var chevronIcon = new FontIcon
         {
-            Glyph = isExpanded ? "\uE70E" : "\uE70D",
+            Glyph = "\uE70D",
             FontFamily = AppFonts.SegoeFluent,
             FontSize = 12,
             Foreground = Brush("TextFillColorSecondaryBrush")
@@ -392,7 +422,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         string? guestDriver = string.IsNullOrWhiteSpace(gpu.GuestDriverVersion) ? null : gpu.GuestDriverVersion;
         string hostDriver = string.IsNullOrWhiteSpace(gpu.DriverVersion) ? "--" : gpu.DriverVersion;
         string driverText = guestDriver != null
-            ? (gpu.HasDriverUpdate ? L10n.Format("Gpu_HostVersion", guestDriver, hostDriver) : guestDriver)
+            ? (hasUpdate ? L10n.Format("Gpu_HostVersion", guestDriver, hostDriver) : guestDriver)
             : (hostDriver != "--" ? L10n.Format("Gpu_NotDeployed", hostDriver) : "--");
 
         var c0 = BuildKvCell(L10n.Get("Overview_GpuChipVendor"), manu);
@@ -429,32 +459,32 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             Padding = new Thickness(16, 12, 16, 12),
             MinHeight = 62,
             Background = transparent,
-            CornerRadius = isExpanded ? new CornerRadius(7, 7, 0, 0) : new CornerRadius(7),
+            CornerRadius = new CornerRadius(7),
             Child = headerGrid
         };
         var divider = new Border
         {
             Height = 1,
             Background = ThemeHelper.TryBrush("DividerStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255)),
-            Visibility = isExpanded ? Visibility.Visible : Visibility.Collapsed
+            Visibility = Visibility.Collapsed
         };
         var bodyHost = new Border
         {
             Padding = new Thickness(16, 12, 16, 14),
-            Visibility = isExpanded ? Visibility.Visible : Visibility.Collapsed,
+            Visibility = Visibility.Collapsed,
             Child = detailsGrid
         };
 
         void ApplyExpandedVisual(bool expanded)
         {
-            if (expanded) expandedCardKeys.Add(cardKey);
-            else expandedCardKeys.Remove(cardKey);
+            if (expanded == (bodyHost.Visibility == Visibility.Visible)) return;
             chevronIcon.Glyph = expanded ? "\uE70E" : "\uE70D";
             headerHost.CornerRadius = expanded ? new CornerRadius(7, 7, 0, 0) : new CornerRadius(7);
             divider.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
             bodyHost.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        var toggle = attached.Register(cardKey, bodyHost, ApplyExpandedVisual, autoExpand: !IsNpu);
         headerHost.PointerEntered += (_, _) => headerHost.Background = hoverBrush;
         headerHost.PointerExited += (_, _) => headerHost.Background = transparent;
         headerHost.PointerCanceled += (_, _) => headerHost.Background = transparent;
@@ -466,7 +496,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             {
                 return;
             }
-            ApplyExpandedVisual(!expandedCardKeys.Contains(cardKey));
+            toggle();
         };
 
         var cardStack = new StackPanel();
@@ -484,14 +514,13 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         };
     }
 
-    private UIElement BuildUpdateIconButton(VmGpuAssignment gpu, bool enabled, string? lockReason, Func<Task> onClick)
+    private UIElement BuildDriverActionButton(VmGpuAssignment gpu, bool hasUpdate, bool enabled, string? lockReason)
     {
         var glyph = new FontIcon
         {
-            Glyph = "\uE898",
+            Glyph = hasUpdate ? "\uE898" : "\uE72C",
             FontFamily = AppFonts.SegoeFluent,
             FontSize = 15,
-            Foreground = Brush("TextFillColorPrimaryBrush"),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -502,13 +531,17 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["RoundIconButtonStyle"],
             IsEnabled = enabled
         };
-        string tip = !string.IsNullOrWhiteSpace(gpu.GuestDriverVersion)
-            ? L10n.Format("Gpu_UpdateDriverVersion", gpu.DriverVersion)
-            : L10n.Format("Gpu_InstallDriverVersion", gpu.DriverVersion);
+        string tip = !hasUpdate
+            ? L10n.Get("Gpu_RedeployDriver")
+            : L10n.Format(string.IsNullOrWhiteSpace(gpu.GuestDriverVersion)
+                ? "Gpu_InstallDriverVersion" : "Gpu_UpdateDriverVersion", gpu.DriverVersion);
         if (enabled) ToolTipService.SetToolTip(btn, tip);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, tip);
         btn.Tapped += (_, e) => e.Handled = true;
-        btn.Click += async (_, _) => await UiEvent.RunAsync(() => onClick());
+        btn.Click += async (_, _) => await UiEvent.RunAsync(() => RunGpuOperationAsync(() => UpdateDriversAsync(gpu)));
+
+        if (!hasUpdate)
+            return !enabled && !string.IsNullOrWhiteSpace(lockReason) ? WrapDisabledTooltip(btn, lockReason) : btn;
 
         var dot = new Ellipse
         {
@@ -654,7 +687,53 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         EnsureCanMutateGpu();
         selectedHostGpuIds.Clear();
         return PresentAsync(HostInventory.TryGetGpus, () => HostInventory.GetGpusAsync(false, CancellationToken),
-            ApplyHostGpus, () => !working && !closing && selection.Visibility == Visibility.Visible);
+            ApplyHostGpus, () => !working && !closing && selection.Visibility == Visibility.Visible,
+            areEqual: AreHostGpusEqual);
+    }
+
+    private static bool AreAssignmentsEqual(IReadOnlyList<VmGpuAssignment> left, IReadOnlyList<VmGpuAssignment> right)
+    {
+        if (ReferenceEquals(left, right)) return true;
+        if (left.Count != right.Count) return false;
+        for (int i = 0; i < left.Count; i++)
+        {
+            var a = left[i];
+            var b = right[i];
+            if (a.DeviceKind != b.DeviceKind ||
+                !string.Equals(a.AdapterId, b.AdapterId, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(a.HostDeviceInstanceId, b.HostDeviceInstanceId, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(a.Name, b.Name, StringComparison.Ordinal) ||
+                !string.Equals(a.Manu, b.Manu, StringComparison.Ordinal) ||
+                !string.Equals(a.Vendor, b.Vendor, StringComparison.Ordinal) ||
+                !string.Equals(a.DriverVersion, b.DriverVersion, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(a.GuestDriverVersion, b.GuestDriverVersion, StringComparison.OrdinalIgnoreCase) ||
+                a.MemoryBytes != b.MemoryBytes ||
+                a.SharedSystemMemoryBytes != b.SharedSystemMemoryBytes)
+                return false;
+        }
+        return true;
+    }
+
+    private static bool AreHostGpusEqual(IReadOnlyList<HostGpuInfo> left, IReadOnlyList<HostGpuInfo> right)
+    {
+        if (ReferenceEquals(left, right)) return true;
+        if (left.Count != right.Count) return false;
+        for (int i = 0; i < left.Count; i++)
+        {
+            var a = left[i];
+            var b = right[i];
+            if (a.DeviceKind != b.DeviceKind ||
+                a.IsPartitionable != b.IsPartitionable ||
+                !string.Equals(a.InstanceId, b.InstanceId, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(a.Name, b.Name, StringComparison.Ordinal) ||
+                !string.Equals(a.Manu, b.Manu, StringComparison.Ordinal) ||
+                !string.Equals(a.Vendor, b.Vendor, StringComparison.Ordinal) ||
+                !string.Equals(a.DriverVersion, b.DriverVersion, StringComparison.OrdinalIgnoreCase) ||
+                a.MemoryBytes != b.MemoryBytes ||
+                a.SharedSystemMemoryBytes != b.SharedSystemMemoryBytes)
+                return false;
+        }
+        return true;
     }
 
     private void ApplyHostGpus(IReadOnlyList<HostGpuInfo> catalog)
@@ -670,8 +749,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
         selectedHostGpuIds.IntersectWith(hostGpuCatalog.Where(gpu => gpu.IsPartitionable && !existingKeys.Contains(gpu.InstanceId))
             .Select(gpu => gpu.InstanceId));
-        if (hostGpuCatalog.Count == 0)
-            Notice(L10n.Get(IsNpu ? "Npu_NoHostAdapters" : "Gpu_NoHostAdapters"), InfoBarSeverity.Informational);
+        selection.Content = hostGpuCatalog.Count == 0 ? emptyHostList : pickerScroll;
 
         var sortedGpus = hostGpuCatalog
             .OrderBy(g => !g.IsPartitionable ? 2 : (!string.IsNullOrEmpty(g.InstanceId) && existingKeys.Contains(g.InstanceId) ? 1 : 0))
@@ -935,6 +1013,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         SetHeaderTrailingAction(null);
         overview.Visibility = Visibility.Visible;
         selection.Visibility = deployment.Visibility = Visibility.Collapsed;
+        attached.Fit();
     }
 
     private Task RunGpuOperationAsync(Func<Task> action)
@@ -1123,15 +1202,40 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     }
 
 #if DEBUG
-    internal void ShowDebugOverviewSnapshot() => ShowOverview();
+    internal void ShowDebugOverviewSnapshot()
+    {
+        ShowOverview();
+        if (assignedList.Children.Count == 0) RenderAssignedList();
+    }
 
-    internal async Task ShowDebugSelectionSnapshotAsync()
+    internal async Task ShowDebugSelectionSnapshotAsync(string key)
     {
         await Task.Delay(200);
         for (int i = 0; i < 60 && IsBusy; i++)
             await Task.Delay(50);
         powerState = VmState.PoweredOff;
         powerStateKnown = true;
+        if (key is "vm-gpu-redeploy" or "vm-gpu-update")
+        {
+            ShowOverview();
+            ApplyAssignments((VmGpuAssignment[])[new VmGpuAssignment
+            {
+                HostDeviceInstanceId = @"ACPI\VEN_QCOM&DEV_0C36&SUBSYS_CRD08380&REV_0088\0",
+                Name = "Qualcomm(R) Adreno(TM) X1-85 GPU",
+                Manu = "Qualcomm Incorporated",
+                Vendor = "Qualcomm Incorporated",
+                MemoryBytes = 128UL * 1024 * 1024,
+                SharedSystemMemoryBytes = 7987UL * 1024 * 1024,
+                DriverVersion = "31.0.170.0",
+                GuestDriverVersion = key == "vm-gpu-redeploy" ? "31.0.170.0" : "31.0.160.0"
+            }]);
+            return;
+        }
+        if (key is "vm-gpu-empty" or "vm-npu-empty")
+        {
+            ApplyHostGpus([]);
+            return;
+        }
         await ShowSelectionAsync();
         if (hostGpuList.Children.Count > 0 && hostGpuList.Children[0] is Border firstCard)
         {

@@ -10,7 +10,6 @@ using Windows.UI;
 
 namespace ExHyperV.App.UI.Shared.Feedback;
 
-/// <summary>Dashboard 统一通知宿主契约：合并成功胶囊与底部限高提示条。</summary>
 internal interface IDashboardFeedbackHost
 {
     bool HasSettingsError { get; }
@@ -23,91 +22,7 @@ internal interface IDashboardFeedbackHost
     void SetPageTabsTrailingAction(UIElement? content) { }
 }
 
-/// <summary>底部居中的单行成功提示，允许点击下方的页面内容。</summary>
-internal sealed partial class FloatingSuccessToast : UserControl
-{
-    private readonly Border outerBorder = new() { CornerRadius = new CornerRadius(14) };
-    private readonly Border innerBorder = new()
-    {
-        CornerRadius = new CornerRadius(14),
-        BorderThickness = new Thickness(1),
-        Height = 28,
-        Padding = new Thickness(9, 0, 12, 0)
-    };
-    private readonly Border badge = new()
-    {
-        Width = 16,
-        Height = 16,
-        CornerRadius = new CornerRadius(8),
-        VerticalAlignment = VerticalAlignment.Center
-    };
-    private readonly FontIcon checkIcon = new() { Glyph = "\uE73E", FontSize = 10 };
-    private readonly TextBlock label = new()
-    {
-        FontSize = 12.5,
-        FontWeight = FontWeights.SemiBold,
-        TextWrapping = TextWrapping.NoWrap,
-        MaxLines = 1,
-        TextTrimming = TextTrimming.CharacterEllipsis,
-        VerticalAlignment = VerticalAlignment.Center
-    };
-    private bool elevated;
-
-    public FloatingSuccessToast()
-    {
-        Visibility = Visibility.Collapsed;
-        IsHitTestVisible = false;
-        VerticalAlignment = VerticalAlignment.Bottom;
-        HorizontalAlignment = HorizontalAlignment.Center;
-        MaxWidth = 780;
-
-        badge.Child = checkIcon;
-        var row = new Grid { ColumnSpacing = 7 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Grid.SetColumn(label, 1);
-        row.Children.Add(badge);
-        row.Children.Add(label);
-        innerBorder.Child = row;
-        outerBorder.Child = innerBorder;
-        Content = outerBorder;
-
-        ApplyThemeBrushes();
-        ActualThemeChanged += (_, _) => ApplyThemeBrushes();
-    }
-
-    public bool IsOpen { get; private set; }
-
-    public void Show(string? text, bool elevated)
-    {
-        this.elevated = elevated;
-        label.Text = string.IsNullOrWhiteSpace(text) ? L10n.Get("Common_Applied") : text.Trim();
-        outerBorder.Shadow = elevated ? new ThemeShadow() : null;
-        outerBorder.Translation = elevated ? new Vector3(0, 0, 16) : Vector3.Zero;
-        ApplyThemeBrushes();
-        Visibility = Visibility.Visible;
-        IsOpen = true;
-    }
-
-    public void Hide()
-    {
-        IsOpen = false;
-        Visibility = Visibility.Collapsed;
-    }
-
-    private void ApplyThemeBrushes()
-    {
-        bool light = ActualTheme == ElementTheme.Light;
-        outerBorder.Background = new SolidColorBrush(light ? Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xFF, 0x2C, 0x2C, 0x2C));
-        innerBorder.Background = new SolidColorBrush(light ? Color.FromArgb(0xFF, 0xDF, 0xF6, 0xDD) : Color.FromArgb(0xFF, 0x39, 0x3D, 0x1B));
-        innerBorder.BorderBrush = ThemeHelper.ThemeBrush(ActualTheme, elevated ? "ControlStrokeColorDefaultBrush" : "CardStrokeColorDefaultBrush");
-        badge.Background = new SolidColorBrush(light ? Color.FromArgb(0xFF, 0x0F, 0x7B, 0x0F) : Color.FromArgb(0xFF, 0x6C, 0xCB, 0x5F));
-        checkIcon.Foreground = new SolidColorBrush(light ? Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xFF, 0x00, 0x00, 0x00));
-        label.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "TextFillColorPrimaryBrush");
-    }
-}
-
-/// <summary>底部悬浮胶囊通知：与成功轻提示统一视觉语言，最多 2 行摘要，长文本自动显示“查看详情”弹窗看全文与复制。</summary>
+/// <summary>桌面端底部通知。长文本和需要用户处理的消息保留到手动关闭。</summary>
 internal sealed partial class FloatingNoticeBanner : UserControl
 {
     private readonly Border outerBorder = new()
@@ -165,6 +80,7 @@ internal sealed partial class FloatingNoticeBanner : UserControl
         Content = new FontIcon { Glyph = "\uE711", FontSize = 10 }
     };
 
+    private readonly DispatcherTimer dismissTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private string fullText = string.Empty;
     private bool explicitOverflow;
     private bool dialogOpen;
@@ -174,17 +90,20 @@ internal sealed partial class FloatingNoticeBanner : UserControl
     {
         Visibility = Visibility.Collapsed;
         HorizontalAlignment = HorizontalAlignment.Center;
+        VerticalAlignment = VerticalAlignment.Bottom;
+        Margin = new Thickness(20, 0, 20, 18);
         MaxWidth = 780;
+
+        dismissTimer.Tick += (_, _) => Dismiss();
+        Loaded += (_, _) => UpdateDismissTimer();
+        Unloaded += (_, _) => dismissTimer.Stop();
 
         badge.Child = badgeIcon;
         messageBlock.IsTextTrimmedChanged += (_, _) => UpdateDetailsButtonVisibility();
 
         detailsButton.Click += async (_, _) => await UiEvent.RunAsync(() => OpenDetailsDialogAsync());
-        closeButton.Click += (_, _) =>
-        {
-            Hide();
-            Closed?.Invoke(this, EventArgs.Empty);
-        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(closeButton, L10n.Get("Common_Close"));
+        closeButton.Click += (_, _) => Dismiss();
 
         var actions = new StackPanel
         {
@@ -222,6 +141,7 @@ internal sealed partial class FloatingNoticeBanner : UserControl
 
     public void Show(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null, string? detail = null)
     {
+        dismissTimer.Stop();
         Severity = severity;
         string rawSummary = string.IsNullOrWhiteSpace(text) ? L10n.Get("Err_NoValidData") : text.Trim();
         string cleanedSummary;
@@ -267,16 +187,34 @@ internal sealed partial class FloatingNoticeBanner : UserControl
         detailsButton.Content = L10n.Get("Action_ViewDetails");
 
         ApplyThemeBrushes();
+        IsOpen = true;
         UpdateDetailsButtonVisibility();
         Visibility = Visibility.Visible;
-        IsOpen = true;
     }
 
     internal void Show(AppPresentedError presented, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null)
         => Show(presented.Summary, severity, actionButton, presented.Detail);
 
+    public void ShowSuccess(string? text = null)
+    {
+        if (IsOpen && Severity == InfoBarSeverity.Error) return;
+        Show(string.IsNullOrWhiteSpace(text) ? L10n.Get("Common_Applied") : text, InfoBarSeverity.Success);
+    }
+
+    public void HideSuccess()
+    {
+        if (IsOpen && Severity == InfoBarSeverity.Success) Hide();
+    }
+
+    private void Dismiss()
+    {
+        Hide();
+        Closed?.Invoke(this, EventArgs.Empty);
+    }
+
     public void Hide()
     {
+        dismissTimer.Stop();
         IsOpen = false;
         Visibility = Visibility.Collapsed;
         actionHost.Content = null;
@@ -293,6 +231,16 @@ internal sealed partial class FloatingNoticeBanner : UserControl
     private void UpdateDetailsButtonVisibility()
     {
         detailsButton.Visibility = explicitOverflow || messageBlock.IsTextTrimmed ? Visibility.Visible : Visibility.Collapsed;
+        UpdateDismissTimer();
+    }
+
+    private void UpdateDismissTimer()
+    {
+        if (IsLoaded && IsOpen && Severity is (InfoBarSeverity.Success or InfoBarSeverity.Informational)
+            && actionHost.Content == null && detailsButton.Visibility == Visibility.Collapsed)
+            dismissTimer.Start();
+        else
+            dismissTimer.Stop();
     }
 
     private void ApplyThemeBrushes()
@@ -304,7 +252,10 @@ internal sealed partial class FloatingNoticeBanner : UserControl
         ApplyNoticeBadgeStyle(badge, badgeIcon, ActualTheme, Severity, size: 16);
         messageBlock.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "TextFillColorPrimaryBrush");
         if (closeButton.Content is FontIcon closeIcon)
-            closeIcon.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "TextFillColorSecondaryBrush");
+        {
+            closeIcon.Foreground = messageBlock.Foreground;
+            closeIcon.Opacity = 0.75;
+        }
         closeButton.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
     }
 

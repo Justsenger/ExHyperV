@@ -130,7 +130,14 @@
       </StackPanel>
 
       <StackPanel Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" Spacing="8" VerticalAlignment="Center" MinWidth="110">
-       <Grid>
+       <Grid x:Name="PowerActions">
+        <Grid.Resources>
+         <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#F44336"/>
+         <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="White"/>
+         <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#26000000"/>
+         <SolidColorBrush x:Key="DropDownButtonForegroundSecondary" Color="White"/>
+         <StaticResource x:Key="DropDownButtonForegroundSecondaryPointerOver" ResourceKey="DropDownButtonForegroundSecondary"/>
+        </Grid.Resources>
         <Grid.ColumnDefinitions>
          <ColumnDefinition Width="*"/>
          <ColumnDefinition Width="Auto"/>
@@ -285,10 +292,10 @@
           <Border x:Name="MemoryKvCard"/>
          </StackPanel>
          <StackPanel x:Name="DiskDetailPanel" Spacing="10" Visibility="Collapsed">
-          <StackPanel x:Name="DiskDetailContent" Spacing="10"/>
+          <Border x:Name="DiskDetailContent"/>
          </StackPanel>
          <StackPanel x:Name="NetworkDetailPanel" Spacing="10" Visibility="Collapsed">
-          <StackPanel x:Name="NetworkDetailContent" Spacing="10"/>
+          <Border x:Name="NetworkDetailContent"/>
          </StackPanel>
          <StackPanel x:Name="GpuDetailPanel" Spacing="10" Visibility="Collapsed">
           <Grid x:Name="GpuCharts" ColumnSpacing="8" RowSpacing="8"/>
@@ -320,10 +327,7 @@
     </Grid>
    </Grid>
 
-   <feedback:FloatingSuccessToast x:Name="OverlaySuccessToast" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                                MaxWidth="780" Margin="20,0,20,18" Visibility="Collapsed"/>
-   <feedback:FloatingNoticeBanner x:Name="DashboardNoticeBanner" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                                MaxWidth="780" Margin="20,0,20,18" Visibility="Collapsed" Closed="OnErrorClosed"/>
+   <feedback:FloatingNoticeBanner x:Name="DashboardNoticeBanner" Grid.Row="2" Closed="OnErrorClosed"/>
 
    <!-- 悬停高清大图浮层：纯图无文字，跟随 MonitorPreview 右侧对齐 -->
    <Border x:Name="PreviewHoverCard" Grid.Row="0" Grid.RowSpan="3"

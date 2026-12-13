@@ -778,7 +778,7 @@
   transition: opacity 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
 }
 
-.host-cpu-bar-tile:hover {
+.host-cpu-bar-tile:not(.is-readout):hover {
   background: var(--ControlFillColorSecondaryBrush);
 }
 

@@ -1,3 +1,5 @@
+import { isNewDiskVhd, findAttachedParent } from './storage-model.js';
+import { renderSectorOptions, renderBlockOptions } from './storage-attach-view.js';
 import { bindSteppedEnergySlider, formatStorageFileName, renderStorageInlineBannerHtml } from './shared.js';
 import {
   ST_BLOCK_STOPS,
@@ -155,11 +157,59 @@ export function renderStorageAddWorkbench({
   const syncExistingInspectHost = () => {
     const box = host.querySelector('#stExistingInspectHost');
     if (!box) return;
-    const st = inspectExistingPathState(f, effectiveDriveType);
+    const st = inspectExistingPathState(f, effectiveDriveType, items);
     box.innerHTML = st ? renderStorageInlineBannerHtml(st) : '';
   };
 
+  function bindSectorSlider() {
+    bindSteppedEnergySlider(host.querySelector('#stSectorSlider'), {
+      count: ST_SECTOR_STOPS.length,
+      onStep: (idx) => {
+        const stop = ST_SECTOR_STOPS[idx];
+        f.sectorFormat = stop.value;
+        const valEl = host.querySelector('#stSectorValText');
+        const tipEl = host.querySelector('#stSectorTooltip');
+        if (valEl) valEl.textContent = stop.label;
+        if (tipEl) tipEl.textContent = stop.tip;
+      }
+    });
+  }
+
+  function bindBlockSlider() {
+    bindSteppedEnergySlider(host.querySelector('#stBlockSlider'), {
+      count: ST_BLOCK_STOPS.length,
+      onStep: (idx) => {
+        const stop = ST_BLOCK_STOPS[idx];
+        f.blockSize = stop.value;
+        const numEl = host.querySelector('#stBlockNumText');
+        const unitEl = host.querySelector('#stBlockUnitText');
+        const tipEl = host.querySelector('#stBlockTooltip');
+        if (numEl) numEl.textContent = stop.num;
+        if (unitEl) {
+          unitEl.textContent = stop.unit;
+          unitEl.style.display = stop.unit ? '' : 'none';
+        }
+        if (tipEl) tipEl.textContent = stop.tip;
+      }
+    });
+  }
+
   const syncNewDiskInspectHosts = () => {
+    const defaultOnly = isNewDiskVhd(f);
+    if (defaultOnly) {
+      f.sectorFormat = 'Default';
+      f.blockSize = 'Default';
+    }
+    const column = host.querySelector('#stSectorColumn');
+    if (column && Boolean(column.querySelector('#stSectorSlider')) === defaultOnly) {
+      column.innerHTML = renderSectorOptions(f, renderSettingLabelHtml);
+      bindSectorSlider();
+      const block = host.querySelector('#stBlockColumn');
+      if (block) {
+        block.innerHTML = renderBlockOptions(f, renderSettingLabelHtml);
+        bindBlockSlider();
+      }
+    }
     const pBox = host.querySelector('#stNewDiskPathInspectHost');
     if (pBox) {
       const st = inspectNewDiskPathState(f, { items, isLive: isLiveAdd });
@@ -283,8 +333,7 @@ export function renderStorageAddWorkbench({
       f.newDiskPath = /\.(vhdx?|vhd)$/i.test(curSave) ? curSave.replace(/\.(vhdx?|vhd)$/i, nextExt) : `${curSave}${nextExt}`;
       const saveInp = host.querySelector('#stNewDiskPathInput');
       if (saveInp) saveInp.value = f.newDiskPath;
-      inspectHost.innerHTML = renderParentInspectHtml(f, { isLive: isLiveAdd, liveChain: getLiveCreateParentChain() });
-      bindParentInspectControls();
+      syncParentInspectHost();
       syncNewDiskInspectHosts();
       syncConfirmButtonState();
       showNotice?.(tf('已将保存路径后缀对齐为 {0}', nextExt));
@@ -294,6 +343,15 @@ export function renderStorageAddWorkbench({
   const syncParentInspectHost = () => {
     const inspectHost = host.querySelector('#stParentInspectHost');
     if (!inspectHost) return;
+    const conflict = findAttachedParent(f, items);
+    const slot = host.querySelector('#stAddSlotCard');
+    if (slot) slot.style.display = conflict ? 'none' : '';
+    if (conflict) {
+      inspectHost.innerHTML = renderStorageInlineBannerHtml({
+        severity: 'error', text: t('父盘已挂载到当前虚拟机，无法添加差异磁盘。')
+      });
+      return;
+    }
     inspectHost.innerHTML = renderParentInspectHtml(f, { isLive: isLiveAdd, liveChain: getLiveCreateParentChain() });
     bindParentInspectControls();
   };
@@ -390,7 +448,7 @@ export function renderStorageAddWorkbench({
     f.parentPath = paths[(curIdx + 1) % paths.length];
     rerender();
   });
-  bindParentInspectControls();
+  syncParentInspectHost();
   const capInput = host.querySelector('#stNewDiskSizeInput');
   const capSlider = host.querySelector('#stCapacitySlider');
   const capTip = host.querySelector('#stCapacityTooltip');
@@ -438,34 +496,9 @@ export function renderStorageAddWorkbench({
     rerender();
   });
 
-  bindSteppedEnergySlider(host.querySelector('#stSectorSlider'), {
-    count: ST_SECTOR_STOPS.length,
-    onStep: (idx) => {
-      const stop = ST_SECTOR_STOPS[idx];
-      f.sectorFormat = stop.value;
-      const valEl = host.querySelector('#stSectorValText');
-      const tipEl = host.querySelector('#stSectorTooltip');
-      if (valEl) valEl.textContent = stop.label;
-      if (tipEl) tipEl.textContent = stop.tip;
-    }
-  });
+  bindSectorSlider();
 
-  bindSteppedEnergySlider(host.querySelector('#stBlockSlider'), {
-    count: ST_BLOCK_STOPS.length,
-    onStep: (idx) => {
-      const stop = ST_BLOCK_STOPS[idx];
-      f.blockSize = stop.value;
-      const numEl = host.querySelector('#stBlockNumText');
-      const unitEl = host.querySelector('#stBlockUnitText');
-      const tipEl = host.querySelector('#stBlockTooltip');
-      if (numEl) numEl.textContent = stop.num;
-      if (unitEl) {
-        unitEl.textContent = stop.unit;
-        unitEl.style.display = stop.unit ? '' : 'none';
-      }
-      if (tipEl) tipEl.textContent = stop.tip;
-    }
-  });
+  bindBlockSlider();
 
   host.querySelector('#stIsoSourceInput')?.addEventListener('input', (e) => {
     f.isoSourceDir = e.target.value;
@@ -626,8 +659,8 @@ export function renderStorageAddWorkbench({
             vhdType,
             sizeGiB: vhdType === 'Differencing' ? null : sizeNum,
             parentPath: vhdType === 'Differencing' ? String(f.parentPath || '').trim() : null,
-            sectorFormat: f.sectorFormat || 'Default',
-            blockSizeBytes: f.blockSize && Number(f.blockSize) > 0 ? Number(f.blockSize) : null,
+            sectorFormat: vhdType === 'Differencing' || isNewDiskVhd(f) ? 'Default' : f.sectorFormat || 'Default',
+            blockSizeBytes: vhdType !== 'Differencing' && !isNewDiskVhd(f) && f.blockSize && Number(f.blockSize) > 0 ? Number(f.blockSize) : null,
             controllerType: activeSlot.controllerType,
             controllerNumber: activeSlot.controllerNumber,
             location: activeSlot.location

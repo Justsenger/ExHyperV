@@ -49,6 +49,20 @@ const FIELD_META = {
 
 const KEYS = ['Count', 'Reservation', 'Limit', 'RelativeWeight'];
 
+export function parseCpuPercent(input) {
+  const raw = input.trim();
+  if (!/^(?:[0-9]+(?:\.[0-9]{0,3})?|\.[0-9]{1,3})$/.test(raw)) return NaN;
+  const value = Number(raw);
+  return value <= 100 ? value : NaN;
+}
+
+function markInvalidPercent(input, invalid) {
+  if (invalid) input.setAttribute('aria-invalid', 'true');
+  else input.removeAttribute('aria-invalid');
+  input.style.color = invalid ? 'var(--error, #e04b39)' : '';
+  input.title = invalid ? t('请输入 0 到 100 之间的百分比，使用小数点，最多保留三位小数。') : '';
+}
+
 function clampInt(raw, min, max, fallback) {
   const n = parseInt(String(raw ?? '').trim(), 10);
   if (Number.isNaN(n)) return fallback;
@@ -436,8 +450,9 @@ function patchLiveIndicators(host, store, isEn, hittingKey = null, isSaving = fa
   const dirty = KEYS.some((k) => store.draft[k] !== store.saved[k]);
   const revertBtn = (typeof document !== 'undefined' ? document.getElementById('computeRevertBtn') : null) || host.querySelector('#computeRevertBtn');
   const applyBtn = (typeof document !== 'undefined' ? document.getElementById('computeApplyBtn') : null) || host.querySelector('#computeApplyBtn');
-  if (revertBtn) revertBtn.disabled = !dirty || isSaving;
-  if (applyBtn) applyBtn.disabled = !dirty || isSaving;
+  const invalid = Boolean(host.querySelector('[data-compute-input][aria-invalid="true"]'));
+  if (revertBtn) revertBtn.disabled = (!dirty && !invalid) || isSaving;
+  if (applyBtn) applyBtn.disabled = invalid || !dirty || isSaving;
   const dirtyBar = host.querySelector('#computeDirtyBar');
   if (dirtyBar) dirtyBar.classList.toggle('is-dirty', dirty);
 
@@ -536,6 +551,7 @@ export function renderComputeSection(host, opts) {
 
       const inp = host.querySelector(`[data-compute-input="${key}"]`);
       if (inp) {
+        if (key === 'Reservation' || key === 'Limit') markInvalidPercent(inp, false);
         inp.value = String(nextVal);
         if (!inp.classList.contains('proc-stepper-input')) {
           inp.style.width = `${Math.max(1.5, String(nextVal).length + 0.4)}ch`;
@@ -586,7 +602,16 @@ export function renderComputeSection(host, opts) {
       if (!inp.classList.contains('proc-stepper-input')) {
         inp.style.width = `${Math.max(1.5, (inp.value || '').length + 0.4)}ch`;
       }
-      const parsed = parseInt(inp.value.trim(), 10);
+      const percent = key === 'Reservation' || key === 'Limit';
+      const parsed = percent ? parseCpuPercent(inp.value) : parseInt(inp.value.trim(), 10);
+      if (percent) {
+        markInvalidPercent(inp, Number.isNaN(parsed));
+        if (Number.isNaN(parsed)) {
+          store.draft[key] = store.saved[key];
+          patchLiveIndicators(host, store, isEn);
+          return;
+        }
+      }
       if (Number.isNaN(parsed)) return;
       const clamped = Math.max(m.min, Math.min(m.max, parsed));
       store.draft[key] = clamped;
@@ -600,6 +625,7 @@ export function renderComputeSection(host, opts) {
       const key = inp.getAttribute('data-compute-input');
       if (resolveComputeFieldLock(key, vm, vmDetail).disabled || state?.computeSavingByVm?.[targetVmId]) return;
       const m = FIELD_META[key];
+      if (key === 'Reservation' || key === 'Limit') return;
       store.draft[key] = clampInt(inp.value, m.min, m.max, store.draft[key]);
       renderComputeSection(host, opts);
     });
@@ -625,7 +651,10 @@ export function renderComputeSection(host, opts) {
       if (btn.disabled || resolveComputeFieldLock(key, vm, vmDetail).disabled || state?.computeSavingByVm?.[targetVmId]) return;
       const step = key === 'RelativeWeight' ? 25 : key === 'Count' ? 1 : 5;
       const effectiveStep = variant === 'original' ? 1 : step;
-      let nextStepVal = clampInt(store.draft[key] + dir * effectiveStep, m.min, m.max, store.draft[key]);
+      const stepped = store.draft[key] + dir * effectiveStep;
+      let nextStepVal = key === 'Reservation' || key === 'Limit'
+        ? Math.max(m.min, Math.min(m.max, Number(stepped.toFixed(3))))
+        : clampInt(stepped, m.min, m.max, store.draft[key]);
       if (key === 'Reservation' && nextStepVal > store.draft.Limit) nextStepVal = store.draft.Limit;
       if (key === 'Limit' && nextStepVal < store.draft.Reservation) nextStepVal = store.draft.Reservation;
       store.draft[key] = nextStepVal;

@@ -1,6 +1,7 @@
 import { openHostFsPicker } from '../host-fs-picker.js';
 import { isEnglish, t, tf } from '../i18n.js';
 import { isVmRunningState } from '../vm-state.js';
+import { fitAttachedDevices } from '../devices/shared.js';
 
 export function createVmSettingsExtensions({
   appCtx,
@@ -331,6 +332,7 @@ export function createVmSettingsExtensions({
       return wrap;
     }
     let pickingUsb = false;
+    const usbExpansion = new Map();
     function renderUsb(list) {
       const switchPage = picking => { pickingUsb = picking; load(); };
       if (!pickingUsb) {
@@ -347,6 +349,7 @@ export function createVmSettingsExtensions({
         add.onclick = () => switchPage(true);
         grid.append(add);
 
+        const expandable = [];
         const appendMainCard = (item, isPendingReturn) => {
           const card = document.createElement('div');
           card.className = 'dev-b-card';
@@ -390,43 +393,29 @@ export function createVmSettingsExtensions({
             release.onclick = (e) => { e.stopPropagation(); load('return', item); };
             actions.append(release);
           }
-          let expanded = false;
           if (detailsEl) {
             const chevron = document.createElement('button');
             chevron.type = 'button';
             chevron.className = 'dev-b-chevron-btn';
             chevron.style.cssText = 'width:26px;height:26px;';
-            chevron.title = t('展开');
-            chevron.setAttribute('aria-label', t('展开'));
-            chevron.innerHTML = '<span class="fi" style="font-size:12px;">&#xE70D;</span>';
-            const toggleExpand = () => {
-              expanded = !expanded;
-              card.classList.toggle('is-expanded', expanded);
-              if (expanded) {
-                card.append(detailsEl);
-                requestAnimationFrame(appCtx.layoutDynamicGrids);
-              } else {
-                detailsEl.remove();
-              }
-              chevron.title = expanded ? t('折叠') : t('展开');
-              chevron.setAttribute('aria-label', expanded ? t('折叠') : t('展开'));
-              chevron.innerHTML = `<span class="fi" style="font-size:12px;">${expanded ? '&#xE70E;' : '&#xE70D;'}</span>`;
-            };
-            chevron.onclick = (e) => { e.stopPropagation(); toggleExpand(); };
-            if (!isPendingReturn) {
-              head.onclick = () => toggleExpand();
-            } else {
-              head.classList.add('is-static');
-            }
+            chevron.innerHTML = '<span class="fi" style="font-size:12px;"></span>';
+            if (isPendingReturn) head.classList.add('is-static');
+            expandable.push({
+              card, head, details: detailsEl, chevron, toggleTitle: !isPendingReturn,
+              manual: usbExpansion.get(item.id),
+              remember: open => usbExpansion.set(item.id, open)
+            });
             actions.append(chevron);
           }
           head.append(iconBox, ident, actions);
           card.append(head);
+          if (detailsEl) card.append(detailsEl);
           grid.append(card);
         };
 
         for (const item of activeItems) appendMainCard(item, false);
         for (const item of pendingReturnItems) appendMainCard(item, true);
+        fitAttachedDevices(host, expandable);
         bindSettingsHostControls(host);
         return;
       }
@@ -453,7 +442,7 @@ export function createVmSettingsExtensions({
       if (!sorted.length) {
         const emptyEl = document.createElement('div');
         emptyEl.style.cssText = 'font-size:13px;color:var(--TextFillColorSecondaryBrush);padding:6px 2px;';
-        emptyEl.textContent = t('没有可添加的 USB 设备');
+        emptyEl.textContent = t('未找到可用 USB 设备');
         grid.append(emptyEl);
         return;
       }
@@ -470,7 +459,12 @@ export function createVmSettingsExtensions({
 
         const leftWrap = document.createElement('div');
         leftWrap.style.cssText = 'display:flex;align-items:center;gap:12px;flex-shrink:0;';
-        const checkbox = document.createElement('span');
+        const checkbox = document.createElement('button');
+        checkbox.type = 'button';
+        checkbox.disabled = !selectable;
+        checkbox.style.padding = '0';
+        checkbox.setAttribute('aria-label', usbName(item));
+        checkbox.setAttribute('aria-pressed', 'false');
         checkbox.className = 'dev-checkbox';
         if (!selectable) checkbox.style.opacity = '0.35';
         const iconBox = document.createElement('div');
@@ -542,6 +536,8 @@ export function createVmSettingsExtensions({
             chevron.setAttribute('aria-label', expanded ? t('折叠') : t('展开'));
             chevron.innerHTML = `<span class="fi" style="font-size:12px;">${expanded ? '&#xE70E;' : '&#xE70D;'}</span>`;
           };
+          head.classList.remove('is-static');
+          head.onclick = (e) => { if (e.target instanceof Element && !e.target.closest('button')) chevron.click(); };
           actions.append(chevron);
         }
 
@@ -549,8 +545,10 @@ export function createVmSettingsExtensions({
         card.append(head);
 
         if (selectable) {
-          head.onclick = () => {
+          checkbox.onclick = (e) => {
+            e.stopPropagation();
             const isSel = !selected.has(item);
+            checkbox.setAttribute('aria-pressed', String(isSel));
             if (isSel) selected.add(item); else selected.delete(item);
             card.classList.toggle('is-selected', isSel);
             leftWrap.classList.toggle('is-selected', isSel);
@@ -657,7 +655,7 @@ export function createVmSettingsExtensions({
         }
         addRow(t('视频文件'), controls);
       }
-      if (!list.items.length && !list.canSelectFile) status(t('此虚拟机没有可用视频源'));
+      if (!list.items.length && !list.canSelectFile) status(t('未找到可用视频源'));
       for (const item of list.items) {
         const action = item.active ? 'stop' : 'start';
         const controls = document.createElement('div');

@@ -21,8 +21,8 @@ public sealed partial class VmPcieSettingsView
             Name = "Intel(R) Ethernet Controller I226-V",
             ClassType = "Net",
             Vendor = "Intel Corporation",
-            DeviceInstanceId = @"PCI\VEN_8086&DEV_125C&SUBSYS_00008086\4&2A8F9901&0&00E4",
-            Path = @"PCIROOT(0)#PCI(1C04)#PCI(0000)",
+            DeviceInstanceId = @"PCI\VEN_8086&DEV_125C&SUBSYS_00008086\6&3B912A&0&0010",
+            Path = @"PCIROOT(0)#PCI(0201)#PCI(0000)",
             GuestModeAvailable = true,
             GuestMode = VmPcieGuestMode.Paravirtualized,
             AppliedGuestMode = VmPcieGuestMode.Paravirtualized
@@ -92,7 +92,6 @@ public sealed partial class VmPcieSettingsView
             Assignment = PcieAssignmentTarget.Host
         };
 
-        expanded.Clear();
         poolExpanded.Clear();
         selected.Clear();
         powerStepSkipped = false;
@@ -122,7 +121,7 @@ public sealed partial class VmPcieSettingsView
             failures.Clear();
             assigned = 0;
             skipped = 0;
-            activeStep = 0;
+            activeStep = 1;
             needsStaticConfig = true;
             RenderSteps(hasHeaderAction: true);
             SetHeaderTrailingAction(Actions(
@@ -142,7 +141,7 @@ public sealed partial class VmPcieSettingsView
             failures.Clear();
             assigned = 0;
             skipped = 0;
-            activeStep = 2;
+            activeStep = 3;
             powerStepSkipped = true;
             var (decisionCard, decisionActions) = RelatedDecision(((PcieDeviceInfo, PcieDeviceInfo)[])[(candAudio, candSelectable)]);
             RenderSteps(below: decisionCard, hasHeaderAction: true);
@@ -150,7 +149,6 @@ public sealed partial class VmPcieSettingsView
         }
         else
         {
-            expanded.Add(assignedDev.DeviceInstanceId + "|" + assignedDev.Path);
             RenderList();
         }
     }

@@ -569,6 +569,33 @@ export function resolveVirtualDiskLockInfo(item, items = [], { isLive = false } 
 
 export const ST_CAPACITY_STOPS = [16, 32, 40, 50, 64, 80, 100, 128, 160, 200, 256, 320, 512, 768, 1024, 1536, 2048, 4096];
 
+export function isAttachedDisk(path, items, replacing = null) {
+  return matchesAttachment(path, items, replacing, 'path');
+}
+
+export function isAttachedAncestor(path, items, replacing = null) {
+  return matchesAttachment(path, items, replacing, 'parentPath');
+}
+
+function matchesAttachment(path, items, replacing, field) {
+  const normalize = value => String(value || '').trim().replaceAll('/', '\\').toLowerCase();
+  const target = normalize(path);
+  return !!target && items.some(d => d.driveType === 'HardDisk' && d.diskType === 'Virtual' &&
+    d !== replacing && (replacing?.id == null || d.id !== replacing.id) && normalize(d[field]) === target);
+}
+
+export function findAttachedParent(f, items) {
+  const normalize = value => String(value || '').trim().replaceAll('/', '\\').toLowerCase();
+  const path = normalize(f.parentPath);
+  if (f.vhdType !== 'Differencing' || !path) return null;
+  return items.find(item => item.driveType === 'HardDisk' && item.diskType === 'Virtual' &&
+    normalize(item.path) === path) || null;
+}
+
+export function isNewDiskVhd(f) {
+  return /\.vhd$/i.test(getStorageAddNewDiskPath(f).trim());
+}
+
 export const ST_SECTOR_STOPS = [
   { value: 'Default', get label() { return t('默认'); }, get tip() { return t('默认'); } },
   { value: '512n', label: '512n', tip: '512n' },

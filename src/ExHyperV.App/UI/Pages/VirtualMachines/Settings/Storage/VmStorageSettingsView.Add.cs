@@ -16,6 +16,16 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings.Storage;
 
 public sealed partial class VmStorageSettingsView
 {
+    private async Task<FileCheck> CheckExistingDiskAsync(string path, string? replacingToken, FileCheck check, CancellationToken token)
+    {
+        if (!check.Valid) return check;
+        if (DiskAttachmentConflict.IsAttached(attachments, path, replacingToken))
+            return FileCheck.Error(L10n.Get("Storage_DiskAlreadyAttached"));
+        bool conflict = await DiskAttachmentConflict.HasConflictAsync(attachments, path, false, replacingToken,
+            async disk => Data(await AppBackend.Current.Settings.InspectDifferencingChainAsync(disk).WaitAsync(token)));
+        return conflict ? FileCheck.Error(L10n.Get("Storage_DiskChainConflict")) : check;
+    }
+
     private enum Source { Existing, New, Physical }
     private sealed class AddDraft
     {
@@ -88,6 +98,7 @@ public sealed partial class VmStorageSettingsView
             slot.Visibility = child != null ? Visibility.Visible : Visibility.Collapsed;
         }
         bool sourceValid = false;
+        Border? slotCard = null;
         StopPassthroughPoll();
 
         static string CandidateKey(VmPassthroughCandidate c) =>
@@ -195,6 +206,18 @@ public sealed partial class VmStorageSettingsView
 
         void CheckSource()
         {
+            bool conflict = diff && attachments.Any(item => item.DriveType == "HardDisk" &&
+                item.DiskType == "Virtual" && SamePath(item.PathOrDiskNumber, d.Parent));
+            if (slotCard != null) slotCard.Visibility = conflict ? Visibility.Collapsed : Visibility.Visible;
+            if (conflict)
+            {
+                draftProbe.Cancel();
+                sourceValid = false;
+                SetSlot(feedback, null);
+                SetSlot(parentFeedback, Banner(L10n.Get("Storage_ParentConflict"), InfoBarSeverity.Error));
+                Validate();
+                return;
+            }
             if (d.Dvd && !physical && !create && d.Path.Length == 0)
             {
                 draftProbe.Cancel();
@@ -265,6 +288,7 @@ public sealed partial class VmStorageSettingsView
                 try
                 {
                     result = await Task.Run(() => CheckMedia(path, dvd, create), token).WaitAsync(token);
+                    if (!create && !dvd) result = await CheckExistingDiskAsync(path, null, result, token);
                     if (create && dvd && !await Task.Run(() => Path.IsPathFullyQualified(folder) && Directory.Exists(folder), token).WaitAsync(token))
                         result = FileCheck.Error(L10n.Get("Storage_SelectIsoFolder"));
                     if (diff && Path.IsPathFullyQualified(parent))
@@ -318,8 +342,32 @@ public sealed partial class VmStorageSettingsView
         }
         else if (create)
         {
+            Grid? formatGrid = null;
+            void UpdateFormatOptions()
+            {
+                bool vhd = d.Path.EndsWith(".vhd", StringComparison.OrdinalIgnoreCase);
+                if (vhd) { d.Sector = "Default"; d.BlockMiB = 0; }
+                if (formatGrid == null || formatGrid.Tag is bool previous && previous == vhd) return;
+                formatGrid.Tag = vhd;
+                formatGrid.Children.Clear();
+                var title = L10n.Get("Storage_PhysicalSectorFormat");
+                FrameworkElement sectorCol = vhd
+                    ? Split(SettingLabel(title, null), new TextBlock { Text = L10n.Get("Common_Default"), FontSize = 16 })
+                    : StopSelector(title, L10n.Get("Storage_PhysicalSectorFormatHelp"),
+                        [L10n.Get("Common_Default"), "512n", "512e", "4Kn"],
+                        Array.IndexOf(Sectors, d.Sector), i => d.Sector = Sectors[i]);
+                var blockTitle = L10n.Get("Storage_BlockSize");
+                FrameworkElement blockCol = vhd
+                    ? Split(SettingLabel(blockTitle, null), new TextBlock { Text = L10n.Get("Common_Default"), FontSize = 16 })
+                    : StopSelector(blockTitle, L10n.Get("Storage_BlockSizeHelp"),
+                        Blocks.Select(n => n == 0 ? L10n.Get("Common_Default") : $"{n} MiB").ToArray(),
+                        Array.IndexOf(Blocks, d.BlockMiB), i => d.BlockMiB = Blocks[i]);
+                Grid.SetColumn(blockCol, 1);
+                formatGrid.Children.Add(sectorCol);
+                formatGrid.Children.Add(blockCol);
+            }
             rows.Add(FieldRowCard(L10n.Get("Storage_DiskFilePath"), null, L10n.Get("Storage_DiskExtensionHelp"),
-                PathInput(d.Path, @"D:\Hyper-V\Virtual Hard Disks\new_disk.vhdx", () => SaveMedia(false), v => { d.Path = v; CheckSource(); }, out _, L10n.Get("Storage_SaveTo")),
+                PathInput(d.Path, @"D:\Hyper-V\Virtual Hard Disks\new_disk.vhdx", () => SaveMedia(false), v => { d.Path = v; UpdateFormatOptions(); CheckSource(); }, out _, L10n.Get("Storage_SaveTo")),
                 feedback));
             rows.Add(SettingRow(L10n.Get("Storage_DiskType"),
                 L10n.Get("Storage_DiskTypeHelp"),
@@ -352,25 +400,13 @@ public sealed partial class VmStorageSettingsView
                 rows.Add(advRow);
                 if (d.ShowAdvanced)
                 {
-                    var advGrid = new Grid { ColumnSpacing = 20 };
-                    advGrid.ColumnDefinitions.Add(new());
-                    advGrid.ColumnDefinitions.Add(new());
-                    var sectorCol = StopSelector(
-                        L10n.Get("Storage_PhysicalSectorFormat"),
-                        L10n.Get("Storage_PhysicalSectorFormatHelp"),
-                        [L10n.Get("Common_Default"), "512n", "512e", "4Kn"],
-                        Array.IndexOf(Sectors, d.Sector), i => d.Sector = Sectors[i]);
-                    var blockCol = StopSelector(
-                        L10n.Get("Storage_BlockSize"),
-                        L10n.Get("Storage_BlockSizeHelp"),
-                        Blocks.Select(n => n == 0 ? L10n.Get("Common_Default") : $"{n} MiB").ToArray(),
-                        Array.IndexOf(Blocks, d.BlockMiB), i => d.BlockMiB = Blocks[i]);
-                    Grid.SetColumn(blockCol, 1);
-                    advGrid.Children.Add(sectorCol);
-                    advGrid.Children.Add(blockCol);
-                    rows.Add(CardRow(advGrid));
+                    formatGrid = new Grid { ColumnSpacing = 20 };
+                    formatGrid.ColumnDefinitions.Add(new());
+                    formatGrid.ColumnDefinitions.Add(new());
+                    rows.Add(CardRow(formatGrid));
                 }
             }
+            UpdateFormatOptions();
         }
         else
         {
@@ -389,7 +425,7 @@ public sealed partial class VmStorageSettingsView
         if (!canAddInState)
             page.Children.Add(Banner(L10n.Get("Storage_AddStateRequired"), InfoBarSeverity.Warning));
         if (!gen2Optical && !gen1NonOffOptical)
-            page.Children.Add(SlotCard(d.Slot, d.DriveType, null, CanWrite && canAddInState, Validate));
+            page.Children.Add(slotCard = SlotCard(d.Slot, d.DriveType, null, CanWrite && canAddInState, Validate));
         CheckSource();
     }
 

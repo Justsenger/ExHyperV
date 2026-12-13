@@ -1,3 +1,43 @@
+import { t } from '../i18n.js';
+
+// Measure the complete list (including the add row, gaps and bottom padding) in one layout.
+export function fitAttachedDevices(host, rows) {
+  if (!rows.length) return;
+  function setOpen(row, open) {
+    const { card, details, chevron } = row;
+    card.classList.toggle('is-expanded', open);
+    details.hidden = !open;
+    chevron.title = open ? t('折叠') : t('展开');
+    chevron.setAttribute('aria-label', chevron.title);
+    chevron.setAttribute('aria-expanded', String(open));
+    chevron.firstElementChild.textContent = open ? '\uE70E' : '\uE70D';
+  }
+  for (const row of rows) {
+    row.head.addEventListener('click', event => {
+      if (!row.chevron.contains(event.target) && (!row.toggleTitle || event.target.closest('.dev-b-actions'))) return;
+      row.manual = row.details.hidden;
+      row.remember(row.manual);
+      setOpen(row, row.manual);
+    });
+  }
+  function fit() {
+    if (!host.clientHeight) return;
+    for (const { card, details } of rows) {
+      card.classList.add('is-expanded');
+      details.hidden = false;
+    }
+    const fits = host.scrollHeight <= host.clientHeight;
+    for (const row of rows) setOpen(row, row.manual ?? fits);
+  }
+  const observer = new ResizeObserver(entries => {
+    if (!host.contains(rows[0].card) || !host.isConnected) observer.disconnect();
+    else if (entries.some(entry => entry.target === host)) fit();
+  });
+  observer.observe(host);
+  observer.observe(rows[0].card); // Also disconnect when navigating away from this list.
+  fit();
+}
+
 export function escapeDeviceHtml(text = '') {
   return String(text ?? '')
     .replace(/&/g, '&amp;')
@@ -145,6 +185,7 @@ export function bindSteppedEnergySlider(slider, { count, onStep }) {
   slider.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || slider.classList.contains('is-disabled')) return;
     e.preventDefault();
+    slider.focus({ preventScroll: true });
     dragging = true;
     slider.classList.add('is-dragging');
     const thumbRect = thumbEl?.getBoundingClientRect();
@@ -238,6 +279,8 @@ export function cleanupVmDeviceSessions(state, setPageTabsTrailingAction) {
   state.gpuDeployLiveSnap = null;
   state.gpuDeployLiveSteps = null;
   state.gpuDeployLivePartitions = null;
+  state.gpuDeployFullFallback = null;
+  state.gpuDeployFullSyncAccepted = false;
   state._gpuLastSnapRevision = null;
   state._gpuLastNoticeSig = '';
   state._gpuLastBundleErrSig = '';

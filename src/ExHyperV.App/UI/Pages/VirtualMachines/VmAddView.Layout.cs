@@ -44,6 +44,8 @@ public sealed partial class VmAddView
     {
         var label = stepLabels[index];
         var badge = stepBadges[index];
+        badge.Width = badge.Height = state == StepState.Skipped ? 16 : 18;
+        badge.Opacity = state == StepState.Skipped ? 0.85 : 1;
         var muted = BrushFor("TextFillColorTertiaryBrush");
         var transparent = BrushFor("SubtleFillColorTransparentBrush");
         switch (state)
@@ -63,8 +65,12 @@ public sealed partial class VmAddView
                 label.Opacity = 1;
                 break;
             case StepState.Skipped:
-                badge.Background = transparent;
-                badge.Child = new FontIcon { Glyph = "\uE738", FontSize = 14, Foreground = muted };
+                badge.Background = BrushFor("TextFillColorSecondaryBrush");
+                badge.Child = new FontIcon
+                {
+                    FontFamily = AppFonts.SegoeFluent, Glyph = "\uE893", FontSize = 10,
+                    Foreground = ActualTheme == ElementTheme.Light ? Rgb(255, 255, 255) : Rgb(0, 0, 0)
+                };
                 label.FontWeight = FontWeights.Normal;
                 label.Foreground = BrushFor("TextFillColorSecondaryBrush");
                 label.Opacity = 0.85;
@@ -385,7 +391,7 @@ public sealed partial class VmAddView
         }
 
         public UIElement Update(string title, string detail, StepState state, double percentage, ImageSource iconSource,
-            Brush cardBrush, Brush strokeBrush, Brush primaryBrush, Brush secondaryBrush, bool snap)
+            Brush cardBrush, Brush strokeBrush, Brush primaryBrush, Brush secondaryBrush, bool snap, bool showReason)
         {
             panel.Background = cardBrush;
             panel.BorderBrush = strokeBrush;
@@ -397,7 +403,13 @@ public sealed partial class VmAddView
             icon.Source = iconSource;
             heading.Text = title;
             heading.Foreground = primaryBrush;
-            description.Text = detail;
+            if (showReason)
+            {
+                description.Inlines.Clear();
+                description.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = T("Wizard_ReasonPrefix") });
+                description.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = detail, FontWeight = FontWeights.Bold });
+            }
+            else description.Text = detail;
             description.Foreground = secondaryBrush;
             description.Visibility = Show(detail.Length > 0);
             AutomationProperties.SetName(bar, title);
@@ -407,9 +419,9 @@ public sealed partial class VmAddView
         }
     }
 
-    private UIElement Preview(PreviewPanel host, string title, string detail, StepState state, double percentage) =>
+    private UIElement Preview(PreviewPanel host, string title, string detail, StepState state, double percentage, bool showReason = false) =>
         host.Update(title, detail, state, percentage, OsIconSource.Get(osType), BrushFor("VmCardBrush"),
-            BrushFor("VmStrokeBrush"), BrushFor("TextFillColorPrimaryBrush"), BrushFor("TextFillColorSecondaryBrush"), snapProgress);
+            BrushFor("VmStrokeBrush"), BrushFor("TextFillColorPrimaryBrush"), BrushFor("TextFillColorSecondaryBrush"), snapProgress, showReason);
 
     private static SettingInfoButton Info(string title, string description) => new(T(title), T(description))
     {
@@ -425,10 +437,10 @@ public sealed partial class VmAddView
         ToolTipService.SetToolTip(title, title.Text);
         Grid caption = info == null ? new Grid() : Columns(title, info);
         if (info == null) caption.Children.Add(title);
-        caption.ColumnSpacing = 2;
+        caption.ColumnSpacing = path ? 4 : 2;
         caption.HorizontalAlignment = HorizontalAlignment.Left;
         caption.VerticalAlignment = VerticalAlignment.Center;
-        var grid = new Grid { ColumnSpacing = 8 };
+        var grid = new Grid { ColumnSpacing = path ? 10 : 8 };
         var star = new GridLength(1, GridUnitType.Star);
         grid.ColumnDefinitions.Add(new() { Width = path ? GridLength.Auto : star });
         bool autoPill = input is SettingsSegmentedPill;

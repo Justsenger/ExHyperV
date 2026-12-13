@@ -1,5 +1,6 @@
 import { applyHostTopoFocusDom, syncHostTopoViewport } from './network-overview.js';
 import { bindNetworkTopologyEvents } from './network-topology-events.js';
+import { bindEnginePicker } from './gpu-engine-picker.js';
 import {
   applyKeys,
   renderHostAndNetworkPages,
@@ -327,7 +328,8 @@ export function initHostPage(options = {}) {
       (hostState.overviewResource === 'gpu' || hostState.overviewResource === 'npu') &&
       (hostState.selectedGpuKeys || []).length > 0 &&
       !(/** @type {Element} */ (e.target)).closest('button') &&
-      !(/** @type {Element} */ (e.target)).closest('[data-gpu-key]')
+      !(/** @type {Element} */ (e.target)).closest('[data-gpu-key]') &&
+      !(hostState.overviewResource === 'gpu' && (/** @type {Element} */ (e.target)).closest('[data-gpu-eng-card]'))
     ) {
       hostState.selectedGpuEngine = null;
       hostState.selectedGpuKeys = [];
@@ -675,6 +677,10 @@ export function initHostPage(options = {}) {
     });
   }
 
+  bindEnginePicker(page, renderHostPage, () => {
+    hostState.hoveredGpuEngine = null;
+    syncHostLedTooltip(page);
+  });
   bindSwitchWorkspaceEvents(page);
 
   page.addEventListener('input', (e) => {

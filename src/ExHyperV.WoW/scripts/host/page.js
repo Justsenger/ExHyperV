@@ -1,5 +1,6 @@
 import { t, tf } from '../i18n.js';
-import { formatNoticePayload } from '../notice-modal.js';
+import { resolveVmRoot } from '../vm-storage-defaults.js';
+import { formatNoticePayload, noticeDurationMs, scheduleNoticeDismiss } from '../notice-modal.js';
 import {
   CARD_CONTENT_CANDIDATES,
   CARD_STYLE_CANDIDATES,
@@ -306,6 +307,7 @@ export function setHostOverviewCandidate(payloadOrPlacement) {
     }
     if (payloadOrPlacement.mockGpuCount !== undefined && payloadOrPlacement.mockGpuCount !== null && payloadOrPlacement.mockGpuCount !== '') {
       hostState.mockGpuCount = String(normalizeMockGpuCount(payloadOrPlacement.mockGpuCount, 4));
+      hostState.gpuEngineSlots = [];
       hostState.selectedGpuKeys = [];
       hostState.hoveredGpuKey = null;
       hostState.selectedGpuEngine = null;
@@ -459,56 +461,25 @@ export function setHostOverviewCandidate(payloadOrPlacement) {
 
 let hostNoticeTimer = null;
 
-function buildHostNoticeOverlaysHtml() {
-  if (hostNoticeTimer) {
-    clearTimeout(hostNoticeTimer);
-    hostNoticeTimer = null;
-  }
-
-  let toastHtml = '';
-  let bannerHtml = '';
-  if (hostState.notice) {
-    const sev = hostState.notice.severity || 'info';
-    if (sev === 'success') {
-      const expiresAt = hostState.notice._expiresAt ?? (hostState.notice._expiresAt = Date.now() + 2600);
-      const remainMs = expiresAt - Date.now();
-      if (remainMs <= 0) {
-        hostState.notice = null;
-      } else {
-        toastHtml = `
-          <div class="winui-floating-toast" role="status">
-            <span class="winui-floating-toast-badge"><span class="fi">&#xE73E;</span></span>
-            <span>${esc(formatNoticePayload(hostState.notice).summary)}</span>
-          </div>
-        `;
-        if (typeof setTimeout === 'function') {
-          hostNoticeTimer = setTimeout(() => {
-            if (hostState.notice && hostState.notice.severity === 'success') {
-              hostState.notice = null;
-              renderHostPage();
-            }
-          }, remainMs);
-        }
-      }
-    } else {
-      const formattedNotice = formatNoticePayload(hostState.notice);
-      const hasOverflow = formattedNotice.hasDetails || formattedNotice.summary.length > 60;
-      const iconMap = { warning: '&#xF13C;', info: '&#xE946;', error: '&#xE711;' };
-      bannerHtml = `
-        <div class="winui-floating-banner is-${sev}" role="alert">
-          <span class="winui-floating-banner-badge"><span class="fi">${iconMap[sev] || '&#xE946;'}</span></span>
-          <span class="winui-floating-banner-text">${esc(formattedNotice.summary)}</span>
-          <div class="winui-floating-banner-actions">
-            ${hasOverflow ? `<button type="button" class="winui-btn winui-floating-banner-details" id="hostNoticeDetailsBtn">${t('查看详情')}</button>` : ''}
-            <button type="button" class="winui-floating-banner-close" id="hostNoticeCloseBtn" title="${t('关闭')}">
-              <span class="fi" style="font-size:11px;">&#xE711;</span>
-            </button>
-          </div>
-        </div>
-      `;
-    }
-  }
-  return { toastHtml, bannerHtml };
+function buildHostNoticeHtml() {
+  clearTimeout(hostNoticeTimer);
+  hostNoticeTimer = null;
+  if (!hostState.notice) return '';
+  const sev = hostState.notice.severity || 'info';
+  const formatted = formatNoticePayload(hostState.notice);
+  const iconMap = { warning: '&#xF13C;', info: '&#xE946;', error: '&#xE711;', success: '&#xE73E;' };
+  return `
+    <div class="winui-floating-banner is-${sev}" role="status" id="hostNoticeBanner">
+      <span class="winui-floating-banner-badge"><span class="fi">${iconMap[sev] || '&#xE946;'}</span></span>
+      <span class="winui-floating-banner-text">${esc(formatted.summary)}</span>
+      <div class="winui-floating-banner-actions">
+        <button type="button" class="winui-btn winui-floating-banner-details" id="hostNoticeDetailsBtn" hidden>${t('查看详情')}</button>
+        <button type="button" class="winui-floating-banner-close" id="hostNoticeCloseBtn" title="${t('关闭')}">
+          <span class="fi" style="font-size:11px;">&#xE711;</span>
+        </button>
+      </div>
+    </div>
+  `;
 }
 
 export function renderHostAndNetworkPages() {
@@ -516,7 +487,7 @@ export function renderHostAndNetworkPages() {
   if (pageHost && !pageHost.hidden) renderHostPage();
 }
 
-export function renderHostPage() {
+export function renderHostPage({ enteringHost = false } = {}) {
   const page = document.getElementById('pageHost');
   if (!page) return;
 
@@ -527,6 +498,9 @@ export function renderHostPage() {
     return el ? { sel, top: el.scrollTop, left: el.scrollLeft } : null;
   });
 
+  if (enteringHost || hostState.activeTab !== 'overview' || hostState.overviewResource !== 'gpu' || hostState.isLive) {
+    hostState.gpuEngineSlots = [];
+  }
   const isTopoActive = hostState.activeTab === 'overview' && hostState.overviewResource === 'net';
   const isTopoFullscreen = Boolean(hostState.topoFullscreen) && isTopoActive;
   if (!isTopoActive) {
@@ -561,14 +535,22 @@ export function renderHostPage() {
     )
     .join('');
 
-  const { toastHtml, bannerHtml } = buildHostNoticeOverlaysHtml();
-
   page.innerHTML = `
     <div class="vm-pagetabs host-pagetabs">${tabsHtml}</div>
     ${renderBodyByActiveTab()}
-    ${bannerHtml}
-    ${toastHtml}
+    ${buildHostNoticeHtml()}
   `;
+
+  const notice = hostState.notice;
+  const banner = document.getElementById('hostNoticeBanner');
+  if (banner && notice) {
+    notice._expiresAt ??= Date.now() + noticeDurationMs;
+    hostNoticeTimer = scheduleNoticeDismiss(banner, notice.severity || 'info', formatNoticePayload(notice).hasDetails, false, () => {
+      if (hostState.notice !== notice) return;
+      hostState.notice = null;
+      banner.hidden = true;
+    }, notice._expiresAt - Date.now());
+  }
 
   if (focusedNode) (/** @type {HTMLElement} */ (page.querySelector(`[data-topo-node="${CSS.escape(focusedNode)}"]`)))?.focus({ preventScroll: true });
   savedScrolls.forEach((entry) => {
@@ -655,7 +637,7 @@ export function syncHostLedTooltip(page) {
 
   if (hostState.overviewResource === 'gpu' || hostState.overviewResource === 'npu') {
     const activeEng = hostState.hoveredGpuEngine;
-    if (!activeEng) {
+    if (!activeEng || page.querySelector('.gpu-engine-flyout')) {
       tip.hidden = true;
       tip.classList.remove('is-pinned');
       return;
@@ -938,7 +920,7 @@ export function applyLiveHostSnapshot(snapshot) {
   if (snapshot.saved || Object.keys(pol).length > 0) {
     if (snapshot.saved) {
       Object.assign(hostState.saved, snapshot.saved);
-      const vmPath = String(snapshot.saved.defaultVmPath || '').trim() || resolveInitialUnifiedVmPath();
+      const vmPath = resolveVmRoot(snapshot.saved);
       const vhdPath = String(snapshot.saved.defaultVhdPath || '').trim() || vmPath;
       hostState.saved.defaultVmPath = vmPath;
       hostState.saved.defaultVhdPath = vhdPath;

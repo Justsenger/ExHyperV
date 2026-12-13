@@ -20,6 +20,51 @@ public sealed class UiSyncLifecycleTests
     }
 
     [TestMethod]
+    public void ReenteringConfigurationResetsDiskChoicesOnlyForChangedMedia()
+    {
+        string directory = Path.Combine(FindSrcRoot(), "ExHyperV.App", "UI", "Pages", "VirtualMachines");
+        string view = File.ReadAllText(Path.Combine(directory, "VmAddView.cs"));
+        int start = view.IndexOf("private void MoveToConfiguration(", StringComparison.Ordinal);
+        string transition = view[start..view.IndexOf("private void CancelProbe()", start, StringComparison.Ordinal)];
+        Assert.Contains("!string.Equals(mediaPath, path, StringComparison.OrdinalIgnoreCase)", transition);
+        int guard = transition.IndexOf("if (mediaChanged)", StringComparison.Ordinal);
+        int end = transition.IndexOf('}', guard);
+        Assert.Contains("diskMode.SelectedIndex = 0;", transition[guard..end]);
+        Assert.Contains("diffDisk.IsOn = false;", transition[guard..end]);
+        Assert.DoesNotContain("ResetConfiguration()", transition);
+    }
+
+    [TestMethod]
+    public void AddVmOpensWithoutHostDiagnosticsAndCoreChecksBeforeProvisioning()
+    {
+        string src = FindSrcRoot();
+        string directory = Path.Combine(src, "ExHyperV.App", "UI", "Pages", "VirtualMachines");
+        string page = File.ReadAllText(Path.Combine(directory, "VirtualMachinesPage.xaml.cs"));
+        Assert.DoesNotContain("GetHyperVDiagnosticsAsync", page);
+        Assert.DoesNotContain("AddVmButton.IsEnabled", page);
+        Assert.Contains("await AddVmView.ActivateAsync()", page);
+        string create = File.ReadAllText(Path.Combine(src, "ExHyperV.Core", "Management", "VirtualMachines",
+            "Instances", "Creation", "VmCreateService.cs"));
+        int check = create.IndexOf("await HyperVHostService.GetHyperVDiagnosticsAsync()", StringComparison.Ordinal);
+        int provision = create.IndexOf("HostOpenHclService.GrantFirmwareReadAccess", StringComparison.Ordinal);
+        Assert.IsTrue(check >= 0 && provision > check);
+        Assert.Contains("hvStatus.StatusText", create[check..provision]);
+    }
+
+    [TestMethod]
+    public void SidebarSearchIgnoresOuterWhitespaceAndPreservesSpacesInsideNames()
+    {
+        var id = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        Assert.IsTrue(VmSidebarSyncRules.MatchesSearch("SampleVm11", id, ""));
+        Assert.IsTrue(VmSidebarSyncRules.MatchesSearch("SampleVm11", id, "   "));
+        Assert.IsTrue(VmSidebarSyncRules.MatchesSearch("SampleVm11", id, "\t samplevm11 \u3000"));
+        Assert.IsTrue(VmSidebarSyncRules.MatchesSearch("SampleVm11", id, " 11111111-2222 "));
+        Assert.IsTrue(VmSidebarSyncRules.MatchesSearch("NewVM (2)", id, " NewVM (2) "));
+        Assert.IsFalse(VmSidebarSyncRules.MatchesSearch("NewVM (2)", id, "NewVM(2)"));
+        Assert.IsFalse(VmSidebarSyncRules.MatchesSearch("SampleVm11", id, " SampleVm10 "));
+    }
+
+    [TestMethod]
     public void SidebarReconcileMovesAndTrimsWithoutRecreatingRetainedEntries()
     {
         var a = new object();
@@ -111,6 +156,9 @@ public sealed class UiSyncLifecycleTests
         Assert.Contains("ConfigurationRevalidateInterval", dashboard);
         Assert.Contains("PeriodicRevalidateInterval", settingsBase);
         Assert.Contains("HasFocusedInputOrPopup", settingsBase);
+        Assert.Contains("r.Slot == slot", settingsBase);
+        Assert.Contains("AreAssignmentsEqual", gpuView);
+        Assert.Contains("AreHostGpusEqual", gpuView);
         Assert.Contains("TimeSpan.FromSeconds(30)", pcieView);
         Assert.Contains("isContextMenuOpen", checkpointView);
         Assert.Contains("PendingWrites.ContainsKey(vmId)", checkpointView);
@@ -123,7 +171,8 @@ public sealed class UiSyncLifecycleTests
         Assert.Contains("SampleDevicesAsync(currentInv, devices, network, scope, refreshVms, token, vmQuery), token).WaitAsync(token)", hostPage);
         Assert.Contains("UiEvent.WaitBoundedAsync(", hostPage);
         Assert.Contains("UiEvent.WaitBoundedAsync(", dashboard);
-        Assert.Contains("initialTask.WaitAsync(token)", dashboard);
+        Assert.Contains("first = await read.WaitAsync(token)", dashboard);
+        Assert.Contains("Task.WhenAny(firstWork, detailWork).WaitAsync(token)", dashboard);
         Assert.Contains("sampleTask.WaitAsync(token)", dashboard);
         Assert.Contains("responseTask.WaitAsync(token)", dashboard);
         Assert.Contains("queryTask.WaitAsync(token)", dashboard);

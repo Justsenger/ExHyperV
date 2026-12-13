@@ -1,3 +1,4 @@
+import { closeNoticeDetailsModal } from '../notice-modal.js';
 import { isSessionLiveMode } from './session-helpers.js';
 
 /** @param {import("../../types/console.js").ConsoleContext} context */
@@ -194,6 +195,8 @@ export function createSessionTabs(context) {
     if (fsCustomizeMenu) fsCustomizeMenu.hidden = true;
     context.flyoutMenus.clearFsHideTimer();
     context.viewRender.stopFpsTracking();
+    if (context.elements.toastEl) context.elements.toastEl.hidden = true;
+    if (win?.querySelector?.('#vmNoticeDetailsModal:not([hidden])')) closeNoticeDetailsModal();
     if (runtime.toastTimer) {
       clearTimeout(runtime.toastTimer);
       runtime.toastTimer = null;

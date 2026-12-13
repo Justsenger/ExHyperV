@@ -126,6 +126,7 @@ public partial class App : Microsoft.UI.Xaml.Application
         }
 #endif
         _ = WindowsInstallCoordinator.RecoverOnLaunchAsync();
+        StartupRegistration.MigrateLegacy(settings.AutoStart != StartupMode.Off);
         AppSessions.AllSessionsEnded += OnShortcutHostIdleCheck;
         ConsoleWindow.AllWindowsClosed += OnShortcutHostIdleCheck;
         if (isShortcutLaunch)

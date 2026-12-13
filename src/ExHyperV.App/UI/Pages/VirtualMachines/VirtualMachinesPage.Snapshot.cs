@@ -178,9 +178,9 @@ public sealed partial class VirtualMachinesPage
             await Task.Delay(250);
         }
 
-        if (key == "vm-gpu-select")
+        if (key is "vm-gpu-select" or "vm-gpu-empty" or "vm-npu-empty" or "vm-gpu-redeploy" or "vm-gpu-update")
         {
-            await ShowGpuSelectSnapshotAsync();
+            await ShowGpuSelectSnapshotAsync(key);
             return;
         }
         if (key.StartsWith("vm-gpu-", StringComparison.Ordinal))

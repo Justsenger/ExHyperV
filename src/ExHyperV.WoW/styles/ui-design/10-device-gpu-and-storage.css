@@ -1,3 +1,11 @@
+.dev-gpu-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  text-align: center;
+  color: var(--TextFillColorSecondaryBrush);
+}
+
 /* ============================================================================
    GPU-PV Workbench Buttons, Vector Icon Box, Notification Dot & Add Card Row
    ============================================================================ */

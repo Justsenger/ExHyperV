@@ -1374,12 +1374,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             feedbackHost.ShowSettingsNotice(summary, InfoBarSeverity.Error, retryButton, fullDetail);
             return;
         }
-        standaloneNotice ??= new FloatingNoticeBanner
-        {
-            VerticalAlignment = VerticalAlignment.Bottom,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(8, 0, 8, 8)
-        };
+        standaloneNotice ??= new FloatingNoticeBanner();
         if (!layout.Children.Contains(standaloneNotice)) layout.Children.Add(standaloneNotice);
         standaloneNotice.Show(summary, InfoBarSeverity.Error, retryButton, fullDetail);
     }

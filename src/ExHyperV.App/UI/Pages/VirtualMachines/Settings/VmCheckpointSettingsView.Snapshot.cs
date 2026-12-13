@@ -227,6 +227,7 @@ public sealed partial class VmDeviceOperationsView
         for (int i = 0; i < 30 && IsBusy; i++)
             await Task.Delay(40);
 
+        usbDevices?.Clear();
         cards.Children.Clear();
         if (string.Equals(stage, "vm-usb-picker", StringComparison.OrdinalIgnoreCase))
         {
@@ -290,7 +291,7 @@ public sealed partial class VmDeviceOperationsView
                         new ConsoleUsbInfo("0781:5588", 8, 2, 4, "SanDisk Extreme PRO USB 3.2", 256L << 30, "EF"),
                         UsbAvailability.RecoverHere)
                 ]);
-            ShowAttachedUsb(mockUsb, expandedId: "usb-1");
+            ShowAttachedUsb(mockUsb);
         }
         else
         {

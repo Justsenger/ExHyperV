@@ -194,6 +194,10 @@ internal static partial class DebugUiSnapshot
         // 5. VM Devices: GPU (8 stages)
         "vm-dev-gpu",
         "vm-gpu-select",
+        "vm-gpu-redeploy",
+        "vm-gpu-update",
+        "vm-gpu-empty",
+        "vm-npu-empty",
         "vm-gpu-poweroff",
         "vm-gpu-partition-bitlocker",
         "vm-gpu-bundle-online",

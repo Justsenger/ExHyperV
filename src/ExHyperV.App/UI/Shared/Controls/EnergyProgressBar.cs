@@ -24,7 +24,7 @@ internal sealed partial class EnergyProgressBar : UserControl
     private double displayRatio;
     private bool isActive;
     private bool isError;
-    private bool isRendering;
+    private readonly DispatcherTimer animationTimer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     private long lastRenderTicks;
 
     public EnergyProgressBar(double trackHeight = 12, double cornerRadius = 6)
@@ -53,6 +53,7 @@ internal sealed partial class EnergyProgressBar : UserControl
         Content = root;
 
         bubbles.Attach(bubbleCanvas);
+        animationTimer.Tick += OnAnimationTick;
         ApplyThemeBrushes();
         ActualThemeChanged += (_, _) => ApplyThemeBrushes();
         SizeChanged += (_, _) => ApplyDisplayRatio();
@@ -92,20 +93,17 @@ internal sealed partial class EnergyProgressBar : UserControl
 
     private void StartRendering()
     {
-        if (isRendering) return;
-        isRendering = true;
+        if (animationTimer.IsEnabled) return;
         lastRenderTicks = Stopwatch.GetTimestamp();
-        CompositionTarget.Rendering += OnCompositionRendering;
+        animationTimer.Start();
     }
 
     private void StopRendering()
     {
-        if (!isRendering) return;
-        isRendering = false;
-        CompositionTarget.Rendering -= OnCompositionRendering;
+        animationTimer.Stop();
     }
 
-    private void OnCompositionRendering(object? sender, object e)
+    private void OnAnimationTick(object? sender, object e)
     {
         long nowTicks = Stopwatch.GetTimestamp();
         double dt = Math.Clamp((double)(nowTicks - lastRenderTicks) / Stopwatch.Frequency, 0.001, 0.05);

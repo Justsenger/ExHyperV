@@ -1,3 +1,4 @@
+import { memoryPair, memoryPercent } from '../memory-display.js';
 import { createVmOverviewDeviceCards } from './vm-overview-devices.js';
 import { createVmOverviewNetworkCard } from './vm-overview-network.js';
 import { openHostFsPicker } from '../host-fs-picker.js';
@@ -243,10 +244,10 @@ export function createVmOverview(appCtx) {
     const hasMemAvail = !isLive || vm.telemetry?.availablePercent != null || Number.isFinite(vm.usedMemoryGb);
     const memPctRaw = vm.running && vm.memoryGb > 0
       ? (isLive && vm.telemetry?.availablePercent != null
-          ? Math.round(100 - Number(vm.telemetry.availablePercent))
-          : Math.round((vm.usedMemoryGb / vm.memoryGb) * 100))
+          ? 100 - Number(vm.telemetry.availablePercent)
+          : (vm.usedMemoryGb / vm.memoryGb) * 100)
       : 0;
-    const memPct = Math.min(100, Math.max(0, memPctRaw));
+    const memPct = memoryPercent(memPctRaw);
     const memHist = isLive
       ? Array.isArray(vm.telemetry?.memHistory) && vm.telemetry.memHistory.length >= 2
         ? vm.telemetry.memHistory.slice(-60)
@@ -347,30 +348,8 @@ export function createVmOverview(appCtx) {
   }
 
   function formatMemoryPairText(usedMib, totalMib, running, slashSpaced = true) {
-    const total = Number(totalMib);
-    if (!Number.isFinite(total) || total <= 0) return '--';
-    const sep = slashSpaced ? ' / ' : '/';
-    if (running && (usedMib === null || usedMib === undefined || !Number.isFinite(Number(usedMib)))) {
-      return formatMibCapacitySmart(total).text;
-    }
-    const used = running ? Math.max(0, Number(usedMib) || 0) : 0;
-    if (total >= 1048576) {
-      const totalTb = total / 1048576;
-      const usedTb = used / 1048576;
-      if (used > 0 && Number(usedTb.toFixed(1)) === 0) {
-        return `${formatMibCapacitySmart(used).text}${sep}${totalTb.toFixed(1)} TB`;
-      }
-      return `${usedTb.toFixed(1)}${sep}${totalTb.toFixed(1)} TB`;
-    }
-    if (total >= 1024) {
-      const totalGb = total / 1024;
-      const usedGb = used / 1024;
-      if (used > 0 && Number(usedGb.toFixed(1)) === 0) {
-        return `${Math.max(1, Math.round(used))} MB${sep}${totalGb.toFixed(1)} GB`;
-      }
-      return `${usedGb.toFixed(1)}${sep}${totalGb.toFixed(1)} GB`;
-    }
-    return `${Math.round(used)}${sep}${Math.round(total)} MB`;
+    if (running && usedMib == null && totalMib > 0) return formatMibCapacitySmart(totalMib).text;
+    return memoryPair(running ? usedMib : 0, totalMib, slashSpaced);
   }
 
   function getCpuSummaryMeta(vm) {
@@ -645,7 +624,7 @@ export function createVmOverview(appCtx) {
       sub = '';
       const totalMib = Math.round((Number(vm.memoryGb) || 0) * 1024);
       const usedMib = vm.running
-        ? (appCtx.serverAdapter.isLive && !Number.isFinite(vm.usedMemoryGb) ? null : Math.round((Number(vm.usedMemoryGb) || 0) * 1024))
+        ? (appCtx.serverAdapter.isLive && !Number.isFinite(vm.usedMemoryGb) ? null : (Number(vm.usedMemoryGb) || 0) * 1024)
         : 0;
       reading = formatMemoryPairText(usedMib, totalMib, vm.running, true);
       cfgTab = 'memory';
@@ -763,7 +742,7 @@ export function createVmOverview(appCtx) {
 
     const totalMemMib = Math.round((Number(vm.memoryGb) || 0) * 1024);
     const usedMemMib = vm.running
-      ? (appCtx.serverAdapter.isLive && !Number.isFinite(vm.usedMemoryGb) ? null : Math.round((Number(vm.usedMemoryGb) || 0) * 1024))
+      ? (appCtx.serverAdapter.isLive && !Number.isFinite(vm.usedMemoryGb) ? null : (Number(vm.usedMemoryGb) || 0) * 1024)
       : 0;
     const memRailPair = formatMemoryPairText(usedMemMib, totalMemMib, vm.running, false);
     const memRailStat = totalMemMib <= 0
@@ -776,7 +755,7 @@ export function createVmOverview(appCtx) {
         idx: 0,
         title: 'CPU',
         sub: '',
-        stat: tf('{0} {1} 核心', telemetry.cpuPctText, vm.cores),
+        stat: tf('{0} {1}核', telemetry.cpuPctText, vm.cores),
         pts: telemetry.cpuHist,
         color: '#3898EC',
         fill: 'rgba(56, 152, 236, 0.22)',
@@ -1058,7 +1037,7 @@ export function createVmOverview(appCtx) {
     }
     if (memVal) {
       memVal.innerHTML = vm.running
-        ? `${vm.usedMemoryGb.toFixed(1)} / ${vm.memoryGb.toFixed(1)}<span class="unit"> GB</span>`
+        ? memoryPair(vm.usedMemoryGb * 1024, vm.memoryGb * 1024).replace(/ (\w+)$/, '<span class="unit"> $1</span>')
         : `0.0 / 0.0<span class="unit"> GB</span>`;
     }
 

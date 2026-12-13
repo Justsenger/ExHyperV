@@ -88,6 +88,7 @@ export function createSocketStream(context) {
     session.inputCaptured = false;
     session.liveError = '';
     session.capabilities = null;
+    session._localScaleApplied = false;
     session.lastGuestClipboardText = '';
     session.remotePosition = null; session.remoteShape = null; session.control = null; session.extension = null;
     const token = session.connectToken;
@@ -196,7 +197,7 @@ export function createSocketStream(context) {
               session.activeEncoding = packet.encoding;
             }
             if (sizeChanged && session.remoteShape && !session.remotePosition) {
-              const expectedCursorKey = `${context.displayScale.getCurrentDpr()}:${context.displayScale.usesGuestDesktopScale(session) ? context.displayScale.effectiveSessionScale(session, session.frameWidth) : 100}`;
+              const expectedCursorKey = `${context.displayScale.getCurrentDpr()}:${context.displayScale.cursorGuestScale(session)}`;
               if (session._cursorAppliedKey !== expectedCursorKey) {
                 context.displayScale.refreshSessionCursorStyle(session, session.remoteShape);
               }
@@ -204,6 +205,7 @@ export function createSocketStream(context) {
             if (session.connState === 'connecting') {
               session.connState = 'connected';
               session.liveStreamActive = true;
+              context.displayScale.syncScaleMode(session);
               context.viewRender.render();
             } else if (sizeChanged && session.id === consoleState.activeVmId) {
               context.viewRender.render();
@@ -233,6 +235,7 @@ export function createSocketStream(context) {
                 session.connState = 'connected';
                 session.liveStreamActive = true;
                 session.liveError = '';
+                context.displayScale.syncScaleMode(session, msg.state === 'LoginCompleted');
                 if (session.id === consoleState.activeVmId) {
                   context.viewRender.ensureRenderer()?.reset();
                 }
@@ -255,6 +258,7 @@ export function createSocketStream(context) {
               session.control = msg;
               if (msg.hasControl) {
                 context.inputClipboard.flushTakeoverQueue(session);
+                context.displayScale.syncScaleMode(session);
               } else {
                 if (session._takeoverInFlight && !msg.canTake) {
                   context.inputClipboard.clearTakeoverQueue(session, true);
@@ -271,7 +275,7 @@ export function createSocketStream(context) {
               context.viewRender.render();
             } else if (msg.type === 'displayMode') {
               if (msg.result?.accepted === false) {
-                context.viewRender.showToast(t('虚拟机未接受分辨率调整'));
+                context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning');
               } else if (msg.result?.activeMode) {
                 if (msg.result.activeMode.id) session.activeDisplayModeId = String(msg.result.activeMode.id);
                 const mw = Number(msg.result.activeMode.width) || 0;
@@ -283,6 +287,7 @@ export function createSocketStream(context) {
               }
             } else if (msg.type === 'capabilities') {
               session.capabilities = msg;
+              context.displayScale.syncScaleMode(session);
               const capFeatures = context.sessionTabs.resolveSessionConsoleFeatures(session);
               if (!msg.audioInputAvailable || !msg.audioInputFormat) {
                 if (session._micStream || session.micStarting) {
@@ -346,13 +351,13 @@ export function createSocketStream(context) {
                 context.viewRender.render();
               }
             } else if (msg.type === 'resizeRejected') {
-              context.viewRender.showToast(t('虚拟机未接受分辨率调整'));
+              context.viewRender.showToast(t('虚拟机未接受分辨率调整'), 'warning');
             } else if (msg.type === 'error') {
               if (session._takeoverInFlight && !session.control?.hasControl) {
                 context.inputClipboard.clearTakeoverQueue(session, true);
               }
               const errMsg = msg.error || t('控制台会话发生错误');
-              context.viewRender.showToast(errMsg);
+              context.viewRender.showToast(errMsg, 'error');
               if (session.connState === 'connecting') {
                 session.liveError = errMsg;
                 closeSessionSocket(session);
@@ -408,7 +413,7 @@ export function createSocketStream(context) {
         session.connState = session.vm.running ? 'disconnected' : 'stopped';
         session.liveError = err?.message || t('无法获取控制台连接票据');
         context.viewRender.render();
-        context.viewRender.showToast(session.liveError);
+        context.viewRender.showToast(session.liveError, 'error');
       });
   }
 

@@ -93,6 +93,7 @@ public sealed partial class VmDashboardView
 
     private void MountSelectedGpuCharts(GpuEntry? entry)
     {
+        if (entry != null && GpuCharts.Children.SequenceEqual<UIElement>(entry.Charts)) return;
         GpuCharts.Children.Clear();
         if (entry == null) return;
         if (entry.Charts.Length == 1)
@@ -325,6 +326,8 @@ public sealed partial class VmDashboardView
         PowerButton.Foreground = running
             ? powerRunningForeground
             : (Brush)Application.Current.Resources["TextOnAccentFillColorPrimaryBrush"];
+        ((SolidColorBrush)PowerActions.Resources["ButtonBackgroundPointerOver"]).Color = ((SolidColorBrush)PowerButton.Background).Color;
+        ((SolidColorBrush)PowerActions.Resources["ButtonForegroundPointerOver"]).Color = ((SolidColorBrush)PowerButton.Foreground).Color;
         PowerButton.BorderThickness = new Thickness(0);
         PowerButton.CornerRadius = state == VmState.Running ? new CornerRadius(8, 0, 0, 8) : new CornerRadius(8);
         bool actionable = state is VmState.Running or VmState.PoweredOff or VmState.Saved or VmState.Suspended;

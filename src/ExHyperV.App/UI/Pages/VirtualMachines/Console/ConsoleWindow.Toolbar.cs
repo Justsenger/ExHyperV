@@ -490,12 +490,14 @@ public sealed partial class ConsoleWindow
             foreach (var tip in ownedTips) tip.IsOpen = false;
         }
         Flyout? flyout = null;
+        void Dismiss() { CloseTips(); flyout?.Hide(); }
+        var panel = BuildCompactMenuPanel(options, Dismiss, ownedTips);
         flyout = new Flyout
         {
             Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
             ShouldConstrainToRootBounds = false,
             FlyoutPresenterStyle = presenterStyle,
-            Content = BuildCompactMenuPanel(options, () => { CloseTips(); flyout?.Hide(); }, ownedTips)
+            Content = panel
         };
         flyout.Closing += (_, _) => CloseTips();
         flyout.Closed += (_, _) => { CloseTips(); onClosed?.Invoke(); };
@@ -565,8 +567,8 @@ public sealed partial class ConsoleWindow
                 requestedSize = target;
                 RememberDisplay();
                 userResizePending = false;
-                uint scale = EffectiveDesktopScale(target.Width);
-                if (connection?.Video?.Resize(target.Width, target.Height, scale) == true)
+                var (guestW, guestH, scale) = GuestTarget(target.Width, target.Height);
+                if (connection?.Video?.Resize(guestW, guestH, scale) == true)
                     appliedGuestScale = scale;
                 else
                     ScheduleAutoGuestResize();
@@ -587,9 +589,9 @@ public sealed partial class ConsoleWindow
                     fixedSize = chosen;
                     requestedSize = chosen;
                     ResetWindowFit();
-                    uint scale = EffectiveDesktopScale(chosen.Width);
+                    var (guestW, guestH, scale) = GuestTarget(chosen.Width, chosen.Height);
                     userResizePending = true;
-                    if (connection?.Video?.Resize(chosen.Width, chosen.Height, scale) != true) { ResizeRejected(); return; }
+                    if (connection?.Video?.Resize(guestW, guestH, scale) != true) { ResizeRejected(); return; }
                     appliedGuestScale = scale;
                     FitWindowToAspect(chosen.Width, chosen.Height);
                     RememberDisplay();
@@ -689,11 +691,11 @@ public sealed partial class ConsoleWindow
                     desktopScale = value;
                     RememberDisplay();
                     if (zoom != 0) { zoom = 0; SizeSurface(); }
-                    var current = liveSize ?? ResolvePreferredEnhancedSize();
+                    var current = UsesLocalDesktopScale ? ResolvePreferredEnhancedSize() : liveSize ?? ResolvePreferredEnhancedSize();
                     userResizePending = true;
-                    uint scale = EffectiveDesktopScale(current.Width);
+                    var (guestW, guestH, scale) = GuestTarget(current.Width, current.Height);
                     if (connection?.Video?.SupportsResize == true
-                        && !connection.Video.Resize(current.Width, current.Height, scale))
+                        && !connection.Video.Resize(guestW, guestH, scale))
                     {
                         ResizeRejected();
                     }
@@ -986,7 +988,7 @@ public sealed partial class ConsoleWindow
                 sessionState.ResetFallback();
                 ResetWindowFit();
                 SetView(View.Connecting);
-                if (escalatedRestart) Notify(L10n.Get("Dash_Power_RestartEscalated"));
+                if (escalatedRestart) Notify(L10n.Get("Dash_Power_RestartEscalated"), InfoBarSeverity.Warning);
             }
             RefreshSoon();
         }

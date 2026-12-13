@@ -138,7 +138,7 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
         SyncIsaMigrationPill();
         foreach (var group in groupActions)
         {
-            group.Apply.IsEnabled = !IsBusy && snapshot != null && !uncertain && group.Fields.Any(f => f.HasPendingEdit);
+            group.Apply.IsEnabled = !IsBusy && snapshot != null && !uncertain && group.Fields.Any(f => f.HasPendingEdit) && !group.Fields.Any(f => f.InvalidNumber);
             group.Revert.IsEnabled = !IsBusy && group.Fields.Any(f => f.HasPendingEdit);
         }
     }

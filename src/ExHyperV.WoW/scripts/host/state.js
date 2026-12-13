@@ -1,5 +1,6 @@
 import { t, tf, tk } from '../i18n.js';
 import { formatNoticePayload } from '../notice-modal.js';
+import { VM_PATH_PRESETS as UNIFIED_VM_PATH_PRESETS } from '../vm-storage-defaults.js';
 
 export const hostRuntime = {
   hostActionHandler: null,
@@ -53,11 +54,7 @@ export function getSchedulerLabel(value, full = false) {
 
 const UNIFIED_VM_PATH_STORAGE_KEY = 'exhyperv.unifiedVmPath';
 
-export const UNIFIED_VM_PATH_PRESETS = [
-  'C:\\Hyper-V',
-  'D:\\Hyper-V',
-  'E:\\Hyper-V'
-];
+export { UNIFIED_VM_PATH_PRESETS };
 
 function readPersistedUnifiedVmPath() {
   try {
@@ -937,6 +934,7 @@ export const hostState = {
   topoEdgeMode: 'consumer-color',
   topoChrome: 'subtle-frame',
   mockGpuCount: '4',
+  gpuEngineSlots: /** @type {string[][]} */ ([]),
   selectedGpuEngine: null,
   hoveredGpuEngine: null,
   activeTab: 'overview',

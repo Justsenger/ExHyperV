@@ -68,6 +68,7 @@ internal sealed class VmNetworkPolicyDraft
     internal VmNetworkAdapter Values { get; }
     internal Guid? SwitchId { get; set; }
     internal string AllowedVlans { get; set; }
+    internal string SecondaryVlans { get; set; }
 
     internal VmNetworkPolicyDraft(VmNetworkAdapter saved)
     {
@@ -84,7 +85,9 @@ internal sealed class VmNetworkPolicyDraft
             Values.PvlanSecondaryId = 101;
         }
         else if (saved.PvlanMode == PvlanMode.Promiscuous) Values.PvlanSecondaryId = 101;
-        AllowedVlans = saved.VlanMode == VlanOperationMode.Trunk ? string.Join(",", saved.TrunkAllowedVlanIds) : "10, 20, 30-40";
+        AllowedVlans = saved.VlanMode == VlanOperationMode.Trunk ? FormatVlanList(saved.TrunkAllowedVlanIds) : "10, 20, 30-40";
+        SecondaryVlans = saved.VlanMode == VlanOperationMode.Private && saved.PvlanMode == PvlanMode.Promiscuous
+            ? FormatVlanList(saved.PvlanSecondaryIds) : "";
     }
 
     internal bool ConnectionChanged => SwitchId != (Saved.IsConnected ? Saved.SwitchId : null);
@@ -112,7 +115,18 @@ internal sealed class VmNetworkPolicyDraft
         !string.Equals(NetworkAddressUtility.NormalizeStaticMac(Values.MacAddress) ?? Values.MacAddress,
                        NetworkAddressUtility.NormalizeStaticMac(Saved.MacAddress) ?? Saved.MacAddress, StringComparison.Ordinal);
     internal bool BandwidthChanged => Values.BandwidthLimitBitsPerSecond != Saved.BandwidthLimitBitsPerSecond;
-    internal bool IsDirty => ConnectionChanged || MacChanged || BandwidthChanged || VlanChanges().Count > 0 || SecurityChanges().Count > 0;
+    // Keep incomplete edits across tab switches without overwriting the last valid slider value.
+    internal Dictionary<string, string> InvalidVlanText { get; } = new();
+    internal bool HasInvalidVlanId => Values.VlanMode switch
+    {
+        VlanOperationMode.Access => InvalidVlanText.ContainsKey(nameof(Values.AccessVlanId)),
+        VlanOperationMode.Trunk => InvalidVlanText.ContainsKey(nameof(Values.NativeVlanId)),
+        VlanOperationMode.Private => InvalidVlanText.ContainsKey(nameof(Values.PvlanPrimaryId)) ||
+            (Values.PvlanMode != PvlanMode.Promiscuous && InvalidVlanText.ContainsKey(nameof(Values.PvlanSecondaryId))),
+        _ => false
+    };
+
+    internal bool IsDirty => HasInvalidVlanId || ConnectionChanged || MacChanged || BandwidthChanged || VlanChanges().Count > 0 || SecurityChanges().Count > 0;
 
     internal List<string> SecurityChanges()
     {
@@ -147,6 +161,8 @@ internal sealed class VmNetworkPolicyDraft
                 if (mode || Values.PvlanPrimaryId != Saved.PvlanPrimaryId) changes.Add(nameof(Values.PvlanPrimaryId));
                 if (Values.PvlanMode != PvlanMode.Promiscuous && (role || Values.PvlanSecondaryId != Saved.PvlanSecondaryId))
                     changes.Add(nameof(Values.PvlanSecondaryId));
+                if (Values.PvlanMode == PvlanMode.Promiscuous && (role || !SameIds(SecondaryVlans, Saved.PvlanSecondaryIds)))
+                    changes.Add(nameof(Values.PvlanSecondaryIds));
                 break;
         }
         return changes;
@@ -168,6 +184,10 @@ internal sealed class VmNetworkPolicyDraft
                 Values.TrunkAllowedVlanIds = trunks;
                 break;
             case VlanOperationMode.Private when Values.PvlanMode == PvlanMode.Promiscuous:
+                if (string.IsNullOrWhiteSpace(SecondaryVlans)) return "Net_SecondaryListRequired";
+                if (!TryParseVlanList(SecondaryVlans, out var secondary)) return "Net_VlanListHelp";
+                if (secondary.Contains(Values.PvlanPrimaryId)) return "Net_SecondaryListOverlap";
+                Values.PvlanSecondaryIds = secondary;
                 break;
             case VlanOperationMode.Private:
                 if (!ValidId(Values.PvlanSecondaryId) || Values.PvlanSecondaryId == Values.PvlanPrimaryId)
@@ -191,6 +211,19 @@ internal sealed class VmNetworkPolicyDraft
         if (value != decimal.Truncate(value)) return false;
         bits = (ulong)value;
         return true;
+    }
+
+    private static string FormatVlanList(IEnumerable<int> values)
+    {
+        var ids = values.Distinct().Order().ToArray();
+        var ranges = new List<string>();
+        for (int i = 0; i < ids.Length; i++)
+        {
+            int first = ids[i];
+            while (i + 1 < ids.Length && ids[i + 1] == ids[i] + 1) i++;
+            ranges.Add(first == ids[i] ? first.ToString(CultureInfo.InvariantCulture) : $"{first}-{ids[i]}");
+        }
+        return string.Join(",", ranges);
     }
 
     internal static bool TryParseVlanList(string text, out List<int> ids)

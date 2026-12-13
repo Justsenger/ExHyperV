@@ -59,8 +59,6 @@ public sealed partial class VirtualMachinesPage : Page
     private Task silentSyncTask = Task.CompletedTask;
     private bool pageActive;
     private bool windowVisible = true;
-    private bool? hyperVReady;
-    private string? hyperVBlockedReason;
 
     internal event Action<bool>? ImmersiveRequested;
 
@@ -108,12 +106,26 @@ public sealed partial class VirtualMachinesPage : Page
         AddVmView.Created += OnVmCreatedAsync;
         AddVmView.ConsoleRequested += OpenInstallConsoleAsync;
         ViewModel.ErrorOccurred += ShowNotice;
+        ViewModel.SearchCleared += () =>
+        {
+            // Let the list process the restored rows before locating the selection.
+            var id = ViewModel.Selected?.Id;
+            if (id == null) return;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (stopped || !IsLoaded || ViewModel.Selected?.Id != id ||
+                    !string.IsNullOrWhiteSpace(ViewModel.Filter)) return;
+                SyncListSelectionToViewModel();
+                if (VmList.SelectedItem is VmItemSidebarEntry item && item.Vm.Id == id)
+                    VmList.ScrollIntoView(item, ScrollIntoViewAlignment.Default);
+            });
+        };
         sidebarSyncTimer = DispatcherQueue.CreateTimer();
         sidebarSyncTimer.Interval = SidebarSyncInterval;
         sidebarSyncTimer.Tick += (_, _) =>
         {
-            if (pageActive && windowVisible && !stopped && loadedOnce)
-                StartSilentSidebarSync();
+            if (!pageActive || !windowVisible || stopped) return;
+            if (loadedOnce) StartSilentSidebarSync();
         };
         Loaded += OnLoaded;
         Unloaded += (_, _) =>
@@ -207,72 +219,11 @@ public sealed partial class VirtualMachinesPage : Page
     {
         if (stopped) return;
         ListNoticeBanner.Hide();
-        if (hyperVReady != true)
-        {
-            await RefreshHyperVCreationGateAsync();
-            if (stopped) return;
-            if (hyperVReady != true)
-            {
-                ShowNotice(hyperVBlockedReason ?? L10n.Get("Host_Env_HvInfo_Unknown"), InfoBarSeverity.Warning);
-                return;
-            }
-        }
         Dashboard.Stop();
         AddVmView.Visibility = Visibility.Visible;
         SyncRightPaneVisibility();
         await AddVmView.ActivateAsync();
     }, ShowNotice);
-
-    private async Task RefreshHyperVCreationGateAsync()
-    {
-        var diag = await AppBackend.Current.Host.GetHyperVDiagnosticsAsync();
-        if (stopped) return;
-        ApplyHyperVCreationGate(diag);
-    }
-
-    private void ApplyHyperVCreationGate(HyperVEnvironmentStatus? diag)
-    {
-        bool ready = diag?.IsReady == true;
-        hyperVReady = ready;
-        hyperVBlockedReason = ready ? null : ResolveHyperVBlockedReason(diag);
-        AddVmButton.IsEnabled = ready;
-        string baseLabel = L10n.Get("VmList_AddVmButton");
-        ToolTipService.SetToolTip(AddVmButtonHost, ready || string.IsNullOrWhiteSpace(hyperVBlockedReason)
-            ? baseLabel
-            : hyperVBlockedReason);
-    }
-
-    private static string ResolveHyperVBlockedReason(HyperVEnvironmentStatus? diag)
-    {
-        if (diag == null)
-            return L10n.Get("Host_Env_HvInfo_Unknown");
-        if (diag.Hypervisor.State == HyperVCheckState.NotReady)
-            return L10n.Get("Host_Env_HvInfo_Inactive");
-        if (diag.Hypervisor.State != HyperVCheckState.Passed)
-            return CleanHyperVGateText(diag.Hypervisor.Message);
-        if (diag.Vmms.State == HyperVCheckState.NotReady)
-        {
-            return diag.Vmms.DiagnosticKind switch
-            {
-                HyperVDiagnosticKind.NotRunning => L10n.Get("Host_Env_HvInfo_VmmsStopped"),
-                HyperVDiagnosticKind.ServiceDisabled => L10n.Get("Host_Env_HvInfo_VmmsDisabled"),
-                HyperVDiagnosticKind.ExecutableMissing => diag.VmmsService?.Image.ResolvedPath is { Length: > 0 } path
-                    ? L10n.Format("Host_Env_HvInfo_VmmsExeMissingPath", path)
-                    : L10n.Get("Host_Env_HvInfo_VmmsExeMissing"),
-                HyperVDiagnosticKind.NotFound => L10n.Get("Host_Env_HvInfo_VmmsMissing"),
-                _ => CleanHyperVGateText(diag.Vmms.Message)
-            };
-        }
-        if (diag.Vmms.State != HyperVCheckState.Passed)
-            return CleanHyperVGateText(diag.Vmms.Message);
-        return diag.Wmi.DiagnosticKind is HyperVDiagnosticKind.Timeout or HyperVDiagnosticKind.AccessDenied
-            ? CleanHyperVGateText(diag.Wmi.Message)
-            : L10n.Get("Host_Env_HvInfo_WmiError");
-    }
-
-    private static string CleanHyperVGateText(string? text) => string.IsNullOrWhiteSpace(text)
-        ? L10n.Get("Host_Env_HvInfo_Unknown")
-        : CoreMessageResolver.CleanDisplayText(text);
 
     private void CloseAddVmView()
     {
@@ -1104,7 +1055,6 @@ public sealed partial class VirtualMachinesPage : Page
 #endif
         if (loadedOnce && ViewModel.HasLoadedOnce && AddVmView.Visibility == Visibility.Visible)
         {
-            _ = UiEvent.RunAsync(RefreshHyperVCreationGateAsync, _ => { });
             if (AddVmView.InstallationVm is { } installVm && WindowsInstallCoordinator.Current(installVm) is { } current)
                 OpenSession(current);
             SyncSidebarTimerState();
@@ -1113,7 +1063,6 @@ public sealed partial class VirtualMachinesPage : Page
         }
         if (loadedOnce && ViewModel.HasLoadedOnce)
         {
-            _ = UiEvent.RunAsync(RefreshHyperVCreationGateAsync, _ => { });
             if (ViewModel.Selected is { } vm && ReferenceEquals(vm, Dashboard.SelectedVm))
             {
                 SetImmersiveMode(Dashboard.IsSettingsImmersive);
@@ -1128,9 +1077,7 @@ public sealed partial class VirtualMachinesPage : Page
             StartSilentSidebarSync();
             return;
         }
-        var gateTask = RefreshHyperVCreationGateAsync();
         await ViewModel.RefreshCommand.ExecuteAsync(null);
-        await gateTask;
         if (stopped) return;
         loadedOnce = ViewModel.HasLoadedOnce;
         await WindowsInstallCoordinator.RecoverAsync(ViewModel.Items.Select(m => m.Id));
@@ -1251,10 +1198,10 @@ public sealed partial class VirtualMachinesPage : Page
         await Dashboard.ShowMemorySnapshotAsync();
     }
 
-    internal async Task ShowGpuSelectSnapshotAsync()
+    internal async Task ShowGpuSelectSnapshotAsync(string key)
     {
         await ShowOverviewForSnapshotAsync();
-        await Dashboard.ShowGpuSelectSnapshotAsync();
+        await Dashboard.ShowGpuSelectSnapshotAsync(key);
     }
 
     internal async Task ShowGpuDeploymentSnapshotAsync(string stage)

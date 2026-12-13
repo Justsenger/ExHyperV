@@ -135,10 +135,10 @@ export function createInputClipboard(context) {
     if (canTakeControl(session)) {
       requestImplicitTakeover(session, () => {
         if (!context.socketStream.sendSocketJson(session, { type: 'keys', events: CTRL_ALT_DEL_SEQUENCE })) {
-          context.viewRender.showToast(t('虚拟机未接受输入'));
+          context.viewRender.showToast(t('虚拟机未接受输入'), 'warning');
         }
       }, {
-        onReject: () => context.viewRender.showToast(t('虚拟机未接受输入'))
+        onReject: () => context.viewRender.showToast(t('虚拟机未接受输入'), 'warning')
       });
       return;
     }

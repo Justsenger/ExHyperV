@@ -1,6 +1,20 @@
 /* Shared error formatting and unified notice details modal controller for VM and Host views. */
 import { isEnglish, t } from './i18n.js';
 
+export const noticeDurationMs = 3000;
+
+export function scheduleNoticeDismiss(banner, severity, hasDetails, hasAction, dismiss, delay = noticeDurationMs) {
+  const text = banner.querySelector('.winui-floating-banner-text');
+  const details = banner.querySelector('.winui-floating-banner-details:not(#vmNoticeActionBtn)');
+  if (details) details.hidden = true;
+  const overflow = hasDetails || text?.textContent?.length > 60 || text?.scrollWidth > text?.clientWidth + 1;
+  if (details) details.hidden = !overflow;
+  if (overflow || hasAction || (severity !== 'success' && severity !== 'info')) return null;
+  const timer = setTimeout(dismiss, Math.max(0, delay));
+  timer?.unref?.();
+  return timer;
+}
+
 let lastNoticeFullText = '';
 let noticeCopyResetTimer = null;
 
@@ -122,7 +136,7 @@ function resetCopyButtonText(doc) {
   if (copyBtn) copyBtn.textContent = t('复制全文');
 }
 
-export function openNoticeDetailsModal(fullText, title = '') {
+export function openNoticeDetailsModal(fullText, title = '', container = null) {
   const doc = typeof document !== 'undefined' ? document : null;
   const resolved = fullText !== undefined && fullText !== null
     ? cleanNoticeText(fullText)
@@ -135,6 +149,8 @@ export function openNoticeDetailsModal(fullText, title = '') {
   const titleEl = doc.getElementById('vmNoticeDetailsTitle');
   const bodyEl = doc.getElementById('vmNoticeDetailsText');
   if (!modal || !bodyEl) return false;
+  const parent = container || doc.getElementById('winuiWindow');
+  if (parent && modal.parentElement !== parent) parent.appendChild(modal);
   if (titleEl) titleEl.textContent = title || t('详细信息');
   bodyEl.textContent = lastNoticeFullText;
   resetCopyButtonText(doc);

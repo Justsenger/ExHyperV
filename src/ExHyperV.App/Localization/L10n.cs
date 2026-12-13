@@ -28,6 +28,8 @@ internal static class L10n
             _ => ResolveSystemCulture()
         };
         CultureInfo.DefaultThreadCurrentUICulture = uiCulture;
+        CultureInfo.CurrentUICulture = uiCulture;
+        // Callbacks captured before a language switch can still carry the old CurrentUICulture.
         ExHyperV.Properties.Resources.Culture = uiCulture;
         if (changed) LanguageChanged?.Invoke(null, EventArgs.Empty);
     }

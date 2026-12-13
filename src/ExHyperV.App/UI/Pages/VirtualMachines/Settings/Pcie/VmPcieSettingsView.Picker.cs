@@ -73,45 +73,48 @@ public sealed partial class VmPcieSettingsView
             pickerAddButton = Command(T("Add"), () => _ = RunFlowSegmentAsync(StartFlowAsync), accent: true);
             pickerHeaderActions = Actions(Command(T("Back"), RenderList), pickerAddButton);
         }
-        pickerAddButton.IsEnabled = power == VmState.PoweredOff && selected.Count != 0;
+        pickerAddButton.IsEnabled = CanAddSelectedDevices;
         if (enteringPicker)
             SetHeaderTrailingAction(pickerHeaderActions);
-        var add = pickerAddButton;
         if (pool.Count == 0) body.Children.Add(new TextBlock { Text = T("EmptyPool") });
         foreach (var item in pool)
         {
-            var d = item.Device;
-            var check = new CheckBox
-            {
-                Content = Identity(d.FriendlyName, d.ClassType), HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch, IsEnabled = item.Selectable,
-                IsChecked = selected.Contains(d)
-            };
-            AutomationProperties.SetName(check, d.FriendlyName);
-            var tag = Badge(this, item.Label);
-            if (item.Hint != null) ToolTipService.SetToolTip(tag, item.Hint);
-            var actions = Actions(4, tag);
-            if (item.Reason != null)
-                actions.Children.Add(new SettingInfoButton(item.Label, item.Reason) { Width = 22, Height = 22, MinWidth = 22, MinHeight = 22 });
-            bool open = poolExpanded.Contains(d.InstanceId);
-            actions.Children.Add(ExpandButton(this, open, () =>
-            {
-                if (!poolExpanded.Remove(d.InstanceId)) poolExpanded.Add(d.InstanceId);
-                RenderPicker();
-            }));
-            var header = Split(check, actions);
-            header.Padding = new(16, 12, 16, 12);
-            header.MinHeight = 62;
-            var card = CardShell(this, header, open ? Details(string.IsNullOrWhiteSpace(d.ClassType) ? d.DisplayClassType : d.ClassType,
-                d.Vendor, d.InstanceId, d.Path, d.IncludedDevices) : null);
-            card.Opacity = item.Selectable ? 1 : 0.48;
-            check.Click += (_, _) =>
-            {
-                if (check.IsChecked == true) selected.Add(d);
-                else selected.Remove(d);
-                add.IsEnabled = power == VmState.PoweredOff && selected.Count != 0;
-            };
-            body.Children.Add(card);
+            int index = body.Children.Count;
+            body.Children.Add(BuildPickerCard(item, index));
         }
+    }
+
+    private Border BuildPickerCard(Candidate item, int index)
+    {
+        var d = item.Device;
+        var check = new CheckBox
+        {
+            IsEnabled = item.Selectable,
+            IsChecked = selected.Contains(d)
+        };
+        AutomationProperties.SetName(check, d.FriendlyName);
+        var tag = Badge(this, item.Label);
+        if (item.Hint != null) ToolTipService.SetToolTip(tag, item.Hint);
+        var actions = Actions(4, tag);
+        if (item.Reason != null)
+            actions.Children.Add(new SettingInfoButton(item.Label, item.Reason) { Width = 22, Height = 22, MinWidth = 22, MinHeight = 22 });
+        bool open = poolExpanded.Contains(d.InstanceId);
+        void Toggle()
+        {
+            if (!poolExpanded.Remove(d.InstanceId)) poolExpanded.Add(d.InstanceId);
+            body.Children[index] = BuildPickerCard(item, index);
+        }
+        actions.Children.Add(ExpandButton(this, open, Toggle));
+        var header = PickerHeader(check, Identity(d.FriendlyName, d.ClassType), actions, Toggle);
+        var card = CardShell(this, header, open ? Details(string.IsNullOrWhiteSpace(d.ClassType) ? d.DisplayClassType : d.ClassType,
+            d.Vendor, d.InstanceId, d.Path, d.IncludedDevices) : null);
+        card.Opacity = item.Selectable ? 1 : 0.48;
+        check.Click += (_, _) =>
+        {
+            if (check.IsChecked == true) selected.Add(d);
+            else selected.Remove(d);
+            pickerAddButton!.IsEnabled = CanAddSelectedDevices;
+        };
+        return card;
     }
 }

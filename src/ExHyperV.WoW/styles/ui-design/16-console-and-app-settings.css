@@ -816,31 +816,6 @@
 }
 
 
-.console-toast {
-  position: absolute;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 38;
-  min-height: 0;
-  height: auto;
-  max-width: calc(100% - 24px);
-  padding: 6px 14px;
-  border-radius: 16px;
-  background: rgba(34, 34, 34, 0.937);
-  border: 1px solid rgba(255, 255, 255, 0.157);
-  color: #FFFFFF;
-  font-size: 12px;
-  line-height: 1.4;
-  text-align: center;
-  box-shadow: none;
-  pointer-events: none;
-}
-
-.console-toast[hidden] {
-  display: none !important;
-}
-
 .console-screen-stage {
   width: 100%;
   height: 100%;

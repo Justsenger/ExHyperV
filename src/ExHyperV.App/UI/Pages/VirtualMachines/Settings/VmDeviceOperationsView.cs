@@ -11,12 +11,24 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings;
 public sealed partial class VmDeviceOperationsView : VmSettingsView
 {
     private readonly string section;
+    private readonly DeviceWorkbench.AttachedDeviceList? usbDevices;
     private readonly StackPanel cards = new() { Spacing = 10, Margin = new Thickness(0, 0, 0, 20) };
 
     internal VmDeviceOperationsView(Guid vm, string section) : base(vm)
     {
         this.section = section;
-        SetBody(cards);
+        if (section == "usb")
+        {
+            var scroll = new ScrollViewer
+            {
+                Content = cards,
+                Padding = new Thickness(0, 0, 16, 0),
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+            usbDevices = new(scroll, cards);
+            SetBody(scroll, handlesScrolling: true);
+        }
+        else SetBody(cards);
     }
 
     protected override Task LoadAsync() => section == "usb"

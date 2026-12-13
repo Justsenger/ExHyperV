@@ -19,7 +19,6 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     private HostSettingsView? settingsView;
 
     private readonly DispatcherTimer sliceSyncTimer = new() { Interval = TimeSpan.FromSeconds(5) };
-    private readonly DispatcherTimer successToastTimer = new() { Interval = TimeSpan.FromMilliseconds(2600) };
     private readonly DispatcherTimer telemetryGraceTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private long lastSlowSliceSyncTimestamp;
 
@@ -124,7 +123,6 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         UpdateVisibleTab();
 
         sliceSyncTimer.Tick += (_, _) => OnSliceSyncTick();
-        successToastTimer.Tick += (_, _) => HideSuccessToast();
         telemetryGraceTimer.Tick += (_, _) => EnsureTelemetryState();
         HostNoticeBanner.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => SyncNoticeBannerClearance());
         HostNoticeBanner.SizeChanged += (_, _) => SyncNoticeBannerClearance();
@@ -850,16 +848,10 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     {
         if (!pageActive || stopping || HasSettingsError) return;
         ClearSettingsNotice();
-        successToastTimer.Stop();
-        OverlaySuccessToast.Show(text, elevated: true);
-        successToastTimer.Start();
+        HostNoticeBanner.ShowSuccess(text);
     }
 
-    public void HideSuccessToast()
-    {
-        successToastTimer.Stop();
-        OverlaySuccessToast.Hide();
-    }
+    public void HideSuccessToast() => HostNoticeBanner.HideSuccess();
 
     public void ShowSettingsNotice(string? text, InfoBarSeverity severity = InfoBarSeverity.Error, Button? actionButton = null) =>
         ShowSettingsNotice(text, severity, actionButton, detail: null);
