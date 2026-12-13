@@ -12,7 +12,8 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         GpuWindowsMergedPlan plan,
         bool ngxFilesVerifiedInGuest,
         bool drsDirectoryPreparedInGuest = true,
-        int? guestBuildNumber = null)
+        int? guestBuildNumber = null,
+        IReadOnlySet<string>? retiredHostPackages = null)
     {
         // Win10（Build < 22000）的旧版 MFTEnumEx 不会按 CLSID 对 DisplayClass 与 SOFTWARE\Classes 去重，
         // 若宿主 DisplayClass\MediaFoundation\Transforms\Categories 已声明同分类索引，开机时 dxgkrnl!CopyRegistryKeys
@@ -184,6 +185,12 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
                 vendorsKey.SetValue(ocl.GuestDllPath, 0, RegistryValueKind.DWord);
         }
 
+        // 4b. 跨版本升级时清理即将退役旧包在全局 Khronos 列表中留下的失效启用项，保留其他在役 GPU、第三方路径及显式禁用项。
+        if (retiredHostPackages is { Count: > 0 })
+        {
+            PruneRetiredKhronosEntries(mountedSoftwareRoot, mountKeyName, plan, retiredHostPackages);
+        }
+
         // 5. NVIDIA NGXCore & DrsPath.
         if (plan.NvidiaNgxSpec != null && ngxFilesVerifiedInGuest)
         {
@@ -231,4 +238,52 @@ internal static partial class GpuWindowsPlanMergerAndExecutor
         plan.NvidiaNgxSpec != null ||
         plan.NvidiaDrsSpec != null ||
         plan.IntelMdfSpecs is { Count: > 0 };
+
+    private static void PruneRetiredKhronosEntries(
+        RegistryKey mountedSoftwareRoot,
+        string mountKeyName,
+        GpuWindowsMergedPlan plan,
+        IReadOnlySet<string> retiredHostPackages)
+    {
+        const string hostRepoPrefix = @"C:\Windows\System32\HostDriverStore\FileRepository\";
+        var activeVkDrivers = plan.VulkanSpecs
+            .Where(v => v.IsDriverIcd && !v.AdapterOnly && !v.IsVulkanSc)
+            .Select(v => $"{v.View}|{v.GuestJsonPath}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var activeVkLayers = plan.VulkanSpecs
+            .Where(v => v.IsImplicitLayer && !v.AdapterOnly && !v.IsVulkanSc)
+            .Select(v => $"{v.View}|{v.GuestJsonPath}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var activeOpenCl = plan.OpenClSpecs
+            .Select(o => $"{o.View}|{o.GuestDllPath}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        void PruneKey(GpuRegistryView view, string subPath, HashSet<string> activePaths)
+        {
+            using var key = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSoftwareRoot, mountKeyName, subPath, writable: true);
+            if (key == null) return;
+            foreach (string valueName in key.GetValueNames())
+            {
+                if (activePaths.Contains($"{view}|{valueName}")) continue;
+                if (key.GetValue(valueName) is not 0) continue;
+                string normalized = valueName.Trim().Replace('/', '\\');
+                if (!normalized.StartsWith(hostRepoPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+                string tail = normalized[hostRepoPrefix.Length..];
+                int sep = tail.IndexOf('\\');
+                if (sep <= 0) continue;
+                string pkgName = tail[..sep];
+                if (retiredHostPackages.Contains(pkgName))
+                    key.DeleteValue(valueName, throwOnMissingValue: false);
+            }
+        }
+
+        foreach (GpuRegistryView view in new[] { GpuRegistryView.Native64, GpuRegistryView.Wow64X86 })
+        {
+            if (!plan.GuestCapabilities.SupportsRegistryView(view)) continue;
+            string khronosPrefix = view == GpuRegistryView.Wow64X86 ? @"Wow6432Node\Khronos" : "Khronos";
+            PruneKey(view, $@"{khronosPrefix}\Vulkan\Drivers", activeVkDrivers);
+            PruneKey(view, $@"{khronosPrefix}\Vulkan\ImplicitLayers", activeVkLayers);
+            PruneKey(view, $@"{khronosPrefix}\OpenCL\Vendors", activeOpenCl);
+        }
+    }
 }

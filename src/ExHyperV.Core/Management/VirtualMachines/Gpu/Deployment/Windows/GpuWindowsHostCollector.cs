@@ -482,26 +482,152 @@ internal static class GpuWindowsHostCollector
                 writable: false);
             if (adapterKey != null)
             {
+                // dxgkrnl!DXGADAPTER::CopyRegistryKeys 按序镜像 "Classes" 与 "MediaFoundation\Transforms"，
+                // 且每个子树受 VmBusGetRegistryKeys 硬编码上限（最多 42 个值、值名 <= 520 B、值数据 <= 2048 B）约束；
+                // 任一步返回 STATUS_BUFFER_OVERFLOW (0x80000005) 或失败即中止，导致 MediaFoundation\Transforms 根本不会
+                // 镜像到客体（如 AMD 驱动 Classes 达 43 个值）。只有确认 dxgkrnl 能完整镜像时才标记 AdapterClassCategory，
+                // 避免 Win10 Build < 22000 的去重逻辑误删 64 位硬件 MFT 分类索引；同时 dxgkrnl 从不镜像 WOW6432Node\MediaFoundation。
+                bool dxgkrnlMirrorsNativeMfts = CanDxgkrnlMirrorAdapterMediaFoundation(adapterKey);
+
                 var hkr64 = new List<GpuMftRegistrationSpec>();
-                CollectMftsFromAdapterClassKey(adapterKey, @"Classes\CLSID", @"MediaFoundation\Transforms", GpuRegistryView.Native64, packagePlan, hkr64);
+                CollectMftsFromAdapterClassKey(
+                    adapterKey,
+                    @"Classes\CLSID",
+                    @"MediaFoundation\Transforms",
+                    GpuRegistryView.Native64,
+                    packagePlan,
+                    hkr64,
+                    markAdapterClassCategories: dxgkrnlMirrorsNativeMfts);
                 foreach (var item in hkr64) AddOrMergeMft(item);
-                MergeAdapterClassCategories(adapterKey, @"MediaFoundation\Transforms", GpuRegistryView.Native64, specsByKey);
+                MergeAdapterClassCategories(
+                    adapterKey,
+                    @"MediaFoundation\Transforms",
+                    GpuRegistryView.Native64,
+                    specsByKey,
+                    markAsAdapterClassCategory: dxgkrnlMirrorsNativeMfts);
 
                 var hkr32 = new List<GpuMftRegistrationSpec>();
-                CollectMftsFromAdapterClassKey(adapterKey, @"Classes\WOW6432Node\CLSID", @"WOW6432Node\MediaFoundation\Transforms", GpuRegistryView.Wow64X86, packagePlan, hkr32);
+                CollectMftsFromAdapterClassKey(
+                    adapterKey,
+                    @"Classes\WOW6432Node\CLSID",
+                    @"WOW6432Node\MediaFoundation\Transforms",
+                    GpuRegistryView.Wow64X86,
+                    packagePlan,
+                    hkr32,
+                    markAdapterClassCategories: false);
                 foreach (var item in hkr32) AddOrMergeMft(item);
-                MergeAdapterClassCategories(adapterKey, @"WOW6432Node\MediaFoundation\Transforms", GpuRegistryView.Wow64X86, specsByKey);
+                MergeAdapterClassCategories(
+                    adapterKey,
+                    @"WOW6432Node\MediaFoundation\Transforms",
+                    GpuRegistryView.Wow64X86,
+                    specsByKey,
+                    markAsAdapterClassCategory: false);
             }
         }
 
         return specsByKey.Values.ToArray();
     }
 
+    internal const int DxgkrnlVmBusMaxMirroredRegistryValues = 42;
+    private const int DxgkrnlVmBusMaxKeyOrNameBytes = 0x208;
+    private const int DxgkrnlVmBusMaxValueDataBytes = 0x800;
+
+    /// <summary>
+    /// 判断宿主机 <c>dxgkrnl!DXGADAPTER::CopyRegistryKeys</c> + <c>VmBusGetRegistryKeys</c>
+    /// 能否将指定适配器 <c>DisplayClass</c> 下的 <c>Classes</c> 与 <c>MediaFoundation\Transforms</c>
+    /// 完整镜像到 GPU-PV 来宾。任一子树缺失或触发固定槽位上限（超过 42 个值、名/路径超过 520 字节或数据超过 2048 字节）
+    /// 都会导致 <c>STATUS_BUFFER_OVERFLOW</c> 并中止后续 <c>MediaFoundation\Transforms</c> 镜像。
+    /// </summary>
+    internal static bool CanDxgkrnlMirrorAdapterMediaFoundation(RegistryKey adapterKey) =>
+        SubtreeFitsDxgkrnlVmBusBudget(adapterKey, "Classes") &&
+        SubtreeFitsDxgkrnlVmBusBudget(adapterKey, @"MediaFoundation\Transforms");
+
+    private static bool SubtreeFitsDxgkrnlVmBusBudget(RegistryKey adapterKey, string rootSubPath)
+    {
+        using var root = adapterKey.OpenSubKey(rootSubPath, writable: false);
+        if (root == null)
+            return false;
+
+        int totalValues = 0;
+        var pending = new Stack<(RegistryKey Key, string RelativePath, bool OwnsKey)>();
+        pending.Push((root, rootSubPath, false));
+        try
+        {
+            while (pending.Count > 0)
+            {
+                var (current, relativePath, ownsKey) = pending.Pop();
+                try
+                {
+                    if ((relativePath.Length + 1) * 2 > DxgkrnlVmBusMaxKeyOrNameBytes)
+                        return false;
+
+                    foreach (string valueName in current.GetValueNames())
+                    {
+                        if (++totalValues > DxgkrnlVmBusMaxMirroredRegistryValues)
+                            return false;
+                        if (valueName.Length * 2 > DxgkrnlVmBusMaxKeyOrNameBytes)
+                            return false;
+                        if (EstimateRegistryValueDataBytes(current, valueName) > DxgkrnlVmBusMaxValueDataBytes)
+                            return false;
+                    }
+
+                    foreach (string childName in current.GetSubKeyNames())
+                    {
+                        RegistryKey? child = current.OpenSubKey(childName, writable: false);
+                        if (child == null)
+                            return false;
+                        pending.Push((child, $@"{relativePath}\{childName}", true));
+                    }
+                }
+                finally
+                {
+                    if (ownsKey)
+                        current.Dispose();
+                }
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            return false;
+        }
+        finally
+        {
+            while (pending.Count > 0)
+            {
+                var (leftover, _, ownsKey) = pending.Pop();
+                if (ownsKey)
+                    leftover.Dispose();
+            }
+        }
+    }
+
+    private static int EstimateRegistryValueDataBytes(RegistryKey key, string valueName)
+    {
+        object? value = key.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (value == null)
+            return 0;
+
+        RegistryValueKind kind = key.GetValueKind(valueName);
+        return kind switch
+        {
+            RegistryValueKind.Binary => value is byte[] bytes ? bytes.Length : 0,
+            RegistryValueKind.DWord => 4,
+            RegistryValueKind.QWord => 8,
+            RegistryValueKind.String or RegistryValueKind.ExpandString =>
+                value is string text ? (text.Length + 1) * 2 : 0,
+            RegistryValueKind.MultiString =>
+                value is string[] items ? (items.Sum(s => (s?.Length ?? 0) + 1) + 1) * 2 : 0,
+            _ => value is byte[] raw ? raw.Length : 0
+        };
+    }
+
     internal static void MergeAdapterClassCategories(
         RegistryKey adapterKey,
         string transformsSubPath,
         GpuRegistryView view,
-        IDictionary<string, GpuMftRegistrationSpec> specsByKey)
+        IDictionary<string, GpuMftRegistrationSpec> specsByKey,
+        bool markAsAdapterClassCategory = true)
     {
         if (specsByKey.Count == 0)
             return;
@@ -553,10 +679,12 @@ internal static class GpuWindowsHostCollector
                 .Concat(foundCategories)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
-            string[] mergedAdapterCategories = existing.AdapterClassCategoryGuids
-                .Concat(foundCategories)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
+            string[] mergedAdapterCategories = markAsAdapterClassCategory
+                ? existing.AdapterClassCategoryGuids
+                    .Concat(foundCategories)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray()
+                : existing.AdapterClassCategoryGuids.ToArray();
 
             specsByKey[key] = new GpuMftRegistrationSpec(
                 existing.View,
@@ -599,11 +727,12 @@ internal static class GpuWindowsHostCollector
         string transformsSubPath,
         GpuRegistryView view,
         GpuDriverPackagePlan packagePlan,
-        List<GpuMftRegistrationSpec> destination)
+        List<GpuMftRegistrationSpec> destination,
+        bool markAdapterClassCategories = true)
     {
         using var transformsKey = adapterKey.OpenSubKey(transformsSubPath, writable: false);
         using var clsidRoot = adapterKey.OpenSubKey(clsidSubPath, writable: false);
-        CollectMftsFromTransformAndClsidKeys(transformsKey, clsidRoot, view, packagePlan, destination, fromAdapterClassKey: true);
+        CollectMftsFromTransformAndClsidKeys(transformsKey, clsidRoot, view, packagePlan, destination, fromAdapterClassKey: markAdapterClassCategories);
     }
 
     private static void CollectMftsFromTransformAndClsidKeys(

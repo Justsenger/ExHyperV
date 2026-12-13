@@ -503,20 +503,40 @@ internal sealed class GuestVolumeFiles : IDisposable
         if (name != Path.GetFileName(name))
             throw new GuestVolumeBoundaryException(SR.Gpu_DriverPackageDirectoryNameInvalid(name));
         CheckLeafName(name);
-        using var pin = PinDirectory(parent);
-        string path = Path.Combine(parent, name);
+
+        void ExecuteCore()
+        {
+            using var pin = PinDirectory(parent);
+            string path = Path.Combine(parent, name);
+            try
+            {
+                using var handle = Open(path, 0x10180 /* DELETE | READ_ATTR | WRITE_ATTR */, 0, 3, directory: true);
+                if (GetFileInformationByHandle(handle, out var info) && info.Volume == volumeSerial &&
+                    info.Attributes.HasFlag(FileAttributes.Directory | FileAttributes.ReparsePoint) &&
+                    TryReadMountPointTarget(handle, out string target) &&
+                    NormalizeMountPointTarget(target).Equals(
+                        Path.Combine(@"C:\Windows\System32\HostDriverStore\FileRepository", name),
+                        StringComparison.OrdinalIgnoreCase))
+                    DeleteByHandle(handle, info.Attributes);
+            }
+            catch (Win32Exception error) when (error.NativeErrorCode is 2 or 3) { }
+        }
+
+        // 来宾系统卷上的 DriverStore\FileRepository 由 TrustedInstaller 所有，管理员默认无 DELETE 权限；
+        // 先尝试常规打开（兼容非提权单测目录），命中 ERROR_ACCESS_DENIED 时自动借用 SeRestore/SeBackupPrivilege 删除，
+        // 保持父目录所有者与 ACL 零改动。
         try
         {
-            using var handle = Open(path, 0x10080, 0, 3, directory: true);
-            if (GetFileInformationByHandle(handle, out var info) && info.Volume == volumeSerial &&
-                info.Attributes.HasFlag(FileAttributes.Directory | FileAttributes.ReparsePoint) &&
-                TryReadMountPointTarget(handle, out string target) &&
-                NormalizeMountPointTarget(target).Equals(
-                    Path.Combine(@"C:\Windows\System32\HostDriverStore\FileRepository", name),
-                    StringComparison.OrdinalIgnoreCase))
-                DeleteByHandle(handle, info.Attributes);
+            ExecuteCore();
         }
-        catch (Win32Exception error) when (error.NativeErrorCode is 2 or 3) { }
+        catch (Win32Exception error) when (error.NativeErrorCode == 5)
+        {
+            ExHyperV.Tools.TemporaryPrivileges.Run(["SeRestorePrivilege", "SeBackupPrivilege"], () =>
+            {
+                ExecuteCore();
+                return true;
+            });
+        }
     }
 
     private static string NormalizeMountPointTarget(string raw)

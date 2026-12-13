@@ -5099,6 +5099,208 @@ public sealed class WindowsGpuPvCustomizationTests
         }
     }
 
+    [TestMethod]
+    public async Task DriverClosure_PreviewRetirablePackagesAndNvidiaJunctionLifecycle()
+    {
+        using var fixture = new DriverUpdateFixture();
+        string driverStoreRepo = Directory.CreateDirectory(
+            Path.Combine(fixture.Volume.Root, "Windows", "System32", "DriverStore", "FileRepository")).FullName;
+        string guestHostRepo = Directory.CreateDirectory(
+            Path.Combine(fixture.Volume.Root, "Windows", "System32", "HostDriverStore", "FileRepository")).FullName;
+
+        var nvV1 = fixture.Add("nvinsi.inf_amd64_1111111111111111", "NV", "nvcomp");
+        var intelV1 = fixture.Add("igfx.inf_amd64_2222222222222222", "INTEL");
+
+        using (var firstUpdate = new GpuDriverStoreUpdate(fixture.Volume, guestHostRepo, fixture.Messages.Add))
+        {
+            await VmGpuService.CopyDriverRepositoryAsync(
+                fixture.Volume, fixture.Repo, guestHostRepo, [nvV1, intelV1], EmptyMergedPlan(), fixture.Messages.Add, firstUpdate);
+
+            GuestDirectoryJunctionStatus status = fixture.Volume.EnsureHostDriverStoreJunction(
+                driverStoreRepo, nvV1.PrimaryPackageName, useBackupRestorePrivilege: false);
+            Assert.AreEqual(GuestDirectoryJunctionStatus.Created, status);
+            firstUpdate.TrackNewJunction(nvV1.PrimaryPackageName);
+            firstUpdate.Commit();
+        }
+
+        Assert.IsTrue((File.GetAttributes(Path.Combine(driverStoreRepo, nvV1.PrimaryPackageName)) & FileAttributes.ReparsePoint) != 0);
+
+        // 1. Rollback removes newly created NVIDIA junction when transaction is disposed without Commit().
+        var nvV2 = fixture.Add("nvinsi.inf_amd64_4444444444444444", "NV");
+        using (var failedUpdate = new GpuDriverStoreUpdate(fixture.Volume, guestHostRepo, fixture.Messages.Add))
+        {
+            await VmGpuService.CopyDriverRepositoryAsync(
+                fixture.Volume, fixture.Repo, guestHostRepo, [nvV2], EmptyMergedPlan(), fixture.Messages.Add, failedUpdate);
+            GuestDirectoryJunctionStatus status = fixture.Volume.EnsureHostDriverStoreJunction(
+                driverStoreRepo, nvV2.PrimaryPackageName, useBackupRestorePrivilege: false);
+            Assert.AreEqual(GuestDirectoryJunctionStatus.Created, status);
+            failedUpdate.TrackNewJunction(nvV2.PrimaryPackageName);
+            Assert.IsTrue(Directory.Exists(Path.Combine(driverStoreRepo, nvV2.PrimaryPackageName)));
+        }
+        Assert.IsFalse(Directory.Exists(Path.Combine(driverStoreRepo, nvV2.PrimaryPackageName)));
+        Assert.IsTrue(Directory.Exists(Path.Combine(driverStoreRepo, nvV1.PrimaryPackageName)));
+
+        // 2. Committed cross-version upgrade previews retired v1 packages, installs v2 junction, retires v1 packages & junction, and keeps Intel intact.
+        using (var upgrade = new GpuDriverStoreUpdate(fixture.Volume, guestHostRepo, fixture.Messages.Add))
+        {
+            await VmGpuService.CopyDriverRepositoryAsync(
+                fixture.Volume, fixture.Repo, guestHostRepo, [nvV2], EmptyMergedPlan(), fixture.Messages.Add, upgrade);
+            GuestDirectoryJunctionStatus status = fixture.Volume.EnsureHostDriverStoreJunction(
+                driverStoreRepo, nvV2.PrimaryPackageName, useBackupRestorePrivilege: false);
+            Assert.AreEqual(GuestDirectoryJunctionStatus.Created, status);
+            upgrade.TrackNewJunction(nvV2.PrimaryPackageName);
+
+            IReadOnlySet<string> preview = upgrade.PreviewRetirablePackages();
+            Assert.IsTrue(preview.Contains(nvV1.PrimaryPackageName));
+            Assert.IsTrue(preview.Contains("nvcomp_1"));
+            Assert.IsFalse(preview.Contains(intelV1.PrimaryPackageName), "Unrelated Intel adapter package must not be retired.");
+            upgrade.Commit();
+        }
+
+        Assert.IsTrue((File.GetAttributes(Path.Combine(driverStoreRepo, nvV2.PrimaryPackageName)) & FileAttributes.ReparsePoint) != 0);
+        Assert.IsFalse(Directory.Exists(Path.Combine(driverStoreRepo, nvV1.PrimaryPackageName)));
+        Assert.IsFalse(Directory.Exists(Path.Combine(guestHostRepo, nvV1.PrimaryPackageName)));
+        Assert.IsFalse(Directory.Exists(Path.Combine(guestHostRepo, "nvcomp_1")));
+        Assert.IsTrue(Directory.Exists(Path.Combine(guestHostRepo, intelV1.PrimaryPackageName)));
+    }
+
+    [TestMethod]
+    [DataRow(@"System32\lxss\lib", "libcuda.so.1")]
+    [DataRow("SyChpe32", "qcdx12x86um.dll")]
+    [DataRow(@"System32\drivers\NVIDIA Corporation\Drs", "nvdrsdb.bin")]
+    public async Task DriverClosure_ReferencedDriverSurvivesAcrossLxssChpeAndDriverSubdirs(string relDir, string fileName)
+    {
+        using var fixture = new DriverUpdateFixture();
+        var oldPkg = fixture.Add("old_1", "A");
+        var newPkg = fixture.Add("new_1", "A");
+        await fixture.Install(oldPkg);
+
+        string targetDir = Directory.CreateDirectory(Path.Combine(fixture.Volume.Root, "Windows", relDir)).FullName;
+        string link = Path.Combine(targetDir, fileName);
+        File.CreateSymbolicLink(link, @"C:\Windows\System32\HostDriverStore\FileRepository\old_1\undeclared.dll");
+
+        await fixture.Install(newPkg);
+        fixture.Expect("new_1", "old_1");
+
+        File.Delete(link);
+        await fixture.Install(newPkg);
+        fixture.Expect("new_1");
+    }
+
+    [TestMethod]
+    public void SoftwareHive_CrossVersionUpgradePrunesRetiredKhronosEntriesOnly()
+    {
+        string scratchSubKey = $@"Software\ExHyperVTests\KhronosPrune_{Guid.NewGuid():N}";
+        try
+        {
+            using RegistryKey scratchRoot = Registry.CurrentUser.CreateSubKey(scratchSubKey, writable: true)!;
+            string kernelRoot = SafeOfflineRegistry.QueryKernelKeyName(scratchRoot.Handle, scratchSubKey);
+            using RegistryKey softRoot = scratchRoot.CreateSubKey("MockSoftware", writable: true)!;
+            string softKernelRoot = $"{kernelRoot}\\MockSoftware";
+
+            const string oldOcl64 = @"C:\Windows\System32\HostDriverStore\FileRepository\amdocl_old\amdocl64.dll";
+            const string newOcl64 = @"C:\Windows\System32\HostDriverStore\FileRepository\amdocl_new\amdocl64.dll";
+            const string otherGpuOcl64 = @"C:\Windows\System32\HostDriverStore\FileRepository\nv_keep\nvopencl64.dll";
+            const string disabledOldOcl64 = @"C:\Windows\System32\HostDriverStore\FileRepository\amdocl_old\amdocl64_disabled.dll";
+            const string thirdPartyOcl64 = @"C:\Program Files\OtherVendor\opencl64.dll";
+            const string oldVkLayer32 = @"C:\Windows\System32\HostDriverStore\FileRepository\amdocl_old\amd-layer32.json";
+            const string steamLayer32 = @"C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer.json";
+
+            using (var ocl64 = softRoot.CreateSubKey(@"Khronos\OpenCL\Vendors", writable: true)!)
+            {
+                ocl64.SetValue(oldOcl64, 0, RegistryValueKind.DWord);
+                ocl64.SetValue(otherGpuOcl64, 0, RegistryValueKind.DWord);
+                ocl64.SetValue(disabledOldOcl64, 1, RegistryValueKind.DWord);
+                ocl64.SetValue(thirdPartyOcl64, 0, RegistryValueKind.DWord);
+            }
+            using (var vkLayer32 = softRoot.CreateSubKey(@"Wow6432Node\Khronos\Vulkan\ImplicitLayers", writable: true)!)
+            {
+                vkLayer32.SetValue(oldVkLayer32, 0, RegistryValueKind.DWord);
+                vkLayer32.SetValue(steamLayer32, 0, RegistryValueKind.DWord);
+            }
+
+            var guestCaps = new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, HasSysWow64: true, HasSyChpe32: false, HasProgramData: true);
+            var mergedPlan = new GpuWindowsMergedPlan(
+                guestCaps,
+                Array.Empty<GpuBoundFilePromotion>(),
+                NvidiaServiceSpec: null,
+                IntelRuntimeSpecs: Array.Empty<GpuIntelRuntimeSpec>(),
+                MftSpecs: Array.Empty<GpuMftRegistrationSpec>(),
+                VulkanSpecs: Array.Empty<GpuVulkanManifestSpec>(),
+                OpenClSpecs: new[] { new GpuOpenClIcdSpec(GpuRegistryView.Native64, "amdocl_new", "amdocl64.dll", newOcl64, PeBinaryArchitecture.X64) },
+                NvidiaNgxSpec: null,
+                NvidiaDrsSpec: null);
+
+            var retired = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "amdocl_old" };
+            GpuWindowsPlanMergerAndExecutor.ApplySoftwareHivePlan(
+                softRoot, softKernelRoot, mergedPlan, ngxFilesVerifiedInGuest: false, drsDirectoryPreparedInGuest: false,
+                guestBuildNumber: 26300, retiredHostPackages: retired);
+
+            using (var ocl64 = softRoot.OpenSubKey(@"Khronos\OpenCL\Vendors")!)
+            {
+                Assert.IsNull(ocl64.GetValue(oldOcl64), "Stale enabled entry from retired package must be pruned.");
+                Assert.AreEqual(0, ocl64.GetValue(newOcl64), "New package entry must be present.");
+                Assert.AreEqual(0, ocl64.GetValue(otherGpuOcl64), "Other active GPU entry must be preserved.");
+                Assert.AreEqual(1, ocl64.GetValue(disabledOldOcl64), "Explicit user-disabled entry must be preserved.");
+                Assert.AreEqual(0, ocl64.GetValue(thirdPartyOcl64), "Third-party path must be preserved.");
+            }
+            using (var vkLayer32 = softRoot.OpenSubKey(@"Wow6432Node\Khronos\Vulkan\ImplicitLayers")!)
+            {
+                Assert.IsNull(vkLayer32.GetValue(oldVkLayer32), "Stale WOW64 implicit layer from retired package must be pruned.");
+                Assert.AreEqual(0, vkLayer32.GetValue(steamLayer32), "Third-party Steam layer must be preserved.");
+            }
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratchSubKey, throwOnMissingSubKey: false);
+        }
+    }
+
+    [TestMethod]
+    public void HostCollector_DxgkrnlVmBusRegistryBudgetDetects42ValueOverflow()
+    {
+        string scratchSubKey = $@"Software\ExHyperVTests\DxgkrnlRegBudget_{Guid.NewGuid():N}";
+        try
+        {
+            using RegistryKey scratchRoot = Registry.CurrentUser.CreateSubKey(scratchSubKey, writable: true)!;
+            using (var fits = scratchRoot.CreateSubKey("Fits42", writable: true)!)
+            {
+                using (var cls = fits.CreateSubKey(@"Classes\CLSID", writable: true)!)
+                {
+                    for (int i = 0; i < GpuWindowsHostCollector.DxgkrnlVmBusMaxMirroredRegistryValues; i++)
+                        cls.SetValue($"v{i}", "ok", RegistryValueKind.String);
+                }
+                using (var mf = fits.CreateSubKey(@"MediaFoundation\Transforms", writable: true)!)
+                    mf.SetValue("mft0", "ok", RegistryValueKind.String);
+
+                Assert.IsTrue(GpuWindowsHostCollector.CanDxgkrnlMirrorAdapterMediaFoundation(fits),
+                    "Exactly 42 values in Classes and 1 value in MediaFoundation\\Transforms fits dxgkrnl VmBusGetRegistryKeys.");
+
+                // Adding the 43rd value in Classes triggers STATUS_BUFFER_OVERFLOW (0x80000005), aborting MediaFoundation copy too.
+                using (var cls = fits.OpenSubKey(@"Classes\CLSID", writable: true)!)
+                    cls.SetValue("v42_overflow", "boom", RegistryValueKind.String);
+
+                Assert.IsFalse(GpuWindowsHostCollector.CanDxgkrnlMirrorAdapterMediaFoundation(fits),
+                    "43 values in Classes exceeds dxgkrnl's 0x2A (42) slot cap and prevents MediaFoundation mirroring.");
+            }
+
+            using (var oversizedData = scratchRoot.CreateSubKey("OversizedData", writable: true)!)
+            {
+                using (var cls = oversizedData.CreateSubKey("Classes", writable: true)!)
+                    cls.SetValue("ok", "small", RegistryValueKind.String);
+                using (var mf = oversizedData.CreateSubKey(@"MediaFoundation\Transforms", writable: true)!)
+                    mf.SetValue("blob", new byte[0x801], RegistryValueKind.Binary);
+
+                Assert.IsFalse(GpuWindowsHostCollector.CanDxgkrnlMirrorAdapterMediaFoundation(oversizedData),
+                    "Value data > 0x800 bytes exceeds dxgkrnl VmBusGetRegistryKeys fixed buffer.");
+            }
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratchSubKey, throwOnMissingSubKey: false);
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct NtUnicodeString
     {

@@ -201,25 +201,79 @@ internal sealed class GpuDriverStoreUpdate(GuestVolumeFiles volume, string repos
 
     internal void TrackNewJunction(string name) => undo.Add(() => volume.RemoveMatchingStoreJunction(name));
 
+    /// <summary>
+    /// 预览本次提交将退役的旧驱动包名集合（不修改卷上任何文件或清单），供离线注册表清理失效的 Khronos 路径引用。
+    /// </summary>
+    internal IReadOnlySet<string> PreviewRetirablePackages()
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!canRetire || devices.Count == 0 || !Directory.Exists(repository))
+            return result;
+
+        try
+        {
+            using var pin = volume.PinDirectory(repository);
+            byte[]? previous = ReadManifest();
+            Package[] entries = previous == null ? [] :
+                JsonSerializer.Deserialize<Package[]>(previous) ?? [];
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var references = new Lazy<HashSet<string>>(ReferencedPackages);
+            var legacy = LegacyPackages(entries.Where(x => x != null).Select(x => x.Name)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase)).ToList();
+            foreach (var entry in entries.Concat(legacy))
+            {
+                if (entry == null || !ValidName(entry.Name) || !seen.Add(entry.Name) ||
+                    entry.Owners is not { Length: > 0 } || entry.Owners.Any(o => o == null || o.Length != 64))
+                {
+                    continue;
+                }
+                string path = Path.Combine(repository, entry.Name);
+                if (!Directory.Exists(path)) continue;
+                string id = volume.PackageIdentity(path);
+                if (requested.ContainsKey(entry.Name) || id != entry.Identity) continue;
+                bool hasOtherOwners = entry.Owners.Any(o => !devices.Contains(o));
+                if (!hasOtherOwners && !references.Value.Contains(entry.Name))
+                    result.Add(entry.Name);
+            }
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            CoreDiagnostics.Report("GpuRetirablePreviewFailed", error: error);
+        }
+
+        return result;
+    }
+
     private HashSet<string> ReferencedPackages()
     {
         var referenced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         const string prefix = @"C:\Windows\System32\HostDriverStore\FileRepository\";
-        foreach (string folder in new[] { "System32", "SysWOW64", "SysArm32" })
+
+        void ScanDirectory(string relativeFolder, bool recurseSubDirs)
         {
-            string dir = Path.Combine(volume.Root, "Windows", folder);
-            if (!Directory.Exists(dir)) continue;
+            string dir = Path.Combine(volume.Root, "Windows", relativeFolder);
+            if (!Directory.Exists(dir)) return;
             using var pin = volume.PinDirectory(dir);
             foreach (var entry in new DirectoryInfo(dir).EnumerateFiles())
             {
                 if (!entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
                 string? target = entry.LinkTarget;
                 if (target == null) continue;
-                string full = Path.GetFullPath(target, Path.Combine(@"C:\Windows", folder));
+                string full = Path.GetFullPath(target, Path.Combine(@"C:\Windows", relativeFolder));
                 if (full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     referenced.Add(full[prefix.Length..].Split('\\')[0]);
             }
+            if (!recurseSubDirs) return;
+            foreach (var sub in new DirectoryInfo(dir).EnumerateDirectories())
+            {
+                if (sub.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                ScanDirectory(Path.Combine(relativeFolder, sub.Name), recurseSubDirs: true);
+            }
         }
+
+        foreach (string folder in new[] { "System32", "SysWOW64", "SysArm32", "SyChpe32", @"System32\lxss\lib" })
+            ScanDirectory(folder, recurseSubDirs: false);
+        ScanDirectory(@"System32\drivers", recurseSubDirs: true);
         return referenced;
     }
 

@@ -575,7 +575,10 @@ namespace ExHyperV.Services
                                 return true;
                             }
                         });
-
+                        // 仅允许为已验证的 NVIDIA NGX 主驱动包建立 DriverStore\FileRepository -> HostDriverStore 兼容目录联接。
+                        // 严禁扩展到 AMD / Intel / Qualcomm / NPU：例如 AMD 注册表 UserModeDListDriverName 指向裸 DriverStore
+                        // 路径下的 amdhdl64.dll，若建立联接会被客体 LogonUI.exe (DXGI) 加载并发送含裸客体 VA 的 D3DKMTEscape
+                        // 0x03002A03，直接触发宿主机 amdkmdag.sys 蓝屏（0x0000007E / 0xC0000005）。
                         if (ngxFilesVerifiedInGuest)
                         {
                             try
@@ -624,7 +627,10 @@ namespace ExHyperV.Services
                         hostDisplayRefreshRateHz = Win32Api.TryGetHostMaxDisplayRefreshRateHz();
                     }
 
-                    bool hasSoftwareWork = GpuWindowsPlanMergerAndExecutor.HasSoftwareCustomizations(mergedPlan) || hasDisplayGpu;
+                    IReadOnlySet<string> retiredHostPackages = update.PreviewRetirablePackages();
+                    bool hasSoftwareWork = GpuWindowsPlanMergerAndExecutor.HasSoftwareCustomizations(mergedPlan) ||
+                                           hasDisplayGpu ||
+                                           retiredHostPackages.Count > 0;
                     bool hasSystemWork = GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(mergedPlan) || hasDisplayGpu || needNvidiaNativePresent;
                     if (hasSoftwareWork || hasSystemWork)
                         Log(Properties.Resources.Msg_Gpu_InjectingReg);
@@ -643,7 +649,7 @@ namespace ExHyperV.Services
                                 guestBuildNumber = GpuWindowsPlanMergerAndExecutor.TryReadGuestWindowsBuildNumber(
                                     offlineSoftware,
                                     softMountKey);
-                                if (GpuWindowsPlanMergerAndExecutor.HasSoftwareCustomizations(mergedPlan))
+                                if (GpuWindowsPlanMergerAndExecutor.HasSoftwareCustomizations(mergedPlan) || retiredHostPackages.Count > 0)
                                 {
                                     GpuWindowsPlanMergerAndExecutor.ApplySoftwareHivePlan(
                                         offlineSoftware,
@@ -651,7 +657,8 @@ namespace ExHyperV.Services
                                         mergedPlan,
                                         ngxFilesVerifiedInGuest,
                                         drsDirectoryPreparedInGuest,
-                                        guestBuildNumber);
+                                        guestBuildNumber,
+                                        retiredHostPackages);
                                 }
                                 if (hasDisplayGpu)
                                 {
