@@ -86,8 +86,7 @@ internal static unsafe class ExtensionTrust
         if (!VerifySignature(file, image, endpoint.Thumbprint)) throw Denied();
     }
 
-    // Read a bounded, public directory snapshot. No process is launched by discovery.
-    internal static byte[] ReadDirectory(ExtensionDirectoryFile entry)
+    internal static void VerifyDirectoryImage(ExtensionDirectoryFile entry)
     {
         using var image = File.OpenHandle(entry.Image, FileMode.Open, FileAccess.Read, FileShare.Read);
         string final = VerifyPath(image, entry.Image, true);
@@ -101,6 +100,12 @@ internal static unsafe class ExtensionTrust
             if (!VerifySignature(image, entry.Image, entry.Thumbprint)) throw Denied();
             if (cacheable) signatures.AddVerified(identity);
         }
+    }
+
+    // Read a bounded, public directory snapshot. No process is launched by discovery.
+    internal static byte[] ReadDirectory(ExtensionDirectoryFile entry)
+    {
+        VerifyDirectoryImage(entry);
         string path = entry.Image + ".directory";
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         _ = VerifyPath(stream.SafeFileHandle, path, true);

@@ -62,7 +62,7 @@ public sealed partial class GpuDeploymentSession
     /// <exception cref="ArgumentOutOfRangeException">mode 不是定义的部署模式。</exception>
     public GpuDeploymentSession(Guid vmId, string vmName, IReadOnlyList<HostGpuInfo> gpus, VmGpuService gpuService,
         VmQueryService queryService, GpuDeploymentMode mode = GpuDeploymentMode.AddWithDrivers)
-        : this(new NativeGpuDeploymentBackend(vmId, ValidateGpuList(gpus), gpuService), mode)
+        : this(new NativeGpuDeploymentBackend(vmId, ValidateGpuList(gpus), gpuService, mode), mode)
     {
         ArgumentNullException.ThrowIfNull(queryService);
     }
@@ -848,7 +848,8 @@ internal sealed class GpuDeploymentCleanupException(string message) : Exception(
 internal sealed class NativeGpuDeploymentBackend(
     Guid vmId,
     IReadOnlyList<HostGpuInfo> selectedGpus,
-    VmGpuService gpu) : IGpuDeploymentBackend
+    VmGpuService gpu,
+    GpuDeploymentMode mode = GpuDeploymentMode.AddWithDrivers) : IGpuDeploymentBackend
 {
     private readonly GpuRecoveryJournal recovery = new();
     private readonly List<WmiCreationTrace> assignmentTraces = new();
@@ -980,7 +981,10 @@ internal sealed class NativeGpuDeploymentBackend(
 
     public Task<(bool Success, string Message)> SyncWindowsAsync(DiskPartitionInfo partition, Action<string> log) => recovery.RunAsync("WindowsDrivers", async () =>
     {
-        var result = await gpu.SyncWindowsDriversCoreAsync(vmId, selectedGpus, partition, log);
+        var flow = mode == GpuDeploymentMode.UpdateDrivers
+            ? ExHyperV.Extensions.GpuQuotaFlow.Update
+            : ExHyperV.Extensions.GpuQuotaFlow.Install;
+        var result = await gpu.SyncWindowsDriversCoreAsync(vmId, selectedGpus, partition, log, quotaFlow: flow);
         OperationOutcomeUnknownException.ThrowIfUnknown(result);
         if (result.ErrorKind == ApiErrorKind.CleanupRequired) throw new GpuDeploymentCleanupException(result.Error);
         return (result.Success, result.Error);

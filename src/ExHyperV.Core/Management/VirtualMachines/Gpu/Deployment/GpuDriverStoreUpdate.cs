@@ -14,11 +14,26 @@ internal sealed class GpuDriverStoreUpdate(GuestVolumeFiles volume, string repos
     private readonly List<Action> undo = [];
     private readonly List<Action> cleanup = [];
     private readonly Dictionary<string, HashSet<string>> requested = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> installedPackages = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Version> previousVersions = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> devices = new(StringComparer.OrdinalIgnoreCase);
     private bool canRetire = true;
     private bool committed;
     private readonly string manifest = Path.Combine(Path.GetDirectoryName(repository)!, "ExHyperV.Packages.v1.json");
+
+    internal IReadOnlyList<string> InstalledPackageNames => installedPackages.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray();
+
+    internal IReadOnlyList<string> GetPackagesForDevice(string? hostInstanceId)
+    {
+        if (string.IsNullOrWhiteSpace(hostInstanceId)) return InstalledPackageNames;
+        string key = DeviceKey(GpuDriverPackageResolver.NormalizeGpuInstanceId(hostInstanceId));
+        var owned = requested
+            .Where(pair => pair.Value.Contains(key) && installedPackages.Contains(pair.Key))
+            .Select(pair => pair.Key)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        return owned.Length > 0 ? owned : InstalledPackageNames;
+    }
 
     private static string DeviceKey(string id) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id.Trim().ToUpperInvariant())));
@@ -73,6 +88,7 @@ internal sealed class GpuDriverStoreUpdate(GuestVolumeFiles volume, string repos
         string? oldId = replace ? volume.PackageIdentity(destination) : null;
         if (replace && await Task.Run(() => Matches(source, destination)))
         {
+            installedPackages.Add(name);
             log($"[GPU DriverStore] Unchanged: {name}");
             return;
         }
@@ -88,6 +104,7 @@ internal sealed class GpuDriverStoreUpdate(GuestVolumeFiles volume, string repos
         if (oldId != null) Retire(destination, oldId, index);
         volume.RenamePackage(staged, destination, id);
         current = destination;
+        installedPackages.Add(name);
         log($"[GPU DriverStore] {(replace ? "Replaced" : "Installed")}: {name}");
     }
 

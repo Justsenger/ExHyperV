@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using ExHyperV.Extensions;
 using ExHyperV.Models;
 using ExHyperV.Tools;
 using Microsoft.Win32;
@@ -234,12 +235,18 @@ namespace ExHyperV.Services
             return result;
         }
 
+        internal GpuQuotaExecutionResult? LastGpuQuotaResult { get; private set; }
+
         internal async Task<ApiResponse> SyncWindowsDriversCoreAsync(
             Guid vmId,
             IReadOnlyList<HostGpuInfo> gpus,
             DiskPartitionInfo selectedPartition,
-            Action<string>? progressCallback = null)
+            Action<string>? progressCallback = null,
+            GpuQuotaFlow quotaFlow = GpuQuotaFlow.Install,
+            IReadOnlyList<GpuQuotaItem>? requestedQuotas = null,
+            GpuQuotaExtensionCoordinator? quotaCoordinator = null)
         {
+            LastGpuQuotaResult = null;
             if (vmId == Guid.Empty) return ApiResponse.Fail(SR.Common_VmGuidRequired, kind: ApiErrorKind.InvalidArgument);
             if (gpus == null || gpus.Count == 0) return ApiResponse.Fail(SR.Gpu_HostGpuSelectionRequired, kind: ApiErrorKind.InvalidArgument);
             if (selectedPartition == null) return ApiResponse.Fail(Properties.Resources.Error_Common_NoPartitionSelected, kind: ApiErrorKind.InvalidArgument);
@@ -266,7 +273,8 @@ namespace ExHyperV.Services
 
             try
             {
-                return await InjectWindowsDriversAsync(vmId, diskTarget, selectedPartition, gpus, progressCallback);
+                return await InjectWindowsDriversAsync(vmId, diskTarget, selectedPartition, gpus, progressCallback,
+                    quotaFlow, requestedQuotas, quotaCoordinator);
             }
             catch (OperationOutcomeUnknownException ex) { return ex.Result; }
             catch (OfflineHiveStillMountedException ex) { return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.CleanupRequired); }
@@ -279,20 +287,26 @@ namespace ExHyperV.Services
         }
 
         private async Task<ApiResponse> InjectWindowsDriversAsync(
-            Guid vmId, VmDiskTarget diskTarget, DiskPartitionInfo partition, IReadOnlyList<HostGpuInfo> gpus, Action<string>? progressCallback = null)
+            Guid vmId, VmDiskTarget diskTarget, DiskPartitionInfo partition, IReadOnlyList<HostGpuInfo> gpus,
+            Action<string>? progressCallback = null,
+            GpuQuotaFlow quotaFlow = GpuQuotaFlow.Install,
+            IReadOnlyList<GpuQuotaItem>? requestedQuotas = null,
+            GpuQuotaExtensionCoordinator? quotaCoordinator = null)
         {
             if (diskTarget.IsPhysical)
                 return await HostDiskService.WithDiskLockAsync(diskTarget.PhysicalDiskNumber, async () =>
                 {
                     await VerifyDiskTargetAsync(vmId, diskTarget);
-                    return await InjectWindowsDriversCoreAsync(vmId, diskTarget, partition, gpus, -1, progressCallback);
+                    return await InjectWindowsDriversCoreAsync(vmId, diskTarget, partition, gpus, -1, progressCallback,
+                        quotaFlow, requestedQuotas, quotaCoordinator);
                 });
             var cleanup = new List<ApiResponse>();
             ApiResponse result;
             try
             {
                 result = await WithTemporaryImageAsync(vmId, diskTarget, false,
-                    number => InjectWindowsDriversCoreAsync(vmId, diskTarget, partition, gpus, number, progressCallback),
+                    number => InjectWindowsDriversCoreAsync(vmId, diskTarget, partition, gpus, number, progressCallback,
+                        quotaFlow, requestedQuotas, quotaCoordinator),
                     cleanup.Add);
             }
             catch (Exception error)
@@ -319,7 +333,10 @@ namespace ExHyperV.Services
 
         private async Task<ApiResponse> InjectWindowsDriversCoreAsync(
             Guid vmId, VmDiskTarget diskTarget, DiskPartitionInfo partition, IReadOnlyList<HostGpuInfo> gpus,
-            int mountedDiskNumber, Action<string>? progressCallback)
+            int mountedDiskNumber, Action<string>? progressCallback,
+            GpuQuotaFlow quotaFlow = GpuQuotaFlow.Install,
+            IReadOnlyList<GpuQuotaItem>? requestedQuotas = null,
+            GpuQuotaExtensionCoordinator? quotaCoordinator = null)
         {
             string? assignedDriveLetter = null;
             GpuRecoveryWork? letterRecovery = null;
@@ -742,6 +759,11 @@ namespace ExHyperV.Services
                 });
 
                 update.Commit(retire: registryApplied && stuckHives.Count == 0);
+                if (registryApplied && stuckHives.Count == 0 && hasDisplayGpu)
+                {
+                    await RunGpuQuotaCooperativeStepAsync(
+                        vmId, volume, gpus, packagePlans, update, quotaFlow, requestedQuotas, quotaCoordinator, Log).ConfigureAwait(false);
+                }
                 return ApiResponse.Ok();
             }
             catch (OperationOutcomeUnknownException)
@@ -945,6 +967,81 @@ namespace ExHyperV.Services
                     new ParallelOptions { MaxDegreeOfParallelism = 32 },
                     pair => volume.CopyFile(pair.Source, pair.Destination, readOnly, preserveTimestamps: readOnly));
             });
+
+        private async Task RunGpuQuotaCooperativeStepAsync(
+            Guid vmId,
+            GuestVolumeFiles volume,
+            IReadOnlyList<HostGpuInfo> gpus,
+            IReadOnlyList<GpuDriverPackagePlan> packagePlans,
+            GpuDriverStoreUpdate update,
+            GpuQuotaFlow quotaFlow,
+            IReadOnlyList<GpuQuotaItem>? requestedQuotas,
+            GpuQuotaExtensionCoordinator? coordinator,
+            Action<string> log)
+        {
+            var adapters = new List<GpuQuotaTargetAdapter>();
+            for (int i = 0; i < packagePlans.Count; i++)
+            {
+                var plan = packagePlans[i];
+                if (plan.IsComputeAccelerator) continue;
+                string deviceRef = !string.IsNullOrWhiteSpace(plan.HostInstanceId)
+                    ? plan.HostInstanceId!
+                    : (i < gpus.Count ? (string.IsNullOrWhiteSpace(gpus[i].InstanceId) ? gpus[i].PartitionableGpuPath : gpus[i].InstanceId) : string.Empty);
+                string vendor = plan.Vendor switch
+                {
+                    GpuDriverVendor.Nvidia => "nvidia",
+                    GpuDriverVendor.Intel => "intel",
+                    GpuDriverVendor.Amd => "amd",
+                    GpuDriverVendor.Qualcomm => "qualcomm",
+                    _ => "unknown"
+                };
+                string driverVersion = i < gpus.Count ? (gpus[i].DriverVersion ?? string.Empty) : string.Empty;
+                var packages = update.GetPackagesForDevice(plan.HostInstanceId);
+                adapters.Add(new GpuQuotaTargetAdapter(deviceRef, vendor, driverVersion, packages));
+            }
+            if (adapters.Count == 0) return;
+
+            var request = new GpuQuotaRequest(
+                Guid.NewGuid().ToString("N"),
+                vmId,
+                quotaFlow,
+                adapters,
+                requestedQuotas ?? []);
+
+            var result = await (coordinator ?? new GpuQuotaExtensionCoordinator())
+                .ExecuteWindowsDriverStepAsync(volume, request)
+                .ConfigureAwait(false);
+            LastGpuQuotaResult = result;
+
+            switch (result.Outcome)
+            {
+                case GpuQuotaOutcome.None:
+                    return;
+                case GpuQuotaOutcome.Completed:
+                    log($"[GPU Quota] Applied ({result.DeployedCount} entries, verified={result.VerifiedSha256})");
+                    return;
+                case GpuQuotaOutcome.Skipped:
+                    log($"[GPU Quota] Skipped ({result.Authorization}): {result.Message}");
+                    if (quotaFlow == GpuQuotaFlow.Update && result.PreviousQuotaDetected)
+                    {
+                        log($"[GPU Quota Warning] Existing GPU quota could not be confirmed during driver update ({result.DiagnosticId ?? "EXT-LIC-DENIED"})");
+                    }
+                    return;
+                case GpuQuotaOutcome.Unconfirmed:
+                    log($"[GPU Quota Warning] Authorization unconfirmed ({result.DiagnosticId ?? "EXT-LIC-UNKNOWN"}): {result.Message}");
+                    return;
+                case GpuQuotaOutcome.Blocked:
+                    log($"[GPU Quota Warning] Provider blocked ({result.DiagnosticId ?? ExtensionSlotDiscovery.InvalidDiagnostic}): {result.Message}");
+                    return;
+                case GpuQuotaOutcome.Failed:
+                    log($"[GPU Quota Warning] Quota deployment failed ({result.DiagnosticId ?? "EXT-APPLY-01"}): {result.Message}");
+                    return;
+                case GpuQuotaOutcome.Unknown:
+                    throw new OperationOutcomeUnknownException(ApiResponse.Fail(
+                        $"[GPU Quota] Outcome unknown ({result.DiagnosticId ?? "EXT-IO-LOST"}): {result.Message}",
+                        kind: ApiErrorKind.OutcomeUnknown));
+            }
+        }
 
         private static string FormatDeploymentExceptionMessage(Exception exception)
         {

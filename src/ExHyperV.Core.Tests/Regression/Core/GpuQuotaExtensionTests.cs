@@ -1,0 +1,277 @@
+using System.Text.Json;
+using ExHyperV.Extensions;
+using ExHyperV.Services;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace ExHyperV.Core.Tests;
+
+[TestClass]
+[TestCategory("Regression")]
+public sealed class GpuQuotaExtensionTests
+{
+    private static readonly string PinA = new('a', 64);
+
+    private static string CreateTempGuestRoot()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "exhv-gpu-quota-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "Windows", "System32", "HostDriverStore", "FileRepository"));
+        return root;
+    }
+
+    private static void DeleteTempGuestRoot(string root)
+    {
+        if (!Directory.Exists(root)) return;
+        foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            try { File.SetAttributes(file, FileAttributes.Normal); } catch (Exception) { }
+        }
+        Directory.Delete(root, recursive: true);
+    }
+
+    private static ExtensionRawRegistration ValidRegistration(string? image = null) =>
+        new(ExtensionFeatures.GpuQuotaSlot, null, null, null, PinA, true,
+            DirectoryImage: image ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "TestQuotaExtension", "Provider.exe"),
+            DirectorySha256: new string('b', 64));
+
+    private sealed class StubDiscovery(params ExtensionRawRegistration[] slots) : ExtensionSlotDiscovery
+    {
+        internal override IReadOnlyList<ExtensionSlotRegistration> Discover() => Resolve(slots);
+    }
+
+    private sealed class StubTransport(
+        Func<ExtensionDirectoryFile, GpuQuotaRequest, CancellationToken, Task<GpuQuotaExecutionResult>> handler)
+        : IGpuQuotaExtensionTransport
+    {
+        internal readonly List<GpuQuotaRequest> Requests = [];
+
+        public Task<GpuQuotaExecutionResult> RunSessionAsync(
+            ExtensionDirectoryFile image,
+            GpuQuotaRequest request,
+            CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            return handler(image, request, cancellationToken);
+        }
+    }
+
+    private static GpuQuotaRequest SampleRequest(GpuQuotaFlow flow = GpuQuotaFlow.Install) => new(
+        "op_" + Guid.NewGuid().ToString("N"),
+        Guid.NewGuid(),
+        flow,
+        [
+            new GpuQuotaTargetAdapter(@"PCI\VEN_10DE&DEV_1F15", "nvidia", "32.0.16.1742", ["pkg_a.inf_amd64_1111111111111111"]),
+            new GpuQuotaTargetAdapter(@"PCI\VEN_8086&DEV_9A49", "intel", "31.0.101.5522", ["pkg_b.inf_amd64_2222222222222222"])
+        ],
+        [
+            new GpuQuotaItem(@"PCI\VEN_10DE&DEV_1F15", "nvidia", 50, 2048, 0),
+            new GpuQuotaItem(@"PCI\VEN_8086&DEV_9A49", "intel", 50, 1024)
+        ]);
+
+    [TestMethod]
+    public async Task AbsentProvider_ReturnsNoneWithZeroProviderCalls()
+    {
+        string root = CreateTempGuestRoot();
+        try
+        {
+            using var volume = new GuestVolumeFiles(root);
+            var transport = new StubTransport((_, _, _) => throw new AssertFailedException("Must not call provider when absent."));
+            var coordinator = new GpuQuotaExtensionCoordinator(new StubDiscovery(), transport);
+
+            var result = await coordinator.ExecuteWindowsDriverStepAsync(volume, SampleRequest());
+            Assert.AreEqual(GpuQuotaOutcome.None, result.Outcome);
+            Assert.IsEmpty(transport.Requests);
+        }
+        finally { DeleteTempGuestRoot(root); }
+    }
+
+    [TestMethod]
+    public async Task NotActivated_ReturnsSkippedWithSingleProviderCall()
+    {
+        string root = CreateTempGuestRoot();
+        try
+        {
+            using var volume = new GuestVolumeFiles(root);
+            var transport = new StubTransport((_, req, _) =>
+            {
+                Assert.AreEqual(volume.Root, req.GuestVolumeRoot);
+                return Task.FromResult(new GpuQuotaExecutionResult(GpuQuotaOutcome.Skipped, "denied", DiagnosticId: "EXT-LIC-DENIED"));
+            });
+            var coordinator = new GpuQuotaExtensionCoordinator(new StubDiscovery(ValidRegistration()), transport);
+
+            var result = await coordinator.ExecuteWindowsDriverStepAsync(volume, SampleRequest());
+            Assert.AreEqual(GpuQuotaOutcome.Skipped, result.Outcome);
+            Assert.AreEqual("denied", result.Authorization);
+            Assert.HasCount(1, transport.Requests);
+        }
+        finally { DeleteTempGuestRoot(root); }
+    }
+
+    [TestMethod]
+    public async Task EntitlementUnknown_NeverReportsCompleted()
+    {
+        string root = CreateTempGuestRoot();
+        try
+        {
+            using var volume = new GuestVolumeFiles(root);
+            var transport = new StubTransport((_, _, _) =>
+                Task.FromResult(new GpuQuotaExecutionResult(GpuQuotaOutcome.Unconfirmed, "unknown", DiagnosticId: "EXT-LIC-UNKNOWN")));
+            var coordinator = new GpuQuotaExtensionCoordinator(new StubDiscovery(ValidRegistration()), transport);
+
+            var result = await coordinator.ExecuteWindowsDriverStepAsync(volume, SampleRequest());
+            Assert.AreEqual(GpuQuotaOutcome.Unconfirmed, result.Outcome);
+            Assert.AreEqual("unknown", result.Authorization);
+            Assert.HasCount(1, transport.Requests);
+        }
+        finally { DeleteTempGuestRoot(root); }
+    }
+
+    [TestMethod]
+    public async Task AuthorizedMultipleAdapters_SingleHandoffPassesCoreMountedVolumeRoot()
+    {
+        string root = CreateTempGuestRoot();
+        try
+        {
+            using var volume = new GuestVolumeFiles(root);
+            var transport = new StubTransport((_, req, _) =>
+            {
+                Assert.AreEqual(volume.Root, req.GuestVolumeRoot);
+                Assert.AreEqual("apply", req.Action);
+                Assert.HasCount(2, req.Adapters);
+                Assert.HasCount(2, req.Quotas);
+                return Task.FromResult(new GpuQuotaExecutionResult(
+                    GpuQuotaOutcome.Completed, "granted", DeployedCount: 14, VerifiedSha256: true));
+            });
+
+            var coordinator = new GpuQuotaExtensionCoordinator(new StubDiscovery(ValidRegistration()), transport);
+            var result = await coordinator.ExecuteWindowsDriverStepAsync(volume, SampleRequest());
+
+            Assert.AreEqual(GpuQuotaOutcome.Completed, result.Outcome);
+            Assert.IsTrue(result.VerifiedSha256);
+            Assert.AreEqual(14, result.DeployedCount);
+            Assert.HasCount(1, transport.Requests);
+        }
+        finally { DeleteTempGuestRoot(root); }
+    }
+
+    [TestMethod]
+    public async Task DriverUpdateWithOldQuota_DeniedCarriesPreviousQuotaWarning()
+    {
+        string root = CreateTempGuestRoot();
+        try
+        {
+            using var volume = new GuestVolumeFiles(root);
+            var transport = new StubTransport((_, req, _) =>
+            {
+                Assert.AreEqual(GpuQuotaFlow.Update, req.Flow);
+                Assert.AreEqual(volume.Root, req.GuestVolumeRoot);
+                return Task.FromResult(new GpuQuotaExecutionResult(
+                    GpuQuotaOutcome.Skipped, "denied", PreviousQuotaDetected: true, DiagnosticId: "EXT-LIC-DENIED"));
+            });
+            var coordinator = new GpuQuotaExtensionCoordinator(new StubDiscovery(ValidRegistration()), transport);
+
+            var result = await coordinator.ExecuteWindowsDriverStepAsync(volume, SampleRequest(GpuQuotaFlow.Update));
+            Assert.AreEqual(GpuQuotaOutcome.Skipped, result.Outcome);
+            Assert.IsTrue(result.PreviousQuotaDetected);
+            Assert.HasCount(1, transport.Requests);
+        }
+        finally { DeleteTempGuestRoot(root); }
+    }
+
+    [TestMethod]
+    public async Task ResultLost_ReconcilesByOperationIdWithoutPassingVolumeRootOrRepeatingWrites()
+    {
+        string root = CreateTempGuestRoot();
+        try
+        {
+            using var volume = new GuestVolumeFiles(root);
+            var transport = new StubTransport((_, req, _) =>
+            {
+                if (req.Action == "apply")
+                {
+                    Assert.AreEqual(volume.Root, req.GuestVolumeRoot);
+                    return Task.FromResult(new GpuQuotaExecutionResult(GpuQuotaOutcome.Unknown, "unknown", DiagnosticId: "EXT-IO-LOST"));
+                }
+                Assert.AreEqual("reconcile", req.Action);
+                Assert.IsNull(req.GuestVolumeRoot);
+                return Task.FromResult(new GpuQuotaExecutionResult(GpuQuotaOutcome.Completed, "granted", DeployedCount: 2, VerifiedSha256: true));
+            });
+            var coordinator = new GpuQuotaExtensionCoordinator(new StubDiscovery(ValidRegistration()), transport);
+            var request = SampleRequest();
+
+            var result = await coordinator.ExecuteWindowsDriverStepAsync(volume, request);
+            Assert.AreEqual(GpuQuotaOutcome.Completed, result.Outcome);
+            Assert.HasCount(2, transport.Requests);
+            Assert.AreEqual("apply", transport.Requests[0].Action);
+            Assert.AreEqual("reconcile", transport.Requests[1].Action);
+            Assert.AreEqual(request.OperationId, transport.Requests[1].OperationId);
+        }
+        finally { DeleteTempGuestRoot(root); }
+    }
+
+    [TestMethod]
+    public async Task UntrustedOrInvalidProvider_BlockedWithZeroCallsOrTrustDiagnostic()
+    {
+        string root = CreateTempGuestRoot();
+        try
+        {
+            using var volume = new GuestVolumeFiles(root);
+
+            var badReg = ValidRegistration(@"C:\Temp\evil.exe");
+            var neverCalled = new StubTransport((_, _, _) => throw new AssertFailedException("Must not invoke invalid registration."));
+            var blockedInvalid = await new GpuQuotaExtensionCoordinator(new StubDiscovery(badReg), neverCalled)
+                .ExecuteWindowsDriverStepAsync(volume, SampleRequest());
+            Assert.AreEqual(GpuQuotaOutcome.Blocked, blockedInvalid.Outcome);
+            Assert.AreEqual(ExtensionSlotDiscovery.InvalidDiagnostic, blockedInvalid.DiagnosticId);
+            Assert.IsEmpty(neverCalled.Requests);
+
+            var untrustedTransport = new StubTransport((_, _, _) => throw new UnauthorizedAccessException("EXT-TRUST-02"));
+            var blockedUntrusted = await new GpuQuotaExtensionCoordinator(new StubDiscovery(ValidRegistration()), untrustedTransport)
+                .ExecuteWindowsDriverStepAsync(volume, SampleRequest());
+            Assert.AreEqual(GpuQuotaOutcome.Blocked, blockedUntrusted.Outcome);
+            Assert.AreEqual("EXT-TRUST-02", blockedUntrusted.DiagnosticId);
+        }
+        finally { DeleteTempGuestRoot(root); }
+    }
+
+    [TestMethod]
+    public void ParseFinalEnvelope_RejectsUnauthorizedCompletionAndMismatchedOpId()
+    {
+        using var mismatch = JsonDocument.Parse(
+            """{"protocolVersion":1,"final":true,"operationId":"wrong","outcome":"completed","authorization":"granted"}""");
+        var r1 = ProcessGpuQuotaExtensionTransport.ParseFinalEnvelope(mismatch.RootElement, "expected");
+        Assert.AreEqual(GpuQuotaOutcome.Unknown, r1.Outcome);
+        Assert.AreEqual("EXT-OP-MISMATCH", r1.DiagnosticId);
+
+        using var spoofed = JsonDocument.Parse(
+            """{"protocolVersion":1,"final":true,"operationId":"op1","outcome":"completed","authorization":"unknown"}""");
+        var r2 = ProcessGpuQuotaExtensionTransport.ParseFinalEnvelope(spoofed.RootElement, "op1");
+        Assert.AreEqual(GpuQuotaOutcome.Unconfirmed, r2.Outcome);
+        Assert.AreEqual("EXT-AUTH-MISMATCH", r2.DiagnosticId);
+
+        using var badTypes = JsonDocument.Parse(
+            """{"protocolVersion":"1","final":true,"operationId":123,"outcome":null}""");
+        var r3 = ProcessGpuQuotaExtensionTransport.ParseFinalEnvelope(badTypes.RootElement, "op1");
+        Assert.AreEqual(GpuQuotaOutcome.Failed, r3.Outcome);
+        Assert.AreEqual("EXT-PROTO-01", r3.DiagnosticId);
+
+        using var badFields = JsonDocument.Parse(
+            """{"protocolVersion":1,"final":true,"operationId":"op1","outcome":"completed","authorization":"granted","deployedCount":"not-a-number","verifiedSha256":"yes"}""");
+        var r4 = ProcessGpuQuotaExtensionTransport.ParseFinalEnvelope(badFields.RootElement, "op1");
+        Assert.AreEqual(GpuQuotaOutcome.Completed, r4.Outcome);
+        Assert.AreEqual(0, r4.DeployedCount);
+        Assert.IsFalse(r4.VerifiedSha256);
+    }
+
+    [TestMethod]
+    public async Task BoundedReaders_PreventOversizedStdoutAndDrainStderrWithoutTruncationLoss()
+    {
+        using var oversized = new StringReader(new string('x', 128) + "\n");
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            ProcessGpuQuotaExtensionTransport.ReadLineBoundedAsync(oversized, 64, CancellationToken.None));
+
+        using var noisyStderr = new StringReader(new string('e', 20000));
+        string retained = await ProcessGpuQuotaExtensionTransport.DrainStreamBoundedAsync(noisyStderr, 1024, CancellationToken.None);
+        Assert.AreEqual(1024, retained.Length);
+        Assert.AreEqual(-1, noisyStderr.Peek());
+    }
+}
