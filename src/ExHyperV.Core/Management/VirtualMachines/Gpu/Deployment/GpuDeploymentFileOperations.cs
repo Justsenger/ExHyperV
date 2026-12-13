@@ -7,7 +7,7 @@ using ExHyperV.Tools;
 namespace ExHyperV.Services;
 
 // 每次离线部署独享；不在服务实例或进程之间缓存来宾目录权限。
-internal sealed class GpuDeploymentFileOperations(GuestVolumeFiles volume, Action<string> reportWarning)
+internal sealed class GpuDeploymentFileOperations(GuestVolumeFiles volume, Action<string> reportWarning, GpuDriverStoreUpdate? update = null)
 {
     private readonly HashSet<string> preparedDirectories = new(StringComparer.OrdinalIgnoreCase);
 
@@ -100,7 +100,13 @@ internal sealed class GpuDeploymentFileOperations(GuestVolumeFiles volume, Actio
             throw;
         }
 
-        if (backupPath != null)
+        if (update != null)
+        {
+            update.TrackFile(linkPath, backupPath, identity);
+            return;
+        }
+
+        if (backupPath is not null)
         {
             try
             {
@@ -121,6 +127,9 @@ internal sealed class GpuDeploymentFileOperations(GuestVolumeFiles volume, Actio
             throw new GuestVolumeBoundaryException(SR.Gpu_SourceFileSelfOverwriteRefused(destinationPath));
 
         using var parents = volume.PinDirectory(Path.GetDirectoryName(fullDestination)!);
+        if (replaceExisting && update != null && File.Exists(fullDestination) &&
+            (File.GetAttributes(fullDestination) & FileAttributes.ReparsePoint) == 0 &&
+            volume.MatchesSource(fullSource, fullDestination)) return;
         string? backupPath = null;
         string? identity = null;
         if (replaceExisting)
@@ -161,7 +170,13 @@ internal sealed class GpuDeploymentFileOperations(GuestVolumeFiles volume, Actio
             throw;
         }
 
-        if (backupPath != null)
+        if (update != null)
+        {
+            update.TrackFile(fullDestination, backupPath, identity);
+            return;
+        }
+
+        if (backupPath is not null)
         {
             try
             {

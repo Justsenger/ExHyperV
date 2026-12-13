@@ -18,6 +18,9 @@ internal sealed record GpuDriverClosureResult(
     string Reason,
     IReadOnlyList<string> Diagnostics)
 {
+    internal IReadOnlyDictionary<GpuDriverPackagePlan, string[]> PackagesByAdapter { get; init; } =
+        new Dictionary<GpuDriverPackagePlan, string[]>();
+
     internal bool IsMinimal => Mode == GpuDriverClosureMode.MinimalClosure;
 }
 
@@ -79,8 +82,11 @@ internal static class GpuDriverClosureResolver
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        var ownership = new Dictionary<GpuDriverPackagePlan, string[]>();
         foreach (GpuDriverPackagePlan plan in packagePlans)
         {
+            var owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (plan.Vendor == GpuDriverVendor.Unknown)
                 return Unresolved("UNKNOWN_VENDOR", SR.Gpu_UnknownVendorRefusingCopy, diagnostics);
 
@@ -104,7 +110,7 @@ internal static class GpuDriverClosureResolver
             if (!string.IsNullOrWhiteSpace(plan.PrimaryInfRelativePath) &&
                 primaryInf.Equals(Path.Combine(root!.FullName, plan.PrimaryInfRelativePath), StringComparison.OrdinalIgnoreCase))
                 installed = new(() => ReadInstallationRecord(repository, rootName, primaryInf));
-            if (!WalkPackage(repository, root!, primaryInf, plan.PrimaryInfSection, plan.PrimaryInfSectionExt, knownPackages, selected, walkedInfs, diagnostics, out failure, installed))
+            if (!WalkPackage(repository, root!, primaryInf, plan.PrimaryInfSection, plan.PrimaryInfSectionExt, knownPackages, owned, visited, diagnostics, out failure, installed))
                 return Unresolved(ClassifyWalkFailure(failure), failure, diagnostics);
 
             foreach (string packageName in knownPackages)
@@ -113,9 +119,11 @@ internal static class GpuDriverClosureResolver
                     continue;
                 if (!TryGetPackageDirectory(repository, packageName, out DirectoryInfo? package, out failure, out _))
                     return Unresolved("PACKAGE_INVALID", failure, diagnostics);
-                if (!WalkPackage(repository, package!, FindPrimaryInf(package!, packageName), null, null, knownPackages, selected, walkedInfs, diagnostics, out failure))
+                if (!WalkPackage(repository, package!, FindPrimaryInf(package!, packageName), null, null, knownPackages, owned, visited, diagnostics, out failure))
                     return Unresolved(ClassifyWalkFailure(failure), failure, diagnostics);
             }
+            selected.UnionWith(owned);
+            ownership[plan] = owned.ToArray();
         }
 
         var emptyKnown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -142,7 +150,7 @@ internal static class GpuDriverClosureResolver
             selected.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
             "CLOSURE_COMPLETE",
             SR.Gpu_DriverClosureComplete,
-            diagnostics);
+            diagnostics) { PackagesByAdapter = ownership };
     }
 
     private static string ReferenceKey(string reference) =>

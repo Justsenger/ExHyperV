@@ -383,7 +383,15 @@ namespace ExHyperV.Services
                 else
                 {
                     hostDiskNumber = mountedDiskNumber;
+                    if (partition.ScannedImageIdentity == null || partition.ScannedImageIdentity != HostDiskResource.Image(diskTarget.Path))
+                        return Failure(SR.Gpu_ScannedDiskNotOwnedByTargetVm, ApiErrorKind.Conflict);
                 }
+
+                var mounted = await ReadMountedGpuPartitionsAsync(hostDiskNumber, CancellationToken.None);
+                if (mounted.Count(p => p.PartitionNumber == partition.PartitionNumber &&
+                    p.PartitionGuid == partition.PartitionGuid && p.StartLba == partition.StartLba &&
+                    p.SizeInBytes == partition.SizeInBytes && p.OsType == OperatingSystemType.Windows) != 1)
+                    return Failure(Properties.Resources.Gpu_InvalidPartition, ApiErrorKind.Conflict);
 
                 Log(string.Format(Properties.Resources.Msg_Gpu_AssignTempDrive, hostDiskNumber, partition.PartitionNumber));
 
@@ -425,7 +433,7 @@ namespace ExHyperV.Services
                     throw new IOException(SR.Gpu_TargetPartitionVolumePathUnverified);
                 string guestRoot = GuestVolumeFiles.PartitionVolume(partitionPaths.Data[0], suggestedLetter);
                 using var volume = new GuestVolumeFiles(guestRoot);
-                var context = new WindowsSyncContext(volume, new GpuDeploymentFileOperations(volume, linkWarnings.Enqueue), linkWarnings);
+
                 if (!Directory.Exists(Path.Combine(guestRoot, "Windows", "System32")))
                     return Failure(string.Format(Properties.Resources.Error_Gpu_InvalidSystemPart, guestRoot));
 
@@ -464,12 +472,35 @@ namespace ExHyperV.Services
                     return (caps, merged);
                 });
 
+                using var update = new GpuDriverStoreUpdate(volume, destFolder, Log);
+                if (Directory.Exists(destFolder))
+                {
+                    var adapters = await TryGetVmGpuAdaptersAsync(vmId);
+                    if (adapters.Success && adapters.Adapters.Count != 0)
+                    {
+                        var meta = await VmMetadataService.ReadAsync(vmId);
+                        if (meta.HasData)
+                        {
+                            try
+                            {
+                                update.UsePreviousAssignments(BuildGpuAssignments(adapters.Adapters, gpus,
+                                    VmMetadataService.ParseGpuDriversMap(meta.Data)));
+                            }
+                            catch (Exception error) when (error is InvalidDataException or System.Text.Json.JsonException)
+                            {
+                                CoreDiagnostics.Report("GpuDriverMetadataMalformed", error: error, vmId: vmId);
+                            }
+                        }
+                    }
+                }
+                var context = new WindowsSyncContext(volume, new GpuDeploymentFileOperations(volume, linkWarnings.Enqueue, update), linkWarnings);
                 Log(Properties.Resources.Msg_Gpu_SyncingFiles);
                 foreach (var repoGroup in packagePlans.GroupBy(p => Path.GetFullPath(p.HostFileRepository), StringComparer.OrdinalIgnoreCase))
                 {
-                    await CopyDriverRepositoryAsync(context.Volume, repoGroup.Key, destFolder, repoGroup.ToList(), mergedPlan, Log);
+                    await CopyDriverRepositoryAsync(context.Volume, repoGroup.Key, destFolder, repoGroup.ToList(), mergedPlan, Log, update);
                 }
 
+                bool registryApplied = true;
                 bool hasDisplayGpu = packagePlans.Any(plan => !plan.IsComputeAccelerator);
                 int? vmProcessorCount = null;
                 if (hasDisplayGpu)
@@ -554,6 +585,8 @@ namespace ExHyperV.Services
                                     guestDriverStoreRepo,
                                     mergedPlan.NvidiaNgxSpec.PrimaryPackageName,
                                     useBackupRestorePrivilege: true);
+                                if (juncStatus == GuestDirectoryJunctionStatus.Created)
+                                    update.TrackNewJunction(mergedPlan.NvidiaNgxSpec.PrimaryPackageName);
                                 Log($"[GPU NGX] DriverStore compatibility junction ({mergedPlan.NvidiaNgxSpec.PrimaryPackageName}): {juncStatus}.");
                             }
                             catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
@@ -601,7 +634,7 @@ namespace ExHyperV.Services
                     {
                         string softwareHiveFile = Path.Combine(guestRoot, "Windows", "System32", "Config", "SOFTWARE");
                         string softMountKey = $"ExHyperVOfflineSoftware_{Guid.NewGuid():N}";
-                        ApplyOptionalRegistryEnhancement(
+                        registryApplied &= ApplyOptionalRegistryEnhancement(
                             context,
                             softwareHiveFile,
                             softMountKey,
@@ -640,7 +673,7 @@ namespace ExHyperV.Services
                                         enhancedSessionRecommendation);
                                 }
                             },
-                            onStuckHive: stuckHives.Add);
+                            onStuckHive: stuckHives.Add).Status == GpuRegistryApplyStatus.Applied;
                     }
 
                     if (hasSystemWork)
@@ -648,7 +681,7 @@ namespace ExHyperV.Services
                         string systemHiveFile = Path.Combine(guestRoot, "Windows", "System32", "Config", "SYSTEM");
                         string sysMountKey = $"ExHyperVOfflineSystem_{Guid.NewGuid():N}";
                         int updatedVgpuSlots = 0;
-                        ApplyOptionalRegistryEnhancement(
+                        registryApplied &= ApplyOptionalRegistryEnhancement(
                             context,
                             systemHiveFile,
                             sysMountKey,
@@ -697,10 +730,11 @@ namespace ExHyperV.Services
                                         ensureNvidiaNativePresent: needNvidiaNativePresent);
                                 }
                             },
-                            onStuckHive: stuckHives.Add);
+                            onStuckHive: stuckHives.Add).Status == GpuRegistryApplyStatus.Applied;
                     }
                 });
 
+                update.Commit(retire: registryApplied && stuckHives.Count == 0);
                 return ApiResponse.Ok();
             }
             catch (OperationOutcomeUnknownException)
@@ -818,7 +852,8 @@ namespace ExHyperV.Services
             string guestFileRepository,
             IReadOnlyList<GpuDriverPackagePlan> packagePlans,
             GpuWindowsMergedPlan mergedPlan,
-            Action<string> log)
+            Action<string> log,
+            GpuDriverStoreUpdate? transaction = null)
         {
             if (!Directory.Exists(hostFileRepository))
                 throw new DirectoryNotFoundException($"Host DriverStore FileRepository was not found: {hostFileRepository}");
@@ -838,21 +873,23 @@ namespace ExHyperV.Services
             if (closure.Mode == GpuDriverClosureMode.Unresolved)
                 throw new InvalidOperationException($"[GPU DriverStore] {closure.ReasonCode}: {closure.Reason}");
 
+            using var standalone = transaction == null ? new GpuDriverStoreUpdate(volume, guestFileRepository, log) : null;
+            var update = transaction ?? standalone!;
+            update.RecordSelection(closure);
+            IEnumerable<string> packages = closure.SelectedPackageDirectories;
             if (closure.Mode == GpuDriverClosureMode.FullRepositoryFallback)
             {
                 log($"[GPU DriverStore] FullRepositoryFallback reason={closure.ReasonCode}: {closure.Reason}");
-                await CopyDirectoryTreeAsync(volume, hostFileRepository, guestFileRepository, readOnly: true);
-                return;
+                packages = new DirectoryInfo(hostFileRepository).EnumerateDirectories()
+                    .Where(d => !d.Attributes.HasFlag(FileAttributes.ReparsePoint)).Select(d => d.Name);
             }
+            else
+                log($"[GPU DriverStore] MinimalClosure packages={closure.SelectedPackageDirectories.Count}, skipped={Math.Max(0, totalPackages - closure.SelectedPackageDirectories.Count)}, total={totalPackages}");
 
-            log($"[GPU DriverStore] MinimalClosure packages={closure.SelectedPackageDirectories.Count}, skipped={Math.Max(0, totalPackages - closure.SelectedPackageDirectories.Count)}, total={totalPackages}");
-            foreach (string packageName in closure.SelectedPackageDirectories)
-            {
-                string source = Path.Combine(hostFileRepository, packageName);
-                string destination = Path.Combine(guestFileRepository, packageName);
-                // Select packages by dependency. Keep each selected tree intact, including files not listed by its INF.
-                await CopyDirectoryTreeAsync(volume, source, destination, readOnly: true);
-            }
+            foreach (string packageName in packages)
+                await update.InstallAsync(Path.Combine(hostFileRepository, packageName), packageName,
+                    (source, destination) => CopyDirectoryTreeAsync(volume, source, destination, readOnly: true));
+            standalone?.Commit();
         }
 
         private static Task CopyDirectoryTreeAsync(
@@ -867,8 +904,7 @@ namespace ExHyperV.Services
                 var rootInfo = new DirectoryInfo(sourceRoot);
                 if ((rootInfo.Attributes & FileAttributes.ReparsePoint) != 0)
                 {
-                    CoreDiagnostics.Report("SkippedReparseVendorSourceRoot", details: sourceRoot);
-                    return;
+                    throw new GuestVolumeBoundaryException(SR.Gpu_HostReparseSourceCopyRefused(sourceRoot));
                 }
 
                 var pendingDirs = new Stack<(string Source, string Destination)>();

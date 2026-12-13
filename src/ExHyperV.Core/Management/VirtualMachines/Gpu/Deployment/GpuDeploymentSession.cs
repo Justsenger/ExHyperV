@@ -525,13 +525,92 @@ public sealed partial class GpuDeploymentSession
 
     private async Task VerifyPartitionAsync()
     {
-        cancellation.Token.ThrowIfCancellationRequested();
-        var found = await backend.GetPartitionsAsync();
-        if (selected == null || !found.Any(p => p.PartitionNumber == selected.PartitionNumber
-            && string.Equals(p.DiskPath, selected.DiskPath, StringComparison.OrdinalIgnoreCase)
-            && p.SizeInBytes == selected.SizeInBytes && p.OsType == selected.OsType
-            && p.IsPhysicalDisk == selected.IsPhysicalDisk && p.IsBitLocker == selected.IsBitLocker))
-            throw new InvalidOperationException(R.Gpu_InvalidPartition);
+        var original = selected ?? throw new InvalidOperationException(R.Gpu_InvalidPartition);
+        selected = await RevalidateWindowsPartitionAsync(original, async () =>
+        {
+            await VerifyTargetAsync();
+            if (!(await ReadPowerAsync()).IsOff) throw new InvalidOperationException(R.Error_Gpu_PowerOffTimeout);
+            return await backend.GetPartitionsAsync();
+        }, DriverProgress, cancellation.Token);
+    }
+
+    internal static async Task<DiskPartitionInfo> RevalidateWindowsPartitionAsync(
+        DiskPartitionInfo original, Func<Task<List<DiskPartitionInfo>>> scan, Action<string> log, CancellationToken token)
+    {
+        // A fresh VHD mount may precede enumeration of the partition or automatic volume unlock.
+        // Never transfer a choice to a different disk or a different partition.
+        for (int attempt = 0; ; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            var found = await scan();
+            token.ThrowIfCancellationRequested();
+            var same = found.Where(p => string.Equals(p.DiskPath, original.DiskPath, StringComparison.OrdinalIgnoreCase)
+                && p.PartitionNumber == original.PartitionNumber).ToArray();
+            bool merged = false;
+            if (same.Length == 0 && !original.IsPhysicalDisk && original.ScannedParentIdentity != null &&
+                original.PartitionGuid != Guid.Empty && original.ScannedVmId != Guid.Empty &&
+                original.ScannedImageIdentity != null && original.ScannedImageIdentity != original.ScannedParentIdentity &&
+                string.Equals(original.ScannedDiskPath, original.DiskPath, StringComparison.OrdinalIgnoreCase) &&
+                System.IO.Path.GetExtension(original.DiskPath).Equals(".avhdx", StringComparison.OrdinalIgnoreCase) &&
+                CheckpointLeafGone(original.DiskPath))
+            {
+                // A checkpoint merge can finish between the two mounts. Require the actual former
+                // parent file ID, the same VM and the same GPT partition, never just the base filename.
+                same = found.Where(p => p.ScannedImageIdentity == original.ScannedParentIdentity &&
+                    p.PartitionNumber == original.PartitionNumber).ToArray();
+                merged = true;
+            }
+            bool transient = false;
+            string reason;
+            if (same.Length == 0)
+            {
+                transient = true;
+                reason = "partition not visible";
+            }
+            else if (same.Length != 1) reason = "ambiguous partition";
+            else
+            {
+                var p = same[0];
+                if (original.IsPhysicalDisk != p.IsPhysicalDisk || original.ScannedVmId != p.ScannedVmId
+                    || original.ScannedPhysical != p.ScannedPhysical
+                    || (merged ? !string.Equals(p.ScannedDiskPath, p.DiskPath, StringComparison.OrdinalIgnoreCase)
+                               : original.ScannedImageIdentity != p.ScannedImageIdentity
+                                 || !string.Equals(original.ScannedDiskPath, p.ScannedDiskPath, StringComparison.OrdinalIgnoreCase))
+                    || original.ScannedDiskIdentity is { } disk && (p.ScannedDiskIdentity == null || !disk.SameDevice(p.ScannedDiskIdentity)))
+                    reason = "disk identity changed";
+                else if (original.PartitionGuid != p.PartitionGuid || original.StartLba != p.StartLba
+                    || original.SizeInBytes != p.SizeInBytes || original.OsType != p.OsType)
+                    reason = "partition identity changed";
+                else if (p.IsBitLocker)
+                {
+                    transient = true;
+                    reason = "volume locked or not ready";
+                }
+                else if (!original.IsBitLocker && p.OsType == OperatingSystemType.Windows)
+                {
+                    if (merged) log($"[GPU Partition] Verified checkpoint merge: {Describe(original)} -> {Describe(p)}");
+                    return ClonePartition(p);
+                }
+                else reason = "unsupported selection";
+            }
+            string detail = $"[GPU Partition] {reason}, attempt={attempt + 1}, expected={Describe(original)}, observed=[{string.Join(", ", found.Select(Describe))}]";
+            log(detail);
+            if (!transient || original.IsPhysicalDisk || attempt >= 2)
+                throw new InvalidOperationException(R.Gpu_InvalidPartition + Environment.NewLine + detail);
+            await Task.Delay(250 << attempt, token);
+        }
+
+        static bool CheckpointLeafGone(string path)
+        {
+            try { _ = System.IO.File.GetAttributes(path); }
+            catch (System.IO.FileNotFoundException) { return true; }
+            catch (UnauthorizedAccessException) { }
+            catch (System.IO.IOException) { }
+            return false;
+        }
+
+        static string Describe(DiskPartitionInfo p) =>
+            $"{p.DiskPath}#{p.PartitionNumber}/{p.PartitionGuid:D}/{p.StartLba}/{p.SizeInBytes}/{p.OsType}/locked={p.IsBitLocker}";
     }
 
     private async Task<(bool IsOff, string State)> ReadPowerAsync()
@@ -709,7 +788,13 @@ public sealed partial class GpuDeploymentSession
     }
 
     private static DiskPartitionInfo ClonePartition(DiskPartitionInfo p) => new(p.PartitionNumber, p.SizeInBytes, p.OsType, p.TypeDescription)
-        { DiskPath = p.DiskPath, DiskDisplayName = p.DiskDisplayName, IsPhysicalDisk = p.IsPhysicalDisk, IsBitLocker = p.IsBitLocker, ScannedVmId = p.ScannedVmId, ScannedDiskPath = p.ScannedDiskPath, ScannedPhysical = p.ScannedPhysical, ScannedDiskIdentity = p.ScannedDiskIdentity };
+        {
+            PartitionGuid = p.PartitionGuid, StartLba = p.StartLba, DiskPath = p.DiskPath,
+            DiskDisplayName = p.DiskDisplayName, IsPhysicalDisk = p.IsPhysicalDisk, IsBitLocker = p.IsBitLocker,
+            ScannedVmId = p.ScannedVmId, ScannedDiskPath = p.ScannedDiskPath, ScannedPhysical = p.ScannedPhysical,
+            ScannedDiskIdentity = p.ScannedDiskIdentity, ScannedImageIdentity = p.ScannedImageIdentity,
+            ScannedParentIdentity = p.ScannedParentIdentity
+        };
 
     private static List<GpuDeploymentStep> BuildSteps(GpuDeploymentMode mode, bool isNpuOnly)
     {

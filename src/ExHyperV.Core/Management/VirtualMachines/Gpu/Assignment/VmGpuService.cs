@@ -346,7 +346,16 @@ namespace ExHyperV.Services
                 string label = target.IsPhysical ? SR.Gpu_DiskLabel(target.PhysicalDiskNumber) : target.Path;
                 async Task ReadPartitionsAsync(int number, HostDiskSnapshot? original)
                 {
-                    foreach (var partition in new DiskParser().GetPartitions($@"\\.\PhysicalDrive{number}"))
+                    string? image = target.IsPhysical ? null : HostDiskResource.Image(target.Path);
+                    string? parent = null;
+                    if (!target.IsPhysical && Path.GetExtension(target.Path).Equals(".avhdx", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var result = await HostVirtualDiskMetadata.ReadParentPathAsync(target.Path);
+                        if (result.HasData && !string.IsNullOrWhiteSpace(result.Data))
+                            parent = HostDiskResource.Image(result.Data);
+                    }
+                    var entries = await ReadMountedGpuPartitionsAsync(number, cancellationToken);
+                    foreach (var partition in entries)
                     {
                         if (partition.IsBitLocker && await IsMountedBitLockerVolumeUnlockedAsync(number, partition.PartitionNumber))
                         {
@@ -361,6 +370,8 @@ namespace ExHyperV.Services
                         partition.ScannedDiskPath = partition.DiskPath;
                         partition.ScannedPhysical = target.IsPhysical;
                         partition.ScannedDiskIdentity = original;
+                        partition.ScannedImageIdentity = image;
+                        partition.ScannedParentIdentity = parent;
                         partitions.Add(partition);
                     }
                 }
@@ -435,7 +446,29 @@ namespace ExHyperV.Services
             { OutcomeUnknown = outcomeUnknown };
         }
 
+        private static async Task<List<DiskPartitionInfo>> ReadMountedGpuPartitionsAsync(int diskNumber, CancellationToken token)
+        {
+            // The storage provider can expose the disk number before the new disk is ready for reads.
+            for (int retry = 0; ; retry++)
+            {
+                token.ThrowIfCancellationRequested();
+                var entries = new DiskParser().GetPartitions($@"\\.\PhysicalDrive{diskNumber}").ToList();
+                if (entries.Count != 0 || retry == 2) return entries;
+                await Task.Delay(150 << retry, token);
+            }
+        }
+
         private static async Task<bool> IsMountedBitLockerVolumeUnlockedAsync(int diskNumber, int partitionNumber)
+        {
+            for (int retry = 0; ; retry++)
+            {
+                if (await TryReadUnlockedVolumeAsync(diskNumber, partitionNumber)) return true;
+                if (retry == 3) return false;
+                await Task.Delay(150 << retry);
+            }
+        }
+
+        private static async Task<bool> TryReadUnlockedVolumeAsync(int diskNumber, int partitionNumber)
         {
             try
             {
@@ -446,12 +479,12 @@ namespace ExHyperV.Services
                 if (!accessResp.HasData || accessResp.Data.Count != 1)
                     return false;
 
-                string? volumeGuidPath = accessResp.Data[0]
-                    .FirstOrDefault(p => p.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase));
-                if (string.IsNullOrWhiteSpace(volumeGuidPath))
-                    return false;
-                if (!volumeGuidPath.EndsWith('\\'))
-                    volumeGuidPath += '\\';
+                var paths = accessResp.Data[0]
+                    .Where(p => p.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase))
+                    .Select(p => p.TrimEnd('\\') + "\\")
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                if (paths.Length != 1) return false;
+                string volumeGuidPath = paths[0];
 
                 var fsName = new StringBuilder(64);
                 if (!GetVolumeInformationW(volumeGuidPath, null, 0, out _, out _, out _, fsName, (uint)fsName.Capacity))

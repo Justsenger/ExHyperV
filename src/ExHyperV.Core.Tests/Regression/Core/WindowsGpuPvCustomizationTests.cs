@@ -297,8 +297,9 @@ public sealed class WindowsGpuPvCustomizationTests
         Array.Empty<GpuMftRegistrationSpec>(), Array.Empty<GpuVulkanManifestSpec>(),
         Array.Empty<GpuOpenClIcdSpec>(), null, null, Array.Empty<GpuIntelMdfSpec>());
 
-    private static GpuDriverPackagePlan OfflinePlan(string repo, string package, GpuDriverVendor vendor = GpuDriverVendor.Intel) => new()
+    private static GpuDriverPackagePlan OfflinePlan(string repo, string package, GpuDriverVendor vendor = GpuDriverVendor.Intel, string? owner = null) => new()
     {
+        HostInstanceId = owner,
         Vendor = vendor,
         DisplayClassSubKeyName = "0000",
         HostFileRepository = repo,
@@ -306,6 +307,177 @@ public sealed class WindowsGpuPvCustomizationTests
         PackageNames = new[] { package },
         HostPnpExtensionsProbed = true
     };
+
+    [TestMethod]
+    public async Task DriverClosure_RefreshSkipsIdenticalTreesAndRepairsChangedAndMissingFiles()
+    {
+        using var fixture = new DriverUpdateFixture();
+        var gpu = fixture.Add("display_1", "A");
+        await fixture.Install(gpu);
+        string pkg = Path.Combine(fixture.Store, "display_1");
+        string original = fixture.Volume.PackageIdentity(pkg);
+        string dll = Path.Combine(pkg, "undeclared.dll");
+        await fixture.Install(gpu);
+        Assert.AreEqual(original, fixture.Volume.PackageIdentity(pkg));
+        Assert.IsTrue(fixture.Messages.Any(x => x.Contains("Unchanged: display_1")));
+        var time = File.GetLastWriteTimeUtc(dll);
+        File.SetAttributes(dll, FileAttributes.Normal);
+        File.WriteAllText(dll, "BAD");
+        File.SetLastWriteTimeUtc(dll, time);
+        File.SetAttributes(dll, FileAttributes.ReadOnly);
+        await fixture.Install(gpu);
+        Assert.AreEqual("new", File.ReadAllText(dll));
+        File.SetAttributes(dll, FileAttributes.Normal);
+        File.Delete(dll);
+        File.WriteAllText(Path.Combine(pkg, "stale.dll"), "stale");
+        await fixture.Install(gpu);
+        Assert.AreEqual("new", File.ReadAllText(dll));
+        Assert.IsFalse(File.Exists(Path.Combine(pkg, "stale.dll")));
+        Assert.AreEqual(1, Directory.GetDirectories(fixture.Store).Length);
+    }
+
+    [TestMethod]
+    public async Task DriverClosure_UpgradeRetiresOnlyPackagesWithoutOtherOwners()
+    {
+        using var fixture = new DriverUpdateFixture();
+        var first = fixture.Add("a_1", "A", "shared");
+        var second = fixture.Add("b_1", "B", "shared");
+        await fixture.Install(first, second);
+        Directory.CreateDirectory(Path.Combine(fixture.Store, "unknown_1"));
+        await fixture.Install(fixture.Add("a_2", "A"));
+        fixture.Expect("a_2", "b_1", "shared_1", "unknown_1");
+        await fixture.Install(fixture.Add("b_2", "B"));
+        fixture.Expect("a_2", "b_2", "unknown_1");
+    }
+
+    [TestMethod]
+    public async Task DriverClosure_RollbackRestoresOldPackagesAndPhysicalRuntime()
+    {
+        using var fixture = new DriverUpdateFixture();
+        var old = fixture.Add("display_1", "A");
+        await fixture.Install(old);
+        var next = fixture.Add("display_2", "A");
+        string pkg = Path.Combine(fixture.Store, "display_1");
+        string original = fixture.Volume.PackageIdentity(pkg);
+        string runtime = Path.Combine(fixture.Volume.Root, "runtime.dll");
+        File.WriteAllText(runtime, "old");
+        File.WriteAllText(Path.Combine(fixture.Repo, "display_1", "undeclared.dll"), "changed");
+        using (var update = new GpuDriverStoreUpdate(fixture.Volume, fixture.Store, _ => { }))
+        {
+            await VmGpuService.CopyDriverRepositoryAsync(fixture.Volume, fixture.Repo, fixture.Store,
+                [old, next], EmptyMergedPlan(), _ => { }, update);
+            var files = new GpuDeploymentFileOperations(fixture.Volume, _ => { }, update);
+            files.ReplaceWithCopy(Path.Combine(pkg, "undeclared.dll"), runtime, true);
+            Assert.AreEqual("changed", File.ReadAllText(runtime));
+            await Assert.ThrowsExactlyAsync<IOException>(() => update.InstallAsync(fixture.Repo, "failed_1", (_, path) =>
+            {
+                File.WriteAllText(Path.Combine(path, "partial"), "partial");
+                throw new IOException("interrupted copy");
+            }));
+        }
+        fixture.Expect("display_1");
+        Assert.AreEqual(original, fixture.Volume.PackageIdentity(pkg));
+        Assert.AreEqual("new", File.ReadAllText(Path.Combine(pkg, "undeclared.dll")));
+        Assert.AreEqual("old", File.ReadAllText(runtime));
+        await fixture.Install(next);
+        fixture.Expect("display_2");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task DriverClosure_LegacyUpgradeRequiresRecordedVersionAndAllAdapters(bool otherCard)
+    {
+        using var fixture = new DriverUpdateFixture();
+        string legacy = Path.Combine(fixture.Store, "graphics.inf_amd64_1111111111111111");
+        string unrelated = Path.Combine(fixture.Store, "graphics.inf_amd64_4444444444444444");
+        const string inf = "[Version]\nSignature=\"$Windows NT$\"\nDriverVer=12/01/2026,";
+        Directory.CreateDirectory(legacy);
+        Directory.CreateDirectory(unrelated);
+        File.WriteAllText(Path.Combine(legacy, "graphics.inf"), inf + "1.2.3.4\n");
+        File.WriteAllText(Path.Combine(unrelated, "graphics.inf"), inf + "9.9.9.9\n");
+        var next = fixture.Add("graphics.inf_amd64_2222222222222222", "A");
+        var list = new List<ExHyperV.Models.VmGpuAssignment>
+        {
+            new() { HostDeviceInstanceId = "A", GuestDriverVersion = "1.2.3.4" }
+        };
+        if (otherCard) list.Add(new() { HostDeviceInstanceId = "B", GuestDriverVersion = "1.2.3.4" });
+        using var update = new GpuDriverStoreUpdate(fixture.Volume, fixture.Store, fixture.Messages.Add);
+        update.UsePreviousAssignments(list);
+        await VmGpuService.CopyDriverRepositoryAsync(fixture.Volume, fixture.Repo, fixture.Store, [next],
+            EmptyMergedPlan(), fixture.Messages.Add, update);
+        update.Commit();
+        Assert.AreEqual(otherCard, Directory.Exists(legacy));
+        Assert.IsTrue(Directory.Exists(unrelated));
+    }
+
+    [TestMethod]
+    public async Task DriverClosure_ReferencedDriverSurvivesUntilItsLinkIsGone()
+    {
+        using var fixture = new DriverUpdateFixture();
+        var first = fixture.Add("old_1", "A");
+        var next = fixture.Add("new_1", "A");
+        await fixture.Install(first);
+        string system = Directory.CreateDirectory(Path.Combine(fixture.Volume.Root, "Windows", "System32")).FullName;
+        string link = Path.Combine(system, "legacy.dll");
+        File.CreateSymbolicLink(link, @"C:\Windows\System32\HostDriverStore\FileRepository\old_1\undeclared.dll");
+        await fixture.Install(next);
+        fixture.Expect("new_1", "old_1");
+        File.Delete(link);
+        await fixture.Install(next);
+        fixture.Expect("new_1");
+    }
+
+    [TestMethod]
+    public async Task DriverClosure_StaleReceiptDoesNotDeleteADifferentDirectoryAtSamePath()
+    {
+        using var fixture = new DriverUpdateFixture();
+        await fixture.Install(fixture.Add("old_1", "A"));
+        string old = Path.Combine(fixture.Store, "old_1");
+        Directory.Move(old, Path.Combine(fixture.Store, "moved_1"));
+        Directory.CreateDirectory(old);
+        File.WriteAllText(Path.Combine(old, "foreign"), "keep");
+        await fixture.Install(fixture.Add("new_1", "A"));
+        fixture.Expect("old_1", "moved_1", "new_1");
+        Assert.AreEqual("keep", File.ReadAllText(Path.Combine(old, "foreign")));
+    }
+
+    private sealed class DriverUpdateFixture : IDisposable
+    {
+        private readonly string root = CreateTempDirectory();
+        internal string Repo => Path.Combine(root, "host");
+        internal string Store => Path.Combine(Volume.Root, "HostDriverStore", "FileRepository");
+        internal GuestVolumeFiles Volume { get; }
+        internal List<string> Messages { get; } = [];
+
+        internal DriverUpdateFixture() => Volume = new(Directory.CreateDirectory(Path.Combine(root, "guest")).FullName);
+
+        internal GpuDriverPackagePlan Add(string name, string owner, string? dependency = null)
+        {
+            string folder = Directory.CreateDirectory(Path.Combine(Repo, name)).FullName;
+            string inf = name.Contains(".inf_") ? name.Split('_')[0] : name.Split('_')[0] + ".inf";
+            File.WriteAllText(Path.Combine(folder, inf),
+                "[Version]\nSignature=\"$Windows NT$\"\n[DefaultInstall]\n" +
+                (dependency == null ? "" : $"CopyINF={dependency}.inf\n"));
+            File.WriteAllText(Path.Combine(folder, "undeclared.dll"), "new");
+            if (dependency != null) Add(dependency + "_1", owner);
+            return OfflinePlan(Repo, name, owner: owner);
+        }
+
+        internal Task Install(params GpuDriverPackagePlan[] plans) =>
+            VmGpuService.CopyDriverRepositoryAsync(Volume, Repo, Store, plans, EmptyMergedPlan(), Messages.Add);
+
+        internal void Expect(params string[] names) =>
+            CollectionAssert.AreEquivalent(names, Directory.GetDirectories(Store).Select(Path.GetFileName).ToArray());
+
+        public void Dispose()
+        {
+            Volume.Dispose();
+            foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                File.SetAttributes(file, FileAttributes.Normal);
+            Directory.Delete(root, recursive: true);
+        }
+    }
 
     [TestMethod]
     [DataRow("primary", "runtime.dll")]

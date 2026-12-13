@@ -130,9 +130,22 @@ internal sealed class GuestVolumeFiles : IDisposable
         using var target = Open(destination, 0x40000180, 0, unlinkedStale ? 1u : 4u, directory: false);
         var info = CheckVolume(target, directory: false, destination);
         using var output = new FileStream(target, FileAccess.Write);
-        output.SetLength(0);
-        input.CopyTo(output);
-        output.Flush();
+        for (int attempt = 0; ; attempt++)
+        {
+            output.SetLength(0);
+            input.Position = output.Position = 0;
+            input.CopyTo(output);
+            output.Flush();
+            if (!preserveTimestamps) break;
+            if (!GetFileInformationByHandle(sourceHandle, out var after))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), source);
+            if (sourceInfo.SizeLow == after.SizeLow && sourceInfo.SizeHigh == after.SizeHigh &&
+                sourceInfo.Write.dwLowDateTime == after.Write.dwLowDateTime &&
+                sourceInfo.Write.dwHighDateTime == after.Write.dwHighDateTime &&
+                (ulong)output.Length == (((ulong)after.SizeHigh << 32) | after.SizeLow)) break;
+            if (attempt == 2) throw new IOException($"Driver source changed during copy: {source}");
+            sourceInfo = after;
+        }
         if (readOnly || preserveTimestamps)
         {
             FileAttributes targetAttributes = readOnly ? (info.Attributes | FileAttributes.ReadOnly) : 0;
@@ -187,6 +200,74 @@ internal sealed class GuestVolumeFiles : IDisposable
             DeleteByHandle(existing, info.Attributes);
         }
         catch (Win32Exception error) when (error.NativeErrorCode == 2) { }
+    }
+
+    internal string PackageIdentity(string path)
+    {
+        CheckLeafName(path);
+        using var parents = PinDirectory(Path.GetDirectoryName(path)!);
+        using var handle = Open(path, 0x80, 1, 3, directory: true);
+        CheckVolume(handle, directory: true, path);
+        return HostDiskResource.Image(handle);
+    }
+
+    internal void RenamePackage(string source, string target, string expectedIdentity)
+    {
+        CheckLeafName(source);
+        CheckLeafName(target);
+        string parent = Path.GetDirectoryName(source)!;
+        if (!string.Equals(parent, Path.GetDirectoryName(target), StringComparison.OrdinalIgnoreCase))
+            throw new GuestVolumeBoundaryException(SR.Gpu_BackupPathDirectoryMismatch);
+        using var parents = PinDirectory(parent);
+        using var handle = Open(source, 0x10080, 0, 3, directory: true);
+        CheckVolume(handle, directory: true, source);
+        if (HostDiskResource.Image(handle) != expectedIdentity)
+            throw new GuestVolumeBoundaryException(SR.Gpu_BackupFileIdentityChanged(source));
+        RenameVerifiedLeaf(handle, source, target);
+    }
+
+    // Never follow a junction or change attributes on a shared file while retiring a package.
+    internal void DeletePackage(string path, string expectedIdentity)
+    {
+        CheckLeafName(path);
+        using var parents = PinDirectory(Path.GetDirectoryName(path)!);
+        using (PinDirectory(path))
+        {
+            if (PackageIdentity(path) != expectedIdentity)
+                throw new GuestVolumeBoundaryException(SR.Gpu_BackupFileIdentityChanged(path));
+            foreach (var entry in new DirectoryInfo(path).GetFileSystemInfos())
+            {
+                if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new GuestVolumeBoundaryException(SR.Gpu_GuestSystemFileIsReparsePoint(entry.FullName));
+                if (entry is DirectoryInfo)
+                    DeletePackage(entry.FullName, PackageIdentity(entry.FullName));
+                else
+                {
+                    using var file = Open(entry.FullName, 0x10180, 0, 3, directory: false);
+                    var info = CheckVolume(file, directory: false, entry.FullName);
+                    DeleteByHandle(file, info.Attributes);
+                }
+            }
+        }
+        using var handle = Open(path, 0x10180, 0, 3, directory: true);
+        var dirInfo = CheckVolume(handle, directory: true, path);
+        if (HostDiskResource.Image(handle) != expectedIdentity)
+            throw new GuestVolumeBoundaryException(SR.Gpu_BackupFileIdentityChanged(path));
+        DeleteByHandle(handle, dirInfo.Attributes);
+    }
+
+    internal bool MatchesSource(string source, string destination)
+    {
+        using var parents = PinDirectory(Path.GetDirectoryName(destination)!);
+        using var handle = OpenReadOnlyInboxFile(destination);
+        using var target = new FileStream(handle, FileAccess.Read);
+        using var inputHandle = Open(source, 0x80000080, 7, 3, directory: false);
+        if (!GetFileInformationByHandle(inputHandle, out var info) || info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            throw new IOException(SR.Gpu_HostReparseSourceCopyRefused(source));
+        using var input = new FileStream(inputHandle, FileAccess.Read);
+        return input.Length == target.Length &&
+            System.Security.Cryptography.SHA256.HashData(input).AsSpan()
+                .SequenceEqual(System.Security.Cryptography.SHA256.HashData(target));
     }
 
     internal string StageExistingLeafForReplacement(string sourcePath, string backupPath)
@@ -413,6 +494,29 @@ internal sealed class GuestVolumeFiles : IDisposable
         return useBackupRestorePrivilege
             ? ExHyperV.Tools.TemporaryPrivileges.Run(["SeRestorePrivilege", "SeBackupPrivilege"], ExecuteCore)
             : ExecuteCore();
+    }
+
+    internal void RemoveMatchingStoreJunction(string name)
+    {
+        string parent = Path.Combine(Root, "Windows", "System32", "DriverStore", "FileRepository");
+        if (!Directory.Exists(parent)) return;
+        if (name != Path.GetFileName(name))
+            throw new GuestVolumeBoundaryException(SR.Gpu_DriverPackageDirectoryNameInvalid(name));
+        CheckLeafName(name);
+        using var pin = PinDirectory(parent);
+        string path = Path.Combine(parent, name);
+        try
+        {
+            using var handle = Open(path, 0x10080, 0, 3, directory: true);
+            if (GetFileInformationByHandle(handle, out var info) && info.Volume == volumeSerial &&
+                info.Attributes.HasFlag(FileAttributes.Directory | FileAttributes.ReparsePoint) &&
+                TryReadMountPointTarget(handle, out string target) &&
+                NormalizeMountPointTarget(target).Equals(
+                    Path.Combine(@"C:\Windows\System32\HostDriverStore\FileRepository", name),
+                    StringComparison.OrdinalIgnoreCase))
+                DeleteByHandle(handle, info.Attributes);
+        }
+        catch (Win32Exception error) when (error.NativeErrorCode is 2 or 3) { }
     }
 
     private static string NormalizeMountPointTarget(string raw)

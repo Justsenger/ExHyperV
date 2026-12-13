@@ -175,7 +175,7 @@ namespace ExHyperV.Tools
                     continue;
 
                 var (osType, desc) = GetOsTypeFromGptGuid(typeGuid);
-                var p = new DiskPartitionInfo(i + 1, (lastLba - firstLba + 1) * (ulong)sectorSize, osType, desc);
+                var p = new DiskPartitionInfo(i + 1, (lastLba - firstLba + 1) * (ulong)sectorSize, osType, desc) { StartLba = firstLba, PartitionGuid = new Guid(table.AsSpan(off + 16, 16)) };
                 if (osType == OperatingSystemType.Windows)
                     p.IsBitLocker = HasBitLockerSignature(diskStream, (long)firstLba * sectorSize);
                 list.Add(p);
@@ -199,7 +199,7 @@ namespace ExHyperV.Tools
 
                 uint totalSectors = BitConverter.ToUInt32(mbr, offset + 12);
                 var (osType, desc) = GetOsTypeFromMbrId(sysId);
-                var p = new DiskPartitionInfo(i + 1, (ulong)totalSectors * (ulong)sectorSize, osType, desc);
+                var p = new DiskPartitionInfo(i + 1, (ulong)totalSectors * (ulong)sectorSize, osType, desc) { StartLba = relLba };
                 if (osType == OperatingSystemType.Windows)
                     p.IsBitLocker = HasBitLockerSignature(diskStream, (long)relLba * sectorSize);
                 list.Add(p);
@@ -224,7 +224,7 @@ namespace ExHyperV.Tools
                     if (id1 != 0x00 && total1 > 0)
                     {
                         var (osType, desc) = GetOsTypeFromMbrId(id1);
-                        var p = new DiskPartitionInfo(logicalNumber, (ulong)total1 * (ulong)sectorSize, osType, desc);
+                        var p = new DiskPartitionInfo(logicalNumber, (ulong)total1 * (ulong)sectorSize, osType, desc) { StartLba = (ulong)ebr + rel1 };
                         if (osType == OperatingSystemType.Windows)
                             p.IsBitLocker = HasBitLockerSignature(diskStream, (long)(ebr + rel1) * sectorSize);
                         list.Add(p);
