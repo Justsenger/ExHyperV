@@ -592,6 +592,69 @@ public sealed class ArchitectureTests
             "publish.yml must not pre-install Windows App Runtime MSIX when Release desktop builds are self-contained.");
     }
 
+    [TestMethod]
+    public void PublicSourceFiles_ContainNoPrivateKeysTokensOrPersonalUserPaths()
+    {
+        string root = FindRepositoryRoot();
+        string[] scanRoots = [Path.Combine(root, "src"), Path.Combine(root, "website"), Path.Combine(root, ".github")];
+        var skipDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "bin", "obj", "node_modules", "dist", "dist-pages", ".astro", ".cache", ".git" };
+        var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { ".cs", ".js", ".mjs", ".ts", ".astro", ".json", ".yml", ".yaml", ".ps1", ".sh", ".c", ".h", ".cpp", ".mdx", ".md", ".xaml", ".resx" };
+        var neutralUsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "Administrator", "Default", "Public", "demo", "user", "test", "runner", "runneradmin", "ContainerAdministrator" };
+
+        var privateKeyRe = new Regex("-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP |PRIVATE )?PRIVATE KEY-----", RegexOptions.Compiled);
+        var tokenRe = new Regex(@"\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35})\b", RegexOptions.Compiled);
+        var userPathRe = new Regex(@"(?i)C:[\\/]Users[\\/]([A-Za-z0-9._-]+)[\\/]", RegexOptions.Compiled);
+        var localDevToolRe = new Regex(@"(?i)(?:\.codex[\\/]worktrees|\.gemini[\\/]antigravity[\\/]brain)", RegexOptions.Compiled);
+
+        var violations = new List<string>();
+        foreach (string scanRoot in scanRoots)
+        {
+            if (!Directory.Exists(scanRoot)) continue;
+            var stack = new Stack<string>();
+            stack.Push(scanRoot);
+            while (stack.Count > 0)
+            {
+                string dir = stack.Pop();
+                foreach (string sub in Directory.EnumerateDirectories(dir))
+                {
+                    if (!skipDirs.Contains(Path.GetFileName(sub)))
+                        stack.Push(sub);
+                }
+                foreach (string file in Directory.EnumerateFiles(dir))
+                {
+                    string ext = Path.GetExtension(file);
+                    if (!allowedExtensions.Contains(ext)) continue;
+                    string rel = Path.GetRelativePath(root, file).Replace('\\', '/');
+                    if (rel.EndsWith("packages.lock.json", StringComparison.OrdinalIgnoreCase)
+                        || rel.EndsWith("packages.trimmed.lock.json", StringComparison.OrdinalIgnoreCase)
+                        || rel.Equals("src/ExHyperV.Core.Tests/Regression/Core/ArchitectureTests.cs", StringComparison.OrdinalIgnoreCase)
+                        || rel.Equals("website/scripts/test-architecture-gates.mjs", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    string content = File.ReadAllText(file);
+                    if (privateKeyRe.IsMatch(content))
+                        violations.Add($"{rel}: contains private key header");
+                    if (tokenRe.IsMatch(content))
+                        violations.Add($"{rel}: contains hardcoded API/cloud token");
+                    if (localDevToolRe.IsMatch(content))
+                        violations.Add($"{rel}: contains local agent workspace path");
+                    foreach (Match m in userPathRe.Matches(content))
+                    {
+                        string user = m.Groups[1].Value;
+                        if (!neutralUsers.Contains(user))
+                            violations.Add($"{rel}: contains personal user profile path C:\\Users\\{user}\\");
+                    }
+                }
+            }
+        }
+
+        Assert.AreEqual(0, violations.Count,
+            "Open-source hygiene violations detected:\n" + string.Join("\n", violations));
+    }
+
     private static string FindRepositoryRoot()
     {
         foreach (string start in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory })

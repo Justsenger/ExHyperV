@@ -336,7 +336,7 @@ public sealed class UnattendedInstallTests
         int sentKeys1 = 0;
         var res1 = await WindowsUnattendedInstallService.AssistFirstBootCoreAsync(
             @"C:\Hyper-V\NewVM\Virtual Hard Disks\NewVM.vhdx",
-            @"C:\Users\saniye\Downloads\Win11.ISO",
+            @"C:\Users\demo\Downloads\Win11.ISO",
             System.Diagnostics.Stopwatch.StartNew(),
             Burst, Abs,
             _ => Task.FromResult<ushort[]>([12]),
@@ -345,7 +345,7 @@ public sealed class UnattendedInstallTests
                 if (isoReads1.Count > 0) currentIso1 = isoReads1.Dequeue();
                 return Task.FromResult<IReadOnlyList<WindowsUnattendedInstallService.BootStoragePerfSample>>([
                     diskPerf,
-                    new("C:-Users-saniye-Downloads-Win11.ISO", 0, currentIso1)
+                    new("C:-Users-demo-Downloads-Win11.ISO", 0, currentIso1)
                 ]);
             },
             _ => Task.FromResult<(bool Running, ulong Uptime)?>((true, 900)),
@@ -362,7 +362,7 @@ public sealed class UnattendedInstallTests
         int stoppedOnWrite = 0;
         var resWrite = await WindowsUnattendedInstallService.AssistFirstBootCoreAsync(
             @"C:\Hyper-V\NewVM\Virtual Hard Disks\NewVM.vhdx",
-            @"C:\Users\saniye\Downloads\Win11.ISO",
+            @"C:\Users\demo\Downloads\Win11.ISO",
             System.Diagnostics.Stopwatch.StartNew(),
             Burst, Abs,
             _ => Task.FromResult<ushort[]>([12]),
@@ -386,7 +386,7 @@ public sealed class UnattendedInstallTests
         int stoppedOnGuestHeartbeat = 0;
         var resHb = await WindowsUnattendedInstallService.AssistFirstBootCoreAsync(
             @"C:\Hyper-V\NewVM (2)\Virtual Hard Disks\NewVM (2).vhdx",
-            @"C:\Users\saniye\Downloads\Win11.ISO",
+            @"C:\Users\demo\Downloads\Win11.ISO",
             System.Diagnostics.Stopwatch.StartNew(),
             Burst, Abs,
             _ => Task.FromResult<ushort[]>([2]),
@@ -406,13 +406,13 @@ public sealed class UnattendedInstallTests
         ulong recoveryIso = 2_054_144;
         var resRecover = await WindowsUnattendedInstallService.AssistFirstBootCoreAsync(
             @"C:\Hyper-V\NewVM\Virtual Hard Disks\NewVM.vhdx",
-            @"C:\Users\saniye\Downloads\Win11.ISO",
+            @"C:\Users\demo\Downloads\Win11.ISO",
             System.Diagnostics.Stopwatch.StartNew(),
             Burst, Abs,
             _ => Task.FromResult<ushort[]>([]),
             _ => Task.FromResult<IReadOnlyList<WindowsUnattendedInstallService.BootStoragePerfSample>>([
                 diskPerf,
-                new("C:-Users-saniye-Downloads-Win11.ISO", 0, recoveryIso)
+                new("C:-Users-demo-Downloads-Win11.ISO", 0, recoveryIso)
             ]),
             _ => Task.FromResult<(bool Running, ulong Uptime)?>((true, 5000)),
             (minId, _) => Task.FromResult(minId < 100 ? timeoutEvt : null),
@@ -430,13 +430,13 @@ public sealed class UnattendedInstallTests
         int sbResets = 0;
         var resSb = await WindowsUnattendedInstallService.AssistFirstBootCoreAsync(
             @"C:\Hyper-V\NewVM\Virtual Hard Disks\NewVM.vhdx",
-            @"C:\Users\saniye\Downloads\Win11.ISO",
+            @"C:\Users\demo\Downloads\Win11.ISO",
             System.Diagnostics.Stopwatch.StartNew(),
             Burst, Abs,
             _ => Task.FromResult<ushort[]>([]),
             _ => Task.FromResult<IReadOnlyList<WindowsUnattendedInstallService.BootStoragePerfSample>>([
                 diskPerf,
-                new("C:-Users-saniye-Downloads-Win11.ISO", 0, 2_054_144)
+                new("C:-Users-demo-Downloads-Win11.ISO", 0, 2_054_144)
             ]),
             _ => Task.FromResult<(bool Running, ulong Uptime)?>((true, 4000)),
             (minId, _) => Task.FromResult(minId < 200 ? sbEvt : null),
@@ -454,13 +454,13 @@ public sealed class UnattendedInstallTests
         int persistResets = 0;
         var resFail = await WindowsUnattendedInstallService.AssistFirstBootCoreAsync(
             @"C:\Hyper-V\NewVM\Virtual Hard Disks\NewVM.vhdx",
-            @"C:\Users\saniye\Downloads\Win11.ISO",
+            @"C:\Users\demo\Downloads\Win11.ISO",
             System.Diagnostics.Stopwatch.StartNew(),
             Burst, Abs,
             _ => Task.FromResult<ushort[]>([]),
             _ => Task.FromResult<IReadOnlyList<WindowsUnattendedInstallService.BootStoragePerfSample>>([
                 diskPerf,
-                new("C:-Users-saniye-Downloads-Win11.ISO", 0, 2_054_144)
+                new("C:-Users-demo-Downloads-Win11.ISO", 0, 2_054_144)
             ]),
             _ => Task.FromResult<(bool Running, ulong Uptime)?>((true, 5000)),
             (_, _) => Task.FromResult<BootFailureEvent?>(new(++nextEvtId, [new("0x00010003", "0x00000013", "Scsi(0,1)")])),
@@ -478,12 +478,12 @@ public sealed class UnattendedInstallTests
         ulong isoBurstBytes = 1_890_304;
         var resFallback = await WindowsUnattendedInstallService.AssistFirstBootCoreAsync(
             @"C:\Hyper-V\NewVM (2)\Virtual Hard Disks\NewVM (2).vhdx",
-            @"C:\Users\saniye\Downloads\Win11.ISO",
+            @"C:\Users\demo\Downloads\Win11.ISO",
             System.Diagnostics.Stopwatch.StartNew(),
             Burst, Abs,
             _ => Task.FromResult<ushort[]>([]),
             _ => Task.FromResult<IReadOnlyList<WindowsUnattendedInstallService.BootStoragePerfSample>>(
-                perfPoll++ == 0 ? [] : [bracketDiskPerf, new("C:-Users-saniye-Downloads-Win11.ISO", 0, isoBurstBytes)]),
+                perfPoll++ == 0 ? [] : [bracketDiskPerf, new("C:-Users-demo-Downloads-Win11.ISO", 0, isoBurstBytes)]),
             _ => Task.FromResult<(bool Running, ulong Uptime)?>((true, 600)),
             (_, _) => Task.FromResult<BootFailureEvent?>(null),
             () => { sentFallback++; isoBurstBytes += 12_000_000; return Task.FromResult(true); },
@@ -496,7 +496,7 @@ public sealed class UnattendedInstallTests
         // 7. Fail-fast when VM stops during first boot.
         var resStopped = await WindowsUnattendedInstallService.AssistFirstBootCoreAsync(
             @"C:\Hyper-V\NewVM\Virtual Hard Disks\NewVM.vhdx",
-            @"C:\Users\saniye\Downloads\Win11.ISO",
+            @"C:\Users\demo\Downloads\Win11.ISO",
             System.Diagnostics.Stopwatch.StartNew(),
             Burst, Abs,
             _ => Task.FromResult<ushort[]>([]),
