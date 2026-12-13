@@ -31,6 +31,8 @@ internal sealed record VmConsolePreference
     public bool? AutoOpenConsole { get; init; }
     public ConsoleSessionMode? DefaultConsoleSession { get; init; }
     public ConsoleEnhancedQuality? EnhancedQuality { get; init; }
+    public bool? AudioMuted { get; init; }
+    public bool? MicrophoneEnabled { get; init; }
 }
 
 internal sealed partial record AppearanceSettings
@@ -99,6 +101,40 @@ internal sealed partial record AppearanceSettings
         return quality;
     }
 
+    internal bool GetConsoleAudioMuted(Guid vmId)
+    {
+        if (vmId != Guid.Empty && TryGetVmConsolePreference(vmId, out var pref) && pref.AudioMuted.HasValue)
+            return pref.AudioMuted.Value;
+        return false;
+    }
+
+    internal bool GetConsoleMicrophoneEnabled(Guid vmId)
+    {
+        if (vmId != Guid.Empty && TryGetVmConsolePreference(vmId, out var pref) && pref.MicrophoneEnabled.HasValue)
+            return pref.MicrophoneEnabled.Value;
+        return false;
+    }
+
+    internal AppearanceSettings WithVmConsoleAudioMuted(Guid vmId, bool muted)
+    {
+        if (vmId == Guid.Empty) return this;
+        string key = FormatVmPreferenceKey(vmId);
+        if (TryGetVmConsolePreference(vmId, out var current) && current.AudioMuted == muted) return this;
+        var map = CloneVmPreferences();
+        map[key] = (current ?? new VmConsolePreference()) with { AudioMuted = muted };
+        return this with { VmConsolePreferences = map };
+    }
+
+    internal AppearanceSettings WithVmConsoleMicrophoneEnabled(Guid vmId, bool enabled)
+    {
+        if (vmId == Guid.Empty) return this;
+        string key = FormatVmPreferenceKey(vmId);
+        if (TryGetVmConsolePreference(vmId, out var current) && current.MicrophoneEnabled == enabled) return this;
+        var map = CloneVmPreferences();
+        map[key] = (current ?? new VmConsolePreference()) with { MicrophoneEnabled = enabled };
+        return this with { VmConsolePreferences = map };
+    }
+
     internal AppearanceSettings WithVmAutoOpenConsole(Guid vmId, bool enabled)
     {
         if (vmId == Guid.Empty) return this with { AutoOpenConsole = enabled };
@@ -151,13 +187,16 @@ internal sealed partial record AppearanceSettings
                 ? (!allowExternal && m == ConsoleSessionMode.External ? ConsoleSessionMode.RdpBasic : m)
                 : null;
             ConsoleEnhancedQuality? quality = rawValue.EnhancedQuality is { } q && Enum.IsDefined(q) ? q : null;
-            if (!rawValue.AutoOpenConsole.HasValue && !mode.HasValue && !quality.HasValue) continue;
+            if (!rawValue.AutoOpenConsole.HasValue && !mode.HasValue && !quality.HasValue &&
+                !rawValue.AudioMuted.HasValue && !rawValue.MicrophoneEnabled.HasValue) continue;
             result ??= new Dictionary<string, VmConsolePreference>(StringComparer.OrdinalIgnoreCase);
             result[FormatVmPreferenceKey(vmId)] = new VmConsolePreference
             {
                 AutoOpenConsole = rawValue.AutoOpenConsole,
                 DefaultConsoleSession = mode,
-                EnhancedQuality = quality
+                EnhancedQuality = quality,
+                AudioMuted = rawValue.AudioMuted,
+                MicrophoneEnabled = rawValue.MicrophoneEnabled
             };
         }
         return result;

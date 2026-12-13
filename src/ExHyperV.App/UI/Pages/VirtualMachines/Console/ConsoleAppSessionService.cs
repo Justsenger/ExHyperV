@@ -62,6 +62,7 @@ internal sealed class ConsoleAppSessionService
         HostedAppSessionCallbacks? callbacks,
         DispatcherQueue audioDispatcher,
         bool muted,
+        bool microphoneEnabled,
         ConsoleGuestApp? initialApp,
         RailAppIdentity? initialIdentity,
         bool saveCredentialsOnSignIn = false,
@@ -106,6 +107,7 @@ internal sealed class ConsoleAppSessionService
                 manager,
                 audioDispatcher,
                 muted,
+                microphoneEnabled,
                 owner,
                 callbacks,
                 initialApp,
@@ -365,6 +367,7 @@ internal sealed class ConsoleAppSessionService
 
                 try
                 {
+                    var appearanceSettings = ((App)Application.Current).Appearance.Settings;
                     StartSession(
                         request.VmId,
                         vmInfo.Name,
@@ -374,7 +377,8 @@ internal sealed class ConsoleAppSessionService
                         owner: null,
                         callbacks: null,
                         audioDispatcher: uiDispatcher,
-                        muted: false,
+                        muted: appearanceSettings.GetConsoleAudioMuted(request.VmId),
+                        microphoneEnabled: appearanceSettings.GetConsoleMicrophoneEnabled(request.VmId),
                         initialApp: guestApp,
                         initialIdentity: identity,
                         saveCredentialsOnSignIn: saveCreds,
@@ -548,6 +552,7 @@ internal sealed class ConsoleAppSessionService
             ConsoleRailWindowManager windows,
             DispatcherQueue uiDispatcher,
             bool muted,
+            bool microphoneEnabled,
             object? owner,
             HostedAppSessionCallbacks? callbacks,
             ConsoleGuestApp? initialApp,
@@ -580,7 +585,7 @@ internal sealed class ConsoleAppSessionService
             if (session.AudioOutput is { } audioOut)
                 playback = new ConsolePlayback(audioOut, uiDispatcher, muted, ForwardRender, msg => _ = ForwardNotify(msg));
             if (session.AudioInput is { } audioIn)
-                capture = new ConsoleCapture(audioIn, uiDispatcher, ForwardRender, msg => _ = ForwardNotify(msg));
+                capture = new ConsoleCapture(audioIn, uiDispatcher, ForwardRender, msg => _ = ForwardNotify(msg), microphoneEnabled);
 
             void BindClipboard()
             {
@@ -644,13 +649,15 @@ internal sealed class ConsoleAppSessionService
             ForwardRender();
         }
 
-        internal void ToggleMicrophone()
+        internal bool ToggleMicrophone()
         {
             ConsoleCapture? cap;
             lock (stateGate) cap = capture;
-            if (cap == null) return;
+            if (cap == null) return false;
             cap.SetEnabled(!cap.IsEnabled);
+            bool nextEnabled = cap.IsEnabled;
             ForwardRender();
+            return nextEnabled;
         }
 
         private void OnProxyActivationChanged(bool active)

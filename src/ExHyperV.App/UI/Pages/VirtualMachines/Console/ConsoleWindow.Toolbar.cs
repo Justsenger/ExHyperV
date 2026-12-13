@@ -1010,6 +1010,7 @@ public sealed partial class ConsoleWindow
             bool nextAppMuted = !hosted.IsAudioMuted;
             muted = nextAppMuted;
             RememberDisplay();
+            _ = Appearance.Set(Appearance.Settings.WithVmConsoleAudioMuted(vm.Id, nextAppMuted));
             hosted.SetAudioMuted(nextAppMuted);
             Render();
             return;
@@ -1026,6 +1027,7 @@ public sealed partial class ConsoleWindow
         {
             muted = nextMuted;
             RememberDisplay();
+            _ = Appearance.Set(Appearance.Settings.WithVmConsoleAudioMuted(vm.Id, nextMuted));
         }
         playback.SetMuted(nextMuted);
         Render();
@@ -1060,12 +1062,17 @@ public sealed partial class ConsoleWindow
     {
         if (IsAppSession && hostedAppSession is { IsLive: true, HasMicrophone: true } hosted)
         {
-            hosted.ToggleMicrophone();
+            microphoneEnabled = hosted.ToggleMicrophone();
+            RememberDisplay();
+            _ = Appearance.Set(Appearance.Settings.WithVmConsoleMicrophoneEnabled(vm.Id, microphoneEnabled));
             Render();
             return;
         }
         if (!CanSendMicrophone || capture == null) return;
         capture.SetEnabled(!capture.IsEnabled);
+        microphoneEnabled = capture.IsEnabled;
+        RememberDisplay();
+        _ = Appearance.Set(Appearance.Settings.WithVmConsoleMicrophoneEnabled(vm.Id, microphoneEnabled));
         Render();
         FocusGuestSurface();
     }

@@ -66,9 +66,10 @@ public sealed partial class ConsoleWindow
     private bool externalMuted;
     private (Guid Vm, bool Muted)? pendingExternalMute;
     private Task externalMuteSave = Task.CompletedTask;
+    private bool microphoneEnabled;
     private bool PlaybackMuted => sessionState.ActiveBackend == ConsoleBackendIds.External ? externalMuted : muted;
     private VmConsoleFeatures enhancedFeatures = new();
-    private sealed record DisplayPreferences((int Width, int Height)? FixedSize, (int Width, int Height) Size, int Zoom, int DesktopScale, bool Muted, ConsoleSessionMode Mode);
+    private sealed record DisplayPreferences((int Width, int Height)? FixedSize, (int Width, int Height) Size, int Zoom, int DesktopScale, bool Muted, bool MicrophoneEnabled, ConsoleSessionMode Mode);
     private static readonly Dictionary<Guid, DisplayPreferences> Preferences = [];
 
     private bool TargetEnhanced => sessionState.Target == ConsoleSessionMode.RdpEnhanced;
@@ -106,7 +107,7 @@ public sealed partial class ConsoleWindow
         var mode = sessionState.Preference;
         if (mode == ConsoleSessionMode.External && (!Appearance.Settings.ShowsConsole || openedPreferenceRevision != consolePreferenceRevision))
             mode = Appearance.Settings.GetDefaultConsoleSession(vm.Id);
-        Preferences[vm.Id] = new(fixedSize, requestedSize, zoom, desktopScale, muted, mode);
+        Preferences[vm.Id] = new(fixedSize, requestedSize, zoom, desktopScale, muted, microphoneEnabled, mode);
     }
 
     private void ResetWindowFit(bool preserveManual = false)
@@ -169,7 +170,8 @@ public sealed partial class ConsoleWindow
         requestedSize = preferences?.Size ?? (1280, 720);
         zoom = preferences?.Zoom ?? 0;
         desktopScale = preferences?.DesktopScale ?? 0;
-        muted = preferences?.Muted ?? false;
+        muted = preferences?.Muted ?? Appearance.Settings.GetConsoleAudioMuted(vm.Id);
+        microphoneEnabled = preferences?.MicrophoneEnabled ?? Appearance.Settings.GetConsoleMicrophoneEnabled(vm.Id);
         openedPreferenceRevision = consolePreferenceRevision;
         sessionState.Preference = PreferredMode(vm.Id);
         extensionStatus = false;
@@ -735,7 +737,7 @@ public sealed partial class ConsoleWindow
                 playback ??= new(output, DispatcherQueue, PlaybackMuted, Render, Notify);
             else { playback?.Dispose(); playback = null; }
             if (sessionState.CanInput && sessionState.Allows(ConsoleCapabilities.AudioInput) && session.AudioInput is { } input)
-                capture ??= new(input, DispatcherQueue, Render, Notify);
+                capture ??= new(input, DispatcherQueue, Render, Notify, microphoneEnabled);
             else { capture?.Dispose(); capture = null; }
         }
 

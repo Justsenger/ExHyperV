@@ -399,6 +399,9 @@ public sealed partial class ConsoleWindow
     {
         hostedAppSession = hosted;
         appDelayReported = false;
+        muted = hosted.IsAudioMuted;
+        microphoneEnabled = hosted.IsMicrophoneEnabled;
+        RememberDisplay();
         AppSessions.AttachOwner(
             hosted,
             this,
@@ -431,6 +434,7 @@ public sealed partial class ConsoleWindow
                 callbacks,
                 DispatcherQueue,
                 muted,
+                microphoneEnabled,
                 initialApp,
                 initialIdentity);
             hostedAppSession = created;

@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Localization;
 using ExHyperV.Services;
 using Microsoft.UI.Dispatching;
@@ -20,16 +22,19 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
     private readonly Lock gate = new();
 
     private ActiveCapture? active;
+    private SilencePump? silence;
     private bool enabled;
     private bool disposed;
 
-    internal ConsoleCapture(IConsoleAudioInput input, DispatcherQueue dispatcher, Action changed, Action<string> notify)
+    internal ConsoleCapture(IConsoleAudioInput input, DispatcherQueue dispatcher, Action changed, Action<string> notify, bool initialEnabled = false)
     {
         this.input = input;
         this.dispatcher = dispatcher;
         this.changed = changed;
         this.notify = notify;
+        enabled = initialEnabled && waveInGetNumDevs() > 0;
         input.AvailabilityChanged += OnAvailability;
+        if (input.IsAvailable) SyncCapture(fromDispatcher: false);
     }
 
     internal bool IsEnabled
@@ -69,35 +74,40 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
 
     internal void Stop()
     {
-        ActiveCapture? existing;
         lock (gate)
         {
+            if (disposed) return;
             enabled = false;
-            existing = active;
-            active = null;
         }
-        existing?.Dispose();
-        if (!disposed) dispatcher.TryEnqueue(() => { if (!disposed) changed(); });
+        SyncCapture(fromDispatcher: false);
     }
 
-    private void OnAvailability(bool available) => SyncCapture(fromDispatcher: false);
+    private void OnAvailability(bool available)
+    {
+        var fmt = available ? input.Format : null;
+        AppDiagnostics.Write("AudioInput", "AvailabilityChanged",
+            $"available={available} enabled={IsEnabled} fmt={(fmt == null ? "none" : $"{fmt.SampleRate}/{fmt.Channels}/{fmt.SampleFormat}")}");
+        SyncCapture(fromDispatcher: false);
+    }
 
     private void SyncCapture(bool fromDispatcher)
     {
         ActiveCapture? toDispose = null;
+        SilencePump? silenceToDispose = null;
         string? warning = null;
         bool retry = false;
 
         lock (gate)
         {
             if (disposed) return;
-            var format = enabled && input.IsAvailable ? input.Format : null;
-            if (format == null)
+            var channelFormat = input.IsAvailable ? input.Format : null;
+            var liveFormat = enabled ? channelFormat : null;
+            if (liveFormat == null)
             {
                 toDispose = active;
                 active = null;
             }
-            else if (active != null && active.Format != format)
+            else if (active != null && active.Format != liveFormat)
             {
                 toDispose = active;
                 active = null;
@@ -109,16 +119,47 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
                 {
                     enabled = false;
                     warning = L10n.Get("Console_MicUnavailable");
+                    AppDiagnostics.Write("AudioInput", "CaptureFailed", "reason=NoWaveInDevice");
                 }
-                else if (!TryStartCapture(format, out active))
+                else if (!TryStartCapture(liveFormat, out active))
                 {
                     enabled = false;
                     warning = L10n.Get("Console_MicFailed");
+                    AppDiagnostics.Write("AudioInput", "CaptureFailed",
+                        $"reason=WaveInOpenFailed fmt={liveFormat.SampleRate}/{liveFormat.Channels}/{liveFormat.SampleFormat}");
                 }
+                else
+                {
+                    silence?.SignalStop();
+                    AppDiagnostics.Write("AudioInput", "CaptureStarted",
+                        $"fmt={liveFormat.SampleRate}/{liveFormat.Channels}/{liveFormat.SampleFormat}");
+                }
+            }
+
+            // While the guest audio engine has audin open and the host mic is muted,
+            // feed silent PCM frames without opening the host microphone so Media Foundation /
+            // WASAPI capture clocks (such as Windows Sound Recorder) never stall at 00:00:00.00.
+            var silenceFormat = !retry && active == null ? channelFormat : null;
+            if (silenceFormat == null)
+            {
+                silenceToDispose = silence;
+                silence = null;
+            }
+            else if (silence != null && silence.Format != silenceFormat)
+            {
+                silenceToDispose = silence;
+                silence = null;
+                retry = true;
+            }
+            else if (silence == null && TryStartSilence(silenceFormat, out silence))
+            {
+                AppDiagnostics.Write("AudioInput", "SilenceStarted",
+                    $"fmt={silenceFormat.SampleRate}/{silenceFormat.Channels}/{silenceFormat.SampleFormat}");
             }
         }
 
         toDispose?.Dispose();
+        silenceToDispose?.Dispose();
         if (retry)
         {
             SyncCapture(fromDispatcher);
@@ -131,6 +172,22 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
         }
         if (fromDispatcher) changed();
         else if (!disposed) dispatcher.TryEnqueue(() => { if (!disposed) changed(); });
+    }
+
+    private bool TryStartSilence(ConsoleAudioFormat format, out SilencePump? started)
+    {
+        started = null;
+        int sampleBytes = format.SampleFormat == ConsoleAudioSampleFormat.Float32LittleEndian ? 4 : 2;
+        int align = format.Channels * sampleBytes;
+        int framesPerBuffer = Math.Max(160, format.SampleRate / 50);
+        int bufferBytes = Math.Min(MaxAudioPacketBytes, framesPerBuffer * align);
+        bufferBytes -= bufferBytes % align;
+        if (bufferBytes <= 0) return false;
+        int intervalMs = Math.Max(10, (int)Math.Round(framesPerBuffer * 1000.0 / format.SampleRate));
+        var pump = new SilencePump(input, format, bufferBytes, intervalMs);
+        pump.StartThread();
+        started = pump;
+        return true;
     }
 
     private bool TryStartCapture(ConsoleAudioFormat format, out ActiveCapture? started)
@@ -201,6 +258,7 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
     public void Dispose()
     {
         ActiveCapture? existing;
+        SilencePump? existingSilence;
         lock (gate)
         {
             if (disposed) return;
@@ -208,9 +266,77 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
             enabled = false;
             existing = active;
             active = null;
+            existingSilence = silence;
+            silence = null;
         }
         input.AvailabilityChanged -= OnAvailability;
         existing?.Dispose();
+        existingSilence?.Dispose();
+    }
+
+    private sealed class SilencePump(IConsoleAudioInput input, ConsoleAudioFormat format, int bufferBytes, int intervalMs) : IDisposable
+    {
+        internal readonly ConsoleAudioFormat Format = format;
+        private readonly ManualResetEventSlim stopEvent = new(false);
+        private Thread? worker;
+        private int disposedFlag;
+
+        internal void SignalStop()
+        {
+            if (Volatile.Read(ref disposedFlag) == 0)
+                try { stopEvent.Set(); } catch (ObjectDisposedException) { }
+        }
+
+        internal void StartThread()
+        {
+            worker = new Thread(RunLoop)
+            {
+                IsBackground = true,
+                Name = "ExHyperV Console Mic Silence"
+            };
+            worker.Start();
+        }
+
+        private void RunLoop()
+        {
+            byte[] zeros = new byte[bufferBytes];
+            long nextTick = Stopwatch.GetTimestamp();
+            long stepTicks = Math.Max(1L, Stopwatch.Frequency * intervalMs / 1000);
+            while (Volatile.Read(ref disposedFlag) == 0 && !stopEvent.IsSet)
+            {
+                if (!input.IsAvailable || input.Format != Format) break;
+                input.SendAudio(Format, zeros);
+                nextTick += stepTicks;
+                long now = Stopwatch.GetTimestamp();
+                if (now > nextTick + stepTicks * 4) nextTick = now + stepTicks;
+                if (now < nextTick)
+                {
+                    int waitMs = (int)Math.Clamp((nextTick - now) * 1000 / Stopwatch.Frequency, 1, intervalMs);
+                    try { if (stopEvent.Wait(waitMs)) break; }
+                    catch (ObjectDisposedException) { break; }
+                }
+            }
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref disposedFlag, 1) != 0) return;
+            try { stopEvent.Set(); } catch (ObjectDisposedException) { }
+            var thread = worker;
+            if (thread != null && thread != Thread.CurrentThread)
+            {
+                if (!thread.Join(1000))
+                {
+                    _ = Task.Run(() =>
+                    {
+                        thread.Join();
+                        stopEvent.Dispose();
+                    });
+                    return;
+                }
+            }
+            stopEvent.Dispose();
+        }
     }
 
     private sealed class ActiveCapture : IDisposable
@@ -249,6 +375,7 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
 
         private void RunLoop()
         {
+            bool loggedFirst = false;
             WaitHandle[] handles = [stopEvent.WaitHandle, bufferEvent];
             while (!stopEvent.IsSet)
             {
@@ -264,7 +391,12 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
                     int validBytes = recorded - (recorded % alignment);
                     if (validBytes > 0 && owner.input.IsAvailable && owner.input.Format == Format)
                     {
-                        owner.input.SendAudio(Format, new ReadOnlySpan<byte>((void*)header->Data, validBytes));
+                        bool sent = owner.input.SendAudio(Format, new ReadOnlySpan<byte>((void*)header->Data, validBytes));
+                        if (!loggedFirst)
+                        {
+                            loggedFirst = true;
+                            AppDiagnostics.Write("AudioInput", "FirstPacketSent", $"bytes={validBytes} sent={sent}");
+                        }
                     }
 
                     header->Recorded = 0;

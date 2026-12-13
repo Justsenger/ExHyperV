@@ -792,6 +792,20 @@ public sealed class DesktopConsoleTests
         var clamped = roundTrip.WithExtension("console", false);
         Assert.AreEqual(ConsoleSessionMode.RdpBasic, clamped.GetDefaultConsoleSession(vmA));
         Assert.AreEqual(ConsoleSessionMode.RdpEnhanced, clamped.GetDefaultConsoleSession(vmB));
+
+        Assert.IsFalse(basePrefs.GetConsoleAudioMuted(vmA));
+        Assert.IsFalse(basePrefs.GetConsoleMicrophoneEnabled(vmA));
+        var withAudio = basePrefs
+            .WithVmConsoleAudioMuted(vmA, true)
+            .WithVmConsoleMicrophoneEnabled(vmA, true)
+            .WithVmConsoleMicrophoneEnabled(vmB, false);
+        Assert.AreSame(withAudio, withAudio.WithVmConsoleAudioMuted(vmA, true));
+        Assert.AreSame(withAudio, withAudio.WithVmConsoleMicrophoneEnabled(vmA, true));
+        var audioRoundTrip = JsonSerializer.Deserialize(JsonSerializer.Serialize(withAudio, type), type)!;
+        Assert.IsTrue(audioRoundTrip.GetConsoleAudioMuted(vmA));
+        Assert.IsTrue(audioRoundTrip.GetConsoleMicrophoneEnabled(vmA));
+        Assert.IsFalse(audioRoundTrip.GetConsoleAudioMuted(vmB));
+        Assert.IsFalse(audioRoundTrip.GetConsoleMicrophoneEnabled(vmB));
     }
 
     [TestMethod]
