@@ -21,6 +21,7 @@ internal interface IConsoleBackend
     bool TryGetAnyCachedAppsForVm(Guid vmId, out IReadOnlyList<ConsoleGuestApp> apps);
     bool IsAppGuestConfigured(Guid vmId);
     void PrewarmApps(Guid vmId, string account, string password);
+    Task<int> ClearConflictingDesktopSessionsAsync(Guid vmId, string account, string password, CancellationToken token);
     void ReleaseAppCatalogSession(Guid vmId);
     IConsoleDesktopControls? GetDesktopControls(IConsoleConnection? connection);
     IConsoleGpuSource? GetGpuSource(IConsoleConnection connection, IConsoleVideoSource? video);

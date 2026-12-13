@@ -272,6 +272,70 @@ internal static partial class LocalConsoleAppCatalog
         throw new InvalidOperationException("Could not read the guest application list.");
     }
 
+    internal static Task<int> ClearConflictingDesktopSessionsAsync(
+        Guid vmId,
+        string account,
+        string password,
+        CancellationToken token)
+    {
+        if (vmId == Guid.Empty || string.IsNullOrWhiteSpace(account) || string.IsNullOrEmpty(password))
+            return Task.FromResult(0);
+        return Task.Run(() => ClearConflictingDesktopSessionsCore(vmId, account, password, token), token);
+    }
+
+    private static int ClearConflictingDesktopSessionsCore(
+        Guid vmId,
+        string account,
+        string password,
+        CancellationToken token)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(8));
+        var ct = timeout.Token;
+
+        byte[] fingerprint = ComputeSessionFingerprint(vmId, account, password);
+        SplitAccount(account, out string? domain, out string user);
+        HvDirectSession? session = TryCheckoutSession(vmId, fingerprint);
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            bool keepSession = false;
+            try
+            {
+                session ??= HvDirectSession.Connect(vmId, domain, user, password, ct);
+                int cleared = 0;
+                session.RunScript(GuestClearConflictingSessionsScript, line =>
+                {
+                    if (line.StartsWith("CLEARED:", StringComparison.Ordinal) &&
+                        int.TryParse(line.AsSpan(8), out int n))
+                        cleared = n;
+                }, ct);
+                keepSession = true;
+                ReturnSession(vmId, fingerprint, session);
+                return cleared;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return 0;
+            }
+            catch (Exception ex) when (attempt == 0 &&
+                ex is IOException or SocketException or EndOfStreamException or ObjectDisposedException or InvalidOperationException)
+            {
+                session?.Dispose();
+                session = null;
+            }
+            finally
+            {
+                if (!keepSession) session?.Dispose();
+            }
+        }
+        return 0;
+    }
+
     internal static void ReleaseSession(Guid vmId)
     {
         PooledSession? removed = null;

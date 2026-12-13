@@ -387,4 +387,63 @@ for($i=0; $i -lt $ids.Count; $i++){
 [void]$sb2.Append(']')
 $sb2.ToString()
 """;
+
+    // Zero-compile WTS P/Invoke (locale-independent) that synchronously logs off any
+    // non-RAIL desktop session belonging to the same user before connecting App Session,
+    // preventing Chromium/Electron single-instance locks (Edge/Chrome) and UWP consent
+    // brokers (ConsentUxUserSvc) from routing to a disconnected Enhanced/Basic session.
+    private const string GuestClearConflictingSessionsScript = """
+$ErrorActionPreference='Stop'
+$wts='ExHvWtsNative' -as [type]
+if($null -eq $wts){
+    $ab=[AppDomain]::CurrentDomain.DefineDynamicAssembly([Reflection.AssemblyName]::new('ExHvWtsDyn'),[Reflection.Emit.AssemblyBuilderAccess]::Run)
+    $mb=$ab.DefineDynamicModule('M')
+    $nt=$mb.DefineType('ExHvWtsNative','Public,Abstract,Sealed')
+    $piAttr=[Reflection.MethodAttributes]'Public,Static,PinvokeImpl'
+    $csU=[Runtime.InteropServices.CharSet]::Unicode
+    $cc=[Runtime.InteropServices.CallingConvention]::Winapi
+    function Add-ExHvWtsPI($fnName,$retType,$pTypes){
+        $m=$nt.DefinePInvokeMethod($fnName,'wtsapi32.dll',$piAttr,[Reflection.CallingConventions]::Standard,$retType,$pTypes,$cc,$csU)
+        $m.SetImplementationFlags($m.GetMethodImplementationFlags() -bor [Reflection.MethodImplAttributes]::PreserveSig)
+    }
+    Add-ExHvWtsPI 'WTSEnumerateSessionsW' ([bool]) @([IntPtr],[int],[int],[IntPtr].MakeByRefType(),[int].MakeByRefType())
+    Add-ExHvWtsPI 'WTSQuerySessionInformationW' ([bool]) @([IntPtr],[int],[int],[IntPtr].MakeByRefType(),[int].MakeByRefType())
+    Add-ExHvWtsPI 'WTSFreeMemory' ([void]) @([IntPtr])
+    Add-ExHvWtsPI 'WTSLogoffSession' ([bool]) @([IntPtr],[int],[bool])
+    $wts=$nt.CreateType()
+}
+$railSids=[Collections.Generic.HashSet[int]]::new()
+foreach($p in [Diagnostics.Process]::GetProcessesByName('rdpinit')){
+    try { [void]$railSids.Add($p.SessionId) } finally { $p.Dispose() }
+}
+$target=$env:USERNAME
+$pInfo=[IntPtr]::Zero
+$count=0
+$cleared=0
+if($wts::WTSEnumerateSessionsW([IntPtr]::Zero,0,1,[ref]$pInfo,[ref]$count)){
+    try {
+        $stride=[IntPtr]::Size * 3
+        for($i=0; $i -lt $count; $i++){
+            $entry=[IntPtr]::Add($pInfo, $i * $stride)
+            $sid=[Runtime.InteropServices.Marshal]::ReadInt32($entry, 0)
+            if($sid -le 0 -or $railSids.Contains($sid)){ continue }
+            $buf=[IntPtr]::Zero
+            $bytes=0
+            if($wts::WTSQuerySessionInformationW([IntPtr]::Zero,$sid,5,[ref]$buf,[ref]$bytes) -and $buf -ne [IntPtr]::Zero){
+                try {
+                    $u=[Runtime.InteropServices.Marshal]::PtrToStringUni($buf)
+                } finally { $wts::WTSFreeMemory($buf) }
+                if($u -and [string]::Equals($u,$target,[StringComparison]::OrdinalIgnoreCase)){
+                    if($wts::WTSLogoffSession([IntPtr]::Zero,$sid,$true)){
+                        $cleared++
+                    }
+                }
+            }
+        }
+    } finally {
+        if($pInfo -ne [IntPtr]::Zero){ $wts::WTSFreeMemory($pInfo) }
+    }
+}
+"CLEARED:$cleared"
+""";
 }

@@ -629,12 +629,53 @@ internal sealed class ConsoleAppSessionService
 
         internal void Start()
         {
+            string? password;
+            CancellationToken token;
             lock (stateGate)
             {
-                if (!IsDisposed && attachedOwner == null)
+                if (IsDisposed) return;
+                password = activeCredentials?.Password;
+                token = lifetimeCts.Token;
+            }
+            _ = StartAfterClearingConflictingSessionsAsync(password, token);
+        }
+
+        private async Task StartAfterClearingConflictingSessionsAsync(string? password, CancellationToken token)
+        {
+            if (!string.IsNullOrEmpty(password))
+            {
+                try
+                {
+                    int cleared = await AppBackend.Current.Console
+                        .ClearConflictingDesktopSessionsAsync(VmId, Account, password, token)
+                        .ConfigureAwait(false);
+                    if (cleared > 0)
+                        Diagnostics.AppDiagnostics.Write("Rail", "ConflictingDesktopSessionsCleared", $"vmId={VmId:D} count={cleared}");
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    Diagnostics.AppDiagnostics.Write("Rail", "ConflictingDesktopSessionsSkip", $"vmId={VmId:D} error={ex.GetType().Name}");
+                }
+            }
+
+            lock (stateGate)
+            {
+                if (IsDisposed || token.IsCancellationRequested) return;
+                if (attachedOwner == null)
                     signInWatchdog = new Timer(OnSignInWatchdogTick, null, DetachedSignInPollMs, DetachedSignInPollMs);
             }
-            Session.Start();
+            try
+            {
+                Session.Start();
+            }
+            catch (InvalidOperationException)
+            {
+                // Session was stopped concurrently while clearing conflicting desktop sessions.
+            }
         }
 
         internal void SetAudioMuted(bool value)

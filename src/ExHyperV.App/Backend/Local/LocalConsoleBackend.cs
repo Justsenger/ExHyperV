@@ -55,6 +55,9 @@ internal sealed class LocalConsoleBackend : IConsoleBackend
     public void PrewarmApps(Guid vmId, string account, string password) =>
         LocalConsoleAppCatalog.Prewarm(vmId, account, password);
 
+    public Task<int> ClearConflictingDesktopSessionsAsync(Guid vmId, string account, string password, CancellationToken token) =>
+        LocalConsoleAppCatalog.ClearConflictingDesktopSessionsAsync(vmId, account, password, token);
+
     public void ReleaseAppCatalogSession(Guid vmId) =>
         LocalConsoleAppCatalog.ReleaseSession(vmId);
 
