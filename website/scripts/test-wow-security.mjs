@@ -414,7 +414,7 @@ test('workbench force-off waits for approval and host-forwarded console power us
     };
 
     window.__WOW_APP_CLIENT__.isEmbedded = true;
-    localStorage.setItem('exhyperv.console.vmPreferences', JSON.stringify({ [vmId]: { autoOpenConsole: true } }));
+    localStorage.setItem('exhyperv.preferences.extensions.http://127.0.0.1:5191/loopback', JSON.stringify({ vmConsolePrefs: { [vmId]: { autoOpenConsole: true } } }));
     const nav = (name) => document.querySelectorAll('[data-nav-target]')
       .find((node) => node.getAttribute('data-nav-target') === name);
     try {
@@ -494,7 +494,7 @@ test('Demo power labels follow language changes and only a preferred cold start 
         window.location.search = `?fixture=${preset}`;
         window.__WOW_APP_CLIENT__.isEmbedded = true;
         const { defaultVmId } = createFixtureTransport(preset);
-        localStorage.setItem('exhyperv.console.vmPreferences', JSON.stringify({ [defaultVmId]: { autoOpenConsole: preference } }));
+        localStorage.setItem('exhyperv.preferences.extensions.demo', JSON.stringify({ vmConsolePrefs: { [defaultVmId]: { autoOpenConsole: preference } } }));
         setLangPreference('en', { syncStorage: false, emit: false });
         uiAppMod.initUiDesignWorkbench();
 

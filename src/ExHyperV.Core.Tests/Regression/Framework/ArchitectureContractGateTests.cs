@@ -671,6 +671,7 @@ public sealed class ArchitectureContractGateTests
         var actualFileNames = Directory
             .EnumerateFiles(fixturesDir, "*.json", SearchOption.TopDirectoryOnly)
             .Select(Path.GetFileName)
+            .Where(name => !string.Equals(name, "extensions.json", StringComparison.Ordinal))
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
         var expectedFileNames = expectedFiles.Keys

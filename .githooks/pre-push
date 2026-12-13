@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+set -eu
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+SCRIPT="$REPO_ROOT/.githooks/pre-push.ps1"
+
+if [ ! -f "$SCRIPT" ]; then
+  exit 0
+fi
+
+if command -v pwsh >/dev/null 2>&1; then
+  exec pwsh -NoProfile -ExecutionPolicy Bypass -File "$SCRIPT" "$@"
+elif command -v powershell.exe >/dev/null 2>&1; then
+  exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$SCRIPT" "$@"
+else
+  echo "[pre-push] PowerShell not found, cannot execute local CI gate." >&2
+  exit 1
+fi

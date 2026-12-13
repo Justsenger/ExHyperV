@@ -34,9 +34,9 @@ export function createVmSettingsConsole({ appCtx }) {
     const enhancedLocked = !enhancedCond.canModify;
     const enhancedEffectiveReason = enhancedLocked ? ((enhancedCond.source === 'server' && enhancedCond.reason) ? enhancedCond.reason : (enhancedCond.reason || enhancedBlockedReason)) : '';
     const enhancedTone = enhancedCond.isHardUnsupported ? 'hard' : (isGen1 ? 'hard' : 'action');
-    const showExternal = appCtx.extensions.visible() && (appCtx.serverAdapter.state.mode === 'demo' || appCtx.serverAdapter.isLive);
-    const usable = appCtx.extensions.available();
-    const disabled = usable ? '' : 'disabled title="' + appCtx.extensions.reason() + '"';
+    const showExternal = Boolean(appCtx.extensions?.visible?.()) && (appCtx.serverAdapter?.state?.mode === 'demo' || Boolean(appCtx.serverAdapter?.isLive));
+    const usable = Boolean(appCtx.extensions?.available?.());
+    const disabled = usable ? '' : 'disabled title="' + (appCtx.extensions?.reason?.() || '') + '"';
     if (!usable && appCtx.state.consoleSubTab === 'external') appCtx.state.consoleSubTab = 'general';
     const consoleSubTab = appCtx.state.consoleSubTab || 'general';
     const resPresets = [
@@ -242,7 +242,7 @@ export function createVmSettingsConsole({ appCtx }) {
 
     const vmAutoOpen = appCtx.getVmAutoOpenConsole(vm);
     const vmDefaultMode = appCtx.getVmDefaultConsoleMode(vm);
-    const showExternalPref = Boolean(appCtx.extensions.visible() || vmDefaultMode === 'External');
+    const showExternalPref = Boolean(appCtx.extensions?.visible?.() || vmDefaultMode === 'External');
     const generalBodyHtml = `
       <div class="isa-grid-2x2">
         <div class="isa-card uniform-1row span-2">

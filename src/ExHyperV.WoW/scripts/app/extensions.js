@@ -142,7 +142,8 @@ export function createExtensions(ctx) {
     state.defaultConsoleMode = prefs?.defaultConsoleMode || 'RdpBasic';
     state.vmConsolePrefs = prefs?.vmConsolePrefs || {};
     state.extensionError = scope === 'disconnected';
-    fixture = scope === 'demo' ? new URLSearchParams(location.search).get('extensionFixture') : null;
+    const pageLocation = globalThis.location ?? globalThis.window?.location;
+    fixture = scope === 'demo' ? new URLSearchParams(pageLocation?.search || '').get('extensionFixture') : null;
     state.extensionModules = scope !== 'demo' ? null
       : fixture === 'installed' ? demo.modules.slice(0, 1)
       : ['mixed', 'error'].includes(fixture) ? demo.modules : [];
@@ -197,17 +198,18 @@ export function createExtensions(ctx) {
     const localized = m => isEnglish() ? [m.nameEn, m.descriptionEn] : [m.name, m.description];
     const glyphs = { display: 0xE7F4, network: 0xE968, backup: 0xE896, extension: 0xE74C };
     const simulated = fixture === 'single' || fixture === 'mixed';
-    const preview = simulated && catalog.modules.find(m => m.slotId === new URLSearchParams(location.search).get('extensionPreview'));
+    const pageLocation = globalThis.location ?? globalThis.window?.location;
+    const preview = simulated && catalog.modules.find(m => m.slotId === new URLSearchParams(pageLocation?.search || '').get('extensionPreview'));
     if (preview) {
       const [name, description] = localized(preview);
       return `<section class="isa-card"><strong>${esc(name)}</strong><span>${esc(description)}</span>
         <span class="ext-description">${t('此页为扩展预览，暂不提供下载')}</span>
-        <a class="winui-btn ext-back" href="${esc(location.pathname)}?extensionFixture=${fixture}#settings/extensions">${t('返回扩展列表')}</a></section>`;
+        <a class="winui-btn ext-back" href="${esc(pageLocation?.pathname || '')}?extensionFixture=${fixture}#settings/extensions">${t('返回扩展列表')}</a></section>`;
     }
     const renderProduct = m => {
       const [name, description] = localized(m);
       const url = simulated
-        ? location.pathname + '?extensionFixture=' + fixture + '&extensionPreview=' + encodeURIComponent(m.slotId) + '#settings/extensions'
+        ? (pageLocation?.pathname || '') + '?extensionFixture=' + fixture + '&extensionPreview=' + encodeURIComponent(m.slotId) + '#settings/extensions'
         : m.pageUrl;
       return `<section class="isa-card ext-product"><div class="ext-head">
         <span class="fi ext-icon" aria-hidden="true">${String.fromCodePoint(glyphs[m.icon])}</span>
