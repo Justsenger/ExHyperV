@@ -4314,4 +4314,5 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Console_AppShortcutFailed" xml:space="preserve"><value>Couldn’t create the shortcut</value></data>
   <data name="Console_AppShortcutVmNotFound" xml:space="preserve"><value>The virtual machine could not be found.</value></data>
   <data name="Console_AppShortcutNotReady" xml:space="preserve"><value>The virtual machine is not ready for app sessions. Make sure Enhanced Session Mode is available.</value></data>
+  <data name="Console_OpenMainWindow" xml:space="preserve"><value>Open ExHyperV</value></data>
 </root>

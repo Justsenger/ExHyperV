@@ -158,7 +158,27 @@
          </DropDownButton.Flyout>
         </DropDownButton>
        </Grid>
-       <Button x:Name="ConnectButton" Height="36" FontSize="14" CornerRadius="8" HorizontalAlignment="Stretch" Click="OnConnectClick"/>
+       <Grid>
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="*"/>
+         <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Button x:Name="ConnectButton" Grid.Column="0" Height="36" FontSize="14" CornerRadius="8,0,0,8" HorizontalAlignment="Stretch" Click="OnConnectClick"/>
+        <Button x:Name="ConnectShortcutButton" Grid.Column="1" Height="36" Width="34" MinWidth="0" Padding="0"
+                CornerRadius="0,8,8,0" BorderThickness="0,1,1,1">
+         <FontIcon Glyph="&#xE8A7;" FontFamily="Segoe Fluent Icons" FontSize="13"/>
+         <Button.Flyout>
+          <MenuFlyout Placement="BottomEdgeAlignedRight">
+           <MenuFlyoutItem x:Name="ConnectShortcutDesktop" Click="OnConnectShortcutDesktopClick">
+            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7F4;" FontFamily="Segoe Fluent Icons"/></MenuFlyoutItem.Icon>
+           </MenuFlyoutItem>
+           <MenuFlyoutItem x:Name="ConnectShortcutSaveAs" Click="OnConnectShortcutSaveAsClick">
+            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B7;" FontFamily="Segoe Fluent Icons"/></MenuFlyoutItem.Icon>
+           </MenuFlyoutItem>
+          </MenuFlyout>
+         </Button.Flyout>
+        </Button>
+       </Grid>
       </StackPanel>
      </Grid>
     </Grid>

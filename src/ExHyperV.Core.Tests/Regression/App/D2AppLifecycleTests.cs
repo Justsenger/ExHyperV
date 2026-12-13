@@ -99,7 +99,7 @@ public sealed class D2AppLifecycleTests
         Assert.DoesNotContain("OpenOrGetCloseWork(", open.ToString());
         var request = ReadMethod(ConsoleWindowPath, "Open");
         var wait = request.DescendantNodes().OfType<WhileStatementSyntax>().Single();
-        AssertSequence(wait.ToString(), "await waitFor;", "waitFor = OpenOrGetCloseWork(target);");
+        AssertSequence(wait.ToString(), "await waitFor;", "waitFor = OpenOrGetCloseWork(target, autoStartIfStopped);");
         Assert.DoesNotContain("Open(target)", request.ToString());
     }
 

@@ -266,6 +266,42 @@ public sealed partial class VmDashboardView
         }
     }
 
+    private void OnConnectShortcutDesktopClick(object sender, RoutedEventArgs e)
+    {
+        if (current == null) return;
+        var target = current;
+        try
+        {
+            _ = ConsoleAppShortcutService.CreateConsoleDesktopShortcut(target.Id, target.Name, target.OsIconName);
+            ShowSuccessToast(L10n.Format("Console_AppShortcutCreated", target.Name));
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            Diagnostics.AppDiagnostics.Failure("Console", "ShortcutCreateFailed", error);
+            ShowError(L10n.Get("Console_AppShortcutFailed"));
+        }
+    }
+
+    private async void OnConnectShortcutSaveAsClick(object sender, RoutedEventArgs e) => await UiEvent.RunAsync(async () =>
+    {
+        if (current == null) return;
+        var target = current;
+        nint owner = Win32Interop.GetWindowFromWindowId(((App)Application.Current).MainWindowId);
+        string defaultName = ConsoleAppShortcutService.BuildDefaultConsoleShortcutName(target.Name);
+        string? path = await ConsoleAppShortcutService.PickShortcutSavePathAsync(owner, defaultName, L10n.Get("Console_AppShortcutFilter"));
+        if (stopped || string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            _ = ConsoleAppShortcutService.CreateConsoleShortcut(path, target.Id, target.Name, target.OsIconName);
+            ShowSuccessToast(L10n.Format("Console_AppShortcutCreated", target.Name));
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            Diagnostics.AppDiagnostics.Failure("Console", "ShortcutCreateFailed", error);
+            ShowError(L10n.Get("Console_AppShortcutFailed"));
+        }
+    }, _ => ShowError(L10n.Get("Console_AppShortcutFailed")));
+
     private void UpdatePowerAppearance()
     {
         bool defaultSave = string.Equals(

@@ -11,7 +11,9 @@ using ExHyperV.ConsoleIpc;
 using ExHyperV.App.UI.Shell;
 using ExHyperV.App.UI.Pages.VirtualMachines;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
+using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
 using ExHyperV.App.UI.Shared.Feedback;
+using ExHyperV.Models;
 using ExHyperV.Services;
 using Microsoft.UI.Xaml;
 
@@ -37,6 +39,7 @@ public partial class App : Microsoft.UI.Xaml.Application
     private bool launchedSilentlyForShortcut;
     private bool mainWindowEverShown;
     private bool shortcutTrayAvailable;
+    private int inFlightConsoleShortcutCount;
     internal Microsoft.UI.WindowId MainWindowId => window?.AppWindow.Id
         ?? throw new InvalidOperationException(L10n.Get("Main_WindowNotCreated"));
     internal nint MainWindowHwnd => window != null ? WinRT.Interop.WindowNative.GetWindowHandle(window) : 0;
@@ -83,10 +86,13 @@ public partial class App : Microsoft.UI.Xaml.Application
         string[] commandLineArgs = Environment.GetCommandLineArgs();
         bool login = commandLineArgs.Contains(StartupRegistration.LoginArgument, StringComparer.Ordinal);
         bool isAppLaunch = ConsoleAppShortcutService.TryParseLaunchArguments(commandLineArgs, out var appLaunchRequest);
-        if (login && !isAppLaunch && settings.AutoStart == StartupMode.Off) { Shutdown(); return; }
-        bool silentLogin = (login && settings.AutoStart == StartupMode.Silent) || isAppLaunch;
+        ConsoleShortcutLaunchRequest consoleLaunchRequest = default;
+        bool isConsoleLaunch = !isAppLaunch && ConsoleAppShortcutService.TryParseConsoleLaunchArguments(commandLineArgs, out consoleLaunchRequest);
+        bool isShortcutLaunch = isAppLaunch || isConsoleLaunch;
+        if (login && !isShortcutLaunch && settings.AutoStart == StartupMode.Off) { Shutdown(); return; }
+        bool silentLogin = (login && settings.AutoStart == StartupMode.Silent) || isShortcutLaunch;
 #if DEBUG
-        bool isDebugSnapshot = DebugUiSnapshot.TryParse(commandLineArgs, out var snapshotOptions) && !isAppLaunch;
+        bool isDebugSnapshot = DebugUiSnapshot.TryParse(commandLineArgs, out var snapshotOptions) && !isShortcutLaunch;
         if (isDebugSnapshot && !string.IsNullOrWhiteSpace(snapshotOptions.Language))
         {
             string normalizedLang = L10n.NormalizePreference(snapshotOptions.Language);
@@ -96,11 +102,11 @@ public partial class App : Microsoft.UI.Xaml.Application
         }
         if (!isDebugSnapshot)
         {
-            if (!TryAcquirePrimaryInstance(silentLogin, isAppLaunch ? appLaunchRequest : null)) { Shutdown(); return; }
+            if (!TryAcquirePrimaryInstance(silentLogin, isAppLaunch ? appLaunchRequest : null, isConsoleLaunch ? consoleLaunchRequest : null)) { Shutdown(); return; }
             if (!silentLogin) PerfCounterWarmup.Start();
         }
 #else
-        if (!TryAcquirePrimaryInstance(silentLogin, isAppLaunch ? appLaunchRequest : null)) { Shutdown(); return; }
+        if (!TryAcquirePrimaryInstance(silentLogin, isAppLaunch ? appLaunchRequest : null, isConsoleLaunch ? consoleLaunchRequest : null)) { Shutdown(); return; }
         if (!silentLogin) PerfCounterWarmup.Start();
 #endif
         Appearance = new AppAppearance(settings);
@@ -120,16 +126,24 @@ public partial class App : Microsoft.UI.Xaml.Application
         }
 #endif
         _ = WindowsInstallCoordinator.RecoverOnLaunchAsync();
-        AppSessions.AllSessionsEnded += OnAllAppSessionsEnded;
-        if (isAppLaunch)
+        AppSessions.AllSessionsEnded += OnShortcutHostIdleCheck;
+        ConsoleWindow.AllWindowsClosed += OnShortcutHostIdleCheck;
+        if (isShortcutLaunch)
         {
             launchedSilentlyForShortcut = true;
             shortcutTrayAvailable = window.TryHideToTray();
             if (!shortcutTrayAvailable) window.AppWindow.Hide();
             AttachSingleInstanceListener();
             var launchDispatcher = window.DispatcherQueue;
-            nint mainHwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
-            _ = UiEvent.RunAsync(() => AppSessions.LaunchFromShortcutAsync(appLaunchRequest, launchDispatcher, mainHwnd));
+            if (isAppLaunch)
+            {
+                nint mainHwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
+                _ = UiEvent.RunAsync(() => AppSessions.LaunchFromShortcutAsync(appLaunchRequest, launchDispatcher, mainHwnd));
+            }
+            else
+            {
+                _ = UiEvent.RunAsync(() => LaunchConsoleFromShortcutAsync(consoleLaunchRequest, launchDispatcher));
+            }
             return;
         }
         if (!silentLogin || !window.TryHideToTray())
@@ -143,7 +157,9 @@ public partial class App : Microsoft.UI.Xaml.Application
 
     internal void MarkMainWindowShown() => mainWindowEverShown = true;
 
-    private void OnAllAppSessionsEnded()
+    internal void ShowMainWindow() => window?.RestoreFromActivation();
+
+    private void OnShortcutHostIdleCheck()
     {
         if (!launchedSilentlyForShortcut || mainWindowEverShown || Volatile.Read(ref shutdownRequested) != 0)
             return;
@@ -152,7 +168,8 @@ public partial class App : Microsoft.UI.Xaml.Application
         currentWindow.DispatcherQueue.TryEnqueue(() =>
         {
             if (mainWindowEverShown || Volatile.Read(ref shutdownRequested) != 0) return;
-            if (ConsoleWindow.HasOpenWindows || AppSessions.ActiveCount > 0 || AppSessions.HasInFlightShortcutLaunches)
+            if (ConsoleWindow.HasOpenWindows || AppSessions.ActiveCount > 0 ||
+                AppSessions.HasInFlightShortcutLaunches || Volatile.Read(ref inFlightConsoleShortcutCount) > 0)
                 return;
             if (shortcutTrayAvailable && Appearance.Settings.CloseBehavior == WindowCloseBehavior.Tray)
                 return;
@@ -161,19 +178,109 @@ public partial class App : Microsoft.UI.Xaml.Application
         });
     }
 
-    private bool TryAcquirePrimaryInstance(bool silentLogin, AppShortcutLaunchRequest? appLaunchRequest = null)
+    private async Task LaunchConsoleFromShortcutAsync(ConsoleShortcutLaunchRequest request, Microsoft.UI.Dispatching.DispatcherQueue dispatcher)
     {
-        var acquisition = SingleInstanceCoordinator.TryAcquire(activateExisting: !silentLogin && appLaunchRequest == null);
+        Interlocked.Increment(ref inFlightConsoleShortcutCount);
+        try
+        {
+            var activatedTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (dispatcher.TryEnqueue(() => activatedTcs.TrySetResult(ConsoleWindow.TryActivateOpenWindow(request.VmId, autoStartIfStopped: true))))
+            {
+                if (await activatedTcs.Task)
+                {
+                    AppDiagnostics.Write("Console", "ShortcutWarmActivate", $"vmId={request.VmId:D}");
+                    return;
+                }
+            }
+
+            AppDiagnostics.Write("Console", "ShortcutLaunch", $"vmId={request.VmId:D}");
+            var queryRequest = new VmQueryRequest((VmQueryField[])[
+                VmIdentityFields.Name,
+                VmIdentityFields.State,
+                VmMetadataFields.Key,
+                VmMetadataFields.Value
+            ], (Guid[])[request.VmId]);
+
+            var query = AppBackend.Current.Query.CreateScope();
+            var queryTask = Task.Run(() => query.QueryAsync(queryRequest, CancellationToken.None));
+            BackendResult<VmQueryResult> result;
+            try
+            {
+                result = await queryTask;
+            }
+            finally
+            {
+                UiEvent.DisposeAfter(queryTask, query);
+            }
+
+            var row = result.HasData ? result.Data!.VirtualMachines.FirstOrDefault() : null;
+            if (row == null)
+            {
+                AppDiagnostics.Write("Console", "ShortcutVmNotFound", $"vmId={request.VmId:D}");
+                await ConsoleAppSessionService.ShowShortcutErrorAsync(L10n.Get("Console_AppShortcutVmNotFound"));
+                return;
+            }
+
+            string name = row.Get(VmIdentityFields.Name) is { HasValue: true, Value: { Length: > 0 } vmName }
+                ? vmName
+                : (request.DisplayName ?? request.VmId.ToString("D"));
+            VmState? vmState = row.Get(VmIdentityFields.State) is { HasValue: true } st ? st.Value : null;
+            var target = new VmListItem(request.VmId, name, vmState, "")
+            {
+                OsIconName = OsIconSource.ReadName(row)
+            };
+
+            var openTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!dispatcher.TryEnqueue(() =>
+            {
+                try
+                {
+                    ConsoleWindow.Open(target, autoStartIfStopped: true);
+                }
+                finally
+                {
+                    openTcs.TrySetResult();
+                }
+            }))
+            {
+                openTcs.TrySetResult();
+            }
+            await openTcs.Task;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppDiagnostics.Failure("Console", "ShortcutLaunchFailed", ex);
+            await ConsoleAppSessionService.ShowShortcutErrorAsync(L10n.Format("Dash_ConnectFailed", CoreMessageResolver.ResolveException(ex)));
+        }
+        finally
+        {
+            if (Interlocked.Decrement(ref inFlightConsoleShortcutCount) == 0)
+                OnShortcutHostIdleCheck();
+        }
+    }
+
+    private bool TryAcquirePrimaryInstance(
+        bool silentLogin,
+        AppShortcutLaunchRequest? appLaunchRequest = null,
+        ConsoleShortcutLaunchRequest? consoleLaunchRequest = null)
+    {
+        var acquisition = SingleInstanceCoordinator.TryAcquire(
+            activateExisting: !silentLogin && appLaunchRequest == null && consoleLaunchRequest == null);
         if (acquisition.Coordinator is not { } coordinator)
         {
             bool forwarded = false;
-            if (appLaunchRequest is { } request)
+            if (appLaunchRequest is { } appRequest)
             {
-                string cmd = ConsoleAppShortcutService.BuildLaunchArguments(request.VmId, request.AppId, request.DisplayName);
+                string cmd = ConsoleAppShortcutService.BuildLaunchArguments(appRequest.VmId, appRequest.AppId, appRequest.DisplayName);
+                forwarded = SingleInstanceCoordinator.TrySendCommand(cmd);
+            }
+            else if (consoleLaunchRequest is { } consoleRequest)
+            {
+                string cmd = ConsoleAppShortcutService.BuildConsoleLaunchArguments(consoleRequest.VmId, consoleRequest.DisplayName);
                 forwarded = SingleInstanceCoordinator.TrySendCommand(cmd);
             }
             AppDiagnostics.Write("Lifecycle", "SecondaryInstanceExited",
-                $"signaled={acquisition.SignaledExisting} silentLogin={silentLogin} appLaunch={appLaunchRequest != null} forwarded={forwarded}");
+                $"signaled={acquisition.SignaledExisting} silentLogin={silentLogin} appLaunch={appLaunchRequest != null} consoleLaunch={consoleLaunchRequest != null} forwarded={forwarded}");
             return false;
         }
         Interlocked.Exchange(ref singleInstance, coordinator)?.Dispose();
@@ -194,9 +301,16 @@ public partial class App : Microsoft.UI.Xaml.Application
         coordinator.StartCommandListening(
             command =>
             {
-                if (!ConsoleAppShortcutService.TryParseLaunchCommandLine(command, out var request)) return;
-                dispatcher.TryEnqueue(() =>
-                    _ = UiEvent.RunAsync(() => AppSessions.LaunchFromShortcutAsync(request, dispatcher, mainHwnd)));
+                if (ConsoleAppShortcutService.TryParseLaunchCommandLine(command, out var appRequest))
+                {
+                    dispatcher.TryEnqueue(() =>
+                        _ = UiEvent.RunAsync(() => AppSessions.LaunchFromShortcutAsync(appRequest, dispatcher, mainHwnd)));
+                }
+                else if (ConsoleAppShortcutService.TryParseConsoleLaunchCommandLine(command, out var consoleRequest))
+                {
+                    dispatcher.TryEnqueue(() =>
+                        _ = UiEvent.RunAsync(() => LaunchConsoleFromShortcutAsync(consoleRequest, dispatcher)));
+                }
             },
             error => AppDiagnostics.Failure("Lifecycle", "SingleInstanceCommandFailed", error));
     }
@@ -233,7 +347,8 @@ public partial class App : Microsoft.UI.Xaml.Application
             Name = "ExHyperV shutdown guard"
         };
         watchdog.Start();
-        AppSessions.AllSessionsEnded -= OnAllAppSessionsEnded;
+        AppSessions.AllSessionsEnded -= OnShortcutHostIdleCheck;
+        ConsoleWindow.AllWindowsClosed -= OnShortcutHostIdleCheck;
         ReleaseSingleInstance();
         try { AppSessions.StopAllImmediate(); } catch (Exception) { }
         WindowsInstallCoordinator.Shutdown();

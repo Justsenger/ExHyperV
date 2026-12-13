@@ -1023,7 +1023,11 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         var image = OsIconSource.Get(name);
         OsText.Text = name;
         OsImage.Source = image;
-        if (current != null) current.OsIconName = name;
+        if (current != null)
+        {
+            current.OsIconName = name;
+            Console.ConsoleWindow.SyncVmIdentity(current.Id, current.Name, name);
+        }
     }
 
     private void ShowVmArtwork(bool running)
@@ -1250,6 +1254,11 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         PowerMenuSave.Text = L10n.Get("Dash_Power_SaveState");
         PowerMenuTurnOff.Text = L10n.Get("Dash_Power_ForceTurnOff");
         ConnectButton.Content = L10n.Get("Dash_Connect");
+        string shortcutTip = L10n.Get("Console_AppShortcutTip");
+        ToolTipService.SetToolTip(ConnectShortcutButton, shortcutTip);
+        AutomationProperties.SetName(ConnectShortcutButton, shortcutTip);
+        ConnectShortcutDesktop.Text = L10n.Get("Console_AppShortcutDesktop");
+        ConnectShortcutSaveAs.Text = L10n.Get("Console_AppShortcutSaveAs");
         string gearTip = L10n.Get("Dash_OpenGearTooltip");
         ToolTipService.SetToolTip(OverviewDetailGear, gearTip);
         AutomationProperties.SetName(OverviewDetailGear, gearTip);

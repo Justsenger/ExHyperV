@@ -4315,4 +4315,5 @@
   <data name="Console_AppShortcutFailed" xml:space="preserve"><value>无法创建快捷方式</value></data>
   <data name="Console_AppShortcutVmNotFound" xml:space="preserve"><value>未找到目标虚拟机</value></data>
   <data name="Console_AppShortcutNotReady" xml:space="preserve"><value>虚拟机尚未准备好启动应用会话，请确认已开启增强会话模式</value></data>
+  <data name="Console_OpenMainWindow" xml:space="preserve"><value>打开 ExHyperV</value></data>
 </root>

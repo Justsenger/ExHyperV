@@ -1,7 +1,9 @@
 using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Feedback;
+using ExHyperV.App.UI.Shell;
 using ExHyperV.Services;
 using Microsoft.UI.Input;
 using Microsoft.UI.System;
@@ -17,8 +19,12 @@ public sealed partial class ConsoleWindow : Window
 {
     // All registry and selection changes occur on the shell dispatcher.
     private static readonly Dictionary<Guid, ConsoleWindow> WindowsByVm = [];
+    internal static event Action? AllWindowsClosed;
     private static bool exiting;
     private VmListItem vm;
+    private readonly nint windowHwnd;
+    private string? appliedTaskbarIdentityKey;
+    private bool autoStartWhenStopped;
     private long connectRequestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
     private readonly ThemeSettings theme;
     private readonly OverlappedPresenter windowed;
@@ -50,10 +56,10 @@ public sealed partial class ConsoleWindow : Window
         closingToken = closingCts.Token;
         vm = target;
         InitializeComponent();
+        windowHwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(DragSpace);
-        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-        ConsoleAppShortcutService.ApplyHostWindowTaskbarIdentity(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        ApplyTaskbarIdentity();
         windowed = (OverlappedPresenter)AppWindow.Presenter;
         AppWindow.TitleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
         AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
@@ -96,21 +102,98 @@ public sealed partial class ConsoleWindow : Window
         Render();
     }
 
-    internal static void Open(VmListItem target)
+    internal static void Open(VmListItem target, bool autoStartIfStopped = false)
     {
-        if (OpenOrGetCloseWork(target) is not { } pendingClose) return;
+        if (OpenOrGetCloseWork(target, autoStartIfStopped) is not { } pendingClose) return;
         _ = UiEvent.RunAsync(async () =>
         {
             Task? waitFor = pendingClose;
             while (waitFor != null)
             {
                 await waitFor;
-                waitFor = OpenOrGetCloseWork(target);
+                waitFor = OpenOrGetCloseWork(target, autoStartIfStopped);
             }
         });
     }
 
-    private static Task? OpenOrGetCloseWork(VmListItem target)
+    internal static bool TryActivateOpenWindow(Guid vmId, bool autoStartIfStopped = false)
+    {
+        if (exiting || !WindowsByVm.TryGetValue(vmId, out var existing)) return false;
+        if (existing.closed || existing.closing || existing.closeWork is { IsCompleted: true } || existing.vm.Id != vmId)
+            return false;
+        RestoreAndActivateWindow(existing, autoStartIfStopped);
+        return true;
+    }
+
+    internal static void SyncVmIdentity(Guid vmId, string? name = null, string? osIconName = null)
+    {
+        if (!WindowsByVm.TryGetValue(vmId, out var window)) return;
+        window.DispatcherQueue.TryEnqueue(() =>
+        {
+            if (window.closing || window.closed || window.vm.Id != vmId) return;
+            bool changed = false;
+            if (!string.IsNullOrWhiteSpace(name) && !string.Equals(window.vm.Name, name, StringComparison.Ordinal))
+            {
+                window.vm.Name = name;
+                changed = true;
+            }
+            if (!string.IsNullOrWhiteSpace(osIconName))
+            {
+                string normalized = OsIconSource.GetResourceName(osIconName);
+                if (!string.Equals(window.vm.OsIconName, normalized, StringComparison.OrdinalIgnoreCase))
+                {
+                    window.vm.OsIconName = normalized;
+                    changed = true;
+                }
+            }
+            if (changed)
+            {
+                window.ApplyTaskbarIdentity();
+                window.Render();
+            }
+        });
+    }
+
+    private void ApplyTaskbarIdentity()
+    {
+        string iconName = OsIconSource.GetResourceName(vm.OsIconName);
+        string identityKey = $"{vm.Id:N}|{vm.Name}|{iconName}";
+        if (string.Equals(appliedTaskbarIdentityKey, identityKey, StringComparison.Ordinal)) return;
+        appliedTaskbarIdentityKey = identityKey;
+        var identity = ConsoleAppShortcutService.BuildConsoleIdentity(vm.Id, vm.Name, iconName);
+        ConsoleAppShortcutService.ApplyWindowTaskbarIdentity(windowHwnd, identity);
+        if (!string.IsNullOrWhiteSpace(identity.IconPath) && File.Exists(identity.IconPath))
+            AppWindow.SetIcon(identity.IconPath);
+        else
+            AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
+    }
+
+    private static void RestoreAndActivateWindow(ConsoleWindow existing, bool autoStartIfStopped)
+    {
+        if (existing.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p)
+            p.Restore();
+        existing.Activate();
+        SingleInstanceCoordinator.BringWindowToFront(existing.windowHwnd);
+        if (autoStartIfStopped)
+            existing.RequestAutoStartFromShortcut();
+    }
+
+    private void RequestAutoStartFromShortcut()
+    {
+        if (closing || closed || view == View.Disabled) return;
+        if (powerState is Models.VmState.PoweredOff or Models.VmState.Saved or Models.VmState.Suspended or Models.VmState.FastSaved or Models.VmState.Hibernated)
+        {
+            autoStartWhenStopped = false;
+            if (!busyPower) RunPower(Models.VmPowerAction.Start);
+        }
+        else if (powerState == null)
+        {
+            autoStartWhenStopped = true;
+            RefreshSoon();
+        }
+    }
+
+    private static Task? OpenOrGetCloseWork(VmListItem target, bool autoStartIfStopped)
     {
         while (!exiting)
         {
@@ -119,9 +202,15 @@ public sealed partial class ConsoleWindow : Window
                 long requestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (target.IsRunning && PreferredMode(target.Id) == ConsoleSessionMode.External)
                     _ = AppBackend.Current.Console.InspectExtension(target.Id);
-                var window = new ConsoleWindow(target) { connectRequestedAt = requestedAt };
+                var window = new ConsoleWindow(target)
+                {
+                    connectRequestedAt = requestedAt,
+                    autoStartWhenStopped = autoStartIfStopped
+                };
                 WindowsByVm.Add(target.Id, window);
                 window.Activate();
+                if (autoStartIfStopped)
+                    SingleInstanceCoordinator.BringWindowToFront(window.windowHwnd);
                 window.BeginMonitoring();
                 return null;
             }
@@ -136,9 +225,7 @@ public sealed partial class ConsoleWindow : Window
                 return existing.closeWork;
             }
 
-            if (existing.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p)
-                p.Restore();
-            existing.Activate();
+            RestoreAndActivateWindow(existing, autoStartIfStopped);
             return null;
         }
         return null;
@@ -179,8 +266,10 @@ public sealed partial class ConsoleWindow : Window
         bool switched = WindowsByVm.TryAdd(target.Id, this);
         if (switched)
         {
+            autoStartWhenStopped = false;
             vm = target;
             RemoveVmMapping(previous.Id);
+            ApplyTaskbarIdentity();
             connectRequestedAt = requestedAt;
         }
         Switcher.IsEnabled = true;
@@ -268,7 +357,7 @@ public sealed partial class ConsoleWindow : Window
         await UiEvent.WaitBoundedAsync(externalMuteSave, UiEvent.ShutdownDrainTimeout, "Console.MuteSave");
         AppWindow.Closing -= OnClosing;
         await UiEvent.WaitBoundedAsync(dropWork, UiEvent.ShutdownDrainTimeout, "Console.Drop");
-        ConsoleAppShortcutService.ClearWindowTaskbarIdentity(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        ConsoleAppShortcutService.ClearWindowTaskbarIdentity(windowHwnd);
         Close();
     }
 
@@ -297,7 +386,14 @@ public sealed partial class ConsoleWindow : Window
         ClearSwitchFreeze();
         fpsTimer.Stop();
         if (WindowsByVm.Count == 0)
+        {
             GC.Collect(2, GCCollectionMode.Optimized, false);
+            if (!exiting)
+            {
+                try { AllWindowsClosed?.Invoke(); }
+                catch { }
+            }
+        }
     }
 
     private void OnLoaded(object sender, RoutedEventArgs args)

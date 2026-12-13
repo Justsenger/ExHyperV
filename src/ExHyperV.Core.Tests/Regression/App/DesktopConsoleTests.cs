@@ -1746,6 +1746,102 @@ public sealed class DesktopConsoleTests
         }
     }
 
+    [TestMethod]
+    public void ConsoleShortcutLaunchArgumentsRoundTripAndPerVmAumid()
+    {
+        var vmA = Guid.Parse("3b92533f-bb6a-42a1-abb2-52ed18fd7974");
+        var vmB = Guid.Parse("911f5d4d-b477-445b-bf5f-28e17cdecab4");
+
+        string cmdLine = ConsoleAppShortcutService.BuildConsoleLaunchArguments(vmA, "Windows 11 测试机");
+        Assert.IsTrue(ConsoleAppShortcutService.TryParseConsoleLaunchCommandLine(cmdLine, out var parsed));
+        Assert.AreEqual(vmA, parsed.VmId);
+        Assert.AreEqual("Windows 11 测试机", parsed.DisplayName);
+        Assert.IsFalse(ConsoleAppShortcutService.TryParseLaunchCommandLine(cmdLine, out _));
+
+        string appCmdLine = ConsoleAppShortcutService.BuildLaunchArguments(vmA, "Microsoft.Paint_8wekyb3d8bbwe!App", "画图");
+        Assert.IsFalse(ConsoleAppShortcutService.TryParseConsoleLaunchCommandLine(appCmdLine, out _));
+
+        Assert.IsFalse(ConsoleAppShortcutService.TryParseConsoleLaunchCommandLine("--launch-console --vm not-a-guid", out _));
+        Assert.IsFalse(ConsoleAppShortcutService.TryParseConsoleLaunchCommandLine("--launch-console --vm 00000000-0000-0000-0000-000000000000", out _));
+
+        string aumidA = ConsoleAppShortcutService.BuildConsoleAppUserModelId(vmA);
+        string aumidB = ConsoleAppShortcutService.BuildConsoleAppUserModelId(vmB);
+        string guestAumid = ConsoleAppShortcutService.BuildAppUserModelId(vmA, "Microsoft.Paint_8wekyb3d8bbwe!App");
+        Assert.AreNotEqual(aumidA, aumidB);
+        Assert.AreNotEqual(aumidA, guestAumid);
+        Assert.IsTrue(aumidA.Length <= 128);
+        Assert.AreEqual("Windows 11", ConsoleAppShortcutService.BuildDefaultConsoleShortcutName("Windows 11"));
+        Assert.AreEqual("VM", ConsoleAppShortcutService.BuildDefaultConsoleShortcutName("   "));
+    }
+
+    [TestMethod]
+    public void ConsoleShortcutRasterizesOsSvgToIcoAndCreatesShellLink()
+    {
+        string? dir = AppContext.BaseDirectory;
+        string? appRoot = null;
+        while (!string.IsNullOrEmpty(dir))
+        {
+            string candidate = Path.Combine(dir, "src", "ExHyperV.App");
+            if (Directory.Exists(Path.Combine(candidate, "Assets", "OperatingSystems")))
+            {
+                appRoot = candidate;
+                break;
+            }
+            dir = Path.GetDirectoryName(dir);
+        }
+        Assert.IsNotNull(appRoot, $"Could not locate src/ExHyperV.App from {AppContext.BaseDirectory}");
+        string osDir = Path.Combine(appRoot, "Assets", "OperatingSystems");
+        string[] svgs = Directory.GetFiles(osDir, "*.svg");
+        Assert.IsTrue(svgs.Length >= 20, $"Expected OS SVG catalog in {osDir}, found {svgs.Length}");
+
+        foreach (string svg in svgs)
+        {
+            Assert.IsTrue(ConsoleAppShortcutService.TryRasterizeSvgToPng(svg, 256, out byte[] png), $"SVG rasterization failed for {svg}");
+            using var ms = new MemoryStream(png);
+            using var bmp = new System.Drawing.Bitmap(ms);
+            Assert.AreEqual(256, bmp.Width);
+            Assert.AreEqual(256, bmp.Height);
+            int opaqueColored = 0;
+            for (int y = 0; y < 256; y += 4)
+            {
+                for (int x = 0; x < 256; x += 4)
+                {
+                    var px = bmp.GetPixel(x, y);
+                    if (px.A > 180 && (px.R > 10 || px.G > 10 || px.B > 10)) opaqueColored++;
+                }
+            }
+            Assert.IsTrue(opaqueColored > 40, $"Expected visible colored pixels in rasterized SVG: {svg}");
+        }
+
+        string tempRoot = Path.Combine(Path.GetTempPath(), "ExHyperV.ConsoleShortcutTests." + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var vmId = Guid.NewGuid();
+            string iconDir = Path.Combine(tempRoot, "os-icons");
+            string lnkPath = Path.Combine(tempRoot, "UbuntuDev.lnk");
+            string created = ConsoleAppShortcutService.CreateConsoleShortcut(
+                lnkPath, vmId, "UbuntuDev", "Ubuntu",
+                iconRootDirectory: iconDir,
+                assetsRootDirectory: appRoot,
+                targetExePath: Environment.ProcessPath);
+            Assert.AreEqual(lnkPath, created);
+            Assert.IsTrue(File.Exists(lnkPath), "Console .lnk file must be written.");
+            Assert.IsTrue(new FileInfo(lnkPath).Length > 100);
+
+            string expectedIco = Path.Combine(iconDir, "Ubuntu.ico");
+            Assert.IsTrue(File.Exists(expectedIco), "Rasterized OS .ico file must be cached.");
+            byte[] icoBytes = File.ReadAllBytes(expectedIco);
+            Assert.IsTrue(icoBytes.Length > 100);
+            Assert.AreEqual(1, icoBytes[2]); // ICON type
+            Assert.AreEqual(0, icoBytes[6]); // 256 encoded as 0 in ICO header
+            Assert.AreEqual(0, icoBytes[7]);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
     private sealed class Connector : IConsoleHostExtensionConnector
     {
         public string BackendId => "External";

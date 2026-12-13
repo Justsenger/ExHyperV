@@ -472,7 +472,13 @@ internal sealed class ConsoleAppSessionService
     internal static void ShowShortcutError(string message)
     {
         if (string.IsNullOrWhiteSpace(message)) return;
-        _ = Task.Run(() => MessageBoxW(0, message, "ExHyperV", 0x00000030u | 0x00010000u)); // MB_ICONWARNING | MB_SETFOREGROUND
+        _ = ShowShortcutErrorAsync(message);
+    }
+
+    internal static Task ShowShortcutErrorAsync(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return Task.CompletedTask;
+        return Task.Run(() => MessageBoxW(0, message, "ExHyperV", 0x00000030u | 0x00010000u)); // MB_ICONWARNING | MB_SETFOREGROUND
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]

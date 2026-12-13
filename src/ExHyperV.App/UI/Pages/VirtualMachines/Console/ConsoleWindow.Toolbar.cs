@@ -1155,6 +1155,28 @@ public sealed partial class ConsoleWindow
             }
             list.Children.Add(grid);
         }
+        var dividerBrush = Application.Current.Resources["DividerStrokeColorDefaultBrush"] as Brush;
+        list.Children.Add(new Border { Height = 1, Margin = new Thickness(4, 2, 4, 2), Background = dividerBrush });
+        var openMainContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        openMainContent.Children.Add(new FontIcon { Glyph = "\uE8A9", FontSize = 14, FontFamily = AppFonts.SegoeFluent });
+        openMainContent.Children.Add(new TextBlock { Text = L10n.Get("Console_OpenMainWindow"), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center });
+        var openMain = new Button
+        {
+            Content = openMainContent,
+            Style = itemStyle,
+            Height = 30,
+            MinWidth = 0,
+            MinHeight = 0,
+            Padding = new Thickness(8, 0, 8, 0),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left
+        };
+        openMain.Click += (_, _) =>
+        {
+            flyout.Hide();
+            ((App)Application.Current).ShowMainWindow();
+        };
+        list.Children.Add(openMain);
         flyout.ShowAt(sender as FrameworkElement ?? Switcher);
     }, Notify);
 }

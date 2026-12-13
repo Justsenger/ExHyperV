@@ -1,5 +1,6 @@
 using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.App.UI.Shared.Feedback;
@@ -355,6 +356,12 @@ public sealed partial class ConsoleWindow
                     }
                     if (row.Get(VmIdentityFields.Generation) is not { HasValue: true } generation)
                         throw new InvalidOperationException(L10n.Get("VmList_ReadFailed"));
+                    if (OsIconSource.ReadName(row) is { } resolvedOs &&
+                        !string.Equals(resolvedOs, vm.OsIconName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        vm.OsIconName = resolvedOs;
+                        ApplyTaskbarIdentity();
+                    }
                     bool firstGen = generation.Value == 1;
                     firstGenKnown = firstGen;
                     enhancedAvailable = row.Get(VmConsoleFields.EnhancedAvailable) is { HasValue: true, Value: true };
@@ -374,6 +381,8 @@ public sealed partial class ConsoleWindow
                     var previous = powerState;
                     powerState = state.Value;
                     cachedSettingsRow = !disabled && powerState == VmState.Running ? row : null;
+                    if (!disabled && powerState == VmState.Running)
+                        autoStartWhenStopped = false;
                     if (disabled || powerState != VmState.Running)
                     {
                         await DropConnectionAsync();
@@ -386,7 +395,38 @@ public sealed partial class ConsoleWindow
 
                         enhancedAvailable = false;
                         sessionState.ResetFallback();
-                        SetView(disabled ? View.Disabled : View.Stopped);
+                        if (disabled)
+                        {
+                            autoStartWhenStopped = false;
+                            SetView(View.Disabled);
+                        }
+                        else if (autoStartWhenStopped)
+                        {
+                            if (powerState is VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.FastSaved or VmState.Hibernated)
+                            {
+                                autoStartWhenStopped = false;
+                                SetView(View.Connecting);
+                                RunPower(VmPowerAction.Start);
+                            }
+                            else if (powerState is VmState.Starting or VmState.Resuming or VmState.WaitingToStart)
+                            {
+                                SetView(View.Connecting);
+                            }
+                            else
+                            {
+                                autoStartWhenStopped = false;
+                                SetView(View.Stopped);
+                            }
+                        }
+                        else if ((busyPower && activePowerAction == VmPowerAction.Start) ||
+                            powerState is VmState.Starting or VmState.Resuming or VmState.WaitingToStart)
+                        {
+                            SetView(View.Connecting);
+                        }
+                        else
+                        {
+                            SetView(View.Stopped);
+                        }
                     }
                     else if (view == View.AppSession)
                     {

@@ -1,12 +1,16 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using ExHyperV.App.Backend;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
 internal readonly record struct AppShortcutLaunchRequest(Guid VmId, string AppId, string? DisplayName = null);
+
+internal readonly record struct ConsoleShortcutLaunchRequest(Guid VmId, string? DisplayName = null);
 
 internal readonly record struct RailAppIdentity(
     string AppUserModelId,
@@ -22,6 +26,7 @@ internal static unsafe class ConsoleAppShortcutService
 {
     internal const string HostAppUserModelId = "ExHyperV.Desktop";
     internal const string LaunchAppArg = "--launch-app";
+    internal const string LaunchConsoleArg = "--launch-console";
     private const string VmArg = "--vm";
     private const string AppArg = "--app";
     private const string NameArg = "--name";
@@ -30,6 +35,8 @@ internal static unsafe class ConsoleAppShortcutService
     private static readonly Guid IidShellLinkW = new("000214F9-0000-0000-C000-000000000046");
     private static readonly Guid IidPersistFile = new("0000010B-0000-0000-C000-000000000046");
     private static readonly Guid IidPropertyStore = new("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+    private static readonly Guid IidDxgiDevice = new("54EC77FA-1377-44E6-8C32-88FD5F44C84C");
+    private static readonly Guid IidD2D1DeviceContext5 = new("7836D248-68CC-4DF6-B9E8-DE991BF62EB7");
     private static readonly Guid FmtIdAppUserModel = new("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
 
     private static readonly PropertyKey PkeyAppUserModelId = new(FmtIdAppUserModel, 5);
@@ -40,12 +47,24 @@ internal static unsafe class ConsoleAppShortcutService
     private const ushort VtEmpty = 0;
     private const ushort VtLpwstr = 31;
     private const uint ClsCtxInprocServer = 1;
+    private const int OsIconRasterSize = 256;
+
+    private static readonly object SvgRasterLock = new();
+    private static readonly uint[] Crc32Table = BuildCrc32Table();
+    private static readonly Regex SvgOpenTagRegex = new(@"<svg\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
+    private static readonly Regex SvgWidthAttrRegex = new(@"\bwidth\s*=\s*""([^""]*)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex SvgHeightAttrRegex = new(@"\bheight\s*=\s*""([^""]*)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex SvgViewBoxAttrRegex = new(@"\bviewBox\s*=\s*""[^""]*""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex SvgPreserveAspectAttrRegex = new(@"\bpreserveAspectRatio\s*=\s*""[^""]*""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     internal static string BuildAppUserModelId(Guid vmId, string appId)
     {
         string hash = ComputeAppHash(vmId, appId);
         return $"ExHyperV.Guest.{vmId:N}".Substring(0, 27) + "." + hash;
     }
+
+    internal static string BuildConsoleAppUserModelId(Guid vmId) =>
+        $"ExHyperV.Console.{vmId:N}";
 
     internal static string BuildFallbackAppUserModelId(Guid vmId, uint windowId) =>
         $"ExHyperV.Guest.{vmId:N}".Substring(0, 27) + $".W{windowId:X8}";
@@ -55,13 +74,24 @@ internal static unsafe class ConsoleAppShortcutService
         var sb = new StringBuilder();
         sb.Append(LaunchAppArg).Append(' ').Append(VmArg).Append(' ').Append(vmId.ToString("D"));
         sb.Append(' ').Append(AppArg).Append(" \"").Append(appId).Append('"');
-        if (!string.IsNullOrWhiteSpace(displayName))
-        {
-            string cleanName = displayName.Replace("\"", "").Replace('\r', ' ').Replace('\n', ' ').Trim();
-            if (cleanName.Length > 0)
-                sb.Append(' ').Append(NameArg).Append(" \"").Append(cleanName).Append('"');
-        }
+        AppendNameArgument(sb, displayName);
         return sb.ToString();
+    }
+
+    internal static string BuildConsoleLaunchArguments(Guid vmId, string? displayName = null)
+    {
+        var sb = new StringBuilder();
+        sb.Append(LaunchConsoleArg).Append(' ').Append(VmArg).Append(' ').Append(vmId.ToString("D"));
+        AppendNameArgument(sb, displayName);
+        return sb.ToString();
+    }
+
+    private static void AppendNameArgument(StringBuilder sb, string? displayName)
+    {
+        if (string.IsNullOrWhiteSpace(displayName)) return;
+        string cleanName = displayName.Replace("\"", "").Replace('\r', ' ').Replace('\n', ' ').Trim();
+        if (cleanName.Length > 0)
+            sb.Append(' ').Append(NameArg).Append(" \"").Append(cleanName).Append('"');
     }
 
     internal static string? BuildRelaunchCommand(Guid vmId, string appId, string? displayName = null)
@@ -71,12 +101,27 @@ internal static unsafe class ConsoleAppShortcutService
         return $"\"{exe}\" {BuildLaunchArguments(vmId, appId, displayName)}";
     }
 
+    internal static string? BuildConsoleRelaunchCommand(Guid vmId, string? displayName = null)
+    {
+        string? exe = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(exe)) return null;
+        return $"\"{exe}\" {BuildConsoleLaunchArguments(vmId, displayName)}";
+    }
+
     internal static bool TryParseLaunchCommandLine(string commandLine, out AppShortcutLaunchRequest request)
     {
         request = default;
         if (string.IsNullOrWhiteSpace(commandLine)) return false;
         var args = SplitCommandLine(commandLine);
         return TryParseLaunchArguments(args, out request);
+    }
+
+    internal static bool TryParseConsoleLaunchCommandLine(string commandLine, out ConsoleShortcutLaunchRequest request)
+    {
+        request = default;
+        if (string.IsNullOrWhiteSpace(commandLine)) return false;
+        var args = SplitCommandLine(commandLine);
+        return TryParseConsoleLaunchArguments(args, out request);
     }
 
     internal static List<string> SplitCommandLine(string commandLine)
@@ -138,6 +183,30 @@ internal static unsafe class ConsoleAppShortcutService
         return true;
     }
 
+    internal static bool TryParseConsoleLaunchArguments(IReadOnlyList<string> args, out ConsoleShortcutLaunchRequest request)
+    {
+        request = default;
+        if (args.Count == 0) return false;
+        bool hasFlag = false;
+        Guid vmId = Guid.Empty;
+        string? name = null;
+        for (int i = 0; i < args.Count; i++)
+        {
+            string arg = args[i];
+            if (string.Equals(arg, LaunchConsoleArg, StringComparison.OrdinalIgnoreCase))
+                hasFlag = true;
+            else if (string.Equals(arg, LaunchAppArg, StringComparison.OrdinalIgnoreCase))
+                return false;
+            else if (string.Equals(arg, VmArg, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Count)
+                Guid.TryParse(args[++i], out vmId);
+            else if (string.Equals(arg, NameArg, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Count)
+                name = args[++i];
+        }
+        if (!hasFlag || vmId == Guid.Empty) return false;
+        request = new ConsoleShortcutLaunchRequest(vmId, string.IsNullOrWhiteSpace(name) ? null : name.Trim());
+        return true;
+    }
+
     internal static bool IsValidGuestAppId(string id) =>
         id.Length is > 0 and <= 512 &&
         !id.StartsWith('\\') &&
@@ -157,6 +226,81 @@ internal static unsafe class ConsoleAppShortcutService
             BuildRelaunchCommand(vmId, appId, displayName),
             displayName,
             ResolveExistingOrFallbackIconFile(vmId, appId));
+
+    internal static RailAppIdentity BuildConsoleIdentity(
+        Guid vmId,
+        string? vmName,
+        string? osIconName,
+        string? iconRootDirectory = null,
+        string? assetsRootDirectory = null) =>
+        new(
+            BuildConsoleAppUserModelId(vmId),
+            BuildConsoleRelaunchCommand(vmId, vmName),
+            string.IsNullOrWhiteSpace(vmName) ? null : vmName.Trim(),
+            EnsureOsIconFile(osIconName, iconRootDirectory, assetsRootDirectory));
+
+    internal static string EnsureOsIconFile(
+        string? osIconName,
+        string? iconRootDirectory = null,
+        string? assetsRootDirectory = null)
+    {
+        string normalized = NormalizeOsIconName(osIconName);
+        string baseDir = string.IsNullOrWhiteSpace(assetsRootDirectory) ? AppContext.BaseDirectory : assetsRootDirectory;
+        string osDir = Path.Combine(baseDir, "Assets", "OperatingSystems");
+        string svgPath = Path.Combine(osDir, normalized + ".svg");
+        if (!File.Exists(svgPath))
+        {
+            normalized = "Windows";
+            svgPath = Path.Combine(osDir, "Windows.svg");
+        }
+        if (!File.Exists(svgPath))
+            return ResolveFallbackAppIconFile(baseDir);
+
+        string cachePath = GetCachedOsIconPath(normalized, iconRootDirectory);
+        try
+        {
+            var svgInfo = new FileInfo(svgPath);
+            if (File.Exists(cachePath))
+            {
+                var cacheInfo = new FileInfo(cachePath);
+                if (cacheInfo.Length > 22 && cacheInfo.LastWriteTimeUtc >= svgInfo.LastWriteTimeUtc)
+                    return cachePath;
+            }
+
+            if (TryRasterizeSvgToPng(svgPath, OsIconRasterSize, out byte[] pngBytes) &&
+                TryBuildIcoFromPng(pngBytes, out byte[] icoBytes))
+            {
+                string? dir = Path.GetDirectoryName(cachePath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                string tempPath = cachePath + "." + Environment.ProcessId + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
+                try
+                {
+                    File.WriteAllBytes(tempPath, icoBytes);
+                    File.Move(tempPath, cachePath, overwrite: true);
+                }
+                finally
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        try { File.Delete(tempPath); } catch { }
+                    }
+                }
+                return cachePath;
+            }
+        }
+        catch
+        {
+            if (File.Exists(cachePath)) return cachePath;
+        }
+        return ResolveFallbackAppIconFile(baseDir);
+    }
+
+    internal static string ResolveFallbackAppIconFile(string? assetsRootDirectory = null)
+    {
+        string baseDir = string.IsNullOrWhiteSpace(assetsRootDirectory) ? AppContext.BaseDirectory : assetsRootDirectory;
+        string appIcon = Path.Combine(baseDir, "Assets", "AppIcon.ico");
+        return File.Exists(appIcon) ? appIcon : (Environment.ProcessPath ?? "");
+    }
 
     internal static string EnsureIconFile(Guid vmId, ConsoleGuestApp app, string? iconRootDirectory = null)
     {
@@ -290,11 +434,21 @@ internal static unsafe class ConsoleAppShortcutService
         return $"{safeApp} ({safeVm})";
     }
 
+    internal static string BuildDefaultConsoleShortcutName(string vmName) =>
+        SanitizeFileName(vmName, fallback: "VM");
+
     internal static string CreateDesktopShortcut(Guid vmId, string vmName, ConsoleGuestApp app)
     {
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         string path = Path.Combine(desktop, BuildDefaultShortcutName(app.Name, vmName) + ".lnk");
         return CreateShortcut(path, vmId, vmName, app);
+    }
+
+    internal static string CreateConsoleDesktopShortcut(Guid vmId, string vmName, string? osIconName)
+    {
+        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        string path = Path.Combine(desktop, BuildDefaultConsoleShortcutName(vmName) + ".lnk");
+        return CreateConsoleShortcut(path, vmId, vmName, osIconName);
     }
 
     internal static Task<string?> PickShortcutSavePathAsync(nint ownerHwnd, string defaultAppName, string filterLabel)
@@ -354,6 +508,35 @@ internal static unsafe class ConsoleAppShortcutService
         string arguments = BuildLaunchArguments(vmId, app.Id, app.Name);
         string aumid = BuildAppUserModelId(vmId, app.Id);
         string description = string.IsNullOrWhiteSpace(vmName) ? app.Name : $"{app.Name} ({vmName})";
+        return WriteShellLink(shortcutPath, targetExe, arguments, description, iconPath, aumid);
+    }
+
+    internal static string CreateConsoleShortcut(
+        string shortcutPath,
+        Guid vmId,
+        string vmName,
+        string? osIconName,
+        string? iconRootDirectory = null,
+        string? assetsRootDirectory = null,
+        string? targetExePath = null)
+    {
+        string targetExe = targetExePath ?? Environment.ProcessPath
+            ?? throw new InvalidOperationException("Cannot resolve executable path.");
+        string iconPath = EnsureOsIconFile(osIconName, iconRootDirectory, assetsRootDirectory);
+        string arguments = BuildConsoleLaunchArguments(vmId, vmName);
+        string aumid = BuildConsoleAppUserModelId(vmId);
+        string description = string.IsNullOrWhiteSpace(vmName) ? vmId.ToString("D") : vmName.Trim();
+        return WriteShellLink(shortcutPath, targetExe, arguments, description, iconPath, aumid);
+    }
+
+    private static string WriteShellLink(
+        string shortcutPath,
+        string targetExe,
+        string arguments,
+        string description,
+        string iconPath,
+        string aumid)
+    {
         string? dir = Path.GetDirectoryName(shortcutPath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
@@ -402,14 +585,307 @@ internal static unsafe class ConsoleAppShortcutService
         }
     }
 
-    internal static string SanitizeFileName(string name)
+    internal static string SanitizeFileName(string name, string fallback = "App")
     {
         var invalid = Path.GetInvalidFileNameChars();
         var sb = new StringBuilder(name.Length);
         foreach (char c in name.Trim())
             sb.Append(Array.IndexOf(invalid, c) >= 0 ? '_' : c);
         string cleaned = sb.ToString().Trim(' ', '.');
-        return cleaned.Length == 0 ? "App" : cleaned;
+        return cleaned.Length == 0 ? fallback : cleaned;
+    }
+
+    private static string NormalizeOsIconName(string? osIconName)
+    {
+        if (string.IsNullOrWhiteSpace(osIconName)) return "Windows";
+        string cleaned = SanitizeFileName(osIconName, fallback: "Windows");
+        return cleaned.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? cleaned[..^4] : cleaned;
+    }
+
+    private static string GetCachedOsIconPath(string osIconName, string? iconRootDirectory = null)
+    {
+        string root = string.IsNullOrWhiteSpace(iconRootDirectory)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExHyperV", "OsIcons")
+            : iconRootDirectory;
+        return Path.Combine(root, osIconName + ".ico");
+    }
+
+    internal static bool TryRasterizeSvgToPng(string svgPath, int size, out byte[] png)
+    {
+        png = [];
+        if (size is <= 0 or > 256 || !File.Exists(svgPath)) return false;
+
+        string svgText = File.ReadAllText(svgPath, Encoding.UTF8);
+        string normalizedSvg = NormalizeSvgViewport(svgText, size);
+        byte[] svgBytes = Encoding.UTF8.GetBytes(normalizedSvg);
+        if (svgBytes.Length == 0) return false;
+
+        lock (SvgRasterLock)
+        {
+            nint d3dDevice = 0;
+            nint d3dContext = 0;
+            nint dxgiDevice = 0;
+            nint d2dDevice = 0;
+            nint d2dContext = 0;
+            nint dc5 = 0;
+            nint targetBitmap = 0;
+            nint stagingBitmap = 0;
+            nint stream = 0;
+            nint svgDoc = 0;
+            try
+            {
+                const uint D3dDriverTypeWarp = 5;
+                const uint D3d11CreateDeviceBgraSupport = 0x20;
+                const uint D3d11SdkVersion = 7;
+                int hr = D3D11CreateDevice(
+                    0, D3dDriverTypeWarp, 0, D3d11CreateDeviceBgraSupport,
+                    0, 0, D3d11SdkVersion, out d3dDevice, out _, out d3dContext);
+                if (hr < 0 || d3dDevice == 0) return false;
+
+                Guid iidDxgi = IidDxgiDevice;
+                nint* d3dVtbl = *(nint**)d3dDevice;
+                hr = ((delegate* unmanaged[Stdcall]<nint, Guid*, nint*, int>)d3dVtbl[0])(d3dDevice, &iidDxgi, &dxgiDevice);
+                if (hr < 0 || dxgiDevice == 0) return false;
+
+                var creationProps = new D2D1CreationProperties
+                {
+                    ThreadingMode = 0, // D2D1_THREADING_MODE_SINGLE_THREADED
+                    DebugLevel = 0,    // D2D1_DEBUG_LEVEL_NONE
+                    Options = 0        // D2D1_DEVICE_CONTEXT_OPTIONS_NONE
+                };
+                hr = D2D1CreateDevice(dxgiDevice, ref creationProps, out d2dDevice);
+                if (hr < 0 || d2dDevice == 0) return false;
+
+                nint* devVtbl = *(nint**)d2dDevice;
+                hr = ((delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)devVtbl[4])(d2dDevice, 0, &d2dContext);
+                if (hr < 0 || d2dContext == 0) return false;
+
+                Guid iidDc5 = IidD2D1DeviceContext5;
+                nint* ctxVtbl = *(nint**)d2dContext;
+                hr = ((delegate* unmanaged[Stdcall]<nint, Guid*, nint*, int>)ctxVtbl[0])(d2dContext, &iidDc5, &dc5);
+                if (hr < 0 || dc5 == 0) return false;
+
+                var pixelFormat = new D2D1PixelFormat
+                {
+                    Format = 87,    // DXGI_FORMAT_B8G8R8A8_UNORM
+                    AlphaMode = 1   // D2D1_ALPHA_MODE_PREMULTIPLIED
+                };
+                var targetProps = new D2D1BitmapProperties1
+                {
+                    PixelFormat = pixelFormat,
+                    DpiX = 96f,
+                    DpiY = 96f,
+                    BitmapOptions = 0x00000001u, // D2D1_BITMAP_OPTIONS_TARGET
+                    ColorContext = 0
+                };
+                var stagingProps = new D2D1BitmapProperties1
+                {
+                    PixelFormat = pixelFormat,
+                    DpiX = 96f,
+                    DpiY = 96f,
+                    BitmapOptions = 0x00000002u | 0x00000004u, // CANNOT_DRAW | CPU_READ
+                    ColorContext = 0
+                };
+
+                nint* dc5Vtbl = *(nint**)dc5;
+                var bitmapSize = new D2D1SizeU { Width = (uint)size, Height = (uint)size };
+                hr = ((delegate* unmanaged[Stdcall]<nint, D2D1SizeU, nint, uint, D2D1BitmapProperties1*, nint*, int>)dc5Vtbl[57])(
+                    dc5, bitmapSize, 0, 0, &targetProps, &targetBitmap);
+                if (hr < 0 || targetBitmap == 0) return false;
+
+                hr = ((delegate* unmanaged[Stdcall]<nint, D2D1SizeU, nint, uint, D2D1BitmapProperties1*, nint*, int>)dc5Vtbl[57])(
+                    dc5, bitmapSize, 0, 0, &stagingProps, &stagingBitmap);
+                if (hr < 0 || stagingBitmap == 0) return false;
+
+                fixed (byte* pSvg = svgBytes)
+                    stream = SHCreateMemStream(pSvg, (uint)svgBytes.Length);
+                if (stream == 0) return false;
+
+                var viewport = new D2D1SizeF { Width = size, Height = size };
+                hr = ((delegate* unmanaged[Stdcall]<nint, nint, D2D1SizeF, nint*, int>)dc5Vtbl[115])(
+                    dc5, stream, viewport, &svgDoc);
+                if (hr < 0 || svgDoc == 0) return false;
+
+                ((delegate* unmanaged[Stdcall]<nint, nint, void>)dc5Vtbl[74])(dc5, targetBitmap); // SetTarget
+                ((delegate* unmanaged[Stdcall]<nint, void>)dc5Vtbl[48])(dc5); // BeginDraw
+                var clearColor = new D2D1ColorF();
+                ((delegate* unmanaged[Stdcall]<nint, D2D1ColorF*, void>)dc5Vtbl[47])(dc5, &clearColor); // Clear
+                ((delegate* unmanaged[Stdcall]<nint, nint, void>)dc5Vtbl[116])(dc5, svgDoc); // DrawSvgDocument
+                ulong tag1 = 0, tag2 = 0;
+                hr = ((delegate* unmanaged[Stdcall]<nint, ulong*, ulong*, int>)dc5Vtbl[49])(dc5, &tag1, &tag2); // EndDraw
+                ((delegate* unmanaged[Stdcall]<nint, nint, void>)dc5Vtbl[74])(dc5, 0); // Clear target
+                if (hr < 0) return false;
+
+                nint* stagingVtbl = *(nint**)stagingBitmap;
+                hr = ((delegate* unmanaged[Stdcall]<nint, nint, nint, nint, int>)stagingVtbl[8])(stagingBitmap, 0, targetBitmap, 0); // CopyFromBitmap
+                if (hr < 0) return false;
+
+                D2D1MappedRect mapped = default;
+                hr = ((delegate* unmanaged[Stdcall]<nint, uint, D2D1MappedRect*, int>)stagingVtbl[14])(stagingBitmap, 1u, &mapped); // Map(READ)
+                if (hr < 0 || mapped.Bits == 0) return false;
+
+                byte[] rgba = new byte[size * size * 4];
+                try
+                {
+                    for (int y = 0; y < size; y++)
+                    {
+                        byte* srcRow = (byte*)mapped.Bits + (nuint)(y * mapped.Pitch);
+                        int dstRow = y * size * 4;
+                        for (int x = 0; x < size; x++)
+                        {
+                            byte b = srcRow[x * 4 + 0];
+                            byte g = srcRow[x * 4 + 1];
+                            byte r = srcRow[x * 4 + 2];
+                            byte a = srcRow[x * 4 + 3];
+                            int dst = dstRow + x * 4;
+                            if (a == 0)
+                            {
+                                rgba[dst + 0] = 0;
+                                rgba[dst + 1] = 0;
+                                rgba[dst + 2] = 0;
+                                rgba[dst + 3] = 0;
+                            }
+                            else if (a == 255)
+                            {
+                                rgba[dst + 0] = r;
+                                rgba[dst + 1] = g;
+                                rgba[dst + 2] = b;
+                                rgba[dst + 3] = 255;
+                            }
+                            else
+                            {
+                                rgba[dst + 0] = (byte)Math.Min(255, (r * 255 + a / 2) / a);
+                                rgba[dst + 1] = (byte)Math.Min(255, (g * 255 + a / 2) / a);
+                                rgba[dst + 2] = (byte)Math.Min(255, (b * 255 + a / 2) / a);
+                                rgba[dst + 3] = a;
+                            }
+                        }
+                    }
+                }
+                finally
+                {
+                    _ = ((delegate* unmanaged[Stdcall]<nint, int>)stagingVtbl[15])(stagingBitmap); // Unmap
+                }
+
+                png = EncodeRgbaPng(rgba, size, size);
+                return png.Length >= 33;
+            }
+            finally
+            {
+                if (svgDoc != 0) Marshal.Release(svgDoc);
+                if (stream != 0) Marshal.Release(stream);
+                if (stagingBitmap != 0) Marshal.Release(stagingBitmap);
+                if (targetBitmap != 0) Marshal.Release(targetBitmap);
+                if (dc5 != 0) Marshal.Release(dc5);
+                if (d2dContext != 0) Marshal.Release(d2dContext);
+                if (d2dDevice != 0) Marshal.Release(d2dDevice);
+                if (dxgiDevice != 0) Marshal.Release(dxgiDevice);
+                if (d3dContext != 0) Marshal.Release(d3dContext);
+                if (d3dDevice != 0) Marshal.Release(d3dDevice);
+            }
+        }
+    }
+
+    private static string NormalizeSvgViewport(string svgText, int size)
+    {
+        return SvgOpenTagRegex.Replace(svgText, match =>
+        {
+            string tag = match.Value;
+            string? widthVal = SvgWidthAttrRegex.Match(tag) is { Success: true } wm ? wm.Groups[1].Value : null;
+            string? heightVal = SvgHeightAttrRegex.Match(tag) is { Success: true } hm ? hm.Groups[1].Value : null;
+
+            bool hasViewBox = SvgViewBoxAttrRegex.IsMatch(tag);
+            string sizeStr = size.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+            if (SvgWidthAttrRegex.IsMatch(tag))
+                tag = SvgWidthAttrRegex.Replace(tag, $"width=\"{sizeStr}\"", 1);
+            else
+                tag = tag.Insert(tag.Length - 1, $" width=\"{sizeStr}\"");
+
+            if (SvgHeightAttrRegex.IsMatch(tag))
+                tag = SvgHeightAttrRegex.Replace(tag, $"height=\"{sizeStr}\"", 1);
+            else
+                tag = tag.Insert(tag.Length - 1, $" height=\"{sizeStr}\"");
+
+            if (!hasViewBox && !string.IsNullOrWhiteSpace(widthVal) && !string.IsNullOrWhiteSpace(heightVal))
+                tag = tag.Insert(tag.Length - 1, $" viewBox=\"0 0 {widthVal} {heightVal}\"");
+
+            if (!SvgPreserveAspectAttrRegex.IsMatch(tag))
+                tag = tag.Insert(tag.Length - 1, " preserveAspectRatio=\"xMidYMid meet\"");
+
+            return tag;
+        }, 1);
+    }
+
+    private static byte[] EncodeRgbaPng(byte[] rgba, int width, int height)
+    {
+        using var output = new MemoryStream(width * height);
+        output.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+
+        byte[] ihdr = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(0, 4), width);
+        BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(4, 4), height);
+        ihdr[8] = 8; // bit depth
+        ihdr[9] = 6; // RGBA
+        ihdr[10] = 0; // deflate
+        ihdr[11] = 0; // adaptive filtering
+        ihdr[12] = 0; // non-interlaced
+        WritePngChunk(output, "IHDR"u8, ihdr);
+
+        byte[] idat;
+        using (var compressed = new MemoryStream())
+        {
+            using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
+            {
+                int rowBytes = width * 4;
+                for (int y = 0; y < height; y++)
+                {
+                    zlib.WriteByte(0); // filter type None
+                    zlib.Write(rgba, y * rowBytes, rowBytes);
+                }
+            }
+            idat = compressed.ToArray();
+        }
+        WritePngChunk(output, "IDAT"u8, idat);
+        WritePngChunk(output, "IEND"u8, ReadOnlySpan<byte>.Empty);
+        return output.ToArray();
+    }
+
+    private static void WritePngChunk(Stream stream, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
+    {
+        Span<byte> lenBuf = stackalloc byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(lenBuf, data.Length);
+        stream.Write(lenBuf);
+        stream.Write(type);
+        if (!data.IsEmpty) stream.Write(data);
+
+        uint crc = 0xFFFFFFFFu;
+        crc = UpdateCrc32(crc, type);
+        crc = UpdateCrc32(crc, data);
+        crc ^= 0xFFFFFFFFu;
+        Span<byte> crcBuf = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(crcBuf, crc);
+        stream.Write(crcBuf);
+    }
+
+    private static uint[] BuildCrc32Table()
+    {
+        var table = new uint[256];
+        for (uint n = 0; n < 256; n++)
+        {
+            uint c = n;
+            for (int k = 0; k < 8; k++)
+                c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            table[n] = c;
+        }
+        return table;
+    }
+
+    private static uint UpdateCrc32(uint crc, ReadOnlySpan<byte> data)
+    {
+        foreach (byte b in data)
+            crc = Crc32Table[(crc ^ b) & 0xFF] ^ (crc >> 8);
+        return crc;
     }
 
     private static string GetCachedIconPath(Guid vmId, string appId, string? iconRootDirectory = null)
@@ -499,6 +975,58 @@ internal static unsafe class ConsoleAppShortcutService
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct D2D1CreationProperties
+    {
+        public uint ThreadingMode;
+        public uint DebugLevel;
+        public uint Options;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct D2D1PixelFormat
+    {
+        public uint Format;
+        public uint AlphaMode;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct D2D1BitmapProperties1
+    {
+        public D2D1PixelFormat PixelFormat;
+        public float DpiX;
+        public float DpiY;
+        public uint BitmapOptions;
+        public nint ColorContext;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct D2D1SizeU
+    {
+        public uint Width;
+        public uint Height;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct D2D1SizeF
+    {
+        public float Width;
+        public float Height;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct D2D1ColorF
+    {
+        public float R, G, B, A;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct D2D1MappedRect
+    {
+        public uint Pitch;
+        public nint Bits;
+    }
+
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("shell32.dll", ExactSpelling = true)]
     private static extern int SHGetPropertyStoreForWindow(nint hwnd, ref Guid riid, out nint ppv);
 
@@ -511,4 +1039,26 @@ internal static unsafe class ConsoleAppShortcutService
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("comdlg32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetSaveFileNameW(ref OpenFileNameW ofn);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("d3d11.dll", ExactSpelling = true)]
+    private static extern int D3D11CreateDevice(
+        nint pAdapter,
+        uint driverType,
+        nint software,
+        uint flags,
+        nint pFeatureLevels,
+        uint featureLevels,
+        uint sdkVersion,
+        out nint ppDevice,
+        out uint pFeatureLevel,
+        out nint ppImmediateContext);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("d2d1.dll", ExactSpelling = true)]
+    private static extern int D2D1CreateDevice(
+        nint dxgiDevice,
+        ref D2D1CreationProperties creationProperties,
+        out nint d2dDevice);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("shlwapi.dll", ExactSpelling = true)]
+    private static extern nint SHCreateMemStream(byte* pInit, uint cbInit);
 }
