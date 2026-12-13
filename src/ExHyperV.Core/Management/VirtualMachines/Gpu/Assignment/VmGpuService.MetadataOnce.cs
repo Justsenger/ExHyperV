@@ -346,6 +346,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.ServiceProcess;
 using System.Text;
 using System.Threading;
@@ -704,7 +706,8 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
                 int gs = getSet(hSession, hBase, NVDRS_OGL_DX_PRESENT_ID, ref existing);
                 if (gs == 0 && existing.isCurrentPredefined == 0)
                 {
-                    // 已有用户显式配置，不覆盖。
+                    // 已有用户显式配置，不覆盖，但仍确保 Drs 目录与文件对非提权进程可读可锁。
+                    EnsureDrsDirectoryPermissions();
                     return true;
                 }
                 if (gs != NVAPI_SETTING_NOT_FOUND && gs != 0)
@@ -721,6 +724,7 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
                 Array.Copy(BitConverter.GetBytes(NVDRS_PRESENT_PREFER_NATIVE), updated.currentUnion, 4);
                 if (setSet(hSession, hBase, ref updated) == 0 && save(hSession) == 0)
                 {
+                    EnsureDrsDirectoryPermissions();
                     return true;
                 }
                 writeFailures++;
@@ -739,6 +743,74 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
         {
             FreeLibrary(hMod);
         }
+    }
+
+    private static void EnsureDrsDirectoryPermissions()
+    {
+        try
+        {
+            string basePath = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+            if (string.IsNullOrEmpty(basePath))
+                basePath = @""C:\ProgramData"";
+            try
+            {
+                using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                using (RegistryKey drsKey = hklm.OpenSubKey(@""SOFTWARE\NVIDIA Corporation\Global\DrsPath"", false))
+                {
+                    string configured = drsKey != null ? drsKey.GetValue(""NVDRS_PATH"") as string : null;
+                    if (!string.IsNullOrWhiteSpace(configured))
+                        basePath = configured.Trim();
+                }
+            }
+            catch { }
+
+            string drsDir = Path.Combine(basePath, @""NVIDIA Corporation\Drs"");
+            if (!Directory.Exists(drsDir))
+                return;
+            if ((File.GetAttributes(drsDir) & FileAttributes.ReparsePoint) != 0)
+                return;
+
+            SecurityIdentifier[] sids = new SecurityIdentifier[]
+            {
+                new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
+                new SecurityIdentifier(""S-1-15-2-1"")
+            };
+
+            DirectoryInfo dirInfo = new DirectoryInfo(drsDir);
+            DirectorySecurity dirAcl = dirInfo.GetAccessControl(AccessControlSections.Access);
+            for (int i = 0; i < sids.Length; i++)
+            {
+                dirAcl.AddAccessRule(new FileSystemAccessRule(
+                    sids[i],
+                    FileSystemRights.Modify,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                    PropagationFlags.None,
+                    AccessControlType.Allow));
+            }
+            dirInfo.SetAccessControl(dirAcl);
+
+            string[] files = Directory.GetFiles(drsDir);
+            for (int f = 0; f < files.Length; f++)
+            {
+                try
+                {
+                    if ((File.GetAttributes(files[f]) & FileAttributes.ReparsePoint) != 0)
+                        continue;
+                    FileInfo fi = new FileInfo(files[f]);
+                    FileSecurity fileAcl = fi.GetAccessControl(AccessControlSections.Access);
+                    for (int i = 0; i < sids.Length; i++)
+                    {
+                        fileAcl.AddAccessRule(new FileSystemAccessRule(
+                            sids[i],
+                            FileSystemRights.Modify,
+                            AccessControlType.Allow));
+                    }
+                    fi.SetAccessControl(fileAcl);
+                }
+                catch { }
+            }
+        }
+        catch { }
     }
 
     private static ResolvedTarget TryResolveTarget(SpecEntry spec)

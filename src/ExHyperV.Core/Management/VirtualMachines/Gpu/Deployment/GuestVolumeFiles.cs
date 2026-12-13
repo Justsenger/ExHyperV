@@ -43,6 +43,7 @@ internal sealed class GuestVolumeFiles : IDisposable
         var paths = accessPaths.ToArray();
         if (!paths.Contains($"{assignedLetter}:\\", StringComparer.OrdinalIgnoreCase))
             throw new GuestVolumeBoundaryException(SR.Gpu_TemporaryDrivePartitionMismatch);
+        // MSFT_Partition.AccessPaths can repeat the same volume GUID on a mounted VHDX.
         var roots = paths.Where(p => p.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase)
             && p.EndsWith(@"}\", StringComparison.Ordinal) && Guid.TryParseExact(p[11..^2], "D", out _))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();

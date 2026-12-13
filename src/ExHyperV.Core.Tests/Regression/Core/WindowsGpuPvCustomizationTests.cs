@@ -4,6 +4,7 @@ using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using ExHyperV.Services;
@@ -4513,7 +4514,7 @@ public sealed class WindowsGpuPvCustomizationTests
         Assert.AreEqual(120, dualGpuNI.TargetRefreshRateHz);
 
         // 3b) Pre-24H2 Windows (Win10 19045 & Win11 21H2-23H2 22000/22631 < 26100) exclusion -> Tier 2.
-        foreach (int pre24H2Build in new[] { 19045, 22000, 22631 })
+        foreach (int pre24H2Build in new[] { 19045, 22000, 22621, 22631 })
         {
             var pre24H2Rec = GpuWindowsPlanMergerAndExecutor.RecommendEnhancedSessionPolicy(
                 new GpuWindowsPlanMergerAndExecutor.EnhancedSessionRecommendationInput(
@@ -4864,6 +4865,64 @@ public sealed class WindowsGpuPvCustomizationTests
         finally
         {
             Registry.CurrentUser.DeleteSubKeyTree(scratch, false);
+            Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void NvidiaDrsDirectoryPermissions_GrantsInheritableModifyToUsersAndAppPackages()
+    {
+        string tempRoot = CreateTempDirectory();
+        try
+        {
+            string drsDir = Path.Combine(tempRoot, "ProgramData", "NVIDIA Corporation", "Drs");
+            Directory.CreateDirectory(drsDir);
+            string lockFile = Path.Combine(drsDir, "nvdrswr.lk");
+            File.WriteAllBytes(lockFile, Array.Empty<byte>());
+
+            // Simulate SYSTEM-created file with read-only Users access (reproducing non-elevated nvoglv64 ACCESS_DENIED).
+            var usersSid = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
+            var appPkgSid = new SecurityIdentifier("S-1-15-2-1");
+            var adminsSid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+            var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+            var lockedAcl = new FileSecurity();
+            lockedAcl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            lockedAcl.AddAccessRule(new FileSystemAccessRule(adminsSid, FileSystemRights.FullControl, AccessControlType.Allow));
+            lockedAcl.AddAccessRule(new FileSystemAccessRule(systemSid, FileSystemRights.FullControl, AccessControlType.Allow));
+            lockedAcl.AddAccessRule(new FileSystemAccessRule(usersSid, FileSystemRights.ReadAndExecute, AccessControlType.Allow));
+            new FileInfo(lockFile).SetAccessControl(lockedAcl);
+
+            using var volume = new GuestVolumeFiles(tempRoot);
+            VmGpuService.EnsureNvidiaDrsDirectoryPermissions(volume, drsDir);
+
+            DirectorySecurity dirAcl = new DirectoryInfo(drsDir).GetAccessControl(AccessControlSections.Access);
+            FileSecurity fileAcl = new FileInfo(lockFile).GetAccessControl(AccessControlSections.Access);
+
+            foreach (SecurityIdentifier sid in new[] { usersSid, appPkgSid })
+            {
+                bool dirHasModify = dirAcl.GetAccessRules(true, true, typeof(SecurityIdentifier))
+                    .OfType<FileSystemAccessRule>()
+                    .Any(r => r.AccessControlType == AccessControlType.Allow &&
+                              sid.Equals(r.IdentityReference) &&
+                              (r.FileSystemRights & FileSystemRights.Modify) == FileSystemRights.Modify &&
+                              (r.InheritanceFlags & (InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit)) ==
+                              (InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit));
+                Assert.IsTrue(dirHasModify, $"DRS directory must grant inheritable Modify to {sid}.");
+
+                bool fileHasModify = fileAcl.GetAccessRules(true, true, typeof(SecurityIdentifier))
+                    .OfType<FileSystemAccessRule>()
+                    .Any(r => r.AccessControlType == AccessControlType.Allow &&
+                              sid.Equals(r.IdentityReference) &&
+                              (r.FileSystemRights & FileSystemRights.Modify) == FileSystemRights.Modify);
+                Assert.IsTrue(fileHasModify, $"Existing DRS lock/db file must grant Modify to {sid}.");
+            }
+
+            // Ensure ExHyperVVgpuMetaOnce service still compiles cleanly with online Drs ACL self-healing.
+            byte[] svcBinary = VmGpuService.CompileVgpuMetaOnceServiceBinary();
+            Assert.IsGreaterThan(0, svcBinary.Length);
+        }
+        finally
+        {
             Directory.Delete(tempRoot, recursive: true);
         }
     }

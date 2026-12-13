@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 2c1b85b1c796f33278c08aa099fd62f3442db8080941e4e538b8be7b1629b29f -->
+<!-- source-sha256: 5b1cfa230daad610fa557021d90a61849d7693d4944c2d38eae5f3dc82c5a100 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -40240,7 +40240,7 @@ PassthroughDisk = 1
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public static async Task<ApiResponse> ExecuteControlActionAsync(Guid vmId, VmPowerAction action) `](#api-820886e49b7ca692) | 使用虚拟机 GUID 和电源动作枚举执行电源操作。 |
+| [` public static Task<ApiResponse> ExecuteControlActionAsync(Guid vmId, VmPowerAction action) `](#api-820886e49b7ca692) | 使用虚拟机 GUID 和电源动作枚举执行电源操作。 |
 | [` public static Task<ApiResponse> ExecuteControlActionAsync(Guid vmId, string action) `](#api-fcc28063736ec953) | 按稳定身份执行指定名称的电源动作。 |
 | [` public static async Task<ApiResponse> ExecuteControlActionAsync(string vmName, VmPowerAction action) `](#api-2347873620c306f7) | 按唯一显示名称定位虚拟机并执行类型化电源动作。 |
 | [` public static Task<ApiResponse> ExecuteControlActionAsync(string vmName, string action) `](#api-e76167868dc4f2a0) | 按唯一显示名称定位虚拟机并执行指定电源动作。 |
@@ -40265,7 +40265,7 @@ public static partial class VmPowerService
 ##### 执行电源操作（按 ID）（方法）
 
 ```csharp
-public static async Task<ApiResponse> ExecuteControlActionAsync(Guid vmId, VmPowerAction action);
+public static Task<ApiResponse> ExecuteControlActionAsync(Guid vmId, VmPowerAction action);
 ```
 
 功能归属：管理层面 / 虚拟机 / 电源。

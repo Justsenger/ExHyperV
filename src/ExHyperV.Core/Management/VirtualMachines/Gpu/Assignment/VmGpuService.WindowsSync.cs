@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using ExHyperV.Models;
 using ExHyperV.Tools;
 using Microsoft.Win32;
@@ -24,6 +26,96 @@ namespace ExHyperV.Services
 
         private sealed class WindowsSyncCleanupException(string message, Exception? inner = null)
             : IOException(message, inner);
+
+        private static readonly SecurityIdentifier BuiltinUsersSid =
+            new(WellKnownSidType.BuiltinUsersSid, null);
+
+        private static readonly SecurityIdentifier AllApplicationPackagesSid =
+            new("S-1-15-2-1");
+
+        /// <summary>
+        /// 为来宾 <c>ProgramData\NVIDIA Corporation\Drs</c> 目录及已有 DRS 数据库/锁文件授予
+        /// <c>BUILTIN\Users</c> 与 <c>ALL APPLICATION PACKAGES</c> 的可继承 Modify 权限，
+        /// 避免非提权桌面应用（如 Blender）在 <c>nvoglv64.dll</c> 打开 <c>nvdrswr.lk</c>/<c>nvdrssel.bin</c>
+        /// 时触发 <c>ACCESS_DENIED</c> 并静默退回默认 Auto（DXGI Layered Swapchain），导致全局
+        /// <c>0x20D690F8 = 1 (Prefer native)</c> 失效。
+        /// </summary>
+        internal static void EnsureNvidiaDrsDirectoryPermissions(GuestVolumeFiles volume, string guestDrsDir)
+        {
+            using (volume.PinDirectory(guestDrsDir, create: true))
+            {
+                var dirInfo = new DirectoryInfo(guestDrsDir);
+                DirectorySecurity dirAcl = dirInfo.GetAccessControl(AccessControlSections.Access);
+                bool dirChanged = false;
+                foreach (SecurityIdentifier sid in new[] { BuiltinUsersSid, AllApplicationPackagesSid })
+                {
+                    if (!HasAllowRights(dirAcl, sid, FileSystemRights.Modify,
+                            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit))
+                    {
+                        dirAcl.AddAccessRule(new FileSystemAccessRule(
+                            sid,
+                            FileSystemRights.Modify,
+                            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                            PropagationFlags.None,
+                            AccessControlType.Allow));
+                        dirChanged = true;
+                    }
+                }
+                if (dirChanged)
+                    dirInfo.SetAccessControl(dirAcl);
+
+                foreach (string filePath in Directory.EnumerateFiles(guestDrsDir))
+                {
+                    FileAttributes attr = File.GetAttributes(filePath);
+                    if ((attr & FileAttributes.ReparsePoint) != 0)
+                        continue;
+
+                    using (volume.PinFile(filePath, allowWrites: true))
+                    {
+                        var fileInfo = new FileInfo(filePath);
+                        FileSecurity fileAcl = fileInfo.GetAccessControl(AccessControlSections.Access);
+                        bool fileChanged = false;
+                        foreach (SecurityIdentifier sid in new[] { BuiltinUsersSid, AllApplicationPackagesSid })
+                        {
+                            if (!HasAllowRights(fileAcl, sid, FileSystemRights.Modify, InheritanceFlags.None))
+                            {
+                                fileAcl.AddAccessRule(new FileSystemAccessRule(
+                                    sid,
+                                    FileSystemRights.Modify,
+                                    AccessControlType.Allow));
+                                fileChanged = true;
+                            }
+                        }
+                        if (fileChanged)
+                            fileInfo.SetAccessControl(fileAcl);
+                    }
+                }
+            }
+        }
+
+        private static bool HasAllowRights(
+            FileSystemSecurity security,
+            SecurityIdentifier sid,
+            FileSystemRights requiredRights,
+            InheritanceFlags requiredInheritance)
+        {
+            foreach (FileSystemAccessRule rule in security.GetAccessRules(
+                includeExplicit: true,
+                includeInherited: true,
+                targetType: typeof(SecurityIdentifier)).OfType<FileSystemAccessRule>())
+            {
+                if (rule.AccessControlType != AccessControlType.Allow)
+                    continue;
+                if (!sid.Equals(rule.IdentityReference))
+                    continue;
+                if ((rule.FileSystemRights & requiredRights) != requiredRights)
+                    continue;
+                if ((rule.InheritanceFlags & requiredInheritance) != requiredInheritance)
+                    continue;
+                return true;
+            }
+            return false;
+        }
 
         private static GpuRegistryApplyOutcome ApplyOptionalRegistryEnhancement(
             WindowsSyncContext context,
@@ -429,6 +521,7 @@ namespace ExHyperV.Services
                             string guestDrsDir = Path.Combine(guestRoot, "ProgramData", "NVIDIA Corporation", "Drs");
                             using (volume.PinDirectory(guestDrsDir, create: true))
                             {
+                                EnsureNvidiaDrsDirectoryPermissions(volume, guestDrsDir);
                                 drsDirectoryPreparedInGuest = true;
                             }
                         }

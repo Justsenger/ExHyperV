@@ -3,7 +3,7 @@
   "version": "2.0.0-Alpha",
   "source": {
     "revision": null,
-    "contentSha256": "2c1b85b1c796f33278c08aa099fd62f3442db8080941e4e538b8be7b1629b29f"
+    "contentSha256": "5b1cfa230daad610fa557021d90a61849d7693d4944c2d38eae5f3dc82c5a100"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -110841,7 +110841,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.WindowsSync.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 95,
+          "order": 187,
           "signature": "public async Task\u003CApiResponse\u003E SyncWindowsDriversAsync(Guid vmId, string gpuInstancePath, string gpuManu, DiskPartitionInfo selectedPartition, Action\u003Cstring\u003E? progressCallback = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; SyncWindowsDriversAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E gpuInstancePath, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E gpuManu, \u003Ca href=\u0022#api-c2f9b2df9da28fb2\u0022\u003EDiskPartitionInfo\u003C/a\u003E selectedPartition, Action\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt;? progressCallback = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -133969,8 +133969,8 @@
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
           "order": 62,
-          "signature": "public static async Task\u003CApiResponse\u003E ExecuteControlActionAsync(Guid vmId, VmPowerAction action);",
-          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; ExecuteControlActionAsync(Guid vmId, \u003Ca href=\u0022#api-c38f561557cd3ed7\u0022\u003EVmPowerAction\u003C/a\u003E action);",
+          "signature": "public static Task\u003CApiResponse\u003E ExecuteControlActionAsync(Guid vmId, VmPowerAction action);",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; ExecuteControlActionAsync(Guid vmId, \u003Ca href=\u0022#api-c38f561557cd3ed7\u0022\u003EVmPowerAction\u003C/a\u003E action);",
           "presentation": {
             "expression": "VmPowerService.ExecuteControlActionAsync",
             "valueType": "Task\u003CApiResponse\u003E",

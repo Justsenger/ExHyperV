@@ -398,7 +398,7 @@ internal static class GpuDriverPromotionBuilder
                     string target = row[0].Trim().TrimStart('@').Replace('/', '\\');
                     string source = row.Length > 1 && !string.IsNullOrWhiteSpace(row[1]) ? row[1].Trim() : target;
                     source = source.TrimStart('@').Replace('/', '\\');
-                    if (!source.Contains('\\') && sourcePaths.TryGetValue(source, out string sourcePrefix))
+                    if (!source.Contains('\\') && sourcePaths.TryGetValue(source, out string? sourcePrefix))
                         source = $"{sourcePrefix}\\{source}";
                     target = Path.GetFileName(target);
                     if (target.Length == 0 || source.Length == 0) continue;
