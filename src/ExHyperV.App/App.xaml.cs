@@ -26,6 +26,7 @@ public partial class App : Microsoft.UI.Xaml.Application
         Environment.SetEnvironmentVariable("MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY", AppContext.BaseDirectory);
         Environment.SetEnvironmentVariable("MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY_PID",
             Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        ConsoleAppShortcutService.InitializeHostProcessAppUserModelId();
     }
 
     private MainWindow? window;

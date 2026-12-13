@@ -49,6 +49,7 @@ public sealed partial class MainWindow : Window
         Navigation.SizeChanged += OnNavigationSizeChanged;
         UpdateNavigationContentInset();
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
+        ConsoleAppShortcutService.ApplyHostWindowTaskbarIdentity(WinRT.Interop.WindowNative.GetWindowHandle(this));
         themeSettings = ThemeSettings.CreateForWindowId(AppWindow.Id);
         themeSettings.Changed += OnSystemThemeChanged;
         var initialSettings = ((App)Application.Current).Appearance.Settings;
@@ -550,6 +551,7 @@ public sealed partial class MainWindow : Window
             await ((App)Application.Current).AppSessions.StopAllAsync();
             closeAfterCleanup = true;
             AppWindow.Closing -= OnClosing;
+            ConsoleAppShortcutService.ClearWindowTaskbarIdentity(WinRT.Interop.WindowNative.GetWindowHandle(this));
             if (!Root.DispatcherQueue.TryEnqueue(Close)) Close();
         }
         catch (OperationCanceledException)

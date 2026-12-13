@@ -53,6 +53,7 @@ public sealed partial class ConsoleWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(DragSpace);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
+        ConsoleAppShortcutService.ApplyHostWindowTaskbarIdentity(WinRT.Interop.WindowNative.GetWindowHandle(this));
         windowed = (OverlappedPresenter)AppWindow.Presenter;
         AppWindow.TitleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
         AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
@@ -267,6 +268,7 @@ public sealed partial class ConsoleWindow : Window
         await UiEvent.WaitBoundedAsync(externalMuteSave, UiEvent.ShutdownDrainTimeout, "Console.MuteSave");
         AppWindow.Closing -= OnClosing;
         await UiEvent.WaitBoundedAsync(dropWork, UiEvent.ShutdownDrainTimeout, "Console.Drop");
+        ConsoleAppShortcutService.ClearWindowTaskbarIdentity(WinRT.Interop.WindowNative.GetWindowHandle(this));
         Close();
     }
 

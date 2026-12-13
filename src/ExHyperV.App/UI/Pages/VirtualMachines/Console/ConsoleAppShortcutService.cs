@@ -20,6 +20,7 @@ internal readonly record struct RailAppIdentity(
 /// </summary>
 internal static unsafe class ConsoleAppShortcutService
 {
+    internal const string HostAppUserModelId = "ExHyperV.Desktop";
     internal const string LaunchAppArg = "--launch-app";
     private const string VmArg = "--vm";
     private const string AppArg = "--app";
@@ -216,6 +217,25 @@ internal static unsafe class ConsoleAppShortcutService
         BinaryPrimitives.WriteInt32LittleEndian(ico.AsSpan(18, 4), 22);
         Buffer.BlockCopy(png, 0, ico, 22, png.Length);
         return true;
+    }
+
+    internal static void InitializeHostProcessAppUserModelId()
+    {
+        try { _ = SetCurrentProcessExplicitAppUserModelID(HostAppUserModelId); }
+        catch { }
+    }
+
+    internal static void ApplyHostWindowTaskbarIdentity(nint hwnd)
+    {
+        if (hwnd == 0) return;
+        string? exe = Environment.ProcessPath;
+        string appIcon = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+        string? iconPath = File.Exists(appIcon) ? appIcon : exe;
+        ApplyWindowTaskbarIdentity(hwnd, new RailAppIdentity(
+            HostAppUserModelId,
+            string.IsNullOrWhiteSpace(exe) ? null : $"\"{exe}\"",
+            "ExHyperV",
+            iconPath));
     }
 
     internal static void ApplyWindowTaskbarIdentity(nint hwnd, RailAppIdentity identity)
@@ -475,6 +495,9 @@ internal static unsafe class ConsoleAppShortcutService
         public int DwReserved;
         public uint FlagsEx;
     }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("shell32.dll", ExactSpelling = true)]
     private static extern int SHGetPropertyStoreForWindow(nint hwnd, ref Guid riid, out nint ppv);
