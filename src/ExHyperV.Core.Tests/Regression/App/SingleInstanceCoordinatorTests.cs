@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Text;
 using ExHyperV.App.UI.Shell;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -234,4 +236,110 @@ public sealed class SingleInstanceCoordinatorTests
         Assert.AreEqual(sent, receivedCommand);
         Assert.IsFalse(activated.Wait(TimeSpan.FromMilliseconds(150)), "Command handoff must not fire normal window activation.");
     }
+
+    [TestMethod]
+    public void PortableNativeWin32PipeClientMatchesTokenOwnerAndDeliversCommand()
+    {
+        var (mutexName, eventName) = UniqueNames();
+        string pipeName = "ExHyperV.Tests.PortablePipe." + Guid.NewGuid().ToString("N");
+        var primary = SingleInstanceCoordinator.TryAcquire(mutexName, eventName, activateExisting: false, TimeSpan.FromMilliseconds(500));
+        Assert.IsNotNull(primary.Coordinator);
+
+        using var coordinator = primary.Coordinator;
+        using var received = new ManualResetEventSlim(false);
+        string? receivedCommand = null;
+        coordinator.StartCommandListening(cmd =>
+        {
+            receivedCommand = cmd;
+            received.Set();
+        }, pipeName: pipeName);
+
+        const uint GenericWrite = 0x40000000;
+        const uint ReadControl = 0x00020000;
+        const uint OpenExisting = 3;
+        const uint SecuritySqosPresent = 0x00100000;
+        const uint SecurityIdentification = 0x00010000;
+        const int SeKernelObject = 6;
+        const uint OwnerSecurityInformation = 0x00000001;
+        const int TokenOwnerClass = 4;
+
+        string fullPipePath = @"\\.\pipe\" + pipeName;
+        nint pipe = -1;
+        var deadline = DateTime.UtcNow.AddSeconds(2);
+        while (DateTime.UtcNow < deadline)
+        {
+            pipe = CreateFileW(fullPipePath, GenericWrite | ReadControl, 0, 0, OpenExisting, SecuritySqosPresent | SecurityIdentification, 0);
+            if (pipe != -1 && pipe != 0) break;
+            Thread.Sleep(20);
+        }
+        Assert.IsTrue(pipe != -1 && pipe != 0, $"CreateFileW failed with Win32 error {Marshal.GetLastWin32Error()}.");
+
+        try
+        {
+            // Verify pipe owner SID matches current process TokenOwner (works both elevated and non-elevated).
+            nint tokenHandle = new(-4); // GetCurrentProcessToken() pseudo-handle
+            GetTokenInformation(tokenHandle, TokenOwnerClass, 0, 0, out uint tokenLen);
+            Assert.IsTrue(tokenLen > 0, "Expected non-empty TokenOwner buffer.");
+            nint tokenBuf = Marshal.AllocHGlobal((int)tokenLen);
+            nint sd = 0;
+            try
+            {
+                Assert.IsTrue(GetTokenInformation(tokenHandle, TokenOwnerClass, tokenBuf, tokenLen, out _), "GetTokenInformation(TokenOwner) failed.");
+                nint currentOwnerSid = Marshal.ReadIntPtr(tokenBuf);
+                Assert.AreNotEqual(0, currentOwnerSid);
+
+                uint secStatus = GetSecurityInfo(pipe, SeKernelObject, OwnerSecurityInformation, out nint pipeOwnerSid, out _, out _, out _, out sd);
+                Assert.AreEqual(0u, secStatus, $"GetSecurityInfo failed with status {secStatus}.");
+                Assert.IsTrue(pipeOwnerSid != 0 && EqualSid(pipeOwnerSid, currentOwnerSid),
+                    "Pipe owner SID must match current process TokenOwner SID (matching Portable.cpp check).");
+            }
+            finally
+            {
+                if (sd != 0) LocalFree(sd);
+                Marshal.FreeHGlobal(tokenBuf);
+            }
+
+            string sent = "--launch-app --vm 3b92533f-bb6a-42a1-abb2-52ed18fd7974 --app \"MSEdge\" --name \"Microsoft Edge\"";
+            byte[] payload = Encoding.UTF8.GetBytes(sent + "\n");
+            Assert.IsTrue(WriteFile(pipe, payload, (uint)payload.Length, out uint written, 0) && written == payload.Length,
+                "WriteFile over single-instance pipe failed.");
+            Assert.IsTrue(FlushFileBuffers(pipe), "FlushFileBuffers failed.");
+        }
+        finally
+        {
+            CloseHandle(pipe);
+        }
+
+        Assert.IsTrue(received.Wait(TimeSpan.FromSeconds(2)), "Primary listener did not receive command from native Win32 client.");
+        Assert.AreEqual("--launch-app --vm 3b92533f-bb6a-42a1-abb2-52ed18fd7974 --app \"MSEdge\" --name \"Microsoft Edge\"", receivedCommand);
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint CreateFileW(string fileName, uint desiredAccess, uint shareMode, nint securityAttributes, uint creationDisposition, uint flagsAndAttributes, nint templateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool WriteFile(nint handle, byte[] buffer, uint bytesToWrite, out uint bytesWritten, nint overlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FlushFileBuffers(nint handle);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(nint handle);
+
+    [DllImport("kernel32.dll")]
+    private static extern nint LocalFree(nint hMem);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetTokenInformation(nint tokenHandle, int tokenInformationClass, nint tokenInformation, uint tokenInformationLength, out uint returnLength);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern uint GetSecurityInfo(nint handle, int objectType, uint securityInfo, out nint sidOwner, out nint sidGroup, out nint dacl, out nint sacl, out nint securityDescriptor);
+
+    [DllImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EqualSid(nint sid1, nint sid2);
 }

@@ -1963,6 +1963,48 @@ public sealed class DesktopConsoleTests
         }
     }
 
+    [TestMethod]
+    public void ShortcutLaunchTargetAndFallbackIconPreferPortableLauncherOverTransientExtractDir()
+    {
+        string tempRoot = Path.Combine(Path.GetTempPath(), "ExHyperV.PortableShortcutTests." + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(tempRoot);
+            string portableExe = Path.Combine(tempRoot, "ExHyperV.exe");
+            string transientDir = Path.Combine(tempRoot, "ExHyperV-8241782b7a224549b484f1dc5a5927bd");
+            string transientExe = Path.Combine(transientDir, "ExHyperV.exe");
+            string assetsDir = Path.Combine(transientDir, "Assets");
+            string bundledIco = Path.Combine(assetsDir, "AppIcon.ico");
+            Directory.CreateDirectory(assetsDir);
+            File.WriteAllBytes(portableExe, [0x4D, 0x5A]);
+            File.WriteAllBytes(transientExe, [0x4D, 0x5A]);
+            File.WriteAllBytes(bundledIco, [0x00, 0x00, 0x01, 0x00]);
+
+            Assert.AreEqual(portableExe,
+                ConsoleAppShortcutService.ResolveLaunchExecutablePath(null, portableExe, transientExe));
+            Assert.AreEqual(transientExe,
+                ConsoleAppShortcutService.ResolveLaunchExecutablePath(null, null, transientExe));
+            Assert.AreEqual(transientExe,
+                ConsoleAppShortcutService.ResolveLaunchExecutablePath(null, Path.Combine(tempRoot, "Missing.exe"), transientExe));
+            Assert.AreEqual(transientExe,
+                ConsoleAppShortcutService.ResolveLaunchExecutablePath(null, "relative\\ExHyperV.exe", transientExe));
+            Assert.AreEqual(transientExe,
+                ConsoleAppShortcutService.ResolveLaunchExecutablePath(null, Path.Combine(tempRoot, "NotExe.txt"), transientExe));
+            Assert.AreEqual(@"C:\Custom\ExHyperV.exe",
+                ConsoleAppShortcutService.ResolveLaunchExecutablePath(@"C:\Custom\ExHyperV.exe", portableExe, transientExe));
+
+            // Portable mode must not point Explorer to the admin-only transient Assets\AppIcon.ico.
+            Assert.AreEqual(portableExe,
+                ConsoleAppShortcutService.ResolveFallbackAppIconFile(null, portableExe, transientExe));
+            Assert.AreEqual(bundledIco,
+                ConsoleAppShortcutService.ResolveFallbackAppIconFile(transientDir, null, transientExe));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
     private sealed class Connector : IConsoleHostExtensionConnector
     {
         public string BackendId => "External";

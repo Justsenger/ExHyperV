@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <aclapi.h>
 #include <bcrypt.h>
 #include <shlobj.h>
 #include <sddl.h>
@@ -508,11 +509,207 @@ public:
     }
 };
 
+static constexpr std::wstring_view kSingleInstanceMutex = L"Local\\ExHyperV.App.SingleInstance";
+static constexpr std::wstring_view kSingleInstanceActivateEvent = L"Local\\ExHyperV.App.SingleInstance.Activate";
+static constexpr std::wstring_view kSingleInstanceCommandPipePrefix = L"\\\\.\\pipe\\ExHyperV.App.SingleInstance.Command.";
+static constexpr size_t kMaxSingleInstanceCommandBytes = 4096;
+
+static std::wstring_view trimWhitespaceW(std::wstring_view text)
+{
+    size_t start = 0;
+    while (start < text.size() && std::iswspace(text[start])) ++start;
+    size_t end = text.size();
+    while (end > start && std::iswspace(text[end - 1])) --end;
+    return text.substr(start, end - start);
+}
+
+static bool equalsIgnoreCaseAsciiW(std::wstring_view a, std::wstring_view b)
+{
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i)
+    {
+        wchar_t ca = a[i];
+        wchar_t cb = b[i];
+        if (ca >= L'A' && ca <= L'Z') ca = static_cast<wchar_t>(ca - L'A' + L'a');
+        if (cb >= L'A' && cb <= L'Z') cb = static_cast<wchar_t>(cb - L'A' + L'a');
+        if (ca != cb) return false;
+    }
+    return true;
+}
+
+static bool containsSwitchTokenW(std::wstring_view args, std::wstring_view flag)
+{
+    size_t i = 0;
+    bool inQuotes = false;
+    while (i < args.size())
+    {
+        while (i < args.size() && !inQuotes && std::iswspace(args[i])) ++i;
+        if (i >= args.size()) break;
+        if (args[i] == L'"')
+        {
+            inQuotes = !inQuotes;
+            ++i;
+            continue;
+        }
+        size_t start = i;
+        while (i < args.size() && (inQuotes || !std::iswspace(args[i])))
+        {
+            if (args[i] == L'"') inQuotes = !inQuotes;
+            ++i;
+        }
+        if (equalsIgnoreCaseAsciiW(args.substr(start, i - start), flag))
+            return true;
+    }
+    return false;
+}
+
+static bool isPrimaryAppInstanceActive()
+{
+    HANDLE mutex = OpenMutexW(SYNCHRONIZE, FALSE, kSingleInstanceMutex.data());
+    if (!mutex)
+        return GetLastError() == ERROR_ACCESS_DENIED;
+    DWORD waitRc = WaitForSingleObject(mutex, 0);
+    if (waitRc == WAIT_OBJECT_0 || waitRc == WAIT_ABANDONED)
+    {
+        ReleaseMutex(mutex);
+        CloseHandle(mutex);
+        return false;
+    }
+    CloseHandle(mutex);
+    return waitRc == WAIT_TIMEOUT;
+}
+
+static bool isHandleOwnedByCurrentOwner(HANDLE handle)
+{
+    DWORD tokenLen = 0;
+    GetTokenInformation(GetCurrentProcessToken(), TokenOwner, nullptr, 0, &tokenLen);
+    if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || tokenLen == 0)
+        return false;
+    std::vector<unsigned char> tokenBuf(tokenLen);
+    if (!GetTokenInformation(GetCurrentProcessToken(), TokenOwner, tokenBuf.data(), tokenLen, &tokenLen))
+        return false;
+    const auto* tokenOwner = reinterpret_cast<const TOKEN_OWNER*>(tokenBuf.data());
+    if (!tokenOwner->Owner) return false;
+
+    PSID ownerSid = nullptr;
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (GetSecurityInfo(handle, SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION,
+        &ownerSid, nullptr, nullptr, nullptr, &sd) != ERROR_SUCCESS)
+    {
+        return false;
+    }
+    bool sameOwner = ownerSid != nullptr && EqualSid(ownerSid, tokenOwner->Owner) != FALSE;
+    if (sd) LocalFree(sd);
+    return sameOwner;
+}
+
+static bool tryForwardCommandOverPipe(std::wstring_view command)
+{
+    std::wstring sanitized;
+    sanitized.reserve(command.size());
+    for (wchar_t c : command)
+        sanitized.push_back((c == L'\r' || c == L'\n') ? L' ' : c);
+
+    int utf8Len = WideCharToMultiByte(CP_UTF8, 0, sanitized.data(), static_cast<int>(sanitized.size()),
+        nullptr, 0, nullptr, nullptr);
+    if (utf8Len <= 0 || static_cast<size_t>(utf8Len) + 1 > kMaxSingleInstanceCommandBytes)
+        return false;
+
+    std::string payload(static_cast<size_t>(utf8Len) + 1, '\n');
+    int writtenChars = WideCharToMultiByte(CP_UTF8, 0, sanitized.data(), static_cast<int>(sanitized.size()),
+        payload.data(), utf8Len, nullptr, nullptr);
+    if (writtenChars != utf8Len) return false;
+
+    DWORD sessionId = 0;
+    if (!ProcessIdToSessionId(GetCurrentProcessId(), &sessionId))
+        return false;
+    std::wstring pipeName = std::wstring(kSingleInstanceCommandPipePrefix) + std::to_wstring(sessionId);
+
+    AllowSetForegroundWindow(ASFW_ANY);
+    const ULONGLONG deadline = GetTickCount64() + 1500ULL;
+    while (true)
+    {
+        HANDLE pipe = CreateFileW(
+            pipeName.c_str(),
+            GENERIC_WRITE | READ_CONTROL,
+            0,
+            nullptr,
+            OPEN_EXISTING,
+            SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
+            nullptr);
+        if (pipe != INVALID_HANDLE_VALUE)
+        {
+            if (!isHandleOwnedByCurrentOwner(pipe))
+            {
+                CloseHandle(pipe);
+                return false;
+            }
+            size_t totalWritten = 0;
+            bool writeOk = true;
+            while (totalWritten < payload.size())
+            {
+                DWORD chunk = 0;
+                if (!WriteFile(pipe, payload.data() + totalWritten,
+                    static_cast<DWORD>(payload.size() - totalWritten), &chunk, nullptr) || chunk == 0)
+                {
+                    writeOk = false;
+                    break;
+                }
+                totalWritten += chunk;
+            }
+            if (writeOk) FlushFileBuffers(pipe);
+            CloseHandle(pipe);
+            if (writeOk) return true;
+        }
+        else
+        {
+            DWORD err = GetLastError();
+            if (err == ERROR_ACCESS_DENIED)
+                return false;
+            if (err == ERROR_FILE_NOT_FOUND && !isPrimaryAppInstanceActive())
+                return false;
+            ULONGLONG now = GetTickCount64();
+            if (now >= deadline) return false;
+            DWORD remaining = static_cast<DWORD>(deadline - now);
+            if (err == ERROR_PIPE_BUSY)
+            {
+                WaitNamedPipeW(pipeName.c_str(), remaining < 200u ? remaining : 200u);
+                continue;
+            }
+        }
+        if (GetTickCount64() >= deadline) return false;
+        Sleep(25);
+    }
+}
+
+static bool tryForwardToRunningInstance(const wchar_t* arguments)
+{
+    std::wstring_view trimmed = trimWhitespaceW(arguments ? std::wstring_view(arguments) : std::wstring_view{});
+    if (trimmed.empty())
+    {
+        if (!isPrimaryAppInstanceActive()) return false;
+        AllowSetForegroundWindow(ASFW_ANY);
+        HANDLE wake = OpenEventW(EVENT_MODIFY_STATE, FALSE, kSingleInstanceActivateEvent.data());
+        if (!wake) return false;
+        BOOL signaled = SetEvent(wake);
+        CloseHandle(wake);
+        return signaled != FALSE;
+    }
+    if (containsSwitchTokenW(trimmed, L"--launch-app") || containsSwitchTokenW(trimmed, L"--launch-console"))
+    {
+        if (!isPrimaryAppInstanceActive()) return false;
+        return tryForwardCommandOverPipe(trimmed);
+    }
+    return false;
+}
+
 int WINAPI wWinMain(HINSTANCE module, HINSTANCE, PWSTR arguments, int)
 {
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
     try
     {
+        if (tryForwardToRunningInstance(arguments))
+            return 0;
         ExtractedApplication application;
         application.write(unpack(module));
         return application.run(arguments);

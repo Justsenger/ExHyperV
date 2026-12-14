@@ -25,6 +25,7 @@ internal readonly record struct RailAppIdentity(
 internal static unsafe class ConsoleAppShortcutService
 {
     internal const string HostAppUserModelId = "ExHyperV.Desktop";
+    internal const string PortableLauncherEnvVar = "EXHYPERV_PORTABLE_LAUNCHER";
     internal const string LaunchAppArg = "--launch-app";
     internal const string LaunchConsoleArg = "--launch-console";
     private const string VmArg = "--vm";
@@ -96,16 +97,34 @@ internal static unsafe class ConsoleAppShortcutService
             sb.Append(' ').Append(NameArg).Append(" \"").Append(cleanName).Append('"');
     }
 
+    internal static string? ResolveLaunchExecutablePath(string? targetExePath = null) =>
+        ResolveLaunchExecutablePath(targetExePath, Environment.GetEnvironmentVariable(PortableLauncherEnvVar), Environment.ProcessPath);
+
+    internal static string? ResolveLaunchExecutablePath(string? targetExePath, string? portableLauncherPath, string? processPath)
+    {
+        if (!string.IsNullOrWhiteSpace(targetExePath))
+            return targetExePath;
+        if (IsValidPortableLauncherPath(portableLauncherPath))
+            return portableLauncherPath;
+        return processPath;
+    }
+
+    private static bool IsValidPortableLauncherPath(string? candidate) =>
+        !string.IsNullOrWhiteSpace(candidate) &&
+        Path.IsPathFullyQualified(candidate) &&
+        candidate.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+        File.Exists(candidate);
+
     internal static string? BuildRelaunchCommand(Guid vmId, string appId, string? displayName = null)
     {
-        string? exe = Environment.ProcessPath;
+        string? exe = ResolveLaunchExecutablePath();
         if (string.IsNullOrWhiteSpace(exe)) return null;
         return $"\"{exe}\" {BuildLaunchArguments(vmId, appId, displayName)}";
     }
 
     internal static string? BuildConsoleRelaunchCommand(Guid vmId, string? displayName = null)
     {
-        string? exe = Environment.ProcessPath;
+        string? exe = ResolveLaunchExecutablePath();
         if (string.IsNullOrWhiteSpace(exe)) return null;
         return $"\"{exe}\" {BuildConsoleLaunchArguments(vmId, displayName)}";
     }
@@ -303,11 +322,20 @@ internal static unsafe class ConsoleAppShortcutService
         return ResolveFallbackAppIconFile(baseDir);
     }
 
-    internal static string ResolveFallbackAppIconFile(string? assetsRootDirectory = null)
+    internal static string ResolveFallbackAppIconFile(string? assetsRootDirectory = null) =>
+        ResolveFallbackAppIconFile(assetsRootDirectory, Environment.GetEnvironmentVariable(PortableLauncherEnvVar), Environment.ProcessPath);
+
+    internal static string ResolveFallbackAppIconFile(string? assetsRootDirectory, string? portableLauncherPath, string? processPath)
     {
+        // Portable runs unpack into a transient admin-only directory under Program Files that
+        // Explorer cannot read and that is deleted on exit. Use the persistent portable launcher
+        // executable itself (which embeds AppIcon.ico at icon index 0) as the fallback icon.
+        if (string.IsNullOrWhiteSpace(assetsRootDirectory) && IsValidPortableLauncherPath(portableLauncherPath))
+            return portableLauncherPath!;
         string baseDir = string.IsNullOrWhiteSpace(assetsRootDirectory) ? AppContext.BaseDirectory : assetsRootDirectory;
         string appIcon = Path.Combine(baseDir, "Assets", "AppIcon.ico");
-        return File.Exists(appIcon) ? appIcon : (Environment.ProcessPath ?? "");
+        if (File.Exists(appIcon)) return appIcon;
+        return IsValidPortableLauncherPath(portableLauncherPath) ? portableLauncherPath! : (processPath ?? "");
     }
 
     internal static string EnsureIconFile(Guid vmId, ConsoleGuestApp app, string? iconRootDirectory = null)
@@ -340,8 +368,7 @@ internal static unsafe class ConsoleAppShortcutService
     {
         string cached = GetCachedIconPath(vmId, appId, iconRootDirectory);
         if (File.Exists(cached)) return cached;
-        string appIcon = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
-        return File.Exists(appIcon) ? appIcon : (Environment.ProcessPath ?? "");
+        return ResolveFallbackAppIconFile();
     }
 
     internal static bool TryBuildIcoFromPng(byte[] png, out byte[] ico)
@@ -380,9 +407,9 @@ internal static unsafe class ConsoleAppShortcutService
     internal static void ApplyHostWindowTaskbarIdentity(nint hwnd)
     {
         if (hwnd == 0) return;
-        string? exe = Environment.ProcessPath;
-        string appIcon = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
-        string? iconPath = File.Exists(appIcon) ? appIcon : exe;
+        string? exe = ResolveLaunchExecutablePath();
+        string fallbackIcon = ResolveFallbackAppIconFile();
+        string? iconPath = !string.IsNullOrWhiteSpace(fallbackIcon) ? fallbackIcon : exe;
         ApplyWindowTaskbarIdentity(hwnd, new RailAppIdentity(
             HostAppUserModelId,
             string.IsNullOrWhiteSpace(exe) ? null : $"\"{exe}\"",
@@ -422,6 +449,13 @@ internal static unsafe class ConsoleAppShortcutService
         string fallback = ResolveFallbackAppIconFile();
         if (!string.IsNullOrWhiteSpace(fallback) &&
             string.Equals(iconPath, fallback, StringComparison.OrdinalIgnoreCase))
+            return false;
+        string bundledAppIcon = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+        if (string.Equals(iconPath, bundledAppIcon, StringComparison.OrdinalIgnoreCase))
+            return false;
+        string? launchExe = ResolveLaunchExecutablePath();
+        if (!string.IsNullOrWhiteSpace(launchExe) &&
+            string.Equals(iconPath, launchExe, StringComparison.OrdinalIgnoreCase))
             return false;
         string? processPath = Environment.ProcessPath;
         if (!string.IsNullOrWhiteSpace(processPath) &&
@@ -565,7 +599,7 @@ internal static unsafe class ConsoleAppShortcutService
     internal static string CreateShortcut(string shortcutPath, Guid vmId, string vmName, ConsoleGuestApp app,
         string? iconRootDirectory = null, string? targetExePath = null)
     {
-        string targetExe = targetExePath ?? Environment.ProcessPath
+        string targetExe = ResolveLaunchExecutablePath(targetExePath)
             ?? throw new InvalidOperationException("Cannot resolve executable path.");
         string iconPath = EnsureIconFile(vmId, app, iconRootDirectory);
         string arguments = BuildLaunchArguments(vmId, app.Id, app.Name);
@@ -583,7 +617,7 @@ internal static unsafe class ConsoleAppShortcutService
         string? assetsRootDirectory = null,
         string? targetExePath = null)
     {
-        string targetExe = targetExePath ?? Environment.ProcessPath
+        string targetExe = ResolveLaunchExecutablePath(targetExePath)
             ?? throw new InvalidOperationException("Cannot resolve executable path.");
         string iconPath = EnsureOsIconFile(osIconName, iconRootDirectory, assetsRootDirectory);
         string arguments = BuildConsoleLaunchArguments(vmId, vmName);
