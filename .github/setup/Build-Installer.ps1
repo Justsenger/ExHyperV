@@ -186,6 +186,11 @@ foreach ($item in $Architecture) {
     if ($EnableSigning) {
         & $singleFileSigningScript -FilePath $sourceExe
         if ($LASTEXITCODE -ne 0) { throw "Application signing failed for $item" }
+        $startupExe = Join-Path $publishDirectory "ExHyperV.Startup.exe"
+        if (Test-Path -LiteralPath $startupExe) {
+            & $singleFileSigningScript -FilePath $startupExe
+            if ($LASTEXITCODE -ne 0) { throw "Startup launcher signing failed for $item" }
+        }
     }
     $brotliQuality = if ($FastCompression) { 6 } else { 11 }
     $portableParams = @{

@@ -40,12 +40,21 @@ internal static class NativeArchive
                 || Path.GetExtension(path).Equals(".dll", StringComparison.OrdinalIgnoreCase))
             {
                 using var pe = new PEReader(file, PEStreamOptions.LeaveOpen);
-                if (pe.PEHeaders.CorHeader != null || pe.PEHeaders.CoffHeader.Machine != expectedMachine)
-                    throw new InvalidDataException($"Unexpected managed or wrong-architecture image: {relative}");
-                var code = pe.PEHeaders.SectionHeaders.FirstOrDefault(s => s.Name == ".text");
-                if (code.SizeOfRawData > 0 && (long)code.PointerToRawData + code.SizeOfRawData <= file.Length)
+                bool isInboxStartupLauncher = relative.Equals("ExHyperV.Startup.exe", StringComparison.OrdinalIgnoreCase);
+                if (isInboxStartupLauncher)
                 {
-                    codeRanges.Add((checked((int)contents.Position + code.PointerToRawData), code.SizeOfRawData));
+                    if (pe.PEHeaders.CorHeader == null || pe.PEHeaders.CoffHeader.Machine != Machine.I386)
+                        throw new InvalidDataException($"Unexpected startup launcher image: {relative}");
+                }
+                else
+                {
+                    if (pe.PEHeaders.CorHeader != null || pe.PEHeaders.CoffHeader.Machine != expectedMachine)
+                        throw new InvalidDataException($"Unexpected managed or wrong-architecture image: {relative}");
+                    var code = pe.PEHeaders.SectionHeaders.FirstOrDefault(s => s.Name == ".text");
+                    if (code.SizeOfRawData > 0 && (long)code.PointerToRawData + code.SizeOfRawData <= file.Length)
+                    {
+                        codeRanges.Add((checked((int)contents.Position + code.PointerToRawData), code.SizeOfRawData));
+                    }
                 }
                 file.Position = 0;
             }
