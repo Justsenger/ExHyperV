@@ -270,6 +270,13 @@ export function cleanupVmDeviceSessions(state, setPageTabsTrailingAction) {
     void Promise.resolve(gpuSession.release()).catch(() => {});
   }
   state.gpuMode = 'list';
+  state.gpuQuotaTargetKey = '';
+  state.gpuQuotaDraft = null;
+  state.gpuQuotaDraftVmId = '';
+  state.gpuQuotaDraftAdapterKey = '';
+  state.gpuSelectQuotaActiveKey = '';
+  state.gpuDeployQuotaContext = null;
+  state.gpuDeployQuotaNotice = null;
   state.gpuDeployTargetOs = null;
   state.gpuDeployPendingFinish = null;
   state.gpuDeployProgressPct = null;

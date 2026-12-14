@@ -2,6 +2,7 @@ using ExHyperV.App.Backend;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Feedback;
+using ExHyperV.Extensions;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using Microsoft.UI.Text;
@@ -56,10 +57,14 @@ public sealed partial class VmGpuSettingsView
         await RefreshAssignmentsAsync();
         SetHeaderTrailingAction(null);
         overview.Visibility = Visibility.Visible;
-        deployment.Visibility = selection.Visibility = Visibility.Collapsed;
+        deployment.Visibility = selection.Visibility = quotaSubpage.Visibility = Visibility.Collapsed;
     });
 
-    private async Task StartDeploymentAsync(IReadOnlyList<HostGpuInfo> gpus, GpuDeploymentMode mode)
+    private async Task StartDeploymentAsync(
+        IReadOnlyList<HostGpuInfo> gpus,
+        GpuDeploymentMode mode,
+        IReadOnlyList<GpuQuotaItem>? requestedQuotas = null,
+        Dictionary<string, GpuQuotaDraft>? requestedQuotaDrafts = null)
     {
         EnsureCanMutateGpu();
         var identity = await QueryAsync(VmIdentityFields.Name);
@@ -71,7 +76,10 @@ public sealed partial class VmGpuSettingsView
         if (closing || IsStopped) return;
 
         var vmName = name.Value ?? throw new InvalidOperationException(L10n.Get("Gpu_EmptyVmName"));
-        var session = backend.Settings.CreateGpuDeploymentSession(VmId, vmName, gpus, query, mode);
+        activeDeploymentGpus = gpus;
+        activeDeploymentMode = mode;
+        activeDeploymentRequestedQuotas = requestedQuotaDrafts;
+        var session = backend.Settings.CreateGpuDeploymentSession(VmId, vmName, gpus, query, mode, requestedQuotas);
         workflow = session;
         snapshot = null;
         cancellationRequested = false;
@@ -90,7 +98,7 @@ public sealed partial class VmGpuSettingsView
         fallbackDecisionHost.Visibility = Visibility.Collapsed;
 
         SetHeaderTrailingAction(null);
-        overview.Visibility = selection.Visibility = Visibility.Collapsed;
+        overview.Visibility = selection.Visibility = quotaSubpage.Visibility = Visibility.Collapsed;
         deployment.Visibility = Visibility.Visible;
         ApplySnapshot(session, session.GetStatus());
 
@@ -112,6 +120,10 @@ public sealed partial class VmGpuSettingsView
         ApplySnapshot(session, result);
         if (result.State == GpuDeploymentState.Completed)
         {
+            ApplyCooperativeQuotaResultAfterDeployment(session);
+            bool hasQuotaWarning = !IsNpu && session.LastGpuQuotaResult is { } qRes
+                && (qRes.Outcome is GpuQuotaOutcome.Unconfirmed or GpuQuotaOutcome.Blocked or GpuQuotaOutcome.Failed or GpuQuotaOutcome.Unknown
+                    || (qRes.Outcome == GpuQuotaOutcome.Skipped && (qRes.PreviousQuotaDetected || activeDeploymentRequestedQuotas is { Count: > 0 })));
             bool refreshOk = true;
             try { await RefreshAssignmentsAsync(); }
             catch (Exception ex)
@@ -132,8 +144,9 @@ public sealed partial class VmGpuSettingsView
             {
                 SetHeaderTrailingAction(null);
                 overview.Visibility = Visibility.Visible;
-                deployment.Visibility = selection.Visibility = Visibility.Collapsed;
-                Notice(L10n.Get("Common_Applied"), InfoBarSeverity.Success);
+                deployment.Visibility = selection.Visibility = quotaSubpage.Visibility = Visibility.Collapsed;
+                if (!hasQuotaWarning)
+                    Notice(L10n.Get("Common_Applied"), InfoBarSeverity.Success);
             }
         }
         else if (result.State is GpuDeploymentState.Cancelled or GpuDeploymentState.Failed or GpuDeploymentState.CleanupRequired)
@@ -484,7 +497,7 @@ public sealed partial class VmGpuSettingsView
                 || snapshot?.State == GpuDeploymentState.CleanupRequired);
         done.IsEnabled = !busy && canReturnToList;
 
-        if (deployment.Visibility == Visibility.Visible)
+        if (deployment.Visibility == Visibility.Visible && !standaloneQuotaRunning)
         {
             FrameworkElement? trailing = decisionHeaderActions
                 ?? (canReturnToList ? done : showCancel ? cancel : null);
@@ -498,7 +511,8 @@ public sealed partial class VmGpuSettingsView
         bool runningStep = working || snapshot?.State == GpuDeploymentState.Running;
         overview.IsEnabled = !busy;
         selection.IsEnabled = !busy;
-        stepsHost.IsEnabled = !busy;
+        quotaSubpage.IsEnabled = !busy;
+        stepsHost.IsEnabled = !busy || standaloneQuotaRunning;
         fallbackDecisionHost.IsEnabled = !busy;
         UpdateBeginSelectionState();
         SetNestedBusy(false);
@@ -556,6 +570,8 @@ public sealed partial class VmGpuSettingsView
         if (IsStopped) { stopGate.Release(); return; }
         gpuStopFailures.Clear();
         closing = true;
+        DetachQuotaExtensionHooks();
+        standaloneQuotaCts?.Cancel();
         gpuReads.Cancel();
         bundleInspectVersion++;
         bundleInspectCts?.Cancel();
@@ -643,7 +659,7 @@ public sealed partial class VmGpuSettingsView
         ClearOperationFeedback();
 
         SetHeaderTrailingAction(null);
-        overview.Visibility = selection.Visibility = Visibility.Collapsed;
+        overview.Visibility = selection.Visibility = quotaSubpage.Visibility = Visibility.Collapsed;
         deployment.Visibility = Visibility.Visible;
 
         var sessionId = Guid.NewGuid();

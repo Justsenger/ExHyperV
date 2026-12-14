@@ -3,7 +3,8 @@ namespace ExHyperV.Extensions;
 internal enum GpuQuotaFlow
 {
     Install,
-    Update
+    Update,
+    Adjust
 }
 
 internal enum GpuQuotaOutcome
@@ -30,7 +31,12 @@ internal sealed record GpuQuotaItem(
     long? MemoryMiB,
     long? SharedMemoryMiB = null,
     int? MaxNvencSessions = null,
-    string? UtilDisplayMode = null);
+    string? UtilDisplayMode = null,
+    int? MaxEncodeSessions = null,
+    int? MaxDecodeSessions = null)
+{
+    internal int? EffectiveMaxEncodeSessions => MaxEncodeSessions ?? MaxNvencSessions;
+}
 
 // Strictly internal handoff inside Core's mounted disk lease; never populated from external/Web paths.
 internal sealed record GpuQuotaRequest(

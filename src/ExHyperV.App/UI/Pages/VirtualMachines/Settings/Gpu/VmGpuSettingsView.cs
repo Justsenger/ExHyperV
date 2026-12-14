@@ -99,6 +99,8 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             RenderAssignedList();
         else if (selection.Visibility == Visibility.Visible)
             UpdateBeginSelectionState();
+        else if (quotaSubpage.Visibility == Visibility.Visible && activeQuotaAssignment != null)
+            RenderQuotaSubpage(activeQuotaAssignment, preserveDraft: true);
     }
 
     public VmGpuSettingsView(Guid vmId, GpuDeviceKind deviceKind = GpuDeviceKind.Gpu) : base(vmId)
@@ -171,7 +173,9 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         attached = new DeviceWorkbench.AttachedDeviceList(overviewScroll, assignedList);
         root.Children.Add(overviewScroll);
         root.Children.Add(selection);
+        root.Children.Add(quotaSubpage);
         SetBody(root, handlesScrolling: true);
+        InitializeQuotaExtensionHooks();
 
         static ScrollViewer Scrollable(UIElement content) => new()
         {
@@ -187,7 +191,8 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             .Where(g => !string.IsNullOrWhiteSpace(g.InstanceId) && selectedHostGpuIds.Contains(g.InstanceId))
             .ToList();
         if (chosen.Count == 0) return Task.CompletedTask;
-        return RunGpuOperationAsync(() => StartDeploymentAsync(chosen, mode));
+        var (quotaItems, quotaDrafts) = CollectSelectedGpuQuotas(chosen, mode);
+        return RunGpuOperationAsync(() => StartDeploymentAsync(chosen, mode, quotaItems, quotaDrafts));
     }
 
     protected override async Task LoadAsync()
@@ -214,6 +219,8 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             {
                 if (overview.Visibility == Visibility.Visible) RenderAssignedList();
                 else if (selection.Visibility == Visibility.Visible) UpdateBeginSelectionState();
+                else if (quotaSubpage.Visibility == Visibility.Visible && activeQuotaAssignment != null)
+                    RenderQuotaSubpage(activeQuotaAssignment, preserveDraft: true);
             }
         }
     }
@@ -322,6 +329,10 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         Grid.SetColumn(iconBadge, 0);
         headerGrid.Children.Add(iconBadge);
 
+        var quotaSlot = InspectGpuQuotaExtension();
+        var savedQuota = !IsNpu && quotaSlot.Visible ? GetSavedGpuQuota(ResolveGpuQuotaAdapterKey(gpu)) : null;
+        var quotaSummary = savedQuota != null ? FormatGpuQuotaCardSummary(savedQuota) : null;
+
         var title = new TextBlock
         {
             Text = NormalizeDeviceTitle(gpu.Name, gpu.DeviceKind == GpuDeviceKind.Npu),
@@ -332,8 +343,28 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             MaxLines = 1,
             VerticalAlignment = VerticalAlignment.Center
         };
-        Grid.SetColumn(title, 1);
-        headerGrid.Children.Add(title);
+        if (quotaSummary != null)
+        {
+            var identityStack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            identityStack.Children.Add(title);
+            identityStack.Children.Add(new TextBlock
+            {
+                Text = quotaSummary.Text,
+                FontSize = 12,
+                Foreground = quotaSummary.Caution
+                    ? ThemeHelper.ThemeBrush(this, "SystemFillColorCautionBrush")
+                    : Brush("TextFillColorSecondaryBrush"),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxLines = 1
+            });
+            Grid.SetColumn(identityStack, 1);
+            headerGrid.Children.Add(identityStack);
+        }
+        else
+        {
+            Grid.SetColumn(title, 1);
+            headerGrid.Children.Add(title);
+        }
 
         var actions = new StackPanel
         {
@@ -344,6 +375,12 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
         bool canMutate = CanMutateGpu;
         string? lockReason = canMutate ? null : ResolveMutationLockReason();
+
+        UIElement? quotaControl = savedQuota != null
+            ? BuildAssignedGpuQuotaActionButton(gpu, quotaSlot, savedQuota, quotaSummary, canMutate, lockReason)
+            : null;
+        if (quotaControl != null)
+            actions.Children.Add(quotaControl);
 
         UIElement? updateControl = null;
         // The deployment command refreshes the host catalog by device ID. A missing
@@ -491,6 +528,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         headerHost.Tapped += (_, e) =>
         {
             if (e.Handled
+                || (quotaControl != null && IsDescendantOf(e.OriginalSource as DependencyObject, quotaControl))
                 || IsDescendantOf(e.OriginalSource as DependencyObject, removeControl)
                 || (updateControl != null && IsDescendantOf(e.OriginalSource as DependencyObject, updateControl)))
             {
@@ -686,6 +724,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     {
         EnsureCanMutateGpu();
         selectedHostGpuIds.Clear();
+        activeSelectionQuotaKey = null;
         return PresentAsync(HostInventory.TryGetGpus, () => HostInventory.GetGpusAsync(false, CancellationToken),
             ApplyHostGpus, () => !working && !closing && selection.Visibility == Visibility.Visible,
             areEqual: AreHostGpusEqual);
@@ -740,6 +779,16 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     {
         if (closing || IsStopped) return;
         hostGpuCatalog = catalog.Where(g => g.DeviceKind == deviceKind).ToList();
+        RebuildHostGpuPickerRows();
+
+        UpdateBeginSelectionState();
+        overview.Visibility = deployment.Visibility = quotaSubpage.Visibility = Visibility.Collapsed;
+        selection.Visibility = Visibility.Visible;
+        SetHeaderTrailingAction(selectionHeaderActions);
+    }
+
+    private void RebuildHostGpuPickerRows()
+    {
         hostGpuList.Children.Clear();
 
         var existingKeys = currentAssignments
@@ -749,27 +798,29 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
         selectedHostGpuIds.IntersectWith(hostGpuCatalog.Where(gpu => gpu.IsPartitionable && !existingKeys.Contains(gpu.InstanceId))
             .Select(gpu => gpu.InstanceId));
+        if (!string.IsNullOrEmpty(activeSelectionQuotaKey) &&
+            !hostGpuCatalog.Any(g => selectedHostGpuIds.Contains(g.InstanceId) &&
+                string.Equals(ResolveGpuQuotaAdapterKey(g), activeSelectionQuotaKey, StringComparison.OrdinalIgnoreCase)))
+        {
+            activeSelectionQuotaKey = null;
+        }
         selection.Content = hostGpuCatalog.Count == 0 ? emptyHostList : pickerScroll;
 
         var sortedGpus = hostGpuCatalog
             .OrderBy(g => !g.IsPartitionable ? 2 : (!string.IsNullOrEmpty(g.InstanceId) && existingKeys.Contains(g.InstanceId) ? 1 : 0))
             .ToList();
 
+        var quotaSlot = InspectGpuQuotaExtension();
         foreach (HostGpuInfo gpu in sortedGpus)
         {
             string normalizedKey = gpu.InstanceId;
             bool alreadyAdded = !string.IsNullOrEmpty(normalizedKey) && existingKeys.Contains(normalizedKey);
             bool canSelect = gpu.IsPartitionable && !alreadyAdded;
-            hostGpuList.Children.Add(BuildHostGpuPickerRow(gpu, alreadyAdded, canSelect));
+            hostGpuList.Children.Add(BuildHostGpuPickerRow(gpu, alreadyAdded, canSelect, quotaSlot));
         }
-
-        UpdateBeginSelectionState();
-        overview.Visibility = deployment.Visibility = Visibility.Collapsed;
-        selection.Visibility = Visibility.Visible;
-        SetHeaderTrailingAction(selectionHeaderActions);
     }
 
-    private UIElement BuildHostGpuPickerRow(HostGpuInfo gpu, bool alreadyAdded, bool canSelect)
+    private UIElement BuildHostGpuPickerRow(HostGpuInfo gpu, bool alreadyAdded, bool canSelect, GpuQuotaSlotState quotaSlot)
     {
         var checkBox = new CheckBox
         {
@@ -829,6 +880,9 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         Grid.SetColumn(infoStack, 2);
         rowGrid.Children.Add(infoStack);
 
+        FrameworkElement? quotaBtn = null;
+        Border? quotaDrawer = null;
+        Action<bool> onQuotaSelectionChanged = _ => { };
         var badgeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
         if (!gpu.IsPartitionable || alreadyAdded)
         {
@@ -847,6 +901,12 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
                     Foreground = Brush("TextFillColorSecondaryBrush")
                 }
             });
+        }
+        else if (canSelect && !IsNpu && quotaSlot.Visible)
+        {
+            (quotaBtn, quotaDrawer, onQuotaSelectionChanged) = BuildPickerRowQuotaControls(gpu, quotaSlot);
+            if (quotaBtn != null)
+                badgeRow.Children.Add(quotaBtn);
         }
         if (badgeRow.Children.Count > 0)
         {
@@ -880,13 +940,19 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             rowCard.Background = selected ? selectedBg : defaultBg;
             rowCard.BorderBrush = selected ? selectedStroke : defaultStroke;
             accentBar.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+            onQuotaSelectionChanged(selected);
         }
 
         void SetSelected(bool selected)
         {
             if (!canSelect || string.IsNullOrWhiteSpace(gpu.InstanceId)) return;
             if (selected) selectedHostGpuIds.Add(gpu.InstanceId);
-            else selectedHostGpuIds.Remove(gpu.InstanceId);
+            else
+            {
+                selectedHostGpuIds.Remove(gpu.InstanceId);
+                if (string.Equals(activeSelectionQuotaKey, ResolveGpuQuotaAdapterKey(gpu), StringComparison.OrdinalIgnoreCase))
+                    activeSelectionQuotaKey = null;
+            }
             SyncVisual(selected);
             UpdateBeginSelectionState();
         }
@@ -920,13 +986,23 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             };
             rowCard.PointerPressed += (_, e) =>
             {
-                if (IsDescendantOf(e.OriginalSource as DependencyObject, checkBox)) return;
+                if (IsDescendantOf(e.OriginalSource as DependencyObject, checkBox)
+                    || (quotaBtn != null && IsDescendantOf(e.OriginalSource as DependencyObject, quotaBtn)))
+                    return;
                 suppress = true;
                 bool next = checkBox.IsChecked != true;
                 checkBox.IsChecked = next;
                 suppress = false;
                 SetSelected(next);
             };
+        }
+
+        if (quotaDrawer != null)
+        {
+            var itemStack = new StackPanel { Spacing = 8 };
+            itemStack.Children.Add(rowCard);
+            itemStack.Children.Add(quotaDrawer);
+            return itemStack;
         }
 
         return rowCard;
@@ -1012,7 +1088,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         if (working || closing) return;
         SetHeaderTrailingAction(null);
         overview.Visibility = Visibility.Visible;
-        selection.Visibility = deployment.Visibility = Visibility.Collapsed;
+        selection.Visibility = deployment.Visibility = quotaSubpage.Visibility = Visibility.Collapsed;
         attached.Fit();
     }
 
@@ -1237,7 +1313,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             return;
         }
         await ShowSelectionAsync();
-        if (hostGpuList.Children.Count > 0 && hostGpuList.Children[0] is Border firstCard)
+        if (hostGpuList.Children.Count > 0 && hostGpuList.Children[0] is FrameworkElement firstCard)
         {
             var firstCheck = FindDescendant<CheckBox>(firstCard);
             if (firstCheck != null && firstCheck.IsEnabled)

@@ -105,6 +105,11 @@ public sealed partial class GpuDeploymentSession
         return gpu.Name?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ?? false;
     }
 
+    internal void SetRequestedGpuQuotas(IReadOnlyList<ExHyperV.Extensions.GpuQuotaItem>? quotas)
+        => backend.SetRequestedGpuQuotas(quotas);
+
+    internal ExHyperV.Extensions.GpuQuotaExecutionResult? LastGpuQuotaResult => backend.LastGpuQuotaResult;
+
     internal IDisposable AttachTransientObserver(Action<GpuDeploymentSnapshot> observer)
     {
         ArgumentNullException.ThrowIfNull(observer);
@@ -884,6 +889,8 @@ internal interface IGpuDeploymentBackend
     Task<GpuAssignmentAttempt> AssignAsync();
     Task<GpuAssignmentAttempt> AssignAtAsync(int index) => AssignAsync();
     Task<bool> RemoveAsync(string adapterId);
+    ExHyperV.Extensions.GpuQuotaExecutionResult? LastGpuQuotaResult => null;
+    void SetRequestedGpuQuotas(IReadOnlyList<ExHyperV.Extensions.GpuQuotaItem>? quotas) { }
     Task<List<DiskPartitionInfo>> GetPartitionsAsync();
     Task<(bool Success, string Message)> SyncWindowsAsync(DiskPartitionInfo partition, Action<string> log);
     async Task<GpuWindowsSyncOutcome> SyncWindowsExAsync(DiskPartitionInfo partition, Action<string> log, bool allowFullRepositoryFallback)
@@ -918,11 +925,15 @@ internal sealed class NativeGpuDeploymentBackend(
     private readonly GpuRecoveryJournal recovery = new();
     private readonly List<WmiCreationTrace> assignmentTraces = new();
     private WmiCreationTrace? lastAssignmentTrace;
+    private IReadOnlyList<ExHyperV.Extensions.GpuQuotaItem>? requestedQuotas;
 
     public int GpuCount => selectedGpus.Count;
     public bool IsNpuOnly => selectedGpus.Count > 0 && selectedGpus.All(g => g.DeviceKind == GpuDeviceKind.Npu);
     public bool HasRecovery => recovery.HasRecords;
     public bool HasPendingRecovery => recovery.NeedsCleanup;
+    public ExHyperV.Extensions.GpuQuotaExecutionResult? LastGpuQuotaResult => gpu.LastGpuQuotaResult;
+    public void SetRequestedGpuQuotas(IReadOnlyList<ExHyperV.Extensions.GpuQuotaItem>? quotas)
+        => requestedQuotas = quotas is { Count: > 0 } ? quotas.ToArray() : null;
     public Task<ApiResponse> ReconcileRecoveryAsync() => recovery.ReconcileAsync();
     public Task<ApiResponse> RetryRecoveryAsync() => recovery.RetryAsync();
 
@@ -1054,7 +1065,7 @@ internal sealed class NativeGpuDeploymentBackend(
         var flow = mode == GpuDeploymentMode.UpdateDrivers
             ? ExHyperV.Extensions.GpuQuotaFlow.Update
             : ExHyperV.Extensions.GpuQuotaFlow.Install;
-        var result = await gpu.SyncWindowsDriversCoreAsync(vmId, selectedGpus, partition, log, quotaFlow: flow, allowFullRepositoryFallback: allowFullRepositoryFallback);
+        var result = await gpu.SyncWindowsDriversCoreAsync(vmId, selectedGpus, partition, log, quotaFlow: flow, requestedQuotas: requestedQuotas, allowFullRepositoryFallback: allowFullRepositoryFallback);
         OperationOutcomeUnknownException.ThrowIfUnknown(result);
         if (result.ErrorKind == ApiErrorKind.CleanupRequired) throw new GpuDeploymentCleanupException(result.Error);
         if (!result.Success && result.Exception is VmGpuService.GpuDriverFullFallbackRequiredException fallbackEx)

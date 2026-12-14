@@ -265,7 +265,10 @@ public sealed partial class SettingsPage : Page
         var fill = new SolidColorBrush(color);
         CustomColor.BorderBrush = preset ? subtleStroke : outline;
         CustomColor.BorderThickness = new(preset ? 1 : 2);
-        CustomColor.Background = preset ? CustomGradient() : fill;
+        Brush customBg = preset ? CustomGradient() : fill;
+        CustomColor.Background = customBg;
+        CustomColor.Resources["ButtonBackgroundPointerOver"] = customBg;
+        CustomColor.Resources["ButtonBackgroundPressed"] = customBg;
         CustomGlyph.Foreground = new SolidColorBrush(preset ? Microsoft.UI.Colors.White : ThemeHelper.ContrastingForeground(color));
         CustomColor.IsEnabled = prefs.AccentEnabled;
         AutomationProperties.SetItemStatus(CustomColor, L10n.Get(preset ? "Settings_Unselected" : "Settings_Selected"));

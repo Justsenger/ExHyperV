@@ -1,5 +1,10 @@
 import { toNullableNumber } from './formatters.js';
 import { cleanVendorName, extractPcieCardKey, sanitizeDiagnosticText } from './host-mappers.js';
+import {
+  hasActiveGpuQuota,
+  normalizeGpuQuota,
+  resolveGpuQuotaAdapterKey
+} from '../devices/gpu-quota.js';
 import { t } from '../i18n.js';
 import { pickField } from '../server-client.js';
 
@@ -449,8 +454,329 @@ export function createGpuPcieOps(context) {
     return client.call('M:ExHyperV.Services.HostPcieService.GetControllerDisksAsync(System.String)', { controllerInstanceId });
   }
 
+  function inferQuotaVendor(gpu) {
+    const raw = `${gpu?.instanceId || ''} ${gpu?.partitionPath || ''} ${gpu?.vendor || ''} ${gpu?.manu || ''} ${gpu?.name || ''}`.toUpperCase();
+    if (raw.includes('VEN_10DE') || raw.includes('NVIDIA') || raw.includes('GEFORCE') || raw.includes('RTX') || raw.includes('GTX') || raw.includes('QUADRO') || raw.includes('TESLA')) return 'nvidia';
+    if (raw.includes('VEN_1002') || raw.includes('AMD') || raw.includes('RADEON')) return 'amd';
+    if (raw.includes('VEN_8086') || raw.includes('INTEL') || raw.includes('ARC') || raw.includes('IRIS') || raw.includes('UHD')) return 'intel';
+    if (raw.includes('VEN_QCOM') || raw.includes('QUALCOMM') || raw.includes('ADRENO')) return 'qualcomm';
+    return 'unknown';
+  }
+
+  function buildGpuQuotaPayloadItems(gpus = [], quotasByKey = {}) {
+    const items = [];
+    const seen = new Set();
+    const list = Array.isArray(gpus) ? gpus : [];
+    for (const gpu of list) {
+      if (!gpu) continue;
+      const key = resolveGpuQuotaAdapterKey(gpu);
+      if (!key || seen.has(key)) continue;
+      const rawQuota = quotasByKey?.[key];
+      if (!rawQuota) continue;
+      const q = normalizeGpuQuota(rawQuota);
+      if (!hasActiveGpuQuota(q)) continue;
+      seen.add(key);
+      const deviceRef = String(gpu.instanceId || gpu.partitionPath || key).trim();
+      const item = {
+        deviceRef,
+        vendor: inferQuotaVendor(gpu)
+      };
+      if (q.performancePercent < 100) item.computePercent = q.performancePercent;
+      if (q.memoryMiB !== null) item.memoryMiB = q.memoryMiB;
+      if (q.maxEncodeSessions !== null) item.maxEncodeSessions = q.maxEncodeSessions;
+      if (q.maxDecodeSessions !== null) item.maxDecodeSessions = q.maxDecodeSessions;
+      items.push(item);
+    }
+    for (const [key, rawQuota] of Object.entries(quotasByKey || {})) {
+      if (!key || seen.has(key) || !rawQuota) continue;
+      const q = normalizeGpuQuota(rawQuota);
+      if (!hasActiveGpuQuota(q)) continue;
+      seen.add(key);
+      const item = {
+        deviceRef: key,
+        vendor: inferQuotaVendor({ instanceId: key })
+      };
+      if (q.performancePercent < 100) item.computePercent = q.performancePercent;
+      if (q.memoryMiB !== null) item.memoryMiB = q.memoryMiB;
+      if (q.maxEncodeSessions !== null) item.maxEncodeSessions = q.maxEncodeSessions;
+      if (q.maxDecodeSessions !== null) item.maxDecodeSessions = q.maxDecodeSessions;
+      items.push(item);
+    }
+    return items;
+  }
+
+  function normalizeQuotaRestResponse(raw) {
+    const success = Boolean(pickField(raw, 'success', 'Success'));
+    const errorKind = String(pickField(raw, 'errorKind', 'ErrorKind') || '');
+    const error = String(pickField(raw, 'error', 'Error') || '');
+    const resObj = pickField(raw, 'result', 'Result') || null;
+    const result = resObj && typeof resObj === 'object'
+      ? {
+          outcome: String(pickField(resObj, 'outcome', 'Outcome') || 'Failed'),
+          authorization: String(pickField(resObj, 'authorization', 'Authorization') || 'unknown'),
+          previousQuotaDetected: Boolean(pickField(resObj, 'previousQuotaDetected', 'PreviousQuotaDetected')),
+          deployedCount: Number(pickField(resObj, 'deployedCount', 'DeployedCount') || 0),
+          restoredCount: Number(pickField(resObj, 'restoredCount', 'RestoredCount') || 0),
+          verifiedSha256: Boolean(pickField(resObj, 'verifiedSha256', 'VerifiedSha256')),
+          diagnosticId: String(pickField(resObj, 'diagnosticId', 'DiagnosticId') || ''),
+          message: String(pickField(resObj, 'message', 'Message') || '')
+        }
+      : null;
+    return { success, errorKind, error, result };
+  }
+
+  function normalizeScannedPartition(raw, idx) {
+    const guid = String(pickField(raw, 'PartitionGuid', 'partitionGuid') || '').trim();
+    const num = Number(pickField(raw, 'PartitionNumber', 'partitionNumber') ?? idx + 1);
+    const hasGuid = Boolean(guid && guid !== '00000000-0000-0000-0000-000000000000');
+    const selectorId = hasGuid ? guid : String(Math.max(1, num));
+    const rawOs = pickField(raw, 'OsType', 'osType');
+    const osMap = { '0': 'Unknown', Unknown: 'Unknown', '1': 'Windows', Windows: 'Windows', '2': 'Linux', Linux: 'Linux', '3': 'EFI', EFI: 'EFI', '4': 'Other', Other: 'Other' };
+    const osType = osMap[String(rawOs ?? '')] || String(rawOs || 'Other');
+    return {
+      id: selectorId,
+      partitionGuid: hasGuid ? guid : '',
+      partitionNumber: Number.isFinite(num) ? num : idx + 1,
+      sizeInBytes: toNullableNumber(pickField(raw, 'SizeInBytes', 'sizeInBytes')) ?? 0,
+      osType,
+      typeDescription: String(pickField(raw, 'TypeDescription', 'typeDescription') || ''),
+      diskPath: String(pickField(raw, 'DiskPath', 'diskPath') || ''),
+      diskDisplayName: String(pickField(raw, 'DiskDisplayName', 'diskDisplayName') || ''),
+      isBitLocker: Boolean(pickField(raw, 'IsBitLocker', 'isBitLocker'))
+    };
+  }
+
+  async function scanVmGpuPartitions(vmId) {
+    const raw = await context.handleStore.callWithVmGpuHandle(
+      'M:ExHyperV.Services.VmGpuService.ScanVmPartitionsAsync(System.Guid,System.Threading.CancellationToken)',
+      { vmId },
+      { background: true, timeoutMs: 180000 }
+    );
+    const partsRaw = pickField(raw, 'Partitions', 'partitions');
+    const partitions = Array.isArray(partsRaw) ? partsRaw.map(normalizeScannedPartition) : [];
+    const errors = Array.isArray(pickField(raw, 'Errors', 'errors')) ? pickField(raw, 'Errors', 'errors').map(String) : [];
+    const cleanupErrors = Array.isArray(pickField(raw, 'CleanupErrors', 'cleanupErrors')) ? pickField(raw, 'CleanupErrors', 'cleanupErrors').map(String) : [];
+    const outcomeUnknown = Boolean(pickField(raw, 'OutcomeUnknown', 'outcomeUnknown'));
+    const cleanupRequired = Boolean(pickField(raw, 'CleanupRequired', 'cleanupRequired')) || cleanupErrors.length > 0;
+    const explicitSuccess = pickField(raw, 'Success', 'success');
+    const success = explicitSuccess !== undefined ? Boolean(explicitSuccess) : (!outcomeUnknown && errors.length === 0 && cleanupErrors.length === 0);
+    return { success, outcomeUnknown, cleanupRequired, errors, cleanupErrors, partitions };
+  }
+
+  async function applyVmGpuQuota(vmId, { partitionId = null, quotas = [] } = {}) {
+    const raw = await client.applyGpuQuota(vmId, {
+      partitionId: partitionId ? String(partitionId).trim() : null,
+      quotas
+    });
+    const normalized = normalizeQuotaRestResponse(raw);
+    await Promise.all([
+      context.vmQuery.refreshVmList().catch(() => {}),
+      context.vmQuery.loadVmDetails(vmId, true).catch(() => {})
+    ]);
+    return normalized;
+  }
+
+  async function removeVmGpuQuota(vmId, { partitionId = null } = {}) {
+    const raw = await client.removeGpuQuota(vmId, {
+      partitionId: partitionId ? String(partitionId).trim() : null
+    });
+    const normalized = normalizeQuotaRestResponse(raw);
+    await Promise.all([
+      context.vmQuery.refreshVmList().catch(() => {}),
+      context.vmQuery.loadVmDetails(vmId, true).catch(() => {})
+    ]);
+    return normalized;
+  }
+
+  /** @param {{vmId?: string, vmName?: string, gpus?: object[], action?: string, quotasByKey?: Record<string, object>, onSnapshot?: (snapshot: object) => void}} [options] */
+  async function startGpuQuotaSession({ vmId, gpus = [], action = 'apply', quotasByKey = {}, onSnapshot } = {}) {
+    const normalizedAction = String(action || 'apply').toLowerCase() === 'remove' ? 'remove' : 'apply';
+    const quotaItems = normalizedAction === 'apply' ? buildGpuQuotaPayloadItems(gpus, quotasByKey) : [];
+    let revision = 0;
+    let cancelled = false;
+    let currentDecisionKind = null;
+    let currentRequestId = null;
+    let lastSnapshot = null;
+
+    const actionStepTitle = normalizedAction === 'remove' ? t('移除 GPU 配额') : t('应用 GPU 配额');
+    const steps = [
+      { type: 'PowerCheck', name: t('关闭虚拟机'), description: '', status: 'Pending' },
+      { type: 'Driver', name: t('选择分区'), description: '', status: 'Pending' },
+      { type: 'Quota', name: actionStepTitle, description: '', status: 'Pending' }
+    ];
+
+    const emit = (stateName, extra = {}) => {
+      revision += 1;
+      const snap = {
+        revision,
+        state: stateName,
+        steps: steps.map((s) => ({ ...s })),
+        pendingDecision: extra.pendingDecision ?? null,
+        allowedActions: extra.allowedActions ?? [],
+        error: extra.error ?? null,
+        cleanupError: extra.cleanupError ?? null,
+        hasPendingCleanup: Boolean(extra.hasPendingCleanup),
+        outcomeUnknown: Boolean(extra.outcomeUnknown),
+        quotaAction: normalizedAction,
+        quotaResult: extra.quotaResult ?? null
+      };
+      lastSnapshot = snap;
+      onSnapshot?.(snap);
+      return snap;
+    };
+
+    const readIsPoweredOff = async () => {
+      const cfg = await client.call('M:ExHyperV.Services.VmConfigurationState.ReadAsync(System.Guid)', { vmId });
+      const offFlag = pickField(cfg, 'IsPoweredOff', 'isPoweredOff');
+      if (offFlag !== undefined) return Boolean(offFlag);
+      const st = String(pickField(cfg, 'State', 'state') || '').toLowerCase();
+      return st === 'off' || st === 'poweredoff' || st === '3';
+    };
+
+    const executeQuotaStep = async (partitionId) => {
+      if (cancelled) return emit('Cancelled');
+      steps[0].status = 'Success';
+      steps[1].status = 'Success';
+      steps[2].status = 'Running';
+      emit('Running', { allowedActions: ['Cancel'] });
+
+      if (normalizedAction === 'apply' && quotaItems.length === 0) {
+        steps[2].status = 'Failed';
+        return emit('Failed', { error: t('未选择需要应用的 GPU 配额项') });
+      }
+
+      const resp = normalizedAction === 'remove'
+        ? await removeVmGpuQuota(vmId, { partitionId })
+        : await applyVmGpuQuota(vmId, { partitionId, quotas: quotaItems });
+
+      if (cancelled) return emit('Cancelled');
+
+      if (!resp.success) {
+        steps[2].status = 'Failed';
+        const isUnknown = resp.errorKind === 'OutcomeUnknown';
+        const isCleanup = resp.errorKind === 'CleanupRequired';
+        return emit(isCleanup ? 'CleanupRequired' : 'Failed', {
+          error: resp.error || t('GPU 配额操作失败'),
+          outcomeUnknown: isUnknown,
+          hasPendingCleanup: isCleanup,
+          quotaResult: resp.result
+        });
+      }
+
+      const outcome = String(resp.result?.outcome || 'Failed');
+      const auth = String(resp.result?.authorization || 'unknown');
+      const appliedOk = outcome === 'Completed' && (normalizedAction === 'remove' || auth.toLowerCase() === 'granted');
+      if (appliedOk) {
+        steps[2].status = 'Success';
+        return emit('Completed', { quotaResult: resp.result });
+      }
+      if (outcome === 'Failed' || outcome === 'Blocked') {
+        steps[2].status = 'Failed';
+        return emit('Completed', {
+          quotaResult: resp.result,
+          error: resp.result?.message || ''
+        });
+      }
+      steps[2].status = 'Success';
+      return emit('Completed', { quotaResult: resp.result });
+    };
+
+    const scanAndContinue = async () => {
+      if (cancelled) return emit('Cancelled');
+      steps[0].status = 'Success';
+      steps[1].status = 'Running';
+      emit('Running', { allowedActions: ['Cancel'] });
+
+      const scan = await scanVmGpuPartitions(vmId);
+      if (cancelled) return emit('Cancelled');
+      if (!scan.success) {
+        steps[1].status = 'Failed';
+        const msg = [...scan.errors, ...scan.cleanupErrors].filter(Boolean).join('\n') || t('扫描虚拟机分区失败');
+        return emit(scan.cleanupRequired ? 'CleanupRequired' : 'Failed', {
+          error: msg,
+          outcomeUnknown: scan.outcomeUnknown,
+          hasPendingCleanup: scan.cleanupRequired
+        });
+      }
+
+      const eligibleWindows = scan.partitions.filter((p) => p.osType === 'Windows' && !p.isBitLocker);
+      if (eligibleWindows.length === 1) {
+        return executeQuotaStep(eligibleWindows[0].id);
+      }
+
+      currentDecisionKind = 'SelectPartition';
+      currentRequestId = `quota-part-${Date.now()}`;
+      return emit('WaitingForDecision', {
+        allowedActions: ['SubmitDecision', 'Cancel'],
+        pendingDecision: {
+          id: currentRequestId,
+          kind: 'SelectPartition',
+          title: t('选择分区'),
+          partitions: scan.partitions
+        }
+      });
+    };
+
+    return {
+      isQuotaSession: true,
+      start: async () => {
+        steps[0].status = 'Running';
+        emit('Running', { allowedActions: ['Cancel'] });
+        const isOff = await readIsPoweredOff();
+        if (cancelled) return emit('Cancelled');
+        if (!isOff) {
+          currentDecisionKind = 'PowerOff';
+          currentRequestId = `quota-power-${Date.now()}`;
+          return emit('WaitingForDecision', {
+            allowedActions: ['SubmitDecision', 'Cancel'],
+            pendingDecision: {
+              id: currentRequestId,
+              kind: 'PowerOff',
+              title: t('关闭虚拟机')
+            }
+          });
+        }
+        return scanAndContinue();
+      },
+      submitDecision: async (_requestId, kind, payload = {}) => {
+        if (cancelled) return emit('Cancelled');
+        if (kind === 'confirmation' && currentDecisionKind === 'PowerOff') {
+          if (!payload.accepted) {
+            cancelled = true;
+            return emit('Cancelled');
+          }
+          currentDecisionKind = null;
+          currentRequestId = null;
+          steps[0].status = 'Running';
+          emit('Running', { allowedActions: ['Cancel'] });
+          await context.vmLifecycleOps.executeVmPower(vmId, 'TurnOff');
+          for (let i = 0; i < 30; i += 1) {
+            if (await readIsPoweredOff()) break;
+            await new Promise((r) => setTimeout(r, 350));
+          }
+          return scanAndContinue();
+        }
+        if (kind === 'partition' && currentDecisionKind === 'SelectPartition') {
+          currentDecisionKind = null;
+          currentRequestId = null;
+          return executeQuotaStep(String(payload.partitionId || '').trim() || null);
+        }
+        return lastSnapshot;
+      },
+      cancel: async () => {
+        cancelled = true;
+        currentDecisionKind = null;
+        currentRequestId = null;
+        return emit('Cancelled');
+      },
+      getStatus: async () => lastSnapshot,
+      release: async () => {}
+    };
+  }
+
   return {
-    removeVmGpu, startGpuDeploymentSession, inspectLinuxGpuPvBundle, findStaleGpuPartitions,
+    removeVmGpu, startGpuDeploymentSession, startGpuQuotaSession, applyVmGpuQuota,
+    removeVmGpuQuota, scanVmGpuPartitions, inspectLinuxGpuPvBundle, findStaleGpuPartitions,
     repairStaleGpuPartitions, createPcieAssignmentSession, setVmPcieDeviceMode,
     setVmPcieSystemSettings, getHostPcieControllerDisks
   };

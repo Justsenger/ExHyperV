@@ -3,7 +3,20 @@ import { isEnglish, t } from '../i18n.js';
 import demo from '../../data/extensions.js';
 
 const consoleSlot = 'console';
+const gpuQuotaSlot = 'gpu-quota';
+const capabilitySlotMap = {
+  'console.session': consoleSlot,
+  'device.usb': consoleSlot,
+  'device.camera': consoleSlot,
+  'gpu.memory-quota': gpuQuotaSlot,
+  'gpu.compute-quota': gpuQuotaSlot,
+  'storage.audit': 'storage'
+};
 const keyOf = m => m.slotId.toLowerCase();
+const resolveSlot = (slotOrCap = consoleSlot) => {
+  const raw = String(slotOrCap || consoleSlot);
+  return capabilitySlotMap[raw] || raw.toLowerCase();
+};
 
 export function withVisibility(prefs, slot, value) {
   const next = { ...prefs, extensionEntries: { ...prefs.extensionEntries, [slot]: value } };
@@ -47,8 +60,8 @@ function capabilityName(id) {
     case 'console.session': return t('极致会话');
     case 'device.usb': return 'USB';
     case 'device.camera': return t('摄像头');
-    case 'gpu.compute-quota': return t('GPU 算力配额');
-    case 'gpu.memory-quota': return t('GPU 显存配额');
+    case 'gpu.compute-quota': return t('GPU 性能限制');
+    case 'gpu.memory-quota': return t('GPU 显存限制');
     case 'storage.audit': return t('存储分析');
     default: return id;
   }
@@ -61,15 +74,80 @@ export function createExtensions(ctx) {
   let catalog, catalogRequest, fixture;
   let scope = '', pending, timer, generation = 0;
   const inSettings = () => state.navTarget === 'settings' && state.appSettingsSub === 'extensions';
-  const module = () => state.extensionModules?.find(m => keyOf(m) === consoleSlot);
-  const visible = () => !module() || state.extensionEntries[consoleSlot] === true;
+  const moduleFor = (slotOrCap = consoleSlot) => {
+    const slot = resolveSlot(slotOrCap);
+    return state.extensionModules?.find(m => keyOf(m) === slot);
+  };
+  const visible = (slotOrCap = consoleSlot) => {
+    const slot = resolveSlot(slotOrCap);
+    return !moduleFor(slot) || state.extensionEntries[slot] === true;
+  };
   const available = (capability = 'console.session') => {
-    const m = module();
-    return Boolean(visible() && m?.service === 'ready' && ['granted','target','partial'].includes(m.authorization)
+    const slot = resolveSlot(capability);
+    const m = moduleFor(slot);
+    return Boolean(visible(slot) && m?.service === 'ready' && ['granted','target','partial'].includes(m.authorization)
       && m.capabilities.includes(capability) && !m.restricted?.includes(capability));
   };
-  const reason = () => state.extensionError ? t('无法读取扩展列表') : !state.extensionModules
-    ? t('正在读取扩展…') : !module() ? t('需要先安装扩展') : t('扩展不可用');
+  const reason = (slotOrCap = consoleSlot) => {
+    if (state.extensionError) return t('无法读取扩展列表');
+    if (!state.extensionModules) return t('正在读取扩展…');
+    const isCap = Object.prototype.hasOwnProperty.call(capabilitySlotMap, slotOrCap);
+    const slot = resolveSlot(slotOrCap);
+    const m = moduleFor(slot);
+    if (!m) return slot === gpuQuotaSlot ? t('需要安装扩展') : t('需要先安装扩展');
+    if (m.service === 'incompatible') return t('扩展版本不兼容');
+    if (m.service === 'denied') return t('访问被拒绝');
+    if (m.service === 'invalid' || m.service === 'conflict') return t('扩展登记异常');
+    if (m.service !== 'ready') return t('扩展未连接');
+    if (m.authorization === 'denied') return t('扩展未授权');
+    if (m.authorization === 'expired') return t('授权已过期');
+    if (m.authorization === 'unknown') return t('授权状态未确认，暂不可用');
+    if (isCap && m.restricted?.includes(slotOrCap)) return t('当前功能受限，暂不可用');
+    if (isCap && !m.capabilities?.includes(slotOrCap)) return t('当前扩展未提供此功能');
+    return t('扩展不可用');
+  };
+  const inspectSlot = (slotOrCap = consoleSlot) => {
+    const slot = resolveSlot(slotOrCap);
+    if (state.extensionError) {
+      const msg = t('无法读取扩展列表');
+      return { slot, status: 'error', visible: true, usable: false, module: null, authorization: 'unknown', service: 'offline', reason: msg, canUse: () => false, reasonFor: () => msg };
+    }
+    if (!state.extensionModules) {
+      const msg = t('正在读取扩展…');
+      return { slot, status: 'loading', visible: true, usable: false, module: null, authorization: 'unknown', service: 'loading', reason: msg, canUse: () => false, reasonFor: () => msg };
+    }
+    const m = moduleFor(slot);
+    if (!m) {
+      const msg = reason(slot);
+      return { slot, status: 'absent', visible: true, usable: false, module: null, authorization: 'none', service: 'absent', reason: msg, canUse: () => false, reasonFor: () => msg };
+    }
+    if (['invalid', 'conflict'].includes(m.service)) {
+      const isHidden = state.extensionEntries[slot] !== true;
+      const msg = t('扩展登记异常');
+      return { slot, status: isHidden ? 'hidden' : 'unavailable', visible: !isHidden, usable: false, module: m, authorization: m.authorization || 'unknown', service: m.service, reason: msg, canUse: () => false, reasonFor: () => msg };
+    }
+    if (state.extensionEntries[slot] !== true) {
+      return { slot, status: 'hidden', visible: false, usable: false, module: m, authorization: m.authorization || 'unknown', service: m.service, reason: '', canUse: () => false, reasonFor: () => '' };
+    }
+    const caps = Array.isArray(m.capabilities) ? m.capabilities : [];
+    const restricted = Array.isArray(m.restricted) ? m.restricted : [];
+    const serviceOk = m.service === 'ready';
+    const authOk = ['granted', 'target', 'partial'].includes(m.authorization);
+    const canUse = (cap) => Boolean(serviceOk && authOk && caps.includes(cap) && !restricted.includes(cap));
+    const anyUsable = Boolean(serviceOk && authOk && caps.some(c => !restricted.includes(c)));
+    return {
+      slot,
+      status: anyUsable ? 'ready' : 'unavailable',
+      visible: true,
+      usable: anyUsable,
+      module: m,
+      authorization: m.authorization || 'unknown',
+      service: m.service || 'offline',
+      reason: anyUsable ? '' : reason(slot),
+      canUse,
+      reasonFor: (cap) => canUse(cap) ? '' : reason(cap || slot)
+    };
+  };
   const storageKey = () => 'exhyperv.preferences.extensions.' + scope;
   const preferences = () => ({ extensionEntries: state.extensionEntries, defaultConsoleMode: state.defaultConsoleMode, vmConsolePrefs: state.vmConsolePrefs });
   function persist(next = preferences()) {
@@ -144,9 +222,43 @@ export function createExtensions(ctx) {
     state.extensionError = scope === 'disconnected';
     const pageLocation = globalThis.location ?? globalThis.window?.location;
     fixture = scope === 'demo' ? new URLSearchParams(pageLocation?.search || '').get('extensionFixture') : null;
+    const buildGpuQuotaFixtureModule = (name) => {
+      const base = {
+        slotId: gpuQuotaSlot,
+        name: t('GPU 配额'),
+        description: t('为虚拟机的 GPU 分区配置显存与性能限制'),
+        version: '1.0.0',
+        service: 'ready',
+        onDemand: true,
+        authorization: 'granted',
+        capabilities: ['gpu.memory-quota', 'gpu.compute-quota'],
+        restricted: []
+      };
+      if (name === 'gpu-quota-denied' || name === 'gpu-quota-update-warn') {
+        return { ...base, authorization: 'denied' };
+      }
+      if (name === 'gpu-quota-unconfirmed') {
+        return { ...base, authorization: 'unknown' };
+      }
+      if (name === 'gpu-quota-partial') {
+        return { ...base, authorization: 'partial', restricted: ['gpu.compute-quota'] };
+      }
+      return base;
+    };
+    const isGpuQuotaFixture = typeof fixture === 'string' && fixture.startsWith('gpu-quota');
     state.extensionModules = scope !== 'demo' ? null
+      : isGpuQuotaFixture ? [buildGpuQuotaFixtureModule(fixture)]
       : fixture === 'installed' ? demo.modules.slice(0, 1)
       : ['mixed', 'error'].includes(fixture) ? demo.modules : [];
+    if (isGpuQuotaFixture) {
+      state.extensionEntries = {
+        ...state.extensionEntries,
+        [gpuQuotaSlot]: fixture !== 'gpu-quota-hidden'
+      };
+      state.gpuQuotaDemoFixture = fixture;
+    } else {
+      state.gpuQuotaDemoFixture = '';
+    }
     if (scope !== 'demo') {
       void refresh();
       timer = setInterval(() => {
@@ -176,7 +288,7 @@ export function createExtensions(ctx) {
       catalog = { status: 'ready', modules: fixture === 'single' ? modules.slice(0, 1) : modules };
       return;
     }
-    if (fixture === 'installed' || fixture === 'error' || fixture === 'empty') {
+    if (fixture === 'installed' || fixture === 'error' || fixture === 'empty' || (typeof fixture === 'string' && fixture.startsWith('gpu-quota'))) {
       catalog = { status: 'failed', modules: [] };
       return;
     }
@@ -232,9 +344,15 @@ export function createExtensions(ctx) {
     return modules.map((m, index) => {
       if (!m.name?.trim() || ['invalid', 'conflict'].includes(m.service)) return '';
       const slot = keyOf(m), open = expanded.has(slot), icon = icons.get(m.iconHash);
-      const name = esc((scope === 'demo' ? (slot === consoleSlot ? t('极致会话') : t('存储分析')) : m.name) || t('扩展'));
+      const name = esc((scope === 'demo'
+        ? (slot === consoleSlot ? t('极致会话') : slot === gpuQuotaSlot ? t('GPU 配额') : t('存储分析'))
+        : m.name) || t('扩展'));
       const description = esc((scope === 'demo'
-        ? (slot === consoleSlot ? t('提供极致会话、USB 和摄像头重定向') : t('查看虚拟磁盘的空间使用情况'))
+        ? (slot === consoleSlot
+          ? t('提供极致会话、USB 和摄像头重定向')
+          : slot === gpuQuotaSlot
+            ? t('为虚拟机的 GPU 分区配置显存与性能限制')
+            : t('查看虚拟磁盘的空间使用情况'))
         : m.description) || m.diagnosticId || '');
       const hidden = ['invalid','conflict','denied'].includes(m.service);
       const warning = slot === consoleSlot && state.extensionEntries[slot] && (state.defaultConsoleMode === 'External' ||
@@ -281,5 +399,5 @@ export function createExtensions(ctx) {
       button.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); button.click(); } };
     });
   }
-  return { start, leave, persist, visible, available, reason, render, bind };
+  return { start, leave, persist, visible, available, reason, inspectSlot, render, bind };
 }

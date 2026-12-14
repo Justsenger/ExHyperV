@@ -2250,7 +2250,16 @@ Fixed tries to hold the target MHz.</value>
     <value>Merge snapshot</value>
   </data>
   <data name="Cp_DeleteBranchBody" xml:space="preserve">
-    <value>Delete "{0}" and all {1} subsequent child snapshots ({2})? This cannot be undone. To keep subsequent snapshots, use Merge instead.</value>
+    <value>This will permanently delete "{0}" and {1} child snapshots: {2}. This action cannot be undone.</value>
+  </data>
+  <data name="Cp_QuotedName" xml:space="preserve">
+    <value>"{0}"</value>
+  </data>
+  <data name="Cp_MergeConfirmBody" xml:space="preserve">
+    <value>This will merge "{0}" into "{1}" and overwrite the previous state of "{1}". This action cannot be undone.</value>
+  </data>
+  <data name="Cp_MergeBranchConfirmBody" xml:space="preserve">
+    <value>This will merge "{0}" into "{1}" and overwrite the previous state of "{1}". Child snapshots will connect directly to "{1}". This action cannot be undone.</value>
   </data>
   <data name="Cp_DeleteLeafBody" xml:space="preserve">
     <value>Permanently delete "{0}"? This cannot be undone.</value>
@@ -3993,8 +4002,8 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Extension_Partial" xml:space="preserve"><value>Partially available</value></data>
   <data name="Extension_Invalid" xml:space="preserve"><value>Invalid registration</value></data>
   <data name="Extension_Storage" xml:space="preserve"><value>Storage analysis</value></data>
-  <data name="Extension_ComputeQuota" xml:space="preserve"><value>GPU compute quota</value></data>
-  <data name="Extension_MemoryQuota" xml:space="preserve"><value>GPU memory quota</value></data>
+  <data name="Extension_ComputeQuota" xml:space="preserve"><value>GPU performance limit</value></data>
+  <data name="Extension_MemoryQuota" xml:space="preserve"><value>GPU memory limit</value></data>
   <data name="Extension_RunMode" xml:space="preserve"><value>Run mode</value></data>
   <data name="Extension_OnDemand" xml:space="preserve"><value>On demand</value></data>
   <data name="Extension_SaveError" xml:space="preserve"><value>Cannot save extension preferences</value></data>
@@ -4373,4 +4382,60 @@ Check the underlying task and actual resources. Storage changes to this VM are p
   <data name="Console_AppShortcutVmNotFound" xml:space="preserve"><value>The virtual machine could not be found.</value></data>
   <data name="Console_AppShortcutNotReady" xml:space="preserve"><value>The virtual machine is not ready for app sessions. Make sure Enhanced Session Mode is available.</value></data>
   <data name="Console_OpenMainWindow" xml:space="preserve"><value>Open ExHyperV</value></data>
+  <data name="GpuQuota_Title" xml:space="preserve"><value>GPU quota</value></data>
+  <data name="GpuQuota_NeedInstall" xml:space="preserve"><value>Extension required</value></data>
+  <data name="GpuQuota_Unavailable" xml:space="preserve"><value>GPU quota unavailable</value></data>
+  <data name="GpuQuota_ExtensionIncompatible" xml:space="preserve"><value>Incompatible extension version</value></data>
+  <data name="GpuQuota_ExtensionDisconnected" xml:space="preserve"><value>Extension disconnected</value></data>
+  <data name="GpuQuota_ExtensionNotAuthorized" xml:space="preserve"><value>Extension not authorized</value></data>
+  <data name="GpuQuota_AuthUnconfirmedUnavailable" xml:space="preserve"><value>Authorization status is unconfirmed and unavailable</value></data>
+  <data name="GpuQuota_FeatureRestricted" xml:space="preserve"><value>This feature is currently restricted and unavailable</value></data>
+  <data name="GpuQuota_FeatureNotProvided" xml:space="preserve"><value>The installed extension does not provide this feature</value></data>
+  <data name="GpuQuota_ExtensionUnavailable" xml:space="preserve"><value>Extension unavailable</value></data>
+  <data name="GpuQuota_Unlimited" xml:space="preserve"><value>Unlimited</value></data>
+  <data name="GpuQuota_MemoryLimitTitle" xml:space="preserve"><value>Video memory limit</value></data>
+  <data name="GpuQuota_MemoryLimitHelp" xml:space="preserve"><value>Limit maximum GPU video memory available to the VM</value></data>
+  <data name="GpuQuota_PerformanceLimitTitle" xml:space="preserve"><value>Performance limit</value></data>
+  <data name="GpuQuota_PerformanceLimitHelp" xml:space="preserve"><value>Limit maximum GPU performance share for the VM</value></data>
+  <data name="GpuQuota_EncodeLimitTitle" xml:space="preserve"><value>Max hardware encode sessions</value></data>
+  <data name="GpuQuota_EncodeLimitHelp" xml:space="preserve"><value>Limit concurrent hardware video encode sessions in the VM</value></data>
+  <data name="GpuQuota_DecodeLimitTitle" xml:space="preserve"><value>Max hardware decode sessions</value></data>
+  <data name="GpuQuota_DecodeLimitHelp" xml:space="preserve"><value>Limit concurrent hardware video decode sessions in the VM</value></data>
+  <data name="GpuQuota_EncodeUnsupported" xml:space="preserve"><value>This GPU does not currently support configuring hardware encode session limits</value></data>
+  <data name="GpuQuota_DecodeUnsupported" xml:space="preserve"><value>This GPU does not currently support configuring hardware decode session limits</value></data>
+  <data name="GpuQuota_RemoveButton" xml:space="preserve"><value>Remove quota</value></data>
+  <data name="GpuQuota_ApplyStep" xml:space="preserve"><value>Apply GPU quota</value></data>
+  <data name="GpuQuota_RemoveStep" xml:space="preserve"><value>Remove GPU quota</value></data>
+  <data name="GpuQuota_AppliedToast" xml:space="preserve"><value>Applied GPU quota</value></data>
+  <data name="GpuQuota_RemovedToast" xml:space="preserve"><value>Removed GPU quota</value></data>
+  <data name="GpuQuota_MemoryTooltipDiscreteGb" xml:space="preserve"><value>{0} MiB (approx. {1}, {2}% of physical VRAM)</value></data>
+  <data name="GpuQuota_MemoryTooltipDiscreteMb" xml:space="preserve"><value>{0} MiB ({1}% of physical VRAM)</value></data>
+  <data name="GpuQuota_MemoryTooltipUmaGb" xml:space="preserve"><value>{0} MiB (approx. {1})</value></data>
+  <data name="GpuQuota_SummaryVram" xml:space="preserve"><value>VRAM {0} MiB</value></data>
+  <data name="GpuQuota_SummaryPerf" xml:space="preserve"><value>Performance {0}%</value></data>
+  <data name="GpuQuota_SummaryEncode" xml:space="preserve"><value>{0} encode</value></data>
+  <data name="GpuQuota_SummaryDecode" xml:space="preserve"><value>{0} decode</value></data>
+  <data name="GpuQuota_PickerFallbackNote" xml:space="preserve"><value>{0}, only standard drivers will be deployed</value></data>
+  <data name="GpuQuota_StatusPrevNotCarried" xml:space="preserve"><value>Previous quota not preserved</value></data>
+  <data name="GpuQuota_StatusUnconfirmed" xml:space="preserve"><value>Authorization unconfirmed</value></data>
+  <data name="GpuQuota_StatusUnknown" xml:space="preserve"><value>Verification required</value></data>
+  <data name="GpuQuota_StatusFailed" xml:space="preserve"><value>Failed to apply quota</value></data>
+  <data name="GpuQuota_WarnUpdatePrevNotCarried" xml:space="preserve"><value>Drivers were updated, but the previous GPU quota could not be preserved. Confirm extension authorization and reapply the quota.</value></data>
+  <data name="GpuQuota_WarnUpdateUnconfirmed" xml:space="preserve"><value>Drivers were updated, but extension authorization could not be confirmed and the previous GPU quota was not preserved</value></data>
+  <data name="GpuQuota_WarnApplyUnconfirmed" xml:space="preserve"><value>Could not confirm extension authorization, GPU quota was not applied</value></data>
+  <data name="GpuQuota_WarnDeployUnconfirmed" xml:space="preserve"><value>Standard drivers completed, but extension authorization could not be confirmed and GPU quota was not applied</value></data>
+  <data name="GpuQuota_WarnApplyDenied" xml:space="preserve"><value>Extension is not authorized, GPU quota was not applied</value></data>
+  <data name="GpuQuota_WarnDeployDenied" xml:space="preserve"><value>Standard drivers were installed, GPU quota was skipped because the extension is not authorized</value></data>
+  <data name="GpuQuota_WarnUnknownDiag" xml:space="preserve"><value>The previous quota operation did not return final confirmation (diagnostic ID {0}), refresh and verify before continuing</value></data>
+  <data name="GpuQuota_WarnUnknown" xml:space="preserve"><value>The previous quota operation did not return final confirmation, refresh and verify before continuing</value></data>
+  <data name="GpuQuota_WarnBlockedDiag" xml:space="preserve"><value>GPU quota extension is blocked (diagnostic ID {0})</value></data>
+  <data name="GpuQuota_WarnBlocked" xml:space="preserve"><value>GPU quota extension is unavailable</value></data>
+  <data name="GpuQuota_WarnApplyFailedDiag" xml:space="preserve"><value>Failed to apply GPU quota previously (diagnostic ID {0})</value></data>
+  <data name="GpuQuota_WarnApplyFailed" xml:space="preserve"><value>Failed to apply GPU quota previously</value></data>
+  <data name="GpuQuota_RemoveFailed" xml:space="preserve"><value>Failed to remove GPU quota</value></data>
+  <data name="GpuQuota_OperationFailed" xml:space="preserve"><value>GPU quota operation failed</value></data>
+  <data name="GpuQuota_WindowsOnlyBadge" xml:space="preserve"><value>Windows only</value></data>
+  <data name="GpuQuota_WindowsOnlyHelp" xml:space="preserve"><value>GPU quota only supports unencrypted Windows system partitions</value></data>
+  <data name="GpuQuota_WindowsOnlyEmpty" xml:space="preserve"><value>Only unencrypted Windows partitions are supported</value></data>
+  <data name="GpuQuota_NeedsVerification" xml:space="preserve"><value>Needs verification</value></data>
 </root>

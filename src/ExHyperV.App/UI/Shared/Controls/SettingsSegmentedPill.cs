@@ -168,7 +168,7 @@ internal sealed partial class SettingsSegmentedPill : UserControl
                 (byte)Math.Min(255, scb.Color.G + 12),
                 (byte)Math.Min(255, scb.Color.B + 12)))
             : accentBg;
-        var activeFg = new SolidColorBrush(isLight ? Colors.White : Color.FromArgb(255, 16, 20, 24));
+        var activeFg = ThemeHelper.ThemeBrush(this, "VmHeaderForegroundBrush");
         var primaryFg = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush");
         var secondaryFg = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
         var disabledFg = ThemeHelper.ThemeBrush(this, "TextFillColorDisabledBrush");

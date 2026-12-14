@@ -1,5 +1,16 @@
 import { renderGpuDeployment } from './gpu-deployment.js';
 import { getVmExpectedLinuxArch, inspectLocalBundlePathOnly, inspectLocalLinuxPvBundle } from './gpu-linux-bundle.js';
+import {
+  createDefaultGpuQuota,
+  formatGpuQuotaListSummary,
+  getSavedGpuQuota,
+  hasActiveGpuQuota,
+  inspectGpuQuotaExtension,
+  normalizeGpuQuota,
+  renderGpuQuotaSubpage,
+  resolveGpuQuotaAdapterKey,
+  setSavedGpuQuota
+} from './gpu-quota.js';
 import { renderGpuSelection } from './gpu-selection.js';
 import { escapeDeviceHtml, fitAttachedDevices, formatStorageFileName, withFreshVmContext } from './shared.js';
 import { t, tf, tk } from '../i18n.js';
@@ -290,8 +301,14 @@ function getDriverStepLabel(deployMode) {
   return deployMode === 'update-drivers' ? tk('升级驱动') : tk('安装驱动');
 }
 
-function getDeployStepsForMode(deployMode, targetOs, bundleSource = 'online', isNpu = false) {
+function getDeployStepsForMode(deployMode, targetOs, bundleSource = 'online', isNpu = false, hasQuotaStep = false) {
   const assignStep = isNpu ? tk('添加 NPU') : tk('添加 GPU');
+  if (deployMode === 'apply-quota') {
+    return [tk('关闭虚拟机'), tk('选择分区'), tk('应用 GPU 配额')];
+  }
+  if (deployMode === 'remove-quota') {
+    return [tk('关闭虚拟机'), tk('选择分区'), tk('移除 GPU 配额')];
+  }
   if (deployMode === 'assign-only') {
     return [tk('参数调整'), assignStep];
   }
@@ -300,7 +317,9 @@ function getDeployStepsForMode(deployMode, targetOs, bundleSource = 'online', is
       ? [tk('关闭虚拟机'), tk('选择分区')]
       : [tk('关闭虚拟机'), tk('参数调整'), assignStep, tk('选择分区')];
   if (targetOs === 'windows') {
-    return [...baseSteps, getDriverStepLabel(deployMode)];
+    return !isNpu && hasQuotaStep
+      ? [...baseSteps, getDriverStepLabel(deployMode), tk('应用 GPU 配额')]
+      : [...baseSteps, getDriverStepLabel(deployMode)];
   }
   if (targetOs === 'linux') {
     return bundleSource === 'local'
@@ -310,13 +329,18 @@ function getDeployStepsForMode(deployMode, targetOs, bundleSource = 'online', is
   return baseSteps;
 }
 
-function getDeployActiveStepIdx(deployMode, decision, simIdx, targetOs, bundleSource = 'online', isNpu = false) {
-  const steps = getDeployStepsForMode(deployMode, targetOs, bundleSource, isNpu);
-  if (decision === 'Completed' || decision === 'CompletedSkipped' || decision === 'CompletedLinuxMount') {
+function getDeployActiveStepIdx(deployMode, decision, simIdx, targetOs, bundleSource = 'online', isNpu = false, hasQuotaStep = false) {
+  const steps = getDeployStepsForMode(deployMode, targetOs, bundleSource, isNpu, hasQuotaStep);
+  if (
+    decision === 'Completed' ||
+    decision === 'CompletedSkipped' ||
+    decision === 'CompletedLinuxMount' ||
+    decision === 'CompletedQuotaNotice'
+  ) {
     return steps.length;
   }
   if (Number.isInteger(simIdx) && simIdx >= 0) return Math.min(simIdx, steps.length - 1);
-  if (deployMode === 'update-drivers') {
+  if (deployMode === 'update-drivers' || deployMode === 'apply-quota' || deployMode === 'remove-quota') {
     return decision === 'PowerOff' ? 0 : 1;
   }
   if (deployMode === 'assign-only') {
@@ -405,6 +429,9 @@ export function renderGpuWorkbench(host, ctx) {
 
   const resetLiveDeployState = () => {
     state.gpuDeployTargetOs = null;
+    state.gpuDeployQuotaContext = null;
+    state.gpuDeployQuotaNotice = null;
+    state.gpuSelectedWindowsPartitionId = null;
     state.gpuDeployPendingFinish = null;
     state.gpuDeployProgressPct = null;
     state.gpuDeployProgressPhase = null;
@@ -561,10 +588,226 @@ export function renderGpuWorkbench(host, ctx) {
     rerender();
   };
 
+  const buildLiveQuotaNotice = (mode, action, quotaResult, fallbackError = '') => {
+    const outcomeRaw = String(quotaResult?.outcome || 'Failed').toLowerCase();
+    const authRaw = String(quotaResult?.authorization || 'unknown').toLowerCase();
+    const hadPrev = Boolean(quotaResult?.previousQuotaDetected);
+    const diagId = String(quotaResult?.diagnosticId || '').trim();
+    const msg = String(quotaResult?.message || fallbackError || '').trim();
+    const isApplyOnly = mode === 'apply-quota';
+    if (outcomeRaw === 'unconfirmed') {
+      return {
+        outcome: 'unconfirmed',
+        severity: 'warning',
+        text: isApplyOnly
+          ? t('未能确认扩展授权状态，GPU 配额未应用')
+          : mode === 'update-drivers' && hadPrev
+            ? t('驱动已更新，但未能确认扩展授权，原有 GPU 配额未能延续')
+            : t('常规驱动已完成，但未能确认扩展授权状态，GPU 配额未应用')
+      };
+    }
+    if (outcomeRaw === 'skipped') {
+      return {
+        outcome: 'skipped',
+        severity: isApplyOnly || hadPrev ? 'warning' : 'info',
+        text: mode === 'update-drivers' && hadPrev
+          ? t('驱动已更新，但未能延续原有 GPU 配额。请确认扩展授权后重新应用配额。')
+          : isApplyOnly
+            ? t('扩展未授权，GPU 配额未应用')
+            : t('常规驱动已安装，GPU 配额因扩展未授权已跳过')
+      };
+    }
+    if (outcomeRaw === 'unknown') {
+      return {
+        outcome: 'unknown',
+        severity: 'warning',
+        text: diagId
+          ? tf('上次配额操作未返回最终确认（诊断编号 {0}），请刷新并核对后再继续', diagId)
+          : t('上次配额操作未返回最终确认，请刷新并核对后再继续')
+      };
+    }
+    if (outcomeRaw === 'none') {
+      return {
+        outcome: 'skipped',
+        severity: 'warning',
+        text: t('需要安装扩展')
+      };
+    }
+    if (outcomeRaw === 'blocked') {
+      return {
+        outcome: 'failed',
+        severity: 'warning',
+        text: diagId
+          ? tf('GPU 配额扩展被阻止（诊断编号 {0}）', diagId)
+          : (msg || t('GPU 配额扩展不可用'))
+      };
+    }
+    return {
+      outcome: 'failed',
+      severity: 'error',
+      text: msg || (diagId
+        ? tf('上次应用 GPU 配额失败（诊断编号 {0}）', diagId)
+        : (action === 'remove' ? t('移除 GPU 配额失败') : t('上次应用 GPU 配额失败')))
+    };
+  };
+
+  const applyLiveQuotaOutcomeToState = (quotaCtx, action, quotaResult) => {
+    const outcomeRaw = String(quotaResult?.outcome || 'Failed').toLowerCase();
+    const authRaw = String(quotaResult?.authorization || 'unknown').toLowerCase();
+    const diagId = String(quotaResult?.diagnosticId || '');
+    const hadPrev = Boolean(quotaResult?.previousQuotaDetected);
+    const targetKeys = quotaCtx?.targetKeys || [];
+    if (outcomeRaw === 'completed' && (action === 'remove' || authRaw === 'granted')) {
+      targetKeys.forEach((key) => {
+        if (action === 'remove') {
+          setSavedGpuQuota(state, vm.id, { instanceId: key }, createDefaultGpuQuota());
+        } else {
+          const reqQuota = normalizeGpuQuota(quotaCtx?.quotasByKey?.[key]);
+          setSavedGpuQuota(state, vm.id, { instanceId: key }, {
+            ...reqQuota,
+            status: hasActiveGpuQuota(reqQuota) ? 'applied' : 'none',
+            previousQuotaDetected: false,
+            diagnosticId: ''
+          });
+        }
+      });
+      return true;
+    }
+    targetKeys.forEach((key) => {
+      const existing = getSavedGpuQuota(state, vm.id, { instanceId: key });
+      setSavedGpuQuota(state, vm.id, { instanceId: key }, {
+        ...existing,
+        status: ['skipped', 'unconfirmed', 'unknown', 'failed'].includes(outcomeRaw) ? outcomeRaw : 'failed',
+        previousQuotaDetected: hadPrev || existing.previousQuotaDetected,
+        diagnosticId: diagId
+      });
+    });
+    return false;
+  };
+
   const finishLiveGpuStep = async (session, snap) => {
     mapLiveGpuSnapshot(snap);
     const stName = normalizeGpuDeployState(snap?.state ?? snap?.State);
     if (stName === 'Completed') {
+      // Standalone live GPU quota session result handling
+      if (session?.isQuotaSession) {
+        const mode = state.gpuDeployMode || 'apply-quota';
+        const action = snap?.quotaAction || (mode === 'remove-quota' ? 'remove' : 'apply');
+        const quotaResult = snap?.quotaResult || null;
+        const quotaCtx = state.gpuDeployQuotaContext;
+        const appliedOk = applyLiveQuotaOutcomeToState(quotaCtx, action, quotaResult);
+        try {
+          await ctx.refreshVm?.(vm.id);
+        } catch (err) {
+          showNotice?.(tf('刷新 GPU 列表失败：{0}', err?.message || ''), 'warning');
+        }
+        if (appliedOk && state.gpuLiveSession === session) {
+          await session.release().catch(() => {});
+          state.gpuLiveSession = null;
+          resetLiveDeployState();
+          state.gpuQuotaDraft = null;
+          state.gpuMode = 'list';
+          renderDashboardSummary?.();
+          rerender();
+          showNotice?.(action === 'remove' ? t('已移除 GPU 配额') : t('已应用 GPU 配额'));
+          return;
+        }
+        state.gpuDeployQuotaNotice = buildLiveQuotaNotice(mode, action, quotaResult, snap?.error || '');
+        state.gpuDeployDecision = 'CompletedQuotaNotice';
+        renderDashboardSummary?.();
+        rerender();
+        return;
+      }
+
+      // Add GPU with drivers + requested inline quotas: apply quota on the Windows partition after driver sync
+      const pendingQuotaCtx = state.gpuDeployQuotaContext;
+      const shouldChainQuota = Boolean(
+        !isNpuTab &&
+        state.gpuDeployMode === 'add-with-drivers' &&
+        pendingQuotaCtx &&
+        Array.isArray(pendingQuotaCtx.targetKeys) &&
+        pendingQuotaCtx.targetKeys.length > 0 &&
+        shouldAutoReturnOnCompleted(snap, true) &&
+        typeof ctx.serverAdapter?.applyVmGpuQuota === 'function'
+      );
+      if (shouldChainQuota) {
+        const targetGpus = pendingQuotaCtx.targetGpus || [];
+        const quotasPayload = [];
+        for (const gpu of targetGpus) {
+          const key = resolveGpuQuotaAdapterKey(gpu);
+          const rawQ = pendingQuotaCtx.quotasByKey?.[key];
+          if (!key || !rawQ) continue;
+          const q = normalizeGpuQuota(rawQ);
+          if (!hasActiveGpuQuota(q)) continue;
+          const haystack = `${gpu.instanceId || ''} ${gpu.manu || ''} ${gpu.name || ''}`.toUpperCase();
+          const vendor = haystack.includes('VEN_10DE') || haystack.includes('NVIDIA')
+            ? 'nvidia'
+            : haystack.includes('VEN_1002') || haystack.includes('AMD')
+              ? 'amd'
+              : haystack.includes('VEN_8086') || haystack.includes('INTEL')
+                ? 'intel'
+                : haystack.includes('VEN_QCOM') || haystack.includes('QUALCOMM')
+                  ? 'qualcomm'
+                  : 'unknown';
+          const item = { deviceRef: String(gpu.instanceId || gpu.partitionPath || key), vendor };
+          if (q.performancePercent < 100) item.computePercent = q.performancePercent;
+          if (q.memoryMiB !== null) item.memoryMiB = q.memoryMiB;
+          if (q.maxEncodeSessions !== null) item.maxEncodeSessions = q.maxEncodeSessions;
+          if (q.maxDecodeSessions !== null) item.maxDecodeSessions = q.maxDecodeSessions;
+          quotasPayload.push(item);
+        }
+        if (quotasPayload.length > 0) {
+          if (Array.isArray(state.gpuDeployLiveSteps)) {
+            state.gpuDeployLiveSteps = [
+              ...state.gpuDeployLiveSteps,
+              { name: t('应用 GPU 配额'), description: '', type: 'Quota', status: 'Running' }
+            ];
+            rerender();
+          }
+          try {
+            const quotaResp = await ctx.serverAdapter.applyVmGpuQuota(vm.id, {
+              partitionId: state.gpuSelectedWindowsPartitionId || null,
+              quotas: quotasPayload
+            });
+            const qRes = quotaResp.success
+              ? quotaResp.result
+              : {
+                  outcome: quotaResp.errorKind === 'OutcomeUnknown' ? 'Unknown' : 'Failed',
+                  authorization: 'unknown',
+                  message: quotaResp.error || t('GPU 配额操作失败')
+                };
+            const appliedOk = quotaResp.success && applyLiveQuotaOutcomeToState(pendingQuotaCtx, 'apply', qRes);
+            if (!appliedOk) {
+              if (!quotaResp.success) applyLiveQuotaOutcomeToState(pendingQuotaCtx, 'apply', qRes);
+              if (Array.isArray(state.gpuDeployLiveSteps) && state.gpuDeployLiveSteps.length > 0) {
+                const lastIdx = state.gpuDeployLiveSteps.length - 1;
+                state.gpuDeployLiveSteps[lastIdx] = {
+                  ...state.gpuDeployLiveSteps[lastIdx],
+                  status: String(qRes?.outcome || '').toLowerCase() === 'failed' ? 'Failed' : 'Success'
+                };
+              }
+              await session.release().catch(() => {});
+              state.gpuLiveSession = null;
+              await ctx.refreshVm?.(vm.id).catch(() => {});
+              state.gpuDeployQuotaNotice = buildLiveQuotaNotice('add-with-drivers', 'apply', qRes, quotaResp.error || '');
+              state.gpuDeployDecision = 'CompletedQuotaNotice';
+              renderDashboardSummary?.();
+              rerender();
+              return;
+            }
+          } catch (err) {
+            await session.release().catch(() => {});
+            state.gpuLiveSession = null;
+            await ctx.refreshVm?.(vm.id).catch(() => {});
+            state.gpuDeployQuotaNotice = buildLiveQuotaNotice('add-with-drivers', 'apply', { outcome: 'Failed', message: err?.message || '' });
+            state.gpuDeployDecision = 'CompletedQuotaNotice';
+            renderDashboardSummary?.();
+            rerender();
+            return;
+          }
+        }
+      }
+
       let refreshOk = true;
       try {
         await ctx.refreshVm?.(vm.id);
@@ -590,7 +833,7 @@ export function renderGpuWorkbench(host, ctx) {
     }
   };
 
-  const startLiveGpuSession = async (pickedHostGpus, deployMode) => {
+  const startLiveGpuSession = async (pickedHostGpus, deployMode, quotasByKey = null) => {
     const coreModeMap = { 'add-with-drivers': 'AddWithDrivers', 'assign-only': 'AddWithoutDrivers', 'update-drivers': 'UpdateDrivers' };
     if (state.gpuLiveSession?.release) {
       await state.gpuLiveSession.release().catch(() => {});
@@ -598,6 +841,15 @@ export function renderGpuWorkbench(host, ctx) {
     }
     state.gpuDeployMode = deployMode;
     resetLiveDeployState();
+    if (!isNpuTab && deployMode === 'add-with-drivers' && quotasByKey && Object.keys(quotasByKey).length > 0) {
+      state.gpuDeployQuotaContext = {
+        action: 'apply',
+        targetKeys: Object.keys(quotasByKey),
+        targetGpus: pickedHostGpus,
+        quotasByKey,
+        previousDetected: false
+      };
+    }
     state.gpuDeployDecision = 'Running';
     state.gpuMode = 'deploy';
     rerender();
@@ -624,9 +876,11 @@ export function renderGpuWorkbench(host, ctx) {
     if (isLiveMode) return;
     clearDeployTimer();
     const mode = state.gpuDeployMode || 'add-with-drivers';
+    const isQuotaOnlyMode = mode === 'apply-quota' || mode === 'remove-quota';
+    const hasQuotaStep = Boolean(!isNpuTab && (isQuotaOnlyMode || state.gpuDeployQuotaContext));
     const driverStepLabel = getDriverStepLabel(mode);
     const bundleSource = state.gpuLinuxBundleSource || 'online';
-    const steps = getDeployStepsForMode(mode, state.gpuDeployTargetOs, bundleSource, isNpuTab);
+    const steps = getDeployStepsForMode(mode, state.gpuDeployTargetOs, bundleSource, isNpuTab, hasQuotaStep);
     const curIdx = Number.isInteger(state.gpuDeploySimIdx) ? state.gpuDeploySimIdx : 0;
     const curLabel = steps[curIdx];
 
@@ -636,7 +890,13 @@ export function renderGpuWorkbench(host, ctx) {
       return;
     }
     if (curLabel === '选择分区' && !state.gpuDeployPartitionResolved) {
-      const nextDec = resolveAfterScanDecision();
+      const nextDec = isQuotaOnlyMode
+        ? (INITIAL_GPU_PARTITIONS.length === 0
+            ? 'FallbackOptions'
+            : INITIAL_GPU_PARTITIONS.length === 1 && !INITIAL_GPU_PARTITIONS[0].locked && INITIAL_GPU_PARTITIONS[0].osType === 'Windows'
+              ? ((state.gpuSelectedPartitionId = INITIAL_GPU_PARTITIONS[0].id), (state.gpuDeployTargetOs = 'windows'), 'AutoWindows')
+              : 'SelectPartition')
+        : resolveAfterScanDecision();
       if (nextDec === 'SelectPartition' || nextDec === 'FallbackOptions') {
         state.gpuDeployDecision = nextDec;
         rerender();
@@ -644,14 +904,14 @@ export function renderGpuWorkbench(host, ctx) {
       }
       state.gpuDeployPartitionResolved = true;
       if (nextDec === 'SelectBundle') {
-        const linuxSteps = getDeployStepsForMode(mode, 'linux', bundleSource, isNpuTab);
+        const linuxSteps = getDeployStepsForMode(mode, 'linux', bundleSource, isNpuTab, false);
         state.gpuDeploySimIdx = linuxSteps.indexOf('选择部署包');
         state.gpuDeployDecision = 'SelectBundle';
         rerender();
         return;
       }
-      const winSteps = getDeployStepsForMode(mode, 'windows', 'online', isNpuTab);
-      state.gpuDeploySimIdx = winSteps.indexOf(driverStepLabel);
+      const winSteps = getDeployStepsForMode(mode, 'windows', 'online', isNpuTab, hasQuotaStep);
+      state.gpuDeploySimIdx = isQuotaOnlyMode ? winSteps.length - 1 : winSteps.indexOf(driverStepLabel);
       state.gpuDeployDecision = 'Running';
       rerender();
       advanceDeploySimulation();
@@ -721,7 +981,7 @@ export function renderGpuWorkbench(host, ctx) {
       if (nextIdx >= steps.length) {
         if (mode === 'assign-only') {
           state.gpuDriverMismatch = true;
-        } else {
+        } else if (!isQuotaOnlyMode) {
           markVmGpuDriversDeployed(state.gpuAssignmentsByVm[vm.id], HOST_GPUS);
           state.gpuDriverMismatch = false;
         }
@@ -734,6 +994,89 @@ export function renderGpuWorkbench(host, ctx) {
           rerender();
           return;
         }
+
+        const shouldProcessQuota = !isNpuTab && (isQuotaOnlyMode || (Boolean(state.gpuDeployQuotaContext) && state.gpuDeployTargetOs === 'windows'));
+        if (shouldProcessQuota) {
+          const quotaCtx = state.gpuDeployQuotaContext || {
+            action: mode === 'remove-quota' ? 'remove' : 'apply',
+            targetKeys: [],
+            quotasByKey: {},
+            previousDetected: false
+          };
+          const slotInfo = inspectGpuQuotaExtension(ctx.extensions);
+          if (mode === 'remove-quota' || quotaCtx.action === 'remove') {
+            (quotaCtx.targetKeys || []).forEach((key) => {
+              setSavedGpuQuota(state, vm.id, { instanceId: key }, createDefaultGpuQuota());
+            });
+            clearDeployTimer();
+            state.gpuDeployQuotaContext = null;
+            state.gpuDeployQuotaNotice = null;
+            state.gpuDeployTargetOs = null;
+            state.gpuQuotaDraft = null;
+            state.gpuMode = 'list';
+            renderDashboardSummary();
+            rerender();
+            showNotice?.(t('已移除 GPU 配额'));
+            return;
+          }
+          if (slotInfo?.usable) {
+            (quotaCtx.targetKeys || []).forEach((key) => {
+              const reqQuota = normalizeGpuQuota(quotaCtx.quotasByKey?.[key]);
+              setSavedGpuQuota(state, vm.id, { instanceId: key }, {
+                ...reqQuota,
+                status: hasActiveGpuQuota(reqQuota) ? 'applied' : 'none',
+                previousQuotaDetected: false,
+                diagnosticId: ''
+              });
+            });
+            clearDeployTimer();
+            state.gpuDeployQuotaContext = null;
+            state.gpuDeployQuotaNotice = null;
+            state.gpuDeployTargetOs = null;
+            state.gpuQuotaDraft = null;
+            state.gpuMode = 'list';
+            renderDashboardSummary();
+            rerender();
+            showNotice?.(mode === 'apply-quota' ? t('已应用 GPU 配额') : t('已应用'));
+            return;
+          }
+          const isUnconfirmed = slotInfo?.authorization === 'unknown';
+          const outcome = isUnconfirmed ? 'unconfirmed' : 'skipped';
+          const hadPrev = Boolean(quotaCtx.previousDetected);
+          (quotaCtx.targetKeys || []).forEach((key) => {
+            const existing = getSavedGpuQuota(state, vm.id, { instanceId: key });
+            setSavedGpuQuota(state, vm.id, { instanceId: key }, {
+              ...existing,
+              status: outcome,
+              previousQuotaDetected: hadPrev
+            });
+          });
+          const noticeText = isUnconfirmed
+            ? (mode === 'update-drivers' && hadPrev
+                ? t('驱动已更新，但未能确认扩展授权，原有 GPU 配额未能延续')
+                : mode === 'apply-quota'
+                  ? t('未能确认扩展授权状态，GPU 配额未应用')
+                  : t('常规驱动已完成，但未能确认扩展授权状态，GPU 配额未应用'))
+            : (mode === 'update-drivers' && hadPrev
+                ? t('驱动已更新，但未能延续原有 GPU 配额。请确认扩展授权后重新应用配额。')
+                : mode === 'apply-quota'
+                  ? t('扩展未授权，GPU 配额未应用')
+                  : t('常规驱动已安装，GPU 配额因扩展未授权已跳过'));
+          clearDeployTimer();
+          state.gpuDeployPendingFinish = null;
+          state.gpuDeployProgressPct = null;
+          state.gpuDeployProgressPhase = null;
+          state.gpuDeployQuotaNotice = {
+            outcome,
+            severity: isUnconfirmed || hadPrev || mode === 'apply-quota' ? 'warning' : 'info',
+            text: noticeText
+          };
+          state.gpuDeployDecision = 'CompletedQuotaNotice';
+          renderDashboardSummary();
+          rerender();
+          return;
+        }
+
         const finalDecision = state.gpuDeployPendingFinish || 'Completed';
         state.gpuDeployPendingFinish = null;
         state.gpuDeployFullFallback = null;
@@ -763,6 +1106,90 @@ export function renderGpuWorkbench(host, ctx) {
       advanceDeploySimulation();
     }, 460);
   };
+
+  const startQuotaTask = ({ mode, targetGpus, quotasByKey }) => {
+    if (isLiveMode) {
+      if (typeof ctx.serverAdapter?.startGpuQuotaSession === 'function') {
+        void (async () => {
+          if (state.gpuLiveSession?.release) {
+            await state.gpuLiveSession.release().catch(() => {});
+            state.gpuLiveSession = null;
+          }
+          state.gpuDeployMode = mode;
+          resetLiveDeployState();
+          state.gpuDeployQuotaContext = {
+            action: mode === 'remove-quota' ? 'remove' : 'apply',
+            targetKeys: Object.keys(quotasByKey || {}),
+            targetGpus: targetGpus || [],
+            quotasByKey: quotasByKey || {},
+            previousDetected: false
+          };
+          state.gpuDeployDecision = 'Running';
+          state.gpuMode = 'deploy';
+          rerender();
+          try {
+            const session = await ctx.serverAdapter.startGpuQuotaSession({
+              vmId: vm.id,
+              vmName: vm.name,
+              gpus: targetGpus,
+              action: mode === 'remove-quota' ? 'remove' : 'apply',
+              quotasByKey,
+              onSnapshot: mapLiveGpuSnapshot
+            });
+            state.gpuLiveSession = session;
+            const finalSnap = await session.start();
+            await finishLiveGpuStep(session, finalSnap);
+          } catch (err) {
+            state.gpuDeployDecision = 'Failed';
+            state.gpuDeployBundleError = err?.message || t('GPU 配额操作失败');
+            rerender();
+            showNotice?.(state.gpuDeployBundleError, 'error');
+          }
+        })();
+        return;
+      }
+      showNotice?.(t('当前服务端暂未提供独立 GPU 配额接口'), 'info');
+      return;
+    }
+    state.gpuDeployMode = mode;
+    state.gpuDeployQuotaContext = {
+      action: mode === 'remove-quota' ? 'remove' : 'apply',
+      targetKeys: Object.keys(quotasByKey || {}),
+      quotasByKey: quotasByKey || {},
+      previousDetected: false
+    };
+    state.gpuDeployQuotaNotice = null;
+    state.gpuDeployTargetOs = null;
+    state.gpuDeployPartitionResolved = false;
+    state.gpuDeployPendingFinish = null;
+    state.gpuDeployProgressPct = null;
+    state.gpuDeployProgressPhase = null;
+    state.gpuDeployBundleError = '';
+    state.gpuDeployFailedStepIdx = -1;
+    state.gpuDeployFullFallback = null;
+    state.gpuDeployFullSyncAccepted = false;
+    state.gpuDeploySimIdx = 0;
+    state.gpuDeployDecision = 'Running';
+    state.gpuMode = 'deploy';
+    rerender();
+    advanceDeploySimulation();
+  };
+
+  if (!isNpuTab && state.gpuMode === 'quota') {
+    return renderGpuQuotaSubpage({
+      host,
+      ctx,
+      state,
+      vm,
+      assigns,
+      HOST_GPUS,
+      renderGpuIconBadgeHtml,
+      renderSettingLabelHtml,
+      rerender,
+      onStartQuotaTask: startQuotaTask,
+      onLayoutNeeded
+    });
+  }
 
   if (state.gpuMode === 'select') {
     return renderGpuSelection({
@@ -827,6 +1254,9 @@ export function renderGpuWorkbench(host, ctx) {
 
   ctx.setPageTabsTrailingAction?.('', null);
 
+  const quotaSlotInfo = !isNpuTab ? inspectGpuQuotaExtension(ctx.extensions) : null;
+  const showQuotaUi = Boolean(quotaSlotInfo && quotaSlotInfo.visible);
+
   const cardsHtml =
     assigns.length === 0
       ? renderAddGpuRowCardHtml(true, isNpuTab)
@@ -839,6 +1269,30 @@ export function renderGpuWorkbench(host, ctx) {
               ctx.isLive
             );
             const memInfo = resolveDeviceMemoryDisplay(g);
+            const savedQuota = showQuotaUi ? getSavedGpuQuota(state, vm.id, g) : null;
+            const quotaSummary = showQuotaUi ? formatGpuQuotaListSummary(savedQuota, quotaSlotInfo) : null;
+            const hasSavedOrWarnQuota = Boolean(
+              savedQuota &&
+                (hasActiveGpuQuota(savedQuota) ||
+                  savedQuota.previousQuotaDetected ||
+                  ['applied', 'skipped', 'unconfirmed', 'unknown'].includes(savedQuota.status))
+            );
+            const canOpenQuota = Boolean(
+              showQuotaUi &&
+                (quotaSlotInfo.usable || (quotaSlotInfo.status === 'unavailable' && hasSavedOrWarnQuota))
+            );
+            const quotaBtnTitle = canOpenQuota
+              ? t('GPU 配额')
+              : (quotaSlotInfo?.reason || t('GPU 配额不可用'));
+            const quotaActionBtnHtml = showQuotaUi
+              ? canOpenQuota
+                ? `<button class="round-icon-btn" title="${escapeDeviceHtml(quotaBtnTitle)}" aria-label="${escapeDeviceHtml(quotaBtnTitle)}" data-gpu-quota="${idx}" type="button"><span class="fi" style="font-size:15px;" aria-hidden="true">&#xE9E9;</span>${quotaSummary?.caution ? '<span class="round-icon-dot" aria-hidden="true"></span>' : ''}</button>`
+                : `<button class="round-icon-btn is-disabled" title="${escapeDeviceHtml(quotaBtnTitle)}" aria-label="${escapeDeviceHtml(quotaBtnTitle)}" aria-disabled="true" data-gpu-quota-disabled="${idx}" data-info-desc="${escapeDeviceHtml(quotaBtnTitle)}" type="button"><span class="fi" style="font-size:15px;" aria-hidden="true">&#xE9E9;</span></button>`
+              : '';
+            const quotaSubHtml =
+              showQuotaUi && quotaSummary && (quotaSummary.caution || (savedQuota && hasActiveGpuQuota(savedQuota)))
+                ? `<div class="dev-b-sub${quotaSummary.caution ? ' is-caution' : ''}"><span class="dev-b-sub-part">${escapeDeviceHtml(quotaSummary.text)}</span></div>`
+                : '';
             const kvItems = [
               renderTitleFirstKvItemHtml({ title: t('芯片厂商'), stateText: resolveManu(g), copyVal: resolveManu(g) }),
               renderTitleFirstKvItemHtml({ title: t('板卡厂商'), stateText: resolveVendor(g), copyVal: resolveVendor(g) }),
@@ -853,9 +1307,11 @@ export function renderGpuWorkbench(host, ctx) {
                   ${renderGpuIconBadgeHtml(g, 38)}
                   <div class="dev-b-identity">
                     <div class="dev-b-title">${escapeDeviceHtml(g.name)}</div>
+                    ${quotaSubHtml}
                   </div>
                   <div class="dev-b-actions">
                     <div class="dev-b-actions-group" style="display:inline-flex;align-items:center;gap:6px;" data-stop-prop>
+                      ${quotaActionBtnHtml}
                       ${
                         hasDriverUpdate
                           ? `<button class="round-icon-btn" title="${hasRecordedGuest ? tf('更新驱动（宿主机新版本 {0}）', escapeDeviceHtml(hostDriver)) : tf('安装/更新驱动（宿主机版本 {0}）', escapeDeviceHtml(hostDriver))}" data-gpu-update="${idx}" type="button">${renderUpdateIconSvg(15)}<span class="round-icon-dot" aria-hidden="true"></span></button>`
@@ -902,11 +1358,24 @@ export function renderGpuWorkbench(host, ctx) {
 
   host.querySelector('#gpuOpenSelectBtn')?.addEventListener('click', openSelect);
 
+  host.querySelectorAll('[data-gpu-quota]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.getAttribute('data-gpu-quota'));
+      const item = assigns[idx];
+      if (!item) return;
+      state.gpuQuotaTargetKey = resolveGpuQuotaAdapterKey(item);
+      state.gpuQuotaDraft = null;
+      state.gpuQuotaDraftAdapterKey = '';
+      state.gpuMode = 'quota';
+      rerender();
+    });
+  });
+
   host.querySelectorAll('[data-gpu-update]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      const idx = Number(btn.getAttribute('data-gpu-update'));
+      const item = assigns[idx];
       if (isLiveMode) {
-        const idx = Number(btn.getAttribute('data-gpu-update'));
-        const item = assigns[idx];
         const targetKey = normalizeWowGpuKey(item?.instanceId);
         const hostGpu = targetKey
           ? (kindHostGpus.find((hg) => hg.instanceId && normalizeWowGpuKey(hg.instanceId) === targetKey) ||
@@ -923,7 +1392,22 @@ export function renderGpuWorkbench(host, ctx) {
         void startLiveGpuSession([hostGpu], 'update-drivers');
         return;
       }
+      const adapterKey = item ? resolveGpuQuotaAdapterKey(item) : '';
+      const existingQuota = !isNpuTab && item ? getSavedGpuQuota(state, vm.id, item) : null;
+      const hasPrevQuota = Boolean(
+        existingQuota &&
+          (hasActiveGpuQuota(existingQuota) || existingQuota.previousQuotaDetected)
+      );
       state.gpuDeployMode = 'update-drivers';
+      state.gpuDeployQuotaContext = !isNpuTab && adapterKey && hasPrevQuota
+        ? {
+            action: 'apply',
+            targetKeys: [adapterKey],
+            quotasByKey: { [adapterKey]: existingQuota },
+            previousDetected: true
+          }
+        : null;
+      state.gpuDeployQuotaNotice = null;
       state.gpuDeployTargetOs = null;
       state.gpuDeployPartitionResolved = false;
       state.gpuDeployPendingFinish = null;

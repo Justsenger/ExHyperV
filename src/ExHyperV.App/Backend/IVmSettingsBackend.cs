@@ -1,3 +1,4 @@
+using ExHyperV.Extensions;
 using ExHyperV.Models;
 using ExHyperV.Services;
 
@@ -9,7 +10,7 @@ internal interface IVmSettingsBackend
     Task<BackendResult<bool>> CheckVmForGpuAsync(IVmQueryScope scope, Guid vmId);
     Task<BackendResult> RemoveGpuPartitionAsync(IVmQueryScope scope, Guid vmId, VmGpuAssignment assignment);
     IGpuDeploymentSession CreateGpuDeploymentSession(Guid vmId, string vmName, IReadOnlyList<HostGpuInfo> gpus,
-        IVmQueryScope scope, GpuDeploymentMode mode);
+        IVmQueryScope scope, GpuDeploymentMode mode, IReadOnlyList<GpuQuotaItem>? requestedQuotas = null);
 
     Task<CpuAffinityService.StartupApplyStatus> ApplySavedAffinityAfterStartAsync(
         Guid vmId,

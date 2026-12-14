@@ -1267,3 +1267,112 @@ button.st-mchain-card:hover {
   flex-shrink: 0;
 }
 
+/* ============================================================================
+   GPU Quota Prototype (gpu-quota extension slot, per-adapter WinUI 3 layout)
+   ============================================================================ */
+.round-icon-btn:disabled,
+.round-icon-btn.is-disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.round-icon-btn.is-disabled[data-info-desc] {
+  cursor: pointer;
+}
+
+.gpu-quota-core-grid .energy-card-head {
+  min-height: 30px;
+}
+
+.gpu-quota-core-grid .energy-num-input.is-unlimited {
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.gpu-quota-core-grid .energy-num-input::placeholder {
+  color: var(--TextFillColorPrimaryBrush);
+  opacity: 0.88;
+  font-weight: 400;
+}
+
+.gpu-quota-core-grid .energy-card.is-disabled,
+.gpu-quota-core-grid .gpu-quota-stepper.is-disabled {
+  opacity: 0.56;
+}
+
+.gpu-quota-core-grid .energy-card.is-disabled .setting-info-btn,
+.gpu-quota-core-grid .gpu-quota-stepper.is-disabled .setting-info-btn {
+  cursor: pointer;
+}
+
+.gpu-quota-stepper .isa-num-input {
+  width: 76px;
+}
+
+.gpu-picker-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gpu-picker-quota-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: var(--ControlFillColorDefaultBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.gpu-picker-quota-btn.is-configured {
+  gap: 6px;
+  padding: 0 10px;
+}
+
+.gpu-picker-quota-btn:hover {
+  background: var(--ControlFillColorSecondaryBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.gpu-picker-quota-btn.is-configured,
+.gpu-picker-quota-btn.is-open {
+  background: color-mix(in srgb, var(--VmAccentBrush) 14%, var(--CardBackgroundFillColorDefaultBrush));
+  border-color: color-mix(in srgb, var(--VmAccentBrush) 52%, transparent);
+  color: var(--TextFillColorPrimaryBrush);
+  font-weight: 500;
+}
+
+.gpu-picker-quota-btn.is-disabled {
+  opacity: 0.5;
+  cursor: pointer;
+}
+
+.gpu-picker-quota-chev {
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+.gpu-quota-core-grid {
+  gap: 16px;
+}
+
+.gpu-picker-quota-drawer {
+  margin: 0;
+  padding: 4px 0;
+}
+
+@media (max-width: 720px) {
+  .gpu-quota-core-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+

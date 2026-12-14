@@ -200,6 +200,125 @@ public sealed class DeviceAndBrowseTests
     }
 
     [TestMethod]
+    public async Task GpuQuotaEndpoints_EnforceAuthReadOnlyToolsetValidationAndForwardResult()
+    {
+        var calls = new List<(Guid VmId, string? PartitionId, string Action, IReadOnlyList<ExHyperV.Extensions.GpuQuotaItem> Quotas)>();
+        var nextResponse = ExHyperV.Tools.ApiResponse<ExHyperV.Extensions.GpuQuotaExecutionResult>.Ok(
+            new ExHyperV.Extensions.GpuQuotaExecutionResult(
+                ExHyperV.Extensions.GpuQuotaOutcome.Completed, "granted", PreviousQuotaDetected: true,
+                DeployedCount: 3, RestoredCount: 0, VerifiedSha256: true));
+        GpuQuotaOperationExecutor executor = (vmId, partitionId, quotas, action, _) =>
+        {
+            calls.Add((vmId, partitionId, action, quotas));
+            return Task.FromResult(nextResponse);
+        };
+
+        var vmId = Guid.NewGuid();
+        var validApply = new
+        {
+            partitionId = "2",
+            quotas = new[]
+            {
+                new { deviceRef = "PCI\\VEN_10DE", vendor = "nvidia", computePercent = 50, memoryMiB = 4096, maxEncodeSessions = 2, maxDecodeSessions = 6 }
+            }
+        };
+
+        // 1. Unauthenticated loopback mode is rejected (non-loopback login required)
+        await using (var loopbackHost = await SocketHost.Start(args: ["--toolsets", "devices"], configure: s => s.AddSingleton(executor)))
+        {
+            using var res = await loopbackHost.Http.PostAsJsonAsync($"vms/{vmId}/gpu/quota/apply", validApply);
+            Assert.AreEqual(HttpStatusCode.Forbidden, res.StatusCode);
+            Assert.IsEmpty(calls);
+        }
+
+        // 2. Read-only mode blocks apply and remove
+        await using (var roHost = await SocketHost.Start(args: ["--read-only", "--toolsets", "devices"], configure: s => s.AddSingleton(executor), root: Root))
+        {
+            roHost.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
+            using var applyRes = await roHost.Http.PostAsJsonAsync($"vms/{vmId}/gpu/quota/apply", validApply);
+            Assert.AreEqual(HttpStatusCode.Forbidden, applyRes.StatusCode);
+            using var remRes = await roHost.Http.PostAsync($"vms/{vmId}/gpu/quota/remove", null);
+            Assert.AreEqual(HttpStatusCode.Forbidden, remRes.StatusCode);
+            Assert.IsEmpty(calls);
+        }
+
+        // 3. Missing devices toolset blocks apply
+        await using (var noDevHost = await SocketHost.Start(args: ["--toolsets", "host,vm"], configure: s => s.AddSingleton(executor), root: Root))
+        {
+            noDevHost.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
+            using var applyRes = await noDevHost.Http.PostAsJsonAsync($"vms/{vmId}/gpu/quota/apply", validApply);
+            Assert.AreEqual(HttpStatusCode.Forbidden, applyRes.StatusCode);
+            Assert.IsEmpty(calls);
+        }
+
+        // 4. Authenticated writable devices server validates inputs and forwards typed payload
+        await using var host = await SocketHost.Start(args: ["--toolsets", "devices"], configure: s => s.AddSingleton(executor), root: Root);
+        host.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
+
+        // Path-like partitionId rejected (400)
+        using (var badPart = await host.Http.PostAsJsonAsync($"vms/{vmId}/gpu/quota/apply", new
+        {
+            partitionId = @"C:\Windows",
+            quotas = validApply.quotas
+        }))
+            Assert.AreEqual(HttpStatusCode.BadRequest, badPart.StatusCode);
+
+        // Invalid range rejected (400)
+        using (var badRange = await host.Http.PostAsJsonAsync($"vms/{vmId}/gpu/quota/apply", new
+        {
+            quotas = new[] { new { deviceRef = "PCI\\VEN_10DE", vendor = "nvidia", computePercent = 101 } }
+        }))
+            Assert.AreEqual(HttpStatusCode.BadRequest, badRange.StatusCode);
+
+        using (var badEncodeZero = await host.Http.PostAsJsonAsync($"vms/{vmId}/gpu/quota/apply", new
+        {
+            quotas = new[] { new { deviceRef = "PCI\\VEN_10DE", vendor = "nvidia", maxEncodeSessions = 0 } }
+        }))
+            Assert.AreEqual(HttpStatusCode.BadRequest, badEncodeZero.StatusCode);
+
+        using (var badDecodeMax = await host.Http.PostAsJsonAsync($"vms/{vmId}/gpu/quota/apply", new
+        {
+            quotas = new[] { new { deviceRef = "PCI\\VEN_10DE", vendor = "nvidia", maxDecodeSessions = 257 } }
+        }))
+            Assert.AreEqual(HttpStatusCode.BadRequest, badDecodeMax.StatusCode);
+
+        // Valid apply succeeds
+        using (var okApply = await host.Http.PostAsJsonAsync($"vms/{vmId}/gpu/quota/apply", validApply))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, okApply.StatusCode, await okApply.Content.ReadAsStringAsync());
+            var json = await okApply.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.IsTrue(json.GetProperty("success").GetBoolean());
+            Assert.AreEqual("Completed", json.GetProperty("result").GetProperty("outcome").GetString());
+            Assert.AreEqual(3, json.GetProperty("result").GetProperty("deployedCount").GetInt32());
+        }
+        Assert.HasCount(1, calls);
+        Assert.AreEqual(vmId, calls[0].VmId);
+        Assert.AreEqual("2", calls[0].PartitionId);
+        Assert.AreEqual("apply", calls[0].Action);
+        Assert.HasCount(1, calls[0].Quotas);
+        Assert.AreEqual(2, calls[0].Quotas[0].MaxEncodeSessions);
+        Assert.AreEqual(2, calls[0].Quotas[0].MaxNvencSessions);
+        Assert.AreEqual(6, calls[0].Quotas[0].MaxDecodeSessions);
+
+        // Valid remove with empty body + OutcomeUnknown propagation
+        nextResponse = ExHyperV.Tools.ApiResponse<ExHyperV.Extensions.GpuQuotaExecutionResult>.Fail(
+            "Lost channel during quota write", kind: ExHyperV.Tools.ApiErrorKind.OutcomeUnknown);
+        using (var remRes = await host.Http.PostAsync($"vms/{vmId}/gpu/quota/remove", null))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, remRes.StatusCode, await remRes.Content.ReadAsStringAsync());
+            var json = await remRes.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.IsFalse(json.GetProperty("success").GetBoolean());
+            Assert.AreEqual("OutcomeUnknown", json.GetProperty("errorKind").GetString());
+            Assert.Contains("Lost channel", json.GetProperty("error").GetString() ?? string.Empty);
+        }
+        Assert.HasCount(2, calls);
+        Assert.AreEqual(vmId, calls[1].VmId);
+        Assert.IsNull(calls[1].PartitionId);
+        Assert.AreEqual("remove", calls[1].Action);
+        Assert.IsEmpty(calls[1].Quotas);
+    }
+
+    [TestMethod]
     public async Task HostBrowseSortsSmallFoldersAndLimitsScansBeforeFiltering()
     {
         string path = TestStorage.CreatePath();

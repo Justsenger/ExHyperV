@@ -1,3 +1,4 @@
+using ExHyperV.Extensions;
 using ExHyperV.Models;
 using ExHyperV.Services;
 
@@ -15,10 +16,13 @@ internal sealed class LocalVmSettingsBackend : IVmSettingsBackend
         BackendMapping.MapAsync(() => ((LocalVmQueryScope)scope).Gpu.RemoveGpuPartitionAsync(vmId, assignment));
 
     public IGpuDeploymentSession CreateGpuDeploymentSession(Guid vmId, string vmName, IReadOnlyList<HostGpuInfo> gpus,
-        IVmQueryScope scope, GpuDeploymentMode mode)
+        IVmQueryScope scope, GpuDeploymentMode mode, IReadOnlyList<GpuQuotaItem>? requestedQuotas = null)
     {
         var localScope = (LocalVmQueryScope)scope;
-        return new LocalGpuDeploymentSession(new GpuDeploymentSession(vmId, vmName, gpus, localScope.Gpu, localScope.Query, mode));
+        var session = new GpuDeploymentSession(vmId, vmName, gpus, localScope.Gpu, localScope.Query, mode);
+        if (requestedQuotas is { Count: > 0 })
+            session.SetRequestedGpuQuotas(requestedQuotas);
+        return new LocalGpuDeploymentSession(session);
     }
 
     public Task<CpuAffinityService.StartupApplyStatus> ApplySavedAffinityAfterStartAsync(

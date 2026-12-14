@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -22,7 +23,7 @@ internal sealed class ProcessGpuQuotaExtensionTransport : IGpuQuotaExtensionTran
     private const int MaxStdoutLines = 256;
     private const int MaxStderrChars = 8192;
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(3);
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    private static readonly JsonWriterOptions WriterOptions = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
@@ -68,32 +69,7 @@ internal sealed class ProcessGpuQuotaExtensionTransport : IGpuQuotaExtensionTran
 
         try
         {
-            string requestJson = JsonSerializer.Serialize(new
-            {
-                protocolVersion = ProtocolVersion,
-                action = request.Action,
-                operationId = request.OperationId,
-                vmId = request.VmId.ToString("D"),
-                flow = request.Flow == GpuQuotaFlow.Update ? "update" : "install",
-                guestVolumeRoot = isWriteAction ? request.GuestVolumeRoot : null,
-                adapters = request.Adapters.Select(a => new
-                {
-                    deviceRef = a.DeviceRef,
-                    vendor = a.Vendor,
-                    driverVersion = a.DriverVersion,
-                    packageNames = a.PackageNames
-                }),
-                quotas = request.Quotas.Select(q => new
-                {
-                    deviceRef = q.DeviceRef,
-                    vendor = q.Vendor,
-                    computePercent = q.ComputePercent,
-                    memoryMiB = q.MemoryMiB,
-                    sharedMemoryMiB = q.SharedMemoryMiB,
-                    maxNvencSessions = q.MaxNvencSessions,
-                    utilDisplayMode = q.UtilDisplayMode
-                })
-            }, JsonOptions);
+            string requestJson = BuildRequestJson(request, isWriteAction);
 
             await process.StandardInput.WriteLineAsync(requestJson.AsMemory(), ct).ConfigureAwait(false);
             await process.StandardInput.FlushAsync(ct).ConfigureAwait(false);
@@ -266,6 +242,78 @@ internal sealed class ProcessGpuQuotaExtensionTransport : IGpuQuotaExtensionTran
                 process.Kill(entireProcessTree: true);
         }
         catch (Exception) { }
+    }
+
+    internal static string BuildRequestJson(GpuQuotaRequest request, bool isWriteAction = true)
+    {
+        var buffer = new ArrayBufferWriter<byte>(512);
+        using (var writer = new Utf8JsonWriter(buffer, WriterOptions))
+        {
+            writer.WriteStartObject();
+            writer.WriteNumber("protocolVersion", ProtocolVersion);
+            writer.WriteString("action", request.Action);
+            writer.WriteString("operationId", request.OperationId);
+            writer.WriteString("vmId", request.VmId.ToString("D"));
+            writer.WriteString("flow", request.Flow switch
+            {
+                GpuQuotaFlow.Update => "update",
+                GpuQuotaFlow.Adjust => "adjust",
+                _ => "install"
+            });
+            WriteNullableString(writer, "guestVolumeRoot", isWriteAction ? request.GuestVolumeRoot : null);
+
+            writer.WriteStartArray("adapters");
+            foreach (var a in request.Adapters)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("deviceRef", a.DeviceRef);
+                writer.WriteString("vendor", a.Vendor);
+                WriteNullableString(writer, "driverVersion", a.DriverVersion);
+                writer.WriteStartArray("packageNames");
+                foreach (string pkg in a.PackageNames)
+                    writer.WriteStringValue(pkg);
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+
+            writer.WriteStartArray("quotas");
+            foreach (var q in request.Quotas)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("deviceRef", q.DeviceRef);
+                writer.WriteString("vendor", q.Vendor);
+                WriteNullableInt32(writer, "computePercent", q.ComputePercent);
+                WriteNullableInt64(writer, "memoryMiB", q.MemoryMiB);
+                WriteNullableInt64(writer, "sharedMemoryMiB", q.SharedMemoryMiB);
+                WriteNullableInt32(writer, "maxEncodeSessions", q.EffectiveMaxEncodeSessions);
+                WriteNullableInt32(writer, "maxNvencSessions", q.EffectiveMaxEncodeSessions);
+                WriteNullableInt32(writer, "maxDecodeSessions", q.MaxDecodeSessions);
+                WriteNullableString(writer, "utilDisplayMode", q.UtilDisplayMode);
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+
+        static void WriteNullableString(Utf8JsonWriter w, string name, string? value)
+        {
+            if (value is null) w.WriteNull(name);
+            else w.WriteString(name, value);
+        }
+
+        static void WriteNullableInt32(Utf8JsonWriter w, string name, int? value)
+        {
+            if (value.HasValue) w.WriteNumber(name, value.Value);
+            else w.WriteNull(name);
+        }
+
+        static void WriteNullableInt64(Utf8JsonWriter w, string name, long? value)
+        {
+            if (value.HasValue) w.WriteNumber(name, value.Value);
+            else w.WriteNull(name);
+        }
     }
 }
 

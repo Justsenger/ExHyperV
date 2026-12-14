@@ -145,6 +145,18 @@ internal static class OpenApiDocument
             Shape(("fileName", Text), ("xmlContent", Text)));
         Route("post", "/vms/{vmId}/vtpm/grant-host", L.Get("OpenApi_PostVtpmGrantHost"),
             Shape(("success", Flag)), Shape(("xmlContent?", Text), ("hostPath?", Text), ("password?", Text), ("metadataPath?", Text)));
+        var gpuQuotaItem = Shape(("deviceRef", Text), ("vendor?", Text), ("computePercent?", Number), ("memoryMiB?", Number),
+            ("sharedMemoryMiB?", Number), ("maxEncodeSessions?", Number), ("maxDecodeSessions?", Number),
+            ("maxNvencSessions?", Number), ("utilDisplayMode?", Text));
+        var gpuQuotaOutcome = Shape(("outcome", Text), ("authorization", Text), ("previousQuotaDetected", Flag),
+            ("deployedCount", Number), ("restoredCount", Number), ("verifiedSha256", Flag),
+            ("diagnosticId?", Text), ("message?", Text));
+        var gpuQuotaResult = Shape(("success", Flag), ("errorKind", new { type = "string", nullable = true }),
+            ("error", new { type = "string", nullable = true }), ("result", new { allOf = new[] { gpuQuotaOutcome }, nullable = true }));
+        Route("post", "/vms/{vmId}/gpu/quota/apply", L.Get("OpenApi_PostGpuQuotaApply"),
+            gpuQuotaResult, Shape(("partitionId?", Text), ("quotas", ArrayOf(gpuQuotaItem))));
+        Route("post", "/vms/{vmId}/gpu/quota/remove", L.Get("OpenApi_PostGpuQuotaRemove"),
+            gpuQuotaResult, Shape(("partitionId?", Text)));
         Route("get", "/core/catalog", L.Get("OpenApi_GetCoreCatalog"), Shape(("total", Number), ("offset", Number), ("limit", Number), ("entries", ArrayOf(Ref("Summary")))),
             queries: [Query("search", Text), Query("group", Text), Query("kind", Text), Query("includeAuxiliary", Flag), Query("readOnlyOnly", Flag),
                 Query("limit", new { type = "integer", minimum = 1, maximum = 100, @default = 30 }), Query("offset", new { type = "integer", minimum = 0, @default = 0 })]);

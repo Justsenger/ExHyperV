@@ -591,6 +591,7 @@ export function createVmSettingsCore(appCtx) {
         INITIAL_GPU_ASSIGNMENTS: isLive ? [] : INITIAL_GPU_ASSIGNMENTS,
         renderTitleFirstKvItemHtml: appCtx.renderTitleFirstKvItemHtml,
         renderSettingLabelHtml,
+        extensions: appCtx.extensions,
         renderDashboardSummary: appCtx.renderDashboardSummary,
         renderVmList: appCtx.renderVmList,
         showNotice: appCtx.showNotice,
@@ -599,7 +600,7 @@ export function createVmSettingsCore(appCtx) {
         setPageTabsTrailingAction,
         notifyParentGpuState: appCtx.notifyParentGpuState
       });
-    });
+    }, true);
   }
 
   // Tab 5: 网络 (VmNetworkSettingsView.cs — 3 Redesign Candidates + Legacy Reference)

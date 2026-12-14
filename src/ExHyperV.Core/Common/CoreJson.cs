@@ -36,6 +36,7 @@ namespace ExHyperV;
 [JsonSerializable(typeof(LinuxBundleManifest))]
 [JsonSerializable(typeof(List<LinuxBundleKernelEntry>))]
 [JsonSerializable(typeof(LinuxIsoDeviceManifest))]
+[JsonSerializable(typeof(GpuDriverStoreUpdate.Package[]))]
 internal sealed partial class CoreJson : JsonSerializerContext;
 
 // Incoming HCS responses historically accept mixed case.

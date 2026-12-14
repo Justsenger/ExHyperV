@@ -1,5 +1,7 @@
 using ExHyperV.ConsoleIpc;
 using ExHyperV.Extensions;
+using ExHyperV.Models;
+using ExHyperV.Services;
 
 namespace ExHyperV.App.Backend;
 
@@ -27,4 +29,7 @@ internal interface IExtensionBackend : IDisposable
     Task<ExtensionOffers> GetOffersAsync(CancellationToken token);
     Task<byte[]?> IconAsync(string slot, string hash, CancellationToken token);
     Task<ConsoleDeviceList> DeviceAsync(Guid vm, IpcMessage operation, string? selection, CancellationToken token, FileStream? media = null);
+    Task<VmPartitionScanResult> ScanVmPartitionsForGpuQuotaAsync(Guid vmId, CancellationToken token);
+    Task<BackendResult<GpuQuotaExecutionResult>> ApplyGpuQuotaAsync(Guid vmId, string? partitionId, IReadOnlyList<GpuQuotaItem> quotas, CancellationToken token);
+    Task<BackendResult<GpuQuotaExecutionResult>> RemoveGpuQuotaAsync(Guid vmId, string? partitionId, CancellationToken token);
 }

@@ -358,12 +358,16 @@ export function renderCheckpointWorkbench(host, opts) {
 
     if (isLive && typeof onCheckpointAction === 'function') {
       const expectedDescIds =
-        act === 'delete' && Array.isArray(state.checkpointConfirmDeleteDescIds)
+        (act === 'delete' && Array.isArray(state.checkpointConfirmDeleteDescIds))
           ? state.checkpointConfirmDeleteDescIds
-          : collectDescendantSnapshots(nodes, target.id).map((n) => n.id);
+          : (act === 'merge' && Array.isArray(state.checkpointConfirmMergeDescIds))
+            ? state.checkpointConfirmMergeDescIds
+            : collectDescendantSnapshots(nodes, target.id).map((n) => n.id);
       state.checkpointMenuOpenId = null;
       state.checkpointConfirmDeleteId = null;
       state.checkpointConfirmDeleteDescIds = null;
+      state.checkpointConfirmMergeId = null;
+      state.checkpointConfirmMergeDescIds = null;
 
       // [M4-13] When an explicit reload callback is provided, re-verify subtree scope before delete/merge
       if ((act === 'delete' || act === 'merge') && typeof onCheckpointReload === 'function') {
@@ -443,6 +447,8 @@ export function renderCheckpointWorkbench(host, opts) {
       state.checkpointNodes = nodes.filter((n) => n.id !== target.id);
       state.checkpointSelectedId = parent.id;
       state.checkpointMenuOpenId = null;
+      state.checkpointConfirmMergeId = null;
+      state.checkpointConfirmMergeDescIds = null;
     }
     renderCheckpointWorkbench(host, opts);
   };
@@ -579,7 +585,7 @@ export function renderCheckpointWorkbench(host, opts) {
         <span class="fi">&#xE70F;</span><span>${escapeCpHtml(t('重命名'))}</span>
       </button>
       <div class="cp-ctx-sep"></div>
-      <button type="button" class="cp-ctx-item" data-cp2-act="merge" data-cp2-id="${safeNodeId}" ${mergeAllowed ? '' : 'disabled'}${
+      <button type="button" class="cp-ctx-item" data-cp2-merge-prompt="${safeNodeId}" ${mergeAllowed ? '' : 'disabled'}${
         mergeTip ? ` title="${escapeCpHtml(mergeTip)}"` : ''
       }>
         <span class="fi"><svg class="fi-svg" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="${MERGE_LEFT_PATH}"/></svg></span><span>${escapeCpHtml(t('合并'))}</span>
@@ -769,15 +775,19 @@ export function renderCheckpointWorkbench(host, opts) {
     `
     : '';
 
-  // [M4-13] Delete confirm dialog: first 4 child snapshots + ellipsis, no <strong>, equal-width buttons
+  // [M4-13] Delete / Merge confirm dialogs: first 4 child snapshots + ellipsis, no <strong>, equal-width buttons
   const confirmDeleteNode =
     !blockedByPending && state.checkpointConfirmDeleteId ? byId.get(state.checkpointConfirmDeleteId) : null;
+  const confirmMergeNode =
+    !blockedByPending && !confirmDeleteNode && state.checkpointConfirmMergeId ? byId.get(state.checkpointConfirmMergeId) : null;
+  const confirmMergeParent = confirmMergeNode ? byId.get(confirmMergeNode.parentId) : null;
   const deleteDescendants = confirmDeleteNode ? collectDescendantSnapshots(nodes, confirmDeleteNode.id) : [];
+  const mergeDescendants = confirmMergeNode ? collectDescendantSnapshots(nodes, confirmMergeNode.id) : [];
   const deletePreviewNames =
     deleteDescendants.length > 0
       ? deleteDescendants
           .slice(0, 4)
-          .map((d) => String(d.name ?? ''))
+          .map((d) => tf('“{0}”', String(d.name ?? '')))
           .join(t('、')) + (deleteDescendants.length > 4 ? '…' : '')
       : '';
   const confirmDialogHtml = confirmDeleteNode
@@ -788,7 +798,7 @@ export function renderCheckpointWorkbench(host, opts) {
           <div class="cp-confirm-body" style="max-height:320px;overflow-y:auto;">
             ${
               deleteDescendants.length > 0
-                ? `<p>${tf('将删除“{0}”以及后面的全部 {1} 个子快照（{2}），无法恢复。如果只想移除当前节点并保留后续快照，请使用“合并”。', escapeCpHtml(confirmDeleteNode.name), deleteDescendants.length, escapeCpHtml(deletePreviewNames))}</p>`
+                ? `<p>${tf('将永久删除“{0}”及其后 {1} 个子快照：{2}。删除后无法恢复。', escapeCpHtml(confirmDeleteNode.name), deleteDescendants.length, escapeCpHtml(deletePreviewNames))}</p>`
                 : `<p>${tf('确定永久删除“{0}”吗？删除后无法恢复。', escapeCpHtml(confirmDeleteNode.name))}</p>`
             }
           </div>
@@ -799,7 +809,26 @@ export function renderCheckpointWorkbench(host, opts) {
         </div>
       </div>
     `
-    : '';
+    : confirmMergeNode && confirmMergeParent
+      ? `
+      <div class="cp-confirm-backdrop" id="cpConfirmMergeBackdrop" data-cp-keep-open="1">
+        <div class="cp-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="cpConfirmMergeTitle">
+          <div class="cp-confirm-title" id="cpConfirmMergeTitle">${escapeCpHtml(t('合并快照'))}</div>
+          <div class="cp-confirm-body" style="max-height:320px;overflow-y:auto;">
+            ${
+              mergeDescendants.length > 0
+                ? `<p>${tf('将把“{0}”合并进“{1}”，覆盖“{1}”原有的状态，无法恢复。后续快照将直接连接到“{1}”。', escapeCpHtml(confirmMergeNode.name), escapeCpHtml(confirmMergeParent.name))}</p>`
+                : `<p>${tf('将把“{0}”合并进“{1}”，覆盖“{1}”原有的状态，无法恢复。', escapeCpHtml(confirmMergeNode.name), escapeCpHtml(confirmMergeParent.name))}</p>`
+            }
+          </div>
+          <div class="cp-confirm-actions" style="display:flex;gap:8px;margin-top:4px;">
+            <button type="button" class="cp-confirm-btn is-danger" id="cpConfirmMergeOk" style="flex:1;">${escapeCpHtml(t('合并'))}</button>
+            <button type="button" class="cp-confirm-btn" id="cpConfirmMergeCancel" style="flex:1;">${escapeCpHtml(t('取消'))}</button>
+          </div>
+        </div>
+      </div>
+    `
+      : '';
 
   // [M4-03] Recheck confirmation modal (danger primary button, equal-width buttons, no backdrop close)
   const recheckDialogHtml =
@@ -1296,6 +1325,42 @@ export function renderCheckpointWorkbench(host, opts) {
     });
   });
 
+  host.querySelectorAll('[data-cp2-merge-prompt]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (btn.disabled || blockedByPending || hasMountedHistoricalDisk) return;
+      const targetId = btn.getAttribute('data-cp2-merge-prompt');
+      const target = byId.get(targetId);
+      if (!canMergeNode(target)) return;
+      state.checkpointConfirmMergeId = targetId;
+      state.checkpointConfirmMergeDescIds = collectDescendantSnapshots(nodes, targetId).map((n) => n.id);
+      state.checkpointConfirmDeleteId = null;
+      state.checkpointConfirmDeleteDescIds = null;
+      state.checkpointMenuOpenId = null;
+      renderCheckpointWorkbench(host, opts);
+    });
+  });
+
+  const confirmMergeOk = document.getElementById('cpConfirmMergeOk');
+  if (confirmMergeOk) {
+    confirmMergeOk.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.checkpointConfirmMergeId) {
+        void performAction('merge', state.checkpointConfirmMergeId);
+      }
+    });
+  }
+
+  const confirmMergeCancel = document.getElementById('cpConfirmMergeCancel');
+  if (confirmMergeCancel) {
+    confirmMergeCancel.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.checkpointConfirmMergeId = null;
+      state.checkpointConfirmMergeDescIds = null;
+      renderCheckpointWorkbench(host, opts);
+    });
+  }
+
   host.querySelectorAll('[data-cp2-delete-prompt]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1415,9 +1480,11 @@ export function renderCheckpointWorkbench(host, opts) {
       if (latestState.checkpointConfirmRecheck) {
         latestState.checkpointConfirmRecheck = false;
         renderCheckpointWorkbench(host, latestOpts);
-      } else if (latestState.checkpointConfirmDeleteId) {
+      } else if (latestState.checkpointConfirmDeleteId || latestState.checkpointConfirmMergeId) {
         latestState.checkpointConfirmDeleteId = null;
         latestState.checkpointConfirmDeleteDescIds = null;
+        latestState.checkpointConfirmMergeId = null;
+        latestState.checkpointConfirmMergeDescIds = null;
         renderCheckpointWorkbench(host, latestOpts);
       } else if (latestState.checkpointRenaming || latestState.checkpointMenuOpenId) {
         latestState.checkpointRenaming = false;

@@ -2,6 +2,8 @@ using System.Security.Principal;
 using ExHyperV.App.Localization;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.Extensions;
+using ExHyperV.Models;
+using ExHyperV.Services;
 
 namespace ExHyperV.App.Backend.Local;
 
@@ -83,6 +85,24 @@ internal sealed class LocalExtensionBackend : IExtensionBackend
         if (Current?.Console?.Allows(capability) != true) throw new UnauthorizedAccessException();
         return ConsoleDeviceClient.Call(vm, Subject(), 1, operation, selection, token, media, devices);
     }
+
+    public Task<VmPartitionScanResult> ScanVmPartitionsForGpuQuotaAsync(Guid vmId, CancellationToken token) =>
+        new VmGpuService(new VmQueryService()).ScanVmPartitionsAsync(vmId, token);
+
+    public Task<BackendResult<GpuQuotaExecutionResult>> ApplyGpuQuotaAsync(
+        Guid vmId,
+        string? partitionId,
+        IReadOnlyList<GpuQuotaItem> quotas,
+        CancellationToken token) =>
+        BackendMapping.MapAsync(() => new VmGpuService(new VmQueryService()).ExecuteStandaloneGpuQuotaByPartitionIdAsync(
+            vmId, partitionId, quotas, action: "apply", cancellationToken: token));
+
+    public Task<BackendResult<GpuQuotaExecutionResult>> RemoveGpuQuotaAsync(
+        Guid vmId,
+        string? partitionId,
+        CancellationToken token) =>
+        BackendMapping.MapAsync(() => new VmGpuService(new VmQueryService()).ExecuteStandaloneGpuQuotaByPartitionIdAsync(
+            vmId, partitionId, [], action: "remove", cancellationToken: token));
 
     public void Dispose()
     {

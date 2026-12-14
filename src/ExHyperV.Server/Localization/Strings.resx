@@ -782,6 +782,42 @@ Non-loopback listening requires a configured token or password. Use HTTPS for re
   <data name="OpenApi_PostVtpmGrantHost" xml:space="preserve">
     <value>Grant another host access to the VM from an uploaded XML certificate or host path.</value>
   </data>
+  <data name="OpenApi_PostGpuQuotaApply" xml:space="preserve">
+    <value>Apply or update GPU resource quotas on an offline Windows VM via the trusted gpu-quota extension.</value>
+  </data>
+  <data name="OpenApi_PostGpuQuotaRemove" xml:space="preserve">
+    <value>Remove GPU resource quotas and restore original guest driver files on an offline Windows VM.</value>
+  </data>
+  <data name="GpuQuota_AuthRequired" xml:space="preserve">
+    <value>Authenticated access and the devices toolset are required for GPU quota management.</value>
+  </data>
+  <data name="GpuQuota_ReadOnlyBlocked" xml:space="preserve">
+    <value>Server is in read-only mode. Modifying GPU quotas is disabled.</value>
+  </data>
+  <data name="GpuQuota_ValidVmIdRequired" xml:space="preserve">
+    <value>A valid VM ID is required.</value>
+  </data>
+  <data name="GpuQuota_InvalidPartitionId" xml:space="preserve">
+    <value>Partition identifier must be a partition GUID or positive partition number.</value>
+  </data>
+  <data name="GpuQuota_QuotasRequired" xml:space="preserve">
+    <value>At least one GPU quota entry is required (maximum 16).</value>
+  </data>
+  <data name="GpuQuota_InvalidDeviceRef" xml:space="preserve">
+    <value>Each GPU quota entry must include a valid deviceRef.</value>
+  </data>
+  <data name="GpuQuota_InvalidVendor" xml:space="preserve">
+    <value>Unsupported GPU vendor identifier.</value>
+  </data>
+  <data name="GpuQuota_InvalidLimit" xml:space="preserve">
+    <value>Specify valid GPU quota limits (computePercent 1 to 100, memoryMiB 64 to 1048576, sharedMemoryMiB 0 to 1048576, maxNvencSessions 0 to 64).</value>
+  </data>
+  <data name="GpuQuota_InvalidUtilDisplayMode" xml:space="preserve">
+    <value>utilDisplayMode must be normalized, physical, relative, or absolute.</value>
+  </data>
+  <data name="GpuQuota_InvalidBody" xml:space="preserve">
+    <value>Invalid GPU quota request body.</value>
+  </data>
   <data name="OpenApi_GetCoreCatalog" xml:space="preserve">
     <value>Search Core members by text, toolset, kind, and read-only flag.</value>
   </data>

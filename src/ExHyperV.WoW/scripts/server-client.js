@@ -650,6 +650,8 @@ export function createServerClient(hooks = {}) {
     },
     exportVtpmGuardianCert: (vmId) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/vtpm/guardian-cert/export`, 'POST', {}),
     grantVtpmHost: (vmId, body) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/vtpm/grant-host`, 'POST', body),
+    applyGpuQuota: (vmId, body) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/gpu/quota/apply`, 'POST', body),
+    removeGpuQuota: (vmId, body = {}) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/gpu/quota/remove`, 'POST', body),
     uploadCameraFile: (vmId, file) => {
       const form = new FormData();
       form.append('file', file);

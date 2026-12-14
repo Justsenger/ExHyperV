@@ -1,3 +1,13 @@
+import {
+  bindGpuPickerQuotaEvents,
+  ensureSelectionQuotaDraft,
+  hasActiveGpuQuota,
+  inspectGpuQuotaExtension,
+  normalizeGpuQuota,
+  renderGpuPickerRowQuotaActionHtml,
+  renderGpuPickerRowQuotaDrawerHtml,
+  resolveGpuQuotaAdapterKey
+} from './gpu-quota.js';
 import { escapeDeviceHtml, sortPickerByAvailability } from './shared.js';
 import { t } from '../i18n.js';
 
@@ -42,36 +52,68 @@ export function renderGpuSelection({
     return assignedInstanceIds.has(g.instanceId) ? 1 : 0;
   });
 
+  const selectedGpus = !isNpuTab
+    ? kindHostGpus.filter((g) => g.partitionable && selectedSet.has(g.id))
+    : [];
+  const selectedKeys = new Set(selectedGpus.map((g) => resolveGpuQuotaAdapterKey(g)));
+  if (state.gpuSelectQuotaActiveKey && !selectedKeys.has(state.gpuSelectQuotaActiveKey)) {
+    state.gpuSelectQuotaActiveKey = '';
+  }
+  const quotaSlotInfo = !isNpuTab ? inspectGpuQuotaExtension(ctx.extensions) : null;
+
   const hostRowsHtml = sortedHostGpus.map((g) => {
         const alreadyAdded = g.partitionable && assignedInstanceIds.has(g.instanceId);
         const disabled = !g.partitionable || alreadyAdded;
         const sel = !disabled && selectedSet.has(g.id);
-        const tagName = disabled ? 'div' : 'button';
+        const adapterKey = resolveGpuQuotaAdapterKey(g);
+        const quotaExpanded = Boolean(sel && !isNpuTab && quotaSlotInfo?.usable && state.gpuSelectQuotaActiveKey === adapterKey);
+        const rowQuotaBtnHtml = !disabled && !isNpuTab
+          ? renderGpuPickerRowQuotaActionHtml({
+              state,
+              vm,
+              gpu: g,
+              slotInfo: quotaSlotInfo,
+              expanded: quotaExpanded
+            })
+          : '';
         const rightNote = !g.partitionable
           ? `<span class="dev-picker-tag">${t('不支持分区')}</span>`
           : alreadyAdded
             ? `<span class="dev-picker-tag">${t('已添加')}</span>`
-            : '';
+            : rowQuotaBtnHtml;
         const boardVendor = resolveVendor(g);
         const selectorHtml = allowMultiGpu
           ? `<span class="dev-checkbox">${sel ? '<span class="fi">&#xE73E;</span>' : ''}</span>`
           : `<span class="dev-radio"></span>`;
+        const drawerHtml = quotaExpanded
+          ? renderGpuPickerRowQuotaDrawerHtml({
+              state,
+              vm,
+              gpu: g,
+              hostGpus: kindHostGpus,
+              slotInfo: quotaSlotInfo,
+              renderSettingLabelHtml: ctx.renderSettingLabelHtml
+            })
+          : '';
 
         return `
-          <${tagName}
-            class="dev-picker-row ${sel ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}"
-            ${disabled ? '' : `data-host-gpu="${escapeDeviceHtml(g.id)}" type="button"`}
-          >
-            ${selectorHtml}
-            ${renderGpuIconBadgeHtml(g, 38)}
-            <div style="min-width:0;">
-              <div style="font-size:14px;font-weight:400;color:var(--TextFillColorPrimaryBrush);">${escapeDeviceHtml(g.name)}</div>
-              <div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                ${escapeDeviceHtml(boardVendor)}
+          <div class="gpu-picker-item">
+            <div
+              class="dev-picker-row ${sel ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}"
+              ${disabled ? '' : `data-host-gpu="${escapeDeviceHtml(g.id)}" role="checkbox" aria-checked="${sel ? 'true' : 'false'}" tabindex="0"`}
+            >
+              ${selectorHtml}
+              ${renderGpuIconBadgeHtml(g, 38)}
+              <div style="min-width:0;">
+                <div style="font-size:14px;font-weight:400;color:var(--TextFillColorPrimaryBrush);">${escapeDeviceHtml(g.name)}</div>
+                <div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                  ${escapeDeviceHtml(boardVendor)}
+                </div>
               </div>
+              ${rightNote}
             </div>
-            ${rightNote}
-          </${tagName}>
+            ${drawerHtml}
+          </div>
         `;
       }).join('');
 
@@ -100,8 +142,20 @@ export function renderGpuSelection({
     closeGpuSplitMenu();
     const pickedList = kindHostGpus.filter((g) => g.partitionable && selectedSet.has(g.id));
     if (!pickedList.length) return;
+    const pickedQuotasByKey = {};
+    let hasRequestedQuota = false;
+    if (!isNpuTab && deployMode === 'add-with-drivers' && quotaSlotInfo?.visible && quotaSlotInfo.usable) {
+      pickedList.forEach((picked) => {
+        const key = resolveGpuQuotaAdapterKey(picked);
+        const draft = normalizeGpuQuota(ensureSelectionQuotaDraft(state, vm.id, picked));
+        if (key && hasActiveGpuQuota(draft)) {
+          pickedQuotasByKey[key] = draft;
+          hasRequestedQuota = true;
+        }
+      });
+    }
     if (isLiveMode) {
-      void startLiveGpuSession(pickedList, deployMode);
+      void startLiveGpuSession(pickedList, deployMode, hasRequestedQuota ? pickedQuotasByKey : null);
       return;
     }
     const existing = [...(state.gpuAssignmentsByVm[vm.id] || [])];
@@ -130,6 +184,15 @@ export function renderGpuSelection({
     state.gpuAssignmentsByVm[vm.id] = existing;
     state.gpuScenario = 'normal';
     state.gpuDeployMode = deployMode;
+    state.gpuDeployQuotaContext = hasRequestedQuota
+      ? {
+          action: 'apply',
+          targetKeys: Object.keys(pickedQuotasByKey),
+          quotasByKey: pickedQuotasByKey,
+          previousDetected: false
+        }
+      : null;
+    state.gpuDeployQuotaNotice = null;
     state.gpuDeployTargetOs = null;
     state.gpuDeployPartitionResolved = false;
     state.gpuDeployPendingFinish = null;
@@ -150,25 +213,49 @@ export function renderGpuSelection({
 
   document.getElementById('gpuBackListBtn')?.addEventListener('click', () => {
     closeGpuSplitMenu();
+    state.gpuSelectQuotaActiveKey = '';
     state.gpuMode = 'list';
     rerender();
   });
-  host.querySelectorAll('[data-host-gpu]').forEach((el) => {
-    el.addEventListener('click', () => {
-      closeGpuSplitMenu();
-      const gpuId = el.getAttribute('data-host-gpu');
-      if (!gpuId) return;
-      if (allowMultiGpu) {
-        if (selectedSet.has(gpuId)) {
-          state.selectedHostGpuIds = state.selectedHostGpuIds.filter((id) => id !== gpuId);
-        } else {
-          state.selectedHostGpuIds = [...state.selectedHostGpuIds, gpuId];
-        }
+  if (!isNpuTab) {
+    bindGpuPickerQuotaEvents({
+      host,
+      state,
+      vm,
+      selectedGpus,
+      selectableGpus: sortedHostGpus.filter((g) => g.partitionable && !assignedInstanceIds.has(g.instanceId)),
+      hostGpus: kindHostGpus,
+      slotInfo: quotaSlotInfo,
+      rerender
+    });
+  }
+  const toggleHostGpuRow = (el) => {
+    closeGpuSplitMenu();
+    const gpuId = el.getAttribute('data-host-gpu');
+    if (!gpuId) return;
+    if (allowMultiGpu) {
+      if (selectedSet.has(gpuId)) {
+        state.selectedHostGpuIds = state.selectedHostGpuIds.filter((id) => id !== gpuId);
       } else {
-        state.selectedHostGpuIds = [gpuId];
+        state.selectedHostGpuIds = [...state.selectedHostGpuIds, gpuId];
       }
-      state.selectedHostGpuId = state.selectedHostGpuIds[0] || '';
-      rerender();
+    } else {
+      state.selectedHostGpuIds = [gpuId];
+    }
+    state.selectedHostGpuId = state.selectedHostGpuIds[0] || '';
+    rerender();
+  };
+  host.querySelectorAll('[data-host-gpu]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-stop-prop], .gpu-picker-quota-btn, .setting-info-btn')) return;
+      toggleHostGpuRow(el);
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.target !== el) return;
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        toggleHostGpuRow(el);
+      }
     });
   });
   document.getElementById('gpuStartDeployBtn')?.addEventListener('click', () => {

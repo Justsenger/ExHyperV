@@ -3,7 +3,7 @@
   "version": "2.0.0-Alpha",
   "source": {
     "revision": null,
-    "contentSha256": "138cb35ed61dbfd653e8e00a14eda16afa0205bc2d7e5a201f8630e0d8157dd3"
+    "contentSha256": "a4d7ebbc39b1e047666235a3d0a8f6260e4f9e07fea10aae6f581ed597a18005"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -71012,7 +71012,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 229,
+          "order": 234,
           "signature": "public async Task\u003CGpuDeploymentSnapshot\u003E CancelAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E\u0026gt; CancelAsync();",
           "presentation": {
@@ -71071,7 +71071,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 131,
+          "order": 136,
           "signature": "public GpuDeploymentSnapshot GetStatus();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E GetStatus();",
           "presentation": {
@@ -71130,7 +71130,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 276,
+          "order": 281,
           "signature": "public async Task\u003CGpuDeploymentSnapshot\u003E ReconcileAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E\u0026gt; ReconcileAsync();",
           "presentation": {
@@ -71189,7 +71189,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 133,
+          "order": 138,
           "signature": "public void RequestCancellation();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Evoid\u003C/span\u003E RequestCancellation();",
           "presentation": {
@@ -71246,7 +71246,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 248,
+          "order": 253,
           "signature": "public async Task\u003CGpuDeploymentSnapshot\u003E RetryCleanupAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E\u0026gt; RetryCleanupAsync();",
           "presentation": {
@@ -71305,7 +71305,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 140,
+          "order": 145,
           "signature": "public async Task\u003CGpuDeploymentSnapshot\u003E StartAsync(Action\u003CGpuDeploymentSnapshot\u003E? progress = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E\u0026gt; StartAsync(Action\u0026lt;\u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -71376,7 +71376,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 159,
+          "order": 164,
           "signature": "public async Task\u003CGpuDeploymentSnapshot\u003E SubmitDecisionAsync(GpuDeploymentDecision decision);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E\u0026gt; SubmitDecisionAsync(\u003Ca href=\u0022#api-c5617284cebe0629\u0022\u003EGpuDeploymentDecision\u003C/a\u003E decision);",
           "presentation": {
@@ -111851,9 +111851,9 @@
       "baseTypeHtml": "",
       "interfacesHtml": "",
       "derivedTypesHtml": "",
-      "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.MetadataOnce.cs",
+      "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.GpuQuota.cs",
       "sources": [
-        "Management/VirtualMachines/Gpu/Assignment/VmGpuService.MetadataOnce.cs",
+        "Management/VirtualMachines/Gpu/Assignment/VmGpuService.GpuQuota.cs",
         "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
         "Management/VirtualMachines/Gpu/Assignment/VmGpuService.WindowsSync.cs"
       ],

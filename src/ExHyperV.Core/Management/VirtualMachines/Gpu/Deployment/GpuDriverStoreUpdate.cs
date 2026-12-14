@@ -10,7 +10,7 @@ namespace ExHyperV.Services;
 // One offline Windows deployment. All package versions are prepared before retiring any old version.
 internal sealed class GpuDriverStoreUpdate(GuestVolumeFiles volume, string repository, Action<string> log) : IDisposable
 {
-    private sealed record Package(string Name, string Identity, string[] Owners);
+    internal sealed record Package(string Name, string Identity, string[] Owners);
     private readonly List<Action> undo = [];
     private readonly List<Action> cleanup = [];
     private readonly Dictionary<string, HashSet<string>> requested = new(StringComparer.OrdinalIgnoreCase);
@@ -232,7 +232,7 @@ internal sealed class GpuDriverStoreUpdate(GuestVolumeFiles volume, string repos
             using var pin = volume.PinDirectory(repository);
             byte[]? previous = ReadManifest();
             Package[] entries = previous == null ? [] :
-                JsonSerializer.Deserialize<Package[]>(previous) ?? [];
+                JsonSerializer.Deserialize(previous, CoreJson.Default.PackageArray) ?? [];
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var references = new Lazy<HashSet<string>>(ReferencedPackages);
             var legacy = LegacyPackages(entries.Where(x => x != null).Select(x => x.Name)
@@ -299,7 +299,7 @@ internal sealed class GpuDriverStoreUpdate(GuestVolumeFiles volume, string repos
         using var pin = volume.PinDirectory(repository);
         byte[]? previous = ReadManifest();
         Package[] entries = previous == null ? [] :
-            JsonSerializer.Deserialize<Package[]>(previous) ?? throw new InvalidDataException("Invalid driver package manifest.");
+            JsonSerializer.Deserialize(previous, CoreJson.Default.PackageArray) ?? throw new InvalidDataException("Invalid driver package manifest.");
         var next = new Dictionary<string, Package>(StringComparer.OrdinalIgnoreCase);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var references = new Lazy<HashSet<string>>(ReferencedPackages);
@@ -332,7 +332,9 @@ internal sealed class GpuDriverStoreUpdate(GuestVolumeFiles volume, string repos
         }
         foreach (var (name, owners) in requested)
             next.Add(name, new(name, volume.PackageIdentity(Path.Combine(repository, name)), owners.Order().ToArray()));
-        byte[] data = JsonSerializer.SerializeToUtf8Bytes(next.Values.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToArray());
+        byte[] data = JsonSerializer.SerializeToUtf8Bytes(
+            next.Values.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToArray(),
+            CoreJson.Default.PackageArray);
         if (previous != null && previous.AsSpan().SequenceEqual(data)) return;
         string? backup = previous == null ? null : manifest + ".bak-" + Guid.NewGuid().ToString("N");
         string? identity = backup == null ? null : volume.StageExistingLeafForReplacement(manifest, backup);

@@ -31,19 +31,27 @@ export function renderGpuDeployment({
 }) {
   ctx.setPageTabsTrailingAction?.('', null);
   const deployMode = state.gpuDeployMode || 'add-with-drivers';
+  const isQuotaOnlyMode = deployMode === 'apply-quota' || deployMode === 'remove-quota';
+  const hasQuotaStep = Boolean(!isNpuTab && (isQuotaOnlyMode || state.gpuDeployQuotaContext));
   const driverStepLabel = getDriverStepLabel(deployMode);
   const decision = state.gpuDeployDecision || 'Running';
   const activeBundleSource = state.gpuLinuxBundleSource || 'online';
   const steps = isLiveMode && Array.isArray(state.gpuDeployLiveSteps) && state.gpuDeployLiveSteps.length > 0
     ? state.gpuDeployLiveSteps.map((s) => s.name)
-    : getDeployStepsForMode(deployMode, state.gpuDeployTargetOs, activeBundleSource, isNpuTab);
+    : getDeployStepsForMode(deployMode, state.gpuDeployTargetOs, activeBundleSource, isNpuTab, hasQuotaStep);
   const activeIdx = isLiveMode && Array.isArray(state.gpuDeployLiveSteps)
     ? Math.max(0, state.gpuDeployLiveSteps.findIndex((s) => s.status === 'Running' || s.status === '1'))
-    : getDeployActiveStepIdx(deployMode, decision, state.gpuDeploySimIdx, state.gpuDeployTargetOs, activeBundleSource, isNpuTab);
+    : getDeployActiveStepIdx(deployMode, decision, state.gpuDeploySimIdx, state.gpuDeployTargetOs, activeBundleSource, isNpuTab, hasQuotaStep);
   const activePartitions = isLiveMode && Array.isArray(state.gpuDeployLivePartitions)
     ? state.gpuDeployLivePartitions
     : INITIAL_GPU_PARTITIONS;
-  const isDone = decision === 'Completed' || decision === 'CompletedSkipped' || decision === 'CompletedLinuxMount';
+  const isDone =
+    decision === 'Completed' ||
+    decision === 'CompletedSkipped' ||
+    decision === 'CompletedLinuxMount' ||
+    decision === 'CompletedQuotaNotice';
+  const isEligiblePartitionForMode = (p) =>
+    isQuotaOnlyMode ? Boolean(p && !p.locked && p.osType === 'Windows') : isEligibleGpuPartition(p);
 
   let inlineActionsStep = '';
   let inlineActionsHtml = '';
@@ -102,7 +110,7 @@ export function renderGpuDeployment({
     inlineDecisionTargetStep = t('选择分区');
     const selectedPart =
       activePartitions.find((p) => p.id === state.gpuSelectedPartitionId) ||
-      activePartitions.find(isEligibleGpuPartition) ||
+      activePartitions.find(isEligiblePartitionForMode) ||
       activePartitions[0] ||
       null;
     if (selectedPart && selectedPart.id !== state.gpuSelectedPartitionId) {
@@ -110,15 +118,19 @@ export function renderGpuDeployment({
     }
     const partRows =
       activePartitions.length === 0
-        ? `<div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);line-height:1.45;">${t('仅支持未加密的 Windows 或 Linux 分区')}</div>`
+        ? `<div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);line-height:1.45;">${isQuotaOnlyMode ? t('仅支持未加密的 Windows 分区') : t('仅支持未加密的 Windows 或 Linux 分区')}</div>`
         : activePartitions.map((p, partIdx) => {
             const sel = (selectedPart?.id || '') === p.id;
-            const isUnsupportedRow = !p.locked && p.osType !== 'Windows' && p.osType !== 'Linux';
-            const badgeText = p.locked ? t('需先解除 BitLocker') : isUnsupportedRow ? t('不支持') : '';
+            const isUnsupportedRow = !p.locked && (isQuotaOnlyMode ? p.osType !== 'Windows' : p.osType !== 'Windows' && p.osType !== 'Linux');
+            const badgeText = p.locked
+              ? t('需先解除 BitLocker')
+              : isUnsupportedRow
+                ? (isQuotaOnlyMode ? t('仅支持 Windows') : t('不支持'))
+                : '';
             const helpText = p.locked
               ? t('分区已加密，请开机关闭 BitLocker 后重试')
               : isUnsupportedRow
-                ? t('仅支持未加密的 Windows 或 Linux 分区')
+                ? (isQuotaOnlyMode ? t('GPU 配额仅支持未加密的 Windows 系统分区') : t('仅支持未加密的 Windows 或 Linux 分区'))
                 : '';
             const statusTag = badgeText
               ? `<span class="dev-picker-tag-wrap" data-stop-prop><span class="dev-picker-tag">${escapeDeviceHtml(badgeText)}</span><button class="setting-info-btn" style="width:22px;height:22px;min-width:22px;min-height:22px;padding:0;" data-info-desc="${escapeDeviceHtml(helpText)}" title="${escapeDeviceHtml(helpText)}" type="button"><span class="fi" style="font-size:13.5px;">&#xE946;</span></button></span>`
@@ -143,7 +155,7 @@ export function renderGpuDeployment({
             `;
           }).join('');
 
-    const isUnsupported = !isEligibleGpuPartition(selectedPart);
+    const isUnsupported = !isEligiblePartitionForMode(selectedPart);
 
     decisionBoxHtml = `
       <div class="dev-inline-decision">
@@ -269,6 +281,15 @@ export function renderGpuDeployment({
       `<button class="winui-btn" id="gpuLinuxFinishBtn" type="button">${t('返回')}</button>`,
       null
     );
+  } else if (decision === 'CompletedQuotaNotice' && state.gpuDeployQuotaNotice) {
+    const qn = state.gpuDeployQuotaNotice;
+    completionBoxHtml = renderStorageInlineBannerHtml({
+      severity: qn.severity || 'warning',
+      text: qn.text || ''
+    }).replace(
+      'class="winui-floating-banner is-inline',
+      'style="margin-top:0;" class="winui-floating-banner is-inline'
+    );
   }
 
   let placedDecisionCard = false;
@@ -281,17 +302,26 @@ export function renderGpuDeployment({
     : steps)
     .map((label, idx) => {
       const liveStep = isLiveMode && Array.isArray(state.gpuDeployLiveSteps) ? state.gpuDeployLiveSteps[idx] : null;
+      const isQuotaRow = liveStep
+        ? isLiveStepType(liveStep, 'Quota', 'Quota')
+        : (label === '应用 GPU 配额' || label === '移除 GPU 配额');
+      const quotaNotice = decision === 'CompletedQuotaNotice' ? state.gpuDeployQuotaNotice : null;
+      const isQuotaSkipped = isQuotaRow && quotaNotice?.outcome === 'skipped';
+      const isQuotaCaution = isQuotaRow && (quotaNotice?.outcome === 'unconfirmed' || quotaNotice?.outcome === 'unknown');
+      const isQuotaFailed = isQuotaRow && quotaNotice?.outcome === 'failed';
       const isSkipped = liveStep
-        ? isLiveStepType(liveStep, 'Driver', '3') &&
-          Boolean(state.gpuDeployLiveSnap?.isDriverSkipped ?? state.gpuDeployLiveSnap?.IsDriverSkipped)
-        : label === driverStepLabel && decision === 'CompletedSkipped';
+        ? isQuotaSkipped ||
+          (isLiveStepType(liveStep, 'Driver', '3') &&
+            Boolean(state.gpuDeployLiveSnap?.isDriverSkipped ?? state.gpuDeployLiveSnap?.IsDriverSkipped))
+        : (label === driverStepLabel && decision === 'CompletedSkipped') || isQuotaSkipped;
       const isRowError = liveStep
-        ? liveStep.status === 'Failed' || liveStep.status === '3'
-        : decision === 'Failed' && idx === (Number.isInteger(state.gpuDeployFailedStepIdx) && state.gpuDeployFailedStepIdx >= 0 ? state.gpuDeployFailedStepIdx : activeIdx);
+        ? isQuotaFailed || liveStep.status === 'Failed' || liveStep.status === '3'
+        : isQuotaFailed ||
+          (decision === 'Failed' && idx === (Number.isInteger(state.gpuDeployFailedStepIdx) && state.gpuDeployFailedStepIdx >= 0 ? state.gpuDeployFailedStepIdx : activeIdx));
       const displayLabel = liveStep ? label : t(label);
       const done = liveStep
-        ? !isSkipped && (liveStep.status === 'Success' || liveStep.status === '2')
-        : !isSkipped && !isRowError && (isDone || idx < activeIdx);
+        ? !isSkipped && !isQuotaCaution && !isRowError && (liveStep.status === 'Success' || liveStep.status === '2')
+        : !isSkipped && !isQuotaCaution && !isRowError && (isDone || idx < activeIdx);
       const active = liveStep
         ? liveStep.status === 'Running' || liveStep.status === '1'
         : !isDone && !isRowError && idx === activeIdx;
@@ -307,16 +337,20 @@ export function renderGpuDeployment({
           : state.gpuDeployProgressPhase === 'verify'
             ? tf('校验部署包 {0}%', stepPct)
             : tf('合成驱动 {0}%', stepPct);
-      const iconHtml = renderDeviceStepIconHtml({ skipped: isSkipped, done, failed: isRowError, active });
+      const iconHtml = isQuotaCaution
+        ? '<span class="winui-floating-banner-badge dev-step-badge is-warning" style="width:18px;height:18px;border-radius:9px;font-size:10px;background:var(--SystemFillColorCautionBrush);color:#000;" aria-hidden="true"><span class="fi">&#xF13C;</span></span>'
+        : renderDeviceStepIconHtml({ skipped: isSkipped, done, failed: isRowError, active });
       const liveStepDesc = liveStep && liveStep.description ? liveStep.description : '';
       const hideStepDesc = (active && decision === 'FullFallback') || isRowError;
       const rowRightHtml = isSkipped
         ? `<span class="dev-status-muted">${t('已跳过')}</span>`
-        : showStepProgress
-          ? `<span class="dev-task-pct">${escapeDeviceHtml(stepPhaseLabel)}</span>`
-          : liveStepDesc && !hideStepDesc && (isRowError || active)
-            ? `<span class="dev-task-pct">${escapeDeviceHtml(liveStepDesc)}</span>`
-            : active && label === inlineActionsStep
+        : isQuotaCaution
+          ? `<span class="dev-status-caution">${quotaNotice?.outcome === 'unknown' ? t('待核实') : t('未确认')}</span>`
+          : showStepProgress
+            ? `<span class="dev-task-pct">${escapeDeviceHtml(stepPhaseLabel)}</span>`
+            : liveStepDesc && !hideStepDesc && (isRowError || active)
+              ? `<span class="dev-task-pct">${escapeDeviceHtml(liveStepDesc)}</span>`
+              : active && label === inlineActionsStep
                 ? inlineActionsHtml
                 : '';
       const progressBarHtml = showStepProgress
@@ -526,6 +560,7 @@ export function renderGpuDeployment({
     const selectedPart = activePartitions.find((p) => p.id === state.gpuSelectedPartitionId) || activePartitions[0];
     if (isLiveMode && state.gpuLiveSession) {
       if (!selectedPart) return;
+      state.gpuSelectedWindowsPartitionId = selectedPart.osType === 'Windows' ? selectedPart.id : null;
       void submitLiveDecision('partition', { partitionId: selectedPart.id });
       return;
     }
@@ -540,9 +575,11 @@ export function renderGpuDeployment({
       return;
     }
     state.gpuDeployTargetOs = 'windows';
-    const winSteps = getDeployStepsForMode(deployMode, 'windows', 'online', isNpuTab);
+    const winSteps = getDeployStepsForMode(deployMode, 'windows', 'online', isNpuTab, hasQuotaStep);
     state.gpuDeployDecision = 'Running';
-    state.gpuDeploySimIdx = winSteps.indexOf(driverStepLabel);
+    state.gpuDeploySimIdx = isQuotaOnlyMode
+      ? winSteps.length - 1
+      : winSteps.indexOf(driverStepLabel);
     rerender();
     advanceDeploySimulation();
   });

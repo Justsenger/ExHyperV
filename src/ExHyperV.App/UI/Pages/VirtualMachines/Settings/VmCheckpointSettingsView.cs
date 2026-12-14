@@ -610,12 +610,23 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         var affected = Descendants(nodes, node.Id);
         if (action == "Cp_Delete")
         {
-            var names = string.Join(L10n.Get("Common_ListSeparator"), affected.Take(4).Select(n => n.Name));
+            var names = string.Join(L10n.Get("Common_ListSeparator"), affected.Take(4).Select(n => L10n.Format("Cp_QuotedName", n.Name)));
             if (affected.Count > 4) names += "…";
             string body = affected.Count > 0
                 ? L10n.Format("Cp_DeleteBranchBody", node.Name, affected.Count, names)
                 : L10n.Format("Cp_DeleteLeafBody", node.Name);
             if (!await ConfirmAsync(L10n.Get(action), body, L10n.Get("Cp_MenuDelete"))) return;
+        }
+        else if (action == "Cp_Merge")
+        {
+            var parent = nodes.FirstOrDefault(n =>
+                n.NodeType == CheckpointNodeType.Snapshot &&
+                string.Equals(n.Id, node.ParentId, StringComparison.OrdinalIgnoreCase));
+            if (parent == null) return;
+            string body = affected.Count > 0
+                ? L10n.Format("Cp_MergeBranchConfirmBody", node.Name, parent.Name)
+                : L10n.Format("Cp_MergeConfirmBody", node.Name, parent.Name);
+            if (!await ConfirmAsync(L10n.Get(action), body, L10n.Get("Cp_MenuMerge"))) return;
         }
 
         if (action is "Cp_Delete" or "Cp_Merge")

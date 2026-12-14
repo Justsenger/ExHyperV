@@ -756,6 +756,7 @@ public sealed partial class VirtualMachinesPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
             Title = L10n.Get("VmList_CreateGroup"),
             Content = input,
             PrimaryButtonText = L10n.Get("Host_Switches_CreateConfirm"),

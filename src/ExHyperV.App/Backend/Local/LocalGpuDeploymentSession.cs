@@ -1,3 +1,4 @@
+using ExHyperV.Extensions;
 using ExHyperV.Models;
 using ExHyperV.Services;
 
@@ -5,6 +6,8 @@ namespace ExHyperV.App.Backend.Local;
 
 internal sealed class LocalGpuDeploymentSession(GpuDeploymentSession service) : IGpuDeploymentSession
 {
+    public GpuQuotaExecutionResult? LastGpuQuotaResult => service.LastGpuQuotaResult;
+
     public GpuDeploymentSnapshot GetStatus() =>
         BackendMapping.Run(() => service.GetStatus());
 

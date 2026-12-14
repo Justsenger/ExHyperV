@@ -730,7 +730,6 @@ export const WOW_ONLY_EN_DICT = Object.freeze({
   "手机网络": "Cellular",
   "打开": "Open",
   "打开/折叠导航窗格": "Toggle navigation pane",
-  "扩展不可用": "Extension unavailable",
   "扩展服务状态": "Extension service status",
   "批量创建数量": "Batch create count",
   "折叠": "Collapse",
@@ -1351,7 +1350,21 @@ export const WOW_ONLY_EN_DICT = Object.freeze({
   "当前无法读取安全设置": "Cannot read security settings right now",
   "当前虚拟机不支持电池透传": "Current VM does not support battery passthrough",
   "旧版网卡不支持网卡组队": "Legacy network adapter does not support NIC teaming",
-  "需要虚拟机配置版本 {0} 或更高": "Requires VM configuration version {0} or later"
+  "需要虚拟机配置版本 {0} 或更高": "Requires VM configuration version {0} or later",
+  "为虚拟机的 GPU 分区配置显存与性能限制": "Configure memory and performance limits for VM GPU partitions",
+  "上次更新驱动后未能延续原有 GPU 配额，请确认扩展授权后重新应用": "Previous GPU quota was not preserved after updating drivers, verify extension authorization and reapply",
+  "上次配额操作未返回最终结果（诊断编号 {0}），请刷新核对后再试": "The previous quota operation did not return a final result (diagnostic ID {0}), refresh and verify before retrying",
+  "上次配额操作未返回最终结果，请刷新核对后再试": "The previous quota operation did not return a final result, refresh and verify before retrying",
+  "未安装扩展": "Extension not installed",
+  "未能确认扩展授权状态，上次请求的 GPU 配额未应用": "Could not confirm extension authorization, the requested GPU quota was not applied",
+  "暂不可用": "Unavailable",
+  "当前服务端暂未提供独立 GPU 配额接口": "The current server does not expose a standalone GPU quota endpoint yet",
+  "未选择需要应用的 GPU 配额项": "No GPU quota items selected to apply",
+  "扫描虚拟机分区失败": "Failed to scan virtual machine partitions",
+  "“{0}”": "\"{0}\"",
+  "将永久删除“{0}”及其后 {1} 个子快照：{2}。删除后无法恢复。": "This will permanently delete \"{0}\" and {1} child snapshots: {2}. This action cannot be undone.",
+  "将把“{0}”合并进“{1}”，覆盖“{1}”原有的状态，无法恢复。": "This will merge \"{0}\" into \"{1}\" and overwrite the previous state of \"{1}\". This action cannot be undone.",
+  "将把“{0}”合并进“{1}”，覆盖“{1}”原有的状态，无法恢复。后续快照将直接连接到“{1}”。": "This will merge \"{0}\" into \"{1}\" and overwrite the previous state of \"{1}\". Child snapshots will connect directly to \"{1}\". This action cannot be undone."
 });
 
 export const EN_DICT = Object.freeze({

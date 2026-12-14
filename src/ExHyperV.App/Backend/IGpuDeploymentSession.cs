@@ -1,9 +1,11 @@
+using ExHyperV.Extensions;
 using ExHyperV.Models;
 
 namespace ExHyperV.App.Backend;
 
 internal interface IGpuDeploymentSession
 {
+    GpuQuotaExecutionResult? LastGpuQuotaResult => null;
     GpuDeploymentSnapshot GetStatus();
     Task<GpuDeploymentSnapshot> SubmitDecisionAsync(GpuDeploymentDecision decision);
     Task<GpuDeploymentSnapshot> ReconcileAsync();

@@ -782,6 +782,42 @@ EXHYPERV_SERVER_TOKEN 支持 32 至 512 位字母、数字或 -._~+/= 字符。
   <data name="OpenApi_PostVtpmGrantHost" xml:space="preserve">
     <value>从上传的 XML 证书或宿主机路径为虚拟机授权其他宿主机。</value>
   </data>
+  <data name="OpenApi_PostGpuQuotaApply" xml:space="preserve">
+    <value>通过受信任的 gpu-quota 扩展为已关机的 Windows 虚拟机应用或调整 GPU 资源配额。</value>
+  </data>
+  <data name="OpenApi_PostGpuQuotaRemove" xml:space="preserve">
+    <value>移除已关机 Windows 虚拟机的 GPU 资源配额并恢复原始客体驱动文件。</value>
+  </data>
+  <data name="GpuQuota_AuthRequired" xml:space="preserve">
+    <value>管理 GPU 配额需要已登录会话并启用 devices 工具组。</value>
+  </data>
+  <data name="GpuQuota_ReadOnlyBlocked" xml:space="preserve">
+    <value>当前服务器为只读模式，已禁用 GPU 配额修改。</value>
+  </data>
+  <data name="GpuQuota_ValidVmIdRequired" xml:space="preserve">
+    <value>请提供有效的虚拟机 ID。</value>
+  </data>
+  <data name="GpuQuota_InvalidPartitionId" xml:space="preserve">
+    <value>分区标识必须是分区 GUID 或正整数分区号。</value>
+  </data>
+  <data name="GpuQuota_QuotasRequired" xml:space="preserve">
+    <value>请至少提供一项 GPU 配额配置，最多 16 项。</value>
+  </data>
+  <data name="GpuQuota_InvalidDeviceRef" xml:space="preserve">
+    <value>每项 GPU 配额必须提供有效的 deviceRef。</value>
+  </data>
+  <data name="GpuQuota_InvalidVendor" xml:space="preserve">
+    <value>不支持的 GPU 厂商标识。</value>
+  </data>
+  <data name="GpuQuota_InvalidLimit" xml:space="preserve">
+    <value>请提供有效的 GPU 配额限制（算力 1 至 100，显存 64 至 1048576 MiB，共享显存 0 至 1048576 MiB，NVENC 会话数 0 至 64）。</value>
+  </data>
+  <data name="GpuQuota_InvalidUtilDisplayMode" xml:space="preserve">
+    <value>utilDisplayMode 必须为 normalized、physical、relative 或 absolute。</value>
+  </data>
+  <data name="GpuQuota_InvalidBody" xml:space="preserve">
+    <value>GPU 配额请求体格式无效。</value>
+  </data>
   <data name="OpenApi_GetCoreCatalog" xml:space="preserve">
     <value>按文本、工具组、种类和只读标记检索 Core 成员。</value>
   </data>

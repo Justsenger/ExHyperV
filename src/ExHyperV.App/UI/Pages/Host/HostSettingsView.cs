@@ -620,12 +620,24 @@ internal sealed partial class HostSettingsView : UserControl
         saveBtn.Click += async (_, _) =>
         {
             if (busy) return;
+            bool succeeded = false;
+            saveBtn.IsEnabled = false;
+            resetBtn.IsEnabled = false;
             await RunBusyAsync(async () =>
             {
                 var res = await AppBackend.Current.Host.SetDynamicMacAddressRangeAsync(minBox.Text, maxBox.Text);
                 HandleApiResponse(res);
+                succeeded = res.Success;
                 if (res.Success) await RefreshInventoryAsync();
-            });
+            }, rerenderOnFinish: false);
+            if (succeeded)
+            {
+                if (IsLoaded) RenderSection();
+            }
+            else
+            {
+                SyncButtons();
+            }
         };
 
         SyncButtons();
@@ -865,17 +877,18 @@ internal sealed partial class HostSettingsView : UserControl
             await InventoryRefreshRequested();
     }
 
-    private async Task RunBusyAsync(Func<Task> action)
+    private async Task RunBusyAsync(Func<Task> action, bool rerenderOnFinish = true)
     {
         if (busy || feedbackHost == null) return;
         await feedbackHost.RunHostOperationAsync(async () =>
         {
+            feedbackHost.ClearSettingsNotice();
             SetBusy(true);
             try { await action(); }
             finally
             {
                 SetBusy(false);
-                if (IsLoaded) RenderSection();
+                if (rerenderOnFinish && IsLoaded) RenderSection();
             }
         });
     }

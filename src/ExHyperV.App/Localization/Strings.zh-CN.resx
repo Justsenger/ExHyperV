@@ -2251,7 +2251,16 @@
     <value>合并快照</value>
   </data>
   <data name="Cp_DeleteBranchBody" xml:space="preserve">
-    <value>将删除“{0}”以及后面的全部 {1} 个子快照（{2}），无法恢复。如果只想移除当前节点并保留后续快照，请使用“合并”。</value>
+    <value>将永久删除“{0}”及其后 {1} 个子快照：{2}。删除后无法恢复。</value>
+  </data>
+  <data name="Cp_QuotedName" xml:space="preserve">
+    <value>“{0}”</value>
+  </data>
+  <data name="Cp_MergeConfirmBody" xml:space="preserve">
+    <value>将把“{0}”合并进“{1}”，覆盖“{1}”原有的状态，无法恢复。</value>
+  </data>
+  <data name="Cp_MergeBranchConfirmBody" xml:space="preserve">
+    <value>将把“{0}”合并进“{1}”，覆盖“{1}”原有的状态，无法恢复。后续快照将直接连接到“{1}”。</value>
   </data>
   <data name="Cp_DeleteLeafBody" xml:space="preserve">
     <value>确定永久删除“{0}”吗？删除后无法恢复。</value>
@@ -3994,8 +4003,8 @@
   <data name="Extension_Partial" xml:space="preserve"><value>部分可用</value></data>
   <data name="Extension_Invalid" xml:space="preserve"><value>扩展登记异常</value></data>
   <data name="Extension_Storage" xml:space="preserve"><value>存储分析</value></data>
-  <data name="Extension_ComputeQuota" xml:space="preserve"><value>GPU 算力配额</value></data>
-  <data name="Extension_MemoryQuota" xml:space="preserve"><value>GPU 显存配额</value></data>
+  <data name="Extension_ComputeQuota" xml:space="preserve"><value>GPU 性能限制</value></data>
+  <data name="Extension_MemoryQuota" xml:space="preserve"><value>GPU 显存限制</value></data>
   <data name="Extension_RunMode" xml:space="preserve"><value>运行方式</value></data>
   <data name="Extension_OnDemand" xml:space="preserve"><value>按需运行</value></data>
   <data name="Extension_SaveError" xml:space="preserve"><value>无法保存扩展设置</value></data>
@@ -4374,4 +4383,60 @@
   <data name="Console_AppShortcutVmNotFound" xml:space="preserve"><value>未找到目标虚拟机</value></data>
   <data name="Console_AppShortcutNotReady" xml:space="preserve"><value>虚拟机尚未准备好启动应用会话，请确认已开启增强会话模式</value></data>
   <data name="Console_OpenMainWindow" xml:space="preserve"><value>打开 ExHyperV</value></data>
+  <data name="GpuQuota_Title" xml:space="preserve"><value>GPU 配额</value></data>
+  <data name="GpuQuota_NeedInstall" xml:space="preserve"><value>需要安装扩展</value></data>
+  <data name="GpuQuota_Unavailable" xml:space="preserve"><value>GPU 配额不可用</value></data>
+  <data name="GpuQuota_ExtensionIncompatible" xml:space="preserve"><value>扩展版本不兼容</value></data>
+  <data name="GpuQuota_ExtensionDisconnected" xml:space="preserve"><value>扩展未连接</value></data>
+  <data name="GpuQuota_ExtensionNotAuthorized" xml:space="preserve"><value>扩展未授权</value></data>
+  <data name="GpuQuota_AuthUnconfirmedUnavailable" xml:space="preserve"><value>授权状态未确认，暂不可用</value></data>
+  <data name="GpuQuota_FeatureRestricted" xml:space="preserve"><value>当前功能受限，暂不可用</value></data>
+  <data name="GpuQuota_FeatureNotProvided" xml:space="preserve"><value>当前扩展未提供此功能</value></data>
+  <data name="GpuQuota_ExtensionUnavailable" xml:space="preserve"><value>扩展不可用</value></data>
+  <data name="GpuQuota_Unlimited" xml:space="preserve"><value>不限</value></data>
+  <data name="GpuQuota_MemoryLimitTitle" xml:space="preserve"><value>显存限制</value></data>
+  <data name="GpuQuota_MemoryLimitHelp" xml:space="preserve"><value>限制虚拟机最多可使用的 GPU 显存容量</value></data>
+  <data name="GpuQuota_PerformanceLimitTitle" xml:space="preserve"><value>性能限制</value></data>
+  <data name="GpuQuota_PerformanceLimitHelp" xml:space="preserve"><value>限制虚拟机最多可占用的 GPU 性能比例</value></data>
+  <data name="GpuQuota_EncodeLimitTitle" xml:space="preserve"><value>最大硬件编码路数</value></data>
+  <data name="GpuQuota_EncodeLimitHelp" xml:space="preserve"><value>限制虚拟机同时开启的硬件视频编码路数</value></data>
+  <data name="GpuQuota_DecodeLimitTitle" xml:space="preserve"><value>最大硬件解码路数</value></data>
+  <data name="GpuQuota_DecodeLimitHelp" xml:space="preserve"><value>限制虚拟机同时开启的硬件视频解码路数</value></data>
+  <data name="GpuQuota_EncodeUnsupported" xml:space="preserve"><value>当前 GPU 暂不支持配置硬件编码路数限制</value></data>
+  <data name="GpuQuota_DecodeUnsupported" xml:space="preserve"><value>当前 GPU 暂不支持配置硬件解码路数限制</value></data>
+  <data name="GpuQuota_RemoveButton" xml:space="preserve"><value>移除配额</value></data>
+  <data name="GpuQuota_ApplyStep" xml:space="preserve"><value>应用 GPU 配额</value></data>
+  <data name="GpuQuota_RemoveStep" xml:space="preserve"><value>移除 GPU 配额</value></data>
+  <data name="GpuQuota_AppliedToast" xml:space="preserve"><value>已应用 GPU 配额</value></data>
+  <data name="GpuQuota_RemovedToast" xml:space="preserve"><value>已移除 GPU 配额</value></data>
+  <data name="GpuQuota_MemoryTooltipDiscreteGb" xml:space="preserve"><value>{0} MiB（约 {1}，占物理显存 {2}%）</value></data>
+  <data name="GpuQuota_MemoryTooltipDiscreteMb" xml:space="preserve"><value>{0} MiB（占物理显存 {1}%）</value></data>
+  <data name="GpuQuota_MemoryTooltipUmaGb" xml:space="preserve"><value>{0} MiB（约 {1}）</value></data>
+  <data name="GpuQuota_SummaryVram" xml:space="preserve"><value>显存 {0} MiB</value></data>
+  <data name="GpuQuota_SummaryPerf" xml:space="preserve"><value>性能 {0}%</value></data>
+  <data name="GpuQuota_SummaryEncode" xml:space="preserve"><value>编码 {0} 路</value></data>
+  <data name="GpuQuota_SummaryDecode" xml:space="preserve"><value>解码 {0} 路</value></data>
+  <data name="GpuQuota_PickerFallbackNote" xml:space="preserve"><value>{0}，本次将仅部署常规驱动</value></data>
+  <data name="GpuQuota_StatusPrevNotCarried" xml:space="preserve"><value>原配额未延续</value></data>
+  <data name="GpuQuota_StatusUnconfirmed" xml:space="preserve"><value>授权未确认</value></data>
+  <data name="GpuQuota_StatusUnknown" xml:space="preserve"><value>状态待核实</value></data>
+  <data name="GpuQuota_StatusFailed" xml:space="preserve"><value>配额应用失败</value></data>
+  <data name="GpuQuota_WarnUpdatePrevNotCarried" xml:space="preserve"><value>驱动已更新，但未能延续原有 GPU 配额。请确认扩展授权后重新应用配额。</value></data>
+  <data name="GpuQuota_WarnUpdateUnconfirmed" xml:space="preserve"><value>驱动已更新，但未能确认扩展授权，原有 GPU 配额未能延续</value></data>
+  <data name="GpuQuota_WarnApplyUnconfirmed" xml:space="preserve"><value>未能确认扩展授权状态，GPU 配额未应用</value></data>
+  <data name="GpuQuota_WarnDeployUnconfirmed" xml:space="preserve"><value>常规驱动已完成，但未能确认扩展授权状态，GPU 配额未应用</value></data>
+  <data name="GpuQuota_WarnApplyDenied" xml:space="preserve"><value>扩展未授权，GPU 配额未应用</value></data>
+  <data name="GpuQuota_WarnDeployDenied" xml:space="preserve"><value>常规驱动已安装，GPU 配额因扩展未授权已跳过</value></data>
+  <data name="GpuQuota_WarnUnknownDiag" xml:space="preserve"><value>上次配额操作未返回最终确认（诊断编号 {0}），请刷新并核对后再继续</value></data>
+  <data name="GpuQuota_WarnUnknown" xml:space="preserve"><value>上次配额操作未返回最终确认，请刷新并核对后再继续</value></data>
+  <data name="GpuQuota_WarnBlockedDiag" xml:space="preserve"><value>GPU 配额扩展被阻止（诊断编号 {0}）</value></data>
+  <data name="GpuQuota_WarnBlocked" xml:space="preserve"><value>GPU 配额扩展不可用</value></data>
+  <data name="GpuQuota_WarnApplyFailedDiag" xml:space="preserve"><value>上次应用 GPU 配额失败（诊断编号 {0}）</value></data>
+  <data name="GpuQuota_WarnApplyFailed" xml:space="preserve"><value>上次应用 GPU 配额失败</value></data>
+  <data name="GpuQuota_RemoveFailed" xml:space="preserve"><value>移除 GPU 配额失败</value></data>
+  <data name="GpuQuota_OperationFailed" xml:space="preserve"><value>GPU 配额操作失败</value></data>
+  <data name="GpuQuota_WindowsOnlyBadge" xml:space="preserve"><value>仅支持 Windows</value></data>
+  <data name="GpuQuota_WindowsOnlyHelp" xml:space="preserve"><value>GPU 配额仅支持未加密的 Windows 系统分区</value></data>
+  <data name="GpuQuota_WindowsOnlyEmpty" xml:space="preserve"><value>仅支持未加密的 Windows 分区</value></data>
+  <data name="GpuQuota_NeedsVerification" xml:space="preserve"><value>待核实</value></data>
 </root>

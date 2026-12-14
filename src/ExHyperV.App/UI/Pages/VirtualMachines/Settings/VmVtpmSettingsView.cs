@@ -414,6 +414,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
+                RequestedTheme = ActualTheme,
                 Title = L10n.Get("Vtpm_ReadCertificate"),
                 Content = input,
                 PrimaryButtonText = L10n.Get("Common_Continue"),
@@ -428,6 +429,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             var explain = new ContentDialog
             {
                 XamlRoot = XamlRoot,
+                RequestedTheme = ActualTheme,
                 Title = L10n.Get("Vtpm_VerifyCertificate"),
                 Content = CoreMessageResolver.ResolveError(grant),
                 PrimaryButtonText = L10n.Get("Vtpm_SelectHostXml"),

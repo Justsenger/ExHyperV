@@ -60,7 +60,8 @@ internal sealed partial class SettingFieldEditor : UserControl
     private bool TryEnergyValue(string input, out decimal value)
     {
         var raw = input.Trim();
-        if (!decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)
+        var styles = scale == 1000 ? NumberStyles.AllowDecimalPoint : NumberStyles.None;
+        if (!decimal.TryParse(raw, styles, CultureInfo.InvariantCulture, out value)
             || value < 0 || value > int.MaxValue) return false;
         if (scale != 1000) return true;
         int dot = raw.IndexOf('.');
@@ -180,7 +181,7 @@ internal sealed partial class SettingFieldEditor : UserControl
             {
                 if (loading) return;
                 bool valid = TryEnergyValue(text.Text, out decimal parsed);
-                if (scale == 1000) SetInvalidNumber(!valid);
+                SetInvalidNumber(!valid);
                 if (valid)
                 {
                     loading = true;

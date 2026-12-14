@@ -274,4 +274,49 @@ public sealed class GpuQuotaExtensionTests
         Assert.AreEqual(1024, retained.Length);
         Assert.AreEqual(-1, noisyStderr.Peek());
     }
+
+    [TestMethod]
+    public async Task StandaloneAdjustFlow_ValidatesArgumentsAndRoutesAdjustFlow()
+    {
+        var req = new GpuQuotaRequest(
+            "op-adjust-1",
+            Guid.NewGuid(),
+            GpuQuotaFlow.Adjust,
+            [new GpuQuotaTargetAdapter("PCI\\VEN_10DE", "nvidia", "32.0", [])],
+            [new GpuQuotaItem("PCI\\VEN_10DE", "nvidia", 50, 2048, MaxEncodeSessions: 2, MaxDecodeSessions: 4)],
+            Action: "apply",
+            GuestVolumeRoot: @"\\?\Volume{00000000-0000-0000-0000-000000000001}\");
+
+        using var doc = JsonDocument.Parse(ProcessGpuQuotaExtensionTransport.BuildRequestJson(req));
+        Assert.AreEqual("adjust", doc.RootElement.GetProperty("flow").GetString());
+        Assert.AreEqual("apply", doc.RootElement.GetProperty("action").GetString());
+        var firstQuota = doc.RootElement.GetProperty("quotas")[0];
+        Assert.AreEqual(2, firstQuota.GetProperty("maxEncodeSessions").GetInt32());
+        Assert.AreEqual(2, firstQuota.GetProperty("maxNvencSessions").GetInt32());
+        Assert.AreEqual(4, firstQuota.GetProperty("maxDecodeSessions").GetInt32());
+
+        var service = new ExHyperV.Services.VmGpuService(new ExHyperV.Services.VmQueryService());
+        var emptyVm = await service.ExecuteStandaloneGpuQuotaByPartitionIdAsync(Guid.Empty, null, req.Quotas);
+        Assert.IsFalse(emptyVm.Success);
+        Assert.AreEqual(ExHyperV.Tools.ApiErrorKind.InvalidArgument, emptyVm.ErrorKind);
+
+        var fakePartition = new ExHyperV.Models.DiskPartitionInfo(2, 1024UL * 1024 * 1024, ExHyperV.Models.OperatingSystemType.Windows, "Windows")
+        {
+            DiskPath = @"C:\nonexistent.vhdx",
+            ScannedVmId = Guid.NewGuid(),
+            ScannedDiskPath = @"C:\nonexistent.vhdx",
+            ScannedPhysical = false
+        };
+        var badAction = await service.ExecuteStandaloneGpuQuotaAsync(fakePartition.ScannedVmId, fakePartition, req.Quotas, action: "bogus");
+        Assert.IsFalse(badAction.Success);
+        Assert.AreEqual(ExHyperV.Tools.ApiErrorKind.InvalidArgument, badAction.ErrorKind);
+
+        var emptyQuotas = await service.ExecuteStandaloneGpuQuotaAsync(fakePartition.ScannedVmId, fakePartition, [], action: "apply");
+        Assert.IsFalse(emptyQuotas.Success);
+        Assert.AreEqual(ExHyperV.Tools.ApiErrorKind.InvalidArgument, emptyQuotas.ErrorKind);
+
+        var wrongVm = await service.ExecuteStandaloneGpuQuotaAsync(Guid.NewGuid(), fakePartition, req.Quotas, action: "apply");
+        Assert.IsFalse(wrongVm.Success);
+        Assert.AreEqual(ExHyperV.Tools.ApiErrorKind.Conflict, wrongVm.ErrorKind);
+    }
 }
