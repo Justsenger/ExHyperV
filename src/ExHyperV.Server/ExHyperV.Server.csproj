@@ -32,6 +32,8 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
   <ItemGroup Condition="'$(PublishTrimmed)' == 'true'">
+    <KnownILLinkPack Remove="Microsoft.NET.ILLink.Tasks" />
+    <KnownILLinkPack Include="Microsoft.NET.ILLink.Tasks" TargetFramework="net11.0" ILLinkPackVersion="11.0.0" />
     <!-- Core members are discovered by API id; Server endpoints, telemetry and sockets project DTOs. -->
     <TrimmerRootAssembly Include="ExHyperV.Core;ExHyperV.Server" />
     <TrimmerRootDescriptor Include="TrimmerRoots.xml" />
