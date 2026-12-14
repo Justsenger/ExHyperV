@@ -67,7 +67,7 @@ internal sealed record UiSchemaBespokeCanvas(
 internal static class UiSchemaCatalog
 {
     internal const int SchemaVersion = 1;
-    internal const string SourceSha256 = "e6fca62ebb0a41eb98e453484f04b87a27e19707269bf5656b2560582fb1fadf";
+    internal const string SourceSha256 = "4ddf8e4f17a96cfd884914cdd21de4436f7bb99a2764ac1d3bdb432dbd3b7394";
     internal const int ConsoleTitlebarSlotCount = 10;
     internal const int ConsoleTitlebarButtonCount = 12;
     internal const int ConsoleCapsuleDefaultVisibleCount = 5;

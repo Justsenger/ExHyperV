@@ -215,7 +215,7 @@ export function createVmSettingsConsole({ appCtx }) {
           <div class="isa-card-row">
             ${appCtx.renderSettingLabelHtml(
               t('画质偏好'),
-              t('选择增强会话的宿主端画质与帧率偏好。帧率优先使用全屏视频流以获得高刷新率，平衡兼顾文字清晰与视频流畅，画质优先禁用有损视频编码以呈现最锐利画面，修改将在重连或下次连接增强会话时生效'),
+              t('在流畅度与文字锐度之间权衡，切换后重连生效'),
               enhancedEffectiveReason,
               enhancedTone
             )}

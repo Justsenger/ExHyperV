@@ -379,20 +379,27 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         }
     }
 
-    private static List<CheckpointNode> NormalizeCheckpointNodes(List<CheckpointNode> rawNodes)
+    internal static List<CheckpointNode> NormalizeCheckpointNodes(List<CheckpointNode> rawNodes)
     {
         var list = rawNodes;
-        if (!list.Any(node => node.NodeType == CheckpointNodeType.Snapshot))
+        var origin = list.FirstOrDefault(node => node.NodeType == CheckpointNodeType.Origin);
+        if (origin == null) return list;
+
+        bool hasSnapshot = list.Any(node => node.NodeType == CheckpointNodeType.Snapshot);
+        if (!hasSnapshot)
         {
-            var origin = list.FirstOrDefault(node => node.NodeType == CheckpointNodeType.Origin);
             var current = list.FirstOrDefault(node => node.NodeType == CheckpointNodeType.Current);
-            if (origin != null && current != null)
-            {
+            if (current != null)
                 current.CreatedDate = origin.CreatedDate;
-                current.ParentId = null;
-                list.Remove(origin);
-            }
         }
+
+        foreach (var node in list)
+        {
+            if (string.Equals(node.ParentId, origin.Id, StringComparison.OrdinalIgnoreCase))
+                node.ParentId = null;
+        }
+
+        list.Remove(origin);
         return list;
     }
 
@@ -712,13 +719,17 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         positions.Clear();
         cardVisuals.Clear();
 
-        var children = nodes.Where(n => n.ParentId != null)
-            .GroupBy(n => n.ParentId!)
-            .ToDictionary(g => g.Key, g => g.OrderBy(n => n.CreatedDate).ToList());
-        var root = nodes.FirstOrDefault(n => string.IsNullOrEmpty(n.ParentId)) ?? nodes.FirstOrDefault();
-        if (root == null) return;
+        if (nodes.Count == 0) return;
 
-        var byId = nodes.ToDictionary(n => n.Id, n => n);
+        var byId = nodes.ToDictionary(n => n.Id, n => n, StringComparer.OrdinalIgnoreCase);
+        var children = nodes.Where(n => !string.IsNullOrEmpty(n.ParentId) && byId.ContainsKey(n.ParentId))
+            .GroupBy(n => n.ParentId!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.OrderBy(n => n.CreatedDate).ToList(), StringComparer.OrdinalIgnoreCase);
+        var roots = nodes.Where(n => string.IsNullOrEmpty(n.ParentId) || !byId.ContainsKey(n.ParentId))
+            .OrderBy(n => n.CreatedDate)
+            .ToList();
+        if (roots.Count == 0) throw new InvalidOperationException(L10n.Get("Cp_CyclicTree"));
+
         var currentNode = nodes.FirstOrDefault(n => n.NodeType == CheckpointNodeType.Current);
         var activeChainIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var cursor = currentNode;
@@ -728,25 +739,49 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             cursor = cursor.ParentId != null && byId.TryGetValue(cursor.ParentId, out var p) ? p : null;
         }
 
-        var leaves = new Dictionary<string, int>();
-        var visiting = new HashSet<string>();
+        var leaves = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int Count(CheckpointNode node)
         {
             if (!visiting.Add(node.Id)) throw new InvalidOperationException(L10n.Get("Cp_CyclicTree"));
+            if (leaves.TryGetValue(node.Id, out var cached))
+            {
+                visiting.Remove(node.Id);
+                return cached;
+            }
             var count = children.TryGetValue(node.Id, out var list) && list.Count > 0 ? list.Sum(Count) : 1;
             visiting.Remove(node.Id);
             return leaves[node.Id] = count;
         }
-        var total = Count(root);
+        int total = 0;
+        foreach (var r in roots) total += Count(r);
+        if (leaves.Count < nodes.Count)
+        {
+            foreach (var n in nodes)
+            {
+                if (!leaves.ContainsKey(n.Id))
+                {
+                    total += Count(n);
+                    roots.Add(n);
+                }
+            }
+        }
         int Depth(CheckpointNode node) => children.TryGetValue(node.Id, out var list) && list.Count > 0 ? 1 + list.Max(Depth) : 0;
+        int maxDepth = roots.Max(Depth);
 
-        double spanY = total * PitchY;
-        canvas.Width = Math.Max(1200, Depth(root) * PitchX + 360);
+        double spanY = Math.Max(1, total) * PitchY;
+        canvas.Width = Math.Max(1200, maxDepth * PitchX + 360);
         canvas.Height = Math.Max(680, spanY + 240);
 
         double startX = 140;
         double topY = (canvas.Height - spanY) / 2;
-        Draw(root, startX, topY, topY + spanY);
+        double rootOffset = topY;
+        foreach (var r in roots)
+        {
+            double sector = leaves[r.Id] * spanY / Math.Max(1, total);
+            Draw(r, startX, rootOffset, rootOffset + sector);
+            rootOffset += sector;
+        }
 
         if (positions.TryGetValue(CheckpointNode.CurrentId, out var currentPos))
             foreach (var node in nodes.Where(n => n.IsHistoricalDiskMounted))

@@ -436,7 +436,6 @@ export const WOW_ONLY_EN_DICT = Object.freeze({
   "实时吞吐（读 / 写）": "Live throughput (Read / Write)",
   "实时读写 IO 分摊": "Live read/write I/O share",
   "实时读写分摊": "Live read/write share",
-  "实验性设置：部分 Windows 版本保存此项可能导致虚拟机管理服务崩溃，且属性存在不代表硬件支持。": "Experimental: saving this on some Windows versions may crash the Hyper-V Management service, and property presence does not guarantee hardware support",
   "宿主": "Host",
   "宿主 + {0} 台 VM": "Host + {0} VMs",
   "宿主 HCN NAT 路由出口": "Host HCN NAT route egress",

@@ -7,14 +7,18 @@ import {
 } from './checkpoint-placeholder-art.js';
 
 import { t, tf } from './i18n.js';
+import {
+  CP_CARD_H as CARD_H,
+  CP_CARD_W as CARD_W,
+  compareNodesByDate,
+  layoutCheckpointTree,
+  normalizeDisplayNodes
+} from './checkpoint-tree-layout.js';
+
+export { normalizeDisplayNodes };
 
 const MERGE_LEFT_PATH =
   'M 15.5 2 Q 15.7 2 15.85 2.15 Q 16 2.3 16 2.5 Q 16 3.38 15.74 4.22 Q 15.48 5.06 15.01 5.79 Q 14.54 6.51 13.88 7.08 Q 13.21 7.65 12.4 8 Q 13.21 8.35 13.88 8.92 Q 14.54 9.49 15.01 10.21 Q 15.48 10.94 15.74 11.78 Q 16 12.62 16 13.5 Q 16 13.7 15.85 13.85 Q 15.7 14 15.5 14 Q 15.3 14 15.15 13.85 Q 15 13.7 15 13.5 Q 15 12.15 14.33 10.99 Q 13.99 10.41 13.52 9.95 Q 13.05 9.48 12.5 9.16 Q 11.94 8.84 11.3 8.67 Q 10.67 8.5 10 8.5 H 1.7 L 4.85 11.65 Q 5 11.8 5 12 Q 5 12.2 4.85 12.35 Q 4.7 12.5 4.5 12.5 Q 4.3 12.5 4.15 12.35 L 0.15 8.35 Q 0 8.2 0 8 Q 0 7.8 0.15 7.65 L 4.15 3.65 Q 4.3 3.5 4.5 3.5 Q 4.7 3.5 4.85 3.65 Q 5 3.8 5 4 Q 5 4.2 4.85 4.35 L 1.7 7.5 H 10 Q 10.67 7.5 11.3 7.33 Q 11.94 7.16 12.5 6.84 Q 13.05 6.52 13.52 6.05 Q 13.99 5.59 14.33 5.01 Q 15 3.85 15 2.5 Q 15 2.3 15.15 2.15 Q 15.3 2 15.5 2 Z';
-
-const CARD_W = 176;
-const CARD_H = 118;
-const COL_STEP = 212;
-const ROW_STEP = 136;
 
 function escapeCpHtml(text = '') {
   return String(text ?? '')
@@ -113,37 +117,6 @@ function setPendingWrite(state, vmKey, entry) {
     delete state.checkpointPendingWritesByVm[vmKey];
     if (state.checkpointPendingWrite) state.checkpointPendingWrite = null;
   }
-}
-
-function parseDateSortKey(raw) {
-  const str = String(raw ?? '').trim();
-  if (!str) return { ts: NaN, str: '' };
-  const normalized = str.includes('T') ? str : str.replace(' ', 'T');
-  const ts = Date.parse(normalized);
-  return { ts, str };
-}
-
-function compareNodesByDate(a, b) {
-  const ka = parseDateSortKey(a?.date);
-  const kb = parseDateSortKey(b?.date);
-  if (Number.isFinite(ka.ts) && Number.isFinite(kb.ts) && ka.ts !== kb.ts) {
-    return ka.ts - kb.ts;
-  }
-  return ka.str.localeCompare(kb.str);
-}
-
-function normalizeDisplayNodes(rawNodes) {
-  const list = Array.isArray(rawNodes) ? rawNodes : [];
-  const hasSnapshot = list.some((n) => n.type === 'Snapshot');
-  if (hasSnapshot) return list;
-  const origin = list.find((n) => n.type === 'Origin');
-  const cur = list.find((n) => n.type === 'Current');
-  if (origin && cur) {
-    return list
-      .filter((n) => n.id !== origin.id)
-      .map((n) => (n.id === cur.id ? { ...n, date: origin.date || n.date, parentId: null } : n));
-  }
-  return list;
 }
 
 function collectDescendantSnapshots(treeNodes, rootId) {
@@ -427,8 +400,8 @@ export function renderCheckpointWorkbench(host, opts) {
         (childrenMap.get(id) || []).forEach((k) => collect(k.id));
       };
       collect(target.id);
-      if (currentNode && removeIds.has(currentNode.parentId) && target.parentId) {
-        currentNode.parentId = target.parentId;
+      if (currentNode && removeIds.has(currentNode.parentId)) {
+        currentNode.parentId = target.parentId || null;
       }
       state.checkpointNodes = nodes.filter((n) => !removeIds.has(n.id));
       state.checkpointSelectedId = currentNode ? currentNode.id : null;
@@ -453,95 +426,7 @@ export function renderCheckpointWorkbench(host, opts) {
     renderCheckpointWorkbench(host, opts);
   };
 
-  // [M4-08] Leaf-count proportional sector DAG layout with cycle detection
-  const layoutTopo = () => {
-    const pos = new Map();
-    if (nodes.length === 0) {
-      return { pos, width: 800, height: 380, cyclic: false };
-    }
-    const roots = nodes.filter((n) => !n.parentId || !byId.has(n.parentId));
-    if (roots.length === 0) {
-      return { pos, width: 800, height: 380, cyclic: true };
-    }
-    roots.sort(compareNodesByDate);
-
-    const leaves = new Map();
-    const visiting = new Set();
-    const countLeaves = (node) => {
-      if (visiting.has(node.id)) return -1;
-      if (leaves.has(node.id)) return leaves.get(node.id);
-      visiting.add(node.id);
-      const kids = childrenMap.get(node.id) || [];
-      let sum = 0;
-      if (kids.length === 0) {
-        sum = 1;
-      } else {
-        for (const kid of kids) {
-          const c = countLeaves(kid);
-          if (c < 0) return -1;
-          sum += c;
-        }
-      }
-      visiting.delete(node.id);
-      leaves.set(node.id, sum);
-      return sum;
-    };
-
-    let totalLeaves = 0;
-    for (const r of roots) {
-      const c = countLeaves(r);
-      if (c < 0) return { pos: new Map(), width: 800, height: 380, cyclic: true };
-      totalLeaves += c;
-    }
-    if (leaves.size < nodes.length) {
-      // Check unreached nodes for isolated cycles
-      for (const n of nodes) {
-        if (!leaves.has(n.id)) {
-          const c = countLeaves(n);
-          if (c < 0) return { pos: new Map(), width: 800, height: 380, cyclic: true };
-          roots.push(n);
-          totalLeaves += c;
-        }
-      }
-    }
-
-    const depthOf = (node) => {
-      const kids = childrenMap.get(node.id) || [];
-      if (kids.length === 0) return 0;
-      let maxD = 0;
-      for (const k of kids) maxD = Math.max(maxD, 1 + depthOf(k));
-      return maxD;
-    };
-    const maxDepth = roots.reduce((acc, r) => Math.max(acc, depthOf(r)), 0);
-
-    const spanY = Math.max(1, totalLeaves) * ROW_STEP;
-    const width = Math.max(800, maxDepth * COL_STEP + CARD_W + 180);
-    const height = Math.max(380, spanY + 120);
-    const startCenterX = 52 + CARD_W / 2;
-    const topY = (height - spanY) / 2;
-
-    const place = (node, centerX, start, end) => {
-      const centerY = (start + end) / 2;
-      pos.set(node.id, { x: centerX - CARD_W / 2, y: centerY - CARD_H / 2 });
-      const kids = childrenMap.get(node.id) || [];
-      if (kids.length === 0) return;
-      const nodeLeaves = Math.max(1, leaves.get(node.id) || 1);
-      let offset = start;
-      for (const child of kids) {
-        const sector = ((leaves.get(child.id) || 1) * (end - start)) / nodeLeaves;
-        place(child, centerX + COL_STEP, offset, offset + sector);
-        offset += sector;
-      }
-    };
-
-    let rootOffset = topY;
-    for (const r of roots) {
-      const sector = ((leaves.get(r.id) || 1) * spanY) / Math.max(1, totalLeaves);
-      place(r, startCenterX, rootOffset, rootOffset + sector);
-      rootOffset += sector;
-    }
-    return { pos, width, height, cyclic: false };
-  };
+  const layoutTopo = () => layoutCheckpointTree(nodes, byId, childrenMap);
 
   // [M4-01] [M4-02] [M4-10] Context menu aligned 1:1 with WinUI 3 VmCheckpointSettingsView.cs:751-820
   const renderContextMenu = (node) => {
@@ -570,7 +455,7 @@ export function renderCheckpointWorkbench(host, opts) {
         ? mountedDiskReasonTip
         : mergeAllowed
           ? ''
-          : t('父节点为初始起点或存在其他分支，不可向父节点合并');
+          : t('当前为根快照或父快照存在其他分支，不可合并');
     const deleteTip = blockedByPending
       ? pendingReasonTip
       : hasMountedHistoricalDisk

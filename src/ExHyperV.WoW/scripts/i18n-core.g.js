@@ -3,11 +3,11 @@ export const WOW_ZH_LANGUAGE_AUTONYM = "简体中文";
 
 export const WOW_CORE_METADATA = Object.freeze({
   "schemaVersion": 1,
-  "uiSchemaSha256": "e6fca62ebb0a41eb98e453484f04b87a27e19707269bf5656b2560582fb1fadf",
+  "uiSchemaSha256": "4ddf8e4f17a96cfd884914cdd21de4436f7bb99a2764ac1d3bdb432dbd3b7394",
   "tokenGlyphCount": 37,
   "resxEntryCount": 4679,
   "overrideEntryCount": 55,
-  "coreDictCount": 1365
+  "coreDictCount": 1366
 });
 
 export const CORE_EN_DICT = Object.freeze({
@@ -362,6 +362,7 @@ export const CORE_EN_DICT = Object.freeze({
   "\u5728 UEFI \u542F\u52A8\u9636\u6BB5\u52A0\u8F7D vPCI \u9A71\u52A8\uFF0C\u5141\u8BB8\u4ECE\u76F4\u901A\u7684 NVMe \u7B49\u53D7\u652F\u6301\u7684 PCIe \u8BBE\u5907\u542F\u52A8": "Load the vPCI driver during UEFI startup to boot from supported PCIe devices, including assigned NVMe drives",
   "\u5728\u65B0\u7A97\u53E3\u6253\u5F00": "Open in a new window",
   "\u5728\u672C\u5730\u8BB0\u5F55\u64CD\u4F5C\u65E5\u5FD7\u4E0E\u5F02\u5E38\u4FE1\u606F\uFF0C\u6EDA\u52A8\u65E5\u5FD7\u6700\u591A\u5360\u7528 12 MiB": "Keep a local record of operations and errors. Rolling log files use up to 12 MiB.",
+  "\u5728\u6D41\u7545\u5EA6\u4E0E\u6587\u5B57\u9510\u5EA6\u4E4B\u95F4\u6743\u8861\uFF0C\u5207\u6362\u540E\u91CD\u8FDE\u751F\u6548": "Balance frame rate and text sharpness (reconnects to apply)",
   "\u5728\u7EBF\u83B7\u53D6": "Download online",
   "\u5747\u5300\u5927\u5230\u5C0F": "Even L → S",
   "\u5747\u5300\u5C0F\u5230\u5927": "Even S → L",
@@ -411,6 +412,7 @@ export const CORE_EN_DICT = Object.freeze({
   "\u5B9A\u4F4D\u8DEF\u5F84": "Locate path",
   "\u5B9E\u4F8B ID": "Instance ID",
   "\u5B9E\u65F6\u753B\u9762": "Live preview",
+  "\u5B9E\u9A8C\u6027\u8BBE\u7F6E\uFF0C\u9700\u8981\u5BBF\u4E3B\u673A\u5177\u5907\u5BF9\u5E94\u7684 CXL \u786C\u4EF6\u652F\u6301": "Experimental setting, requires CXL hardware on the host",
   "\u5BB9\u91CF": "Capacity",
   "\u5BB9\u91CF\u4E0E\u6247\u533A\u683C\u5F0F\u81EA\u52A8\u7EE7\u627F\u7236\u76D8": "Capacity and sector format are inherited from the parent disk",
   "\u5BB9\u91CF\u672A\u77E5": "Unknown capacity",
@@ -570,6 +572,7 @@ export const CORE_EN_DICT = Object.freeze({
   "\u5F53\u524D GPU \u6682\u4E0D\u652F\u6301\u914D\u7F6E\u786C\u4EF6\u7F16\u7801\u8DEF\u6570\u9650\u5236": "This GPU does not currently support configuring hardware encode session limits",
   "\u5F53\u524D GPU \u6682\u4E0D\u652F\u6301\u914D\u7F6E\u786C\u4EF6\u89E3\u7801\u8DEF\u6570\u9650\u5236": "This GPU does not currently support configuring hardware decode session limits",
   "\u5F53\u524D\u4E0D\u53EF\u7528": "Currently unavailable",
+  "\u5F53\u524D\u4E3A\u6839\u5FEB\u7167\u6216\u7236\u5FEB\u7167\u5B58\u5728\u5176\u4ED6\u5206\u652F\uFF0C\u4E0D\u53EF\u5408\u5E76": "Root snapshots and nodes under a branched parent cannot be merged",
   "\u5F53\u524D\u4EC5 1 \u4E2A vCPU\uFF0C\u65E0\u9700\u62C6\u5206": "Only 1 vCPU assigned, cannot split further",
   "\u5F53\u524D\u4EC5\u53EF\u4F7F\u7528\u5BBF\u4E3B\u673A\u9ED8\u8BA4\u6A21\u677F": "Only the host default template is available",
   "\u5F53\u524D\u4F1A\u8BDD\u4E2D\u7684\u865A\u62DF\u673A\u76D1\u63A7\u7A0B\u5E8F\u4ECD\u5728\u8FD0\u884C\uFF0C\u91CD\u542F\u5BBF\u4E3B\u673A\u540E\u5C06\u505C\u7528": "The hypervisor is still running in this session. It will be disabled when the host restarts.",
@@ -934,7 +937,6 @@ export const CORE_EN_DICT = Object.freeze({
   "\u7236\u76D8\u5DF2\u6302\u8F7D\u5230\u5F53\u524D\u865A\u62DF\u673A\uFF0C\u65E0\u6CD5\u6DFB\u52A0\u5DEE\u5F02\u78C1\u76D8\u3002": "Cannot add the differencing disk because its parent is already attached to this VM.",
   "\u7236\u76D8\u6587\u4EF6\u6B63\u88AB\u5360\u7528": "Parent disk file is in use",
   "\u7236\u76D8\u8DEF\u5F84": "Parent path",
-  "\u7236\u8282\u70B9\u4E3A\u521D\u59CB\u8D77\u70B9\u6216\u5B58\u5728\u5176\u4ED6\u5206\u652F\uFF0C\u4E0D\u53EF\u5411\u7236\u8282\u70B9\u5408\u5E76": "Parent is the origin or has other branches and cannot be merged",
   "\u7248\u672C 12.3": "Version 12.3",
   "\u7248\u672C 9.0": "Version 9.0",
   "\u7248\u672C {0}": "Version {0}",
@@ -1249,7 +1251,6 @@ export const CORE_EN_DICT = Object.freeze({
   "\u9009\u62E9\u53EA\u8BFB\u7236\u76D8\u6587\u4EF6 (.vhd / .vhdx)": "Select a read-only parent disk (.vhd / .vhdx)",
   "\u9009\u62E9\u56FA\u4EF6\u9A8C\u8BC1\u542F\u52A8\u7A0B\u5E8F\u65F6\u4FE1\u4EFB\u7684\u8BC1\u4E66\u9881\u53D1\u673A\u6784": "Select the certificate authorities the firmware trusts when verifying boot software",
   "\u9009\u62E9\u56FA\u5B9A\u7684\u6700\u5C0F\u7279\u5F81\u96C6\uFF0C\u6216\u7FA4\u96C6\u8282\u70B9\u5171\u540C\u652F\u6301\u7684\u7279\u5F81\u96C6": "Choose a fixed minimal feature set, or the common feature set supported by all cluster nodes",
-  "\u9009\u62E9\u589E\u5F3A\u4F1A\u8BDD\u7684\u5BBF\u4E3B\u7AEF\u753B\u8D28\u4E0E\u5E27\u7387\u504F\u597D\u3002\u5E27\u7387\u4F18\u5148\u4F7F\u7528\u5168\u5C4F\u89C6\u9891\u6D41\u4EE5\u83B7\u5F97\u9AD8\u5237\u65B0\u7387\uFF0C\u5E73\u8861\u517C\u987E\u6587\u5B57\u6E05\u6670\u4E0E\u89C6\u9891\u6D41\u7545\uFF0C\u753B\u8D28\u4F18\u5148\u7981\u7528\u6709\u635F\u89C6\u9891\u7F16\u7801\u4EE5\u5448\u73B0\u6700\u9510\u5229\u753B\u9762\uFF0C\u4FEE\u6539\u5C06\u5728\u91CD\u8FDE\u6216\u4E0B\u6B21\u8FDE\u63A5\u589E\u5F3A\u4F1A\u8BDD\u65F6\u751F\u6548": "Choose how enhanced sessions balance frame rate and image sharpness. Frame rate uses full-screen video for higher refresh rates, Balanced keeps static text crisp alongside video, and Quality disables lossy video codecs for maximum sharpness. Changes apply on reconnect or next connection",
   "\u9009\u62E9\u5BBF\u4E3B\u673A XML": "Select host XML",
   "\u9009\u62E9\u5BBF\u4E3B\u673A\u73B0\u6709\u865A\u62DF\u786C\u76D8 (.vhdx / .vhd / .avhdx / .avhd)": "Select existing host virtual hard disk (.vhdx / .vhd / .avhdx / .avhd)",
   "\u9009\u62E9\u5E38\u7528\u5206\u8FA8\u7387": "Select preset resolution",

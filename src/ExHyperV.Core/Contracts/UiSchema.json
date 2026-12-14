@@ -1374,7 +1374,7 @@
           "titleResxKey": "Mem_Cxl_Title",
           "zhTitle": "CXL 内存扩展",
           "helpResxKey": "Mem_Cxl_Desc",
-          "zhHelp": "实验性设置：部分 Windows 版本保存此项可能导致虚拟机管理服务崩溃，且属性存在不代表硬件支持",
+          "zhHelp": "实验性设置，需要宿主机具备对应的 CXL 硬件支持",
           "writeApi": "VmMemoryService.SetVmMemorySettingsAsync",
           "glyphKey": null,
           "span": 2,
