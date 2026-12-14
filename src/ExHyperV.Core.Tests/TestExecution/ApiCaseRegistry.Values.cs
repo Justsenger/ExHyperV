@@ -1,4 +1,5 @@
 using System.Globalization;
+using ExHyperV.Services;
 using ExHyperV.Tools;
 using ExHyperV.Vmcx;
 
@@ -9,6 +10,14 @@ internal static partial class ApiCaseRegistry
     private static void AddValueCases(Action<string, Action<ApiCaseContext>[]> add)
     {
         add("ApiResponse.Ok()", [c => { var r = c.Call(ApiResponse.Ok); c.Require(r.Success && r.ErrorKind == ApiErrorKind.None && r.Error == "", "成功结果保留成功状态和空错误"); }]);
+        add("GpuEngineNames.GetDisplayName()", [c => {
+            c.Equal("Future_CODEC_9", c.Call(() => GpuEngineNames.GetDisplayName(@"PCI\VEN_1002&DEV_7480", "Future_CODEC_9", 7)), "未知引擎名称原样保留");
+            c.Require(!string.IsNullOrWhiteSpace(c.Call(() => GpuEngineNames.GetDisplayName(@"PCI\VEN_10DE&DEV_1F15", "", 6))), "空引擎名称按节点号回退显示");
+        }]);
+        add("GpuEngineNames.Read()", [c => {
+            var list = c.Call(GpuEngineNames.Read);
+            c.Require(list is not null && list.All(n => !string.IsNullOrWhiteSpace(n.DisplayName)), "读取物理 GPU 引擎名录不返回空集合且每项包含显示名");
+        }]);
         add("CoreErrorClassifier.ClassifyException()", [c => {
             c.Equal(CoreErrorCode.AccessDenied, c.Call(() => CoreErrorClassifier.ClassifyException(new UnauthorizedAccessException())), "未授权异常归类为 AccessDenied");
             c.Equal(CoreErrorCode.OperationCancelled, c.Call(() => CoreErrorClassifier.ClassifyException(new OperationCanceledException())), "取消异常归类为 OperationCancelled");

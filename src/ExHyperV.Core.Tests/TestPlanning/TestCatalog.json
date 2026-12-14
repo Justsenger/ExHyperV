@@ -7592,6 +7592,28 @@
     "operation": "按应用规则检查 Windows 构建号是否达到 GPU 分区功能的版本门槛"
   },
   {
+    "id": "T-8e4c9a12b7d30001-1",
+    "api": "GpuEngineNames.GetDisplayName()",
+    "group": "管理层面 / 宿主 / 查询 / GPU",
+    "name": "按厂商、原始引擎名与语言区域格式化物理 GPU 引擎显示名称",
+    "expected": "中英文区域下正确映射已知引擎并保留序号与未知引擎原文，空名回退为引擎编号",
+    "requirements": [],
+    "recovery": [],
+    "order": 0,
+    "operation": "解析物理 GPU 引擎显示名称"
+  },
+  {
+    "id": "T-8e4c9a12b7d30002-1",
+    "api": "GpuEngineNames.Read()",
+    "group": "管理层面 / 宿主 / 查询 / GPU",
+    "name": "读取指定设备与引擎类型的物理 GPU 引擎本地化名称与族标识",
+    "expected": "已知厂商和序号引擎归入稳定引擎族，未知或空名称安全回退不抛异常",
+    "requirements": [],
+    "recovery": [],
+    "order": 0,
+    "operation": "读取物理 GPU 引擎名称与族"
+  },
+  {
     "id": "T-548bcf2d9254aac2-1",
     "api": "HostGpuService.GetHostGpusAsync()",
     "group": "管理层面 / 宿主 / 查询 / GPU",

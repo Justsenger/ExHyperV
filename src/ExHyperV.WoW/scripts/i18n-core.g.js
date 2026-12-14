@@ -5,9 +5,9 @@ export const WOW_CORE_METADATA = Object.freeze({
   "schemaVersion": 1,
   "uiSchemaSha256": "e6fca62ebb0a41eb98e453484f04b87a27e19707269bf5656b2560582fb1fadf",
   "tokenGlyphCount": 37,
-  "resxEntryCount": 4676,
+  "resxEntryCount": 4679,
   "overrideEntryCount": 55,
-  "coreDictCount": 1362
+  "coreDictCount": 1365
 });
 
 export const CORE_EN_DICT = Object.freeze({
@@ -324,6 +324,7 @@ export const CORE_EN_DICT = Object.freeze({
   "\u5408\u5E76": "Merge",
   "\u5408\u5E76\u5230\u7236\u76D8": "Merge into parent",
   "\u5408\u5E76\u5DEE\u5F02\u78C1\u76D8": "Merge differencing disk",
+  "\u5408\u5E76\u5FEB\u7167": "Merge snapshot",
   "\u5408\u6210\u9A71\u52A8": "Synthetic driver",
   "\u5408\u6210\u9A71\u52A8 {0}%": "Synthetic driver {0}%",
   "\u540C\u4E00\u65F6\u95F4\u4EC5\u5141\u8BB8\u5B58\u5728\u4E00\u4E2A\u81EA\u5B9A\u4E49 ICS NAT \u4EA4\u6362\u673A\uFF08\u5F53\u524D\u5DF2\u88AB\u201C{0}\u201D\u5360\u7528\uFF09": "Only one custom ICS NAT switch is allowed at a time (currently used by \"{0}\")",
@@ -436,13 +437,15 @@ export const CORE_EN_DICT = Object.freeze({
   "\u5BFC\u51FA\u76EE\u6807\u8DEF\u5F84": "Export target path",
   "\u5BFC\u51FA\u865A\u62DF\u78C1\u76D8": "Export virtual disk",
   "\u5C01\u9876\u7EA6 {0} \u6838\u5FC3": "Max ~{0} cores",
-  "\u5C06\u5220\u9664\u201C{0}\u201D\u4EE5\u53CA\u540E\u9762\u7684\u5168\u90E8 {1} \u4E2A\u5B50\u5FEB\u7167\uFF08{2}\uFF09\uFF0C\u65E0\u6CD5\u6062\u590D\u3002\u5982\u679C\u53EA\u60F3\u79FB\u9664\u5F53\u524D\u8282\u70B9\u5E76\u4FDD\u7559\u540E\u7EED\u5FEB\u7167\uFF0C\u8BF7\u4F7F\u7528\u201C\u5408\u5E76\u201D\u3002": "Delete \"{0}\" and all {1} subsequent child snapshots ({2})? This cannot be undone. To keep subsequent snapshots, use Merge instead.",
   "\u5C06\u589E\u91CF\u5199\u5165\u6240\u9009\u7236\u76D8\u5E76\u6E05\u7406\u5DF2\u5E76\u5165\u7684\u5DEE\u5F02\u78C1\u76D8\uFF0C\u540C\u65F6\u81EA\u52A8\u5207\u6362\u5F53\u524D\u78C1\u76D8\u6302\u8F7D\u8DEF\u5F84": "Write changes into the selected parent disk, clean up merged differencing disks, and switch the attached disk path automatically",
   "\u5C06\u5BBF\u4E3B\u673A\u7535\u6C60\u7535\u91CF\u4E0E\u5145\u7535\u72B6\u6001\u540C\u6B65\u7ED9\u865A\u62DF\u673A": "Sync host battery level and charging status to the VM",
+  "\u5C06\u628A\u201C{0}\u201D\u5408\u5E76\u8FDB\u201C{1}\u201D\uFF0C\u8986\u76D6\u201C{1}\u201D\u539F\u6709\u7684\u72B6\u6001\uFF0C\u65E0\u6CD5\u6062\u590D\u3002": "This will merge \"{0}\" into \"{1}\" and overwrite the previous state of \"{1}\". This action cannot be undone.",
+  "\u5C06\u628A\u201C{0}\u201D\u5408\u5E76\u8FDB\u201C{1}\u201D\uFF0C\u8986\u76D6\u201C{1}\u201D\u539F\u6709\u7684\u72B6\u6001\uFF0C\u65E0\u6CD5\u6062\u590D\u3002\u540E\u7EED\u5FEB\u7167\u5C06\u76F4\u63A5\u8FDE\u63A5\u5230\u201C{1}\u201D\u3002": "This will merge \"{0}\" into \"{1}\" and overwrite the previous state of \"{1}\". Child snapshots will connect directly to \"{1}\". This action cannot be undone.",
   "\u5C06\u6539\u5199\u201C{0}\u201D\u5E76\u5220\u9664\u539F\u5DEE\u5F02\u78C1\u76D8\uFF0C\u5B8C\u6210\u540E\u81EA\u52A8\u5207\u6362\u78C1\u76D8\u8DEF\u5F84": "This will overwrite \"{0}\", delete the original differencing disk, and automatically switch the disk path",
   "\u5C06\u6574\u6761\u7236\u76D8\u94FE\u4E0E\u5F53\u524D\u589E\u91CF\u5408\u6210\u4E3A\u65B0\u7684\u72EC\u7ACB\u865A\u62DF\u78C1\u76D8\u6587\u4EF6\uFF0C\u4E0D\u6539\u52A8\u73B0\u6709\u5DEE\u5F02\u94FE\u4E0E\u7236\u76D8": "Combine the full parent chain and current changes into a new standalone virtual disk without modifying existing disks",
   "\u5C06\u66F4\u6539\u5199\u5165\u72EC\u7ACB\u7684\u5DEE\u5F02\u78C1\u76D8\uFF0C\u6240\u9009\u78C1\u76D8\u4F5C\u4E3A\u7236\u76D8\u4FDD\u7559": "Write changes to a separate differencing disk and retain the selected disk as its parent",
   "\u5C06\u6B64\u7F51\u5361\u8BBE\u4E3A\u7AEF\u53E3\u6D41\u91CF\u6293\u5305\u76D1\u63A7\u7684\u6E90\u7AEF\u53E3\u6216\u63A5\u6536\u955C\u50CF\u7684\u76EE\u6807\u7AEF\u53E3": "Sets this adapter as the source or destination port for traffic mirroring and packet capture",
+  "\u5C06\u6C38\u4E45\u5220\u9664\u201C{0}\u201D\u53CA\u5176\u540E {1} \u4E2A\u5B50\u5FEB\u7167\uFF1A{2}\u3002\u5220\u9664\u540E\u65E0\u6CD5\u6062\u590D\u3002": "This will permanently delete \"{0}\" and {1} child snapshots: {2}. This action cannot be undone.",
   "\u5C06\u89E3\u9501\u5BC6\u94A5\u7ED1\u5B9A\u5230\u5F53\u524D\u5BBF\u4E3B\u673A\u4E3B\u677F\u7684\u7269\u7406 TPM \u82AF\u7247\uFF0C\u6574\u673A\u62F7\u8D1D\u5230\u5176\u4ED6\u5BBF\u4E3B\u673A\u5C06\u65E0\u6CD5\u542F\u52A8\uFF0C\u66F4\u6362\u4E3B\u677F\u540E\u4E5F\u65E0\u6CD5\u89E3\u9501": "Bind the unlock key to this host motherboard's physical TPM chip, preventing the VM from booting on another host or unlocking after a motherboard replacement",
   "\u5C06\u8FDE\u63A5\u7A7A\u5149\u9A71": "Will attach an empty optical drive",
   "\u5C1A\u672A\u5206\u914D": "Unassigned",

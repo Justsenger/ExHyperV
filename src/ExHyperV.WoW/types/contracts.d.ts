@@ -372,6 +372,7 @@ export interface ConsoleControllerOptions {
   getAccentHex?: () => string
   getShowExtensionEntries?: () => boolean
   getExtensionReason?: () => string
+  isExternalExtensionAvailable?: () => boolean
   getOpenVmIds?: () => Set<string>
   getDefaultPowerAction?: () => string
   getServerConnection?: (vm: ConsoleVm, mode: ConsoleMode, watchOnly?: boolean, ceiling?: string[]) => Promise<ConsoleConnection | null>

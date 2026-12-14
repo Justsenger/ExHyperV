@@ -420,7 +420,7 @@ test('live gpu quota session scans partitions, posts apply/remove REST payload, 
     }
   };
 
-  const ops = createGpuPcieOps({
+  const ops = createGpuPcieOps(/** @type {any} */ ({
     client,
     adapterState: {},
     handleStore: {
@@ -436,7 +436,7 @@ test('live gpu quota session scans partitions, posts apply/remove REST payload, 
     hostOps: {
       refreshHostSnapshot: async () => {}
     }
-  });
+  }));
 
   const vmId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
   const gpu = {

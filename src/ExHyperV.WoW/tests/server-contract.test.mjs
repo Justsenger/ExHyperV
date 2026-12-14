@@ -425,7 +425,8 @@ test('DTO fixture fields match the Server endpoint declarations and Core enum', 
   assert.ok(browse.includes('MapGet("/host/fs"'));
   assert.ok(sockets.includes('MapGet("/ws/v1/telemetry"'));
   assert.match(telemetry, /new \{ type = "telemetry", timestamp = DateTimeOffset\.UtcNow, host, vms \}/);
-  const serverInfo = endpoints.slice(endpoints.indexOf('MapGet("/server/info"'), endpoints.indexOf('MapGet("/openapi.json"'));
+  const serverInfoRecord = endpoints.match(/record ServerInfoReply\([^)]*\);/s)?.[0] ?? '';
+  const serverInfo = serverInfoRecord + '\n' + endpoints.slice(endpoints.indexOf('MapGet("/server/info"'), endpoints.indexOf('MapGet("/openapi.json"'));
   for (const field of Object.keys(info)) assert.match(serverInfo, new RegExp('\\b' + field + '\\b', 'i'));
   for (const field of [...Object.keys(health), ...Object.keys(directory), ...Object.keys(hostFs), 'pendingCallbacks', 'result']) {
     assert.ok(openApi.includes('("' + field + '",'), 'Missing Server OpenAPI field ' + field);

@@ -1360,11 +1360,7 @@ export const WOW_ONLY_EN_DICT = Object.freeze({
   "暂不可用": "Unavailable",
   "当前服务端暂未提供独立 GPU 配额接口": "The current server does not expose a standalone GPU quota endpoint yet",
   "未选择需要应用的 GPU 配额项": "No GPU quota items selected to apply",
-  "扫描虚拟机分区失败": "Failed to scan virtual machine partitions",
-  "“{0}”": "\"{0}\"",
-  "将永久删除“{0}”及其后 {1} 个子快照：{2}。删除后无法恢复。": "This will permanently delete \"{0}\" and {1} child snapshots: {2}. This action cannot be undone.",
-  "将把“{0}”合并进“{1}”，覆盖“{1}”原有的状态，无法恢复。": "This will merge \"{0}\" into \"{1}\" and overwrite the previous state of \"{1}\". This action cannot be undone.",
-  "将把“{0}”合并进“{1}”，覆盖“{1}”原有的状态，无法恢复。后续快照将直接连接到“{1}”。": "This will merge \"{0}\" into \"{1}\" and overwrite the previous state of \"{1}\". Child snapshots will connect directly to \"{1}\". This action cannot be undone."
+  "扫描虚拟机分区失败": "Failed to scan virtual machine partitions"
 });
 
 export const EN_DICT = Object.freeze({
