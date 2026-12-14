@@ -453,7 +453,8 @@ public sealed partial class ConsoleWindow
                         else if (appUserLaunched && !appDelayReported && AppPhase == ConsoleAppPhase.Delayed)
                         {
                             appDelayReported = true;
-                            Notify(L10n.Get(appSignInConfirmed ? "Console_AppSessionDelayed" : "Console_AppSessionPendingSignIn"));
+                            Notify(L10n.Get(appSignInConfirmed ? "Console_AppSessionDelayed" : "Console_AppSessionPendingSignIn"),
+                                Microsoft.UI.Xaml.Controls.InfoBarSeverity.Informational);
                         }
                     }
                     else if (retryPending)

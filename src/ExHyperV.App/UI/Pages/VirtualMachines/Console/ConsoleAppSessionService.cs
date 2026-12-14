@@ -518,6 +518,7 @@ internal sealed class ConsoleAppSessionService
         private bool sweepReleaseInFlight;
         private bool userLaunched;
         private bool presentedAnyUserWindow;
+        private bool compositorBoostHeld;
         private bool audioMuted;
         private bool droppingFiles;
         private Task dropWork = Task.CompletedTask;
@@ -609,6 +610,7 @@ internal sealed class ConsoleAppSessionService
 
             windows.UserWindowPresented += OnUserWindowPresented;
             windows.ActiveUserWindowCountChanged += OnActiveUserWindowCountChanged;
+            windows.VisibleWindowStateChanged += OnVisibleWindowStateChanged;
             windows.ProxyActivationChanged += OnProxyActivationChanged;
             windows.FilesDropped += OnProxyFilesDropped;
             session.Connected += OnConnected;
@@ -938,7 +940,7 @@ internal sealed class ConsoleAppSessionService
             if (justDone)
             {
                 Diagnostics.AppDiagnostics.Write("Rail", "AppSessionReady",
-                    $"gpu={Session.GpuPresentationEnabled}");
+                    $"gpu={Session.GpuPresentationEnabled} codecs=0x{Session.GfxCodecMask:X2}");
                 Windows.BeginUserAppPresentation();
                 FlushPendingLaunches();
                 ForwardRender();
@@ -1046,6 +1048,47 @@ internal sealed class ConsoleAppSessionService
             }
         }
 
+        private void OnVisibleWindowStateChanged(bool hasVisible)
+        {
+            bool acquire = false;
+            bool release = false;
+            lock (stateGate)
+            {
+                bool want = !IsDisposed && hasVisible;
+                if (want && !compositorBoostHeld)
+                {
+                    compositorBoostHeld = true;
+                    acquire = true;
+                }
+                else if (!want && compositorBoostHeld)
+                {
+                    compositorBoostHeld = false;
+                    release = true;
+                }
+            }
+            if (acquire)
+            {
+                if (!ConsoleCompositorBoost.Acquire((name, detail) => Diagnostics.AppDiagnostics.Write("Rail", name, detail)))
+                    lock (stateGate) compositorBoostHeld = false;
+            }
+            else if (release)
+            {
+                ConsoleCompositorBoost.Release((name, detail) => Diagnostics.AppDiagnostics.Write("Rail", name, detail));
+            }
+        }
+
+        private void ReleaseCompositorBoost()
+        {
+            bool release;
+            lock (stateGate)
+            {
+                release = compositorBoostHeld;
+                compositorBoostHeld = false;
+            }
+            if (release)
+                ConsoleCompositorBoost.Release((name, detail) => Diagnostics.AppDiagnostics.Write("Rail", name, detail));
+        }
+
         private void OnDisconnected(ConsoleDisconnectInfo info)
         {
             if (Interlocked.Exchange(ref disposed, 1) != 0) return;
@@ -1076,7 +1119,7 @@ internal sealed class ConsoleAppSessionService
             service.RemoveIfSame(VmId, this, suppressIdleEvent: willRetryShortcutAuth);
 
             Diagnostics.AppDiagnostics.Write("Rail", "Disconnected",
-                $"vmId={VmId:D} error=0x{info.ErrorCode:X8} login={wasConfirmed} launched={wasUserLaunched} presented={hadPresentedWindow} attached={ownerCb != null}");
+                $"vmId={VmId:D} error=0x{info.ErrorCode:X8} login={wasConfirmed} launched={wasUserLaunched} presented={hadPresentedWindow} attached={ownerCb != null} codecs=0x{Session.GfxCodecMask:X2}");
 
             CleanupResources(disconnectSession: false);
 
@@ -1226,8 +1269,10 @@ internal sealed class ConsoleAppSessionService
             lifetimeCts.Dispose();
             Windows.UserWindowPresented -= OnUserWindowPresented;
             Windows.ActiveUserWindowCountChanged -= OnActiveUserWindowCountChanged;
+            Windows.VisibleWindowStateChanged -= OnVisibleWindowStateChanged;
             Windows.ProxyActivationChanged -= OnProxyActivationChanged;
             Windows.FilesDropped -= OnProxyFilesDropped;
+            ReleaseCompositorBoost();
             Session.Connected -= OnConnected;
             Session.RailReady -= OnRailReady;
             Session.LoginCompleted -= OnLoginCompleted;

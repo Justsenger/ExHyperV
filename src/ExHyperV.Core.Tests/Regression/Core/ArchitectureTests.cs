@@ -538,6 +538,10 @@ public sealed class ArchitectureTests
         Assert.IsTrue(portableCpp.Contains("kInstanceLockFile", StringComparison.Ordinal)
             && portableCpp.Contains("tryAcquireExclusiveFile", StringComparison.Ordinal),
             "Portable launcher must hold and verify an exclusive lock file inside the extracted directory.");
+        Assert.IsTrue(portableCpp.Contains("kSingleInstanceCommandPipePrefix", StringComparison.Ordinal)
+            && portableCpp.Contains("TokenOwner", StringComparison.Ordinal)
+            && portableCpp.Contains("SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION", StringComparison.Ordinal),
+            "Portable single-instance pipe fast-forward must verify TokenOwner and use SQOS identification.");
     }
 
     [TestMethod]

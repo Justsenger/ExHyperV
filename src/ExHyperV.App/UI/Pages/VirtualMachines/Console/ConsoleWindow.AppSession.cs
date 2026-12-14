@@ -85,7 +85,7 @@ public sealed partial class ConsoleWindow
                 var prompt = await Task.Run(() =>
                     ConsoleAppSessionCredentials.PromptNative(hwnd, caption, message, existingUser, remember, rejected));
                 if (!IsCurrent()) return;
-                if (prompt.PasswordRequired) Notify(L10n.Get("Console_AppSessionPasswordRequired"));
+                if (prompt.PasswordRequired) Notify(L10n.Get("Console_AppSessionPasswordRequired"), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning);
                 if (prompt.Credentials == null)
                 {
                     ClearLaunchingTiles();
@@ -167,7 +167,7 @@ public sealed partial class ConsoleWindow
                 {
                     if (ConsoleAppSessionCredentials.TrySave(targetVmId, credentials))
                         appHasSavedCredentials = true;
-                    else Notify(L10n.Get("Console_AppSessionCredsSaveFailed"));
+                    else Notify(L10n.Get("Console_AppSessionCredsSaveFailed"), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning);
                 }
                 else if (appHasSavedCredentials) DeleteAppCredentials(targetVmId);
                 pending = null;
@@ -391,7 +391,7 @@ public sealed partial class ConsoleWindow
                     Notify(L10n.Get("Console_AppSessionInteractiveRequired"));
                 else if (info.ErrorCode != 0)
                     Notify(L10n.Format("Console_AppSessionLaunchFailed", $"0x{info.ErrorCode:X8}"));
-                else Notify(L10n.Get("Console_AppSessionEnded"));
+                else Notify(L10n.Get("Console_AppSessionEnded"), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Informational);
                 if (view == View.AppSession) Render();
             });
 

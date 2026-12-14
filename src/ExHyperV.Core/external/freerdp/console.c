@@ -298,7 +298,7 @@ static UINT gdi_confirm_caps(RdpgfxClientContext* gfx,const RDPGFX_CAPS_CONFIRM_
 
 static UINT gdi_advertise_caps(RdpgfxClientContext* gfx,const RDPGFX_CAPS_ADVERTISE_PDU* pdu) {
     rdpGdi* gdi = gfx->custom;
-    return console_advertise_caps(gdi ? (ConsoleContext*)gdi->context : NULL,gfx,pdu);
+    return console_advertise_gfx_caps(gdi ? (ConsoleContext*)gdi->context : NULL,gfx,pdu);
 }
 
 // MS-RDPBCGR TS_LOGON_ERRORS_INFO. For LOGON_MSG_* notifications 'data' is a
@@ -691,7 +691,7 @@ UINT32 EXHV_CALL exhv_selftest(void){
     BOOL expectedH264=h264_available();
     BOOL expectedHevc=exhv_is_gfx_d3d11(actual)&&console_gfx_supports_hevc(actual);
     if(freerdp_settings_get_bool(settings,FreeRDP_GfxSmallCache)||
-        freerdp_settings_get_bool(settings,FreeRDP_GfxThinClient)||
+        freerdp_settings_get_bool(settings,FreeRDP_GfxThinClient)!=expectedH264||
         !freerdp_settings_get_bool(settings,FreeRDP_GfxProgressive)||!freerdp_settings_get_bool(settings,FreeRDP_GfxProgressiveV2)||
         !freerdp_settings_get_bool(settings,FreeRDP_GfxSendQoeAck)||freerdp_settings_get_bool(settings,FreeRDP_GfxSuspendFrameAck)||
         freerdp_settings_get_uint32(settings,FreeRDP_FrameAcknowledge)!=2u||

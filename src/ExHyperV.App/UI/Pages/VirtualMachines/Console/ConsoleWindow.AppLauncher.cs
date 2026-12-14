@@ -448,7 +448,7 @@ public sealed partial class ConsoleWindow
         try
         {
             _ = createAction();
-            Notify(L10n.Format("Console_AppShortcutCreated", appName));
+            Notify(L10n.Format("Console_AppShortcutCreated", appName), InfoBarSeverity.Success);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

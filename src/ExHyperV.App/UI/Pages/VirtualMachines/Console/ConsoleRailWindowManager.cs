@@ -130,6 +130,7 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
     private long lastSuppressedActivityTick;
     private long lastMinimizeSentTick;
     private int activeUserWindowCount;
+    private bool hasVisibleWindow;
     private nint activeProxyHwnd;
     internal bool ReceivedPreRailDesktop => receivedPreRailDesktop;
     internal bool HasReceivedInitialWindowSnapshot => receivedInitialWindowSnapshot;
@@ -142,6 +143,7 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
     internal long LastMinimizeSentTick => Volatile.Read(ref lastMinimizeSentTick);
     internal event Action<uint>? UserWindowPresented;
     internal event Action<int>? ActiveUserWindowCountChanged;
+    internal event Action<bool>? VisibleWindowStateChanged;
     internal event Action<bool>? ProxyActivationChanged;
     internal event Action<nint, uint, string[]>? FilesDropped;
     private volatile bool disposed;
@@ -160,6 +162,7 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
         uiThread = new Thread(RunMessageLoop)
         {
             IsBackground = true,
+            Priority = ThreadPriority.AboveNormal,
             Name = "ExHyperV.RailWindows"
         };
         uiThread.SetApartmentState(ApartmentState.STA);
@@ -436,6 +439,7 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
         windows.Clear();
         hwndToId.Clear();
         haloHwndToId.Clear();
+        SyncVisibleWindowState();
     }
 
     private static void EnsureWindowClassesRegistered()
@@ -554,6 +558,7 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
         {
             HideResizeHalo(pw);
             if (pw.Hwnd != 0 && !IsIconic(pw.Hwnd)) ShowWindow(pw.Hwnd, SwShowMinimized);
+            SyncVisibleWindowState();
             return;
         }
 
@@ -561,6 +566,7 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
         {
             HideResizeHalo(pw);
             if (pw.Hwnd != 0) ShowWindow(pw.Hwnd, SwHide);
+            SyncVisibleWindowState();
             return;
         }
 
@@ -619,6 +625,7 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
             pw.Topmost = topmost;
         }
         SyncResizeHalo(pw);
+        SyncVisibleWindowState();
         if ((firstShow || wasRestored) && !initialWindowFilter.IsSuppressing &&
             pw.OwnerWindowId == 0 && (pw.RemoteExStyle & (WsExToolWindow | WsExNoActivate)) == 0)
         {
@@ -833,6 +840,17 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
             HwndOwners.TryRemove(pw.Hwnd, out _);
         }
         pw.Dispose();
+        SyncVisibleWindowState();
+    }
+
+    private void SyncVisibleWindowState()
+    {
+        bool any = false;
+        foreach (var pw in windows.Values)
+            if (pw.Hwnd != 0 && IsWindowVisible(pw.Hwnd) && !IsIconic(pw.Hwnd)) { any = true; break; }
+        if (any == hasVisibleWindow) return;
+        hasVisibleWindow = any;
+        VisibleWindowStateChanged?.Invoke(any);
     }
 
     private void ApplyWindowGpuSurface(uint windowId, int width, int height)
@@ -1218,10 +1236,12 @@ internal sealed partial class ConsoleRailWindowManager : IDisposable
             case WmShowWindow:
                 if (wParam == 0 && windows.TryGetValue(windowId, out var hiding))
                     HideResizeHalo(hiding);
+                SyncVisibleWindowState();
                 break;
             case WmSize:
                 if ((int)wParam is SizeMinimized or SizeMaximized && windows.TryGetValue(windowId, out var sized))
                     HideResizeHalo(sized);
+                SyncVisibleWindowState();
                 break;
             case WmActivate:
             {

@@ -28,6 +28,7 @@ internal interface IConsoleAppSession : IAsyncDisposable, IDisposable
 {
     bool IsReady { get; }
     bool GpuPresentationEnabled { get; }
+    uint GfxCodecMask { get; }
     IConsoleClipboard? Clipboard { get; }
     IConsoleAudioOutput? AudioOutput { get; }
     IConsoleAudioInput? AudioInput { get; }
@@ -116,6 +117,7 @@ internal sealed partial class FreeRdpRailSession : IConsoleAppSession, IConsoleC
     internal int DesktopHeight => options.Height;
     public bool IsReady { get { lock (gate) return CanSendInput && railReady; } }
     public bool GpuPresentationEnabled { get { lock (gate) return gpuPresentationEnabled; } }
+    public uint GfxCodecMask { get { lock (gate) return native?.GfxCodecMask ?? 0u; } }
     public IConsoleClipboard? Clipboard => options.RedirectClipboard ? this : null;
     public IConsoleAudioOutput? AudioOutput => audioOutput;
     public IConsoleAudioInput? AudioInput => audioInput;

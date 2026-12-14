@@ -32,7 +32,7 @@
 #define GFX_MAX_SURFACE_DIM 8192u
 #define GFX_FRAME_DIRTY_CAP 64u
 #define GFX_MAX_SURFACES 64u
-#define GFX_TEXTURE_BUDGET (256u * 1024u * 1024u)
+#define GFX_TEXTURE_BUDGET (512u * 1024u * 1024u)
 #define GFX_CACHE_SLOT_MAX 40960u
 
 static const GUID kIID_ID3D10Multithread = {0x9b7e4e00,0x342c,0x4106,{0xa1,0x9f,0x4f,0x27,0x04,0xf6,0x89,0xf0}};
@@ -205,6 +205,7 @@ typedef struct {
     BOOL windowSurfaceDirty;
     BOOL hasContent;
     BOOL hasAlphaPlane;
+    BOOL sourceHasAlpha;
     INT32 paintMinX, paintMinY, paintMaxX, paintMaxY;
 } GfxSurface;
 
@@ -233,6 +234,7 @@ typedef struct {
     IDXGISwapChain1* swapChain;
     ID3D11RenderTargetView* backRtv;
     UINT32 width, height;
+    UINT32 fullFramesRemaining;
     BOOL needCommit;
 } GfxRailTarget;
 
@@ -263,8 +265,11 @@ struct ConsoleGfx {
     ID3D11PixelShader* psAvc444ChromaV2;
     ID3D11PixelShader* psAvc444ToBgra;
     ID3D11PixelShader* psRailPremult;
+    ID3D11PixelShader* psRailAlpha;
+    ID3D11PixelShader* psRailCopyRgb;
     ID3D11RasterizerState* rsNone;
     ID3D11BlendState* bsRgbOnly;
+    ID3D11BlendState* bsAlphaOnly;
     ID3D11Buffer* paramsCb;
 
     IDXGIFactory2* dxgiFactory2;
@@ -277,7 +282,12 @@ struct ConsoleGfx {
     UINT32 stagingW, stagingH;
     ID3D11Texture2D* probeTex;
     ID3D11Texture2D* uploadTex;
+    ID3D11ShaderResourceView* uploadSrv;
     UINT32 uploadW, uploadH;
+    ID3D11Texture2D* alphaTex;
+    ID3D11ShaderResourceView* alphaSrv;
+    UINT32 alphaW, alphaH;
+    UINT32 readbackCount;
 
     rdpCodecs* codecs;
     UINT32 preparedCodecFlags;
@@ -469,18 +479,76 @@ static INT32 pool_acquire_slot(ConsoleGfx* gfx) {
 
 static BOOL ensure_staging(ConsoleGfx* gfx, UINT32 w, UINT32 h) {
     if (gfx->stagingTex && gfx->stagingW >= w && gfx->stagingH >= h) return TRUE;
+    UINT32 nw = u32_max(gfx->stagingW, w);
+    UINT32 nh = u32_max(gfx->stagingH, h);
     safe_release(gfx->stagingTex);
     gfx->stagingTex = NULL;
     gfx->stagingW = gfx->stagingH = 0;
     D3D11_TEXTURE2D_DESC td = {
-        .Width = w, .Height = h, .MipLevels = 1, .ArraySize = 1,
+        .Width = nw, .Height = nh, .MipLevels = 1, .ArraySize = 1,
         .Format = DXGI_FORMAT_B8G8R8A8_UNORM, .SampleDesc = {1, 0},
         .Usage = D3D11_USAGE_STAGING, .BindFlags = 0,
         .CPUAccessFlags = D3D11_CPU_ACCESS_READ, .MiscFlags = 0
     };
     if (FAILED(ID3D11Device_CreateTexture2D(gfx->dev, &td, NULL, &gfx->stagingTex))) return FALSE;
-    gfx->stagingW = w;
-    gfx->stagingH = h;
+    gfx->stagingW = nw;
+    gfx->stagingH = nh;
+    return TRUE;
+}
+
+static BOOL ensure_alpha_upload(ConsoleGfx* gfx, UINT32 w, UINT32 h) {
+    if (gfx->alphaTex && gfx->alphaSrv && gfx->alphaW >= w && gfx->alphaH >= h) return TRUE;
+    UINT32 nw = u32_max(gfx->alphaW, w);
+    UINT32 nh = u32_max(gfx->alphaH, h);
+    safe_release(gfx->alphaSrv);
+    safe_release(gfx->alphaTex);
+    gfx->alphaSrv = NULL;
+    gfx->alphaTex = NULL;
+    gfx->alphaW = gfx->alphaH = 0;
+    D3D11_TEXTURE2D_DESC td = {
+        .Width = nw, .Height = nh, .MipLevels = 1, .ArraySize = 1,
+        .Format = DXGI_FORMAT_R8_UNORM, .SampleDesc = {1, 0},
+        .Usage = D3D11_USAGE_DEFAULT, .BindFlags = D3D11_BIND_SHADER_RESOURCE,
+        .CPUAccessFlags = 0, .MiscFlags = 0
+    };
+    if (FAILED(ID3D11Device_CreateTexture2D(gfx->dev, &td, NULL, &gfx->alphaTex)) ||
+        FAILED(ID3D11Device_CreateShaderResourceView(gfx->dev, (ID3D11Resource*)gfx->alphaTex, NULL, &gfx->alphaSrv))) {
+        safe_release(gfx->alphaSrv);
+        safe_release(gfx->alphaTex);
+        gfx->alphaSrv = NULL;
+        gfx->alphaTex = NULL;
+        return FALSE;
+    }
+    gfx->alphaW = nw;
+    gfx->alphaH = nh;
+    return TRUE;
+}
+
+static BOOL ensure_bgra_upload(ConsoleGfx* gfx, UINT32 w, UINT32 h) {
+    if (gfx->uploadTex && gfx->uploadSrv && gfx->uploadW >= w && gfx->uploadH >= h) return TRUE;
+    UINT32 nw = u32_max(gfx->uploadW, w);
+    UINT32 nh = u32_max(gfx->uploadH, h);
+    safe_release(gfx->uploadSrv);
+    safe_release(gfx->uploadTex);
+    gfx->uploadSrv = NULL;
+    gfx->uploadTex = NULL;
+    gfx->uploadW = gfx->uploadH = 0;
+    D3D11_TEXTURE2D_DESC td = {
+        .Width = nw, .Height = nh, .MipLevels = 1, .ArraySize = 1,
+        .Format = DXGI_FORMAT_B8G8R8A8_UNORM, .SampleDesc = {1, 0},
+        .Usage = D3D11_USAGE_DEFAULT, .BindFlags = D3D11_BIND_SHADER_RESOURCE,
+        .CPUAccessFlags = 0, .MiscFlags = 0
+    };
+    if (FAILED(ID3D11Device_CreateTexture2D(gfx->dev, &td, NULL, &gfx->uploadTex)) ||
+        FAILED(ID3D11Device_CreateShaderResourceView(gfx->dev, (ID3D11Resource*)gfx->uploadTex, NULL, &gfx->uploadSrv))) {
+        safe_release(gfx->uploadSrv);
+        safe_release(gfx->uploadTex);
+        gfx->uploadSrv = NULL;
+        gfx->uploadTex = NULL;
+        return FALSE;
+    }
+    gfx->uploadW = nw;
+    gfx->uploadH = nh;
     return TRUE;
 }
 
@@ -553,6 +621,7 @@ static BOOL surface_readback_rect_to_cpu(ConsoleGfx* gfx, GfxSurface* s, Console
     if (ri <= l || b <= t) return TRUE;
     UINT32 rw = (UINT32)(ri - l), rh = (UINT32)(b - t);
     if (!ensure_staging(gfx, rw, rh)) return FALSE;
+    gfx->readbackCount++;
     D3D11_BOX box = { (UINT)l, (UINT)t, 0, (UINT)ri, (UINT)b, 1 };
     ID3D11DeviceContext_CopySubresourceRegion(gfx->ctx, (ID3D11Resource*)gfx->stagingTex, 0, 0, 0, 0,
                                               (ID3D11Resource*)s->texBGRA, 0, &box);
@@ -592,10 +661,38 @@ static BOOL surface_ensure_cpu_mirror(ConsoleGfx* gfx, GfxSurface* s, ConsoleRec
     return TRUE;
 }
 
+static void draw_shader_begin(ConsoleGfx* gfx, ID3D11PixelShader* ps, UINT numRtv,
+                              ID3D11RenderTargetView* const* rtvs, UINT numSrv,
+                              ID3D11ShaderResourceView* const* srvs,
+                              UINT32 surfW, UINT32 surfH);
+static void draw_shader_set_rgb_only(ConsoleGfx* gfx, BOOL rgbOnly);
+static void draw_shader_quad(ConsoleGfx* gfx, ConsoleRect rect, UINT32 surfW, UINT32 surfH,
+                             UINT32 extraZ, UINT32 extraW);
+static void draw_shader_end(ConsoleGfx* gfx);
+
 static void surface_upload_cpu_rect(ConsoleGfx* gfx, GfxSurface* s, ConsoleRect r) {
     INT32 l = i32_max(0, r.left), t = i32_max(0, r.top);
     INT32 ri = i32_min((INT32)s->width, r.right), b = i32_min((INT32)s->height, r.bottom);
     if (ri <= l || b <= t || !s->cpuMirror) return;
+    /* When a RAIL surface holds a GPU-resident alpha plane, upload CPU-decoded RGB
+     * rects through a scratch SRV + RGB-only write mask so alpha stays on GPU with
+     * zero GPU->CPU readback. */
+    if (s->hasAlphaPlane && s->pixelFormat == PIXEL_FORMAT_BGRA32 &&
+        gfx->psRailCopyRgb && gfx->bsRgbOnly) {
+        UINT32 rw = (UINT32)(ri - l), rh = (UINT32)(b - t);
+        if (ensure_bgra_upload(gfx, rw, rh)) {
+            D3D11_BOX upBox = { 0, 0, 0, rw, rh, 1 };
+            const BYTE* src = s->cpuMirror + (size_t)t * s->cpuStride + (size_t)l * 4u;
+            ID3D11DeviceContext_UpdateSubresource(gfx->ctx, (ID3D11Resource*)gfx->uploadTex, 0, &upBox, src, s->cpuStride, 0);
+            ConsoleRect dstRect = { l, t, ri, b };
+            draw_shader_begin(gfx, gfx->psRailCopyRgb, 1, &s->rtvBGRA, 1, &gfx->uploadSrv, s->width, s->height);
+            draw_shader_set_rgb_only(gfx, TRUE);
+            draw_shader_quad(gfx, dstRect, s->width, s->height, 0, 0);
+            draw_shader_end(gfx);
+            surface_mark_gpu_ahead(s, dstRect);
+            return;
+        }
+    }
     /* Set opaque alpha cleanly before upload for XRGB surfaces */
     if (s->pixelFormat == PIXEL_FORMAT_BGRX32) {
         UINT32 count = (UINT32)(ri - l);
@@ -1529,7 +1626,8 @@ static UINT gfx_CreateSurface(RdpgfxClientContext* context, const RDPGFX_CREATE_
     // later via the Alpha codec. Preserve a writable alpha channel from creation,
     // even when the window mapping arrives after its first drawing commands.
     BOOL railSurface = gfx->c && gfx->c->railMode;
-    s->pixelFormat = (pdu->pixelFormat == GFX_PIXEL_FORMAT_ARGB_8888 || railSurface)
+    s->sourceHasAlpha = (pdu->pixelFormat == GFX_PIXEL_FORMAT_ARGB_8888);
+    s->pixelFormat = (s->sourceHasAlpha || railSurface)
         ? PIXEL_FORMAT_BGRA32 : PIXEL_FORMAT_BGRX32;
     s->paintMinX = INT32_MAX;
     s->paintMinY = INT32_MAX;
@@ -1743,7 +1841,7 @@ static BOOL rail_target_create_swapchain_locked(ConsoleGfx* gfx, GfxRailTarget* 
     scd.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
     scd.SampleDesc.Count = 1;
     scd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    scd.BufferCount = 2;
+    scd.BufferCount = 3;
     scd.Scaling = DXGI_SCALING_STRETCH;
     scd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
     scd.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
@@ -1761,6 +1859,7 @@ static BOOL rail_target_create_swapchain_locked(ConsoleGfx* gfx, GfxRailTarget* 
     }
     t->width = w;
     t->height = h;
+    t->fullFramesRemaining = 3u;
     t->needCommit = TRUE;
     return TRUE;
 }
@@ -1772,12 +1871,13 @@ static BOOL rail_target_present_locked(ConsoleGfx* gfx, GfxRailTarget* t, GfxSur
     } else if (t->width != w || t->height != h) {
         safe_release(t->backRtv);
         t->backRtv = NULL;
-        HRESULT hr = IDXGISwapChain1_ResizeBuffers(t->swapChain, 2, w, h, DXGI_FORMAT_B8G8R8A8_UNORM, 0);
+        HRESULT hr = IDXGISwapChain1_ResizeBuffers(t->swapChain, 3, w, h, DXGI_FORMAT_B8G8R8A8_UNORM, 0);
         if (FAILED(hr)) {
             if (!rail_target_create_swapchain_locked(gfx, t, w, h)) return FALSE;
         } else {
             t->width = w;
             t->height = h;
+            t->fullFramesRemaining = 3u;
         }
     }
     if (!t->backRtv) {
@@ -1792,7 +1892,38 @@ static BOOL rail_target_present_locked(ConsoleGfx* gfx, GfxRailTarget* t, GfxSur
     ConsoleRect dstR = { 0, 0, (INT32)w, (INT32)h };
     UINT32 opaqueFlag = (s->pixelFormat != PIXEL_FORMAT_BGRA32) ? 1u : 0u;
     draw_shader_rect(gfx, gfx->psRailPremult, 1, &t->backRtv, 1, &s->srvBGRA, dstR, w, h, opaqueFlag, 0u);
-    HRESULT hr = IDXGISwapChain1_Present(t->swapChain, 0, 0);
+
+    HRESULT hr;
+    if (t->fullFramesRemaining == 0 && !t->needCommit && !s->frameDirtyFull && s->frameDirtyCount > 0) {
+        RECT dirtyRects[GFX_FRAME_DIRTY_CAP];
+        UINT nDirty = 0;
+        for (UINT32 i = 0; i < s->frameDirtyCount && nDirty < GFX_FRAME_DIRTY_CAP; i++) {
+            LONG dl = i32_max(0, s->frameDirty[i].left);
+            LONG dt = i32_max(0, s->frameDirty[i].top);
+            LONG dr = i32_min((INT32)w, s->frameDirty[i].right);
+            LONG db = i32_min((INT32)h, s->frameDirty[i].bottom);
+            if (dr > dl && db > dt) {
+                dirtyRects[nDirty].left = dl;
+                dirtyRects[nDirty].top = dt;
+                dirtyRects[nDirty].right = dr;
+                dirtyRects[nDirty].bottom = db;
+                nDirty++;
+            }
+        }
+        if (nDirty > 0) {
+            DXGI_PRESENT_PARAMETERS pp;
+            memset(&pp, 0, sizeof(pp));
+            pp.DirtyRectsCount = nDirty;
+            pp.pDirtyRects = dirtyRects;
+            hr = IDXGISwapChain1_Present1(t->swapChain, 0, 0, &pp);
+        } else {
+            hr = IDXGISwapChain1_Present(t->swapChain, 0, 0);
+        }
+    } else {
+        hr = IDXGISwapChain1_Present(t->swapChain, 0, 0);
+        if (SUCCEEDED(hr) && t->fullFramesRemaining > 0)
+            t->fullFramesRemaining--;
+    }
     if (FAILED(hr)) return FALSE;
     if (t->needCommit) {
         if (FAILED(dcomp_Commit(gfx->dcompDev))) return FALSE;
@@ -1885,6 +2016,7 @@ static UINT gfx_SolidFill(RdpgfxClientContext* context, const RDPGFX_SOLID_FILL_
         uint32_t alpha = (s->pixelFormat == PIXEL_FORMAT_BGRA32) ? (uint32_t)pdu->fillPixel.XA : 0xFFu;
         uint32_t packed = (alpha << 24) | ((uint32_t)pdu->fillPixel.R << 16) | ((uint32_t)pdu->fillPixel.G << 8) | (uint32_t)pdu->fillPixel.B;
         draw_shader_begin(gfx, gfx->psSolidFill, 1, &s->rtvBGRA, 0, NULL, s->width, s->height);
+        if (s->hasAlphaPlane && !s->sourceHasAlpha) draw_shader_set_rgb_only(gfx, TRUE);
         for (UINT16 i = 0; i < pdu->fillRectCount; i++) {
             RECTANGLE_16 rf = pdu->fillRects[i];
             ConsoleRect cr = {
@@ -2154,38 +2286,19 @@ static void rail_apply_alpha(ConsoleGfx* gfx, GfxSurface* s, const RDPGFX_SURFAC
     }
     ConsoleRect rect = { (INT32)cmd->left, (INT32)cmd->top,
         (INT32)(cmd->left + cmd->width), (INT32)(cmd->top + cmd->height) };
-    if (!surface_ensure_cpu_mirror(gfx, s, rect, TRUE)) goto done;
-    for (UINT32 y = 0; y < cmd->height; y++) {
-        BYTE* row = s->cpuMirror + (size_t)(cmd->top + y) * s->cpuStride + cmd->left * 4u;
-        for (UINT32 x = 0; x < cmd->width; x++) row[x * 4u + 3] = plane[y * cmd->width + x];
+    if (gfx->psRailAlpha && gfx->bsAlphaOnly && ensure_alpha_upload(gfx, cmd->width, cmd->height)) {
+        D3D11_BOX upBox = { 0, 0, 0, cmd->width, cmd->height, 1 };
+        ID3D11DeviceContext_UpdateSubresource(gfx->ctx, (ID3D11Resource*)gfx->alphaTex, 0, &upBox, plane, cmd->width, 0);
+        draw_shader_begin(gfx, gfx->psRailAlpha, 1, &s->rtvBGRA, 1, &gfx->alphaSrv, s->width, s->height);
+        ID3D11DeviceContext_OMSetBlendState(gfx->ctx, gfx->bsAlphaOnly, NULL, 0xFFFFFFFFu);
+        draw_shader_quad(gfx, rect, s->width, s->height, 0, 0);
+        draw_shader_end(gfx);
+        s->hasAlphaPlane = TRUE;
+        surface_mark_gpu_ahead(s, rect);
+        surface_record_dirty(s, rect);
     }
-    s->hasAlphaPlane = TRUE;
-    surface_upload_cpu_rect(gfx, s, rect);
-    surface_record_dirty(s, rect);
 done:
     free(expanded);
-}
-
-static BYTE* surface_save_alpha_plane(const GfxSurface* s) {
-    if (!s || !s->hasAlphaPlane || s->pixelFormat != PIXEL_FORMAT_BGRA32 || !s->cpuMirror) return NULL;
-    size_t count = (size_t)s->width * (size_t)s->height;
-    BYTE* alpha = malloc(count);
-    if (!alpha) return NULL;
-    for (UINT32 y = 0; y < s->height; y++) {
-        const BYTE* row = s->cpuMirror + (size_t)y * s->cpuStride;
-        BYTE* dst = alpha + (size_t)y * s->width;
-        for (UINT32 x = 0; x < s->width; x++) dst[x] = row[x * 4u + 3u];
-    }
-    return alpha;
-}
-
-static void surface_restore_alpha_plane(GfxSurface* s, const BYTE* alpha) {
-    if (!s || !alpha || !s->cpuMirror) return;
-    for (UINT32 y = 0; y < s->height; y++) {
-        BYTE* row = s->cpuMirror + (size_t)y * s->cpuStride;
-        const BYTE* src = alpha + (size_t)y * s->width;
-        for (UINT32 x = 0; x < s->width; x++) row[x * 4u + 3u] = src[x];
-    }
 }
 
 static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFACE_COMMAND* cmd) {
@@ -2227,11 +2340,9 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                 }
             } else if (dec < 0 && surface_ensure_cpu_h264(s)) {
                 ConsoleRect fullR = { 0, 0, (INT32)s->width, (INT32)s->height };
-                if (surface_ensure_cpu_mirror(gfx, s, fullR, TRUE)) {
-                    BYTE* savedAlpha = surface_save_alpha_plane(s);
+                if (surface_ensure_cpu_mirror(gfx, s, fullR, FALSE)) {
                     if (avc420_decompress(s->cpuH264, bs->data, bs->length, s->cpuMirror, s->pixelFormat,
                                           s->cpuStride, s->width, s->height, bs->meta.regionRects, bs->meta.numRegionRects) >= 0) {
-                        surface_restore_alpha_plane(s, savedAlpha);
                         for (UINT32 i = 0; i < bs->meta.numRegionRects; i++) {
                             RECTANGLE_16 rr = bs->meta.regionRects[i];
                             ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)s->width, rr.right), i32_min((INT32)s->height, rr.bottom) };
@@ -2239,7 +2350,6 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                             surface_record_dirty(s, cr);
                         }
                     }
-                    free(savedAlpha);
                 }
             }
             break;
@@ -2270,11 +2380,9 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                 }
             } else if (dec < 0 && surface_ensure_cpu_hevc(s)) {
                 ConsoleRect fullR = { 0, 0, (INT32)s->width, (INT32)s->height };
-                if (surface_ensure_cpu_mirror(gfx, s, fullR, TRUE)) {
-                    BYTE* savedAlpha = surface_save_alpha_plane(s);
+                if (surface_ensure_cpu_mirror(gfx, s, fullR, FALSE)) {
                     if (freerdp_hevc_decompress(s->cpuHevc, bs->data, bs->length, s->cpuMirror, s->pixelFormat,
                                                 s->cpuStride, s->width, s->height, bs->meta.regionRects, bs->meta.numRegionRects) >= 0) {
-                        surface_restore_alpha_plane(s, savedAlpha);
                         for (UINT32 i = 0; i < bs->meta.numRegionRects; i++) {
                             RECTANGLE_16 rr = bs->meta.regionRects[i];
                             ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)s->width, rr.right), i32_min((INT32)s->height, rr.bottom) };
@@ -2282,7 +2390,6 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                             surface_record_dirty(s, cr);
                         }
                     }
-                    free(savedAlpha);
                 }
             }
             break;
@@ -2313,8 +2420,7 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
             if (needCpuFallback) {
                 if (surface_ensure_cpu_h264(s)) {
                     ConsoleRect fullR = { 0, 0, (INT32)s->width, (INT32)s->height };
-                    if (surface_ensure_cpu_mirror(gfx, s, fullR, TRUE)) {
-                        BYTE* savedAlpha = surface_save_alpha_plane(s);
+                    if (surface_ensure_cpu_mirror(gfx, s, fullR, FALSE)) {
                         const RDPGFX_AVC420_BITMAP_STREAM* b0 = &bs->bitstream[0];
                         const RDPGFX_AVC420_BITMAP_STREAM* b1 = &bs->bitstream[1];
                         if (avc444_decompress(s->cpuH264, bs->LC,
@@ -2322,7 +2428,6 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                                               b1->meta.regionRects, b1->meta.numRegionRects, b1->data, b1->length,
                                               s->cpuMirror, s->pixelFormat, s->cpuStride, s->width, s->height,
                                               cmd->codecId) >= 0) {
-                            surface_restore_alpha_plane(s, savedAlpha);
                             const RDPGFX_AVC420_BITMAP_STREAM* d0 = &bs->bitstream[0];
                             for (UINT32 i = 0; i < d0->meta.numRegionRects; i++) {
                                 RECTANGLE_16 rr = d0->meta.regionRects[i];
@@ -2339,7 +2444,6 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                                 }
                             }
                         }
-                        free(savedAlpha);
                     }
                 }
                 break;
@@ -2656,6 +2760,8 @@ BOOL console_gfx_init(ConsoleContext* c) {
     hr |= ID3D11Device_CreatePixelShader(gfx->dev, k_dxbc_ps_avc444_chroma_v2, sizeof(k_dxbc_ps_avc444_chroma_v2), NULL, &gfx->psAvc444ChromaV2);
     hr |= ID3D11Device_CreatePixelShader(gfx->dev, k_dxbc_ps_avc444_to_bgra, sizeof(k_dxbc_ps_avc444_to_bgra), NULL, &gfx->psAvc444ToBgra);
     hr |= ID3D11Device_CreatePixelShader(gfx->dev, k_dxbc_ps_rail_premult, sizeof(k_dxbc_ps_rail_premult), NULL, &gfx->psRailPremult);
+    hr |= ID3D11Device_CreatePixelShader(gfx->dev, k_dxbc_ps_rail_alpha, sizeof(k_dxbc_ps_rail_alpha), NULL, &gfx->psRailAlpha);
+    hr |= ID3D11Device_CreatePixelShader(gfx->dev, k_dxbc_ps_rail_copy_rgb, sizeof(k_dxbc_ps_rail_copy_rgb), NULL, &gfx->psRailCopyRgb);
 
     D3D11_RASTERIZER_DESC rd;
     memset(&rd, 0, sizeof(rd));
@@ -2670,6 +2776,9 @@ BOOL console_gfx_init(ConsoleContext* c) {
     bd.RenderTarget[0].RenderTargetWriteMask =
         D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN | D3D11_COLOR_WRITE_ENABLE_BLUE;
     hr |= ID3D11Device_CreateBlendState(gfx->dev, &bd, &gfx->bsRgbOnly);
+
+    bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALPHA;
+    hr |= ID3D11Device_CreateBlendState(gfx->dev, &bd, &gfx->bsAlphaOnly);
 
     D3D11_BUFFER_DESC cbd = { sizeof(GfxParamsCB), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0 };
     hr |= ID3D11Device_CreateBuffer(gfx->dev, &cbd, NULL, &gfx->paramsCb);
@@ -2779,10 +2888,16 @@ void console_gfx_free(ConsoleContext* c) {
     free(gfx->cache);
     safe_release(gfx->stagingTex);
     safe_release(gfx->probeTex);
+    safe_release(gfx->alphaSrv);
+    safe_release(gfx->alphaTex);
+    safe_release(gfx->uploadSrv);
     safe_release(gfx->uploadTex);
     safe_release(gfx->paramsCb);
+    safe_release(gfx->bsAlphaOnly);
     safe_release(gfx->bsRgbOnly);
     safe_release(gfx->rsNone);
+    safe_release(gfx->psRailCopyRgb);
+    safe_release(gfx->psRailAlpha);
     safe_release(gfx->psRailPremult);
     safe_release(gfx->psAvc444ToBgra);
     safe_release(gfx->psAvc444ChromaV2);
@@ -3619,6 +3734,31 @@ int console_gfx_selftest(void) {
             }
         }
 #endif
+        /* Frame 6: CPU-decoded UNCOMPRESSED RGB update after ALPHA must preserve exact GPU alpha plane */
+        {
+            BYTE greenRect[4u * 4u * 4u];
+            for (UINT32 i = 0; i < 4u * 4u; i++) {
+                greenRect[i * 4u + 0] = 0x10;
+                greenRect[i * 4u + 1] = 0xE0;
+                greenRect[i * 4u + 2] = 0x20;
+                greenRect[i * 4u + 3] = 0x00; /* zero alpha in raw BGRX/BGRA must NOT overwrite GPU alpha plane */
+            }
+            RDPGFX_SURFACE_COMMAND rUncomp = {
+                .surfaceId = 10, .codecId = RDPGFX_CODECID_UNCOMPRESSED, .format = PIXEL_FORMAT_BGRX32,
+                .left = 0, .top = 0, .right = 4, .bottom = 4, .width = 4, .height = 4,
+                .data = greenRect, .length = sizeof(greenRect)
+            };
+            UINT32 expectedCount = rc.count + 1u;
+            sf2.frameId = 6; ef2.frameId = 6;
+            rr.StartFrame(&rr, &sf2); rr.SurfaceCommand(&rr, &rUncomp); rr.EndFrame(&rr, &ef2);
+            const BYTE* u0 = rc.pixels;                       /* row 0: transparent (alpha=0x00) */
+            const BYTE* u1 = rc.pixels + (1u * 64u) * 4u;     /* row 1: translucent (alpha=0x60) */
+            const BYTE* u2 = rc.pixels + (2u * 64u) * 4u;     /* row 2: opaque (alpha=0xFF) */
+            if (rc.count != expectedCount || u0[3] != 0x00 || u1[3] != 0x60 ||
+                u2[3] != 0xFF || u2[0] != 0x10 || u2[1] != 0xE0 || u2[2] != 0x20) {
+                console_gfx_disconnect(cr, &rr); exhv_destroy(cr); return 968;
+            }
+        }
         console_gfx_disconnect(cr, &rr);
         exhv_destroy(cr);
     }
@@ -3661,14 +3801,43 @@ int console_gfx_selftest(void) {
                     if (!exhv_rail_attach_hwnd(cg, 77, testHwnd)) {
                         console_gfx_disconnect(cg, &rg); exhv_destroy(cg); pDestroyWindow(testHwnd); return 974;
                     }
-                    /* Second same-size frame presents on GPU with ZERO kind-22 and ZERO duplicate kind-27 */
+                    /* Second same-size frame + GPU ALPHA + GPU-preserved UNCOMPRESSED RGB + Present1 dirty rects
+                     * must perform ZERO GPU->CPU readbacks (readbackCount == 0) and ZERO CPU snapshots. */
                     RDPGFX_SURFACE_COMMAND gCmd444 = cmd444;
                     gCmd444.surfaceId = 20;
                     sf2.frameId = 2; ef2.frameId = 2;
                     rg.StartFrame(&rg, &sf2); rg.SurfaceCommand(&rg, &gCmd444); rg.EndFrame(&rg, &ef2);
-                    if (gc.count != 0 || gc.gpuNotifyCount != 1) {
+                    if (gc.count != 0 || gc.gpuNotifyCount != 1 || cg->gfx->readbackCount != 0) {
                         exhv_rail_attach_hwnd(cg, 77, NULL);
                         console_gfx_disconnect(cg, &rg); exhv_destroy(cg); pDestroyWindow(testHwnd); return 975;
+                    }
+                    BYTE gAlphaRuns[] = {
+                        0x4c, 0x41, 1, 0,
+                        0x00, 64,
+                        0xFF, 0xFF, (BYTE)((63u * 64u) & 0xFFu), (BYTE)((63u * 64u) >> 8)
+                    };
+                    RDPGFX_SURFACE_COMMAND gAlpha = {
+                        .surfaceId = 20, .codecId = RDPGFX_CODECID_ALPHA,
+                        .left = 0, .top = 0, .right = 64, .bottom = 64, .width = 64, .height = 64,
+                        .data = gAlphaRuns, .length = sizeof(gAlphaRuns)
+                    };
+                    sf2.frameId = 3; ef2.frameId = 3;
+                    rg.StartFrame(&rg, &sf2); rg.SurfaceCommand(&rg, &gAlpha); rg.EndFrame(&rg, &ef2);
+                    /* Push two more frames so fullFramesRemaining reaches 0 and exercises Present1 dirty rects */
+                    BYTE gDirtyPx[8u * 8u * 4u];
+                    memset(gDirtyPx, 0xCC, sizeof(gDirtyPx));
+                    RDPGFX_SURFACE_COMMAND gUncomp = {
+                        .surfaceId = 20, .codecId = RDPGFX_CODECID_UNCOMPRESSED, .format = PIXEL_FORMAT_BGRX32,
+                        .left = 4, .top = 4, .right = 12, .bottom = 12, .width = 8, .height = 8,
+                        .data = gDirtyPx, .length = sizeof(gDirtyPx)
+                    };
+                    sf2.frameId = 4; ef2.frameId = 4;
+                    rg.StartFrame(&rg, &sf2); rg.SurfaceCommand(&rg, &gUncomp); rg.EndFrame(&rg, &ef2);
+                    sf2.frameId = 5; ef2.frameId = 5;
+                    rg.StartFrame(&rg, &sf2); rg.SurfaceCommand(&rg, &gUncomp); rg.EndFrame(&rg, &ef2);
+                    if (gc.count != 0 || gc.gpuNotifyCount != 1 || cg->gfx->readbackCount != 0) {
+                        exhv_rail_attach_hwnd(cg, 77, NULL);
+                        console_gfx_disconnect(cg, &rg); exhv_destroy(cg); pDestroyWindow(testHwnd); return 978;
                     }
                     /* Resize surface to 48x32 triggers SwapChain ResizeBuffers + ONE kind-27 size update */
                     mg.mappedWidth = 48; mg.mappedHeight = 32;
